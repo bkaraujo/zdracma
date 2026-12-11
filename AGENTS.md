@@ -9,3 +9,8 @@
 - Erros com `!T`; alocação com `std.mem.Allocator` explícito.
 - A regra `layer` do `build.conf` já impede `server` e `commons/lang` de importar `commons/gtk`; não a afrouxe.
 - Cobertura de ramos em 100% (`coverage` do `build.conf`): toda mudança fecha com `zig build test` verde.
+
+## Commit e push
+
+- Pedidos de commit/push são delegados ao subagente `git-commit` (Haiku): informar quais mudanças entram, se faz push e para qual branch/remote.
+- Se houver outro trabalho no pedido, delegar só depois de concluí-lo e conferi-lo.
