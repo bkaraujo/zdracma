@@ -1,0 +1,58 @@
+//! Binding of a `Value` to Zig types: structs by field name (a missing field takes its default, an optional becomes null),
+//! slices from lists, optionals, enums by name, text, numbers and booleans, and `Value` itself.
+
+const std = @import("std");
+const tree = @import("serializer/tree.zig");
+const scalars = @import("serializer/scalars.zig");
+
+const Allocator = std.mem.Allocator;
+const Error = scalars.Error;
+const Policy = scalars.Policy;
+const Value = tree.Value;
+
+/// `v` as a `T`; slices and text are allocated in `a` (an arena).
+pub fn bind(comptime T: type, a: Allocator, v: Value, policy: Policy) Error!T {
+    if (T == Value) return v;
+    return switch (@typeInfo(T)) {
+        .bool => scalars.boolean(v, policy),
+        .int => scalars.int(T, v, policy),
+        .float => scalars.float(T, v, policy),
+        .@"enum" => enumNamed(T, try scalars.text(a, v, policy)),
+        .optional => |optional| if (v == .null) null else try bind(optional.child, a, v, policy),
+        .pointer => |pointer| try bindSlice(pointer.child, a, v, policy),
+        .@"struct" => bindStruct(T, a, v, policy),
+        else => @compileError("cannot bind to " ++ @typeName(T)),
+    };
+}
+
+fn enumNamed(comptime T: type, name: []const u8) Error!T {
+    return std.meta.stringToEnum(T, name) orelse error.InvalidValue;
+}
+
+fn bindSlice(comptime Child: type, a: Allocator, v: Value, policy: Policy) Error![]const Child {
+    if (Child == u8) return scalars.text(a, v, policy);
+    const items = switch (v) {
+        .list => |list| list,
+        else => return error.TypeMismatch,
+    };
+    const out = try a.alloc(Child, items.len);
+    for (items, out) |item, *slot| slot.* = try bind(Child, a, item, policy);
+    return out;
+}
+
+fn bindStruct(comptime T: type, a: Allocator, v: Value, policy: Policy) Error!T {
+    if (v != .map) return error.TypeMismatch;
+    const info = @typeInfo(T).@"struct";
+    var out: T = undefined;
+    inline for (info.field_names, info.field_types, info.field_attrs) |name, Field, attrs| {
+        @field(out, name) = if (v.get(name)) |found|
+            try bind(Field, a, found, policy)
+        else if (attrs.defaultValue(Field)) |fallback|
+            fallback
+        else if (@typeInfo(Field) == .optional)
+            null
+        else
+            return error.MissingField;
+    }
+    return out;
+}

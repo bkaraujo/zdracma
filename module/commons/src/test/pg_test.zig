@@ -1,0 +1,365 @@
+const std = @import("std");
+const pg = @import("persistence/driver/postgresql.zig");
+const Reference = @import("scram_reference.zig").Reference;
+
+const net = std.Io.net;
+const io = std.testing.io;
+const gpa = std.testing.allocator;
+
+const Message = struct { tag: u8, body: []const u8 };
+
+/// The server end of a connection: reads what the client writes and answers with what the test scripts.
+const Peer = struct {
+    reader: net.Stream.Reader,
+    writer: net.Stream.Writer,
+    read_buffer: [4096]u8 = undefined,
+    write_buffer: [4096]u8 = undefined,
+
+    fn startup(self: *Peer) !void {
+        const r = &self.reader.interface;
+        const length = try r.takeInt(u32, .big);
+        _ = try r.take(length - 4);
+    }
+
+    fn read(self: *Peer) !Message {
+        const r = &self.reader.interface;
+        const tag = try r.takeByte();
+        const length = try r.takeInt(u32, .big);
+        return .{ .tag = tag, .body = try r.take(length - 4) };
+    }
+
+    /// Reads the messages of an extended query, up to its `Sync`.
+    fn query(self: *Peer) !void {
+        while ((try self.read()).tag != 'S') {}
+    }
+
+    fn send(self: *Peer, tag: u8, body: []const u8) !void {
+        const w = &self.writer.interface;
+        try w.writeByte(tag);
+        try w.writeInt(u32, @intCast(body.len + 4), .big);
+        try w.writeAll(body);
+        try w.flush();
+    }
+
+    fn authentication(self: *Peer, code: u32) !void {
+        var body: [4]u8 = undefined;
+        std.mem.writeInt(u32, &body, code, .big);
+        try self.send('R', &body);
+    }
+
+    fn ready(self: *Peer) !void {
+        try self.send('Z', "I");
+    }
+
+    /// Accepts any user without a password.
+    fn welcome(self: *Peer) !void {
+        try self.startup();
+        try self.authentication(0);
+        try self.send('S', "server_version\x0016\x00");
+        try self.ready();
+    }
+
+    fn fail(self: *Peer, text: []const u8) !void {
+        var body: [128]u8 = undefined;
+        const written = try std.fmt.bufPrint(&body, "SERROR\x00M{s}\x00\x00", .{text});
+        try self.send('E', written);
+    }
+
+    /// A `DataRow` with these columns; null is a NULL.
+    fn row(self: *Peer, columns: []const ?[]const u8) !void {
+        var body: [256]u8 = undefined;
+        var w = std.Io.Writer.fixed(&body);
+        try w.writeInt(u16, @intCast(columns.len), .big);
+        for (columns) |column| {
+            const value = column orelse {
+                try w.writeInt(i32, -1, .big);
+                continue;
+            };
+            try w.writeInt(i32, @intCast(value.len), .big);
+            try w.writeAll(value);
+        }
+        try self.send('D', w.buffered());
+    }
+};
+
+const Script = *const fn (*Peer) anyerror!void;
+
+/// A PostgreSQL that listens on a loopback port, takes one connection and plays `script` on it.
+const Fake = struct {
+    server: net.Server,
+    thread: std.Thread,
+    port: u16,
+
+    fn start(script: Script) !*Fake {
+        const self = try gpa.create(Fake);
+        errdefer gpa.destroy(self);
+        const address = try net.IpAddress.parse("127.0.0.1", 0);
+        self.server = try address.listen(io, .{});
+        errdefer self.server.deinit(io);
+        self.port = self.server.socket.address.getPort();
+        self.thread = try std.Thread.spawn(.{}, serve, .{ self, script });
+        return self;
+    }
+
+    fn serve(self: *Fake, script: Script) void {
+        const stream = self.server.accept(io) catch return;
+        defer stream.close(io);
+        var peer: Peer = .{ .reader = undefined, .writer = undefined };
+        peer.reader = stream.reader(io, &peer.read_buffer);
+        peer.writer = stream.writer(io, &peer.write_buffer);
+        script(&peer) catch {};
+    }
+
+    fn stop(self: *Fake) void {
+        self.thread.join();
+        self.server.deinit(io);
+        gpa.destroy(self);
+    }
+
+    fn open(self: *const Fake) !*pg.Connection {
+        return pg.Connection.open(gpa, io, .{ .port = self.port, .database = "dracma", .user = "dracma", .password = "pencil" });
+    }
+};
+
+fn expectOpenFails(script: Script, expected: anyerror) !void {
+    const fake = try Fake.start(script);
+    defer fake.stop();
+    try std.testing.expectError(expected, fake.open());
+}
+
+fn welcomeOnly(peer: *Peer) !void {
+    try peer.welcome();
+    _ = peer.read() catch {};
+}
+
+fn clearText(peer: *Peer) !void {
+    try peer.startup();
+    try peer.authentication(3);
+    const answer = try peer.read();
+    if (!std.mem.eql(u8, answer.body, "pencil\x00")) return error.WrongPassword;
+    try peer.authentication(0);
+    try peer.send('K', "\x00\x00\x00\x01\x00\x00\x00\x02");
+    try peer.ready();
+    _ = peer.read() catch {};
+}
+
+test "opens with a clear text password and ignores the status messages" {
+    const fake = try Fake.start(clearText);
+    defer fake.stop();
+    const connection = try fake.open();
+    connection.close();
+}
+
+fn scram(peer: *Peer) !void {
+    try peer.startup();
+    try peer.authentication(10);
+    const initial = try peer.read();
+    const first = initial.body[std.mem.indexOfScalar(u8, initial.body, 0).? + 1 + 4 ..];
+    const nonce = first["n,,n=,r=".len..];
+    const reference = try Reference.init(nonce, "pencil");
+    var body: [160]u8 = undefined;
+    const challenge = reference.challenge();
+    std.mem.writeInt(u32, body[0..4], 11, .big);
+    @memcpy(body[4..][0..challenge.len], challenge);
+    try peer.send('R', body[0 .. 4 + challenge.len]);
+    const final = try peer.read();
+    if (!std.mem.endsWith(u8, final.body, &reference.proof)) return error.WrongProof;
+    std.mem.writeInt(u32, body[0..4], 12, .big);
+    _ = try std.fmt.bufPrint(body[4..], "v={s}", .{&reference.signature});
+    try peer.send('R', body[0 .. 4 + 2 + 44]);
+    try peer.authentication(0);
+    try peer.ready();
+    _ = peer.read() catch {};
+}
+
+test "opens with SCRAM-SHA-256" {
+    const fake = try Fake.start(scram);
+    defer fake.stop();
+    const connection = try fake.open();
+    connection.close();
+}
+
+fn scramBadSignature(peer: *Peer) !void {
+    try peer.startup();
+    try peer.authentication(10);
+    const initial = try peer.read();
+    const first = initial.body[std.mem.indexOfScalar(u8, initial.body, 0).? + 1 + 4 ..];
+    const reference = try Reference.init(first["n,,n=,r=".len..], "pencil");
+    var body: [160]u8 = undefined;
+    const challenge = reference.challenge();
+    std.mem.writeInt(u32, body[0..4], 11, .big);
+    @memcpy(body[4..][0..challenge.len], challenge);
+    try peer.send('R', body[0 .. 4 + challenge.len]);
+    _ = try peer.read();
+    try peer.send('R', "\x00\x00\x00\x0cv=AAAA");
+}
+
+test "a server that does not know the password is refused" {
+    try expectOpenFails(scramBadSignature, error.AuthenticationFailed);
+}
+
+fn rejected(peer: *Peer) !void {
+    try peer.startup();
+    try peer.fail("password authentication failed");
+}
+
+test "keeps the message of an error of the server" {
+    const fake = try Fake.start(rejected);
+    defer fake.stop();
+    try std.testing.expectError(pg.Error.Postgres, fake.open());
+}
+
+fn unsupported(peer: *Peer) !void {
+    try peer.startup();
+    try peer.authentication(5);
+}
+
+fn notAuthentication(peer: *Peer) !void {
+    try peer.startup();
+    try peer.send('Z', "I");
+}
+
+fn shortAuthentication(peer: *Peer) !void {
+    try peer.startup();
+    try peer.send('R', "\x00");
+}
+
+fn shortLength(peer: *Peer) !void {
+    try peer.startup();
+    try peer.writer.interface.writeAll("R\x00\x00\x00\x02");
+    try peer.writer.interface.flush();
+}
+
+fn longLength(peer: *Peer) !void {
+    try peer.startup();
+    try peer.writer.interface.writeAll("R\x7f\x00\x00\x00");
+    try peer.writer.interface.flush();
+}
+
+fn truncatedBody(peer: *Peer) !void {
+    try peer.startup();
+    try peer.writer.interface.writeAll("R\x00\x00\x00\x10\x00");
+    try peer.writer.interface.flush();
+}
+
+fn silent(peer: *Peer) !void {
+    try peer.startup();
+}
+
+fn rejectedAfterAuthentication(peer: *Peer) !void {
+    try peer.startup();
+    try peer.authentication(0);
+    try peer.fail("database does not exist");
+}
+
+test "refuses what it cannot speak" {
+    try expectOpenFails(unsupported, pg.Error.UnsupportedAuthentication);
+    try expectOpenFails(notAuthentication, pg.Error.Protocol);
+    try expectOpenFails(shortAuthentication, pg.Error.Protocol);
+    try expectOpenFails(shortLength, pg.Error.Protocol);
+    try expectOpenFails(longLength, pg.Error.Protocol);
+}
+
+test "reports a connection that goes away" {
+    try expectOpenFails(truncatedBody, pg.Error.ConnectionLost);
+    try expectOpenFails(silent, pg.Error.ConnectionLost);
+    try expectOpenFails(rejectedAfterAuthentication, pg.Error.Postgres);
+}
+
+test "does not open without a server" {
+    const address = try net.IpAddress.parse("127.0.0.1", 0);
+    var server = try address.listen(io, .{});
+    const port = server.socket.address.getPort();
+    server.deinit(io);
+    try std.testing.expectError(error.ConnectionRefused, pg.Connection.open(gpa, io, .{ .port = port, .database = "d", .user = "u", .password = "p" }));
+}
+
+test "does not open on a host that is no name" {
+    try std.testing.expectError(error.InvalidHostName, pg.Connection.open(gpa, io, .{ .host = "not a host", .database = "d", .user = "u", .password = "p" }));
+}
+
+test "opens on an address" {
+    const fake = try Fake.start(welcomeOnly);
+    defer fake.stop();
+    const connection = try pg.Connection.open(gpa, io, .{ .host = "127.0.0.1", .port = fake.port, .database = "d", .user = "u", .password = "p" });
+    connection.close();
+}
+
+fn queries(peer: *Peer) !void {
+    try peer.welcome();
+    try peer.query();
+    try peer.send('1', "");
+    try peer.send('2', "");
+    try peer.row(&.{ "alpha", null, "", "tail" });
+    try peer.row(&.{ "beta", "x", "y", "z" });
+    try peer.send('C', "SELECT 2\x00");
+    try peer.ready();
+    try peer.query();
+    try peer.fail("boom");
+    try peer.ready();
+    try peer.query();
+    try peer.row(&.{"ignored"});
+    try peer.send('Z', "");
+    try peer.query();
+    try peer.row(&.{"left"});
+    try peer.row(&.{"over"});
+    try peer.ready();
+    try peer.query();
+    try peer.fail("last");
+}
+
+test "reads rows in place, null and empty values apart" {
+    const fake = try Fake.start(queries);
+    defer fake.stop();
+    const connection = try fake.open();
+    defer connection.close();
+
+    var rows = try connection.query("select $1, $2", &.{ "a", null });
+    const first = (try rows.next()).?;
+    try std.testing.expectEqualStrings("alpha", first.get(0).?);
+    try std.testing.expectEqual(null, first.get(1));
+    try std.testing.expectEqualStrings("", first.text(1));
+    try std.testing.expectEqualStrings("", first.get(2).?);
+    try std.testing.expectEqualStrings("tail", first.text(3));
+    try std.testing.expectEqual(null, first.get(9));
+    const second = (try rows.next()).?;
+    try std.testing.expectEqualStrings("y", second.text(2));
+    try std.testing.expectEqual(null, try rows.next());
+    try std.testing.expectEqual(null, try rows.next());
+    try std.testing.expectEqual('I', connection.status);
+
+    try std.testing.expectError(pg.Error.Postgres, connection.exec("select boom", &.{}));
+    try std.testing.expectEqualStrings("boom", connection.lastMessage());
+
+    try connection.exec("select 1", &.{});
+
+    var leftovers = try connection.query("select 2", &.{});
+    leftovers.finish();
+
+    var last = try connection.query("select 3", &.{});
+    last.finish();
+    try std.testing.expect(connection.broken);
+}
+
+fn gone(peer: *Peer) !void {
+    try peer.welcome();
+}
+
+test "marks the connection broken when the server goes away" {
+    const fake = try Fake.start(gone);
+    defer fake.stop();
+    const connection = try fake.open();
+    var failure: ?anyerror = null;
+    var attempts: usize = 0;
+    while (failure == null and attempts < 100) : (attempts += 1) {
+        var rows = connection.query("select 1", &.{}) catch |err| {
+            failure = err;
+            break;
+        };
+        rows.finish();
+    }
+    try std.testing.expectEqual(pg.Error.ConnectionLost, failure.?);
+    try std.testing.expect(connection.broken);
+    connection.broken = false;
+    connection.close();
+}

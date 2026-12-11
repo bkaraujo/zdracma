@@ -1,0 +1,88 @@
+# commons::protocol::http — pure HTTP/1.1 layer
+
+Message model, parser, writer and a server over `std.Io.net`, Zig `std` only. No routes, JSON or error format (those go
+in the layers above, which depend on this one — never the other way).
+
+Reference: https://developer.mozilla.org/en-US/docs/Web/HTTP
+
+| File | Role |
+|---|---|
+| `status.zig` | `Status` (non-exhaustive enum): `code()`, `reason()`, `hasBody()`, `custom(n)` (null outside 100–599) |
+| `method.zig` | `Method`: `get head post put patch delete options`; `parse` (upper case only) |
+| `media_type.zig` | `MediaType`: `value()`, `contentType()` (charset on text), `fromContentType` |
+| `headers.zig` | `Headers`: lower-case names, `add`/`set`/`get`; CR, LF, NUL and non-token names → `error.InvalidHeader` |
+| `cookie.zig` | `Cookie`: `session`, `expired`, `render`; `find` reads a request `Cookie` header |
+| `message.zig` | `Request`, `Response`, `Body` (bytes or stream), `Chunked` |
+| `parser.zig` | `readRequest(arena, reader, Limits)`; `statusOf(err)` |
+| `writer.zig` | `writeResponse(w, response, keep_alive, head_only)` |
+| `server.zig` | `Server`, `Config`, `Handler`, `Filter`, `Next` |
+
+## 1. Server
+
+```zig
+fn app(_: ?*anyopaque, arena: Allocator, req: *Request) anyerror!Response {
+    var res = Response.init(.ok, "hi");
+    try res.mediaType(arena, .text_plain);
+    return res;
+}
+fn log(_: ?*anyopaque, arena: Allocator, req: *Request, next: Next) anyerror!Response {
+    return next.run(arena, req);          // a filter decides whether to call next
+}
+
+var server = Server.init(gpa, io, .{ .handler = .{ .call = app }, .filters = &.{.{ .call = log }},
+                                     .limits = .{ .max_body = 10 * 1024 * 1024 } });
+try server.start(8080);                    // loopback; 0 = free port
+server.port();
+server.stop();                             // cancels connections in flight, closes the socket
+```
+
+Filters run in list order. A handler or filter error → `Config.on_failure(err)` (default: 500 without body; never leak the error).
+
+## 2. Request
+
+`req.method`, `req.path` (decoded, no trailing slash, root = `/`), `req.parameter("q")` (decoded, repeated = last),
+`req.header("Content-Type")` (case-insensitive), `req.cookie("SID")`, `req.mediaType()`, `req.body`, `req.id`,
+`req.context` (filters pass data to the handler).
+
+## 3. Response
+
+```zig
+var res = Response.init(.created, json);
+try res.mediaType(arena, .application_json);
+try res.header(arena, "Cache-Control", "no-store");   // replaces
+try res.cookie(arena, Cookie.session("SID", token));  // accumulates
+Response.noContent();
+Response.stream(writeEvents, ctx);                    // chunked: chunks.write(bytes)
+```
+
+## 4. Rules for agents
+
+1. No JSON, routes or domain errors here.
+2. Headers always via `get`/`add`/`set` (names are lower case internally).
+3. Every allocation of an exchange goes in its arena (`arena` parameter); it dies when the response is written.
+4. Body limit is `Limits.max_body` (default 1 MiB → 413); head limit `max_head` / `max_fields` → 431.
+
+## 5. Lifecycle of an exchange (`Server.exchange`)
+
+1. Parse. Failure → `statusOf`: 400 malformed, 405 method outside `Method` (e.g. TRACE), 413 body too large,
+   431 head too large; `ConnectionClosed`/`ReadFailed`/`OutOfMemory` → nothing is written, connection ends.
+2. `req.id` = new UUID v4, always the server's; echoed in `x-request-id`. The client's value is never trusted.
+3. Chain: filters then handler; error → `on_failure`.
+4. Write: `content-length` for bytes (absent for 1xx/204/304), `transfer-encoding: chunked` for streams, `connection` by
+   the request's `Connection` field (keep-alive by default). HEAD sends fields without the body.
+5. One task per connection (`std.Io.Group`), looping `Server.connection` until a request asks to close, the peer goes
+   away or a write fails. Only a cancellation ends the accept loop; other accept errors are retried. `stop` cancels all.
+
+## 6. Parser details
+
+- Line ends: `\n` or `\r\n`. Version must be `HTTP/1.x`. Fields: `name: value`, value trimmed.
+- `Content-Length` and `Transfer-Encoding` together → 400 (smuggling). Only `chunked` is accepted; extensions ignored,
+  trailers read and dropped.
+- The reader's buffer bounds the longest line (`StreamTooLong` → 431). The server uses 8 KiB.
+- Query: `+` is a space; path: it is not. A bad `%XX` → 400.
+
+## 7. Not done (Java `protocol.http` has it)
+
+Multipart, HTTPS, `HTTPSession`, correlation by the client's `X-REQUEST-ID` (the id is always the server's), timeouts,
+compression. HEAD reaches the handler as `.head` (the handler decides; only the body is
+dropped on write).

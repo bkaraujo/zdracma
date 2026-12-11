@@ -1,0 +1,276 @@
+const std = @import("std");
+const builtin = @import("builtin");
+
+/// The project builds only with the Zig of `~/.local/share/zig/<version>`.
+const zig_version = "0.17.1";
+
+/// The programs the build runs, and the tools they import by path from the root (`@import("build/tools/source.zig")`).
+const checks_dir = "build/module";
+const tools_dir = "build/tools";
+const conf_file = "build.conf";
+
+/// Project modules under `module/<name>/src/{main,test}`. `commons` is a library; the others are executables.
+const Project = struct { name: []const u8, executable: bool, gtk: bool };
+const projects = [_]Project{
+    .{ .name = "commons", .executable = false, .gtk = true },
+    .{ .name = "server", .executable = true, .gtk = false },
+    .{ .name = "client", .executable = true, .gtk = true },
+};
+
+const gtk_libraries = [_][]const u8{ "gtk-4", "gobject-2.0", "gio-2.0", "glib-2.0", "fontconfig" };
+
+pub fn build(b: *std.Build) void {
+    if (!std.mem.eql(u8, builtin.zig_version_string, zig_version)) {
+        std.debug.panic("Zig {s} required, found {s}: use ~/.local/share/zig/{s}/zig", .{ zig_version, builtin.zig_version_string, zig_version });
+    }
+    const target = b.standardTargetOptions(.{});
+    const optimize = b.standardOptimizeOption(.{});
+    // Debug builds use LLVM (complete debug info); release builds use Zig's own backend.
+    const use_llvm = b.option(bool, "llvm", "Force or forbid LLVM (default: only in debug)") orelse (optimize == .debug);
+
+    const checked = checks(b);
+    const test_step = b.step("test", "Run the tests");
+    for (checked.tests) |check| test_step.dependOn(check);
+
+    const commons = commonsModules(b, target, optimize);
+    for (projects) |project| {
+        const sources = sourceModules(b, project, target, optimize);
+        // Every project sees the files of `commons` as `commons/<path>`.
+        if (!std.mem.eql(u8, project.name, "commons")) {
+            for (sources.values()) |source| addAll(source, "commons/", commons);
+        }
+        if (project.executable) {
+            const exe = b.addExecutable(.{
+                .name = project.name,
+                .root_module = sources.get("main.zig").?,
+                .use_llvm = use_llvm,
+            });
+            for (checked.run) |check| exe.step.dependOn(check);
+            b.installArtifact(exe);
+
+            const run = b.addRunArtifact(exe);
+            run.step.dependOn(b.getInstallStep());
+            run.addPassthruArgs();
+            b.step(b.fmt("run-{s}", .{project.name}), b.fmt("Run the {s}", .{project.name})).dependOn(&run.step);
+        }
+        addTests(b, project, sources, commons, checked, test_step, target, optimize, use_llvm);
+    }
+}
+
+/// Tests of `module/<name>/src/test/all.zig`, if it exists; they import the project as `<name>`.
+fn addTests(
+    b: *std.Build,
+    project: Project,
+    sources: Modules,
+    commons: Modules,
+    checked: Checks,
+    test_step: *std.Build.Step,
+    target: std.Build.ResolvedTarget,
+    optimize: std.lang.Optimize,
+    use_llvm: bool,
+) void {
+    const root = b.fmt("module/{s}/src/test/all.zig", .{project.name});
+    b.root.access(b.graph.io, root, .{}) catch |err| switch (err) {
+        error.FileNotFound => return,
+        else => std.debug.panic("{s}: {t}", .{ root, err }),
+    };
+    const test_module = moduleAt(b, b.path(root), project, target, optimize);
+    addAll(test_module, "", sources);
+    if (!std.mem.eql(u8, project.name, "commons")) addAll(test_module, "commons/", commons);
+    const tests = b.addTest(.{ .name = b.fmt("{s}_tests", .{project.name}), .root_module = test_module, .use_llvm = use_llvm });
+    for (checked.run) |check| tests.step.dependOn(check);
+    test_step.dependOn(&b.addRunArtifact(tests).step);
+
+    const coverage = coverageRun(b, project, commons, target, optimize, use_llvm);
+    b.step(b.fmt("coverage-{s}", .{project.name}), b.fmt("Measure the branches the tests of {s} take", .{project.name})).dependOn(&coverage.step);
+    test_step.dependOn(&coverage.step);
+}
+
+/// The coverage check of a project: its tests, built from the sources with every branch instrumented by
+/// `build/module/coverage_instrument.zig`, run by `build/module/coverage.zig`, which fails below `coverage` of `build.conf`.
+fn coverageRun(
+    b: *std.Build,
+    project: Project,
+    commons: Modules,
+    target: std.Build.ResolvedTarget,
+    optimize: std.lang.Optimize,
+    use_llvm: bool,
+) *std.Build.Step.Run {
+    const host = b.graph.host;
+    const source_dir = b.fmt("module/{s}/src/main", .{project.name});
+    const instrumenter = b.addExecutable(.{ .name = "coverage_instrument", .root_module = b.createModule(.{
+        .root_source_file = b.path(checks_dir ++ "/coverage_instrument.zig"),
+        .target = host,
+    }) });
+    addAll(instrumenter.root_module, "", tools(b));
+    const instrument = b.addRunArtifact(instrumenter);
+    // A directory argument is cached by its path, not by what is in it: always run, or a change goes unseen.
+    instrument.has_side_effects = true;
+    instrument.addDirectoryArg(b.path(source_dir));
+    const instrumented = instrument.addOutputDirectoryArg(b.fmt("instrumented-{s}", .{project.name}));
+
+    const probe = moduleAt(b, b.path(tools_dir ++ "/coverage_probe.zig"), .{ .name = "probe", .executable = false, .gtk = false }, target, optimize);
+    const sources = sourceModulesFrom(b, project, instrumented, target, optimize);
+    for (sources.values()) |source| source.addImport("coverage_probe", probe);
+    const test_module = moduleAt(b, b.path(b.fmt("module/{s}/src/test/all.zig", .{project.name})), project, target, optimize);
+    addAll(test_module, "", sources);
+    if (!std.mem.eql(u8, project.name, "commons")) addAll(test_module, "commons/", commons);
+    const tests = b.addTest(.{ .name = b.fmt("{s}_coverage_tests", .{project.name}), .root_module = test_module, .use_llvm = use_llvm });
+
+    const checker = b.addExecutable(.{ .name = "coverage", .root_module = b.createModule(.{
+        .root_source_file = b.path(checks_dir ++ "/coverage.zig"),
+        .target = host,
+    }) });
+    addAll(checker.root_module, "", tools(b));
+    const run = b.addRunArtifact(checker);
+    run.addFileArg(b.path(conf_file));
+    run.addArg(source_dir);
+    run.addFileArg(instrumented.path(b, "branches.tsv"));
+    _ = run.addOutputFileArg(b.fmt("hits-{s}", .{project.name}));
+    run.addArtifactArg(tests);
+    run.setCwd(b.path("."));
+    return run;
+}
+
+const Modules = std.array_hash_map.String(*std.Build.Module);
+
+fn addAll(into: *std.Build.Module, prefix: []const u8, modules: Modules) void {
+    const b = into.owner;
+    for (modules.keys(), modules.values()) |name, imported| {
+        into.addImport(b.fmt("{s}{s}", .{ prefix, name }), imported);
+    }
+}
+
+fn commonsModules(b: *std.Build, target: std.Build.ResolvedTarget, optimize: std.lang.Optimize) Modules {
+    return sourceModules(b, projects[0], target, optimize);
+}
+
+const Checks = struct { run: []const *std.Build.Step, tests: []const *std.Build.Step };
+
+/// The files of `tools_dir`, as modules for the machine that compiles, named by their path and each importing the others.
+/// libc for `coverage_probe.zig`, which writes with it.
+fn tools(b: *std.Build) Modules {
+    const io = b.graph.io;
+    var dir = b.root.openDir(io, tools_dir, .{ .iterate = true }) catch |err| std.debug.panic("{s}: {t}", .{ tools_dir, err });
+    defer dir.close(io);
+    b.dependOnDirectoryContents(b.path(tools_dir));
+
+    var result: Modules = .empty;
+    var items = dir.iterate();
+    while (items.next(io) catch |err| std.debug.panic("{s}: {t}", .{ tools_dir, err })) |item| {
+        if (!std.mem.endsWith(u8, item.name, ".zig")) continue;
+        const source = b.path(b.fmt("{s}/{s}", .{ tools_dir, item.name }));
+        const created = b.createModule(.{ .root_source_file = source, .target = b.graph.host, .link_libc = true });
+        result.put(b.allocator, b.fmt("{s}/{s}", .{ tools_dir, item.name }), created) catch @panic("OOM");
+    }
+    for (result.values()) |importer| {
+        for (result.keys(), result.values()) |name, imported| {
+            if (importer != imported) importer.addImport(name, imported);
+        }
+    }
+    return result;
+}
+
+/// Every `build/module/build.<name>.zig` is a check, run before compiling as `<name> <build.conf> <module>/src/main...`:
+/// it reads its own parameters and a non-zero exit fails the build. `zig build <name>` runs it alone.
+/// The other files of `build/module` and the tools are only built for their tests, or run by the coverage check.
+fn checks(b: *std.Build) Checks {
+    const io = b.graph.io;
+    const shared = tools(b);
+    var dir = b.root.openDir(io, checks_dir, .{ .iterate = true }) catch |err| std.debug.panic("{s}: {t}", .{ checks_dir, err });
+    defer dir.close(io);
+    b.dependOnDirectoryContents(b.path(checks_dir));
+
+    var run: std.ArrayList(*std.Build.Step) = .empty;
+    var tests: std.ArrayList(*std.Build.Step) = .empty;
+    for (shared.values()) |tool| {
+        tests.append(b.allocator, &b.addRunArtifact(b.addTest(.{ .root_module = tool })).step) catch @panic("OOM");
+    }
+    var items = dir.iterate();
+    while (items.next(io) catch |err| std.debug.panic("{s}: {t}", .{ checks_dir, err })) |item| {
+        if (!std.mem.endsWith(u8, item.name, ".zig")) continue;
+        // Built for the machine that compiles, not for the target.
+        const source = b.path(b.fmt("{s}/{s}", .{ checks_dir, item.name }));
+        const checker = b.createModule(.{ .root_source_file = source, .target = b.graph.host, .link_libc = true });
+        addAll(checker, "", shared);
+        tests.append(b.allocator, &b.addRunArtifact(b.addTest(.{ .root_module = checker })).step) catch @panic("OOM");
+        if (!std.mem.startsWith(u8, item.name, "build.")) continue;
+        const name = b.dupe(item.name["build.".len .. item.name.len - ".zig".len]);
+        const check = b.addRunArtifact(b.addExecutable(.{ .name = name, .root_module = checker }));
+        check.addFileArg(b.path(conf_file));
+        // Only the application's own code: not the tests, the build tools or the dependencies.
+        for (projects) |project| check.addDirectoryArg(b.path(b.fmt("module/{s}/src/main", .{project.name})));
+        // The imports of the build itself are held to the same rule, and only to it: its code has other limits.
+        if (std.mem.eql(u8, name, "absolute_imports")) {
+            check.addDirectoryArg(b.path(checks_dir));
+            check.addDirectoryArg(b.path(tools_dir));
+        }
+        // Cached by the path of the directory, not by its files: always run.
+        check.has_side_effects = true;
+        b.step(name, b.fmt("Run the {s} check", .{name})).dependOn(&check.step);
+        run.append(b.allocator, &check.step) catch @panic("OOM");
+    }
+    return .{ .run = run.items, .tests = tests.items };
+}
+
+/// One module per file of `module/<name>/src/main`, named by its path from there, each importing all the others:
+/// `@import("ui/ui.zig")` is the same from any file of the project.
+fn sourceModules(b: *std.Build, project: Project, target: std.Build.ResolvedTarget, optimize: std.lang.Optimize) Modules {
+    return sourceModulesFrom(b, project, null, target, optimize);
+}
+
+/// `sourceModules` reading the files from `root` when given: the instrumented copy of the project, which has the same files.
+fn sourceModulesFrom(
+    b: *std.Build,
+    project: Project,
+    root: ?std.Build.LazyPath,
+    target: std.Build.ResolvedTarget,
+    optimize: std.lang.Optimize,
+) Modules {
+    const io = b.graph.io;
+    const source_dir = b.fmt("module/{s}/src/main", .{project.name});
+    var result: Modules = .empty;
+
+    var dir = b.root.openDir(io, source_dir, .{ .iterate = true }) catch |err| std.debug.panic("{s}: {t}", .{ source_dir, err });
+    defer dir.close(io);
+    b.dependOnDirectoryContents(b.path(source_dir));
+
+    var walker = dir.walk(b.allocator) catch @panic("OOM");
+    defer walker.deinit();
+    while (walker.next(io) catch |err| std.debug.panic("{s}: {t}", .{ source_dir, err })) |item| {
+        if (item.kind == .directory) {
+            b.dependOnDirectoryContents(b.path(b.fmt("{s}/{s}", .{ source_dir, item.path })));
+        } else if (std.mem.endsWith(u8, item.path, ".zig")) {
+            const name = b.dupe(item.path);
+            const file = if (root) |from| from.path(b, name) else b.path(b.fmt("{s}/{s}", .{ source_dir, name }));
+            result.put(b.allocator, name, moduleAt(b, file, project, target, optimize)) catch @panic("OOM");
+        }
+    }
+
+    for (result.values()) |importer| {
+        for (result.keys(), result.values()) |name, imported| {
+            if (importer != imported) importer.addImport(name, imported);
+        }
+    }
+    return result;
+}
+
+/// System libraries only (the ones the GTK desktop needs); no Zig packages.
+fn moduleAt(
+    b: *std.Build,
+    root: std.Build.LazyPath,
+    project: Project,
+    target: std.Build.ResolvedTarget,
+    optimize: std.lang.Optimize,
+) *std.Build.Module {
+    const result = b.createModule(.{
+        .root_source_file = root,
+        .target = target,
+        .optimize = optimize,
+        .link_libc = true,
+    });
+    if (project.gtk) {
+        for (gtk_libraries) |name| result.linkSystemLibrary(name, .{});
+    }
+    return result;
+}

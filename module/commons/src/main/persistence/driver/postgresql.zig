@@ -1,0 +1,289 @@
+//! Minimal PostgreSQL client (protocol 3.0): SCRAM-SHA-256, the extended query with text parameters, rows read in place.
+//!
+//! One `Connection` per thread. Nothing is allocated per query: a `Row` points into the read buffer and lives until the
+//! next call.
+
+const std = @import("std");
+const Allocator = std.mem.Allocator;
+const net = std.Io.net;
+
+const scram = @import("cypher/scram.zig");
+
+const protocol_version = 196608;
+
+pub const Options = struct {
+    host: []const u8 = "localhost",
+    port: u16 = 5432,
+    database: []const u8,
+    user: []const u8,
+    password: []const u8,
+    schema: []const u8 = "public",
+};
+
+/// A text parameter; null is SQL `NULL`.
+pub const Param = ?[]const u8;
+
+pub const Error = error{ Postgres, ConnectionLost, Protocol, UnsupportedAuthentication };
+
+const Message = struct { tag: u8, body: []const u8 };
+
+pub const Connection = struct {
+    gpa: Allocator,
+    io: std.Io,
+    stream: net.Stream,
+    reader: net.Stream.Reader,
+    writer: net.Stream.Writer,
+    read_buffer: [16 * 1024]u8 = undefined,
+    write_buffer: [4 * 1024]u8 = undefined,
+    /// The stream cannot be used anymore: open another connection.
+    broken: bool = false,
+    /// As of the last `ReadyForQuery`: `I` idle, `T` in a transaction, `E` in a failed one.
+    status: u8 = 'I',
+    /// The transaction levels open, and whether one of them gave up.
+    depth: u16 = 0,
+    rollback_only: bool = false,
+    /// The last error the server sent.
+    message_buffer: [256]u8 = undefined,
+    message_len: usize = 0,
+
+    pub fn open(gpa: Allocator, io: std.Io, options: Options) !*Connection {
+        const self = try gpa.create(Connection);
+        errdefer gpa.destroy(self);
+        const stream = try connect(io, options.host, options.port);
+        errdefer stream.close(io);
+        self.* = .{ .gpa = gpa, .io = io, .stream = stream, .reader = undefined, .writer = undefined };
+        self.reader = stream.reader(io, &self.read_buffer);
+        self.writer = stream.writer(io, &self.write_buffer);
+        try self.startup(options);
+        try self.authenticate(options.password);
+        try self.drain();
+        return self;
+    }
+
+    pub fn close(self: *Connection) void {
+        if (!self.broken) self.terminate() catch {};
+        self.stream.close(self.io);
+        self.gpa.destroy(self);
+    }
+
+    pub fn lastMessage(self: *const Connection) []const u8 {
+        return self.message_buffer[0..self.message_len];
+    }
+
+    /// The rows must be read to the end, or `finish`ed, before the next query.
+    pub fn query(self: *Connection, sql: []const u8, params: []const Param) !Rows {
+        self.send(sql, params) catch return self.lost();
+        return .{ .connection = self };
+    }
+
+    pub fn exec(self: *Connection, sql: []const u8, params: []const Param) !void {
+        var rows = try self.query(sql, params);
+        while (try rows.next()) |_| {}
+    }
+
+    fn send(self: *Connection, sql: []const u8, params: []const Param) !void {
+        const w = &self.writer.interface;
+        try header(w, 'P', 1 + sql.len + 1 + 2);
+        try w.writeByte(0);
+        try w.writeAll(sql);
+        try w.writeByte(0);
+        try w.writeInt(u16, 0, .big);
+        try bind(w, params);
+        try header(w, 'E', 1 + 4);
+        try w.writeByte(0);
+        try w.writeInt(u32, 0, .big);
+        try header(w, 'S', 0);
+        try w.flush();
+    }
+
+    fn startup(self: *Connection, options: Options) !void {
+        var buffer: [512]u8 = undefined;
+        var body = std.Io.Writer.fixed(&buffer);
+        try body.writeInt(u32, protocol_version, .big);
+        try body.print("user\x00{s}\x00database\x00{s}\x00", .{ options.user, options.database });
+        try body.print("client_encoding\x00UTF8\x00search_path\x00\"{s}\"\x00\x00", .{options.schema});
+        const w = &self.writer.interface;
+        try w.writeInt(u32, @intCast(body.end + 4), .big);
+        try w.writeAll(body.buffered());
+        try w.flush();
+    }
+
+    fn authenticate(self: *Connection, password: []const u8) !void {
+        var random: [18]u8 = undefined;
+        self.io.random(&random);
+        var client = scram.Client.init(random);
+        while (true) {
+            const message = try self.receive();
+            if (message.tag == 'E') return self.refused(message.body);
+            if (message.tag != 'R' or message.body.len < 4) return Error.Protocol;
+            const data = message.body[4..];
+            switch (std.mem.readInt(u32, message.body[0..4], .big)) {
+                0 => return,
+                3 => try self.sendPassword(password),
+                10 => try self.sendSaslInitial(client.first()),
+                11 => try self.sendRaw(try client.final(password, data)),
+                12 => try client.verify(data),
+                else => return Error.UnsupportedAuthentication,
+            }
+        }
+    }
+
+    fn sendPassword(self: *Connection, password: []const u8) !void {
+        const w = &self.writer.interface;
+        try header(w, 'p', password.len + 1);
+        try w.writeAll(password);
+        try w.writeByte(0);
+        try w.flush();
+    }
+
+    fn sendSaslInitial(self: *Connection, first: []const u8) !void {
+        const w = &self.writer.interface;
+        try header(w, 'p', scram.mechanism.len + 1 + 4 + first.len);
+        try w.writeAll(scram.mechanism ++ "\x00");
+        try w.writeInt(u32, @intCast(first.len), .big);
+        try w.writeAll(first);
+        try w.flush();
+    }
+
+    fn sendRaw(self: *Connection, data: []const u8) !void {
+        const w = &self.writer.interface;
+        try header(w, 'p', data.len);
+        try w.writeAll(data);
+        try w.flush();
+    }
+
+    fn terminate(self: *Connection) !void {
+        try header(&self.writer.interface, 'X', 0);
+        try self.writer.interface.flush();
+    }
+
+    fn receive(self: *Connection) !Message {
+        const r = &self.reader.interface;
+        const head = r.takeArray(5) catch return self.lost();
+        const length = std.mem.readInt(u32, head[1..5], .big);
+        const tag = head[0];
+        if (length < 4 or length - 4 > self.read_buffer.len) {
+            self.broken = true;
+            return Error.Protocol;
+        }
+        const body = r.take(length - 4) catch return self.lost();
+        return .{ .tag = tag, .body = body };
+    }
+
+    /// Reads up to `ReadyForQuery`.
+    fn drain(self: *Connection) !void {
+        while (true) {
+            const message = try self.receive();
+            if (message.tag == 'Z') return self.ready(message.body);
+            if (message.tag == 'E') return self.refused(message.body);
+        }
+    }
+
+    fn ready(self: *Connection, body: []const u8) void {
+        if (body.len > 0) self.status = body[0];
+    }
+
+    /// Keeps the text of an `ErrorResponse`.
+    fn refused(self: *Connection, body: []const u8) Error {
+        var fields = std.mem.splitScalar(u8, body, 0);
+        while (fields.next()) |field| {
+            if (field.len == 0 or field[0] != 'M') continue;
+            self.message_len = @min(field.len - 1, self.message_buffer.len);
+            @memcpy(self.message_buffer[0..self.message_len], field[1..][0..self.message_len]);
+        }
+        return Error.Postgres;
+    }
+
+    fn lost(self: *Connection) Error {
+        self.broken = true;
+        return Error.ConnectionLost;
+    }
+};
+
+pub const Rows = struct {
+    connection: *Connection,
+    done: bool = false,
+
+    pub fn next(self: *Rows) !?Row {
+        while (!self.done) {
+            const message = try self.connection.receive();
+            switch (message.tag) {
+                'D' => return .{ .data = message.body },
+                'Z' => {
+                    self.connection.ready(message.body);
+                    self.done = true;
+                },
+                'E' => return self.fail(message.body),
+                else => {},
+            }
+        }
+        return null;
+    }
+
+    /// Drops what is left.
+    pub fn finish(self: *Rows) void {
+        while (self.next() catch null) |_| {}
+    }
+
+    fn fail(self: *Rows, body: []const u8) anyerror {
+        const failure = self.connection.refused(body);
+        self.done = true;
+        try self.connection.drain();
+        return failure;
+    }
+};
+
+pub const Row = struct {
+    /// The body of a `DataRow`: the column count, then each value after its length.
+    data: []const u8,
+
+    pub fn get(self: Row, column: usize) ?[]const u8 {
+        var at: usize = 2;
+        var index: usize = 0;
+        while (at + 4 <= self.data.len) : (index += 1) {
+            const length = std.mem.readInt(i32, self.data[at..][0..4], .big);
+            at += 4;
+            if (index == column) return if (length < 0) null else self.data[at..][0..@intCast(length)];
+            if (length > 0) at += @intCast(length);
+        }
+        return null;
+    }
+
+    pub fn text(self: Row, column: usize) []const u8 {
+        return self.get(column) orelse "";
+    }
+};
+
+fn connect(io: std.Io, host: []const u8, port: u16) !net.Stream {
+    const name = if (std.mem.eql(u8, host, "localhost")) "127.0.0.1" else host;
+    if (net.IpAddress.parse(name, port)) |address| {
+        return address.connect(io, .{ .mode = .stream });
+    } else |_| {
+        const host_name = try net.HostName.init(name);
+        return host_name.connect(io, port, .{ .mode = .stream });
+    }
+}
+
+/// Tag and length of a message whose body has `size` bytes.
+fn header(w: *std.Io.Writer, tag: u8, size: usize) !void {
+    try w.writeByte(tag);
+    try w.writeInt(u32, @intCast(size + 4), .big);
+}
+
+fn bind(w: *std.Io.Writer, params: []const Param) !void {
+    var size: usize = 1 + 1 + 2 + 2 + 2;
+    for (params) |param| size += 4 + if (param) |value| value.len else 0;
+    try header(w, 'B', size);
+    try w.writeAll("\x00\x00");
+    try w.writeInt(u16, 0, .big);
+    try w.writeInt(u16, @intCast(params.len), .big);
+    for (params) |param| {
+        const value = param orelse {
+            try w.writeInt(i32, -1, .big);
+            continue;
+        };
+        try w.writeInt(i32, @intCast(value.len), .big);
+        try w.writeAll(value);
+    }
+    try w.writeInt(u16, 0, .big);
+}

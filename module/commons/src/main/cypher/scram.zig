@@ -1,0 +1,103 @@
+//! Client side of SCRAM-SHA-256 (RFC 5802 / 7677), without channel binding, as PostgreSQL asks for it.
+
+const std = @import("std");
+const Sha256 = std.crypto.hash.sha2.Sha256;
+const Hmac = std.crypto.auth.hmac.sha2.HmacSha256;
+const base64 = std.base64.standard;
+
+pub const mechanism = "SCRAM-SHA-256";
+const digest = Sha256.digest_length;
+/// `n,,` in base64: no channel binding.
+const binding = "c=biws";
+
+pub const Error = error{ AuthenticationFailed, MalformedChallenge };
+
+pub const Client = struct {
+    nonce: [24]u8,
+    first_buffer: [64]u8 = undefined,
+    final_buffer: [256]u8 = undefined,
+    server_signature: [digest]u8 = undefined,
+
+    pub fn init(random: [18]u8) Client {
+        var nonce: [24]u8 = undefined;
+        _ = base64.Encoder.encode(&nonce, &random);
+        return .{ .nonce = nonce };
+    }
+
+    /// `n,,n=,r=<nonce>`: PostgreSQL takes the user from the startup message.
+    pub fn first(self: *Client) []const u8 {
+        const prefix = "n,,n=,r=";
+        @memcpy(self.first_buffer[0..prefix.len], prefix);
+        @memcpy(self.first_buffer[prefix.len..][0..self.nonce.len], &self.nonce);
+        return self.first_buffer[0 .. prefix.len + self.nonce.len];
+    }
+
+    /// The answer to `r=..,s=..,i=..`.
+    pub fn final(self: *Client, password: []const u8, challenge: []const u8) ![]const u8 {
+        const server = try Challenge.parse(challenge);
+        if (!std.mem.startsWith(u8, server.nonce, &self.nonce)) return Error.MalformedChallenge;
+        var salted: [digest]u8 = undefined;
+        try std.crypto.pwhash.pbkdf2(&salted, password, server.salt(), server.rounds, Hmac);
+        var without_proof: [160]u8 = undefined;
+        const head = try std.fmt.bufPrint(&without_proof, binding ++ ",r={s}", .{server.nonce});
+        var message_buffer: [512]u8 = undefined;
+        const message = try std.fmt.bufPrint(&message_buffer, "n=,r={s},{s},{s}", .{ &self.nonce, challenge, head });
+        var proof: [base64.Encoder.calcSize(digest)]u8 = undefined;
+        _ = base64.Encoder.encode(&proof, &clientProof(&salted, message));
+        self.server_signature = sign(&sign(&salted, "Server Key"), message);
+        return std.fmt.bufPrint(&self.final_buffer, "{s},p={s}", .{ head, &proof });
+    }
+
+    /// Checks `v=<signature>`: the server knows the password too.
+    pub fn verify(self: *const Client, answer: []const u8) Error!void {
+        if (!std.mem.startsWith(u8, answer, "v=")) return Error.AuthenticationFailed;
+        var expected: [base64.Encoder.calcSize(digest)]u8 = undefined;
+        _ = base64.Encoder.encode(&expected, &self.server_signature);
+        if (!std.mem.eql(u8, answer[2..], &expected)) return Error.AuthenticationFailed;
+    }
+};
+
+fn sign(key: *const [digest]u8, message: []const u8) [digest]u8 {
+    var out: [digest]u8 = undefined;
+    Hmac.create(&out, message, key);
+    return out;
+}
+
+fn clientProof(salted: *const [digest]u8, message: []const u8) [digest]u8 {
+    const client_key = sign(salted, "Client Key");
+    var stored: [digest]u8 = undefined;
+    Sha256.hash(&client_key, &stored, .{});
+    var proof = sign(&stored, message);
+    for (&proof, client_key) |*byte, key| byte.* ^= key;
+    return proof;
+}
+
+const Challenge = struct {
+    nonce: []const u8,
+    salt_buffer: [64]u8,
+    salt_len: usize,
+    rounds: u32,
+
+    fn salt(self: *const Challenge) []const u8 {
+        return self.salt_buffer[0..self.salt_len];
+    }
+
+    fn parse(text: []const u8) !Challenge {
+        var parts = std.mem.splitScalar(u8, text, ',');
+        const nonce = try attribute(parts.next(), "r=");
+        const encoded = try attribute(parts.next(), "s=");
+        const rounds = try attribute(parts.next(), "i=");
+        var result: Challenge = .{ .nonce = nonce, .salt_buffer = undefined, .salt_len = 0, .rounds = 0 };
+        result.salt_len = try base64.Decoder.calcSizeForSlice(encoded);
+        if (result.salt_len > result.salt_buffer.len) return Error.MalformedChallenge;
+        try base64.Decoder.decode(result.salt_buffer[0..result.salt_len], encoded);
+        result.rounds = try std.fmt.parseInt(u32, rounds, 10);
+        return result;
+    }
+
+    fn attribute(part: ?[]const u8, prefix: []const u8) Error![]const u8 {
+        const text = part orelse return Error.MalformedChallenge;
+        if (!std.mem.startsWith(u8, text, prefix)) return Error.MalformedChallenge;
+        return text[prefix.len..];
+    }
+};

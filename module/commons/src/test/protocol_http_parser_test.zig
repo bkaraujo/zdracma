@@ -1,0 +1,132 @@
+const std = @import("std");
+const parser = @import("protocol/http/parser.zig");
+const message = @import("protocol/http/message.zig");
+
+fn parse(arena: *std.heap.ArenaAllocator, text: []const u8, limits: parser.Limits) parser.Error!message.Request {
+    var reader = std.Io.Reader.fixed(text);
+    return parser.readRequest(arena.allocator(), &reader, limits);
+}
+
+fn fails(expected: parser.Error, text: []const u8, limits: parser.Limits) !void {
+    var arena = std.heap.ArenaAllocator.init(std.testing.allocator);
+    defer arena.deinit();
+    try std.testing.expectError(expected, parse(&arena, text, limits));
+}
+
+test "a request line, fields and query" {
+    var arena = std.heap.ArenaAllocator.init(std.testing.allocator);
+    defer arena.deinit();
+    const request = try parse(&arena, "GET /a%20b/c/?q=1&q=x+y&flag&e=%41 HTTP/1.1\r\nHost:  h \r\nX-A: 1\n\r\n", .{});
+    try std.testing.expectEqual(.get, request.method);
+    try std.testing.expectEqualStrings("/a b/c", request.path);
+    try std.testing.expectEqualStrings("x y", request.parameter("q").?);
+    try std.testing.expectEqualStrings("", request.parameter("flag").?);
+    try std.testing.expectEqualStrings("A", request.parameter("e").?);
+    try std.testing.expectEqualStrings("h", request.header("host").?);
+    try std.testing.expectEqualStrings("", request.body);
+}
+
+test "the root path stays a slash and a plain target has no query" {
+    var arena = std.heap.ArenaAllocator.init(std.testing.allocator);
+    defer arena.deinit();
+    const request = try parse(&arena, "POST / HTTP/1.0\r\n\r\n", .{});
+    try std.testing.expectEqualStrings("/", request.path);
+    try std.testing.expectEqual(0, request.query.len);
+}
+
+test "a body of fixed length" {
+    var arena = std.heap.ArenaAllocator.init(std.testing.allocator);
+    defer arena.deinit();
+    const request = try parse(&arena, "PUT /x HTTP/1.1\r\nContent-Length: 5\r\n\r\nhelloEXTRA", .{});
+    try std.testing.expectEqualStrings("hello", request.body);
+}
+
+test "a chunked body, with extensions and trailers" {
+    var arena = std.heap.ArenaAllocator.init(std.testing.allocator);
+    defer arena.deinit();
+    const text = "POST /x HTTP/1.1\r\nTransfer-Encoding: Chunked\r\n\r\n3;ext=1\r\nabc\r\n2\r\nde\r\n0\r\nT: v\r\n\r\n";
+    const request = try parse(&arena, text, .{});
+    try std.testing.expectEqualStrings("abcde", request.body);
+}
+
+test "nothing to answer when the peer closes" {
+    try fails(error.ConnectionClosed, "", .{});
+    try fails(error.ConnectionClosed, "GET / HTTP/1.1\r\nHost: h", .{});
+}
+
+test "malformed request lines" {
+    try fails(error.BadRequest, "GET\r\n\r\n", .{});
+    try fails(error.BadRequest, "GET /\r\n\r\n", .{});
+    try fails(error.BadRequest, "GET / HTTP/1.1 x\r\n\r\n", .{});
+    try fails(error.BadRequest, "GET / HTTP/2\r\n\r\n", .{});
+    try fails(error.BadRequest, "GET * HTTP/1.1\r\n\r\n", .{});
+    try fails(error.BadRequest, "GET  HTTP/1.1\r\n\r\n", .{});
+}
+
+test "a method outside the supported ones" {
+    try fails(error.MethodNotAllowed, "TRACE / HTTP/1.1\r\n\r\n", .{});
+}
+
+test "malformed fields and escapes" {
+    try fails(error.BadRequest, "GET / HTTP/1.1\r\nno colon\r\n\r\n", .{});
+    try fails(error.BadRequest, "GET / HTTP/1.1\r\nbad name: v\r\n\r\n", .{});
+    try fails(error.BadRequest, "GET /%zz HTTP/1.1\r\n\r\n", .{});
+    try fails(error.BadRequest, "GET /%4 HTTP/1.1\r\n\r\n", .{});
+}
+
+test "limits on the head" {
+    try fails(error.HeadTooLarge, "GET / HTTP/1.1\r\nA: 1\r\nB: 2\r\n\r\n", .{ .max_fields = 1 });
+    try fails(error.HeadTooLarge, "GET / HTTP/1.1\r\nA: 1\r\n\r\n", .{ .max_head = 20 });
+}
+
+test "limits and errors on the body" {
+    try fails(error.BodyTooLarge, "POST / HTTP/1.1\r\nContent-Length: 4\r\n\r\nabcd", .{ .max_body = 3 });
+    try fails(error.BadRequest, "POST / HTTP/1.1\r\nContent-Length: x\r\n\r\n", .{});
+    try fails(error.BadRequest, "POST / HTTP/1.1\r\nContent-Length: 4\r\n\r\nab", .{});
+    try fails(error.BadRequest, "POST / HTTP/1.1\r\nContent-Length: 1\r\nTransfer-Encoding: chunked\r\n\r\n", .{});
+    try fails(error.BadRequest, "POST / HTTP/1.1\r\nTransfer-Encoding: gzip\r\n\r\n", .{});
+}
+
+test "errors in a chunked body" {
+    const head = "POST / HTTP/1.1\r\nTransfer-Encoding: chunked\r\n\r\n";
+    try fails(error.BadRequest, head ++ "zz\r\n", .{});
+    try fails(error.BodyTooLarge, head ++ "4\r\nabcd\r\n0\r\n\r\n", .{ .max_body = 3 });
+    try fails(error.ConnectionClosed, head ++ "2\r\nab", .{});
+    try fails(error.BadRequest, head ++ "5\r\nab", .{});
+    try fails(error.BadRequest, head ++ "2\r\nabXX\r\n0\r\n\r\n", .{});
+    try fails(error.ConnectionClosed, head ++ "2\r\nab\r\n", .{});
+}
+
+test "out of memory is reported, not hidden" {
+    var reader = std.Io.Reader.fixed("GET /a?b=c HTTP/1.1\r\nA: 1\r\n\r\n");
+    try std.testing.expectError(error.OutOfMemory, parser.readRequest(std.testing.failing_allocator, &reader, .{}));
+}
+
+test "every failure maps to its status, or to silence" {
+    try std.testing.expectEqual(400, parser.statusOf(error.BadRequest).?.code());
+    try std.testing.expectEqual(405, parser.statusOf(error.MethodNotAllowed).?.code());
+    try std.testing.expectEqual(431, parser.statusOf(error.HeadTooLarge).?.code());
+    try std.testing.expectEqual(413, parser.statusOf(error.BodyTooLarge).?.code());
+    try std.testing.expectEqual(null, parser.statusOf(error.ConnectionClosed));
+    try std.testing.expectEqual(null, parser.statusOf(error.ReadFailed));
+    try std.testing.expectEqual(null, parser.statusOf(error.OutOfMemory));
+}
+
+test "reader failures map to parse errors" {
+    try std.testing.expectEqual(error.ConnectionClosed, parser.mapRead(error.EndOfStream));
+    try std.testing.expectEqual(error.ReadFailed, parser.mapRead(error.ReadFailed));
+    try std.testing.expectEqual(error.HeadTooLarge, parser.mapRead(error.StreamTooLong));
+    try std.testing.expectEqual(error.BadRequest, parser.mapBody(error.EndOfStream));
+    try std.testing.expectEqual(error.ReadFailed, parser.mapBody(error.ReadFailed));
+    try std.testing.expectEqual(error.BadRequest, parser.mapHeader(error.InvalidHeader));
+    try std.testing.expectEqual(error.OutOfMemory, parser.mapHeader(error.OutOfMemory));
+}
+
+test "query and escapes decode on their own" {
+    var arena = std.heap.ArenaAllocator.init(std.testing.allocator);
+    defer arena.deinit();
+    const query = try parser.parseQuery(arena.allocator(), "a=1&&b=%7e");
+    try std.testing.expectEqual(2, query.len);
+    try std.testing.expectEqualStrings("~", query[1].value);
+    try std.testing.expectEqualStrings("a+b", try parser.decode(arena.allocator(), "a+b", false));
+}

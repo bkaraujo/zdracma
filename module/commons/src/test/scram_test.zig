@@ -1,0 +1,68 @@
+const std = @import("std");
+const scram = @import("cypher/scram.zig");
+
+const base64 = std.base64.standard;
+const Reference = @import("scram_reference.zig").Reference;
+
+const random: [18]u8 = .{ 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18 };
+
+const password = "pencil";
+
+fn exchange(client: *scram.Client) !struct { reference: Reference, answer: []const u8 } {
+    const reference = try Reference.init(&client.nonce, password);
+    return .{ .reference = reference, .answer = try client.final(password, reference.challenge()) };
+}
+
+test "the first message carries the nonce" {
+    var client = scram.Client.init(random);
+    const first = client.first();
+    try std.testing.expect(std.mem.startsWith(u8, first, "n,,n=,r="));
+    try std.testing.expect(std.mem.endsWith(u8, first, &client.nonce));
+}
+
+test "the final message holds the proof of the RFC" {
+    var client = scram.Client.init(random);
+    const result = try exchange(&client);
+    try std.testing.expect(std.mem.startsWith(u8, result.answer, "c=biws,r="));
+    try std.testing.expect(std.mem.endsWith(u8, result.answer, &result.reference.proof));
+}
+
+test "accepts the signature of a server that knows the password" {
+    var client = scram.Client.init(random);
+    const result = try exchange(&client);
+    var answer: [48]u8 = undefined;
+    try client.verify(try std.fmt.bufPrint(&answer, "v={s}", .{&result.reference.signature}));
+}
+
+test "refuses a signature that is wrong or missing" {
+    var client = scram.Client.init(random);
+    _ = try exchange(&client);
+    try std.testing.expectError(scram.Error.AuthenticationFailed, client.verify("e=invalid-proof"));
+    try std.testing.expectError(scram.Error.AuthenticationFailed, client.verify("v=AAAA"));
+}
+
+test "refuses a nonce that does not extend the client one" {
+    var client = scram.Client.init(random);
+    try std.testing.expectError(scram.Error.MalformedChallenge, client.final(password, "r=other,s=MDEyMw==,i=4096"));
+}
+
+test "refuses a malformed challenge" {
+    var client = scram.Client.init(random);
+    try std.testing.expectError(scram.Error.MalformedChallenge, client.final(password, ""));
+    try std.testing.expectError(scram.Error.MalformedChallenge, client.final(password, "r=x"));
+    try std.testing.expectError(scram.Error.MalformedChallenge, client.final(password, "r=x,s=MDEyMw=="));
+    try std.testing.expectError(scram.Error.MalformedChallenge, client.final(password, "r=x,s=MDEyMw==,j=1"));
+    try std.testing.expectError(error.InvalidCharacter, client.final(password, "r=x,s=!!!!,i=1"));
+    try std.testing.expectError(error.InvalidCharacter, client.final(password, "r=x,s=MDEyMw==,i=many"));
+}
+
+test "refuses a salt that does not fit" {
+    var long: [120]u8 = undefined;
+    var encoded: [160]u8 = undefined;
+    @memset(&long, 'a');
+    const salt_text = base64.Encoder.encode(&encoded, &long);
+    var challenge: [256]u8 = undefined;
+    const text = try std.fmt.bufPrint(&challenge, "r=x,s={s},i=1", .{salt_text});
+    var client = scram.Client.init(random);
+    try std.testing.expectError(scram.Error.MalformedChallenge, client.final(password, text));
+}

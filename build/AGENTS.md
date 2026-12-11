@@ -1,0 +1,114 @@
+# Build
+
+Zig **0.17.1** de `~/.local/share/zig/0.17.1` (o `build.zig` recusa outra versão). O `.envrc` põe esse diretório no `PATH`.
+
+## Estrutura do projeto
+
+`module/<projeto>/src/{main,test}`, com os projetos `commons` (biblioteca, com GTK), `server` (executável) e `client` (executável, com GTK).
+`server` e `client` enxergam os arquivos de `commons` como `commons/<caminho>`.
+
+Cada arquivo de `src/main` é um módulo Zig com o nome do seu caminho a partir de `src/main` e importa todos os outros do projeto:
+`@import("lang/json.zig")` vale de qualquer arquivo do projeto. Só bibliotecas do sistema (GTK 4, GLib, GObject, Gio, fontconfig, só no `commons/gtk` e no client); sem pacotes Zig.
+
+## Comandos
+
+| Comando | O que faz |
+|---|---|
+| `zig build` | checks, compila e instala `server` e `client` em `zig-out/bin` |
+| `zig build -Doptimize=ReleaseSafe` | idem, em release |
+| `zig build run-server` / `run-client` | roda o executável (`-- args` vão para ele) |
+| `zig build test` | checks, testes dos projetos, testes dos próprios checks e coverage |
+| `zig build <check>` | roda só um check (nomes abaixo) |
+| `zig build coverage-<projeto>` | só o coverage de um projeto |
+
+Backend: **LLVM em debug** (debug info completo), **backend próprio do Zig em release**. `-Dllvm=true|false` força.
+
+## Estrutura de `build/`
+
+- `module/`: programas executados durante o build: os checks (`build.<nome>.zig`) e o coverage (`coverage.zig`, `coverage_instrument.zig`).
+- `tools/`: apoio importado pelos de `module/` (`conf.zig`, `source.zig`, `flow.zig`, `containers.zig`, `coverage_probe.zig`).
+  Cada arquivo é um módulo que importa os outros pelo caminho a partir da raiz do projeto (`@import("build/tools/source.zig")`); `module/` importa todos eles do mesmo jeito. Não use caminhos relativos (`../tools/...`): o Zig os recusa fora da raiz do módulo.
+- `config/`: scripts fora do `zig build`.
+
+## Checks (`build/module/build.<nome>.zig`)
+
+Todo `build.<nome>.zig` de `module/` é um check descoberto sozinho pelo `build.zig` (basta criar o arquivo). Roda antes de compilar como
+`<nome> build.conf module/commons/src/main module/server/src/main module/client/src/main`; sai com código ≠ 0 se violar, e isso quebra o build.
+Os limites vêm de `build.conf` (`chave = valor`).
+Alguns limites aceitam um comentário `// <chave>: N` acima da função (ou abrindo o arquivo) para elevar o limite só ali.
+
+| Check | Chave de `build.conf` | Limita |
+|---|---|---|
+| `cyclomatic` | `complexity` | complexidade ciclomática da função |
+| `cognitive` | `cognitive` | complexidade cognitiva da função |
+| `nesting` | `nesting` | `if`/`while`/`for`/`switch` aninhados |
+| `function_length` | `function_length` | linhas de código da função |
+| `parameters` | `parameters` | parâmetros da função |
+| `line_length` | `line_length` | caracteres por linha |
+| `file_length` | `file_length` | linhas do arquivo |
+| `imports` | `imports` | módulos importados por arquivo (`std` e `builtin` fora) |
+| `fields` | `fields` | campos de uma struct |
+| `public_functions` | `public_functions` | funções públicas de uma struct |
+| `errdefer` | `errdefer` | alocações sem `errdefer` antes da próxima; `arenas` lista alocadores que são arenas |
+| `unwraps` | `unwraps` | `.?` e `unreachable` por função (testes fora) |
+| `absolute_imports` | — | imports relativos ou que não sejam um arquivo a partir da raiz (abaixo); **sem exceção** |
+| `layers` | `layer` (várias linhas) | imports proibidos entre camadas; **sem comentário de exceção** |
+
+`layer = <arquivos>: <módulos proibidos>`: nomes como `<projeto>/<caminho>`, separados por espaço; terminar em `/` é um diretório.
+Em `layers`, imports sem prefixo contam como do próprio projeto; `commons/...` é sempre o `commons`.
+
+**`absolute_imports`:** todo `@import("....zig")` é o caminho de um arquivo, igual em qualquer lugar:
+- `module/<projeto>/src/main`: a partir do `src/main` do projeto (`lang/json.zig`), ou `commons/<caminho>` para o `commons`;
+- `build/module` e `build/tools`: a partir da raiz do projeto (`build/tools/source.zig`).
+
+Recusa `./x.zig`, `../x.zig` e nomes que não são arquivo a partir dessa raiz (`json.zig` dentro de `lang/`). Só este check também olha `build/`; os demais olham só os `src/main`.
+
+Ferramentas de `tools/`: `conf.zig` (lê `build.conf`), `source.zig` (percorre os fontes, acha funções e os comentários `// chave: N`),
+`flow.zig` (fluxo de controle: nesting e cognitive), `containers.zig` (structs: fields e public_functions), `coverage_probe.zig` (usado pelo coverage).
+O `build.zig` também roda os `test` de **todo** `.zig` de `module/` e `tools/`.
+
+## Testes e coverage
+
+Os testes de cada projeto ficam em `module/<projeto>/src/test/`:
+- `all.zig` é a raiz: só reúne os arquivos, `test { _ = @import("uuid_test.zig"); }`. Sem `all.zig` o projeto não tem testes nem coverage (hoje só `commons` tem).
+- Um arquivo `<assunto>_test.zig` por unidade testada. Dentro de `src/test` os imports são pelo nome do módulo do código (`@import("uuid.zig")`, `@import("logger/types.zig")`, `@import("gtk/gobject.zig")`) e, nos outros projetos, `commons/<caminho>`.
+- O que o teste chama precisa ser `pub`. Para `std.Io` use `std.testing.io`, e `std.testing.failing_allocator` para o caminho de falta de memória.
+
+`zig build test` roda os testes, os dos próprios checks e o coverage de todo projeto que tenha testes.
+`zig build coverage-<projeto>` roda só o coverage; em sucesso não imprime nada, em falha lista por arquivo as linhas dos ramos não tomados.
+Para ver o número, suba `coverage` em `build.conf` temporariamente (ex.: 100).
+
+Testes de `commons` hoje (`module/commons/src/test/`):
+
+| Arquivo | Cobre |
+|---|---|
+| `uuid_test.zig` | `uuid.zig` |
+| `logger_types_test.zig` | `LogLevel` (rótulos, cores) |
+| `logger_filter_test.zig` | `LogFilter` (herança por prefixo, cache, remoção) |
+| `logger_config_test.zig` | variáveis de ambiente do logger (`DRACMA_LOG_LEVEL*`), incluindo `Core.loadEnvironment()` com `setenv` do libc |
+| `logger_test.zig` | fachada `logger.zig` sobre `Core`, com `MemoryChannel` capturando as linhas |
+| `logger_internals_test.zig` | `Core` próprio, `formatMoment`, layout de `Tm` |
+| `pool_test.zig`, `pool_settings_test.zig`, `pool_pg_test.zig` | `Pool` (`std.Io`), `Settings` e o driver PostgreSQL |
+| `gobject_test.zig` | layouts de `gtk/gobject.zig` |
+
+O logger é um singleton do processo e os testes rodam em série no mesmo binário: cada teste de `logger_test.zig` recomeça do mesmo estado
+(`begin()`: canal novo, nível `info`, escopos limpos) e solta o canal em `end()`. Antes de soltar o canal, `end()` devolve o console ao logger.
+
+Os próprios programas do build têm testes, rodados por `zig build test` fora do coverage: `build/module/coverage.zig` (contagem de ramos),
+`build/module/coverage_instrument.zig` (reescrita de `if`/`while`, `orelse` aninhado, o que fica de fora) e `build/tools/coverage_probe.zig` (valor e tipo conhecidos em compile time).
+
+Medido em `commons`: `coverage = 100` em `build.conf`, e o build falha abaixo disso.
+
+Como o coverage funciona, por projeto:
+
+1. `module/coverage_instrument.zig` copia o `src/main` do projeto, trocando cada ramo (`if`, `while`, `orelse`, `catch`, prongs de `switch`) por uma chamada a `tools/coverage_probe.zig`, e escreve `branches.tsv`.
+2. Os testes são compilados sobre a cópia instrumentada (as dependências de `commons` entram sem instrumentação).
+3. `module/coverage.zig` roda os testes com `DRACMA_COVERAGE=<arquivo>`, onde o probe grava os ramos executados, e falha se a porcentagem ficar abaixo de `coverage` em `build.conf`.
+
+`// coverage: off` acima de uma função, ou abrindo o arquivo, tira da medição. Decisões conhecidas em compile time, `unreachable` e `@panic` não contam.
+Arquivos sem ramos (como `uuid.zig`) não pesam na porcentagem: ficam valendo pelo comportamento testado. Projeto sem nenhum ramo conta 100%.
+
+## `config/`
+
+Scripts de apoio, fora do `zig build`: `debug/gdbserver.sh` (deixa o binário parado sob gdbserver para o CLion) e `worktree/setup.sh` / `teardown.sh` (worktree + schema do banco por branch).
+Foram trazidos do projeto anterior e ainda não foram adaptados a este.

@@ -1,0 +1,63 @@
+# commons::logger — logging in plain Zig
+
+Facade in `logger.zig` (one level up); implementation here. `Core` (`core.zig`) is one shared instance per process: a
+libc `pthread_mutex_t`, the filter and the channels. No GLib: local time comes from libc `localtime_r` (hand-declared,
+with its `Tm` layout checked by a test) and the environment from `std.c.environ`.
+
+## Use
+
+```zig
+const logger = @import("logger.zig");
+
+logger.info("commons.uuid", "generated {d} ids", .{count});
+try logger.setScopeLevel("commons", .debug);
+if (logger.enabled(.trace, "commons.uuid")) { ...expensive argument... }
+```
+
+- Functions: `verbose trace debug info warn error fatal` (`logger.@"error"`), all `(scope, format, args)`.
+- Arguments are formatted only when the message passes the level. Messages over 2048 bytes are cut.
+- Scope is explicit (no stack walking): a dotted name, by convention the module path (`commons.uuid`).
+
+## Levels
+
+`LogLevel` (`types.zig`): `off < verbose < trace < debug < info < warn < error < fatal`. A message passes when its level
+is at or above the threshold; `off` silences everything. Default global level: `info`.
+
+`LogFilter` (`filter.zig`): global level plus a level per scope. A scope inherits the closest configured prefix
+(`commons.uuid.v4` → `commons.uuid` → `commons` → global). Answers are cached by scope; any change drops the cache.
+Not thread-safe by itself: `Core` locks.
+
+## Channels
+
+`Channel` (`channel.zig`) is a vtable: `{ context, write_fn }`, one finished line per `write`. Any type can make one.
+Add it with `logger.addChannel` (up to `core.max_channels`, else `error.TooManyChannels`), replace all with
+`logger.setChannel`, drop it with `logger.removeChannel`. The logger does **not** own a channel: the owner keeps it
+alive until it is removed (tests call `logger.setChannel(console)` before freeing a `MemoryChannel`).
+
+- `console_channel.console` (`console_channel.zig`): stderr. The default channel.
+- `MemoryChannel` (`memory_channel.zig`): keeps lines (`count`, `line`, `clear`, `deinit`); for tests and log screens. Must not move while the logger holds `channel()`.
+
+Line: `YYYY-MM-DD HH:MM:SS <colored LEVEL> scope - message`. Color is part of the line (ANSI).
+A channel must not log from `write`: the logger holds its lock while delivering.
+
+## Environment
+
+Read once, on the first use of the logger (`Core.loadEnvironment()` re-reads). See `config.zig`.
+
+- `DRACMA_LOG_LEVEL=debug`: global level.
+- `DRACMA_LOG_LEVEL_COMMONS_UUID=trace`: level of scope `commons.uuid` (`_` → `.`, lowercase).
+- Level names are case-insensitive; `warning` = `warn`. An invalid value logs a warning and is ignored.
+
+## Files
+
+| File | Role |
+|---|---|
+| `core.zig` | `Core`: mutex, filter, channels; `shared()` singleton; `render`, `emit`, `formatMoment` |
+| `filter.zig` | `LogFilter` |
+| `config.zig` | environment parsing (`parseLevel`, `scopeOf`, `entry`) |
+| `channel.zig`, `console_channel.zig`, `memory_channel.zig` | channels |
+| `types.zig` | `LogLevel` |
+
+## Not done (Java `Logger` has it)
+
+Stack trace in `fatal`, caller override (`withCaller`), JUL/SLF4J bridges, MDC, thread name in the line.

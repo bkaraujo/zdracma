@@ -1,0 +1,8 @@
+/target
+.idea/
+*.lock
+.excluded/
+.claude/
+.zig-cache/
+zig-out/
+.env*
