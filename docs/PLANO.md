@@ -5,7 +5,7 @@ Etapas para levar o zdracma de POC a produto vendável. Cada etapa cabe num pedi
 ## Decisões que valem para tudo
 
 - Zig 0.17.1 e só `std`: sem pacotes Zig, sem frameworks.
-- Bibliotecas do sistema só carregadas em runtime com `std.DynLib`, nunca linkadas: `libvulkan`, `libwayland-client`, `libxkbcommon`, `libobjc`/AppKit/UIKit, `libandroid`. O GTK sai.
+- Bibliotecas do sistema só carregadas em runtime com `std.DynLib`, nunca linkadas: `libvulkan`, `libxkbcommon`, `libobjc`/AppKit/UIKit, `libandroid`. O GTK sai.
 - Ordem das plataformas: Linux → Windows → macOS → Android → iOS → web.
 - Renderização única: a UI gera uma lista de primitivas próprias; uma camada de tradução leva a lista para Vulkan ou para a CPU.
   - Vulkan: Linux, Windows, Android.
@@ -133,7 +133,8 @@ Antes de começar: listar as funções do dracma (Java) que precisam existir aqu
 ## Fase 3 — Linux e UI (primeiro app utilizável)
 
 **E3.1 Janela Wayland**
-- Entregável: `libwayland-client` via `DynLib`, interfaces do xdg-shell declaradas à mão (sem wayland-scanner), `wl_shm` para o backend CPU, escala HiDPI.
+- Entregável: cliente Wayland com xdg-shell (interfaces declaradas à mão, sem wayland-scanner), `wl_shm` para o backend CPU, escala HiDPI.
+- Decisão em aberto: protocolo direto no socket ou `libwayland-client` via `DynLib`. A superfície Vulkan (E4.4) exige os ponteiros da `libwayland-client`.
 - Pronto: janela abre, redimensiona e fecha no GNOME e no KDE.
 
 **E3.2 Entrada**
@@ -274,6 +275,7 @@ Antes de começar: listar as funções do dracma (Java) que precisam existir aqu
 
 ## Pontos em aberto
 
+- Wayland: protocolo direto no socket ou `libwayland-client` (ver E3.1).
 - Funções do dracma ainda não mapeadas.
 - macOS e iOS: build final e assinatura dependem de um Mac com Xcode.
 - Android/iOS: confirmar na E0.2 se compilam sem sysroot.
