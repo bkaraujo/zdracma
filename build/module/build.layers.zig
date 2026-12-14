@@ -9,14 +9,16 @@ const source = @import("build/tools/source.zig");
 pub const Rule = struct { files: []const u8, forbidden: []const u8 };
 
 pub fn main(init: std.process.Init) !void {
-    const arena = init.arena.allocator();
-    const path = try source.settings(init);
-    const lines = try conf.texts(init.io, arena, path, "layer");
+    try source.configured(init, []const Rule, readRules, report);
+}
+
+fn readRules(arena: std.mem.Allocator, settings: conf.Conf) ![]const Rule {
+    const lines = try settings.texts(arena, "layer");
     const rules = try arena.alloc(Rule, lines.len);
     for (lines, rules) |line, *rule| {
-        rule.* = parseRule(line) orelse std.process.fatal("{s}: 'layer = {s}': expected '<files>: <modules>'", .{ path, line });
+        rule.* = parseRule(line) orelse std.process.fatal("{s}: 'layer = {s}': expected '<files>: <modules>'", .{ settings.file("layer"), line });
     }
-    try source.walk(init, @as([]const Rule, rules), report);
+    return rules;
 }
 
 fn parseRule(line: []const u8) ?Rule {

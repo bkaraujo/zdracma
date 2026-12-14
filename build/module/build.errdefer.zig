@@ -22,13 +22,11 @@ const allocations = std.StaticStringMap(void).initComptime(.{
 });
 
 pub fn main(init: std.process.Init) !void {
-    const arena = init.arena.allocator();
-    const path = try source.settings(init);
-    const context: Context = .{
-        .limit = try conf.number(init.io, arena, path, "errdefer"),
-        .arenas = try conf.texts(init.io, arena, path, "arenas"),
-    };
-    try source.walk(init, context, report);
+    try source.configured(init, Context, readContext, report);
+}
+
+fn readContext(arena: std.mem.Allocator, settings: conf.Conf) !Context {
+    return .{ .limit = settings.number("errdefer"), .arenas = try settings.texts(arena, "arenas") };
 }
 
 fn report(arena: std.mem.Allocator, file: source.File, context: Context) !usize {

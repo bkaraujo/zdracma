@@ -11,8 +11,9 @@ pub fn main(init: std.process.Init) !void {
     const io = init.io;
     const args = try init.minimal.args.toSlice(arena);
     if (args.len != 6) std.process.fatal("usage: {s} <build.conf> <source directory> <branches.tsv> <hits> <tests>", .{args[0]});
-    const minimum = try conf.number(io, arena, args[1], "coverage");
-    if (minimum > 100) std.process.fatal("{s}: 'coverage': {d} is not a percentage", .{ args[1], minimum });
+    const settings = try conf.load(io, arena, args[1], args[2]);
+    const minimum = settings.number("coverage");
+    if (minimum > 100) std.process.fatal("{s}: 'coverage': {d} is not a percentage", .{ settings.file("coverage"), minimum });
 
     try runTests(init, args[4], args[5]);
     const cwd = std.Io.Dir.cwd();
@@ -23,7 +24,7 @@ pub fn main(init: std.process.Init) !void {
 
     try printFiles(arena, args[2], branches, hits);
     std.debug.print("error: the tests take {d}.{d}% of the {d} branches ({d}); the minimum is {d}%, `coverage` of {s}\n", .{
-        total.percent() / 10, total.percent() % 10, total.counted, total.taken, minimum, args[1],
+        total.percent() / 10, total.percent() % 10, total.counted, total.taken, minimum, settings.file("coverage"),
     });
     std.process.exit(1);
 }

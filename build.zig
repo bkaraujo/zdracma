@@ -8,6 +8,8 @@ const zig_version = "0.17.1";
 const checks_dir = "build/module";
 const tools_dir = "build/tools";
 const conf_file = "build.conf";
+/// Overrides `conf_file` for one project: `module/<name>/src/<own_conf_dir>/<conf_file>`.
+const own_conf_dir = "build";
 
 /// Project modules under `module/<name>/src/{main,test}`. `commons` is a library; the others are executables.
 const Project = struct { name: []const u8, executable: bool, gtk: bool };
@@ -124,12 +126,32 @@ fn coverageRun(
     addAll(checker.root_module, "", tools(b));
     const run = b.addRunArtifact(checker);
     run.addFileArg(b.path(conf_file));
+    addOwnConf(b, run, project);
     run.addArg(source_dir);
     run.addFileArg(instrumented.path(b, "branches.tsv"));
     _ = run.addOutputFileArg(b.fmt("hits-{s}", .{project.name}));
     run.addArtifactArg(tests);
     run.setCwd(b.path("."));
     return run;
+}
+
+/// Makes `run` depend on the settings of the project, if it has them.
+fn addOwnConf(b: *std.Build, run: *std.Build.Step.Run, project: Project) void {
+    const io = b.graph.io;
+    const source_dir = b.fmt("module/{s}/src", .{project.name});
+    const own_dir = b.fmt("{s}/{s}", .{ source_dir, own_conf_dir });
+    b.root.access(io, own_dir, .{}) catch |err| switch (err) {
+        // To see the directory when it is created.
+        error.FileNotFound => return b.dependOnDirectoryContents(b.path(source_dir)),
+        else => std.debug.panic("{s}: {t}", .{ own_dir, err }),
+    };
+    b.dependOnDirectoryContents(b.path(own_dir));
+    const own = b.fmt("{s}/{s}", .{ own_dir, conf_file });
+    b.root.access(io, own, .{}) catch |err| switch (err) {
+        error.FileNotFound => return,
+        else => std.debug.panic("{s}: {t}", .{ own, err }),
+    };
+    run.addFileInput(b.path(own));
 }
 
 const Modules = std.array_hash_map.String(*std.Build.Module);

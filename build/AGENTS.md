@@ -35,6 +35,8 @@ Backend: **LLVM em debug** (debug info completo), **backend próprio do Zig em r
 Todo `build.<nome>.zig` de `module/` é um check descoberto sozinho pelo `build.zig` (basta criar o arquivo). Roda antes de compilar como
 `<nome> build.conf module/commons/src/main module/server/src/main module/client/src/main`; sai com código ≠ 0 se violar, e isso quebra o build.
 Os limites vêm de `build.conf` (`chave = valor`).
+`module/<projeto>/src/build/build.conf`, se existir, sobrescreve para aquele projeto só as chaves que definir (as demais vêm do geral);
+chave repetida (`layer`, `arenas`) substitui todas as linhas do geral. Vale também para o `coverage`.
 Alguns limites aceitam um comentário `// <chave>: N` acima da função (ou abrindo o arquivo) para elevar o limite só ali.
 
 | Check | Chave de `build.conf` | Limita |

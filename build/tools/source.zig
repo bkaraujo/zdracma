@@ -7,38 +7,64 @@ const Ast = std.zig.Ast;
 pub const File = struct { root: []const u8, path: []const u8, text: [:0]const u8 };
 
 /// The `main` of a check run as `<name> <build.conf> <directory>...`: calls `report` with every `.zig` file and
-/// the number set for `key`. `report` prints its errors and returns how many; any of them fails the check.
+/// the number set for `key` in the settings of its directory. `report` prints its errors and returns how many;
+/// any of them fails the check.
 pub fn run(init: std.process.Init, comptime key: []const u8, report: fn (std.mem.Allocator, File, u32) anyerror!usize) !void {
-    const limit = try conf.number(init.io, init.arena.allocator(), try settings(init), key);
-    try walk(init, limit, report);
+    const limit = struct {
+        fn of(_: std.mem.Allocator, settings: conf.Conf) !u32 {
+            return settings.number(key);
+        }
+    };
+    try configured(init, u32, limit.of, report);
 }
 
-/// The `<build.conf>` of the command line.
-pub fn settings(init: std.process.Init) ![]const u8 {
-    const args = try init.minimal.args.toSlice(init.arena.allocator());
-    if (args.len < 3) std.process.fatal("usage: {s} <build.conf> <directory>...", .{args[0]});
-    return args[1];
-}
-
-/// `run` for a check whose parameter, `context`, is not a number.
-pub fn walk(init: std.process.Init, context: anytype, report: fn (std.mem.Allocator, File, @TypeOf(context)) anyerror!usize) !void {
+/// `run` for a check whose parameter, `Context`, is not a number: `read` takes it from the settings of each directory.
+pub fn configured(
+    init: std.process.Init,
+    comptime Context: type,
+    read: fn (std.mem.Allocator, conf.Conf) anyerror!Context,
+    report: fn (std.mem.Allocator, File, Context) anyerror!usize,
+) !void {
     const arena = init.arena.allocator();
-    const io = init.io;
     const args = try init.minimal.args.toSlice(arena);
+    if (args.len < 3) std.process.fatal("usage: {s} <build.conf> <directory>...", .{args[0]});
 
     var failures: usize = 0;
     for (args[2..]) |root| {
-        var dir = try std.Io.Dir.cwd().openDir(io, root, .{ .iterate = true });
-        defer dir.close(io);
-        var walker = try dir.walk(arena);
-        defer walker.deinit();
-        while (try walker.next(io)) |item| {
-            if (item.kind != .file or !std.mem.endsWith(u8, item.path, ".zig")) continue;
-            const text = try dir.readFileAllocOptions(io, item.path, arena, .unlimited, .of(u8), 0);
-            failures += try report(arena, .{ .root = root, .path = item.path, .text = text }, context);
-        }
+        const context = try read(arena, try conf.load(init.io, arena, args[1], root));
+        failures += try walkRoot(init, root, context, report);
     }
     if (failures != 0) std.process.exit(1);
+}
+
+/// `run` for a check that reads no settings.
+pub fn walk(init: std.process.Init, context: anytype, report: fn (std.mem.Allocator, File, @TypeOf(context)) anyerror!usize) !void {
+    const args = try init.minimal.args.toSlice(init.arena.allocator());
+    var failures: usize = 0;
+    for (args[2..]) |root| failures += try walkRoot(init, root, context, report);
+    if (failures != 0) std.process.exit(1);
+}
+
+fn walkRoot(
+    init: std.process.Init,
+    root: []const u8,
+    context: anytype,
+    report: fn (std.mem.Allocator, File, @TypeOf(context)) anyerror!usize,
+) !usize {
+    const arena = init.arena.allocator();
+    const io = init.io;
+    var dir = try std.Io.Dir.cwd().openDir(io, root, .{ .iterate = true });
+    defer dir.close(io);
+    var walker = try dir.walk(arena);
+    defer walker.deinit();
+
+    var failures: usize = 0;
+    while (try walker.next(io)) |item| {
+        if (item.kind != .file or !std.mem.endsWith(u8, item.path, ".zig")) continue;
+        const text = try dir.readFileAllocOptions(io, item.path, arena, .unlimited, .of(u8), 0);
+        failures += try report(arena, .{ .root = root, .path = item.path, .text = text }, context);
+    }
+    return failures;
 }
 
 /// `before` is the source up to the function, where its comments are.
