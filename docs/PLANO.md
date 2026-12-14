@@ -29,7 +29,7 @@ Etapas para levar o zdracma de POC a produto vendável. Cada etapa cabe num pedi
 ```
 module/
   commons/   utilitários (sem GTK ao fim da Fase 3)
-  domain/    novo: regras de finanças em Zig puro, usado por client e server
+  domain/    novo: o negócio do dracma em Zig puro, usado por client e server
   server/    API, contas, sincronização, assinatura
   client/src/main/
     app/       liga tudo: telas, estado, laço de eventos
@@ -69,40 +69,61 @@ Camadas no `build.conf`:
 
 ## Fase 1 — Domínio e armazenamento local
 
-Antes de começar: listar as funções do dracma (Java) que precisam existir aqui; o repositório é privado e não foi lido para este plano.
+Fonte: o dracma (Java), que já tem o negócio. Cada etapa porta um pedaço de `br.comunidade.dracma._0_context` e `_1_application` para `module/domain`, com as regras do `data-model.md` de lá e os casos dos testes Java como referência. O que muda é só o armazenamento: eventos e diário local em vez de PostgreSQL.
+
+Estrutura de `domain`: `accounting/`, `budget/`, `project/`, `importing/`, `report/`.
 
 **E1.1 Dinheiro e datas**
-- Objetivo: tipos base sem ponto flutuante.
-- Entregável: `Money` (centavos, BRL, soma com overflow verificado, formato e leitura `R$ 1.234,56`) e `Date` civil (dias entre datas, fim do mês, soma de meses).
-- Pronto: testes de bordas (negativos, overflow, 29/02, 31 + 1 mês).
+- Entregável: `Money` (centavos, BRL, soma com overflow verificado, formato e leitura `R$ 1.234,56`, rateio truncado no centavo com a sobra na primeira parte) e `Date` civil (soma de meses caindo no último dia do mês mais curto).
+- Pronto: R$ 100,00 em 3 partes = 33,34 + 33,33 + 33,33; 31/01 + 1 mês = 28/02 ou 29/02.
 
-**E1.2 Entidades**
-- Objetivo: modelo de finanças pessoais.
-- Entregável: Conta, Categoria (dois níveis), Lançamento (receita, despesa, transferência), ids `uuid`, validação.
-- Pronto: uma transferência sempre soma zero entre as contas.
+**E1.2 Plano de contas** (`accounting`)
+- Entregável: naturezas (FINANCE, ACCOUNTING) e tipos (BANK, CASH, CREDIT, BROKER, ASSET, LIABILITY, EQUITY, EXPENSE, INCOME) com as mesmas flags do dracma (extrato, sinal invertido, balanço, evolução, receita); conta em árvore sob 5 raízes, sequência por livro, dia de fechamento e de vencimento do cartão, saldo de abertura; criar, editar, inativar, mover de pai e excluir.
+- Pronto: regras de `AccountRules`/`LedgerAccountRules` portadas, com os mesmos casos de teste.
 
-**E1.3 Eventos**
-- Objetivo: toda mudança é um evento; o estado é a redução dos eventos (base para sync).
-- Entregável: eventos criar/editar/estornar/excluir com id, relógio lógico híbrido e dispositivo; `reduce`.
+**E1.3 Transações em partidas dobradas** (`accounting`)
+- Entregável: transação (data, nome, descrição, nota, total de parcelas) com pernas que somam zero; à vista sem parcela; parcelada com um par de pernas por parcela e vencimento projetado (editável); perna planejada não entra no saldo; data efetiva = vencimento da parcela ou data da transação; estorno; reenvio de uma parcela com outro valor; compra vista a partir da parcela k.
+- Pronto: regras de `TransactionRules`/`LedgerTransactionRules`, `Installments` e `Reversal` portadas com os casos do Java.
+
+**E1.4 Livro e fechamento** (`accounting`)
+- Entregável: livro como raiz de tudo de um usuário (o tenant do servidor depois); fechamento mensal que impede gravar, reescrever ou remover pernas com data efetiva até o dia fechado, salvo a parcela ainda aberta.
+- Pronto: tentar mexer em período fechado é recusado com erro próprio.
+
+**E1.5 Eventos**
+- Objetivo: toda mudança das etapas acima é um evento; o estado é a redução dos eventos (base para sync).
+- Entregável: eventos com id, relógio lógico híbrido e dispositivo; `reduce` por livro.
 - Pronto: aplicar eventos repetidos ou fora de ordem dá o mesmo estado.
 
-**E1.4 Diário local** (`client/store`)
-- Objetivo: persistência própria, segura contra queda.
+**E1.6 Diário local** (`client/store`)
 - Entregável: arquivo só de acréscimo; registro = tamanho + crc32 + evento em binário próprio; compactação em snapshot.
 - Pronto: teste de escrita cortada no meio recupera tudo até o último registro íntegro.
 
-**E1.5 Consultas**
-- Objetivo: o que as telas precisam.
-- Entregável: saldo por conta numa data, extrato paginado, total por categoria no mês, fluxo mensal.
-- Pronto: testes sobre uma fixture de um ano de lançamentos.
+**E1.7 Extrato e saldos** (`accounting`, `StatementUseCase`)
+- Entregável: extrato por conta e período (data da transação, mais recente primeiro), saldo por conta numa data com o sinal do tipo, saldo de abertura.
+- Pronto: mesmos números do dracma para uma fixture exportada dele.
 
-**E1.6 Recorrência e orçamento**
-- Entregável: recorrentes (mensal, semanal, parcelado em N), orçamento mensal por categoria com previsto x realizado.
-- Pronto: parcelas e meses curtos testados.
+**E1.8 Orçamento** (`budget`)
+- Entregável: um orçamento por ano e livro; itens por conta e mês (valor > 0); previsto x realizado; itens seguem a conta quando ela muda de pai.
+- Pronto: casos de `BudgetUseCaseImpl` portados.
 
-**E1.7 Importação**
-- Entregável: CSV com mapeamento de colunas e OFX; deduplicação por data, valor e descrição.
-- Pronto: importar o mesmo arquivo duas vezes não duplica.
+**E1.9 Projetos** (`project`)
+- Entregável: projeto com itens planejados (conta de despesa, descrição, valor, data opcional) e grupos; transação em no máximo um projeto, sempre num item; consumido = pernas realizadas em despesa; tela do projeto = previsto e consumido por grupo.
+- Pronto: casos de `ProjectUseCaseImpl` e `ProjectReportUseCaseImpl` portados.
+
+**E1.10 Relatórios** (`report`)
+- Entregável: fluxo mensal, patrimônio líquido mês a mês e evolução de receitas e despesas (os relatórios de `_1_application`).
+- Pronto: mesmos números do dracma para a fixture da E1.7.
+
+**E1.11 Importação: revisão e regras** (`importing`)
+- Entregável: documento lido → linhas → revisão (proposta de conta, já visto, já importado); regras de categoria por prefixo do nome (maiúsculas, mínimo 3 letras, contagem de uso); confirmação gera as transações; histórico evita duplicar.
+- Pronto: importar o mesmo documento duas vezes não duplica.
+
+**E1.12 Importação: leitores dos bancos**
+- Entregável: os leitores que o dracma tem (BTG, Sicoob, Santander, Flash; extrato e fatura). CSV primeiro; PDF com um leitor próprio de texto (objetos e streams com `std.compress.flate`), só o necessário para esses layouts.
+- Pronto: os documentos de exemplo do dracma (anonimizados) dão as mesmas linhas.
+
+**E1.13 Configurações**
+- Entregável: as configurações de `SettingsUseCase` (chave e valor por livro).
 
 ## Fase 2 — Renderizador (CPU, sem janela)
 
@@ -156,7 +177,7 @@ Antes de começar: listar as funções do dracma (Java) que precisam existir aqu
 - Entregável: claro e escuro; tokens de cor, espaço e tipografia num só arquivo.
 
 **E3.7 MVP desktop**
-- Entregável: telas de contas, extrato, categorias, orçamento e relatório mensal sobre o diário local.
+- Entregável: as telas do dracma (plano de contas, extrato, lançar, orçamento, projetos, importação, relatórios) sobre o diário local, seguindo o `docs/CRUD.md` do dracma.
 - Pronto: dá para usar no dia a dia, offline, no Linux.
 
 **E3.8 Retirar o GTK**
@@ -205,7 +226,7 @@ Antes de começar: listar as funções do dracma (Java) que precisam existir aqu
 ## Fase 7 — Servidor, login e sincronização
 
 **E7.1 Esquema**
-- Entregável: PostgreSQL com usuários, dispositivos e eventos por usuário (id único, relógio híbrido); migrações versionadas próprias; row-level security como segunda barreira de isolamento.
+- Entregável: PostgreSQL com usuários, livros, dispositivos e eventos por livro (id único, relógio híbrido); migrações versionadas próprias; row-level security como segunda barreira de isolamento.
 - Pronto: teste prova que um usuário não lê eventos de outro.
 
 **E7.2 Login**
@@ -276,7 +297,6 @@ Antes de começar: listar as funções do dracma (Java) que precisam existir aqu
 ## Pontos em aberto
 
 - Wayland: protocolo direto no socket ou `libwayland-client` (ver E3.1).
-- Funções do dracma ainda não mapeadas.
 - macOS e iOS: build final e assinatura dependem de um Mac com Xcode.
 - Android/iOS: confirmar na E0.2 se compilam sem sysroot.
 - Shaping de texto complexo fora do escopo (só alfabeto latino).
