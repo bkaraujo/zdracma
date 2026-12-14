@@ -7,7 +7,7 @@ Etapas para levar o zdracma de POC a produto vendável. Cada etapa cabe num pedi
 - Zig 0.17.1 e só `std`: sem pacotes Zig, sem frameworks. Única exceção: jQuery no client web.
 - Bibliotecas do sistema só carregadas em runtime com `std.DynLib`, nunca linkadas: `libxkbcommon`, `libandroid`. O GTK sai.
 - Ordem das plataformas: Linux → Windows → Android → web. Sem app nativo para macOS e iOS.
-- Client nativo (desktop e Android): a UI gera uma lista de primitivas próprias, desenhada só na CPU (buffer RGBA, redesenho só da área suja). Sem Vulkan.
+- Client nativo (desktop e Android): a UI gera uma lista de primitivas próprias, desenhada só na CPU (buffer `0xAARRGGBB` premultiplicado, mistura com correção de gama, redesenho só da área suja). Sem Vulkan.
 - Client web: HTML5 e jQuery sobre a API JSON do servidor; não usa o renderizador nem wasm.
 - A camada de plataforma só cuida de janela, entrada, relógio, área de transferência e apresentação.
 - Quadro desenhado só quando há evento: sem laço contínuo (bateria).
@@ -18,7 +18,7 @@ Etapas para levar o zdracma de POC a produto vendável. Cada etapa cabe num pedi
 
 ## Regras de cada etapa
 
-- Uma etapa por branch/PR; a seguinte só começa com a anterior integrada.
+- Uma etapa por branch/PR (a E1.3 em dois); dentro de uma fase, a seguinte só começa com a anterior integrada. As Fases 1 e 2 correm em paralelo.
 - Regras de `layer` novas entram no `build.conf` antes do código que protegem.
 - Texto visível novo entra como chave nos dois idiomas na mesma etapa.
 - Cobertura 100%: a lógica fica em funções puras testáveis; só o arquivo fino de FFI de cada plataforma leva `// coverage: off`.
@@ -28,14 +28,14 @@ Etapas para levar o zdracma de POC a produto vendável. Cada etapa cabe num pedi
 
 ```
 module/
-  commons/   utilitários (sem GTK ao fim da Fase 3)
+  commons/   utilitários e leitor de PDF (`pdf/`); sem GTK ao fim da Fase 3
   domain/    novo: o negócio do dracma em Zig puro, usado por client e server
   server/    API, contas, sincronização, assinatura
   client/src/main/
     app/       liga tudo: telas, estado, laço de eventos
     store/     diário local de eventos
-    ui/        layout, widgets, texto → lista de primitivas
-    gfx/       primitivas, atlas de glifos, backend cpu/
+    ui/        layout, widgets → lista de primitivas
+    gfx/       primitivas, fonte, texto (`text/`), atlas de glifos, backend cpu/
     platform/  linux/ windows/ android/
 ```
 
@@ -52,7 +52,9 @@ Camadas no `build.conf`:
 
 ## Fase 0 — Fundação do build
 
-Situação (2026-12-14): E0.1 e E0.2 concluídas; E0.3 escrita, falta ver rodar no GitHub; E0.4 ✅.
+Situação (2026-12-14): E0.1 a E0.4 concluídas. Fases 1 e 2 não iniciadas; detalhamento e decisões em `docs/fase-1.md` e `docs/fase-2.md`.
+
+Fora das etapas, o build também ganhou: `build.conf` por projeto (`module/<projeto>/src/build/build.conf`) e os scripts `build/worktree` (diretório em `worktree_dir` do `build.conf` raiz) e `build/debug`.
 
 **E0.1 Projeto `domain`** — ✅ concluída
 - Objetivo: biblioteca de domínio compartilhada por client e server.
@@ -64,13 +66,13 @@ Situação (2026-12-14): E0.1 e E0.2 concluídas; E0.3 escrita, falta ver rodar 
 - Objetivo: compilar o client para todas as plataformas desde o início.
 - Entregável: `main` vazio por plataforma escolhido por `builtin.os.tag`; passo `zig build cross` para x86_64-linux, x86_64-windows, aarch64-linux-android.
 - Pronto: `zig build cross` compila tudo. Se o Android exigir sysroot (NDK), registrar aqui como decisão; sysroot não é pacote Zig.
-- Pendente: apagar `platform/macos`, `platform/ios`, `platform/web` e `gfx/vulkan`, que ficaram sem uso.
+- Feito: `main` de Linux, Windows e Android; `zig build cross` passa sem NDK nem sysroot (nada é linkado no cross).
 
-**E0.3 CI** — 🟡 escrita, não verificada
+**E0.3 CI** — ✅ concluída
 - Objetivo: todo PR verificado sem depender da máquina do agente.
 - Entregável: workflow do GitHub Actions com `zig build test` e `zig build cross`.
 - Pronto: PR com teste quebrado fica vermelho.
-- Feito: `.github/workflows/ci.yml`. Pendente: push e um PR para confirmar.
+- Feito: `.github/workflows/ci.yml`, verde no push para `master`; o PR #2, com teste quebrado de propósito, ficou vermelho (fechado sem merge).
 
 **E0.4 Internacionalização** ✅
 - Objetivo: o que o dracma Java faz com `messages*.properties`, `forms*.properties` e `br.commons.locale`.
@@ -91,10 +93,12 @@ Estrutura de `domain`: `accounting/`, `budget/`, `project/`, `importing/`, `repo
 
 **E1.2 Plano de contas** (`accounting`)
 - Entregável: naturezas (FINANCE, ACCOUNTING) e tipos (BANK, CASH, CREDIT, BROKER, ASSET, LIABILITY, EQUITY, EXPENSE, INCOME) com as mesmas flags do dracma (extrato, sinal invertido, balanço, evolução, receita); conta em árvore sob 5 raízes, sequência por livro; criar, editar, inativar, mover de pai e excluir.
+- Além do Java: o domínio valida o que só o banco barrava (nome ≤ 60), o tipo da conta segue o da raiz e o tipo das raízes não muda. Dia de fechamento e de vencimento são campos opcionais das contas de cartão.
 - Pronto: regras de `AccountRules`/`LedgerAccountRules` portadas, com os mesmos casos de teste.
 
 **E1.3 Transações em partidas dobradas** (`accounting`)
 - Entregável: transação (data, nome, descrição, nota, total de parcelas) com pernas que somam zero; à vista sem parcela; parcelada com um par de pernas por parcela e vencimento projetado (editável); perna planejada não entra no saldo; data efetiva = vencimento da parcela ou data da transação; estorno de parcela e reembolso de item; memo por perna; reenvio de uma parcela com outro valor; compra vista a partir da parcela k.
+- Além do Java: memo ≤ 80 e reembolso > 0 validados no domínio.
 - Pronto: regras de `TransactionRules`/`LedgerTransactionRules`, `Installments` e `Reversal` portadas com os casos do Java.
 
 **E1.4 Livro e fechamento** (`accounting`)
@@ -103,16 +107,18 @@ Estrutura de `domain`: `accounting/`, `budget/`, `project/`, `importing/`, `repo
 
 **E1.5 Eventos**
 - Objetivo: toda mudança das etapas acima é um evento; o estado é a redução dos eventos (base para sync).
-- Entregável: eventos com id, relógio lógico híbrido e dispositivo; `reduce` por livro.
+- Entregável: eventos com id, relógio lógico híbrido e dispositivo; `reduce` por livro; fila de conflitos.
+- Conflitos: cada evento leva a entidade inteira, a última escrita vence e apagar vence editar. Lançamento offline em mês já fechado, ou em conta apagada sem destino, fica retido na fila, fora dos saldos, até o usuário resolver.
 - Pronto: aplicar eventos repetidos ou fora de ordem dá o mesmo estado.
 
 **E1.6 Diário local** (`client/store`)
-- Entregável: arquivo só de acréscimo; registro = tamanho + crc32 + evento em binário próprio; compactação em snapshot.
+- Entregável: arquivo só de acréscimo; registro = tamanho + crc32 + evento em binário próprio; `fsync` por comando; compactação em snapshot de eventos de estado.
 - Pronto: teste de escrita cortada no meio recupera tudo até o último registro íntegro.
 
 **E1.7 Extrato e saldos** (`accounting`, `StatementUseCase`)
 - Entregável: extrato por conta e período (período pela data efetiva; ordem pela data da transação, mais recente primeiro), saldo por conta numa data com o sinal do tipo, saldo inicial do período.
-- Pronto: mesmos números do dracma para uma fixture exportada dele.
+- Também o cálculo de parcelamentos (a pagar por mês).
+- Pronto: mesmos números do dracma para uma fixture gravada por um teste novo no projeto Java, sobre um livro sintético.
 
 **E1.8 Orçamento** (`budget`)
 - Entregável: um orçamento por ano e livro; itens por conta e mês (valor > 0); previsto x realizado; itens seguem a conta quando ela muda de pai.
@@ -127,40 +133,45 @@ Estrutura de `domain`: `accounting/`, `budget/`, `project/`, `importing/`, `repo
 - Pronto: mesmos números do dracma para a fixture da E1.7.
 
 **E1.11 Importação: revisão e regras** (`importing`)
-- Entregável: documento lido → linhas → revisão (proposta de conta, já visto, já importado); regras de categoria por prefixo do nome (maiúsculas, mínimo 3 letras, contagem de uso); confirmação gera as transações; histórico evita duplicar.
+- Entregável: documento lido → linhas → revisão (proposta de conta, já visto, já importado); regras de categoria por prefixo do nome (maiúsculas, mínimo 3 letras, contagem de uso); confirmação gera as transações; histórico evita duplicar. Soma diferente do total declarado é recusada, salvo confirmação explícita. Texto de entrada (importado ou digitado) é composto em NFC.
 - Pronto: importar o mesmo documento duas vezes não duplica.
 
 **E1.12 Importação: leitores dos bancos**
-- Entregável: os leitores que o dracma tem (BTG, Sicoob, Santander, Flash; extrato e fatura). CSV primeiro; PDF com um leitor próprio de texto (objetos e streams com `std.compress.flate`), só o necessário para esses layouts.
-- Pronto: os documentos de exemplo do dracma (anonimizados) dão as mesmas linhas.
+- Entregável: os leitores de extrato que o dracma tem (BTG, Sicoob, Santander; Flash em CSV, como extrato de conta) e leitores novos de fatura de cartão (BTG e Santander), sem referência no Java. CSV primeiro; PDF com um leitor próprio de texto em `commons/pdf` (objetos e streams com `std.compress.flate`), só o necessário para esses layouts.
+- Amostras: os arquivos reais ficam em `docs/sensivel` (fora do git) e servem só de molde para arquivos fictícios de teste.
+- Pronto: os documentos de exemplo (fictícios) dão as linhas esperadas; nos extratos, as mesmas do dracma.
 
 **E1.13 Configurações**
-- Entregável: as configurações de `SettingsUseCase` (chave e valor por livro).
+- Entregável: as configurações de `SettingsUseCase` (chave e valor). Regras financeiras são por livro e sincronizam; preferência de tela (as duas atuais, tempos de aviso e destaque) é local do dispositivo, fora dos eventos.
 
 ## Fase 2 — Renderizador (CPU, sem janela)
 
 **E2.1 Primitivas** (`gfx/commands.zig`)
-- Entregável: retângulo cheio com cantos arredondados, borda, linha, glifo do atlas, imagem, recorte (push/pop); caixa delimitadora de cada comando.
+- Entregável: retângulo cheio com cantos arredondados, borda, linha, glifo do atlas (um comando por glifo), imagem com redimensionamento, recorte (push/pop); caixa delimitadora de cada comando. Escala da tela em 1/120.
 - Pronto: testes de construção e de caixas.
 
 **E2.2 Backend CPU**
-- Entregável: rasteriza a lista num buffer RGBA premultiplicado, com recorte e mistura alfa, só nos retângulos sujos.
-- Pronto: testes por hash contra imagens de referência.
+- Entregável: rasteriza a lista num buffer `0xAARRGGBB` premultiplicado, com recorte e mistura alfa com correção de gama, só nos retângulos sujos.
+- Pronto: testes por hash contra imagens de referência (PAM no repositório); quadro cheio 1920×1080 em menos de 16 ms em ReleaseSafe, medido por comando à parte, fora do CI.
 
 **E2.3 Área suja**
 - Entregável: compara a lista do quadro com a anterior e devolve os retângulos alterados, fundindo os próximos.
 - Pronto: mudar um botão suja só a área dele.
 
 **E2.4 Fonte TrueType**
-- Entregável: leitura de `cmap`, `glyf`, `loca`, `hmtx`, `kern`; rasterizador de contornos com antialiasing por cobertura; fonte OFL embutida com `@embedFile`.
+- Entregável: leitura de `cmap`, `glyf`, `loca`, `hmtx`, `kern`; rasterizador de contornos com antialiasing por cobertura; Liberation Sans regular e negrito (OFL, com `OFL.txt`) embutidas com `@embedFile`.
 - Pronto: `Ação R$ 1.234,56` bate com a referência.
 
+**E2.4b Hinting TrueType**
+- Entregável: interpretador das instruções TrueType (`fpgm`, `prep`, `cvt `), ajustando só na vertical; larguras não mudam.
+- Pronto: referências de texto regeneradas com hinting; fonte com instruções malformadas cai no contorno sem hinting.
+
 **E2.5 Atlas de glifos**
-- Entregável: glifos por (fonte, tamanho, escala) numa textura de um canal, despejo LRU.
+- Entregável: glifos por (fonte, tamanho, escala, posição em quartos de pixel) numa textura de um canal, despejo LRU por glifo.
 - Pronto: testes de empacotamento e despejo.
 
 **E2.6 Texto**
-- Entregável: medir, quebrar linhas, reticências, alinhamento; UTF-8 com acentos (sem shaping complexo).
+- Entregável: em `gfx/text/`: medir, quebrar linhas, reticências, alinhamento; UTF-8 com acentos (sem shaping complexo); glifos posicionados em quartos de pixel.
 - Pronto: testes de quebra e medida.
 
 ## Fase 3 — Linux e UI (primeiro app utilizável)
@@ -190,7 +201,7 @@ Estrutura de `domain`: `accounting/`, `budget/`, `project/`, `importing/`, `repo
 - Entregável: claro e escuro; tokens de cor, espaço e tipografia num só arquivo.
 
 **E3.7 MVP desktop**
-- Entregável: as telas do dracma (plano de contas, extrato, lançar, orçamento, projetos, importação, relatórios) sobre o diário local, seguindo o `docs/CRUD.md` do dracma.
+- Entregável: as telas do dracma (plano de contas, extrato, lançar, orçamento, projetos, importação, relatórios) sobre o diário local, seguindo o `docs/CRUD.md` do dracma; mais parcelamentos, fila de conflitos e "sobre" (licença da fonte).
 - Pronto: dá para usar no dia a dia, offline, no Linux.
 
 **E3.8 Retirar o GTK**
