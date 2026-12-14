@@ -7,7 +7,7 @@ const std = @import("std");
 const Allocator = std.mem.Allocator;
 const net = std.Io.net;
 
-const scram = @import("cypher/scram.zig");
+const scram = @import("cripto/scram.zig");
 
 const protocol_version = 196608;
 

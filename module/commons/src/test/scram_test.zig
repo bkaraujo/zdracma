@@ -1,5 +1,5 @@
 const std = @import("std");
-const scram = @import("cypher/scram.zig");
+const scram = @import("cripto/scram.zig");
 
 const base64 = std.base64.standard;
 const Reference = @import("scram_reference.zig").Reference;

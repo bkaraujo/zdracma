@@ -1,0 +1,129 @@
+//! A document open: where each object is, and reading them.
+const std = @import("std");
+const objects = @import("pdf/object.zig");
+const filter = @import("pdf/filter.zig");
+const crypt = @import("pdf/crypt.zig");
+const xref = @import("pdf/xref.zig");
+const Allocator = std.mem.Allocator;
+const Value = objects.Value;
+const Dict = objects.Dict;
+const Ref = objects.Ref;
+const Parser = objects.Parser;
+
+pub const Error = crypt.Error;
+
+pub const File = struct {
+    a: Allocator,
+    bytes: []const u8,
+    table: xref.Table,
+    cipher: ?crypt.Cipher = null,
+    cache: std.array_hash_map.Auto(u32, Value) = .empty,
+    /// References under way: a cycle is not a document.
+    depth: u8 = 0,
+
+    /// `a` is an arena: everything read lives in it.
+    pub fn open(a: Allocator, bytes: []const u8, password: []const u8) Error!File {
+        var file: File = .{ .a = a, .bytes = bytes, .table = try xref.read(a, bytes) };
+        const trailer = file.table.trailer;
+        if (trailer.get("Encrypt") == .null) return file;
+        const dict = (try file.resolve(trailer.get("Encrypt"))).asDict();
+        const id = trailer.get("ID").asArray();
+        const first = if (id.len > 0) id[0].asString() else "";
+        file.cipher = try crypt.open(a, dict, first, password);
+        // What was read to open is read again, now decrypted.
+        file.cache.clearRetainingCapacity();
+        return file;
+    }
+
+    /// The object a reference points to; any other value is itself.
+    pub fn resolve(self: *File, value: Value) Error!Value {
+        const ref = switch (value) {
+            .ref => |ref| ref,
+            else => return value,
+        };
+        if (self.cache.get(ref.number)) |found| return found;
+        const entry = self.table.entries.get(ref.number) orelse return .null;
+        if (self.depth >= 16) return error.Unreadable;
+        self.depth += 1;
+        defer self.depth -= 1;
+        const found = switch (entry) {
+            .offset => |offset| try self.load(offset),
+            .packed_in => |place| try self.unpack(place),
+        };
+        try self.cache.put(self.a, ref.number, found);
+        return found;
+    }
+
+    /// The value of `key`, resolved.
+    pub fn get(self: *File, dict: Dict, key: []const u8) Error!Value {
+        return self.resolve(dict.get(key));
+    }
+
+    /// The content of a stream, decoded.
+    pub fn content(self: *File, value: Value) Error![]const u8 {
+        const stream = switch (try self.resolve(value)) {
+            .stream => |stream| stream,
+            else => return error.Unreadable,
+        };
+        return filter.decode(self.a, stream.dict, stream.raw);
+    }
+
+    /// `n g obj value`, and the stream that may follow.
+    fn load(self: *File, offset: usize) Error!Value {
+        if (offset >= self.bytes.len) return error.Unreadable;
+        var parser: Parser = .{ .a = self.a, .bytes = self.bytes, .pos = offset };
+        const number = (try parser.value()).asIndex();
+        const generation = (try parser.value()).asIndex();
+        if (!parser.take("obj")) return error.Unreadable;
+        const ref: Ref = .{ .number = @intCast(number), .generation = @truncate(generation) };
+        const value = try self.decrypted(ref, try parser.value());
+        if (value != .dict or !parser.take("stream")) return value;
+        var raw = try self.streamBytes(value.dict, parser.pos);
+        if (self.cipher) |cipher| raw = try cipher.decrypt(self.a, ref, raw);
+        return .{ .stream = .{ .dict = value.dict, .raw = raw } };
+    }
+
+    fn streamBytes(self: *File, dict: Dict, after: usize) Error![]const u8 {
+        var start = after;
+        if (std.mem.startsWith(u8, self.bytes[start..], "\r")) start += 1;
+        if (std.mem.startsWith(u8, self.bytes[start..], "\n")) start += 1;
+        const length = (try self.get(dict, "Length")).asIndex();
+        if (length > self.bytes.len - start) return error.Unreadable;
+        return self.bytes[start..][0..length];
+    }
+
+    /// The strings of the value, decrypted.
+    fn decrypted(self: *File, ref: Ref, value: Value) Error!Value {
+        const cipher = self.cipher orelse return value;
+        switch (value) {
+            .string => |string| return .{ .string = try cipher.decrypt(self.a, ref, string) },
+            .array => |array| {
+                const result = try self.a.dupe(Value, array);
+                for (result) |*item| item.* = try self.decrypted(ref, item.*);
+                return .{ .array = result };
+            },
+            .dict => |dict| {
+                const result = try self.a.dupe(objects.Entry, dict.entries);
+                for (result) |*entry| entry.value = try self.decrypted(ref, entry.value);
+                return .{ .dict = .{ .entries = result } };
+            },
+            else => return value,
+        }
+    }
+
+    /// An object of an object stream, which was decrypted as a whole.
+    fn unpack(self: *File, place: xref.Packed) Error!Value {
+        const holder = try self.resolve(.{ .ref = .{ .number = place.stream } });
+        const data = try self.content(holder);
+        var header: Parser = .{ .a = self.a, .bytes = data };
+        const first = (try self.get(holder.asDict(), "First")).asIndex();
+        var at: usize = 0;
+        for (0..place.index + 1) |_| {
+            _ = try header.value();
+            at = (try header.value()).asIndex();
+        }
+        if (first > data.len or at > data.len - first) return error.Unreadable;
+        var parser: Parser = .{ .a = self.a, .bytes = data, .pos = first + at };
+        return parser.value();
+    }
+};

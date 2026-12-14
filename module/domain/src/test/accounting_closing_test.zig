@@ -1,0 +1,171 @@
+//! The closed month and the exclusion of an account.
+const std = @import("std");
+const t = @import("book.zig");
+const fixture = @import("fixture.zig");
+const removal = @import("accounting/removal.zig");
+
+const gpa = std.testing.allocator;
+const equal = std.testing.expectEqual;
+const expect = std.testing.expect;
+const Book = t.Book;
+const d = t.d;
+const out = t.out;
+const in = t.in;
+const card = fixture.card;
+const market = fixture.market;
+const bank = fixture.bank_a;
+const closed = "ledger.closed";
+
+test "refuses to write up to the end of the month closed" {
+    var book: Book = try .init(gpa);
+    defer book.deinit();
+    const old = try book.pay(100, d(2026, 10, 15));
+    const new = try book.pay(100, d(2026, 11, 2));
+    book.ledger.close(.{ .year = 2026, .month = 10 });
+    for ([_]u8{ 1, 31 }) |day| {
+        try t.expectKey(closed, try book.create(try book.draft(d(2026, 10, day), &.{ out(bank, 1), in(market, 1) })));
+    }
+    try equal(@as(u32, 10), book.last.?.params[1].code);
+    try t.expectDone(try book.create(try book.draft(d(2026, 11, 1), &.{ out(bank, 1), in(market, 1) })));
+    try t.expectKey(closed, try book.send(.{ .id = old, .description = "Outra", .legs = book.get(old).legs, .source = book.source() }));
+    try t.expectKey(closed, book.delete(old));
+    try t.expectDone(try book.send(.{ .id = new, .description = "Outra", .legs = book.get(new).legs, .source = book.source() }));
+    try t.expectDone(book.delete(new));
+    book.ledger.close(null);
+    try t.expectDone(book.delete(old));
+}
+
+/// The legs of the purchase with one change.
+fn changed(book: *Book, id: t.Id, at: usize, change: t.Leg) ![]const t.Leg {
+    const legs = try book.scratch().dupe(t.Leg, book.get(id).legs);
+    legs[at] = change;
+    legs[at].id = book.get(id).legs[at].id;
+    return legs;
+}
+
+test "lets only what is after the month closed change in a purchase in installments" {
+    var book: Book = try .init(gpa);
+    defer book.deinit();
+    const id = try book.buy(30000, .{ .total = 3 }, d(2026, 11, 10));
+    book.ledger.close(.{ .year = 2026, .month = 11 });
+    const legs = book.get(id).legs;
+    try t.expectKey(closed, try book.send(.{ .id = id, .description = "Outra", .legs = legs, .source = book.source() }));
+    try t.expectKey(closed, try book.send(.{ .id = id, .description = "Compra", .note = "n", .legs = legs, .source = book.source() }));
+    try t.expectKey(closed, try book.send(.{ .id = id, .description = "Compra", .realized = false, .legs = legs, .source = book.source() }));
+    try t.expectKey(closed, book.delete(id));
+    try t.expectKey(closed, try book.resend(id, 1, 100));
+    var spec = try book.draft(d(2026, 11, 10), &.{ out(card, 300), in(market, 300) });
+    spec.plan = .{ .total = 3 };
+    try t.expectKey(closed, try book.create(spec));
+    try t.expectDone(try book.update(id, legs));
+    try t.expectKey(closed, try book.update(id, &.{ out(card, 60000), in(market, 60000) }));
+    var moved = legs[0];
+    moved.due = d(2026, 12, 1);
+    var pair = try book.scratch().dupe(t.Leg, try changed(&book, id, 0, moved));
+    pair[1].due = moved.due;
+    try t.expectKey(closed, try book.update(id, pair));
+    var mark = legs[0];
+    mark.realized = false;
+    try t.expectKey(closed, try book.update(id, try changed(&book, id, 0, mark)));
+    var early = try book.scratch().dupe(t.Leg, legs);
+    early[2].due = d(2026, 11, 25);
+    early[3].due = d(2026, 11, 25);
+    try t.expectKey(closed, try book.update(id, early));
+    var later = try book.scratch().dupe(t.Leg, legs);
+    later[2].amount = .of(9000);
+    later[3].amount = .of(9000);
+    try t.expectDone(try book.update(id, later));
+    book.ledger.close(.{ .year = 2026, .month = 12 });
+    var unmarked = try book.scratch().dupe(t.Leg, book.get(id).legs);
+    unmarked[0].realized = null;
+    try t.expectDone(try book.update(id, unmarked));
+    book.ledger.close(.{ .year = 2026, .month = 11 });
+    try t.expectDone(try book.update(id, &.{ out(card, 29000), in(market, 29000) }));
+    var inside = try book.scratch().dupe(t.Leg, legs);
+    inside[0].due = d(2026, 11, 12);
+    inside[1].due = d(2026, 11, 12);
+    try t.expectKey(closed, try book.update(id, inside));
+    try t.expectDone(try book.resend(id, 2, 8000));
+}
+
+test "shows a purchase without description by its name" {
+    var book: Book = try .init(gpa);
+    defer book.deinit();
+    var spec = try book.draft(d(2026, 11, 10), &.{ out(card, 200), in(market, 200) });
+    spec.plan = .{ .total = 2 };
+    spec.name = "Loja";
+    spec.description = "Loja";
+    spec.note = "n";
+    try t.expectDone(try book.create(spec));
+    book.ledger.close(.{ .year = 2026, .month = 11 });
+    const legs = book.get(spec.id).legs;
+    try t.expectKey(closed, try book.send(.{ .id = spec.id, .description = null, .legs = legs, .source = book.source() }));
+    try t.expectDone(try book.send(.{ .id = spec.id, .description = "Loja", .note = "n", .legs = legs, .source = book.source() }));
+    try t.expectDone(try book.send(.{ .id = spec.id, .description = null, .note = "n", .legs = legs, .source = book.source() }));
+}
+
+test "refuses a reversal that counts up to the month closed" {
+    var book: Book = try .init(gpa);
+    defer book.deinit();
+    const id = try book.buy(20000, .{ .total = 2 }, d(2026, 11, 10));
+    book.ledger.close(.{ .year = 2026, .month = 11 });
+    try t.expectKey(closed, try book.reverse(id, &.{.{ .installment = 1, .day = d(2026, 11, 20) }}, &.{}));
+    try t.expectDone(try book.reverse(id, &.{.{ .installment = 1, .day = d(2026, 12, 20) }}, &.{}));
+    book.ledger.close(.{ .year = 2026, .month = 12 });
+    try t.expectKey(closed, try book.reverse(id, &.{}, &.{}));
+}
+
+fn delete(book: *Book, account: t.Id, rebase: ?t.Id) !?[]const u8 {
+    switch (removal.delete(&book.ledger, .{ .account = account, .rebase = rebase })) {
+        .done => |spec| try removal.apply(&book.ledger, book.scratch(), spec),
+        .refused => |refused| {
+            book.last = refused;
+            return refused.key;
+        },
+    }
+    return null;
+}
+
+test "excludes an account, moving what its transactions move" {
+    var book: Book = try .init(gpa);
+    defer book.deinit();
+    const spec = try book.draft(d(2026, 10, 3), &.{ out(bank, 100), in(fixture.games, 100) });
+    try t.expectDone(try book.create(spec));
+    const leisure = fixture.leisure;
+    try t.expectKey("account.not_found", try delete(&book, fixture.id(999), null));
+    try t.expectKey("account.root.not_deletable", try delete(&book, fixture.expense, null));
+    try t.expectKey("account.rebase.required", try delete(&book, leisure, null));
+    try equal(@as(u32, 1), book.last.?.params[0].plain);
+    try t.expectKey("account.not_found", try delete(&book, leisure, fixture.id(999)));
+    try t.expectKey("account.rebase.within", try delete(&book, leisure, fixture.games));
+    try t.expectKey("account.rebase.within", try delete(&book, leisure, leisure));
+    try t.expectKey("account.rebase.not_ledger", try delete(&book, leisure, fixture.housing));
+    try t.expectKey("account.rebase.not_ledger", try delete(&book, leisure, fixture.bank_b));
+    var rent = book.ledger.chart.get(fixture.rent).*;
+    rent.inactive = true;
+    try book.ledger.chart.put(rent);
+    try t.expectKey("account.rebase.inactive", try delete(&book, leisure, fixture.rent));
+    book.ledger.close(.{ .year = 2026, .month = 10 });
+    try t.expectKey(closed, try delete(&book, leisure, market));
+    book.ledger.close(.{ .year = 2026, .month = 9 });
+    try t.expectDone(try delete(&book, leisure, market));
+    try expect(book.ledger.chart.find(leisure) == null and book.ledger.chart.find(fixture.games) == null);
+    try equal(market, book.get(spec.id).legs[1].account);
+    try t.expectDone(try delete(&book, fixture.work, null));
+    try t.expectDone(try delete(&book, fixture.housing, fixture.income));
+}
+
+fn fails(allocator: std.mem.Allocator) !void {
+    var book: Book = try .init(allocator);
+    defer book.deinit();
+    const spec = try book.draft(d(2026, 10, 3), &.{ out(bank, 100), in(fixture.games, 100) });
+    _ = try book.create(spec);
+    _ = try book.pay(100, d(2026, 10, 3));
+    _ = try delete(&book, fixture.leisure, market);
+    book.ledger.close(.{ .year = 2026, .month = 9 });
+    _ = try book.update(spec.id, spec.legs);
+}
+
+test "survives the lack of memory" {
+    try std.testing.checkAllAllocationFailures(gpa, fails, .{});
+}

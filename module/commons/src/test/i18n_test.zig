@@ -128,8 +128,8 @@ test "keeps a placeholder without argument and a brace left open" {
 test "writes numbers and money as each language does" {
     try expectFilled("-1.234.005", .pt_BR, "{v}", .{ .number = -1234005 });
     try expectFilled("999", .en_US, "{v}", .{ .number = 999 });
-    try expectFilled("R$ 1.234,56", .pt_BR, "{v}", .{ .money = 123456 });
-    try expectFilled("-R$0.05", .en_US, "{v}", .{ .money = -5 });
+    try expectFilled("R$ 1.234,56", .pt_BR, "{v}", .{ .money = .of(123456) });
+    try expectFilled("-R$0.05", .en_US, "{v}", .{ .money = .of(-5) });
     try expectFilled("2026/09", .en_US, "2026/{v}", .{ .code = 9 });
 }
 

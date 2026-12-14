@@ -1,0 +1,80 @@
+//! The statement of the account of Santander ("EXTRATO DE CONTA", since November 2026): the balances in a box at the
+//! top, and the movements. A description of two lines moves the first above the day and the second under it.
+const std = @import("std");
+const cells = @import("commons/pdf/cells.zig");
+const texts = @import("importing/bank/texts.zig");
+const amount = @import("importing/bank/amount.zig");
+const documents = @import("importing/document.zig");
+const Allocator = std.mem.Allocator;
+const Line = cells.Line;
+const Money = @import("money.zig").Money;
+const Document = documents.Document;
+
+/// Where the description and the value are.
+const description: texts.Span = .{ .from = 100, .to = 400 };
+const value_column: texts.Span = .{ .from = 400, .to = 490 };
+
+pub fn accepts(a: Allocator, lines: []const Line) Allocator.Error!bool {
+    return try texts.has(a, lines, "EXTRATO DE CONTA") and try texts.has(a, lines, "DETALHE DOS MOVIMENTOS");
+}
+
+const Movements = struct {
+    a: Allocator,
+    list: std.ArrayList(documents.ParsedLine) = .empty,
+    above: []const u8 = "",
+    /// The movement waiting for the second line of its description.
+    under: ?usize = null,
+
+    fn read(self: *Movements, line: Line) Allocator.Error!void {
+        const first = line.first();
+        if (texts.shaped(first.text, "00/00/0000")) return self.dated(line);
+        const alone = line.cells.len == 1 and first.left >= description.from and first.left < description.to;
+        if (alone) try self.part(first.text);
+    }
+
+    fn dated(self: *Movements, line: Line) Allocator.Error!void {
+        const own = try texts.column(self.a, line, description);
+        const value = try amount.of(self.a, try texts.column(self.a, line, value_column)) orelse return;
+        const day = texts.day(line.first().text) orelse return;
+        try self.list.append(self.a, .{ .date = day, .name = if (own.len == 0) self.above else own, .amount = value });
+        self.under = if (own.len == 0) self.list.items.len - 1 else null;
+        self.above = "";
+    }
+
+    fn part(self: *Movements, text: []const u8) Allocator.Error!void {
+        const under = self.under orelse {
+            self.above = text;
+            return;
+        };
+        const taken = &self.list.items[under];
+        taken.name = try texts.join(self.a, &.{ taken.name, text });
+        self.under = null;
+    }
+};
+
+const Box = struct { opening: Money, closing: Money };
+
+/// The balances in the line under "Saldo inicial".
+fn boxOf(a: Allocator, lines: []const Line) Allocator.Error!?Box {
+    for (lines, 1..) |line, next| {
+        if (!std.mem.startsWith(u8, try line.text(a), "Saldo inicial")) continue;
+        if (next == lines.len) break;
+        const opening = try amount.of(a, lines[next].first().text) orelse return null;
+        const closing = try amount.of(a, lines[next].last().text) orelse return null;
+        return .{ .opening = opening, .closing = closing };
+    }
+    return null;
+}
+
+pub fn parse(a: Allocator, lines: []const Line) Allocator.Error!?Document {
+    const period = try texts.after(a, lines, "Período: ") orelse return null;
+    const from = texts.day(period) orelse return null;
+    if (period.len < 13 or !std.mem.eql(u8, period[10..13], " a ")) return null;
+    const to = texts.day(period[13..]) orelse return null;
+    const box = try boxOf(a, lines) orelse return null;
+    var movements: Movements = .{ .a = a };
+    for (lines) |line| try movements.read(line);
+    const account = if (try texts.after(a, lines, "Conta: ")) |number| try texts.accountEnd(a, number, ".") else null;
+    const declared = box.closing.minus(box.opening);
+    return .{ .issuer = .santander, .account = account, .from = from, .to = to, .declared = declared, .lines = movements.list.items };
+}

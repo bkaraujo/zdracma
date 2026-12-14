@@ -2,6 +2,7 @@
 //! are the `format.*` keys of the message file.
 const std = @import("std");
 const i18n = @import("i18n.zig");
+const Money = @import("money.zig").Money;
 const Writer = std.Io.Writer;
 
 /// A civil date; `month` from 1 to 12.
@@ -29,8 +30,9 @@ pub fn integer(w: *Writer, file: []const u8, value: i64) Writer.Error!void {
     try grouped(w, @abs(value), i18n.term(file, "format.number.thousands"));
 }
 
-/// Money from cents: `R$ 1.234,56` / `R$1,234.56`.
-pub fn money(w: *Writer, file: []const u8, cents: i64) Writer.Error!void {
+/// `R$ 1.234,56` / `R$1,234.56`.
+pub fn money(w: *Writer, file: []const u8, value: Money) Writer.Error!void {
+    const cents = value.cents;
     if (cents < 0) try w.writeByte('-');
     try i18n.fill(w, file, i18n.term(file, "format.money"), &.{
         .{ .name = "symbol", .value = .{ .text = i18n.term(file, "format.currency.symbol") } },

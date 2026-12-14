@@ -5,6 +5,7 @@
 const std = @import("std");
 pub const Locale = @import("i18n/locale.zig").Locale;
 pub const format = @import("i18n/format.zig");
+const Money = @import("money.zig").Money;
 const Writer = std.Io.Writer;
 
 /// What fills a placeholder. `plain` is a number without separator of thousands, `code` also with two digits at
@@ -15,7 +16,7 @@ pub const Value = union(enum) {
     plain: u32,
     code: u32,
     amount: u64,
-    money: i64,
+    money: Money,
     date: format.Date,
     year_month: format.Date,
 
@@ -26,7 +27,7 @@ pub const Value = union(enum) {
             .plain => |value| try w.print("{d}", .{value}),
             .code => |value| try w.print("{d:0>2}", .{value}),
             .amount => |cents| try format.amount(w, file, cents),
-            .money => |cents| try format.money(w, file, cents),
+            .money => |value| try format.money(w, file, value),
             .date => |value| try format.date(w, file, value),
             .year_month => |value| try format.yearMonth(w, file, value),
         }

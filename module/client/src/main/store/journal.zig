@@ -1,0 +1,107 @@
+//! The journal of a ledger: a header and records of events, only appended.
+const std = @import("std");
+const builtin = @import("builtin");
+const record = @import("store/record.zig");
+const ids = @import("domain/id.zig");
+const events = @import("domain/event/event.zig");
+const codec = @import("domain/event/codec.zig");
+const Allocator = std.mem.Allocator;
+const Io = std.Io;
+
+pub const file_name = "journal.bin";
+pub const version = 1;
+const magic = "DRJ1";
+pub const header_size = 32;
+
+/// `Corrupt` is told by `store.corrupt`, `Version` by `store.version`.
+pub const Error = error{ Corrupt, Version, OtherLedger };
+
+pub const Journal = struct {
+    io: Io,
+    file: Io.File,
+    ledger: ids.Id,
+    generation: u64,
+    end: u64,
+
+    pub fn close(self: *Journal) void {
+        self.file.close(self.io);
+    }
+
+    /// Writes the events of one command, with one `sync`. `scratch` is an arena.
+    pub fn append(self: *Journal, scratch: Allocator, list: []const events.Event) !void {
+        var out: Io.Writer.Allocating = .init(scratch);
+        for (list) |event| {
+            var one: Io.Writer.Allocating = .init(scratch);
+            try codec.encode(&one.writer, event);
+            try record.frame(&out.writer, one.written());
+        }
+        try self.file.writePositionalAll(self.io, out.written(), self.end);
+        try self.file.sync(self.io);
+        self.end += out.written().len;
+    }
+};
+
+pub const Opened = struct {
+    journal: Journal,
+    /// The events, encoded, borrowing from `scratch`.
+    payloads: []const []const u8,
+    /// Bytes of a tail cut short, taken out of the file.
+    discarded: u64,
+};
+
+/// Opens the journal of `ledger` in `dir`, creating it when there is none. `scratch` is an arena.
+pub fn open(io: Io, dir: Io.Dir, scratch: Allocator, ledger: ids.Id) !Opened {
+    const bytes = dir.readFileAlloc(io, file_name, scratch, .limited(1 << 30)) catch |err| switch (err) {
+        error.FileNotFound => return .{ .journal = try create(io, dir, ledger, 0), .payloads = &.{}, .discarded = 0 },
+        else => return err,
+    };
+    const generation = try headerOf(bytes, ledger);
+    const found = try record.scan(scratch, bytes[header_size..]);
+    const end = header_size + found.end;
+    const file = try dir.openFile(io, file_name, .{ .mode = .read_write });
+    errdefer file.close(io);
+    try file.setLength(io, end);
+    try file.sync(io);
+    const journal: Journal = .{ .io = io, .file = file, .ledger = ledger, .generation = generation, .end = end };
+    return .{ .journal = journal, .payloads = found.payloads, .discarded = bytes.len - end };
+}
+
+/// The generation, after checking the rest of the header.
+fn headerOf(bytes: []const u8, ledger: ids.Id) Error!u64 {
+    if (bytes.len < header_size or !std.mem.eql(u8, bytes[0..4], magic)) return error.Corrupt;
+    if (std.mem.readInt(u16, bytes[4..6], .little) != version) return error.Version;
+    if (!std.mem.eql(u8, bytes[8..24], &ledger)) return error.OtherLedger;
+    return std.mem.readInt(u64, bytes[24..32], .little);
+}
+
+/// A journal without records, in place of any: written aside and renamed.
+pub fn create(io: Io, dir: Io.Dir, ledger: ids.Id, generation: u64) !Journal {
+    var header: [header_size]u8 = @splat(0);
+    header[0..4].* = magic.*;
+    std.mem.writeInt(u16, header[4..6], version, .little);
+    header[8..24].* = ledger;
+    std.mem.writeInt(u64, header[24..32], generation, .little);
+    const file = try replace(io, dir, file_name, &.{&header});
+    return .{ .io = io, .file = file, .ledger = ledger, .generation = generation, .end = header_size };
+}
+
+/// Writes `parts` to `name` through a temporary file, syncing file and directory. The file stays open.
+pub fn replace(io: Io, dir: Io.Dir, comptime name: []const u8, parts: []const []const u8) !Io.File {
+    const temporary = name ++ ".tmp";
+    const file = try dir.createFile(io, temporary, .{ .read = true });
+    errdefer file.close(io);
+    var at: u64 = 0;
+    for (parts) |part| {
+        try file.writePositionalAll(io, part, at);
+        at += part.len;
+    }
+    try file.sync(io);
+    try dir.rename(temporary, dir, name, io);
+    syncDirectory(dir);
+    return file;
+}
+
+/// So that the rename survives a power cut; where the system can't, it is left to it.
+fn syncDirectory(dir: Io.Dir) void {
+    if (builtin.os.tag == .linux) _ = std.os.linux.fsync(dir.handle);
+}

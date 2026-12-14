@@ -2,7 +2,30 @@
 
 Negócio do dracma em Zig puro, usado por `client` e `server`. Sem GTK, web, protocolo nem persistência (regra `layer` do `build.conf`); só pode importar `commons`.
 
-Áreas em `src/main/`: `accounting/`, `budget/`, `project/`, `importing/`, `report/`. Hoje só a estrutura; o código vem na Fase 1 (`docs/PLANO.md`).
+Áreas em `src/main/`: `accounting/`, `budget/`, `project/`, `importing/`, `report/`. Código da Fase 1 em andamento (`docs/fase-1.md`).
+
+## Casos de uso e eventos
+
+Um caso de uso só decide: `fn(ledger, scratch, spec) !Outcome(entidade)`; aplicar é `chart.put`, `transactions.put`/`remove`, `removal.apply`. Os eventos (`event/`) carregam a entidade inteira.
+
+- `hlc.zig`, `event.zig` (tags do payload são o formato em disco: nunca reusar), `codec.zig` (binário canônico).
+- `reduce.zig`: ordena por `(hlc, device, id)`, ignora repetidos, aplica sem recusar. Exclusão vence escrita; mudança que faria ciclo mantém o pai; perna em conta excluída segue para o destino, senão a transação vai para a fila de conflitos (`replica.held`); o que foi escrito no mês fechado sem o dispositivo que fechou saber também (`ledger_closed` leva o que ele tinha visto).
+- `snapshot.zig`: o estado como lista canônica de eventos (compactação e comparação).
+
+## Onde está o quê
+
+- `accounting/`: plano de contas, transações, estorno, fechamento; `period.zig`, `statement.zig`, `installment_plan.zig` (extrato).
+- `budget/`, `report/`, `settings.zig` (preferência do dispositivo; sem evento).
+- `project/`: o vínculo com item fica na própria perna (`Leg.item`); quem liga informa a linha (conta + memo), e o estorno herda.
+- `importing/`: `reader.zig` (arquivo → `Document`), `layout/` (um por banco), `bank/` (datas, valores, texto, fatura), `review.zig`, `confirm.zig` (devolve `Changes`; `changes.apply` grava).
+
+Leitores:
+
+- Posições em pontos imitam o PDFBox do Java; um espaço logo antes do texto inicia a célula (o extrato consolidado do Santander depende disso).
+- Lançamento de valor zero é descartado na leitura.
+- Conferência principal: a soma das linhas tem de bater com o total declarado; todo leitor o obtém (sem total, o arquivo não é lido), de preferência do resumo, não do próprio detalhe.
+- Testes com dados inventados. `docs/sensivel` nunca entra no git; serve só para conferir localmente.
+- Fatura (BTG, Santander): pagamento da fatura anterior não vira linha; parcela k cai k − 1 meses depois da compra, nunca após o fechamento (antecipada fica na data escrita); só entra em conta CREDIT; preenche fechamento e vencimento vazios e sinaliza divergência (`Review.cycle`).
 
 ## Regras de negócio
 
@@ -10,7 +33,7 @@ Levantadas do dracma Java (`br.comunidade.dracma._0_context`, `_1_application` e
 
 ### Geral
 
-- Dinheiro em centavos; maior valor de perna ou item: 9.999.999.999,99.
+- Dinheiro é `Money` (`commons/money.zig`), nunca inteiro solto; `money.zig` do domínio só tem `max_leg` e a recusa da leitura. Maior valor de perna ou item: 9.999.999.999,99.
 - Textos: nome/descrição de transação, memo, descrição de item e prefixo de regra até 80; nota 500; nomes de conta, projeto e grupo 60.
 - Texto visível nunca fica no domínio: erro leva chave de mensagem e parâmetros (mesmas chaves do `messages*.properties` do Java, ex.: `account.name.duplicate`); pt-BR e en-US (E0.4).
 - Mensagens em `src/main/messages/<idioma>.properties`, instaladas em `share/dracma/messages`. Onde ficam: `i18n.directory` do `application.yaml` ao lado do binário (ou do arquivo de `DRACMA_CONFIG`). Textos de data, separadores e símbolo de moeda são as chaves `format.*`. Chave nova entra nos dois arquivos, senão o build falha.
