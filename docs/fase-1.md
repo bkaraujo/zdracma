@@ -19,13 +19,27 @@ Regra geral **[D]**: o domínio endurece o que o Java deixava passar ou só barr
 Os exemplos de dados (nomes de contas, valores, datas) são inventados ou vêm dos testes Java, que já usam dados inventados.
 Nenhum valor das fixtures de bancos (`src/test/resources/import/*.txt`) foi lido nem copiado.
 
+## Situação (2026-12-14)
+
+E1.1 a E1.13 implementadas e integradas na `master` (local) pelo branch `fase-1`, num só, não um PR por etapa.
+`zig build test` e `zig build cross` passam. Cada etapa abaixo abre com **Feito** (o que existe); os blocos "Arquivos",
+"Tipos", "Passos" e "Riscos" são a proposta original e, onde divergirem do código, vale o código.
+
+| Etapa | Situação | Pendência |
+|---|---|---|
+| E1.1–E1.6, E1.8, E1.9, E1.11, E1.13 | ✅ | — |
+| E1.7, E1.10 | 🟡 | fixture gravada por teste no projeto Java e comparação dos números |
+| E1.12 | 🟡 | comparação das linhas lidas com as do dracma Java |
+
+Fora da fase: tela da fila de conflitos e dos parcelamentos (E3.7); chave `event.newer` (Fase 7).
+
 ---
 
 ## 0. Convenções da fase inteira
 
 ### 0.1 Limites do build que moldam o código
 
-Do `build.conf` (nenhum projeto tem `src/build/build.conf` hoje):
+Do `build.conf` raiz:
 
 | Limite | Valor | Consequência prática |
 |---|---|---|
@@ -98,6 +112,8 @@ Java passava um parâmetro posicional que a mensagem não usa (o índice da pern
 ---
 
 ## E1.1 Dinheiro, datas e tipos base
+
+**Feito** ✅. Como abaixo; além disso `commons/latin.zig` (normalização) e `commons/text.zig` (inclui `compose`, NFC) ficam em `commons`, com os testes de `Money` e texto em `commons/src/test/`.
 
 **Objetivo.** Dinheiro em centavos com aritmética verificada, rateio de parcelas, leitura do texto digitado; data civil com
 soma de meses; os tipos base da seção 0.2.
@@ -191,6 +207,8 @@ domínio agora, mover se o client precisar sem o domínio.
 ---
 
 ## E1.2 Plano de contas (`accounting`)
+
+**Feito** ✅. Em `accounting/`: `kind`, `chart`, `chart_edit`, `store`, `queries`, `marks` (sem `account.zig`); normalização de nome em `commons`. Testes em `accounting_chart_test.zig`.
 
 **Objetivo.** Tipos e naturezas com as mesmas flags; conta em árvore sob 5 raízes; criar, editar (inclui mover de pai),
 inativar; consultas da árvore. A exclusão com rebase fica na E1.4 (precisa de transações e do fechamento).
@@ -340,6 +358,8 @@ não é portado.
 ---
 
 ## E1.3 Transações em partidas dobradas (`accounting`)
+
+**Feito** ✅. `transaction`, `create`, `update`, `check`, `revision`, `installments`, `reversal` (sem `leg.zig` nem `transactions.zig`). Testes em `accounting_{transactions,installments,reversal}_test.zig`.
 
 **Decidido [D].** Dois PRs (criação/plano/remoção; edição/estorno), cada um com 100 % de cobertura. Memo ≤ 80, reembolso
 > 0 e esperado do item ≤ máximo validados no domínio, com chaves novas nos dois idiomas.
@@ -564,6 +584,8 @@ Outros:
 
 ## E1.4 Livro e fechamento (`accounting`)
 
+**Feito** ✅. `ledger`, `closing`, `removal`; os testes de exclusão estão em `accounting_closing_test.zig`.
+
 **Objetivo.** `Ledger` como raiz de tudo de um dono; fechamento mensal; exclusão de conta com rebase (que precisa das
 transações e do fechamento).
 
@@ -649,6 +671,8 @@ passa a receber `*Ledger`); (3) `removal.zig`; (4) testes; (5) `AGENTS.md`.
 ---
 
 ## E1.5 Eventos — **toda a etapa é proposta [P]; não existe no Java**
+
+**Feito** ✅. `event/{hlc,event,codec,reduce,replica,snapshot,apply_accounts,apply_transactions,apply_projects}.zig`, testes em `event_test.zig` (formato travado, permutações, convergência). Sem `decide.zig`: os casos de uso só decidem e quem aplica são `chart.put`, `transactions.put`/`remove` e `removal.apply`. Sem `conflict.zig`: a fila é `replica.held`.
 
 **Objetivo.** Toda mudança das etapas anteriores (e das seguintes) vira um evento; o estado do livro é a redução dos eventos.
 Base do diário local (E1.6) e da sincronização (Fase 7).
@@ -786,6 +810,8 @@ aceitos como fato). Eventos de estado inteiro custam mais bytes por edição peq
 
 ## E1.6 Diário local (`client/store`) — **proposta [P]; não existe no Java**
 
+**Feito** ✅. `client/src/main/store/{record,journal,snapshot,settings}.zig` e `client/src/test/{all,store_test}.zig`; chaves `store.corrupt` e `store.version` criadas. `compact` só vale com um dispositivo.
+
 **Objetivo.** Guardar os eventos do livro num arquivo só de acréscimo, resistente a escrita cortada, com compactação.
 
 **Depende de.** E1.5.
@@ -798,10 +824,6 @@ aceitos como fato). Eventos de estado inteiro custam mais bytes por edição peq
 | `client/src/main/store/journal.zig` | arquivo: `open` (recupera), `append`, `close` |
 | `client/src/main/store/snapshot.zig` | snapshot canônico do estado, `compact` |
 | `client/src/test/all.zig` (novo), `store_record_test.zig`, `store_journal_test.zig`, `store_snapshot_test.zig` | |
-
-Atenção: hoje o client não tem `src/test/all.zig`; criá-lo liga os testes e o coverage do projeto `client` inteiro
-(`build/AGENTS.md`). Os `main` de plataforma são vazios (sem ramos) e o `switch` de `main.zig` é de tempo de compilação, então
-não devem pesar; conferir no primeiro `zig build test`. O CI já instala GTK (o client ainda tem `gtk = true` no `build.zig`).
 
 **Formato.**
 
@@ -853,6 +875,8 @@ registro): deixar o campo `reservado` do cabeçalho para a flag de cifra.
 ---
 
 ## E1.7 Extrato e saldos (`accounting`, `StatementUseCase`)
+
+**Feito** 🟡. `accounting/{statement,period,installment_plan}.zig`, testes em `accounting_statement_test.zig`. **Falta** a fixture do Java.
 
 **Objetivo.** Extrato de conta com extrato (e subcontas) por mês ou ano: saldo inicial, pendente, linhas, aumentos,
 reduções e saldo final, com o sinal do tipo.
@@ -938,6 +962,8 @@ registrar em teste.
 
 ## E1.8 Orçamento (`budget`)
 
+**Feito** ✅. `budget/budget.zig`, evento e rebase na exclusão; testes em `budget_test.zig`.
+
 **Objetivo.** Um orçamento por ano e livro; itens por conta folha de receita/despesa e mês; salvar substitui; segue a conta
 na exclusão.
 
@@ -986,6 +1012,8 @@ pub fn rebase(budgets: *Budgets, a: Allocator, accounts: []const Id, into: Id) A
 ---
 
 ## E1.9 Projetos (`project`)
+
+**Feito** ✅. `project/{project,item,link,entry,report,store}.zig`, testes em `project_test.zig`. O vínculo fica na perna (`Leg.item`).
 
 **Objetivo.** Projetos, grupos de projetos, itens; vínculo por perna; entrada = transação + vínculos, atômica; relatório do
 projeto (previsto e usado por item e por grupo de despesa).
@@ -1094,6 +1122,8 @@ Comparação "ignorando caixa" precisa de dobra de caixa latina (`Ç`/`ç`), nã
 
 ## E1.10 Relatórios (`report`)
 
+**Feito** 🟡. `report/{sums,evolution,net_worth}.zig`, testes em `report_test.zig`. **Falta** comparar com a fixture da E1.7.
+
 **Objetivo.** Evolução de receitas e despesas, patrimônio líquido mês a mês, os lançamentos que formam um valor, os anos com dados.
 
 **Depende de.** E1.7 (efeito, pernas por período). Gasto por projeto já na E1.9.
@@ -1159,6 +1189,8 @@ Patrimônio [J: NetWorthUseCaseImpl, NetWorthJDBCRepository.flows, NetWorth* mod
 ---
 
 ## E1.11 Importação: revisão e regras (`importing`)
+
+**Feito** ✅. `importing/`: além dos propostos, `changes` (o que `confirm` devolve e `changes.apply` grava), `cycle` (fechamento e vencimento da fatura), `duplicates`, `given_back`, `new_line`, `pending`. `import.total.mismatch` criada; `accept_difference` libera.
 
 **Objetivo.** Documento lido → linhas revisadas (situação, categoria proposta, histórico, alvos de estorno); regras de
 categoria; confirmação tudo-ou-nada.
@@ -1282,6 +1314,8 @@ Confirmação [J: ImportConfirmUseCaseImpl]:
 
 ## E1.12 Importação: leitores dos bancos
 
+**Feito** 🟡. PDF em `commons/pdf/` (`file`, `xref`, `object`, `filter` no lugar de `stream`, `crypt`, `cmap`, `font`, `content`, `show`, `text`, `words`, `cells` etc.); cifras em `commons/cripto/` (antes `cypher/`; novos `aes`, `rc4`, `hash6`). No domínio, `importing/bank/{amount,invoice,texts}.zig`, `layout/` (extratos BTG, Sicoob, Santander, consolidado, Flash; faturas BTG e Santander) e `reader.zig` (máximo 10 MiB, senha zerada). Todo leitor exige total declarado. Testes com dados inventados. `domain/src/test/fixtures/`: 4 meses de extrato por emissor (Santander nos dois layouts) e 4 faturas de BTG e de Santander, com dados inventados e a geometria dos PDFs reais (posições, corpo da fonte, quebras), lidos do arquivo até as linhas por `importing_fixture_test.zig`. Faturas reais com senha não foram conferidas. `samples.zig` confere os reais na máquina que os tem (senhas em `DRACMA_PDF_PASSWORDS`). **Falta** comparar as linhas com as do Java.
+
 **Objetivo.** Os leitores que o dracma tem, sem bibliotecas: CSV da Flash; PDFs de BTG, Sicoob, Santander (dois layouts).
 Mais os leitores de fatura de cartão de BTG e Santander (PDF), novos **[D]**.
 
@@ -1358,6 +1392,8 @@ e comparar com o leitor Zig. Quais cifras os bancos usam não foi verificado. Os
 ---
 
 ## E1.13 Configurações
+
+**Feito** ✅. `domain/settings.zig`; gravação em `client/store/settings.zig` (`settings.txt`), sem evento.
 
 **Objetivo.** As configurações de `SettingsUseCase`: nome e valor.
 
@@ -1466,8 +1502,7 @@ Também da Fase 2: texto importado ou digitado é composto em NFC.
 
 ## O que não foi verificado
 
-- Nada do código proposto foi compilado: as assinaturas são esboço para a 0.17.1 (`std.Io.Clock.real.now`, `std.hash.Crc32`,
-  `File.sync`, `File.setLength` e `Dir.rename` existem na `std` instalada; o resto não foi conferido).
+- As assinaturas propostas neste documento não foram revisadas contra o código implementado.
 - Os testes Java não foram executados; os números citados vêm da leitura dos testes.
 - As fixtures de bancos (`src/test/resources/import/*.txt`) não foram abertas (podem ter dados reais); os detalhes dos layouts vêm
   dos javadocs e padrões, não da leitura linha a linha dos leitores.
