@@ -1,0 +1,4 @@
+# Lookup: env DRACMA_CONFIG | application.yaml beside the binary.
+i18n:
+  # Relative to this file.
+  directory: ../share/dracma/messages

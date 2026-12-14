@@ -1,5 +1,6 @@
 test {
     _ = @import("uuid_test.zig");
+    _ = @import("i18n_test.zig");
     _ = @import("gobject_test.zig");
     _ = @import("protocol_http_server_test.zig");
     _ = @import("protocol_http_message_test.zig");

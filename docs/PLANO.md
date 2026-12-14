@@ -4,23 +4,23 @@ Etapas para levar o zdracma de POC a produto vendável. Cada etapa cabe num pedi
 
 ## Decisões que valem para tudo
 
-- Zig 0.17.1 e só `std`: sem pacotes Zig, sem frameworks.
-- Bibliotecas do sistema só carregadas em runtime com `std.DynLib`, nunca linkadas: `libvulkan`, `libxkbcommon`, `libobjc`/AppKit/UIKit, `libandroid`. O GTK sai.
-- Ordem das plataformas: Linux → Windows → macOS → Android → iOS → web.
-- Renderização única: a UI gera uma lista de primitivas próprias; uma camada de tradução leva a lista para Vulkan ou para a CPU.
-  - Vulkan: Linux, Windows, Android.
-  - CPU (buffer RGBA, redesenho só da área suja): macOS, iOS, web e qualquer máquina sem Vulkan.
-  - Um atlas de glifos comum aos dois backends.
+- Zig 0.17.1 e só `std`: sem pacotes Zig, sem frameworks. Única exceção: jQuery no client web.
+- Bibliotecas do sistema só carregadas em runtime com `std.DynLib`, nunca linkadas: `libxkbcommon`, `libandroid`. O GTK sai.
+- Ordem das plataformas: Linux → Windows → Android → web. Sem app nativo para macOS e iOS.
+- Client nativo (desktop e Android): a UI gera uma lista de primitivas próprias, desenhada só na CPU (buffer RGBA, redesenho só da área suja). Sem Vulkan.
+- Client web: HTML5 e jQuery sobre a API JSON do servidor; não usa o renderizador nem wasm.
 - A camada de plataforma só cuida de janela, entrada, relógio, área de transferência e apresentação.
 - Quadro desenhado só quando há evento: sem laço contínuo (bateria).
-- Dados locais num diário próprio de eventos (sem SQLite). O servidor entra para login, sincronização e assinatura.
+- No client nativo, dados locais num diário próprio de eventos (sem SQLite); o servidor entra para login, sincronização e assinatura. No web, os dados ficam no servidor (sem uso offline).
 - Dinheiro em centavos (`i64`), nunca `f64`.
+- Internacionalização desde o início: pt-BR e en-US. Nenhum texto visível no código; mensagens em arquivos por idioma, mantidos pelo servidor, que envia as mensagens localizadas ao client. O instalador leva uma cópia inicial, para o uso offline.
 - TLS do servidor terminado no proxy reverso; o client usa o TLS da `std`.
 
 ## Regras de cada etapa
 
 - Uma etapa por branch/PR; a seguinte só começa com a anterior integrada.
 - Regras de `layer` novas entram no `build.conf` antes do código que protegem.
+- Texto visível novo entra como chave nos dois idiomas na mesma etapa.
 - Cobertura 100%: a lógica fica em funções puras testáveis; só o arquivo fino de FFI de cada plataforma leva `// coverage: off`.
 - Testes de desenho rodam no backend CPU em memória e comparam o hash do buffer com uma imagem de referência.
 
@@ -35,8 +35,8 @@ module/
     app/       liga tudo: telas, estado, laço de eventos
     store/     diário local de eventos
     ui/        layout, widgets, texto → lista de primitivas
-    gfx/       primitivas, atlas de glifos, backends cpu/ e vulkan/
-    platform/  linux/ windows/ macos/ android/ ios/ web/
+    gfx/       primitivas, atlas de glifos, backend cpu/
+    platform/  linux/ windows/ android/
 ```
 
 Camadas no `build.conf`:
@@ -52,24 +52,36 @@ Camadas no `build.conf`:
 
 ## Fase 0 — Fundação do build
 
-**E0.1 Projeto `domain`**
+Situação (2026-12-14): E0.1 e E0.2 concluídas; E0.3 escrita, falta ver rodar no GitHub; E0.4 ✅.
+
+**E0.1 Projeto `domain`** — ✅ concluída
 - Objetivo: biblioteca de domínio compartilhada por client e server.
 - Entregável: `module/domain/src/{main,test}`; `build.zig` com dependências por projeto (`domain/<caminho>` como já é `commons/<caminho>`); regras de `layer` acima.
 - Pronto: `zig build test` mede a cobertura de `domain`; um import proibido no domínio quebra o build.
+- Feito: `domain` com as cinco áreas vazias e as regras de negócio em `module/domain/AGENTS.md`; corrigido o check `layers`, que não aplicava nenhuma regra.
 
-**E0.2 Alvos de compilação**
+**E0.2 Alvos de compilação** — ✅ concluída
 - Objetivo: compilar o client para todas as plataformas desde o início.
-- Entregável: `main` vazio por plataforma escolhido por `builtin.os.tag`; passo `zig build cross` para x86_64-linux, x86_64-windows, aarch64-macos, aarch64-linux-android, aarch64-ios e wasm32-freestanding.
-- Pronto: `zig build cross` compila tudo. Se Android ou iOS exigirem sysroot (NDK/Xcode), registrar aqui como decisão; sysroot não é pacote Zig.
+- Entregável: `main` vazio por plataforma escolhido por `builtin.os.tag`; passo `zig build cross` para x86_64-linux, x86_64-windows, aarch64-linux-android.
+- Pronto: `zig build cross` compila tudo. Se o Android exigir sysroot (NDK), registrar aqui como decisão; sysroot não é pacote Zig.
+- Pendente: apagar `platform/macos`, `platform/ios`, `platform/web` e `gfx/vulkan`, que ficaram sem uso.
 
-**E0.3 CI**
+**E0.3 CI** — 🟡 escrita, não verificada
 - Objetivo: todo PR verificado sem depender da máquina do agente.
 - Entregável: workflow do GitHub Actions com `zig build test` e `zig build cross`.
 - Pronto: PR com teste quebrado fica vermelho.
+- Feito: `.github/workflows/ci.yml`. Pendente: push e um PR para confirmar.
+
+**E0.4 Internacionalização** ✅
+- Objetivo: o que o dracma Java faz com `messages*.properties`, `forms*.properties` e `br.commons.locale`.
+- Entregável: `commons/i18n`: um arquivo `chave=valor` por idioma (pt-BR e en-US), fora do binário, lido em execução do diretório que o `application.yaml` (ao lado do binário) indica, com os textos de data, separadores e símbolo de moeda nas chaves `format.*`; parâmetros nomeados (`{nome}`); formatação de dinheiro, número, data e mês por idioma. `domain` devolve chave e parâmetros, nunca texto pronto; quem traduz é o servidor, que envia as mensagens ao client. O client parte da cópia do instalador e guarda em cache as versões do servidor.
+- Idioma: o servidor escolhe pelo `Accept-Language` (o client nativo manda o do sistema); sem correspondência, pt-BR. Logs sempre em pt-BR.
+- Pronto: o build e a leitura falham se uma chave faltar num dos idiomas ou se os parâmetros não baterem entre eles.
+- Falta: o client ler a cópia inicial (E3.7); o servidor enviar as mensagens e o client atualizá-las (E7.3, E7.4).
 
 ## Fase 1 — Domínio e armazenamento local
 
-Fonte: o dracma (Java), que já tem o negócio. Cada etapa porta um pedaço de `br.comunidade.dracma._0_context` e `_1_application` para `module/domain`, com as regras do `data-model.md` de lá e os casos dos testes Java como referência. O que muda é só o armazenamento: eventos e diário local em vez de PostgreSQL.
+Fonte: o dracma (Java), que já tem o negócio. Cada etapa porta um pedaço de `br.comunidade.dracma._0_context` e `_1_application` para `module/domain`, com os casos dos testes Java como referência. O código Java é a fonte da verdade: onde `data-model.md` ou este plano divergirem dele, vale o código. As regras levantadas estão em `module/domain/AGENTS.md`. O que muda é só o armazenamento: eventos e diário local em vez de PostgreSQL.
 
 Estrutura de `domain`: `accounting/`, `budget/`, `project/`, `importing/`, `report/`.
 
@@ -78,11 +90,11 @@ Estrutura de `domain`: `accounting/`, `budget/`, `project/`, `importing/`, `repo
 - Pronto: R$ 100,00 em 3 partes = 33,34 + 33,33 + 33,33; 31/01 + 1 mês = 28/02 ou 29/02.
 
 **E1.2 Plano de contas** (`accounting`)
-- Entregável: naturezas (FINANCE, ACCOUNTING) e tipos (BANK, CASH, CREDIT, BROKER, ASSET, LIABILITY, EQUITY, EXPENSE, INCOME) com as mesmas flags do dracma (extrato, sinal invertido, balanço, evolução, receita); conta em árvore sob 5 raízes, sequência por livro, dia de fechamento e de vencimento do cartão, saldo de abertura; criar, editar, inativar, mover de pai e excluir.
+- Entregável: naturezas (FINANCE, ACCOUNTING) e tipos (BANK, CASH, CREDIT, BROKER, ASSET, LIABILITY, EQUITY, EXPENSE, INCOME) com as mesmas flags do dracma (extrato, sinal invertido, balanço, evolução, receita); conta em árvore sob 5 raízes, sequência por livro; criar, editar, inativar, mover de pai e excluir.
 - Pronto: regras de `AccountRules`/`LedgerAccountRules` portadas, com os mesmos casos de teste.
 
 **E1.3 Transações em partidas dobradas** (`accounting`)
-- Entregável: transação (data, nome, descrição, nota, total de parcelas) com pernas que somam zero; à vista sem parcela; parcelada com um par de pernas por parcela e vencimento projetado (editável); perna planejada não entra no saldo; data efetiva = vencimento da parcela ou data da transação; estorno; reenvio de uma parcela com outro valor; compra vista a partir da parcela k.
+- Entregável: transação (data, nome, descrição, nota, total de parcelas) com pernas que somam zero; à vista sem parcela; parcelada com um par de pernas por parcela e vencimento projetado (editável); perna planejada não entra no saldo; data efetiva = vencimento da parcela ou data da transação; estorno de parcela e reembolso de item; memo por perna; reenvio de uma parcela com outro valor; compra vista a partir da parcela k.
 - Pronto: regras de `TransactionRules`/`LedgerTransactionRules`, `Installments` e `Reversal` portadas com os casos do Java.
 
 **E1.4 Livro e fechamento** (`accounting`)
@@ -99,7 +111,7 @@ Estrutura de `domain`: `accounting/`, `budget/`, `project/`, `importing/`, `repo
 - Pronto: teste de escrita cortada no meio recupera tudo até o último registro íntegro.
 
 **E1.7 Extrato e saldos** (`accounting`, `StatementUseCase`)
-- Entregável: extrato por conta e período (data da transação, mais recente primeiro), saldo por conta numa data com o sinal do tipo, saldo de abertura.
+- Entregável: extrato por conta e período (período pela data efetiva; ordem pela data da transação, mais recente primeiro), saldo por conta numa data com o sinal do tipo, saldo inicial do período.
 - Pronto: mesmos números do dracma para uma fixture exportada dele.
 
 **E1.8 Orçamento** (`budget`)
@@ -107,8 +119,8 @@ Estrutura de `domain`: `accounting/`, `budget/`, `project/`, `importing/`, `repo
 - Pronto: casos de `BudgetUseCaseImpl` portados.
 
 **E1.9 Projetos** (`project`)
-- Entregável: projeto com itens planejados (conta de despesa, descrição, valor, data opcional) e grupos; transação em no máximo um projeto, sempre num item; consumido = pernas realizadas em despesa; tela do projeto = previsto e consumido por grupo.
-- Pronto: casos de `ProjectUseCaseImpl` e `ProjectReportUseCaseImpl` portados.
+- Entregável: projeto com itens planejados (conta de despesa, descrição, valor) e grupos de projetos (um projeto em no máximo um); vínculo por perna, cada uma em no máximo um item, uma transação podendo tocar vários projetos; consumido = pernas realizadas em despesa; tela do projeto = previsto e consumido por item e por grupo de despesa.
+- Pronto: casos de `ProjectUseCaseImpl`, `ProjectGroupUseCaseImpl` e `ProjectReportUseCaseImpl` portados.
 
 **E1.10 Relatórios** (`report`)
 - Entregável: fluxo mensal, patrimônio líquido mês a mês e evolução de receitas e despesas (os relatórios de `_1_application`).
@@ -144,7 +156,7 @@ Estrutura de `domain`: `accounting/`, `budget/`, `project/`, `importing/`, `repo
 - Pronto: `Ação R$ 1.234,56` bate com a referência.
 
 **E2.5 Atlas de glifos**
-- Entregável: glifos por (fonte, tamanho, escala) numa textura de um canal, despejo LRU; mesma estrutura para CPU e Vulkan, com regiões alteradas expostas para envio.
+- Entregável: glifos por (fonte, tamanho, escala) numa textura de um canal, despejo LRU.
 - Pronto: testes de empacotamento e despejo.
 
 **E2.6 Texto**
@@ -155,7 +167,8 @@ Estrutura de `domain`: `accounting/`, `budget/`, `project/`, `importing/`, `repo
 
 **E3.1 Janela Wayland**
 - Entregável: cliente Wayland com xdg-shell (interfaces declaradas à mão, sem wayland-scanner), `wl_shm` para o backend CPU, escala HiDPI.
-- Decisão em aberto: protocolo direto no socket ou `libwayland-client` via `DynLib`. A superfície Vulkan (E4.4) exige os ponteiros da `libwayland-client`.
+- Decisão: protocolo direto no socket, sem `libwayland-client` (não há Vulkan).
+- O GNOME não desenha a barra de título: a janela traz a própria decoração.
 - Pronto: janela abre, redimensiona e fecha no GNOME e no KDE.
 
 **E3.2 Entrada**
@@ -184,44 +197,14 @@ Estrutura de `domain`: `accounting/`, `budget/`, `project/`, `importing/`, `repo
 - Entregável: apagar `commons/gtk*`, a flag `gtk` do `build.zig`, as regras de `layer` e a seção do `AGENTS.md` raiz sobre GObject.
 - Pronto: o client não carrega nenhuma biblioteca GTK/GLib.
 
-## Fase 4 — Vulkan
-
-**E4.1 Carregador**
-- Entregável: `libvulkan` via `DynLib`, só as funções e structs usadas; sem Vulkan, cai para CPU com aviso no log.
-- Pronto: numa máquina sem Vulkan o client abre em CPU.
-
-**E4.2 Shaders**
-- Entregável: dois shaders (cor/retângulo arredondado e textura do atlas) em SPIR-V gerado no build e embutido. Decidir na etapa: compilar Zig para `spirv64-vulkan` ou um emissor SPIR-V próprio; sem `glslc`.
-- Pronto: o pipeline cria sem erro de validação.
-
-**E4.3 Tradução**
-- Entregável: lista de primitivas → vértices/índices e desenhos por recorte (scissor); envio só das regiões alteradas do atlas. Tradução pura e testada; chamadas Vulkan com `coverage: off`.
-- Pronto: a mesma tela em CPU e em Vulkan (captura por readback) difere abaixo de um limite de pixels.
-
-**E4.4 Apresentação**
-- Entregável: `VK_KHR_wayland_surface`, swapchain FIFO, recriação ao redimensionar.
-- Pronto: janela ociosa sem uso de CPU nem GPU.
-
 ## Fase 5 — Windows
 
 **E5.1 Win32**
 - Entregável: janela, laço de mensagens, DPI por monitor, teclado (`WM_CHAR`, IME básico), área de transferência; CPU via `StretchDIBits`.
 
-**E5.2 Vulkan no Windows**
-- Entregável: `vulkan-1.dll` e `VK_KHR_win32_surface`.
-
 **E5.3 Distribuição**
 - Entregável: dados em `%APPDATA%`, pacote zip/instalador.
 - Pronto: roda numa máquina limpa.
-
-## Fase 6 — macOS
-
-**E6.1 Cocoa**
-- Entregável: `libobjc`/AppKit via `DynLib` e `objc_msgSend`; `NSWindow` com layer; backend CPU apresentado como `CGImage` no `CALayer`, só a área suja; entrada e Retina.
-
-**E6.2 Distribuição**
-- Entregável: pacote `.app`, assinatura e notarização.
-- Pronto: abre sem aviso do Gatekeeper. Exige Mac e conta Apple Developer.
 
 ## Fase 7 — Servidor, login e sincronização
 
@@ -258,7 +241,7 @@ Estrutura de `domain`: `accounting/`, `budget/`, `project/`, `importing/`, `repo
 - Entregável: checagem de versão e download assinado (ed25519 da `std`).
 
 **E8.5 Acessibilidade**
-- Entregável: avaliar e ligar a UI às APIs de leitor de tela de cada plataforma (UI Automation, NSAccessibility, AT-SPI).
+- Entregável: avaliar e ligar a UI às APIs de leitor de tela de cada plataforma (UI Automation, AT-SPI).
 
 ## Fase 9 — Android
 
@@ -268,36 +251,29 @@ Estrutura de `domain`: `accounting/`, `budget/`, `project/`, `importing/`, `repo
 **E9.2 Plataforma**
 - Entregável: NativeActivity (`ANativeWindow`, entrada), teclado virtual via JNI, ciclo de vida (pausa salva e solta a superfície).
 
-**E9.3 Vulkan e queda para CPU**
-- Entregável: `VK_KHR_android_surface`; CPU via `ANativeWindow_lock`.
+**E9.3 Apresentação**
+- Entregável: backend CPU via `ANativeWindow_lock`, só a área suja.
 
 **E9.4 Toque**
 - Entregável: alvos mínimos de toque, rolagem com inércia, telas em coluna única.
 
 **E9.5 Publicação** na Play Store.
 
-## Fase 10 — iOS
-
-**E10.1 UIKit**
-- Entregável: `objc_msgSend`, backend CPU no `CALayer`, toque e teclado.
-
-**E10.2 Publicação** na App Store (exige Xcode e conta Apple Developer).
-
 ## Fase 11 — Web
 
-**E11.1 wasm32**
-- Entregável: shim JS mínimo (`putImageData` da área suja, eventos, `fetch`, armazenamento em OPFS/IndexedDB).
-- Pronto: app roda no navegador com sync.
+Depende da Fase 7 (servidor e login).
 
-**E11.2 Servir o client**
-- Entregável: arquivos estáticos servidos pelo `server` (falta em `commons/web`).
+**E11.1 API de negócio**
+- Entregável: API REST/JSON no `server` sobre o `domain` para as telas do dracma; o que o web grava vira evento e chega aos clients nativos pelo sync.
+- Pronto: uma transação criada pela API aparece num client sincronizado.
+
+**E11.2 Client HTML5/jQuery**
+- Entregável: as telas do dracma numa página só, como no client do dracma Java; arquivos estáticos servidos pelo `server` (falta em `commons/web`).
+- Pronto: app usável no navegador com login.
 
 ---
 
 ## Pontos em aberto
 
-- Wayland: protocolo direto no socket ou `libwayland-client` (ver E3.1).
-- macOS e iOS: build final e assinatura dependem de um Mac com Xcode.
-- Android/iOS: confirmar na E0.2 se compilam sem sysroot.
 - Shaping de texto complexo fora do escopo (só alfabeto latino).
 - Open Finance para importar extratos direto dos bancos: regulado, avaliar depois da Fase 8.

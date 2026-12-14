@@ -1,7 +1,7 @@
 //! Build module: fails when a file imports another by a relative path.
 //! `build.zig` finds it and runs it as `absolute_imports <build.conf> <directory>...`.
 //! Every `.zig` import is the path of a file from the `src/main` of its project (`lang/json.zig`), or from the
-//! `src/main` of `commons` as `commons/<path>`: the same name from any file. In `build/module` and `build/tools`
+//! `src/main` of a library as `commons/<path>` or `domain/<path>`: the same name from any file. In `build/module` and `build/tools`
 //! it is the path from the root of the project (`build/tools/source.zig`). `./` and `../` don't resolve, and
 //! neither does a name that is not a file there, such as `json.zig` imported from `lang/xml.zig`.
 //! There is no comment that allows an exception.
@@ -31,13 +31,21 @@ fn resolves(arena: std.mem.Allocator, io: std.Io, root: []const u8, name: []cons
     if (!absolute(name)) return false;
     const base, const path = if (isBuild(root))
         .{ ".", name }
-    else if (std.mem.startsWith(u8, name, "commons/"))
-        .{ try commons(arena, root), name["commons/".len..] }
+    else if (libraryOf(name)) |library|
+        .{ try sibling(arena, root, library), name[library.len + 1 ..] }
     else
         .{ root, name };
     const full = try std.fs.path.join(arena, &.{ base, path });
     std.Io.Dir.cwd().access(io, full, .{}) catch return false;
     return true;
+}
+
+/// The library `name` starts with, if any.
+fn libraryOf(name: []const u8) ?[]const u8 {
+    for ([_][]const u8{ "commons", "domain" }) |library| {
+        if (name.len > library.len and name[library.len] == '/' and std.mem.startsWith(u8, name, library)) return library;
+    }
+    return null;
 }
 
 /// The directories of the build itself, whose imports start at the root of the project.
@@ -55,13 +63,13 @@ fn absolute(name: []const u8) bool {
     return true;
 }
 
-/// The `src/main` of `commons`, from the one of any project: `module/<project>/src/main`.
-fn commons(arena: std.mem.Allocator, root: []const u8) ![]const u8 {
+/// The `src/main` of `library`, from the one of any project: `module/<project>/src/main`.
+fn sibling(arena: std.mem.Allocator, root: []const u8, library: []const u8) ![]const u8 {
     const marker = "module/";
     const start = (std.mem.indexOf(u8, root, marker) orelse return root) + marker.len;
     const rest = root[start..];
     const end = std.mem.indexOfScalar(u8, rest, '/') orelse return root;
-    return std.fmt.allocPrint(arena, "{s}commons{s}", .{ root[0..start], rest[end..] });
+    return std.fmt.allocPrint(arena, "{s}{s}{s}", .{ root[0..start], library, rest[end..] });
 }
 
 test "accepts only names made of directories from the root" {
@@ -79,8 +87,10 @@ test "takes the build directories as starting at the root" {
     try std.testing.expect(!isBuild("module/server/src/main"));
 }
 
-test "finds the commons from the directory of any project" {
+test "finds a library from the directory of any project" {
     var arena: std.heap.ArenaAllocator = .init(std.testing.allocator);
     defer arena.deinit();
-    try std.testing.expectEqualStrings("module/commons/src/main", try commons(arena.allocator(), "module/server/src/main"));
+    try std.testing.expectEqualStrings("module/commons/src/main", try sibling(arena.allocator(), "module/server/src/main", "commons"));
+    try std.testing.expectEqualStrings("domain", libraryOf("domain/a.zig").?);
+    try std.testing.expect(libraryOf("domain.zig") == null);
 }

@@ -42,16 +42,19 @@ fn report(arena: std.mem.Allocator, file: source.File, rules: []const Rule) !usi
 }
 
 /// The project of a directory `module/<project>/src/main`; any other directory is its own project.
-fn projectOf(root: []const u8) []const u8 {
+/// The build passes the directory as `./module/<project>/src/main`.
+fn projectOf(given: []const u8) []const u8 {
+    const root = if (std.mem.startsWith(u8, given, "./")) given[2..] else given;
     const prefix = "module/";
     if (!std.mem.startsWith(u8, root, prefix)) return root;
     const rest = root[prefix.len..];
     return rest[0 .. std.mem.indexOfScalar(u8, rest, '/') orelse rest.len];
 }
 
-/// An import as the rules name it: `<project>/<path>`. `commons/...` is the `commons` project from any other one.
+/// An import as the rules name it: `<project>/<path>`. `commons/...` and `domain/...` are those libraries from any project.
 fn qualified(arena: std.mem.Allocator, project: []const u8, name: []const u8) ![]const u8 {
-    if (!std.mem.endsWith(u8, name, ".zig") or std.mem.startsWith(u8, name, "commons/")) return name;
+    if (!std.mem.endsWith(u8, name, ".zig")) return name;
+    if (std.mem.startsWith(u8, name, "commons/") or std.mem.startsWith(u8, name, "domain/")) return name;
     return std.fmt.allocPrint(arena, "{s}/{s}", .{ project, name });
 }
 
@@ -83,7 +86,9 @@ test "names a project by its directory and qualifies its imports" {
     var arena: std.heap.ArenaAllocator = .init(std.testing.allocator);
     defer arena.deinit();
     try std.testing.expectEqualStrings("server", projectOf("module/server/src/main"));
+    try std.testing.expectEqualStrings("domain", projectOf("./module/domain/src/main"));
     try std.testing.expectEqualStrings("server/a.zig", try qualified(arena.allocator(), "server", "a.zig"));
     try std.testing.expectEqualStrings("commons/a.zig", try qualified(arena.allocator(), "server", "commons/a.zig"));
+    try std.testing.expectEqualStrings("domain/a.zig", try qualified(arena.allocator(), "server", "domain/a.zig"));
     try std.testing.expectEqualStrings("std", try qualified(arena.allocator(), "server", "std"));
 }

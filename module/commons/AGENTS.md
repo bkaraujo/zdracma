@@ -1,0 +1,18 @@
+# commons
+
+Biblioteca de utilitários para os demais módulos, importada como `commons/<caminho>`. Não depende de `domain`, `server` nem `client`.
+
+| Caminho em `src/main` | O que faz |
+|---|---|
+| `logger.zig`, `logger/` | log com níveis, filtro por escopo e canais |
+| `lang/` | JSON, XML, YAML, HTML e HTMX |
+| `serializer/` | documento em árvore, binding e pipeline de leitura e escrita |
+| `protocol/http/` | parser, mensagens e servidor HTTP |
+| `web/` | rotas, requisição, resposta e erros da API |
+| `persistence/` | pool de conexões e driver PostgreSQL |
+| `cypher/` | SCRAM |
+| `uuid.zig` | UUID |
+| `i18n.zig`, `i18n/` | idiomas (pt-BR, en-US), mensagens `chave=valor` lidas em execução, formatação de número, dinheiro e data |
+| `gtk.zig`, `gtk/` | binding de GTK 4 e GObject (só o client usa; sai na E3.8) |
+
+Detalhes nos `AGENTS.md` das subpastas.

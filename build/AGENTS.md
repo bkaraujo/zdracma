@@ -4,8 +4,9 @@ Zig **0.17.1** de `~/.local/share/zig/0.17.1` (o `build.zig` recusa outra versã
 
 ## Estrutura do projeto
 
-`module/<projeto>/src/{main,test}`, com os projetos `commons` (biblioteca, com GTK), `server` (executável) e `client` (executável, com GTK).
-`server` e `client` enxergam os arquivos de `commons` como `commons/<caminho>`.
+`module/<projeto>/src/{main,test}`, com os projetos `commons` (biblioteca, com GTK), `domain` (biblioteca), `server` (executável) e `client` (executável, com GTK).
+Cada projeto enxerga os arquivos das bibliotecas de que depende (`deps` no `build.zig`) como `commons/<caminho>` e `domain/<caminho>`:
+`domain` depende de `commons`; `server` e `client`, das duas.
 
 Cada arquivo de `src/main` é um módulo Zig com o nome do seu caminho a partir de `src/main` e importa todos os outros do projeto:
 `@import("lang/json.zig")` vale de qualquer arquivo do projeto. Só bibliotecas do sistema (GTK 4, GLib, GObject, Gio, fontconfig, só no `commons/gtk` e no client); sem pacotes Zig.
@@ -17,6 +18,7 @@ Cada arquivo de `src/main` é um módulo Zig com o nome do seu caminho a partir 
 | `zig build` | checks, compila e instala `server` e `client` em `zig-out/bin` |
 | `zig build -Doptimize=ReleaseSafe` | idem, em release |
 | `zig build run-server` / `run-client` | roda o executável (`-- args` vão para ele) |
+| `zig build cross` | compila o client de todas as plataformas em `zig-out/cross/<alvo>` (Linux, Windows e Android; sem libs do sistema nem libc) |
 | `zig build test` | checks, testes dos projetos, testes dos próprios checks e coverage |
 | `zig build <check>` | roda só um check (nomes abaixo) |
 | `zig build coverage-<projeto>` | só o coverage de um projeto |
@@ -33,7 +35,7 @@ Backend: **LLVM em debug** (debug info completo), **backend próprio do Zig em r
 ## Checks (`build/module/build.<nome>.zig`)
 
 Todo `build.<nome>.zig` de `module/` é um check descoberto sozinho pelo `build.zig` (basta criar o arquivo). Roda antes de compilar como
-`<nome> build.conf module/commons/src/main module/server/src/main module/client/src/main`; sai com código ≠ 0 se violar, e isso quebra o build.
+`<nome> build.conf module/commons/src/main module/domain/src/main module/server/src/main module/client/src/main`; sai com código ≠ 0 se violar, e isso quebra o build.
 Os limites vêm de `build.conf` (`chave = valor`).
 `module/<projeto>/src/build/build.conf`, se existir, sobrescreve para aquele projeto só as chaves que definir (as demais vêm do geral);
 chave repetida (`layer`, `arenas`) substitui todas as linhas do geral. Vale também para o `coverage`.
@@ -57,10 +59,10 @@ Alguns limites aceitam um comentário `// <chave>: N` acima da função (ou abri
 | `layers` | `layer` (várias linhas) | imports proibidos entre camadas; **sem comentário de exceção** |
 
 `layer = <arquivos>: <módulos proibidos>`: nomes como `<projeto>/<caminho>`, separados por espaço; terminar em `/` é um diretório.
-Em `layers`, imports sem prefixo contam como do próprio projeto; `commons/...` é sempre o `commons`.
+Em `layers`, imports sem prefixo contam como do próprio projeto; `commons/...` e `domain/...` são sempre essas bibliotecas.
 
 **`absolute_imports`:** todo `@import("....zig")` é o caminho de um arquivo, igual em qualquer lugar:
-- `module/<projeto>/src/main`: a partir do `src/main` do projeto (`lang/json.zig`), ou `commons/<caminho>` para o `commons`;
+- `module/<projeto>/src/main`: a partir do `src/main` do projeto (`lang/json.zig`), ou `commons/<caminho>` e `domain/<caminho>` para as bibliotecas;
 - `build/module` e `build/tools`: a partir da raiz do projeto (`build/tools/source.zig`).
 
 Recusa `./x.zig`, `../x.zig` e nomes que não são arquivo a partir dessa raiz (`json.zig` dentro de `lang/`). Só este check também olha `build/`; os demais olham só os `src/main`.
@@ -72,7 +74,7 @@ O `build.zig` também roda os `test` de **todo** `.zig` de `module/` e `tools/`.
 ## Testes e coverage
 
 Os testes de cada projeto ficam em `module/<projeto>/src/test/`:
-- `all.zig` é a raiz: só reúne os arquivos, `test { _ = @import("uuid_test.zig"); }`. Sem `all.zig` o projeto não tem testes nem coverage (hoje só `commons` tem).
+- `all.zig` é a raiz: só reúne os arquivos, `test { _ = @import("uuid_test.zig"); }`. Sem `all.zig` o projeto não tem testes nem coverage (hoje `commons` e `domain`).
 - Um arquivo `<assunto>_test.zig` por unidade testada. Dentro de `src/test` os imports são pelo nome do módulo do código (`@import("uuid.zig")`, `@import("logger/types.zig")`, `@import("gtk/gobject.zig")`) e, nos outros projetos, `commons/<caminho>`.
 - O que o teste chama precisa ser `pub`. Para `std.Io` use `std.testing.io`, e `std.testing.failing_allocator` para o caminho de falta de memória.
 
