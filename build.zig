@@ -123,10 +123,40 @@ fn addTests(
     const tests = b.addTest(.{ .name = b.fmt("{s}_tests", .{project.name}), .root_module = test_module, .use_llvm = use_llvm });
     for (checked.run) |check| tests.step.dependOn(check);
     test_step.dependOn(&b.addRunArtifact(tests).step);
+    addSamples(b, project, sources, libraries, test_step, target, optimize, use_llvm);
 
     const coverage = coverageRun(b, project, libraries, target, optimize, use_llvm);
     b.step(b.fmt("coverage-{s}", .{project.name}), b.fmt("Measure the branches the tests of {s} take", .{project.name})).dependOn(&coverage.step);
     test_step.dependOn(&coverage.step);
+}
+
+/// Tests of `module/<name>/src/test/samples.zig` over the private documents of `docs/sensivel`, only on the machine that
+/// has them. Always run: the documents and the passwords are not inputs the cache sees.
+fn addSamples(
+    b: *std.Build,
+    project: Project,
+    sources: Modules,
+    libraries: Libraries,
+    test_step: *std.Build.Step,
+    target: std.Build.ResolvedTarget,
+    optimize: std.lang.Optimize,
+    use_llvm: bool,
+) void {
+    const root = b.fmt("module/{s}/src/test/samples.zig", .{project.name});
+    for ([_][]const u8{ root, "docs/sensivel" }) |needed| {
+        b.root.access(b.graph.io, needed, .{}) catch |err| switch (err) {
+            error.FileNotFound => return,
+            else => std.debug.panic("{s}: {t}", .{ needed, err }),
+        };
+    }
+    const module = moduleAt(b, b.path(root), project, target, optimize, true);
+    addAll(module, "", sources);
+    addDepsTo(module, project, libraries);
+    const tests = b.addTest(.{ .name = b.fmt("{s}_samples", .{project.name}), .root_module = module, .use_llvm = use_llvm });
+    const run = b.addRunArtifact(tests);
+    run.has_side_effects = true;
+    run.setCwd(b.path("."));
+    test_step.dependOn(&run.step);
 }
 
 /// The coverage check of a project: its tests, built from the sources with every branch instrumented by

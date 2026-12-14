@@ -25,6 +25,8 @@ Leitores:
 - Lançamento de valor zero é descartado na leitura.
 - Conferência principal: a soma das linhas tem de bater com o total declarado; todo leitor o obtém (sem total, o arquivo não é lido), de preferência do resumo, não do próprio detalhe.
 - Testes com dados inventados. `docs/sensivel` nunca entra no git; serve só para conferir localmente.
+- `src/test/fixtures/<emissor>-<tipo>-<aaaa-mm>.{pdf,csv}` + `.expected`: arquivo inteiro até as linhas. A geometria (posições, corpo da fonte, quebras) copia a de documentos reais; layout novo ou alterado pede fixture tirada da geometria do documento, nunca das colunas que o leitor procura.
+- `src/test/samples.zig` (fora do `all.zig`, não conta na cobertura): em `zig build test`, se houver `docs/sensivel`, lê cada arquivo real; falha se não for lido, se o banco não for o da pasta ou se a soma não bater. Com senha só é conferido com `DRACMA_PDF_PASSWORDS` (separadas por vírgula); sem ela, só é contado (o Zig imprime `failed command` junto do aviso, mesmo passando).
 - Fatura (BTG, Santander): pagamento da fatura anterior não vira linha; parcela k cai k − 1 meses depois da compra, nunca após o fechamento (antecipada fica na data escrita); só entra em conta CREDIT; preenche fechamento e vencimento vazios e sinaliza divergência (`Review.cycle`).
 
 ## Regras de negócio

@@ -52,7 +52,7 @@ Camadas no `build.conf`:
 
 ## Fase 0 — Fundação do build
 
-Situação (2026-12-14): E0.1 a E0.4 concluídas. Fases 1 e 2 não iniciadas; detalhamento e decisões em `docs/fase-1.md` e `docs/fase-2.md`.
+Situação (2026-12-14): E0.1 a E0.4 concluídas. Fase 1 implementada e integrada (restam as pendências abaixo); Fase 2 não iniciada. Detalhamento e decisões em `docs/fase-1.md` e `docs/fase-2.md`.
 
 Fora das etapas, o build também ganhou: `build.conf` por projeto (`module/<projeto>/src/build/build.conf`) e os scripts `build/worktree` (diretório em `worktree_dir` do `build.conf` raiz) e `build/debug`.
 
@@ -83,66 +83,81 @@ Fora das etapas, o build também ganhou: `build.conf` por projeto (`module/<proj
 
 ## Fase 1 — Domínio e armazenamento local
 
+Situação (2026-12-14): E1.1 a E1.13 implementadas, num só branch (`fase-1`) e não num por etapa; `zig build test` e `zig build cross` passam. Pendente: a comparação de números com o dracma Java (E1.7, E1.10) e de linhas lidas (E1.12). Detalhes por etapa em `docs/fase-1.md`.
+
 Fonte: o dracma (Java), que já tem o negócio. Cada etapa porta um pedaço de `br.comunidade.dracma._0_context` e `_1_application` para `module/domain`, com os casos dos testes Java como referência. O código Java é a fonte da verdade: onde `data-model.md` ou este plano divergirem dele, vale o código. As regras levantadas estão em `module/domain/AGENTS.md`. O que muda é só o armazenamento: eventos e diário local em vez de PostgreSQL.
 
 Estrutura de `domain`: `accounting/`, `budget/`, `project/`, `importing/`, `report/`.
 
-**E1.1 Dinheiro e datas**
+**E1.1 Dinheiro e datas** — ✅ concluída
 - Entregável: `Money` (centavos, BRL, soma com overflow verificado, formato e leitura `R$ 1.234,56`, rateio truncado no centavo com a sobra na primeira parte) e `Date` civil (soma de meses caindo no último dia do mês mais curto).
 - Pronto: R$ 100,00 em 3 partes = 33,34 + 33,33 + 33,33; 31/01 + 1 mês = 28/02 ou 29/02.
+- Feito: `Money` em `commons/money.zig`, `Date` no domínio.
 
-**E1.2 Plano de contas** (`accounting`)
+**E1.2 Plano de contas** (`accounting`) — ✅ concluída
 - Entregável: naturezas (FINANCE, ACCOUNTING) e tipos (BANK, CASH, CREDIT, BROKER, ASSET, LIABILITY, EQUITY, EXPENSE, INCOME) com as mesmas flags do dracma (extrato, sinal invertido, balanço, evolução, receita); conta em árvore sob 5 raízes, sequência por livro; criar, editar, inativar, mover de pai e excluir.
 - Além do Java: o domínio valida o que só o banco barrava (nome ≤ 60), o tipo da conta segue o da raiz e o tipo das raízes não muda. Dia de fechamento e de vencimento são campos opcionais das contas de cartão.
 - Pronto: regras de `AccountRules`/`LedgerAccountRules` portadas, com os mesmos casos de teste.
+- Feito: plano de contas em `accounting/`.
 
-**E1.3 Transações em partidas dobradas** (`accounting`)
+**E1.3 Transações em partidas dobradas** (`accounting`) — ✅ concluída
 - Entregável: transação (data, nome, descrição, nota, total de parcelas) com pernas que somam zero; à vista sem parcela; parcelada com um par de pernas por parcela e vencimento projetado (editável); perna planejada não entra no saldo; data efetiva = vencimento da parcela ou data da transação; estorno de parcela e reembolso de item; memo por perna; reenvio de uma parcela com outro valor; compra vista a partir da parcela k.
 - Além do Java: memo ≤ 80 e reembolso > 0 validados no domínio.
 - Pronto: regras de `TransactionRules`/`LedgerTransactionRules`, `Installments` e `Reversal` portadas com os casos do Java.
+- Feito: transações, parcelas, estorno e reembolso.
 
-**E1.4 Livro e fechamento** (`accounting`)
+**E1.4 Livro e fechamento** (`accounting`) — ✅ concluída
 - Entregável: livro como raiz de tudo de um usuário (o tenant do servidor depois); fechamento mensal que impede gravar, reescrever ou remover pernas com data efetiva até o dia fechado, salvo a parcela ainda aberta.
 - Pronto: tentar mexer em período fechado é recusado com erro próprio.
+- Feito: `Ledger`, fechamento e exclusão com destino.
 
-**E1.5 Eventos**
+**E1.5 Eventos** — ✅ concluída
 - Objetivo: toda mudança das etapas acima é um evento; o estado é a redução dos eventos (base para sync).
 - Entregável: eventos com id, relógio lógico híbrido e dispositivo; `reduce` por livro; fila de conflitos.
 - Conflitos: cada evento leva a entidade inteira, a última escrita vence e apagar vence editar. Lançamento offline em mês já fechado, ou em conta apagada sem destino, fica retido na fila, fora dos saldos, até o usuário resolver.
 - Pronto: aplicar eventos repetidos ou fora de ordem dá o mesmo estado.
+- Feito: eventos, relógio híbrido, redução, snapshot e fila de conflitos (sem tela: E3.7).
 
-**E1.6 Diário local** (`client/store`)
+**E1.6 Diário local** (`client/store`) — ✅ concluída
 - Entregável: arquivo só de acréscimo; registro = tamanho + crc32 + evento em binário próprio; `fsync` por comando; compactação em snapshot de eventos de estado.
 - Pronto: teste de escrita cortada no meio recupera tudo até o último registro íntegro.
+- Feito: `client/store` com diário, snapshot, compactação e preferências do dispositivo.
 
-**E1.7 Extrato e saldos** (`accounting`, `StatementUseCase`)
+**E1.7 Extrato e saldos** (`accounting`, `StatementUseCase`) — 🟡 implementada
 - Entregável: extrato por conta e período (período pela data efetiva; ordem pela data da transação, mais recente primeiro), saldo por conta numa data com o sinal do tipo, saldo inicial do período.
 - Também o cálculo de parcelamentos (a pagar por mês).
 - Pronto: mesmos números do dracma para uma fixture gravada por um teste novo no projeto Java, sobre um livro sintético.
+- Feito: extrato, saldos e parcelamentos. Falta: a fixture do projeto Java.
 
-**E1.8 Orçamento** (`budget`)
+**E1.8 Orçamento** (`budget`) — ✅ concluída
 - Entregável: um orçamento por ano e livro; itens por conta e mês (valor > 0); previsto x realizado; itens seguem a conta quando ela muda de pai.
 - Pronto: casos de `BudgetUseCaseImpl` portados.
+- Feito: orçamento anual.
 
-**E1.9 Projetos** (`project`)
+**E1.9 Projetos** (`project`) — ✅ concluída
 - Entregável: projeto com itens planejados (conta de despesa, descrição, valor) e grupos de projetos (um projeto em no máximo um); vínculo por perna, cada uma em no máximo um item, uma transação podendo tocar vários projetos; consumido = pernas realizadas em despesa; tela do projeto = previsto e consumido por item e por grupo de despesa.
 - Pronto: casos de `ProjectUseCaseImpl`, `ProjectGroupUseCaseImpl` e `ProjectReportUseCaseImpl` portados.
+- Feito: projetos, grupos, vínculo por perna e relatório.
 
-**E1.10 Relatórios** (`report`)
+**E1.10 Relatórios** (`report`) — 🟡 implementada
 - Entregável: fluxo mensal, patrimônio líquido mês a mês e evolução de receitas e despesas (os relatórios de `_1_application`).
 - Pronto: mesmos números do dracma para a fixture da E1.7.
+- Feito: evolução e patrimônio líquido. Falta: comparar com a fixture da E1.7.
 
-**E1.11 Importação: revisão e regras** (`importing`)
+**E1.11 Importação: revisão e regras** (`importing`) — ✅ concluída
 - Entregável: documento lido → linhas → revisão (proposta de conta, já visto, já importado); regras de categoria por prefixo do nome (maiúsculas, mínimo 3 letras, contagem de uso); confirmação gera as transações; histórico evita duplicar. Soma diferente do total declarado é recusada, salvo confirmação explícita. Texto de entrada (importado ou digitado) é composto em NFC.
 - Pronto: importar o mesmo documento duas vezes não duplica.
+- Feito: revisão, regras, histórico, estornos e confirmação.
 
-**E1.12 Importação: leitores dos bancos**
+**E1.12 Importação: leitores dos bancos** — 🟡 implementada
 - Entregável: os leitores de extrato que o dracma tem (BTG, Sicoob, Santander; Flash em CSV, como extrato de conta) e leitores novos de fatura de cartão (BTG e Santander), sem referência no Java. CSV primeiro; PDF com um leitor próprio de texto em `commons/pdf` (objetos e streams com `std.compress.flate`), só o necessário para esses layouts.
 - Amostras: os arquivos reais ficam em `docs/sensivel` (fora do git) e servem só de molde para arquivos fictícios de teste.
 - Pronto: os documentos de exemplo (fictícios) dão as linhas esperadas; nos extratos, as mesmas do dracma.
+- Feito: leitores de extrato (BTG, Sicoob, Santander nos dois layouts, Flash), de fatura (BTG, Santander) e PDF em `commons/pdf`. Falta: comparar as linhas com as do dracma.
 
-**E1.13 Configurações**
+**E1.13 Configurações** — ✅ concluída
 - Entregável: as configurações de `SettingsUseCase` (chave e valor). Regras financeiras são por livro e sincronizam; preferência de tela (as duas atuais, tempos de aviso e destaque) é local do dispositivo, fora dos eventos.
+- Feito: `domain/settings.zig` e gravação local, sem evento.
 
 ## Fase 2 — Renderizador (CPU, sem janela)
 
