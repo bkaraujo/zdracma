@@ -1,0 +1,123 @@
+//! Reversals of whole installments and refunds of items. It only decides, as `create.zig`.
+const std = @import("std");
+const ids = @import("id.zig");
+const date = @import("date.zig");
+const money = @import("money.zig");
+const refusal = @import("refusal.zig");
+const model = @import("accounting/transaction.zig");
+const ledgers = @import("accounting/ledger.zig");
+const closing = @import("accounting/closing.zig");
+const marks = @import("accounting/marks.zig");
+const links = @import("project/link.zig");
+const creation = @import("accounting/create.zig");
+const Allocator = std.mem.Allocator;
+const Refusal = refusal.Refusal;
+const Transaction = model.Transaction;
+const Leg = model.Leg;
+const Ledger = ledgers.Ledger;
+const Outcome = refusal.Outcome(Transaction);
+
+/// An installment (zero for what is paid at once) and the day of the credit.
+pub const Day = struct { installment: u16, day: date.Date };
+pub const Refund = struct { item: []const u8, amount: money.Cents, day: date.Date };
+
+/// All the reversals and refunds there are after the change; empty undoes them.
+pub const ReverseSpec = struct { id: ids.Id, days: []const Day = &.{}, refunds: []const Refund = &.{}, source: ids.Source };
+
+const Draft = struct {
+    scratch: Allocator,
+    purchase: []const Leg,
+    /// The stored ones not claimed yet, so that the same one is kept.
+    stored: std.ArrayList(Leg),
+    legs: std.ArrayList(Leg),
+    source: ids.Source,
+
+    /// Writes `leg`, or the stored one that moves the same.
+    fn add(self: *Draft, leg: Leg) Allocator.Error!void {
+        for (self.stored.items, 0..) |old, i| {
+            if (!closing.sameMovement(old, leg)) continue;
+            try self.legs.append(self.scratch, self.stored.orderedRemove(i));
+            return;
+        }
+        try self.legs.append(self.scratch, leg);
+    }
+};
+
+pub fn reverse(ledger: *const Ledger, scratch: Allocator, spec: ReverseSpec) Allocator.Error!Outcome {
+    const stored = ledger.transactions.find(spec.id) orelse return .{ .refused = creation.missing(spec.id) };
+    return reversed(ledger, scratch, stored.*, spec);
+}
+
+/// As `reverse`, over `stored`, which may be not written yet.
+pub fn reversed(ledger: *const Ledger, scratch: Allocator, stored: Transaction, spec: ReverseSpec) Allocator.Error!Outcome {
+    var draft: Draft = .{
+        .scratch = scratch,
+        .purchase = try stored.only(scratch, .purchase),
+        .stored = .empty,
+        .legs = .empty,
+        .source = spec.source,
+    };
+    for (stored.legs) |leg| {
+        if (leg.kind != .purchase) try draft.stored.append(scratch, leg);
+    }
+    try draft.legs.appendSlice(scratch, draft.purchase);
+    if (try installmentsOf(&draft, spec.days)) |refused| return .{ .refused = refused };
+    if (try refundsOf(&draft, stored.amount(), spec.refunds)) |refused| return .{ .refused = refused };
+    var updated = stored;
+    links.follow(draft.legs.items);
+    updated.legs = draft.legs.items;
+    if (closing.allowReverse(ledger, stored, updated)) |refused| return .{ .refused = refused };
+    return .{ .done = try marks.resolve(scratch, stored, updated) };
+}
+
+fn installmentsOf(draft: *Draft, days: []const Day) Allocator.Error!?Refusal {
+    const sorted = try draft.scratch.dupe(Day, days);
+    std.mem.sort(Day, sorted, {}, before);
+    for (sorted) |day| {
+        var found = false;
+        for (draft.purchase) |leg| {
+            if (leg.number() != day.installment) continue;
+            found = true;
+            try draft.add(leg.reversedOn(draft.source.next(), day.day));
+        }
+        if (!found) return Refusal.notFound("transaction.installment.not_found").with("number", .{ .plain = day.installment });
+    }
+    return null;
+}
+
+fn before(_: void, a: Day, b: Day) bool {
+    return a.installment < b.installment;
+}
+
+fn refundsOf(draft: *Draft, amount: money.Cents, refunds: []const Refund) Allocator.Error!?Refusal {
+    var total: i128 = 0;
+    for (refunds) |refund| {
+        if (refund.amount <= 0) return Refusal.rule("transaction.split.not_positive");
+        total += refund.amount;
+    }
+    if (total > amount) return Refusal.rule("transaction.refund.over");
+    for (refunds) |refund| {
+        const item = itemOf(draft.purchase, refund.item, .incoming) orelse {
+            return Refusal.rule("transaction.refund.item").with("item", .{ .text = refund.item });
+        };
+        const paid = itemOf(draft.purchase, refund.item, .outgoing) orelse firstPaid(draft.purchase, item);
+        try draft.add(item.refundOf(draft.source.next(), refund.amount, refund.day));
+        try draft.add(paid.refundOf(draft.source.next(), refund.amount, refund.day));
+    }
+    return null;
+}
+
+fn itemOf(legs: []const Leg, memo: []const u8, direction: model.Direction) ?Leg {
+    for (legs) |leg| {
+        if (leg.direction == direction and std.mem.eql(u8, leg.memo orelse continue, memo)) return leg;
+    }
+    return null;
+}
+
+/// The first leg that pays; a purchase always has one.
+fn firstPaid(legs: []const Leg, fallback: Leg) Leg {
+    for (legs) |leg| {
+        if (leg.direction == .outgoing) return leg;
+    }
+    return fallback;
+}

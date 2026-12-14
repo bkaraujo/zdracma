@@ -1,0 +1,127 @@
+//! Rules of creating, editing and inactivating accounts. Each function only decides: it answers the account to be
+//! written with `Chart.put`. `scratch` is an arena, and the answer borrows from it, from the spec and from the chart.
+const std = @import("std");
+const ids = @import("id.zig");
+const texts = @import("text.zig");
+const refusal = @import("refusal.zig");
+const kind = @import("accounting/kind.zig");
+const charts = @import("accounting/chart.zig");
+const Allocator = std.mem.Allocator;
+const Id = ids.Id;
+const Account = charts.Account;
+const Chart = charts.Chart;
+const Refusal = refusal.Refusal;
+const Outcome = refusal.Outcome(Account);
+
+pub const name_min = 2;
+pub const name_max = 60;
+
+pub const CreateSpec = struct { id: Id, name: []const u8, type: kind.Type, parent: ?Id, closing_day: ?u8 = null, due_day: ?u8 = null };
+pub const UpdateSpec = CreateSpec;
+pub const Inactivation = struct { id: Id, inactive: bool };
+
+pub fn create(chart: *const Chart, scratch: Allocator, spec: CreateSpec) Allocator.Error!Outcome {
+    const name = try cleanName(scratch, spec.name);
+    if (nameRefusal(name)) |refused| return .{ .refused = refused };
+    const parent_id = spec.parent orelse return .{ .refused = Refusal.rule("account.parent.required") };
+    const parent = chart.find(parent_id) orelse return .{ .refused = missing(parent_id) };
+    if (isFinance(parent.type)) return .{ .refused = Refusal.rule("account.parent.not_accounting") };
+    if (!fits(spec.type, chart.rootOf(parent).type)) return .{ .refused = Refusal.rule("account.type.mismatch") };
+    if (try namesake(chart, scratch, spec, parent_id, name)) return .{ .refused = duplicate(name) };
+    return .{ .done = written(spec, name) };
+}
+
+pub fn update(chart: *const Chart, scratch: Allocator, spec: UpdateSpec) Allocator.Error!Outcome {
+    const name = try cleanName(scratch, spec.name);
+    if (nameRefusal(name)) |refused| return .{ .refused = refused };
+    if (financeParent(chart, spec.parent)) |refused| return .{ .refused = refused };
+    const stored = chart.find(spec.id) orelse return .{ .refused = missing(spec.id) };
+    if (isFinance(spec.type) and chart.hasChildren(spec.id)) return .{ .refused = Refusal.rule("account.group.not_accounting") };
+    const parent_id = spec.parent orelse return updateRoot(stored, spec, name);
+    const before = stored.parent orelse return .{ .refused = Refusal.rule("account.root.not_movable") };
+    if (try moveRefusal(chart, scratch, spec, parent_id)) |refused| return .{ .refused = refused };
+    const stays = ids.eql(before, parent_id) and try sameName(scratch, stored.name, name);
+    if (!stays and try namesake(chart, scratch, spec, parent_id, name)) return .{ .refused = duplicate(name) };
+    var result = written(spec, name);
+    result.inactive = stored.inactive;
+    return .{ .done = result };
+}
+
+fn financeParent(chart: *const Chart, parent_id: ?Id) ?Refusal {
+    const id = parent_id orelse return null;
+    const parent = chart.find(id) orelse return null;
+    return if (isFinance(parent.type)) Refusal.rule("account.parent.not_accounting") else null;
+}
+
+fn sameName(scratch: Allocator, a: []const u8, b: []const u8) Allocator.Error!bool {
+    return std.mem.eql(u8, try texts.normalize(scratch, a), try texts.normalize(scratch, b));
+}
+
+pub fn inactivate(chart: *const Chart, id: Id, inactive: bool) refusal.Outcome(Inactivation) {
+    const account = chart.find(id) orelse return .{ .refused = missing(id) };
+    if (account.parent == null) return .{ .refused = Refusal.rule("account.root.not_inactivable") };
+    return .{ .done = .{ .id = id, .inactive = inactive } };
+}
+
+/// A root keeps having no parent, and its type.
+fn updateRoot(stored: *const Account, spec: UpdateSpec, name: []const u8) Outcome {
+    if (stored.parent != null) return .{ .refused = Refusal.rule("account.parent.required") };
+    if (spec.type != stored.type) return .{ .refused = Refusal.rule("account.type.mismatch") };
+    var result = written(spec, name);
+    result.inactive = stored.inactive;
+    return .{ .done = result };
+}
+
+fn moveRefusal(chart: *const Chart, scratch: Allocator, spec: UpdateSpec, parent_id: Id) Allocator.Error!?Refusal {
+    const parent = chart.find(parent_id) orelse return missing(parent_id);
+    if (chart.within(parent_id, spec.id)) return Refusal.rule("account.parent.cycle");
+    const root = chart.rootOf(parent).type;
+    if (!fits(spec.type, root)) return Refusal.rule("account.type.mismatch");
+    for ((try chart.subtree(scratch, spec.id))[1..]) |id| {
+        if (!fits(chart.get(id).type, root)) return Refusal.rule("account.type.mismatch");
+    }
+    return null;
+}
+
+/// An accounting type is the one of the root; a financial one hangs from a root of the balance sheet.
+fn fits(t: kind.Type, root: kind.Type) bool {
+    if (isFinance(t)) return kind.flags(root).balance_sheet;
+    return t == root;
+}
+
+fn isFinance(t: kind.Type) bool {
+    return kind.flags(t).nature == .finance;
+}
+
+fn cleanName(scratch: Allocator, name: []const u8) Allocator.Error![]const u8 {
+    return texts.compose(scratch, texts.strip(name));
+}
+
+fn nameRefusal(name: []const u8) ?Refusal {
+    const length = texts.length(name);
+    if (length < name_min) return Refusal.validation("account.name.min_length").with("min", .{ .plain = name_min });
+    if (length > name_max) return Refusal.validation("account.name.too_long").with("max", .{ .plain = name_max });
+    return null;
+}
+
+/// Whether another daughter of the parent of `spec` has the same normalized name.
+fn namesake(chart: *const Chart, scratch: Allocator, spec: CreateSpec, parent: Id, name: []const u8) Allocator.Error!bool {
+    const wanted = try texts.normalize(scratch, name);
+    for (try chart.children(scratch, parent)) |id| {
+        if (ids.eql(id, spec.id)) continue;
+        if (std.mem.eql(u8, try texts.normalize(scratch, chart.get(id).name), wanted)) return true;
+    }
+    return false;
+}
+
+fn written(spec: CreateSpec, name: []const u8) Account {
+    return .{ .id = spec.id, .parent = spec.parent, .name = name, .type = spec.type, .closing_day = spec.closing_day, .due_day = spec.due_day };
+}
+
+fn missing(id: Id) Refusal {
+    return Refusal.notFound("account.not_found").with("id", .{ .id = id });
+}
+
+fn duplicate(name: []const u8) Refusal {
+    return Refusal.rule("account.name.duplicate").with("name", .{ .text = name });
+}

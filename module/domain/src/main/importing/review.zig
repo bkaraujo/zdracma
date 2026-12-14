@@ -1,0 +1,103 @@
+//! A document seen against the account it goes into: what is new, and where each line would go.
+const std = @import("std");
+const ids = @import("id.zig");
+const texts = @import("text.zig");
+const refusals = @import("refusal.zig");
+const kind = @import("accounting/kind.zig");
+const ledgers = @import("accounting/ledger.zig");
+const documents = @import("importing/document.zig");
+const history = @import("importing/history.zig");
+const targets = @import("importing/targets.zig");
+const duplicates = @import("importing/duplicates.zig");
+const cycles = @import("importing/cycle.zig");
+const Allocator = std.mem.Allocator;
+const Id = ids.Id;
+const Ledger = ledgers.Ledger;
+const Document = documents.Document;
+const ParsedLine = documents.ParsedLine;
+
+pub const Status = enum { new, duplicate, closed };
+pub const Source = enum { rule, history, none };
+
+pub const Line = struct {
+    parsed: ParsedLine,
+    status: Status,
+    category: ?Id,
+    source: Source,
+    suggestion: history.Suggestion,
+    /// Only for a new credit.
+    targets: []const targets.Target,
+};
+
+pub const Review = struct { account: Id, lines: []const Line, cycle: ?cycles.Cycle = null };
+
+/// The accounts a document may go into, in the order of the chart.
+pub fn accounts(ledger: *const Ledger, a: Allocator) Allocator.Error![]const Id {
+    var result: std.ArrayList(Id) = .empty;
+    for (try ledger.chart.ordered(a, try ledger.chart.rootIds(a))) |id| {
+        if (offered(ledger, id)) try result.append(a, id);
+    }
+    return result.items;
+}
+
+fn offered(ledger: *const Ledger, id: Id) bool {
+    const account = ledger.chart.find(id) orelse return false;
+    return kind.flags(account.type).statement and !ledger.chart.frozen(id);
+}
+
+/// The first account the document fits with the issuer in its name, or the first it fits.
+pub fn likely(ledger: *const Ledger, a: Allocator, document: Document) Allocator.Error!refusals.Outcome(Id) {
+    var fitting: std.ArrayList(Id) = .empty;
+    for (try accounts(ledger, a)) |id| {
+        if (cycles.fits(ledger.chart.get(id), document)) try fitting.append(a, id);
+    }
+    const list = fitting.items;
+    if (list.len == 0) return .{ .refused = .validation("import.account.invalid") };
+    const wanted = try texts.normalize(a, @tagName(document.issuer));
+    for (list) |id| {
+        const name = try texts.normalize(a, ledger.chart.get(id).name);
+        if (std.mem.find(u8, name, wanted) != null) return .{ .done = id };
+    }
+    return .{ .done = list[0] };
+}
+
+pub fn review(ledger: *const Ledger, a: Allocator, document: Document, account: Id) Allocator.Error!refusals.Outcome(Review) {
+    if (!offered(ledger, account) or !cycles.fits(ledger.chart.get(account), document)) {
+        return .{ .refused = .validation("import.account.invalid") };
+    }
+    var seen = try duplicates.seen(ledger, a, account, document);
+    const lines = try a.alloc(Line, document.lines.len);
+    for (lines, document.lines) |*line, sent| {
+        var parsed = sent;
+        parsed.name = texts.strip(try texts.compose(a, sent.name));
+        line.* = try lineOf(ledger, a, account, parsed);
+        line.status = statusOf(ledger, &seen, parsed);
+        if (line.status == .new) line.targets = try targetsOf(ledger, a, account, parsed);
+    }
+    const cycle = cycles.of(ledger.chart.get(account), document);
+    return .{ .done = .{ .account = account, .lines = lines, .cycle = cycle } };
+}
+
+fn statusOf(ledger: *const Ledger, seen: *duplicates.Seen, line: ParsedLine) Status {
+    if (ledger.isClosed(line.date)) return .closed;
+    return if (seen.take(line)) .duplicate else .new;
+}
+
+/// The category of the rule of the name, or else of the history.
+fn lineOf(ledger: *const Ledger, a: Allocator, account: Id, parsed: ParsedLine) Allocator.Error!Line {
+    const suggestion = try history.suggest(ledger, a, account, parsed.name);
+    const category = suggestion.category;
+    var result: Line = .{ .parsed = parsed, .status = .new, .category = category, .source = .none, .suggestion = suggestion, .targets = &.{} };
+    if (suggestion.category != null) result.source = .history;
+    if (try ledger.rules.of(a, parsed.name)) |rule| {
+        result.category = rule.category;
+        result.source = .rule;
+    }
+    return result;
+}
+
+fn targetsOf(ledger: *const Ledger, a: Allocator, account: Id, line: ParsedLine) Allocator.Error![]const targets.Target {
+    // The amount is what the line does to the balance.
+    if (line.amount <= 0) return &.{};
+    return targets.targetsOf(ledger, a, account, line);
+}

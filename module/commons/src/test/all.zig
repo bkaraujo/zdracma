@@ -1,5 +1,11 @@
 test {
     _ = @import("uuid_test.zig");
+    _ = @import("pdf_cells_test.zig");
+    _ = @import("pdf_object_test.zig");
+    _ = @import("pdf_filter_test.zig");
+    _ = @import("pdf_file_test.zig");
+    _ = @import("pdf_crypt_test.zig");
+    _ = @import("pdf_text_test.zig");
     _ = @import("i18n_test.zig");
     _ = @import("gobject_test.zig");
     _ = @import("protocol_http_server_test.zig");

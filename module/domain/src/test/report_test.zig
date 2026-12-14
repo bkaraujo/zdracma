@@ -1,0 +1,83 @@
+const std = @import("std");
+const fixture = @import("fixture.zig");
+const book = @import("book.zig");
+const sums = @import("report/sums.zig");
+const evolution = @import("report/evolution.zig");
+const net_worth = @import("report/net_worth.zig");
+
+const gpa = std.testing.allocator;
+const equal = std.testing.expectEqual;
+const expect = std.testing.expect;
+const Book = book.Book;
+const out = book.out;
+const in = book.in;
+const d = book.d;
+
+fn move(b: *Book, from: book.Id, to: book.Id, amount: i64, day: @import("date.zig").Date, realized: bool) !void {
+    var spec = try b.draft(day, &.{ out(from, amount), in(to, amount) });
+    spec.realized = realized;
+    try book.expectDone(try b.create(spec));
+}
+
+fn rowOf(rows: anytype, account: book.Id) @TypeOf(rows[0]) {
+    for (rows) |row| {
+        if (std.mem.eql(u8, &row.account, &account)) return row;
+    }
+    unreachable;
+}
+
+test "shows income and expense by month" {
+    var b: Book = try .init(gpa);
+    defer b.deinit();
+    const a = b.scratch();
+    const spec: evolution.Spec = .{ .first = .{ .year = 2027, .month = 1 }, .span = 3, .today = d(2027, 2, 10) };
+    const none = try evolution.evolution(&b.ledger, a, .{ .first = spec.first, .span = 0, .today = spec.today });
+    try std.testing.expectEqualStrings("report.span.positive", none.refused.key);
+    try move(&b, fixture.salary, fixture.bank_a, 100000, d(2027, 1, 5), true);
+    try move(&b, fixture.bank_a, fixture.market, 100, d(2027, 1, 6), true);
+    try move(&b, fixture.bank_a, fixture.rent, 1, d(2027, 3, 6), true);
+    try move(&b, fixture.bank_a, fixture.market, 1000, d(2027, 2, 6), false);
+    const result = (try evolution.evolution(&b.ledger, a, spec)).done;
+    try equal(@as(u16, 2), result.elapsed);
+    const spent = rowOf(result.rows, fixture.expense);
+    try std.testing.expectEqualSlices(i64, &.{ 100, 0, 1 }, spent.values);
+    try equal(@as(i64, 101), spent.total);
+    try equal(@as(i64, 50), spent.average);
+    try std.testing.expectEqualSlices(i64, &.{ 100000, 0, 0 }, result.revenue);
+    var planned = spec;
+    planned.planned = true;
+    const all = (try evolution.evolution(&b.ledger, a, planned)).done;
+    try equal(@as(i64, 1000), rowOf(all.rows, fixture.market).values[1]);
+    const range: @import("accounting/period.zig").Range = .{ .first = d(2027, 1, 1), .last = d(2027, 2, 28) };
+    try equal(@as(usize, 1), (try sums.entries(&b.ledger, a, .{ .account = fixture.market, .range = range })).len);
+    const both = try sums.entries(&b.ledger, a, .{ .account = fixture.market, .range = range, .planned = true });
+    try equal(@as(usize, 2), both.len);
+    try equal(@as(i64, 1000), both[0].value);
+    try std.testing.expectEqualSlices(u16, &.{2027}, try evolution.years(&b.ledger, a, false));
+}
+
+test "adds up the history in assets, debts and worth" {
+    var b: Book = try .init(gpa);
+    defer b.deinit();
+    const a = b.scratch();
+    try move(&b, fixture.salary, fixture.bank_a, 100000, d(2025, 11, 5), true);
+    var bought = try b.draft(d(2026, 1, 10), &.{ out(fixture.card, 30000), in(fixture.market, 30000) });
+    bought.plan = .{ .total = 3 };
+    try book.expectDone(try b.create(bought));
+    try move(&b, fixture.salary, fixture.bank_a, 50000, d(2026, 1, 15), false);
+    try move(&b, fixture.bank_a, fixture.card, 10000, d(2026, 2, 5), true);
+    try move(&b, fixture.salary, fixture.bank_a, 90000, d(2027, 5, 5), true);
+    const first: @import("date.zig").YearMonth = .{ .year = 2026, .month = 1 };
+    try expect((try net_worth.netWorth(&b.ledger, a, first, 0)) == .refused);
+    const result = (try net_worth.netWorth(&b.ledger, a, first, 2)).done;
+    const bank = rowOf(result.rows, fixture.bank_a);
+    try equal(@as(i64, 100000), bank.months[0].balance);
+    try equal(@as(i64, 90000), bank.months[1].balance);
+    try equal(@as(i64, -10000), bank.variation);
+    const cards = rowOf(result.rows, fixture.cards);
+    try expect(cards.liability);
+    try equal(net_worth.Month{ .previous = 10000, .raised = 10000, .amortized = 10000, .balance = 10000 }, cards.months[1]);
+    try equal(@as(i64, 100000), result.previous);
+    try std.testing.expectEqualSlices(i64, &.{ 90000, 80000 }, result.worth);
+    try std.testing.expectEqualSlices(u16, &.{ 2025, 2026, 2027 }, try net_worth.years(&b.ledger, a));
+}

@@ -1,0 +1,119 @@
+//! The new legs of an edited purchase, from what was sent. `purchase` is the stored one with only its purchase legs.
+const std = @import("std");
+const ids = @import("id.zig");
+const money = @import("money.zig");
+const refusal = @import("refusal.zig");
+const model = @import("accounting/transaction.zig");
+const charts = @import("accounting/chart.zig");
+const check = @import("accounting/check.zig");
+const installments = @import("accounting/installments.zig");
+const creation = @import("accounting/create.zig");
+const Allocator = std.mem.Allocator;
+const Refusal = refusal.Refusal;
+const Transaction = model.Transaction;
+const Leg = model.Leg;
+const Chart = charts.Chart;
+const Outcome = refusal.Outcome([]const Leg);
+
+const splits: Outcome = .{ .refused = .{ .kind = .rule, .key = "transaction.installments.splits" } };
+
+pub const Sent = struct { purchase: Transaction, legs: []const Leg, source: ids.Source };
+
+/// The legs of a purchase in installments: from the two legs of the purchase, or leg by leg.
+pub fn revised(chart: *const Chart, scratch: Allocator, sent: Sent) Allocator.Error!Outcome {
+    const kept = stored(sent.purchase) orelse return splits;
+    if (creation.isPurchase(sent.legs)) return redistributed(scratch, sent, kept);
+    for (sent.legs) |leg| {
+        if (leg.installment == null) return splits;
+    }
+    if (!follows(chart, sent, kept)) return splits;
+    if (try check.uneven(chart, scratch, sent.purchase.legs, sent.legs)) |refused| return .{ .refused = refused };
+    return .{ .done = sent.legs };
+}
+
+/// The legs with the due day of the stored installment, when sent without one.
+pub fn billed(scratch: Allocator, purchase: Transaction, legs: []const Leg) Allocator.Error![]const Leg {
+    const result = try scratch.dupe(Leg, legs);
+    for (result) |*leg| {
+        if (leg.due == null) leg.due = dueOf(purchase, leg.installment);
+    }
+    return result;
+}
+
+fn dueOf(purchase: Transaction, installment: ?u16) ?@import("date.zig").Date {
+    for (purchase.legs) |leg| {
+        if (leg.installment == installment and leg.installment != null) return leg.due;
+    }
+    return null;
+}
+
+const Range = struct { first: u16, last: u16, count: u16 };
+
+/// The installments the purchase has; null without a numbered leg.
+fn stored(purchase: Transaction) ?Range {
+    var range: Range = .{ .first = std.math.maxInt(u16), .last = 0, .count = 0 };
+    for (purchase.legs, 0..) |leg, i| {
+        const number = leg.installment orelse continue;
+        range.first = @min(range.first, number);
+        range.last = @max(range.last, number);
+        range.count += @intFromBool(!has(purchase.legs[0..i], number));
+    }
+    return if (range.count == 0) null else range;
+}
+
+fn has(legs: []const Leg, number: u16) bool {
+    for (legs) |leg| {
+        if (leg.installment == number) return true;
+    }
+    return false;
+}
+
+/// The same total keeps the amount of each installment; a new one shares again.
+fn redistributed(scratch: Allocator, sent: Sent, kept: Range) Allocator.Error!Outcome {
+    const out: usize = @intFromBool(sent.legs[0].direction != .outgoing);
+    const amount = sent.legs[out].amount;
+    if (amount < kept.count) {
+        return .{ .refused = Refusal.rule("transaction.installments.too_small").with("count", .{ .plain = kept.count }) };
+    }
+    const result = try installments.legs(scratch, .{
+        .from = sent.legs[out].account,
+        .to = sent.legs[1 - out].account,
+        .amount = amount,
+        .total = sent.purchase.installments,
+        .first = kept.first,
+        .source = sent.source,
+    });
+    if (amount == sent.purchase.amount()) {
+        for (result) |*leg| leg.amount = keptAmount(sent.purchase, leg.installment, leg.amount);
+    }
+    return .{ .done = result };
+}
+
+fn keptAmount(purchase: Transaction, installment: ?u16, fallback: money.Cents) money.Cents {
+    for (purchase.legs) |leg| {
+        if (leg.installment == installment and leg.direction == .incoming) return leg.amount;
+    }
+    return fallback;
+}
+
+/// Sends every stored installment; new ones only after the last, in sequence, and never on a card.
+fn follows(chart: *const Chart, sent: Sent, kept: Range) bool {
+    for (sent.purchase.legs) |leg| {
+        const number = leg.installment orelse continue;
+        if (!has(sent.legs, number)) return false;
+    }
+    var next = kept.last + 1;
+    while (has(sent.legs, next)) next += 1;
+    if (!allKnown(sent, kept.last, next)) return false;
+    if (next == kept.last + 1) return true;
+    return next - 1 <= installments.max and !installments.onCredit(chart, sent.purchase.legs);
+}
+
+/// Whether each new number is of the sequence that goes after `last` up to before `next`.
+fn allKnown(sent: Sent, last: u16, next: u16) bool {
+    for (sent.legs) |leg| {
+        const number = leg.number();
+        if (!has(sent.purchase.legs, number) and (number <= last or number >= next)) return false;
+    }
+    return true;
+}

@@ -1,0 +1,76 @@
+//! The legs of a period, what a leg does to a balance, and what a scope of accounts held before a day.
+const std = @import("std");
+const ids = @import("id.zig");
+const money = @import("money.zig");
+const date = @import("date.zig");
+const kind = @import("accounting/kind.zig");
+const charts = @import("accounting/chart.zig");
+const model = @import("accounting/transaction.zig");
+const ledgers = @import("accounting/ledger.zig");
+const Allocator = std.mem.Allocator;
+const Id = ids.Id;
+const Cents = money.Cents;
+const Date = date.Date;
+const Leg = model.Leg;
+const Transaction = model.Transaction;
+const Ledger = ledgers.Ledger;
+
+pub const Range = struct {
+    first: Date,
+    last: Date,
+
+    pub fn contains(self: Range, day: Date) bool {
+        return date.order(day, self.first) != .lt and date.order(day, self.last) != .gt;
+    }
+};
+
+pub const Balances = struct { realized: Cents = 0, planned: Cents = 0 };
+
+/// What `net`, incoming less outgoing, does to the balance of `account`: inverted in income and equity.
+pub fn effect(ledger: *const Ledger, account: Id, net: Cents) Cents {
+    const found = ledger.chart.get(account);
+    return if (kind.flags(ledger.chart.accounting(found)).reversed) -net else net;
+}
+
+pub fn legEffect(ledger: *const Ledger, leg: Leg) Cents {
+    return effect(ledger, leg.account, if (leg.direction == .incoming) leg.amount else -leg.amount);
+}
+
+/// A written leg has its mark; one without follows the transaction.
+pub fn isRealized(transaction: Transaction, leg: Leg) bool {
+    return leg.realized orelse transaction.realized;
+}
+
+/// The legs of `transaction` that count in `range`.
+pub fn legs(scratch: Allocator, transaction: Transaction, range: Range) Allocator.Error![]const Leg {
+    var result: std.ArrayList(Leg) = .empty;
+    for (transaction.legs) |leg| {
+        if (range.contains(transaction.effective(leg))) try result.append(scratch, leg);
+    }
+    return result.items;
+}
+
+/// Whether some leg, of any day, is of `scope` or of its subaccounts.
+pub fn touches(chart: *const charts.Chart, transaction: Transaction, scope: Id) bool {
+    for (transaction.legs) |leg| {
+        if (chart.within(leg.account, scope)) return true;
+    }
+    return false;
+}
+
+/// What the legs of `scope` with an effective day before `day` add up to.
+pub fn opening(ledger: *const Ledger, scope: Id, day: Date) Balances {
+    var result: Balances = .{};
+    for (ledger.transactions.all()) |transaction| {
+        for (transaction.legs) |leg| {
+            if (!heldBefore(ledger, transaction, leg, scope, day)) continue;
+            const total = if (isRealized(transaction, leg)) &result.realized else &result.planned;
+            total.* += legEffect(ledger, leg);
+        }
+    }
+    return result;
+}
+
+fn heldBefore(ledger: *const Ledger, transaction: Transaction, leg: Leg, scope: Id, day: Date) bool {
+    return ledger.chart.within(leg.account, scope) and date.order(transaction.effective(leg), day) == .lt;
+}
