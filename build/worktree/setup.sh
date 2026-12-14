@@ -1,15 +1,16 @@
 #!/usr/bin/env bash
-# Creates, from master, the branch <name>, its worktree .excluded/worktree/<name> and the database schema <name>,
+# Creates, from master, the branch <name>, its worktree <worktree_dir>/<name> and the database schema <name>,
 # a copy of public (tables and data).
-#   config/worktree/setup.sh <name>
-# DRACMA_PORT: web port of the worktree's application (default 9000 the main one).
+#   build/worktree/setup.sh <name>
+# worktree_dir: set in the build.conf of the repository root.
+# DRACMA_PORT: web port of the worktree's application (default 9001; 9000 belongs to the main one).
 set -euo pipefail
 
 die() { echo "setup: $*" >&2; exit 1; }
 
 [[ $# -eq 1 ]] || die "usage: $0 <name>"
 name=$1
-port=${DRACMA_PORT:-9000}
+port=${DRACMA_PORT:-9001}
 
 # No "/": the worktree is a single folder. Lowercase: PostgreSQL folds the unquoted names of search_path.
 [[ $name =~ ^[a-z][a-z0-9_-]{0,62}$ ]] || die "invalid name '$name': use a-z, 0-9, '-' and '_', starting with a letter"
@@ -18,7 +19,11 @@ port=${DRACMA_PORT:-9000}
 
 # The main checkout, even when called from inside a worktree
 root=$(dirname "$(git -C "$(dirname "${BASH_SOURCE[0]}")" rev-parse --path-format=absolute --git-common-dir)")
-path=$root/.excluded/worktree/$name
+# Only the general build.conf: the ones of the projects don't override it
+dir=$(sed -n 's/^[[:space:]]*worktree_dir[[:space:]]*=[[:space:]]*\(.*[^[:space:]]\)[[:space:]]*$/\1/p' "$root/build.conf" | head -n 1)
+[[ -n $dir ]] || die "'worktree_dir' not set in '$root/build.conf'"
+[[ $dir == /* ]] || dir=$root/$dir
+path=${dir%/}/$name
 
 engine=$(command -v docker || command -v podman) || die "docker or podman not found"
 pg() { "$engine" exec -i dracma-postgres "$@"; }
@@ -48,11 +53,8 @@ trap undo EXIT
 # Untracked configuration of the worktree: same as the tracked one, pointing to its schema and port
 mkdir -p "$path/.excluded"
 config=$path/.excluded/application.yaml
-# (dracma.mode: server, to expose the API; dracma.server.web.port; dracma.client.api.server to the same port)
 sed -E -e "s|^([[:space:]]*url:[[:space:]]*jdbc:postgresql:[^?[:space:]]+).*$|\1?currentSchema=$name|" \
     -e "s|^([[:space:]]*port:[[:space:]]*).*$|\1$port|" \
-    -e "s|^([[:space:]]*server:[[:space:]]*http://localhost:)[0-9]+.*$|\1$port|" \
-    -e "s|^([[:space:]]*mode:[[:space:]]*)[a-z]+.*$|\1server|" \
     "$path/application.yaml" > "$config"
 grep -q "currentSchema=$name" "$config" || die "database url not found in application.yaml"
 

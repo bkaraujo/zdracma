@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
-# Removes the worktree .excluded/worktree/<name>, the database schema <name> and the branch <name>,
+# Removes the worktree <worktree_dir>/<name>, the database schema <name> and the branch <name>,
 # only when the work is already in master: branch merged and nothing left uncommitted.
-#   config/worktree/teardown.sh <name>
+#   build/worktree/teardown.sh <name>
+# worktree_dir: set in the build.conf of the repository root.
 set -euo pipefail
 
 die() { echo "teardown: $*" >&2; exit 1; }
@@ -13,7 +14,11 @@ name=$1
 [[ $name != master && $name != public && $name != pg_* ]] || die "reserved name '$name'"
 
 root=$(dirname "$(git -C "$(dirname "${BASH_SOURCE[0]}")" rev-parse --path-format=absolute --git-common-dir)")
-path=$root/.excluded/worktree/$name
+# Only the general build.conf: the ones of the projects don't override it
+dir=$(sed -n 's/^[[:space:]]*worktree_dir[[:space:]]*=[[:space:]]*\(.*[^[:space:]]\)[[:space:]]*$/\1/p' "$root/build.conf" | head -n 1)
+[[ -n $dir ]] || die "'worktree_dir' not set in '$root/build.conf'"
+[[ $dir == /* ]] || dir=$root/$dir
+path=${dir%/}/$name
 
 engine=$(command -v docker || command -v podman) || die "docker or podman not found"
 sql() { "$engine" exec dracma-postgres psql -U dracma -d dracma -v ON_ERROR_STOP=1 -Atc "$1"; }

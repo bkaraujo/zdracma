@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Builds DRACMA and leaves it stopped under gdbserver, waiting for CLion to connect.
 #
-# Usage: config/debug/gdbserver.sh [dracma arguments...]
+# Usage: build/debug/gdbserver.sh [dracma arguments...]
 # Environment: DEBUG_PORT (default 1234), DRACMA_CONFIG (read by the application),
 #              ZIG (default: newest in ~/.local/share/zig, else the one on PATH).
 set -euo pipefail
