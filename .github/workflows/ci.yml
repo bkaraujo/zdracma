@@ -5,14 +5,30 @@ on:
   push:
     branches: [master]
 
+env:
+  ZIG_VERSION: 0.17.1
+  # From https://ziglang.org/download/index.json; change it with the version.
+  ZIG_SHA256: 3581863e3cbcfd0fce0efc682ce7e9e93da96668a977791d356a26d2a7e9b17a
+
 jobs:
   build:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-      - uses: mlugg/setup-zig@v2
+      - name: Install Zig
+        run: |
+          name="zig-x86_64-linux-$ZIG_VERSION"
+          curl -fsSL --retry 5 -o "$RUNNER_TEMP/zig.tar.xz" "https://ziglang.org/download/$ZIG_VERSION/$name.tar.xz"
+          echo "$ZIG_SHA256  $RUNNER_TEMP/zig.tar.xz" | sha256sum -c -
+          tar -xJf "$RUNNER_TEMP/zig.tar.xz" -C "$RUNNER_TEMP"
+          echo "$RUNNER_TEMP/$name" >> "$GITHUB_PATH"
+      - uses: actions/cache@v6
         with:
-          version: 0.17.1
+          path: |
+            .zig-cache
+            ~/.cache/zig
+          key: zig-${{ env.ZIG_VERSION }}-${{ github.sha }}
+          restore-keys: zig-${{ env.ZIG_VERSION }}-
       - name: System libraries
         run: sudo apt-get update && sudo apt-get install -y libgtk-4-dev libfontconfig-dev
       - run: zig build test
