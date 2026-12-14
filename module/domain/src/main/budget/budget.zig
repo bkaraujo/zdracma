@@ -7,13 +7,13 @@ const kind = @import("accounting/kind.zig");
 const charts = @import("accounting/chart.zig");
 const Allocator = std.mem.Allocator;
 const Id = ids.Id;
-const Cents = money.Cents;
+const Money = money.Money;
 const Refusal = refusals.Refusal;
 
 pub const year_min = 1900;
 pub const year_max = 9999;
 
-pub const Item = struct { account: Id, month: u8, amount: Cents };
+pub const Item = struct { account: Id, month: u8, amount: Money };
 pub const Budget = struct { year: u16, items: []const Item };
 
 pub const Budgets = struct {
@@ -76,7 +76,8 @@ fn contains(accounts: []const Id, account: Id) bool {
 fn add(scratch: Allocator, items: *std.ArrayList(Item), moved: []const Item, into: Id) Allocator.Error!void {
     for (moved) |item| {
         if (find(items.items, into, item.month)) |found| {
-            found.amount = @min(money.max_leg, found.amount + item.amount);
+            const total = found.amount.plus(item.amount);
+            found.amount = if (total.order(money.max_leg) == .gt) money.max_leg else total;
         } else {
             try items.append(scratch, .{ .account = into, .month = item.month, .amount = item.amount });
         }
@@ -110,8 +111,8 @@ fn outOfRange() Refusal {
 }
 
 fn refusalOf(chart: *const charts.Chart, before: []const Item, item: Item) ?Refusal {
-    if (item.amount <= 0) return Refusal.rule("budget.item.not_positive");
-    if (item.amount > money.max_leg) return Refusal.rule("budget.item.too_large").with("max", .{ .money = money.max_leg });
+    if (!item.amount.isPositive()) return Refusal.rule("budget.item.not_positive");
+    if (item.amount.order(money.max_leg) == .gt) return Refusal.rule("budget.item.too_large").with("max", .{ .money = money.max_leg });
     for (before) |other| {
         if (other.month == item.month and ids.eql(other.account, item.account)) return Refusal.rule("budget.item.repeated");
     }

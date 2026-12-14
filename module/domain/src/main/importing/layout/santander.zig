@@ -7,6 +7,7 @@ const amount = @import("importing/bank/amount.zig");
 const documents = @import("importing/document.zig");
 const Allocator = std.mem.Allocator;
 const Line = cells.Line;
+const Money = @import("money.zig").Money;
 const Document = documents.Document;
 
 /// Where the description and the value are.
@@ -51,7 +52,7 @@ const Movements = struct {
     }
 };
 
-const Box = struct { opening: i64, closing: i64 };
+const Box = struct { opening: Money, closing: Money };
 
 /// The balances in the line under "Saldo inicial".
 fn boxOf(a: Allocator, lines: []const Line) Allocator.Error!?Box {
@@ -74,6 +75,6 @@ pub fn parse(a: Allocator, lines: []const Line) Allocator.Error!?Document {
     var movements: Movements = .{ .a = a };
     for (lines) |line| try movements.read(line);
     const account = if (try texts.after(a, lines, "Conta: ")) |number| try texts.accountEnd(a, number, ".") else null;
-    const declared = box.closing - box.opening;
+    const declared = box.closing.minus(box.opening);
     return .{ .issuer = .santander, .account = account, .from = from, .to = to, .declared = declared, .lines = movements.list.items };
 }

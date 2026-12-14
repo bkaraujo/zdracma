@@ -46,7 +46,7 @@ pub fn confirm(ledger: *const Ledger, a: Allocator, spec: Spec) Allocator.Error!
 }
 
 fn differs(spec: Spec) bool {
-    return !spec.accept_difference and spec.document.declared != spec.document.total();
+    return !spec.accept_difference and !spec.document.declared.eql(spec.document.total());
 }
 
 fn lineOf(review: reviews.Review, index: i64) ?reviews.Line {

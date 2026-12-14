@@ -10,7 +10,7 @@ const amount = @import("importing/bank/amount.zig");
 const documents = @import("importing/document.zig");
 const Allocator = std.mem.Allocator;
 const Line = cells.Line;
-const Cents = money.Cents;
+const Money = money.Money;
 const Document = documents.Document;
 
 /// The name of the line of the yield of the account.
@@ -28,10 +28,10 @@ pub fn accepts(a: Allocator, lines: []const Line) Allocator.Error!bool {
 const Movements = struct {
     a: Allocator,
     list: std.ArrayList(documents.ParsedLine) = .empty,
-    opening: ?Cents = null,
-    balance: Cents = 0,
+    opening: ?Money = null,
+    balance: Money = .zero,
     /// What moved since the last balance.
-    moved: Cents = 0,
+    moved: Money = .zero,
     above: ?Line = null,
 
     fn read(self: *Movements, line: Line) Allocator.Error!void {
@@ -46,7 +46,7 @@ const Movements = struct {
         const about = try self.either(line, above, description);
         if (std.mem.eql(u8, about, balance_name)) return self.closeDay(day, value);
         try self.list.append(self.a, .{ .date = day, .name = try texts.join(self.a, &.{ what, about }), .amount = value });
-        self.moved += value;
+        self.moved = self.moved.plus(value);
     }
 
     /// The text of the column in the line, or else in the one above it.
@@ -56,15 +56,15 @@ const Movements = struct {
     }
 
     /// What the balance has more than the one before it and the movements is the yield.
-    fn closeDay(self: *Movements, day: date.Date, value: Cents) Allocator.Error!void {
+    fn closeDay(self: *Movements, day: date.Date, value: Money) Allocator.Error!void {
         if (self.opening == null) {
-            self.opening = value - self.moved;
+            self.opening = value.minus(self.moved);
         } else {
-            const yield = value - self.balance - self.moved;
-            if (yield != 0) try self.list.append(self.a, .{ .date = day, .name = yield_name, .amount = yield });
+            const yield = value.minus(self.balance).minus(self.moved);
+            if (!yield.isZero()) try self.list.append(self.a, .{ .date = day, .name = yield_name, .amount = yield });
         }
         self.balance = value;
-        self.moved = 0;
+        self.moved = .zero;
     }
 };
 
@@ -86,7 +86,7 @@ pub fn parse(a: Allocator, lines: []const Line) Allocator.Error!?Document {
     }
     // Without the balance of a day nothing tells what the movements add up to.
     if (movements.opening == null and movements.list.items.len > 0) return null;
-    const declared = movements.balance - (movements.opening orelse 0);
+    const declared = movements.balance.minus(movements.opening orelse .zero);
     const account = if (try texts.after(a, lines, "Conta: ")) |number| try texts.accountEnd(a, number, "-") else null;
     return .{ .issuer = .btg, .account = account, .from = from, .to = to, .declared = declared, .lines = movements.list.items };
 }
@@ -97,7 +97,7 @@ fn lastDay(period: []const u8) ?date.Date {
     return texts.day(period[13..]);
 }
 
-fn finalBalance(a: Allocator, lines: []const Line) Allocator.Error!?Cents {
+fn finalBalance(a: Allocator, lines: []const Line) Allocator.Error!?Money {
     const found = try texts.after(a, lines, "Saldo final ") orelse try texts.after(a, lines, "Saldo atual ") orelse return null;
     // The sign, `R$` and the figures: up to the second space at most.
     const end = std.mem.findScalarPos(u8, found, @min(found.len, 4), ' ') orelse found.len;

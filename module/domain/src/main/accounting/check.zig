@@ -2,7 +2,7 @@
 const std = @import("std");
 const ids = @import("id.zig");
 const money = @import("money.zig");
-const texts = @import("text.zig");
+const texts = @import("commons/text.zig");
 const refusal = @import("refusal.zig");
 const model = @import("accounting/transaction.zig");
 const charts = @import("accounting/chart.zig");
@@ -66,15 +66,15 @@ pub fn legsOf(chart: *const Chart, legs: []const Leg) ?Refusal {
     return balance(chart, legs);
 }
 
-pub fn value(amount: money.Cents) ?Refusal {
-    if (amount <= 0) return Refusal.rule("transaction.split.not_positive");
-    if (amount > money.max_leg) return Refusal.rule("transaction.split.too_large").with("max", .{ .money = money.max_leg });
+pub fn value(amount: money.Money) ?Refusal {
+    if (!amount.isPositive()) return Refusal.rule("transaction.split.not_positive");
+    if (amount.order(money.max_leg) == .gt) return Refusal.rule("transaction.split.too_large").with("max", .{ .money = money.max_leg });
     return null;
 }
 
 fn values(legs: []const Leg) ?Refusal {
     for (legs) |leg| {
-        if (leg.amount <= 0) return value(leg.amount);
+        if (!leg.amount.isPositive()) return value(leg.amount);
     }
     for (legs) |leg| {
         if (value(leg.amount)) |refused| return refused;
@@ -106,7 +106,7 @@ pub fn balance(chart: *const Chart, legs: []const Leg) ?Refusal {
     var held = false;
     var total: i128 = 0;
     for (legs) |leg| {
-        total += if (leg.direction == .incoming) leg.amount else -leg.amount;
+        total += if (leg.direction == .incoming) leg.amount.cents else -leg.amount.cents;
         held = held or kind.flags(chart.accounting(chart.get(leg.account))).balance_sheet;
     }
     if (!held) return Refusal.rule("transaction.balance.involve");

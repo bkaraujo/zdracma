@@ -1,7 +1,7 @@
 //! Rules of category: a name that starts with the prefix goes to the category.
 const std = @import("std");
 const ids = @import("id.zig");
-const texts = @import("text.zig");
+const texts = @import("commons/text.zig");
 const refusals = @import("refusal.zig");
 const charts = @import("accounting/chart.zig");
 const Allocator = std.mem.Allocator;

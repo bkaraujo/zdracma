@@ -2,12 +2,13 @@
 const std = @import("std");
 const i18n = @import("commons/i18n.zig");
 const ids = @import("id.zig");
+const Money = @import("commons/money.zig").Money;
 
 /// `BusinessError.Validation`, `BusinessRule` and `NotFound` of the Java.
 pub const Kind = enum { validation, rule, not_found };
 
 /// `text` borrows from the state or from the spec: valid until the next change of the ledger.
-pub const Param = union(enum) { text: []const u8, plain: u32, code: u32, money: i64, id: ids.Id };
+pub const Param = union(enum) { text: []const u8, plain: u32, code: u32, money: Money, id: ids.Id };
 
 pub const Refusal = struct {
     kind: Kind,
@@ -59,7 +60,7 @@ pub const Refusal = struct {
             .text => |text| .{ .text = text },
             .plain => |number| .{ .plain = number },
             .code => |number| .{ .code = number },
-            .money => |cents| .{ .money = cents },
+            .money => |amount| .{ .money = amount },
             .id => |id| .{ .text = ids.text(id, buffer) },
         };
     }

@@ -32,7 +32,7 @@ const Draft = struct {
     ledger: *const Ledger,
     a: Allocator,
     account: Id,
-    credit: money.Cents,
+    credit: money.Money,
     found: std.ArrayList(Target) = .empty,
 };
 
@@ -57,7 +57,7 @@ fn before(_: void, a: Target, b: Target) bool {
 fn collect(draft: *Draft, transaction: Transaction) Allocator.Error!void {
     for (transaction.legs) |paid| {
         if (!pays(draft, transaction, paid)) continue;
-        if (itemsTotal(draft, transaction, paid.number()) == draft.credit) {
+        if (itemsTotal(draft, transaction, paid.number()).eql(draft.credit)) {
             try add(draft, transaction, paid, null);
         } else {
             try collectItems(draft, transaction, paid);
@@ -77,17 +77,17 @@ fn isItem(draft: *const Draft, leg: Leg, number: u16) bool {
     return leg.number() == number and !ids.eql(leg.account, draft.account);
 }
 
-fn itemsTotal(draft: *const Draft, transaction: Transaction, number: u16) money.Cents {
-    var total: money.Cents = 0;
+fn itemsTotal(draft: *const Draft, transaction: Transaction, number: u16) money.Money {
+    var total: money.Money = .zero;
     for (transaction.legs) |leg| {
-        if (isItem(draft, leg, number)) total += leg.amount;
+        if (isItem(draft, leg, number)) total = total.plus(leg.amount);
     }
     return total;
 }
 
 fn collectItems(draft: *Draft, transaction: Transaction, paid: Leg) Allocator.Error!void {
     for (transaction.legs) |leg| {
-        if (!isItem(draft, leg, paid.number()) or leg.amount < draft.credit) continue;
+        if (!isItem(draft, leg, paid.number()) or leg.amount.order(draft.credit) == .lt) continue;
         try add(draft, transaction, paid, leg.memo orelse continue);
     }
 }

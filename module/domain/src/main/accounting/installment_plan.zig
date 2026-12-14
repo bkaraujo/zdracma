@@ -9,7 +9,7 @@ const periods = @import("accounting/period.zig");
 const queries = @import("accounting/queries.zig");
 const Allocator = std.mem.Allocator;
 const Id = ids.Id;
-const Cents = money.Cents;
+const Money = money.Money;
 const Transaction = model.Transaction;
 const Ledger = ledgers.Ledger;
 
@@ -17,9 +17,9 @@ pub const Plan = struct {
     transaction: Transaction,
     number: u16,
     /// Zero when the installment is reversed.
-    amount: Cents,
+    amount: Money,
     /// Of the installments after the month, without the reversed ones.
-    after: Cents,
+    after: Money,
 
     pub fn first(self: Plan) bool {
         return self.number == 1;
@@ -30,8 +30,8 @@ pub const Plan = struct {
     }
 
     /// What the installment takes from the account it leaves.
-    pub fn value(self: Plan) Cents {
-        return -self.amount;
+    pub fn value(self: Plan) Money {
+        return self.amount.negated();
     }
 
     /// Each leg of the installment by its own mark.
@@ -57,36 +57,36 @@ pub const Plan = struct {
 pub const Month = struct {
     plans: []const Plan,
     /// What the installments of the month add up to.
-    total: Cents = 0,
+    total: Money = .zero,
     /// What is left to pay after it.
-    remaining: Cents = 0,
+    remaining: Money = .zero,
 };
 
 pub fn of(ledger: *const Ledger, a: Allocator, month: date.YearMonth) Allocator.Error!Month {
     var plans: std.ArrayList(Plan) = .empty;
-    var total: Cents = 0;
-    var remaining: Cents = 0;
+    var total: Money = .zero;
+    var remaining: Money = .zero;
     for (try queries.installed(ledger, a)) |transaction| {
         const plan = planOf(transaction, month) orelse continue;
         try plans.append(a, plan);
-        total += plan.amount;
-        remaining += plan.after;
+        total = total.plus(plan.amount);
+        remaining = remaining.plus(plan.after);
     }
     return .{ .plans = plans.items, .total = total, .remaining = remaining };
 }
 
 /// Null when no installment counts in the month.
 fn planOf(transaction: Transaction, month: date.YearMonth) ?Plan {
-    var after: Cents = 0;
+    var after: Money = .zero;
     var current: ?model.Leg = null;
     for (transaction.legs) |leg| {
         if (!enters(leg)) continue;
         const months = date.until(month, date.monthOf(transaction.effective(leg)));
         if (months == 0) current = leg;
-        if (months > 0 and !transaction.reversed(leg.number())) after += leg.amount;
+        if (months > 0 and !transaction.reversed(leg.number())) after = after.plus(leg.amount);
     }
     const found = current orelse return null;
-    const amount = if (transaction.reversed(found.number())) 0 else found.amount;
+    const amount = if (transaction.reversed(found.number())) Money.zero else found.amount;
     return .{ .transaction = transaction, .number = found.number(), .amount = amount, .after = after };
 }
 

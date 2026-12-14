@@ -8,7 +8,7 @@ const Id = ids.Id;
 /// A project is in one group at most.
 pub const Project = struct { id: Id, name: []const u8, group: ?Id = null };
 pub const Group = struct { id: Id, name: []const u8 };
-pub const Item = struct { id: Id, project: Id, account: Id, description: []const u8, expected: money.Cents, written: u64 = 0 };
+pub const Item = struct { id: Id, project: Id, account: Id, description: []const u8, expected: money.Money, written: u64 = 0 };
 
 pub const Projects = struct {
     /// Owns the texts; what is replaced lives until `deinit`.

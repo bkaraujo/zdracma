@@ -45,10 +45,10 @@ pub fn installment(text: []const u8) u8 {
 }
 
 /// What an invoice says of itself; the period ends at the closing.
-pub const Heading = struct { from: date.Date, closing: date.Date, due: date.Date, account: ?[4]u8, declared: money.Cents };
+pub const Heading = struct { from: date.Date, closing: date.Date, due: date.Date, account: ?[4]u8, declared: money.Money };
 
 /// The first money after the cell that starts with `title`, in whichever column the summary of the invoice is.
-pub fn summary(a: Allocator, lines: []const Line, title: []const u8) Allocator.Error!?money.Cents {
+pub fn summary(a: Allocator, lines: []const Line, title: []const u8) Allocator.Error!?money.Money {
     for (lines) |line| {
         for (line.cells, 1..) |cell, next| {
             if (std.mem.startsWith(u8, cell.text, title)) return moneyOf(a, line.cells[next..]);
@@ -57,7 +57,7 @@ pub fn summary(a: Allocator, lines: []const Line, title: []const u8) Allocator.E
     return null;
 }
 
-fn moneyOf(a: Allocator, found: []const cells.Cell) Allocator.Error!?money.Cents {
+fn moneyOf(a: Allocator, found: []const cells.Cell) Allocator.Error!?money.Money {
     for (found) |cell| {
         if (try amount.of(a, cell.text)) |value| return value;
     }

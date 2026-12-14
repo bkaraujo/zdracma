@@ -12,7 +12,7 @@ const documents = @import("importing/document.zig");
 const Allocator = std.mem.Allocator;
 const Line = cells.Line;
 const Cell = cells.Cell;
-const Cents = money.Cents;
+const Money = money.Money;
 const Document = documents.Document;
 
 const header = "Nº Documento";
@@ -36,8 +36,8 @@ const Movements = struct {
     a: Allocator,
     last: date.Date,
     list: std.ArrayList(documents.ParsedLine) = .empty,
-    opening: ?Cents = null,
-    closing: ?Cents = null,
+    opening: ?Money = null,
+    closing: ?Money = null,
     day: ?date.Date = null,
 
     /// False once the final balance was read.
@@ -71,7 +71,7 @@ const Movements = struct {
         return true;
     }
 
-    fn balance(self: *Movements, value: ?Cents) bool {
+    fn balance(self: *Movements, value: ?Money) bool {
         if (self.opening == null) {
             self.opening = value;
             return true;
@@ -82,7 +82,7 @@ const Movements = struct {
 };
 
 /// The first of a cell of two (value and balance), or that of a cell in the column of values.
-fn valueOf(a: Allocator, rest: []const Cell) Allocator.Error!?Cents {
+fn valueOf(a: Allocator, rest: []const Cell) Allocator.Error!?Money {
     for (rest) |cell| {
         if (cell.left < values_left) continue;
         var parts = std.mem.tokenizeScalar(u8, cell.text, ' ');
@@ -120,7 +120,7 @@ pub fn parse(a: Allocator, lines: []const Line) Allocator.Error!?Document {
         .account = try accountOf(a, lines),
         .from = date.first(month),
         .to = date.last(month),
-        .declared = closing - opening,
+        .declared = closing.minus(opening),
         .lines = movements.list.items,
     };
 }

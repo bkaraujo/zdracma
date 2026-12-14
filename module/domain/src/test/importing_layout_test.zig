@@ -33,7 +33,7 @@ pub fn page(a: std.mem.Allocator, written: []const []const u8) ![]const Line {
 
 fn expectDocument(document: documents.Document, account: ?[]const u8, declared: i64, names: []const []const u8) !void {
     if (account) |number| try equalText(number, &document.account.?) else try expect(document.account == null);
-    try equal(declared, document.declared);
+    try equal(declared, document.declared.cents);
     try equal(names.len, document.lines.len);
     for (names, document.lines) |name, line| try equalText(name, line.name);
 }
@@ -42,12 +42,12 @@ test "reads the amounts as the banks write them" {
     var arena: std.heap.ArenaAllocator = .init(gpa);
     defer arena.deinit();
     const a = arena.allocator();
-    for ([_][]const u8{ "1.234,56", "R$ 1.234,56 C", "1.234,56*" }) |text| try equal(@as(i64, 123456), try amount.of(a, text));
+    for ([_][]const u8{ "1.234,56", "R$ 1.234,56 C", "1.234,56*" }) |text| try equal(@as(i64, 123456), (try amount.of(a, text)).?.cents);
     for ([_][]const u8{ "-1.234,56", "1.234,56-", "1.234,56\u{a0}D", "- R$ 1.234,56" }) |text| {
-        try equal(@as(i64, -123456), try amount.of(a, text));
+        try equal(@as(i64, -123456), (try amount.of(a, text)).?.cents);
     }
     for ([_][]const u8{ "1234,56", "1,5", "a,00", "1.23,00", ".123,00", "1,0x", "", "12", "999.999.999.999.999,00" }) |text| {
-        try equal(@as(?i64, null), try amount.of(a, text));
+        try equal(null, try amount.of(a, text));
     }
 }
 
@@ -97,8 +97,8 @@ test "reads a statement of BTG, with the yield no line shows" {
         btg.yield_name,
         btg.yield_name,
     });
-    try equal(@as(i64, 100), document.lines[3].amount);
-    try equal(@as(i64, 400), document.lines[4].amount);
+    try equal(@as(i64, 100), document.lines[3].amount.cents);
+    try equal(@as(i64, 400), document.lines[4].amount.cents);
 }
 
 test "has no total in a statement of BTG without the balance of a day" {
@@ -108,9 +108,9 @@ test "has no total in a statement of BTG without the balance of a day" {
     const lines = try page(a, &.{ "10 Período do 01/10/2026 a 31/10/2026", "10 Saldo final R$ 1,00", "10 99/10/2026 09h10|500 1,00" });
     try expectDocument((try btg.parse(a, lines)).?, null, 0, &.{});
     const plain = try page(a, &.{ "10 Período do 01/10/2026 a 31/10/2026", "10 05/10/2026 09h10|295 Saldo Diário|500 1,00", "10 Saldo final 1,00" });
-    try equal(@as(i64, 0), (try btg.parse(a, plain)).?.declared);
+    try equal(@as(i64, 0), (try btg.parse(a, plain)).?.declared.cents);
     const open = try page(a, &.{ "10 Período do 01/10/2026 a 31/10/2026", "10 05/10/2026 09h10|295 Saldo Diário|500 1,00" });
-    try equal(@as(i64, 0), (try btg.parse(a, open)).?.declared);
+    try equal(@as(i64, 0), (try btg.parse(a, open)).?.declared.cents);
     const loose = try page(a, &.{ "10 Período do 01/10/2026 a 31/10/2026", "10 05/10/2026 09h10|170 Pix|500 1,00" });
     try expect(try btg.parse(a, loose) == null);
     for ([_][]const u8{ "10 nada", "10 Período do amanhã", "10 Período do 01/10/2026", "10 Período do 01/10/2026 a nunca" }) |top| {
@@ -158,9 +158,9 @@ test "reads a statement of Sicoob, with value and sign in lines of their own" {
     try expect(try sicoob.accepts(a, lines));
     const document = (try sicoob.parse(a, lines)).?;
     try expectDocument(document, "3456", 3000, &.{ "PIX RECEBIDO Fulano de Teste", "DÉBITO", "SEM VALOR", "AGUARDAVA" });
-    try equal(@as(i64, 5000), document.lines[0].amount);
-    try equal(@as(i64, -2000), document.lines[1].amount);
-    try equal(@as(i64, 300), document.lines[3].amount);
+    try equal(@as(i64, 5000), document.lines[0].amount.cents);
+    try equal(@as(i64, -2000), document.lines[1].amount.cents);
+    try equal(@as(i64, 300), document.lines[3].amount.cents);
 }
 
 test "refuses a statement of Sicoob that lacks a piece" {
@@ -253,8 +253,8 @@ test "reads the checking account of a consolidated statement" {
     try expect(try consolidated.accepts(a, lines));
     const document = (try consolidated.parse(a, lines)).?;
     try expectDocument(document, "0123", 1000, &.{ "PIX ENVIADO Fulano de Teste", "COM SALDO" });
-    try equal(@as(i64, -1000), document.lines[0].amount);
-    try equal(@as(i64, 2000), document.lines[1].amount);
+    try equal(@as(i64, -1000), document.lines[0].amount.cents);
+    try equal(@as(i64, 2000), document.lines[1].amount.cents);
 }
 
 test "refuses a consolidated statement that lacks a piece" {

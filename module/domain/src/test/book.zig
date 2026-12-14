@@ -74,7 +74,7 @@ pub const Book = struct {
     }
 
     pub fn resend(self: *Book, id: Id, installment: u16, amount: i64) !?[]const u8 {
-        return self.apply(try edition.updateInstallment(&self.ledger, self.scratch(), .{ .id = id, .installment = installment, .amount = amount }));
+        return self.apply(try edition.updateInstallment(&self.ledger, self.scratch(), .{ .id = id, .installment = installment, .amount = .of(amount) }));
     }
 
     pub fn reverse(self: *Book, id: Id, days: []const reversal.Day, refunds: []const reversal.Refund) !?[]const u8 {
@@ -113,11 +113,11 @@ pub const Book = struct {
 };
 
 pub fn out(account: Id, amount: i64) Leg {
-    return .{ .id = fixture.id(900), .account = account, .direction = .outgoing, .amount = amount };
+    return .{ .id = fixture.id(900), .account = account, .direction = .outgoing, .amount = .of(amount) };
 }
 
 pub fn in(account: Id, amount: i64) Leg {
-    return .{ .id = fixture.id(901), .account = account, .direction = .incoming, .amount = amount };
+    return .{ .id = fixture.id(901), .account = account, .direction = .incoming, .amount = .of(amount) };
 }
 
 /// `leg` with installment, and maybe the due day.

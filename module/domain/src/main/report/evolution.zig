@@ -10,13 +10,13 @@ const periods = @import("accounting/period.zig");
 const sums = @import("report/sums.zig");
 const Allocator = std.mem.Allocator;
 const Id = ids.Id;
-const Cents = money.Cents;
+const Money = money.Money;
 const Ledger = ledgers.Ledger;
 
 pub const Spec = struct { first: date.YearMonth, span: u16, planned: bool = false, today: date.Date };
 
 /// The value of an account includes its subaccounts; the average is of the months elapsed.
-pub const Row = struct { account: Id, values: []Cents, total: Cents = 0, average: Cents = 0 };
+pub const Row = struct { account: Id, values: []Money, total: Money = .zero, average: Money = .zero };
 
 pub const Evolution = struct {
     months: []const date.YearMonth,
@@ -25,7 +25,7 @@ pub const Evolution = struct {
     /// Months up to that of today.
     elapsed: u16,
     /// Of the root of income by month: what the percentages are of.
-    revenue: []const Cents,
+    revenue: []const Money,
 };
 
 pub fn evolution(ledger: *const Ledger, a: Allocator, spec: Spec) Allocator.Error!refusals.Outcome(Evolution) {
@@ -33,12 +33,12 @@ pub fn evolution(ledger: *const Ledger, a: Allocator, spec: Spec) Allocator.Erro
     const months = try monthsFrom(a, spec.first, spec.span);
     const elapsed = elapsedOf(months, date.monthOf(spec.today));
     const rows = try rowsOf(ledger, a, spec);
-    var revenue: []const Cents = &.{};
+    var revenue: []const Money = &.{};
     for (rows) |*row| {
-        for (row.values) |value| row.total += value;
-        var past: Cents = 0;
-        for (row.values[0..elapsed]) |value| past += value;
-        row.average = money.halfUp(past, elapsed);
+        for (row.values) |value| row.total = row.total.plus(value);
+        var past: Money = .zero;
+        for (row.values[0..elapsed]) |value| past = past.plus(value);
+        row.average = past.halfUp(elapsed);
         if (isRevenueRoot(ledger, row.account)) revenue = row.values;
     }
     return .{ .done = .{ .months = months, .rows = rows, .elapsed = elapsed, .revenue = revenue } };
@@ -79,7 +79,7 @@ fn rowsOf(ledger: *const Ledger, a: Allocator, spec: Spec) Allocator.Error![]Row
     const moved = try sums.flows(ledger, a, spec.planned);
     const rows = try a.alloc(Row, accounts.len);
     for (rows, accounts) |*row, account| {
-        row.* = .{ .account = account, .values = try a.alloc(Cents, spec.span) };
+        row.* = .{ .account = account, .values = try a.alloc(Money, spec.span) };
         for (row.values, 0..) |*value, i| {
             const flow = moved.get(.{ .account = account, .month = date.plus(spec.first, @intCast(i)) }) orelse sums.Flow{};
             value.* = periods.effect(ledger, account, flow.net());
@@ -101,8 +101,8 @@ fn rollUp(ledger: *const Ledger, rows: []Row) void {
     }
 }
 
-fn add(into: []Cents, from: []const Cents) void {
-    for (into, from) |*value, other| value.* += other;
+fn add(into: []Money, from: []const Money) void {
+    for (into, from) |*value, other| value.* = value.plus(other);
 }
 
 /// The years there is something to show of, in order.

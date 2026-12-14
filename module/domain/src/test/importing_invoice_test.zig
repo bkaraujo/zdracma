@@ -16,7 +16,7 @@ const page = layouts.page;
 fn expectLine(line: documents.ParsedLine, day: date.Date, name: []const u8, amount: i64) !void {
     try equal(day, line.date);
     try equalText(name, line.name);
-    try equal(amount, line.amount);
+    try equal(amount, line.amount.cents);
 }
 
 const btg_summary = [_][]const u8{
@@ -62,8 +62,8 @@ test "reads an invoice of BTG in its two columns" {
     try equal(date.Date{ .year = 2026, .month = 12, .day = 10 }, document.from);
     try equal(date.Date{ .year = 2027, .month = 1, .day = 9 }, document.closing.?);
     try equal(date.Date{ .year = 2027, .month = 1, .day = 15 }, document.due.?);
-    try equal(@as(i64, -15000), document.declared);
-    try equal(@as(i64, -15000), document.total());
+    try equal(@as(i64, -15000), document.declared.cents);
+    try equal(@as(i64, -15000), document.total().cents);
     try equal(5, document.lines.len);
     try expectLine(document.lines[0], .{ .year = 2026, .month = 12, .day = 20 }, "Mercado Inventado", -6000);
     try expectLine(document.lines[1], .{ .year = 2026, .month = 12, .day = 5 }, "Loja Teste (3/10)", -3000);
@@ -132,8 +132,8 @@ test "reads an invoice of Santander in its two columns" {
     try equalText("8765", &document.account.?);
     try equal(date.Date{ .year = 2026, .month = 11, .day = 10 }, document.from);
     try equal(date.Date{ .year = 2026, .month = 12, .day = 9 }, document.closing.?);
-    try equal(@as(i64, -10300), document.declared);
-    try equal(@as(i64, -10300), document.total());
+    try equal(@as(i64, -10300), document.declared.cents);
+    try equal(@as(i64, -10300), document.total().cents);
     try equal(4, document.lines.len);
     try expectLine(document.lines[0], .{ .year = 2026, .month = 11, .day = 10 }, "Loja Inventada (02/03)", -5000);
     try expectLine(document.lines[1], .{ .year = 2026, .month = 12, .day = 6 }, "Estorno Teste", 200);
@@ -186,7 +186,7 @@ test "finds the right column of Santander wherever it starts" {
     }));
     const document = (try santander.parse(a, lines)).?;
     try equal(3, document.lines.len);
-    try equal(@as(i64, -10300), document.total());
+    try equal(@as(i64, -10300), document.total().cents);
 }
 
 test "leaves the right column of Santander alone when no entry starts there" {

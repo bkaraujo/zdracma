@@ -108,27 +108,21 @@ soma de meses; os tipos base da seção 0.2.
 
 | Arquivo | Conteúdo |
 |---|---|
-| `module/domain/src/main/money.zig` | `Cents`, `max_leg`, `add`, `sub`, `negate`, `sum`, `split`, `halfUp`, `parse`, `write` |
+| `module/commons/src/main/money.zig` | `Money`: aritmética, `split`, `halfUp`, `parse`, `write` |
+| `module/domain/src/main/money.zig` | `max_leg`, recusa de `parse` |
 | `module/domain/src/main/date.zig` | `Date`, `YearMonth`, `Year`, `addMonths`, `serial`, `fromSerial`, `endOfMonth`, `order` |
 | `module/domain/src/main/id.zig` | 0.2 |
 | `module/domain/src/main/refusal.zig` | 0.2 |
-| `module/domain/src/main/text.zig` | `strip`, `isBlank`, `length` (pontos de código) |
+| `module/commons/src/main/text.zig` | `strip`, `isBlank`, `length` (pontos de código) |
 | `module/domain/src/test/money_test.zig`, `date_test.zig`, `id_test.zig`, `refusal_test.zig`, `text_test.zig` | testes |
 
 **Tipos e assinaturas propostos.**
 
 ```zig
 // money.zig
-pub const Cents = i64;                                   // decisão [P]: alias, compatível com i18n.Value.money
-pub const max_leg: Cents = 999_999_999_999;              // 9.999.999.999,99 [J: TransactionSplit.AMOUNT_MAX]
-pub fn add(a: Cents, b: Cents) error{Overflow}!Cents;    // @addWithOverflow
-pub fn sub(a: Cents, b: Cents) error{Overflow}!Cents;
-pub fn negate(a: Cents) error{Overflow}!Cents;           // minInt(i64) não tem oposto
-pub fn sum(values: []const Cents) error{Overflow}!Cents;
-pub fn split(amount: Cents, count: u16, out: []Cents) void;   // out.len == count; sobra na primeira
-pub fn halfUp(total: Cents, count: u32) Cents;           // média arredondada HALF_UP (EvolutionRow.average)
-pub fn parse(text: []const u8, file: []const u8) Outcome(Cents);   // separadores das chaves format.number.*
-pub fn write(w: *std.Io.Writer, file: []const u8, cents: Cents) !void; // delega a i18n.format.money
+pub const Money = @import("commons/money.zig").Money;    // struct { cents: i64 }: aritmética, rateio, leitura e escrita
+pub const max_leg: Money = .of(999_999_999_999);        // 9.999.999.999,99 [J: TransactionSplit.AMOUNT_MAX]
+pub fn parse(text: []const u8, file: []const u8) Outcome(Money);   // recusa de Money.parse
 
 // date.zig
 pub const Date = struct { year: u16, month: u8, day: u8 };      // mesmos campos de i18n.format.Date
@@ -191,8 +185,7 @@ pub fn toI18n(d: Date) i18n.format.Date;
 
 **Pronto.** R$ 100,00 em 3 = 33,34 + 33,33 + 33,33; 31/01 + 1 mês = 28/02 ou 29/02; os casos acima verdes; cobertura 100 %.
 
-**Riscos e decisões.** `Cents` alias × `struct Money` (alias é mais simples e casa com `i18n.Value.money`; struct dá
-segurança de tipo). `parse` no domínio ou no `commons/i18n` (é regra de leitura por idioma, não de negócio) — sugestão: no
+**Riscos e decisões.** `Money` é struct em `commons` (segurança de tipo; `i18n.Value.money` a recebe), junto de `text.zig`. `parse` no domínio ou no `commons/i18n` (é regra de leitura por idioma, não de negócio) — sugestão: no
 domínio agora, mover se o client precisar sem o domínio.
 
 ---
@@ -376,7 +369,7 @@ congelada de `LedgerTransactionRules.active` [P: o fechamento fica na E1.4].
 pub const Direction = enum { incoming, outgoing };
 pub const LegKind = enum { purchase, reversal, refund };     // flg_reversal 0/1/2 [J: TransactionJDBCRepository.reversal]
 pub const Leg = struct {
-    id: Id, account: Id, direction: Direction, amount: Cents,   // amount > 0
+    id: Id, account: Id, direction: Direction, amount: Money,   // amount > 0
     installment: ?u16 = null, due: ?Date = null, realized: ?bool = null,
     kind: LegKind = .purchase, memo: ?[]const u8 = null,
 };
@@ -386,11 +379,11 @@ pub const Transaction = struct {
     date: Date, installments: u16 = 1, realized: bool = true, legs: []Leg,
 };
 pub const Plan = struct { total: u16, first: u16 = 1 };
-pub const Refund = struct { item: []const u8, amount: Cents, day: Date };
+pub const Refund = struct { item: []const u8, amount: Money, day: Date };
 pub const CreateSpec = struct { id: Id, name: ?[]const u8, description: []const u8, date: Date, note: ?[]const u8,
                                 realized: bool = true, plan: ?Plan = null, legs: []const Leg };
 pub const UpdateSpec = struct { id: Id, description: ?[]const u8, note: ?[]const u8, realized: bool, legs: []const Leg };
-pub const InstallmentSpec = struct { id: Id, installment: u16, amount: Cents };
+pub const InstallmentSpec = struct { id: Id, installment: u16, amount: Money };
 pub const ReverseSpec = struct { id: Id, days: []const struct { installment: u16, day: Date }, refunds: []const Refund };
 
 pub fn create(book: *Book, a: Allocator, spec: CreateSpec) Allocator.Error!Outcome(Id);
@@ -875,17 +868,17 @@ E3.7. A fixture de comparação é gravada por um teste novo no projeto Java, so
 ```zig
 pub const Line = struct { tx: *const Transaction, legs: []const Leg };   // só as pernas do período
 pub const Statement = struct {
-    account: Id, first: Date, last: Date, opening: Cents, pending: Cents, lines: []const Line,
-    pub fn value(self: *const Statement, ledger: *const Ledger, line: Line) Cents;
-    pub fn valueOf(self: *const Statement, ledger: *const Ledger, line: Line, reversal: bool) Cents;
-    pub fn increases(self: *const Statement, ledger: *const Ledger) Cents;
-    pub fn decreases(self: *const Statement, ledger: *const Ledger) Cents;
-    pub fn closing(self: *const Statement, ledger: *const Ledger) Cents;
+    account: Id, first: Date, last: Date, opening: Money, pending: Money, lines: []const Line,
+    pub fn value(self: *const Statement, ledger: *const Ledger, line: Line) Money;
+    pub fn valueOf(self: *const Statement, ledger: *const Ledger, line: Line, reversal: bool) Money;
+    pub fn increases(self: *const Statement, ledger: *const Ledger) Money;
+    pub fn decreases(self: *const Statement, ledger: *const Ledger) Money;
+    pub fn closing(self: *const Statement, ledger: *const Ledger) Money;
     pub fn counterparts(self: *const Statement, ledger: *const Ledger, a: Allocator, line: Line) ![]const Id;
 };
 pub fn month(ledger: *const Ledger, a: Allocator, account: Id, m: YearMonth) Allocator.Error!Outcome(Statement);
 pub fn year(ledger: *const Ledger, a: Allocator, account: Id, y: u16) Allocator.Error!Outcome(Statement);
-pub fn effect(ledger: *const Ledger, account: Id, net: Cents) Cents;     // inverte em INCOME/EQUITY (tipo contábil)
+pub fn effect(ledger: *const Ledger, account: Id, net: Money) Money;     // inverte em INCOME/EQUITY (tipo contábil)
 ```
 
 **Regras.**
@@ -953,7 +946,7 @@ na exclusão.
 **Arquivos.** `budget/budget.zig` (`Budget`, `Item`, `Budgets`, `save`, `get`, `rebase`), testes `budget_test.zig`.
 
 ```zig
-pub const Item = struct { account: Id, month: u8, amount: Cents };
+pub const Item = struct { account: Id, month: u8, amount: Money };
 pub const Budget = struct { year: u16, items: []const Item };
 pub fn get(budgets: *const Budgets, year: u16) Budget;                        // vazio se não houver
 pub fn save(ledger: *Ledger, a: Allocator, budget: Budget) Allocator.Error!Outcome(void);
@@ -1006,7 +999,7 @@ E1.10, para respeitar a ordem do plano.
 ```zig
 pub const Project = struct { id: Id, name: []const u8 };
 pub const Group = struct { id: Id, name: []const u8 };
-pub const Item = struct { id: Id, project: Id, account: Id, description: []const u8, expected: Cents, written: u64 };
+pub const Item = struct { id: Id, project: Id, account: Id, description: []const u8, expected: Money, written: u64 };
 pub const Link = union(enum) { on: struct { project: Id, item: ?Id }, fresh: struct { project: Id, id: Id } };
 pub const LegLink = struct { leg: Id, link: Link };
 pub fn createProject(projects: *Projects, a: Allocator, id: Id, name: []const u8) Allocator.Error!Outcome(Id);
@@ -1183,8 +1176,8 @@ documento é montado à mão nos testes (o leitor Flash CSV, pequeno, pode vir a
 ```zig
 pub const Issuer = enum { btg, sicoob, santander, flash };
 pub const Kind = enum { statement, invoice };
-pub const ParsedLine = struct { date: Date, name: []const u8, amount: Cents };   // negativo = sai
-pub const Document = struct { issuer: Issuer, kind: Kind, account: ?[4]u8, from: Date, to: Date, declared: ?Cents, lines: []const ParsedLine };
+pub const ParsedLine = struct { date: Date, name: []const u8, amount: Money };   // negativo = sai
+pub const Document = struct { issuer: Issuer, kind: Kind, account: ?[4]u8, from: Date, to: Date, declared: ?Money, lines: []const ParsedLine };
 pub const Status = enum { new, duplicate, closed };
 pub const Source = enum { rule, history, none };
 pub const Rule = struct { id: Id, prefix: []const u8, category: Id, uses: u32 };

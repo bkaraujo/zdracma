@@ -72,8 +72,8 @@ test "lets only what is after the month closed change in a purchase in installme
     early[3].due = d(2026, 11, 25);
     try t.expectKey(closed, try book.update(id, early));
     var later = try book.scratch().dupe(t.Leg, legs);
-    later[2].amount = 9000;
-    later[3].amount = 9000;
+    later[2].amount = .of(9000);
+    later[3].amount = .of(9000);
     try t.expectDone(try book.update(id, later));
     book.ledger.close(.{ .year = 2026, .month = 12 });
     var unmarked = try book.scratch().dupe(t.Leg, book.get(id).legs);

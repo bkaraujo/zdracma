@@ -9,14 +9,14 @@ const periods = @import("accounting/period.zig");
 const documents = @import("importing/document.zig");
 const Allocator = std.mem.Allocator;
 const Id = ids.Id;
-const Cents = money.Cents;
+const Money = money.Money;
 const Ledger = ledgers.Ledger;
 const Transaction = model.Transaction;
 const Document = documents.Document;
 const ParsedLine = documents.ParsedLine;
 
-const Written = struct { day: date.Date, value: Cents, name: []const u8 };
-const Credit = struct { day: date.Date, value: Cents };
+const Written = struct { day: date.Date, value: Money, name: []const u8 };
+const Credit = struct { day: date.Date, value: Money };
 
 pub const Seen = struct {
     written: std.ArrayList(Written) = .empty,
@@ -25,13 +25,13 @@ pub const Seen = struct {
     /// Whether the line is one of those, which it then takes.
     pub fn take(self: *Seen, line: ParsedLine) bool {
         for (self.written.items, 0..) |entry, i| {
-            if (!sameDay(entry.day, line.date) or entry.value != line.amount) continue;
+            if (!sameDay(entry.day, line.date) or !entry.value.eql(line.amount)) continue;
             if (!std.mem.eql(u8, entry.name, line.name)) continue;
             _ = self.written.swapRemove(i);
             return true;
         }
         for (self.credits.items, 0..) |entry, i| {
-            if (!sameDay(entry.day, line.date) or entry.value != line.amount) continue;
+            if (!sameDay(entry.day, line.date) or !entry.value.eql(line.amount)) continue;
             _ = self.credits.swapRemove(i);
             return true;
         }
@@ -59,12 +59,12 @@ pub fn seen(ledger: *const Ledger, a: Allocator, account: Id, document: Document
 }
 
 /// What the purchase legs of the account in the period add up to; null without one.
-fn valueIn(ledger: *const Ledger, transaction: Transaction, account: Id, range: periods.Range) ?Cents {
-    var result: ?Cents = null;
+fn valueIn(ledger: *const Ledger, transaction: Transaction, account: Id, range: periods.Range) ?Money {
+    var result: ?Money = null;
     for (transaction.legs) |leg| {
         if (leg.kind != .purchase or !ids.eql(leg.account, account)) continue;
         if (!range.contains(transaction.effective(leg))) continue;
-        result = (result orelse 0) + periods.legEffect(ledger, leg);
+        result = (result orelse Money.zero).plus(periods.legEffect(ledger, leg));
     }
     return result;
 }

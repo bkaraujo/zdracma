@@ -11,7 +11,7 @@ const invoices = @import("importing/bank/invoice.zig");
 const documents = @import("importing/document.zig");
 const Allocator = std.mem.Allocator;
 const Line = cells.Line;
-const Cents = money.Cents;
+const Money = money.Money;
 
 /// Where the right column starts.
 const right_column = 300;
@@ -35,11 +35,11 @@ const Entries = struct {
         const purchase = texts.dayOfYear(written, self.closing) orelse return self.tax(line);
         const value = try amount.of(self.a, try texts.column(self.a, line, value_column)) orelse return;
         const name = try texts.column(self.a, line, description);
-        if (value < 0 and std.mem.startsWith(u8, name, "PAGAMENTO")) return;
+        if (value.isNegative() and std.mem.startsWith(u8, name, "PAGAMENTO")) return;
         const parcel = try texts.column(self.a, line, installment_column);
         const full = if (parcel.len == 0) name else try std.fmt.allocPrint(self.a, "{s} ({s})", .{ name, parcel });
         const day = invoices.fallsOn(purchase, invoices.installment(parcel), self.closing);
-        try self.list.append(self.a, .{ .date = day, .name = full, .amount = -value });
+        try self.list.append(self.a, .{ .date = day, .name = full, .amount = value.negated() });
     }
 
     /// The IOF of the purchases abroad is a line without a day: it goes on that of the entry before it.
@@ -47,7 +47,7 @@ const Entries = struct {
         const name = try texts.column(self.a, line, description);
         if (!std.mem.startsWith(u8, name, "IOF") or self.list.items.len == 0) return;
         const value = try amount.of(self.a, try texts.column(self.a, line, value_column)) orelse return;
-        try self.list.append(self.a, .{ .date = self.list.items[self.list.items.len - 1].date, .name = name, .amount = -value });
+        try self.list.append(self.a, .{ .date = self.list.items[self.list.items.len - 1].date, .name = name, .amount = value.negated() });
     }
 };
 
@@ -74,11 +74,11 @@ fn columnsOf(lines: []const Line) invoices.Columns {
 }
 
 /// What the detail must add up to: the expenses here and abroad less the credits, leaving the card.
-fn declaredOf(a: Allocator, lines: []const Line) Allocator.Error!?Cents {
+fn declaredOf(a: Allocator, lines: []const Line) Allocator.Error!?Money {
     const home = try invoices.summary(a, lines, "(+) Total Despesas/Débitos no Brasil") orelse return null;
     const abroad = try invoices.summary(a, lines, "(+) Total Despesas/Débitos no Exterior") orelse return null;
     const credits = try invoices.summary(a, lines, "(-) Total de créditos") orelse return null;
-    return credits - home - abroad;
+    return credits.minus(home).minus(abroad);
 }
 
 fn headingOf(a: Allocator, lines: []const Line) Allocator.Error!?invoices.Heading {

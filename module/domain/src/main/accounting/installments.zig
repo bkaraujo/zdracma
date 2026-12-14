@@ -13,7 +13,7 @@ pub const max = 999;
 pub const Purchase = struct {
     from: ids.Id,
     to: ids.Id,
-    amount: money.Cents,
+    amount: money.Money,
     total: u16,
     first: u16 = 1,
     source: ids.Source,
@@ -22,8 +22,8 @@ pub const Purchase = struct {
 /// The pair of legs of each installment from `first` to `total`.
 pub fn legs(scratch: Allocator, purchase: Purchase) Allocator.Error![]Leg {
     const count = purchase.total - purchase.first + 1;
-    const amounts = try scratch.alloc(money.Cents, count);
-    money.split(purchase.amount, count, amounts);
+    const amounts = try scratch.alloc(money.Money, count);
+    purchase.amount.split(count, amounts);
     const result = try scratch.alloc(Leg, 2 * @as(usize, count));
     for (amounts, 0..) |amount, i| {
         const number: u16 = @intCast(purchase.first + i);
@@ -33,7 +33,7 @@ pub fn legs(scratch: Allocator, purchase: Purchase) Allocator.Error![]Leg {
     return result;
 }
 
-fn half(purchase: Purchase, direction: model.Direction, amount: money.Cents, number: u16) Leg {
+fn half(purchase: Purchase, direction: model.Direction, amount: money.Money, number: u16) Leg {
     const account = if (direction == .outgoing) purchase.from else purchase.to;
     return .{ .id = purchase.source.next(), .account = account, .direction = direction, .amount = amount, .installment = number };
 }

@@ -27,7 +27,7 @@ pub const UpdateSpec = struct {
     source: ids.Source,
 };
 
-pub const InstallmentSpec = struct { id: ids.Id, installment: u16, amount: money.Cents };
+pub const InstallmentSpec = struct { id: ids.Id, installment: u16, amount: money.Money };
 
 pub fn update(ledger: *const Ledger, scratch: Allocator, spec: UpdateSpec) Allocator.Error!Outcome {
     const sent: Transaction = .{ .id = spec.id, .date = .{ .year = 1, .month = 1, .day = 1 }, .legs = try check.built(scratch, spec.legs) };
@@ -113,23 +113,23 @@ fn mirrors(stored: Transaction, legs: []const Leg) bool {
 fn undoes(stored: Transaction, legs: []const Leg, reversal: Leg) bool {
     const slot: Slot = .{ .number = reversal.number(), .direction = reversal.direction.opposite(), .account = reversal.account };
     const undoing: Slot = .{ .number = slot.number, .direction = reversal.direction, .account = slot.account };
-    return sum(legs, slot, .purchase) == sum(stored.legs, undoing, .reversal);
+    return sum(legs, slot, .purchase).eql(sum(stored.legs, undoing, .reversal));
 }
 
 fn undone(stored: Transaction, legs: []const Leg, leg: Leg) bool {
     const mirror: Slot = .{ .number = leg.number(), .direction = leg.direction.opposite(), .account = leg.account };
-    return sum(legs, .{ .number = leg.number(), .direction = leg.direction, .account = leg.account }, .purchase) ==
-        sum(stored.legs, mirror, .reversal);
+    return sum(legs, .{ .number = leg.number(), .direction = leg.direction, .account = leg.account }, .purchase)
+        .eql(sum(stored.legs, mirror, .reversal));
 }
 
 const Slot = struct { number: u16, direction: model.Direction, account: ids.Id };
 
 /// What the legs of `kind` of a slot move; the sent ones are all purchase.
-fn sum(legs: []const Leg, slot: Slot, kind: model.LegKind) money.Cents {
-    var result: money.Cents = 0;
+fn sum(legs: []const Leg, slot: Slot, kind: model.LegKind) money.Money {
+    var result: money.Money = .zero;
     for (legs) |leg| {
         if (leg.kind != kind or leg.number() != slot.number) continue;
-        if (leg.direction == slot.direction and ids.eql(leg.account, slot.account)) result += leg.amount;
+        if (leg.direction == slot.direction and ids.eql(leg.account, slot.account)) result = result.plus(leg.amount);
     }
     return result;
 }

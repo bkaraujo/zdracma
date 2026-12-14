@@ -33,8 +33,8 @@ fn account(id: Id, parent: ?Id, t: @import("accounting/kind.zig").Type, name: []
 }
 
 const purchase = [_]model.Leg{
-    .{ .id = fixture.id(1), .account = bank, .direction = .outgoing, .amount = 100, .realized = true },
-    .{ .id = fixture.id(2), .account = market, .direction = .incoming, .amount = 100, .realized = true, .memo = "Pão" },
+    .{ .id = fixture.id(1), .account = bank, .direction = .outgoing, .amount = .of(100), .realized = true },
+    .{ .id = fixture.id(2), .account = market, .direction = .incoming, .amount = .of(100), .realized = true, .memo = "Pão" },
 };
 
 fn paid(id: u32, month: u8, legs: []const model.Leg) model.Transaction {
@@ -376,7 +376,7 @@ test "keeps the budgets of accounts that are there" {
     var arena: std.heap.ArenaAllocator = .init(gpa);
     defer arena.deinit();
     const a = arena.allocator();
-    const items = [_]@import("budget/budget.zig").Item{.{ .account = market, .month = 5, .amount = 9 }};
+    const items = [_]@import("budget/budget.zig").Item{.{ .account = market, .month = 5, .amount = .of(9) }};
     const list = try history(a, &.{
         event(6, desktop, .{ .account_created = account(fixture.rent, fixture.housing, .expense, "Aluguel") }),
         event(7, desktop, .{ .budget_saved = .{ .year = 2027, .items = &items } }),
@@ -406,7 +406,7 @@ test "keeps projects, groups and items across devices" {
     const item = fixture.id(3201);
     var linked = purchase;
     linked[1].item = item;
-    const saved: Payload = .{ .item_saved = .{ .id = item, .project = project, .account = market, .description = "Tinta", .expected = 5 } };
+    const saved: Payload = .{ .item_saved = .{ .id = item, .project = project, .account = market, .description = "Tinta", .expected = .of(5) } };
     const list = try history(a, &.{
         event(6, desktop, .{ .group_saved = .{ .id = group, .name = "Eventos" } }),
         event(7, desktop, .{ .project_saved = .{ .id = project, .name = "Obras", .group = group } }),

@@ -11,7 +11,7 @@ const periods = @import("accounting/period.zig");
 const queries = @import("accounting/queries.zig");
 const Allocator = std.mem.Allocator;
 const Id = ids.Id;
-const Cents = money.Cents;
+const Money = money.Money;
 const Leg = model.Leg;
 const Transaction = model.Transaction;
 const Ledger = ledgers.Ledger;
@@ -37,46 +37,46 @@ pub const Statement = struct {
     first: date.Date,
     last: date.Date,
     /// Realized before the period.
-    opening: Cents,
+    opening: Money,
     /// Planned before the period.
-    pending: Cents,
+    pending: Money,
     lines: []const Line,
 
     /// What the line does to the balance of the scope.
-    pub fn value(self: *const Statement, ledger: *const Ledger, line: Line) Cents {
-        return self.valueOf(ledger, line, false) + self.valueOf(ledger, line, true);
+    pub fn value(self: *const Statement, ledger: *const Ledger, line: Line) Money {
+        return self.valueOf(ledger, line, false).plus(self.valueOf(ledger, line, true));
     }
 
     /// The part of the line that is of reversals and refunds, or of the purchase.
-    pub fn valueOf(self: *const Statement, ledger: *const Ledger, line: Line, reversal: bool) Cents {
-        var total: Cents = 0;
+    pub fn valueOf(self: *const Statement, ledger: *const Ledger, line: Line, reversal: bool) Money {
+        var total: Money = .zero;
         for (line.legs) |leg| {
             if (!ledger.chart.within(leg.account, self.account)) continue;
-            if ((leg.kind != .purchase) == reversal) total += periods.legEffect(ledger, leg);
+            if ((leg.kind != .purchase) == reversal) total = total.plus(periods.legEffect(ledger, leg));
         }
         return total;
     }
 
-    pub fn increases(self: *const Statement, ledger: *const Ledger) Cents {
+    pub fn increases(self: *const Statement, ledger: *const Ledger) Money {
         return self.sum(ledger, .gt);
     }
 
-    pub fn decreases(self: *const Statement, ledger: *const Ledger) Cents {
+    pub fn decreases(self: *const Statement, ledger: *const Ledger) Money {
         return self.sum(ledger, .lt);
     }
 
-    pub fn closing(self: *const Statement, ledger: *const Ledger) Cents {
-        return self.opening + self.increases(ledger) + self.decreases(ledger);
+    pub fn closing(self: *const Statement, ledger: *const Ledger) Money {
+        return self.opening.plus(self.increases(ledger)).plus(self.decreases(ledger));
     }
 
     /// The values of the realized lines on one side of zero, purchase and reversal apart.
-    fn sum(self: *const Statement, ledger: *const Ledger, side: std.math.Order) Cents {
-        var total: Cents = 0;
+    fn sum(self: *const Statement, ledger: *const Ledger, side: std.math.Order) Money {
+        var total: Money = .zero;
         for (self.lines) |line| {
             if (!line.realized()) continue;
             for ([_]bool{ false, true }) |reversal| {
                 const part = self.valueOf(ledger, line, reversal);
-                if (std.math.order(part, 0) == side) total += part;
+                if (part.order(.zero) == side) total = total.plus(part);
             }
         }
         return total;

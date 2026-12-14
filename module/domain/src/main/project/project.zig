@@ -1,7 +1,7 @@
 //! Projects and their groups. These only decide: the answer is written with the store.
 const std = @import("std");
 const ids = @import("id.zig");
-const texts = @import("text.zig");
+const texts = @import("commons/text.zig");
 const refusals = @import("refusal.zig");
 const stores = @import("project/store.zig");
 const Allocator = std.mem.Allocator;

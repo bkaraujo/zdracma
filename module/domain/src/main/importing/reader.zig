@@ -55,7 +55,7 @@ fn known(a: Allocator, document: ?Document) Allocator.Error!Outcome {
 fn moving(a: Allocator, lines: []const documents.ParsedLine) Allocator.Error![]const documents.ParsedLine {
     var kept: std.ArrayList(documents.ParsedLine) = .empty;
     for (lines) |line| {
-        if (line.amount != 0) try kept.append(a, line);
+        if (!line.amount.isZero()) try kept.append(a, line);
     }
     return kept.items;
 }

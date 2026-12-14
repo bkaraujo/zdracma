@@ -23,7 +23,7 @@ pub const Entry = struct {
     sign: []const u8 = "",
 
     /// A `C` or a `*` with the value or no sign at all is positive, a `D` negative; null until the value came.
-    pub fn amount(self: Entry, a: Allocator) Allocator.Error!?money.Cents {
+    pub fn amount(self: Entry, a: Allocator) Allocator.Error!?money.Money {
         if (self.value.len == 0) return null;
         return amounts.of(a, try std.mem.concat(a, u8, &.{ self.value, self.sign }));
     }

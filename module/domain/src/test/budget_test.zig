@@ -9,7 +9,7 @@ const equal = std.testing.expectEqual;
 const Item = budgets.Item;
 
 fn item(account: [16]u8, month: u8, amount: i64) Item {
-    return .{ .account = account, .month = month, .amount = amount };
+    return .{ .account = account, .month = month, .amount = .of(amount) };
 }
 
 fn refuses(chart: *const @import("accounting/chart.zig").Chart, year: u16, items: []const Item, key: []const u8) !void {
@@ -23,7 +23,7 @@ test "plans positive values once a month for accounts without subaccounts" {
     try refuses(&chart, 1899, &.{rent}, "budget.year.range");
     try refuses(&chart, 10000, &.{}, "budget.year.range");
     try refuses(&chart, 2027, &.{item(fixture.rent, 5, 0)}, "budget.item.not_positive");
-    try refuses(&chart, 2027, &.{item(fixture.rent, 5, money.max_leg + 1)}, "budget.item.too_large");
+    try refuses(&chart, 2027, &.{item(fixture.rent, 5, money.max_leg.cents + 1)}, "budget.item.too_large");
     try refuses(&chart, 2027, &.{ rent, rent }, "budget.item.repeated");
     for ([_][16]u8{ fixture.id(999), fixture.bank_a, fixture.housing }) |account| {
         try refuses(&chart, 2027, &.{item(account, 5, 1)}, "budget.item.account");
@@ -52,7 +52,7 @@ test "moves what was planned for an excluded account" {
     var arena: std.heap.ArenaAllocator = .init(gpa);
     defer arena.deinit();
     const a = arena.allocator();
-    const max = money.max_leg;
+    const max = money.max_leg.cents;
     try ledger.budgets.put(.{ .year = 2027, .items = &.{
         item(fixture.market, 5, 100),
         item(fixture.rent, 5, 50),
@@ -65,8 +65,8 @@ test "moves what was planned for an excluded account" {
     try removal.apply(&ledger, a, .{ .account = fixture.market, .rebase = fixture.rent });
     const left = ledger.budgets.get(2027).items;
     try equal(@as(usize, 4), left.len);
-    try equal(@as(i64, 150), left[0].amount);
-    try equal(max, left[1].amount);
+    try equal(@as(i64, 150), left[0].amount.cents);
+    try equal(max, left[1].amount.cents);
     try equal(item(fixture.rent, 7, 3), left[3]);
     // A destination that isn't planned takes nothing.
     try removal.apply(&ledger, a, .{ .account = fixture.games, .rebase = fixture.bank_a });

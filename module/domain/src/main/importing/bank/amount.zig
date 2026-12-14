@@ -6,7 +6,7 @@ const texts = @import("importing/bank/texts.zig");
 const Allocator = std.mem.Allocator;
 
 /// The amount `source` is, whole; null when it is not one.
-pub fn of(a: Allocator, source: []const u8) Allocator.Error!?money.Cents {
+pub fn of(a: Allocator, source: []const u8) Allocator.Error!?money.Money {
     var rest = try texts.plain(a, source);
     var negative = take(&rest, "-");
     _ = take(&rest, " ");
@@ -16,7 +16,7 @@ pub fn of(a: Allocator, source: []const u8) Allocator.Error!?money.Cents {
         rest = std.mem.trimEnd(u8, rest[0 .. rest.len - 1], " ");
     }
     const cents = digitsOf(rest) orelse return null;
-    return if (negative) -cents else cents;
+    return .of(if (negative) -cents else cents);
 }
 
 fn take(rest: *[]const u8, prefix: []const u8) bool {
@@ -26,10 +26,10 @@ fn take(rest: *[]const u8, prefix: []const u8) bool {
 }
 
 /// `d{1,3}(.ddd)*,dd` in cents; null when out of that shape, or too great for the ledger.
-fn digitsOf(text: []const u8) ?money.Cents {
+fn digitsOf(text: []const u8) ?i64 {
     if (text.len < 4 or text[text.len - 3] != ',') return null;
     const whole = text[0 .. text.len - 3];
-    var result: money.Cents = 0;
+    var result: i64 = 0;
     for (whole, 0..) |c, i| {
         // Every fourth from the end is a dot.
         if ((whole.len - i) % 4 == 0) {
@@ -42,7 +42,7 @@ fn digitsOf(text: []const u8) ?money.Cents {
     return result;
 }
 
-fn addDigit(value: money.Cents, c: u8) ?money.Cents {
-    if (!std.ascii.isDigit(c) or value > money.max_leg) return null;
+fn addDigit(value: i64, c: u8) ?i64 {
+    if (!std.ascii.isDigit(c) or value > money.max_leg.cents) return null;
     return value * 10 + (c - '0');
 }

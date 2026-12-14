@@ -22,7 +22,7 @@ const splits = "transaction.installments.splits";
 fn expectAmounts(book: *Book, id: t.Id, expected: []const i64) !void {
     var found: std.ArrayList(i64) = .empty;
     for (book.get(id).legs) |leg| {
-        if (leg.direction == .incoming and leg.kind == .purchase) try found.append(book.scratch(), leg.amount);
+        if (leg.direction == .incoming and leg.kind == .purchase) try found.append(book.scratch(), leg.amount.cents);
     }
     try std.testing.expectEqualSlices(i64, expected, found.items);
 }
@@ -34,7 +34,7 @@ test "writes a pair of legs for each installment" {
     const stored = book.get(id);
     try equal(@as(usize, 6), stored.legs.len);
     try equal(@as(u16, 3), stored.installments);
-    try equal(@as(i64, 30000), stored.amount());
+    try equal(@as(i64, 30000), stored.amount().cents);
     for (stored.legs, 0..) |leg, i| {
         try equal(t.d(2026, if (i < 2) 11 else if (i < 4) 12 else 1, 10).month, stored.effective(leg).month);
     }

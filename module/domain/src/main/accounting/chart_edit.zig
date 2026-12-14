@@ -2,7 +2,7 @@
 //! written with `Chart.put`. `scratch` is an arena, and the answer borrows from it, from the spec and from the chart.
 const std = @import("std");
 const ids = @import("id.zig");
-const texts = @import("text.zig");
+const texts = @import("commons/text.zig");
 const refusal = @import("refusal.zig");
 const kind = @import("accounting/kind.zig");
 const charts = @import("accounting/chart.zig");

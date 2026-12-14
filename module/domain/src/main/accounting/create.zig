@@ -96,7 +96,7 @@ fn planRefusal(ledger: *const Ledger, plan: Plan, legs: []const Leg) ?Refusal {
     if (!isPurchase(legs)) return Refusal.rule("transaction.installments.splits");
     if (check.legsOf(&ledger.chart, legs)) |refused| return refused;
     const count: u32 = plan.total - plan.first + 1;
-    if (legs[0].amount < count) return Refusal.rule("transaction.installments.too_small").with("count", .{ .plain = count });
+    if (legs[0].amount.cents < count) return Refusal.rule("transaction.installments.too_small").with("count", .{ .plain = count });
     return null;
 }
 

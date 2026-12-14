@@ -10,7 +10,7 @@ const Allocator = std.mem.Allocator;
 const Document = documents.Document;
 
 pub const header = "Data,Hora,Movimentação,Valor,Meio de Pagamento,Saldo";
-const Row = struct { line: documents.ParsedLine, balance: money.Cents };
+const Row = struct { line: documents.ParsedLine, balance: money.Money };
 
 pub fn accepts(text: []const u8) bool {
     return std.mem.startsWith(u8, std.mem.trimStart(u8, text, " \r\n\t"), header);
@@ -21,19 +21,19 @@ pub fn parse(a: Allocator, text: []const u8) Allocator.Error!?Document {
     var rows = std.mem.tokenizeAny(u8, text, "\r\n");
     _ = rows.next();
     var lines: std.ArrayList(documents.ParsedLine) = .empty;
-    var newest: money.Cents = 0;
-    var oldest: money.Cents = 0;
+    var newest: money.Money = .zero;
+    var oldest: money.Money = .zero;
     var range: ?[2]date.Date = null;
     while (rows.next()) |row| {
         if (std.mem.trim(u8, row, " \t").len == 0) continue;
         const found = try rowOf(a, row) orelse return null;
         try lines.append(a, found.line);
         if (lines.items.len == 1) newest = found.balance;
-        oldest = found.balance - found.line.amount;
+        oldest = found.balance.minus(found.line.amount);
         range = widened(range, found.line.date);
     }
     const days = range orelse return null;
-    return .{ .issuer = .flash, .from = days[0], .to = days[1], .declared = newest - oldest, .lines = lines.items };
+    return .{ .issuer = .flash, .from = days[0], .to = days[1], .declared = newest.minus(oldest), .lines = lines.items };
 }
 
 fn widened(range: ?[2]date.Date, day: date.Date) [2]date.Date {

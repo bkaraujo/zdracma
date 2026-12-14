@@ -34,8 +34,8 @@ fn worksBook() !Book {
     try store.putProject((try projects.save(store, b.scratch(), works, "Obras")).done);
     try store.putProject((try projects.save(store, b.scratch(), party, "Festa")).done);
     for ([_]items.Spec{
-        .{ .id = paint, .project = works, .account = fixture.market, .description = " Tinta ", .expected = 500 },
-        .{ .id = floor, .project = works, .account = fixture.rent, .description = "Piso", .expected = 900 },
+        .{ .id = paint, .project = works, .account = fixture.market, .description = " Tinta ", .expected = .of(500) },
+        .{ .id = floor, .project = works, .account = fixture.rent, .description = "Piso", .expected = .of(900) },
     }) |spec| try store.putItem((try items.create(&b.ledger, b.scratch(), spec)).done);
     return b;
 }
@@ -77,18 +77,18 @@ fn refusedItem(b: *Book, spec: items.Spec, key: []const u8) !void {
 test "asks of an item a description, a value and an account of expense" {
     var b = try worksBook();
     defer b.deinit();
-    var spec: items.Spec = .{ .id = gone, .project = works, .account = fixture.market, .description = "  ", .expected = 1 };
+    var spec: items.Spec = .{ .id = gone, .project = works, .account = fixture.market, .description = "  ", .expected = .of(1) };
     try refusedItem(&b, spec, "project.item.description.required");
     spec.description = "d";
     try refusedItem(&b, spec, "project.item.description.too_short");
     spec.description = &@as([81]u8, @splat('d'));
     try refusedItem(&b, spec, "transaction.description.too_long");
     spec.description = "ok";
-    spec.expected = 0;
+    spec.expected = .of(0);
     try refusedItem(&b, spec, "project.item.expected.invalid");
-    spec.expected = money.max_leg + 1;
+    spec.expected = .of(money.max_leg.cents + 1);
     try refusedItem(&b, spec, "project.item.expected.too_large");
-    spec.expected = 1;
+    spec.expected = .of(1);
     for ([_]Id{ fixture.bank_a, fixture.expense }) |account| {
         spec.account = account;
         try refusedItem(&b, spec, "project.item.account.invalid");
@@ -163,7 +163,7 @@ test "makes one new item of the rows of a project and memo" {
     }));
     const item = b.ledger.projects.items.get(made).?;
     try equal(fixture.market, item.account);
-    try equal(@as(i64, 100), item.expected);
+    try equal(@as(i64, 100), item.expected.cents);
     try equalText("Reforma", item.description);
     try equalText("Compra", b.ledger.projects.items.get(fixture.id(3301)).?.description);
     var long = try b.draft(d(2027, 1, 6), &.{ out(fixture.bank_a, 5), in(fixture.market, 5) });
@@ -206,18 +206,18 @@ test "reports what is expected and used by item and group" {
     const report = try reports.report(&b.ledger, a, works);
     try equal(@as(usize, 2), report.lines.len);
     try equal(@as(u32, 3), report.lines[0].entries);
-    try equal(@as(i64, 107), report.lines[0].used);
-    try equal(@as(i64, 1400), report.expected);
+    try equal(@as(i64, 107), report.lines[0].used.cents);
+    try equal(@as(i64, 1400), report.expected.cents);
     try equal(@as(u32, 3), report.transactions);
     try equal(@as(usize, 2), report.groups.len);
-    try equal(@as(i64, 7), report.groups[0].spent);
-    try equal(@as(i64, 1400), report.groups[1].expected);
-    try equal(@as(i64, 100), report.groups[1].spent);
+    try equal(@as(i64, 7), report.groups[0].spent.cents);
+    try equal(@as(i64, 1400), report.groups[1].expected.cents);
+    try equal(@as(i64, 100), report.groups[1].spent.cents);
     const january = try reports.spending(&b.ledger, a, works, .{ .year = 2027, .month = 1 });
     try equal(@as(usize, 1), january.len);
     const listed = try reports.entries(&b.ledger, a, paint);
     try equal(third.id, listed[1].transaction.id);
-    try equal(@as(i64, 100), listed[0].value);
+    try equal(@as(i64, 100), listed[0].value.cents);
     try equal(@as(usize, 0), (try reports.report(&b.ledger, a, party)).groups.len);
 }
 
@@ -250,12 +250,12 @@ test "follows reversals when the items change" {
     try book.expectDone(try write(&b, update, &.{fresh(fixture.market, null, gone)}));
     try equalText("PADARIA", b.ledger.projects.items.get(gone).?.description);
     try equal(gone, b.get(spec.id).legs[3].item.?);
-    try equal(@as(i64, 0), (try reports.report(&b.ledger, a, works)).groups[0].spent);
-    try equal(@as(i64, 0), (try reports.entries(&b.ledger, a, gone))[0].value);
+    try equal(@as(i64, 0), (try reports.report(&b.ledger, a, works)).groups[0].spent.cents);
+    try equal(@as(i64, 0), (try reports.entries(&b.ledger, a, gone))[0].value.cents);
     try equal(@as(usize, 0), (try reports.entries(&b.ledger, a, floor)).len);
     var lost = b.get(spec.id);
     lost.id = fixture.id(3500);
-    lost.legs = &.{.{ .id = paint, .account = fixture.market, .direction = .incoming, .amount = 1, .realized = true, .item = fixture.id(3999 + 1) }};
+    lost.legs = &.{.{ .id = paint, .account = fixture.market, .direction = .incoming, .amount = .of(1), .realized = true, .item = fixture.id(3999 + 1) }};
     lost.description = null;
     lost.name = null;
     try b.ledger.transactions.put(lost);
@@ -273,7 +273,7 @@ test "mixes new and old items of one memo, and orders what ties" {
         .{ .account = fixture.market, .memo = "Obra", .link = .{ .on = .{ .project = works, .item = paint } } },
         fresh(fixture.rent, "Obra", gone),
     }));
-    try equal(@as(i64, 30), b.ledger.projects.items.get(gone).?.expected);
+    try equal(@as(i64, 30), b.ledger.projects.items.get(gone).?.expected.cents);
     const twin = try b.draft(d(2027, 1, 5), &.{ out(fixture.bank_a, 1), in(fixture.market, 1) });
     try book.expectDone(try write(&b, .{ .create = twin }, &.{onItem(fixture.market, works, paint)}));
     try equal(spec.id, (try reports.entries(&b.ledger, a, paint))[0].transaction.id);

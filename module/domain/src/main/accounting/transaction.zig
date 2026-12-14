@@ -5,7 +5,7 @@ const money = @import("money.zig");
 const date = @import("date.zig");
 const Id = ids.Id;
 const Date = date.Date;
-const Cents = money.Cents;
+const Money = money.Money;
 
 pub const Direction = enum {
     incoming,
@@ -24,7 +24,7 @@ pub const Leg = struct {
     account: Id,
     direction: Direction,
     /// Positive.
-    amount: Cents,
+    amount: Money,
     installment: ?u16 = null,
     due: ?Date = null,
     /// Null in what is sent: the mark of the leg it replaces, or of the transaction. Written legs have it.
@@ -50,7 +50,7 @@ pub const Leg = struct {
     }
 
     /// The leg that gives back `part` of this one on `day`, without installment.
-    pub fn refundOf(self: Leg, id: Id, part: Cents, day: Date) Leg {
+    pub fn refundOf(self: Leg, id: Id, part: Money, day: Date) Leg {
         var result = self.reversedOn(id, day);
         result.amount = part;
         result.installment = null;
@@ -90,10 +90,10 @@ pub const Transaction = struct {
     }
 
     /// What the legs of the purchase move; reversals don't make it smaller.
-    pub fn amount(self: Transaction) Cents {
-        var total: Cents = 0;
+    pub fn amount(self: Transaction) Money {
+        var total: Money = .zero;
         for (self.legs) |leg| {
-            if (leg.kind == .purchase and leg.direction == .incoming) total += leg.amount;
+            if (leg.kind == .purchase and leg.direction == .incoming) total = total.plus(leg.amount);
         }
         return total;
     }

@@ -7,7 +7,7 @@ pub const Issuer = enum { btg, sicoob, santander, flash };
 pub const Kind = enum { statement, invoice };
 
 /// Negative is what leaves.
-pub const ParsedLine = struct { date: date.Date, name: []const u8, amount: money.Cents };
+pub const ParsedLine = struct { date: date.Date, name: []const u8, amount: money.Money };
 
 pub const Document = struct {
     issuer: Issuer,
@@ -17,15 +17,15 @@ pub const Document = struct {
     from: date.Date,
     to: date.Date,
     /// The total the document declares, which the lines must add up to. A file that shows none is not read.
-    declared: money.Cents,
+    declared: money.Money,
     /// Of an invoice of a card: the day it closed and the day it is to be paid.
     closing: ?date.Date = null,
     due: ?date.Date = null,
     lines: []const ParsedLine,
 
-    pub fn total(self: Document) money.Cents {
-        var result: money.Cents = 0;
-        for (self.lines) |line| result += line.amount;
+    pub fn total(self: Document) money.Money {
+        var result: money.Money = .zero;
+        for (self.lines) |line| result = result.plus(line.amount);
         return result;
     }
 };

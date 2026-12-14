@@ -10,30 +10,30 @@ const sums = @import("report/sums.zig");
 const evolution = @import("report/evolution.zig");
 const Allocator = std.mem.Allocator;
 const Id = ids.Id;
-const Cents = money.Cents;
+const Money = money.Money;
 const Ledger = ledgers.Ledger;
 
 /// `raised` is what made the asset or the debt grow, `amortized` what made it shrink.
-pub const Month = struct { previous: Cents, raised: Cents, amortized: Cents, balance: Cents };
+pub const Month = struct { previous: Money, raised: Money, amortized: Money, balance: Money };
 
 pub const Row = struct {
     account: Id,
     liability: bool,
     months: []const Month,
     /// From the balance of the first month to that of the last.
-    variation: Cents,
+    variation: Money,
 };
 
 pub const NetWorth = struct {
     months: []const date.YearMonth,
     rows: []const Row,
     /// Assets less liabilities before the first month, and at the end of each.
-    previous: Cents,
-    worth: []const Cents,
+    previous: Money,
+    worth: []const Money,
 };
 
 /// What came before the first month, and what moved in each.
-const Moved = struct { before: Cents = 0, months: []sums.Flow };
+const Moved = struct { before: Money = .zero, months: []sums.Flow };
 
 pub fn netWorth(ledger: *const Ledger, a: Allocator, first: date.YearMonth, span: u16) Allocator.Error!refusals.Outcome(NetWorth) {
     if (span < 1) return .{ .refused = .validation("report.span.positive") };
@@ -42,21 +42,21 @@ pub fn netWorth(ledger: *const Ledger, a: Allocator, first: date.YearMonth, span
     rollUp(ledger, accounts, moved);
     const rows = try a.alloc(Row, accounts.len);
     for (rows, accounts, moved) |*row, account, flows| row.* = try rowOf(ledger, a, account, flows);
-    var result: NetWorth = .{ .months = try evolution.monthsFrom(a, first, span), .rows = rows, .previous = 0, .worth = &.{} };
-    const worth = try a.alloc(Cents, span);
-    @memset(worth, 0);
+    var result: NetWorth = .{ .months = try evolution.monthsFrom(a, first, span), .rows = rows, .previous = .zero, .worth = &.{} };
+    const worth = try a.alloc(Money, span);
+    @memset(worth, .zero);
     for (rows) |row| {
         if (ledger.chart.get(row.account).parent != null) continue;
         // The balance of a liability is already negative in its sum.
-        result.previous += signed(row, row.months[0].previous);
-        for (worth, row.months) |*total, month| total.* += signed(row, month.balance);
+        result.previous = result.previous.plus(signed(row, row.months[0].previous));
+        for (worth, row.months) |*total, month| total.* = total.plus(signed(row, month.balance));
     }
     result.worth = worth;
     return .{ .done = result };
 }
 
-fn signed(row: Row, value: Cents) Cents {
-    return if (row.liability) -value else value;
+fn signed(row: Row, value: Money) Money {
+    return if (row.liability) value.negated() else value;
 }
 
 fn onBalance(flags: kind.Flags) bool {
@@ -81,7 +81,7 @@ fn movedOf(ledger: *const Ledger, a: Allocator, accounts: []const Id, period: Pe
 /// What is after the period is left out.
 fn place(moved: *Moved, month: i32, flow: sums.Flow) void {
     if (month < 0) {
-        moved.before += flow.net();
+        moved.before = moved.before.plus(flow.net());
     } else if (month < moved.months.len) {
         moved.months[@intCast(month)].add(flow);
     }
@@ -99,7 +99,7 @@ fn rollUp(ledger: *const Ledger, accounts: []const Id, moved: []Moved) void {
 }
 
 fn add(into: *Moved, from: Moved) void {
-    into.before += from.before;
+    into.before = into.before.plus(from.before);
     for (into.months, from.months) |*flow, other| flow.add(other);
 }
 
@@ -110,13 +110,13 @@ fn rowOf(ledger: *const Ledger, a: Allocator, account: Id, moved: Moved) Allocat
     var balance = moved.before;
     for (months, moved.months) |*month, flow| {
         const previous = balance;
-        balance += flow.net();
+        balance = balance.plus(flow.net());
         month.* = if (liability)
-            .{ .previous = -previous, .raised = flow.outgoing, .amortized = flow.incoming, .balance = -balance }
+            .{ .previous = previous.negated(), .raised = flow.outgoing, .amortized = flow.incoming, .balance = balance.negated() }
         else
             .{ .previous = previous, .raised = flow.incoming, .amortized = flow.outgoing, .balance = balance };
     }
-    const variation = months[months.len - 1].balance - months[0].balance;
+    const variation = months[months.len - 1].balance.minus(months[0].balance);
     return .{ .account = account, .liability = liability, .months = months, .variation = variation };
 }
 

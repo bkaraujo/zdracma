@@ -72,7 +72,7 @@ fn has(legs: []const Leg, number: u16) bool {
 fn redistributed(scratch: Allocator, sent: Sent, kept: Range) Allocator.Error!Outcome {
     const out: usize = @intFromBool(sent.legs[0].direction != .outgoing);
     const amount = sent.legs[out].amount;
-    if (amount < kept.count) {
+    if (amount.cents < kept.count) {
         return .{ .refused = Refusal.rule("transaction.installments.too_small").with("count", .{ .plain = kept.count }) };
     }
     const result = try installments.legs(scratch, .{
@@ -83,13 +83,13 @@ fn redistributed(scratch: Allocator, sent: Sent, kept: Range) Allocator.Error!Ou
         .first = kept.first,
         .source = sent.source,
     });
-    if (amount == sent.purchase.amount()) {
+    if (amount.eql(sent.purchase.amount())) {
         for (result) |*leg| leg.amount = keptAmount(sent.purchase, leg.installment, leg.amount);
     }
     return .{ .done = result };
 }
 
-fn keptAmount(purchase: Transaction, installment: ?u16, fallback: money.Cents) money.Cents {
+fn keptAmount(purchase: Transaction, installment: ?u16, fallback: money.Money) money.Money {
     for (purchase.legs) |leg| {
         if (leg.installment == installment and leg.direction == .incoming) return leg.amount;
     }

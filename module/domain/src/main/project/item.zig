@@ -2,7 +2,7 @@
 const std = @import("std");
 const ids = @import("id.zig");
 const money = @import("money.zig");
-const texts = @import("text.zig");
+const texts = @import("commons/text.zig");
 const refusals = @import("refusal.zig");
 const model = @import("accounting/transaction.zig");
 const ledgers = @import("accounting/ledger.zig");
@@ -18,7 +18,7 @@ const Outcome = refusals.Outcome;
 pub const description_min = 2;
 pub const description_max = 80;
 
-pub const Spec = struct { id: Id, project: Id, account: Id, description: []const u8, expected: money.Cents };
+pub const Spec = struct { id: Id, project: Id, account: Id, description: []const u8, expected: money.Money };
 
 pub fn create(ledger: *const Ledger, a: Allocator, spec: Spec) Allocator.Error!Outcome(Item) {
     if (try fieldsRefusal(ledger, a, spec)) |refused| return .{ .refused = refused };
@@ -58,8 +58,8 @@ fn built(spec: Spec) Item {
 
 fn fieldsRefusal(ledger: *const Ledger, a: Allocator, spec: Spec) Allocator.Error!?Refusal {
     if (descriptionRefusal(texts.strip(spec.description))) |refused| return refused;
-    if (spec.expected <= 0) return Refusal.validation("project.item.expected.invalid");
-    if (spec.expected > money.max_leg) return tooLarge();
+    if (!spec.expected.isPositive()) return Refusal.validation("project.item.expected.invalid");
+    if (spec.expected.order(money.max_leg) == .gt) return tooLarge();
     for (try ledger.chart.expenses(a)) |account| {
         if (ids.eql(account, spec.account)) return null;
     }

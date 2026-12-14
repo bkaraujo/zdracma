@@ -11,7 +11,7 @@ const invoices = @import("importing/bank/invoice.zig");
 const documents = @import("importing/document.zig");
 const Allocator = std.mem.Allocator;
 const Line = cells.Line;
-const Cents = money.Cents;
+const Money = money.Money;
 
 const columns: invoices.Columns = .{ .right = 300, .offset = 272 };
 const description: texts.Span = .{ .from = 60, .to = 160 };
@@ -48,14 +48,14 @@ const Entries = struct {
         }
         const value = try amount.of(self.a, written) orelse return;
         if (std.mem.startsWith(u8, name, "Pagamento de fatura")) return;
-        try self.list.append(self.a, .{ .date = day, .name = name, .amount = -value });
+        try self.list.append(self.a, .{ .date = day, .name = name, .amount = value.negated() });
     }
 
     fn convert(self: *Entries, line: Line) Allocator.Error!void {
         const foreign = self.waiting orelse return;
         const value = try amount.of(self.a, line.last().text) orelse return;
         self.waiting = null;
-        try self.list.append(self.a, .{ .date = foreign.date, .name = foreign.name, .amount = -value });
+        try self.list.append(self.a, .{ .date = foreign.date, .name = foreign.name, .amount = value.negated() });
     }
 };
 
@@ -110,10 +110,10 @@ fn periodOf(a: Allocator, lines: []const Line, due: date.Date) Allocator.Error!?
 
 /// What the detail must add up to, leaving the card, as the first page sums it up: what is to be paid less what was
 /// left of before. It does not come from the detail, so a part of it that is not read shows.
-fn declaredOf(a: Allocator, lines: []const Line) Allocator.Error!?Cents {
+fn declaredOf(a: Allocator, lines: []const Line) Allocator.Error!?Money {
     const before = try invoices.summary(a, lines, "Saldo fatura anterior") orelse return null;
     const to_pay = try invoices.summary(a, lines, "Total a pagar") orelse return null;
-    return before - to_pay;
+    return before.minus(to_pay);
 }
 
 fn headingOf(a: Allocator, lines: []const Line) Allocator.Error!?invoices.Heading {

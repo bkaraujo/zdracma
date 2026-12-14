@@ -28,7 +28,7 @@ test "writes a transaction and removes it once" {
     const stored = book.get(spec.id);
     try strings("T1", stored.name.?);
     try expect(stored.note == null and stored.realized and stored.installments == 1);
-    try equal(@as(i64, 1000), stored.amount());
+    try equal(@as(i64, 1000), stored.amount().cents);
     try equal(day, stored.effective(stored.legs[0]));
     try equal(@as(u64, 1), stored.written);
     try t.expectDone(book.delete(spec.id));

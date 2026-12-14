@@ -30,7 +30,7 @@ const food = fixture.id(4002);
 const gone = fixture.id(4999);
 
 fn document(lines: []const Line) documents.Document {
-    var result: documents.Document = .{ .issuer = .flash, .from = d(2026, 10, 1), .to = d(2026, 10, 31), .declared = 0, .lines = lines };
+    var result: documents.Document = .{ .issuer = .flash, .from = d(2026, 10, 1), .to = d(2026, 10, 31), .declared = .zero, .lines = lines };
     result.declared = result.total();
     return result;
 }
@@ -51,7 +51,7 @@ fn invoice(lines: []const Line, closing: u8) documents.Document {
 }
 
 fn line(day: u8, name: []const u8, amount: i64) Line {
-    return .{ .date = d(2026, 10, day), .name = name, .amount = amount };
+    return .{ .date = d(2026, 10, day), .name = name, .amount = .of(amount) };
 }
 
 fn saveRule(b: *Book, id: Id, prefix: []const u8, category: Id) !void {
@@ -179,7 +179,7 @@ test "writes all the chosen lines or none" {
     try book.expectKey("import.category.required", try send(&b, sent, account, &.{ first, .{ .index = 2 } }));
     try book.expectKey("transaction.description.too_long", try longName(&b));
     try book.expectKey("import.account.invalid", try send(&b, sent, fixture.market, &.{first}));
-    sent.declared = 1;
+    sent.declared = .of(1);
     try book.expectKey("import.total.mismatch", try send(&b, sent, account, &.{first}));
     sent.declared = sent.total();
     try equal(@as(usize, 0), b.ledger.transactions.all().len);
@@ -212,7 +212,7 @@ test "links the line to an item of a project" {
     try book.expectKey("project.not_found", try send(&b, sent, fixture.bank_a, &.{entry}));
     entry.link = .{ .fresh = .{ .project = works, .id = gone } };
     try book.expectDone(try send(&b, sent, fixture.bank_a, &.{entry}));
-    try equal(@as(i64, 700), b.ledger.projects.items.get(gone).?.expected);
+    try equal(@as(i64, 700), b.ledger.projects.items.get(gone).?.expected.cents);
     try equal(gone, b.ledger.transactions.all()[0].legs[1].item.?);
 }
 
@@ -282,7 +282,7 @@ test "tells apart what only looks alike" {
     for (result.lines, [_]review.Status{ .new, .duplicate, .new }) |each, status| try equal(status, each.status);
     try expect(try review.review(&b.ledger, a, sent, gone) == .refused);
     var declared = sent;
-    declared.declared = 1;
+    declared.declared = .of(1);
     const to_rent: []const Entry = &.{.{ .index = 0, .category = fixture.rent }};
     var confirmed: confirm.Spec = .{ .document = declared, .account = account, .entries = to_rent, .source = b.source() };
     confirmed.accept_difference = true;

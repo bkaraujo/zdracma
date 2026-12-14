@@ -9,6 +9,7 @@ const documents = @import("importing/document.zig");
 const sicoob_entries = @import("importing/layout/sicoob_entries.zig");
 const Allocator = std.mem.Allocator;
 const Line = cells.Line;
+const Money = @import("money.zig").Money;
 const Document = documents.Document;
 const Entry = sicoob_entries.Entry;
 
@@ -16,7 +17,7 @@ pub fn accepts(a: Allocator, lines: []const Line) Allocator.Error!bool {
     return try texts.has(a, lines, "SICOOB") and try texts.has(a, lines, "EXTRATO CONTA CORRENTE");
 }
 
-const Balances = struct { opening: ?i64 = null, closing: ?i64 = null };
+const Balances = struct { opening: ?Money = null, closing: ?Money = null };
 
 pub fn parse(a: Allocator, lines: []const Line) Allocator.Error!?Document {
     const period = try texts.after(a, lines, "PERÍODO: ") orelse return null;
@@ -39,10 +40,10 @@ pub fn parse(a: Allocator, lines: []const Line) Allocator.Error!?Document {
 }
 
 /// What the movements add up to: without the balance of the last day, only no movement is right.
-fn declaredOf(balances: Balances, movements: usize) ?i64 {
+fn declaredOf(balances: Balances, movements: usize) ?Money {
     const opening = balances.opening orelse return null;
     if (balances.closing == null and movements > 0) return null;
-    return (balances.closing orelse opening) - opening;
+    return (balances.closing orelse opening).minus(opening);
 }
 
 /// The day after ` - `.

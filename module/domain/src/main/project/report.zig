@@ -11,32 +11,32 @@ const queries = @import("accounting/queries.zig");
 const stores = @import("project/store.zig");
 const Allocator = std.mem.Allocator;
 const Id = ids.Id;
-const Cents = money.Cents;
+const Money = money.Money;
 const Ledger = ledgers.Ledger;
 const Transaction = model.Transaction;
 const Leg = model.Leg;
 const Item = stores.Item;
 
 /// `entries` counts the transactions on the item; `used` only the realized legs in expense.
-pub const Line = struct { item: Item, entries: u32, used: Cents };
-pub const Group = struct { account: Id, expected: Cents, spent: Cents };
+pub const Line = struct { item: Item, entries: u32, used: Money };
+pub const Group = struct { account: Id, expected: Money, spent: Money };
 
 pub const Report = struct {
     /// In the order of creation.
     lines: []const Line,
     /// The groups with something expected or spent, in the order of the chart.
     groups: []const Group,
-    expected: Cents,
+    expected: Money,
     transactions: u32,
 };
 
 pub fn report(ledger: *const Ledger, a: Allocator, project: Id) Allocator.Error!Report {
     var lines: std.ArrayList(Line) = .empty;
-    var expected: Cents = 0;
+    var expected: Money = .zero;
     for (ledger.projects.items.values()) |item| {
         if (!ids.eql(item.project, project)) continue;
         try lines.append(a, lineOf(ledger, item));
-        expected += item.expected;
+        expected = expected.plus(item.expected);
     }
     std.mem.sort(Line, lines.items, {}, older);
     const groups = try spending(ledger, a, project, null);
@@ -48,13 +48,13 @@ fn older(_: void, a: Line, b: Line) bool {
 }
 
 fn lineOf(ledger: *const Ledger, item: Item) Line {
-    var result: Line = .{ .item = item, .entries = 0, .used = 0 };
+    var result: Line = .{ .item = item, .entries = 0, .used = .zero };
     for (ledger.transactions.all()) |transaction| {
         var found = false;
         for (transaction.legs) |leg| {
             if (!on(leg, item.id)) continue;
             found = true;
-            if (periods.isRealized(transaction, leg)) result.used += spentBy(ledger, leg);
+            if (periods.isRealized(transaction, leg)) result.used = result.used.plus(spentBy(ledger, leg));
         }
         result.entries += @intFromBool(found);
     }
@@ -66,10 +66,10 @@ fn on(leg: Leg, item: Id) bool {
 }
 
 /// What the leg spends: nothing out of the accounts of expense.
-fn spentBy(ledger: *const Ledger, leg: Leg) Cents {
+fn spentBy(ledger: *const Ledger, leg: Leg) Money {
     const flags = kind.flags(ledger.chart.get(leg.account).type);
-    if (!flags.evolution or flags.revenue) return 0;
-    return if (leg.direction == .incoming) leg.amount else -leg.amount;
+    if (!flags.evolution or flags.revenue) return .zero;
+    return if (leg.direction == .incoming) leg.amount else leg.amount.negated();
 }
 
 /// Whether the leg is on an item of the project.
@@ -100,34 +100,34 @@ pub fn spending(ledger: *const Ledger, a: Allocator, project: Id, month: ?date.Y
             .expected = expectedOf(ledger, project, account),
             .spent = periods.effect(ledger, account, netOf(ledger, project, account, month)),
         };
-        if (group.expected != 0 or group.spent != 0) try result.append(a, group);
+        if (!group.expected.isZero() or !group.spent.isZero()) try result.append(a, group);
     }
     return result.items;
 }
 
-fn expectedOf(ledger: *const Ledger, project: Id, group: Id) Cents {
-    var total: Cents = 0;
+fn expectedOf(ledger: *const Ledger, project: Id, group: Id) Money {
+    var total: Money = .zero;
     for (ledger.projects.items.values()) |item| {
-        if (ids.eql(item.project, project) and ledger.chart.within(item.account, group)) total += item.expected;
+        if (ids.eql(item.project, project) and ledger.chart.within(item.account, group)) total = total.plus(item.expected);
     }
     return total;
 }
 
 /// Incoming less outgoing of the realized legs of the project under the group.
-fn netOf(ledger: *const Ledger, project: Id, group: Id, month: ?date.YearMonth) Cents {
-    var total: Cents = 0;
+fn netOf(ledger: *const Ledger, project: Id, group: Id, month: ?date.YearMonth) Money {
+    var total: Money = .zero;
     for (ledger.transactions.all()) |transaction| {
         for (transaction.legs) |leg| {
             if (!counts(transaction, leg, month) or !ofProject(ledger, leg, project)) continue;
-            total += within(ledger, leg, group);
+            total = total.plus(within(ledger, leg, group));
         }
     }
     return total;
 }
 
-fn within(ledger: *const Ledger, leg: Leg, group: Id) Cents {
-    if (!ledger.chart.within(leg.account, group)) return 0;
-    return if (leg.direction == .incoming) leg.amount else -leg.amount;
+fn within(ledger: *const Ledger, leg: Leg, group: Id) Money {
+    if (!ledger.chart.within(leg.account, group)) return .zero;
+    return if (leg.direction == .incoming) leg.amount else leg.amount.negated();
 }
 
 fn counts(transaction: Transaction, leg: Leg, month: ?date.YearMonth) bool {
@@ -142,18 +142,18 @@ fn isGroup(ledger: *const Ledger, account: Id) bool {
     return ledger.chart.group(found) == found;
 }
 
-pub const Entry = struct { transaction: Transaction, value: Cents };
+pub const Entry = struct { transaction: Transaction, value: Money };
 
 /// The transactions on the item, by day of purchase, then text, then id.
 pub fn entries(ledger: *const Ledger, a: Allocator, item: Id) Allocator.Error![]const Entry {
     var result: std.ArrayList(Entry) = .empty;
     for (ledger.transactions.all()) |transaction| {
-        var value: Cents = 0;
+        var value: Money = .zero;
         var found = false;
         for (transaction.legs) |leg| {
             if (!on(leg, item)) continue;
             found = true;
-            value += spentBy(ledger, leg);
+            value = value.plus(spentBy(ledger, leg));
         }
         if (found) try result.append(a, .{ .transaction = transaction, .value = value });
     }

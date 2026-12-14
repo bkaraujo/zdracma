@@ -56,7 +56,7 @@ test "reads the CSV and a PDF of a layout it knows" {
     try equalText("import.layout", refused.refused.key);
     const santander = [_][]const u8{ "EXTRATO DE CONTA", "DETALHE DOS MOVIMENTOS", "Per\\355odo: 01/11/2026 a 30/11/2026", "Saldo inicial", "1,00" };
     const read = try reader.read(a, try pdf(a, &santander, ""), null);
-    try equal(@as(i64, 0), read.done.declared);
+    try equal(@as(i64, 0), read.done.declared.cents);
 }
 
 test "refuses what it cannot read, and wipes the password" {

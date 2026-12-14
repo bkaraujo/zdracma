@@ -19,7 +19,7 @@ const Outcome = refusal.Outcome(Transaction);
 
 /// An installment (zero for what is paid at once) and the day of the credit.
 pub const Day = struct { installment: u16, day: date.Date };
-pub const Refund = struct { item: []const u8, amount: money.Cents, day: date.Date };
+pub const Refund = struct { item: []const u8, amount: money.Money, day: date.Date };
 
 /// All the reversals and refunds there are after the change; empty undoes them.
 pub const ReverseSpec = struct { id: ids.Id, days: []const Day = &.{}, refunds: []const Refund = &.{}, source: ids.Source };
@@ -89,13 +89,13 @@ fn before(_: void, a: Day, b: Day) bool {
     return a.installment < b.installment;
 }
 
-fn refundsOf(draft: *Draft, amount: money.Cents, refunds: []const Refund) Allocator.Error!?Refusal {
+fn refundsOf(draft: *Draft, amount: money.Money, refunds: []const Refund) Allocator.Error!?Refusal {
     var total: i128 = 0;
     for (refunds) |refund| {
-        if (refund.amount <= 0) return Refusal.rule("transaction.split.not_positive");
-        total += refund.amount;
+        if (!refund.amount.isPositive()) return Refusal.rule("transaction.split.not_positive");
+        total += refund.amount.cents;
     }
-    if (total > amount) return Refusal.rule("transaction.refund.over");
+    if (total > amount.cents) return Refusal.rule("transaction.refund.over");
     for (refunds) |refund| {
         const item = itemOf(draft.purchase, refund.item, .incoming) orelse {
             return Refusal.rule("transaction.refund.item").with("item", .{ .text = refund.item });

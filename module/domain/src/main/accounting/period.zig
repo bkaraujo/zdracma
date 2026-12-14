@@ -9,7 +9,7 @@ const model = @import("accounting/transaction.zig");
 const ledgers = @import("accounting/ledger.zig");
 const Allocator = std.mem.Allocator;
 const Id = ids.Id;
-const Cents = money.Cents;
+const Money = money.Money;
 const Date = date.Date;
 const Leg = model.Leg;
 const Transaction = model.Transaction;
@@ -24,16 +24,16 @@ pub const Range = struct {
     }
 };
 
-pub const Balances = struct { realized: Cents = 0, planned: Cents = 0 };
+pub const Balances = struct { realized: Money = .zero, planned: Money = .zero };
 
 /// What `net`, incoming less outgoing, does to the balance of `account`: inverted in income and equity.
-pub fn effect(ledger: *const Ledger, account: Id, net: Cents) Cents {
+pub fn effect(ledger: *const Ledger, account: Id, net: Money) Money {
     const found = ledger.chart.get(account);
-    return if (kind.flags(ledger.chart.accounting(found)).reversed) -net else net;
+    return if (kind.flags(ledger.chart.accounting(found)).reversed) net.negated() else net;
 }
 
-pub fn legEffect(ledger: *const Ledger, leg: Leg) Cents {
-    return effect(ledger, leg.account, if (leg.direction == .incoming) leg.amount else -leg.amount);
+pub fn legEffect(ledger: *const Ledger, leg: Leg) Money {
+    return effect(ledger, leg.account, if (leg.direction == .incoming) leg.amount else leg.amount.negated());
 }
 
 /// A written leg has its mark; one without follows the transaction.
@@ -65,7 +65,7 @@ pub fn opening(ledger: *const Ledger, scope: Id, day: Date) Balances {
         for (transaction.legs) |leg| {
             if (!heldBefore(ledger, transaction, leg, scope, day)) continue;
             const total = if (isRealized(transaction, leg)) &result.realized else &result.planned;
-            total.* += legEffect(ledger, leg);
+            total.* = total.plus(legEffect(ledger, leg));
         }
     }
     return result;

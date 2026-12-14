@@ -51,7 +51,7 @@ test "reverses what is paid at once" {
     try expect(stored.legs[2].installment == null);
     try equal(credited, stored.effective(stored.legs[2]));
     try equal(bought, stored.effective(stored.legs[0]));
-    try equal(@as(i64, 100), stored.amount());
+    try equal(@as(i64, 100), stored.amount().cents);
 }
 
 test "keeps the reversals when the purchase is edited, and refuses to change them" {
@@ -63,7 +63,7 @@ test "keeps the reversals when the purchase is edited, and refuses to change the
     sent.days = &.{};
     try t.expectDone(try book.send(.{ .id = id, .description = "Outra", .legs = &.{ out(card, 30000), in(market, 30000) }, .source = book.source() }));
     try equal(.partial, book.get(id).status());
-    try equal(@as(i64, 30000), book.get(id).amount());
+    try equal(@as(i64, 30000), book.get(id).amount().cents);
     const changed = "transaction.reversal.changed";
     try t.expectKey(changed, try book.update(id, &.{ out(card, 60000), in(market, 60000) }));
     try t.expectKey(changed, try book.resend(id, 2, 100));
@@ -93,17 +93,17 @@ test "gives back an item" {
     const spec = try book.draft(bought, &.{ out(card, 5000), t.item(in(market, 3000), "Fone"), t.item(in(market, 2000), "Cabo") });
     try t.expectDone(try book.create(spec));
     const id = spec.id;
-    try t.expectKey("transaction.refund.item", try book.reverse(id, &.{}, &.{.{ .item = "Capa", .amount = 100, .day = credited }}));
-    try t.expectKey("transaction.refund.over", try book.reverse(id, &.{}, &.{.{ .item = "Fone", .amount = 5001, .day = credited }}));
-    try t.expectKey("transaction.split.not_positive", try book.reverse(id, &.{}, &.{.{ .item = "Fone", .amount = 0, .day = credited }}));
-    const refund: reversal.Refund = .{ .item = "Fone", .amount = 1000, .day = credited };
+    try t.expectKey("transaction.refund.item", try book.reverse(id, &.{}, &.{.{ .item = "Capa", .amount = .of(100), .day = credited }}));
+    try t.expectKey("transaction.refund.over", try book.reverse(id, &.{}, &.{.{ .item = "Fone", .amount = .of(5001), .day = credited }}));
+    try t.expectKey("transaction.split.not_positive", try book.reverse(id, &.{}, &.{.{ .item = "Fone", .amount = .of(0), .day = credited }}));
+    const refund: reversal.Refund = .{ .item = "Fone", .amount = .of(1000), .day = credited };
     try t.expectDone(try book.reverse(id, &.{}, &.{refund}));
     try equal(.partial, book.get(id).status());
     const legs = try book.get(id).only(book.scratch(), .refund);
     try equal(market, legs[0].account);
     try equal(card, legs[1].account);
     try std.testing.expectEqualStrings("Fone", legs[0].memo.?);
-    try t.expectDone(try book.reverse(id, &.{}, &.{ refund, .{ .item = "Cabo", .amount = 500, .day = credited } }));
+    try t.expectDone(try book.reverse(id, &.{}, &.{ refund, .{ .item = "Cabo", .amount = .of(500), .day = credited } }));
     try equal(legs[0].id, (try book.get(id).only(book.scratch(), .refund))[0].id);
     try t.expectDone(try book.reverse(id, &.{}, &.{}));
     try equal(@as(usize, 0), try count(&book, id, .refund));
@@ -116,7 +116,7 @@ test "returns the item to who paid for it" {
         t.item(out(card, 30), "Capa"), t.item(out(fixture.bank_a, 20), "Fone"), t.item(in(market, 30), "Capa"), t.item(in(market, 20), "Fone"),
     });
     try t.expectDone(try book.create(spec));
-    try t.expectDone(try book.reverse(spec.id, &.{}, &.{.{ .item = "Fone", .amount = 10, .day = credited }}));
+    try t.expectDone(try book.reverse(spec.id, &.{}, &.{.{ .item = "Fone", .amount = .of(10), .day = credited }}));
     try equal(fixture.bank_a, (try book.get(spec.id).only(book.scratch(), .refund))[1].account);
 }
 
@@ -125,7 +125,7 @@ test "has no payer but the fallback in a transaction without legs out" {
     defer book.deinit();
     var legs = [_]t.Leg{t.item(in(market, 10), "Fone")};
     try book.ledger.transactions.put(.{ .id = fixture.id(500), .date = bought, .legs = &legs });
-    try t.expectDone(try book.reverse(fixture.id(500), &.{}, &.{.{ .item = "Fone", .amount = 10, .day = credited }}));
+    try t.expectDone(try book.reverse(fixture.id(500), &.{}, &.{.{ .item = "Fone", .amount = .of(10), .day = credited }}));
 }
 
 fn fails(allocator: std.mem.Allocator) !void {
@@ -133,7 +133,7 @@ fn fails(allocator: std.mem.Allocator) !void {
     defer book.deinit();
     const spec = try book.draft(bought, &.{ out(card, 50), t.item(in(market, 50), "Fone") });
     _ = try book.create(spec);
-    _ = try book.reverse(spec.id, &.{.{ .installment = 0, .day = credited }}, &.{.{ .item = "Fone", .amount = 10, .day = credited }});
+    _ = try book.reverse(spec.id, &.{.{ .installment = 0, .day = credited }}, &.{.{ .item = "Fone", .amount = .of(10), .day = credited }});
     _ = try book.reverse(spec.id, &.{.{ .installment = 0, .day = credited }}, &.{});
     _ = try book.update(spec.id, spec.legs);
 }

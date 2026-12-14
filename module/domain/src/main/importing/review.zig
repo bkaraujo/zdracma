@@ -1,7 +1,7 @@
 //! A document seen against the account it goes into: what is new, and where each line would go.
 const std = @import("std");
 const ids = @import("id.zig");
-const texts = @import("text.zig");
+const texts = @import("commons/text.zig");
 const refusals = @import("refusal.zig");
 const kind = @import("accounting/kind.zig");
 const ledgers = @import("accounting/ledger.zig");
@@ -98,6 +98,6 @@ fn lineOf(ledger: *const Ledger, a: Allocator, account: Id, parsed: ParsedLine) 
 
 fn targetsOf(ledger: *const Ledger, a: Allocator, account: Id, line: ParsedLine) Allocator.Error![]const targets.Target {
     // The amount is what the line does to the balance.
-    if (line.amount <= 0) return &.{};
+    if (!line.amount.isPositive()) return &.{};
     return targets.targetsOf(ledger, a, account, line);
 }

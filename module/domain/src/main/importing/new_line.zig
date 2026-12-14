@@ -1,7 +1,7 @@
 //! A line written as a transaction of two legs, between the account and the category.
 const std = @import("std");
 const ids = @import("id.zig");
-const texts = @import("text.zig");
+const texts = @import("commons/text.zig");
 const refusals = @import("refusal.zig");
 const model = @import("accounting/transaction.zig");
 const creation = @import("accounting/create.zig");
@@ -9,6 +9,7 @@ const links = @import("project/link.zig");
 const reviews = @import("importing/review.zig");
 const pending = @import("importing/pending.zig");
 const Allocator = std.mem.Allocator;
+const Money = @import("money.zig").Money;
 const Id = ids.Id;
 const Refusal = refusals.Refusal;
 const Pending = pending.Pending;
@@ -35,10 +36,10 @@ pub fn write(into: *Pending, line: reviews.Line, entry: pending.Entry) Allocator
     return keep(into, written, category, entry.link);
 }
 
-fn legsOf(into: *Pending, amount: i64, category: Id) Allocator.Error![]const model.Leg {
-    const size: i64 = @intCast(@abs(amount));
-    const to = if (amount > 0) into.account else category;
-    const from = if (amount > 0) category else into.account;
+fn legsOf(into: *Pending, amount: Money, category: Id) Allocator.Error![]const model.Leg {
+    const size = amount.magnitude();
+    const to = if (amount.isPositive()) into.account else category;
+    const from = if (amount.isPositive()) category else into.account;
     return into.a.dupe(model.Leg, &.{
         .{ .id = into.source.next(), .account = from, .direction = .outgoing, .amount = size },
         .{ .id = into.source.next(), .account = to, .direction = .incoming, .amount = size },

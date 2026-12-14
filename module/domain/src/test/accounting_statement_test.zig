@@ -19,7 +19,7 @@ fn month(b: *Book, account: book.Id, year: u16, m: u8) !Statement {
 }
 
 fn closing(b: *Book, account: book.Id, year: u16, m: u8) !i64 {
-    return (try month(b, account, year, m)).closing(&b.ledger);
+    return (try month(b, account, year, m)).closing(&b.ledger).cents;
 }
 
 /// `amount` from `from` to `to` on `day`, realized or not.
@@ -50,11 +50,11 @@ test "runs a year from January to December" {
     const year = (try statements.year(&b.ledger, b.scratch(), fixture.bank_a, 2026)).done;
     try equal(d(2026, 1, 1), year.first);
     try equal(d(2026, 12, 31), year.last);
-    try equal(@as(i64, 10000), year.opening);
+    try equal(@as(i64, 10000), year.opening.cents);
     try equal(@as(usize, 2), year.lines.len);
     try equal(d(2026, 12, 31), year.lines[0].tx.date);
-    try equal(@as(i64, 7000), year.closing(&b.ledger));
-    try equal(@as(i64, -3000), year.decreases(&b.ledger));
+    try equal(@as(i64, 7000), year.closing(&b.ledger).cents);
+    try equal(@as(i64, -3000), year.decreases(&b.ledger).cents);
 }
 
 test "sums only the realized before and in the month" {
@@ -66,17 +66,17 @@ test "sums only the realized before and in the month" {
     try move(&b, fixture.bank_a, fixture.rent, 3000, d(2027, 3, 31), false);
     try move(&b, fixture.bank_a, fixture.rent, 5000, d(2027, 4, 1), true);
     const march = try month(&b, fixture.bank_a, 2027, 3);
-    try equal(@as(i64, 100000), march.opening);
-    try equal(@as(i64, -4000), march.pending);
-    try equal(@as(i64, 0), march.increases(&b.ledger));
-    try equal(@as(i64, -30000), march.decreases(&b.ledger));
-    try equal(@as(i64, 70000), march.closing(&b.ledger));
+    try equal(@as(i64, 100000), march.opening.cents);
+    try equal(@as(i64, -4000), march.pending.cents);
+    try equal(@as(i64, 0), march.increases(&b.ledger).cents);
+    try equal(@as(i64, -30000), march.decreases(&b.ledger).cents);
+    try equal(@as(i64, 70000), march.closing(&b.ledger).cents);
     try equal(@as(usize, 2), march.lines.len);
     try expect(!march.lines[0].realized() and march.lines[1].realized());
     const others = try march.counterparts(&b.ledger, b.scratch(), march.lines[1]);
     try equal(@as(usize, 1), others.len);
     try equal(fixture.market, others[0]);
-    try equal(@as(i64, -500), periods.effect(&b.ledger, fixture.salary, 500));
+    try equal(@as(i64, -500), periods.effect(&b.ledger, fixture.salary, .of(500)).cents);
 }
 
 test "lists by day of purchase the installments of each month" {
@@ -87,19 +87,19 @@ test "lists by day of purchase the installments of each month" {
     const pharmacy = b.ledger.transactions.all()[1].id;
     const shop = try b.buy(80000, .{ .total = 2 }, d(2026, 12, 20));
     const december = try month(&b, fixture.card, 2026, 12);
-    try equal(@as(i64, -30000), december.opening);
+    try equal(@as(i64, -30000), december.opening.cents);
     try equal(@as(usize, 3), december.lines.len);
     for (december.lines, [_]book.Id{ shop, pharmacy, amazon }) |line, id| try equal(id, line.tx.id);
-    try equal(@as(i64, -30000), december.value(&b.ledger, december.lines[2]));
-    try equal(@as(i64, -105000), december.closing(&b.ledger));
+    try equal(@as(i64, -30000), december.value(&b.ledger, december.lines[2]).cents);
+    try equal(@as(i64, -105000), december.closing(&b.ledger).cents);
     const plans = try installment_plan.of(&b.ledger, b.scratch(), .{ .year = 2026, .month = 12 });
     try equal(@as(usize, 2), plans.plans.len);
-    try equal(@as(i64, 70000), plans.total);
-    try equal(@as(i64, 70000), plans.remaining);
+    try equal(@as(i64, 70000), plans.total.cents);
+    try equal(@as(i64, 70000), plans.remaining.cents);
     const older = plans.plans[1];
     try equal(@as(u16, 2), older.number);
     try expect(!older.first() and !older.last() and plans.plans[0].first() and older.realized());
-    try equal(@as(i64, -30000), older.value());
+    try equal(@as(i64, -30000), older.value().cents);
     try equal(fixture.market, (try older.counterparts(b.scratch()))[0]);
     const later = try installment_plan.of(&b.ledger, b.scratch(), .{ .year = 2027, .month = 1 });
     try expect(later.plans[1].last());
@@ -111,15 +111,15 @@ test "counts a reversal on the day of its credit" {
     const bought = try b.buy(30000, .{ .total = 3 }, d(2027, 2, 5));
     try book.expectDone(try b.reverse(bought, &.{.{ .installment = 2, .day = d(2027, 2, 5) }}, &.{}));
     var february = try month(&b, fixture.card, 2027, 2);
-    try equal(@as(i64, 10000), february.increases(&b.ledger));
-    try equal(@as(i64, -10000), february.decreases(&b.ledger));
+    try equal(@as(i64, 10000), february.increases(&b.ledger).cents);
+    try equal(@as(i64, -10000), february.decreases(&b.ledger).cents);
     const plans = try installment_plan.of(&b.ledger, b.scratch(), .{ .year = 2027, .month = 3 });
-    try equal(@as(i64, 0), plans.total);
-    try equal(@as(i64, 10000), plans.remaining);
-    try equal(@as(i64, 10000), (try installment_plan.of(&b.ledger, b.scratch(), .{ .year = 2027, .month = 2 })).remaining);
+    try equal(@as(i64, 0), plans.total.cents);
+    try equal(@as(i64, 10000), plans.remaining.cents);
+    try equal(@as(i64, 10000), (try installment_plan.of(&b.ledger, b.scratch(), .{ .year = 2027, .month = 2 })).remaining.cents);
     try book.expectDone(try b.reverse(bought, &.{ .{ .installment = 1, .day = d(2027, 3, 10) }, .{ .installment = 2, .day = d(2027, 3, 10) }, .{ .installment = 3, .day = d(2027, 3, 10) } }, &.{}));
     february = try month(&b, fixture.card, 2027, 2);
-    try equal(@as(i64, 20000), try closing(&b, fixture.card, 2027, 3) - february.closing(&b.ledger));
+    try equal(@as(i64, 20000), try closing(&b, fixture.card, 2027, 3) - february.closing(&b.ledger).cents);
     try equal(@as(i64, 0), try closing(&b, fixture.card, 2027, 4));
     try equal(@as(usize, 0), (try installment_plan.of(&b.ledger, b.scratch(), .{ .year = 2030, .month = 1 })).plans.len);
 }

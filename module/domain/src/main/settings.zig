@@ -1,6 +1,6 @@
 //! The preferences of the screens: of the device, not of a ledger.
 const std = @import("std");
-const texts = @import("text.zig");
+const texts = @import("commons/text.zig");
 const refusals = @import("refusal.zig");
 const Refusal = refusals.Refusal;
 const Outcome = refusals.Outcome(u8);

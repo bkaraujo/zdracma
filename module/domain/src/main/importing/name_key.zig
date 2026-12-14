@@ -1,6 +1,6 @@
 //! What makes two names of a bank the same merchant.
 const std = @import("std");
-const texts = @import("text.zig");
+const texts = @import("commons/text.zig");
 const Allocator = std.mem.Allocator;
 
 /// Prefixes of the card machines.

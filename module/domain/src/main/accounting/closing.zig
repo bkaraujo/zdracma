@@ -61,16 +61,16 @@ pub fn itemsRefusal(ledger: *const Ledger, scratch: Allocator, stored: Transacti
 /// Whether each installment, direction, account and item of `of` moves the same in `by`.
 fn sameItems(of: []const Leg, by: []const Leg) bool {
     for (of) |leg| {
-        if (onItem(of, leg) != onItem(by, leg)) return false;
+        if (!onItem(of, leg).eql(onItem(by, leg))) return false;
     }
     return true;
 }
 
-fn onItem(legs: []const Leg, slot: Leg) money.Cents {
-    var total: money.Cents = 0;
+fn onItem(legs: []const Leg, slot: Leg) money.Money {
+    var total: money.Money = .zero;
     for (legs) |leg| {
         if (leg.installment != slot.installment or leg.direction != slot.direction or !ids.eql(leg.account, slot.account)) continue;
-        if (std.meta.eql(leg.item, slot.item)) total += leg.amount;
+        if (std.meta.eql(leg.item, slot.item)) total = total.plus(leg.amount);
     }
     return total;
 }
@@ -96,7 +96,7 @@ fn countOf(legs: []const Leg, wanted: Leg) usize {
 }
 
 pub fn sameMovement(a: Leg, b: Leg) bool {
-    if (a.kind != b.kind or a.direction != b.direction or a.amount != b.amount) return false;
+    if (a.kind != b.kind or a.direction != b.direction or !a.amount.eql(b.amount)) return false;
     if (!ids.eql(a.account, b.account) or !std.meta.eql(a.due, b.due)) return false;
     if (a.kind == .reversal) return a.installment == b.installment;
     return std.mem.eql(u8, a.memo orelse "", b.memo orelse "");
@@ -156,16 +156,16 @@ fn orEmpty(text: ?[]const u8) []const u8 {
 /// Whether each installment, direction, account and day of `of` moves the same in `by`.
 fn sameMoves(stored: Transaction, of: []const Leg, by: []const Leg) bool {
     for (of) |leg| {
-        if (moved(stored, of, leg) != moved(stored, by, leg)) return false;
+        if (!moved(stored, of, leg).eql(moved(stored, by, leg))) return false;
     }
     return true;
 }
 
-fn moved(stored: Transaction, legs: []const Leg, slot: Leg) money.Cents {
-    var total: money.Cents = 0;
+fn moved(stored: Transaction, legs: []const Leg, slot: Leg) money.Money {
+    var total: money.Money = .zero;
     for (legs) |leg| {
         if (leg.installment != slot.installment or leg.direction != slot.direction or !ids.eql(leg.account, slot.account)) continue;
-        if (std.meta.eql(stored.effective(leg), stored.effective(slot))) total += leg.amount;
+        if (std.meta.eql(stored.effective(leg), stored.effective(slot))) total = total.plus(leg.amount);
     }
     return total;
 }

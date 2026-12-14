@@ -9,22 +9,22 @@ const periods = @import("accounting/period.zig");
 const queries = @import("accounting/queries.zig");
 const Allocator = std.mem.Allocator;
 const Id = ids.Id;
-const Cents = money.Cents;
+const Money = money.Money;
 const Ledger = ledgers.Ledger;
 const Transaction = model.Transaction;
 const Leg = model.Leg;
 
 pub const Flow = struct {
-    incoming: Cents = 0,
-    outgoing: Cents = 0,
+    incoming: Money = .zero,
+    outgoing: Money = .zero,
 
-    pub fn net(self: Flow) Cents {
-        return self.incoming - self.outgoing;
+    pub fn net(self: Flow) Money {
+        return self.incoming.minus(self.outgoing);
     }
 
     pub fn add(self: *Flow, other: Flow) void {
-        self.incoming += other.incoming;
-        self.outgoing += other.outgoing;
+        self.incoming = self.incoming.plus(other.incoming);
+        self.outgoing = self.outgoing.plus(other.outgoing);
     }
 };
 
@@ -69,7 +69,7 @@ pub const Entry = struct {
     transaction: Transaction,
     /// The legs of the account and of its subaccounts in the period.
     legs: []const Leg,
-    value: Cents,
+    value: Money,
 };
 
 /// The latest day of purchase first, then the last written.
@@ -77,11 +77,11 @@ pub fn entries(ledger: *const Ledger, a: Allocator, spec: EntriesSpec) Allocator
     var result: std.ArrayList(Entry) = .empty;
     for (ledger.transactions.all()) |transaction| {
         var legs: std.ArrayList(Leg) = .empty;
-        var value: Cents = 0;
+        var value: Money = .zero;
         for (transaction.legs) |leg| {
             if (!counts(ledger, transaction, leg, spec)) continue;
             try legs.append(a, leg);
-            value += periods.legEffect(ledger, leg);
+            value = value.plus(periods.legEffect(ledger, leg));
         }
         if (legs.items.len > 0) try result.append(a, .{ .transaction = transaction, .legs = legs.items, .value = value });
     }

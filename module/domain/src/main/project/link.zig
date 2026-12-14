@@ -3,7 +3,7 @@
 const std = @import("std");
 const ids = @import("id.zig");
 const money = @import("money.zig");
-const texts = @import("text.zig");
+const texts = @import("commons/text.zig");
 const refusals = @import("refusal.zig");
 const model = @import("accounting/transaction.zig");
 const ledgers = @import("accounting/ledger.zig");
@@ -96,7 +96,7 @@ fn make(draft: *Draft, at: usize, project: Id, id: Id) Allocator.Error!?Refusal 
     }
     const spent = try spentBy(draft, project, memo);
     const main = spent.account orelse return Refusal.rule("project.item.no_expense").at(at);
-    if (spent.total <= 0) return Refusal.rule("project.item.no_expense").at(at);
+    if (!spent.total.isPositive()) return Refusal.rule("project.item.no_expense").at(at);
     const text = memo orelse draft.transaction.shown();
     try draft.memos.append(draft.a, memo);
     try draft.items.append(draft.a, .{ .id = id, .project = project, .account = main, .description = text, .expected = spent.total });
@@ -104,23 +104,25 @@ fn make(draft: *Draft, at: usize, project: Id, id: Id) Allocator.Error!?Refusal 
     return null;
 }
 
-const Spent = struct { total: money.Cents = 0, account: ?Id = null };
+const Spent = struct { total: money.Money = .zero, account: ?Id = null };
 
 /// What the rows of the new item spend, and the account that spends the most.
 fn spentBy(draft: *const Draft, project: Id, memo: ?[]const u8) Allocator.Error!Spent {
-    var by_account: std.array_hash_map.Auto(Id, money.Cents) = .empty;
+    var by_account: std.array_hash_map.Auto(Id, money.Money) = .empty;
     const expenses = try draft.ledger.chart.expenses(draft.a);
     for (draft.transaction.legs) |leg| {
         if (!entersItem(draft, leg, project, memo) or !contains(expenses, leg.account)) continue;
-        const slot = try by_account.getOrPutValue(draft.a, leg.account, 0);
-        slot.value_ptr.* += if (leg.direction == .incoming) leg.amount else -leg.amount;
+        const slot = try by_account.getOrPutValue(draft.a, leg.account, .zero);
+        slot.value_ptr.* = slot.value_ptr.plus(if (leg.direction == .incoming) leg.amount else leg.amount.negated());
     }
     var result: Spent = .{};
-    var greatest: money.Cents = std.math.minInt(money.Cents);
+    var greatest: money.Money = .of(std.math.minInt(i64));
     for (by_account.keys(), by_account.values()) |account, amount| {
-        result.total += amount;
-        if (amount > greatest) result.account = account;
-        greatest = @max(greatest, amount);
+        result.total = result.total.plus(amount);
+        if (amount.order(greatest) == .gt) {
+            result.account = account;
+            greatest = amount;
+        }
     }
     return result;
 }
