@@ -207,9 +207,11 @@ Situação (2026-12-15): E2.1 a E2.6 e E2.4b implementadas em `module/client/src
 - Pronto: janela abre, redimensiona e fecha no GNOME e no KDE.
 - Feito: `platform/linux/` (ver `module/client/AGENTS.md`); `zig build test` (coverage 100%) e `cross` passam; aberta de verdade no GNOME (decoração própria, escala 1/120). Falta conferir no KDE (decoração do servidor). Ponteiro só para a decoração; `run` passou a receber o `Init`.
 
-**E3.2 Entrada**
+**E3.2 Entrada** — ✅ concluída (falta conferir no GNOME e no KDE)
 - Entregável: ponteiro, rolagem, teclado com `libxkbcommon` via `DynLib`, área de transferência; tudo convertido para `platform/event.zig` (tipos próprios, testáveis).
 - Pronto: eventos chegam à app; FFI isolado com `coverage: off`.
+- Feito: `pointer.zig`, `keyboard.zig` (repetição de tecla com `tick`/`deadline`), `keysym.zig`, `clipboard.zig` (`wl_data_device`, texto, colar por pipe) e `xkb.zig` (`DynLib`, `coverage: off`); a sessão recebe os serviços do sistema por `System`. `zig build test` (coverage 100%) e `cross` passam; `xkb.zig` conferido com a `libxkbcommon` local (layout br). Sem `libxkbcommon` o teclado é ignorado com aviso.
+- Falta: abrir no GNOME e no KDE (digitar, Ctrl+C/Ctrl+V com outro programa, roda e touchpad, repetição). Arrastar e soltar, cursor próprio e método de entrada (IME) ficam fora.
 
 **E3.3 Núcleo da UI**
 - Entregável: modo imediato (a app descreve a tela a cada evento), layout linha/coluna com flex, espaçamento e alinhamento, ids estáveis, foco e Tab.

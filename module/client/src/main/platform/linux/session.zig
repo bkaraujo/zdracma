@@ -1,7 +1,9 @@
+// imports: 11
 //! The conversation with the Wayland compositor, with no socket: bytes in (`feed`), requests out (`outbox`), events for
 //! the app (`pop`). It learns the globals, makes the window (surface, xdg-shell toplevel, decoration, scale), answers the
 //! compositor's pings, follows its size, state and scale, and moves, resizes, maximizes or closes the window when the
-//! decoration it draws is clicked. What it never does is touch the system: the socket and the memory are the driver's.
+//! decoration it draws is clicked. The input is in `pointer.zig`, `keyboard.zig` and `clipboard.zig`. What it never
+//! does is touch the system: the socket, the memory, the descriptors and the clock are the driver's (`System`).
 const std = @import("std");
 const protocol = @import("platform/linux/protocol.zig");
 const wire = @import("platform/linux/wire.zig");
@@ -9,6 +11,9 @@ const objects = @import("platform/linux/objects.zig");
 const buffers = @import("platform/linux/buffers.zig");
 const geometries = @import("platform/linux/geometry.zig");
 const decoration = @import("platform/linux/decoration.zig");
+const pointers = @import("platform/linux/pointer.zig");
+const keyboards = @import("platform/linux/keyboard.zig");
+const clipboards = @import("platform/linux/clipboard.zig");
 const events = @import("platform/event.zig");
 const commands = @import("gfx/commands.zig");
 const Allocator = std.mem.Allocator;
@@ -20,7 +25,17 @@ pub const Options = struct {
     app_id: []const u8,
 };
 
-pub const Error = error{ ProtocolError, MissingGlobal, Malformed, Truncated, TooLong, ShmFailed } || Allocator.Error;
+pub const Error = error{ ProtocolError, MissingGlobal, Malformed, Truncated, TooLong, ShmFailed, MissingFd } || Allocator.Error;
+
+/// What the session asks of the system besides the memory of the buffers: descriptors, and the keyboard's layout
+/// (null when the system has no libxkbcommon).
+pub const System = struct { files: clipboards.Files, keymap: ?keyboards.Keymap = null };
+
+/// The version of `wl_seat` bound, which the pointer's events depend on.
+pub fn seatVersion(session: *const Session) u32 {
+    const seat = session.globals.get(.seat) orelse return 0;
+    return seat.version;
+}
 
 /// A global the registry announced: its name (a number) and the version it has.
 const Global = struct { name: u32, version: u32, interface: []const u8 };
@@ -40,9 +55,12 @@ pub const Session = struct {
     client_decoration: bool = true,
     /// The scale of `wl_surface.preferred_buffer_scale`, used when the compositor has no fractional scale.
     whole_scale: u16 = 1,
-    /// Under the pointer, as `decoration.hit` says; and the pointer's last `serial`.
-    hover: decoration.Part = .none,
-    serial: u32 = 0,
+    system: System,
+    pointer: pointers.Pointer = .{},
+    keyboard: keyboards.Keyboard = .{},
+    clipboard: clipboards.Clipboard = .{},
+    /// The `serial` of the last key, click or focus: what taking the clipboard needs.
+    input_serial: u32 = 0,
     /// A frame was asked for while the compositor held both buffers.
     starved: bool = false,
     /// What the compositor was last told of the surface's scale and size.
@@ -50,13 +68,25 @@ pub const Session = struct {
     /// The `wl_display.error` that ended it: the object and the code.
     failure: ?[2]u32 = null,
 
-    pub fn init(gpa: Allocator, source: buffers.ShmSource, options: Options) Allocator.Error!Session {
+    pub fn init(gpa: Allocator, source: buffers.ShmSource, system: System, options: Options) Allocator.Error!Session {
         var o: objects.Objects = try .init(gpa);
         errdefer o.deinit();
-        return .{ .gpa = gpa, .options = options, .out = .{ .gpa = gpa }, .inbox = .{ .gpa = gpa }, .objects = o, .buffers = .{ .source = source } };
+        return .{
+            .gpa = gpa,
+            .options = options,
+            .out = .{ .gpa = gpa },
+            .inbox = .{ .gpa = gpa },
+            .objects = o,
+            .buffers = .{ .source = source },
+            .system = system,
+            .keyboard = .{ .keymap = system.keymap },
+        };
     }
 
+    /// Descriptors received that no message took are closed.
     pub fn deinit(self: *Session) void {
+        clipboards.deinit(self);
+        while (self.inbox.takeFd()) |fd| self.system.files.close(fd);
         self.buffers.deinit(&self.out);
         self.queue.deinit(self.gpa);
         self.objects.deinit();
@@ -81,15 +111,51 @@ pub const Session = struct {
         return self.queue.orderedRemove(0);
     }
 
-    /// Bytes read from the socket: every message in them is handled.
-    pub fn feed(self: *Session, data: []const u8) Error!void {
+    /// Bytes read from the socket, and the descriptors that came with them (the session's to close): every message in
+    /// them is handled.
+    pub fn feed(self: *Session, data: []const u8, fds: []const i32) Error!void {
+        try self.inbox.feedFds(fds);
         try self.inbox.feed(data);
         while (try self.inbox.next()) |message| try self.dispatch(message);
     }
 
+    /// The time is `now`, in milliseconds of the driver's clock: a key held repeats when it is due.
+    pub fn tick(self: *Session, now: i64) Error!void {
+        try keyboards.tick(self, now);
+    }
+
+    /// When `tick` has something to do, null when nothing.
+    pub fn deadline(self: *const Session) ?i64 {
+        return keyboards.deadline(&self.keyboard);
+    }
+
+    /// `text` becomes the clipboard's; false when the compositor has no clipboard.
+    pub fn copy(self: *Session, text: []const u8) Error!bool {
+        return clipboards.copy(self, text);
+    }
+
+    /// Asks for the clipboard's text, which a `paste` event brings.
+    pub fn paste(self: *Session) Error!void {
+        try clipboards.paste(self);
+    }
+
+    /// The end of the pipe a paste is read from, while one is: the driver reads it into `pasteData` until it ends,
+    /// then calls `pasteDone`.
+    pub fn pasting(self: *const Session) ?i32 {
+        return self.clipboard.reading;
+    }
+
+    pub fn pasteData(self: *Session, bytes: []const u8) Error!void {
+        try clipboards.pasteData(self, bytes);
+    }
+
+    pub fn pasteDone(self: *Session) Error!void {
+        try clipboards.pasteDone(self);
+    }
+
     fn dispatch(self: *Session, message: wire.Message) Error!void {
         const interface = self.objects.get(message.object) orelse return;
-        var args: wire.Args = .{ .data = message.body };
+        var args: wire.Args = .{ .data = message.body, .inbox = &self.inbox };
         switch (interface) {
             .display => try self.onDisplay(message.opcode, &args),
             .registry => try self.onRegistry(message.opcode, &args),
@@ -97,13 +163,23 @@ pub const Session = struct {
             .buffer => try self.onBuffer(message.object),
             .surface => try self.onSurface(message.opcode, &args),
             .seat => try self.onSeat(message.opcode, &args),
-            .pointer => try self.onPointer(message.opcode, &args),
+            .pointer, .keyboard, .data_device, .data_offer, .data_source => try self.input(interface, message, &args),
             .wm_base => try self.out.send(self.ids.get(.wm_base), protocol.wm_base_pong, .{try args.uint()}),
             .xdg_surface => try self.onConfigure(try args.uint()),
             .toplevel => try self.onToplevel(message.opcode, &args),
             .decoration => self.client_decoration = (try args.uint()) == protocol.decoration_client_side,
             .scale => try self.setScale(@intCast(try args.uint())),
             else => {},
+        }
+    }
+
+    fn input(self: *Session, interface: Interface, message: wire.Message, args: *wire.Args) Error!void {
+        switch (interface) {
+            .pointer => try pointers.on(self, message.opcode, args),
+            .keyboard => try keyboards.on(self, message.opcode, args),
+            .data_device => try clipboards.onDevice(self, message.opcode, args),
+            .data_offer => try clipboards.onOffer(self, message.object, message.opcode, args),
+            else => try clipboards.onSource(self, message.object, message.opcode, args),
         }
     }
 
@@ -140,8 +216,11 @@ pub const Session = struct {
         for ([_]Interface{ .compositor, .shm, .wm_base }) |needed| {
             if (self.globals.get(needed) == null) return error.MissingGlobal;
         }
-        const wanted = [_]Interface{ .compositor, .shm, .wm_base, .seat, .decoration_manager, .viewporter, .scale_manager };
+        const wanted = [_]Interface{ .compositor, .shm, .wm_base, .seat, .decoration_manager, .viewporter, .scale_manager, .data_device_manager };
         for (wanted) |interface| _ = try self.bind(interface);
+        const manager = self.ids.get(.data_device_manager);
+        const seat = self.ids.get(.seat);
+        if (manager != 0 and seat != 0) _ = try self.child(.data_device, manager, protocol.data_device_manager_get_device, .{seat});
         const surface = try self.child(.surface, self.ids.get(.compositor), 0, .{});
         const shell = try self.child(.xdg_surface, self.ids.get(.wm_base), protocol.wm_base_get_xdg_surface, .{surface});
         const toplevel = try self.child(.toplevel, shell, protocol.xdg_surface_get_toplevel, .{});
@@ -225,67 +304,16 @@ pub const Session = struct {
         return .{ .x = 0, .y = top, .w = @intCast(size[0]), .h = @as(i32, @intCast(size[1])) - top };
     }
 
+    /// A pointer and a keyboard, once each, when the seat has them.
     fn onSeat(self: *Session, opcode: u16, args: *wire.Args) Error!void {
         if (opcode != protocol.seat_capabilities) return;
-        const has_pointer = (try args.uint()) & protocol.seat_pointer != 0;
-        if (has_pointer and self.ids.get(.pointer) == 0) _ = try self.child(.pointer, self.ids.get(.seat), protocol.seat_get_pointer, .{});
+        const capabilities = try args.uint();
+        if (capabilities & protocol.seat_pointer != 0) try self.device(.pointer, protocol.seat_get_pointer);
+        if (capabilities & protocol.seat_keyboard != 0) try self.device(.keyboard, protocol.seat_get_keyboard);
     }
 
-    fn onPointer(self: *Session, opcode: u16, args: *wire.Args) Error!void {
-        switch (opcode) {
-            protocol.pointer_enter => {
-                self.serial = try args.uint();
-                _ = try args.uint();
-                try self.moved(args);
-            },
-            protocol.pointer_leave => try self.setHover(.none),
-            protocol.pointer_motion => {
-                _ = try args.uint();
-                try self.moved(args);
-            },
-            protocol.pointer_button => try self.button(args),
-            else => {},
-        }
-    }
-
-    /// The pointer is at the position the arguments hold (24.8 fixed point, logical pixels).
-    fn moved(self: *Session, args: *wire.Args) Error!void {
-        const x = try args.fixed() >> 8;
-        const y = try args.fixed() >> 8;
-        try self.setHover(if (self.decorated()) decoration.hit(self.geometry.frame(), x, y) else .none);
-    }
-
-    /// Only what shows differently is drawn again: the buttons light up.
-    fn setHover(self: *Session, part: decoration.Part) Error!void {
-        const before = self.hover;
-        self.hover = part;
-        const shown = [_]decoration.Part{ .close, .maximize, .minimize };
-        if (std.mem.indexOfScalar(decoration.Part, &shown, before) == null and std.mem.indexOfScalar(decoration.Part, &shown, part) == null) return;
-        if (before != part) try self.queue.append(self.gpa, .redraw);
-    }
-
-    fn button(self: *Session, args: *wire.Args) Error!void {
-        self.serial = try args.uint();
-        _ = try args.uint();
-        const code = try args.uint();
-        const state = try args.uint();
-        if (code == protocol.button_left and state == protocol.button_pressed) try self.press();
-    }
-
-    /// A click on the part under the pointer.
-    fn press(self: *Session) Error!void {
-        const toplevel = self.ids.get(.toplevel);
-        const seat = self.ids.get(.seat);
-        if (decoration.edge(self.hover)) |side| return self.out.send(toplevel, @intFromEnum(protocol.Toplevel.resize), .{ seat, self.serial, side });
-        const request: ?protocol.Toplevel = switch (self.hover) {
-            .title => .move,
-            .minimize => .set_minimized,
-            .maximize => if (self.geometry.maximized) .unset_maximized else .set_maximized,
-            else => null,
-        };
-        if (request == .move) return self.out.send(toplevel, @intFromEnum(protocol.Toplevel.move), .{ seat, self.serial });
-        if (request) |kind| return self.out.send(toplevel, @intFromEnum(kind), .{});
-        if (self.hover == .close) try self.queue.append(self.gpa, .close);
+    fn device(self: *Session, interface: Interface, request: u16) Error!void {
+        if (self.ids.get(interface) == 0) _ = try self.child(interface, self.ids.get(.seat), request, .{});
     }
 
     /// A buffer of the size of the window to draw in, the buffers made again when the size or the scale changed; null

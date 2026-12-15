@@ -69,7 +69,7 @@ pub const Window = struct {
         const style: layouts.Style = .{ .font = @enumFromInt(0), .size = title_size * 64, .scale = scale };
         const options: layouts.Options = .{ .max_width = decoration.titleWidth(frame, scale), .wrap = false };
         const laid = try layouts.layout(scratch, &self.font_list[0], style, session.options.title, options);
-        try decoration.build(list, scratch, .{ .frame = frame, .scale = scale, .hover = session.hover }, .{ .laid = laid, .style = style });
+        try decoration.build(list, scratch, .{ .frame = frame, .scale = scale, .hover = session.pointer.hover }, .{ .laid = laid, .style = style });
     }
 };
 

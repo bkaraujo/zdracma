@@ -1,5 +1,6 @@
 //! The objects of the connection: the ids this side created and what each one is. Id 1 is the display; the server
-//! tells (`wl_display.delete_id`) when it no longer knows an id, and only then is it forgotten here.
+//! tells (`wl_display.delete_id`) when it no longer knows an id, and only then is it forgotten here. Objects the server
+//! makes (`wl_data_offer`) have ids of its own, from `protocol.server_ids` up, and are forgotten when destroyed.
 const std = @import("std");
 const protocol = @import("platform/linux/protocol.zig");
 const Allocator = std.mem.Allocator;
@@ -25,6 +26,11 @@ pub const Objects = struct {
         try self.map.put(self.gpa, self.last + 1, interface);
         self.last += 1;
         return self.last;
+    }
+
+    /// An id the server made, for `interface`.
+    pub fn adopt(self: *Objects, id: u32, interface: protocol.Interface) Allocator.Error!void {
+        try self.map.put(self.gpa, id, interface);
     }
 
     pub fn get(self: *const Objects, id: u32) ?protocol.Interface {

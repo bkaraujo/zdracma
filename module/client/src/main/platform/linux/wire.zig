@@ -1,6 +1,7 @@
 //! The Wayland wire format, with no socket: requests are written to an `Outbox`, bytes read from the socket go to an
 //! `Inbox` that cuts them into messages. A message is a header (object id, then size and opcode in one word, native
-//! endian) and its arguments in 4-byte words; file descriptors travel beside the bytes, not in them.
+//! endian) and its arguments in 4-byte words; file descriptors travel beside the bytes, not in them, and are taken in
+//! the order of the messages that carry them.
 const std = @import("std");
 const Allocator = std.mem.Allocator;
 
@@ -87,14 +88,28 @@ fn padding(len: usize) usize {
 /// One message read: its arguments are valid until the next `feed`.
 pub const Message = struct { object: u32, opcode: u16, body: []const u8 };
 
-/// The bytes received that no message has used yet.
+/// The bytes received that no message has used yet, and the descriptors that came with them.
 pub const Inbox = struct {
     gpa: Allocator,
     bytes: std.ArrayList(u8) = .empty,
     head: usize = 0,
+    fds: std.ArrayList(i32) = .empty,
 
+    /// Descriptors still here are the owner's to close (`drain`).
     pub fn deinit(self: *Inbox) void {
         self.bytes.deinit(self.gpa);
+        self.fds.deinit(self.gpa);
+    }
+
+    /// Descriptors received, for the messages that carry them.
+    pub fn feedFds(self: *Inbox, fds: []const i32) Allocator.Error!void {
+        try self.fds.appendSlice(self.gpa, fds);
+    }
+
+    /// The next descriptor received, in order; null when none is left.
+    pub fn takeFd(self: *Inbox) ?i32 {
+        if (self.fds.items.len == 0) return null;
+        return self.fds.orderedRemove(0);
     }
 
     /// Drops what `next` already gave.
@@ -121,10 +136,17 @@ pub const Inbox = struct {
     }
 };
 
-/// Reads the arguments of a message in order.
+/// Reads the arguments of a message in order; descriptors come from `inbox`.
 pub const Args = struct {
     data: []const u8,
     at: usize = 0,
+    inbox: ?*Inbox = null,
+
+    /// A descriptor argument: the next one that came beside the bytes.
+    pub fn fd(self: *Args) error{MissingFd}!i32 {
+        const inbox = self.inbox orelse return error.MissingFd;
+        return inbox.takeFd() orelse error.MissingFd;
+    }
 
     pub fn uint(self: *Args) error{Truncated}!u32 {
         if (self.data.len - self.at < 4) return error.Truncated;

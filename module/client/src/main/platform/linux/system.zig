@@ -1,14 +1,16 @@
 //! The Linux system calls the window needs, straight from `std.os.linux` (no libc): the Wayland socket, with descriptors
-//! sent and received beside the bytes, and memory shared through a file in memory. All the decisions are elsewhere.
+//! sent and received beside the bytes, memory shared through a file in memory, the pipes of the clipboard and the
+//! clock. All the decisions are elsewhere.
 // coverage: off
 const std = @import("std");
 const linux = std.os.linux;
 const buffers = @import("platform/linux/buffers.zig");
+const clipboard = @import("platform/linux/clipboard.zig");
 
 pub const Error = error{ SystemError, Closed, TooManyFds, PathTooLong };
 
 /// How many descriptors one send or receive carries (the protocol allows 28).
-const max_fds = 16;
+pub const max_fds = 16;
 const cmsg_header = @sizeOf(linux.cmsghdr);
 const control_size = cmsg_header + max_fds * @sizeOf(i32);
 
@@ -87,16 +89,25 @@ pub const Connection = struct {
         return length;
     }
 
-    /// Waits for something to read, up to `timeout_ms` (negative: forever); false when the time ran out.
-    pub fn wait(self: Connection, timeout_ms: i32) Error!bool {
-        var fds = [1]linux.pollfd{.{ .fd = self.fd, .events = linux.POLL.IN }};
-        const ready = try again(linux.poll, .{ &fds, 1, timeout_ms });
-        return ready > 0;
+    /// Waits for something to read on the socket or on `other` (a pipe, -1 for none), up to `timeout_ms` (negative:
+    /// forever): which of the two has it (an `other` that hung up counts as readable).
+    pub fn wait(self: Connection, other: i32, timeout_ms: i32) Error!Ready {
+        var fds = [2]linux.pollfd{
+            .{ .fd = self.fd, .events = linux.POLL.IN, .revents = 0 },
+            .{ .fd = other, .events = linux.POLL.IN, .revents = 0 },
+        };
+        const count: usize = if (other < 0) 1 else 2;
+        _ = try again(linux.poll, .{ &fds, count, timeout_ms });
+        return .{ .socket = fds[0].revents != 0, .other = other >= 0 and fds[1].revents != 0 };
     }
 
-    /// Reads what is there into `buffer`; `Closed` when the compositor hung up. Descriptors that come are closed:
-    /// the window asks for none.
-    pub fn receive(self: Connection, buffer: []u8) Error!usize {
+    pub const Ready = struct { socket: bool, other: bool };
+
+    /// What `receive` read: the bytes in the buffer, and the descriptors that came (the caller's to close).
+    pub const Received = struct { bytes: usize, fds: []i32 };
+
+    /// Reads what is there into `buffer`, and the descriptors into `fds`; `Closed` when the compositor hung up.
+    pub fn receive(self: Connection, buffer: []u8, fds: *[max_fds]i32) Error!Received {
         var control: [control_size]u8 align(@alignOf(linux.cmsghdr)) = undefined;
         var iov: [1]std.posix.iovec = .{.{ .base = buffer.ptr, .len = buffer.len }};
         var message: linux.msghdr = .{
@@ -110,18 +121,53 @@ pub const Connection = struct {
         };
         const got = try again(linux.recvmsg, .{ self.fd, &message, linux.MSG.CMSG_CLOEXEC });
         if (got == 0) return error.Closed;
-        closeReceived(control[0..message.controllen]);
-        return got;
+        return .{ .bytes = got, .fds = received(control[0..message.controllen], fds) };
     }
 
-    fn closeReceived(control: []const u8) void {
-        if (control.len < cmsg_header) return;
+    fn received(control: []const u8, into: *[max_fds]i32) []i32 {
+        if (control.len < cmsg_header) return into[0..0];
         const header: *const linux.cmsghdr = @ptrCast(@alignCast(control.ptr));
-        if (header.level != linux.SOL.SOCKET or header.type != linux.SCM.RIGHTS) return;
+        if (header.level != linux.SOL.SOCKET or header.type != linux.SCM.RIGHTS) return into[0..0];
         const data = control[cmsg_header..@min(header.len, control.len)];
-        for (std.mem.bytesAsSlice(i32, data[0 .. data.len - data.len % 4])) |fd| _ = linux.close(fd);
+        const fds = std.mem.bytesAsSlice(i32, data[0 .. data.len - data.len % 4]);
+        for (fds, 0..) |fd, at| into[at] = fd;
+        return into[0..fds.len];
     }
 };
+
+/// Milliseconds of a clock that only goes forward.
+pub fn now() i64 {
+    var time: linux.timespec = undefined;
+    _ = linux.clock_gettime(.MONOTONIC, &time);
+    return @as(i64, time.sec) * 1000 + @divTrunc(time.nsec, 1_000_000);
+}
+
+/// Reads what the pipe has into `buffer`: 0 at its end; an error is the end too.
+pub fn readPipe(fd: i32, buffer: []u8) usize {
+    return again(linux.read, .{ fd, buffer.ptr, buffer.len }) catch 0;
+}
+
+var files_context: u8 = 0;
+
+/// The descriptors of the clipboard.
+pub const files: clipboard.Files = .{ .context = &files_context, .closeFn = closeFd, .pipeFn = pipe, .writeFn = writeAll };
+
+fn closeFd(_: *anyopaque, fd: i32) void {
+    _ = linux.close(fd);
+}
+
+fn pipe(_: *anyopaque) error{PipeFailed}![2]i32 {
+    var ends: [2]i32 = undefined;
+    if (linux.errno(linux.pipe2(&ends, .{ .CLOEXEC = true })) != .SUCCESS) return error.PipeFailed;
+    return ends;
+}
+
+/// A reader that went away ends the writing (Zig's start code ignores `SIGPIPE`).
+fn writeAll(_: *anyopaque, fd: i32, bytes: []const u8) void {
+    defer _ = linux.close(fd);
+    var done: usize = 0;
+    while (done < bytes.len) done += again(linux.write, .{ fd, bytes[done..].ptr, bytes.len - done }) catch return;
+}
 
 /// A file in memory, mapped to be drawn in, and the view of it. The descriptor goes to the compositor.
 pub fn createShm(_: *anyopaque, bytes: usize) error{ShmFailed}!buffers.Mapping {

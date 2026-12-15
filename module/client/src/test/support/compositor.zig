@@ -17,13 +17,16 @@ pub const id = struct {
     pub const decoration_manager = 8;
     pub const viewporter = 9;
     pub const scale_manager = 10;
-    pub const surface = 11;
-    pub const xdg_surface = 12;
-    pub const toplevel = 13;
-    pub const decoration = 14;
-    pub const viewport = 15;
-    pub const scale = 16;
-    pub const pointer = 17;
+    pub const data_device_manager = 11;
+    pub const data_device = 12;
+    pub const surface = 13;
+    pub const xdg_surface = 14;
+    pub const toplevel = 15;
+    pub const decoration = 16;
+    pub const viewport = 17;
+    pub const scale = 18;
+    pub const pointer = 19;
+    pub const keyboard = 20;
 };
 
 /// Memory for the buffers from the heap, with fake descriptors; it can be told to fail.
@@ -69,11 +72,11 @@ pub const Server = struct {
         self.log.deinit();
     }
 
-    /// An event of `object`, delivered to `session`.
+    /// An event of `object`, delivered to `session` with its descriptors.
     pub fn say(self: *Server, session: *sessions.Session, object: u32, opcode: u16, args: anytype) !void {
         try self.out.send(object, opcode, args);
         defer self.out.clear();
-        try session.feed(self.out.bytes.items);
+        try session.feed(self.out.bytes.items, self.out.fds.items);
     }
 
     /// The registry announces a global.
@@ -90,6 +93,7 @@ pub const Server = struct {
             "zxdg_decoration_manager_v1",
             "wp_viewporter",
             "wp_fractional_scale_manager_v1",
+            "wl_data_device_manager",
             "wl_output",
         };
         for (names, 1..) |name, number| try self.announce(session, @intCast(number), name);

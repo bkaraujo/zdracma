@@ -2,55 +2,13 @@ const std = @import("std");
 const wire = @import("platform/linux/wire.zig");
 const sessions = @import("platform/linux/session.zig");
 const compositor = @import("support/compositor.zig");
+const fixtures = @import("support/fixture.zig");
 
 const gpa = std.testing.allocator;
 const equal = std.testing.expectEqual;
 const expect = std.testing.expect;
 const id = compositor.id;
-
-const Fixture = struct {
-    memory: compositor.Memory,
-    session: sessions.Session,
-    server: compositor.Server,
-    arena: std.heap.ArenaAllocator,
-
-    fn init(self: *Fixture) !void {
-        self.memory = .{ .gpa = gpa };
-        self.session = try .init(gpa, self.memory.source(), .{ .title = "dracma", .app_id = "app" });
-        self.server = .init(gpa);
-        self.arena = .init(gpa);
-    }
-
-    fn deinit(self: *Fixture) void {
-        self.arena.deinit();
-        self.server.deinit();
-        self.session.deinit();
-    }
-
-    fn requests(self: *Fixture) ![]const compositor.Sent {
-        return self.server.requests(&self.session, self.arena.allocator());
-    }
-
-    fn expectPairs(self: *Fixture, expected: []const [2]u32) !void {
-        const got = try compositor.pairs(self.arena.allocator(), try self.requests());
-        try std.testing.expectEqualSlices([2]u32, expected, got);
-    }
-
-    /// The client asks for the registry, the compositor announces its globals, and the window is made.
-    fn boot(self: *Fixture) !void {
-        try self.session.start();
-        try self.server.announceAll(&self.session);
-        try self.server.say(&self.session, id.callback, 0, .{@as(u32, 0)});
-        _ = try self.requests();
-    }
-
-    /// The compositor says how big the window is and in which state; `states` are `xdg_toplevel` states.
-    fn configure(self: *Fixture, width: i32, height: i32, states: []const u32) !void {
-        const array: wire.Array = .{ .bytes = std.mem.sliceAsBytes(states) };
-        try self.server.say(&self.session, id.toplevel, 0, .{ width, height, array });
-        try self.server.say(&self.session, id.xdg_surface, 0, .{@as(u32, 77)});
-    }
-};
+const Fixture = fixtures.Fixture;
 
 test "the client asks for the registry and a sync, then makes the window with everything the compositor has" {
     var f: Fixture = undefined;
@@ -62,7 +20,8 @@ test "the client asks for the registry and a sync, then makes the window with ev
     try f.server.say(&f.session, id.callback, 0, .{@as(u32, 0)});
     try f.expectPairs(&.{
         .{ id.registry, 0 }, .{ id.registry, 0 }, .{ id.registry, 0 }, .{ id.registry, 0 },
-        .{ id.registry, 0 }, .{ id.registry, 0 }, .{ id.registry, 0 }, // seven binds
+        .{ id.registry, 0 }, .{ id.registry, 0 }, .{ id.registry, 0 }, .{ id.registry, 0 }, // eight binds
+        .{ id.data_device_manager, 1 }, // get_data_device
         .{ id.compositor, 0 }, // create_surface
         .{ id.wm_base, 2 }, // get_xdg_surface
         .{ id.xdg_surface, 1 }, // get_toplevel
@@ -239,26 +198,11 @@ test "without the fractional scale, the whole scale of the surface is used" {
 
 const Event = @import("platform/event.zig").Event;
 
-fn fixed(pixels: i32) i32 {
-    return pixels * 256;
-}
+const fixed = fixtures.fixed;
 
-/// A window of 400 × 300 with a pointer, which is the 17th object.
-fn withPointer(f: *Fixture) !void {
-    try f.boot();
-    try f.configure(400, 300, &.{4});
-    try f.server.say(&f.session, id.seat, 0, .{@as(u32, 3)});
-    try f.expectPairs(&.{ .{ id.xdg_surface, 4 }, .{ id.seat, 0 } });
-    while (f.session.pop()) |_| {}
-}
-
-fn motion(f: *Fixture, x: i32, y: i32) !void {
-    try f.server.say(&f.session, id.pointer, 2, .{ @as(u32, 1), fixed(x), fixed(y) });
-}
-
-fn click(f: *Fixture, button: u32, state: u32) !void {
-    try f.server.say(&f.session, id.pointer, 3, .{ @as(u32, 50), @as(u32, 2), button, state });
-}
+const withPointer = fixtures.withPointer;
+const motion = fixtures.motion;
+const click = fixtures.click;
 
 test "a seat with a pointer gives one, once" {
     var f: Fixture = undefined;
@@ -270,12 +214,14 @@ test "a seat with a pointer gives one, once" {
     try equal(@as(usize, 0), (try f.requests()).len);
 }
 
-test "a seat without a pointer gives none" {
+test "a seat with only a keyboard gives no pointer" {
     var f: Fixture = undefined;
     try f.init();
     defer f.deinit();
     try f.boot();
     try f.server.say(&f.session, id.seat, 0, .{@as(u32, 2)});
+    try f.expectPairs(&.{.{ id.seat, 1 }});
+    try f.server.say(&f.session, id.seat, 0, .{@as(u32, 0)});
     try equal(@as(usize, 0), (try f.requests()).len);
 }
 
@@ -285,8 +231,8 @@ test "the buttons of the bar light up when the pointer is over them, and only th
     defer f.deinit();
     try withPointer(&f);
     try f.server.say(&f.session, id.pointer, 0, .{ @as(u32, 9), @as(u32, id.surface), fixed(100), fixed(15) });
-    try equal(@as(u32, 9), f.session.serial);
-    try equal(@import("platform/linux/decoration.zig").Part.title, f.session.hover);
+    try equal(@as(u32, 9), f.session.pointer.serial);
+    try equal(@import("platform/linux/decoration.zig").Part.title, f.session.pointer.hover);
     try equal(@as(?Event, null), f.session.pop());
     try motion(&f, 380, 15);
     try equal(@as(Event, .redraw), f.session.pop().?);
@@ -294,7 +240,7 @@ test "the buttons of the bar light up when the pointer is over them, and only th
     try equal(@as(?Event, null), f.session.pop());
     try f.server.say(&f.session, id.pointer, 1, .{ @as(u32, 9), @as(u32, id.surface) });
     try equal(@as(Event, .redraw), f.session.pop().?);
-    try f.server.say(&f.session, id.pointer, 4, .{});
+    try f.server.say(&f.session, id.pointer, 6, .{@as(u32, 0)});
     try equal(@as(?Event, null), f.session.pop());
 }
 
@@ -309,6 +255,7 @@ test "a click on the title moves the window, on an edge resizes it, on the butto
     try click(&f, 0x111, 1);
     try motion(&f, 100, 150);
     try click(&f, 0x110, 1);
+    try click(&f, 0x110, 0);
     try motion(&f, 2, 150);
     try click(&f, 0x110, 1);
     try motion(&f, 300, 15);
@@ -337,7 +284,7 @@ test "a maximized window is restored by the same button, and its edges do not re
     try f.expectPairs(&.{.{ id.toplevel, 10 }});
 }
 
-test "with the bar drawn by the compositor, the pointer is not over any part" {
+test "with the bar drawn by the compositor, all of the window is the app's" {
     var f: Fixture = undefined;
     try f.init();
     defer f.deinit();
@@ -346,7 +293,13 @@ test "with the bar drawn by the compositor, the pointer is not over any part" {
     try motion(&f, 390, 15);
     try click(&f, 0x110, 1);
     try equal(@as(usize, 0), (try f.requests()).len);
-    try equal(@as(?Event, null), f.session.pop());
+    try equal(Event{ .pointer_motion = .{ .x = 390, .y = 15 } }, f.session.pop().?);
+    try expect(f.session.pop().?.button.pressed);
+    try motion(&f, 400, 15);
+    try click(&f, 0x110, 0);
+    try equal(Event{ .pointer_motion = .{ .x = 400, .y = 15 } }, f.session.pop().?);
+    try expect(!f.session.pop().?.button.pressed);
+    try equal(@as(Event, .pointer_leave), f.session.pop().?);
 }
 
 test "buffers are made for the window's size, two of them, and shown with what changed" {
@@ -359,7 +312,7 @@ test "buffers are made for the window's size, two of them, and shown with what c
     const target = (try f.session.acquire()).?;
     try expect(target.fresh);
     try equal(@as(u32, 400), target.surface.width);
-    try f.expectPairs(&.{ .{ id.shm, 0 }, .{ 17, 0 }, .{ 17, 0 }, .{ 17, 1 } });
+    try f.expectPairs(&.{ .{ id.shm, 0 }, .{ 19, 0 }, .{ 19, 0 }, .{ 19, 1 } });
     try f.session.commit(target, &.{.{ .x = 1, .y = 2, .w = 3, .h = 4 }});
     try f.expectPairs(&.{ .{ id.viewport, 2 }, .{ id.surface, 1 }, .{ id.surface, 9 }, .{ id.surface, 6 } });
     try equal(@as(u32, 1), f.memory.created);
