@@ -12,7 +12,7 @@ Biblioteca do modo `client` de `dracma`: interface nativa (Linux, Windows, Andro
 | `gfx/` | primitivas, atlas de glifos, backend `cpu/` | `ui`, `app`, `platform` |
 | `platform/` | janela, entrada, relógio, área de transferência, apresentação | `ui`, `app` |
 
-Hoje: `store/`, o renderizador `gfx/` (Fase 2, sem janela) e um `main` vazio por plataforma.
+Hoje: `store/`, o renderizador `gfx/` (Fase 2), a janela Wayland do Linux (E3.1) e um `main` vazio no Windows e no Android. O `main` de cada plataforma recebe o `std.process.Init`.
 
 ## `store/`
 
@@ -37,8 +37,14 @@ Pixels físicos, origem no topo à esquerda, y para baixo; inteiros `i32`, subpi
 
 `zig build bench` mede um quadro 1920×1080 em ReleaseSafe (fora do `test` e do CI).
 
+## `platform/`
+
+- `decoration.zig`: a moldura própria (o GNOME não desenha nenhuma): barra de 36 px com título e botão de fechar, faixa de 6 px nas bordas para redimensionar; `hit` diz a parte sob um ponto e `draw` emite os comandos, em escala inteira.
+- `linux/wayland/`: o protocolo direto no socket, sem `libwayland-client` nem `wayland-scanner`. `protocol.zig` (opcodes declarados à mão), `connection.zig` (formato do fio, `sendmsg`/`recvmsg` com `SCM_RIGHTS`, caminho em `XDG_RUNTIME_DIR`/`WAYLAND_DISPLAY`), `shm.zig` (`memfd` com dois buffers `ARGB8888`, recriado quando o tamanho muda), `window.zig` (globais, `xdg_toplevel`, configure/ack, ping, escala, ponteiro para a moldura, `canvas`/`present`).
+- `linux/main.zig`: o laço (sem cobertura): desenha a moldura com o backend CPU quando a janela pede e espera eventos.
+
 ## Testes
 
-`src/test/all.zig` reúne os testes; coverage em 100% como nos demais projetos. Em `support/`: `fake.zig` (superfície, glifos e imagens de mentira), `sfnt.zig` (monta fontes sintéticas, com ou sem tabelas de hinting), `hint.zig` (máquina para rodar programas de bytes), `direct.zig` (glifos rasterizados sem atlas), `pam.zig` e `reference.zig`.
+`src/test/all.zig` reúne os testes; coverage em 100% como nos demais projetos. Em `support/`: `fake.zig` (superfície, glifos e imagens de mentira), `sfnt.zig` (monta fontes sintéticas, com ou sem tabelas de hinting), `hint.zig` (máquina para rodar programas de bytes), `direct.zig` (glifos rasterizados sem atlas), `compositor.zig` (compositor Wayland falso na outra ponta de um `socketpair`), `pam.zig` e `reference.zig`.
 
 Referências de imagem em `src/test/reference/<nome>.pam`, comparadas pelo hash dos pixels. Referência nova começa como arquivo vazio; para gerar ou atualizar, `DRACMA_REFERENCE_UPDATE=1 zig build test` (confira a imagem antes de commitar). Numa diferença sem a variável, a imagem desenhada vai para `zig-out/reference/<nome>.actual.pam` e o teste falha. Os testes rodam a partir da raiz do repositório.

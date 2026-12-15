@@ -52,7 +52,7 @@ Camadas no `build.conf`:
 
 ## Fase 0 — Fundação do build
 
-Situação (2026-12-14): E0.1 a E0.4 concluídas. Fase 1 implementada e integrada (restam as pendências abaixo); Fase 2 implementada (2026-12-15), com a E2.4b. Detalhamento e decisões em `docs/fase-1.md` e `docs/fase-2.md`.
+Situação (2026-12-14): E0.1 a E0.4 concluídas. Fase 1 implementada e integrada (restam as pendências abaixo); Fase 2 implementada (2026-12-15), com a E2.4b. E3.1 implementada, falta conferir no GNOME e no KDE. Detalhamento e decisões em `docs/fase-1.md` e `docs/fase-2.md`.
 
 Fora das etapas, o build também ganhou: `build.conf` por projeto (`module/<projeto>/src/build/build.conf`) e os scripts `build/worktree` (diretório em `worktree_dir` do `build.conf` raiz) e `build/debug`.
 
@@ -205,6 +205,7 @@ Situação (2026-12-15): E2.1 a E2.6 e E2.4b implementadas em `module/client/src
 - Decisão: protocolo direto no socket, sem `libwayland-client` (não há Vulkan).
 - O GNOME não desenha a barra de título: a janela traz a própria decoração.
 - Pronto: janela abre, redimensiona e fecha no GNOME e no KDE.
+- Feito: `platform/linux/wayland/` (conexão com passagem de descritores, `wl_shm` com dois buffers, janela `xdg-shell`, escala inteira pela `preferred_buffer_scale` ou pela maior das saídas) e `platform/decoration.zig` (barra com título e fechar; arrastar move, clique duplo maximiza, bordas redimensionam). O ponteiro só serve à decoração até a E3.2; cursor pelo `cursor-shape-v1` quando o compositor tem. Testado contra um compositor falso no socket; falta a conferência manual no GNOME e no KDE. Sem escala fracionária (`wp_fractional_scale_v1`) por enquanto.
 
 **E3.2 Entrada**
 - Entregável: ponteiro, rolagem, teclado com `libxkbcommon` via `DynLib`, área de transferência; tudo convertido para `platform/event.zig` (tipos próprios, testáveis).

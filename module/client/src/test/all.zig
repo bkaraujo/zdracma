@@ -24,4 +24,8 @@ test {
     _ = @import("hint_math_test.zig");
     _ = @import("hint_load_test.zig");
     _ = @import("hint_liberation_test.zig");
+    _ = @import("wayland_connection_test.zig");
+    _ = @import("wayland_shm_test.zig");
+    _ = @import("wayland_window_test.zig");
+    _ = @import("decoration_test.zig");
 }
