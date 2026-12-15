@@ -1,0 +1,317 @@
+//! The UI in immediate mode: on each event the app describes the whole screen again, between `begin` and `end`, as a
+//! tree of boxes (`open`/`close`, `leaf`) with what each paints; `end` lays the tree out and writes the commands. A part
+//! is known by its id (its parent's and a key), so what the user does to it (`interact`) carries over frames: the
+//! pointer is tested against where the parts were in the frame before. Tab and Shift+Tab move the keyboard focus
+//! through the parts that take it, in the order they are described.
+const std = @import("std");
+const commands = @import("gfx/commands.zig");
+const fonts = @import("gfx/font/font.zig");
+const texts = @import("gfx/text/layout.zig");
+const layouts = @import("ui/layout.zig");
+const inputs = @import("ui/input.zig");
+const ids = @import("ui/id.zig");
+const Allocator = std.mem.Allocator;
+const Rect = commands.Rect;
+const Color = commands.Color;
+const none = layouts.none;
+
+pub const Id = ids.Id;
+pub const Box = layouts.Box;
+pub const Insets = layouts.Insets;
+pub const Style = texts.Style;
+
+/// No part: the root takes no input.
+pub const nobody: Id = .root;
+
+/// How a part is named among its siblings.
+pub const Key = union(enum) { name: []const u8, index: usize };
+
+pub const Fill = struct { color: Color, radius: u16 = 0 };
+pub const Border = struct { color: Color, width: u16 = 1, radius: u16 = 0 };
+
+/// Text inside the part: cut with an ellipsis to its width, on one line unless `wrap`.
+pub const Text = struct {
+    text: []const u8,
+    style: Style,
+    color: Color,
+    alignment: texts.Align = .left,
+    /// Centered on the height (else at the top).
+    middle: bool = true,
+    wrap: bool = false,
+    max_lines: u16 = 0,
+};
+
+pub const Paint = union(enum) { fill: Fill, border: Border, text: Text };
+
+pub const Interaction = struct {
+    hovered: bool = false,
+    /// The button went down on it in this frame.
+    pressed: bool = false,
+    /// The button is held, having gone down on it.
+    held: bool = false,
+    /// Released over it, having gone down on it.
+    clicked: bool = false,
+    focused: bool = false,
+};
+
+pub const Options = struct { focusable: bool = false };
+
+pub const Error = error{ DuplicateId, UnknownFont, NotOpen, StillOpen } || commands.Error || Allocator.Error || fonts.Error;
+
+/// What a node is besides its box: its id and its paints.
+const Mark = struct {
+    id: Id,
+    first: u32 = none,
+    last: u32 = none,
+    clip: bool = false,
+    options: ?Options = null,
+};
+
+const Painted = struct { paint: Paint, next: u32 = none };
+
+/// A part that took input in the frame before, in the order drawn.
+const Hit = struct { id: Id, rect: Rect, focusable: bool };
+
+// fields: 17
+pub const Ui = struct {
+    gpa: Allocator,
+    fonts: []const fonts.Font,
+    /// Of the frame: the arena, the screen's scale (1/120) and the area.
+    scratch: Allocator = undefined,
+    scale: u16 = 120,
+    nodes: std.ArrayList(layouts.Node) = .empty,
+    marks: std.ArrayList(Mark) = .empty,
+    paints: std.ArrayList(Painted) = .empty,
+    open_nodes: std.ArrayList(u32) = .empty,
+    /// The node of each id of the frame.
+    seen: std.AutoHashMapUnmanaged(Id, u32) = .empty,
+    /// Of the frame before: where each part was, and the ones that took input.
+    rects: std.AutoHashMapUnmanaged(Id, Rect) = .empty,
+    hits: std.ArrayList(Hit) = .empty,
+    focusables: std.ArrayList(Id) = .empty,
+    input: inputs.Frame = .{},
+    hover: Id = nobody,
+    active: Id = nobody,
+    focus: Id = nobody,
+
+    pub fn init(gpa: Allocator, font_list: []const fonts.Font) Ui {
+        return .{ .gpa = gpa, .fonts = font_list };
+    }
+
+    pub fn deinit(self: *Ui) void {
+        self.nodes.deinit(self.gpa);
+        self.marks.deinit(self.gpa);
+        self.paints.deinit(self.gpa);
+        self.open_nodes.deinit(self.gpa);
+        self.seen.deinit(self.gpa);
+        self.rects.deinit(self.gpa);
+        self.hits.deinit(self.gpa);
+        self.focusables.deinit(self.gpa);
+        self.input.deinit(self.gpa);
+    }
+
+    pub fn feed(self: *Ui, event: inputs.Event) Allocator.Error!void {
+        try self.input.add(self.gpa, event);
+    }
+
+    /// Starts a frame in `area`: the root is a column that fills it.
+    pub fn begin(self: *Ui, scratch: Allocator, area: Rect, scale: u16) Error!void {
+        self.scratch = scratch;
+        self.scale = scale;
+        self.nodes.clearRetainingCapacity();
+        self.marks.clearRetainingCapacity();
+        self.paints.clearRetainingCapacity();
+        self.open_nodes.clearRetainingCapacity();
+        self.seen.clearRetainingCapacity();
+        self.focusables.clearRetainingCapacity();
+        const root = try self.addNode(none, nobody, .{ .width = .{ .fixed = area.w }, .height = .{ .fixed = area.h } });
+        self.nodes.items[root].rect = area;
+        try self.open_nodes.append(self.gpa, root);
+        self.pointTo();
+    }
+
+    /// The part under the pointer, and what a press does: the part under it takes the button, and the focus when it
+    /// takes that (else the focus is dropped).
+    fn pointTo(self: *Ui) void {
+        self.hover = if (self.hitAt(self.input.pointer)) |hit| hit.id else nobody;
+        if (!self.input.pressed) return;
+        const hit = self.hitAt(self.input.press_at) orelse Hit{ .id = nobody, .rect = .empty, .focusable = false };
+        self.active = hit.id;
+        self.focus = if (hit.focusable) hit.id else nobody;
+    }
+
+    /// The part drawn last at `at`.
+    fn hitAt(self: *const Ui, at: ?[2]i32) ?Hit {
+        const point = at orelse return null;
+        var found: ?Hit = null;
+        for (self.hits.items) |hit| {
+            if (inside(hit.rect, point)) found = hit;
+        }
+        return found;
+    }
+
+    /// Logical pixels in physical ones.
+    pub fn px(self: *const Ui, logical: i32) i32 {
+        return @intCast(@divFloor(@as(i64, logical) * self.scale, 120));
+    }
+
+    /// Opens a part whose children follow until `close`.
+    pub fn open(self: *Ui, key: Key, box: Box) Error!Id {
+        const index = try self.child(key, box);
+        try self.open_nodes.append(self.gpa, index);
+        return self.marks.items[index].id;
+    }
+
+    pub fn close(self: *Ui) Error!void {
+        if (self.open_nodes.items.len <= 1) return error.NotOpen;
+        _ = self.open_nodes.pop();
+    }
+
+    /// A part with no children.
+    pub fn leaf(self: *Ui, key: Key, box: Box) Error!Id {
+        const index = try self.child(key, box);
+        return self.marks.items[index].id;
+    }
+
+    fn current(self: *const Ui) u32 {
+        return self.open_nodes.items[self.open_nodes.items.len - 1];
+    }
+
+    fn child(self: *Ui, key: Key, box: Box) Error!u32 {
+        const parent = self.current();
+        const owner = self.marks.items[parent].id;
+        const id = switch (key) {
+            .name => |name| owner.child(name),
+            .index => |index| owner.at(index),
+        };
+        return self.addNode(parent, id, box);
+    }
+
+    fn addNode(self: *Ui, parent: u32, id: Id, box: Box) Error!u32 {
+        const entry = try self.seen.getOrPut(self.gpa, id);
+        if (entry.found_existing) return error.DuplicateId;
+        const index = try layouts.add(&self.nodes, self.gpa, parent, box);
+        entry.value_ptr.* = index;
+        try self.marks.append(self.gpa, .{ .id = id });
+        return index;
+    }
+
+    /// The last part made.
+    fn last(self: *const Ui) u32 {
+        return @intCast(self.nodes.items.len - 1);
+    }
+
+    /// Paints on the last part made, over what it already paints and under its children.
+    pub fn paint(self: *Ui, value: Paint) Error!void {
+        const index: u32 = @intCast(self.paints.items.len);
+        try self.paints.append(self.gpa, .{ .paint = value });
+        const mark = &self.marks.items[self.last()];
+        if (mark.last == none) mark.first = index else self.paints.items[mark.last].next = index;
+        mark.last = index;
+    }
+
+    /// The children of the last part made are cut to it.
+    pub fn clip(self: *Ui) void {
+        self.marks.items[self.last()].clip = true;
+    }
+
+    /// What the user does to the last part made.
+    pub fn interact(self: *Ui, options: Options) Error!Interaction {
+        const mark = &self.marks.items[self.last()];
+        mark.options = options;
+        if (options.focusable) try self.focusables.append(self.gpa, mark.id);
+        const id = mark.id;
+        const held = self.active == id and self.active != nobody;
+        return .{
+            .hovered = self.hover == id,
+            .pressed = held and self.input.pressed,
+            .held = held and self.input.down,
+            .clicked = held and self.input.released and self.hover == id,
+            .focused = self.focus == id and self.focus != nobody,
+        };
+    }
+
+    /// Where the part was in the frame before.
+    pub fn rectOf(self: *const Ui, id: Id) ?Rect {
+        return self.rects.get(id);
+    }
+
+    /// The size of `text` on one line.
+    pub fn measure(self: *const Ui, text: []const u8, style: Style) Error![2]i32 {
+        const laid = try texts.layout(self.scratch, try self.font(style), style, text, .{ .ellipsis = false });
+        return .{ laid.width, laid.height };
+    }
+
+    fn font(self: *const Ui, style: Style) Error!*const fonts.Font {
+        const index = @intFromEnum(style.font);
+        if (index >= self.fonts.len) return error.UnknownFont;
+        return &self.fonts[index];
+    }
+
+    /// Lays the frame out, writes its commands into `list`, and keeps where each part is for the next.
+    pub fn end(self: *Ui, list: *commands.List) Error!void {
+        if (self.open_nodes.items.len != 1) return error.StillOpen;
+        layouts.arrange(self.nodes.items, 0, self.nodes.items[0].rect);
+        try self.emit(list, 0);
+        try self.remember();
+        self.traverse();
+        if (self.input.released or !self.input.down) self.active = nobody;
+        self.input.next();
+    }
+
+    fn emit(self: *Ui, list: *commands.List, index: u32) Error!void {
+        const node = self.nodes.items[index];
+        const mark = self.marks.items[index];
+        var painted = mark.first;
+        while (painted != none) : (painted = self.paints.items[painted].next) try self.draw(list, node.rect, self.paints.items[painted].paint);
+        const clipped = mark.clip and node.first != none;
+        if (clipped) try list.pushClip(self.scratch, node.rect);
+        var child_index = node.first;
+        while (child_index != none) : (child_index = self.nodes.items[child_index].next) try self.emit(list, child_index);
+        if (clipped) try list.popClip(self.scratch);
+    }
+
+    fn draw(self: *Ui, list: *commands.List, rect: Rect, value: Paint) Error!void {
+        switch (value) {
+            .fill => |fill| try list.fill(self.scratch, .{ .rect = rect, .radius = fill.radius, .color = fill.color }),
+            .border => |border| {
+                try list.border(self.scratch, .{ .rect = rect, .radius = border.radius, .width = border.width, .color = border.color });
+            },
+            .text => |text| try self.drawText(list, rect, text),
+        }
+    }
+
+    fn drawText(self: *Ui, list: *commands.List, rect: Rect, text: Text) Error!void {
+        const options: texts.Options = .{ .max_width = rect.w, .max_lines = text.max_lines, .wrap = text.wrap, .alignment = text.alignment };
+        const laid = try texts.layout(self.scratch, try self.font(text.style), text.style, text.text, options);
+        const top = if (text.middle) rect.y +| @divFloor(rect.h -| laid.height, 2) else rect.y;
+        try texts.emit(list, self.scratch, laid, text.style, .{ rect.x, top }, text.color);
+    }
+
+    fn remember(self: *Ui) Allocator.Error!void {
+        self.rects.clearRetainingCapacity();
+        self.hits.clearRetainingCapacity();
+        for (self.nodes.items, self.marks.items) |node, mark| {
+            try self.rects.put(self.gpa, mark.id, node.rect);
+            const options = mark.options orelse continue;
+            try self.hits.append(self.gpa, .{ .id = mark.id, .rect = node.rect, .focusable = options.focusable });
+        }
+    }
+
+    /// Tab and Shift+Tab not taken by a part move the focus; a focus whose part is gone is dropped.
+    fn traverse(self: *Ui) void {
+        const parts = self.focusables.items;
+        const at = std.mem.indexOfScalar(Id, parts, self.focus);
+        if (at == null) self.focus = nobody;
+        if (parts.len == 0) return;
+        const forward = self.input.take(.tab, .{});
+        const backward = self.input.take(.tab, .{ .shift = true });
+        if (forward == backward) return;
+        const index = at orelse if (forward) parts.len - 1 else 0;
+        self.focus = parts[if (forward) (index + 1) % parts.len else (index + parts.len - 1) % parts.len];
+    }
+};
+
+fn inside(rect: Rect, at: [2]i32) bool {
+    return at[0] >= rect.x and at[1] >= rect.y and at[0] < rect.right() and at[1] < rect.bottom();
+}
