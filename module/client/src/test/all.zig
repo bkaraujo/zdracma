@@ -4,4 +4,11 @@ test {
     _ = @import("surface_test.zig");
     _ = @import("render_test.zig");
     _ = @import("damage_test.zig");
+    _ = @import("raster_test.zig");
+    _ = @import("font_test.zig");
+    _ = @import("glyf_test.zig");
+    _ = @import("kern_test.zig");
+    _ = @import("cmap_test.zig");
+    _ = @import("outline_test.zig");
+    _ = @import("text_reference_test.zig");
 }
