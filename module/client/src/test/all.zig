@@ -42,4 +42,16 @@ test {
     _ = @import("date_test.zig");
     _ = @import("finance_test.zig");
     _ = @import("theme_test.zig");
+    _ = @import("book_test.zig");
+    _ = @import("marks_test.zig");
+    _ = @import("shell_test.zig");
+    _ = @import("chart_screen_test.zig");
+    _ = @import("statement_screen_test.zig");
+    _ = @import("installments_screen_test.zig");
+    _ = @import("evolution_screen_test.zig");
+    _ = @import("budget_screen_test.zig");
+    _ = @import("net_worth_screen_test.zig");
+    _ = @import("projects_screen_test.zig");
+    _ = @import("importing_screen_test.zig");
+    _ = @import("conflicts_screen_test.zig");
 }

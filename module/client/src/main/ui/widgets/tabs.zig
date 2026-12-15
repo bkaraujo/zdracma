@@ -31,7 +31,7 @@ fn tab(ui: *Ui, theme: *const themes.Theme, which: Tab, chosen: *usize) !void {
     if (state.focused) try ui.paint(.{ .border = .{ .color = theme.palette.focus, .width = buttons.ring(ui, 2), .radius = theme.radius } });
     try ui.paint(.{ .text = .{ .text = text, .style = style, .color = if (on) theme.palette.text else theme.palette.muted, .alignment = .center } });
     _ = try ui.leaf(.{ .name = "line" }, .{ .width = .{ .grow = 1 }, .height = .{ .fixed = ui.px(2) } });
-    if (on) try ui.paint(.{ .fill = .{ .color = theme.palette.primary } });
+    if (on) try ui.paint(.{ .fill = .{ .color = theme.palette.accent } });
     try ui.close();
     if (buttons.activated(ui, state)) chosen.* = index;
     if (state.focused) steer(ui, which, chosen);

@@ -71,6 +71,43 @@ pub fn bars(ui: *Ui, theme: *const themes.Theme, key: uis.Key, labels: []const [
     try ui.close();
 }
 
+/// Each label's values of all series, one on another (only the positive), and a dashed line at `average`.
+// parameters: 6
+pub fn stacked(ui: *Ui, theme: *const themes.Theme, key: uis.Key, labels: []const []const u8, series: []const Series, average: i64) !void {
+    const totals = try ui.scratch.alloc(i64, labels.len);
+    @memset(totals, 0);
+    for (series) |one| for (totals, one.values) |*total, value| {
+        total.* += @max(value, 0);
+    };
+    const scale: Scale = .of(&.{ totals, &.{average} });
+    try plot(ui, theme, key, .{});
+    const count: f32 = @floatFromInt(@max(labels.len, 1));
+    @memset(totals, 0);
+    for (series) |one| for (totals, one.values, 0..) |*total, value, index| {
+        const below = total.*;
+        total.* += @max(value, 0);
+        const left = (@as(f32, @floatFromInt(index)) + 0.2) / count;
+        const right = (@as(f32, @floatFromInt(index)) + 0.8) / count;
+        const span: uis.Span = .{ .left = left, .top = scale.at(total.*), .right = right, .bottom = scale.at(below) };
+        try ui.paint(.{ .patch = .{ .span = span, .color = one.color } });
+    };
+    try axis(ui, theme, scale.at(0));
+    try dashed(ui, theme, scale.at(average));
+    try footer(ui, theme, labels);
+    try legend(ui, theme, series);
+    try ui.close();
+}
+
+/// A dashed line across the plot at `y`.
+fn dashed(ui: *Ui, theme: *const themes.Theme, y: f32) !void {
+    const width: u16 = @intCast(@max(ui.px(1), 1));
+    const dashes: f32 = 60;
+    for (0..60) |index| {
+        const from = @as(f32, @floatFromInt(index)) / dashes;
+        try ui.paint(.{ .segment = .{ .from = .{ from, y }, .to = .{ from + 0.5 / dashes, y }, .width = width, .color = theme.palette.text } });
+    }
+}
+
 /// Each series as straight lines between its points, centered over the labels, and a legend.
 pub fn lines(ui: *Ui, theme: *const themes.Theme, key: uis.Key, labels: []const []const u8, series: []const Series) !void {
     var all: std.ArrayList([]const i64) = .empty;

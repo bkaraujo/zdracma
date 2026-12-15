@@ -1,0 +1,46 @@
+const std = @import("std");
+const desks = @import("support/desk.zig");
+const fake = @import("support/fake.zig");
+const worths = @import("app/screens/net_worth.zig");
+
+const expect = std.testing.expect;
+const equal = std.testing.expectEqual;
+const Desk = desks.Desk;
+
+var canvas: fake.Canvas(desks.width, desks.height, desks.width) = .{};
+
+const screen = desks.content.child("screen");
+
+test "net worth: the figures at today's month, the months in bars, the assets' make-up and every account" {
+    var desk: Desk = undefined;
+    try desk.init(true);
+    defer desk.deinit();
+    try desk.example(.net_worth);
+    try desk.check("net_worth", canvas.surface());
+    try expect(desk.rect(screen.child("charts").child("composition").at(0)).w > 0);
+    try expect(desk.rect(screen.child("grid").child("body").child("names").at(0)).w > 0);
+    try desk.click(desks.bar.child("find").child("search"));
+    try desk.write("zzz");
+    try expect(desk.rect(screen.child("grid").child("body").child("names").at(0)).w == 0);
+    desk.application.shell.period = .{ .year = 2027, .month = 1 };
+    try desk.draw();
+    try desk.draw();
+    try expect(desk.rect(screen.child("figures").child("grown").child("note")).w > 0);
+}
+
+test "the month of the figures: today's, December of a year gone by, January of one to come" {
+    var desk: Desk = undefined;
+    try desk.init(true);
+    defer desk.deinit();
+    var context: @import("app/screens/context.zig").Context = .{
+        .book = &desk.application.book.?,
+        .scratch = std.testing.allocator,
+        .period = .{ .year = 2026, .month = 3 },
+        .today = desk.application.today,
+    };
+    try equal(@as(usize, 11), worths.lastOf(&context));
+    context.period = .{ .year = 2025, .month = 6 };
+    try equal(@as(usize, 11), worths.lastOf(&context));
+    context.period = .{ .year = 2028, .month = 6 };
+    try equal(@as(usize, 0), worths.lastOf(&context));
+}

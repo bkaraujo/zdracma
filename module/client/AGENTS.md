@@ -12,7 +12,7 @@ Biblioteca do modo `client` de `dracma`: interface nativa (Linux, Windows, Andro
 | `gfx/` | primitivas, atlas de glifos, backend `cpu/` | `ui`, `app`, `platform` |
 | `platform/` | janela, entrada, relógio, área de transferência, apresentação | `ui`, `app` |
 
-Hoje: `store/`, o renderizador `gfx/` (Fase 2), a janela Wayland com a entrada em `platform/linux/` (E3.1, E3.2), o núcleo da UI em `ui/` e a app em `app/` (E3.3), o tema claro e escuro e os widgets em `ui/` (E3.4 a E3.6), e um `main` vazio em Windows e Android. `run` recebe o `std.process.Init` (ambiente: `XDG_RUNTIME_DIR`, `WAYLAND_DISPLAY`), cria a app e a entrega ao `main` da plataforma.
+Hoje: `store/`, o renderizador `gfx/` (Fase 2), a janela Wayland com a entrada em `platform/linux/` (E3.1, E3.2), o núcleo da UI em `ui/` e a app em `app/` (E3.3), o tema claro e escuro e os widgets em `ui/` (E3.4 a E3.6), as telas do MVP sobre o livro local em `app/` (E3.7), e um `main` vazio em Windows e Android. `run` recebe o `std.process.Init` (ambiente: `XDG_RUNTIME_DIR`, `WAYLAND_DISPLAY`), cria a app e a entrega ao `main` da plataforma.
 
 A plataforma não importa a app: recebe-a pela interface `platform/app.zig` (`App.event` diz se redesenha, `App.draw` devolve os comandos do quadro na arena do quadro; `Host` dá copiar e colar; `Frame` traz a área, a escala e as fontes).
 
@@ -62,6 +62,8 @@ Cada widget recebe `(ui, theme, chave, …)`; o estado que precisa durar fica co
 - `table.zig`: colunas com largura e alinhamento, cabeçalho, linhas listradas com hover e seleção, sobre `list`.
 - `tabs.zig`: abas com setas esquerda/direita.
 - `dialog.zig`: camada com fundo escurecido e cartão; prende o foco, fecha por clique fora ou Esc; `actions` abre a linha de botões.
+- `field.zig` aceita `secret` (mostra `*` e não copia nem recorta).
+- `card.zig` (cartão e `stat`), `badge.zig` (selo com tom), `nav.zig` (itens da barra lateral) e `grid.zig` (grade de meses com coluna fixa e arrasto) vieram com a E3.7.
 - `money.zig` (E3.5): `format`/`parse` de centavos no jeito brasileiro e o campo `money` (dígitos entram pela direita, `-` inverte, `+` tira o sinal, Backspace/Delete, Control+C/V).
 - `date.zig` (E3.5): `Date` (dias desde 1970, dia da semana, somar dias e meses, `dd/mm/aaaa`) e `parse`.
 - `picker.zig` (E3.5): `field` mostra a data e abre o calendário; `calendar` é um diálogo (descrever por último, na raiz) com setas, Page Up/Down, Enter e Esc.
@@ -73,6 +75,19 @@ Cada widget recebe `(ui, theme, chave, …)`; o estado que precisa durar fica co
 - `input.zig`: eventos da plataforma → eventos da UI (só o botão principal, só teclas pressionadas, rolagem em px inteiros).
 - `app.zig`: `Application` guarda a `Ui`, o tema e o estado, e repassa à plataforma os pedidos de copiar e colar.
 - `gallery.zig` (E3.4): galeria dos widgets com dados de mentira (abas Campos, Lista, Tabela e Finanças, diálogo); `finances.zig` (E3.5) é a aba Finanças.
+
+### Telas do MVP (E3.7)
+
+Seguem o protótipo aprovado (barra lateral, barra superior com período, busca e ação; cartões; tabelas). Dinheiro e percentuais sempre com 2 casas.
+
+- `home.zig`: onde fica o livro (`$XDG_DATA_HOME/dracma`, senão `~/.local/share/dracma`) e os ids do livro e do dispositivo.
+- `book.zig`: `Book` = diário (`store/`) + `Replica` do domínio; `write` grava os eventos de uma mudança e os aplica.
+- `actions.zig`: cada mudança passa pelo caso de uso do domínio e só vira evento quando aceita; devolve a recusa a mostrar ou null.
+- `sample.zig`: livro de exemplo (contas, lançamentos, orçamento, projetos) para o botão do livro vazio e para os testes.
+- `shell.zig`: a casca (menu, título, período mês/ano/nenhum, busca, botão de ação, mês fechado, tema).
+- `screens/screens.zig`: liga cada `Screen` ao seu estado; `context.zig` é o que toda tela recebe (livro, arena do quadro, período, hoje, busca, nomes, valores, recusas).
+- Telas: `statement` (extrato, gaveta do lançamento, `entry_form` lançar/editar), `installments`, `budget` (grade de meses, `budget_form`), `projects` (`project_view`, `project_form`: grupos em sanfona, arquivar/reabrir, itens), `evolution`, `net_worth`, `chart` (plano de contas, `account_form`, `account_removal`), `importing` (`importing_review`, `importing_line`: caminho do arquivo e senha do PDF, conta provável, total conferido, linhas, tudo ou nada), `conflicts` (fila de retidos: gravar de novo ou descartar) e `about`.
+- Testes de tela em `src/test/*_screen_test.zig` com `support/desk.zig` (a app inteira num livro temporário) e imagens de referência em `src/test/reference/` (`DRACMA_REFERENCE_UPDATE=1 zig build test` refaz).
 
 ## `platform/linux/` (E3.1, E3.2)
 

@@ -16,6 +16,7 @@ const none = layouts.none;
 
 pub const Id = ids.Id;
 pub const Box = layouts.Box;
+pub const Axis = layouts.Axis;
 pub const Insets = layouts.Insets;
 pub const Size = layouts.Size;
 pub const Justify = layouts.Justify;

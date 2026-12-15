@@ -1,5 +1,5 @@
 // imports: 12
-//! The widgets on one screen, to see and try them in a real window until the app's screens exist (E3.7).
+//! Componentes: the widgets on one screen, to see and try them in a real window.
 const std = @import("std");
 const uis = @import("ui/ui.zig");
 const themes = @import("ui/theme.zig");
@@ -23,7 +23,6 @@ const columns = [_]tables.Column{
     .{ .title = "Valor", .width = .{ .fixed = 120 }, .alignment = .right },
 };
 
-// fields: 11
 pub const Gallery = struct {
     description: editors.Editor,
     reconciled: bool = false,
@@ -36,7 +35,6 @@ pub const Gallery = struct {
     said: []const u8 = "",
     saved: u32 = 0,
     finances: finances.Finances = .{},
-    scheme: themes.Scheme = .light,
 
     pub fn init(gpa: std.mem.Allocator) Gallery {
         return .{ .description = .init(gpa) };
@@ -48,15 +46,7 @@ pub const Gallery = struct {
 
     pub fn build(self: *Gallery, ui: *Ui, theme: *const themes.Theme) !void {
         const space = ui.px(theme.space.large);
-        _ = try ui.open(.{ .name = "screen" }, .{ .width = .{ .grow = 1 }, .height = .{ .grow = 1 }, .padding = .all(space), .gap = space });
-        try ui.paint(.{ .fill = .{ .color = theme.palette.background } });
-        _ = try ui.open(.{ .name = "top" }, .{ .axis = .row, .width = .{ .grow = 1 }, .cross = .center });
-        try texts.label(ui, theme, .{ .name = "title" }, "dracma", .{ .kind = .heading, .width = .{ .grow = 1 } });
-        const other = if (self.scheme == .light) "Tema escuro" else "Tema claro";
-        if (try buttons.button(ui, theme, .{ .name = "scheme" }, other, .{ .kind = .quiet })) {
-            self.scheme = if (self.scheme == .light) .dark else .light;
-        }
-        try ui.close();
+        _ = try ui.open(.{ .name = "screen" }, .{ .width = .{ .grow = 1 }, .height = .{ .grow = 1 }, .gap = space });
         _ = try tab_bars.tabs(ui, theme, .{ .name = "tabs" }, &pages, &self.page);
         switch (self.page) {
             0 => try self.form(ui, theme),
@@ -65,6 +55,10 @@ pub const Gallery = struct {
             else => try self.finances.build(ui, theme),
         }
         try ui.close();
+    }
+
+    /// The dialog and the calendar, over the whole window.
+    pub fn overlays(self: *Gallery, ui: *Ui, theme: *const themes.Theme) !void {
         if (self.dialog) try self.confirm(ui, theme);
         try self.finances.calendar(ui, theme);
     }

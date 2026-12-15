@@ -1,0 +1,283 @@
+// imports: 12
+//! A ledger of example, for a first look at the screens: accounts like the prototype's, and the movements of the last
+//! five months up to `today` (later days of this month and the next month, planned), with purchases in installments.
+const std = @import("std");
+const ids = @import("domain/id.zig");
+const date = @import("domain/date.zig");
+const kind = @import("domain/accounting/kind.zig");
+const charts = @import("domain/accounting/chart.zig");
+const chart_edit = @import("domain/accounting/chart_edit.zig");
+const model = @import("domain/accounting/transaction.zig");
+const budgets = @import("domain/budget/budget.zig");
+const project_entries = @import("domain/project/entry.zig");
+const links = @import("domain/project/link.zig");
+const Item = @import("domain/project/item.zig").Spec;
+const actions = @import("app/actions.zig");
+const books = @import("app/book.zig");
+const Allocator = std.mem.Allocator;
+const Id = ids.Id;
+const Book = books.Book;
+
+pub const Error = error{Refused};
+
+const Key = enum {
+    banks,
+    nubank,
+    itau,
+    wallet,
+    investments,
+    broker,
+    cards,
+    card,
+    work,
+    salary,
+    yields,
+    housing,
+    rent,
+    condo,
+    power,
+    food,
+    market,
+    restaurants,
+    transport,
+    fuel,
+    rides,
+    health,
+    pharmacy,
+    insurance,
+    leisure,
+    streaming,
+    travel,
+    education,
+    courses,
+    home,
+    appliances,
+};
+
+const Parent = union(enum) { root: kind.Type, key: Key };
+
+const Entry = struct { key: Key, parent: Parent, type: kind.Type, name: []const u8, closing: ?u8 = null, due: ?u8 = null };
+
+const entries = [_]Entry{
+    .{ .key = .banks, .parent = .{ .root = .asset }, .type = .asset, .name = "Contas bancárias" },
+    .{ .key = .nubank, .parent = .{ .key = .banks }, .type = .bank, .name = "Nubank" },
+    .{ .key = .itau, .parent = .{ .key = .banks }, .type = .bank, .name = "Itaú" },
+    .{ .key = .wallet, .parent = .{ .key = .banks }, .type = .cash, .name = "Carteira" },
+    .{ .key = .investments, .parent = .{ .root = .asset }, .type = .asset, .name = "Investimentos" },
+    .{ .key = .broker, .parent = .{ .key = .investments }, .type = .broker, .name = "Corretora" },
+    .{ .key = .cards, .parent = .{ .root = .liability }, .type = .liability, .name = "Cartões de crédito" },
+    .{ .key = .card, .parent = .{ .key = .cards }, .type = .credit, .name = "Cartão BTG", .closing = 3, .due = 10 },
+    .{ .key = .work, .parent = .{ .root = .income }, .type = .income, .name = "Trabalho" },
+    .{ .key = .salary, .parent = .{ .key = .work }, .type = .income, .name = "Salário" },
+    .{ .key = .yields, .parent = .{ .key = .work }, .type = .income, .name = "Rendimentos" },
+    .{ .key = .housing, .parent = .{ .root = .expense }, .type = .expense, .name = "Moradia" },
+    .{ .key = .rent, .parent = .{ .key = .housing }, .type = .expense, .name = "Aluguel" },
+    .{ .key = .condo, .parent = .{ .key = .housing }, .type = .expense, .name = "Condomínio" },
+    .{ .key = .power, .parent = .{ .key = .housing }, .type = .expense, .name = "Energia" },
+    .{ .key = .food, .parent = .{ .root = .expense }, .type = .expense, .name = "Alimentação" },
+    .{ .key = .market, .parent = .{ .key = .food }, .type = .expense, .name = "Supermercado" },
+    .{ .key = .restaurants, .parent = .{ .key = .food }, .type = .expense, .name = "Restaurantes" },
+    .{ .key = .transport, .parent = .{ .root = .expense }, .type = .expense, .name = "Transporte" },
+    .{ .key = .fuel, .parent = .{ .key = .transport }, .type = .expense, .name = "Combustível" },
+    .{ .key = .rides, .parent = .{ .key = .transport }, .type = .expense, .name = "Aplicativos" },
+    .{ .key = .health, .parent = .{ .root = .expense }, .type = .expense, .name = "Saúde" },
+    .{ .key = .pharmacy, .parent = .{ .key = .health }, .type = .expense, .name = "Farmácia" },
+    .{ .key = .insurance, .parent = .{ .key = .health }, .type = .expense, .name = "Plano de saúde" },
+    .{ .key = .leisure, .parent = .{ .root = .expense }, .type = .expense, .name = "Lazer" },
+    .{ .key = .streaming, .parent = .{ .key = .leisure }, .type = .expense, .name = "Streaming" },
+    .{ .key = .travel, .parent = .{ .key = .leisure }, .type = .expense, .name = "Viagens" },
+    .{ .key = .education, .parent = .{ .root = .expense }, .type = .expense, .name = "Educação" },
+    .{ .key = .courses, .parent = .{ .key = .education }, .type = .expense, .name = "Cursos" },
+    .{ .key = .home, .parent = .{ .root = .expense }, .type = .expense, .name = "Casa" },
+    .{ .key = .appliances, .parent = .{ .key = .home }, .type = .expense, .name = "Eletrodomésticos" },
+};
+
+/// One movement of every month: on `day`, `cents` (plus `step` times a number of 0 to 4 that changes by month).
+const Monthly = struct { name: []const u8, day: u8, from: Key, to: Key, cents: i64, step: i64 = 0 };
+
+const monthly = [_]Monthly{
+    .{ .name = "Salário", .day = 5, .from = .salary, .to = .nubank, .cents = 850000 },
+    .{ .name = "Transferência para o Itaú", .day = 6, .from = .nubank, .to = .itau, .cents = 75000 },
+    .{ .name = "Saque", .day = 6, .from = .nubank, .to = .wallet, .cents = 15000 },
+    .{ .name = "Aluguel", .day = 8, .from = .nubank, .to = .rent, .cents = 220000 },
+    .{ .name = "Condomínio", .day = 8, .from = .nubank, .to = .condo, .cents = 65000 },
+    .{ .name = "Fatura do cartão", .day = 10, .from = .nubank, .to = .card, .cents = 180000, .step = 9000 },
+    .{ .name = "Conta de luz", .day = 15, .from = .itau, .to = .power, .cents = 18000, .step = 2150 },
+    .{ .name = "Plano de saúde", .day = 12, .from = .itau, .to = .insurance, .cents = 48000 },
+    .{ .name = "Supermercado", .day = 6, .from = .card, .to = .market, .cents = 62000, .step = 7310 },
+    .{ .name = "Supermercado", .day = 20, .from = .card, .to = .market, .cents = 41000, .step = 5120 },
+    .{ .name = "Restaurante", .day = 14, .from = .card, .to = .restaurants, .cents = 9800, .step = 3270 },
+    .{ .name = "Posto", .day = 17, .from = .card, .to = .fuel, .cents = 25000, .step = 1990 },
+    .{ .name = "Corridas", .day = 22, .from = .nubank, .to = .rides, .cents = 6500, .step = 1420 },
+    .{ .name = "Farmácia", .day = 25, .from = .wallet, .to = .pharmacy, .cents = 4500, .step = 2600 },
+    .{ .name = "Streaming", .day = 2, .from = .card, .to = .streaming, .cents = 5590 },
+    .{ .name = "Rendimento", .day = 28, .from = .yields, .to = .broker, .cents = 12000, .step = 830 },
+};
+
+/// A purchase on the card in installments, `back` months ago, on an item of a project or not.
+const Purchase = struct { name: []const u8, back: i32, day: u8, to: Key, cents: i64, installments: u16, item: ?Shelf = null };
+
+const purchases = [_]Purchase{
+    .{ .name = "Notebook", .back = 4, .day = 18, .to = .appliances, .cents = 480000, .installments = 10, .item = .notebook },
+    .{ .name = "Geladeira", .back = 2, .day = 9, .to = .appliances, .cents = 360000, .installments = 12, .item = .fridge },
+    .{ .name = "Curso de inglês", .back = 1, .day = 3, .to = .courses, .cents = 120000, .installments = 6 },
+    .{ .name = "Passagens", .back = 0, .day = 1, .to = .travel, .cents = 210000, .installments = 5, .item = .tickets },
+};
+
+/// The groups of projects, the projects (the last one archived) and their items.
+const group_names = [_][]const u8{ "Casa", "Viagens" };
+
+const Planning = struct { name: []const u8, group: usize };
+
+const project_plans = [_]Planning{
+    .{ .name = "Cozinha nova", .group = 0 },
+    .{ .name = "Férias de julho", .group = 1 },
+    .{ .name = "Home office", .group = 0 },
+};
+
+const Shelf = enum { fridge, stove, cabinets, tickets, lodging, notebook };
+
+const Thing = struct { project: usize, name: []const u8, to: Key, cents: i64 };
+
+const things = std.enums.EnumArray(Shelf, Thing).init(.{
+    .fridge = .{ .project = 0, .name = "Geladeira", .to = .appliances, .cents = 380000 },
+    .stove = .{ .project = 0, .name = "Fogão", .to = .appliances, .cents = 150000 },
+    .cabinets = .{ .project = 0, .name = "Armários planejados", .to = .appliances, .cents = 420000 },
+    .tickets = .{ .project = 1, .name = "Passagens", .to = .travel, .cents = 200000 },
+    .lodging = .{ .project = 1, .name = "Hospedagem", .to = .travel, .cents = 180000 },
+    .notebook = .{ .project = 2, .name = "Notebook", .to = .appliances, .cents = 500000 },
+});
+
+const Shelves = struct { projects: [project_plans.len]Id, items: std.enums.EnumArray(Shelf, Id) };
+
+/// Fills `book`, a ledger with only its roots.
+pub fn fill(book: *Book, scratch: Allocator, today: date.Date) !void {
+    var found: std.enums.EnumArray(Key, Id) = .initUndefined();
+    for (entries) |entry| {
+        const id = ids.random(book.io);
+        const parent = switch (entry.parent) {
+            .root => |root| rootOf(&book.ledger().chart, root),
+            .key => |key| found.get(key),
+        };
+        var spec: chart_edit.CreateSpec = .{ .id = id, .name = entry.name, .type = entry.type, .parent = parent };
+        spec.closing_day = entry.closing;
+        spec.due_day = entry.due;
+        try expectDone(try actions.createAccount(book, scratch, spec));
+        found.set(entry.key, id);
+    }
+    try months(book, scratch, today, &found);
+    const shelves = try shelve(book, scratch, &found);
+    for (purchases) |purchase| try buy(book, scratch, today, .{ .found = &found, .shelves = &shelves }, purchase);
+    const last = shelves.projects[project_plans.len - 1];
+    try expectDone(try actions.archiveProject(book, scratch, last, .{ .year = today.year, .month = today.month, .day = 1 }));
+    try plan(book, scratch, today.year, &found);
+}
+
+/// The groups, projects and items of the example.
+fn shelve(book: *Book, scratch: Allocator, found: *const std.enums.EnumArray(Key, Id)) !Shelves {
+    var groups: [group_names.len]Id = undefined;
+    for (&groups, group_names) |*id, name| {
+        id.* = ids.random(book.io);
+        try expectDone(try actions.saveGroup(book, scratch, id.*, name));
+    }
+    var result: Shelves = .{ .projects = undefined, .items = .initUndefined() };
+    for (&result.projects, project_plans) |*id, each| {
+        id.* = ids.random(book.io);
+        try expectDone(try actions.saveProject(book, scratch, id.*, each.name, groups[each.group]));
+    }
+    for (std.enums.values(Shelf)) |shelf| {
+        const thing = things.get(shelf);
+        const id = ids.random(book.io);
+        const project = result.projects[thing.project];
+        const spec: Item = .{ .id = id, .project = project, .account = found.get(thing.to), .description = thing.name, .expected = .of(thing.cents) };
+        try expectDone(try actions.saveItem(book, scratch, spec, true));
+        result.items.set(shelf, id);
+    }
+    return result;
+}
+
+/// What is planned each month of the year, in cents.
+const Planned = struct { key: Key, cents: i64 };
+
+const planned = [_]Planned{
+    .{ .key = .salary, .cents = 850000 },   .{ .key = .yields, .cents = 10000 },     .{ .key = .rent, .cents = 220000 },
+    .{ .key = .condo, .cents = 65000 },     .{ .key = .power, .cents = 20000 },      .{ .key = .market, .cents = 110000 },
+    .{ .key = .restaurants, .cents = 15000 }, .{ .key = .fuel, .cents = 26000 },     .{ .key = .rides, .cents = 8000 },
+    .{ .key = .pharmacy, .cents = 6000 },   .{ .key = .insurance, .cents = 48000 },  .{ .key = .streaming, .cents = 5590 },
+    .{ .key = .courses, .cents = 20000 },   .{ .key = .travel, .cents = 30000 },     .{ .key = .appliances, .cents = 50000 },
+};
+
+/// The budget of `year`: the same each month.
+fn plan(book: *Book, scratch: Allocator, year: u16, found: *const std.enums.EnumArray(Key, Id)) !void {
+    var items: std.ArrayList(budgets.Item) = .empty;
+    for (planned) |each| {
+        for (1..13) |month| try items.append(scratch, .{ .account = found.get(each.key), .month = @intCast(month), .amount = .of(each.cents) });
+    }
+    try expectDone(try actions.saveBudget(book, scratch, .{ .year = year, .items = items.items }));
+}
+
+fn months(book: *Book, scratch: Allocator, today: date.Date, found: *const std.enums.EnumArray(Key, Id)) !void {
+    var back: i32 = -5;
+    while (back <= 1) : (back += 1) {
+        const month = date.plus(date.monthOf(today), back);
+        for (monthly, 0..) |entry, index| {
+            const day: date.Date = .{ .year = month.year, .month = month.month, .day = @min(entry.day, date.daysIn(month)) };
+            const turn: i64 = @mod(@as(i64, back) * 3 + @as(i64, @intCast(index)), 5);
+            const legs = pair(book.io, found.get(entry.from), found.get(entry.to), entry.cents + entry.step * turn);
+            try pay(book, scratch, .{ .name = entry.name, .day = day, .realized = date.order(day, today) != .gt, .legs = &legs });
+        }
+    }
+}
+
+const Payment = struct { name: []const u8, day: date.Date, realized: bool, legs: []const model.Leg, plan: ?u16 = null };
+
+fn pay(book: *Book, scratch: Allocator, payment: Payment) !void {
+    try payOn(book, scratch, payment, &.{});
+}
+
+/// With the rows of the legs on items.
+fn payOn(book: *Book, scratch: Allocator, payment: Payment, rows: []const links.Row) !void {
+    const spec: project_entries.Spec = .{ .change = .{ .create = .{
+        .id = ids.random(book.io),
+        .description = payment.name,
+        .date = payment.day,
+        .realized = payment.realized,
+        .plan = if (payment.plan) |total| .{ .total = total } else null,
+        .legs = payment.legs,
+        .source = .{ .random = book.io },
+    } }, .rows = rows };
+    try expectDone(try actions.enter(book, scratch, spec));
+}
+
+const Found = struct { found: *const std.enums.EnumArray(Key, Id), shelves: *const Shelves };
+
+fn buy(book: *Book, scratch: Allocator, today: date.Date, found: Found, purchase: Purchase) !void {
+    const month = date.plus(date.monthOf(today), -purchase.back);
+    const day: date.Date = .{ .year = month.year, .month = month.month, .day = purchase.day };
+    const to = found.found.get(purchase.to);
+    const legs = pair(book.io, found.found.get(.card), to, purchase.cents);
+    const payment: Payment = .{ .name = purchase.name, .day = day, .realized = true, .legs = &legs, .plan = purchase.installments };
+    const shelf = purchase.item orelse return pay(book, scratch, payment);
+    const project = found.shelves.projects[things.get(shelf).project];
+    const item = found.shelves.items.get(shelf);
+    try payOn(book, scratch, payment, &.{.{ .account = to, .link = .{ .on = .{ .project = project, .item = item } } }});
+}
+
+fn pair(io: std.Io, from: Id, to: Id, cents: i64) [2]model.Leg {
+    return .{
+        .{ .id = ids.random(io), .account = from, .direction = .outgoing, .amount = .of(cents) },
+        .{ .id = ids.random(io), .account = to, .direction = .incoming, .amount = .of(cents) },
+    };
+}
+
+/// The root of `wanted`.
+pub fn rootOf(chart: *const charts.Chart, wanted: kind.Type) Id {
+    for (chart.accounts.values()) |account| {
+        if (account.parent == null and account.type == wanted) return account.id;
+    }
+    return @splat(0);
+}
+
+fn expectDone(refused: anytype) Error!void {
+    if (refused != null) return error.Refused;
+}

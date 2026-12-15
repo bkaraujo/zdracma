@@ -1,0 +1,172 @@
+// imports: 19
+//! Plano de contas: the tree of the five roots, each account with its type and balance today; open and close the
+//! groups, add, change, inactivate and delete; beside it, the assets, the liabilities and the net worth.
+const std = @import("std");
+const ids = @import("domain/id.zig");
+const date = @import("domain/date.zig");
+const kind = @import("domain/accounting/kind.zig");
+const periods = @import("domain/accounting/period.zig");
+const uis = @import("ui/ui.zig");
+const themes = @import("ui/theme.zig");
+const texts = @import("ui/widgets/text.zig");
+const buttons = @import("ui/widgets/button.zig");
+const tables = @import("ui/widgets/table.zig");
+const lists = @import("ui/widgets/list.zig");
+const cards = @import("ui/widgets/card.zig");
+const badges = @import("ui/widgets/badge.zig");
+const contexts = @import("app/screens/context.zig");
+const names = @import("app/screens/names.zig");
+const forms = @import("app/screens/account_form.zig");
+const removals = @import("app/screens/account_removal.zig");
+const pickers = @import("app/screens/account_list.zig");
+const actions = @import("app/actions.zig");
+const samples = @import("app/sample.zig");
+const Context = contexts.Context;
+const Ui = uis.Ui;
+const Id = ids.Id;
+
+const columns = [_]tables.Column{
+    .{ .title = "Conta" },
+    .{ .title = "Tipo", .width = .{ .fixed = 130 } },
+    .{ .title = "Saldo", .width = .{ .fixed = 120 }, .alignment = .right },
+    .{ .title = "", .width = .{ .fixed = 240 } },
+};
+
+pub const Chart = struct {
+    /// The groups closed by the user; the others show their accounts.
+    closed: std.AutoHashMapUnmanaged(Id, void) = .empty,
+    gpa: std.mem.Allocator,
+    scroll: lists.Scroll = .{},
+    form: forms.Form,
+    removal: removals.Removal = .{},
+    said: contexts.Note = .{},
+
+    pub fn init(gpa: std.mem.Allocator) Chart {
+        return .{ .gpa = gpa, .form = .init(gpa) };
+    }
+
+    pub fn deinit(self: *Chart) void {
+        self.closed.deinit(self.gpa);
+        self.form.deinit();
+    }
+
+    pub fn build(self: *Chart, ui: *Ui, theme: *const themes.Theme, context: *Context) !void {
+        if (context.acted) try self.form.create(context, null);
+        _ = try ui.open(.{ .name = "screen" }, .{ .axis = .row, .width = .{ .grow = 1 }, .height = .{ .grow = 1 }, .gap = ui.px(theme.space.large) });
+        _ = try ui.open(.{ .name = "tree" }, .{ .width = .{ .grow = 1 }, .height = .{ .grow = 1 }, .gap = ui.px(theme.space.medium) });
+        if (self.said.len > 0) try texts.label(ui, theme, .{ .name = "said" }, self.said.text(), .{ .color = theme.palette.negative });
+        try self.table(ui, theme, context);
+        try ui.close();
+        try totals(ui, theme, context);
+        try ui.close();
+    }
+
+    pub fn overlays(self: *Chart, ui: *Ui, theme: *const themes.Theme, context: *Context) !void {
+        _ = try self.form.build(ui, theme, context);
+        try self.removal.build(ui, theme, context);
+    }
+
+    fn table(self: *Chart, ui: *Ui, theme: *const themes.Theme, context: *Context) !void {
+        const shown = try self.visible(context);
+        const range = try tables.begin(ui, theme, .{ .name = "accounts" }, &columns, &self.scroll, shown.len);
+        for (shown[range.first..range.end], range.first..) |id, index| {
+            _ = try tables.row(ui, theme, index, false);
+            try self.row(ui, theme, context, id);
+            try tables.endRow(ui);
+        }
+        try tables.end(ui);
+    }
+
+    /// The accounts whose groups are all open, in the tree's order.
+    fn visible(self: *const Chart, context: *const Context) ![]const Id {
+        const chart = context.chart();
+        var result: std.ArrayList(Id) = .empty;
+        for (try chart.ordered(context.scratch, try chart.rootIds(context.scratch))) |id| {
+            if (self.hidden(context, id)) continue;
+            if (!context.matches(chart.get(id).name)) continue;
+            try result.append(context.scratch, id);
+        }
+        return result.items;
+    }
+
+    fn hidden(self: *const Chart, context: *const Context, id: Id) bool {
+        const chart = context.chart();
+        var account = chart.get(id);
+        while (chart.parentOf(account)) |parent| : (account = parent) {
+            if (self.closed.contains(parent.id)) return true;
+        }
+        return false;
+    }
+
+    fn row(self: *Chart, ui: *Ui, theme: *const themes.Theme, context: *Context, id: Id) !void {
+        const chart = context.chart();
+        const account = chart.get(id);
+        try self.nameCell(ui, theme, context, id);
+        const root = chart.parentOf(account) == null;
+        try tables.cell(ui, theme, &columns, 1, if (root) "" else names.types.get(account.type));
+        const balance = periods.opening(context.book.ledger(), id, date.fromSerial(date.serial(context.today) + 1)).realized;
+        const color = if (balance.cents < 0) theme.palette.negative else theme.palette.text;
+        try tables.coloredCell(ui, theme, &columns, 2, try context.amount(balance), color);
+        const gap = ui.px(theme.space.small);
+        _ = try ui.open(.{ .index = 3 }, .{ .axis = .row, .width = columns[3].width, .justify = .end, .cross = .center, .gap = gap });
+        if (!root) try self.tools(context, ui, theme, id);
+        try ui.close();
+    }
+
+    // parameters: 5
+    fn nameCell(self: *Chart, ui: *Ui, theme: *const themes.Theme, context: *const Context, id: Id) !void {
+        const chart = context.chart();
+        const account = chart.get(id);
+        const depth: i32 = @intCast(pickers.depthOf(context, id));
+        const padding: uis.Insets = .{ .left = ui.px(depth * 20) };
+        _ = try ui.open(.{ .index = 0 }, .{ .axis = .row, .width = .{ .grow = 1 }, .padding = padding, .cross = .center, .gap = ui.px(6) });
+        if (chart.hasChildren(id)) try self.toggle(ui, theme, id) else _ = try ui.leaf(.{ .name = "toggle" }, .{ .width = .{ .fixed = ui.px(24) } });
+        const kind_: texts.Kind = if (chart.parentOf(account) == null) .strong else .body;
+        const color = if (account.inactive) theme.palette.muted else null;
+        try texts.label(ui, theme, .{ .name = "name" }, context.name(id), .{ .kind = kind_, .color = color });
+        if (account.inactive) try badges.badge(ui, theme, .{ .name = "inactive" }, "Inativa", .neutral);
+        try ui.close();
+    }
+
+    fn toggle(self: *Chart, ui: *Ui, theme: *const themes.Theme, id: Id) !void {
+        const shut = self.closed.contains(id);
+        const square: uis.Size = .{ .fixed = ui.px(24) };
+        if (!try buttons.button(ui, theme, .{ .name = "toggle" }, if (shut) "+" else "−", .{ .kind = .quiet, .width = square })) return;
+        if (shut) _ = self.closed.remove(id) else try self.closed.put(self.gpa, id, {});
+    }
+
+    // parameters: 5
+    fn tools(self: *Chart, context: *Context, ui: *Ui, theme: *const themes.Theme, id: Id) !void {
+        const account = context.chart().get(id);
+        if (try buttons.button(ui, theme, .{ .name = "add" }, "Nova", .{ .kind = .quiet, .dense = true })) try self.form.create(context, id);
+        if (try buttons.button(ui, theme, .{ .name = "edit" }, "Editar", .{ .kind = .quiet, .dense = true })) try self.form.change(context, id);
+        const flip = if (account.inactive) "Reativar" else "Inativar";
+        const frozen = try buttons.button(ui, theme, .{ .name = "freeze" }, flip, .{ .kind = .quiet, .dense = true });
+        if (frozen) try self.freeze(context, id, !account.inactive);
+        if (try buttons.button(ui, theme, .{ .name = "delete" }, "Excluir", .{ .kind = .quiet, .dense = true })) self.removal.ask(id);
+    }
+
+    pub fn freeze(self: *Chart, context: *Context, id: Id, inactive: bool) !void {
+        const refused = try actions.freezeAccount(context.book, context.scratch, id, inactive);
+        if (refused) |found| self.said.set(try context.refusal(found)) else self.said.len = 0;
+    }
+};
+
+/// Ativos, passivos and the net worth today.
+fn totals(ui: *Ui, theme: *const themes.Theme, context: *const Context) !void {
+    _ = try ui.open(.{ .name = "totals" }, .{ .width = .{ .fixed = ui.px(260) }, .gap = ui.px(theme.space.large) });
+    const ledger = context.book.ledger();
+    const day = date.fromSerial(date.serial(context.today) + 1);
+    const assets = periods.opening(ledger, rootOf(context, .asset), day).realized;
+    const liabilities = periods.opening(ledger, rootOf(context, .liability), day).realized;
+    const worth = assets.plus(liabilities);
+    try cards.stat(ui, theme, .{ .name = "assets" }, .{ .label = "Ativos", .value = try context.amount(assets) });
+    try cards.stat(ui, theme, .{ .name = "liabilities" }, .{ .label = "Passivos", .value = try context.amount(liabilities) });
+    const color = if (worth.cents < 0) theme.palette.negative else theme.palette.positive;
+    try cards.stat(ui, theme, .{ .name = "worth" }, .{ .label = "Patrimônio líquido", .value = try context.amount(worth), .color = color });
+    try ui.close();
+}
+
+fn rootOf(context: *const Context, wanted: kind.Type) Id {
+    return samples.rootOf(context.chart(), wanted);
+}

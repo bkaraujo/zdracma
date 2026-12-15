@@ -17,6 +17,7 @@ pub fn apply(replica: *Replica, scratch: Allocator, payload: events.Payload) All
         .group_deleted => |spec| try groupDeleted(replica, spec.id),
         .item_saved => |item| try itemSaved(replica, item),
         .item_deleted => |spec| try itemDeleted(replica, scratch, spec.id),
+        .project_archived => |archiving| try archived(replica, archiving),
         else => {},
     }
 }
@@ -33,6 +34,11 @@ fn saved(replica: *Replica, project: stores.Project) Allocator.Error!void {
 fn deleted(replica: *Replica, scratch: Allocator, id: ids.Id) Allocator.Error!void {
     try replica.remember(&replica.deleted, id);
     try items.removeProject(&replica.ledger, scratch, id);
+    try replica.ledger.projects.archive(.{ .project = id, .on = null });
+}
+
+fn archived(replica: *Replica, archiving: stores.Archiving) Allocator.Error!void {
+    if (replica.ledger.projects.projects.contains(archiving.project)) try replica.ledger.projects.archive(archiving);
 }
 
 fn groupSaved(replica: *Replica, group: stores.Group) Allocator.Error!void {

@@ -69,6 +69,7 @@ fn typed(ledger: *const Ledger, scratch: Allocator, draft: *Transaction) Allocat
 pub fn delete(ledger: *const Ledger, id: ids.Id) refusal.Outcome(ids.Id) {
     const stored = ledger.transactions.find(id) orelse return .{ .refused = missing(id) };
     if (closing.open(ledger, stored.*)) |refused| return .{ .refused = refused };
+    if (ledger.projects.touchesArchived(stored.*)) return .{ .refused = Refusal.rule("project.archived") };
     return .{ .done = id };
 }
 

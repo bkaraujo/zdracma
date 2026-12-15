@@ -226,3 +226,27 @@ test "labels in each kind, cut to their part when it is narrower" {
     try expect(list.len > 6);
     try equal(@as(i32, 10), screen.rect(uis.Id.root.child("red")).w);
 }
+
+test "a secret field shows stars and keeps its text out of the clipboard" {
+    var screen: Screen = undefined;
+    try screen.init(300, 60);
+    defer screen.deinit();
+    var editor: editors.Editor = .init(gpa);
+    defer editor.deinit();
+    try editor.set("senha");
+    const secret: fields.Options = .{ .secret = true };
+    try focusField(&screen, &editor);
+    try screen.shortcut('a');
+    try screen.shortcut('c');
+    _ = try editFrame(&screen, &editor, secret);
+    try expect(screen.ui.clipboard.copy == null);
+    try screen.shortcut('x');
+    _ = try editFrame(&screen, &editor, secret);
+    try expect(screen.ui.clipboard.copy == null);
+    try same("", editor.slice());
+    try editor.set("outra");
+    _ = try editFrame(&screen, &editor, secret);
+    try screen.press(screen.at(text_id, 0));
+    _ = try editFrame(&screen, &editor, secret);
+    try equal(@as(usize, 0), editor.cursor);
+}

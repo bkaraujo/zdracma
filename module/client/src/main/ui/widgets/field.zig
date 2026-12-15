@@ -15,7 +15,17 @@ pub const Options = struct {
     width: uis.Size = .{ .grow = 1 },
     /// `.end` keeps the text right (amounts).
     justify: uis.Justify = .start,
+    /// Stars in place of the text, which never goes to the clipboard (a password).
+    secret: bool = false,
 };
+
+const stars: [256]u8 = @splat('*');
+
+/// What the field shows of the text: a star for each byte of a secret.
+fn shownOf(editor: *const Editor, secret: bool) []const u8 {
+    const text = editor.slice();
+    return if (secret) stars[0..@min(text.len, stars.len)] else text;
+}
 
 pub const Result = struct { changed: bool = false, submitted: bool = false, focused: bool = false };
 
@@ -27,10 +37,11 @@ pub fn field(ui: *Ui, theme: *const themes.Theme, key: uis.Key, editor: *Editor,
     const id = try ui.open(key, box);
     const state = try ui.interact(.{ .focusable = true });
     var result: Result = .{ .focused = state.focused };
-    if (state.focused) try edit(ui, editor, &result);
+    if (state.focused) try edit(ui, editor, &result, options.secret);
     const style = themes.style(themes.regular, theme.sizes.body, ui.scale);
-    if (ui.rectOf(id.child("text"))) |rect| try point(ui, editor, style, state, rect.x);
-    if (ui.rectOf(id)) |rect| try follow(ui, editor, style, rect.w - 2 * padding);
+    const look: Look = .{ .style = style, .secret = options.secret };
+    if (ui.rectOf(id.child("text"))) |rect| try point(ui, editor, look, state, rect.x);
+    if (ui.rectOf(id)) |rect| try follow(ui, editor, look, rect.w - 2 * padding);
     ui.shape().scroll = .{ editor.offset, 0 };
     try ui.paint(.{ .fill = .{ .color = theme.palette.surface, .radius = theme.radius } });
     try buttons.outline(ui, theme, state.focused, theme.radius);
@@ -44,20 +55,20 @@ pub fn field(ui: *Ui, theme: *const themes.Theme, key: uis.Key, editor: *Editor,
 const How = struct { focused: bool, options: Options };
 
 fn content(ui: *Ui, theme: *const themes.Theme, editor: *const Editor, style: uis.Style, how: How) !void {
-    const text = editor.slice();
+    const text = shownOf(editor, how.options.secret);
     const shown = if (text.len == 0) how.options.placeholder else text;
     const size = try ui.measure(shown, style);
     _ = try ui.leaf(.{ .name = "text" }, .{ .content = .{ size[0] +| ui.px(1), size[1] } });
     if (how.focused and editor.cursor != editor.anchor) {
         const range = editor.selection();
-        const from = try width(ui, text[0..range[0]], style);
-        const to = try width(ui, text[0..range[1]], style);
+        const from = try width(ui, text[0..@min(range[0], text.len)], style);
+        const to = try width(ui, text[0..@min(range[1], text.len)], style);
         try ui.paint(.{ .bar = .{ .x = from, .width = to - from, .color = theme.palette.selection } });
     }
     const color = if (text.len == 0) theme.palette.muted else theme.palette.text;
     try ui.paint(.{ .text = .{ .text = shown, .style = style, .color = color } });
     if (!how.focused) return;
-    const caret = try width(ui, text[0..editor.cursor], style);
+    const caret = try width(ui, text[0..@min(editor.cursor, text.len)], style);
     try ui.paint(.{ .bar = .{ .x = caret, .width = @max(ui.px(1), 1), .color = theme.palette.text } });
 }
 
@@ -66,11 +77,12 @@ fn width(ui: *Ui, text: []const u8, style: uis.Style) !i32 {
 }
 
 /// The keys, typed text and pasted text, while the field has the keyboard.
-fn edit(ui: *Ui, editor: *Editor, result: *Result) !void {
+fn edit(ui: *Ui, editor: *Editor, result: *Result, secret: bool) !void {
     const input = &ui.input;
     var index: usize = 0;
     while (index < input.keys.items.len) {
-        if (try apply(ui, editor, input.keys.items[index], result)) _ = input.keys.orderedRemove(index) else index += 1;
+        const keyed: Keyed = .{ .result = result, .secret = secret };
+        if (try apply(ui, editor, input.keys.items[index], keyed)) _ = input.keys.orderedRemove(index) else index += 1;
     }
     if (input.text.items.len > 0) result.changed = try editor.insert(input.text.items) or result.changed;
     input.text.clearRetainingCapacity();
@@ -78,8 +90,12 @@ fn edit(ui: *Ui, editor: *Editor, result: *Result) !void {
     input.pasted = false;
 }
 
+/// Where a key's effect goes, and whether the text is a secret.
+const Keyed = struct { result: *Result, secret: bool };
+
 /// What a key does; false when the field leaves it to others (Tab, Escape).
-fn apply(ui: *Ui, editor: *Editor, press: inputs.KeyPress, result: *Result) !bool {
+fn apply(ui: *Ui, editor: *Editor, press: inputs.KeyPress, keyed: Keyed) !bool {
+    const result = keyed.result;
     const extend = press.modifiers.shift;
     switch (press.key) {
         .left => editor.left(extend),
@@ -89,20 +105,20 @@ fn apply(ui: *Ui, editor: *Editor, press: inputs.KeyPress, result: *Result) !boo
         .backspace => result.changed = editor.backspace() or result.changed,
         .delete => result.changed = editor.delete() or result.changed,
         .enter => result.submitted = true,
-        .character => return shortcut(ui, editor, press, result),
+        .character => return shortcut(ui, editor, press, keyed),
         else => return false,
     }
     return true;
 }
 
-fn shortcut(ui: *Ui, editor: *Editor, press: inputs.KeyPress, result: *Result) !bool {
+fn shortcut(ui: *Ui, editor: *Editor, press: inputs.KeyPress, keyed: Keyed) !bool {
     if (!press.modifiers.control) return false;
     switch (press.codepoint) {
         'a' => editor.selectAll(),
-        'c' => if (editor.selected().len > 0) try ui.copy(editor.selected()),
+        'c' => try copy(ui, editor, keyed.secret),
         'x' => if (editor.selected().len > 0) {
-            try ui.copy(editor.selected());
-            result.changed = editor.delete() or result.changed;
+            try copy(ui, editor, keyed.secret);
+            keyed.result.changed = editor.delete() or keyed.result.changed;
         },
         'v' => ui.paste(),
         else => return false,
@@ -110,17 +126,26 @@ fn shortcut(ui: *Ui, editor: *Editor, press: inputs.KeyPress, result: *Result) !
     return true;
 }
 
+/// The selection to the clipboard, unless it is of a secret.
+fn copy(ui: *Ui, editor: *const Editor, secret: bool) !void {
+    if (secret or editor.selected().len == 0) return;
+    try ui.copy(editor.selected());
+}
+
 /// A field holds one line: what is pasted stops at the first line break.
 fn firstLine(text: []const u8) []const u8 {
     return text[0 .. std.mem.indexOfAny(u8, text, "\r\n") orelse text.len];
 }
 
+/// How the text is drawn: its style, and stars for a secret.
+const Look = struct { style: uis.Style, secret: bool };
+
 /// A press puts the caret under the pointer; dragging with the button held selects.
-fn point(ui: *Ui, editor: *Editor, style: uis.Style, state: uis.Interaction, start: i32) !void {
+fn point(ui: *Ui, editor: *Editor, look: Look, state: uis.Interaction, start: i32) !void {
     if (!state.held) return;
     const at = ui.input.pointer orelse return;
     const x = at[0] - start;
-    editor.moveTo(try nearest(ui, editor.slice(), style, x), !state.pressed);
+    editor.moveTo(try nearest(ui, shownOf(editor, look.secret), look.style, x), !state.pressed);
 }
 
 /// The character boundary nearest to `x` pixels from the text's start.
@@ -140,9 +165,10 @@ fn nearest(ui: *Ui, text: []const u8, style: uis.Style, x: i32) !usize {
 }
 
 /// Scrolls so the caret stays inside the `visible` pixels.
-fn follow(ui: *Ui, editor: *Editor, style: uis.Style, visible: i32) !void {
-    const caret = try width(ui, editor.slice()[0..editor.cursor], style);
-    const total = try width(ui, editor.slice(), style);
+fn follow(ui: *Ui, editor: *Editor, look: Look, visible: i32) !void {
+    const text = shownOf(editor, look.secret);
+    const caret = try width(ui, text[0..@min(editor.cursor, text.len)], look.style);
+    const total = try width(ui, text, look.style);
     const room = @max(visible - ui.px(1), 0);
     if (caret - editor.offset > room) editor.offset = caret - room;
     if (caret < editor.offset) editor.offset = caret;

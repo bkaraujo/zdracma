@@ -234,9 +234,11 @@ Situação (2026-12-15): E2.1 a E2.6 e E2.4b implementadas em `module/client/src
 - Feito: `ui/theme.zig` com `light` e `dark` nas cores do guia do protótipo (slate claro e Dark Slate), espaços, tamanhos de texto, raio, altura de linha e o quadro da tela (barra lateral 220/64, barra superior 48, painel 380); `of(scheme)` escolhe. Botão "Tema escuro"/"Tema claro" na galeria. Referência `theme_dark`; as de tema claro foram refeitas com as cores novas.
 - Falta: seguir o tema do sistema (portal `org.freedesktop.appearance`) e guardar a escolha.
 
-**E3.7 MVP desktop**
+**E3.7 MVP desktop** — ✅ concluída (falta conferir no GNOME e no KDE)
 - Entregável: as telas do dracma (plano de contas, extrato, lançar, orçamento, projetos, importação, relatórios) sobre o diário local, seguindo o `docs/CRUD.md` do dracma; mais parcelamentos, fila de conflitos e "sobre" (licença da fonte).
 - Pronto: dá para usar no dia a dia, offline, no Linux.
+- Feito, no padrão do protótipo aprovado: livro local em `$XDG_DATA_HOME/dracma` com livro de exemplo; casca (menu, período, busca, ação, mês fechado, tema); extrato com gaveta do lançamento e lançar/editar; parcelamentos; plano de contas (criar, editar, inativar, apagar com destino); orçamento (grade de meses, previsto e realizado); evolução; patrimônio; projetos (grupos em sanfona, arquivar e reabrir, itens com previsto e utilizado); importação (caminho do arquivo, senha do PDF mascarada, conta provável, total conferido, categoria e situação por linha, tudo ou nada); fila de conflitos (gravar de novo, descartar); sobre. Dinheiro e percentuais com 2 casas. Testes de tela com imagens de referência; coverage 100%.
+- Falta: seletor de arquivo nativo na importação (hoje digita o caminho); na importação, devolução de crédito, descrição e item de projeto por linha; apagar projeto, grupo e item pela tela; extrato sem "% do orçado" e sem coluna de conta; lançar não filtra as categorias; editar só lançamento de duas pernas sem parcelas; larguras fixas das tabelas não seguem a escala; grade sem rolagem pelo teclado.
 
 **E3.8 Retirar o GTK** ✅
 - Entregável: apagar `commons/gtk*`, a flag `gtk` do `build.zig`, as regras de `layer` e a seção do `AGENTS.md` raiz sobre GObject.

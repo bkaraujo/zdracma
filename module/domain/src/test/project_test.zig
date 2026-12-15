@@ -287,3 +287,39 @@ test "mixes new and old items of one memo, and orders what ties" {
     try equal(works, listed[1].id);
     try equal(gone, listed[2].id);
 }
+
+test "an archived project is read only, out of reach of items and entries, until reopened" {
+    var b = try worksBook();
+    defer b.deinit();
+    const a = b.scratch();
+    const store = &b.ledger.projects;
+    const spec = try b.draft(d(2027, 1, 5), &.{ out(fixture.bank_a, 1000), in(fixture.market, 1000) });
+    try book.expectDone(try write(&b, .{ .create = spec }, &.{onItem(fixture.market, works, paint)}));
+    try equalText("project.not_found", projects.archive(store, gone, d(2027, 2, 1)).refused.key);
+    try equalText("project.not_found", projects.reopen(store, gone).refused.key);
+    try equalText("project.not_archived", projects.reopen(store, works).refused.key);
+    try store.archive(projects.archive(store, works, d(2027, 2, 1)).done);
+    try expect(store.isArchived(works) and !store.itemArchived(gone));
+    try equalText("project.archived", projects.archive(store, works, d(2027, 2, 2)).refused.key);
+    try equalText("project.archived", (try projects.rename(store, a, works, "Reforma")).refused.key);
+    try equalText("project.archived", projects.assign(store, works, null).refused.key);
+    try equalText("project.archived", projects.delete(store, works).refused.key);
+    try equalText("project.not_found", projects.delete(store, gone).refused.key);
+    const item: items.Spec = .{ .id = gone, .project = works, .account = fixture.market, .description = "Massa", .expected = .of(5) };
+    try equalText("project.archived", (try items.create(&b.ledger, a, item)).refused.key);
+    var changed = item;
+    changed.id = paint;
+    try equalText("project.archived", (try items.update(&b.ledger, a, changed)).refused.key);
+    try equalText("project.archived", items.delete(&b.ledger, paint).refused.key);
+    try equalText("project.item.not_found", items.delete(&b.ledger, gone).refused.key);
+    try equalText("project.archived", (try items.unlink(&b.ledger, a, paint, spec.id)).refused.key);
+    const update: entries.Change = .{ .update = .{ .id = spec.id, .description = "Outra", .legs = spec.legs, .source = b.source() } };
+    try book.expectKey("project.archived", try write(&b, update, &.{}));
+    try equalText("project.archived", @import("accounting/create.zig").delete(&b.ledger, spec.id).refused.key);
+    const other = try b.draft(d(2027, 1, 6), &.{ out(fixture.bank_a, 10), in(fixture.market, 10) });
+    try book.expectKey("project.archived", try write(&b, .{ .create = other }, &.{onItem(fixture.market, works, floor)}));
+    try book.expectKey("project.archived", try write(&b, .{ .create = other }, &.{fresh(fixture.market, null, gone)}));
+    try store.archive(projects.reopen(store, works).done);
+    try expect(!store.isArchived(works));
+    try book.expectDone(try write(&b, update, &.{}));
+}

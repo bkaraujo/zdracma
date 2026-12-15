@@ -3,7 +3,8 @@ const uis = @import("ui/ui.zig");
 const themes = @import("ui/theme.zig");
 const Ui = uis.Ui;
 
-pub const Kind = enum { body, muted, caption, title, heading };
+/// `strong`: the body in bold; `tag`: the caption in bold.
+pub const Kind = enum { body, muted, caption, title, heading, strong, tag };
 
 pub const Options = struct {
     kind: Kind = .body,
@@ -18,7 +19,8 @@ pub fn label(ui: *Ui, theme: *const themes.Theme, key: uis.Key, text: []const u8
     const size = try ui.measure(text, style);
     const content: [2]i32 = .{ if (options.width == .fit) size[0] else 0, size[1] };
     _ = try ui.leaf(key, .{ .width = options.width, .content = content });
-    const color = options.color orelse if (options.kind == .muted or options.kind == .caption) theme.palette.muted else theme.palette.text;
+    const quiet = options.kind == .muted or options.kind == .caption or options.kind == .tag;
+    const color = options.color orelse if (quiet) theme.palette.muted else theme.palette.text;
     try ui.paint(.{ .text = .{ .text = text, .style = style, .color = color, .alignment = options.alignment } });
 }
 
@@ -27,6 +29,8 @@ pub fn styleOf(ui: *const Ui, theme: *const themes.Theme, kind: Kind) uis.Style 
         .body, .muted => themes.style(themes.regular, theme.sizes.body, ui.scale),
         .caption => themes.style(themes.regular, theme.sizes.caption, ui.scale),
         .title => themes.style(themes.bold, theme.sizes.title, ui.scale),
+        .strong => themes.style(themes.bold, theme.sizes.body, ui.scale),
+        .tag => themes.style(themes.bold, theme.sizes.caption, ui.scale),
         .heading => themes.style(themes.bold, theme.sizes.heading, ui.scale),
     };
 }
