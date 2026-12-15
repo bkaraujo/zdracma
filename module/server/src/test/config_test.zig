@@ -9,16 +9,18 @@ test "what the file says replaces the defaults" {
     var arena: std.heap.ArenaAllocator = .init(std.testing.allocator);
     defer arena.deinit();
     const found = try parse(&arena,
-        \\persistence:
-        \\  database:
-        \\    host: db
-        \\    port: 6000
-        \\  pool:
-        \\    max_size: 3
-        \\    validate_on_acquire: false
-        \\http:
-        \\  max_size: 2
-        \\  unknown: 1
+        \\dracma:
+        \\  server:
+        \\    persistence:
+        \\      database:
+        \\        host: db
+        \\        port: 6000
+        \\      pool:
+        \\        max_size: 3
+        \\        validate_on_acquire: false
+        \\    http:
+        \\      max_size: 2
+        \\      unknown: 1
     );
     try std.testing.expectEqualStrings("db", found.database.host);
     try std.testing.expectEqual(3, found.pool.max_size);
@@ -30,21 +32,25 @@ test "what the file says replaces the defaults" {
     try std.testing.expectEqualStrings("secret", options.password);
 }
 
-test "an empty file is all defaults" {
+test "an empty file, or one without the server section, is all defaults" {
     var arena: std.heap.ArenaAllocator = .init(std.testing.allocator);
     defer arena.deinit();
     const found = try parse(&arena, "");
     try std.testing.expectEqual(10, found.pool.max_size);
+    const bare = try parse(&arena, "dracma:\n  mode: server");
+    try std.testing.expectEqual(8080, bare.http.port);
+    const elsewhere = try parse(&arena, "other: 1");
+    try std.testing.expectEqual(8080, elsewhere.http.port);
 }
 
 test "a value of the wrong kind or out of range is refused" {
     var arena: std.heap.ArenaAllocator = .init(std.testing.allocator);
     defer arena.deinit();
     const wrong = [_][]const u8{
-        "http:\n  port: 70000",
-        "http:\n  port: high",
-        "persistence:\n  pool:\n    validate_on_acquire: 1",
-        "persistence:\n  database:\n    host: 1",
+        "dracma:\n  server:\n    http:\n      port: 70000",
+        "dracma:\n  server:\n    http:\n      port: high",
+        "dracma:\n  server:\n    persistence:\n      pool:\n        validate_on_acquire: 1",
+        "dracma:\n  server:\n    persistence:\n      database:\n        host: 1",
     };
     for (wrong) |text| try std.testing.expectError(error.InvalidSetting, parse(&arena, text));
 }

@@ -1,5 +1,5 @@
-//! The sections of `application.yaml` the server reads: `persistence.database`, `persistence.pool` and `http`. What is
-//! absent keeps the default; unknown keys are ignored.
+//! What the server reads of `application.yaml`, under `dracma.server`: `http`, `persistence.database` and
+//! `persistence.pool`. What is absent keeps the default; unknown keys are ignored.
 
 const std = @import("std");
 const yaml = @import("commons/lang/yaml.zig");
@@ -53,10 +53,12 @@ pub const Error = error{InvalidSetting};
 pub fn parse(arena: std.mem.Allocator, text: []const u8) !Config {
     var out: Config = .{};
     const document = try yaml.parse(arena, text) orelse return out;
-    const persistence = document.get("persistence") orelse tree.Value.null;
+    const root = document.get("dracma") orelse tree.Value.null;
+    const server = root.get("server") orelse tree.Value.null;
+    const persistence = server.get("persistence") orelse tree.Value.null;
     try fill(Database, &out.database, persistence.get("database"));
     try fill(pool.Settings, &out.pool, persistence.get("pool"));
-    try fill(Http, &out.http, document.get("http"));
+    try fill(Http, &out.http, server.get("http"));
     return out;
 }
 

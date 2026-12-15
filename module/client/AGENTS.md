@@ -1,8 +1,8 @@
 # client
 
-Executável: interface nativa do dracma (Linux, Windows, Android), desenhada só na CPU. O web (HTML5/jQuery) é à parte, sobre a API do `server`. Usa `domain` e `commons`; não importa `server`.
+Biblioteca do modo `client` de `dracma`: interface nativa (Linux, Windows, Android), desenhada só na CPU. O web (HTML5/jQuery) é à parte, sobre a API do `server`. Usa `domain` e `commons`; não importa `server`.
 
-`src/main/main.zig` escolhe o `main` de `platform/<so>/` por `builtin.os.tag` (Android pela ABI). `zig build cross` compila todas as plataformas.
+`src/main/run.zig` escolhe o `main` de `platform/<so>/` por `builtin.os.tag` (Android pela ABI). `zig build cross` compila todas as plataformas.
 
 | Diretório | Papel | Não importa (`layer`) |
 |---|---|---|

@@ -1,3 +1,5 @@
+//! The server mode of `dracma`.
+
 const std = @import("std");
 const messages = @import("domain/messages.zig");
 const logger = @import("commons/logger.zig");
@@ -10,12 +12,12 @@ const Server = @import("commons/protocol/http/server.zig").Server;
 const config = @import("config.zig");
 
 // coverage: off
-pub fn main(init: std.process.Init) !void {
+pub fn run(init: std.process.Init, text: []const u8, while_running: ?*const fn () void) !void {
     logger.init(init.gpa);
     defer logger.deinit();
     const catalog = try messages.load(init.gpa, init.io, init.environ_map.get("DRACMA_CONFIG"));
     defer catalog.deinit(init.gpa);
-    const settings = try load(init);
+    const settings = try config.parse(init.arena.allocator(), text);
 
     var source = pg_driver.Source{
         .gpa = init.gpa,
@@ -27,12 +29,12 @@ pub fn main(init: std.process.Init) !void {
     var keeper = Keeper.init(&pool, init.io);
     try keeper.start();
     defer keeper.stop();
-    try serve(init, settings.http);
+    try serve(init, settings.http, while_running);
 }
 
-/// Runs the HTTP server; no routes yet, so every request is a 404.
+/// Runs the HTTP server until `while_running` returns, or forever without it; no routes yet, so every request is a 404.
 // coverage: off
-fn serve(init: std.process.Init, http: config.Http) !void {
+fn serve(init: std.process.Init, http: config.Http, while_running: ?*const fn () void) !void {
     var router = Router.init(init.gpa);
     defer router.deinit();
     var dispatcher = Dispatcher{ .router = &router };
@@ -49,7 +51,7 @@ fn serve(init: std.process.Init, http: config.Http) !void {
     try server.start(http.port);
     defer server.stop();
     logger.info("server", "listening on port {d} with {d} to {d} workers", .{ server.port(), http.min_idle, http.max_size });
-    server.wait();
+    if (while_running) |body| body() else server.wait();
 }
 
 /// The configuration file `messages.load` reads too; its strings live as long as the process.

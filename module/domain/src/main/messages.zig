@@ -12,7 +12,7 @@ comptime {
 pub const configuration = "application.yaml";
 
 /// The messages of the directory that `config`, or else the `application.yaml` beside the binary, gives in
-/// `i18n.directory`; a relative one is relative to that file.
+/// `dracma.i18n.directory`; a relative one is relative to that file.
 pub fn load(a: std.mem.Allocator, io: std.Io, config: ?[]const u8) !i18n.Catalog {
     var arena: std.heap.ArenaAllocator = .init(a);
     defer arena.deinit();
@@ -25,10 +25,11 @@ pub fn load(a: std.mem.Allocator, io: std.Io, config: ?[]const u8) !i18n.Catalog
     return i18n.Catalog.load(a, io, dir);
 }
 
-/// `i18n.directory` of the configuration `text`.
+/// `dracma.i18n.directory` of the configuration `text`.
 pub fn directoryOf(arena: std.mem.Allocator, text: []const u8) ![]const u8 {
     const document = try yaml.parse(arena, text) orelse return error.MissingDirectory;
-    const section = document.get("i18n") orelse return error.MissingDirectory;
+    const root = document.get("dracma") orelse return error.MissingDirectory;
+    const section = root.get("i18n") orelse return error.MissingDirectory;
     const directory = section.get("directory") orelse return error.MissingDirectory;
     if (directory != .string) return error.MissingDirectory;
     return directory.string;

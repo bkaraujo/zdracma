@@ -4,9 +4,9 @@ Zig **0.17.1** de `~/.local/share/zig/0.17.1` (o `build.zig` recusa outra versã
 
 ## Estrutura do projeto
 
-`module/<projeto>/src/{main,test}`, com os projetos `commons` (biblioteca, com GTK), `domain` (biblioteca), `server` (executável) e `client` (executável, com GTK).
+`module/<projeto>/src/{main,test}`, com os projetos `commons` (biblioteca, com GTK), `domain`, `server` e `client` (bibliotecas, a última com GTK) e `dracma` (o único executável: `dracma [server|client|standalone]`, ou `dracma.mode` do `application.yaml`).
 Cada projeto enxerga os arquivos das bibliotecas de que depende (`deps` no `build.zig`) como `commons/<caminho>` e `domain/<caminho>`:
-`domain` depende de `commons`; `server` e `client`, das duas.
+`domain` depende de `commons`; `server` e `client`, das duas; `dracma`, das quatro (`server/<caminho>`, `client/<caminho>`).
 
 Cada arquivo de `src/main` é um módulo Zig com o nome do seu caminho a partir de `src/main` e importa todos os outros do projeto:
 `@import("lang/json.zig")` vale de qualquer arquivo do projeto. Só bibliotecas do sistema (GTK 4, GLib, GObject, Gio, fontconfig, só no `commons/gtk` e no client); sem pacotes Zig.
@@ -15,10 +15,10 @@ Cada arquivo de `src/main` é um módulo Zig com o nome do seu caminho a partir 
 
 | Comando | O que faz |
 |---|---|
-| `zig build` | checks, compila e instala `server` e `client` em `zig-out/bin` |
+| `zig build` | checks, compila e instala `dracma` em `zig-out/bin` |
 | `zig build -Doptimize=ReleaseSafe` | idem, em release |
-| `zig build run-server` / `run-client` | roda o executável (`-- args` vão para ele) |
-| `zig build cross` | compila o client de todas as plataformas em `zig-out/cross/<alvo>` (Linux, Windows e Android; sem libs do sistema nem libc) |
+| `zig build run` | roda o `dracma` (`-- server` / `client` / `standalone`) |
+| `zig build cross` | compila o `dracma` (só client) para Linux, Windows e Android em `zig-out/cross/<alvo>`, sem libs do sistema nem libc |
 | `zig build test` | checks, testes dos projetos, testes dos próprios checks e coverage |
 | `zig build <check>` | roda só um check (nomes abaixo) |
 | `zig build coverage-<projeto>` | só o coverage de um projeto |

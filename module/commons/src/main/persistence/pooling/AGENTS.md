@@ -29,7 +29,7 @@ A `Pool` must not move once shared.
 | `lease_timeout_ms` | 60000 | `LEASE_TIMEOUT_MS` (0 = off) — lent longer than this: warning |
 | `maintenance_interval_ms` | 1000 | `MAINTENANCE_INTERVAL_MS` — period of the `Keeper` |
 
-Order: defaults → env (`fromEnvironment`), or any base → env (`overridden`; the server's base is `persistence.pool` of
+Order: defaults → env (`fromEnvironment`), or any base → env (`overridden`; the server's base is `dracma.server.persistence.pool` of
 `application.yaml`). Invalid value: warning, ignored. `Pool.init` normalizes (`max_size ≥ 1`, `min_idle ≤ max_size`).
 
 ## Notes

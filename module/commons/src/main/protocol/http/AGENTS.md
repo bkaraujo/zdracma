@@ -40,7 +40,7 @@ server.stop();                             // hangs up connections in flight, jo
 
 `Config.pool` (`Limits`): `min_idle` (2) workers kept free, `max_size` (8), `queue_size` (64), `idle_timeout_ms` (60000; a
 worker idle beyond `min_idle` ends its thread; 0 = never). `Config.keep_alive_timeout_ms` (30000; 0 = off). The server
-reads all of them from `http:` in `application.yaml`.
+reads all of them from `dracma.server.http` in `application.yaml`.
 
 Filters run in list order. A handler or filter error → `Config.on_failure(err)` (default: 500 without body; never leak the error).
 
