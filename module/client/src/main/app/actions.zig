@@ -1,4 +1,4 @@
-// imports: 15
+// imports: 16
 //! The changes the screens ask of the ledger: each one is decided by a use case of the domain and written as events
 //! only when accepted. What comes back is the refusal to show, or null when it was written.
 const std = @import("std");
@@ -15,6 +15,7 @@ const budgets = @import("domain/budget/budget.zig");
 const projects = @import("domain/project/project.zig");
 const items = @import("domain/project/item.zig");
 const entries = @import("domain/project/entry.zig");
+const confirm = @import("domain/importing/confirm.zig");
 const books = @import("app/book.zig");
 const Allocator = std.mem.Allocator;
 const Io = std.Io;
@@ -106,6 +107,21 @@ pub fn enter(book: *Book, scratch: Allocator, spec: entries.Spec) !?Refusal {
     var list: std.ArrayList(events.Payload) = .empty;
     for (linked.items) |item| try list.append(scratch, .{ .item_saved = item });
     try list.append(scratch, .{ .transaction_written = linked.transaction });
+    try book.write(scratch, list.items);
+    return null;
+}
+
+/// The lines chosen of a document, with what they bring: the days of the card, new items and rules learned.
+pub fn importLines(book: *Book, scratch: Allocator, spec: confirm.Spec) !?confirm.LineRefusal {
+    const changes = switch (try confirm.confirm(book.ledger(), scratch, spec)) {
+        .done => |value| value,
+        .refused => |refused| return refused,
+    };
+    var list: std.ArrayList(events.Payload) = .empty;
+    if (changes.account) |account| try list.append(scratch, .{ .account_changed = account });
+    for (changes.items.items) |item| try list.append(scratch, .{ .item_saved = item });
+    for (changes.transactions.values()) |transaction| try list.append(scratch, .{ .transaction_written = transaction });
+    for (changes.rules.values()) |rule| try list.append(scratch, .{ .rule_saved = rule });
     try book.write(scratch, list.items);
     return null;
 }

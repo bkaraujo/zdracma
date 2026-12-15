@@ -1,4 +1,4 @@
-// imports: 17
+// imports: 18
 //! The screens of the app: what each shows in the top bar, its state and its frame. Without a book (no place on
 //! disk) or with an empty one, the screens of the ledger show why and how to start.
 const std = @import("std");
@@ -18,6 +18,7 @@ const evolutions = @import("app/screens/evolution.zig");
 const worths = @import("app/screens/net_worth.zig");
 const budgets = @import("app/screens/budget.zig");
 const projects = @import("app/screens/projects.zig");
+const importings = @import("app/screens/importing.zig");
 const Ui = uis.Ui;
 const Screen = shells.Screen;
 
@@ -45,15 +46,17 @@ pub const Screens = struct {
     net_worth: worths.NetWorth = .{},
     budget: budgets.Budget = .{},
     projects: projects.Projects,
+    importing: importings.Importing,
 
     pub fn init(gpa: std.mem.Allocator) Screens {
-        return .{ .chart = .init(gpa), .statement = .init(gpa), .projects = .init(gpa) };
+        return .{ .chart = .init(gpa), .statement = .init(gpa), .projects = .init(gpa), .importing = .init(gpa) };
     }
 
     pub fn deinit(self: *Screens) void {
         self.chart.deinit();
         self.statement.deinit();
         self.projects.deinit();
+        self.importing.deinit();
     }
 
     /// The content of `screen`, inside the shell.
@@ -61,6 +64,7 @@ pub const Screens = struct {
         if (screen == .about) return abouts.build(ui, theme);
         const book = context orelse return missing(ui, theme);
         if (screen == .chart) return self.chart.build(ui, theme, book);
+        if (screen == .importing) return self.importing.build(ui, theme, book);
         if (book.book.ledger().transactions.all().len == 0) return self.empty(ui, theme, book);
         if (screen == .statement) return self.statement.build(ui, theme, book);
         if (screen == .installments) return self.installments.build(ui, theme, book);
@@ -81,6 +85,7 @@ pub const Screens = struct {
             .statement => try self.statement.overlays(ui, theme, book),
             .budget => try self.budget.overlays(ui, theme, book),
             .projects => try self.projects.overlays(ui, theme, book),
+            .importing => try self.importing.overlays(ui, theme, book),
             else => {},
         }
     }
