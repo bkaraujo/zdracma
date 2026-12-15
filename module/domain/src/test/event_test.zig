@@ -412,10 +412,13 @@ test "keeps projects, groups and items across devices" {
         event(7, desktop, .{ .project_saved = .{ .id = project, .name = "Obras", .group = group } }),
         event(8, desktop, saved),
         event(9, desktop, .{ .transaction_written = paid(1, 9, &linked) }),
+        event(10, desktop, .{ .project_archived = .{ .project = project, .on = .{ .year = 2027, .month = 1, .day = 9 } } }),
+        event(11, desktop, .{ .project_archived = .{ .project = item, .on = .{ .year = 2027, .month = 1, .day = 9 } } }),
     });
     var replica = try reduce.reduce(gpa, list);
     defer replica.deinit();
     try equal(item, replica.ledger.transactions.all()[0].legs[1].item.?);
+    try expect(replica.ledger.projects.isArchived(project) and !replica.ledger.projects.isArchived(item));
     var restored = try snapshot.restore(gpa, ledger_id, try snapshot.state(a, &replica));
     defer restored.deinit();
     try equal(try hash(a, &replica), try hash(a, &restored));

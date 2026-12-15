@@ -1,4 +1,4 @@
-// imports: 16
+// imports: 17
 //! The screens of the app: what each shows in the top bar, its state and its frame. Without a book (no place on
 //! disk) or with an empty one, the screens of the ledger show why and how to start.
 const std = @import("std");
@@ -17,6 +17,7 @@ const installments = @import("app/screens/installments.zig");
 const evolutions = @import("app/screens/evolution.zig");
 const worths = @import("app/screens/net_worth.zig");
 const budgets = @import("app/screens/budget.zig");
+const projects = @import("app/screens/projects.zig");
 const Ui = uis.Ui;
 const Screen = shells.Screen;
 
@@ -29,7 +30,8 @@ pub fn top(screen: Screen) shells.Top {
         .installments => .{},
         .budget, .evolution, .net_worth => .{ .period = .year },
         .chart => .{ .period = .none, .action = "Nova conta" },
-        .projects, .importing, .conflicts, .about, .gallery => .{ .period = .none },
+        .projects => .{ .period = .none, .action = "Novo projeto" },
+        .importing, .conflicts, .about, .gallery => .{ .period = .none },
     };
 }
 
@@ -42,14 +44,16 @@ pub const Screens = struct {
     evolution: evolutions.Evolution = .{},
     net_worth: worths.NetWorth = .{},
     budget: budgets.Budget = .{},
+    projects: projects.Projects,
 
     pub fn init(gpa: std.mem.Allocator) Screens {
-        return .{ .chart = .init(gpa), .statement = .init(gpa) };
+        return .{ .chart = .init(gpa), .statement = .init(gpa), .projects = .init(gpa) };
     }
 
     pub fn deinit(self: *Screens) void {
         self.chart.deinit();
         self.statement.deinit();
+        self.projects.deinit();
     }
 
     /// The content of `screen`, inside the shell.
@@ -63,6 +67,7 @@ pub const Screens = struct {
         if (screen == .evolution) return self.evolution.build(ui, theme, book);
         if (screen == .net_worth) return self.net_worth.build(ui, theme, book);
         if (screen == .budget) return self.budget.build(ui, theme, book);
+        if (screen == .projects) return self.projects.build(ui, theme, book);
         _ = try ui.open(.{ .name = "screen" }, .{ .width = .{ .grow = 1 }, .height = .{ .grow = 1 } });
         try texts.label(ui, theme, .{ .name = "soon" }, "Em construção.", .{ .kind = .muted });
         try ui.close();
@@ -75,6 +80,7 @@ pub const Screens = struct {
             .chart => try self.chart.overlays(ui, theme, book),
             .statement => try self.statement.overlays(ui, theme, book),
             .budget => try self.budget.overlays(ui, theme, book),
+            .projects => try self.projects.overlays(ui, theme, book),
             else => {},
         }
     }

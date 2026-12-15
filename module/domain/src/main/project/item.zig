@@ -23,6 +23,7 @@ pub const Spec = struct { id: Id, project: Id, account: Id, description: []const
 pub fn create(ledger: *const Ledger, a: Allocator, spec: Spec) Allocator.Error!Outcome(Item) {
     if (try fieldsRefusal(ledger, a, spec)) |refused| return .{ .refused = refused };
     if (!ledger.projects.projects.contains(spec.project)) return .{ .refused = projects.missing(spec.project) };
+    if (ledger.projects.isArchived(spec.project)) return .{ .refused = projects.archived(spec.project) };
     return .{ .done = built(spec) };
 }
 
@@ -30,6 +31,7 @@ pub fn create(ledger: *const Ledger, a: Allocator, spec: Spec) Allocator.Error!O
 pub fn update(ledger: *const Ledger, a: Allocator, spec: Spec) Allocator.Error!Outcome(Item) {
     if (try fieldsRefusal(ledger, a, spec)) |refused| return .{ .refused = refused };
     const stored = ledger.projects.items.get(spec.id) orelse return .{ .refused = missing(spec.id) };
+    if (ledger.projects.isArchived(stored.project)) return .{ .refused = projects.archived(stored.project) };
     var result = built(spec);
     result.project = stored.project;
     result.written = stored.written;
@@ -37,14 +39,21 @@ pub fn update(ledger: *const Ledger, a: Allocator, spec: Spec) Allocator.Error!O
 }
 
 pub fn delete(ledger: *const Ledger, id: Id) Outcome(Id) {
-    return if (ledger.projects.items.contains(id)) .{ .done = id } else .{ .refused = missing(id) };
+    if (refusalOf(ledger, id)) |refused| return .{ .refused = refused };
+    return .{ .done = id };
 }
 
 /// The transaction `tx` with its legs out of the item; null when it has none there.
 pub fn unlink(ledger: *const Ledger, a: Allocator, id: Id, tx: Id) Allocator.Error!Outcome(?model.Transaction) {
-    if (!ledger.projects.items.contains(id)) return .{ .refused = missing(id) };
+    if (refusalOf(ledger, id)) |refused| return .{ .refused = refused };
     const stored = ledger.transactions.find(tx) orelse return .{ .done = null };
     return .{ .done = try without(a, stored.*, &.{id}) };
+}
+
+/// Missing, or of an archived project.
+fn refusalOf(ledger: *const Ledger, id: Id) ?Refusal {
+    const stored = ledger.projects.items.get(id) orelse return missing(id);
+    return if (ledger.projects.isArchived(stored.project)) projects.archived(stored.project) else null;
 }
 
 pub fn missing(id: Id) Refusal {

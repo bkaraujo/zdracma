@@ -83,6 +83,9 @@ test "the example fails over a book that has its accounts; the month closed show
     var arena: std.heap.ArenaAllocator = .init(gpa);
     defer arena.deinit();
     try samples.fill(book, arena.allocator(), desk.application.today);
+    for (book.ledger().projects.archived.keys()) |project| {
+        try expect(try actions.archiveProject(book, arena.allocator(), project, null) == null);
+    }
     while (book.ledger().transactions.all().len > 0) {
         const first = book.ledger().transactions.all()[0].id;
         try expect(try actions.deleteTransaction(book, arena.allocator(), first) == null);

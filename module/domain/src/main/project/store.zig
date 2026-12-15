@@ -2,12 +2,16 @@
 const std = @import("std");
 const ids = @import("id.zig");
 const money = @import("money.zig");
+const date = @import("date.zig");
+const model = @import("accounting/transaction.zig");
 const Allocator = std.mem.Allocator;
 const Id = ids.Id;
 
 /// A project is in one group at most.
 pub const Project = struct { id: Id, name: []const u8, group: ?Id = null };
 pub const Group = struct { id: Id, name: []const u8 };
+/// The day a project was archived, or null when it is reopened.
+pub const Archiving = struct { project: Id, on: ?date.Date };
 pub const Item = struct { id: Id, project: Id, account: Id, description: []const u8, expected: money.Money, written: u64 = 0 };
 
 pub const Projects = struct {
@@ -16,6 +20,8 @@ pub const Projects = struct {
     projects: std.array_hash_map.Auto(Id, Project) = .empty,
     groups: std.array_hash_map.Auto(Id, Group) = .empty,
     items: std.array_hash_map.Auto(Id, Item) = .empty,
+    /// The day each archived project was archived: it is read only.
+    archived: std.array_hash_map.Auto(Id, date.Date) = .empty,
     writes: u64 = 0,
 
     pub fn init(gpa: Allocator) Projects {
@@ -49,6 +55,29 @@ pub const Projects = struct {
         if (copy.written == 0) copy.written = self.writes + 1;
         try self.items.put(arena, copy.id, copy);
         self.writes = @max(self.writes, copy.written);
+    }
+
+    pub fn archive(self: *Projects, archiving: Archiving) Allocator.Error!void {
+        if (archiving.on) |day| return self.archived.put(self.arena.allocator(), archiving.project, day);
+        _ = self.archived.orderedRemove(archiving.project);
+    }
+
+    pub fn isArchived(self: *const Projects, project: Id) bool {
+        return self.archived.contains(project);
+    }
+
+    /// True when the item is of an archived project.
+    pub fn itemArchived(self: *const Projects, item: Id) bool {
+        const found = self.items.get(item) orelse return false;
+        return self.isArchived(found.project);
+    }
+
+    /// True when a leg of `transaction` is on an item of an archived project.
+    pub fn touchesArchived(self: *const Projects, transaction: model.Transaction) bool {
+        for (transaction.legs) |leg| {
+            if (self.itemArchived(leg.item orelse continue)) return true;
+        }
+        return false;
     }
 
     /// The projects of the group are left without one.

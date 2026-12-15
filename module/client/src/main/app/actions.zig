@@ -1,4 +1,4 @@
-// imports: 12
+// imports: 15
 //! The changes the screens ask of the ledger: each one is decided by a use case of the domain and written as events
 //! only when accepted. What comes back is the refusal to show, or null when it was written.
 const std = @import("std");
@@ -12,6 +12,9 @@ const creation = @import("domain/accounting/create.zig");
 const updates = @import("domain/accounting/update.zig");
 const reversals = @import("domain/accounting/reversal.zig");
 const budgets = @import("domain/budget/budget.zig");
+const projects = @import("domain/project/project.zig");
+const items = @import("domain/project/item.zig");
+const entries = @import("domain/project/entry.zig");
 const books = @import("app/book.zig");
 const Allocator = std.mem.Allocator;
 const Io = std.Io;
@@ -60,6 +63,51 @@ pub fn reverseTransaction(book: *Book, scratch: Allocator, spec: reversals.Rever
 /// The whole budget of a year, in place of the one before.
 pub fn saveBudget(book: *Book, scratch: Allocator, budget: budgets.Budget) !?Refusal {
     return written(book, scratch, .budget_saved, budgets.save(&book.ledger().chart, budget));
+}
+
+/// A new project, or the new name of one; `group` is where it goes (none for no group).
+// parameters: 5
+pub fn saveProject(book: *Book, scratch: Allocator, id: ids.Id, name: []const u8, group: ?ids.Id) !?Refusal {
+    const decided = try projects.save(&book.ledger().projects, scratch, id, name);
+    const project = switch (decided) {
+        .done => |value| value,
+        .refused => |refused| return refused,
+    };
+    var placed = project;
+    placed.group = group;
+    try book.write(scratch, &.{.{ .project_saved = placed }});
+    return null;
+}
+
+pub fn saveGroup(book: *Book, scratch: Allocator, id: ids.Id, name: []const u8) !?Refusal {
+    return written(book, scratch, .group_saved, try projects.saveGroup(&book.ledger().projects, scratch, id, name));
+}
+
+/// The project archived on `on`, read only; null reopens it.
+pub fn archiveProject(book: *Book, scratch: Allocator, id: ids.Id, on: ?date.Date) !?Refusal {
+    const store = &book.ledger().projects;
+    const decided = if (on) |day| projects.archive(store, id, day) else projects.reopen(store, id);
+    return written(book, scratch, .project_archived, decided);
+}
+
+/// A new item of a project when `new`, else the item changed.
+pub fn saveItem(book: *Book, scratch: Allocator, spec: items.Spec, new: bool) !?Refusal {
+    const ledger = book.ledger();
+    const decided = if (new) try items.create(ledger, scratch, spec) else try items.update(ledger, scratch, spec);
+    return written(book, scratch, .item_saved, decided);
+}
+
+/// A transaction with its legs on items of projects, the new items with it.
+pub fn enter(book: *Book, scratch: Allocator, spec: entries.Spec) !?Refusal {
+    const linked = switch (try entries.entry(book.ledger(), scratch, spec)) {
+        .done => |value| value,
+        .refused => |refused| return refused,
+    };
+    var list: std.ArrayList(events.Payload) = .empty;
+    for (linked.items) |item| try list.append(scratch, .{ .item_saved = item });
+    try list.append(scratch, .{ .transaction_written = linked.transaction });
+    try book.write(scratch, list.items);
+    return null;
 }
 
 pub fn deleteTransaction(book: *Book, scratch: Allocator, id: ids.Id) !?Refusal {

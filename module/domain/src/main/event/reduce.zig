@@ -35,7 +35,7 @@ pub fn apply(replica: *Replica, scratch: Allocator, event: Event) Allocator.Erro
         .ledger_closed => |spec| try transactions.closed(replica, scratch, spec),
         .transaction_held => |transaction| try replica.held.put(transaction),
         .budget_saved => |budget| try accounts.budgeted(replica, scratch, budget),
-        .project_saved, .project_deleted, .group_saved, .group_deleted, .item_saved, .item_deleted => {
+        .project_saved, .project_deleted, .group_saved, .group_deleted, .item_saved, .item_deleted, .project_archived => {
             try projects.apply(replica, scratch, event.payload);
         },
     }

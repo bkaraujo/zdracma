@@ -2,6 +2,7 @@
 const std = @import("std");
 const ids = @import("id.zig");
 const texts = @import("commons/text.zig");
+const date = @import("date.zig");
 const refusals = @import("refusal.zig");
 const stores = @import("project/store.zig");
 const Allocator = std.mem.Allocator;
@@ -10,6 +11,7 @@ const Refusal = refusals.Refusal;
 const Projects = stores.Projects;
 const Project = stores.Project;
 const Group = stores.Group;
+const Archiving = stores.Archiving;
 const Outcome = refusals.Outcome;
 
 pub const name_max = 60;
@@ -30,6 +32,7 @@ pub fn save(projects: *const Projects, a: Allocator, id: Id, name: []const u8) A
     if (try nameRefusal(a, projects.projects.values(), .{ .id = id, .name = stripped }, project_keys)) |refused| {
         return .{ .refused = refused };
     }
+    if (projects.isArchived(id)) return .{ .refused = archived(id) };
     const group = if (projects.projects.get(id)) |stored| stored.group else null;
     return .{ .done = .{ .id = id, .name = stripped, .group = group } };
 }
@@ -56,6 +59,7 @@ pub fn renameGroup(projects: *const Projects, a: Allocator, id: Id, name: []cons
 /// The project in `group`, or in none.
 pub fn assign(projects: *const Projects, id: Id, group: ?Id) Outcome(Project) {
     var project = projects.projects.get(id) orelse return .{ .refused = missing(id) };
+    if (projects.isArchived(id)) return .{ .refused = archived(id) };
     if (group) |wanted| {
         if (!projects.groups.contains(wanted)) return .{ .refused = missingGroup(wanted) };
     }
@@ -64,7 +68,27 @@ pub fn assign(projects: *const Projects, id: Id, group: ?Id) Outcome(Project) {
 }
 
 pub fn delete(projects: *const Projects, id: Id) Outcome(Id) {
-    return if (projects.projects.contains(id)) .{ .done = id } else .{ .refused = missing(id) };
+    if (!projects.projects.contains(id)) return .{ .refused = missing(id) };
+    return if (projects.isArchived(id)) .{ .refused = archived(id) } else .{ .done = id };
+}
+
+/// The project archived on `on`: read only, out of the main list.
+pub fn archive(projects: *const Projects, id: Id, on: date.Date) Outcome(Archiving) {
+    if (!projects.projects.contains(id)) return .{ .refused = missing(id) };
+    if (projects.isArchived(id)) return .{ .refused = archived(id) };
+    return .{ .done = .{ .project = id, .on = on } };
+}
+
+/// An archived project open again.
+pub fn reopen(projects: *const Projects, id: Id) Outcome(Archiving) {
+    if (!projects.projects.contains(id)) return .{ .refused = missing(id) };
+    if (!projects.isArchived(id)) return .{ .refused = Refusal.rule("project.not_archived") };
+    return .{ .done = .{ .project = id, .on = null } };
+}
+
+/// Nothing of an archived project changes: its name, group, items or the legs on them.
+pub fn archived(id: Id) Refusal {
+    return Refusal.rule("project.archived").with("id", .{ .id = id });
 }
 
 pub fn deleteGroup(projects: *const Projects, id: Id) Outcome(Id) {

@@ -31,6 +31,9 @@ fn projects(scratch: Allocator, replica: *const Replica, into: *std.ArrayList(Pa
     for (store.groups.values()) |group| try into.append(scratch, .{ .group_saved = group });
     for (store.projects.values()) |project| try into.append(scratch, .{ .project_saved = project });
     for (store.items.values()) |item| try into.append(scratch, .{ .item_saved = item });
+    for (store.archived.keys(), store.archived.values()) |project, on| {
+        try into.append(scratch, .{ .project_archived = .{ .project = project, .on = on } });
+    }
 }
 
 /// Accounts and transactions deleted: what was deleted keeps winning over writings that arrive late.
@@ -77,6 +80,7 @@ fn putNamed(replica: *Replica, payload: Payload) Allocator.Error!void {
         .project_saved => |project| try replica.ledger.projects.putProject(project),
         .group_saved => |group| try replica.ledger.projects.putGroup(group),
         .item_saved => |item| try replica.ledger.projects.putItem(item),
+        .project_archived => |archiving| try replica.ledger.projects.archive(archiving),
         .rule_saved => |rule| try replica.ledger.rules.put(rule),
         .rule_deleted => |spec| try replica.remember(&replica.deleted, spec.id),
         // What else there is leaves nothing to keep.

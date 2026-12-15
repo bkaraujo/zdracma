@@ -51,4 +51,5 @@ test {
     _ = @import("evolution_screen_test.zig");
     _ = @import("budget_screen_test.zig");
     _ = @import("net_worth_screen_test.zig");
+    _ = @import("projects_screen_test.zig");
 }

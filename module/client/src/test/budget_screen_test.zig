@@ -116,6 +116,6 @@ test "a screen still to be built says so" {
     var desk: Desk = undefined;
     try desk.init(true);
     defer desk.deinit();
-    try desk.example(.projects);
+    try desk.example(.importing);
     try expect(desk.rect(screen.child("soon")).w > 0);
 }

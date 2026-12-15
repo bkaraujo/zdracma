@@ -68,17 +68,23 @@ fn sameMemo(a: ?[]const u8, b: ?[]const u8) bool {
 fn place(draft: *Draft, at: usize, wanted: Link) Allocator.Error!?Refusal {
     switch (wanted) {
         .on => |on| {
-            if (!draft.ledger.projects.projects.contains(on.project)) return projects.missing(on.project);
+            if (openRefusal(draft.ledger, on.project)) |refused| return refused;
             const id = on.item orelse return Refusal.rule("transaction.item.required").at(at);
             if (!ofProject(draft.ledger, id, on.project)) return Refusal.rule("transaction.item.project").at(at);
             draft.legs[at].item = id;
             return null;
         },
         .fresh => |fresh| {
-            if (!draft.ledger.projects.projects.contains(fresh.project)) return projects.missing(fresh.project);
+            if (openRefusal(draft.ledger, fresh.project)) |refused| return refused;
             return make(draft, at, fresh.project, fresh.id);
         },
     }
+}
+
+/// A project that is there and not archived.
+fn openRefusal(ledger: *const Ledger, project: Id) ?Refusal {
+    if (!ledger.projects.projects.contains(project)) return projects.missing(project);
+    return if (ledger.projects.isArchived(project)) projects.archived(project) else null;
 }
 
 fn ofProject(ledger: *const Ledger, item: Id, project: Id) bool {
