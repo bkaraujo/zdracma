@@ -1,4 +1,4 @@
-// imports: 14
+// imports: 13
 //! Parcelamentos: the purchases in installments seen from the month of the top bar. Total do mês, what is left to pay
 //! after it and what each card takes; the totals of the months ahead in bars; and each purchase, its card, which
 //! installment counts in the month (with a bar of how far it went), its value and what is left.
@@ -14,7 +14,6 @@ const cards = @import("ui/widgets/card.zig");
 const charts = @import("ui/widgets/chart.zig");
 const lists = @import("ui/widgets/list.zig");
 const tables = @import("ui/widgets/table.zig");
-const shells = @import("app/shell.zig");
 const contexts = @import("app/screens/context.zig");
 const Context = contexts.Context;
 const Ui = uis.Ui;
@@ -124,17 +123,11 @@ fn months(ui: *Ui, theme: *const themes.Theme, context: *Context) !void {
     var values: [ahead]i64 = undefined;
     for (0..ahead) |index| {
         const month = date.plus(context.period, @intCast(index));
-        labels[index] = try short(context.scratch, month);
+        labels[index] = try contexts.short(context.scratch, month);
         values[index] = (try plans.of(context.book.ledger(), context.scratch, month)).total.cents;
     }
     try cards.begin(ui, theme, .{ .name = "ahead" }, .{});
     try texts.label(ui, theme, .{ .name = "label" }, "Próximos meses", .{ .kind = .caption, .width = .{ .grow = 1 } });
     try charts.bars(ui, theme, .{ .name = "bars" }, &labels, &values, theme.palette.accent);
     try cards.end(ui);
-}
-
-/// "Dez/26".
-pub fn short(scratch: std.mem.Allocator, month: date.YearMonth) ![]const u8 {
-    const name = shells.month_names[month.month - 1];
-    return std.fmt.allocPrint(scratch, "{c}{s}/{d:0>2}", .{ std.ascii.toUpper(name[0]), name[1..3], month.year % 100 });
 }

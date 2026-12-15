@@ -62,6 +62,13 @@ pub fn day(scratch: Allocator, value: date.Date) ![]const u8 {
     return std.fmt.allocPrint(scratch, "{d:0>2}/{d:0>2}/{d}", .{ value.day, value.month, value.year });
 }
 
+pub const months = [_][]const u8{ "Jan", "Fev", "Mar", "Abr", "Mai", "Jun", "Jul", "Ago", "Set", "Out", "Nov", "Dez" };
+
+/// "Dez/26".
+pub fn short(scratch: Allocator, month: date.YearMonth) ![]const u8 {
+    return std.fmt.allocPrint(scratch, "{s}/{d:0>2}", .{ months[month.month - 1], month.year % 100 });
+}
+
 /// "49,50%" of `part` in `whole`; 0,00% when `whole` is zero.
 pub fn percent(scratch: Allocator, part: i64, whole: i64) ![]const u8 {
     const hundredths: i64 = if (whole == 0) 0 else @divTrunc(part * 10_000, whole);

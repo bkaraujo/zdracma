@@ -192,3 +192,18 @@ test "a dialog dims the screen, keeps Tab inside and asks to close on Escape or 
     try expect(try dialogFrame(&screen, true));
     try expect(!try dialogFrame(&screen, false));
 }
+
+test "a grid whose columns fit has no bar to scroll them" {
+    const grids = @import("ui/widgets/grid.zig");
+    var screen: Screen = undefined;
+    try screen.init(600, 200);
+    defer screen.deinit();
+    var scroll: grids.Scroll = .{};
+    const rows = [_]grids.Row{.{ .name = "a", .cells = &.{.{ .text = "1" }} }};
+    for (0..2) |_| {
+        try screen.begin();
+        _ = try grids.grid(&screen.ui, &screen.theme, .{ .name = "grid" }, &scroll, .{ .head = "x", .titles = &.{"y"} }, &rows);
+        _ = try screen.end();
+    }
+    try equal(@as(i32, 0), screen.rect(uis.Id.root.child("grid").child("track")).w);
+}

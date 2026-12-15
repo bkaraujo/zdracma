@@ -1,7 +1,7 @@
 const std = @import("std");
 const desks = @import("support/desk.zig");
 const fake = @import("support/fake.zig");
-const installments = @import("app/screens/installments.zig");
+const contexts = @import("app/screens/context.zig");
 
 const equal = std.testing.expectEqualStrings;
 const expect = std.testing.expect;
@@ -32,7 +32,7 @@ test "the installments of the month: totals, cards, the months ahead and each pu
 }
 
 test "short month names" {
-    const text = try installments.short(std.testing.allocator, .{ .year = 2027, .month = 3 });
+    const text = try contexts.short(std.testing.allocator, .{ .year = 2027, .month = 3 });
     defer std.testing.allocator.free(text);
     try equal("Mar/27", text);
 }

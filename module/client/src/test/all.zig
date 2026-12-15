@@ -48,4 +48,5 @@ test {
     _ = @import("chart_screen_test.zig");
     _ = @import("statement_screen_test.zig");
     _ = @import("installments_screen_test.zig");
+    _ = @import("evolution_screen_test.zig");
 }
