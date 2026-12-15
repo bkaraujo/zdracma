@@ -218,21 +218,27 @@ Situação (2026-12-15): E2.1 a E2.6 e E2.4b implementadas em `module/client/src
 - Pronto: testes de layout sem janela.
 - Feito: `ui/` (`id.zig`, `layout.zig`, `input.zig`, `ui.zig`) e `app/` (conversão de eventos, `Application`); a plataforma recebe a app por `platform/app.zig`. A janela mostra três botões de exemplo (hover, clique, Tab, Enter/Espaço). Testes sem janela; coverage 100%.
 
-**E3.4 Widgets base**
+**E3.4 Widgets base** — ✅ concluída (falta conferir no GNOME e no KDE)
 - Entregável: texto, botão, campo de texto (cursor, seleção, copiar/colar), caixa de seleção, lista com rolagem virtual, tabela, abas, diálogo.
 - Pronto: cada widget testado com eventos simulados e hash de imagem.
+- Feito: `ui/theme.zig` (paleta clara, espaços, tamanhos, fontes regular e negrito) e `ui/widgets/` (`text`, `button` com caixa de seleção, `editor` + `field`, `list`, `table`, `tabs`, `dialog`). A janela mostra uma galeria com abas Campos, Lista (1000 itens) e Tabela, e um diálogo de confirmação. Testes com eventos simulados e referências `widgets_*`; coverage 100%.
+- Falta: barra de rolagem visível (rola só pela roda), texto com quebra de linha, e o diálogo precisa ser descrito por último na raiz.
 
-**E3.5 Widgets de finanças**
+**E3.5 Widgets de finanças** — ✅ concluída (falta conferir no GNOME e no KDE)
 - Entregável: campo de dinheiro com máscara pt-BR, seletor de data, gráficos de barras e linhas, barra de orçamento.
+- Feito: `money.zig` (centavos, digitação de calculadora, `-`/`+`, copiar/colar lendo `R$ 1.234,56`), `date.zig` (datas, dia da semana, `dd/mm/aaaa`), `picker.zig` (campo de data e calendário em diálogo: setas, Page Up/Down, Enter, Esc), `chart.zig` (barras com zero e linhas com legenda, sobre as pintas novas `patch` e `segment` da `Ui`), `budget.zig` (verde até 80%, âmbar até 100%, vermelho além). Aba Finanças na galeria; referências `finance_widgets` e `picker_calendar`; coverage 100%.
+- Falta: valores no eixo e dica ao passar o mouse nos gráficos; o calendário não abre colado ao campo (é um diálogo).
 
-**E3.6 Tema**
+**E3.6 Tema** — ✅ concluída (falta conferir no GNOME e no KDE)
 - Entregável: claro e escuro; tokens de cor, espaço e tipografia num só arquivo.
+- Feito: `ui/theme.zig` com `light` e `dark` nas cores do guia do protótipo (slate claro e Dark Slate), espaços, tamanhos de texto, raio, altura de linha e o quadro da tela (barra lateral 220/64, barra superior 48, painel 380); `of(scheme)` escolhe. Botão "Tema escuro"/"Tema claro" na galeria. Referência `theme_dark`; as de tema claro foram refeitas com as cores novas.
+- Falta: seguir o tema do sistema (portal `org.freedesktop.appearance`) e guardar a escolha.
 
 **E3.7 MVP desktop**
 - Entregável: as telas do dracma (plano de contas, extrato, lançar, orçamento, projetos, importação, relatórios) sobre o diário local, seguindo o `docs/CRUD.md` do dracma; mais parcelamentos, fila de conflitos e "sobre" (licença da fonte).
 - Pronto: dá para usar no dia a dia, offline, no Linux.
 
-**E3.8 Retirar o GTK**
+**E3.8 Retirar o GTK** ✅
 - Entregável: apagar `commons/gtk*`, a flag `gtk` do `build.zig`, as regras de `layer` e a seção do `AGENTS.md` raiz sobre GObject.
 - Pronto: o client não carrega nenhuma biblioteca GTK/GLib.
 

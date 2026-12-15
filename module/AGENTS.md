@@ -20,4 +20,4 @@ O negócio da aplicação em Zig puro, usado por client e server
 
 ## Client
 
-É a interface GTK que consome a API JSON
+É a interface própria (renderizador em `gfx/`, widgets em `ui/`) que consome a API JSON

@@ -12,7 +12,7 @@ Biblioteca do modo `client` de `dracma`: interface nativa (Linux, Windows, Andro
 | `gfx/` | primitivas, atlas de glifos, backend `cpu/` | `ui`, `app`, `platform` |
 | `platform/` | janela, entrada, relógio, área de transferência, apresentação | `ui`, `app` |
 
-Hoje: `store/`, o renderizador `gfx/` (Fase 2), a janela Wayland com a entrada em `platform/linux/` (E3.1, E3.2), o núcleo da UI em `ui/` e a app em `app/` (E3.3), e um `main` vazio em Windows e Android. `run` recebe o `std.process.Init` (ambiente: `XDG_RUNTIME_DIR`, `WAYLAND_DISPLAY`), cria a app e a entrega ao `main` da plataforma.
+Hoje: `store/`, o renderizador `gfx/` (Fase 2), a janela Wayland com a entrada em `platform/linux/` (E3.1, E3.2), o núcleo da UI em `ui/` e a app em `app/` (E3.3), o tema claro e escuro e os widgets em `ui/` (E3.4 a E3.6), e um `main` vazio em Windows e Android. `run` recebe o `std.process.Init` (ambiente: `XDG_RUNTIME_DIR`, `WAYLAND_DISPLAY`), cria a app e a entrega ao `main` da plataforma.
 
 A plataforma não importa a app: recebe-a pela interface `platform/app.zig` (`App.event` diz se redesenha, `App.draw` devolve os comandos do quadro na arena do quadro; `Host` dá copiar e colar; `Frame` traz a área, a escala e as fontes).
 
@@ -46,12 +46,33 @@ Modo imediato: a cada quadro a app descreve uma árvore de caixas; `Ui.end` faz 
 - `id.zig`: `Id` estável = id do pai misturado com a chave (`child(nome)` ou `at(índice)`); repetir uma chave no mesmo pai é `DuplicateId`.
 - `layout.zig`: `Box` em linha ou coluna; tamanho `fit` (conteúdo + filhos), `fixed` ou `grow` (peso na sobra), `min`/`max`, `padding`, `gap`, `justify` (só sem `grow`) e `cross`. Mede de baixo para cima, posiciona de cima para baixo; o último `grow` fica com o resto do arredondamento.
 - `input.zig`: eventos da UI (`Event`) e o que chegou no quadro (`Frame`: ponteiro, botão, rolagem, teclas, texto, colagem); `take` consome uma tecla.
-- `ui.zig`: `Ui` com `begin(arena, área, escala)`, `open`/`close`/`leaf`, `paint` (preenchimento, borda, texto), `clip`, `interact` (hover, pressionado, segurado, clique, foco), `measure`, `px` (lógico → físico) e `end`. A interação usa as caixas do quadro anterior; foco por clique num focável ou Tab/Shift+Tab na ordem da descrição; o foco some com a caixa.
+- `ui.zig`: `Ui` com `begin(arena, área, escala)`, `open`/`close`/`leaf`, `paint` (preenchimento, borda, texto, faixa `bar`, e `patch`/`segment` em frações da parte, para gráficos), `clip`, `interact` (hover, pressionado, segurado, clique, foco), `measure`, `px` (lógico → físico) e `end`. A interação usa as caixas visíveis (já recortadas) do quadro anterior; foco por clique num focável ou Tab/Shift+Tab na ordem da descrição; o foco some com a caixa. Também: `shape()` (caixa da última parte aberta), `bounds()` (área da raiz), `takeScroll(id)` (rolagem sob o ponteiro), `trapFocus()` (só os focáveis seguintes recebem Tab), `copy`/`paste` (pedidos à plataforma, lidos pela app em `clipboard`).
+- `layout.zig` (E3.4): `Box.scroll` desloca os filhos; `Box.layer` cobre o pai inteiro, fora do fluxo (diálogos).
+- `theme.zig` (E3.4, E3.6): `Theme` com paleta, espaços, tamanhos de texto, raio, altura de linha e quadro da tela (`layout`); `light` e `dark` seguem o guia do protótipo e `of(scheme)` escolhe; `regular`/`bold` são as fontes 0 e 1 do quadro; `style` monta o estilo de texto na escala. Cor nova vai na `Palette`, nunca direto no widget.
+
+## `ui/widgets/` (E3.4)
+
+Cada widget recebe `(ui, theme, chave, …)`; o estado que precisa durar fica com a app.
+
+- `text.zig`: `label` (corpo, apagado, legenda, título, cabeçalho; alinhamento e cor).
+- `button.zig`: `button` (primário, secundário, discreto; ativa por clique ou Enter/Espaço com foco) e `checkbox`; `ring`, `shade` e `outline` servem aos outros widgets.
+- `editor.zig`: texto editável em UTF-8 (cursor, âncora, limite em caracteres) sem UI.
+- `field.zig`: campo de uma linha sobre um `Editor`: setas, Home/End, Shift para selecionar, arrastar com o mouse, Ctrl+A/C/X/V, Enter (`submitted`), placeholder e rolagem horizontal.
+- `list.zig`: rolagem virtual de linhas de altura fixa; `begin` devolve só a faixa visível; `reveal` traz um índice para a vista.
+- `table.zig`: colunas com largura e alinhamento, cabeçalho, linhas listradas com hover e seleção, sobre `list`.
+- `tabs.zig`: abas com setas esquerda/direita.
+- `dialog.zig`: camada com fundo escurecido e cartão; prende o foco, fecha por clique fora ou Esc; `actions` abre a linha de botões.
+- `money.zig` (E3.5): `format`/`parse` de centavos no jeito brasileiro e o campo `money` (dígitos entram pela direita, `-` inverte, `+` tira o sinal, Backspace/Delete, Control+C/V).
+- `date.zig` (E3.5): `Date` (dias desde 1970, dia da semana, somar dias e meses, `dd/mm/aaaa`) e `parse`.
+- `picker.zig` (E3.5): `field` mostra a data e abre o calendário; `calendar` é um diálogo (descrever por último, na raiz) com setas, Page Up/Down, Enter e Esc.
+- `chart.zig` (E3.5): `bars` (escala com zero; cor por sinal ou única) e `lines` (escala ajustada aos valores, legenda).
+- `budget.zig` (E3.5): nome, `R$ gasto de R$ limite` e barra verde, âmbar (80%) ou vermelha (passou).
 
 ## `app/` (E3.3)
 
 - `input.zig`: eventos da plataforma → eventos da UI (só o botão principal, só teclas pressionadas, rolagem em px inteiros).
-- `app.zig`: `Application` guarda a `Ui` e o estado; hoje uma tela de exemplo com três botões que contam cliques (mouse, Tab, Enter, Espaço).
+- `app.zig`: `Application` guarda a `Ui`, o tema e o estado, e repassa à plataforma os pedidos de copiar e colar.
+- `gallery.zig` (E3.4): galeria dos widgets com dados de mentira (abas Campos, Lista, Tabela e Finanças, diálogo); `finances.zig` (E3.5) é a aba Finanças.
 
 ## `platform/linux/` (E3.1, E3.2)
 
@@ -72,6 +93,6 @@ Limites: sem `wl_output` (escala só por fractional-scale ou `preferred_buffer_s
 
 ## Testes
 
-`src/test/all.zig` reúne os testes; coverage em 100% como nos demais projetos. Em `support/`: `compositor.zig` (compositor de mentira para a sessão e a janela), `fixture.zig` (sessão pronta com janela, ponteiro e teclado), `input.zig` (descritores e layout de teclado de mentira), `fake.zig` (superfície, glifos e imagens de mentira), `sfnt.zig` (monta fontes sintéticas, com ou sem tabelas de hinting), `hint.zig` (máquina para rodar programas de bytes), `direct.zig` (glifos rasterizados sem atlas), `pam.zig` e `reference.zig`.
+`src/test/all.zig` reúne os testes; coverage em 100% como nos demais projetos. Em `support/`: `compositor.zig` (compositor de mentira para a sessão e a janela), `fixture.zig` (sessão pronta com janela, ponteiro e teclado), `input.zig` (descritores e layout de teclado de mentira), `fake.zig` (superfície, glifos e imagens de mentira), `sfnt.zig` (monta fontes sintéticas, com ou sem tabelas de hinting), `hint.zig` (máquina para rodar programas de bytes), `direct.zig` (glifos rasterizados sem atlas), `pam.zig`, `reference.zig` e `screen.zig` (UI com fontes, tema e cache de glifos para testar widgets e desenhar referências).
 
 Referências de imagem em `src/test/reference/<nome>.pam`, comparadas pelo hash dos pixels. Referência nova começa como arquivo vazio; para gerar ou atualizar, `DRACMA_REFERENCE_UPDATE=1 zig build test` (confira a imagem antes de commitar). Numa diferença sem a variável, a imagem desenhada vai para `zig-out/reference/<nome>.actual.pam` e o teste falha. Os testes rodam a partir da raiz do repositório.

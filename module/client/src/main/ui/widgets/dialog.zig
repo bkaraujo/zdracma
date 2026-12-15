@@ -1,0 +1,31 @@
+//! A dialog over the screen: describe it last, at the root, between `begin` and `end`. The screen behind is dimmed and
+//! takes no clicks; Tab stays inside. Escape, or a click on the dimmed screen, asks to close it (the app decides).
+const uis = @import("ui/ui.zig");
+const themes = @import("ui/theme.zig");
+const texts = @import("ui/widgets/text.zig");
+const Ui = uis.Ui;
+
+/// True when the user asked to close it.
+pub fn begin(ui: *Ui, theme: *const themes.Theme, key: uis.Key, title: []const u8, width: i32) !bool {
+    _ = try ui.open(key, .{ .layer = true, .justify = .center, .cross = .center });
+    try ui.paint(.{ .fill = .{ .color = theme.palette.scrim } });
+    const outside = try ui.interact(.{});
+    ui.trapFocus();
+    const padding = ui.px(theme.space.huge);
+    _ = try ui.open(.{ .name = "card" }, .{ .width = .{ .fixed = ui.px(width) }, .padding = .all(padding), .gap = ui.px(theme.space.large) });
+    try ui.paint(.{ .fill = .{ .color = theme.palette.raised, .radius = theme.radius *| 2 } });
+    try ui.paint(.{ .border = .{ .color = theme.palette.border, .radius = theme.radius *| 2 } });
+    _ = try ui.interact(.{});
+    try texts.label(ui, theme, .{ .name = "title" }, title, .{ .kind = .title, .width = .{ .grow = 1 } });
+    return outside.clicked or ui.input.take(.escape, .{});
+}
+
+/// A row of buttons at the dialog's foot, to the right.
+pub fn actions(ui: *Ui, theme: *const themes.Theme) !void {
+    _ = try ui.open(.{ .name = "actions" }, .{ .axis = .row, .width = .{ .grow = 1 }, .justify = .end, .gap = ui.px(theme.space.medium) });
+}
+
+pub fn end(ui: *Ui) !void {
+    try ui.close();
+    try ui.close();
+}

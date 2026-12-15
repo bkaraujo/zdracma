@@ -12,13 +12,16 @@ const inputs = @import("ui/input.zig");
 const ids = @import("ui/id.zig");
 const Allocator = std.mem.Allocator;
 const Rect = commands.Rect;
-const Color = commands.Color;
 const none = layouts.none;
 
 pub const Id = ids.Id;
 pub const Box = layouts.Box;
 pub const Insets = layouts.Insets;
+pub const Size = layouts.Size;
+pub const Justify = layouts.Justify;
 pub const Style = texts.Style;
+pub const TextAlign = texts.Align;
+pub const Color = commands.Color;
 
 /// No part: the root takes no input.
 pub const nobody: Id = .root;
@@ -28,6 +31,8 @@ pub const Key = union(enum) { name: []const u8, index: usize };
 
 pub const Fill = struct { color: Color, radius: u16 = 0 };
 pub const Border = struct { color: Color, width: u16 = 1, radius: u16 = 0 };
+/// A band the part's height, `x` pixels from its left (a caret, a selection).
+pub const Bar = struct { x: i32, width: i32, color: Color };
 
 /// Text inside the part: cut with an ellipsis to its width, on one line unless `wrap`.
 pub const Text = struct {
@@ -41,7 +46,14 @@ pub const Text = struct {
     max_lines: u16 = 0,
 };
 
-pub const Paint = union(enum) { fill: Fill, border: Border, text: Text };
+/// A place inside the part, each side a fraction of its width or height from its left or top (charts).
+pub const Span = struct { left: f32, top: f32, right: f32, bottom: f32 };
+/// A fill over `span` of the part.
+pub const Patch = struct { span: Span, color: Color, radius: u16 = 0 };
+/// A line between two points given as fractions of the part (x, y); `width` in pixels.
+pub const Segment = struct { from: [2]f32, to: [2]f32, width: u16, color: Color };
+
+pub const Paint = union(enum) { fill: Fill, border: Border, bar: Bar, text: Text, patch: Patch, segment: Segment };
 
 pub const Interaction = struct {
     hovered: bool = false,
@@ -56,11 +68,16 @@ pub const Interaction = struct {
 
 pub const Options = struct { focusable: bool = false };
 
+/// What the app is asked to do with the system's clipboard once the frame ends.
+pub const Clipboard = struct { copy: ?[]const u8 = null, paste: bool = false };
+
 pub const Error = error{ DuplicateId, UnknownFont, NotOpen, StillOpen } || commands.Error || Allocator.Error || fonts.Error;
 
 /// What a node is besides its box: its id and its paints.
 const Mark = struct {
     id: Id,
+    /// What its clipping ancestors let be seen (and be pointed at).
+    visible: Rect = .empty,
     first: u32 = none,
     last: u32 = none,
     clip: bool = false,
@@ -72,7 +89,7 @@ const Painted = struct { paint: Paint, next: u32 = none };
 /// A part that took input in the frame before, in the order drawn.
 const Hit = struct { id: Id, rect: Rect, focusable: bool };
 
-// fields: 17
+// fields: 18
 pub const Ui = struct {
     gpa: Allocator,
     fonts: []const fonts.Font,
@@ -93,6 +110,7 @@ pub const Ui = struct {
     hover: Id = nobody,
     active: Id = nobody,
     focus: Id = nobody,
+    clipboard: Clipboard = .{},
 
     pub fn init(gpa: Allocator, font_list: []const fonts.Font) Ui {
         return .{ .gpa = gpa, .fonts = font_list };
@@ -124,6 +142,7 @@ pub const Ui = struct {
         self.open_nodes.clearRetainingCapacity();
         self.seen.clearRetainingCapacity();
         self.focusables.clearRetainingCapacity();
+        self.clipboard = .{};
         const root = try self.addNode(none, nobody, .{ .width = .{ .fixed = area.w }, .height = .{ .fixed = area.h } });
         self.nodes.items[root].rect = area;
         try self.open_nodes.append(self.gpa, root);
@@ -148,6 +167,11 @@ pub const Ui = struct {
             if (inside(hit.rect, point)) found = hit;
         }
         return found;
+    }
+
+    /// The frame's area (the root).
+    pub fn bounds(self: *const Ui) Rect {
+        return self.nodes.items[0].rect;
     }
 
     /// Logical pixels in physical ones.
@@ -210,6 +234,11 @@ pub const Ui = struct {
         mark.last = index;
     }
 
+    /// How the last part made is laid out, to change once what the user did to it is known (a scroll).
+    pub fn shape(self: *Ui) *Box {
+        return &self.nodes.items[self.last()].box;
+    }
+
     /// The children of the last part made are cut to it.
     pub fn clip(self: *Ui) void {
         self.marks.items[self.last()].clip = true;
@@ -229,6 +258,32 @@ pub const Ui = struct {
             .clicked = held and self.input.released and self.hover == id,
             .focused = self.focus == id and self.focus != nobody,
         };
+    }
+
+    /// The text goes to the clipboard when the frame ends.
+    pub fn copy(self: *Ui, text: []const u8) Allocator.Error!void {
+        self.clipboard.copy = try self.scratch.dupe(u8, text);
+    }
+
+    /// The clipboard's text is asked for; it comes as a `paste` event.
+    pub fn paste(self: *Ui) void {
+        self.clipboard.paste = true;
+    }
+
+    /// The wheel's move when the pointer is over the part `id` (where it was in the frame before); taken, so the
+    /// parts around it do not move too.
+    pub fn takeScroll(self: *Ui, id: Id) [2]i32 {
+        const rect = self.rects.get(id) orelse return .{ 0, 0 };
+        const point = self.input.pointer orelse return .{ 0, 0 };
+        if (!inside(rect, point)) return .{ 0, 0 };
+        const by = self.input.scroll;
+        self.input.scroll = .{ 0, 0 };
+        return by;
+    }
+
+    /// Only the parts described from now on take the focus by Tab (a dialog over the screen).
+    pub fn trapFocus(self: *Ui) void {
+        self.focusables.clearRetainingCapacity();
     }
 
     /// Where the part was in the frame before.
@@ -252,22 +307,24 @@ pub const Ui = struct {
     pub fn end(self: *Ui, list: *commands.List) Error!void {
         if (self.open_nodes.items.len != 1) return error.StillOpen;
         layouts.arrange(self.nodes.items, 0, self.nodes.items[0].rect);
-        try self.emit(list, 0);
+        try self.emit(list, 0, self.nodes.items[0].rect);
         try self.remember();
         self.traverse();
         if (self.input.released or !self.input.down) self.active = nobody;
         self.input.next();
     }
 
-    fn emit(self: *Ui, list: *commands.List, index: u32) Error!void {
+    fn emit(self: *Ui, list: *commands.List, index: u32, visible: Rect) Error!void {
         const node = self.nodes.items[index];
+        self.marks.items[index].visible = node.rect.intersect(visible);
         const mark = self.marks.items[index];
         var painted = mark.first;
         while (painted != none) : (painted = self.paints.items[painted].next) try self.draw(list, node.rect, self.paints.items[painted].paint);
         const clipped = mark.clip and node.first != none;
         if (clipped) try list.pushClip(self.scratch, node.rect);
         var child_index = node.first;
-        while (child_index != none) : (child_index = self.nodes.items[child_index].next) try self.emit(list, child_index);
+        const inner = if (mark.clip) mark.visible else visible;
+        while (child_index != none) : (child_index = self.nodes.items[child_index].next) try self.emit(list, child_index, inner);
         if (clipped) try list.popClip(self.scratch);
     }
 
@@ -277,8 +334,36 @@ pub const Ui = struct {
             .border => |border| {
                 try list.border(self.scratch, .{ .rect = rect, .radius = border.radius, .width = border.width, .color = border.color });
             },
+            .bar => |bar| {
+                const band: Rect = .{ .x = rect.x +| bar.x, .y = rect.y, .w = bar.width, .h = rect.h };
+                try list.fill(self.scratch, .{ .rect = band, .color = bar.color });
+            },
             .text => |text| try self.drawText(list, rect, text),
+            .patch => |patch| {
+                const from = place(rect, .{ patch.span.left, patch.span.top });
+                const to = place(rect, .{ patch.span.right, patch.span.bottom });
+                const area: Rect = .{ .x = from[0], .y = from[1], .w = to[0] -| from[0], .h = to[1] -| from[1] };
+                try list.fill(self.scratch, .{ .rect = area, .radius = patch.radius, .color = patch.color });
+            },
+            .segment => |segment| {
+                const from = place(rect, segment.from);
+                const to = place(rect, segment.to);
+                const width: commands.Fixed = @as(commands.Fixed, segment.width) * 64;
+                const line: commands.Line = .{ .from = fixed(from), .to = fixed(to), .width = width, .color = segment.color };
+                try list.line(self.scratch, line);
+            },
         }
+    }
+
+    /// The pixel at fractions `at` of `rect`.
+    fn place(rect: Rect, at: [2]f32) [2]i32 {
+        const x: f32 = @round(std.math.clamp(at[0], 0, 1) * @as(f32, @floatFromInt(rect.w)));
+        const y: f32 = @round(std.math.clamp(at[1], 0, 1) * @as(f32, @floatFromInt(rect.h)));
+        return .{ rect.x +| @as(i32, @intFromFloat(x)), rect.y +| @as(i32, @intFromFloat(y)) };
+    }
+
+    fn fixed(point: [2]i32) commands.Point {
+        return .{ .x = point[0] *| 64, .y = point[1] *| 64 };
     }
 
     fn drawText(self: *Ui, list: *commands.List, rect: Rect, text: Text) Error!void {
@@ -294,7 +379,7 @@ pub const Ui = struct {
         for (self.nodes.items, self.marks.items) |node, mark| {
             try self.rects.put(self.gpa, mark.id, node.rect);
             const options = mark.options orelse continue;
-            try self.hits.append(self.gpa, .{ .id = mark.id, .rect = node.rect, .focusable = options.focusable });
+            try self.hits.append(self.gpa, .{ .id = mark.id, .rect = mark.visible, .focusable = options.focusable });
         }
     }
 

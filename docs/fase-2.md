@@ -55,7 +55,7 @@ O que falta (e a fase cria):
 - **Nenhum código de `gfx/` ou texto.** Tudo é novo.
 - Nenhuma fonte no repositório (`git ls-files` não tem `.ttf`). As Liberation desta máquina estão em `/usr/share/fonts/truetype/liberation/`.
 - Nenhum formato de imagem de referência nem utilitário de hash de buffer.
-- O client ainda é `gtk = true` no `build.zig` (sai na E3.8): os testes do client linkam GTK. Não atrapalha (o CI instala `libgtk-4-dev`), mas nada da Fase 2 pode usar GTK.
+- O client ainda era `gtk = true` no `build.zig` (saiu na E3.8): nada da Fase 2 usa GTK.
 
 ## Decisões do plano que valem para a fase [Plano]
 
