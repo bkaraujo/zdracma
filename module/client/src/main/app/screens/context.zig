@@ -33,6 +33,15 @@ pub const Context = struct {
         return if (account.parent == null) names.roots.get(account.type) else account.name;
     }
 
+    /// Steps from the account to its root.
+    pub fn depth(self: *const Context, id: ids.Id) u8 {
+        const found = self.chart();
+        var account = found.get(id);
+        var steps: u8 = 0;
+        while (found.parentOf(account)) |parent| : (steps += 1) account = parent;
+        return steps;
+    }
+
     /// Money with 2 places, in the scratch.
     pub fn amount(self: *const Context, value: money.Money) ![]const u8 {
         return cents(self.scratch, value.cents);

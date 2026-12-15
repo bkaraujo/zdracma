@@ -120,7 +120,7 @@ test "a root can not be inactivated: the refusal shows above the tree" {
     try expect(desk.rect(screen.child("tree").child("said")).w > 0);
 }
 
-test "a net worth below zero shows in red" {
+test "a net worth below zero shows in red, here and on the net worth screen" {
     var desk: Desk = undefined;
     try desk.init(true);
     defer desk.deinit();
@@ -144,6 +144,10 @@ test "a net worth below zero shows in red" {
     try expect(refused == null);
     try desk.draw();
     try expect(desk.rect(screen.child("totals").child("worth")).w > 0);
+    desk.application.shell.screen = .net_worth;
+    try desk.draw();
+    try desk.draw();
+    try expect(desk.rect(screen.child("figures").child("grown")).w > 0);
 }
 
 fn accountNamed(chart_: anytype, name: []const u8) ids.Id {

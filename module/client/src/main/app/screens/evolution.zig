@@ -62,21 +62,12 @@ pub const Window = struct {
 fn windowOf(context: *const Context, found: *const Report) Window {
     var first: usize = found.elapsed;
     for (found.rows) |row| {
-        if (depthOf(context, row) != 0) continue;
+        if (context.depth(row.account) != 0) continue;
         for (row.values[0..found.elapsed], 0..) |value, index| {
             if (value.cents != 0) first = @min(first, index);
         }
     }
     return .{ .first = first, .end = found.elapsed };
-}
-
-/// Steps from the root.
-fn depthOf(context: *const Context, row: evolutions.Row) u8 {
-    const chart = context.chart();
-    var account = chart.get(row.account);
-    var depth: u8 = 0;
-    while (chart.parentOf(account)) |parent| : (depth += 1) account = parent;
-    return depth;
 }
 
 fn isExpense(context: *const Context, row: evolutions.Row) bool {
@@ -91,7 +82,7 @@ fn groups(ui: *Ui, theme: *const themes.Theme, context: *Context, found: *const 
     var average: i64 = 0;
     for (found.rows) |row| {
         if (!isExpense(context, row)) continue;
-        const depth = depthOf(context, row);
+        const depth = context.depth(row.account);
         if (depth == 0) average = window.average(row).cents;
         if (depth != 1) continue;
         const values = try context.scratch.alloc(i64, row.values.len);
@@ -111,7 +102,7 @@ fn rowsOf(theme: *const themes.Theme, context: *Context, found: *const Report, w
     for (found.rows) |row| {
         const name = context.name(row.account);
         if (!context.matches(name)) continue;
-        const depth = depthOf(context, row);
+        const depth = context.depth(row.account);
         const dot = if (depth == 1) statements.colorOf(context, row.account) else null;
         const cells = try cellsOf(theme, context, row, window);
         try rows.append(context.scratch, .{ .name = name, .depth = depth, .strong = depth == 0, .dot = dot, .cells = cells });
@@ -121,7 +112,7 @@ fn rowsOf(theme: *const themes.Theme, context: *Context, found: *const Report, w
 
 /// The months, the total and the average; the expense of a month gone by tinted against the average.
 fn cellsOf(theme: *const themes.Theme, context: *Context, row: evolutions.Row, window: Window) ![]const grids.Cell {
-    const tinted = isExpense(context, row) and depthOf(context, row) > 0;
+    const tinted = isExpense(context, row) and context.depth(row.account) > 0;
     const average = window.average(row);
     const cells = try context.scratch.alloc(grids.Cell, titles.len);
     for (row.values, 0..) |value, index| {
