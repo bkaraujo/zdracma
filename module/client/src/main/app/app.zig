@@ -1,4 +1,4 @@
-// imports: 12
+// imports: 13
 //! The app the platform runs: it keeps the UI, the book and the screens' state, feeds the UI with the platform's
 //! events, describes the screen on each frame and hands the clipboard's requests to the platform.
 const std = @import("std");
@@ -13,9 +13,10 @@ const galleries = @import("app/gallery.zig");
 const shells = @import("app/shell.zig");
 const screens = @import("app/screens/screens.zig");
 const books = @import("app/book.zig");
+const i18n = @import("commons/i18n.zig");
 const Allocator = std.mem.Allocator;
 
-// fields: 8
+// fields: 9
 pub const Application = struct {
     ui: uis.Ui,
     theme: themes.Theme = themes.light,
@@ -25,6 +26,8 @@ pub const Application = struct {
     /// The book on disk; null where there is no place for it.
     book: ?books.Book = null,
     today: date.Date = .{ .year = 2000, .month = 1, .day = 1 },
+    /// The messages of the refusals (beside the binary); without them a refusal shows its key.
+    catalog: ?i18n.Catalog = null,
     /// The system, as of the last event (the clipboard).
     host: ?platforms.Host = null,
 
@@ -73,7 +76,8 @@ pub const Application = struct {
         self.theme = themes.of(self.shell.scheme).*;
         const screen = self.shell.screen;
         var context: ?screens.Context = null;
-        if (self.book) |*book| context = .{ .book = book, .scratch = scratch, .period = self.shell.period, .today = self.today };
+        const period = self.shell.period;
+        if (self.book) |*book| context = .{ .book = book, .scratch = scratch, .period = period, .today = self.today, .catalog = self.catalog };
         const closed = if (self.book) |*book| book.ledger().closed else null;
         const acted = try self.shell.begin(&self.ui, &self.theme, screens.top(screen), closed);
         if (context) |*found| {

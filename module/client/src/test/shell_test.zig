@@ -68,6 +68,8 @@ test "an empty book offers the example; the menu, the period and the search" {
     try desk.click(desks.side.child("menu").child("chart"));
     try expect(desk.rect(desks.bar.child("period")).w == 0);
     try desk.click(desks.bar.child("action"));
+    try expect(desk.application.screens.chart.form.open);
+    try desk.key(.escape);
     try desk.click(desks.bar.child("find").child("search"));
     try desk.write("mercado");
     try strings("mercado", desk.application.shell.search.slice());
@@ -107,4 +109,6 @@ test "the context names accounts, and a dash for one no longer there; the search
     context.search = "MERC";
     try expect(context.matches("Supermercado"));
     try expect(!context.matches("Aluguel"));
+    const refused = @import("domain/refusal.zig").Refusal.rule("account.root.not_inactivable");
+    try strings("account.root.not_inactivable", try context.refusal(refused));
 }

@@ -6,14 +6,16 @@ const Color = uis.Color;
 
 pub const Kind = enum { primary, secondary, quiet };
 
-pub const Options = struct { kind: Kind = .secondary, width: uis.Size = .fit };
+/// `dense` is smaller, for the tools on a table's row.
+pub const Options = struct { kind: Kind = .secondary, width: uis.Size = .fit, dense: bool = false };
 
 /// True when it was pressed.
 pub fn button(ui: *Ui, theme: *const themes.Theme, key: uis.Key, text: []const u8, options: Options) !bool {
     const style = themes.style(themes.regular, theme.sizes.body, ui.scale);
     const size = try ui.measure(text, style);
-    const padding: uis.Insets = .symmetric(ui.px(theme.space.large), 0);
-    _ = try ui.leaf(key, .{ .width = options.width, .height = .{ .fixed = ui.px(theme.row) }, .padding = padding, .content = size });
+    const padding: uis.Insets = .symmetric(ui.px(if (options.dense) theme.space.medium else theme.space.large), 0);
+    const height = if (options.dense) theme.row - 6 else theme.row;
+    _ = try ui.leaf(key, .{ .width = options.width, .height = .{ .fixed = ui.px(height) }, .padding = padding, .content = size });
     const state = try ui.interact(.{ .focusable = true });
     const colors = paletteOf(theme, options.kind, state);
     if (colors[0].a > 0) try ui.paint(.{ .fill = .{ .color = colors[0], .radius = theme.radius } });

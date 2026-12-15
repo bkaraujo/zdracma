@@ -1,4 +1,4 @@
-// imports: 10
+// imports: 11
 //! The screens of the app: what each shows in the top bar, its state and its frame. Without a book (no place on
 //! disk) or with an empty one, the screens of the ledger show why and how to start.
 const std = @import("std");
@@ -11,6 +11,7 @@ const shells = @import("app/shell.zig");
 const samples = @import("app/sample.zig");
 const contexts = @import("app/screens/context.zig");
 const abouts = @import("app/screens/about.zig");
+const charts = @import("app/screens/chart.zig");
 const Ui = uis.Ui;
 const Screen = shells.Screen;
 
@@ -30,20 +31,21 @@ pub fn top(screen: Screen) shells.Top {
 pub const Screens = struct {
     /// What the last try to load the example said.
     said: []const u8 = "",
+    chart: charts.Chart,
 
     pub fn init(gpa: std.mem.Allocator) Screens {
-        _ = gpa;
-        return .{};
+        return .{ .chart = .init(gpa) };
     }
 
     pub fn deinit(self: *Screens) void {
-        self.* = undefined;
+        self.chart.deinit();
     }
 
     /// The content of `screen`, inside the shell.
     pub fn build(self: *Screens, ui: *Ui, theme: *const themes.Theme, screen: Screen, context: ?*Context) !void {
         if (screen == .about) return abouts.build(ui, theme);
         const book = context orelse return missing(ui, theme);
+        if (screen == .chart) return self.chart.build(ui, theme, book);
         if (book.book.ledger().transactions.all().len == 0) return self.empty(ui, theme, book);
         _ = try ui.open(.{ .name = "screen" }, .{ .width = .{ .grow = 1 }, .height = .{ .grow = 1 } });
         try texts.label(ui, theme, .{ .name = "soon" }, "Em construção.", .{ .kind = .muted });
@@ -52,11 +54,11 @@ pub const Screens = struct {
 
     /// What goes over the shell: dialogs and drawers.
     pub fn overlays(self: *Screens, ui: *Ui, theme: *const themes.Theme, screen: Screen, context: ?*Context) !void {
-        _ = self;
-        _ = ui;
-        _ = theme;
-        _ = screen;
-        _ = context;
+        const book = context orelse return;
+        switch (screen) {
+            .chart => try self.chart.overlays(ui, theme, book),
+            else => {},
+        }
     }
 
     fn empty(self: *Screens, ui: *Ui, theme: *const themes.Theme, context: *Context) !void {

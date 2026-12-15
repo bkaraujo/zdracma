@@ -9,6 +9,8 @@ const applications = @import("app/app.zig");
 const books = @import("app/book.zig");
 const uis = @import("ui/ui.zig");
 const screens = @import("screen.zig");
+const samples = @import("app/sample.zig");
+const messages = @import("domain/messages.zig");
 
 const gpa = std.testing.allocator;
 const io = std.testing.io;
@@ -26,6 +28,8 @@ pub const Desk = struct {
     screen: screens.Screen,
     application: applications.Application,
     tmp: std.testing.TmpDir,
+    /// What outlives the frames: the messages.
+    keep: std.heap.ArenaAllocator,
 
     /// In place; with `book`, a new book in a temporary folder.
     pub fn init(self: *Desk, book: bool) !void {
@@ -33,6 +37,7 @@ pub const Desk = struct {
         self.application = .init(gpa);
         self.application.start(.{ .year = 2026, .month = 12, .day = 15 });
         self.tmp = std.testing.tmpDir(.{});
+        self.keep = .init(gpa);
         if (!book) return;
         const ledger: [16]u8 = @splat(7);
         const device: [16]u8 = @splat(8);
@@ -41,8 +46,18 @@ pub const Desk = struct {
 
     pub fn deinit(self: *Desk) void {
         self.application.deinit();
+        self.keep.deinit();
         self.tmp.cleanup();
         self.screen.deinit();
+    }
+
+    /// The example book and the messages of the refusals, on the screen `screen`.
+    pub fn example(self: *Desk, screen: @import("app/shell.zig").Screen) !void {
+        try samples.fill(&self.application.book.?, self.keep.allocator(), self.application.today);
+        self.application.catalog = try messages.load(self.keep.allocator(), io, "application.yaml");
+        self.application.shell.screen = screen;
+        try self.draw();
+        try self.draw();
     }
 
     pub fn draw(self: *Desk) !void {
@@ -76,6 +91,7 @@ pub const Desk = struct {
 
     pub fn key(self: *Desk, which: events.Key) !void {
         try self.event(.{ .key = .{ .key = which, .pressed = true, .modifiers = .{} } });
+        try self.draw();
         try self.draw();
     }
 

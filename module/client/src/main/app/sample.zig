@@ -92,6 +92,8 @@ const Monthly = struct { name: []const u8, day: u8, from: Key, to: Key, cents: i
 
 const monthly = [_]Monthly{
     .{ .name = "Salário", .day = 5, .from = .salary, .to = .nubank, .cents = 850000 },
+    .{ .name = "Transferência para o Itaú", .day = 6, .from = .nubank, .to = .itau, .cents = 75000 },
+    .{ .name = "Saque", .day = 6, .from = .nubank, .to = .wallet, .cents = 15000 },
     .{ .name = "Aluguel", .day = 8, .from = .nubank, .to = .rent, .cents = 220000 },
     .{ .name = "Condomínio", .day = 8, .from = .nubank, .to = .condo, .cents = 65000 },
     .{ .name = "Fatura do cartão", .day = 10, .from = .nubank, .to = .card, .cents = 180000, .step = 9000 },

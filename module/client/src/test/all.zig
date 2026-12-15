@@ -45,4 +45,5 @@ test {
     _ = @import("book_test.zig");
     _ = @import("marks_test.zig");
     _ = @import("shell_test.zig");
+    _ = @import("chart_screen_test.zig");
 }
