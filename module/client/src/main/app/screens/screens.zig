@@ -1,4 +1,4 @@
-// imports: 19
+// imports: 20
 //! The screens of the app: what each shows in the top bar, its state and its frame. Without a book (no place on
 //! disk) or with an empty one, the screens of the ledger show why and how to start.
 const std = @import("std");
@@ -20,6 +20,7 @@ const budgets = @import("app/screens/budget.zig");
 const projects = @import("app/screens/projects.zig");
 const importings = @import("app/screens/importing.zig");
 const conflicts = @import("app/screens/conflicts.zig");
+const starts = @import("app/screens/start.zig");
 const Ui = uis.Ui;
 const Screen = shells.Screen;
 
@@ -28,6 +29,7 @@ pub const Context = contexts.Context;
 /// The top bar of each screen.
 pub fn top(screen: Screen) shells.Top {
     return switch (screen) {
+        .home => .{ .period = .none },
         .statement => .{ .action = "Lançar" },
         .installments => .{},
         .budget, .evolution, .net_worth => .{ .period = .year },
@@ -49,6 +51,7 @@ pub const Screens = struct {
     projects: projects.Projects,
     importing: importings.Importing,
     conflicts: conflicts.Conflicts = .{},
+    start: starts.Start = .{},
 
     pub fn init(gpa: std.mem.Allocator) Screens {
         return .{ .chart = .init(gpa), .statement = .init(gpa), .projects = .init(gpa), .importing = .init(gpa) };
@@ -69,13 +72,16 @@ pub const Screens = struct {
         if (screen == .importing) return self.importing.build(ui, theme, book);
         if (screen == .conflicts) return self.conflicts.build(ui, theme, book);
         if (book.book.ledger().transactions.all().len == 0) return self.empty(ui, theme, book);
-        if (screen == .statement) return self.statement.build(ui, theme, book);
-        if (screen == .installments) return self.installments.build(ui, theme, book);
-        if (screen == .evolution) return self.evolution.build(ui, theme, book);
-        if (screen == .net_worth) return self.net_worth.build(ui, theme, book);
-        if (screen == .budget) return self.budget.build(ui, theme, book);
-        // Projetos; the gallery is built by the app.
-        return self.projects.build(ui, theme, book);
+        return switch (screen) {
+            .home => self.start.build(ui, theme, book),
+            .statement => self.statement.build(ui, theme, book),
+            .installments => self.installments.build(ui, theme, book),
+            .evolution => self.evolution.build(ui, theme, book),
+            .net_worth => self.net_worth.build(ui, theme, book),
+            .budget => self.budget.build(ui, theme, book),
+            // Projetos; the gallery is built by the app.
+            else => self.projects.build(ui, theme, book),
+        };
     }
 
     /// What goes over the shell: dialogs and drawers.
