@@ -1,0 +1,102 @@
+//! The whole app in a test: a book in a temporary folder (or none), frames drawn at a window's size, clicks and keys
+//! through the platform's events, and a frame against its reference image.
+const std = @import("std");
+const commands = @import("gfx/commands.zig");
+const surfaces = @import("gfx/cpu/surface.zig");
+const events = @import("platform/event.zig");
+const platforms = @import("platform/app.zig");
+const applications = @import("app/app.zig");
+const books = @import("app/book.zig");
+const uis = @import("ui/ui.zig");
+const screens = @import("screen.zig");
+
+const gpa = std.testing.allocator;
+const io = std.testing.io;
+
+pub const width = 1280;
+pub const height = 800;
+
+/// The shell's parts, by their ids.
+pub const shell = uis.Id.root.child("shell");
+pub const side = shell.child("side");
+pub const bar = shell.child("main").child("bar");
+pub const content = shell.child("main").child("content");
+
+pub const Desk = struct {
+    screen: screens.Screen,
+    application: applications.Application,
+    tmp: std.testing.TmpDir,
+
+    /// In place; with `book`, a new book in a temporary folder.
+    pub fn init(self: *Desk, book: bool) !void {
+        try self.screen.init(width, height);
+        self.application = .init(gpa);
+        self.application.start(.{ .year = 2026, .month = 12, .day = 15 });
+        self.tmp = std.testing.tmpDir(.{});
+        if (!book) return;
+        const ledger: [16]u8 = @splat(7);
+        const device: [16]u8 = @splat(8);
+        self.application.book = try books.Book.open(gpa, io, self.tmp.dir, self.screen.arena.allocator(), ledger, device);
+    }
+
+    pub fn deinit(self: *Desk) void {
+        self.application.deinit();
+        self.tmp.cleanup();
+        self.screen.deinit();
+    }
+
+    pub fn draw(self: *Desk) !void {
+        _ = self.screen.arena.reset(.retain_capacity);
+        const frame: platforms.Frame = .{ .area = .{ .x = 0, .y = 0, .w = width, .h = height }, .scale = 120, .fonts = &self.screen.font_list };
+        self.screen.last = try self.application.app().draw(self.screen.arena.allocator(), frame);
+    }
+
+    pub fn event(self: *Desk, value: events.Event) !void {
+        _ = try self.application.app().event(value, null_host);
+    }
+
+    pub fn rect(self: *const Desk, id: uis.Id) commands.Rect {
+        return self.application.ui.rectOf(id) orelse .empty;
+    }
+
+    /// A click inside the part (left, at mid height): a frame after the press, one after the release and one more
+    /// (the layout of the screen it led to).
+    pub fn click(self: *Desk, id: uis.Id) !void {
+        const where = self.rect(id);
+        if (where.w == 0) return error.NotOnScreen;
+        const x = where.x + @min(6, @divFloor(where.w, 2));
+        const y = where.y + @divFloor(where.h, 2);
+        try self.event(.{ .pointer_motion = .{ .x = x, .y = y } });
+        try self.event(.{ .button = .{ .button = .left, .pressed = true, .x = x, .y = y, .modifiers = .{} } });
+        try self.draw();
+        try self.event(.{ .button = .{ .button = .left, .pressed = false, .x = x, .y = y, .modifiers = .{} } });
+        try self.draw();
+        try self.draw();
+    }
+
+    pub fn key(self: *Desk, which: events.Key) !void {
+        try self.event(.{ .key = .{ .key = which, .pressed = true, .modifiers = .{} } });
+        try self.draw();
+    }
+
+    /// Text typed into what has the keyboard.
+    pub fn write(self: *Desk, text: []const u8) !void {
+        var typed: events.Text = .{};
+        typed.len = @intCast(text.len);
+        @memcpy(typed.bytes[0..text.len], text);
+        try self.event(.{ .text = typed });
+        try self.draw();
+    }
+
+    pub fn check(self: *Desk, comptime name: []const u8, surface: surfaces.Surface) !void {
+        try self.screen.check(name, surface);
+    }
+};
+
+const null_host: platforms.Host = .{ .context = undefined, .copyFn = copy, .pasteFn = paste };
+
+fn copy(_: *anyopaque, _: []const u8) anyerror!bool {
+    return true;
+}
+
+fn paste(_: *anyopaque) anyerror!void {}

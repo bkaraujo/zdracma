@@ -43,4 +43,6 @@ test {
     _ = @import("finance_test.zig");
     _ = @import("theme_test.zig");
     _ = @import("book_test.zig");
+    _ = @import("marks_test.zig");
+    _ = @import("shell_test.zig");
 }

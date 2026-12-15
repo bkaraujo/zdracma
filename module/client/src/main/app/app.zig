@@ -1,29 +1,49 @@
-//! The app the platform runs: it keeps the UI and the screen's state, feeds the UI with the platform's events,
-//! describes the screen on each frame and hands the clipboard's requests to the platform.
+// imports: 12
+//! The app the platform runs: it keeps the UI, the book and the screens' state, feeds the UI with the platform's
+//! events, describes the screen on each frame and hands the clipboard's requests to the platform.
 const std = @import("std");
 const commands = @import("gfx/commands.zig");
 const platforms = @import("platform/app.zig");
 const events = @import("platform/event.zig");
 const uis = @import("ui/ui.zig");
 const themes = @import("ui/theme.zig");
+const date = @import("domain/date.zig");
 const inputs = @import("app/input.zig");
 const galleries = @import("app/gallery.zig");
+const shells = @import("app/shell.zig");
+const screens = @import("app/screens/screens.zig");
+const books = @import("app/book.zig");
 const Allocator = std.mem.Allocator;
 
+// fields: 8
 pub const Application = struct {
     ui: uis.Ui,
     theme: themes.Theme = themes.light,
+    shell: shells.Shell,
+    screens: screens.Screens,
     gallery: galleries.Gallery,
+    /// The book on disk; null where there is no place for it.
+    book: ?books.Book = null,
+    today: date.Date = .{ .year = 2000, .month = 1, .day = 1 },
     /// The system, as of the last event (the clipboard).
     host: ?platforms.Host = null,
 
     pub fn init(gpa: Allocator) Application {
-        return .{ .ui = .init(gpa, &.{}), .gallery = .init(gpa) };
+        return .{ .ui = .init(gpa, &.{}), .shell = .init(gpa), .screens = .init(gpa), .gallery = .init(gpa) };
     }
 
     pub fn deinit(self: *Application) void {
+        if (self.book) |*book| book.close();
         self.gallery.deinit();
+        self.screens.deinit();
+        self.shell.deinit();
         self.ui.deinit();
+    }
+
+    /// The day the app opens on: the period starts in its month.
+    pub fn start(self: *Application, today: date.Date) void {
+        self.today = today;
+        self.shell.period = date.monthOf(today);
     }
 
     pub fn app(self: *Application) platforms.App {
@@ -42,12 +62,29 @@ pub const Application = struct {
         const self: *Application = @ptrCast(@alignCast(context));
         self.ui.fonts = frame.fonts;
         try self.ui.begin(scratch, frame.area, frame.scale);
-        self.theme = themes.of(self.gallery.scheme).*;
-        try self.gallery.build(&self.ui, &self.theme);
+        try self.describe(scratch);
         var list: commands.List = .empty;
         try self.ui.end(&list);
         try self.clipboard();
         return list.finish();
+    }
+
+    fn describe(self: *Application, scratch: Allocator) !void {
+        self.theme = themes.of(self.shell.scheme).*;
+        const screen = self.shell.screen;
+        var context: ?screens.Context = null;
+        if (self.book) |*book| context = .{ .book = book, .scratch = scratch, .period = self.shell.period, .today = self.today };
+        const closed = if (self.book) |*book| book.ledger().closed else null;
+        const acted = try self.shell.begin(&self.ui, &self.theme, screens.top(screen), closed);
+        if (context) |*found| {
+            found.acted = acted;
+            found.search = self.shell.search.slice();
+        }
+        const pointer = if (context) |*found| found else null;
+        if (screen == .gallery) try self.gallery.build(&self.ui, &self.theme) else try self.screens.build(&self.ui, &self.theme, screen, pointer);
+        try shells.Shell.end(&self.ui);
+        if (screen == .gallery) return self.gallery.overlays(&self.ui, &self.theme);
+        try self.screens.overlays(&self.ui, &self.theme, screen, pointer);
     }
 
     fn clipboard(self: *Application) !void {

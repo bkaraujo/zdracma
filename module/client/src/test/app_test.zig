@@ -6,6 +6,7 @@ const events = @import("platform/event.zig");
 const platforms = @import("platform/app.zig");
 const applications = @import("app/app.zig");
 const uis = @import("ui/ui.zig");
+const themes = @import("ui/theme.zig");
 
 const gpa = std.testing.allocator;
 const equal = std.testing.expectEqual;
@@ -40,6 +41,7 @@ const Fixture = struct {
 
     fn init(self: *Fixture) !void {
         self.* = .{ .font_list = .{ try .parse(embedded.regular), try .parse(embedded.bold) }, .application = .init(gpa), .arena = .init(gpa) };
+        self.application.shell.screen = .gallery;
     }
 
     fn deinit(self: *Fixture) void {
@@ -53,7 +55,7 @@ const Fixture = struct {
 
     fn draw(self: *Fixture) ![]const commands.Command {
         _ = self.arena.reset(.retain_capacity);
-        const frame: platforms.Frame = .{ .area = .{ .x = 0, .y = 0, .w = 600, .h = 400 }, .scale = 120, .fonts = &self.font_list };
+        const frame: platforms.Frame = .{ .area = .{ .x = 0, .y = 0, .w = 1280, .h = 800 }, .scale = 120, .fonts = &self.font_list };
         return self.application.app().draw(self.arena.allocator(), frame);
     }
 
@@ -83,7 +85,8 @@ test "the window's events ask for a frame, the rest of the platform's do not" {
     try expect(fixture.application.host != null);
 }
 
-const screen = uis.Id.root.child("screen");
+const shell = uis.Id.root.child("shell");
+const screen = shell.child("main").child("content").child("screen");
 const form = screen.child("form");
 const actions = form.child("actions");
 
@@ -212,16 +215,16 @@ test "the money page: the date field opens its calendar over the screen, and a d
     try equal(@as(u8, 8), finances.date.day);
 }
 
-test "the theme button switches between light and dark" {
+test "the menu's foot switches between light and dark" {
     var fixture: Fixture = undefined;
     try fixture.init();
     defer fixture.deinit();
-    const gallery = &fixture.application.gallery;
+    const scheme = shell.child("side").child("footer").child("scheme");
     _ = try fixture.draw();
-    try fixture.click(screen.child("top").child("scheme"));
-    try equal(@as(@TypeOf(gallery.scheme), .dark), gallery.scheme);
+    try fixture.click(scheme.child("dark"));
+    try equal(themes.Scheme.dark, fixture.application.shell.scheme);
     _ = try fixture.draw();
     try equal(@as(u8, 0x11), fixture.application.theme.palette.background.r);
-    try fixture.click(screen.child("top").child("scheme"));
-    try equal(@as(@TypeOf(gallery.scheme), .light), gallery.scheme);
+    try fixture.click(scheme.child("light"));
+    try equal(themes.Scheme.light, fixture.application.shell.scheme);
 }

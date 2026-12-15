@@ -47,7 +47,7 @@ fn paletteOf(theme: *const themes.Theme, kind: Kind, state: uis.Interaction) [2]
     return switch (kind) {
         .primary => .{ if (state.held) darker(p.primary) else p.primary, p.on_primary },
         .secondary => .{ shade(theme, state, p.surface), p.text },
-        .quiet => .{ shade(theme, state, clear), p.primary },
+        .quiet => .{ shade(theme, state, clear), p.accent },
     };
 }
 
