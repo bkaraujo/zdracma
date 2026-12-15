@@ -1,7 +1,6 @@
 const std = @import("std");
 const logger = @import("logger.zig");
 const core = @import("logger/core.zig");
-const console_channel = @import("logger/console_channel.zig");
 const memory_channel = @import("logger/memory_channel.zig");
 
 const MemoryChannel = memory_channel.MemoryChannel;
@@ -9,15 +8,48 @@ const MemoryChannel = memory_channel.MemoryChannel;
 /// The logger is shared: each test starts it from the same state, writing to a fresh memory channel.
 fn begin(sink: *MemoryChannel) void {
     sink.* = MemoryChannel.init(std.testing.allocator);
+    logger.init(std.testing.allocator);
     logger.setChannel(sink.channel());
     logger.setLevel(.info);
     logger.clearScopeLevels();
 }
 
-/// Gives the console back to the logger before the channel goes away.
+/// Frees the logger, which gives it the console back before the channel goes away.
 fn end(sink: *MemoryChannel) void {
-    logger.setChannel(console_channel.console);
+    logger.deinit();
     sink.deinit();
+}
+
+test "without memory the global level works and a scope level is refused" {
+    logger.deinit();
+    defer logger.deinit();
+    var sink = MemoryChannel.init(std.testing.allocator);
+    defer sink.deinit();
+    logger.setChannel(sink.channel());
+    try std.testing.expectError(error.OutOfMemory, logger.setScopeLevel("test.a", .debug));
+    logger.removeScopeLevel("test.a");
+    logger.clearScopeLevels();
+    logger.debug("test.a", "hidden", .{});
+    logger.info("test.a", "shown", .{});
+    try std.testing.expectEqual(1, sink.count());
+}
+
+test "init takes over the level and drops the scopes; deinit returns to the defaults" {
+    var sink: MemoryChannel = undefined;
+    begin(&sink);
+    defer end(&sink);
+    try logger.setScopeLevel("test.a", .debug);
+    try std.testing.expectEqual(.debug, logger.scopeLevel("test.a.b"));
+    logger.setLevel(.warn);
+    logger.init(std.testing.allocator);
+    try std.testing.expectEqual(logger.level(), logger.scopeLevel("test.a.b"));
+    try logger.setScopeLevel("test.a", .trace);
+    try std.testing.expectEqual(.trace, logger.scopeLevel("test.a.b"));
+    logger.deinit();
+    try std.testing.expectEqual(.info, logger.level());
+    try std.testing.expectEqual(.info, logger.scopeLevel("test.a.b"));
+    logger.info("test.a", "goes to the console, not to the sink", .{});
+    try std.testing.expectEqual(0, sink.count());
 }
 
 test "emits the messages that reach the level" {

@@ -21,8 +21,8 @@ test "the layout of `tm` matches C" {
 }
 
 test "a logger of its own delivers the lines to its channels" {
-    var logger: core.Core = .{ .loaded = true };
-    defer logger.filter.deinit();
+    var logger: core.Core = .{};
+    defer logger.deinit();
     var sink = MemoryChannel.init(std.testing.allocator);
     defer sink.deinit();
     logger.setChannel(sink.channel());
@@ -32,8 +32,8 @@ test "a logger of its own delivers the lines to its channels" {
 }
 
 test "an entry of the environment without a value is skipped" {
-    var logger: core.Core = .{ .loaded = true };
-    defer logger.filter.deinit();
+    var logger: core.Core = .{};
+    defer logger.deinit();
     var sink = MemoryChannel.init(std.testing.allocator);
     defer sink.deinit();
     logger.setChannel(sink.channel());

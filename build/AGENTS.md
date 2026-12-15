@@ -89,14 +89,14 @@ Testes de `commons` hoje (`module/commons/src/test/`):
 | `uuid_test.zig` | `uuid.zig` |
 | `logger_types_test.zig` | `LogLevel` (rótulos, cores) |
 | `logger_filter_test.zig` | `LogFilter` (herança por prefixo, cache, remoção) |
-| `logger_config_test.zig` | variáveis de ambiente do logger (`DRACMA_LOG_LEVEL*`), incluindo `Core.loadEnvironment()` com `setenv` do libc |
+| `logger_config_test.zig` | variáveis de ambiente do logger (`DRACMA_LOG_LEVEL*`), incluindo a leitura do ambiente por `logger.init`, com `setenv` do libc |
 | `logger_test.zig` | fachada `logger.zig` sobre `Core`, com `MemoryChannel` capturando as linhas |
 | `logger_internals_test.zig` | `Core` próprio, `formatMoment`, layout de `Tm` |
 | `pool_test.zig`, `pool_settings_test.zig`, `pool_pg_test.zig` | `Pool` (`std.Io`), `Settings` e o driver PostgreSQL |
 | `gobject_test.zig` | layouts de `gtk/gobject.zig` |
 
 O logger é um singleton do processo e os testes rodam em série no mesmo binário: cada teste de `logger_test.zig` recomeça do mesmo estado
-(`begin()`: canal novo, nível `info`, escopos limpos) e solta o canal em `end()`. Antes de soltar o canal, `end()` devolve o console ao logger.
+(`begin()`: `logger.init(std.testing.allocator)`, canal novo, nível `info`, escopos limpos) e termina em `end()`: `logger.deinit()`, que devolve o console ao logger, antes de soltar o canal.
 
 Os próprios programas do build têm testes, rodados por `zig build test` fora do coverage: `build/module/coverage.zig` (contagem de ramos),
 `build/module/coverage_instrument.zig` (reescrita de `if`/`while`, `orelse` aninhado, o que fica de fora) e `build/tools/coverage_probe.zig` (valor e tipo conhecidos em compile time).

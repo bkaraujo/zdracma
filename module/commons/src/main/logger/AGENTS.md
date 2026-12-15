@@ -9,6 +9,9 @@ with its `Tm` layout checked by a test) and the environment from `std.c.environ`
 ```zig
 const logger = @import("logger.zig");
 
+logger.init(init.gpa); // in `main`, before the threads that log
+defer logger.deinit();
+
 logger.info("commons.uuid", "generated {d} ids", .{count});
 try logger.setScopeLevel("commons", .debug);
 if (logger.enabled(.trace, "commons.uuid")) { ...expensive argument... }
@@ -17,6 +20,19 @@ if (logger.enabled(.trace, "commons.uuid")) { ...expensive argument... }
 - Functions: `verbose trace debug info warn error fatal` (`logger.@"error"`), all `(scope, format, args)`.
 - Arguments are formatted only when the message passes the level. Messages over 2048 bytes are cut.
 - Scope is explicit (no stack walking): a dotted name, by convention the module path (`commons.uuid`).
+
+## Memory and lifetime
+
+The singleton is built without memory; `main` gives it the application's GPA with `logger.init(gpa)` (only the server
+does so today). The GPA holds the scope levels and their cache, both freed by `logger.deinit()`; the logger takes no
+memory from libc (it still needs libc for the lock, the time and the environment).
+
+- `init` keeps the global level in force, drops scope levels of an earlier `init` and reads the environment.
+- Before `init` and after `deinit`: console channel (`setChannel`/`addChannel` work), global level (`info`, `setLevel`
+  works), environment not read, and `setScopeLevel` returns `error.OutOfMemory`.
+- `deinit` returns to that state, console channel included; it frees no channel (their owners do).
+- All of it is under the lock, but `init`/`deinit` belong at the start and end of `main`: a message logged outside them
+  only gets the defaults.
 
 ## Levels
 
@@ -32,7 +48,7 @@ Not thread-safe by itself: `Core` locks.
 `Channel` (`channel.zig`) is a vtable: `{ context, write_fn }`, one finished line per `write`. Any type can make one.
 Add it with `logger.addChannel` (up to `core.max_channels`, else `error.TooManyChannels`), replace all with
 `logger.setChannel`, drop it with `logger.removeChannel`. The logger does **not** own a channel: the owner keeps it
-alive until it is removed (tests call `logger.setChannel(console)` before freeing a `MemoryChannel`).
+alive until it is removed (tests call `logger.deinit()`, which restores the console, before freeing a `MemoryChannel`).
 
 - `console_channel.console` (`console_channel.zig`): stderr. The default channel.
 - `MemoryChannel` (`memory_channel.zig`): keeps lines (`count`, `line`, `clear`, `deinit`); for tests and log screens. Must not move while the logger holds `channel()`.
@@ -42,7 +58,7 @@ A channel must not log from `write`: the logger holds its lock while delivering.
 
 ## Environment
 
-Read once, on the first use of the logger (`Core.loadEnvironment()` re-reads). See `config.zig`.
+Read by `init`. See `config.zig`.
 
 - `DRACMA_LOG_LEVEL=debug`: global level.
 - `DRACMA_LOG_LEVEL_COMMONS_UUID=trace`: level of scope `commons.uuid` (`_` → `.`, lowercase).

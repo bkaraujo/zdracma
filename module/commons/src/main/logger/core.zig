@@ -1,5 +1,8 @@
 //! `Core`: the logger behind the facade. One shared instance holds the level filter and the channels, and serializes the
-//! lines it delivers. A channel must not log from `write`: the lock is held. The environment is read on first use.
+//! lines it delivers. A channel must not log from `write`: the lock is held.
+//!
+//! The memory of the scope levels and the environment arrive with `init`. Before it (and after `deinit`) the logger writes
+//! to the console at the global level, and holds no memory: a scope level is `error.OutOfMemory`.
 
 const std = @import("std");
 const types = @import("logger/types.zig");
@@ -37,20 +40,39 @@ extern "c" fn localtime_r(seconds: *const i64, out: *Tm) ?*Tm;
 
 pub const Core = struct {
     mutex: std.c.pthread_mutex_t = .{},
-    loaded: bool = false,
-    filter: LogFilter = LogFilter.init(std.heap.c_allocator, .info),
+    filter: LogFilter = LogFilter.init(std.mem.Allocator.failing, .info),
     channels: [max_channels]Channel = @splat(console_channel.console),
     count: usize = 1,
 
     fn lock(self: *Core) void {
         _ = std.c.pthread_mutex_lock(&self.mutex);
-        if (self.loaded) return;
-        self.loaded = true;
-        self.loadEnvironmentLocked();
     }
 
     fn unlock(self: *Core) void {
         _ = std.c.pthread_mutex_unlock(&self.mutex);
+    }
+
+    /// Takes `gpa` for the scope levels and their cache, and applies the environment over the global level in force.
+    /// Scope levels of an earlier `init` are dropped.
+    pub fn init(self: *Core, gpa: std.mem.Allocator) void {
+        self.lock();
+        defer self.unlock();
+        self.replaceFilter(gpa, self.filter.global);
+        self.loadEnvironment();
+    }
+
+    /// Frees what the logger holds and returns it to the state before `init`: console channel and `info`.
+    pub fn deinit(self: *Core) void {
+        self.lock();
+        defer self.unlock();
+        self.replaceFilter(std.mem.Allocator.failing, .info);
+        self.channels[0] = console_channel.console;
+        self.count = 1;
+    }
+
+    fn replaceFilter(self: *Core, gpa: std.mem.Allocator, global: LogLevel) void {
+        self.filter.deinit();
+        self.filter = LogFilter.init(gpa, global);
     }
 
     pub fn level(self: *Core) LogLevel {
@@ -125,13 +147,7 @@ pub const Core = struct {
     }
 
     /// Applies the `DRACMA_LOG_LEVEL*` environment variables (see `logger/config.zig`); an invalid one is reported as a warning.
-    pub fn loadEnvironment(self: *Core) void {
-        self.lock();
-        defer self.unlock();
-        self.loadEnvironmentLocked();
-    }
-
-    fn loadEnvironmentLocked(self: *Core) void {
+    fn loadEnvironment(self: *Core) void {
         var index: usize = 0;
         while (std.c.environ[index]) |variable| : (index += 1) self.applyVariable(std.mem.span(variable));
     }
@@ -192,7 +208,7 @@ fn unsigned(value: c_int) u32 {
 
 var instance: Core = .{};
 
-/// The logger of the process, with a console channel; the environment is read on its first use.
+/// The logger of the process, with a console channel; `init` gives it memory.
 pub fn shared() *Core {
     return &instance;
 }
