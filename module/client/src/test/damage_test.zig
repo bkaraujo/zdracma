@@ -153,7 +153,7 @@ test "identical commands are paired in order" {
     const other: gfx.Command = .{ .fill = .{ .rect = rect(90, 60, 4, 4), .color = blue } };
     var out: std.ArrayList(Rect) = .empty;
     try damage.diff(a, &.{ first, same, same, last }, &.{ same, same, other }, screen, .{}, &out);
-    try equalSlices(Rect, &.{ rect(90, 60, 4, 4), rect(0, 0, 4, 4) }, out.items);
+    try equalSlices(Rect, &.{ rect(0, 0, 4, 4), rect(90, 60, 4, 4) }, out.items);
 }
 
 test "more changes than max_rects are one rectangle" {

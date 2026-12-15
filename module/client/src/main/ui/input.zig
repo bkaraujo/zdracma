@@ -95,6 +95,12 @@ pub const Frame = struct {
         self.pasted = true;
     }
 
+    /// Did the user do something that may change what is shown (a press, a key, text, a scroll, a paste)?
+    pub fn acted(self: *const Frame) bool {
+        const moved = self.scroll[0] != 0 or self.scroll[1] != 0;
+        return self.pressed or self.released or moved or self.keys.items.len > 0 or self.text.items.len > 0 or self.pasted;
+    }
+
     /// Ready for the next frame: the pointer and the button held stay.
     pub fn next(self: *Frame) void {
         self.pressed = false;

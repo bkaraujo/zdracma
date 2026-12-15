@@ -122,9 +122,19 @@ fn dirty(scratch: Allocator, out: *Rects, area: Rect) !void {
 }
 
 /// Merges the rectangles that are close until none are, then all of them into one if more than `max_rects` remain.
-/// Also for the platform, with the rectangles the window exposes.
+/// Also for the platform, with the rectangles the window exposes. In place, one rectangle at a time: the ones kept
+/// (`rects[0..kept]`) are never close to each other; each new one swallows the kept ones it comes close to, growing,
+/// until none is left close. Linear in the rectangles kept, which merging keeps few: a frame of thousands of glyphs
+/// does not go quadratic (it took hundreds of milliseconds when it started the search over at every merge).
 pub fn merge(rects: *Rects, options: Options) void {
-    while (mergeOnce(rects, options.merge_gap)) {}
+    var kept: usize = 0;
+    for (0..rects.items.len) |index| {
+        var grown = rects.items[index];
+        kept = swallow(rects.items, kept, &grown, options.merge_gap);
+        rects.items[kept] = grown;
+        kept += 1;
+    }
+    rects.shrinkRetainingCapacity(kept);
     if (rects.items.len <= options.max_rects) return;
     var whole = Rect.empty;
     for (rects.items) |rect| whole = whole.unite(rect);
@@ -132,16 +142,22 @@ pub fn merge(rects: *Rects, options: Options) void {
     rects.shrinkRetainingCapacity(1);
 }
 
-fn mergeOnce(rects: *Rects, gap: i32) bool {
-    for (rects.items, 0..) |a, i| {
-        for (rects.items[i + 1 ..], i + 1..) |b, j| {
-            if (!close(a, b, gap)) continue;
-            rects.items[i] = a.unite(b);
-            _ = rects.swapRemove(j);
-            return true;
+/// `grown` united with each of `items[0..kept]` close to it (they leave the kept, the last taking the place); the
+/// search starts over only when `grown` grew. The new number kept.
+fn swallow(items: []Rect, kept_in: usize, grown: *Rect, gap: i32) usize {
+    var kept = kept_in;
+    var at: usize = 0;
+    while (at < kept) {
+        if (!close(items[at], grown.*, gap)) {
+            at += 1;
+            continue;
         }
+        grown.* = grown.unite(items[at]);
+        kept -= 1;
+        items[at] = items[kept];
+        at = 0;
     }
-    return false;
+    return kept;
 }
 
 /// Whether the two overlap, touch or are up to `gap` pixels apart.

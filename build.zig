@@ -73,6 +73,27 @@ pub fn build(b: *std.Build) void {
     }
     addCross(b, checked, optimize);
     addBench(b, target);
+    addBenchApp(b, target, optimize, use_llvm);
+}
+
+/// `zig build bench-app`: the time of the app's frames (screens, theme), in the optimization asked; out of `test` and the CI.
+fn addBenchApp(b: *std.Build, target: std.Build.ResolvedTarget, optimize: std.lang.Optimize, use_llvm: bool) void {
+    var libraries: Libraries = .empty;
+    for (projects[0..2]) |project| {
+        const sources = sourceModules(b, project, target, optimize);
+        addDeps(project, sources, libraries);
+        libraries.put(b.allocator, project.name, sources) catch @panic("OOM");
+    }
+    const client: Project = projects[3];
+    const sources = sourceModules(b, client, target, optimize);
+    addDeps(client, sources, libraries);
+    const root = moduleAt(b, b.path("module/client/src/bench/app.zig"), target, optimize, true);
+    addAll(root, "", sources);
+    addDepsTo(root, client, libraries);
+    const exe = b.addExecutable(.{ .name = "bench-app", .root_module = root, .use_llvm = use_llvm });
+    const run = b.addRunArtifact(exe);
+    run.setCwd(b.path("."));
+    b.step("bench-app", "Time the app's frames: each screen and each theme").dependOn(&run.step);
 }
 
 /// `zig build bench`: the time of a frame of the client's renderer, always in ReleaseSafe; out of `test` and the CI.

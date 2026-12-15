@@ -61,15 +61,25 @@ pub const Application = struct {
         return true;
     }
 
+    /// A frame where the user acted is described twice: what the act changed (the theme, the screen, a dialog) is read
+    /// before the part that took the act is reached, so the first pass shows the state before it; the second, with no
+    /// input left, shows it at once (else only the next event, a move of the pointer, would).
     fn onDraw(context: *anyopaque, scratch: Allocator, frame: platforms.Frame) anyerror![]const commands.Command {
         const self: *Application = @ptrCast(@alignCast(context));
         self.ui.fonts = frame.fonts;
+        const acted = self.ui.input.acted();
+        var list = try self.pass(scratch, frame);
+        try self.clipboard();
+        if (acted) list = try self.pass(scratch, frame);
+        return list.finish();
+    }
+
+    fn pass(self: *Application, scratch: Allocator, frame: platforms.Frame) !commands.List {
         try self.ui.begin(scratch, frame.area, frame.scale);
         try self.describe(scratch);
         var list: commands.List = .empty;
         try self.ui.end(&list);
-        try self.clipboard();
-        return list.finish();
+        return list;
     }
 
     fn describe(self: *Application, scratch: Allocator) !void {

@@ -228,3 +228,12 @@ test "the menu's foot switches between light and dark" {
     try fixture.click(scheme.child("light"));
     try equal(themes.Scheme.light, fixture.application.shell.scheme);
 }
+
+test "what a click changes shows in that same frame, not only on the next event" {
+    var fixture: Fixture = undefined;
+    try fixture.init();
+    defer fixture.deinit();
+    _ = try fixture.draw();
+    try fixture.click(shell.child("side").child("footer").child("scheme").child("dark"));
+    try equal(themes.dark.palette.background, fixture.application.theme.palette.background);
+}
