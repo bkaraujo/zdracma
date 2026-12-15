@@ -1,0 +1,32 @@
+//! Labels: one line of text in the theme's sizes, cut with an ellipsis when its part is narrower.
+const uis = @import("ui/ui.zig");
+const themes = @import("ui/theme.zig");
+const Ui = uis.Ui;
+
+pub const Kind = enum { body, muted, caption, title, heading };
+
+pub const Options = struct {
+    kind: Kind = .body,
+    /// `.fit`: as wide as the text; otherwise the text is cut to the part.
+    width: uis.Size = .fit,
+    alignment: uis.TextAlign = .left,
+    color: ?uis.Color = null,
+};
+
+pub fn label(ui: *Ui, theme: *const themes.Theme, key: uis.Key, text: []const u8, options: Options) !void {
+    const style = styleOf(ui, theme, options.kind);
+    const size = try ui.measure(text, style);
+    const content: [2]i32 = .{ if (options.width == .fit) size[0] else 0, size[1] };
+    _ = try ui.leaf(key, .{ .width = options.width, .content = content });
+    const color = options.color orelse if (options.kind == .muted or options.kind == .caption) theme.palette.muted else theme.palette.text;
+    try ui.paint(.{ .text = .{ .text = text, .style = style, .color = color, .alignment = options.alignment } });
+}
+
+pub fn styleOf(ui: *const Ui, theme: *const themes.Theme, kind: Kind) uis.Style {
+    return switch (kind) {
+        .body, .muted => themes.style(themes.regular, theme.sizes.body, ui.scale),
+        .caption => themes.style(themes.regular, theme.sizes.caption, ui.scale),
+        .title => themes.style(themes.bold, theme.sizes.title, ui.scale),
+        .heading => themes.style(themes.bold, theme.sizes.heading, ui.scale),
+    };
+}

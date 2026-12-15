@@ -50,6 +50,11 @@ pub const Box = struct {
     cross: Align = .start,
     /// What its own content needs (text, an image), inside the padding.
     content: [2]i32 = .{ 0, 0 },
+    /// How far its children are moved up and left (the part scrolled out of sight).
+    scroll: [2]i32 = .{ 0, 0 },
+    /// Out of its parent's flow: it covers the parent's whole rectangle (a dialog over the screen), and its parent
+    /// neither makes room for it nor measures it.
+    layer: bool = false,
 };
 
 // fields: 7
@@ -122,6 +127,7 @@ fn childrenNeed(nodes: []const Node, index: u32) [2]i32 {
     var count: i32 = 0;
     var child = node.first;
     while (child != none) : (child = nodes[child].next) {
+        if (nodes[child].box.layer) continue;
         total[main] +|= nodes[child].need[main];
         total[1 - main] = @max(total[1 - main], nodes[child].need[1 - main]);
         count += 1;
@@ -141,6 +147,7 @@ fn room(nodes: []const Node, index: u32, length: i32) Room {
     var weights: u32 = 0;
     var child = node.first;
     while (child != none) : (child = nodes[child].next) {
+        if (nodes[child].box.layer) continue;
         used +|= nodes[child].need[main];
         count += 1;
         if (sizeOf(nodes[child].box, main) == .grow) weights += sizeOf(nodes[child].box, main).grow;
@@ -168,7 +175,7 @@ fn place(nodes: []Node, index: u32, rect: Rect) void {
         .w = @max(rect.w -| box.padding.left -| box.padding.right, 0),
         .h = @max(rect.h -| box.padding.top -| box.padding.bottom, 0),
     };
-    placeChildren(nodes, index, inner);
+    placeChildren(nodes, index, .{ .x = inner.x -| box.scroll[0], .y = inner.y -| box.scroll[1], .w = inner.w, .h = inner.h });
 }
 
 fn placeChildren(nodes: []Node, index: u32, inner: Rect) void {
@@ -182,20 +189,26 @@ fn placeChildren(nodes: []Node, index: u32, inner: Rect) void {
     var share: Share = .{ .left = left.left, .weights = left.weights };
     var child = nodes[index].first;
     while (child != none) : (child = nodes[child].next) {
+        if (nodes[child].box.layer) {
+            place(nodes, child, nodes[index].rect);
+            continue;
+        }
         const along = nodes[child].need[main] +| share.take(sizeOf(nodes[child].box, main));
-        const across = crossOf(nodes[child], box.cross, main, inner);
-        place(nodes, child, if (main == 0)
-            .{ .x = pen, .y = across[0], .w = along, .h = across[1] }
-        else
-            .{ .x = across[0], .y = pen, .w = across[1], .h = along });
+        place(nodes, child, oriented(main, .{ pen, along }, crossOf(nodes[child], box.cross, main, inner)));
         pen +|= along +| box.gap +| start[1];
     }
+}
+
+/// The rectangle of start and length `along` the axis `main` and `across` it.
+fn oriented(main: usize, along: [2]i32, across: [2]i32) Rect {
+    if (main == 0) return .{ .x = along[0], .y = across[0], .w = along[1], .h = across[1] };
+    return .{ .x = across[0], .y = along[0], .w = across[1], .h = along[1] };
 }
 
 fn childCount(nodes: []const Node, index: u32) i32 {
     var count: i32 = 0;
     var child = nodes[index].first;
-    while (child != none) : (child = nodes[child].next) count += 1;
+    while (child != none) : (child = nodes[child].next) count += @intFromBool(!nodes[child].box.layer);
     return count;
 }
 

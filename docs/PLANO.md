@@ -218,9 +218,11 @@ Situação (2026-12-15): E2.1 a E2.6 e E2.4b implementadas em `module/client/src
 - Pronto: testes de layout sem janela.
 - Feito: `ui/` (`id.zig`, `layout.zig`, `input.zig`, `ui.zig`) e `app/` (conversão de eventos, `Application`); a plataforma recebe a app por `platform/app.zig`. A janela mostra três botões de exemplo (hover, clique, Tab, Enter/Espaço). Testes sem janela; coverage 100%.
 
-**E3.4 Widgets base**
+**E3.4 Widgets base** — ✅ concluída (falta conferir no GNOME e no KDE)
 - Entregável: texto, botão, campo de texto (cursor, seleção, copiar/colar), caixa de seleção, lista com rolagem virtual, tabela, abas, diálogo.
 - Pronto: cada widget testado com eventos simulados e hash de imagem.
+- Feito: `ui/theme.zig` (paleta clara, espaços, tamanhos, fontes regular e negrito) e `ui/widgets/` (`text`, `button` com caixa de seleção, `editor` + `field`, `list`, `table`, `tabs`, `dialog`). A janela mostra uma galeria com abas Campos, Lista (1000 itens) e Tabela, e um diálogo de confirmação. Testes com eventos simulados e referências `widgets_*`; coverage 100%.
+- Falta: barra de rolagem visível (rola só pela roda), texto com quebra de linha, e o diálogo precisa ser descrito por último na raiz.
 
 **E3.5 Widgets de finanças**
 - Entregável: campo de dinheiro com máscara pt-BR, seletor de data, gráficos de barras e linhas, barra de orçamento.

@@ -21,14 +21,14 @@ const background: commands.Color = .{ .r = 255, .g = 255, .b = 255, .a = 255 };
 
 pub const Window = struct {
     gpa: Allocator,
-    font_list: [1]fonts.Font,
+    font_list: [2]fonts.Font,
     glyphs: glyph_cache.Glyphs,
     /// The list of the frame on the screen, to see what the next one changes.
     previous: std.ArrayList(commands.Command) = .empty,
 
     /// In place: the glyph cache points to the fonts.
     pub fn init(self: *Window, gpa: Allocator) !void {
-        self.* = .{ .gpa = gpa, .font_list = .{try .parse(embedded.regular)}, .glyphs = undefined };
+        self.* = .{ .gpa = gpa, .font_list = .{ try .parse(embedded.regular), try .parse(embedded.bold) }, .glyphs = undefined };
         self.glyphs = try .init(gpa, &self.font_list, atlas_side, atlas_side);
     }
 
