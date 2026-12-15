@@ -6,6 +6,8 @@ const messages = @import("domain/messages.zig");
 const modes = @import("mode.zig");
 const server = @import("server/run.zig");
 const client = @import("client/run.zig");
+const logger = @import("commons/logger.zig");
+const FileChannel = @import("commons/logger/file_channel.zig").FileChannel;
 
 /// The server needs libc and POSIX sockets; elsewhere, and in `zig build cross`, there is only the client.
 const has_server = builtin.os.tag == .linux and !builtin.abi.isAndroid() and builtin.link_libc;
@@ -14,6 +16,9 @@ const has_server = builtin.os.tag == .linux and !builtin.abi.isAndroid() and bui
 pub fn main(init: std.process.Init) !void {
     const args = try init.minimal.args.toSlice(init.arena.allocator());
     const argument: ?[]const u8 = if (args.len > 1) args[1] else null;
+    var file: ?FileChannel = null;
+    openLog(init, &file);
+    defer closeLog(&file);
     if (has_server) {
         try hosted(init, argument);
     } else {
@@ -31,4 +36,20 @@ fn hosted(init: std.process.Init, argument: ?[]const u8) !void {
     const mode = try modes.parse(argument, try modes.configured(arena, text));
     if (mode == .client) return client.run(init);
     try server.run(init, text, if (mode == .standalone) client.run else null);
+}
+
+/// The log goes to a file only, created anew at each run: `dracma.log` of the working directory, or the one
+/// `DRACMA_LOG_FILE` names. Without the file (a read-only directory) the console stays. `file` stays where it is while the logger holds it.
+// coverage: off
+fn openLog(init: std.process.Init, file: *?FileChannel) void {
+    const path = init.environ_map.get("DRACMA_LOG_FILE") orelse "dracma.log";
+    file.* = FileChannel.open(init.io, std.Io.Dir.cwd(), path) catch return;
+    if (file.*) |*opened| logger.setChannel(opened.channel());
+}
+
+// coverage: off
+fn closeLog(file: *?FileChannel) void {
+    const opened = &(file.* orelse return);
+    logger.removeChannel(opened.channel());
+    opened.close();
 }

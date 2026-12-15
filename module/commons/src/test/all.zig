@@ -1,5 +1,6 @@
 test {
     _ = @import("uuid_test.zig");
+    _ = @import("logger_file_test.zig");
     _ = @import("text_test.zig");
     _ = @import("money_test.zig");
     _ = @import("pdf_cells_test.zig");

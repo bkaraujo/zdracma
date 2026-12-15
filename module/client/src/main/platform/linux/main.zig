@@ -15,7 +15,8 @@ pub fn main(init: std.process.Init) void {
     logger.init(init.gpa);
     logger.useEnvironment(init.environ_map);
     defer logger.deinit();
-    run(init) catch |err| logger.@"error"("client", "startup failed: {t}", .{err});
+    run(init) catch |err| logger.@"error"("client", "stopped by error: {t}", .{err});
+    logger.info("client", "application finished", .{});
 }
 
 var shm_context: u8 = 0;
@@ -26,22 +27,39 @@ fn run(init: std.process.Init) !void {
     const display = init.environ_map.get("WAYLAND_DISPLAY") orelse "wayland-0";
     logger.debug("client", "connecting to {s}/{s}", .{ runtime, display });
     const connection = try system.Connection.open(runtime, display);
-    defer connection.close();
+    defer {
+        connection.close();
+        logger.debug("client", "wayland socket closed", .{});
+    }
     logger.debug("client", "wayland socket open", .{});
     const source: buffers.ShmSource = .{ .context = &shm_context, .createFn = system.createShm, .destroyFn = system.destroyShm };
     var session: sessions.Session = try .init(init.gpa, source, .{ .title = "dracma", .app_id = "br.comunidade.dracma" });
-    defer session.deinit();
+    defer {
+        session.deinit();
+        logger.debug("client", "session released", .{});
+    }
     logger.debug("client", "session created", .{});
+    try serve(init.gpa, connection, &session);
+}
+
+/// The window and the frame arena live as long as the event loop; each is released, and logged, when it ends.
+fn serve(gpa: Allocator, connection: system.Connection, session: *sessions.Session) !void {
     var window: windows.Window = undefined;
-    try window.init(init.gpa);
-    defer window.deinit();
+    try window.init(gpa);
+    defer {
+        window.deinit();
+        logger.debug("client", "window released (fonts, buffers, frame state)", .{});
+    }
     logger.debug("client", "window created", .{});
     try session.start();
     logger.debug("client", "session started, entering event loop", .{});
-    var scratch: std.heap.ArenaAllocator = .init(init.gpa);
-    defer scratch.deinit();
-    while (try step(connection, &session, &window, &scratch)) {}
-    logger.debug("client", "window closed, shutting down", .{});
+    var scratch: std.heap.ArenaAllocator = .init(gpa);
+    defer {
+        scratch.deinit();
+        logger.debug("client", "frame arena released", .{});
+    }
+    while (try step(connection, session, &window, &scratch)) {}
+    logger.debug("client", "shutting down, releasing resources", .{});
 }
 
 /// One round: what the session has for the app, a frame if it asks for one, the requests sent, then wait for the
@@ -49,7 +67,10 @@ fn run(init: std.process.Init) !void {
 fn step(connection: system.Connection, session: *sessions.Session, window: *windows.Window, scratch: *std.heap.ArenaAllocator) !bool {
     var draw = false;
     while (session.pop()) |event| switch (event) {
-        .close => return false,
+        .close => {
+            logger.debug("client", "close button clicked, leaving the event loop", .{});
+            return false;
+        },
         .configure, .redraw => draw = true,
     };
     if (draw) try window.present(session, scratch.allocator(), try sample(scratch.allocator(), window, session));

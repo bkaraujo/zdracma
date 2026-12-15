@@ -53,6 +53,7 @@ Add it with `logger.addChannel` (up to `core.max_channels`, else `error.TooManyC
 alive until it is removed (tests call `logger.deinit()`, which restores the console, before freeing a `MemoryChannel`).
 
 - `console_channel.console` (`console_channel.zig`): stderr. The default channel.
+- `FileChannel` (`file_channel.zig`): writes to a file, colors removed (`plain`), emptied on open; `dracma` replaces the console by `dracma.log` of the working directory (`DRACMA_LOG_FILE` names another), and keeps the console only if the file cannot be created. Close it after `removeChannel`.
 - `MemoryChannel` (`memory_channel.zig`): keeps lines (`count`, `line`, `clear`, `deinit`); for tests and log screens. Must not move while the logger holds `channel()`.
 
 Line: `YYYY-MM-DD HH:MM:SS <colored LEVEL> scope - message`. Color is part of the line (ANSI).
@@ -73,7 +74,7 @@ Read by `init`. See `config.zig`.
 | `core.zig` | `Core`: mutex, filter, channels; `shared()` singleton; `render`, `emit`, `formatMoment` |
 | `filter.zig` | `LogFilter` |
 | `config.zig` | environment parsing (`parseLevel`, `scopeOf`, `entry`) |
-| `channel.zig`, `console_channel.zig`, `memory_channel.zig` | channels |
+| `channel.zig`, `console_channel.zig`, `file_channel.zig`, `memory_channel.zig` | channels |
 | `types.zig` | `LogLevel` |
 
 ## Not done (Java `Logger` has it)

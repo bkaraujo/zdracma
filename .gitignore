@@ -7,3 +7,4 @@ zig-out/
 .env*
 docs/sensivel
 build/worktree/*/
+*.log
