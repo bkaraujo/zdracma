@@ -2,6 +2,7 @@
 //! For now the window shows the decoration and a sample; the app and its screens come later.
 // coverage: off
 const std = @import("std");
+const logger = @import("commons/logger.zig");
 const system = @import("platform/linux/system.zig");
 const sessions = @import("platform/linux/session.zig");
 const windows = @import("platform/linux/window.zig");
@@ -11,25 +12,36 @@ const layouts = @import("gfx/text/layout.zig");
 const Allocator = std.mem.Allocator;
 
 pub fn main(init: std.process.Init) void {
-    run(init) catch |err| std.debug.print("dracma: {t}\n", .{err});
+    logger.init(init.gpa);
+    logger.useEnvironment(init.environ_map);
+    defer logger.deinit();
+    run(init) catch |err| logger.@"error"("client", "startup failed: {t}", .{err});
 }
 
 var shm_context: u8 = 0;
 
 fn run(init: std.process.Init) !void {
+    logger.debug("client", "starting", .{});
     const runtime = init.environ_map.get("XDG_RUNTIME_DIR") orelse return error.NoRuntimeDir;
-    const connection = try system.Connection.open(runtime, init.environ_map.get("WAYLAND_DISPLAY") orelse "wayland-0");
+    const display = init.environ_map.get("WAYLAND_DISPLAY") orelse "wayland-0";
+    logger.debug("client", "connecting to {s}/{s}", .{ runtime, display });
+    const connection = try system.Connection.open(runtime, display);
     defer connection.close();
+    logger.debug("client", "wayland socket open", .{});
     const source: buffers.ShmSource = .{ .context = &shm_context, .createFn = system.createShm, .destroyFn = system.destroyShm };
     var session: sessions.Session = try .init(init.gpa, source, .{ .title = "dracma", .app_id = "br.comunidade.dracma" });
     defer session.deinit();
+    logger.debug("client", "session created", .{});
     var window: windows.Window = undefined;
     try window.init(init.gpa);
     defer window.deinit();
+    logger.debug("client", "window created", .{});
     try session.start();
+    logger.debug("client", "session started, entering event loop", .{});
     var scratch: std.heap.ArenaAllocator = .init(init.gpa);
     defer scratch.deinit();
     while (try step(connection, &session, &window, &scratch)) {}
+    logger.debug("client", "window closed, shutting down", .{});
 }
 
 /// One round: what the session has for the app, a frame if it asks for one, the requests sent, then wait for the

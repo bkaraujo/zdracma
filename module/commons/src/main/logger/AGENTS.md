@@ -1,8 +1,10 @@
 # commons::logger — logging in plain Zig
 
 Facade in `logger.zig` (one level up); implementation here. `Core` (`core.zig`) is one shared instance per process: a
-libc `pthread_mutex_t`, the filter and the channels. No GLib: local time comes from libc `localtime_r` (hand-declared,
-with its `Tm` layout checked by a test) and the environment from `std.c.environ`.
+spin `Lock` (no libc, no `Io`), the filter and the channels. No GLib, and libc is optional (the client is built
+without it): with libc, local time comes from `localtime_r` (hand-declared, with its `Tm` layout checked by a test) and
+`init` reads `std.c.environ`; without it the line carries UTC and the environment comes from
+`logger.useEnvironment(init.environ_map)`.
 
 ## Use
 
@@ -23,9 +25,9 @@ if (logger.enabled(.trace, "commons.uuid")) { ...expensive argument... }
 
 ## Memory and lifetime
 
-The singleton is built without memory; `main` gives it the application's GPA with `logger.init(gpa)` (only the server
-does so today). The GPA holds the scope levels and their cache, both freed by `logger.deinit()`; the logger takes no
-memory from libc (it still needs libc for the lock, the time and the environment).
+The singleton is built without memory; `main` gives it the application's GPA with `logger.init(gpa)` (the server and the client
+do so today). The GPA holds the scope levels and their cache, both freed by `logger.deinit()`; the logger takes no
+memory from libc.
 
 - `init` keeps the global level in force, drops scope levels of an earlier `init` and reads the environment.
 - Before `init` and after `deinit`: console channel (`setChannel`/`addChannel` work), global level (`info`, `setLevel`

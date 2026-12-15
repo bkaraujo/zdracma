@@ -5,6 +5,7 @@
 //! to the console at the global level, and holds no memory: a scope level is `error.OutOfMemory`.
 
 const std = @import("std");
+const builtin = @import("builtin");
 const types = @import("logger/types.zig");
 const filter_module = @import("logger/filter.zig");
 const channel = @import("logger/channel.zig");
@@ -19,6 +20,8 @@ pub const message_capacity = 2048;
 const line_capacity = message_capacity + 512;
 pub const timestamp_length = 19;
 pub const max_channels = 8;
+/// 9999-12-31 23:59:59: the last moment the line has four digits for.
+const last_utc_second = 253_402_300_799;
 
 /// `struct tm` of C on 64-bit Linux and macOS.
 pub const Tm = extern struct {
@@ -35,21 +38,43 @@ pub const Tm = extern struct {
     zone: ?[*:0]const u8,
 };
 
-extern "c" fn time(out: ?*i64) i64;
-extern "c" fn localtime_r(seconds: *const i64, out: *Tm) ?*Tm;
+const with_libc = builtin.link_libc;
+
+/// Local time needs the C library; without it the line carries UTC.
+const libc_time = if (with_libc) struct {
+    extern "c" fn localtime_r(seconds: *const i64, out: *Tm) ?*Tm;
+} else struct {};
+
+/// A lock that needs neither libc nor an `Io`: it spins, then yields the thread. Held only while a line is delivered.
+pub const Lock = struct {
+    taken: std.atomic.Value(bool) = .init(false),
+
+    // coverage: off
+    pub fn acquire(self: *Lock) void {
+        var spins: u32 = 0;
+        while (self.taken.cmpxchgWeak(false, true, .acquire, .monotonic) != null) {
+            spins += 1;
+            if (spins < 64) std.atomic.spinLoopHint() else std.Thread.yield() catch {};
+        }
+    }
+
+    pub fn release(self: *Lock) void {
+        self.taken.store(false, .release);
+    }
+};
 
 pub const Core = struct {
-    mutex: std.c.pthread_mutex_t = .{},
+    mutex: Lock = .{},
     filter: LogFilter = LogFilter.init(std.mem.Allocator.failing, .info),
     channels: [max_channels]Channel = @splat(console_channel.console),
     count: usize = 1,
 
     fn lock(self: *Core) void {
-        _ = std.c.pthread_mutex_lock(&self.mutex);
+        self.mutex.acquire();
     }
 
     fn unlock(self: *Core) void {
-        _ = std.c.pthread_mutex_unlock(&self.mutex);
+        self.mutex.release();
     }
 
     /// Takes `gpa` for the scope levels and their cache, and applies the environment over the global level in force.
@@ -58,7 +83,16 @@ pub const Core = struct {
         self.lock();
         defer self.unlock();
         self.replaceFilter(gpa, self.filter.global);
-        self.loadEnvironment();
+        if (with_libc) self.loadProcessEnvironment();
+    }
+
+    /// Applies the `DRACMA_LOG_LEVEL*` variables of `environ`: what `init` does by itself with libc, and the only way
+    /// without it (pass `init.environ_map`).
+    pub fn useEnvironment(self: *Core, environ: *const std.process.Environ.Map) void {
+        self.lock();
+        defer self.unlock();
+        var entries = environ.iterator();
+        while (entries.next()) |item| self.applyEntry(item.key_ptr.*, item.value_ptr.*);
     }
 
     /// Frees what the logger holds and returns it to the state before `init`: console channel and `info`.
@@ -147,7 +181,7 @@ pub const Core = struct {
     }
 
     /// Applies the `DRACMA_LOG_LEVEL*` environment variables (see `logger/config.zig`); an invalid one is reported as a warning.
-    fn loadEnvironment(self: *Core) void {
+    fn loadProcessEnvironment(self: *Core) void {
         var index: usize = 0;
         while (std.c.environ[index]) |variable| : (index += 1) self.applyVariable(std.mem.span(variable));
     }
@@ -155,8 +189,10 @@ pub const Core = struct {
     /// Applies one `NAME=VALUE` entry of the environment; one without `=` is skipped.
     pub fn applyVariable(self: *Core, variable: []const u8) void {
         const equals = std.mem.findScalar(u8, variable, '=') orelse return;
-        const name = variable[0..equals];
-        const value = variable[equals + 1 ..];
+        self.applyEntry(variable[0..equals], variable[equals + 1 ..]);
+    }
+
+    fn applyEntry(self: *Core, name: []const u8, value: []const u8) void {
         if (config.entry(&self.filter, name, value) != .invalid) return;
         var buffer: [message_capacity]u8 = undefined;
         self.deliverLine(.warn, "logger", render(&buffer, "invalid log level in {s}: {s}", .{ name, value }));
@@ -188,22 +224,41 @@ pub fn render(buffer: []u8, comptime format: []const u8, args: anytype) [:0]cons
 }
 
 fn timestamp(out: *[timestamp_length]u8) []const u8 {
-    return formatMoment(time(null), out);
+    const now = std.Io.Clock.real.now(std.Io.Threaded.global_single_threaded.io());
+    return formatMoment(@intCast(@divFloor(now.nanoseconds, std.time.ns_per_s)), out);
 }
 
 /// `seconds` since the epoch as `YYYY-MM-DD HH:MM:SS` in local time; empty when the time cannot be represented.
 pub fn formatMoment(seconds: i64, out: *[timestamp_length]u8) []const u8 {
-    var parts: Tm = undefined;
-    const moment = localtime_r(&seconds, &parts) orelse return "";
-    return std.fmt.bufPrint(out, "{d:0>4}-{d:0>2}-{d:0>2} {d:0>2}:{d:0>2}:{d:0>2}", .{
-        unsigned(1900 + moment.year), unsigned(moment.mon + 1), unsigned(moment.mday),
-        unsigned(moment.hour),        unsigned(moment.min),     unsigned(moment.sec),
-    }) catch "";
+    if (with_libc) return formatLocal(seconds, out);
+    return formatUtc(seconds, out);
 }
 
-/// Signed numbers print a `+` under a width; a negative one becomes a huge number that does not fit the line.
-fn unsigned(value: c_int) u32 {
-    return @bitCast(value);
+fn formatLocal(seconds: i64, out: *[timestamp_length]u8) []const u8 {
+    var parts: Tm = undefined;
+    const moment = libc_time.localtime_r(&seconds, &parts) orelse return "";
+    return write(out, @bitCast(1900 + moment.year), @bitCast(moment.mon + 1), .{
+        @bitCast(moment.mday), @bitCast(moment.hour), @bitCast(moment.min), @bitCast(moment.sec),
+    });
+}
+
+/// The same line from the epoch, without time zones.
+pub fn formatUtc(seconds: i64, out: *[timestamp_length]u8) []const u8 {
+    if (seconds < 0 or seconds > last_utc_second) return "";
+    const second: u64 = @intCast(seconds);
+    const day = std.time.epoch.EpochSeconds{ .secs = second };
+    const date = day.getEpochDay().calculateYearDay();
+    const month = date.calculateMonthDay();
+    const clock = day.getDaySeconds();
+    return write(out, date.year, @intFromEnum(month.month), .{
+        month.day_index + 1, clock.getHoursIntoDay(), clock.getMinutesIntoHour(), clock.getSecondsIntoMinute(),
+    });
+}
+
+fn write(out: *[timestamp_length]u8, year: u32, month: u32, rest: [4]u32) []const u8 {
+    return std.fmt.bufPrint(out, "{d:0>4}-{d:0>2}-{d:0>2} {d:0>2}:{d:0>2}:{d:0>2}", .{
+        year, month, rest[0], rest[1], rest[2], rest[3],
+    }) catch "";
 }
 
 var instance: Core = .{};

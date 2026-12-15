@@ -72,22 +72,31 @@ pub const Pool = struct {
         while (true) {
             switch (try self.reserve(deadline)) {
                 .reused => |lease| {
-                    if (self.usable(lease)) return self.lend(lease);
+                    if (self.usable(lease)) {
+                        logger.trace("persistence.pooling", "acquire: reused idle connection", .{});
+                        return self.lend(lease);
+                    }
+                    logger.trace("persistence.pooling", "acquire: idle connection unusable, retiring", .{});
                     self.retire(lease);
                 },
-                .fresh => return self.lend(try self.openLease()),
+                .fresh => {
+                    logger.trace("persistence.pooling", "acquire: opening new connection", .{});
+                    return self.lend(try self.openLease());
+                },
             }
         }
     }
 
     /// Gives a healthy connection back; a closed pool, or one with no memory to keep it, closes it instead.
     pub fn release(self: *Pool, lease: *Lease) void {
+        logger.trace("persistence.pooling", "release", .{});
         self.unlend(lease);
         self.keep(lease);
     }
 
     /// Closes a connection that failed instead of giving it back; its place can be taken by a new one.
     pub fn discard(self: *Pool, lease: *Lease) void {
+        logger.trace("persistence.pooling", "discard", .{});
         self.unlend(lease);
         self.retire(lease);
     }
@@ -95,6 +104,7 @@ pub const Pool = struct {
     /// Closes the idle connections older than the timeouts, then opens until `min_idle` are idle.
     pub fn maintain(self: *Pool) void {
         const now = self.nowMicros();
+        logger.trace("persistence.pooling", "maintain", .{});
         while (self.takeExpired(now)) |lease| self.retire(lease);
         while (self.reserveSpare()) {
             const lease = self.openLease() catch return;
@@ -232,6 +242,7 @@ pub const Pool = struct {
     /// Opens into a place `reserve` made; gives the place back when the driver fails or there is no memory for the lease.
     fn openLease(self: *Pool) Error!*Lease {
         const item = self.driver.open(self.driver.context) orelse {
+            logger.trace("persistence.pooling", "open failed", .{});
             self.forget();
             return error.OpenFailed;
         };
@@ -247,6 +258,7 @@ pub const Pool = struct {
 
     /// Closes the connection of a lease and frees its place for a waiting `acquire`.
     fn retire(self: *Pool, lease: *Lease) void {
+        logger.trace("persistence.pooling", "closing connection", .{});
         self.driver.close(self.driver.context, lease.item);
         self.gpa.destroy(lease);
         self.forget();

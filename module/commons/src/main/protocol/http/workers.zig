@@ -86,6 +86,7 @@ pub const Workers = struct {
         while (self.queued.items.len == self.limits.queue_size and !self.halted) self.space.waitUncancelable(self.io, &self.mutex);
         if (self.halted) return false;
         self.queued.appendAssumeCapacity(stream);
+        logger.trace("protocol.http", "push: {d} queued, {d} idle of {d} workers", .{ self.queued.items.len, self.idle, self.total });
         self.growOrWarn();
         self.ready.signal(self.io);
         return true;
@@ -130,6 +131,7 @@ pub const Workers = struct {
         slot.running = true;
         self.total += 1;
         self.idle += 1;
+        logger.trace("protocol.http", "worker {d} started ({d} total)", .{ index, self.total });
     }
 
     fn work(self: *Workers, index: usize) void {
@@ -148,6 +150,7 @@ pub const Workers = struct {
             if (self.queued.items.len > 0) {
                 const stream = self.queued.orderedRemove(0);
                 self.slots[index].stream = stream;
+                logger.trace("protocol.http", "worker {d} took a connection", .{index});
                 self.idle -= 1;
                 self.space.signal(self.io);
                 return stream;
@@ -157,6 +160,7 @@ pub const Workers = struct {
         self.slots[index].running = false;
         self.total -= 1;
         self.idle -= 1;
+        logger.trace("protocol.http", "worker {d} ended ({d} total)", .{ index, self.total });
         return null;
     }
 

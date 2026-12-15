@@ -1,3 +1,4 @@
+// public_functions: 21
 //! Logger facade, over the shared `Core` of `logger/core.zig`.
 //!
 //! Each message names its scope, a dotted name such as `commons.uuid`; the level of a scope is the one of its closest
@@ -20,6 +21,12 @@ pub const Channel = channel.Channel;
 /// Without it messages still reach the console at the global level, and `setScopeLevel` fails.
 pub fn init(gpa: std.mem.Allocator) void {
     core.shared().init(gpa);
+}
+
+/// Applies the `DRACMA_LOG_LEVEL*` variables of an environment map (`init.environ_map`). Needed where there is no libc,
+/// as `init` cannot read the environment then; with libc it only repeats what `init` did.
+pub fn useEnvironment(environ: *const std.process.Environ.Map) void {
+    core.shared().useEnvironment(environ);
 }
 
 /// Frees what `init` and the scope levels took, and returns the logger to the state before `init`.

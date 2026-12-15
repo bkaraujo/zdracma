@@ -65,3 +65,47 @@ test "a scope that cannot be kept is reported invalid" {
     defer filter.deinit();
     try std.testing.expectEqual(config.Outcome.invalid, config.entry(&filter, "DRACMA_LOG_LEVEL_TEST", "debug"));
 }
+
+test "a moment in UTC is written as in the local layout" {
+    var out: [core.timestamp_length]u8 = undefined;
+    try std.testing.expectEqualStrings("1970-01-01 00:00:00", core.formatUtc(0, &out));
+    try std.testing.expectEqualStrings("2024-02-29 13:45:09", core.formatUtc(1_709_214_309, &out));
+    try std.testing.expectEqualStrings("", core.formatUtc(-1, &out));
+    try std.testing.expectEqualStrings("", core.formatUtc(std.math.maxInt(i64), &out));
+}
+
+test "the lock makes a thread wait for the one holding it" {
+    var lock: core.Lock = .{};
+    lock.acquire();
+    const Waiter = struct {
+        fn run(held: *core.Lock, got: *std.atomic.Value(bool)) void {
+            held.acquire();
+            got.store(true, .release);
+            held.release();
+        }
+    };
+    var got: std.atomic.Value(bool) = .init(false);
+    const thread = try std.Thread.spawn(.{}, Waiter.run, .{ &lock, &got });
+    std.Io.Threaded.global_single_threaded.io().sleep(.fromMilliseconds(20), .awake) catch {};
+    try std.testing.expect(!got.load(.acquire));
+    lock.release();
+    thread.join();
+    try std.testing.expect(got.load(.acquire));
+}
+
+test "the variables of an environment map set the levels" {
+    var logger: core.Core = .{};
+    logger.init(std.testing.allocator);
+    defer logger.deinit();
+    var sink = MemoryChannel.init(std.testing.allocator);
+    defer sink.deinit();
+    logger.setChannel(sink.channel());
+    var environ: std.process.Environ.Map = .init(std.testing.allocator);
+    defer environ.deinit();
+    try environ.put("DRACMA_LOG_LEVEL_MAPTEST", "trace");
+    try environ.put("DRACMA_LOG_LEVEL_MAPBAD", "loud");
+    try environ.put("HOME", "/nowhere");
+    logger.useEnvironment(&environ);
+    try std.testing.expectEqual(.trace, logger.scopeLevel("maptest.deep"));
+    try std.testing.expectEqual(1, sink.count());
+}
