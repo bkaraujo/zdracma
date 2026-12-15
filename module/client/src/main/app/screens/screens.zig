@@ -1,4 +1,4 @@
-// imports: 15
+// imports: 16
 //! The screens of the app: what each shows in the top bar, its state and its frame. Without a book (no place on
 //! disk) or with an empty one, the screens of the ledger show why and how to start.
 const std = @import("std");
@@ -16,6 +16,7 @@ const statements = @import("app/screens/statement.zig");
 const installments = @import("app/screens/installments.zig");
 const evolutions = @import("app/screens/evolution.zig");
 const worths = @import("app/screens/net_worth.zig");
+const budgets = @import("app/screens/budget.zig");
 const Ui = uis.Ui;
 const Screen = shells.Screen;
 
@@ -40,6 +41,7 @@ pub const Screens = struct {
     installments: installments.Installments = .{},
     evolution: evolutions.Evolution = .{},
     net_worth: worths.NetWorth = .{},
+    budget: budgets.Budget = .{},
 
     pub fn init(gpa: std.mem.Allocator) Screens {
         return .{ .chart = .init(gpa), .statement = .init(gpa) };
@@ -60,6 +62,7 @@ pub const Screens = struct {
         if (screen == .installments) return self.installments.build(ui, theme, book);
         if (screen == .evolution) return self.evolution.build(ui, theme, book);
         if (screen == .net_worth) return self.net_worth.build(ui, theme, book);
+        if (screen == .budget) return self.budget.build(ui, theme, book);
         _ = try ui.open(.{ .name = "screen" }, .{ .width = .{ .grow = 1 }, .height = .{ .grow = 1 } });
         try texts.label(ui, theme, .{ .name = "soon" }, "Em construção.", .{ .kind = .muted });
         try ui.close();
@@ -71,6 +74,7 @@ pub const Screens = struct {
         switch (screen) {
             .chart => try self.chart.overlays(ui, theme, book),
             .statement => try self.statement.overlays(ui, theme, book),
+            .budget => try self.budget.overlays(ui, theme, book),
             else => {},
         }
     }

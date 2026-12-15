@@ -7,6 +7,7 @@ const kind = @import("domain/accounting/kind.zig");
 const charts = @import("domain/accounting/chart.zig");
 const chart_edit = @import("domain/accounting/chart_edit.zig");
 const model = @import("domain/accounting/transaction.zig");
+const budgets = @import("domain/budget/budget.zig");
 const actions = @import("app/actions.zig");
 const books = @import("app/book.zig");
 const Allocator = std.mem.Allocator;
@@ -136,6 +137,27 @@ pub fn fill(book: *Book, scratch: Allocator, today: date.Date) !void {
     }
     try months(book, scratch, today, &found);
     for (purchases) |purchase| try buy(book, scratch, today, &found, purchase);
+    try plan(book, scratch, today.year, &found);
+}
+
+/// What is planned each month of the year, in cents.
+const Planned = struct { key: Key, cents: i64 };
+
+const planned = [_]Planned{
+    .{ .key = .salary, .cents = 850000 },   .{ .key = .yields, .cents = 10000 },     .{ .key = .rent, .cents = 220000 },
+    .{ .key = .condo, .cents = 65000 },     .{ .key = .power, .cents = 20000 },      .{ .key = .market, .cents = 110000 },
+    .{ .key = .restaurants, .cents = 15000 }, .{ .key = .fuel, .cents = 26000 },     .{ .key = .rides, .cents = 8000 },
+    .{ .key = .pharmacy, .cents = 6000 },   .{ .key = .insurance, .cents = 48000 },  .{ .key = .streaming, .cents = 5590 },
+    .{ .key = .courses, .cents = 20000 },   .{ .key = .travel, .cents = 30000 },     .{ .key = .appliances, .cents = 50000 },
+};
+
+/// The budget of `year`: the same each month.
+fn plan(book: *Book, scratch: Allocator, year: u16, found: *const std.enums.EnumArray(Key, Id)) !void {
+    var items: std.ArrayList(budgets.Item) = .empty;
+    for (planned) |each| {
+        for (1..13) |month| try items.append(scratch, .{ .account = found.get(each.key), .month = @intCast(month), .amount = .of(each.cents) });
+    }
+    try expectDone(try actions.saveBudget(book, scratch, .{ .year = year, .items = items.items }));
 }
 
 fn months(book: *Book, scratch: Allocator, today: date.Date, found: *const std.enums.EnumArray(Key, Id)) !void {
