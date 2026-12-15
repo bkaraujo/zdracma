@@ -47,4 +47,5 @@ test {
     _ = @import("shell_test.zig");
     _ = @import("chart_screen_test.zig");
     _ = @import("statement_screen_test.zig");
+    _ = @import("installments_screen_test.zig");
 }

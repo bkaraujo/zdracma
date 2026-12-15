@@ -1,4 +1,4 @@
-// imports: 12
+// imports: 13
 //! The screens of the app: what each shows in the top bar, its state and its frame. Without a book (no place on
 //! disk) or with an empty one, the screens of the ledger show why and how to start.
 const std = @import("std");
@@ -13,6 +13,7 @@ const contexts = @import("app/screens/context.zig");
 const abouts = @import("app/screens/about.zig");
 const charts = @import("app/screens/chart.zig");
 const statements = @import("app/screens/statement.zig");
+const installments = @import("app/screens/installments.zig");
 const Ui = uis.Ui;
 const Screen = shells.Screen;
 
@@ -34,6 +35,7 @@ pub const Screens = struct {
     said: []const u8 = "",
     chart: charts.Chart,
     statement: statements.Statement,
+    installments: installments.Installments = .{},
 
     pub fn init(gpa: std.mem.Allocator) Screens {
         return .{ .chart = .init(gpa), .statement = .init(gpa) };
@@ -51,6 +53,7 @@ pub const Screens = struct {
         if (screen == .chart) return self.chart.build(ui, theme, book);
         if (book.book.ledger().transactions.all().len == 0) return self.empty(ui, theme, book);
         if (screen == .statement) return self.statement.build(ui, theme, book);
+        if (screen == .installments) return self.installments.build(ui, theme, book);
         _ = try ui.open(.{ .name = "screen" }, .{ .width = .{ .grow = 1 }, .height = .{ .grow = 1 } });
         try texts.label(ui, theme, .{ .name = "soon" }, "Em construção.", .{ .kind = .muted });
         try ui.close();
