@@ -12,10 +12,32 @@ Biblioteca do modo `client` de `dracma`: interface nativa (Linux, Windows, Andro
 | `gfx/` | primitivas, atlas de glifos, backend `cpu/` | `ui`, `app`, `platform` |
 | `platform/` | janela, entrada, relógio, área de transferência, apresentação | `ui`, `app` |
 
-Hoje: `store/` e um `main` vazio por plataforma.
+Hoje: `store/`, o renderizador `gfx/` (Fase 2, sem janela) e um `main` vazio por plataforma.
 
 ## `store/`
 
 Um diretório por livro. `record.zig`: quadro `tamanho u32 | CRC-32 u32 | carga`; a leitura para no primeiro registro cortado ou corrompido. `journal.zig`: `journal.bin` (cabeçalho `DRJ1`, versão, livro, geração), só anexa, um `sync` por comando; abrir trunca a cauda inválida. `snapshot.zig`: `load` (snapshot + diário) e `compact` (escreve `snapshot.bin` por arquivo temporário e `rename`, diário novo com geração + 1; diário mais antigo que o snapshot é descartado).
 
 `compact` só vale para eventos que nada atrasado pode anteceder (hoje: um dispositivo só). Erros `Corrupt` e `Version` correspondem às chaves `store.corrupt` e `store.version`.
+
+## `gfx/`
+
+Pixels físicos, origem no topo à esquerda, y para baixo; inteiros `i32`, subpixel em 26.6 (`commands.Fixed`, 64 = 1 px); escala da tela em 1/120; cor RGBA 8 bits não premultiplicada (o backend premultiplica).
+
+- `commands.zig`: a lista de primitivas (retângulo cheio, borda, linha, glifo, imagem, recorte push/pop) e a caixa de cada comando.
+- `sources.zig`: de onde o backend tira cobertura de glifos e pixels de imagens (`GlyphSource`, `ImageSource`).
+- `cpu/`: `surface.zig` (buffer `0xAARRGGBB` premultiplicado, gama), `shapes.zig`, `render.zig` (desenha a lista só nos retângulos sujos).
+- `damage.zig`: compara a lista com a do quadro anterior e devolve os retângulos alterados, fundidos.
+- `raster.zig`: acumulador de área com sinal (antialiasing por cobertura).
+- `font/`: TrueType (`cmap`, `glyf`, `loca`, `hmtx`, `kern`), contornos e rasterização (`outline.zig`); Liberation Sans regular e negrito embutidas (`embedded.zig`, `OFL.txt`). Fonte malformada é `InvalidFont`, nunca leitura fora dela.
+- `atlas.zig`: cobertura dos glifos em prateleiras numa textura de um canal; descarta o menos usado de quadros anteriores.
+- `glyphs.zig`: o cache de glifos, `GlyphSource` do backend: do atlas, ou rasterizado e posto nele.
+- `text/`: `measure.zig` (UTF-8, avanço e kerning, métricas de linha) e `layout.zig` (quebra, reticências, alinhamento, glifos em quartos de pixel, `emit` dos comandos).
+
+`zig build bench` mede um quadro 1920×1080 em ReleaseSafe (fora do `test` e do CI).
+
+## Testes
+
+`src/test/all.zig` reúne os testes; coverage em 100% como nos demais projetos. Em `support/`: `fake.zig` (superfície, glifos e imagens de mentira), `sfnt.zig` (monta fontes sintéticas), `direct.zig` (glifos rasterizados sem atlas), `pam.zig` e `reference.zig`.
+
+Referências de imagem em `src/test/reference/<nome>.pam`, comparadas pelo hash dos pixels. Referência nova começa como arquivo vazio; para gerar ou atualizar, `DRACMA_REFERENCE_UPDATE=1 zig build test` (confira a imagem antes de commitar). Numa diferença sem a variável, a imagem desenhada vai para `zig-out/reference/<nome>.actual.pam` e o teste falha. Os testes rodam a partir da raiz do repositório.

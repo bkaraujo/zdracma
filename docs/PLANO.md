@@ -52,7 +52,7 @@ Camadas no `build.conf`:
 
 ## Fase 0 — Fundação do build
 
-Situação (2026-12-14): E0.1 a E0.4 concluídas. Fase 1 implementada e integrada (restam as pendências abaixo); Fase 2 não iniciada. Detalhamento e decisões em `docs/fase-1.md` e `docs/fase-2.md`.
+Situação (2026-12-14): E0.1 a E0.4 concluídas. Fase 1 implementada e integrada (restam as pendências abaixo); Fase 2 implementada (2026-12-15) exceto a E2.4b. Detalhamento e decisões em `docs/fase-1.md` e `docs/fase-2.md`.
 
 Fora das etapas, o build também ganhou: `build.conf` por projeto (`module/<projeto>/src/build/build.conf`) e os scripts `build/worktree` (diretório em `worktree_dir` do `build.conf` raiz) e `build/debug`.
 
@@ -161,21 +161,27 @@ Estrutura de `domain`: `accounting/`, `budget/`, `project/`, `importing/`, `repo
 
 ## Fase 2 — Renderizador (CPU, sem janela)
 
+Situação (2026-12-15): E2.1 a E2.6 implementadas em `module/client/src/main/gfx/`; `zig build test` (coverage 100%) e `zig build cross` passam. A E2.4b (hinting) fica para um PR próprio. Desvios do detalhamento em `docs/fase-2.md`.
+
 **E2.1 Primitivas** (`gfx/commands.zig`)
 - Entregável: retângulo cheio com cantos arredondados, borda, linha, glifo do atlas (um comando por glifo), imagem com redimensionamento, recorte (push/pop); caixa delimitadora de cada comando. Escala da tela em 1/120.
 - Pronto: testes de construção e de caixas.
+- Feito: `gfx/commands.zig` e `gfx/sources.zig`.
 
 **E2.2 Backend CPU**
 - Entregável: rasteriza a lista num buffer `0xAARRGGBB` premultiplicado, com recorte e mistura alfa com correção de gama, só nos retângulos sujos.
 - Pronto: testes por hash contra imagens de referência (PAM no repositório); quadro cheio 1920×1080 em menos de 16 ms em ReleaseSafe, medido por comando à parte, fora do CI.
+- Feito: `gfx/cpu/`, referências em `module/client/src/test/reference/`; `zig build bench`: 4,7 ms por quadro.
 
 **E2.3 Área suja**
 - Entregável: compara a lista do quadro com a anterior e devolve os retângulos alterados, fundindo os próximos.
 - Pronto: mudar um botão suja só a área dele.
+- Feito: `gfx/damage.zig`.
 
 **E2.4 Fonte TrueType**
 - Entregável: leitura de `cmap`, `glyf`, `loca`, `hmtx`, `kern`; rasterizador de contornos com antialiasing por cobertura; Liberation Sans regular e negrito (OFL, com `OFL.txt`) embutidas com `@embedFile`.
 - Pronto: `Ação R$ 1.234,56` bate com a referência.
+- Feito: `gfx/font/` e `gfx/raster.zig`; referências em 16 e 32 px.
 
 **E2.4b Hinting TrueType**
 - Entregável: interpretador das instruções TrueType (`fpgm`, `prep`, `cvt `), ajustando só na vertical; larguras não mudam.
@@ -184,10 +190,12 @@ Estrutura de `domain`: `accounting/`, `budget/`, `project/`, `importing/`, `repo
 **E2.5 Atlas de glifos**
 - Entregável: glifos por (fonte, tamanho, escala, posição em quartos de pixel) numa textura de um canal, despejo LRU por glifo.
 - Pronto: testes de empacotamento e despejo.
+- Feito: `gfx/atlas.zig` e o cache `gfx/glyphs.zig`.
 
 **E2.6 Texto**
 - Entregável: em `gfx/text/`: medir, quebrar linhas, reticências, alinhamento; UTF-8 com acentos (sem shaping complexo); glifos posicionados em quartos de pixel.
 - Pronto: testes de quebra e medida.
+- Feito: `gfx/text/measure.zig` e `gfx/text/layout.zig`; referência de um bloco quebrado e centralizado.
 
 ## Fase 3 — Linux e UI (primeiro app utilizável)
 
