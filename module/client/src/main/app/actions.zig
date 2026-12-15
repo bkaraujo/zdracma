@@ -1,4 +1,4 @@
-// imports: 16
+// imports: 17
 //! The changes the screens ask of the ledger: each one is decided by a use case of the domain and written as events
 //! only when accepted. What comes back is the refusal to show, or null when it was written.
 const std = @import("std");
@@ -16,6 +16,7 @@ const projects = @import("domain/project/project.zig");
 const items = @import("domain/project/item.zig");
 const entries = @import("domain/project/entry.zig");
 const confirm = @import("domain/importing/confirm.zig");
+const model = @import("domain/accounting/transaction.zig");
 const books = @import("app/book.zig");
 const Allocator = std.mem.Allocator;
 const Io = std.Io;
@@ -124,6 +125,17 @@ pub fn importLines(book: *Book, scratch: Allocator, spec: confirm.Spec) !?confir
     for (changes.rules.values()) |rule| try list.append(scratch, .{ .rule_saved = rule });
     try book.write(scratch, list.items);
     return null;
+}
+
+/// Discards a transaction held in the queue of conflicts.
+pub fn discard(book: *Book, scratch: Allocator, id: ids.Id) !void {
+    try book.write(scratch, &.{.{ .transaction_deleted = .{ .id = id } }});
+}
+
+/// Writes a held transaction again, as it was; true when it is still held.
+pub fn retry(book: *Book, scratch: Allocator, transaction: model.Transaction) !bool {
+    try book.write(scratch, &.{.{ .transaction_written = transaction }});
+    return book.replica.held.find(transaction.id) != null;
 }
 
 pub fn deleteTransaction(book: *Book, scratch: Allocator, id: ids.Id) !?Refusal {

@@ -111,11 +111,3 @@ test "the budget dialog says why it set nothing, and closes without saving" {
     try expect(!form.open);
     try equal(@as(i64, 220000), plannedOf(&desk, "Aluguel", 1));
 }
-
-test "a screen still to be built says so" {
-    var desk: Desk = undefined;
-    try desk.init(true);
-    defer desk.deinit();
-    try desk.example(.conflicts);
-    try expect(desk.rect(screen.child("soon")).w > 0);
-}

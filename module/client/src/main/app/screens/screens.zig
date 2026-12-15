@@ -1,4 +1,4 @@
-// imports: 18
+// imports: 19
 //! The screens of the app: what each shows in the top bar, its state and its frame. Without a book (no place on
 //! disk) or with an empty one, the screens of the ledger show why and how to start.
 const std = @import("std");
@@ -19,6 +19,7 @@ const worths = @import("app/screens/net_worth.zig");
 const budgets = @import("app/screens/budget.zig");
 const projects = @import("app/screens/projects.zig");
 const importings = @import("app/screens/importing.zig");
+const conflicts = @import("app/screens/conflicts.zig");
 const Ui = uis.Ui;
 const Screen = shells.Screen;
 
@@ -47,6 +48,7 @@ pub const Screens = struct {
     budget: budgets.Budget = .{},
     projects: projects.Projects,
     importing: importings.Importing,
+    conflicts: conflicts.Conflicts = .{},
 
     pub fn init(gpa: std.mem.Allocator) Screens {
         return .{ .chart = .init(gpa), .statement = .init(gpa), .projects = .init(gpa), .importing = .init(gpa) };
@@ -65,16 +67,15 @@ pub const Screens = struct {
         const book = context orelse return missing(ui, theme);
         if (screen == .chart) return self.chart.build(ui, theme, book);
         if (screen == .importing) return self.importing.build(ui, theme, book);
+        if (screen == .conflicts) return self.conflicts.build(ui, theme, book);
         if (book.book.ledger().transactions.all().len == 0) return self.empty(ui, theme, book);
         if (screen == .statement) return self.statement.build(ui, theme, book);
         if (screen == .installments) return self.installments.build(ui, theme, book);
         if (screen == .evolution) return self.evolution.build(ui, theme, book);
         if (screen == .net_worth) return self.net_worth.build(ui, theme, book);
         if (screen == .budget) return self.budget.build(ui, theme, book);
-        if (screen == .projects) return self.projects.build(ui, theme, book);
-        _ = try ui.open(.{ .name = "screen" }, .{ .width = .{ .grow = 1 }, .height = .{ .grow = 1 } });
-        try texts.label(ui, theme, .{ .name = "soon" }, "Em construção.", .{ .kind = .muted });
-        try ui.close();
+        // Projetos; the gallery is built by the app.
+        return self.projects.build(ui, theme, book);
     }
 
     /// What goes over the shell: dialogs and drawers.
@@ -86,6 +87,7 @@ pub const Screens = struct {
             .budget => try self.budget.overlays(ui, theme, book),
             .projects => try self.projects.overlays(ui, theme, book),
             .importing => try self.importing.overlays(ui, theme, book),
+            .conflicts => try self.conflicts.overlays(ui, theme, book),
             else => {},
         }
     }
