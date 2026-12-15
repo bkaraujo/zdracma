@@ -13,4 +13,6 @@ test {
     _ = @import("text_reference_test.zig");
     _ = @import("atlas_test.zig");
     _ = @import("glyphs_test.zig");
+    _ = @import("text_measure_test.zig");
+    _ = @import("text_layout_test.zig");
 }

@@ -43,10 +43,14 @@ pub fn file(arena: Allocator, version: u32, tables: []const Table) []const u8 {
 /// A point of a simple glyph.
 pub const P = struct { x: i16, y: i16, on: bool = true };
 
-/// A simple glyph with every coordinate as a 16-bit delta and no flag repeated.
+/// A simple glyph with every coordinate as a 16-bit delta and no flag repeated; its box is the one of its points.
 pub fn simple(arena: Allocator, contours: []const []const P) []const u8 {
     var out: Bytes = .{ .arena = arena };
-    out.ints(i16, &.{ @intCast(contours.len), 0, 0, 0, 0 });
+    var box: [4]i16 = .{ std.math.maxInt(i16), std.math.maxInt(i16), std.math.minInt(i16), std.math.minInt(i16) };
+    for (contours) |contour| for (contour) |point| {
+        box = .{ @min(box[0], point.x), @min(box[1], point.y), @max(box[2], point.x), @max(box[3], point.y) };
+    };
+    out.ints(i16, &.{ @intCast(contours.len), box[0], box[1], box[2], box[3] });
     var end: i32 = -1;
     for (contours) |contour| {
         end += @intCast(contour.len);

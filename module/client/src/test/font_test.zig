@@ -78,7 +78,7 @@ test "glyphs past the long metrics, a short loca, and a font with no kern" {
     try equal(fonts.HMetrics{ .advance = 500, .left_bearing = 2 }, try font.metrics(2));
     try equal(@as(u16, 1), font.glyphIndex('A'));
     try equal(@as(i16, 0), font.kerning(1, 2));
-    try equal(fonts.Box{ .x_min = 0, .y_min = 0, .x_max = 0, .y_max = 0 }, (try font.box(1)).?);
+    try equal(fonts.Box{ .x_min = 0, .y_min = 0, .x_max = 100, .y_max = 100 }, (try font.box(1)).?);
 }
 
 test "a glyph the cmap names past the last one, or a cmap cut short, is .notdef" {

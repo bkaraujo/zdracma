@@ -8,6 +8,7 @@ const cache = @import("gfx/glyphs.zig");
 const direct = @import("support/direct.zig");
 const fake = @import("support/fake.zig");
 const reference = @import("support/reference.zig");
+const layouts = @import("gfx/text/layout.zig");
 
 const white: commands.Color = .{ .r = 255, .g = 255, .b = 255, .a = 255 };
 
@@ -42,4 +43,34 @@ test "the same text through the glyph cache draws the same" {
     try text("text_acao_16", small.surface(), &list[0], glyphs.source(), 16);
     var large: fake.Canvas(272, 44, 272) = .{};
     try text("text_acao_32", large.surface(), &list[0], glyphs.source(), 32);
+}
+
+test "a block laid out in lines, centered, draws within the bounds of its glyphs" {
+    var arena: std.heap.ArenaAllocator = .init(std.testing.allocator);
+    defer arena.deinit();
+    const a = arena.allocator();
+    const list = [_]fonts.Font{try .parse(embedded.regular)};
+    var glyphs: cache.Glyphs = try .init(std.testing.allocator, &list, 256, 256);
+    defer glyphs.deinit();
+    glyphs.beginFrame();
+    const style: layouts.Style = .{ .font = @enumFromInt(0), .size = 15 * 64, .scale = 150 };
+    const options: layouts.Options = .{ .max_width = 150, .max_lines = 4, .alignment = .center };
+    const laid = try layouts.layout(a, &list[0], style, "Transferência PIX de R$ 1.234,56 para Maria José, recebida às 14h no mês de dezembro", options);
+    var commands_list: commands.List = .empty;
+    try layouts.emit(&commands_list, a, laid, style, .{ 5, 3 }, .{ .r = 20, .g = 40, .b = 90, .a = 255 });
+    var canvas: fake.Canvas(160, 100, 160) = .{};
+    const surface = canvas.surface();
+    var images: fake.Images = .{};
+    const drawn = try commands_list.finish();
+    cpu.render(surface, drawn, &.{surface.rect()}, .{ .glyphs = glyphs.source(), .images = images.source(), .background = white });
+    try reference.check("text_block_center", surface);
+    const blank = canvas.pixels[0];
+    for (0..100) |y| for (0..160) |x| {
+        if (canvas.pixels[y * 160 + x] == blank) continue;
+        const pixel: commands.Rect = .{ .x = @intCast(x), .y = @intCast(y), .w = 1, .h = 1 };
+        const inside = for (drawn) |command| {
+            if (commands.bounds(command).?.contains(pixel)) break true;
+        } else false;
+        try std.testing.expect(inside);
+    };
 }
