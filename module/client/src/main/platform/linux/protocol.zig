@@ -23,6 +23,11 @@ pub const Interface = enum {
     viewport,
     scale_manager,
     scale,
+    keyboard,
+    data_device_manager,
+    data_device,
+    data_source,
+    data_offer,
 
     /// The name the registry announces; null for the ones that are not globals.
     pub fn global(self: Interface) ?[]const u8 {
@@ -34,6 +39,7 @@ pub const Interface = enum {
             .decoration_manager => "zxdg_decoration_manager_v1",
             .viewporter => "wp_viewporter",
             .scale_manager => "wp_fractional_scale_manager_v1",
+            .data_device_manager => "wl_data_device_manager",
             else => null,
         };
     }
@@ -44,6 +50,7 @@ pub const Interface = enum {
             .compositor => 6,
             .seat => 5,
             .wm_base => 5,
+            .data_device_manager => 3,
             else => 1,
         };
     }
@@ -85,16 +92,45 @@ pub const Surface = enum(u16) {
 pub const surface_preferred_buffer_scale: u16 = 2;
 
 pub const seat_get_pointer: u16 = 0;
+pub const seat_get_keyboard: u16 = 1;
 pub const seat_capabilities: u16 = 0;
 pub const seat_pointer: u32 = 1;
+pub const seat_keyboard: u32 = 2;
+/// From this version of the seat, the pointer groups its events in frames.
+pub const seat_frames: u32 = 5;
 
-pub const pointer_enter: u16 = 0;
-pub const pointer_leave: u16 = 1;
-pub const pointer_motion: u16 = 2;
-pub const pointer_button: u16 = 3;
+pub const Pointer = enum(u16) { enter, leave, motion, button, axis, frame, axis_source, axis_stop, axis_discrete, _ };
 pub const button_pressed: u32 = 1;
-/// `BTN_LEFT` of the Linux input codes.
+/// `BTN_LEFT`, `BTN_RIGHT` and `BTN_MIDDLE` of the Linux input codes.
 pub const button_left: u32 = 0x110;
+pub const button_right: u32 = 0x111;
+pub const button_middle: u32 = 0x112;
+/// `wl_pointer.axis`: 0 is up and down, 1 left and right.
+pub const axis_horizontal: u32 = 1;
+
+pub const Keyboard = enum(u16) { keymap, enter, leave, key, modifiers, repeat_info, _ };
+pub const keymap_xkb_v1: u32 = 1;
+pub const key_pressed: u32 = 1;
+
+pub const data_device_manager_create_source: u16 = 0;
+pub const data_device_manager_get_device: u16 = 1;
+
+pub const data_source_offer: u16 = 0;
+pub const data_source_destroy: u16 = 1;
+pub const DataSource = enum(u16) { target, send, cancelled, _ };
+
+pub const data_device_set_selection: u16 = 1;
+pub const DataDevice = enum(u16) { data_offer, enter, leave, motion, drop, selection, _ };
+
+pub const data_offer_receive: u16 = 1;
+pub const data_offer_destroy: u16 = 2;
+pub const data_offer_offer: u16 = 0;
+
+/// The types of text the clipboard is offered and asked in, the best first.
+pub const text_types = [_][]const u8{ "text/plain;charset=utf-8", "UTF8_STRING", "text/plain" };
+
+/// Ids from here up are made by the compositor (`data_offer`).
+pub const server_ids: u32 = 0xFF000000;
 
 pub const wm_base_get_xdg_surface: u16 = 2;
 pub const wm_base_pong: u16 = 3;

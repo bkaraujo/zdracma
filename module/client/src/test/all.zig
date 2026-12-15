@@ -29,4 +29,6 @@ test {
     _ = @import("session_test.zig");
     _ = @import("buffers_test.zig");
     _ = @import("window_test.zig");
+    _ = @import("input_test.zig");
+    _ = @import("clipboard_test.zig");
 }

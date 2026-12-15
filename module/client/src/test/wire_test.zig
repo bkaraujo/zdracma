@@ -95,6 +95,7 @@ test "a size that cannot be a message ends the connection" {
 test "arguments that are not there or not well formed are errors" {
     var empty: wire.Args = .{ .data = &.{} };
     try equal(error.Truncated, empty.int());
+    try equal(error.MissingFd, empty.fd());
     var no_nul: wire.Args = .{ .data = &.{ 2, 0, 0, 0, 'a', 'b', 0, 0 } };
     try equal(error.Malformed, no_nul.string());
     var none: wire.Args = .{ .data = &.{ 0, 0, 0, 0 } };

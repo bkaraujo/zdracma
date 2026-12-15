@@ -5,6 +5,7 @@ const windows = @import("platform/linux/window.zig");
 const surfaces = @import("gfx/cpu/surface.zig");
 const wire = @import("platform/linux/wire.zig");
 const compositor = @import("support/compositor.zig");
+const input = @import("support/input.zig");
 const reference = @import("support/reference.zig");
 
 const gpa = std.testing.allocator;
@@ -13,6 +14,7 @@ const id = compositor.id;
 
 const Fixture = struct {
     memory: compositor.Memory,
+    files: input.Files,
     session: sessions.Session,
     server: compositor.Server,
     window: windows.Window,
@@ -20,7 +22,8 @@ const Fixture = struct {
 
     fn init(self: *Fixture, width: i32, height: i32, scale: u32) !void {
         self.memory = .{ .gpa = gpa };
-        self.session = try .init(gpa, self.memory.source(), .{ .title = "Ação R$ 1.234,56", .app_id = "app" });
+        self.files = .{};
+        self.session = try .init(gpa, self.memory.source(), input.system(&self.files, null), .{ .title = "Ação R$ 1.234,56", .app_id = "app" });
         self.server = .init(gpa);
         self.arena = .init(gpa);
         try self.window.init(gpa);
@@ -38,6 +41,7 @@ const Fixture = struct {
         self.arena.deinit();
         self.server.deinit();
         self.session.deinit();
+        self.files.deinit();
     }
 
     /// What is in the buffer last shown.
@@ -90,7 +94,7 @@ test "only what changes is drawn: the pointer over a button lights it, at 1.5 ti
     defer f.deinit();
     const app = try panel(f.arena.allocator(), f.session.content());
     try f.present(app);
-    f.session.hover = .close;
+    f.session.pointer.hover = .close;
     _ = try f.server.requests(&f.session, f.arena.allocator());
     try f.present(app);
     try reference.check("window_scaled_hover", f.picture());
@@ -104,12 +108,12 @@ test "with both buffers held nothing is drawn" {
     defer f.deinit();
     const app = try panel(f.arena.allocator(), f.session.content());
     try f.present(app);
-    f.session.hover = .close;
+    f.session.pointer.hover = .close;
     try f.present(app);
-    f.session.hover = .none;
+    f.session.pointer.hover = .none;
     try f.present(app);
     _ = try f.server.requests(&f.session, f.arena.allocator());
-    f.session.hover = .minimize;
+    f.session.pointer.hover = .minimize;
     try f.present(app);
     try equal(@as(usize, 0), (try f.server.requests(&f.session, f.arena.allocator())).len);
 }

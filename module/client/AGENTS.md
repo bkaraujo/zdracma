@@ -12,7 +12,7 @@ Biblioteca do modo `client` de `dracma`: interface nativa (Linux, Windows, Andro
 | `gfx/` | primitivas, atlas de glifos, backend `cpu/` | `ui`, `app`, `platform` |
 | `platform/` | janela, entrada, relógio, área de transferência, apresentação | `ui`, `app` |
 
-Hoje: `store/`, o renderizador `gfx/` (Fase 2), a janela Wayland em `platform/linux/` (E3.1) e um `main` vazio em Windows e Android. `run` recebe o `std.process.Init` (ambiente: `XDG_RUNTIME_DIR`, `WAYLAND_DISPLAY`).
+Hoje: `store/`, o renderizador `gfx/` (Fase 2), a janela Wayland com a entrada em `platform/linux/` (E3.1, E3.2) e um `main` vazio em Windows e Android. `run` recebe o `std.process.Init` (ambiente: `XDG_RUNTIME_DIR`, `WAYLAND_DISPLAY`).
 
 ## `store/`
 
@@ -37,21 +37,25 @@ Pixels físicos, origem no topo à esquerda, y para baixo; inteiros `i32`, subpi
 
 `zig build bench` mede um quadro 1920×1080 em ReleaseSafe (fora do `test` e do CI).
 
-## `platform/linux/` (E3.1)
+## `platform/linux/` (E3.1, E3.2)
 
-Wayland direto no socket (`std.os.linux`, sem libwayland), protocolos declarados à mão. Tudo é função pura sobre bytes, menos `system.zig` e `main.zig` (`// coverage: off`).
+Wayland direto no socket (`std.os.linux`, sem libwayland), protocolos declarados à mão. Tudo é função pura sobre bytes, menos `system.zig`, `xkb.zig` e `main.zig` (`// coverage: off`). O que vem do sistema (descritores, layout do teclado) entra na sessão por `session.System`, com versões de mentira nos testes.
 
-- `wire.zig`: formato dos fios. `Outbox.send(objeto, opcode, tupla)` escreve o pedido (`u32`, `i32`, `[]const u8` = string, `Array`, `Fd`); `Inbox` corta os bytes em mensagens; `Args` lê os argumentos.
-- `protocol.zig`: interfaces e opcodes usados (wl_display/registry/compositor/shm/seat/pointer, xdg-shell, xdg-decoration, wp-viewporter, wp-fractional-scale). `objects.zig`: ids criados e o que cada um é.
-- `session.zig`: a conversa, sem socket: `feed(bytes)` entra, `out` sai, `pop()` dá `platform/event.zig`. Faz o registro, a janela, responde ao ping, segue tamanho, estado e escala (fractional-scale em 1/120; sem ele, `preferred_buffer_scale` inteiro; sem os dois, 1), e trata o clique na decoração (mover, redimensionar, maximizar, minimizar, fechar). Ponteiro só para isso: a entrada completa é a E3.2.
+- `wire.zig`: formato dos fios. `Outbox.send(objeto, opcode, tupla)` escreve o pedido (`u32`, `i32`, `[]const u8` = string, `Array`, `Fd`); `Inbox` corta os bytes em mensagens e guarda os descritores recebidos; `Args` lê os argumentos (`fd()` tira o próximo descritor).
+- `protocol.zig`: interfaces e opcodes usados (wl_display/registry/compositor/shm/seat/pointer/keyboard, wl_data_device_manager v3, xdg-shell, xdg-decoration, wp-viewporter, wp-fractional-scale). `objects.zig`: ids criados e o que cada um é (`adopt` para os do compositor, ≥ 0xFF000000).
+- `session.zig`: a conversa, sem socket: `feed(bytes, fds)` entra, `out` sai, `pop()` dá `platform/event.zig`. Faz o registro, a janela, responde ao ping, segue tamanho, estado e escala (fractional-scale em 1/120; sem ele, `preferred_buffer_scale` inteiro; sem os dois, 1),. `tick(agora)`/`deadline()` para a repetição de tecla; `copy`, `paste`, `pasting`, `pasteData`, `pasteDone` para a área de transferência.
+- `pointer.zig`: sobre a área do app dá `pointer_motion`, `button` e `scroll` em px físicos (com os modificadores do teclado); sobre a decoração, o clique move, redimensiona, maximiza, minimiza ou fecha. Botão segurado mantém o ponteiro do app. A rolagem de um `frame` vira um evento (`dx`/`dy` em 1/64 px, `steps_*` dos entalhes); seat < 5 dá na hora.
+- `keyboard.zig`: `keymap` vai para o `Keymap` (o `xkb.zig`); `key` dá `key` (+ `text` se digita algo, sem Ctrl/Alt); foco por `focus`; repetição pelo `repeat_info`. `keysym.zig`: keysym → `event.Key` e code point.
+- `clipboard.zig`: copiar oferece o texto em três tipos e escreve para quem pede; colar pede o melhor tipo de texto por um pipe que o `main` lê. Ofertas de arrastar são descartadas.
+- `xkb.zig`: `libxkbcommon.so.0` por `std.DynLib` (keymap por `mmap`, modificadores, keysym e UTF-8).
 - `decoration.zig`: barra de título desenhada pelo cliente (GNOME não desenha); pede `server_side` ao compositor e só desenha se ele responder `client_side` ou não tiver o protocolo. Layout e acerto em px lógicos, desenho em físicos.
 - `buffers.zig`: dois buffers num pool; `release` os libera; copia o quadro na tela para o buffer novo para valer só a área suja. `window.zig`: monta decoração + comandos do app, `damage.diff`, `cpu.render`, `commit` com `damage_buffer`; nada é mostrado se nada mudou.
-- `system.zig`: socket (`sendmsg`/`recvmsg` com `SCM_RIGHTS`), `poll`, `memfd_create` + `mmap`. `main.zig`: laço que só desenha após evento (hoje uma amostra).
+- `system.zig`: socket (`sendmsg`/`recvmsg` com `SCM_RIGHTS`), `poll` do socket e do pipe de colar, relógio, `memfd_create` + `mmap`, pipes. `main.zig`: laço que só desenha após evento (hoje uma amostra: digitar, Backspace, Ctrl+C/Ctrl+V, ponteiro e roda na linha de estado).
 
-Limites: sem `wl_output` (escala só por fractional-scale ou `preferred_buffer_scale`), sem cursor próprio, sem teclado nem área de transferência (E3.2).
+Limites: sem `wl_output` (escala só por fractional-scale ou `preferred_buffer_scale`), sem cursor próprio, sem arrastar e soltar, sem IME; escrever o que foi copiado bloqueia até o outro programa ler; sem `libxkbcommon` o teclado é ignorado.
 
 ## Testes
 
-`src/test/all.zig` reúne os testes; coverage em 100% como nos demais projetos. Em `support/`: `compositor.zig` (compositor de mentira para a sessão e a janela), `fake.zig` (superfície, glifos e imagens de mentira), `sfnt.zig` (monta fontes sintéticas, com ou sem tabelas de hinting), `hint.zig` (máquina para rodar programas de bytes), `direct.zig` (glifos rasterizados sem atlas), `pam.zig` e `reference.zig`.
+`src/test/all.zig` reúne os testes; coverage em 100% como nos demais projetos. Em `support/`: `compositor.zig` (compositor de mentira para a sessão e a janela), `fixture.zig` (sessão pronta com janela, ponteiro e teclado), `input.zig` (descritores e layout de teclado de mentira), `fake.zig` (superfície, glifos e imagens de mentira), `sfnt.zig` (monta fontes sintéticas, com ou sem tabelas de hinting), `hint.zig` (máquina para rodar programas de bytes), `direct.zig` (glifos rasterizados sem atlas), `pam.zig` e `reference.zig`.
 
 Referências de imagem em `src/test/reference/<nome>.pam`, comparadas pelo hash dos pixels. Referência nova começa como arquivo vazio; para gerar ou atualizar, `DRACMA_REFERENCE_UPDATE=1 zig build test` (confira a imagem antes de commitar). Numa diferença sem a variável, a imagem desenhada vai para `zig-out/reference/<nome>.actual.pam` e o teste falha. Os testes rodam a partir da raiz do repositório.
