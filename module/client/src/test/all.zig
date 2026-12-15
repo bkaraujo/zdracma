@@ -42,4 +42,5 @@ test {
     _ = @import("date_test.zig");
     _ = @import("finance_test.zig");
     _ = @import("theme_test.zig");
+    _ = @import("book_test.zig");
 }
