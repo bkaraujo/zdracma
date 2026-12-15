@@ -15,4 +15,13 @@ test {
     _ = @import("glyphs_test.zig");
     _ = @import("text_measure_test.zig");
     _ = @import("text_layout_test.zig");
+    _ = @import("hint_stack_test.zig");
+    _ = @import("hint_state_test.zig");
+    _ = @import("hint_flow_test.zig");
+    _ = @import("hint_move_test.zig");
+    _ = @import("hint_shift_test.zig");
+    _ = @import("hint_points_test.zig");
+    _ = @import("hint_math_test.zig");
+    _ = @import("hint_load_test.zig");
+    _ = @import("hint_liberation_test.zig");
 }

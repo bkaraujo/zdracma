@@ -48,8 +48,15 @@ pub fn load(gpa: Allocator, tables: Tables, glyph: u16, out: *Outline, depth: u8
     return composite(gpa, tables, data, out, depth);
 }
 
-/// The ends of the contours, the instructions (skipped), the flags and the coordinates, x then y, as deltas.
-fn simple(gpa: Allocator, data: []const u8, contours: u16, out: *Outline) Error!void {
+/// The instructions of a simple glyph with `contours` contours.
+pub fn instructions(data: []const u8, contours: u16) bytes.Error![]const u8 {
+    const at = 10 + 2 * @as(u64, contours);
+    return bytes.slice(data, at + 2, try bytes.int(u16, data, at));
+}
+
+/// Appends a simple glyph: the ends of its contours, the instructions (skipped), the flags and the coordinates, x then
+/// y, as deltas.
+pub fn simple(gpa: Allocator, data: []const u8, contours: u16, out: *Outline) Error!void {
     const first: u32 = @intCast(out.points.items.len);
     var count: u32 = 0;
     for (0..contours) |n| {
@@ -59,11 +66,11 @@ fn simple(gpa: Allocator, data: []const u8, contours: u16, out: *Outline) Error!
         try out.contour_ends.append(gpa, first + end);
     }
     if (first + count > max_points) return error.InvalidFont;
-    const instructions = try bytes.int(u16, data, 10 + 2 * @as(u64, contours));
+    const code = try bytes.int(u16, data, 10 + 2 * @as(u64, contours));
     try out.flags.resize(gpa, count);
     try out.points.resize(gpa, first + count);
     const points = out.points.items[first..];
-    var at = try readFlags(data, 12 + 2 * @as(u64, contours) + instructions, out.flags.items);
+    var at = try readFlags(data, 12 + 2 * @as(u64, contours) + code, out.flags.items);
     at = try coordinates(data, at, out.flags.items, points, .x);
     _ = try coordinates(data, at, out.flags.items, points, .y);
 }
@@ -117,26 +124,53 @@ fn delta(data: []const u8, at: *u64, flag: u8, comptime axis: Axis) bytes.Error!
     return try bytes.int(i16, data, start);
 }
 
-const words = 1;
-const xy_values = 2;
-const one_scale = 8;
-const more = 0x20;
-const two_scales = 0x40;
-const matrix = 0x80;
+pub const words = 1;
+pub const xy_values = 2;
+pub const round_xy = 4;
+pub const one_scale = 8;
+pub const more = 0x20;
+pub const two_scales = 0x40;
+pub const matrix = 0x80;
+pub const with_instructions = 0x100;
+pub const scaled_offset = 0x800;
+
+/// A component of a composite glyph: another glyph, its flags, its offset (or, without `xy_values`, the points to
+/// match) and its matrix `a b c d` in 2.14 (x' = a·x + c·y, y' = b·x + d·y).
+pub const Component = struct { glyph: u16, flags: u16, arguments: [2]i16, matrix: [4]i16 };
+
+/// The components of a composite glyph, then its instructions.
+pub const Components = struct {
+    data: []const u8,
+    at: u64 = 10,
+    flags: u16 = more,
+
+    pub fn next(self: *Components) bytes.Error!?Component {
+        if (self.flags & more == 0) return null;
+        const flags = try bytes.int(u16, self.data, self.at);
+        const glyph = try bytes.int(u16, self.data, self.at + 2);
+        self.at += 4;
+        self.flags = flags;
+        const offset = try arguments(self.data, &self.at, flags);
+        return .{ .glyph = glyph, .flags = flags, .arguments = offset, .matrix = try scales(self.data, &self.at, flags) };
+    }
+
+    /// After the last component: the instructions, when its flags have `with_instructions`.
+    pub fn instructions(self: *const Components) bytes.Error![]const u8 {
+        if (self.flags & with_instructions == 0) return &.{};
+        return bytes.slice(self.data, self.at + 2, try bytes.int(u16, self.data, self.at));
+    }
+};
 
 /// Components, each another glyph moved and transformed; their points must be placed by offset, not by matching.
 fn composite(gpa: Allocator, tables: Tables, data: []const u8, out: *Outline, depth: u8) Error!void {
-    var at: u64 = 10;
-    var flags: u16 = more;
-    while (flags & more != 0) {
-        flags = try bytes.int(u16, data, at);
-        const glyph = try bytes.int(u16, data, at + 2);
-        at += 4;
-        if (flags & xy_values == 0) return error.UnsupportedFont;
-        const offset = try arguments(data, &at, flags);
-        const transform = try scales(data, &at, flags);
+    var components: Components = .{ .data = data };
+    while (try components.next()) |component| {
+        if (component.flags & xy_values == 0) return error.UnsupportedFont;
+        const offset = [2]f32{ @floatFromInt(component.arguments[0]), @floatFromInt(component.arguments[1]) };
+        var transform: [4]f32 = undefined;
+        for (&transform, component.matrix) |*value, raw| value.* = @as(f32, @floatFromInt(raw)) / 16384;
         const first = out.points.items.len;
-        try load(gpa, tables, glyph, out, depth + 1);
+        try load(gpa, tables, component.glyph, out, depth + 1);
         for (out.points.items[first..]) |*point| {
             const x = point.x;
             point.x = transform[0] * x + transform[2] * point.y + offset[0];
@@ -145,18 +179,18 @@ fn composite(gpa: Allocator, tables: Tables, data: []const u8, out: *Outline, de
     }
 }
 
-fn arguments(data: []const u8, at: *u64, flags: u16) bytes.Error![2]f32 {
+fn arguments(data: []const u8, at: *u64, flags: u16) bytes.Error![2]i16 {
     const start = at.*;
     if (flags & words != 0) {
         at.* += 4;
-        return .{ @floatFromInt(try bytes.int(i16, data, start)), @floatFromInt(try bytes.int(i16, data, start + 2)) };
+        return .{ try bytes.int(i16, data, start), try bytes.int(i16, data, start + 2) };
     }
     at.* += 2;
-    return .{ @floatFromInt(try bytes.int(i8, data, start)), @floatFromInt(try bytes.int(i8, data, start + 1)) };
+    return .{ try bytes.int(i8, data, start), try bytes.int(i8, data, start + 1) };
 }
 
-/// The matrix `a b c d` (x' = a·x + c·y, y' = b·x + d·y), from one scale, one per axis, or all four, in 2.14.
-fn scales(data: []const u8, at: *u64, flags: u16) bytes.Error![4]f32 {
+/// The matrix, from one scale, one per axis, or all four.
+fn scales(data: []const u8, at: *u64, flags: u16) bytes.Error![4]i16 {
     if (flags & one_scale != 0) {
         const scale = try fixed(data, at);
         return .{ scale, 0, 0, scale };
@@ -165,15 +199,15 @@ fn scales(data: []const u8, at: *u64, flags: u16) bytes.Error![4]f32 {
         const x = try fixed(data, at);
         return .{ x, 0, 0, try fixed(data, at) };
     }
-    if (flags & matrix == 0) return .{ 1, 0, 0, 1 };
-    var result: [4]f32 = undefined;
+    if (flags & matrix == 0) return .{ 0x4000, 0, 0, 0x4000 };
+    var result: [4]i16 = undefined;
     for (&result) |*value| value.* = try fixed(data, at);
     return result;
 }
 
 /// A 2.14 number at `at`, which moves past it.
-fn fixed(data: []const u8, at: *u64) bytes.Error!f32 {
+fn fixed(data: []const u8, at: *u64) bytes.Error!i16 {
     const value = try bytes.int(i16, data, at.*);
     at.* += 2;
-    return @as(f32, @floatFromInt(value)) / 16384;
+    return value;
 }

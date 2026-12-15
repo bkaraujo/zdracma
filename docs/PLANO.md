@@ -52,7 +52,7 @@ Camadas no `build.conf`:
 
 ## Fase 0 — Fundação do build
 
-Situação (2026-12-14): E0.1 a E0.4 concluídas. Fase 1 implementada e integrada (restam as pendências abaixo); Fase 2 implementada (2026-12-15) exceto a E2.4b. Detalhamento e decisões em `docs/fase-1.md` e `docs/fase-2.md`.
+Situação (2026-12-14): E0.1 a E0.4 concluídas. Fase 1 implementada e integrada (restam as pendências abaixo); Fase 2 implementada (2026-12-15), com a E2.4b. Detalhamento e decisões em `docs/fase-1.md` e `docs/fase-2.md`.
 
 Fora das etapas, o build também ganhou: `build.conf` por projeto (`module/<projeto>/src/build/build.conf`) e os scripts `build/worktree` (diretório em `worktree_dir` do `build.conf` raiz) e `build/debug`.
 
@@ -161,7 +161,7 @@ Estrutura de `domain`: `accounting/`, `budget/`, `project/`, `importing/`, `repo
 
 ## Fase 2 — Renderizador (CPU, sem janela)
 
-Situação (2026-12-15): E2.1 a E2.6 implementadas em `module/client/src/main/gfx/`; `zig build test` (coverage 100%) e `zig build cross` passam. A E2.4b (hinting) fica para um PR próprio. Desvios do detalhamento em `docs/fase-2.md`.
+Situação (2026-12-15): E2.1 a E2.6 e E2.4b implementadas em `module/client/src/main/gfx/`; `zig build test` (coverage 100%) e `zig build cross` passam. Desvios do detalhamento em `docs/fase-2.md`.
 
 **E2.1 Primitivas** (`gfx/commands.zig`)
 - Entregável: retângulo cheio com cantos arredondados, borda, linha, glifo do atlas (um comando por glifo), imagem com redimensionamento, recorte (push/pop); caixa delimitadora de cada comando. Escala da tela em 1/120.
@@ -186,6 +186,7 @@ Situação (2026-12-15): E2.1 a E2.6 implementadas em `module/client/src/main/gf
 **E2.4b Hinting TrueType**
 - Entregável: interpretador das instruções TrueType (`fpgm`, `prep`, `cvt `), ajustando só na vertical; larguras não mudam.
 - Pronto: referências de texto regeneradas com hinting; fonte com instruções malformadas cai no contorno sem hinting.
+- Feito: `gfx/font/hint/`; o cache de glifos desenha com hinting. Os contornos batem com o FreeType 2.13 (v40) em todos os glifos das duas faces de 6 a 64 px.
 
 **E2.5 Atlas de glifos**
 - Entregável: glifos por (fonte, tamanho, escala, posição em quartos de pixel) numa textura de um canal, despejo LRU por glifo.

@@ -10,12 +10,12 @@ Marcação:
 
 ## Situação (2026-12-15)
 
-E2.1 a E2.6 implementadas; `zig build test` (coverage 100%) e `zig build cross` passam; `zig build bench`: 4,7 ms por quadro 1920×1080. A E2.4b fica para um PR próprio, como previsto.
+E2.1 a E2.6 e E2.4b implementadas; `zig build test` (coverage 100%) e `zig build cross` passam; `zig build bench`: 4,7 ms por quadro 1920×1080 (sem hinting; medir de novo com ele).
 
 | Etapa | Situação |
 |---|---|
 | E2.1–E2.4, E2.5, E2.6 | ✅ |
-| E2.4b | ⬜ |
+| E2.4b | ✅ |
 
 Onde o código ficou diferente do que está abaixo:
 
@@ -23,6 +23,13 @@ Onde o código ficou diferente do que está abaixo:
 - E2.4: o acumulador limita os pontos à área do bitmap (erro de arredondamento do `f32` não sai dela).
 - E2.5: o LRU é um relógio (contador por uso) em vez de `std.DoublyLinkedList`: despeja o de menor contagem fora do quadro atual. Glifo maior que o atlas vem do rasterizador sem passar por ele.
 - E2.6: sem espaços no começo de linha depois de quebra automática por construção (espaço nunca passa do limite); `measure` devolve `fonts.Error!i32`; os `bounds` vêm da caixa do glifo (`Font.box`), escalada e arredondada para fora, e um teste confere que nada é pintado fora deles. `max_lines` atingido por uma linha vazia depois de `\n` também leva reticências.
+- E2.4b: conferido contra o FreeType 2.13.2 (interpretador v40, compatibilidade retroativa) glifo a glifo, nas duas faces, de 6 a 64 px: contornos idênticos; três glifos ficam anotados em `hint_liberation_test.zig`. Diferenças do detalhamento:
+  - Escala exata do tamanho em 26.6 (`size / unitsPerEm`), e um tamanho por vez em cache: o `prep` roda de novo quando o tamanho muda, duas vezes como no FreeType (sem e com subpixel).
+  - `IDEF` não é suportado; índice ou ponto fora da faixa é erro (o FreeType às vezes ignora): o glifo sai sem hinting.
+  - Quando o `prep` desliga o hinting (`INSTCTRL`, a Liberation abaixo de 7 px), sai o contorno sem hinting, igual ao do FreeType.
+  - A zona crepuscular volta à do `prep` a cada glifo.
+  - Composto com pontos casados (sem `ARGS_ARE_XY_VALUES`) ou deslocamento escalado pela matriz sai sem hinting.
+  - O cache desenha com hinting; `support/direct.zig` continua sem, e o teste do cache tem referências próprias (`text_acao_*_hinted`).
 
 ---|---|
 | E2.1–E2.4, E2.4b, E2.5, E2.6 | ⬜ |

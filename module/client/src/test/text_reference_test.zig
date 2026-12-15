@@ -34,15 +34,15 @@ test "Ação R$ 1.234,56 at 16 and 32 px, rasterized directly" {
     try text("text_acao_32", large.surface(), &font, glyphs.source(), 32);
 }
 
-test "the same text through the glyph cache draws the same" {
+test "the same text through the glyph cache draws hinted: sharper stems, its own references" {
     const list = [_]fonts.Font{try .parse(embedded.regular)};
     var glyphs: cache.Glyphs = try .init(std.testing.allocator, &list, 128, 128);
     defer glyphs.deinit();
     glyphs.beginFrame();
     var small: fake.Canvas(136, 24, 136) = .{};
-    try text("text_acao_16", small.surface(), &list[0], glyphs.source(), 16);
+    try text("text_acao_16_hinted", small.surface(), &list[0], glyphs.source(), 16);
     var large: fake.Canvas(272, 44, 272) = .{};
-    try text("text_acao_32", large.surface(), &list[0], glyphs.source(), 32);
+    try text("text_acao_32_hinted", large.surface(), &list[0], glyphs.source(), 32);
 }
 
 test "a block laid out in lines, centered, draws within the bounds of its glyphs" {

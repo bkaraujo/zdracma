@@ -6,6 +6,7 @@ const cmap = @import("gfx/font/cmap.zig");
 const glyf = @import("gfx/font/glyf.zig");
 const kern = @import("gfx/font/kern.zig");
 const outlines = @import("gfx/font/outline.zig");
+const hint_tables = @import("gfx/font/hint/tables.zig");
 const Allocator = std.mem.Allocator;
 
 pub const Error = bytes.Error;
@@ -27,6 +28,8 @@ pub const Font = struct {
     cmap: cmap.Subtable,
     glyphs: glyf.Tables,
     kern: ?kern.Table,
+    /// For the interpreter of the hints; null without `maxp` 1.0.
+    hinting: ?hint_tables.Tables,
 
     pub fn parse(data: []const u8) Error!Font {
         const directory: Directory = try .read(data);
@@ -49,6 +52,7 @@ pub const Font = struct {
             .cmap = try cmap.choose(try directory.table("cmap")),
             .glyphs = try .init(try directory.table("loca"), try directory.table("glyf"), glyph_count, try longLoca(head)),
             .kern = try kern.parse(try directory.find("kern")),
+            .hinting = try hinting(directory, hhea),
         };
     }
 
@@ -92,6 +96,17 @@ pub const Font = struct {
         try glyf.load(gpa, self.glyphs, glyph, out, 0);
     }
 };
+
+fn hinting(directory: Directory, hhea: []const u8) Error!?hint_tables.Tables {
+    return hint_tables.parse(.{
+        .maxp = try directory.table("maxp"),
+        .hhea = hhea,
+        .os2 = try directory.find("OS/2"),
+        .fpgm = try directory.find("fpgm"),
+        .prep = try directory.find("prep"),
+        .cvt = try directory.find("cvt "),
+    });
+}
 
 /// Whether `loca` has 32-bit offsets.
 fn longLoca(head: []const u8) Error!bool {
