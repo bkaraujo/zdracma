@@ -1,3 +1,4 @@
+// imports: 11
 //! The changes the screens ask of the ledger: each one is decided by a use case of the domain and written as events
 //! only when accepted. What comes back is the refusal to show, or null when it was written.
 const std = @import("std");
@@ -8,6 +9,8 @@ const events = @import("domain/event/event.zig");
 const chart_edit = @import("domain/accounting/chart_edit.zig");
 const removal = @import("domain/accounting/removal.zig");
 const creation = @import("domain/accounting/create.zig");
+const updates = @import("domain/accounting/update.zig");
+const reversals = @import("domain/accounting/reversal.zig");
 const books = @import("app/book.zig");
 const Allocator = std.mem.Allocator;
 const Io = std.Io;
@@ -42,6 +45,15 @@ pub fn deleteAccount(book: *Book, scratch: Allocator, spec: removal.Deletion) !?
 
 pub fn createTransaction(book: *Book, scratch: Allocator, spec: creation.CreateSpec) !?Refusal {
     return written(book, scratch, .transaction_written, try creation.create(book.ledger(), scratch, spec));
+}
+
+pub fn changeTransaction(book: *Book, scratch: Allocator, spec: updates.UpdateSpec) !?Refusal {
+    return written(book, scratch, .transaction_written, try updates.update(book.ledger(), scratch, spec));
+}
+
+/// Reversals and refunds of a transaction, as `reversal.zig` decides.
+pub fn reverseTransaction(book: *Book, scratch: Allocator, spec: reversals.ReverseSpec) !?Refusal {
+    return written(book, scratch, .transaction_written, try reversals.reverse(book.ledger(), scratch, spec));
 }
 
 pub fn deleteTransaction(book: *Book, scratch: Allocator, id: ids.Id) !?Refusal {
