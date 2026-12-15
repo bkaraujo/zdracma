@@ -10,7 +10,6 @@ test {
     _ = @import("pdf_crypt_test.zig");
     _ = @import("pdf_text_test.zig");
     _ = @import("i18n_test.zig");
-    _ = @import("gobject_test.zig");
     _ = @import("protocol_http_server_test.zig");
     _ = @import("protocol_http_message_test.zig");
     _ = @import("protocol_http_parser_test.zig");
@@ -33,5 +32,4 @@ test {
     _ = @import("logger_test.zig");
     _ = @import("logger_config_test.zig");
     _ = @import("logger_internals_test.zig");
-    _ = @import("gtk_test.zig");
 }

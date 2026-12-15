@@ -4,12 +4,12 @@ Zig **0.17.1** de `~/.local/share/zig/0.17.1` (o `build.zig` recusa outra versã
 
 ## Estrutura do projeto
 
-`module/<projeto>/src/{main,test}`, com os projetos `commons` (biblioteca, com GTK), `domain`, `server` e `client` (bibliotecas, a última com GTK) e `dracma` (o único executável: `dracma [server|client|standalone]`, ou `dracma.mode` do `application.yaml`).
+`module/<projeto>/src/{main,test}`, com os projetos `commons`, `domain`, `server` e `client` (bibliotecas) e `dracma` (o único executável: `dracma [server|client|standalone]`, ou `dracma.mode` do `application.yaml`).
 Cada projeto enxerga os arquivos das bibliotecas de que depende (`deps` no `build.zig`) como `commons/<caminho>` e `domain/<caminho>`:
 `domain` depende de `commons`; `server` e `client`, das duas; `dracma`, das quatro (`server/<caminho>`, `client/<caminho>`).
 
 Cada arquivo de `src/main` é um módulo Zig com o nome do seu caminho a partir de `src/main` e importa todos os outros do projeto:
-`@import("lang/json.zig")` vale de qualquer arquivo do projeto. Só bibliotecas do sistema (GTK 4, GLib, GObject, Gio, fontconfig, só no `commons/gtk` e no client); sem pacotes Zig.
+`@import("lang/json.zig")` vale de qualquer arquivo do projeto. Nenhuma biblioteca linkada nem pacote Zig: o client carrega as do sistema em execução (`std.DynLib`).
 
 ## Comandos
 
@@ -76,7 +76,7 @@ O `build.zig` também roda os `test` de **todo** `.zig` de `module/` e `tools/`.
 
 Os testes de cada projeto ficam em `module/<projeto>/src/test/`:
 - `all.zig` é a raiz: só reúne os arquivos, `test { _ = @import("uuid_test.zig"); }`. Sem `all.zig` o projeto não tem testes nem coverage (hoje todos têm).
-- Um arquivo `<assunto>_test.zig` por unidade testada. Dentro de `src/test` os imports são pelo nome do módulo do código (`@import("uuid.zig")`, `@import("logger/types.zig")`, `@import("gtk/gobject.zig")`) e, nos outros projetos, `commons/<caminho>`.
+- Um arquivo `<assunto>_test.zig` por unidade testada. Dentro de `src/test` os imports são pelo nome do módulo do código (`@import("uuid.zig")`, `@import("logger/types.zig")`) e, nos outros projetos, `commons/<caminho>`.
 - O que o teste chama precisa ser `pub`. Para `std.Io` use `std.testing.io`, e `std.testing.failing_allocator` para o caminho de falta de memória.
 
 `zig build test` roda os testes, os dos próprios checks e o coverage de todo projeto que tenha testes. Os testes rodam com o diretório de trabalho na raiz do repositório (`setCwd`), como o coverage: os de desenho leem e escrevem imagens de referência por caminho.
@@ -94,7 +94,6 @@ Testes de `commons` hoje (`module/commons/src/test/`):
 | `logger_test.zig` | fachada `logger.zig` sobre `Core`, com `MemoryChannel` capturando as linhas |
 | `logger_internals_test.zig` | `Core` próprio, `formatMoment`, layout de `Tm` |
 | `pool_test.zig`, `pool_settings_test.zig`, `pool_pg_test.zig` | `Pool` (`std.Io`), `Settings` e o driver PostgreSQL |
-| `gobject_test.zig` | layouts de `gtk/gobject.zig` |
 
 O logger é um singleton do processo e os testes rodam em série no mesmo binário: cada teste de `logger_test.zig` recomeça do mesmo estado
 (`begin()`: `logger.init(std.testing.allocator)`, canal novo, nível `info`, escopos limpos) e termina em `end()`: `logger.deinit()`, que devolve o console ao logger, antes de soltar o canal.

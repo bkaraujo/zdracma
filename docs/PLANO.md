@@ -238,7 +238,7 @@ Situação (2026-12-15): E2.1 a E2.6 e E2.4b implementadas em `module/client/src
 - Entregável: as telas do dracma (plano de contas, extrato, lançar, orçamento, projetos, importação, relatórios) sobre o diário local, seguindo o `docs/CRUD.md` do dracma; mais parcelamentos, fila de conflitos e "sobre" (licença da fonte).
 - Pronto: dá para usar no dia a dia, offline, no Linux.
 
-**E3.8 Retirar o GTK**
+**E3.8 Retirar o GTK** ✅
 - Entregável: apagar `commons/gtk*`, a flag `gtk` do `build.zig`, as regras de `layer` e a seção do `AGENTS.md` raiz sobre GObject.
 - Pronto: o client não carrega nenhuma biblioteca GTK/GLib.
 

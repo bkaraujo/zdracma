@@ -36,7 +36,5 @@ jobs:
             ~/.cache/zig
           key: zig-${{ env.ZIG_VERSION }}-${{ github.sha }}
           restore-keys: zig-${{ env.ZIG_VERSION }}-
-      - name: System libraries
-        run: sudo apt-get update && sudo apt-get install -y libgtk-4-dev libfontconfig-dev
       - run: zig build test
       - run: zig build cross

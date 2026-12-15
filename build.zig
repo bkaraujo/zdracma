@@ -13,13 +13,13 @@ const own_conf_dir = "build";
 
 /// Project modules under `module/<name>/src/{main,test}`. `dracma` is the only executable; the others are libraries.
 /// A project sees the files of each of its `deps` as `<dep>/<path>`; a library comes before the projects that depend on it.
-const Project = struct { name: []const u8, executable: bool = false, gtk: bool = false, deps: []const []const u8 = &.{} };
+const Project = struct { name: []const u8, executable: bool = false, deps: []const []const u8 = &.{} };
 const projects = [_]Project{
-    .{ .name = "commons", .gtk = true },
+    .{ .name = "commons" },
     .{ .name = "domain", .deps = &.{"commons"} },
     .{ .name = "server", .deps = &.{ "commons", "domain" } },
-    .{ .name = "client", .gtk = true, .deps = &.{ "commons", "domain" } },
-    .{ .name = "dracma", .executable = true, .gtk = true, .deps = &.{ "commons", "domain", "server", "client" } },
+    .{ .name = "client", .deps = &.{ "commons", "domain" } },
+    .{ .name = "dracma", .executable = true, .deps = &.{ "commons", "domain", "server", "client" } },
 };
 
 /// The targets of `zig build cross`: the platforms of the client, where `dracma` has no server.
@@ -30,8 +30,6 @@ const cross_targets = [_]std.Target.Query{
 };
 
 const messages_dir = "module/domain/src/main/messages";
-
-const gtk_libraries = [_][]const u8{ "gtk-4", "gobject-2.0", "gio-2.0", "glib-2.0", "fontconfig" };
 
 pub fn build(b: *std.Build) void {
     if (!std.mem.eql(u8, builtin.zig_version_string, zig_version)) {
@@ -82,7 +80,7 @@ fn addBench(b: *std.Build, target: std.Build.ResolvedTarget) void {
     // Only the files of the renderer are compiled: no library nor system one is needed.
     const client: Project = .{ .name = "client" };
     const sources = sourceModules(b, client, target, .ReleaseSafe);
-    const root = moduleAt(b, b.path("module/client/src/bench/frame.zig"), client, target, .ReleaseSafe, true);
+    const root = moduleAt(b, b.path("module/client/src/bench/frame.zig"), target, .ReleaseSafe, true);
     addAll(root, "", sources);
     const exe = b.addExecutable(.{ .name = "bench", .root_module = root });
     b.step("bench", "Time a whole frame of the client's renderer").dependOn(&b.addRunArtifact(exe).step);
@@ -97,9 +95,7 @@ fn addCross(b: *std.Build, checked: Checks, optimize: std.lang.Optimize) void {
         const triple = query.zigTriple(b.allocator) catch @panic("OOM");
         var libraries: Libraries = .empty;
         for (projects) |project| {
-            var freestanding = project;
-            freestanding.gtk = false;
-            const sources = sourceModulesFrom(b, freestanding, null, target, optimize, false);
+            const sources = sourceModulesFrom(b, project, null, target, optimize, false);
             addDeps(project, sources, libraries);
             if (!project.executable) {
                 libraries.put(b.allocator, project.name, sources) catch @panic("OOM");
@@ -130,7 +126,7 @@ fn addTests(
         error.FileNotFound => return,
         else => std.debug.panic("{s}: {t}", .{ root, err }),
     };
-    const test_module = moduleAt(b, b.path(root), project, target, optimize, true);
+    const test_module = moduleAt(b, b.path(root), target, optimize, true);
     addAll(test_module, "", sources);
     addDepsTo(test_module, project, libraries);
     const tests = b.addTest(.{ .name = b.fmt("{s}_tests", .{project.name}), .root_module = test_module, .use_llvm = use_llvm });
@@ -165,7 +161,7 @@ fn addSamples(
             else => std.debug.panic("{s}: {t}", .{ needed, err }),
         };
     }
-    const module = moduleAt(b, b.path(root), project, target, optimize, true);
+    const module = moduleAt(b, b.path(root), target, optimize, true);
     addAll(module, "", sources);
     addDepsTo(module, project, libraries);
     const tests = b.addTest(.{ .name = b.fmt("{s}_samples", .{project.name}), .root_module = module, .use_llvm = use_llvm });
@@ -198,11 +194,11 @@ fn coverageRun(
     instrument.addDirectoryArg(b.path(source_dir));
     const instrumented = instrument.addOutputDirectoryArg(b.fmt("instrumented-{s}", .{project.name}));
 
-    const probe = moduleAt(b, b.path(tools_dir ++ "/coverage_probe.zig"), .{ .name = "probe" }, target, optimize, true);
+    const probe = moduleAt(b, b.path(tools_dir ++ "/coverage_probe.zig"), target, optimize, true);
     const sources = sourceModulesFrom(b, project, instrumented, target, optimize, true);
     addDeps(project, sources, libraries);
     for (sources.values()) |source| source.addImport("coverage_probe", probe);
-    const test_module = moduleAt(b, b.path(b.fmt("module/{s}/src/test/all.zig", .{project.name})), project, target, optimize, true);
+    const test_module = moduleAt(b, b.path(b.fmt("module/{s}/src/test/all.zig", .{project.name})), target, optimize, true);
     addAll(test_module, "", sources);
     addDepsTo(test_module, project, libraries);
     const tests = b.addTest(.{ .name = b.fmt("{s}_coverage_tests", .{project.name}), .root_module = test_module, .use_llvm = use_llvm });
@@ -362,7 +358,7 @@ fn sourceModulesFrom(
         } else if (std.mem.endsWith(u8, item.path, ".zig")) {
             const name = b.dupe(item.path);
             const file = if (root) |from| from.path(b, name) else b.path(b.fmt("{s}/{s}", .{ source_dir, name }));
-            result.put(b.allocator, name, moduleAt(b, file, project, target, optimize, native)) catch @panic("OOM");
+            result.put(b.allocator, name, moduleAt(b, file, target, optimize, native)) catch @panic("OOM");
         }
     }
 
@@ -374,11 +370,10 @@ fn sourceModulesFrom(
     return result;
 }
 
-/// System libraries only (the ones the GTK desktop needs); no Zig packages. Not `native`, a module of `cross`: no libc.
+/// No system library and no Zig package. Not `native`, a module of `cross`: no libc.
 fn moduleAt(
     b: *std.Build,
     root: std.Build.LazyPath,
-    project: Project,
     target: std.Build.ResolvedTarget,
     optimize: std.lang.Optimize,
     native: bool,
@@ -389,8 +384,5 @@ fn moduleAt(
         .optimize = optimize,
         .link_libc = native,
     });
-    if (project.gtk) {
-        for (gtk_libraries) |name| result.linkSystemLibrary(name, .{});
-    }
     return result;
 }

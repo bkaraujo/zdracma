@@ -6,14 +6,12 @@ Ao responder uma pergunta evite explicações longas. Seja conciso e sucinto.
 
 Todos os comandos referentes a edição de código-fonte, e scripts `build/worktree` devem ser executado pelo MCP da IDE
 
-## GObject só no client
+## Zig puro
 
-- GObject/GLib vivem **apenas** em `module/commons/src/main/gtk/` (o binding de GTK 4 e `gtk/gobject.zig`) e no `client`.
-- `server` e o resto de `commons` (logger, pool, protocolo HTTP, persistência, `lang`, serializer) são **Zig puro**: sem `GObject`, `GMutex`, `GCond`, `GPtrArray`, `g_*`.
-- Ponto de extensão = struct com vtable (`{ context, fn }`), como o `Channel` do logger e o `Driver` do pool; não uma interface GObject.
+- Nenhuma biblioteca linkada: o que o client precisa do sistema (`libxkbcommon`, depois Vulkan e `libandroid`) é carregado em execução com `std.DynLib`; o Wayland é falado direto no socket.
+- Ponto de extensão = struct com vtable (`{ context, fn }`), como o `Channel` do logger e o `Driver` do pool.
 - Sincronização com `std.Io.Mutex` / `std.Io.Condition` (recebe `io`), ou `pthread` do libc quando não há `io` (logger).
 - Erros com `!T`; alocação com `std.mem.Allocator` explícito.
-- A regra `layer` do `build.conf` já impede `server` e `commons/lang` de importar `commons/gtk`; não a afrouxe.
 - Cobertura de ramos em 100% (`coverage` do `build.conf`): toda mudança fecha com `zig build test` verde.
 
 ## Alocação de memória
