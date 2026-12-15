@@ -14,9 +14,10 @@ pub const Mode = enum {
 
 pub const Error = error{UnknownMode};
 
-/// The mode `argument` names; `default` without one.
+/// The mode `argument` names; `default` without one, or with an empty one (an IDE passes `""` when none is set).
 pub fn parse(argument: ?[]const u8, default: Mode) Error!Mode {
     const name = argument orelse return default;
+    if (name.len == 0) return default;
     return std.meta.stringToEnum(Mode, name) orelse error.UnknownMode;
 }
 

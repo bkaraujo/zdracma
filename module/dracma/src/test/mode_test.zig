@@ -5,6 +5,7 @@ test "the argument names the mode" {
     try std.testing.expectEqual(.server, try modes.parse("server", .standalone));
     try std.testing.expectEqual(.client, try modes.parse("client", .standalone));
     try std.testing.expectEqual(.standalone, try modes.parse(null, .standalone));
+    try std.testing.expectEqual(.server, try modes.parse("", .server));
     try std.testing.expectError(error.UnknownMode, modes.parse("daemon", .standalone));
 }
 

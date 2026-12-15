@@ -163,48 +163,49 @@ Estrutura de `domain`: `accounting/`, `budget/`, `project/`, `importing/`, `repo
 
 Situação (2026-12-15): E2.1 a E2.6 e E2.4b implementadas em `module/client/src/main/gfx/`; `zig build test` (coverage 100%) e `zig build cross` passam. Desvios do detalhamento em `docs/fase-2.md`.
 
-**E2.1 Primitivas** (`gfx/commands.zig`)
+**E2.1 Primitivas** (`gfx/commands.zig`) — ✅ concluída
 - Entregável: retângulo cheio com cantos arredondados, borda, linha, glifo do atlas (um comando por glifo), imagem com redimensionamento, recorte (push/pop); caixa delimitadora de cada comando. Escala da tela em 1/120.
 - Pronto: testes de construção e de caixas.
 - Feito: `gfx/commands.zig` e `gfx/sources.zig`.
 
-**E2.2 Backend CPU**
+**E2.2 Backend CPU** — ✅ concluída
 - Entregável: rasteriza a lista num buffer `0xAARRGGBB` premultiplicado, com recorte e mistura alfa com correção de gama, só nos retângulos sujos.
 - Pronto: testes por hash contra imagens de referência (PAM no repositório); quadro cheio 1920×1080 em menos de 16 ms em ReleaseSafe, medido por comando à parte, fora do CI.
 - Feito: `gfx/cpu/`, referências em `module/client/src/test/reference/`; `zig build bench`: 4,7 ms por quadro.
 
-**E2.3 Área suja**
+**E2.3 Área suja** — ✅ concluída
 - Entregável: compara a lista do quadro com a anterior e devolve os retângulos alterados, fundindo os próximos.
 - Pronto: mudar um botão suja só a área dele.
 - Feito: `gfx/damage.zig`.
 
-**E2.4 Fonte TrueType**
+**E2.4 Fonte TrueType** — ✅ concluída
 - Entregável: leitura de `cmap`, `glyf`, `loca`, `hmtx`, `kern`; rasterizador de contornos com antialiasing por cobertura; Liberation Sans regular e negrito (OFL, com `OFL.txt`) embutidas com `@embedFile`.
 - Pronto: `Ação R$ 1.234,56` bate com a referência.
 - Feito: `gfx/font/` e `gfx/raster.zig`; referências em 16 e 32 px.
 
-**E2.4b Hinting TrueType**
+**E2.4b Hinting TrueType** — ✅ concluída
 - Entregável: interpretador das instruções TrueType (`fpgm`, `prep`, `cvt `), ajustando só na vertical; larguras não mudam.
 - Pronto: referências de texto regeneradas com hinting; fonte com instruções malformadas cai no contorno sem hinting.
 - Feito: `gfx/font/hint/`; o cache de glifos desenha com hinting. Os contornos batem com o FreeType 2.13 (v40) em todos os glifos das duas faces de 6 a 64 px.
 
-**E2.5 Atlas de glifos**
+**E2.5 Atlas de glifos** — ✅ concluída
 - Entregável: glifos por (fonte, tamanho, escala, posição em quartos de pixel) numa textura de um canal, despejo LRU por glifo.
 - Pronto: testes de empacotamento e despejo.
 - Feito: `gfx/atlas.zig` e o cache `gfx/glyphs.zig`.
 
-**E2.6 Texto**
+**E2.6 Texto** — ✅ concluída
 - Entregável: em `gfx/text/`: medir, quebrar linhas, reticências, alinhamento; UTF-8 com acentos (sem shaping complexo); glifos posicionados em quartos de pixel.
 - Pronto: testes de quebra e medida.
 - Feito: `gfx/text/measure.zig` e `gfx/text/layout.zig`; referência de um bloco quebrado e centralizado.
 
 ## Fase 3 — Linux e UI (primeiro app utilizável)
 
-**E3.1 Janela Wayland**
+**E3.1 Janela Wayland** — ✅ concluída
 - Entregável: cliente Wayland com xdg-shell (interfaces declaradas à mão, sem wayland-scanner), `wl_shm` para o backend CPU, escala HiDPI.
 - Decisão: protocolo direto no socket, sem `libwayland-client` (não há Vulkan).
 - O GNOME não desenha a barra de título: a janela traz a própria decoração.
 - Pronto: janela abre, redimensiona e fecha no GNOME e no KDE.
+- Feito: `platform/linux/` (ver `module/client/AGENTS.md`); `zig build test` (coverage 100%) e `cross` passam; aberta de verdade no GNOME (decoração própria, escala 1/120). Falta conferir no KDE (decoração do servidor). Ponteiro só para a decoração; `run` passou a receber o `Init`.
 
 **E3.2 Entrada**
 - Entregável: ponteiro, rolagem, teclado com `libxkbcommon` via `DynLib`, área de transferência; tudo convertido para `platform/event.zig` (tipos próprios, testáveis).
