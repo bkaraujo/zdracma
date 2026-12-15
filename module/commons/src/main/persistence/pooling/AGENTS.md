@@ -26,11 +26,17 @@ A `Pool` must not move once shared.
 | `max_lifetime_ms` | 1800000 | `MAX_LIFETIME_MS` (0 = off) |
 | `validate_on_acquire` | true | `VALIDATE_ON_ACQUIRE` (`true/false/1/0/yes/no/on/off`) |
 
-Order: defaults → env → caller edits the struct. Invalid value: warning, ignored. `Pool.new` normalizes (`max_size ≥ 1`, `min_idle ≤ max_size`).
+| `lease_timeout_ms` | 60000 | `LEASE_TIMEOUT_MS` (0 = off) — lent longer than this: warning |
+| `maintenance_interval_ms` | 1000 | `MAINTENANCE_INTERVAL_MS` — period of the `Keeper` |
+
+Order: defaults → env (`fromEnvironment`), or any base → env (`overridden`; the server's base is `dracma.server.persistence.pool` of
+`application.yaml`). Invalid value: warning, ignored. `Pool.init` normalizes (`max_size ≥ 1`, `min_idle ≤ max_size`).
 
 ## Notes
 
-- No background thread: call `pool.maintain()` periodically (drops expired idle, refills `min_idle`).
+- `Keeper` (`keeper.zig`) is the pool's dedicated thread: `maintain()` (drops expired idle, refills `min_idle`) and
+  `checkLeases()` (warns once per connection lent too long; never closes it under its borrower). `Keeper.init(&pool, io)`,
+  `start()`, `stop()` before `pool.deinit()`.
 - Driver callbacks run without the pool lock; `close()` closes idle now and lent ones when they come back (`deinit` calls it).
 - Idle is LIFO: hot connections are reused, cold ones expire.
 - `pg_driver.open`/`valid` are `// coverage: off`: they need a live server.

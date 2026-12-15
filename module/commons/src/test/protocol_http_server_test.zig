@@ -2,6 +2,8 @@ const std = @import("std");
 const server_mod = @import("protocol/http/server.zig");
 const writer = @import("protocol/http/writer.zig");
 const message = @import("protocol/http/message.zig");
+const workers_mod = @import("protocol/http/workers.zig");
+const Workers = workers_mod.Workers;
 
 const Server = server_mod.Server;
 
@@ -157,6 +159,110 @@ test "it serves over a real socket, and stops" {
     const size = try reader.interface.readSliceShort(&all);
     try contains(all[0..size], "HTTP/1.1 200 OK\r\n");
     try contains(all[0..size], "\r\n\r\nabc");
+}
+
+fn connect(port: u16) !std.Io.net.Stream {
+    const address: std.Io.net.IpAddress = .{ .ip4 = .loopback(port) };
+    return address.connect(std.testing.io, .{ .mode = .stream });
+}
+
+/// Bytes received until the other side closes.
+fn drain(stream: std.Io.net.Stream) !usize {
+    var buffer: [256]u8 = undefined;
+    var reader = stream.reader(std.testing.io, &buffer);
+    var all: [256]u8 = undefined;
+    return reader.interface.readSliceShort(&all);
+}
+
+test "a silent connection is closed after the keep-alive timeout" {
+    var server = Server.init(std.testing.allocator, std.testing.io, .{ .handler = .{ .call = echo }, .keep_alive_timeout_ms = 20 });
+    try server.start(0);
+    defer server.stop();
+    const stream = try connect(server.port());
+    defer stream.close(std.testing.io);
+    try std.testing.expectEqual(0, try drain(stream));
+}
+
+test "stop hangs up the served, queued and waiting connections" {
+    const limits: workers_mod.Limits = .{ .min_idle = 0, .max_size = 1, .queue_size = 1 };
+    var server = Server.init(std.testing.allocator, std.testing.io, .{ .handler = .{ .call = echo }, .pool = limits });
+    try server.start(0);
+    var streams: [3]std.Io.net.Stream = undefined;
+    for (&streams) |*stream| stream.* = try connect(server.port());
+    defer for (streams) |stream| stream.close(std.testing.io);
+    sleepMs(30);
+    server.stop();
+}
+
+fn sleepMs(ms: u32) void {
+    std.Io.sleep(std.testing.io, .fromMilliseconds(ms), .awake) catch {};
+}
+
+/// A job that holds every connection until the gate opens.
+const Gate = struct {
+    open: std.Io.Event = .unset,
+
+    fn job(self: *Gate) workers_mod.Job {
+        return .{ .context = self, .serve = hold };
+    }
+
+    fn hold(context: *anyopaque, _: std.Io.net.Stream) void {
+        const self: *Gate = @ptrCast(@alignCast(context));
+        self.open.waitUncancelable(std.testing.io);
+    }
+};
+
+/// Pushes one accepted connection per element; the client ends stay in `clients`, for the caller to close.
+fn pushSome(hands: *Workers, listener: *std.Io.net.Server, clients: []std.Io.net.Stream) !void {
+    for (clients) |*client| {
+        client.* = try connect(listener.socket.address.getPort());
+        try std.testing.expect(hands.push(try listener.accept(std.testing.io)));
+    }
+}
+
+fn listen() !std.Io.net.Server {
+    const address: std.Io.net.IpAddress = .{ .ip4 = .loopback(0) };
+    return address.listen(std.testing.io, .{ .reuse_address = true });
+}
+
+test "workers grow up to max_size and go back to min_idle" {
+    var listener = try listen();
+    defer listener.deinit(std.testing.io);
+    var gate = Gate{};
+    const limits: workers_mod.Limits = .{ .min_idle = 1, .max_size = 3, .idle_timeout_ms = 20 };
+    var hands = try Workers.init(std.testing.allocator, std.testing.io, gate.job(), limits);
+    defer hands.deinit();
+    try hands.prestart();
+    try std.testing.expectEqual(1, hands.size());
+
+    var clients: [4]std.Io.net.Stream = undefined;
+    try pushSome(&hands, &listener, &clients);
+    defer for (clients) |client| client.close(std.testing.io);
+    try std.testing.expectEqual(3, hands.size());
+    gate.open.set(std.testing.io);
+    sleepMs(200);
+    try std.testing.expectEqual(1, hands.size());
+
+    var more: [3]std.Io.net.Stream = undefined;
+    try pushSome(&hands, &listener, &more);
+    defer for (more) |client| client.close(std.testing.io);
+    for (more) |client| try std.testing.expectEqual(0, try drain(client));
+}
+
+test "without an idle timeout the workers stay" {
+    var listener = try listen();
+    defer listener.deinit(std.testing.io);
+    var gate = Gate{};
+    gate.open.set(std.testing.io);
+    const limits: workers_mod.Limits = .{ .min_idle = 0, .max_size = 2, .idle_timeout_ms = 0 };
+    var hands = try Workers.init(std.testing.allocator, std.testing.io, gate.job(), limits);
+    defer hands.deinit();
+    var clients: [1]std.Io.net.Stream = undefined;
+    try pushSome(&hands, &listener, &clients);
+    defer clients[0].close(std.testing.io);
+    try std.testing.expectEqual(0, try drain(clients[0]));
+    sleepMs(30);
+    try std.testing.expectEqual(1, hands.size());
 }
 
 test "a server that never started stops without a socket, its port is zero" {

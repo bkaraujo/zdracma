@@ -11,17 +11,18 @@ const conf_file = "build.conf";
 /// Overrides `conf_file` for one project: `module/<name>/src/<own_conf_dir>/<conf_file>`.
 const own_conf_dir = "build";
 
-/// Project modules under `module/<name>/src/{main,test}`. `commons` and `domain` are libraries; the others are executables.
+/// Project modules under `module/<name>/src/{main,test}`. `dracma` is the only executable; the others are libraries.
 /// A project sees the files of each of its `deps` as `<dep>/<path>`; a library comes before the projects that depend on it.
 const Project = struct { name: []const u8, executable: bool = false, gtk: bool = false, deps: []const []const u8 = &.{} };
 const projects = [_]Project{
     .{ .name = "commons", .gtk = true },
     .{ .name = "domain", .deps = &.{"commons"} },
-    .{ .name = "server", .executable = true, .deps = &.{ "commons", "domain" } },
-    .{ .name = "client", .executable = true, .gtk = true, .deps = &.{ "commons", "domain" } },
+    .{ .name = "server", .deps = &.{ "commons", "domain" } },
+    .{ .name = "client", .gtk = true, .deps = &.{ "commons", "domain" } },
+    .{ .name = "dracma", .executable = true, .gtk = true, .deps = &.{ "commons", "domain", "server", "client" } },
 };
 
-/// The targets of `zig build cross`: the platforms of the client.
+/// The targets of `zig build cross`: the platforms of the client, where `dracma` has no server.
 const cross_targets = [_]std.Target.Query{
     .{ .cpu_arch = .x86_64, .os_tag = .linux },
     .{ .cpu_arch = .x86_64, .os_tag = .windows },
@@ -59,31 +60,31 @@ pub fn build(b: *std.Build) void {
             for (checked.run) |check| exe.step.dependOn(check);
             b.installArtifact(exe);
             // Read at run time: see `domain/messages.zig`.
-            b.installDirectory(.{ .source_dir = b.path(messages_dir), .install_dir = .prefix, .install_subdir = "share/dracma/messages" });
-            b.installBinFile("module/domain/src/main/application.yaml", "application.yaml");
+            // Beside the binary, under the same relative path as in the repository, so the one `application.yaml` serves.
+            b.installDirectory(.{ .source_dir = b.path(messages_dir), .install_dir = .bin, .install_subdir = messages_dir });
+            b.installBinFile("application.yaml", "application.yaml");
 
             const run = b.addRunArtifact(exe);
             run.step.dependOn(b.getInstallStep());
             run.addPassthruArgs();
             // Runs from the cache, so is told where the configuration is.
             run.setEnvironmentVariable("DRACMA_CONFIG", "application.yaml");
-            b.step(b.fmt("run-{s}", .{project.name}), b.fmt("Run the {s}", .{project.name})).dependOn(&run.step);
+            b.step("run", "Run dracma (`-- server|client|standalone`)").dependOn(&run.step);
         }
         addTests(b, project, sources, libraries, checked, test_step, target, optimize, use_llvm);
     }
     addCross(b, checked, optimize);
 }
 
-/// `zig build cross`: the client for each of `cross_targets`, installed in `zig-out/cross/<target>` so that it is generated.
+/// `zig build cross`: `dracma` for each of `cross_targets`, installed in `zig-out/cross/<target>` so that it is generated.
 /// No system library nor libc: what a platform needs of the system it loads at run time.
 fn addCross(b: *std.Build, checked: Checks, optimize: std.lang.Optimize) void {
-    const step = b.step("cross", "Compile the client for every platform");
+    const step = b.step("cross", "Compile dracma for every client platform");
     for (cross_targets) |query| {
         const target = b.resolveTargetQuery(query);
         const triple = query.zigTriple(b.allocator) catch @panic("OOM");
         var libraries: Libraries = .empty;
         for (projects) |project| {
-            if (project.executable and !std.mem.eql(u8, project.name, "client")) continue;
             var freestanding = project;
             freestanding.gtk = false;
             const sources = sourceModulesFrom(b, freestanding, null, target, optimize, false);

@@ -38,7 +38,7 @@ Levantadas do dracma Java (`br.comunidade.dracma._0_context`, `_1_application` e
 - Dinheiro é `Money` (`commons/money.zig`), nunca inteiro solto; `money.zig` do domínio só tem `max_leg` e a recusa da leitura. Maior valor de perna ou item: 9.999.999.999,99.
 - Textos: nome/descrição de transação, memo, descrição de item e prefixo de regra até 80; nota 500; nomes de conta, projeto e grupo 60.
 - Texto visível nunca fica no domínio: erro leva chave de mensagem e parâmetros (mesmas chaves do `messages*.properties` do Java, ex.: `account.name.duplicate`); pt-BR e en-US (E0.4).
-- Mensagens em `src/main/messages/<idioma>.properties`, instaladas em `share/dracma/messages`. Onde ficam: `i18n.directory` do `application.yaml` ao lado do binário (ou do arquivo de `DRACMA_CONFIG`). Textos de data, separadores e símbolo de moeda são as chaves `format.*`. Chave nova entra nos dois arquivos, senão o build falha.
+- Mensagens em `src/main/messages/<idioma>.properties`, instaladas ao lado do binário no mesmo caminho relativo do repositório. Onde ficam: `dracma.i18n.directory` do `application.yaml` (o único, na raiz, copiado para o lado do binário; ou o de `DRACMA_CONFIG`). Textos de data, separadores e símbolo de moeda são as chaves `format.*`. Chave nova entra nos dois arquivos, senão o build falha.
 - Erros são valores (validação, regra, não encontrado). Recusa não grava nada; cada operação é atômica.
 - `ledger` (livro) é a raiz dos dados de um dono.
 

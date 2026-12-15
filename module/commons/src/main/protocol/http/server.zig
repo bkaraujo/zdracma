@@ -1,4 +1,5 @@
-//! The HTTP/1.1 server over `std.Io.net`: one task per connection, a chain of filters, then the handler.
+//! The HTTP/1.1 server over `std.Io.net`: one thread accepts and queues the connections, an elastic pool of worker threads
+//! serves them, each through a chain of filters and then the handler.
 //! No routes, JSON or error format: that belongs to the layers above.
 
 const std = @import("std");
@@ -6,6 +7,8 @@ const message = @import("protocol/http/message.zig");
 const parser = @import("protocol/http/parser.zig");
 const status_mod = @import("protocol/http/status.zig");
 const writer = @import("protocol/http/writer.zig");
+const workers_mod = @import("protocol/http/workers.zig");
+const Workers = workers_mod.Workers;
 const uuid = @import("uuid.zig");
 
 const Allocator = std.mem.Allocator;
@@ -38,6 +41,10 @@ pub const Config = struct {
     handler: Handler,
     filters: []const Filter = &.{},
     limits: parser.Limits = .{},
+    /// The threads serving connections.
+    pool: workers_mod.Limits = .{},
+    /// A connection silent between requests for this long is closed, freeing its worker; 0 is no limit.
+    keep_alive_timeout_ms: u32 = 30_000,
     /// Answer for a handler or filter that failed; the default is 500 without a body (never leak the error).
     on_failure: *const fn (err: anyerror) message.Response = internalError,
 };
@@ -51,6 +58,7 @@ pub const Server = struct {
     io: std.Io,
     config: Config,
     listener: ?net.Server = null,
+    hands: ?Workers = null,
     group: std.Io.Group = .init,
     port_number: u16 = 0,
 
@@ -58,25 +66,44 @@ pub const Server = struct {
         return .{ .gpa = gpa, .io = io, .config = config };
     }
 
-    /// Listens on loopback; `0` picks a free port (read it with `port`). Connections are served in the background.
+    /// Listens on loopback; `0` picks a free port (read it with `port`). Connections are served in the background;
+    /// the server must not move until `stop`.
+    // unwraps: 2
     pub fn start(self: *Server, port_request: u16) !void {
-        const address: net.IpAddress = .{ .ip4 = .loopback(port_request) };
-        var listener = try address.listen(self.io, .{ .reuse_address = true });
-        errdefer listener.deinit(self.io);
-        self.port_number = listener.socket.address.getPort();
-        self.listener = listener;
-        try self.group.concurrent(self.io, acceptLoop, .{ self, listener });
+        try self.open(port_request);
+        errdefer self.stop();
+        const hands = &self.hands.?;
+        try hands.prestart();
+        try self.group.concurrent(self.io, acceptLoop, .{ self, self.listener.?, hands });
     }
 
     pub fn port(self: *const Server) u16 {
         return self.port_number;
     }
 
-    /// Stops accepting, cancels the connections in flight and closes the socket.
+    /// Stops accepting, hangs up the connections in flight, joins the threads and closes the socket.
     pub fn stop(self: *Server) void {
+        if (self.hands) |*hands| hands.halt();
         self.group.cancel(self.io);
+        if (self.hands) |*hands| hands.deinit();
+        self.hands = null;
         if (self.listener) |*listener| listener.deinit(self.io);
         self.listener = null;
+    }
+
+    /// Blocks while the server runs.
+    // coverage: off
+    pub fn wait(self: *Server) void {
+        self.group.await(self.io) catch {};
+    }
+
+    fn open(self: *Server, port_request: u16) !void {
+        const address: net.IpAddress = .{ .ip4 = .loopback(port_request) };
+        var listener = try address.listen(self.io, .{ .reuse_address = true });
+        errdefer listener.deinit(self.io);
+        self.hands = try Workers.init(self.gpa, self.io, .{ .context = self, .serve = serve }, self.config.pool);
+        self.port_number = listener.socket.address.getPort();
+        self.listener = listener;
     }
 
     /// One request from `reader` to one response on `out`; false when the connection must close.
@@ -101,7 +128,15 @@ pub const Server = struct {
 
     /// Serves requests from `reader` until one asks to close, the peer goes away or a write fails.
     pub fn connection(self: *Server, reader: *std.Io.Reader, out: *std.Io.Writer) void {
+        self.requests(reader, out, null);
+    }
+
+    /// `connection` that, given the `socket` under `reader`, gives up on one silent for `keep_alive_timeout_ms`.
+    fn requests(self: *Server, reader: *std.Io.Reader, out: *std.Io.Writer, socket: ?net.Socket.Handle) void {
         while (true) {
+            if (socket) |handle| {
+                if (reader.bufferedLen() == 0 and !readable(handle, self.config.keep_alive_timeout_ms)) return;
+            }
             var arena = std.heap.ArenaAllocator.init(self.gpa);
             defer arena.deinit();
             const again = self.exchange(arena.allocator(), reader, out) catch return;
@@ -115,14 +150,23 @@ fn keepAlive(request: *const message.Request) bool {
     return !std.ascii.eqlIgnoreCase(value, "close");
 }
 
-fn acceptLoop(self: *Server, listener_value: net.Server) std.Io.Cancelable!void {
+/// Whether the socket has something to read (or was hung up) before `timeout_ms`.
+// coverage: off
+fn readable(handle: net.Socket.Handle, timeout_ms: u32) bool {
+    var fds = [_]std.posix.pollfd{.{ .fd = handle, .events = std.posix.POLL.IN, .revents = 0 }};
+    const limit: i32 = if (timeout_ms == 0) -1 else std.math.cast(i32, timeout_ms) orelse std.math.maxInt(i32);
+    const ready = std.posix.poll(&fds, limit) catch return false;
+    return ready > 0;
+}
+
+fn acceptLoop(self: *Server, listener_value: net.Server, hands: *Workers) std.Io.Cancelable!void {
     var listener = listener_value;
     while (true) {
         const stream = listener.accept(self.io) catch |err| {
             try keepAccepting(err);
             continue;
         };
-        self.group.async(self.io, serve, .{ self, stream });
+        if (!hands.push(stream)) stream.close(self.io);
     }
 }
 
@@ -134,11 +178,11 @@ pub fn keepAccepting(err: net.Server.AcceptError) std.Io.Cancelable!void {
     };
 }
 
-fn serve(self: *Server, stream: net.Stream) void {
-    defer stream.close(self.io);
+fn serve(context: *anyopaque, stream: net.Stream) void {
+    const self: *Server = @ptrCast(@alignCast(context));
     var in_buffer: [8192]u8 = undefined;
     var out_buffer: [4096]u8 = undefined;
     var reader = stream.reader(self.io, &in_buffer);
     var out = stream.writer(self.io, &out_buffer);
-    self.connection(&reader.interface, &out.interface);
+    self.requests(&reader.interface, &out.interface, stream.socket.handle);
 }

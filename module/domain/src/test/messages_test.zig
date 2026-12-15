@@ -23,8 +23,9 @@ test "asks the configuration for the directory of the messages" {
     var arena: std.heap.ArenaAllocator = .init(a);
     defer arena.deinit();
     const allocator = arena.allocator();
-    try std.testing.expectEqualStrings("x", try messages.directoryOf(allocator, "i18n:\n  directory: x"));
-    for ([_][]const u8{ "", "web: 1", "i18n:\n  other: x", "i18n:\n  directory: 1" }) |text| {
+    try std.testing.expectEqualStrings("x", try messages.directoryOf(allocator, "dracma:\n  i18n:\n    directory: x"));
+    const wrong = [_][]const u8{ "", "web: 1", "dracma:\n  web: 1", "dracma:\n  i18n:\n    other: x", "dracma:\n  i18n:\n    directory: 1" };
+    for (wrong) |text| {
         try std.testing.expectError(error.MissingDirectory, messages.directoryOf(allocator, text));
     }
 }
@@ -32,7 +33,8 @@ test "asks the configuration for the directory of the messages" {
 test "takes a relative directory from where the configuration is" {
     var tmp = std.testing.tmpDir(.{});
     defer tmp.cleanup();
-    try tmp.dir.writeFile(io, .{ .sub_path = "application.yaml", .data = "i18n:\n  directory: ../../../module/domain/src/main/messages" });
+    const text = "dracma:\n  i18n:\n    directory: ../../../module/domain/src/main/messages";
+    try tmp.dir.writeFile(io, .{ .sub_path = "application.yaml", .data = text });
     const path = try std.fs.path.join(a, &.{ ".zig-cache", "tmp", &tmp.sub_path, "application.yaml" });
     defer a.free(path);
     const catalog = try messages.load(a, io, path);

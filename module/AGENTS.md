@@ -2,6 +2,10 @@
 
 Cada diretório é um módulo da aplicação
 
+## dracma
+
+O único binário: escolhe o modo `server`, `client` ou `standalone`. Os demais módulos são bibliotecas
+
 ## commons
 
 Commons traz em si um conjunto de utilitário padrão para construção dos demais módulos

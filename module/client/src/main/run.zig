@@ -1,4 +1,4 @@
-//! The client: the entry point of the platform being compiled.
+//! The client mode of `dracma`: the entry point of the platform being compiled.
 const builtin = @import("builtin");
 
 const platform = switch (builtin.os.tag) {
@@ -7,7 +7,7 @@ const platform = switch (builtin.os.tag) {
     else => @compileError("unsupported platform"),
 };
 
-pub const main = platform.main;
+pub const run = platform.main;
 
 // Compiles the catalog: a message missing in one language fails the build.
 comptime {
