@@ -229,8 +229,10 @@ Situação (2026-12-15): E2.1 a E2.6 e E2.4b implementadas em `module/client/src
 - Feito: `money.zig` (centavos, digitação de calculadora, `-`/`+`, copiar/colar lendo `R$ 1.234,56`), `date.zig` (datas, dia da semana, `dd/mm/aaaa`), `picker.zig` (campo de data e calendário em diálogo: setas, Page Up/Down, Enter, Esc), `chart.zig` (barras com zero e linhas com legenda, sobre as pintas novas `patch` e `segment` da `Ui`), `budget.zig` (verde até 80%, âmbar até 100%, vermelho além). Aba Finanças na galeria; referências `finance_widgets` e `picker_calendar`; coverage 100%.
 - Falta: valores no eixo e dica ao passar o mouse nos gráficos; o calendário não abre colado ao campo (é um diálogo).
 
-**E3.6 Tema**
+**E3.6 Tema** — ✅ concluída (falta conferir no GNOME e no KDE)
 - Entregável: claro e escuro; tokens de cor, espaço e tipografia num só arquivo.
+- Feito: `ui/theme.zig` com `light` e `dark` nas cores do guia do protótipo (slate claro e Dark Slate), espaços, tamanhos de texto, raio, altura de linha e o quadro da tela (barra lateral 220/64, barra superior 48, painel 380); `of(scheme)` escolhe. Botão "Tema escuro"/"Tema claro" na galeria. Referência `theme_dark`; as de tema claro foram refeitas com as cores novas.
+- Falta: seguir o tema do sistema (portal `org.freedesktop.appearance`) e guardar a escolha.
 
 **E3.7 MVP desktop**
 - Entregável: as telas do dracma (plano de contas, extrato, lançar, orçamento, projetos, importação, relatórios) sobre o diário local, seguindo o `docs/CRUD.md` do dracma; mais parcelamentos, fila de conflitos e "sobre" (licença da fonte).

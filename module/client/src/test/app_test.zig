@@ -211,3 +211,17 @@ test "the money page: the date field opens its calendar over the screen, and a d
     try expect(!finances.picker.open);
     try equal(@as(u8, 8), finances.date.day);
 }
+
+test "the theme button switches between light and dark" {
+    var fixture: Fixture = undefined;
+    try fixture.init();
+    defer fixture.deinit();
+    const gallery = &fixture.application.gallery;
+    _ = try fixture.draw();
+    try fixture.click(screen.child("top").child("scheme"));
+    try equal(@as(@TypeOf(gallery.scheme), .dark), gallery.scheme);
+    _ = try fixture.draw();
+    try equal(@as(u8, 0x11), fixture.application.theme.palette.background.r);
+    try fixture.click(screen.child("top").child("scheme"));
+    try equal(@as(@TypeOf(gallery.scheme), .light), gallery.scheme);
+}

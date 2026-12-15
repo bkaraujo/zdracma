@@ -42,6 +42,7 @@ pub const Application = struct {
         const self: *Application = @ptrCast(@alignCast(context));
         self.ui.fonts = frame.fonts;
         try self.ui.begin(scratch, frame.area, frame.scale);
+        self.theme = themes.of(self.gallery.scheme).*;
         try self.gallery.build(&self.ui, &self.theme);
         var list: commands.List = .empty;
         try self.ui.end(&list);

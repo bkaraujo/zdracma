@@ -12,7 +12,7 @@ Biblioteca do modo `client` de `dracma`: interface nativa (Linux, Windows, Andro
 | `gfx/` | primitivas, atlas de glifos, backend `cpu/` | `ui`, `app`, `platform` |
 | `platform/` | janela, entrada, relógio, área de transferência, apresentação | `ui`, `app` |
 
-Hoje: `store/`, o renderizador `gfx/` (Fase 2), a janela Wayland com a entrada em `platform/linux/` (E3.1, E3.2), o núcleo da UI em `ui/` e a app em `app/` (E3.3), o tema e os widgets em `ui/` (E3.4, E3.5), e um `main` vazio em Windows e Android. `run` recebe o `std.process.Init` (ambiente: `XDG_RUNTIME_DIR`, `WAYLAND_DISPLAY`), cria a app e a entrega ao `main` da plataforma.
+Hoje: `store/`, o renderizador `gfx/` (Fase 2), a janela Wayland com a entrada em `platform/linux/` (E3.1, E3.2), o núcleo da UI em `ui/` e a app em `app/` (E3.3), o tema claro e escuro e os widgets em `ui/` (E3.4 a E3.6), e um `main` vazio em Windows e Android. `run` recebe o `std.process.Init` (ambiente: `XDG_RUNTIME_DIR`, `WAYLAND_DISPLAY`), cria a app e a entrega ao `main` da plataforma.
 
 A plataforma não importa a app: recebe-a pela interface `platform/app.zig` (`App.event` diz se redesenha, `App.draw` devolve os comandos do quadro na arena do quadro; `Host` dá copiar e colar; `Frame` traz a área, a escala e as fontes).
 
@@ -48,7 +48,7 @@ Modo imediato: a cada quadro a app descreve uma árvore de caixas; `Ui.end` faz 
 - `input.zig`: eventos da UI (`Event`) e o que chegou no quadro (`Frame`: ponteiro, botão, rolagem, teclas, texto, colagem); `take` consome uma tecla.
 - `ui.zig`: `Ui` com `begin(arena, área, escala)`, `open`/`close`/`leaf`, `paint` (preenchimento, borda, texto, faixa `bar`, e `patch`/`segment` em frações da parte, para gráficos), `clip`, `interact` (hover, pressionado, segurado, clique, foco), `measure`, `px` (lógico → físico) e `end`. A interação usa as caixas visíveis (já recortadas) do quadro anterior; foco por clique num focável ou Tab/Shift+Tab na ordem da descrição; o foco some com a caixa. Também: `shape()` (caixa da última parte aberta), `bounds()` (área da raiz), `takeScroll(id)` (rolagem sob o ponteiro), `trapFocus()` (só os focáveis seguintes recebem Tab), `copy`/`paste` (pedidos à plataforma, lidos pela app em `clipboard`).
 - `layout.zig` (E3.4): `Box.scroll` desloca os filhos; `Box.layer` cobre o pai inteiro, fora do fluxo (diálogos).
-- `theme.zig` (E3.4): `Theme` com paleta, espaços, tamanhos de texto, raio e altura de linha; `regular`/`bold` são as fontes 0 e 1 do quadro; `style` monta o estilo de texto na escala.
+- `theme.zig` (E3.4, E3.6): `Theme` com paleta, espaços, tamanhos de texto, raio, altura de linha e quadro da tela (`layout`); `light` e `dark` seguem o guia do protótipo e `of(scheme)` escolhe; `regular`/`bold` são as fontes 0 e 1 do quadro; `style` monta o estilo de texto na escala. Cor nova vai na `Palette`, nunca direto no widget.
 
 ## `ui/widgets/` (E3.4)
 
