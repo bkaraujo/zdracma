@@ -16,6 +16,34 @@ Todos os comandos referentes a edição de código-fonte, e scripts `build/workt
 - A regra `layer` do `build.conf` já impede `server` e `commons/lang` de importar `commons/gtk`; não a afrouxe.
 - Cobertura de ramos em 100% (`coverage` do `build.conf`): toda mudança fecha com `zig build test` verde.
 
+## Alocação de memória
+
+GPA (o `gpa` do `main`) para o que tem vida própria e é liberado item a item; arena para o que nasce e morre junto.
+
+| Caso | Alocador |
+|---|---|
+| Pool de conexão | GPA: conexões abrem e fecham em momentos diferentes |
+| Logger | GPA: canais e cache de níveis duram o processo (hoje o cache usa `std.heap.c_allocator`: trocar) |
+| Mensageria | GPA para a fila e as mensagens pendentes; arena por mensagem para processá-la (abre, processa, fecha) |
+| Requisição HTTP | arena por requisição |
+| Sessão do usuário | arena por sessão; o que muda muito é reconstruído em arena nova |
+
+- Cada requisição HTTP abre a sua arena na entrada (`Server.connection`, `commons/protocol/http/server.zig`) e a fecha depois de
+  escrita a resposta. Tudo o que acontece na requisição (parse, filtros, handler, casos de uso, resposta) aloca nessa arena;
+  quem está no caminho não cria outra nem usa o allocator padrão para o que é temporário.
+- Usuário logado (a partir da Fase 7): cada sessão tem a sua arena, para o que persiste entre requisições daquele usuário.
+  Nasce no login e é liberada no logout ou na expiração, depois que as requisições em andamento terminam. A requisição continua
+  com a arena própria.
+  - Dado da requisição que vai para a sessão é copiado para a arena da sessão; a sessão nunca guarda ponteiro para a arena da
+    requisição.
+  - Requisições do mesmo usuário correm em paralelo: ler e alterar os dados da sessão sob a trava dela, e copiar para a arena
+    da requisição o que a resposta usa.
+  - Arena não devolve o que é trocado ou apagado: dados de sessão que mudam muito são reconstruídos numa arena nova (e a antiga
+    liberada), ou a memória cresce enquanto a sessão durar.
+- O que não é de um usuário e dura mais que a requisição (catálogo de mensagens, rotas, pool de conexões, cache global) fica
+  no allocator padrão (o `gpa` do `main`), nunca numa arena. Dado que vai para um cache global é copiado para o `gpa`.
+- O nome diz o tempo de vida: `arena` ou `scratch` para arena, `gpa` para o allocator padrão (o check `errdefer` confia nisso).
+
 ## Commit e push
 
 - Pedidos de commit/push são delegados ao subagente `git-commit` (Haiku): informar quais mudanças entram, se faz push e para qual branch/remote.

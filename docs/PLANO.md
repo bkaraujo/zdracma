@@ -240,6 +240,7 @@ Estrutura de `domain`: `accounting/`, `budget/`, `project/`, `importing/`, `repo
 
 **E7.2 Login**
 - Entregável: cadastro, confirmação por e-mail, senha com argon2id (`std.crypto.pwhash`), sessão por token opaco com expiração, limite de tentativas, recuperação de senha.
+- Memória: cada sessão logada tem arena própria para o que persiste entre requisições, liberada no logout ou na expiração; a requisição mantém a sua (regras no `AGENTS.md` raiz).
 
 **E7.3 API de sync**
 - Entregável: enviar eventos (idempotente pelo id) e receber eventos desde um cursor.

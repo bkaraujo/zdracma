@@ -8,25 +8,34 @@ Marcação:
 - **[Proposta]**: sugestão deste documento; vale até alguém decidir diferente. Ao virar decisão, sobe para o `PLANO.md`.
 - **Ax**: ponto decidido pelo usuário em 2026-12-14; tabela no fim.
 
+## Situação (2026-12-14)
+
+E2.1 a E2.6 não iniciadas. A Fase 1 está integrada na `master` (pendências só de comparação com o dracma Java) e não bloqueia nada daqui.
+
+| Etapa | Situação |
+|---|---|
+| E2.1–E2.4, E2.4b, E2.5, E2.6 | ⬜ |
+
 ---
 
 ## Estado atual do repositório (2026-12-14)
 
 O que existe e serve à Fase 2:
 
-- `module/client/src/main/` com a estrutura da E0.2: `gfx/cpu/`, `ui/`, `app/`, `store/` vazios (só `.gitkeep`); `main.zig` escolhe `platform/<so>/main.zig`, todos vazios.
-- Regras de `layer` do cliente já no `build.conf` raiz: `client/gfx/` não importa `client/ui/`, `client/app/`, `client/platform/`; `client/ui/` não importa `client/platform/` nem `client/gfx/cpu/`.
-- Checks de código (`build/module/build.*.zig`) valem para o client: função ≤ 30 linhas, ≤ 5 parâmetros, ciclomática ≤ 15, cognitiva ≤ 10, aninhamento ≤ 3, arquivo ≤ 500 linhas, linha ≤ 150, ≤ 10 imports, struct ≤ 20 campos e ≤ 20 funções públicas, `unwraps = 0` (nada de `.?` nem `unreachable` fora de teste), `errdefer = 0`, imports absolutos a partir de `src/main`.
-- Coverage por projeto (`build/module/coverage*.zig`): exige `module/<projeto>/src/test/all.zig`. O instrumentador copia também os arquivos que não são `.zig`, então `@embedFile` de uma fonte funciona na cópia instrumentada. Limite de 65.536 ramos por projeto (`coverage_probe.capacity`).
+- `module/client/src/main/`: `store/` implementado (E1.6, E1.13); `app/`, `ui/`, `gfx/cpu/` só com `.gitkeep`; `main.zig` escolhe `platform/<so>/main.zig`, todos com `main` vazio.
+- **O client já tem testes e coverage**: `module/client/src/test/all.zig` e `store_test.zig`. Vale `coverage = 100`; a Fase 2 só acrescenta linhas ao `all.zig`.
+- Regras de `layer` do cliente no `build.conf` raiz: `client/gfx/` não importa `client/ui/`, `client/app/`, `client/platform/`; `client/ui/` não importa `client/platform/` nem `client/gfx/cpu/`.
+- Checks de código (`build/module/build.*.zig`): função ≤ 30 linhas, ≤ 5 parâmetros, ciclomática ≤ 15, cognitiva ≤ 10, aninhamento ≤ 3, arquivo ≤ 500 linhas, linha ≤ 150, ≤ 10 imports, struct ≤ 20 campos e ≤ 20 funções públicas, `unwraps = 0` (nada de `.?` nem `unreachable` fora de teste), `errdefer = 0`, imports absolutos a partir de `src/main`. No `errdefer`, alocador chamado `a` ou `scratch` (ou com `arena` no nome) conta como arena e não é verificado (`arenas` do `build.conf`).
+- Coverage por projeto (`build/module/coverage*.zig`): o instrumentador copia também os arquivos que não são `.zig`, então `@embedFile` de uma fonte funciona na cópia instrumentada. Limite de 65.536 ramos por projeto (`coverage_probe.capacity`).
+- `commons`: `text.zig` (`compose` = NFC do latim, `strip`, `length`, `upper`, `normalize`), `latin.zig` (tabelas), `money.zig`. O `commons/pdf` tem `cmap.zig` e `font.zig`, mas são do PDF (ToUnicode): não servem ao TrueType.
 - `zig build cross` compila o client para x86_64-linux, x86_64-windows e aarch64-linux-android **sem libc** (`link_libc = false` no cross).
-- CI (`.github/workflows/ci.yml`) roda `zig build test` e `zig build cross` em `ubuntu-latest` (x86_64).
-- `std` do Zig 0.17.1 tem o que a fase precisa: `std.unicode.Utf8View`/`utf8Decode`, `std.mem.readInt(.., .big)`, `std.hash.XxHash64`, `std.hash.Crc32`, `std.DoublyLinkedList` (intrusiva), `std.AutoHashMapUnmanaged`, `std.ArrayList`.
+- CI (`.github/workflows/ci.yml`) roda `zig build test` e `zig build cross` em `ubuntu-latest` (x86_64), com o Zig 0.17.1 baixado e em cache.
+- `std` do Zig 0.17.1 tem o que a fase precisa: `std.unicode.Utf8View`/`utf8Decode`, `std.mem.readInt(.., .big)`, `std.hash.XxHash64`, `std.hash.Crc32`, `std.DoublyLinkedList` (intrusiva), `std.AutoHashMapUnmanaged`, `std.ArrayList`, `std.testing.environ`.
 
 O que falta (e a fase cria):
 
 - **Nenhum código de `gfx/` ou texto.** Tudo é novo.
-- **O client não tem testes**: não há `module/client/src/test/all.zig`, logo não há coverage do client. A primeira etapa (E2.1) cria o `all.zig`, e a partir daí o client passa a valer `coverage = 100`. Os `main.zig` atuais não têm ramos e não pesam.
-- Nenhuma fonte no repositório (`git ls-files` não tem `.ttf`).
+- Nenhuma fonte no repositório (`git ls-files` não tem `.ttf`). As Liberation desta máquina estão em `/usr/share/fonts/truetype/liberation/`.
 - Nenhum formato de imagem de referência nem utilitário de hash de buffer.
 - O client ainda é `gtk = true` no `build.zig` (sai na E3.8): os testes do client linkam GTK. Não atrapalha (o CI instala `libgtk-4-dev`), mas nada da Fase 2 pode usar GTK.
 
@@ -40,7 +49,8 @@ O que falta (e a fase cria):
 - Fontes Liberation Sans (regular e negrito) embutidas com `@embedFile`; tabelas `cmap`, `glyf`, `loca`, `hmtx`, `kern`; antialiasing por cobertura; sem shaping complexo (só alfabeto latino, ponto em aberto do plano).
 - Atlas: glifos por (fonte, tamanho, escala, posição em quartos de pixel), textura de um canal, despejo LRU por glifo.
 - Texto: medir, quebrar linhas, reticências, alinhamento; UTF-8 com acentos.
-- Uma etapa por branch/PR, `zig build test` verde e `AGENTS.md` do que mudou atualizado; regras de `layer` novas entram antes do código que protegem; texto visível novo entra nos dois idiomas (a Fase 2 não tem texto visível).
+- Pixel `0xAARRGGBB`, mistura com correção de gama, escala em 1/120, referências PAM, imagem com redimensionamento, um comando por glifo, texto em `gfx/text/`, quadro 1920×1080 em menos de 16 ms (as decisões A2–A8 e A15 já estão no `PLANO.md`).
+- Uma etapa por branch/PR (a Fase 1 saiu num branch só; aqui vale o plano), `zig build test` verde e `AGENTS.md` do que mudou atualizado; regras de `layer` novas entram antes do código que protegem; texto visível novo entra nos dois idiomas (a Fase 2 não tem texto visível).
 
 ## Convenções da fase [Proposta]
 
@@ -58,15 +68,29 @@ Valem para as seis etapas; fixá-las na E2.1 evita retrabalho.
 
 **Determinismo.** Rasterização com inteiros ou `f32` em modo estrito (padrão do Zig, sem `@setFloatMode(.optimized)`), sem SIMD dependente de CPU no caminho que muda o resultado. O hash tem de bater em Debug e ReleaseSafe e em x86_64 e aarch64.
 
-**Hash e referências.** Hash = `std.hash.XxHash64.hash(0, std.mem.sliceAsBytes(pixels))` sobre as linhas visíveis (sem o excedente do `stride`). Imagens de referência em `module/client/src/test/reference/<nome>.pam` (PAM `P7`, RGB_ALPHA, sem compressão: abre no GIMP/ImageMagick e o leitor/escritor cabe em ~60 linhas de teste). O teste compara o hash do buffer com o hash dos pixels da referência; se divergir e `DRACMA_REFERENCE_UPDATE=1`, grava o buffer como nova referência; sem a variável, grava `<nome>.actual.pam` ao lado do binário de teste e falha. Decidido (A2).
+**Hash e referências** [Plano: PAM]. Hash = `std.hash.XxHash64.hash(0, std.mem.sliceAsBytes(pixels))` sobre as linhas visíveis (sem o excedente do `stride`). Imagens de referência em `module/client/src/test/reference/<nome>.pam` (PAM `P7`, RGB_ALPHA, sem compressão: abre no GIMP/ImageMagick e o leitor/escritor cabe em ~60 linhas de teste). O teste lê a referência com `@embedFile` (os testes ficam em cache: lida em execução, uma referência editada não refaria o teste; referência nova começa como arquivo vazio) e compara o hash do buffer com o dos pixels dela. Se divergir e `DRACMA_REFERENCE_UPDATE=1` (`std.testing.environ`), grava o buffer como nova referência; sem a variável, grava `zig-out/reference/<nome>.actual.pam` e falha. Para os caminhos relativos, `addTests` do `build.zig` passa a fixar o diretório na raiz (`setCwd`, como já faz o `addSamples`). Decidido (A2).
 
-**Alocação.** Todo tipo que aloca recebe `std.mem.Allocator` explícito; a lista de comandos de um quadro vive numa arena por quadro, e o client guarda duas (quadro atual e anterior) para a E2.3.
+**Alocação** (`AGENTS.md` raiz, "Alocação de memória"). Duas arenas por quadro, alternadas, mais buffers fixos no `gpa`; desenhar sem nada novo não aloca.
+
+| Dado | Alocador | Vida |
+|---|---|---|
+| Lista de comandos, temporários de layout e do diff, retângulos sujos | arena do quadro (`scratch`) | um quadro (a lista, dois) |
+| Framebuffer | da plataforma (`wl_shm`, DIB) | até redimensionar |
+| Atlas, fontes | `gpa` | o processo |
+| Acumulador, `Outline`, bitmap de rascunho | `gpa`, reaproveitados | o processo; só crescem |
+
+- Duas arenas porque a E2.3 compara com a lista anterior: no quadro novo, limpa-se a mais velha e escreve-se nela. O `app` (Fase 3) é o dono das duas.
+- Limpeza com `reset(.{ .retain_with_limit = n })`: reaproveita a memória sem voltar ao sistema e não retém para sempre o pico de um quadro. A `List` volta a `.empty` junto.
+- Os comandos não têm ponteiros (glifo é chave, imagem é id): a lista anterior não referencia memória do outro quadro.
+- Caminho quente: `render` não aloca, acerto no atlas não aloca, e o atlas tem tamanho fixo (despeja em vez de crescer).
+
+Todo tipo que aloca recebe `std.mem.Allocator` explícito. O nome diz o tempo de vida, porque o check `errdefer` confia nele: `scratch` ou `arena` para arena, `gpa` para memória com dono; `a` não se usa (o check o trata como arena). Falta de memória testada com `std.testing.checkAllAllocationFailures` ou `failing_allocator`; como na Fase 1, decidir sem alocar e aplicar depois de reservar capacidade reduz esses ramos.
 
 **Erros.** Conjuntos de erro próprios por arquivo (`error{InvalidFont}`, `error{UnbalancedClip}`, `error{AtlasFull}`…); nada de `@panic` com entrada externa (fonte malformada é erro, não pânico).
 
 **Arquivos.** Um conceito por arquivo, dentro dos limites dos checks (500 linhas, 20 funções públicas). Imports absolutos a partir de `src/main` (`@import("gfx/commands.zig")`).
 
-**Testes.** Em `module/client/src/test/`, um `<assunto>_test.zig` por arquivo testado, reunidos no `all.zig`. Apoio só de teste (PAM, hash, fontes falsas) em `module/client/src/test/support/`, fora da medição de coverage. Superfícies de teste pequenas (até 256×256) para o CI em Debug não ficar lento.
+**Testes.** Em `module/client/src/test/`, um `<assunto>_test.zig` por arquivo testado, reunidos no `all.zig` que já existe. Apoio só de teste (PAM, hash, fontes falsas) em `module/client/src/test/support/`, fora da medição de coverage. Superfícies de teste pequenas (até 256×256) para o CI em Debug não ficar lento.
 
 **Camadas (novas linhas no `build.conf` raiz, antes do código)** [Proposta]:
 
@@ -101,21 +125,21 @@ module/client/src/main/gfx/text/
   measure.zig         E2.6  avanço, kerning, métricas de linha
   layout.zig          E2.6  quebra, reticências, alinhamento → glifos posicionados → comandos
 module/client/src/test/
-  all.zig, support/{pam,hash,fake_glyphs}.zig, reference/*.pam, <assunto>_test.zig
+  all.zig (já existe), support/{pam,hash,fake_glyphs}.zig, reference/*.pam, <assunto>_test.zig
 ```
 
 O texto (E2.6) fica em `gfx/text/` (A7).
 
 ## Ordem de execução recomendada
 
-1. **E2.1 Primitivas**: define os tipos que todas as outras usam e cria o `all.zig` do client. Entram antes as linhas de `layer` acima.
+1. **E2.1 Primitivas**: define os tipos que todas as outras usam. Entram antes as linhas de `layer` acima.
 2. **E2.2 Backend CPU**: desenha glifos por uma interface (`GlyphSource`) com uma fonte falsa nos testes; não espera a E2.4/E2.5. Cria `gfx/raster.zig`, reaproveitado depois pelos glifos.
 3. **E2.3 Área suja**: só depende da E2.1 para o diff; a prova forte (renderização parcial = renderização total) usa a E2.2.
 4. **E2.4 Fonte TrueType**: o teste "Ação R$ 1.234,56" usa o backend da E2.2 com uma `GlyphSource` direta (sem atlas) e um posicionamento mínimo (avanço + kerning) no apoio de teste.
 5. **E2.5 Atlas**: vira a `GlyphSource` real.
 6. **E2.6 Texto**: usa métricas da E2.4 e emite comandos de glifo da E2.1.
 
-A Fase 2 corre em paralelo com a Fase 1 (A1): não importa `domain`.
+A Fase 2 não depende da Fase 1 (A1) nem importa `domain`; o texto recebe bytes UTF-8 prontos.
 
 A **E2.4b** (hinting) vem depois da E2.4 e não bloqueia a E2.5 nem a E2.6, que funcionam com o contorno sem hinting.
 
@@ -127,13 +151,13 @@ Grafo de dependências: E2.1 → E2.2 → {E2.3, E2.4}; E2.4 → E2.5 → E2.6; 
 
 **Objetivo** [Plano]: a lista de primitivas que a UI emite e o backend desenha: retângulo cheio com cantos arredondados, borda, linha, glifo do atlas, imagem, recorte (push/pop); caixa delimitadora de cada comando.
 
-**Dependências.** Nenhuma etapa da fase. Pré-requisito de build: linhas de `layer` novas no `build.conf` raiz e o `module/client/src/test/all.zig`.
+**Dependências.** Nenhuma etapa da fase. Pré-requisito de build: linhas de `layer` novas no `build.conf` raiz.
 
 **Arquivos.**
 - Criar `module/client/src/main/gfx/commands.zig`.
-- Criar `module/client/src/test/all.zig` e `module/client/src/test/commands_test.zig`.
-- Alterar `build.conf` (camadas), `module/client/AGENTS.md` (o client passa a ter testes e `gfx/`), `build/AGENTS.md` (a frase "hoje `commons` e `domain`" sobre quem tem `all.zig`).
-- Remover `module/client/src/test/.gitkeep`.
+- Criar `module/client/src/test/commands_test.zig` e acrescentá-lo ao `all.zig`.
+- Alterar `build.conf` (camadas), `module/client/AGENTS.md` (`gfx/`), `build/AGENTS.md` (a frase "hoje `commons` e `domain`" sobre quem tem `all.zig`: o `client` já tem).
+- Remover `module/client/src/test/.gitkeep`, que sobrou.
 
 **Tipos e assinaturas** [Proposta]:
 
@@ -188,14 +212,14 @@ pub const List = struct {
     commands: std.ArrayList(Command),
     depth: u8,                       // profundidade de recorte aberta
     pub const empty: List;
-    pub fn deinit(self: *List, a: Allocator) void;
-    pub fn fill(self: *List, a: Allocator, value: Fill) !void;
-    pub fn border(self: *List, a: Allocator, value: Border) !void;
-    pub fn line(self: *List, a: Allocator, value: Line) !void;
-    pub fn glyph(self: *List, a: Allocator, value: Glyph) !void;
-    pub fn image(self: *List, a: Allocator, value: Image) !void;
-    pub fn pushClip(self: *List, a: Allocator, rect: Rect) !void;
-    pub fn popClip(self: *List, a: Allocator) !void;   // error.UnbalancedClip sem push aberto
+    // `scratch`: a arena do quadro; a lista não tem `deinit`.
+    pub fn fill(self: *List, scratch: Allocator, value: Fill) !void;
+    pub fn border(self: *List, scratch: Allocator, value: Border) !void;
+    pub fn line(self: *List, scratch: Allocator, value: Line) !void;
+    pub fn glyph(self: *List, scratch: Allocator, value: Glyph) !void;
+    pub fn image(self: *List, scratch: Allocator, value: Image) !void;
+    pub fn pushClip(self: *List, scratch: Allocator, rect: Rect) !void;
+    pub fn popClip(self: *List, scratch: Allocator) !void;   // error.UnbalancedClip sem push aberto
     pub fn finish(self: *const List) ![]const Command; // error.UnbalancedClip com push aberto
 };
 ```
@@ -206,7 +230,7 @@ pub const List = struct {
 3. Structs de cada comando e o `Command`.
 4. `bounds()` por tipo (regras abaixo).
 5. `List` com normalização na entrada (regras abaixo) e equilíbrio de recortes.
-6. `all.zig` + `commands_test.zig`; `zig build test` mede o client.
+6. `commands_test.zig` no `all.zig`; `zig build test` mede o client.
 7. `AGENTS.md` do client: seção `gfx/` com as convenções (coordenadas, cor, 26.6).
 
 **Regras e casos de borda.**
@@ -226,7 +250,7 @@ pub const List = struct {
 - Recortes: pop sem push, push sem pop no `finish`, profundidade 33.
 - Falta de memória com `std.testing.failing_allocator` em cada `append`.
 
-**Pronto** [Plano]: testes de construção e de caixas; [Proposta] coverage do client em 100% com o `all.zig` novo.
+**Pronto** [Plano]: testes de construção e de caixas; [Proposta] coverage do client continua em 100%.
 
 **Riscos e pontos em aberto.**
 - Um comando por glifo (A8) pesa (um texto de 40 letras = 40 comandos); se a medição mostrar custo, troca-se por `glyph_run`, que é interno.
@@ -251,8 +275,8 @@ pub const List = struct {
 // gfx/raster.zig
 pub const Accumulator = struct {
     cells: []f32, width: u32, height: u32,
-    pub fn init(a: Allocator, width: u32, height: u32) !Accumulator;
-    pub fn deinit(self: *Accumulator, a: Allocator) void;
+    pub fn init(gpa: Allocator, width: u32, height: u32) !Accumulator;
+    pub fn deinit(self: *Accumulator, gpa: Allocator) void;
     pub fn reset(self: *Accumulator, width: u32, height: u32) void; // reaproveita a memória
     pub fn segment(self: *Accumulator, from: Point, to: Point) void;
     pub fn coverage(self: *const Accumulator, out: []u8) void;     // soma acumulada, min(1, |a|)·255
@@ -280,8 +304,8 @@ pub const ImageSource = struct {
 };
 pub const Sources = struct { glyphs: GlyphSource, images: ImageSource, background: Color };
 
-/// `scratch`: acumulador de trabalho da linha, do tamanho do maior `bounds`; `render` não aloca.
-pub fn render(surface: Surface, commands: []const Command, dirty: []const Rect, sources: Sources, scratch: *Accumulator) void;
+/// `accumulator`: trabalho da linha, do tamanho do maior `bounds`; `render` não aloca.
+pub fn render(surface: Surface, commands: []const Command, dirty: []const Rect, sources: Sources, accumulator: *Accumulator) void;
 ```
 
 `GlyphSource`/`ImageSource` seguem o padrão de extensão do projeto (`{ context, fn }`, como o `Channel` do logger).
@@ -297,6 +321,7 @@ pub fn render(surface: Surface, commands: []const Command, dirty: []const Rect, 
 4. `render.zig`: para cada retângulo sujo (já recortado à superfície): `clear` com `background`; percorre os comandos mantendo a pilha de recortes (array fixo de 32); desenha os que intersectam `sujo ∩ recorte`; glifo via `GlyphSource` (null = não desenha) com a cor do comando; imagem via `ImageSource`, redimensionada para `dest` e misturada.
 5. Apoio de teste: escritor/leitor PAM, hash, fonte de glifos falsa (bitmaps sintéticos), utilitário "renderiza e compara com referência".
 6. Referências geradas, conferidas a olho e versionadas.
+7. Medição do A15: passo próprio no `build.zig` (ex.: `zig build bench`, sempre em ReleaseSafe), fora do `test` [Proposta].
 
 **Regras e casos de borda.**
 - Nada é escrito fora de `sujo ∩ recorte ∩ superfície`, mesmo que o comando ou o `bounds` digam outra coisa (teste com sentinela em volta).
@@ -304,7 +329,7 @@ pub fn render(surface: Surface, commands: []const Command, dirty: []const Rect, 
 - `stride > width`: o excedente nunca é tocado (Wayland e Windows podem impor `stride`).
 - Coordenadas negativas e comandos parcialmente fora da superfície.
 - Alfa: cor com `a = 255` e cobertura 255 substitui o pixel; com `a = 0` nunca chega (normalizada na E2.1); `src-over` sobre fundo transparente dá a própria cor premultiplicada.
-- Sem alocação em `render`: o `Accumulator` da linha vem de `scratch`; linha cujo `bounds` (recortado) não cabe nele é desenhada em faixas [Proposta].
+- Sem alocação em `render`: o `Accumulator` da linha é recebido pronto; linha cujo `bounds` (recortado) não cabe nele é desenhada em faixas [Proposta].
 - Imagem: `generation` não é usada no desenho, só no diff.
 
 **Testes.**
@@ -340,7 +365,7 @@ pub const Options = struct {
 
 /// Retângulos (recortados a `surface`, não vazios) onde `current` desenha diferente de `previous`.
 pub fn diff(
-    a: Allocator,
+    scratch: Allocator,
     previous: []const Command,
     current: []const Command,
     surface: Rect,
@@ -417,7 +442,7 @@ pub const Font = struct {
     pub fn metrics(self: *const Font, glyph: u16) Error!HMetrics;     // avanço e lsb em unidades da fonte
     pub fn kerning(self: *const Font, left: u16, right: u16) i16;     // 0 se não há par
     pub fn box(self: *const Font, glyph: u16) Error!?Box;             // null para glifo vazio (espaço)
-    pub fn outline(self: *const Font, a: Allocator, glyph: u16, out: *Outline) !void;
+    pub fn outline(self: *const Font, gpa: Allocator, glyph: u16, out: *Outline) !void;
 };
 
 // outline.zig
@@ -426,8 +451,14 @@ pub const Outline = struct {            // contornos com segmentos de reta e qua
     pub fn deinit(...); pub fn clear(...);
 };
 pub const Bitmap = struct { pixels: []u8, width: u16, height: u16, left: i16, top: i16 };
-/// Escala para `pixel_size` (26.6), achata as quadráticas e rasteriza com `gfx/raster.zig`.
-pub fn rasterize(a: Allocator, outline: *const Outline, units_per_em: u16, pixel_size: Fixed, scratch: *Accumulator) !Bitmap;
+pub const Spec = struct { units_per_em: u16, pixel_size: Fixed, subpixel: u2 };
+/// Buffers reaproveitados entre glifos; o `Bitmap` devolvido aponta para `pixels` e vale até a próxima chamada.
+pub const Rasterizer = struct {
+    accumulator: Accumulator, pixels: std.ArrayList(u8),
+    pub fn deinit(self: *Rasterizer, gpa: Allocator) void;
+    /// Escala para `pixel_size` (26.6), achata as quadráticas e rasteriza com `gfx/raster.zig`. Só aloca ao crescer.
+    pub fn rasterize(self: *Rasterizer, gpa: Allocator, outline: *const Outline, spec: Spec) !Bitmap;
+};
 ```
 
 **Passos.**
@@ -516,17 +547,18 @@ pub const Atlas = struct {
     entries: std.AutoHashMapUnmanaged(GlyphKey, Slot),
     lru: std.DoublyLinkedList,                       // glifos, do mais antigo ao mais recente
     frame: u32,
-    pub fn init(a: Allocator, width: u16, height: u16) !Atlas;
-    pub fn deinit(self: *Atlas, a: Allocator) void;
+    pub fn init(gpa: Allocator, width: u16, height: u16) !Atlas;
+    pub fn deinit(self: *Atlas, gpa: Allocator) void;
     pub fn beginFrame(self: *Atlas) void;
     pub fn get(self: *Atlas, key: GlyphKey) ?Entry;                        // marca o uso no quadro
-    pub fn put(self: *Atlas, a: Allocator, key: GlyphKey, bitmap: Bitmap) !Entry; // AtlasFull, GlyphTooLarge
+    pub fn put(self: *Atlas, gpa: Allocator, key: GlyphKey, bitmap: Bitmap) !Entry; // AtlasFull, GlyphTooLarge
     pub fn coverage(self: *const Atlas, entry: Entry) Coverage;            // visão dentro de `pixels`
 };
 
 // glyphs.zig
 pub const Glyphs = struct {
-    fonts: []const Font, atlas: Atlas, scratch: Accumulator, outline: Outline,
+    fonts: []const Font, atlas: Atlas, rasterizer: Rasterizer, outline: Outline,
+    gpa: Allocator,                                                        // o backend pede cobertura sem alocador
     pub fn source(self: *Glyphs) GlyphSource;
     pub fn coverage(self: *Glyphs, key: GlyphKey) ?Coverage; // atlas.get orelse rasteriza e put
 };
@@ -539,7 +571,7 @@ pub const Glyphs = struct {
 2. Inserção em prateleiras; `get` com `touch` (move o glifo para o fim da lista LRU, grava `frame`).
 3. Despejo do glifo LRU, **nunca** de um usado no quadro atual (`frame` igual): a lista do quadro já referencia aquele glifo e o backend vai pedi-lo. Sem glifo despejável que abra espaço → `error.AtlasFull`.
 4. Glifo maior que a textura → `error.GlyphTooLarge`.
-5. `Glyphs.coverage`: `get` → acerto; erro → rasteriza (E2.4) e `put`; `AtlasFull`/`GlyphTooLarge` → rasteriza num buffer temporário do próprio `Glyphs`, válido até a próxima chamada, sem cachear [Proposta]; chave com fonte inexistente ou fonte inválida → null (o backend não desenha). Tamanho em pixels = `size · scale / 120` (26.6).
+5. `Glyphs.coverage`: `get` → acerto; erro → rasteriza (E2.4) e `put`; `AtlasFull`/`GlyphTooLarge` → devolve o próprio bitmap do `Rasterizer`, válido até a próxima chamada, sem cachear [Proposta]; falta de memória → null; chave com fonte inexistente ou fonte inválida → null (o backend não desenha). Tamanho em pixels = `size · scale / 120` (26.6).
 6. `Glyphs.source()` liga ao backend.
 
 **Regras e casos de borda.**
@@ -595,8 +627,8 @@ pub const Laid = struct { glyphs: []const Placed, width: i32, height: i32, lines
 
 pub fn lineMetrics(font: *const Font, style: Style) LineMetrics;
 pub fn measure(font: *const Font, style: Style, text: []const u8) i32;   // largura de uma linha, sem quebra
-pub fn layout(a: Allocator, font: *const Font, style: Style, text: []const u8, options: Options) !Laid;
-pub fn emit(list: *List, a: Allocator, laid: Laid, style: Style, origin: [2]i32, color: Color) !void;
+pub fn layout(scratch: Allocator, font: *const Font, style: Style, text: []const u8, options: Options) !Laid;
+pub fn emit(list: *List, scratch: Allocator, laid: Laid, style: Style, origin: [2]i32, color: Color) !void;
 ```
 
 **Passos.**
@@ -613,7 +645,8 @@ pub fn emit(list: *List, a: Allocator, laid: Laid, style: Style, origin: [2]i32,
 - Texto vazio: largura 0, uma linha de altura (o campo de texto vazio precisa da altura), nenhum glifo.
 - Só `\n`: duas linhas vazias.
 - Kerning não atravessa quebra de linha; atravessa o último glifo e a reticência.
-- Acentos: só pré-compostos (NFC). Marca combinante (NFD, ex.: `a` + U+0303) não deve chegar aqui: o texto é composto na entrada de dados (A14, Fase 1); se chegar, é desenhada como glifo próprio na caneta atual.
+- Acentos: só pré-compostos (NFC). A composição é da entrada de dados (A14, `commons/text.compose`); marca combinante que chegue (NFD, ex.: `a` + U+0303) é desenhada como glifo próprio na caneta atual. Hoje o domínio compõe os textos da transação, o nome da conta e o nome vindo da revisão da importação; nomes de projeto e grupo, descrição de item, regras de categoria e linha digitada na importação só passam por `strip` (pendência da Fase 1).
+- Valor em dinheiro: `format.money` em pt-BR é `{symbol} {amount}` com espaço comum, então a quebra pode separar `R$` do número. Ver riscos.
 - Sem bidi, sem ligaduras, sem fonte de substituição (emoji vira `.notdef`).
 - `max_width ≤ 0` com `wrap`: cada caractere numa linha? [Proposta]: tratar como "nada cabe" → uma linha só com reticências ou vazia, sem laço infinito.
 - Números grandes (texto de 10.000 caracteres): sem recursão, alocação proporcional ao texto.
@@ -630,14 +663,15 @@ pub fn emit(list: *List, a: Allocator, laid: Laid, style: Style, origin: [2]i32,
 **Pronto** [Plano]: testes de quebra e medida.
 
 **Riscos e pontos em aberto.**
-- Marcas combinantes dependem da composição na entrada (A14).
+- Marcas combinantes dependem da composição na entrada (A14), ainda parcial no domínio.
+- Espaço de `format.money`: [Proposta] trocar por U+00A0 nos `.properties` (ajusta os testes que comparam o texto) ou emitir valores com `wrap = false`.
 
 ---
 
 ## Atualizações de documentação ao longo da fase
 
 - `module/client/AGENTS.md`: tirar "Hoje só a estrutura"; descrever `gfx/` (convenções, arquivos, `text/`, como gerar e atualizar referências) e os testes do client.
-- `build/AGENTS.md`: o client passa a ter `all.zig` e coverage.
+- `build/AGENTS.md`: o client já tem `all.zig` e coverage; registrar o passo de medição e o `setCwd` dos testes.
 - `docs/PLANO.md`: marcar cada E2.x concluída com "Feito:" (como na Fase 0) e subir para "Decisões" o que aqui é proposta e for aceito (pixel, escala, fonte, local do texto).
 
 ## Decisões do usuário (2026-12-14)
