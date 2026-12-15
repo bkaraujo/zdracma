@@ -11,4 +11,6 @@ test {
     _ = @import("cmap_test.zig");
     _ = @import("outline_test.zig");
     _ = @import("text_reference_test.zig");
+    _ = @import("atlas_test.zig");
+    _ = @import("glyphs_test.zig");
 }

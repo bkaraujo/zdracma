@@ -43,10 +43,15 @@ pub const Glyphs = struct {
     }
 };
 
-/// Lays `text` out on one line from `pen` (26.6) on `baseline`, by advance and kerning, each origin rounded to the
-/// pixel, and appends its glyphs to `list`.
-pub fn line(scratch: std.mem.Allocator, glyphs: *Glyphs, list: *commands.List, text: []const u8, at: [2]i32, size: u16) !void {
-    const font = glyphs.font;
+/// Where a line of text goes: from `at` (pixels, on the baseline), at `size` (1/64 px).
+pub const Line = struct { font: *const fonts.Font, glyphs: sources.GlyphSource, at: [2]i32, size: u16 };
+
+/// Lays `text` out on one line by advance and kerning, each origin rounded to the pixel, and appends its glyphs to
+/// `list`, with bounds from the glyph source.
+pub fn line(scratch: std.mem.Allocator, list: *commands.List, text: []const u8, where: Line) !void {
+    const font = where.font;
+    const at = where.at;
+    const size = where.size;
     var pen: i64 = @as(i64, at[0]) * 64;
     var previous: ?u16 = null;
     var code_points = (try std.unicode.Utf8View.init(text)).iterator();
@@ -55,7 +60,7 @@ pub fn line(scratch: std.mem.Allocator, glyphs: *Glyphs, list: *commands.List, t
         if (previous) |left| pen += scaled(font, font.kerning(left, glyph), size);
         const key: commands.GlyphKey = .{ .font = @enumFromInt(0), .glyph = glyph, .size = size, .scale = 120, .subpixel = 0 };
         const origin: [2]i32 = .{ @intCast(@divFloor(pen + 32, 64)), at[1] };
-        if (glyphs.coverage(key)) |found| {
+        if (where.glyphs.coverage(key)) |found| {
             const bounds: commands.Rect = .{ .x = origin[0] + found.left, .y = origin[1] + found.top, .w = found.width, .h = found.height };
             try list.glyph(scratch, .{ .key = key, .origin = origin, .bounds = bounds, .color = .{ .r = 0, .g = 0, .b = 0, .a = 255 } });
         }
