@@ -1,0 +1,15 @@
+flash statement - 2026-10-02 2026-10-27 -76958 - -
+2026-10-27|-11186|Farmácia Modelo
+2026-10-26|-17269|Açougue Hipotético
+2026-10-24|-914|Ana Exemplo Souza
+2026-10-20|-8856|Mercado Inventado
+2026-10-19|6603|Livraria Ensaio
+2026-10-17|-9315|Oficina Simulada
+2026-10-16|-3308|Posto Imaginário
+2026-10-15|-972|Carlos Teste Lima
+2026-10-14|-13227|Oficina Simulada
+2026-10-13|-9304|Farmácia Modelo
+2026-10-12|-4650|Ótica Suposta
+2026-10-08|-18717|Ótica Suposta
+2026-10-03|-5692|Ótica Suposta
+2026-10-02|19849|Mercado Inventado

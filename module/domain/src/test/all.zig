@@ -20,4 +20,5 @@ test {
     _ = @import("importing_invoice_test.zig");
     _ = @import("importing_reader_test.zig");
     _ = @import("importing_fixture_test.zig");
+    _ = @import("java_fixture_test.zig");
 }

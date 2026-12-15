@@ -2,7 +2,7 @@
 
 Negócio do dracma em Zig puro, usado por `client` e `server`. Sem GTK, web, protocolo nem persistência (regra `layer` do `build.conf`); só pode importar `commons`.
 
-Áreas em `src/main/`: `accounting/`, `budget/`, `project/`, `importing/`, `report/`. Código da Fase 1 em andamento (`docs/fase-1.md`).
+Áreas em `src/main/`: `accounting/`, `budget/`, `project/`, `importing/`, `report/`. Código da Fase 1 (`docs/fase-1.md`), concluída.
 
 ## Casos de uso e eventos
 
@@ -26,6 +26,7 @@ Leitores:
 - Conferência principal: a soma das linhas tem de bater com o total declarado; todo leitor o obtém (sem total, o arquivo não é lido), de preferência do resumo, não do próprio detalhe.
 - Testes com dados inventados. `docs/sensivel` nunca entra no git; serve só para conferir localmente.
 - `src/test/fixtures/<emissor>-<tipo>-<aaaa-mm>.{pdf,csv}` + `.expected`: arquivo inteiro até as linhas. A geometria (posições, corpo da fonte, quebras) copia a de documentos reais; layout novo ou alterado pede fixture tirada da geometria do documento, nunca das colunas que o leitor procura.
+- `src/test/fixtures/java/`: o que o dracma Java respondeu (fonte da verdade), gravado por testes só adicionados lá (cópias `ZigFixtureTest.java`, `ZigReadersTest.java` na pasta). `ledger.txt`: livro sintético (`tx`) + extratos, parcelamentos, evolução e patrimônio, reescritos pelo domínio e comparados em `java_fixture_test.zig`; `readers/<nome>.txt`: linhas que o Java leu dos extratos fictícios, iguais aos `.expected`. Mudou regra de conta ou de relatório: regravar com o Java (`mvn -o test -Dtest=ZigFixtureTest`), divergência = corrigir o Zig. Só dados inventados.
 - `src/test/samples.zig` (fora do `all.zig`, não conta na cobertura): em `zig build test`, se houver `docs/sensivel`, lê cada arquivo real; falha se não for lido, se o banco não for o da pasta ou se a soma não bater. Com senha só é conferido com `DRACMA_PDF_PASSWORDS` (separadas por vírgula); sem ela, só é contado (o Zig imprime `failed command` junto do aviso, mesmo passando).
 - Fatura (BTG, Santander): pagamento da fatura anterior não vira linha; parcela k cai k − 1 meses depois da compra, nunca após o fechamento (antecipada fica na data escrita); só entra em conta CREDIT; preenche fechamento e vencimento vazios e sinaliza divergência (`Review.cycle`).
 

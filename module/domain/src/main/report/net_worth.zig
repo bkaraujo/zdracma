@@ -6,6 +6,8 @@ const date = @import("date.zig");
 const refusals = @import("refusal.zig");
 const kind = @import("accounting/kind.zig");
 const ledgers = @import("accounting/ledger.zig");
+const periods = @import("accounting/period.zig");
+const model = @import("accounting/transaction.zig");
 const sums = @import("report/sums.zig");
 const evolution = @import("report/evolution.zig");
 const Allocator = std.mem.Allocator;
@@ -123,4 +125,38 @@ fn rowOf(ledger: *const Ledger, a: Allocator, account: Id, moved: Moved) Allocat
 /// The years there is something to show of, in order.
 pub fn years(ledger: *const Ledger, a: Allocator) Allocator.Error![]const u16 {
     return sums.years(a, try sums.flows(ledger, a, false), try evolution.accountsUnder(ledger, a, onBalance));
+}
+
+/// A transaction of an account in a period of the report, with what its realized legs there moved.
+pub const Line = struct {
+    transaction: model.Transaction,
+    /// As the statement of the account reads it.
+    value: Money,
+    /// The accounts of its legs of the period outside the account.
+    counterparts: []const Id,
+};
+
+pub const LinesSpec = struct { account: Id, range: periods.Range };
+
+/// The realized transactions of the account and of its subaccounts in the period, the latest first; a transaction with only
+/// planned legs there is out.
+pub fn lines(ledger: *const Ledger, a: Allocator, spec: LinesSpec) Allocator.Error![]const Line {
+    const found = try sums.entries(ledger, a, .{ .account = spec.account, .range = spec.range });
+    const result = try a.alloc(Line, found.len);
+    for (result, found) |*line, entry| {
+        var others: std.ArrayList(Id) = .empty;
+        for (try periods.legs(a, entry.transaction, spec.range)) |leg| {
+            if (ledger.chart.within(leg.account, spec.account)) continue;
+            if (!contains(others.items, leg.account)) try others.append(a, leg.account);
+        }
+        line.* = .{ .transaction = entry.transaction, .value = entry.value, .counterparts = others.items };
+    }
+    return result;
+}
+
+fn contains(found: []const Id, id: Id) bool {
+    for (found) |other| {
+        if (ids.eql(other, id)) return true;
+    }
+    return false;
 }

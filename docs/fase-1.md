@@ -19,17 +19,15 @@ Regra geral **[D]**: o domínio endurece o que o Java deixava passar ou só barr
 Os exemplos de dados (nomes de contas, valores, datas) são inventados ou vêm dos testes Java, que já usam dados inventados.
 Nenhum valor das fixtures de bancos (`src/test/resources/import/*.txt`) foi lido nem copiado.
 
-## Situação (2026-12-14)
+## Situação (2026-12-15)
 
-E1.1 a E1.13 implementadas e integradas na `master` (local) pelo branch `fase-1`, num só, não um PR por etapa.
+E1.1 a E1.13 concluídas e integradas na `master` (local) pelo branch `fase-1`, num só, não um PR por etapa.
 `zig build test` e `zig build cross` passam. Cada etapa abaixo abre com **Feito** (o que existe); os blocos "Arquivos",
 "Tipos", "Passos" e "Riscos" são a proposta original e, onde divergirem do código, vale o código.
 
 | Etapa | Situação | Pendência |
 |---|---|---|
-| E1.1–E1.6, E1.8, E1.9, E1.11, E1.13 | ✅ | — |
-| E1.7, E1.10 | 🟡 | fixture gravada por teste no projeto Java e comparação dos números |
-| E1.12 | 🟡 | comparação das linhas lidas com as do dracma Java |
+| E1.1–E1.13 | ✅ | — |
 
 Fora da fase: tela da fila de conflitos e dos parcelamentos (E3.7); chave `event.newer` (Fase 7).
 
@@ -876,7 +874,7 @@ registro): deixar o campo `reservado` do cabeçalho para a flag de cifra.
 
 ## E1.7 Extrato e saldos (`accounting`, `StatementUseCase`)
 
-**Feito** 🟡. `accounting/{statement,period,installment_plan}.zig`, testes em `accounting_statement_test.zig`. **Falta** a fixture do Java.
+**Feito** ✅. `accounting/{statement,period,installment_plan}.zig`, testes em `accounting_statement_test.zig`. Fixture do Java: ver "Fixture do Java" abaixo.
 
 **Objetivo.** Extrato de conta com extrato (e subcontas) por mês ou ano: saldo inicial, pendente, linhas, aumentos,
 reduções e saldo final, com o sinal do tipo.
@@ -1122,7 +1120,7 @@ Comparação "ignorando caixa" precisa de dobra de caixa latina (`Ç`/`ç`), nã
 
 ## E1.10 Relatórios (`report`)
 
-**Feito** 🟡. `report/{sums,evolution,net_worth}.zig`, testes em `report_test.zig`. **Falta** comparar com a fixture da E1.7.
+**Feito** ✅. `report/{sums,evolution,net_worth}.zig` (`net_worth.lines`: regra 15, que faltava), testes em `report_test.zig`. Comparado com a fixture do Java (E1.7).
 
 **Objetivo.** Evolução de receitas e despesas, patrimônio líquido mês a mês, os lançamentos que formam um valor, os anos com dados.
 
@@ -1314,7 +1312,7 @@ Confirmação [J: ImportConfirmUseCaseImpl]:
 
 ## E1.12 Importação: leitores dos bancos
 
-**Feito** 🟡. PDF em `commons/pdf/` (`file`, `xref`, `object`, `filter` no lugar de `stream`, `crypt`, `cmap`, `font`, `content`, `show`, `text`, `words`, `cells` etc.); cifras em `commons/cripto/` (antes `cypher/`; novos `aes`, `rc4`, `hash6`). No domínio, `importing/bank/{amount,invoice,texts}.zig`, `layout/` (extratos BTG, Sicoob, Santander, consolidado, Flash; faturas BTG e Santander) e `reader.zig` (máximo 10 MiB, senha zerada). Todo leitor exige total declarado. Testes com dados inventados. `domain/src/test/fixtures/`: 4 meses de extrato por emissor (Santander nos dois layouts) e 4 faturas de BTG e de Santander, com dados inventados e a geometria dos PDFs reais (posições, corpo da fonte, quebras), lidos do arquivo até as linhas por `importing_fixture_test.zig`. Faturas reais com senha não foram conferidas. `samples.zig` confere os reais na máquina que os tem (senhas em `DRACMA_PDF_PASSWORDS`). **Falta** comparar as linhas com as do Java.
+**Feito** ✅. PDF em `commons/pdf/` (`file`, `xref`, `object`, `filter` no lugar de `stream`, `crypt`, `cmap`, `font`, `content`, `show`, `text`, `words`, `cells` etc.); cifras em `commons/cripto/` (antes `cypher/`; novos `aes`, `rc4`, `hash6`). No domínio, `importing/bank/{amount,invoice,texts}.zig`, `layout/` (extratos BTG, Sicoob, Santander, consolidado, Flash; faturas BTG e Santander) e `reader.zig` (máximo 10 MiB, senha zerada). Todo leitor exige total declarado. Testes com dados inventados. `domain/src/test/fixtures/`: 4 meses de extrato por emissor (Santander nos dois layouts) e 4 faturas de BTG e de Santander, com dados inventados e a geometria dos PDFs reais (posições, corpo da fonte, quebras), lidos do arquivo até as linhas por `importing_fixture_test.zig`. Faturas reais com senha não foram conferidas. `samples.zig` confere os reais na máquina que os tem (senhas em `DRACMA_PDF_PASSWORDS`). Comparadas com as do Java: ver "Fixture do Java".
 
 **Objetivo.** Os leitores que o dracma tem, sem bibliotecas: CSV da Flash; PDFs de BTG, Sicoob, Santander (dois layouts).
 Mais os leitores de fatura de cartão de BTG e Santander (PDF), novos **[D]**.
@@ -1446,6 +1444,29 @@ registrar no `PLANO.md`. A E1.3 pode ser dividida em dois PRs (criação/plano/r
 
 ---
 
+## Fixture do Java (2026-12-15)
+
+Rodada no projeto Java (`mvn -o test`, H2 em memória) com dois testes novos, só adicionados (nada mais mudou lá), cópias em
+`module/domain/src/test/fixtures/java/`: `ZigFixtureTest.java` (pacote `_1_application`) e `ZigReadersTest.java`
+(`_2_infrastructure/importing`).
+
+- **Números (E1.7, E1.10).** `ZigFixtureTest` monta um livro sintético (12 contas como as de `fixture.zig`, 18 transações: salário,
+  aluguel, mercado, planejadas, parcelamentos 3× e 10× no cartão, fatura, transferência) e grava `ledger.txt`: as linhas `tx` são o
+  livro; o resto são as respostas do Java (extratos de 3 contas em 7 meses e 2 anos com linhas, aumentos, reduções e contrapartes;
+  recusas; parcelamentos de 12 meses; evolução com e sem planejadas, lançamentos e anos; patrimônio em 4 e 1 mês, linhas por
+  conta). `java_fixture_test.zig` monta o mesmo livro e reescreve cada linha a partir do domínio, comparando texto a texto.
+  **Nenhuma divergência.** Para regravar: `mvn -o test -Dtest=ZigFixtureTest` e copiar `target/zig-fixture/ledger.txt` para
+  `fixtures/java/ledger.txt` (a linha `today` guarda o `YearMonth.now()` do Java, usado no `elapsed`).
+- **Gap achado e fechado:** a regra 15 (linhas de uma conta no patrimônio) não existia no Zig; agora é `net_worth.lines`.
+- **Linhas lidas (E1.12).** `ZigReadersTest` lê com o `FileDocumentReader` os 20 extratos fictícios de `fixtures/` (BTG, Sicoob, Flash,
+  Santander nos dois layouts) e grava o texto no formato do `.expected` em `fixtures/java/readers/`. Os 20 são idênticos aos
+  `.expected` do Zig (`java_fixture_test.zig`). Rodar: `mvn -o test -Dtest=ZigReadersTest -Dzig.statements=<fixtures> -Dzig.readers=<saída>`.
+  Faturas não têm leitor no Java e ficam de fora. Só dados inventados; `docs/sensivel` não foi lido.
+- **Não coberto pela fixture:** estornos e reembolsos, mês fechado, itens de projeto, a esquisitice da regra 6 do extrato
+  (valor 0), PDFs cifrados, e o valor `declared` nulo do Java (extrato com rendimento que ele não lista; o Zig exige o total).
+
+---
+
 ## Divergências encontradas
 
 Entre plano, `module/domain/AGENTS.md`, `data-model.md` e o código Java (que vale).
@@ -1470,7 +1491,7 @@ Entre plano, `module/domain/AGENTS.md`, `data-model.md` e o código Java (que va
 18. **Mensagens com índice:** `transaction.split.memo_too_short`, `transaction.item.*`, `project.item.no_expense` recebem a posição da perna no Java; o texto não a usa (vai em `Refusal.leg`).
 19. **Projeção do extrato** (saldo previsto com planejadas) é calculada na camada web do Java, não no `Statement`.
 20. **Valor do reembolso** não é validado (pode ser 0 ou negativo); **esperado do item** não tem máximo; **tipo da raiz** pode ser trocado por `update`; **tipo da conta** não precisa combinar com a raiz (EXPENSE sob ASSET passa).
-21. **Plano E1.7 "fixture exportada do dracma"**: não existe exportador no Java.
+21. **Plano E1.7 "fixture exportada do dracma"**: não existe exportador no Java; resolvido com o `ZigFixtureTest` (acima).
 22. **Lote de importação** expira em 30 min (`ImportBatchRepository.KEPT`), regra de servidor que não está no `AGENTS.md` nem no plano.
 
 ---
@@ -1503,7 +1524,7 @@ Também da Fase 2: texto importado ou digitado é composto em NFC.
 ## O que não foi verificado
 
 - As assinaturas propostas neste documento não foram revisadas contra o código implementado.
-- Os testes Java não foram executados; os números citados vêm da leitura dos testes.
+- Os testes Java citados nos casos foram lidos, não executados; os números da fixture (acima) foram executados no Java.
 - As fixtures de bancos (`src/test/resources/import/*.txt`) não foram abertas (podem ter dados reais); os detalhes dos layouts vêm
   dos javadocs e padrões, não da leitura linha a linha dos leitores.
 - A camada web do Java (`_2_infrastructure/web`) só foi lida nos testes de regras citados; pode haver regra de negócio escondida

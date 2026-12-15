@@ -87,3 +87,20 @@ test "adds up the history in assets, debts and worth" {
     try expectCents(&.{ 90000, 80000 }, result.worth);
     try std.testing.expectEqualSlices(u16, &.{ 2025, 2026, 2027 }, try net_worth.years(&b.ledger, a));
 }
+
+test "lists the realized transactions of an account in a period" {
+    var b: Book = try .init(gpa);
+    defer b.deinit();
+    const a = b.scratch();
+    var split = try b.draft(d(2027, 1, 5), &.{ out(fixture.bank_a, 100), in(fixture.market, 60), in(fixture.rent, 30), in(fixture.market, 10) });
+    split.description = "Dividida";
+    try book.expectDone(try b.create(split));
+    try move(&b, fixture.bank_a, fixture.rent, 7, d(2027, 1, 6), false);
+    const range: @import("accounting/period.zig").Range = .{ .first = d(2027, 1, 1), .last = d(2027, 1, 31) };
+    const found = try net_worth.lines(&b.ledger, a, .{ .account = fixture.banks, .range = range });
+    try equal(@as(usize, 1), found.len);
+    try equal(@as(i64, -100), found[0].value.cents);
+    try equal(@as(usize, 2), found[0].counterparts.len);
+    try equal(fixture.market, found[0].counterparts[0]);
+    try equal(fixture.rent, found[0].counterparts[1]);
+}

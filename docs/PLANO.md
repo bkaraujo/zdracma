@@ -83,7 +83,7 @@ Fora das etapas, o build também ganhou: `build.conf` por projeto (`module/<proj
 
 ## Fase 1 — Domínio e armazenamento local
 
-Situação (2026-12-14): E1.1 a E1.13 implementadas, num só branch (`fase-1`) e não num por etapa; `zig build test` e `zig build cross` passam. Pendente: a comparação de números com o dracma Java (E1.7, E1.10) e de linhas lidas (E1.12). Detalhes por etapa em `docs/fase-1.md`.
+Situação (2026-12-15): E1.1 a E1.13 concluídas, num só branch (`fase-1`) e não num por etapa; `zig build test` e `zig build cross` passam. Os números (E1.7, E1.10) e as linhas lidas (E1.12) foram comparados com o dracma Java. Detalhes por etapa em `docs/fase-1.md`.
 
 Fonte: o dracma (Java), que já tem o negócio. Cada etapa porta um pedaço de `br.comunidade.dracma._0_context` e `_1_application` para `module/domain`, com os casos dos testes Java como referência. O código Java é a fonte da verdade: onde `data-model.md` ou este plano divergirem dele, vale o código. As regras levantadas estão em `module/domain/AGENTS.md`. O que muda é só o armazenamento: eventos e diário local em vez de PostgreSQL.
 
@@ -123,11 +123,11 @@ Estrutura de `domain`: `accounting/`, `budget/`, `project/`, `importing/`, `repo
 - Pronto: teste de escrita cortada no meio recupera tudo até o último registro íntegro.
 - Feito: `client/store` com diário, snapshot, compactação e preferências do dispositivo.
 
-**E1.7 Extrato e saldos** (`accounting`, `StatementUseCase`) — 🟡 implementada
+**E1.7 Extrato e saldos** (`accounting`, `StatementUseCase`) — ✅ concluída
 - Entregável: extrato por conta e período (período pela data efetiva; ordem pela data da transação, mais recente primeiro), saldo por conta numa data com o sinal do tipo, saldo inicial do período.
 - Também o cálculo de parcelamentos (a pagar por mês).
 - Pronto: mesmos números do dracma para uma fixture gravada por um teste novo no projeto Java, sobre um livro sintético.
-- Feito: extrato, saldos e parcelamentos. Falta: a fixture do projeto Java.
+- Feito: extrato, saldos e parcelamentos; fixture gravada pelo `ZigFixtureTest` do projeto Java e conferida por `java_fixture_test.zig`, sem divergência.
 
 **E1.8 Orçamento** (`budget`) — ✅ concluída
 - Entregável: um orçamento por ano e livro; itens por conta e mês (valor > 0); previsto x realizado; itens seguem a conta quando ela muda de pai.
@@ -139,21 +139,21 @@ Estrutura de `domain`: `accounting/`, `budget/`, `project/`, `importing/`, `repo
 - Pronto: casos de `ProjectUseCaseImpl`, `ProjectGroupUseCaseImpl` e `ProjectReportUseCaseImpl` portados.
 - Feito: projetos, grupos, vínculo por perna e relatório.
 
-**E1.10 Relatórios** (`report`) — 🟡 implementada
+**E1.10 Relatórios** (`report`) — ✅ concluída
 - Entregável: fluxo mensal, patrimônio líquido mês a mês e evolução de receitas e despesas (os relatórios de `_1_application`).
 - Pronto: mesmos números do dracma para a fixture da E1.7.
-- Feito: evolução e patrimônio líquido. Falta: comparar com a fixture da E1.7.
+- Feito: evolução, patrimônio líquido e as linhas de uma conta no período; conferidos com a fixture da E1.7, sem divergência.
 
 **E1.11 Importação: revisão e regras** (`importing`) — ✅ concluída
 - Entregável: documento lido → linhas → revisão (proposta de conta, já visto, já importado); regras de categoria por prefixo do nome (maiúsculas, mínimo 3 letras, contagem de uso); confirmação gera as transações; histórico evita duplicar. Soma diferente do total declarado é recusada, salvo confirmação explícita. Texto de entrada (importado ou digitado) é composto em NFC.
 - Pronto: importar o mesmo documento duas vezes não duplica.
 - Feito: revisão, regras, histórico, estornos e confirmação.
 
-**E1.12 Importação: leitores dos bancos** — 🟡 implementada
+**E1.12 Importação: leitores dos bancos** — ✅ concluída
 - Entregável: os leitores de extrato que o dracma tem (BTG, Sicoob, Santander; Flash em CSV, como extrato de conta) e leitores novos de fatura de cartão (BTG e Santander), sem referência no Java. CSV primeiro; PDF com um leitor próprio de texto em `commons/pdf` (objetos e streams com `std.compress.flate`), só o necessário para esses layouts.
 - Amostras: os arquivos reais ficam em `docs/sensivel` (fora do git) e servem só de molde para arquivos fictícios de teste.
 - Pronto: os documentos de exemplo (fictícios) dão as linhas esperadas; nos extratos, as mesmas do dracma.
-- Feito: leitores de extrato (BTG, Sicoob, Santander nos dois layouts, Flash), de fatura (BTG, Santander) e PDF em `commons/pdf`. Falta: comparar as linhas com as do dracma.
+- Feito: leitores de extrato (BTG, Sicoob, Santander nos dois layouts, Flash), de fatura (BTG, Santander) e PDF em `commons/pdf`. As linhas dos extratos fictícios, lidas pelo dracma Java (`ZigReadersTest`), são idênticas às do Zig (20 arquivos).
 
 **E1.13 Configurações** — ✅ concluída
 - Entregável: as configurações de `SettingsUseCase` (chave e valor). Regras financeiras são por livro e sincronizam; preferência de tela (as duas atuais, tempos de aviso e destaque) é local do dispositivo, fora dos eventos.

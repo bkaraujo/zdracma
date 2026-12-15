@@ -1,0 +1,17 @@
+santander statement 8765 2027-02-01 2027-02-28 -1764808 - -
+2027-02-01|-153776|Pix enviado Açougue Hipotético
+2027-02-04|-222571|Pix enviado Mercado Inventado
+2027-02-05|-112089|Pix enviado Farmácia Modelo
+2027-02-06|-356194|Pix enviado Posto Imaginário
+2027-02-08|-333231|Boleto pago Ana Exemplo Souza
+2027-02-11|326800|Pix recebido Oficina Simulada
+2027-02-13|-483949|Boleto pago Livraria Ensaio
+2027-02-15|248276|Pix recebido Livraria Ensaio
+2027-02-16|-310780|Pix enviado Ana Exemplo Souza
+2027-02-18|184087|Pix recebido Oficina Simulada
+2027-02-20|-15937|Pix enviado Condomínio Amostra
+2027-02-22|409592|Pix recebido Condomínio Amostra
+2027-02-23|82778|Pix recebido Açougue Hipotético
+2027-02-24|-481554|Boleto pago Oficina Simulada
+2027-02-26|-267125|Boleto pago Posto Imaginário
+2027-02-27|-279135|Boleto pago Oficina Simulada
