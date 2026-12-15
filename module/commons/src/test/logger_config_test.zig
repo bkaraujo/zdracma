@@ -2,11 +2,10 @@ const std = @import("std");
 const config = @import("logger/config.zig");
 const filter_module = @import("logger/filter.zig");
 const logger = @import("logger.zig");
-const core = @import("logger/core.zig");
-const console_channel = @import("logger/console_channel.zig");
 const memory_channel = @import("logger/memory_channel.zig");
 
 extern "c" fn setenv(name: [*:0]const u8, value: [*:0]const u8, overwrite: c_int) c_int;
+extern "c" fn unsetenv(name: [*:0]const u8) c_int;
 
 test "levels are parsed without regard to case" {
     try std.testing.expectEqual(.debug, config.parseLevel("DEBUG"));
@@ -44,14 +43,14 @@ test "other variables are ignored and bad ones are invalid" {
 test "the logger reads its variables from the environment" {
     var sink = memory_channel.MemoryChannel.init(std.testing.allocator);
     defer sink.deinit();
+    defer logger.deinit();
     logger.setChannel(sink.channel());
-    defer logger.setChannel(console_channel.console);
-    logger.clearScopeLevels();
     _ = setenv("DRACMA_LOG_LEVEL_ENVTEST_NOISY", "verbose", 1);
     _ = setenv("DRACMA_LOG_LEVEL_ENVTEST_BAD", "loud", 1);
-    core.shared().loadEnvironment();
+    defer _ = unsetenv("DRACMA_LOG_LEVEL_ENVTEST_NOISY");
+    defer _ = unsetenv("DRACMA_LOG_LEVEL_ENVTEST_BAD");
+    logger.init(std.testing.allocator);
     try std.testing.expectEqual(.verbose, logger.scopeLevel("envtest.noisy.deep"));
     try std.testing.expectEqual(1, sink.count());
     try std.testing.expect(std.mem.endsWith(u8, sink.line(0), "invalid log level in DRACMA_LOG_LEVEL_ENVTEST_BAD: loud"));
-    logger.clearScopeLevels();
 }

@@ -3,15 +3,29 @@
 //! Each message names its scope, a dotted name such as `commons.uuid`; the level of a scope is the one of its closest
 //! configured prefix, else the global one. The arguments are formatted only when the message is emitted.
 //!
+//!     logger.init(gpa);
+//!     defer logger.deinit();
 //!     logger.info("commons.uuid", "generated {d} ids", .{count});
 //!     try logger.setScopeLevel("commons", .debug);
 
+const std = @import("std");
 const types = @import("logger/types.zig");
 const core = @import("logger/core.zig");
 const channel = @import("logger/channel.zig");
 
 pub const LogLevel = types.LogLevel;
 pub const Channel = channel.Channel;
+
+/// Gives the logger the long-lived memory of its scope levels and reads the environment; call it from `main`.
+/// Without it messages still reach the console at the global level, and `setScopeLevel` fails.
+pub fn init(gpa: std.mem.Allocator) void {
+    core.shared().init(gpa);
+}
+
+/// Frees what `init` and the scope levels took, and returns the logger to the state before `init`.
+pub fn deinit() void {
+    core.shared().deinit();
+}
 
 pub fn level() LogLevel {
     return core.shared().level();
