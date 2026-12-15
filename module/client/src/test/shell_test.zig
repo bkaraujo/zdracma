@@ -57,6 +57,9 @@ test "an empty book offers the example; the menu, the period and the search" {
     try desk.check("shell_empty", canvas.surface());
     try desk.click(desks.content.child("empty").child("sample"));
     try expect(desk.application.book.?.ledger().transactions.all().len > 0);
+    try equal(shells.Screen.home, desk.application.shell.screen);
+    try expect(desk.rect(desks.content.child("screen").child("flow")).w > 0);
+    try desk.click(desks.side.child("menu").child("statement"));
     try desk.click(desks.bar.child("period").child("previous"));
     try equal(date.YearMonth{ .year = 2026, .month = 11 }, desk.application.shell.period);
     try desk.click(desks.bar.child("period").child("next"));

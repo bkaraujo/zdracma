@@ -47,11 +47,11 @@ pub const Palette = struct {
 pub const Space = struct { small: i32 = 4, medium: i32 = 8, large: i32 = 16, huge: i32 = 24 };
 
 /// Points (1/72 in at scale 1, as the font's units in pixels).
-pub const Sizes = struct { caption: u16 = 12, body: u16 = 14, title: u16 = 18, heading: u16 = 24 };
+pub const Sizes = struct { caption: u16 = 12, body: u16 = 14, title: u16 = 18, heading: u16 = 24, display: u16 = 36 };
 
 /// `FontId` of each face in the fonts the platform draws with.
-pub const regular: commands.FontId = @enumFromInt(0);
-pub const bold: commands.FontId = @enumFromInt(1);
+pub const regular: commands.FontId = @fromBackingInt(@intCast(0));
+pub const bold: commands.FontId = @fromBackingInt(@intCast(1));
 
 pub const Theme = struct {
     palette: Palette,

@@ -5,6 +5,7 @@ const Money = @import("money.zig").Money;
 const sums = @import("report/sums.zig");
 const evolution = @import("report/evolution.zig");
 const net_worth = @import("report/net_worth.zig");
+const cash_flow = @import("report/cash_flow.zig");
 
 const gpa = std.testing.allocator;
 const equal = std.testing.expectEqual;
@@ -103,4 +104,45 @@ test "lists the realized transactions of an account in a period" {
     try equal(@as(usize, 2), found[0].counterparts.len);
     try equal(fixture.market, found[0].counterparts[0]);
     try equal(fixture.rent, found[0].counterparts[1]);
+}
+
+test "adds up the money that came into and went out of the accounts of money, month by month" {
+    var b: Book = try .init(gpa);
+    defer b.deinit();
+    const a = b.scratch();
+    try move(&b, fixture.salary, fixture.bank_a, 500000, d(2027, 1, 5), true);
+    try move(&b, fixture.bank_a, fixture.market, 20000, d(2027, 1, 5), true);
+    try move(&b, fixture.bank_a, fixture.bank_b, 70000, d(2027, 2, 1), true);
+    try move(&b, fixture.card, fixture.games, 9000, d(2027, 2, 3), true);
+    try move(&b, fixture.bank_b, fixture.card, 9000, d(2027, 3, 10), true);
+    try move(&b, fixture.bank_a, fixture.rent, 100000, d(2027, 3, 12), false);
+    try move(&b, fixture.salary, fixture.bank_a, 1, d(2026, 12, 31), true);
+    try move(&b, fixture.salary, fixture.bank_a, 1, d(2027, 4, 1), true);
+    const split = try b.draft(d(2027, 2, 20), &.{ out(fixture.bank_a, 600), out(fixture.bank_a, 400), in(fixture.market, 1000) });
+    try book.expectDone(try b.create(split));
+    var plan = try b.draft(d(2027, 2, 25), &.{ out(fixture.bank_b, 2000), in(fixture.leisure, 2000) });
+    plan.plan = .{ .total = 2 };
+    try book.expectDone(try b.create(plan));
+    const result = try cash_flow.cashFlow(&b.ledger, a, .{ .last = .{ .year = 2027, .month = 3 }, .span = 3 });
+    try equal(@as(usize, 3), result.months.len);
+    try equal(@as(u8, 1), result.months[0].month);
+    try equal(cash_flow.CashFlow, @TypeOf(result));
+    try equal(@as(i64, 500000), result.flows[0].incoming.cents);
+    try equal(@as(i64, 20000), result.flows[0].outgoing.cents);
+    try equal(@as(i64, 0), result.flows[1].incoming.cents);
+    try equal(@as(i64, 2000), result.flows[1].outgoing.cents);
+    try equal(@as(i64, 10000), result.flows[2].outgoing.cents);
+    try equal(@as(i64, 500000), result.total.incoming.cents);
+    try equal(@as(i64, 32000), result.total.outgoing.cents);
+    try equal(@as(usize, 6), result.lines.len);
+    try equal(@as(i64, -1000), result.lines[0].value.cents);
+    try equal(@as(i64, -9000), result.lines[1].value.cents);
+    try equal(fixture.card, result.lines[1].other);
+    try equal(@as(i64, -1000), result.lines[2].value.cents);
+    try equal(@as(i64, -1000), result.lines[3].value.cents);
+    try equal(@as(i64, -20000), result.lines[4].value.cents);
+    try equal(@as(i64, 500000), result.lines[5].value.cents);
+    try equal(fixture.salary, result.lines[5].other);
+    try expect(cash_flow.isMoney(&b.ledger, fixture.bank_b));
+    try expect(!cash_flow.isMoney(&b.ledger, fixture.card));
 }

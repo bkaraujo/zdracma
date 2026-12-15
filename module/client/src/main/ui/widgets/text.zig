@@ -3,8 +3,8 @@ const uis = @import("ui/ui.zig");
 const themes = @import("ui/theme.zig");
 const Ui = uis.Ui;
 
-/// `strong`: the body in bold; `tag`: the caption in bold.
-pub const Kind = enum { body, muted, caption, title, heading, strong, tag };
+/// `strong`: the body in bold; `tag`: the caption in bold; `display`: the one figure of a screen.
+pub const Kind = enum { body, muted, caption, title, heading, strong, tag, display };
 
 pub const Options = struct {
     kind: Kind = .body,
@@ -32,5 +32,6 @@ pub fn styleOf(ui: *const Ui, theme: *const themes.Theme, kind: Kind) uis.Style 
         .strong => themes.style(themes.bold, theme.sizes.body, ui.scale),
         .tag => themes.style(themes.bold, theme.sizes.caption, ui.scale),
         .heading => themes.style(themes.bold, theme.sizes.heading, ui.scale),
+        .display => themes.style(themes.bold, theme.sizes.display, ui.scale),
     };
 }

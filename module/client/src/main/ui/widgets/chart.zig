@@ -71,6 +71,26 @@ pub fn bars(ui: *Ui, theme: *const themes.Theme, key: uis.Key, labels: []const [
     try ui.close();
 }
 
+/// Each label's values of all series side by side, up from zero (a negative as zero), without a legend.
+// parameters: 6
+pub fn grouped(ui: *Ui, theme: *const themes.Theme, key: uis.Key, labels: []const []const u8, series: []const Series, options: Options) !void {
+    var all: std.ArrayList([]const i64) = .empty;
+    for (series) |one| try all.append(ui.scratch, one.values);
+    const scale: Scale = .of(all.items);
+    try plot(ui, theme, key, options);
+    const count: f32 = @floatFromInt(@max(labels.len, 1));
+    const each = 0.6 / @as(f32, @floatFromInt(@max(series.len, 1)));
+    for (series, 0..) |one, place| for (one.values, 0..) |value, index| {
+        const left = (@as(f32, @floatFromInt(index)) + 0.2 + each * @as(f32, @floatFromInt(place))) / count;
+        const top = scale.at(@max(value, 0));
+        const span: uis.Span = .{ .left = left + 0.1 * each / count, .top = top, .right = left + 0.9 * each / count, .bottom = scale.at(0) };
+        try ui.paint(.{ .patch = .{ .span = span, .color = one.color, .radius = 3 } });
+    };
+    try axis(ui, theme, scale.at(0));
+    try footer(ui, theme, labels);
+    try ui.close();
+}
+
 /// Each label's values of all series, one on another (only the positive), and a dashed line at `average`.
 // parameters: 6
 pub fn stacked(ui: *Ui, theme: *const themes.Theme, key: uis.Key, labels: []const []const u8, series: []const Series, average: i64) !void {

@@ -13,9 +13,10 @@ const date = @import("domain/date.zig");
 const Ui = uis.Ui;
 const Theme = themes.Theme;
 
-pub const Screen = enum { statement, installments, budget, projects, evolution, net_worth, importing, chart, conflicts, about, gallery };
+pub const Screen = enum { home, statement, installments, budget, projects, evolution, net_worth, importing, chart, conflicts, about, gallery };
 
 pub const titles = std.enums.EnumArray(Screen, []const u8).init(.{
+    .home = "Início",
     .statement = "Extrato",
     .installments = "Parcelamentos",
     .budget = "Orçamento",
@@ -30,11 +31,17 @@ pub const titles = std.enums.EnumArray(Screen, []const u8).init(.{
 });
 
 /// The menu, in the dracma's order; the rest goes at its foot.
-const menu = [_]Screen{ .statement, .installments, .budget, .projects, .evolution, .net_worth, .importing, .chart };
+const menu = [_]Screen{ .home, .statement, .installments, .budget, .projects, .evolution, .net_worth, .importing, .chart };
 const foot = [_]Screen{ .conflicts, .about, .gallery };
 
 pub const month_names = [_][]const u8{
-    "janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro",
+    "janeiro",  "fevereiro",
+    "março",
+    "abril",    "maio",
+    "junho",    "julho",
+    "agosto",   "setembro",
+    "outubro",  "novembro",
+    "dezembro",
 };
 
 /// What the top bar shows of the screen: the period, by month or year, and the label of its action.
@@ -43,7 +50,7 @@ pub const Top = struct { period: Period = .month, action: ?[]const u8 = null };
 pub const Period = enum { none, month, year };
 
 pub const Shell = struct {
-    screen: Screen = .statement,
+    screen: Screen = .home,
     period: date.YearMonth = .{ .year = 2000, .month = 1 },
     scheme: themes.Scheme = .light,
     search: editors.Editor,
