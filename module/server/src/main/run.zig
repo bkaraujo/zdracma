@@ -12,7 +12,7 @@ const Server = @import("commons/protocol/http/server.zig").Server;
 const config = @import("config.zig");
 
 // coverage: off
-pub fn run(init: std.process.Init, text: []const u8, while_running: ?*const fn () void) !void {
+pub fn run(init: std.process.Init, text: []const u8, while_running: ?*const fn (std.process.Init) void) !void {
     logger.init(init.gpa);
     defer logger.deinit();
     const catalog = try messages.load(init.gpa, init.io, init.environ_map.get("DRACMA_CONFIG"));
@@ -34,7 +34,7 @@ pub fn run(init: std.process.Init, text: []const u8, while_running: ?*const fn (
 
 /// Runs the HTTP server until `while_running` returns, or forever without it; no routes yet, so every request is a 404.
 // coverage: off
-fn serve(init: std.process.Init, http: config.Http, while_running: ?*const fn () void) !void {
+fn serve(init: std.process.Init, http: config.Http, while_running: ?*const fn (std.process.Init) void) !void {
     var router = Router.init(init.gpa);
     defer router.deinit();
     var dispatcher = Dispatcher{ .router = &router };
@@ -51,7 +51,7 @@ fn serve(init: std.process.Init, http: config.Http, while_running: ?*const fn ()
     try server.start(http.port);
     defer server.stop();
     logger.info("server", "listening on port {d} with {d} to {d} workers", .{ server.port(), http.min_idle, http.max_size });
-    if (while_running) |body| body() else server.wait();
+    if (while_running) |body| body(init) else server.wait();
 }
 
 /// The configuration file `messages.load` reads too; its strings live as long as the process.

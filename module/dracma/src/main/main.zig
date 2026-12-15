@@ -18,7 +18,7 @@ pub fn main(init: std.process.Init) !void {
         try hosted(init, argument);
     } else {
         if (try modes.parse(argument, .client) != .client) return error.ServerUnsupported;
-        client.run();
+        client.run(init);
     }
 }
 
@@ -29,6 +29,6 @@ fn hosted(init: std.process.Init, argument: ?[]const u8) !void {
     const path = init.environ_map.get("DRACMA_CONFIG") orelse try messages.beside(arena, init.io);
     const text = try std.Io.Dir.cwd().readFileAlloc(init.io, path, arena, .limited(1 << 20));
     const mode = try modes.parse(argument, try modes.configured(arena, text));
-    if (mode == .client) return client.run();
+    if (mode == .client) return client.run(init);
     try server.run(init, text, if (mode == .standalone) client.run else null);
 }

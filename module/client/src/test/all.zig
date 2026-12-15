@@ -24,4 +24,9 @@ test {
     _ = @import("hint_math_test.zig");
     _ = @import("hint_load_test.zig");
     _ = @import("hint_liberation_test.zig");
+    _ = @import("wire_test.zig");
+    _ = @import("decoration_test.zig");
+    _ = @import("session_test.zig");
+    _ = @import("buffers_test.zig");
+    _ = @import("window_test.zig");
 }
