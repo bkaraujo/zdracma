@@ -74,6 +74,18 @@ pub fn build(b: *std.Build) void {
         addTests(b, project, sources, libraries, checked, test_step, target, optimize, use_llvm);
     }
     addCross(b, checked, optimize);
+    addBench(b, target);
+}
+
+/// `zig build bench`: the time of a frame of the client's renderer, always in ReleaseSafe; out of `test` and the CI.
+fn addBench(b: *std.Build, target: std.Build.ResolvedTarget) void {
+    // Only the files of the renderer are compiled: no library nor system one is needed.
+    const client: Project = .{ .name = "client" };
+    const sources = sourceModules(b, client, target, .ReleaseSafe);
+    const root = moduleAt(b, b.path("module/client/src/bench/frame.zig"), client, target, .ReleaseSafe, true);
+    addAll(root, "", sources);
+    const exe = b.addExecutable(.{ .name = "bench", .root_module = root });
+    b.step("bench", "Time a whole frame of the client's renderer").dependOn(&b.addRunArtifact(exe).step);
 }
 
 /// `zig build cross`: `dracma` for each of `cross_targets`, installed in `zig-out/cross/<target>` so that it is generated.
@@ -123,7 +135,10 @@ fn addTests(
     addDepsTo(test_module, project, libraries);
     const tests = b.addTest(.{ .name = b.fmt("{s}_tests", .{project.name}), .root_module = test_module, .use_llvm = use_llvm });
     for (checked.run) |check| tests.step.dependOn(check);
-    test_step.dependOn(&b.addRunArtifact(tests).step);
+    const run = b.addRunArtifact(tests);
+    // From the root, like the coverage: the drawing tests write their reference images by path.
+    run.setCwd(b.path("."));
+    test_step.dependOn(&run.step);
     addSamples(b, project, sources, libraries, test_step, target, optimize, use_llvm);
 
     const coverage = coverageRun(b, project, libraries, target, optimize, use_llvm);

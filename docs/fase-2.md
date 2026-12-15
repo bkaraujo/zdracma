@@ -8,12 +8,23 @@ Marcação:
 - **[Proposta]**: sugestão deste documento; vale até alguém decidir diferente. Ao virar decisão, sobe para o `PLANO.md`.
 - **Ax**: ponto decidido pelo usuário em 2026-12-14; tabela no fim.
 
-## Situação (2026-12-14)
+## Situação (2026-12-15)
 
-E2.1 a E2.6 não iniciadas. A Fase 1 está integrada na `master` (pendências só de comparação com o dracma Java) e não bloqueia nada daqui.
+E2.1 a E2.6 implementadas; `zig build test` (coverage 100%) e `zig build cross` passam; `zig build bench`: 4,7 ms por quadro 1920×1080. A E2.4b fica para um PR próprio, como previsto.
 
 | Etapa | Situação |
 |---|---|
+| E2.1–E2.4, E2.5, E2.6 | ✅ |
+| E2.4b | ⬜ |
+
+Onde o código ficou diferente do que está abaixo:
+
+- E2.3: `merge` funde retângulos que se sobrepõem, se tocam ou estão a até `merge_gap` px, em vez do critério de desperdício pelo perímetro.
+- E2.4: o acumulador limita os pontos à área do bitmap (erro de arredondamento do `f32` não sai dela).
+- E2.5: o LRU é um relógio (contador por uso) em vez de `std.DoublyLinkedList`: despeja o de menor contagem fora do quadro atual. Glifo maior que o atlas vem do rasterizador sem passar por ele.
+- E2.6: sem espaços no começo de linha depois de quebra automática por construção (espaço nunca passa do limite); `measure` devolve `fonts.Error!i32`; os `bounds` vêm da caixa do glifo (`Font.box`), escalada e arredondada para fora, e um teste confere que nada é pintado fora deles. `max_lines` atingido por uma linha vazia depois de `\n` também leva reticências.
+
+---|---|
 | E2.1–E2.4, E2.4b, E2.5, E2.6 | ⬜ |
 
 ---

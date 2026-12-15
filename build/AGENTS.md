@@ -20,6 +20,7 @@ Cada arquivo de `src/main` é um módulo Zig com o nome do seu caminho a partir 
 | `zig build run` | roda o `dracma` (`-- server` / `client` / `standalone`) |
 | `zig build cross` | compila o `dracma` (só client) para Linux, Windows e Android em `zig-out/cross/<alvo>`, sem libs do sistema nem libc |
 | `zig build test` | checks, testes dos projetos, testes dos próprios checks e coverage |
+| `zig build bench` | tempo de um quadro 1920×1080 do renderizador do client, sempre em ReleaseSafe; fora do `test` e do CI |
 | `zig build <check>` | roda só um check (nomes abaixo) |
 | `zig build coverage-<projeto>` | só o coverage de um projeto |
 
@@ -74,11 +75,11 @@ O `build.zig` também roda os `test` de **todo** `.zig` de `module/` e `tools/`.
 ## Testes e coverage
 
 Os testes de cada projeto ficam em `module/<projeto>/src/test/`:
-- `all.zig` é a raiz: só reúne os arquivos, `test { _ = @import("uuid_test.zig"); }`. Sem `all.zig` o projeto não tem testes nem coverage (hoje `commons` e `domain`).
+- `all.zig` é a raiz: só reúne os arquivos, `test { _ = @import("uuid_test.zig"); }`. Sem `all.zig` o projeto não tem testes nem coverage (hoje todos têm).
 - Um arquivo `<assunto>_test.zig` por unidade testada. Dentro de `src/test` os imports são pelo nome do módulo do código (`@import("uuid.zig")`, `@import("logger/types.zig")`, `@import("gtk/gobject.zig")`) e, nos outros projetos, `commons/<caminho>`.
 - O que o teste chama precisa ser `pub`. Para `std.Io` use `std.testing.io`, e `std.testing.failing_allocator` para o caminho de falta de memória.
 
-`zig build test` roda os testes, os dos próprios checks e o coverage de todo projeto que tenha testes.
+`zig build test` roda os testes, os dos próprios checks e o coverage de todo projeto que tenha testes. Os testes rodam com o diretório de trabalho na raiz do repositório (`setCwd`), como o coverage: os de desenho leem e escrevem imagens de referência por caminho.
 `zig build coverage-<projeto>` roda só o coverage; em sucesso não imprime nada, em falha lista por arquivo as linhas dos ramos não tomados.
 Para ver o número, suba `coverage` em `build.conf` temporariamente (ex.: 100).
 
