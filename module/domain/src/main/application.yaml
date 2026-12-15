@@ -2,3 +2,32 @@
 i18n:
   # Relative to this file.
   directory: ../share/dracma/messages
+
+# HTTP server: one accept thread and a pool of `min_idle` to `max_size` worker threads.
+http:
+  port: 8080
+  min_idle: 2
+  max_size: 8
+  queue_size: 64
+  idle_timeout_ms: 60000
+  keep_alive_timeout_ms: 30000
+
+# Server only. The password comes from env DRACMA_DB_PASSWORD.
+persistence:
+  database:
+    host: localhost
+    port: 5432
+    database: dracma
+    user: dracma
+    schema: public
+
+  # Connection pool; env DRACMA_POOL_<FIELD> (or DRACMA_POOL_MAIN_<FIELD>) wins over this file.
+  pool:
+    min_idle: 0
+    max_size: 10
+    acquire_timeout_ms: 30000
+    idle_timeout_ms: 600000
+    max_lifetime_ms: 1800000
+    validate_on_acquire: true
+    lease_timeout_ms: 60000
+    maintenance_interval_ms: 1000

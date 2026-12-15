@@ -34,7 +34,8 @@ pub fn directoryOf(arena: std.mem.Allocator, text: []const u8) ![]const u8 {
     return directory.string;
 }
 
-fn beside(arena: std.mem.Allocator, io: std.Io) ![]const u8 {
+/// The path of the `application.yaml` beside the binary.
+pub fn beside(arena: std.mem.Allocator, io: std.Io) ![]const u8 {
     const bin = try std.process.executableDirPathAlloc(io, arena);
     return std.fs.path.join(arena, &.{ bin, configuration });
 }

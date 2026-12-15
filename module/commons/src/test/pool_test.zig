@@ -1,5 +1,6 @@
 const std = @import("std");
 const pool = @import("persistence/pooling/pool.zig");
+const Keeper = @import("persistence/pooling/keeper.zig").Keeper;
 
 const Pool = pool.Pool;
 
@@ -172,10 +173,41 @@ test "close refuses acquire and closes what comes back" {
 
 test "settings are normalized when the pool is made" {
     var fake = Fake{};
-    var p = Pool.init(std.testing.allocator, std.testing.io, fake.driver(), .{ .max_size = 0, .min_idle = 5 });
+    var p = Pool.init(std.testing.allocator, std.testing.io, fake.driver(), .{ .max_size = 0, .min_idle = 5, .maintenance_interval_ms = 0 });
     defer p.deinit();
     try std.testing.expectEqual(1, p.settings.max_size);
     try std.testing.expectEqual(1, p.settings.min_idle);
+    try std.testing.expectEqual(1, p.settings.maintenance_interval_ms);
+}
+
+test "a connection lent for too long is reported once" {
+    var fake = Fake{};
+    var p = Pool.init(std.testing.allocator, std.testing.io, fake.driver(), .{ .max_size = 2, .lease_timeout_ms = 10 });
+    defer p.deinit();
+    const slow = try p.acquire();
+    try std.testing.expectEqual(0, p.checkLeases());
+    sleepMs(30);
+    const fresh = try p.acquire();
+    try std.testing.expectEqual(1, p.checkLeases());
+    try std.testing.expectEqual(0, p.checkLeases());
+    p.release(slow);
+    p.release(fresh);
+    p.settings.lease_timeout_ms = 0;
+    const unlimited = try p.acquire();
+    sleepMs(30);
+    try std.testing.expectEqual(0, p.checkLeases());
+    p.release(unlimited);
+}
+
+test "the keeper thread maintains the pool until stopped" {
+    var fake = Fake{};
+    var p = Pool.init(std.testing.allocator, std.testing.io, fake.driver(), .{ .min_idle = 1, .maintenance_interval_ms = 5 });
+    defer p.deinit();
+    var keeper = Keeper.init(&p, std.testing.io);
+    try keeper.start();
+    sleepMs(40);
+    keeper.stop();
+    try std.testing.expectEqual(1, p.idleCount());
 }
 
 test "a lease that cannot be allocated closes the connection and gives the place back" {

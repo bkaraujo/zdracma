@@ -3,15 +3,19 @@
 //!     DRACMA_POOL_MAX_SIZE=20             every pool
 //!     DRACMA_POOL_MAIN_MAX_SIZE=40        the pool named `main` (wins over the line above)
 //!
-//! Fields: `MIN_IDLE`, `MAX_SIZE`, `ACQUIRE_TIMEOUT_MS`, `IDLE_TIMEOUT_MS`, `MAX_LIFETIME_MS`, `VALIDATE_ON_ACQUIRE`.
-//! Times of 0 switch the limit off. An invalid value is reported as a warning and ignored.
+//! Fields: `MIN_IDLE`, `MAX_SIZE`, `ACQUIRE_TIMEOUT_MS`, `IDLE_TIMEOUT_MS`, `MAX_LIFETIME_MS`, `VALIDATE_ON_ACQUIRE`,
+//! `LEASE_TIMEOUT_MS`, `MAINTENANCE_INTERVAL_MS`. Times of 0 switch the limit off (the interval is at least 1 ms).
+//! An invalid value is reported as a warning and ignored.
 
 const std = @import("std");
 const logger = @import("logger.zig");
 
 pub const prefix = "DRACMA_POOL_";
 
-const field_names = .{ "min_idle", "max_size", "acquire_timeout_ms", "idle_timeout_ms", "max_lifetime_ms", "validate_on_acquire" };
+const field_names = .{
+    "min_idle",            "max_size",          "acquire_timeout_ms",      "idle_timeout_ms", "max_lifetime_ms",
+    "validate_on_acquire", "lease_timeout_ms", "maintenance_interval_ms",
+};
 
 pub const Settings = extern struct {
     /// Connections `maintain` keeps open while the pool is idle.
@@ -26,12 +30,17 @@ pub const Settings = extern struct {
     max_lifetime_ms: u32 = 1_800_000,
     /// Ask the driver whether an idle connection still works before lending it.
     validate_on_acquire: bool = true,
+    /// A connection lent for longer than this is reported.
+    lease_timeout_ms: u32 = 60_000,
+    /// How often the `Keeper` thread looks after the pool.
+    maintenance_interval_ms: u32 = 1000,
 
     /// A usable copy: at least one connection, and no more idle ones than the pool can hold.
     pub fn normalized(self: Settings) Settings {
         var out = self;
         out.max_size = @max(self.max_size, 1);
         out.min_idle = @min(self.min_idle, out.max_size);
+        out.maintenance_interval_ms = @max(self.maintenance_interval_ms, 1);
         return out;
     }
 
@@ -49,7 +58,12 @@ pub const Settings = extern struct {
 
     /// Defaults overridden by the `DRACMA_POOL_*` variables; `name` picks the ones of one pool too.
     pub fn fromEnvironment(name: []const u8) Settings {
-        var out = Settings{};
+        return (Settings{}).overridden(name);
+    }
+
+    /// These settings overridden by the `DRACMA_POOL_*` variables; `name` picks the ones of one pool too.
+    pub fn overridden(self: Settings, name: []const u8) Settings {
+        var out = self;
         inline for (field_names) |field| {
             applyVariable(&out, "", field);
             applyVariable(&out, name, field);

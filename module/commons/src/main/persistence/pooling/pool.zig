@@ -1,13 +1,14 @@
 //! `Pool`: lends connections (any resource a `Driver` can open) to threads.
 //!
 //! Built from `std.Io`: a mutex and a condition to block `acquire` while every connection is lent, and a list for the
-//! idle ones. Limits come from `Settings` (see `settings.zig`). There is no background thread: call `maintain` now and
-//! then to age out idle connections and keep `min_idle` open.
+//! idle ones. Limits come from `Settings` (see `settings.zig`). The pool has no thread of its own: `Keeper`
+//! (`keeper.zig`) runs `maintain` and `checkLeases` on a dedicated one.
 //!
 //! The driver is called without the pool lock held, so opening, closing and validating may block. A pool must not move
 //! once it is shared, and every lease must be given back (`release` or `discard`) before `deinit`.
 
 const std = @import("std");
+const logger = @import("logger.zig");
 const settings_module = @import("persistence/pooling/settings.zig");
 
 const Io = std.Io;
@@ -30,6 +31,10 @@ pub const Lease = struct {
     item: *anyopaque,
     created_us: i64,
     idle_since_us: i64,
+    lent_since_us: i64 = 0,
+    /// Already warned as lent for too long.
+    reported: bool = false,
+    node: std.DoublyLinkedList.Node = .{},
 };
 
 pub const Error = error{ Timeout, Closed, OpenFailed, OutOfMemory };
@@ -43,6 +48,7 @@ pub const Pool = struct {
     mutex: Io.Mutex = .init,
     available: Io.Condition = .init,
     idle: std.ArrayList(*Lease) = .empty,
+    lent: std.DoublyLinkedList = .{},
     settings: Settings,
     driver: Driver,
     /// Connections open: lent, idle, or being opened.
@@ -66,22 +72,23 @@ pub const Pool = struct {
         while (true) {
             switch (try self.reserve(deadline)) {
                 .reused => |lease| {
-                    if (self.usable(lease)) return lease;
+                    if (self.usable(lease)) return self.lend(lease);
                     self.retire(lease);
                 },
-                .fresh => return self.openLease(),
+                .fresh => return self.lend(try self.openLease()),
             }
         }
     }
 
     /// Gives a healthy connection back; a closed pool, or one with no memory to keep it, closes it instead.
     pub fn release(self: *Pool, lease: *Lease) void {
-        lease.idle_since_us = self.nowMicros();
-        if (!self.park(lease)) self.retire(lease);
+        self.unlend(lease);
+        self.keep(lease);
     }
 
     /// Closes a connection that failed instead of giving it back; its place can be taken by a new one.
     pub fn discard(self: *Pool, lease: *Lease) void {
+        self.unlend(lease);
         self.retire(lease);
     }
 
@@ -91,8 +98,50 @@ pub const Pool = struct {
         while (self.takeExpired(now)) |lease| self.retire(lease);
         while (self.reserveSpare()) {
             const lease = self.openLease() catch return;
-            self.release(lease);
+            self.keep(lease);
         }
+    }
+
+    /// Warns once about each connection lent for longer than `lease_timeout_ms` (a leak or a stuck query); returns
+    /// how many were found now. The connection stays with its borrower: it is not safe to close it from outside.
+    pub fn checkLeases(self: *Pool) u32 {
+        const found = self.markOverdue(self.nowMicros());
+        if (found > 0) logger.warn("persistence.pooling", "{d} connection(s) lent for over {d} ms", .{ found, self.settings.lease_timeout_ms });
+        return found;
+    }
+
+    fn markOverdue(self: *Pool, now: i64) u32 {
+        self.mutex.lockUncancelable(self.io);
+        defer self.mutex.unlock(self.io);
+        var found: u32 = 0;
+        var next = self.lent.first;
+        while (next) |node| : (next = node.next) {
+            const lease: *Lease = @fieldParentPtr("node", node);
+            if (lease.reported or !older(now - lease.lent_since_us, self.settings.lease_timeout_ms)) continue;
+            lease.reported = true;
+            found += 1;
+        }
+        return found;
+    }
+
+    fn lend(self: *Pool, lease: *Lease) *Lease {
+        lease.lent_since_us = self.nowMicros();
+        lease.reported = false;
+        self.mutex.lockUncancelable(self.io);
+        defer self.mutex.unlock(self.io);
+        self.lent.append(&lease.node);
+        return lease;
+    }
+
+    fn unlend(self: *Pool, lease: *Lease) void {
+        self.mutex.lockUncancelable(self.io);
+        defer self.mutex.unlock(self.io);
+        self.lent.remove(&lease.node);
+    }
+
+    fn keep(self: *Pool, lease: *Lease) void {
+        lease.idle_since_us = self.nowMicros();
+        if (!self.park(lease)) self.retire(lease);
     }
 
     /// Closes the idle connections and refuses new `acquire`s; lent ones are closed as they come back.

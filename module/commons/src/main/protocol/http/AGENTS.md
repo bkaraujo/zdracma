@@ -16,6 +16,7 @@ Reference: https://developer.mozilla.org/en-US/docs/Web/HTTP
 | `parser.zig` | `readRequest(arena, reader, Limits)`; `statusOf(err)` |
 | `writer.zig` | `writeResponse(w, response, keep_alive, head_only)` |
 | `server.zig` | `Server`, `Config`, `Handler`, `Filter`, `Next` |
+| `workers.zig` | `Workers`: elastic pool of worker threads and the queue of accepted connections |
 
 ## 1. Server
 
@@ -33,8 +34,13 @@ var server = Server.init(gpa, io, .{ .handler = .{ .call = app }, .filters = &.{
                                      .limits = .{ .max_body = 10 * 1024 * 1024 } });
 try server.start(8080);                    // loopback; 0 = free port
 server.port();
-server.stop();                             // cancels connections in flight, closes the socket
+server.wait();                             // blocks while it runs
+server.stop();                             // hangs up connections in flight, joins threads, closes the socket
 ```
+
+`Config.pool` (`Limits`): `min_idle` (2) workers kept free, `max_size` (8), `queue_size` (64), `idle_timeout_ms` (60000; a
+worker idle beyond `min_idle` ends its thread; 0 = never). `Config.keep_alive_timeout_ms` (30000; 0 = off). The server
+reads all of them from `http:` in `application.yaml`.
 
 Filters run in list order. A handler or filter error → `Config.on_failure(err)` (default: 500 without body; never leak the error).
 
@@ -70,8 +76,9 @@ Response.stream(writeEvents, ctx);                    // chunked: chunks.write(b
 3. Chain: filters then handler; error → `on_failure`.
 4. Write: `content-length` for bytes (absent for 1xx/204/304), `transfer-encoding: chunked` for streams, `connection` by
    the request's `Connection` field (keep-alive by default). HEAD sends fields without the body.
-5. One task per connection (`std.Io.Group`), looping `Server.connection` until a request asks to close, the peer goes
-   away or a write fails. Only a cancellation ends the accept loop; other accept errors are retried. `stop` cancels all.
+5. One accept thread queues connections; workers (`std.Thread`) take them and loop until a request asks to
+   close, the peer goes away, a write fails or the connection is silent for `keep_alive_timeout_ms` (`poll`, POSIX only). A full
+   queue blocks the accept thread. Only a cancellation ends the accept loop; other accept errors are retried.
 
 ## 6. Parser details
 
@@ -83,6 +90,6 @@ Response.stream(writeEvents, ctx);                    // chunked: chunks.write(b
 
 ## 7. Not done (Java `protocol.http` has it)
 
-Multipart, HTTPS, `HTTPSession`, correlation by the client's `X-REQUEST-ID` (the id is always the server's), timeouts,
-compression. HEAD reaches the handler as `.head` (the handler decides; only the body is
+Multipart, HTTPS, `HTTPSession`, correlation by the client's `X-REQUEST-ID` (the id is always the server's), timeouts in
+the middle of a request or a write, compression. HEAD reaches the handler as `.head` (the handler decides; only the body is
 dropped on write).
