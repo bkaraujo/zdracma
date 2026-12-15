@@ -38,4 +38,7 @@ test {
     _ = @import("editor_test.zig");
     _ = @import("widgets_test.zig");
     _ = @import("widgets_more_test.zig");
+    _ = @import("money_test.zig");
+    _ = @import("date_test.zig");
+    _ = @import("finance_test.zig");
 }

@@ -1,3 +1,4 @@
+// imports: 12
 //! The widgets on one screen, to see and try them in a real window until the app's screens exist (E3.7).
 const std = @import("std");
 const uis = @import("ui/ui.zig");
@@ -10,18 +11,19 @@ const lists = @import("ui/widgets/list.zig");
 const tables = @import("ui/widgets/table.zig");
 const tab_bars = @import("ui/widgets/tabs.zig");
 const dialogs = @import("ui/widgets/dialog.zig");
-// imports: 11
+const moneys = @import("ui/widgets/money.zig");
+const finances = @import("app/finances.zig");
 const Ui = uis.Ui;
 
 pub const rows = 1000;
-const pages = [_][]const u8{ "Campos", "Lista", "Tabela" };
+const pages = [_][]const u8{ "Campos", "Lista", "Tabela", "Finanças" };
 const columns = [_]tables.Column{
     .{ .title = "Data", .width = .{ .fixed = 96 } },
     .{ .title = "Descrição" },
     .{ .title = "Valor", .width = .{ .fixed = 120 }, .alignment = .right },
 };
 
-// fields: 9
+// fields: 10
 pub const Gallery = struct {
     description: editors.Editor,
     reconciled: bool = false,
@@ -33,6 +35,7 @@ pub const Gallery = struct {
     /// What the user did last.
     said: []const u8 = "",
     saved: u32 = 0,
+    finances: finances.Finances = .{},
 
     pub fn init(gpa: std.mem.Allocator) Gallery {
         return .{ .description = .init(gpa) };
@@ -51,10 +54,12 @@ pub const Gallery = struct {
         switch (self.page) {
             0 => try self.form(ui, theme),
             1 => try self.items(ui, theme),
-            else => try self.grid(ui, theme),
+            2 => try self.grid(ui, theme),
+            else => try self.finances.build(ui, theme),
         }
         try ui.close();
         if (self.dialog) try self.confirm(ui, theme);
+        try self.finances.calendar(ui, theme);
     }
 
     fn form(self: *Gallery, ui: *Ui, theme: *const themes.Theme) !void {
@@ -98,13 +103,12 @@ pub const Gallery = struct {
             const state = try tables.row(ui, theme, index, self.chosen == index);
             if (state.clicked) self.chosen = index;
             var day: [16]u8 = undefined;
-            var amount: [32]u8 = undefined;
+            var amount: moneys.Buffer = undefined;
             const date = try std.fmt.bufPrint(&day, "{d:0>2}/12/2026", .{index % 28 + 1});
             try tables.cell(ui, theme, &columns, 0, try ui.scratch.dupe(u8, date));
             try tables.cell(ui, theme, &columns, 1, "Lançamento de exemplo");
             const cents: i64 = @as(i64, @intCast(index * 7919 % 20000)) - 10000;
-            const written = try std.fmt.bufPrint(&amount, "{s}{d},{d:0>2}", .{ if (cents < 0) "-" else "", @abs(cents) / 100, @abs(cents) % 100 });
-            const text = try ui.scratch.dupe(u8, written);
+            const text = try ui.scratch.dupe(u8, moneys.format(&amount, cents));
             try tables.coloredCell(ui, theme, &columns, 2, text, if (cents < 0) theme.palette.negative else theme.palette.positive);
             try tables.endRow(ui);
         }

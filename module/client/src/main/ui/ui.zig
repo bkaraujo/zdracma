@@ -46,7 +46,14 @@ pub const Text = struct {
     max_lines: u16 = 0,
 };
 
-pub const Paint = union(enum) { fill: Fill, border: Border, bar: Bar, text: Text };
+/// A place inside the part, each side a fraction of its width or height from its left or top (charts).
+pub const Span = struct { left: f32, top: f32, right: f32, bottom: f32 };
+/// A fill over `span` of the part.
+pub const Patch = struct { span: Span, color: Color, radius: u16 = 0 };
+/// A line between two points given as fractions of the part (x, y); `width` in pixels.
+pub const Segment = struct { from: [2]f32, to: [2]f32, width: u16, color: Color };
+
+pub const Paint = union(enum) { fill: Fill, border: Border, bar: Bar, text: Text, patch: Patch, segment: Segment };
 
 pub const Interaction = struct {
     hovered: bool = false,
@@ -332,7 +339,31 @@ pub const Ui = struct {
                 try list.fill(self.scratch, .{ .rect = band, .color = bar.color });
             },
             .text => |text| try self.drawText(list, rect, text),
+            .patch => |patch| {
+                const from = place(rect, .{ patch.span.left, patch.span.top });
+                const to = place(rect, .{ patch.span.right, patch.span.bottom });
+                const area: Rect = .{ .x = from[0], .y = from[1], .w = to[0] -| from[0], .h = to[1] -| from[1] };
+                try list.fill(self.scratch, .{ .rect = area, .radius = patch.radius, .color = patch.color });
+            },
+            .segment => |segment| {
+                const from = place(rect, segment.from);
+                const to = place(rect, segment.to);
+                const width: commands.Fixed = @as(commands.Fixed, segment.width) * 64;
+                const line: commands.Line = .{ .from = fixed(from), .to = fixed(to), .width = width, .color = segment.color };
+                try list.line(self.scratch, line);
+            },
         }
+    }
+
+    /// The pixel at fractions `at` of `rect`.
+    fn place(rect: Rect, at: [2]f32) [2]i32 {
+        const x: f32 = @round(std.math.clamp(at[0], 0, 1) * @as(f32, @floatFromInt(rect.w)));
+        const y: f32 = @round(std.math.clamp(at[1], 0, 1) * @as(f32, @floatFromInt(rect.h)));
+        return .{ rect.x +| @as(i32, @intFromFloat(x)), rect.y +| @as(i32, @intFromFloat(y)) };
+    }
+
+    fn fixed(point: [2]i32) commands.Point {
+        return .{ .x = point[0] *| 64, .y = point[1] *| 64 };
     }
 
     fn drawText(self: *Ui, list: *commands.List, rect: Rect, text: Text) Error!void {

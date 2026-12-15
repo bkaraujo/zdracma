@@ -1,0 +1,124 @@
+//! Charts drawn with fills and straight lines: bars (one value per label, below the axis when negative) and lines (one
+//! or more series over the same labels). The bars' scale holds zero, the lines' fits their values; the labels go under
+//! the plot.
+const std = @import("std");
+const uis = @import("ui/ui.zig");
+const themes = @import("ui/theme.zig");
+const texts = @import("ui/widgets/text.zig");
+const Ui = uis.Ui;
+
+pub const Options = struct {
+    /// Of the plot, logical pixels.
+    height: i32 = 160,
+    width: uis.Size = .{ .grow = 1 },
+};
+
+/// One line: its name in the legend, a value for each label, its color.
+pub const Series = struct { name: []const u8, values: []const i64, color: uis.Color };
+
+/// The lowest and highest values, zero included, never equal.
+pub const Scale = struct {
+    low: i64,
+    high: i64,
+
+    pub fn of(series: []const []const i64) Scale {
+        var scale: Scale = .{ .low = 0, .high = 0 };
+        for (series) |values| for (values) |value| {
+            scale.low = @min(scale.low, value);
+            scale.high = @max(scale.high, value);
+        };
+        if (scale.low == scale.high) scale.high += 1;
+        return scale;
+    }
+
+    /// Around the values only, with a tenth of their span spare at each end (lines need not reach zero).
+    pub fn fitted(self: Scale, series: []const []const i64) Scale {
+        var low: i64 = std.math.maxInt(i64);
+        var high: i64 = std.math.minInt(i64);
+        for (series) |values| for (values) |value| {
+            low = @min(low, value);
+            high = @max(high, value);
+        };
+        if (low >= high) return self;
+        const spare = @divFloor(high - low, 10);
+        return .{ .low = low - spare, .high = high + spare };
+    }
+
+    /// From the top: 0 at `high`, 1 at `low`.
+    pub fn at(self: Scale, value: i64) f32 {
+        const span: f32 = @floatFromInt(self.high - self.low);
+        return @as(f32, @floatFromInt(self.high - value)) / span;
+    }
+};
+
+// parameters: 6
+/// Vertical bars, in the positive color above zero and the negative below, or all in `color`.
+pub fn bars(ui: *Ui, theme: *const themes.Theme, key: uis.Key, labels: []const []const u8, values: []const i64, color: ?uis.Color) !void {
+    const scale: Scale = .of(&.{values});
+    try plot(ui, theme, key, .{});
+    const count: f32 = @floatFromInt(@max(values.len, 1));
+    const zero = scale.at(0);
+    for (values, 0..) |value, index| {
+        const left = (@as(f32, @floatFromInt(index)) + 0.2) / count;
+        const right = (@as(f32, @floatFromInt(index)) + 0.8) / count;
+        const top = @min(scale.at(value), zero);
+        const bottom = @max(scale.at(value), zero);
+        const fill = color orelse if (value < 0) theme.palette.negative else theme.palette.positive;
+        try ui.paint(.{ .patch = .{ .span = .{ .left = left, .top = top, .right = right, .bottom = bottom }, .color = fill, .radius = 2 } });
+    }
+    try axis(ui, theme, zero);
+    try footer(ui, theme, labels);
+    try ui.close();
+}
+
+/// Each series as straight lines between its points, centered over the labels, and a legend.
+pub fn lines(ui: *Ui, theme: *const themes.Theme, key: uis.Key, labels: []const []const u8, series: []const Series) !void {
+    var all: std.ArrayList([]const i64) = .empty;
+    for (series) |line| try all.append(ui.scratch, line.values);
+    const scale = Scale.of(all.items).fitted(all.items);
+    try plot(ui, theme, key, .{});
+    try axis(ui, theme, 1);
+    const width: u16 = @intCast(@max(ui.px(2), 1));
+    for (series) |line| {
+        const count: f32 = @floatFromInt(@max(line.values.len, 1));
+        for (1..line.values.len) |index| {
+            const from: [2]f32 = .{ (@as(f32, @floatFromInt(index - 1)) + 0.5) / count, scale.at(line.values[index - 1]) };
+            const to: [2]f32 = .{ (@as(f32, @floatFromInt(index)) + 0.5) / count, scale.at(line.values[index]) };
+            try ui.paint(.{ .segment = .{ .from = from, .to = to, .width = width, .color = line.color } });
+        }
+    }
+    try footer(ui, theme, labels);
+    try legend(ui, theme, series);
+    try ui.close();
+}
+
+/// Opens the chart's column and makes its plot, which takes the paints that follow.
+fn plot(ui: *Ui, theme: *const themes.Theme, key: uis.Key, options: Options) !void {
+    _ = try ui.open(key, .{ .width = options.width, .gap = ui.px(theme.space.small) });
+    _ = try ui.leaf(.{ .name = "plot" }, .{ .width = .{ .grow = 1 }, .height = .{ .fixed = ui.px(options.height) } });
+}
+
+fn axis(ui: *Ui, theme: *const themes.Theme, zero: f32) !void {
+    try ui.paint(.{ .segment = .{ .from = .{ 0, zero }, .to = .{ 1, zero }, .width = @intCast(@max(ui.px(1), 1)), .color = theme.palette.border } });
+}
+
+fn footer(ui: *Ui, theme: *const themes.Theme, labels: []const []const u8) !void {
+    _ = try ui.open(.{ .name = "labels" }, .{ .axis = .row, .width = .{ .grow = 1 } });
+    for (labels, 0..) |text, index| {
+        try texts.label(ui, theme, .{ .index = index }, text, .{ .kind = .caption, .width = .{ .grow = 1 }, .alignment = .center });
+    }
+    try ui.close();
+}
+
+fn legend(ui: *Ui, theme: *const themes.Theme, series: []const Series) !void {
+    _ = try ui.open(.{ .name = "legend" }, .{ .axis = .row, .gap = ui.px(theme.space.large), .cross = .center });
+    for (series, 0..) |line, index| {
+        _ = try ui.open(.{ .index = index }, .{ .axis = .row, .gap = ui.px(theme.space.small), .cross = .center });
+        const side: uis.Size = .{ .fixed = ui.px(10) };
+        _ = try ui.leaf(.{ .name = "swatch" }, .{ .width = side, .height = side });
+        try ui.paint(.{ .fill = .{ .color = line.color, .radius = 5 } });
+        try texts.label(ui, theme, .{ .name = "name" }, line.name, .{ .kind = .caption });
+        try ui.close();
+    }
+    try ui.close();
+}

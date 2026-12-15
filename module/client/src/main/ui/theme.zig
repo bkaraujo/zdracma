@@ -4,7 +4,7 @@ const commands = @import("gfx/commands.zig");
 const texts = @import("gfx/text/layout.zig");
 const Color = commands.Color;
 
-// fields: 16
+// fields: 17
 pub const Palette = struct {
     /// Behind everything.
     background: Color,
@@ -26,6 +26,8 @@ pub const Palette = struct {
     /// Money in and out, warnings.
     positive: Color,
     negative: Color,
+    /// Close to a limit (a budget near its end).
+    warning: Color,
     /// Dims the screen behind a dialog.
     scrim: Color,
     /// A row every other.
@@ -75,6 +77,7 @@ pub const light: Theme = .{ .palette = .{
     .selection = rgb(0xB6D7FF),
     .positive = rgb(0x1A7F37),
     .negative = rgb(0xCF222E),
+    .warning = rgb(0x9A6700),
     .scrim = .{ .r = 0, .g = 0, .b = 0, .a = 96 },
     .stripe = rgb(0xF6F8FA),
 } };

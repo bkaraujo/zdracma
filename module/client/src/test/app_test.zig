@@ -195,3 +195,19 @@ test "the host reaches the clipboard" {
     try equal(@as(usize, 3), clipboard.copied);
     try equal(@as(usize, 1), clipboard.pasted);
 }
+
+test "the money page: the date field opens its calendar over the screen, and a day picks" {
+    var fixture: Fixture = undefined;
+    try fixture.init();
+    defer fixture.deinit();
+    const finances = &fixture.application.gallery.finances;
+    _ = try fixture.draw();
+    try fixture.click(screen.child("tabs").at(3));
+    _ = try fixture.draw();
+    try fixture.click(screen.child("finances").child("entry").child("date"));
+    try expect(finances.picker.open);
+    _ = try fixture.draw();
+    try fixture.click(uis.Id.root.child("calendar").child("card").child("days").at(1).at(8));
+    try expect(!finances.picker.open);
+    try equal(@as(u8, 8), finances.date.day);
+}

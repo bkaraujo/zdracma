@@ -224,8 +224,10 @@ Situação (2026-12-15): E2.1 a E2.6 e E2.4b implementadas em `module/client/src
 - Feito: `ui/theme.zig` (paleta clara, espaços, tamanhos, fontes regular e negrito) e `ui/widgets/` (`text`, `button` com caixa de seleção, `editor` + `field`, `list`, `table`, `tabs`, `dialog`). A janela mostra uma galeria com abas Campos, Lista (1000 itens) e Tabela, e um diálogo de confirmação. Testes com eventos simulados e referências `widgets_*`; coverage 100%.
 - Falta: barra de rolagem visível (rola só pela roda), texto com quebra de linha, e o diálogo precisa ser descrito por último na raiz.
 
-**E3.5 Widgets de finanças**
+**E3.5 Widgets de finanças** — ✅ concluída (falta conferir no GNOME e no KDE)
 - Entregável: campo de dinheiro com máscara pt-BR, seletor de data, gráficos de barras e linhas, barra de orçamento.
+- Feito: `money.zig` (centavos, digitação de calculadora, `-`/`+`, copiar/colar lendo `R$ 1.234,56`), `date.zig` (datas, dia da semana, `dd/mm/aaaa`), `picker.zig` (campo de data e calendário em diálogo: setas, Page Up/Down, Enter, Esc), `chart.zig` (barras com zero e linhas com legenda, sobre as pintas novas `patch` e `segment` da `Ui`), `budget.zig` (verde até 80%, âmbar até 100%, vermelho além). Aba Finanças na galeria; referências `finance_widgets` e `picker_calendar`; coverage 100%.
+- Falta: valores no eixo e dica ao passar o mouse nos gráficos; o calendário não abre colado ao campo (é um diálogo).
 
 **E3.6 Tema**
 - Entregável: claro e escuro; tokens de cor, espaço e tipografia num só arquivo.
