@@ -30,14 +30,15 @@ Pixels físicos, origem no topo à esquerda, y para baixo; inteiros `i32`, subpi
 - `damage.zig`: compara a lista com a do quadro anterior e devolve os retângulos alterados, fundidos.
 - `raster.zig`: acumulador de área com sinal (antialiasing por cobertura).
 - `font/`: TrueType (`cmap`, `glyf`, `loca`, `hmtx`, `kern`), contornos e rasterização (`outline.zig`); Liberation Sans regular e negrito embutidas (`embedded.zig`, `OFL.txt`). Fonte malformada é `InvalidFont`, nunca leitura fora dela.
+- `font/hint/`: interpretador das instruções TrueType (`fpgm`, `prep`, `cvt `) como o FreeType v40 em compatibilidade retroativa: os pontos só se movem em y. `hinter.zig` (programa da fonte, `prep` por tamanho), `load.zig` (glifo simples e composto), `interpreter.zig` (laço e despacho) e `ops_*.zig` por grupo. Qualquer erro deixa o glifo sem hinting.
 - `atlas.zig`: cobertura dos glifos em prateleiras numa textura de um canal; descarta o menos usado de quadros anteriores.
-- `glyphs.zig`: o cache de glifos, `GlyphSource` do backend: do atlas, ou rasterizado e posto nele.
+- `glyphs.zig`: o cache de glifos, `GlyphSource` do backend: do atlas, ou rasterizado (com hinting quando a fonte tem) e posto nele.
 - `text/`: `measure.zig` (UTF-8, avanço e kerning, métricas de linha) e `layout.zig` (quebra, reticências, alinhamento, glifos em quartos de pixel, `emit` dos comandos).
 
 `zig build bench` mede um quadro 1920×1080 em ReleaseSafe (fora do `test` e do CI).
 
 ## Testes
 
-`src/test/all.zig` reúne os testes; coverage em 100% como nos demais projetos. Em `support/`: `fake.zig` (superfície, glifos e imagens de mentira), `sfnt.zig` (monta fontes sintéticas), `direct.zig` (glifos rasterizados sem atlas), `pam.zig` e `reference.zig`.
+`src/test/all.zig` reúne os testes; coverage em 100% como nos demais projetos. Em `support/`: `fake.zig` (superfície, glifos e imagens de mentira), `sfnt.zig` (monta fontes sintéticas, com ou sem tabelas de hinting), `hint.zig` (máquina para rodar programas de bytes), `direct.zig` (glifos rasterizados sem atlas), `pam.zig` e `reference.zig`.
 
 Referências de imagem em `src/test/reference/<nome>.pam`, comparadas pelo hash dos pixels. Referência nova começa como arquivo vazio; para gerar ou atualizar, `DRACMA_REFERENCE_UPDATE=1 zig build test` (confira a imagem antes de commitar). Numa diferença sem a variável, a imagem desenhada vai para `zig-out/reference/<nome>.actual.pam` e o teste falha. Os testes rodam a partir da raiz do repositório.
