@@ -213,9 +213,10 @@ Situação (2026-12-15): E2.1 a E2.6 e E2.4b implementadas em `module/client/src
 - Feito: `pointer.zig`, `keyboard.zig` (repetição de tecla com `tick`/`deadline`), `keysym.zig`, `clipboard.zig` (`wl_data_device`, texto, colar por pipe) e `xkb.zig` (`DynLib`, `coverage: off`); a sessão recebe os serviços do sistema por `System`. `zig build test` (coverage 100%) e `cross` passam; `xkb.zig` conferido com a `libxkbcommon` local (layout br). Sem `libxkbcommon` o teclado é ignorado com aviso.
 - Falta: abrir no GNOME e no KDE (digitar, Ctrl+C/Ctrl+V com outro programa, roda e touchpad, repetição). Arrastar e soltar, cursor próprio e método de entrada (IME) ficam fora.
 
-**E3.3 Núcleo da UI**
+**E3.3 Núcleo da UI** — ✅ concluída (falta conferir no GNOME e no KDE)
 - Entregável: modo imediato (a app descreve a tela a cada evento), layout linha/coluna com flex, espaçamento e alinhamento, ids estáveis, foco e Tab.
 - Pronto: testes de layout sem janela.
+- Feito: `ui/` (`id.zig`, `layout.zig`, `input.zig`, `ui.zig`) e `app/` (conversão de eventos, `Application`); a plataforma recebe a app por `platform/app.zig`. A janela mostra três botões de exemplo (hover, clique, Tab, Enter/Espaço). Testes sem janela; coverage 100%.
 
 **E3.4 Widgets base**
 - Entregável: texto, botão, campo de texto (cursor, seleção, copiar/colar), caixa de seleção, lista com rolagem virtual, tabela, abas, diálogo.

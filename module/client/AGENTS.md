@@ -12,7 +12,9 @@ Biblioteca do modo `client` de `dracma`: interface nativa (Linux, Windows, Andro
 | `gfx/` | primitivas, atlas de glifos, backend `cpu/` | `ui`, `app`, `platform` |
 | `platform/` | janela, entrada, relógio, área de transferência, apresentação | `ui`, `app` |
 
-Hoje: `store/`, o renderizador `gfx/` (Fase 2), a janela Wayland com a entrada em `platform/linux/` (E3.1, E3.2) e um `main` vazio em Windows e Android. `run` recebe o `std.process.Init` (ambiente: `XDG_RUNTIME_DIR`, `WAYLAND_DISPLAY`).
+Hoje: `store/`, o renderizador `gfx/` (Fase 2), a janela Wayland com a entrada em `platform/linux/` (E3.1, E3.2), o núcleo da UI em `ui/` e a app em `app/` (E3.3), e um `main` vazio em Windows e Android. `run` recebe o `std.process.Init` (ambiente: `XDG_RUNTIME_DIR`, `WAYLAND_DISPLAY`), cria a app e a entrega ao `main` da plataforma.
+
+A plataforma não importa a app: recebe-a pela interface `platform/app.zig` (`App.event` diz se redesenha, `App.draw` devolve os comandos do quadro na arena do quadro; `Host` dá copiar e colar; `Frame` traz a área, a escala e as fontes).
 
 ## `store/`
 
@@ -37,6 +39,20 @@ Pixels físicos, origem no topo à esquerda, y para baixo; inteiros `i32`, subpi
 
 `zig build bench` mede um quadro 1920×1080 em ReleaseSafe (fora do `test` e do CI).
 
+## `ui/` (E3.3)
+
+Modo imediato: a cada quadro a app descreve uma árvore de caixas; `Ui.end` faz o layout e emite os comandos.
+
+- `id.zig`: `Id` estável = id do pai misturado com a chave (`child(nome)` ou `at(índice)`); repetir uma chave no mesmo pai é `DuplicateId`.
+- `layout.zig`: `Box` em linha ou coluna; tamanho `fit` (conteúdo + filhos), `fixed` ou `grow` (peso na sobra), `min`/`max`, `padding`, `gap`, `justify` (só sem `grow`) e `cross`. Mede de baixo para cima, posiciona de cima para baixo; o último `grow` fica com o resto do arredondamento.
+- `input.zig`: eventos da UI (`Event`) e o que chegou no quadro (`Frame`: ponteiro, botão, rolagem, teclas, texto, colagem); `take` consome uma tecla.
+- `ui.zig`: `Ui` com `begin(arena, área, escala)`, `open`/`close`/`leaf`, `paint` (preenchimento, borda, texto), `clip`, `interact` (hover, pressionado, segurado, clique, foco), `measure`, `px` (lógico → físico) e `end`. A interação usa as caixas do quadro anterior; foco por clique num focável ou Tab/Shift+Tab na ordem da descrição; o foco some com a caixa.
+
+## `app/` (E3.3)
+
+- `input.zig`: eventos da plataforma → eventos da UI (só o botão principal, só teclas pressionadas, rolagem em px inteiros).
+- `app.zig`: `Application` guarda a `Ui` e o estado; hoje uma tela de exemplo com três botões que contam cliques (mouse, Tab, Enter, Espaço).
+
 ## `platform/linux/` (E3.1, E3.2)
 
 Wayland direto no socket (`std.os.linux`, sem libwayland), protocolos declarados à mão. Tudo é função pura sobre bytes, menos `system.zig`, `xkb.zig` e `main.zig` (`// coverage: off`). O que vem do sistema (descritores, layout do teclado) entra na sessão por `session.System`, com versões de mentira nos testes.
@@ -50,7 +66,7 @@ Wayland direto no socket (`std.os.linux`, sem libwayland), protocolos declarados
 - `xkb.zig`: `libxkbcommon.so.0` por `std.DynLib` (keymap por `mmap`, modificadores, keysym e UTF-8).
 - `decoration.zig`: barra de título desenhada pelo cliente (GNOME não desenha); pede `server_side` ao compositor e só desenha se ele responder `client_side` ou não tiver o protocolo. Layout e acerto em px lógicos, desenho em físicos.
 - `buffers.zig`: dois buffers num pool; `release` os libera; copia o quadro na tela para o buffer novo para valer só a área suja. `window.zig`: monta decoração + comandos do app, `damage.diff`, `cpu.render`, `commit` com `damage_buffer`; nada é mostrado se nada mudou.
-- `system.zig`: socket (`sendmsg`/`recvmsg` com `SCM_RIGHTS`), `poll` do socket e do pipe de colar, relógio, `memfd_create` + `mmap`, pipes. `main.zig`: laço que só desenha após evento (hoje uma amostra: digitar, Backspace, Ctrl+C/Ctrl+V, ponteiro e roda na linha de estado).
+- `system.zig`: socket (`sendmsg`/`recvmsg` com `SCM_RIGHTS`), `poll` do socket e do pipe de colar, relógio, `memfd_create` + `mmap`, pipes. `main.zig`: laço que só desenha após evento; passa os eventos à app (com `Host` sobre a sessão) e desenha o quadro dela na área do cliente.
 
 Limites: sem `wl_output` (escala só por fractional-scale ou `preferred_buffer_scale`), sem cursor próprio, sem arrastar e soltar, sem IME; escrever o que foi copiado bloqueia até o outro programa ler; sem `libxkbcommon` o teclado é ignorado.
 
