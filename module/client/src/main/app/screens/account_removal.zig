@@ -17,11 +17,20 @@ pub const Removal = struct {
     account: ?Id = null,
     /// Where its entries go.
     rebase: ?Id = null,
-    list: pickers.List = .{},
+    list: pickers.List,
     said: contexts.Note = .{},
 
+    pub fn init(gpa: std.mem.Allocator) Removal {
+        return .{ .list = .init(gpa) };
+    }
+
+    pub fn deinit(self: *Removal) void {
+        self.list.deinit();
+    }
+
     pub fn ask(self: *Removal, id: Id) void {
-        self.* = .{ .account = id };
+        self.* = .{ .list = self.list, .account = id };
+        self.list.reset();
     }
 
     pub fn build(self: *Removal, ui: *Ui, theme: *const themes.Theme, context: *Context) !void {

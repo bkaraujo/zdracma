@@ -149,25 +149,28 @@ pub const ItemForm = struct {
     description: editors.Editor,
     account: ?Id = null,
     cents: i64 = 0,
-    scroll: lists.Scroll = .{},
+    list: pickers.List,
     said: contexts.Note = .{},
 
     pub fn init(gpa: std.mem.Allocator) ItemForm {
-        return .{ .description = .init(gpa) };
+        return .{ .description = .init(gpa), .list = .init(gpa) };
     }
 
     pub fn deinit(self: *ItemForm) void {
         self.description.deinit();
+        self.list.deinit();
     }
 
     pub fn create(self: *ItemForm, project: Id) !void {
-        self.* = .{ .description = self.description, .open = true, .project = project };
+        self.* = .{ .description = self.description, .list = self.list, .open = true, .project = project };
+        self.list.reset();
         try self.description.set("");
     }
 
     pub fn change(self: *ItemForm, item: stores.Item) !void {
-        const values: ItemForm = .{ .description = self.description, .open = true, .editing = item.id, .project = item.project };
+        const values: ItemForm = .{ .description = self.description, .list = self.list, .open = true, .editing = item.id, .project = item.project };
         self.* = values;
+        self.list.reset();
         self.account = item.account;
         self.cents = item.expected.cents;
         try self.description.set(item.description);
@@ -203,14 +206,7 @@ pub const ItemForm = struct {
         for (try chart.expenses(context.scratch)) |id| {
             if (!chart.hasChildren(id)) try leaves.append(context.scratch, id);
         }
-        const rows: lists.Rows = .{ .count = leaves.items.len, .height = ui.px(theme.row) };
-        const range = try lists.begin(ui, theme, .{ .name = "accounts" }, &self.scroll, rows, .{ .height = .{ .fixed = ui.px(180) } });
-        for (leaves.items[range.first..range.end], range.first..) |id, index| {
-            const picked = same(self.account, id);
-            if ((try tables.row(ui, theme, index, picked)).clicked) self.account = id;
-            try texts.label(ui, theme, .{ .name = "name" }, try pickers.indented(context, id), .{ .width = .{ .grow = 1 } });
-            try tables.endRow(ui);
-        }
-        try lists.end(ui);
+        const offer: pickers.Offer = .{ .all = leaves.items, .chosen = self.account, .height = 180 };
+        if (try pickers.pick(ui, theme, .{ .name = "accounts" }, context, &self.list, offer)) |picked| self.account = picked;
     }
 };

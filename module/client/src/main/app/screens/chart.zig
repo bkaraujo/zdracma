@@ -41,16 +41,17 @@ pub const Chart = struct {
     gpa: std.mem.Allocator,
     scroll: lists.Scroll = .{},
     form: forms.Form,
-    removal: removals.Removal = .{},
+    removal: removals.Removal,
     said: contexts.Note = .{},
 
     pub fn init(gpa: std.mem.Allocator) Chart {
-        return .{ .gpa = gpa, .form = .init(gpa) };
+        return .{ .gpa = gpa, .form = .init(gpa), .removal = .init(gpa) };
     }
 
     pub fn deinit(self: *Chart) void {
         self.closed.deinit(self.gpa);
         self.form.deinit();
+        self.removal.deinit();
     }
 
     pub fn build(self: *Chart, ui: *Ui, theme: *const themes.Theme, context: *Context) !void {

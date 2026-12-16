@@ -26,27 +26,30 @@ pub const Form = struct {
     name: editors.Editor,
     type: kind.Type = .expense,
     parent: ?Id = null,
-    list: pickers.List = .{},
+    list: pickers.List,
     said: contexts.Note = .{},
 
     pub fn init(gpa: std.mem.Allocator) Form {
-        return .{ .name = .init(gpa) };
+        return .{ .name = .init(gpa), .list = .init(gpa) };
     }
 
     pub fn deinit(self: *Form) void {
         self.name.deinit();
+        self.list.deinit();
     }
 
     /// A new account under `parent`, of its type.
     pub fn create(self: *Form, context: *const Context, parent: ?Id) !void {
-        self.* = .{ .name = self.name, .open = true, .parent = parent };
+        self.* = .{ .name = self.name, .list = self.list, .open = true, .parent = parent };
+        self.list.reset();
         try self.name.set("");
         if (parent) |id| self.type = context.chart().get(id).type;
     }
 
     pub fn change(self: *Form, context: *const Context, id: Id) !void {
         const account = context.chart().get(id);
-        self.* = .{ .name = self.name, .open = true, .editing = id, .type = account.type, .parent = account.parent };
+        self.* = .{ .name = self.name, .list = self.list, .open = true, .editing = id, .type = account.type, .parent = account.parent };
+        self.list.reset();
         try self.name.set(account.name);
     }
 

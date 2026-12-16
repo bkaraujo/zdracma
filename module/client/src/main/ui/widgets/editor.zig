@@ -26,6 +26,14 @@ pub const Editor = struct {
         return self.text.items;
     }
 
+    /// No text, the caret at the start, keeping the memory.
+    pub fn clear(self: *Editor) void {
+        self.text.clearRetainingCapacity();
+        self.cursor = 0;
+        self.anchor = 0;
+        self.offset = 0;
+    }
+
     /// Replaces the text; the caret goes to its end.
     pub fn set(self: *Editor, text: []const u8) Allocator.Error!void {
         self.text.clearRetainingCapacity();
