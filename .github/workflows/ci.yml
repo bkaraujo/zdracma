@@ -50,11 +50,13 @@ jobs:
         include:
           - { cpu: x86_64, runner: ubuntu-24.04 }
           - { cpu: aarch64, runner: ubuntu-24.04-arm }
-          - { distro: debian, image: "debian:stable" }
+          # No image comes from Docker Hub: its pulls fail on the runners for limits and logins that are not ours.
+          # The official Docker images are mirrored on AWS's public registry, the others are on GitHub's.
+          - { distro: debian, image: "public.ecr.aws/docker/library/debian:stable" }
           - { distro: void, image: "ghcr.io/void-linux/void-glibc:latest" }
           # Arch Linux publishes its image for x86_64 only; Arch Linux ARM has none of its own.
-          - { distro: arch, cpu: x86_64, image: "archlinux:latest" }
-          - { distro: arch, cpu: aarch64, image: "menci/archlinuxarm:latest" }
+          - { distro: arch, cpu: x86_64, image: "public.ecr.aws/docker/library/archlinux:latest" }
+          - { distro: arch, cpu: aarch64, image: "ghcr.io/menci/archlinuxarm:latest" }
     name: ${{ matrix.distro }} ${{ matrix.cpu }}
     runs-on: ${{ matrix.runner }}
     steps:
@@ -75,6 +77,16 @@ jobs:
           echo "$sum  $RUNNER_TEMP/zig.tar.xz" | sha256sum -c -
           mkdir -p "$HOME/zig"
           tar -xJf "$RUNNER_TEMP/zig.tar.xz" -C "$HOME/zig" --strip-components=1
+      # A registry can fail for a moment: the pull is tried again before the job gives up.
+      - name: Pull ${{ matrix.image }}
+        env:
+          IMAGE: ${{ matrix.image }}
+        run: |
+          for try in 1 2 3 4 5; do
+            docker pull -q "$IMAGE" && exit 0
+            sleep $((try * 15))
+          done
+          exit 1
       # Not as root: a test checks what happens in a directory that cannot be written.
       - name: Test in ${{ matrix.image }}
         env:
@@ -116,6 +128,8 @@ jobs:
         env:
           PACKAGES: ${{ matrix.packages }}
         run: |
+          # Microsoft's package source on the runner is not needed here, and it can refuse the update.
+          sudo grep -rlZ packages.microsoft.com /etc/apt/sources.list.d | xargs -0r sudo rm -f
           sudo apt-get update -q
           sudo apt-get install -y -q --no-install-recommends $PACKAGES dbus-daemon libxkbcommon0
           # kwin_wayland carries a file capability, which an exec with no new privileges refuses.

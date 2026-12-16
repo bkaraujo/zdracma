@@ -56,7 +56,7 @@ test "an empty book offers the example; the menu, the period and the search" {
     try desk.click(desks.content.child("empty").child("sample"));
     try expect(desk.application.book.?.ledger().transactions.all().len > 0);
     try equal(shells.Screen.home, desk.application.shell.screen);
-    try expect(desk.rect(desks.content.child("screen").child("flow")).w > 0);
+    try expect(desk.rect(desks.content.child("screen").child("summary")).w > 0);
     try desk.visit(.statement);
     try desk.click(desks.tools.child("period").child("previous"));
 
