@@ -12,7 +12,10 @@ var canvas: fake.Canvas(desks.width, desks.height, desks.width) = .{};
 
 const screen = desks.content.child("screen");
 const grid = screen.child("grid");
-const memory = desks.content.child("memory");
+const detail = screen.child("detail");
+const close = detail.child("head").child("close");
+const entries = detail.child("entries");
+const bar = entries.child("rows").child("bar").child("track");
 const cells = grid.child("body").child("values");
 
 fn state(desk: *Desk) *evolutions.Evolution {
@@ -41,34 +44,61 @@ test "evolution: only the table, every account month by month; scrolled both way
     try equal(@as(i32, 0), state(&desk).scroll.left);
     try desk.click(grid.child("track"));
     try desk.click(grid.child("body").child("values").at(0).at(0));
-    try desk.click(memory.child("card").child("actions").child("close"));
+    try desk.click(close);
     try desk.click(desks.tools.child("find").child("search"));
     try desk.write("Moradia");
     try expect(desk.rect(grid.child("body").child("names").at(0)).w > 0);
     try expect(desk.rect(grid.child("body").child("names").at(1)).w == 0);
 }
 
-test "a click on a value opens its memória de cálculo: a month and its entries, the total and the average" {
+test "a click on a value marks it and opens the panel at the right: the path of the account and its transactions" {
     var desk: Desk = undefined;
     try desk.init(true);
     defer desk.deinit();
     try desk.example(.evolution);
-    try desk.click(cells.at(4).at(11));
+    try equal(@as(i32, 0), desk.rect(detail).w);
+    try desk.click(cells.at(6).at(11));
     try equal(@as(usize, 11), state(&desk).memory.?.column);
-    try expect(desk.rect(memory.child("card").child("body").child("lines").child("entries")).w > 0);
+    try expect(desk.rect(entries.child("rows").child("rows").at(0)).w > 0);
+    const shown = desk.rect(grid);
+    const chosen = desk.rect(cells.at(6).at(11));
+    try expect(chosen.x + chosen.w <= shown.x + shown.w);
+    try expect(desk.rect(bar).w > 0);
     try desk.check("evolution_memory", canvas.surface());
-    try desk.click(memory.child("card").child("actions").child("close"));
+    try desk.click(close);
     try expect(state(&desk).memory == null);
+    try equal(@as(i32, 0), desk.rect(detail).w);
     try desk.click(cells.at(4).at(12));
-    try expect(desk.rect(memory.child("card").child("body").child("figures").at(12)).w > 0);
-    try desk.key(.escape);
-    try expect(state(&desk).memory == null);
+    try expect(desk.rect(bar).w > 0);
+    try wheel(&desk, 400, 0);
     try desk.click(cells.at(4).at(13));
-    try expect(desk.rect(memory.child("card").child("body").child("figures").at(0)).w > 0);
+    try equal(@as(usize, 13), state(&desk).memory.?.column);
+    try expect(desk.rect(entries).w > 0);
     try desk.check("evolution_average", canvas.surface());
 }
 
-test "the memória de cálculo of a year with nothing: no entries, an average of no month" {
+test "the bar of the panel: a click on it moves the transactions, the wheel too" {
+    var desk: Desk = undefined;
+    try desk.init(true);
+    defer desk.deinit();
+    try desk.example(.evolution);
+    try desk.click(cells.at(4).at(12));
+    const track = desk.rect(bar);
+    const x = track.x + 1;
+    const y = track.y + track.h - 1;
+    try desk.event(.{ .pointer_motion = .{ .x = x, .y = y } });
+    try desk.event(.{ .button = .{ .button = .left, .pressed = true, .x = x, .y = y, .modifiers = .{} } });
+    try desk.draw();
+    try desk.draw();
+    try expect(state(&desk).lines.offset > 0);
+    try desk.event(.{ .button = .{ .button = .left, .pressed = false, .x = x, .y = y, .modifiers = .{} } });
+    try desk.event(.{ .pointer_motion = .{ .x = track.x - 40, .y = track.y + 20 } });
+    try desk.event(.{ .scroll = .{ .dx = 0, .dy = -64 * 5000 } });
+    try desk.draw();
+    try equal(@as(i32, 0), state(&desk).lines.offset);
+}
+
+test "the panel of a year with nothing: no transactions, an average of no month" {
     var desk: Desk = undefined;
     try desk.init(true);
     defer desk.deinit();
@@ -77,7 +107,37 @@ test "the memória de cálculo of a year with nothing: no entries, an average of
     try desk.draw();
     try desk.draw();
     try desk.click(cells.at(4).at(13));
-    try expect(desk.rect(memory.child("card").child("body").child("lines").child("none")).w > 0);
+    try expect(desk.rect(detail.child("none")).w > 0);
+}
+
+test "the panel's title is the path of the account from its root; its caption says what the value is" {
+    var desk: Desk = undefined;
+    try desk.init(true);
+    defer desk.deinit();
+    try desk.example(.evolution);
+    var arena: std.heap.ArenaAllocator = .init(std.testing.allocator);
+    defer arena.deinit();
+    const context: @import("app/screens/context.zig").Context = .{
+        .book = &desk.application.book.?,
+        .scratch = arena.allocator(),
+        .period = .{ .year = 2026, .month = 3 },
+        .today = desk.application.today,
+    };
+    const chart = context.chart();
+    var deep = false;
+    for (chart.accounts.values()) |account| {
+        deep = deep or context.depth(account.id) > 1;
+        const path = try evolutions.pathOf(&context, account.id);
+        try equal(@as(usize, context.depth(account.id)), std.mem.count(u8, path, " › "));
+        try expect(std.mem.endsWith(u8, path, context.name(account.id)));
+    }
+    try expect(deep);
+    var values: [12]money.Money = @splat(.of(100));
+    const row: @import("domain/report/evolution.zig").Row = .{ .account = @splat(0), .values = &values, .total = .of(1200) };
+    const window: evolutions.Window = .{ .first = 0, .end = 2 };
+    try std.testing.expectEqualStrings("Ago/26 · 1 lançamento · 1,00", try evolutions.captionOf(&context, row, window, 7, 1));
+    try std.testing.expectEqualStrings("Total de 2026 · 3 lançamentos · 12,00", try evolutions.captionOf(&context, row, window, 12, 3));
+    try std.testing.expectEqualStrings("Média de 2026 · 0 lançamentos · 1,00", try evolutions.captionOf(&context, row, window, 13, 0));
 }
 
 test "a month against the average: bad above 25%, good below 15%" {
