@@ -14,9 +14,6 @@ const apps = @import("platform/app.zig");
 const Allocator = std.mem.Allocator;
 
 pub fn main(init: std.process.Init, app: apps.App) void {
-    logger.init(init.gpa);
-    logger.useEnvironment(init.environ_map);
-    defer logger.deinit();
     const environment = init.environ_map;
 
     const backends = @import("platform/linux/backend.zig");

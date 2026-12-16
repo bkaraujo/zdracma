@@ -67,6 +67,8 @@ Todos os comandos referentes a edição de código-fonte, e scripts `build/workt
 - Nada de log em caminho quente: por quadro (desenho, layout, rasterização, glifo), por tecla ou evento de ponteiro, por linha
   importada, por byte do protocolo. Cada chamada consulta o nível do escopo sob uma trava, mesmo com o nível desligado.
 - `domain/` não loga: é puro; quem o chama loga.
+- Só o `main` de `dracma` chama `logger.init`/`useEnvironment`/`deinit` e abre o arquivo de log. Nenhum modo (servidor,
+  cliente, plataforma) fecha o logger: no modo standalone o cliente termina antes do servidor, e o desligamento sumiria.
 
 ## Interface: protótipo e condutores
 

@@ -117,6 +117,18 @@ test "run waits for the task, and runs inline on a thread of the pool or once cl
     pool.deinit();
 }
 
+test "run sleeps until a slow task finishes" {
+    var pool = try ThreadPool.init(std.testing.allocator, io, .{ .size = 1 });
+    defer pool.deinit();
+    try pool.start();
+    var gate: std.Io.Event = .unset;
+    var slow = Count{ .gate = &gate };
+    const opener = try later(&gate, 20);
+    pool.run(&slow.task);
+    opener.join();
+    try std.testing.expectEqual(1, slow.runs.load(.monotonic));
+}
+
 test "deinit reports the tasks it is still waiting for" {
     var pool = try ThreadPool.init(std.testing.allocator, io, .{ .size = 1, .report_ms = 10 });
     try pool.start();

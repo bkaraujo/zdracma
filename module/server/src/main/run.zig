@@ -21,8 +21,6 @@ const Hook = ?*const fn (std.process.Init) void;
 pub fn run(init: std.process.Init, text: []const u8, while_running: Hook) !void {
     try signals.block();
     defer signals.unblock();
-    logger.init(init.gpa);
-    defer logger.deinit();
     const catalog = try messages.load(init.gpa, init.io, init.environ_map.get("DRACMA_CONFIG"));
     defer catalog.deinit(init.gpa);
     const settings = try config.parse(init.arena.allocator(), text);
