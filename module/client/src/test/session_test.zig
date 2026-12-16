@@ -204,6 +204,7 @@ const fixed = fixtures.fixed;
 const withPointer = fixtures.withPointer;
 const motion = fixtures.motion;
 const click = fixtures.click;
+const clickAt = fixtures.clickAt;
 
 test "a seat with a pointer gives one, once" {
     var f: Fixture = undefined;
@@ -283,6 +284,29 @@ test "a maximized window is restored by the same button, and its edges do not re
     try motion(&f, 1, 150);
     try click(&f, 0x110, 1);
     try f.expectPairs(&.{.{ id.toplevel, 10 }});
+}
+
+test "a double click on the title maximizes the window, and another gives back its size" {
+    var f: Fixture = undefined;
+    try f.init();
+    defer f.deinit();
+    try withPointer(&f);
+    try motion(&f, 100, 15);
+    try clickAt(&f, 0x110, 1, 1000);
+    try clickAt(&f, 0x110, 0, 1050);
+    try clickAt(&f, 0x110, 1, 1200);
+    try clickAt(&f, 0x110, 1, 1300);
+    try clickAt(&f, 0x110, 1, 1800);
+    try motion(&f, 110, 15);
+    try clickAt(&f, 0x110, 1, 1900);
+    try motion(&f, 110, 22);
+    try clickAt(&f, 0x110, 1, 2000);
+    try f.expectPairs(&.{ .{ id.toplevel, 5 }, .{ id.toplevel, 9 }, .{ id.toplevel, 5 }, .{ id.toplevel, 5 }, .{ id.toplevel, 5 }, .{ id.toplevel, 5 } });
+    try f.configure(400, 300, &.{ 1, 4 });
+    _ = try f.requests();
+    try clickAt(&f, 0x110, 1, std.math.maxInt(u32) - 100);
+    try clickAt(&f, 0x110, 1, 100);
+    try f.expectPairs(&.{ .{ id.toplevel, 5 }, .{ id.toplevel, 10 } });
 }
 
 test "with the bar drawn by the compositor, all of the window is the app's" {

@@ -1,0 +1,63 @@
+# commons::concurrency — threads, waits and pools
+
+Lock-free where it can be (optimistic compare-and-swap), Zig `std` only, Linux (`epoll`, `eventfd`) for the reactor.
+Priority of the owner: stability, then speed, then memory.
+
+| File | Role |
+|---|---|
+| `atomics.zig` | `swap` (the one compare-and-swap; tests make it lose with `forced_failures`), `lower`, `waitAtMost`, `nap` |
+| `ring.zig` | `Ring(T)`: bounded MPMC queue (Vyukov), no lock, nothing allocated after `init` |
+| `thread_pool.zig` | `ThreadPool`: fixed threads shared by every task; `submit` (never blocks: `Full`/`Closed`), `submitWait`, `run` |
+| `reactor.zig` | `Reactor`: one thread on `epoll`; a `Wait` parked on a descriptor and/or a deadline leaves the pool's threads free |
+| `periodic.zig` | `Periodic`: a job every `interval_ms`, parked on the reactor between runs |
+| `object_pool.zig` | `ObjectPool(T)` + `Factory(T)`: lends objects (connections, buffers); lock-free stacks of idle and free slots |
+| `settings.zig` | `Settings` of an `ObjectPool`, from `application.yaml` and `DRACMA_POOL_*` |
+
+```zig
+var threads = try ThreadPool.init(gpa, io, .{ .size = 10 });   // dracma.server.threads
+try threads.start();
+defer threads.deinit();                                        // waits for what was submitted, warns every report_ms
+var reactor = try Reactor.init(gpa, io, &threads, .{ .slots = 320 });
+try reactor.start();
+defer reactor.deinit();                                        // cancels every wait: their tasks run with .canceled
+
+try reactor.park(&wait, fd, 30_000);   // wait.task runs once, on the pool, with wait.outcome = .ready | .timeout | .canceled
+_ = reactor.cancel(&wait);             // false when it already ended
+
+var pool = try ObjectPool(T).init(gpa, io, "main", factory, settings);
+defer pool.deinit();                   // debug "pool main closing (N idle, M lent)"; lent leases must be back
+var upkeep = Periodic.init(&reactor, io, settings.maintenance_interval_ms, .{ .context = &pool, .run = ObjectPool(T).lookAfter });
+try upkeep.start();
+defer upkeep.stop();
+const lease = try pool.acquire();      // error.Timeout | Closed | CreateFailed
+defer pool.release(lease);             // or pool.discard(lease) when the object failed
+```
+
+## Rules
+
+- No component makes its own thread: work goes to the shared `ThreadPool`; whatever waits for IO or time parks on the
+  `Reactor`, so the pool keeps taking tasks.
+- Never park or wait holding a lock. Every wait tolerates spurious wakes: read the value again and wait again.
+- A task that parks itself again holds a reference (`holds` of `Periodic`, `live` of the HTTP server) until it stops
+  touching `self`; `stop` waits for it to reach zero. Otherwise the wait fires, `stop` returns and the task uses freed memory.
+- Thread stacks are at least `min_stack_kb` (1024): safe builds keep a 256 KiB signal stack in each thread's TLS, and glibc
+  refuses a thread whose stack does not hold its TLS.
+- Order of shutdown: users of the reactor (`Server.stop`, `Periodic.stop`), the pools, then the reactor, then the threads.
+
+## `ObjectPool` settings (`settings.zig`)
+
+| Field | Default | Variable (`DRACMA_POOL_<FIELD>`, or `DRACMA_POOL_<NAME>_<FIELD>` for pool `<NAME>`, which wins) |
+|---|---|---|
+| `min_idle` | 0 | `MIN_IDLE` — kept open by `maintain()`, even past `idle_timeout_ms` |
+| `max_size` | 10 | `MAX_SIZE` |
+| `acquire_timeout_ms` | 30000 | `ACQUIRE_TIMEOUT_MS` |
+| `idle_timeout_ms` | 600000 | `IDLE_TIMEOUT_MS` (0 = off) — idle beyond `min_idle`, oldest first |
+| `max_lifetime_ms` | 1800000 | `MAX_LIFETIME_MS` (0 = off) |
+| `validate_on_acquire` | true | `VALIDATE_ON_ACQUIRE` (`true/false/1/0/yes/no/on/off`) |
+| `lease_timeout_ms` | 60000 | `LEASE_TIMEOUT_MS` (0 = off) — lent longer than this: warning, once |
+| `maintenance_interval_ms` | 1000 | `MAINTENANCE_INTERVAL_MS` — period of the `Periodic` that runs `lookAfter` |
+
+Order: defaults → env (`fromEnvironment`), or any base → env (`overridden`; the server's base is
+`dracma.server.persistence.pool` of `application.yaml`). Invalid value: warning, ignored. `init` normalizes
+(`max_size ≥ 1`, `min_idle ≤ max_size`). Factory callbacks run with no lock held. Idle is LIFO: hot objects are reused,
+cold ones expire.

@@ -1,40 +1,67 @@
-//! The server mode of `dracma`.
+// imports: 11
+//! The server mode of `dracma`. Everything runs on one shared pool of threads, timed by one reactor: the HTTP server,
+//! the upkeep of the database pool and whatever else turns asynchronous. SIGINT and SIGTERM end it in order: the
+//! server, the upkeep, the database pool, the reactor, then the threads, each logging its closing.
 const module_name: []const u8 = "server";
 
 const std = @import("std");
 const messages = @import("domain/messages.zig");
 const logger = @import("commons/logger.zig");
+const signals = @import("commons/process/signals.zig");
 const config = @import("config.zig");
+const reactor_module = @import("commons/concurrency/reactor.zig");
+
+/// Reactor slots beyond one per connection: the listener, the upkeeps and room to spare.
+const spare_slots = 64;
+
+/// What `run` calls once the server listens, in place of waiting for a signal (tests and the standalone mode).
+const Hook = ?*const fn (std.process.Init) void;
 
 // coverage: off
-pub fn run(init: std.process.Init, text: []const u8, while_running: ?*const fn (std.process.Init) void) !void {
+pub fn run(init: std.process.Init, text: []const u8, while_running: Hook) !void {
+    try signals.block();
+    defer signals.unblock();
     logger.init(init.gpa);
     defer logger.deinit();
     const catalog = try messages.load(init.gpa, init.io, init.environ_map.get("DRACMA_CONFIG"));
     defer catalog.deinit(init.gpa);
     const settings = try config.parse(init.arena.allocator(), text);
 
+    const thread_pool = @import("commons/concurrency/thread_pool.zig");
+    var threads = try thread_pool.ThreadPool.init(init.gpa, init.io, settings.threads);
+    defer threads.deinit();
+    try threads.start();
+
+    const slots = @as(u32, settings.http.max_connections) + spare_slots;
+    var reactor = try reactor_module.Reactor.init(init.gpa, init.io, &threads, .{ .slots = slots });
+    defer reactor.deinit();
+    try reactor.start();
+    try persist(init, settings, &reactor, while_running);
+}
+
+/// The database pool, looked after on the reactor, while the server runs.
+// coverage: off
+fn persist(init: std.process.Init, settings: config.Config, reactor: *reactor_module.Reactor, while_running: Hook) !void {
     const pg_driver = @import("commons/persistence/pooling/pg_driver.zig");
     var source = pg_driver.Source{
         .gpa = init.gpa,
         .io = init.io,
         .options = settings.database.options(init.environ_map.get("DRACMA_DB_PASSWORD") orelse ""),
     };
-
-    const pool_module = @import("commons/persistence/pooling/pool.zig");
-    var pool = pool_module.Pool.init(init.gpa, init.io, pg_driver.driver(&source), settings.pool.overridden("main"));
+    var pool = try pg_driver.Pool.init(init.gpa, init.io, "main", pg_driver.factory(&source), settings.pool.overridden("main"));
     defer pool.deinit();
 
-    const Keeper = @import("commons/persistence/pooling/keeper.zig").Keeper;
-    var keeper = Keeper.init(&pool, init.io);
-    try keeper.start();
-    defer keeper.stop();
-    try serve(init, settings.http, while_running);
+    const Periodic = @import("commons/concurrency/periodic.zig").Periodic;
+    var upkeep = Periodic.init(reactor, init.io, pool.settings.maintenance_interval_ms, .{ .context = &pool, .run = pg_driver.Pool.lookAfter });
+    try upkeep.start();
+    defer upkeep.stop();
+    try serve(init, settings.http, reactor, while_running);
 }
 
-/// Runs the HTTP server until `while_running` returns, or forever without it; no routes yet, so every request is a 404.
+/// Runs the HTTP server until `while_running` returns, or until SIGINT or SIGTERM without it; no routes yet, so every
+/// request is a 404.
 // coverage: off
-fn serve(init: std.process.Init, http: config.Http, while_running: ?*const fn (std.process.Init) void) !void {
+fn serve(init: std.process.Init, http: config.Http, reactor: *reactor_module.Reactor, while_running: Hook) !void {
     const Router = @import("commons/web/router.zig").Router;
     var router = Router.init(init.gpa);
     defer router.deinit();
@@ -45,18 +72,15 @@ fn serve(init: std.process.Init, http: config.Http, while_running: ?*const fn (s
     const Server = @import("commons/protocol/http/server.zig").Server;
     var server = Server.init(init.gpa, init.io, .{
         .handler = dispatcher.handler(),
-        .pool = .{
-            .min_idle = http.min_idle,
-            .max_size = http.max_size,
-            .queue_size = http.queue_size,
-            .idle_timeout_ms = http.idle_timeout_ms,
-        },
+        .max_connections = http.max_connections,
         .keep_alive_timeout_ms = http.keep_alive_timeout_ms,
+        .request_timeout_ms = http.request_timeout_ms,
     });
-    try server.start(http.port);
+    try server.start(http.port, reactor);
     defer server.stop();
-    logger.info(module_name, "listening on port {d} with {d} to {d} workers", .{ server.port(), http.min_idle, http.max_size });
-    if (while_running) |body| body(init) else server.wait();
+    logger.info(module_name, "listening on port {d}, up to {d} connections", .{ server.port(), http.max_connections });
+    if (while_running) |body| return body(init);
+    logger.info(module_name, "{s} received, shutting down", .{signals.wait()});
 }
 
 /// The configuration file `messages.load` reads too; its strings live as long as the process.

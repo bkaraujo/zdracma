@@ -16,7 +16,7 @@ Reference: https://developer.mozilla.org/en-US/docs/Web/HTTP
 | `parser.zig` | `readRequest(arena, reader, Limits)`; `statusOf(err)` |
 | `writer.zig` | `writeResponse(w, response, keep_alive, head_only)` |
 | `server.zig` | `Server`, `Config`, `Handler`, `Filter`, `Next` |
-| `workers.zig` | `Workers`: elastic pool of worker threads and the queue of accepted connections |
+| `socket.zig` | `Socket`: reader and writer of a non-blocking socket, each read and write bounded by a timeout (`poll`) |
 
 ## 1. Server
 
@@ -32,15 +32,15 @@ fn log(_: ?*anyopaque, arena: Allocator, req: *Request, next: Next) anyerror!Res
 
 var server = Server.init(gpa, io, .{ .handler = .{ .call = app }, .filters = &.{.{ .call = log }},
                                      .limits = .{ .max_body = 10 * 1024 * 1024 } });
-try server.start(8080);                    // loopback; 0 = free port
+try server.start(8080, &reactor);          // loopback; 0 = free port; see concurrency/AGENTS.md
 server.port();
-server.wait();                             // blocks while it runs
-server.stop();                             // hangs up connections in flight, joins threads, closes the socket
+server.stop();                             // closes the waiting connections, waits for the ones being served
 ```
 
-`Config.pool` (`Limits`): `min_idle` (2) workers kept free, `max_size` (8), `queue_size` (64), `idle_timeout_ms` (60000; a
-worker idle beyond `min_idle` ends its thread; 0 = never). `Config.keep_alive_timeout_ms` (30000; 0 = off). The server
-reads all of them from `dracma.server.http` in `application.yaml`.
+`Config.max_connections` (256; beyond it new clients wait in the kernel's backlog), `keep_alive_timeout_ms` (30000; 0 =
+off), `request_timeout_ms` (30000; bounds each read and write of a request in progress; 0 = off), `report_ms` (5000;
+`stop` warns this often while connections are still served). The server reads them from `dracma.server.http` in
+`application.yaml`; its threads are `dracma.server.threads`.
 
 Filters run in list order. A handler or filter error → `Config.on_failure(err)` (default: 500 without body; never leak the error).
 
@@ -76,9 +76,13 @@ Response.stream(writeEvents, ctx);                    // chunked: chunks.write(b
 3. Chain: filters then handler; error → `on_failure`.
 4. Write: `content-length` for bytes (absent for 1xx/204/304), `transfer-encoding: chunked` for streams, `connection` by
    the request's `Connection` field (keep-alive by default). HEAD sends fields without the body.
-5. One accept thread queues connections; workers (`std.Thread`) take them and loop until a request asks to
-   close, the peer goes away, a write fails or the connection is silent for `keep_alive_timeout_ms` (`poll`, POSIX only). A full
-   queue blocks the accept thread. Only a cancellation ends the accept loop; other accept errors are retried.
+5. No thread of its own. The listener and every connection are `Wait`s parked on the reactor; a thread of the shared pool
+   takes one only when it has bytes to serve (accepts up to 64 at once; serves every pipelined request buffered), then
+   parks it again. A connection ends when a request asks to close, the peer goes away, a read or write fails or takes
+   longer than `request_timeout_ms`, or it is silent for `keep_alive_timeout_ms` (trace "closing a connection idle for
+   N ms"). Connection buffers (12 KiB each) come from an `ObjectPool` named `http`; with all of them lent, accepting
+   pauses (warning once) until one comes back. A refused accept (e.g. `EMFILE`) is warned and tried again after 10 ms.
+   Linux only.
 
 ## 6. Parser details
 
@@ -90,6 +94,6 @@ Response.stream(writeEvents, ctx);                    // chunked: chunks.write(b
 
 ## 7. Not done (Java `protocol.http` has it)
 
-Multipart, HTTPS, `HTTPSession`, correlation by the client's `X-REQUEST-ID` (the id is always the server's), timeouts in
-the middle of a request or a write, compression. HEAD reaches the handler as `.head` (the handler decides; only the body is
+Multipart, HTTPS, `HTTPSession`, correlation by the client's `X-REQUEST-ID` (the id is always the server's),
+compression. HEAD reaches the handler as `.head` (the handler decides; only the body is
 dropped on write).

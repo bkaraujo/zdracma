@@ -76,5 +76,10 @@ pub fn motion(f: *Fixture, x: i32, y: i32) !void {
 }
 
 pub fn click(f: *Fixture, button: u32, state: u32) !void {
-    try f.server.say(&f.session, id.pointer, 3, .{ @as(u32, 50), @as(u32, 2), button, state });
+    try clickAt(f, button, state, 2);
+}
+
+/// A click at `time`, the compositor's milliseconds.
+pub fn clickAt(f: *Fixture, button: u32, state: u32, time: u32) !void {
+    try f.server.say(&f.session, id.pointer, 3, .{ @as(u32, 50), time, button, state });
 }

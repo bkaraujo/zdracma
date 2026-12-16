@@ -9,8 +9,23 @@ Todos os comandos referentes a edição de código-fonte, e scripts `build/workt
 ## Zig puro
 
 - Nenhuma biblioteca linkada: o que o client precisa do sistema (`libxkbcommon`, depois Vulkan e `libandroid`) é carregado em execução com `std.DynLib`; o Wayland é falado direto no socket.
-- Ponto de extensão = struct com vtable (`{ context, fn }`), como o `Channel` do logger e o `Driver` do pool.
+- Ponto de extensão = struct com vtable (`{ context, fn }`), como o `Channel` do logger e a `Factory` do `ObjectPool`.
 - Sincronização com `std.Io.Mutex` / `std.Io.Condition` (recebe `io`), ou `pthread` do libc quando não há `io` (logger).
+
+## Concorrência (`commons/concurrency/`)
+
+- Prioridade do dono: estabilidade, depois desempenho, por fim memória.
+- Prefira atômicos otimistas a locks. Todo compare-and-swap passa por `atomics.swap`, para o teste forçar a corrida perdida
+  com `atomics.forced_failures`; esperas com prazo usam `atomics.waitAtMost`.
+- Nada cria thread própria: trabalho assíncrono vai para o `ThreadPool` compartilhado e o que espera IO ou tempo sai da thread
+  e fica no `Reactor` (`park`), para o pool seguir aceitando tarefas. Tarefa repetida é `Periodic`; objeto reaproveitável
+  (conexão, buffer) é `ObjectPool(T)`.
+- Nunca estacionar nem esperar segurando lock. Toda espera tolera acordar espúrio: relê o valor e volta a esperar.
+- Quem estaciona de novo dentro da própria tarefa segura uma referência (contador, como `holds` do `Periodic` e `live` do
+  servidor HTTP) até parar de tocar `self`; `stop` espera o contador zerar. Sem isso a espera dispara, `stop` retorna e a
+  tarefa ainda usa memória liberada.
+- Pilha de thread com pelo menos `thread_pool.min_stack_kb`: builds com checagem guardam 256 KiB de pilha de sinal no TLS de
+  cada thread, e o glibc recusa a thread cuja pilha não cabe o TLS.
 - Erros com `!T`; alocação com `std.mem.Allocator` explícito.
 - Cobertura de ramos em 100% (`coverage` do `build.conf`): toda mudança fecha com `zig build test` verde.
 
@@ -33,7 +48,7 @@ Todos os comandos referentes a edição de código-fonte, e scripts `build/workt
 - Todo arquivo que loga declara no topo `const module_name: []const u8 = "<escopo>";` e passa `module_name` como escopo de
   toda chamada, nunca o texto literal.
 - Escopo: o diretório do arquivo a partir de `src/main`, com pontos. Em `commons`, sem prefixo
-  (`persistence/pooling/pool.zig` → `persistence.pooling`); em `server` e `client`, com o nome do projeto na frente
+  (`concurrency/object_pool.zig` → `concurrency`); em `server` e `client`, com o nome do projeto na frente
   (`client/src/main/store/journal.zig` → `client.store`); arquivo na raiz de `src/main` usa só o nome do projeto (`server`).
   Assim `DRACMA_LOG_LEVEL_CLIENT=trace` liga o client inteiro.
 - Recurso de vida longa (conexão, pool, servidor, roteador, catálogo, livro, diário, janela, cache de glifos) loga o próprio
@@ -43,7 +58,8 @@ Todos os comandos referentes a edição de código-fonte, e scripts `build/workt
 - Níveis:
   - `verbose`: passo de protocolo de baixo nível (abrir, autenticar, encerrar uma conexão do driver);
   - `trace`: ciclo de vida de componente e decisões internas (o pool reusou ou abriu conexão, um worker começou);
-  - `debug`: marcos do processo (janela criada, conectado ao compositor);
+  - `debug`: marcos do processo (janela criada, conectado ao compositor) e o fechamento de recurso compartilhado (pool,
+    servidor, reator, pool de threads), com o que ele ainda tinha (`"pool {s} closing ({d} idle, {d} lent)"`);
   - `info`: o que se quer ver por padrão (servidor ouvindo na porta);
   - `warn` e `error`: anomalia, com o nome do erro (`{t}`).
 - Nunca logar dado financeiro ou pessoal: valores, descrições, contas, nomes, conteúdo de arquivo importado, senha ou DSN.
@@ -77,7 +93,7 @@ GPA (o `gpa` do `main`) para o que tem vida própria e é liberado item a item; 
 | Requisição HTTP | arena por requisição |
 | Sessão do usuário | arena por sessão; o que muda muito é reconstruído em arena nova |
 
-- Cada requisição HTTP abre a sua arena na entrada (`Server.connection`, `commons/protocol/http/server.zig`) e a fecha depois de
+- Cada requisição HTTP abre a sua arena na entrada (`Server.answer`, `commons/protocol/http/server.zig`) e a fecha depois de
   escrita a resposta. Tudo o que acontece na requisição (parse, filtros, handler, casos de uso, resposta) aloca nessa arena;
   quem está no caminho não cria outra nem usa o allocator padrão para o que é temporário.
 - Usuário logado (a partir da Fase 7): cada sessão tem a sua arena, para o que persiste entre requisições daquele usuário.

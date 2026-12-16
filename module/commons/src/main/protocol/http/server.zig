@@ -1,5 +1,7 @@
-//! The HTTP/1.1 server over `std.Io.net`: one thread accepts and queues the connections, an elastic pool of worker threads
-//! serves them, each through a chain of filters and then the handler.
+//! The HTTP/1.1 server, with no thread of its own: the listener and every connection waiting for its next request are
+//! parked in the `Reactor`, and a thread of the shared `ThreadPool` is taken only to accept, and to read and answer a
+//! request that has started to arrive. Each request goes through a chain of filters and then the handler.
+//! The buffers of the connections come from an `ObjectPool`, trimmed when idle.
 //! No routes, JSON or error format: that belongs to the layers above.
 const module_name: []const u8 = "protocol.http";
 const logger = @import("logger.zig");
@@ -7,11 +9,16 @@ const logger = @import("logger.zig");
 const std = @import("std");
 const message = @import("protocol/http/message.zig");
 const parser = @import("protocol/http/parser.zig");
-const status_mod = @import("protocol/http/status.zig");
-const workers_mod = @import("protocol/http/workers.zig");
-const Workers = workers_mod.Workers;
+const object_pool = @import("concurrency/object_pool.zig");
+const reactor_module = @import("concurrency/reactor.zig");
+const Periodic = @import("concurrency/periodic.zig").Periodic;
+const Socket = @import("protocol/http/socket.zig").Socket;
 
 const Allocator = std.mem.Allocator;
+const Reactor = reactor_module.Reactor;
+const Task = reactor_module.Task;
+const Wait = reactor_module.Wait;
+const linux = std.os.linux;
 const net = std.Io.net;
 
 /// The end of the chain. `context` is yours; return an error and `Config.on_failure` answers.
@@ -41,10 +48,15 @@ pub const Config = struct {
     handler: Handler,
     filters: []const Filter = &.{},
     limits: parser.Limits = .{},
-    /// The threads serving connections.
-    pool: workers_mod.Limits = .{},
-    /// A connection silent between requests for this long is closed, freeing its worker; 0 is no limit.
+    /// Connections open at once; more wait in the system's queue until one closes.
+    max_connections: u16 = 256,
+    /// A connection silent between requests for this long is closed; 0 is no limit.
     keep_alive_timeout_ms: u32 = 30_000,
+    /// Longest wait for the next bytes of a request that has started, or for the client to take the response;
+    /// 0 is no limit.
+    request_timeout_ms: u32 = 30_000,
+    /// How often `stop` warns while connections are still being served.
+    report_ms: u32 = 5000,
     /// Answer for a handler or filter that failed; the default is 500 without a body (never leak the error).
     on_failure: *const fn (err: anyerror) message.Response = internalError,
 };
@@ -53,13 +65,43 @@ fn internalError(_: anyerror) message.Response {
     return message.Response.init(.internal_server_error, "");
 }
 
+/// One accepted connection, with its buffers; reused for the next one.
+const Connection = struct {
+    server: *Server,
+    index: u32,
+    handle: linux.fd_t,
+    wait: Wait,
+    socket: Socket,
+    in: [8192]u8,
+    out: [4096]u8,
+};
+
+const Connections = object_pool.ObjectPool(Connection);
+
+/// Pause before accepting again when every connection is in use or the system refused one.
+const retry_ms = 10;
+/// Connections accepted in a row before the listener waits its turn again.
+const accept_batch = 64;
+/// Buffers left unused this long are freed.
+const buffers_idle_ms = 60_000;
+
 pub const Server = struct {
     gpa: Allocator,
     io: std.Io,
     config: Config,
+    reactor: *Reactor = undefined,
+    /// Set while the server runs; the fields below it are valid only then.
     listener: ?net.Server = null,
-    hands: ?Workers = null,
-    group: std.Io.Group = .init,
+    listen_handle: linux.fd_t = -1,
+    connections: Connections = undefined,
+    /// The connection of each lease, for `stop` to wake those parked.
+    open_connections: []std.atomic.Value(?*Connection) = &.{},
+    upkeep: Periodic = undefined,
+    accepting: Wait = .{ .task = .{ .run = acceptTask } },
+    /// The accept loop, each open connection and each thread parking one; `stop` waits for 0.
+    live: std.atomic.Value(u32) = .init(0),
+    stopping: std.atomic.Value(bool) = .init(false),
+    saturated: std.atomic.Value(bool) = .init(false),
     port_number: u16 = 0,
 
     pub fn init(gpa: Allocator, io: std.Io, config: Config) Server {
@@ -67,44 +109,63 @@ pub const Server = struct {
         return .{ .gpa = gpa, .io = io, .config = config };
     }
 
-    /// Listens on loopback; `0` picks a free port (read it with `port`). Connections are served in the background;
-    /// the server must not move until `stop`.
-    // unwraps: 2
-    pub fn start(self: *Server, port_request: u16) !void {
+    /// Listens on loopback; `0` picks a free port (read it with `port`). Connections are served by the threads of the
+    /// reactor's pool; the server must not move until `stop`.
+    pub fn start(self: *Server, port_request: u16, reactor: *Reactor) !void {
         logger.trace(module_name, "server starting on port {d}", .{port_request});
-        try self.open(port_request);
+        self.reactor = reactor;
+        self.stopping.store(false, .seq_cst);
+        try self.listen(port_request);
         errdefer self.stop();
-        const hands = &self.hands.?;
-        try hands.prestart();
-        try self.group.concurrent(self.io, acceptLoop, .{ self, self.listener.?, hands });
+        try self.upkeep.start();
+        self.live.store(1, .seq_cst);
+        errdefer self.live.store(0, .seq_cst);
+        try reactor.park(&self.accepting, self.listen_handle, 0);
     }
 
     pub fn port(self: *const Server) u16 {
         return self.port_number;
     }
 
-    /// Stops accepting, hangs up the connections in flight, joins the threads and closes the socket.
+    /// Stops accepting, closes the connections waiting for a request, waits for those being served and closes the
+    /// socket.
     pub fn stop(self: *Server) void {
-        logger.trace(module_name, "server stopping", .{});
-        if (self.hands) |*hands| hands.halt();
-        self.group.cancel(self.io);
-        if (self.hands) |*hands| hands.deinit();
-        self.hands = null;
-        if (self.listener) |*listener| listener.deinit(self.io);
+        var listener = self.listener orelse return;
+        logger.debug(module_name, "server stopping ({d} connections)", .{self.connections.size() -| self.connections.idleCount()});
+        self.upkeep.stop();
+        self.stopping.store(true, .seq_cst);
+        _ = self.reactor.cancel(&self.accepting);
+        for (self.open_connections) |*entry| {
+            if (entry.load(.acquire)) |parked| _ = self.reactor.cancel(&parked.wait);
+        }
+        self.settle();
+        self.connections.deinit();
+        self.gpa.free(self.open_connections);
+        self.open_connections = &.{};
+        listener.deinit(self.io);
         self.listener = null;
+        logger.debug(module_name, "server stopped", .{});
     }
 
-    /// Blocks while the server runs.
-    // coverage: off
-    pub fn wait(self: *Server) void {
-        self.group.await(self.io) catch {};
-    }
-
-    fn open(self: *Server, port_request: u16) !void {
+    fn listen(self: *Server, port_request: u16) !void {
         const address: net.IpAddress = .{ .ip4 = .loopback(port_request) };
         var listener = try address.listen(self.io, .{ .reuse_address = true });
         errdefer listener.deinit(self.io);
-        self.hands = try Workers.init(self.gpa, self.io, .{ .context = self, .serve = serve }, self.config.pool);
+        try nonBlocking(listener.socket.handle);
+        const most: u32 = @max(self.config.max_connections, 1);
+        const open_connections = try self.gpa.alloc(std.atomic.Value(?*Connection), most);
+        errdefer self.gpa.free(open_connections);
+        @memset(open_connections, .init(null));
+        self.connections = try Connections.init(self.gpa, self.io, "http", self.factory(), .{
+            .max_size = most,
+            .validate_on_acquire = false,
+            .idle_timeout_ms = buffers_idle_ms,
+            .max_lifetime_ms = 0,
+            .lease_timeout_ms = 0,
+        });
+        self.open_connections = open_connections;
+        self.upkeep = Periodic.init(self.reactor, self.io, 1000, .{ .context = &self.connections, .run = Connections.lookAfter });
+        self.listen_handle = listener.socket.handle;
         self.port_number = listener.socket.address.getPort();
         self.listener = listener;
     }
@@ -134,20 +195,161 @@ pub const Server = struct {
 
     /// Serves requests from `reader` until one asks to close, the peer goes away or a write fails.
     pub fn connection(self: *Server, reader: *std.Io.Reader, out: *std.Io.Writer) void {
-        self.requests(reader, out, null);
+        while (self.answer(reader, out)) {}
     }
 
-    /// `connection` that, given the `socket` under `reader`, gives up on one silent for `keep_alive_timeout_ms`.
-    fn requests(self: *Server, reader: *std.Io.Reader, out: *std.Io.Writer, socket: ?net.Socket.Handle) void {
+    /// Answers the requests already arriving; false when the connection must close.
+    fn serveSome(self: *Server, served: *Connection) bool {
         while (true) {
-            if (socket) |handle| {
-                if (reader.bufferedLen() == 0 and !readable(handle, self.config.keep_alive_timeout_ms)) return;
-            }
-            var arena = std.heap.ArenaAllocator.init(self.gpa);
-            defer arena.deinit();
-            const again = self.exchange(arena.allocator(), reader, out) catch return;
-            if (!again) return;
+            if (!self.answer(&served.socket.reader, &served.socket.writer)) return false;
+            if (served.socket.reader.bufferedLen() == 0) return true;
         }
+    }
+
+    /// One exchange in its own arena; false when the connection must close.
+    fn answer(self: *Server, reader: *std.Io.Reader, out: *std.Io.Writer) bool {
+        var arena = std.heap.ArenaAllocator.init(self.gpa);
+        defer arena.deinit();
+        return self.exchange(arena.allocator(), reader, out) catch false;
+    }
+
+    fn acceptTask(task: *Task) void {
+        const wait: *Wait = @fieldParentPtr("task", task);
+        const self: *Server = @fieldParentPtr("accepting", wait);
+        if (wait.outcome == .canceled or self.stopping.load(.seq_cst)) return self.leave();
+        const pause = self.acceptSome();
+        const handle: ?linux.fd_t = if (pause == 0) self.listen_handle else null;
+        self.repark(wait, handle, pause) catch |err| {
+            logger.warn(module_name, "server no longer accepting connections: {t}", .{err});
+            self.leave();
+        };
+    }
+
+    /// Accepts what is waiting, up to `accept_batch`; 0 to wait for the listener again, or milliseconds to pause.
+    fn acceptSome(self: *Server) u32 {
+        for (0..accept_batch) |_| {
+            const lease = self.lend() orelse return self.saturate();
+            const result = linux.accept4(self.listen_handle, null, null, linux.SOCK.CLOEXEC);
+            switch (linux.errno(result)) {
+                .SUCCESS => self.open(lease, @intCast(result)),
+                .AGAIN => {
+                    self.connections.release(lease);
+                    return 0;
+                },
+                else => |err| {
+                    self.connections.release(lease);
+                    logger.warn(module_name, "cannot accept a connection: {t}", .{err});
+                    return retry_ms;
+                },
+            }
+        }
+        return 0;
+    }
+
+    fn saturate(self: *Server) u32 {
+        if (!self.saturated.swap(true, .monotonic)) {
+            logger.warn(module_name, "all {d} connections in use; new ones wait", .{self.open_connections.len});
+        }
+        return retry_ms;
+    }
+
+    fn open(self: *Server, lease: Connections.Lease, handle: linux.fd_t) void {
+        if (self.saturated.load(.monotonic)) self.saturated.store(false, .monotonic);
+        const accepted = lease.object;
+        accepted.server = self;
+        accepted.index = lease.index;
+        accepted.handle = handle;
+        accepted.wait = .{ .task = .{ .run = serveTask } };
+        accepted.socket.init(handle, self.config.request_timeout_ms, &accepted.in, &accepted.out);
+        self.enter();
+        self.open_connections[lease.index].store(accepted, .release);
+        self.park(accepted);
+    }
+
+    fn serveTask(task: *Task) void {
+        const wait: *Wait = @fieldParentPtr("task", task);
+        const open_connection: *Connection = @fieldParentPtr("wait", wait);
+        const self = open_connection.server;
+        if (wait.outcome == .timeout) logger.trace(module_name, "closing a connection idle for {d} ms", .{self.config.keep_alive_timeout_ms});
+        if (wait.outcome != .ready or self.stopping.load(.seq_cst)) return self.hangUp(open_connection);
+        if (!self.serveSome(open_connection)) return self.hangUp(open_connection);
+        self.park(open_connection);
+    }
+
+    /// Leaves the connection in the reactor until its next request starts to arrive.
+    fn park(self: *Server, open_connection: *Connection) void {
+        const timeout_ms = self.config.keep_alive_timeout_ms;
+        self.repark(&open_connection.wait, open_connection.handle, timeout_ms) catch self.hangUp(open_connection);
+    }
+
+    /// Parks `wait` again. Once parked, it may fire and everything end, `stop` included, before this thread is done
+    /// with `self`: hence the hold. `stop` may also have run its cancels before the wait was back: hence the check.
+    fn repark(self: *Server, wait: *Wait, handle: ?linux.fd_t, timeout_ms: u32) reactor_module.ParkError!void {
+        self.enter();
+        defer self.leave();
+        try self.reactor.park(wait, handle, timeout_ms);
+        if (self.stopping.load(.seq_cst)) _ = self.reactor.cancel(wait);
+    }
+
+    fn hangUp(self: *Server, open_connection: *Connection) void {
+        self.open_connections[open_connection.index].store(null, .release);
+        _ = linux.close(open_connection.handle);
+        self.connections.release(.{ .index = open_connection.index, .object = open_connection });
+        self.leave();
+    }
+
+    fn enter(self: *Server) void {
+        _ = self.live.fetchAdd(1, .acq_rel);
+    }
+
+    fn leave(self: *Server) void {
+        const io = self.io;
+        const live = &self.live;
+        if (live.fetchSub(1, .acq_rel) == 1) io.futexWake(u32, &live.raw, 1);
+    }
+
+    /// Waits until the accept loop and every connection have ended, warning while some are still being served.
+    fn settle(self: *Server) void {
+        const atomics = @import("concurrency/atomics.zig");
+        const every: i96 = @as(i96, @max(self.config.report_ms, 1)) * std.time.ns_per_ms;
+        while (true) {
+            const left = self.live.load(.acquire);
+            if (left == 0) return;
+            if (atomics.waitAtMost(self.io, &self.live, left, every)) {
+                logger.warn(module_name, "server still waiting for {d} connection(s)", .{self.openCount()});
+            }
+        }
+    }
+
+    fn openCount(self: *const Server) usize {
+        var count: usize = 0;
+        for (self.open_connections) |*entry| count += @intFromBool(entry.load(.monotonic) != null);
+        return count;
+    }
+
+    fn factory(self: *Server) object_pool.Factory(Connection) {
+        return .{ .context = self, .create = create, .destroy = destroy, .valid = valid, .noun = "connection buffer" };
+    }
+
+    /// A free connection; none also when its buffers cannot be allocated, which waits as if all were in use.
+    // coverage: off
+    fn lend(self: *Server) ?Connections.Lease {
+        return self.connections.tryAcquire() catch null;
+    }
+
+    // coverage: off
+    fn create(context: *anyopaque) ?*Connection {
+        const self: *Server = @ptrCast(@alignCast(context));
+        return self.gpa.create(Connection) catch null;
+    }
+
+    fn destroy(context: *anyopaque, object: *Connection) void {
+        const self: *Server = @ptrCast(@alignCast(context));
+        self.gpa.destroy(object);
+    }
+
+    fn valid(_: *anyopaque, _: *Connection) bool {
+        return true;
     }
 };
 
@@ -156,39 +358,11 @@ fn keepAlive(request: *const message.Request) bool {
     return !std.ascii.eqlIgnoreCase(value, "close");
 }
 
-/// Whether the socket has something to read (or was hung up) before `timeout_ms`.
+/// Accepting then answers `AGAIN` when no connection waits, instead of holding a thread.
 // coverage: off
-fn readable(handle: net.Socket.Handle, timeout_ms: u32) bool {
-    var fds = [_]std.posix.pollfd{.{ .fd = handle, .events = std.posix.POLL.IN, .revents = 0 }};
-    const limit: i32 = if (timeout_ms == 0) -1 else std.math.cast(i32, timeout_ms) orelse std.math.maxInt(i32);
-    const ready = std.posix.poll(&fds, limit) catch return false;
-    return ready > 0;
-}
-
-fn acceptLoop(self: *Server, listener_value: net.Server, hands: *Workers) std.Io.Cancelable!void {
-    var listener = listener_value;
-    while (true) {
-        const stream = listener.accept(self.io) catch |err| {
-            try keepAccepting(err);
-            continue;
-        };
-        if (!hands.push(stream)) stream.close(self.io);
-    }
-}
-
-/// Only a cancellation ends the accept loop; any other failure (descriptors exhausted, an aborted peer) is retried.
-pub fn keepAccepting(err: net.Server.AcceptError) std.Io.Cancelable!void {
-    return switch (err) {
-        error.Canceled => error.Canceled,
-        else => {},
-    };
-}
-
-fn serve(context: *anyopaque, stream: net.Stream) void {
-    const self: *Server = @ptrCast(@alignCast(context));
-    var in_buffer: [8192]u8 = undefined;
-    var out_buffer: [4096]u8 = undefined;
-    var reader = stream.reader(self.io, &in_buffer);
-    var out = stream.writer(self.io, &out_buffer);
-    self.requests(&reader.interface, &out.interface, stream.socket.handle);
+fn nonBlocking(handle: linux.fd_t) error{SystemResources}!void {
+    const flags = linux.fcntl(handle, linux.F.GETFL, 0);
+    if (linux.errno(flags) != .SUCCESS) return error.SystemResources;
+    const non_blocking: u32 = @bitCast(linux.O{ .NONBLOCK = true });
+    if (linux.errno(linux.fcntl(handle, linux.F.SETFL, flags | non_blocking)) != .SUCCESS) return error.SystemResources;
 }
