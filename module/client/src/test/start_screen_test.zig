@@ -8,17 +8,14 @@ const Desk = desks.Desk;
 
 var canvas: fake.Canvas(desks.width, desks.height, desks.width) = .{};
 
-const screen = desks.content.child("screen");
-const flow = screen.child("flow");
-const lines = screen.child("latest").child("lines");
+const flow = desks.content.child("screen");
 
-test "início: the flow of the last six months in bars and the last entries; Saídas in a year, the values hidden" {
+test "início: the flow of the last six months in bars; Saídas in a year, the values hidden" {
     var desk: Desk = undefined;
     try desk.init(true);
     defer desk.deinit();
     try desk.example(.home);
     try desk.check("start", canvas.surface());
-    try expect(desk.rect(lines.at(0)).w > 0);
     try expect(desk.rect(flow.child("summary").child("legend").child("incoming")).w > 0);
     try desk.click(flow.child("head").at(2));
     try desk.click(flow.child("period").at(3));
@@ -27,13 +24,11 @@ test "início: the flow of the last six months in bars and the last entries; Sa�
     try expect(desk.rect(flow.child("summary").child("legend").child("incoming")).w == 0);
     try desk.click(flow.child("head").at(1));
     try expect(desk.rect(flow.child("summary").child("legend").child("outgoing")).w == 0);
-    try expect(desk.rect(lines.at(0)).w > 0);
     try desk.click(flow.child("head").child("eye"));
     try desk.click(flow.child("period").at(1));
-    try expect(desk.rect(screen.child("latest").child("none")).w == 0);
 }
 
-test "a month with nothing in or out says so" {
+test "a month with nothing in or out still shows the flow, with empty bars" {
     var desk: Desk = undefined;
     try desk.init(true);
     defer desk.deinit();
@@ -42,8 +37,8 @@ test "a month with nothing in or out says so" {
     desk.application.today = .{ .year = 2031, .month = 3, .day = 10 };
     try desk.draw();
     try desk.draw();
-    try expect(desk.rect(screen.child("latest").child("none")).w > 0);
-    try expect(desk.rect(lines.at(0)).w == 0);
+    try expect(desk.rect(flow.child("summary").child("figure")).w > 0);
+    try expect(desk.rect(flow.child("summary").child("bars")).w > 0);
 }
 
 test "the caption of each tab and period" {
@@ -56,4 +51,11 @@ test "the caption of each tab and period" {
     try strings("Entradas neste mês", try starts.captionOf(a, .incoming, .month));
     try strings("Saídas nos últimos 3 meses", try starts.captionOf(a, .outgoing, .quarter));
     try strings("Fluxo geral nos últimos 12 meses", try starts.captionOf(a, .all, .year));
+}
+
+test "the sign of the figure: in, out or nothing" {
+    const starts = @import("app/screens/start.zig");
+    try strings("+", starts.signOf(.{ .cents = 1 }));
+    try strings("-", starts.signOf(.{ .cents = -1 }));
+    try strings("", starts.signOf(.{ .cents = 0 }));
 }

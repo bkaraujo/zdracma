@@ -3,6 +3,7 @@ const ids = @import("domain/id.zig");
 const desks = @import("support/desk.zig");
 const fake = @import("support/fake.zig");
 const uis = @import("ui/ui.zig");
+const kind = @import("domain/accounting/kind.zig");
 
 const equal = std.testing.expectEqual;
 const expect = std.testing.expect;
@@ -13,7 +14,12 @@ var canvas: fake.Canvas(desks.width, desks.height, desks.width) = .{};
 
 const screen = desks.content.child("screen");
 const rows = screen.child("tree").child("accounts").child("rows");
-const form = uis.Id.root.child("account").child("card");
+const dialog = uis.Id.root.child("account");
+const form = dialog.child("card");
+const type_field = form.child("choices").child("type").child("field");
+const parent_field = form.child("choices").child("parent").child("field");
+const type_rows = dialog.child("type_list").child("box").child("options");
+const parent_rows = dialog.child("parent_list").child("box").child("options");
 const removal = uis.Id.root.child("removal").child("card");
 
 fn chart(desk: *Desk) *@import("app/screens/chart.zig").Chart {
@@ -70,13 +76,29 @@ test "a new account: refused, then saved; a change; inactivate and back" {
     try desk.check("chart_form", canvas.surface());
     try desk.click(form.child("name"));
     try desk.write("Pets");
-    try desk.click(form.child("parent").at(0));
-    try desk.click(form.at(1).child("expense"));
+    try desk.click(parent_field);
+    try desk.click(parent_rows.at(0));
+    try expect(chart(&desk).form.parent != null);
+    try desk.click(type_field);
+    try desk.click(type_rows.at(8));
+    try expect(chart(&desk).form.parent != null);
+    try desk.click(type_field);
+    try desk.write("bancária");
+    try desk.key(.enter);
+    try equal(kind.Type.bank, chart(&desk).form.type);
+    try expect(chart(&desk).form.parent == null);
+    try desk.click(type_field);
+    try desk.click(type_rows.at(1));
+    try equal(kind.Type.cash, chart(&desk).form.type);
     try desk.click(form.child("actions").child("save"));
     try equal(before, desk.application.book.?.ledger().chart.accounts.count());
     try expect(chart(&desk).form.open);
     try desk.click(form.child("actions").child("cancel"));
     try expect(!chart(&desk).form.open);
+    try desk.click(rows.at(2).at(3).child("add"));
+    try equal(kind.Type.cash, chart(&desk).form.type);
+    try expect(chart(&desk).form.parent == null);
+    try desk.click(form.child("actions").child("cancel"));
     try desk.click(rows.at(1).at(3).child("add"));
     try desk.click(form.child("name"));
     try desk.write("Poupança");
@@ -188,6 +210,31 @@ test "delete: one with entries asks where they go; cancel; one without entries g
     try equal(before, desk.application.book.?.ledger().chart.accounts.count());
 }
 
+test "the list of where the entries go is filtered as it is typed; Enter takes the first account shown" {
+    var desk: Desk = undefined;
+    try desk.init(true);
+    defer desk.deinit();
+    try desk.example(.chart);
+    try desk.click(rows.at(2).at(3).child("delete"));
+    try desk.click(removal.child("filter"));
+    try desk.write("sAúde");
+    const rebase = removal.child("rebase");
+    try expect(desk.rect(rebase.at(1)).w > 0);
+    try equal(@as(i32, 0), desk.rect(rebase.at(2)).w);
+    const ledger = desk.application.book.?.ledger();
+    try desk.click(rebase.at(1));
+    try strings("Plano de saúde", ledger.chart.get(chart(&desk).removal.rebase.?).name);
+    try desk.click(removal.child("filter"));
+    try desk.key(.enter);
+    const first = chart(&desk).removal.rebase.?;
+    try strings("Saúde", ledger.chart.get(first).name);
+    for (0..6) |_| try desk.key(.backspace);
+    try desk.write("zzz");
+    try expect(desk.rect(rebase.child("none")).w > 0);
+    try desk.key(.enter);
+    try expect(ids.eql(first, chart(&desk).removal.rebase.?));
+}
+
 test "the search keeps the accounts whose name has it; a closed group hides its accounts" {
     var desk: Desk = undefined;
     try desk.init(true);
@@ -198,31 +245,35 @@ test "the search keeps the accounts whose name has it; a closed group hides its 
     try expect(desk.rect(rows.at(1)).w == 0);
 }
 
-test "the list of a dialog is filtered as it is typed, ignoring case; Enter takes the first account shown" {
+test "the lists of a dialog are filtered as it is typed, ignoring case; Enter takes the first shown, Escape closes the list" {
     var desk: Desk = undefined;
     try desk.init(true);
     defer desk.deinit();
     try desk.example(.chart);
     try desk.click(desks.tools.child("action"));
-    try desk.click(form.child("filter"));
+    try desk.click(parent_field);
     try desk.write("sAúde");
-    const parents = form.child("parent");
-    try expect(desk.rect(parents.at(1)).w > 0);
-    try equal(@as(i32, 0), desk.rect(parents.at(2)).w);
+    try expect(desk.rect(parent_rows.at(1)).w > 0);
+    try equal(@as(i32, 0), desk.rect(parent_rows.at(2)).w);
     try desk.check("chart_filter", canvas.surface());
     const ledger = desk.application.book.?.ledger();
-    try desk.click(parents.at(1));
+    try desk.click(parent_rows.at(1));
     try strings("Plano de saúde", ledger.chart.get(chart(&desk).form.parent.?).name);
-    try desk.click(form.child("filter"));
+    try desk.click(parent_field);
+    try desk.write("saúde");
     try desk.key(.enter);
     const first = chart(&desk).form.parent.?;
     try strings("Saúde", ledger.chart.get(first).name);
-    for (0..6) |_| try desk.key(.backspace);
+    try desk.click(parent_field);
     try desk.write("zzz");
-    try expect(desk.rect(parents.child("none")).w > 0);
+    try expect(desk.rect(parent_rows.child("none")).w > 0);
     try desk.key(.enter);
     try expect(ids.eql(first, chart(&desk).form.parent.?));
     try desk.key(.escape);
+    try expect(!chart(&desk).form.parents.open);
+    try expect(chart(&desk).form.open);
+    try desk.key(.escape);
+    try expect(!chart(&desk).form.open);
     try desk.click(desks.tools.child("action"));
-    try equal(@as(usize, 0), chart(&desk).form.list.filter.slice().len);
+    try equal(@as(usize, 0), chart(&desk).form.parents.filter.slice().len);
 }
