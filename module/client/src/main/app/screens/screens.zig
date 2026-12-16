@@ -88,7 +88,6 @@ pub const Screens = struct {
         switch (screen) {
             .chart => try self.chart.overlays(ui, theme, book),
             .statement => try self.statement.overlays(ui, theme, book),
-            .budget => try self.budget.overlays(ui, theme, book),
             .projects => try self.projects.overlays(ui, theme, book),
             .importing => try self.importing.overlays(ui, theme, book),
             .conflicts => try self.conflicts.overlays(ui, theme, book),

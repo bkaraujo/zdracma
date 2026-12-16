@@ -1,11 +1,13 @@
 //! A grid of figures: a column of names that stays, then columns of one width (the months) that share the room
 //! left (never narrower than `cell_width`) and, when they don't fit, scroll sideways under their titles. The wheel
 //! scrolls it both ways (sideways by the wheel's side move); a bar under it, when the columns don't fit, shows where
-//! it is and takes a click or a drag. A click on a cell says which.
+//! it is and takes a click or a drag. A click on a cell says which; a cell being edited holds an editor (`cell.zig`), and
+//! the grid scrolls to show it when it opens or moves.
 const std = @import("std");
 const uis = @import("ui/ui.zig");
 const themes = @import("ui/theme.zig");
 const texts = @import("ui/widgets/text.zig");
+const cells = @import("ui/widgets/cell.zig");
 const Ui = uis.Ui;
 
 /// `tint` fills the cell (a figure out of the usual).
@@ -21,7 +23,14 @@ pub const Row = struct {
 };
 
 /// The widths in logical pixels; a column of figures takes at least `cell_width`.
-pub const Spec = struct { head: []const u8, titles: []const []const u8, name_width: i32 = 220, cell_width: i32 = 104 };
+/// `edit` is the cell being edited, if any.
+pub const Spec = struct {
+    head: []const u8,
+    titles: []const []const u8,
+    name_width: i32 = 220,
+    cell_width: i32 = 104,
+    edit: ?*cells.Editing = null,
+};
 
 /// How far it is scrolled, physical pixels; the app keeps it.
 pub const Scroll = struct { top: i32 = 0, left: i32 = 0 };
@@ -38,6 +47,7 @@ pub fn grid(ui: *Ui, theme: *const themes.Theme, key: uis.Key, scroll: *Scroll, 
     const wide: i32 = @intCast(spec.titles.len);
     const high: i32 = @intCast(rows.len);
     const content: [2]i32 = .{ wide * ui.px(spec.cell_width), high * ui.px(theme.row) };
+    if (spec.edit) |editing| reveal(ui, theme, scroll, spec, editing, seen);
     const wheel = ui.takeScroll(id);
     scroll.left = std.math.clamp(scroll.left +| wheel[0], 0, @max(content[0] - seen[0], 0));
     scroll.top = std.math.clamp(scroll.top +| wheel[1], 0, @max(content[1] - seen[1], 0));
@@ -46,6 +56,19 @@ pub fn grid(ui: *Ui, theme: *const themes.Theme, key: uis.Key, scroll: *Scroll, 
     if (content[0] > seen[0]) try track(ui, theme, scroll, content[0], seen[0]);
     try ui.close();
     return picked;
+}
+
+/// The cell being edited in sight, once when it opens or moves (when the columns scroll, each is `cell_width` wide).
+// parameters: 6
+fn reveal(ui: *const Ui, theme: *const themes.Theme, scroll: *Scroll, spec: Spec, editing: *cells.Editing, seen: [2]i32) void {
+    if (!editing.reveal) return;
+    editing.reveal = false;
+    const width = ui.px(spec.cell_width);
+    const height = ui.px(theme.row);
+    const x = @as(i32, @intCast(editing.column)) * width;
+    const y = @as(i32, @intCast(editing.row)) * height;
+    scroll.left = @max(@min(scroll.left, x), x + width - seen[0]);
+    scroll.top = @max(@min(scroll.top, y), y + height - seen[1]);
 }
 
 /// The size of the part that scrolls, in the frame before.
@@ -123,13 +146,24 @@ fn line(ui: *Ui, theme: *const themes.Theme, spec: Spec, row: Row, index: usize)
         _ = try ui.open(.{ .index = column }, columnBox(ui, theme, spec, .{ .grow = 1 }));
         if (cell.tint) |tint| try ui.paint(.{ .fill = .{ .color = tint } });
         if ((try ui.interact(.{})).clicked) clicked = column;
-        const kind: texts.Kind = if (row.strong) .strong else .body;
-        const options: texts.Options = .{ .kind = kind, .width = .{ .grow = 1 }, .alignment = .right, .color = cell.color };
-        try texts.label(ui, theme, .{ .name = "text" }, cell.text, options);
+        if (editingAt(spec, index, column)) |editing| {
+            try cells.editor(ui, theme, .{ .name = "editor" }, editing);
+        } else try figure(ui, theme, row.strong, cell);
         try ui.close();
     }
     try ui.close();
     return clicked;
+}
+
+fn figure(ui: *Ui, theme: *const themes.Theme, strong: bool, cell: Cell) !void {
+    const kind: texts.Kind = if (strong) .strong else .body;
+    const options: texts.Options = .{ .kind = kind, .width = .{ .grow = 1 }, .alignment = .right, .color = cell.color };
+    try texts.label(ui, theme, .{ .name = "text" }, cell.text, options);
+}
+
+fn editingAt(spec: Spec, row: usize, column: usize) ?*cells.Editing {
+    const editing = spec.edit orelse return null;
+    return if (editing.row == row and editing.column == column) editing else null;
 }
 
 /// A column of figures: its share of the room, at least `cell_width`.

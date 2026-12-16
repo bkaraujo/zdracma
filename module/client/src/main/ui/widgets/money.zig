@@ -127,7 +127,8 @@ pub fn money(ui: *Ui, theme: *const themes.Theme, key: uis.Key, cents: *i64, opt
     return result;
 }
 
-fn edit(ui: *Ui, cents: *i64, options: Options, result: *Result) !void {
+/// The keys and text of the frame on `cents`, as the field takes them; Enter submits.
+pub fn edit(ui: *Ui, cents: *i64, options: Options, result: *Result) !void {
     const input = &ui.input;
     var index: usize = 0;
     while (index < input.keys.items.len) {
