@@ -61,7 +61,7 @@ pub const Form = struct {
         try self.types(ui, theme);
         try texts.label(ui, theme, .{ .name = "parent_label" }, "Grupo", .{ .kind = .tag });
         if (try pickers.list(ui, theme, .{ .name = "parent" }, context, &self.list, self.parent)) |chosen| self.parent = chosen;
-        if (self.said.len > 0) try texts.label(ui, theme, .{ .name = "said" }, self.said.text(), .{ .color = theme.palette.negative });
+        try dialogs.said(ui, theme, self.said.text());
         try dialogs.actions(ui, theme);
         if (try buttons.button(ui, theme, .{ .name = "cancel" }, "Cancelar", .{})) self.open = false;
         const saved = try buttons.button(ui, theme, .{ .name = "save" }, "Salvar", .{ .kind = .primary });

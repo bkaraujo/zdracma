@@ -93,7 +93,7 @@ pub const Entry = struct {
         try texts.label(ui, theme, .{ .name = "note_label" }, "Observação", .{ .kind = .tag });
         _ = try fields.field(ui, theme, .{ .name = "note" }, &self.note, .{});
         _ = try buttons.checkbox(ui, theme, .{ .name = "realized" }, &self.realized, "Realizado");
-        if (self.said.len > 0) try texts.label(ui, theme, .{ .name = "said" }, self.said.text(), .{ .color = theme.palette.negative });
+        try dialogs.said(ui, theme, self.said.text());
         try dialogs.actions(ui, theme);
         if (try buttons.button(ui, theme, .{ .name = "cancel" }, "Cancelar", .{})) self.open = false;
         const saved = try buttons.button(ui, theme, .{ .name = "save" }, "Salvar", .{ .kind = .primary });

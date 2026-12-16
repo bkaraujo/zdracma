@@ -29,3 +29,11 @@ pub fn end(ui: *Ui) !void {
     try ui.close();
     try ui.close();
 }
+
+/// The line of what was refused: always there, empty until something is, so the dialog keeps its size when it shows.
+pub fn said(ui: *Ui, theme: *const themes.Theme, text: []const u8) !void {
+    const height = (try ui.measure("Ág", texts.styleOf(ui, theme, .body)))[1];
+    _ = try ui.open(.{ .name = "said" }, .{ .width = .{ .grow = 1 }, .height = .{ .fixed = height } });
+    try texts.label(ui, theme, .{ .name = "text" }, text, .{ .width = .{ .grow = 1 }, .color = theme.palette.negative });
+    try ui.close();
+}

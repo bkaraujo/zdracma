@@ -46,7 +46,7 @@ pub const Form = struct {
         const typed = try moneys.money(ui, theme, .{ .name = "value" }, &self.cents, .{});
         const rest = if (self.month == 12) "" else "Repetir nos meses seguintes do ano";
         if (rest.len > 0) _ = try buttons.checkbox(ui, theme, .{ .name = "following" }, &self.following, rest);
-        if (self.said.len > 0) try texts.label(ui, theme, .{ .name = "said" }, self.said.text(), .{ .color = theme.palette.negative });
+        try dialogs.said(ui, theme, self.said.text());
         try dialogs.actions(ui, theme);
         if (try buttons.button(ui, theme, .{ .name = "cancel" }, "Cancelar", .{})) self.open = false;
         const saved = try buttons.button(ui, theme, .{ .name = "save" }, "Salvar", .{ .kind = .primary });

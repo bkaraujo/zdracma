@@ -36,7 +36,7 @@ fn kindOf(on: bool) buttons.Kind {
 
 /// What a dialog's foot said: true when "Salvar" was pressed or the field submitted.
 fn foot(ui: *Ui, theme: *const Theme, said: *const contexts.Note, open: *bool) !bool {
-    if (said.len > 0) try texts.label(ui, theme, .{ .name = "said" }, said.text(), .{ .color = theme.palette.negative });
+    try dialogs.said(ui, theme, said.text());
     try dialogs.actions(ui, theme);
     if (try buttons.button(ui, theme, .{ .name = "cancel" }, "Cancelar", .{})) open.* = false;
     const saved = try buttons.button(ui, theme, .{ .name = "save" }, "Salvar", .{ .kind = .primary });
