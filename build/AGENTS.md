@@ -32,6 +32,7 @@ Backend: **LLVM em debug** (debug info completo), **backend próprio do Zig em r
 - `tools/`: apoio importado pelos de `module/` (`conf.zig`, `source.zig`, `flow.zig`, `containers.zig`, `coverage_probe.zig`).
   Cada arquivo é um módulo que importa os outros pelo caminho a partir da raiz do projeto (`@import("build/tools/source.zig")`); `module/` importa todos eles do mesmo jeito. Não use caminhos relativos (`../tools/...`): o Zig os recusa fora da raiz do módulo.
 - `config/`: scripts fora do `zig build`.
+- `fontawesome/update.zig`: gera os ícones de `commons/icons.zig` a partir do pacote npm do Font Awesome Free (`zig run build/fontawesome/update.zig -- <package> module/commons/src/main/icons`); fora do `zig build`.
 
 ## Checks (`build/module/build.<nome>.zig`)
 
