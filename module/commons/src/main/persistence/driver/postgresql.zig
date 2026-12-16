@@ -49,7 +49,7 @@ pub const Connection = struct {
     message_len: usize = 0,
 
     pub fn open(gpa: Allocator, io: std.Io, options: Options) !*Connection {
-        logger.verbose(module_name, "conn openning", .{});
+        logger.verbose(module_name, "conn opening", .{});
         const self = try gpa.create(Connection);
         errdefer gpa.destroy(self);
         const stream = try connect(io, options.host, options.port);

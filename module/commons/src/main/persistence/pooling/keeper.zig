@@ -1,5 +1,7 @@
 //! The thread that looks after a `Pool`: every `maintenance_interval_ms` it closes expired connections, refills
 //! `min_idle` and reports the ones lent for too long.
+const module_name: []const u8 = "persistence.pooling";
+const logger = @import("logger.zig");
 
 const std = @import("std");
 const pool_module = @import("persistence/pooling/pool.zig");
@@ -18,10 +20,12 @@ pub const Keeper = struct {
     }
 
     pub fn start(self: *Keeper) std.Io.ConcurrentError!void {
+        logger.trace(module_name, "keeper starting", .{});
         try self.group.concurrent(self.io, run, .{self});
     }
 
     pub fn stop(self: *Keeper) void {
+        logger.trace(module_name, "keeper stopping", .{});
         self.stopping.set(self.io);
         self.group.cancel(self.io);
     }

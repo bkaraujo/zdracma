@@ -1,6 +1,8 @@
 // imports: 14
 //! The app the platform runs: it keeps the UI, the book and the screens' state, feeds the UI with the platform's
 //! events, describes the screen on each frame and hands the clipboard's requests to the platform.
+const module_name: []const u8 = "client.app";
+const logger = @import("commons/logger.zig");
 const std = @import("std");
 const commands = @import("gfx/commands.zig");
 const platforms = @import("platform/app.zig");
@@ -38,10 +40,12 @@ pub const Application = struct {
     told: u64 = 0,
 
     pub fn init(gpa: Allocator) Application {
+        logger.trace(module_name, "application initializing", .{});
         return .{ .ui = .init(gpa, &.{}), .shell = .init(gpa), .screens = .init(gpa), .gallery = .init(gpa), .preferences = .init(gpa) };
     }
 
     pub fn deinit(self: *Application) void {
+        logger.trace(module_name, "application closing", .{});
         if (self.book) |*book| book.close();
         self.preferences.deinit();
         self.gallery.deinit();
@@ -52,6 +56,7 @@ pub const Application = struct {
 
     /// The day the app opens on: the period starts in its month.
     pub fn start(self: *Application, today: date.Date) void {
+        logger.trace(module_name, "application starting", .{});
         self.today = today;
         self.shell.period = date.monthOf(today);
     }

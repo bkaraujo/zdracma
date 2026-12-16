@@ -14,6 +14,44 @@ Todos os comandos referentes a edição de código-fonte, e scripts `build/workt
 - Erros com `!T`; alocação com `std.mem.Allocator` explícito.
 - Cobertura de ramos em 100% (`coverage` do `build.conf`): toda mudança fecha com `zig build test` verde.
 
+## `@import` no menor escopo
+
+- Um `@import` usado só dentro de uma função (ou de um bloco `test`) é declarado dentro dela, na linha antes do comando que o
+  usa primeiro, separado do comando anterior por uma linha em branco (como em `server/src/main/run.zig`).
+- Fica no topo do arquivo quando:
+  - é `std` ou `builtin`;
+  - é `pub` (reexporta algo);
+  - é usado em mais de uma função ou teste, num tipo, campo ou outra declaração do topo, ou na assinatura de uma função
+    (parâmetro ou retorno);
+  - levá-lo para dentro faria a função passar do `function_length` do `build.conf` (não subir o limite por isso).
+- Não muda desempenho: o `@import` é resolvido na compilação. Medido no `dracma`: em ReleaseFast, as mesmas 7.928 funções com
+  os mesmos tamanhos; em Debug, `.text` idêntico byte a byte. Só a informação de depuração muda (números de linha).
+- O check `imports` conta também os `@import` de dentro das funções.
+
+## Logging
+
+- Todo arquivo que loga declara no topo `const module_name: []const u8 = "<escopo>";` e passa `module_name` como escopo de
+  toda chamada, nunca o texto literal.
+- Escopo: o diretório do arquivo a partir de `src/main`, com pontos. Em `commons`, sem prefixo
+  (`persistence/pooling/pool.zig` → `persistence.pooling`); em `server` e `client`, com o nome do projeto na frente
+  (`client/src/main/store/journal.zig` → `client.store`); arquivo na raiz de `src/main` usa só o nome do projeto (`server`).
+  Assim `DRACMA_LOG_LEVEL_CLIENT=trace` liga o client inteiro.
+- Recurso de vida longa (conexão, pool, servidor, roteador, catálogo, livro, diário, janela, cache de glifos) loga o próprio
+  ciclo de vida na primeira linha de `init`/`open`/`start`/`load` e de `deinit`/`close`/`stop`. Mensagem curta, em inglês,
+  minúscula: `"<coisa> <verbo em -ing>"`, com números entre parênteses quando ajudam (`"pool initializing"`,
+  `"journal creating (generation {d})"`, `"server starting on port {d}"`).
+- Níveis:
+  - `verbose`: passo de protocolo de baixo nível (abrir, autenticar, encerrar uma conexão do driver);
+  - `trace`: ciclo de vida de componente e decisões internas (o pool reusou ou abriu conexão, um worker começou);
+  - `debug`: marcos do processo (janela criada, conectado ao compositor);
+  - `info`: o que se quer ver por padrão (servidor ouvindo na porta);
+  - `warn` e `error`: anomalia, com o nome do erro (`{t}`).
+- Nunca logar dado financeiro ou pessoal: valores, descrições, contas, nomes, conteúdo de arquivo importado, senha ou DSN.
+  Pode: contagens, tamanhos, portas, gerações, nomes de erro.
+- Nada de log em caminho quente: por quadro (desenho, layout, rasterização, glifo), por tecla ou evento de ponteiro, por linha
+  importada, por byte do protocolo. Cada chamada consulta o nível do escopo sob uma trava, mesmo com o nível desligado.
+- `domain/` não loga: é puro; quem o chama loga.
+
 ## Interface: protótipo e condutores
 
 - O protótipo aprovado ("Protótipo Dracma desktop") é a fonte da verdade da interface. Mudança pedida que altere o que ele mostra

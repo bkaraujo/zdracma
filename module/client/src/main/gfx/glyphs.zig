@@ -1,5 +1,7 @@
 //! The glyph cache: the coverage of a glyph key, from the atlas or rasterized and put in it. It is the glyph source of
 //! the backend, which asks with no allocator, so it keeps its own.
+const module_name: []const u8 = "client.gfx";
+const logger = @import("commons/logger.zig");
 const std = @import("std");
 const commands = @import("gfx/commands.zig");
 const sources = @import("gfx/sources.zig");
@@ -24,6 +26,7 @@ pub const Glyphs = struct {
 
     /// `list` must outlive it.
     pub fn init(gpa: Allocator, list: []const fonts.Font, width: u16, height: u16) Allocator.Error!Glyphs {
+        logger.trace(module_name, "glyphs initializing ({d} fonts, atlas {d}x{d})", .{ list.len, width, height });
         const hinting = try gpa.alloc(?hinters.Hinter, list.len);
         @memset(hinting, null);
         var self: Glyphs = .{ .gpa = gpa, .fonts = list, .hinters = hinting, .atlas = .{ .pixels = &.{}, .width = 0, .height = 0 } };
@@ -34,6 +37,7 @@ pub const Glyphs = struct {
     }
 
     pub fn deinit(self: *Glyphs) void {
+        logger.trace(module_name, "glyphs closing", .{});
         for (self.hinters) |*hinter| {
             if (hinter.*) |*h| h.deinit(self.gpa);
         }

@@ -1,6 +1,7 @@
 //! Loading a ledger from the snapshot and the journal, and compacting the journal into a snapshot.
 //! `snapshot.bin` = `DRS1`, version, reserved, ledger, generation, CRC-32, size; then the key of the last event and
 //! the records of the state.
+const module_name: []const u8 = "client.store";
 const std = @import("std");
 const record = @import("store/record.zig");
 const journals = @import("store/journal.zig");
@@ -33,6 +34,8 @@ const Snapshot = struct { generation: u64 = 0, body: ?[]const u8 = null };
 
 /// The ledger of `dir`: the snapshot, and then the events of the journal after it.
 pub fn load(gpa: Allocator, io: Io, dir: Io.Dir, ledger: ids.Id) !Loaded {
+    const logger = @import("commons/logger.zig");
+    logger.trace(module_name, "snapshot loading", .{});
     var arena: std.heap.ArenaAllocator = .init(gpa);
     defer arena.deinit();
     const scratch = arena.allocator();

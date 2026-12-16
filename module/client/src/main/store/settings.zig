@@ -1,4 +1,5 @@
 //! The preferences of the device, in `settings.txt`: a `NAME=value` by line.
+const module_name: []const u8 = "client.store";
 const std = @import("std");
 const domain = @import("domain/settings.zig");
 const Allocator = std.mem.Allocator;
@@ -8,6 +9,8 @@ pub const file_name = "settings.txt";
 
 /// What can't be understood is left at its default. `scratch` is an arena.
 pub fn load(io: Io, dir: Io.Dir, scratch: Allocator) !domain.Settings {
+    const logger = @import("commons/logger.zig");
+    logger.trace(module_name, "settings loading", .{});
     var result: domain.Settings = .{};
     const bytes = dir.readFileAlloc(io, file_name, scratch, .limited(1 << 16)) catch |err| switch (err) {
         error.FileNotFound => return result,

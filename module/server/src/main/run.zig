@@ -1,4 +1,5 @@
 //! The server mode of `dracma`.
+const module_name: []const u8 = "server";
 
 const std = @import("std");
 const messages = @import("domain/messages.zig");
@@ -54,7 +55,7 @@ fn serve(init: std.process.Init, http: config.Http, while_running: ?*const fn (s
     });
     try server.start(http.port);
     defer server.stop();
-    logger.info("server", "listening on port {d} with {d} to {d} workers", .{ server.port(), http.min_idle, http.max_size });
+    logger.info(module_name, "listening on port {d} with {d} to {d} workers", .{ server.port(), http.min_idle, http.max_size });
     if (while_running) |body| body(init) else server.wait();
 }
 

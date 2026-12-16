@@ -1,4 +1,5 @@
 //! A document open: where each object is, and reading them.
+const module_name: []const u8 = "pdf";
 const std = @import("std");
 const objects = @import("pdf/object.zig");
 const crypt = @import("pdf/crypt.zig");
@@ -22,6 +23,8 @@ pub const File = struct {
 
     /// `a` is an arena: everything read lives in it.
     pub fn open(a: Allocator, bytes: []const u8, password: []const u8) Error!File {
+        const logger = @import("logger.zig");
+        logger.trace(module_name, "file opening ({d} bytes)", .{bytes.len});
         var file: File = .{ .a = a, .bytes = bytes, .table = try xref.read(a, bytes) };
         const trailer = file.table.trailer;
         if (trailer.get("Encrypt") == .null) return file;

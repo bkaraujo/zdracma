@@ -1,6 +1,8 @@
 //! The HTTP/1.1 server over `std.Io.net`: one thread accepts and queues the connections, an elastic pool of worker threads
 //! serves them, each through a chain of filters and then the handler.
 //! No routes, JSON or error format: that belongs to the layers above.
+const module_name: []const u8 = "protocol.http";
+const logger = @import("logger.zig");
 
 const std = @import("std");
 const message = @import("protocol/http/message.zig");
@@ -61,6 +63,7 @@ pub const Server = struct {
     port_number: u16 = 0,
 
     pub fn init(gpa: Allocator, io: std.Io, config: Config) Server {
+        logger.trace(module_name, "server initializing", .{});
         return .{ .gpa = gpa, .io = io, .config = config };
     }
 
@@ -68,6 +71,7 @@ pub const Server = struct {
     /// the server must not move until `stop`.
     // unwraps: 2
     pub fn start(self: *Server, port_request: u16) !void {
+        logger.trace(module_name, "server starting on port {d}", .{port_request});
         try self.open(port_request);
         errdefer self.stop();
         const hands = &self.hands.?;
@@ -81,6 +85,7 @@ pub const Server = struct {
 
     /// Stops accepting, hangs up the connections in flight, joins the threads and closes the socket.
     pub fn stop(self: *Server) void {
+        logger.trace(module_name, "server stopping", .{});
         if (self.hands) |*hands| hands.halt();
         self.group.cancel(self.io);
         if (self.hands) |*hands| hands.deinit();

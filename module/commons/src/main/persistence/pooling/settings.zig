@@ -6,6 +6,7 @@
 //! Fields: `MIN_IDLE`, `MAX_SIZE`, `ACQUIRE_TIMEOUT_MS`, `IDLE_TIMEOUT_MS`, `MAX_LIFETIME_MS`, `VALIDATE_ON_ACQUIRE`,
 //! `LEASE_TIMEOUT_MS`, `MAINTENANCE_INTERVAL_MS`. Times of 0 switch the limit off (the interval is at least 1 ms).
 //! An invalid value is reported as a warning and ignored.
+const module_name: []const u8 = "persistence.pooling";
 
 const std = @import("std");
 
@@ -115,5 +116,5 @@ fn applyVariable(settings: *Settings, name: []const u8, field: []const u8) void 
     if (settings.set(field, std.mem.span(value))) return;
 
     const logger = @import("logger.zig");
-    logger.warn("persistence.pooling", "invalid pool setting {s}={s}", .{ key, value });
+    logger.warn(module_name, "invalid pool setting {s}={s}", .{ key, value });
 }

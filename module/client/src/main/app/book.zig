@@ -1,5 +1,7 @@
 //! The ledger of this device on disk: loaded from the snapshot and the journal; each change is a list of events,
 //! written to the journal (one `sync`) and only then applied. A new ledger starts with its five roots.
+const module_name: []const u8 = "client.app";
+const logger = @import("commons/logger.zig");
 const std = @import("std");
 const ids = @import("domain/id.zig");
 const events = @import("domain/event/event.zig");
@@ -26,6 +28,7 @@ pub const Book = struct {
     /// The ledger `id` of `dir`, made when there is none.
     // parameters: 6
     pub fn open(gpa: Allocator, io: Io, dir: Io.Dir, scratch: Allocator, id: Id, device: Id) !Book {
+        logger.trace(module_name, "book opening", .{});
         const snapshots = @import("store/snapshot.zig");
         var loaded = try snapshots.load(gpa, io, dir, id);
         if (loaded.replica) |replica| {
@@ -47,6 +50,7 @@ pub const Book = struct {
     }
 
     pub fn close(self: *Book) void {
+        logger.trace(module_name, "book closing", .{});
         self.journal.close();
         self.replica.deinit();
     }
