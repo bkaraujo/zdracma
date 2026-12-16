@@ -268,14 +268,14 @@ test "a refused accept is tried again" {
     try contains(all[0..try drain(stream, &all)], "HTTP/1.1 200 OK\r\n");
 }
 
-/// A handler that takes the reactor's last slot, so the connection cannot be parked again, nor the listener.
+/// A handler that takes every slot left in the reactor, so the connection cannot be parked again, nor the listener.
 const Hog = struct {
     reactor: *reactor_module.Reactor,
-    wait: reactor_module.Wait = .{ .task = .{ .run = idle } },
+    waits: [4]reactor_module.Wait = @splat(.{ .task = .{ .run = idle } }),
 
     fn call(context: ?*anyopaque, _: std.mem.Allocator, _: *message.Request) anyerror!message.Response {
         const self: *Hog = @ptrCast(@alignCast(context.?));
-        try self.reactor.park(&self.wait, null, 60_000);
+        for (&self.waits) |*wait| self.reactor.park(wait, null, 60_000) catch break;
         return message.Response.init(.ok, "");
     }
 
