@@ -26,7 +26,17 @@ pub fn actions(ui: *Ui, theme: *const themes.Theme) !void {
 }
 
 pub fn end(ui: *Ui) !void {
+    try above(ui);
     try ui.close();
+}
+
+/// Closes the card but not the dialog: what is described until `close` floats over the card (a dropdown's list).
+pub fn above(ui: *Ui) !void {
+    try ui.close();
+}
+
+/// Closes the dialog after `above`.
+pub fn close(ui: *Ui) !void {
     try ui.close();
 }
 

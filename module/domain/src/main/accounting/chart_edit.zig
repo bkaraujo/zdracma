@@ -83,6 +83,12 @@ fn moveRefusal(chart: *const Chart, scratch: Allocator, spec: UpdateSpec, parent
     return null;
 }
 
+/// Whether an account of type `t` can go under `parent`: an accounting account whose root takes the type (the groups
+/// a form offers).
+pub fn takes(chart: *const Chart, parent: *const Account, t: kind.Type) bool {
+    return !isFinance(parent.type) and fits(t, chart.rootOf(parent).type);
+}
+
 /// An accounting type is the one of the root; a financial one hangs from a root of the balance sheet.
 fn fits(t: kind.Type, root: kind.Type) bool {
     if (isFinance(t)) return kind.flags(root).balance_sheet;
