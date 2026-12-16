@@ -2,7 +2,8 @@
 //! all of the window is the app's: motion, buttons and the wheel (buttons 4 to 7) are events for it, in the window's
 //! pixels. Keys go through the layout of the system (libxkbcommon, from the names the server publishes), with the
 //! modifiers of each event. The server repeats a held key as a release and a press at the same time: those pairs are
-//! told apart and the press is a repetition.
+//! told apart and the press is a repetition. A repetition sooner than `keyboard.min_delay` after the press, or with other
+//! modifiers than the press had, is not told (and none after it, until the next press): a quick tap is one key.
 const std = @import("std");
 const protocol = @import("platform/x11/protocol.zig");
 const wire = @import("platform/x11/wire.zig");
@@ -25,6 +26,12 @@ pub const Layout = struct {
 /// A key released, kept until the next message says whether it is half of a repetition.
 const Released = struct { code: u8, time: u32, state: u16 };
 
+/// The last key pressed (not repeated): when, with which modifiers, and whether its repetitions stopped.
+const Pressed = struct { time: u32 = 0, state: u16 = 0, stopped: bool = false };
+
+/// The bits of `state` that are modifiers (the rest are the pointer's buttons and the group).
+const modifier_bits: u16 = 0xff;
+
 pub const Input = struct {
     /// Buttons pressed and not released yet: the pointer is the app's while one is.
     held: u8 = 0,
@@ -34,6 +41,7 @@ pub const Input = struct {
     /// The layout was made from the server's names.
     loaded: bool = false,
     released: ?Released = null,
+    pressed: Pressed = .{},
 };
 
 /// The pixels of a notch of the wheel, in logical pixels.
@@ -81,9 +89,23 @@ fn press(session: *Session, bytes: []const u8) Error!void {
     const code = bytes[1];
     const time = wire.read32(bytes, 4);
     session.time = time;
+    const state = wire.read16(bytes, 28);
     const repeat = if (session.input.released) |released| released.code == code and released.time == time else false;
-    if (repeat) session.input.released = null else try flushRelease(session);
-    try key(session, code, wire.read16(bytes, 28), .{ true, repeat });
+    if (!repeat) {
+        try flushRelease(session);
+        session.input.pressed = .{ .time = time, .state = state & modifier_bits };
+        return key(session, code, state, .{ true, false });
+    }
+    session.input.released = null;
+    if (!repeats(&session.input.pressed, time, state)) return;
+    try key(session, code, state, .{ true, true });
+}
+
+/// Whether a repetition at `time` with `state` is told: not before `keyboard.min_delay` after the press, nor once the
+/// modifiers changed.
+fn repeats(pressed: *Pressed, time: u32, state: u16) bool {
+    if (state & modifier_bits != pressed.state) pressed.stopped = true;
+    return !pressed.stopped and time -% pressed.time >= keyboard.min_delay;
 }
 
 /// `how`: pressed, and a repetition.

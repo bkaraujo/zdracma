@@ -1,6 +1,9 @@
 //! The `wl_keyboard` of the session: keys as the system's layout makes them (libxkbcommon, behind `Keymap`), the
 //! modifiers held, the focus of the window, and the repetition of a held key. There is no clock here: the driver
 //! says the time (`tick`, in milliseconds of a clock of its own) and asks when the next repetition is due (`deadline`).
+//! The wait before the first repetition counts from the first `tick` after the press, never from an older time: the
+//! loop may have slept for minutes before the press came, and a wait counted from then is already over.
+const std = @import("std");
 const protocol = @import("platform/linux/protocol.zig");
 const wire = @import("platform/linux/wire.zig");
 const keysym = @import("platform/linux/keysym.zig");
@@ -23,19 +26,22 @@ pub const Keymap = struct {
     keyFn: *const fn (context: *anyopaque, code: u32) Translated,
 };
 
+/// The shortest wait before a key held repeats, whatever the system says: a quick tap is one key.
+pub const min_delay: u32 = 200;
+
 pub const Keyboard = struct {
     /// Null when the system has no libxkbcommon: then the keys are not read.
     keymap: ?Keymap = null,
     /// The compositor's keymap was read.
     loaded: bool = false,
     modifiers: events.Modifiers = .{},
-    /// Repetitions per second (0 is none) and the wait before the first, in milliseconds.
+    /// Repetitions per second (0 is none) and the wait before the first, in milliseconds (never under `min_delay`).
     rate: u32 = 25,
     delay: u32 = 600,
-    /// The key held that repeats, its code, and when it repeats next.
+    /// The key held that repeats, its code, and when it repeats next: null until the first `tick` after the press.
     repeating: ?Translated = null,
     code: u32 = 0,
-    next: i64 = 0,
+    next: ?i64 = null,
     /// The time the driver last said.
     now: i64 = 0,
 };
@@ -77,12 +83,15 @@ fn modifiers(session: *Session, args: *wire.Args) Error!void {
     const mask: [4]u32 = .{ try args.uint(), try args.uint(), try args.uint(), try args.uint() };
     const board = &session.keyboard;
     const map = board.keymap orelse return;
-    if (board.loaded) board.modifiers = map.modifiersFn(map.context, mask);
+    if (!board.loaded) return;
+    const held = map.modifiersFn(map.context, mask);
+    if (!std.meta.eql(held, board.modifiers)) board.repeating = null;
+    board.modifiers = held;
 }
 
 fn repeatInfo(board: *Keyboard, rate: i32, delay: i32) void {
     board.rate = @intCast(@max(rate, 0));
-    board.delay = @intCast(@max(delay, 0));
+    board.delay = @max(@as(u32, @intCast(@max(delay, 0))), min_delay);
     if (board.rate == 0) board.repeating = null;
 }
 
@@ -103,7 +112,7 @@ fn key(session: *Session, args: *wire.Args) Error!void {
     if (!translated.repeats or board.rate == 0) return;
     board.repeating = translated;
     board.code = code;
-    board.next = board.now + board.delay;
+    board.next = null;
 }
 
 /// The key for the app and, when pressed, what it types: nothing with Control or Alt (a shortcut) nor for a control
@@ -131,15 +140,18 @@ pub fn tick(session: *Session, now: i64) Error!void {
     const board = &session.keyboard;
     board.now = now;
     const translated = board.repeating orelse return;
-    if (now < board.next) return;
+    const due = board.next orelse {
+        board.next = now + board.delay;
+        return;
+    };
+    if (now < due) return;
     try emit(session, translated, true, true);
     const interval: i64 = 1000 / board.rate;
-    board.next += interval;
-    if (board.next <= now) board.next = now + interval;
+    board.next = if (due + interval <= now) now + interval else due + interval;
 }
 
-/// When the next repetition is due, null when no key repeats.
+/// When the next repetition is due, null when no key repeats; right away when the wait is still to start.
 pub fn deadline(board: *const Keyboard) ?i64 {
     if (board.repeating == null) return null;
-    return board.next;
+    return board.next orelse board.now;
 }
