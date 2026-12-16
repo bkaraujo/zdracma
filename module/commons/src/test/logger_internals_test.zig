@@ -7,12 +7,14 @@ const MemoryChannel = memory_channel.MemoryChannel;
 
 test "a moment is written in the local time, or comes out empty" {
     var out: [core.timestamp_length]u8 = undefined;
-    const text = core.formatMoment(0, &out);
+    const text = core.formatMoment(0, 123_456, &out);
     try std.testing.expectEqual(core.timestamp_length, text.len);
     try std.testing.expectEqual('-', text[4]);
     try std.testing.expectEqual(':', text[13]);
-    try std.testing.expectEqualStrings("", core.formatMoment(std.math.maxInt(i64), &out));
-    try std.testing.expectEqualStrings("", core.formatMoment(300_000_000_000, &out));
+    try std.testing.expectEqual('.', text[19]);
+    try std.testing.expectEqualStrings("123456", text[20..26]);
+    try std.testing.expectEqualStrings("", core.formatMoment(std.math.maxInt(i64), 0, &out));
+    try std.testing.expectEqualStrings("", core.formatMoment(300_000_000_000, 0, &out));
 }
 
 test "the layout of `tm` matches C" {
@@ -69,10 +71,10 @@ test "a scope that cannot be kept is reported invalid" {
 
 test "a moment in UTC is written as in the local layout" {
     var out: [core.timestamp_length]u8 = undefined;
-    try std.testing.expectEqualStrings("1970-01-01 00:00:00", core.formatUtc(0, &out));
-    try std.testing.expectEqualStrings("2024-02-29 13:45:09", core.formatUtc(1_709_214_309, &out));
-    try std.testing.expectEqualStrings("", core.formatUtc(-1, &out));
-    try std.testing.expectEqualStrings("", core.formatUtc(std.math.maxInt(i64), &out));
+    try std.testing.expectEqualStrings("1970-01-01 00:00:00.000000", core.formatUtc(0, 0, &out));
+    try std.testing.expectEqualStrings("2024-02-29 13:45:09.007890", core.formatUtc(1_709_214_309, 7_890, &out));
+    try std.testing.expectEqualStrings("", core.formatUtc(-1, 0, &out));
+    try std.testing.expectEqualStrings("", core.formatUtc(std.math.maxInt(i64), 0, &out));
 }
 
 test "the lock makes a thread wait for the one holding it" {
