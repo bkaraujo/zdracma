@@ -10,13 +10,18 @@ const buffers = @import("platform/linux/buffers.zig");
 const xkb = @import("platform/linux/xkb.zig");
 const xcursor = @import("platform/linux/xcursor.zig");
 const apps = @import("platform/app.zig");
+const backends = @import("platform/linux/backend.zig");
+const x11 = @import("platform/x11/main.zig");
 const Allocator = std.mem.Allocator;
 
 pub fn main(init: std.process.Init, app: apps.App) void {
     logger.init(init.gpa);
     logger.useEnvironment(init.environ_map);
     defer logger.deinit();
-    run(init, app) catch |err| logger.@"error"("client", "stopped by error: {t}", .{err});
+    const environment = init.environ_map;
+    const backend = backends.pick(environment.get("WAYLAND_DISPLAY"), environment.get("DISPLAY"));
+    const done = if (backend == .x11) x11.run(init, app) else run(init, app);
+    done catch |err| logger.@"error"("client", "stopped by error: {t}", .{err});
     logger.info("client", "application finished", .{});
 }
 

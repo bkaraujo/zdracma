@@ -244,6 +244,13 @@ Situação (2026-12-15): E2.1 a E2.6 e E2.4b implementadas em `module/client/src
 - Entregável: apagar `commons/gtk*`, a flag `gtk` do `build.zig`, as regras de `layer` e a seção do `AGENTS.md` raiz sobre GObject.
 - Pronto: o client não carrega nenhuma biblioteca GTK/GLib.
 
+**E3.9 Janela X11 de reserva** — ✅ concluída
+- Entregável: onde não há Wayland (`WAYLAND_DISPLAY` vazio), abrir em X11 pelo `DISPLAY`, com o mesmo contrato da janela Wayland: janela, redimensionar, ponteiro, rolagem, teclado (layout do servidor via `libxkbcommon`), área de transferência e cópia do quadro.
+- Decisão: protocolo X11 direto no socket, só `std`, sem libX11/xcb; `MIT-SHM` (`AttachFd` + `memfd`) quando houver, senão `PutImage` em faixas. A moldura e o cursor de redimensionar ficam com o gerenciador de janelas.
+- Pronto: abre, desenha, redimensiona, digita e copia/cola num servidor X.
+- Feito: `platform/x11/` e `platform/linux/backend.zig` (ver `module/client/AGENTS.md`); servidor X de mentira nos testes (`support/xserver.zig`), coverage 100%, `cross` passa; conferido no Xvfb com e sem `MIT-SHM` e com o xfwm4 (moldura do XFCE, cliques, tema, Ctrl+C/Ctrl+V com o `xclip`, redimensionar, layout br); o CI abre a janela no XFCE em X11 (`xfce-x11`).
+- Falta: `INCR` para textos grandes na área de transferência e compose de teclas mortas (também falta no Wayland).
+
 ## Fase 5 — Windows
 
 **E5.1 Win32**

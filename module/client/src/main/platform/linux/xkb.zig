@@ -5,10 +5,14 @@ const std = @import("std");
 const linux = std.os.linux;
 const keyboard = @import("platform/linux/keyboard.zig");
 const events = @import("platform/event.zig");
+const x11_input = @import("platform/x11/input.zig");
+const x11_properties = @import("platform/x11/properties.zig");
 
 const Context = opaque {};
 const Map = opaque {};
 const State = opaque {};
+/// `struct xkb_rule_names`: rules, model, layout, variant and options; an empty one is the default.
+const RuleNames = extern struct { names: [5][*:0]const u8 };
 
 /// `XKB_KEYMAP_FORMAT_TEXT_V1`, `XKB_STATE_MODS_EFFECTIVE`, and xkb's key codes: Linux's plus 8.
 const format_text_v1 = 1;
@@ -20,6 +24,7 @@ const Api = struct {
     context_new: *const fn (flags: c_int) callconv(.c) ?*Context,
     context_unref: *const fn (context: ?*Context) callconv(.c) void,
     keymap_new_from_string: *const fn (context: *Context, text: [*:0]const u8, format: c_int, flags: c_int) callconv(.c) ?*Map,
+    keymap_new_from_names: *const fn (context: *Context, names: *const RuleNames, flags: c_int) callconv(.c) ?*Map,
     keymap_unref: *const fn (map: ?*Map) callconv(.c) void,
     keymap_key_repeats: *const fn (map: *Map, key: u32) callconv(.c) c_int,
     state_new: *const fn (map: *Map) callconv(.c) ?*State,
@@ -76,6 +81,30 @@ pub const Xkb = struct {
         const text: [*]const u8 = @ptrFromInt(address);
         if (text[size - 1] != 0) return false;
         const map = self.api.keymap_new_from_string(self.context, @ptrCast(text), format_text_v1, 0) orelse return false;
+        return self.use(map);
+    }
+
+    /// The layout of the X11 window: `keymap()` with the keymap made from the names the X server publishes.
+    pub fn layout(self: *Xkb) x11_input.Layout {
+        return .{ .keymap = self.keymap(), .namesFn = names };
+    }
+
+    fn names(context: *anyopaque, given: x11_properties.Names) bool {
+        const self: *Xkb = @ptrCast(@alignCast(context));
+        var storage: [5][256:0]u8 = undefined;
+        var rules: RuleNames = undefined;
+        for (given, &storage, &rules.names) |name, *into, *pointer| {
+            const length = @min(name.len, into.len);
+            @memcpy(into[0..length], name[0..length]);
+            into[length] = 0;
+            pointer.* = into[0..length :0];
+        }
+        const map = self.api.keymap_new_from_names(self.context, &rules, 0) orelse return false;
+        return self.use(map);
+    }
+
+    /// `map` becomes the keymap, with a state of its own; false (and `map` released) when no state can be made.
+    fn use(self: *Xkb, map: *Map) bool {
         const state = self.api.state_new(map) orelse {
             self.api.keymap_unref(map);
             return false;

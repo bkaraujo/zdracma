@@ -33,6 +33,9 @@ test {
     _ = @import("clipboard_test.zig");
     _ = @import("cursor_test.zig");
     _ = @import("xcursor_test.zig");
+    _ = @import("x11_wire_test.zig");
+    _ = @import("x11_session_test.zig");
+    _ = @import("x11_input_test.zig");
     _ = @import("toast_test.zig");
     _ = @import("navigation_test.zig");
     _ = @import("drivers_test.zig");
