@@ -26,27 +26,30 @@ pub const Form = struct {
     name: editors.Editor,
     type: kind.Type = .expense,
     parent: ?Id = null,
-    list: pickers.List = .{},
+    list: pickers.List,
     said: contexts.Note = .{},
 
     pub fn init(gpa: std.mem.Allocator) Form {
-        return .{ .name = .init(gpa) };
+        return .{ .name = .init(gpa), .list = .init(gpa) };
     }
 
     pub fn deinit(self: *Form) void {
         self.name.deinit();
+        self.list.deinit();
     }
 
     /// A new account under `parent`, of its type.
     pub fn create(self: *Form, context: *const Context, parent: ?Id) !void {
-        self.* = .{ .name = self.name, .open = true, .parent = parent };
+        self.* = .{ .name = self.name, .list = self.list, .open = true, .parent = parent };
+        self.list.reset();
         try self.name.set("");
         if (parent) |id| self.type = context.chart().get(id).type;
     }
 
     pub fn change(self: *Form, context: *const Context, id: Id) !void {
         const account = context.chart().get(id);
-        self.* = .{ .name = self.name, .open = true, .editing = id, .type = account.type, .parent = account.parent };
+        self.* = .{ .name = self.name, .list = self.list, .open = true, .editing = id, .type = account.type, .parent = account.parent };
+        self.list.reset();
         try self.name.set(account.name);
     }
 
@@ -61,7 +64,7 @@ pub const Form = struct {
         try self.types(ui, theme);
         try texts.label(ui, theme, .{ .name = "parent_label" }, "Grupo", .{ .kind = .tag });
         if (try pickers.list(ui, theme, .{ .name = "parent" }, context, &self.list, self.parent)) |chosen| self.parent = chosen;
-        if (self.said.len > 0) try texts.label(ui, theme, .{ .name = "said" }, self.said.text(), .{ .color = theme.palette.negative });
+        try dialogs.said(ui, theme, self.said.text());
         try dialogs.actions(ui, theme);
         if (try buttons.button(ui, theme, .{ .name = "cancel" }, "Cancelar", .{})) self.open = false;
         const saved = try buttons.button(ui, theme, .{ .name = "save" }, "Salvar", .{ .kind = .primary });

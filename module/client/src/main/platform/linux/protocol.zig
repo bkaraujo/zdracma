@@ -28,6 +28,9 @@ pub const Interface = enum {
     data_device,
     data_source,
     data_offer,
+    cursor_shape_manager,
+    cursor_shape_device,
+    cursor_surface,
 
     /// The name the registry announces; null for the ones that are not globals.
     pub fn global(self: Interface) ?[]const u8 {
@@ -40,6 +43,7 @@ pub const Interface = enum {
             .viewporter => "wp_viewporter",
             .scale_manager => "wp_fractional_scale_manager_v1",
             .data_device_manager => "wl_data_device_manager",
+            .cursor_shape_manager => "wp_cursor_shape_manager_v1",
             else => null,
         };
     }
@@ -100,6 +104,7 @@ pub const seat_keyboard: u32 = 2;
 pub const seat_frames: u32 = 5;
 
 pub const Pointer = enum(u16) { enter, leave, motion, button, axis, frame, axis_source, axis_stop, axis_discrete, _ };
+pub const pointer_set_cursor: u16 = 0;
 pub const button_pressed: u32 = 1;
 /// `BTN_LEFT`, `BTN_RIGHT` and `BTN_MIDDLE` of the Linux input codes.
 pub const button_left: u32 = 0x110;
@@ -174,3 +179,6 @@ pub const viewport_set_destination: u16 = 2;
 
 pub const scale_manager_get: u16 = 1;
 pub const scale_preferred: u16 = 0;
+
+pub const cursor_shape_manager_get_pointer: u16 = 1;
+pub const cursor_shape_device_set_shape: u16 = 1;

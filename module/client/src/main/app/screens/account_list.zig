@@ -1,5 +1,6 @@
 //! A list of the accounts to choose one, indented under their groups: the group of a new account, where the
-//! entries of a deleted one go, the accounts of an entry.
+//! entries of a deleted one go, the accounts of an entry, the category of an imported line or of a project's item.
+//! Over it a field filters it as it is typed: only the accounts whose name has the text stay, and Enter takes the first.
 const std = @import("std");
 const ids = @import("domain/id.zig");
 const uis = @import("ui/ui.zig");
@@ -7,29 +8,73 @@ const themes = @import("ui/theme.zig");
 const lists = @import("ui/widgets/list.zig");
 const tables = @import("ui/widgets/table.zig");
 const texts = @import("ui/widgets/text.zig");
+const fields = @import("ui/widgets/field.zig");
+const editors = @import("ui/widgets/editor.zig");
 const Context = @import("app/screens/context.zig").Context;
 const Ui = uis.Ui;
 const Id = ids.Id;
 
-pub const List = struct { scroll: lists.Scroll = .{} };
+pub const List = struct {
+    scroll: lists.Scroll = .{},
+    /// What is typed over the list.
+    filter: editors.Editor,
 
-/// The account clicked on this frame.
+    pub fn init(gpa: std.mem.Allocator) List {
+        return .{ .filter = .init(gpa) };
+    }
+
+    pub fn deinit(self: *List) void {
+        self.filter.deinit();
+    }
+
+    /// From the top, with nothing typed: a dialog that opens again.
+    pub fn reset(self: *List) void {
+        self.scroll = .{};
+        self.filter.clear();
+    }
+};
+
+/// What a list offers: the accounts in their order, the one chosen and how high it is (logical pixels).
+pub const Offer = struct { all: []const Id, chosen: ?Id, height: i32 = 200 };
+
+/// Any of the chart's accounts: the one clicked on this frame.
 // parameters: 6
 pub fn list(ui: *Ui, theme: *const themes.Theme, key: uis.Key, context: *const Context, state: *List, chosen: ?Id) !?Id {
     const chart = context.chart();
     const all = try chart.ordered(context.scratch, try chart.rootIds(context.scratch));
-    const rows: lists.Rows = .{ .count = all.len, .height = ui.px(theme.row) };
-    const range = try lists.begin(ui, theme, key, &state.scroll, rows, .{ .height = .{ .fixed = ui.px(200) } });
+    return pick(ui, theme, key, context, state, .{ .all = all, .chosen = chosen });
+}
+
+/// The field "filter" over the list `key`: the account clicked, or the first shown when Enter is pressed in the field.
+// parameters: 6
+pub fn pick(ui: *Ui, theme: *const themes.Theme, key: uis.Key, context: *const Context, state: *List, offer: Offer) !?Id {
+    const typed = try fields.field(ui, theme, .{ .name = "filter" }, &state.filter, .{ .placeholder = "Filtrar contas…" });
+    if (typed.changed) state.scroll = .{};
+    const shown = try filtered(context, offer.all, state.filter.slice());
+    const rows: lists.Rows = .{ .count = shown.len, .height = ui.px(theme.row) };
+    const range = try lists.begin(ui, theme, key, &state.scroll, rows, .{ .height = .{ .fixed = ui.px(offer.height) } });
     var clicked: ?Id = null;
-    for (all[range.first..range.end], range.first..) |id, index| {
-        const same = if (chosen) |found| ids.eql(found, id) else false;
+    for (shown[range.first..range.end], range.first..) |id, index| {
+        const same = if (offer.chosen) |found| ids.eql(found, id) else false;
         if ((try tables.row(ui, theme, index, same)).clicked) clicked = id;
-        const text = try indented(context, id);
-        try texts.label(ui, theme, .{ .name = "name" }, text, .{ .width = .{ .grow = 1 } });
+        try texts.label(ui, theme, .{ .name = "name" }, try indented(context, id), .{ .width = .{ .grow = 1 } });
         try tables.endRow(ui);
     }
+    if (shown.len == 0) try texts.label(ui, theme, .{ .name = "none" }, "Nenhuma conta com esse nome", .{ .kind = .muted });
     try lists.end(ui);
+    if (typed.submitted and shown.len > 0) return shown[0];
     return clicked;
+}
+
+/// The accounts of `all` whose name has `text`, ignoring case (ASCII); all of them when it is empty.
+pub fn filtered(context: *const Context, all: []const Id, text: []const u8) ![]const Id {
+    const wanted = std.mem.trim(u8, text, " ");
+    if (wanted.len == 0) return all;
+    var found: std.ArrayList(Id) = .empty;
+    for (all) |id| {
+        if (std.ascii.findIgnoreCase(context.name(id), wanted) != null) try found.append(context.scratch, id);
+    }
+    return found.items;
 }
 
 /// The name after two spaces for each group above it.

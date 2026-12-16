@@ -7,8 +7,9 @@ on:
 
 env:
   ZIG_VERSION: 0.17.1
-  # From https://ziglang.org/download/index.json; change it with the version.
+  # From https://ziglang.org/download/index.json; change them with the version.
   ZIG_SHA256: 3581863e3cbcfd0fce0efc682ce7e9e93da96668a977791d356a26d2a7e9b17a
+  ZIG_SHA256_AARCH64: a1546d5646eb184437918d6635ca6b762a0e889eac09cef720ee7a1ed3fe7795
 
 jobs:
   build:
@@ -38,3 +39,83 @@ jobs:
           restore-keys: zig-${{ env.ZIG_VERSION }}-
       - run: zig build test
       - run: zig build cross
+
+  # The tests on other distributions, on the runner's own processor: x86_64 and aarch64 (ARM).
+  distros:
+    strategy:
+      fail-fast: false
+      matrix:
+        distro: [arch, debian, void]
+        cpu: [x86_64, aarch64]
+        include:
+          - { cpu: x86_64, runner: ubuntu-24.04 }
+          - { cpu: aarch64, runner: ubuntu-24.04-arm }
+          - { distro: debian, image: "debian:stable" }
+          - { distro: void, image: "ghcr.io/void-linux/void-glibc:latest" }
+          # Arch Linux publishes its image for x86_64 only; Arch Linux ARM has none of its own.
+          - { distro: arch, cpu: x86_64, image: "archlinux:latest" }
+          - { distro: arch, cpu: aarch64, image: "menci/archlinuxarm:latest" }
+    name: ${{ matrix.distro }} ${{ matrix.cpu }}
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@v7
+      - id: zig
+        uses: actions/cache@v6
+        with:
+          path: ~/zig
+          key: zig-install-${{ runner.os }}-${{ matrix.cpu }}-${{ env.ZIG_VERSION }}
+      - name: Download Zig
+        if: steps.zig.outputs.cache-hit != 'true'
+        env:
+          CPU: ${{ matrix.cpu }}
+        run: |
+          sum="$ZIG_SHA256"
+          if [ "$CPU" = aarch64 ]; then sum="$ZIG_SHA256_AARCH64"; fi
+          curl -fsSL --retry 5 -o "$RUNNER_TEMP/zig.tar.xz" "https://ziglang.org/download/$ZIG_VERSION/zig-$CPU-linux-$ZIG_VERSION.tar.xz"
+          echo "$sum  $RUNNER_TEMP/zig.tar.xz" | sha256sum -c -
+          mkdir -p "$HOME/zig"
+          tar -xJf "$RUNNER_TEMP/zig.tar.xz" -C "$HOME/zig" --strip-components=1
+      # Not as root: a test checks what happens in a directory that cannot be written.
+      - name: Test in ${{ matrix.image }}
+        env:
+          IMAGE: ${{ matrix.image }}
+        run: >-
+          docker run --rm --user "$(id -u):$(id -g)" -e HOME=/tmp -v "$HOME/zig:/opt/zig:ro"
+          -v "$PWD:/work" -w /work "$IMAGE" /opt/zig/zig build test
+
+  # The window of the client in the compositor of each desktop, with no screen, up to its first frame (Wayland).
+  desktops:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { desktop: gnome, packages: mutter }
+          - { desktop: kde, packages: kwin-wayland }
+          - { desktop: xfce, packages: labwc }
+    name: ${{ matrix.desktop }}
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - id: zig
+        uses: actions/cache@v6
+        with:
+          path: ~/zig
+          key: zig-install-${{ runner.os }}-x86_64-${{ env.ZIG_VERSION }}
+      - name: Download Zig
+        if: steps.zig.outputs.cache-hit != 'true'
+        run: |
+          curl -fsSL --retry 5 -o "$RUNNER_TEMP/zig.tar.xz" "https://ziglang.org/download/$ZIG_VERSION/zig-x86_64-linux-$ZIG_VERSION.tar.xz"
+          echo "$ZIG_SHA256  $RUNNER_TEMP/zig.tar.xz" | sha256sum -c -
+          mkdir -p "$HOME/zig"
+          tar -xJf "$RUNNER_TEMP/zig.tar.xz" -C "$HOME/zig" --strip-components=1
+      - run: echo "$HOME/zig" >> "$GITHUB_PATH"
+      - name: Install the compositor
+        env:
+          PACKAGES: ${{ matrix.packages }}
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q --no-install-recommends $PACKAGES dbus-daemon libxkbcommon0
+          # kwin_wayland carries a file capability, which an exec with no new privileges refuses.
+          if [ -x /usr/bin/kwin_wayland ]; then sudo setcap -r /usr/bin/kwin_wayland || true; fi
+      - run: zig build
+      - run: .github/scripts/desktop.sh "${{ matrix.desktop }}" zig-out/bin/dracma

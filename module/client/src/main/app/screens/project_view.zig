@@ -202,7 +202,7 @@ fn figuresOf(ui: *Ui, theme: *const Theme, context: *Context, found: Report) !vo
     const share = try contexts.percent(context.scratch, figures.spent.cents, figures.expected.cents);
     const spent = try std.fmt.allocPrint(context.scratch, "{s} do previsto", .{share});
     const touched = try counted(context, used, " com lançamentos");
-    _ = try ui.open(.{ .name = "figures" }, .{ .axis = .row, .width = .{ .grow = 1 }, .gap = ui.px(theme.space.large) });
+    _ = try ui.open(.{ .name = "figures" }, .{ .axis = .row, .width = .{ .grow = 1 }, .cross = .stretch, .gap = ui.px(theme.space.large) });
     try cards.stat(ui, theme, .{ .name = "expected" }, .{ .label = "Previsto", .value = try context.amount(figures.expected), .note = items });
     try cards.stat(ui, theme, .{ .name = "spent" }, .{ .label = "Consumido", .value = try context.amount(figures.spent), .note = spent });
     const stat: cards.Stat = .{ .label = "Saldo", .value = try context.amount(left), .color = tone(theme, left), .note = touched };

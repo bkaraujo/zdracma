@@ -13,6 +13,8 @@ var canvas: fake.Canvas(desks.width, desks.height, desks.width) = .{};
 
 const screen = desks.content.child("screen");
 const grid = screen.child("grid");
+const memory = desks.content.child("memory");
+const cells = grid.child("body").child("values");
 
 fn state(desk: *Desk) *evolutions.Evolution {
     return &desk.application.screens.evolution;
@@ -26,13 +28,13 @@ fn wheel(desk: *Desk, dx: i32, dy: i32) !void {
     try desk.draw();
 }
 
-test "evolution: the expense of each group in bars, every account month by month; scrolled both ways and searched" {
+test "evolution: only the table, every account month by month; scrolled both ways and searched" {
     var desk: Desk = undefined;
     try desk.init(true);
     defer desk.deinit();
     try desk.example(.evolution);
     try desk.check("evolution", canvas.surface());
-    try expect(desk.rect(screen.child("groups").child("bars")).w > 0);
+    try expect(desk.rect(screen.child("groups")).w == 0);
     try expect(desk.rect(grid.child("track")).w > 0);
     try wheel(&desk, 400, 300);
     try expect(state(&desk).scroll.left > 0 and state(&desk).scroll.top > 0);
@@ -40,10 +42,43 @@ test "evolution: the expense of each group in bars, every account month by month
     try equal(@as(i32, 0), state(&desk).scroll.left);
     try desk.click(grid.child("track"));
     try desk.click(grid.child("body").child("values").at(0).at(0));
-    try desk.click(desks.bar.child("find").child("search"));
+    try desk.click(memory.child("card").child("actions").child("close"));
+    try desk.click(desks.tools.child("find").child("search"));
     try desk.write("Moradia");
     try expect(desk.rect(grid.child("body").child("names").at(0)).w > 0);
     try expect(desk.rect(grid.child("body").child("names").at(1)).w == 0);
+}
+
+test "a click on a value opens its memória de cálculo: a month and its entries, the total and the average" {
+    var desk: Desk = undefined;
+    try desk.init(true);
+    defer desk.deinit();
+    try desk.example(.evolution);
+    try desk.click(cells.at(4).at(11));
+    try equal(@as(usize, 11), state(&desk).memory.?.column);
+    try expect(desk.rect(memory.child("card").child("body").child("lines").child("entries")).w > 0);
+    try desk.check("evolution_memory", canvas.surface());
+    try desk.click(memory.child("card").child("actions").child("close"));
+    try expect(state(&desk).memory == null);
+    try desk.click(cells.at(4).at(12));
+    try expect(desk.rect(memory.child("card").child("body").child("figures").at(12)).w > 0);
+    try desk.key(.escape);
+    try expect(state(&desk).memory == null);
+    try desk.click(cells.at(4).at(13));
+    try expect(desk.rect(memory.child("card").child("body").child("figures").at(0)).w > 0);
+    try desk.check("evolution_average", canvas.surface());
+}
+
+test "the memória de cálculo of a year with nothing: no entries, an average of no month" {
+    var desk: Desk = undefined;
+    try desk.init(true);
+    defer desk.deinit();
+    try desk.example(.evolution);
+    desk.application.shell.period = .{ .year = 2020, .month = 1 };
+    try desk.draw();
+    try desk.draw();
+    try desk.click(cells.at(4).at(13));
+    try expect(desk.rect(memory.child("card").child("body").child("lines").child("none")).w > 0);
 }
 
 test "a month against the average: bad above 25%, good below 15%" {

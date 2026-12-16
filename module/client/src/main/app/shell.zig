@@ -1,6 +1,7 @@
 // imports: 11
 //! The screen's frame, after the prototype: the side menu (the screens, the month closed, light or dark), the top
-//! bar (title, period, search and the screen's action) and the content, where the screen describes itself.
+//! bar (only the name of the screen, as in the menu) and the content: the screen's tools (period, search and its
+//! action) on a row at its top, then the screen itself.
 const std = @import("std");
 const uis = @import("ui/ui.zig");
 const themes = @import("ui/theme.zig");
@@ -13,7 +14,21 @@ const date = @import("domain/date.zig");
 const Ui = uis.Ui;
 const Theme = themes.Theme;
 
-pub const Screen = enum { home, statement, installments, budget, projects, evolution, net_worth, importing, chart, conflicts, about, gallery };
+pub const Screen = enum {
+    home,
+    statement,
+    installments,
+    budget,
+    projects,
+    evolution,
+    net_worth,
+    importing,
+    chart,
+    conflicts,
+    settings,
+    about,
+    gallery,
+};
 
 pub const titles = std.enums.EnumArray(Screen, []const u8).init(.{
     .home = "Início",
@@ -26,13 +41,14 @@ pub const titles = std.enums.EnumArray(Screen, []const u8).init(.{
     .importing = "Importação",
     .chart = "Plano de contas",
     .conflicts = "Conflitos",
+    .settings = "Configuração",
     .about = "Sobre",
     .gallery = "Componentes",
 });
 
 /// The menu, in the dracma's order; the rest goes at its foot.
 const menu = [_]Screen{ .home, .statement, .installments, .budget, .projects, .evolution, .net_worth, .importing, .chart };
-const foot = [_]Screen{ .conflicts, .about, .gallery };
+const foot = [_]Screen{ .conflicts, .settings, .about, .gallery };
 
 pub const month_names = [_][]const u8{
     "janeiro",  "fevereiro",
@@ -44,8 +60,9 @@ pub const month_names = [_][]const u8{
     "dezembro",
 };
 
-/// What the top bar shows of the screen: the period, by month or year, and the label of its action.
-pub const Top = struct { period: Period = .month, action: ?[]const u8 = null };
+/// The tools of the screen, at the top of the content: the period, by month or year, the search (a screen may keep
+/// its own, as Projetos at its side) and the label of its action.
+pub const Top = struct { period: Period = .month, search: bool = true, action: ?[]const u8 = null };
 
 pub const Period = enum { none, month, year };
 
@@ -63,20 +80,21 @@ pub const Shell = struct {
         self.search.deinit();
     }
 
-    /// Describes the menu and the top bar, then opens the content. True when the screen's action was pressed.
+    /// Describes the menu and the top bar, then opens the content with the screen's tools. True when the screen's
+    /// action was pressed.
     pub fn begin(self: *Shell, ui: *Ui, theme: *const Theme, top: Top, closed: ?date.YearMonth) !bool {
         _ = try ui.open(.{ .name = "shell" }, .{ .axis = .row, .width = .{ .grow = 1 }, .height = .{ .grow = 1 } });
         try ui.paint(.{ .fill = .{ .color = theme.palette.background } });
         try self.side(ui, theme, closed);
         try line(ui, theme, .{ .name = "edge" }, .column);
         _ = try ui.open(.{ .name = "main" }, .{ .width = .{ .grow = 1 }, .height = .{ .grow = 1 } });
-        const acted = try self.bar(ui, theme, top);
+        try self.bar(ui, theme);
         try line(ui, theme, .{ .name = "rule" }, .row);
         const padding: uis.Insets = .symmetric(ui.px(theme.space.huge), ui.px(20));
         const box: uis.Box = .{ .width = .{ .grow = 1 }, .height = .{ .grow = 1 }, .padding = padding, .gap = ui.px(theme.space.large) };
         _ = try ui.open(.{ .name = "content" }, box);
         ui.clip();
-        return acted;
+        return self.tools(ui, theme, top);
     }
 
     pub fn end(ui: *Ui) !void {
@@ -125,17 +143,27 @@ pub const Shell = struct {
         try ui.close();
     }
 
-    fn bar(self: *Shell, ui: *Ui, theme: *const Theme, top: Top) !bool {
+    /// The name of the screen, as in the menu, and nothing else.
+    fn bar(self: *Shell, ui: *Ui, theme: *const Theme) !void {
         const padding: uis.Insets = .symmetric(ui.px(theme.space.huge), ui.px(theme.space.medium));
-        const box: uis.Box = .{ .axis = .row, .width = .{ .grow = 1 }, .padding = padding, .cross = .center, .gap = ui.px(12) };
+        const box: uis.Box = .{ .axis = .row, .width = .{ .grow = 1 }, .padding = padding, .cross = .center };
         _ = try ui.open(.{ .name = "bar" }, box);
         ui.shape().min[1] = ui.px(theme.layout.topbar);
         try texts.label(ui, theme, .{ .name = "title" }, titles.get(self.screen), .{ .kind = .title });
+        try ui.close();
+    }
+
+    /// The period at the left; the search and the action at the right. None of them: no row.
+    fn tools(self: *Shell, ui: *Ui, theme: *const Theme, top: Top) !bool {
+        if (top.period == .none and !top.search and top.action == null) return false;
+        _ = try ui.open(.{ .name = "tools" }, .{ .axis = .row, .width = .{ .grow = 1 }, .cross = .center, .gap = ui.px(12) });
         if (top.period != .none) try self.periods(ui, theme, top.period);
         _ = try ui.leaf(.{ .name = "space" }, .{ .width = .{ .grow = 1 } });
-        _ = try ui.open(.{ .name = "find" }, .{ .width = .{ .grow = 1 }, .max = .{ ui.px(320), std.math.maxInt(i32) } });
-        _ = try fields.field(ui, theme, .{ .name = "search" }, &self.search, .{ .placeholder = "Buscar…" });
-        try ui.close();
+        if (top.search) {
+            _ = try ui.open(.{ .name = "find" }, .{ .width = .{ .grow = 1 }, .max = .{ ui.px(320), std.math.maxInt(i32) } });
+            _ = try fields.field(ui, theme, .{ .name = "search" }, &self.search, .{ .placeholder = "Buscar…" });
+            try ui.close();
+        }
         const label = top.action orelse "";
         const acted = top.action != null and try buttons.button(ui, theme, .{ .name = "action" }, label, .{ .kind = .primary });
         try ui.close();

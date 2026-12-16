@@ -42,22 +42,30 @@ pub const Entry = struct {
     realized: bool = true,
     account: ?Id = null,
     other: ?Id = null,
-    lists: [2]lists.List = .{ .{}, .{} },
+    lists: [2]lists.List,
     said: contexts.Note = .{},
 
     pub fn init(gpa: std.mem.Allocator) Entry {
-        return .{ .description = .init(gpa), .note = .init(gpa), .installments = .init(gpa) };
+        return .{ .description = .init(gpa), .note = .init(gpa), .installments = .init(gpa), .lists = .{ .init(gpa), .init(gpa) } };
     }
 
     pub fn deinit(self: *Entry) void {
         self.description.deinit();
         self.note.deinit();
         self.installments.deinit();
+        for (&self.lists) |*each| each.deinit();
+    }
+
+    /// Open, with the rest as new; the fields and the lists keep their memory.
+    fn reopen(self: *Entry) void {
+        self.* = .{ .description = self.description, .note = self.note, .installments = self.installments, .lists = self.lists, .open = true };
+        for (&self.lists) |*each| each.reset();
     }
 
     /// A new entry on `account`, today.
     pub fn create(self: *Entry, context: *const Context, account: ?Id) !void {
-        self.* = .{ .description = self.description, .note = self.note, .installments = self.installments, .open = true, .account = account };
+        self.reopen();
+        self.account = account;
         self.day = shown(context.today);
         try self.description.set("");
         try self.note.set("");
@@ -66,7 +74,8 @@ pub const Entry = struct {
 
     /// The entry `id` of the statement of `account`: what it moves, between the account and the other side.
     pub fn change(self: *Entry, context: *const Context, account: Id, found: *const model.Transaction) !void {
-        self.* = .{ .description = self.description, .note = self.note, .installments = self.installments, .open = true, .editing = found.id };
+        self.reopen();
+        self.editing = found.id;
         self.day = shown(found.date);
         self.realized = found.realized;
         self.cents = found.amount().cents;
@@ -93,7 +102,7 @@ pub const Entry = struct {
         try texts.label(ui, theme, .{ .name = "note_label" }, "Observação", .{ .kind = .tag });
         _ = try fields.field(ui, theme, .{ .name = "note" }, &self.note, .{});
         _ = try buttons.checkbox(ui, theme, .{ .name = "realized" }, &self.realized, "Realizado");
-        if (self.said.len > 0) try texts.label(ui, theme, .{ .name = "said" }, self.said.text(), .{ .color = theme.palette.negative });
+        try dialogs.said(ui, theme, self.said.text());
         try dialogs.actions(ui, theme);
         if (try buttons.button(ui, theme, .{ .name = "cancel" }, "Cancelar", .{})) self.open = false;
         const saved = try buttons.button(ui, theme, .{ .name = "save" }, "Salvar", .{ .kind = .primary });

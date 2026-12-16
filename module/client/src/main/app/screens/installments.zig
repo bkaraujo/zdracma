@@ -37,7 +37,7 @@ pub const Installments = struct {
     pub fn build(self: *Installments, ui: *Ui, theme: *const themes.Theme, context: *Context) !void {
         const month = try plans.of(context.book.ledger(), context.scratch, context.period);
         _ = try ui.open(.{ .name = "screen" }, .{ .width = .{ .grow = 1 }, .height = .{ .grow = 1 }, .gap = ui.px(theme.space.large) });
-        _ = try ui.open(.{ .name = "figures" }, .{ .axis = .row, .width = .{ .grow = 1 }, .gap = ui.px(theme.space.large) });
+        _ = try ui.open(.{ .name = "figures" }, .{ .axis = .row, .width = .{ .grow = 1 }, .cross = .stretch, .gap = ui.px(theme.space.large) });
         try cards.stat(ui, theme, .{ .name = "total" }, .{ .label = "Total do mês", .value = try context.amount(month.total) });
         try cards.stat(ui, theme, .{ .name = "after" }, .{ .label = "A pagar depois", .value = try context.amount(month.remaining) });
         try byCard(ui, theme, context, month.plans);

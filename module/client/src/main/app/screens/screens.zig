@@ -26,16 +26,16 @@ const Screen = shells.Screen;
 
 pub const Context = contexts.Context;
 
-/// The top bar of each screen.
+/// The tools of each screen, at the top of its content.
 pub fn top(screen: Screen) shells.Top {
     return switch (screen) {
-        .home => .{ .period = .none },
+        .home, .settings, .about, .gallery => .{ .period = .none, .search = false },
         .statement => .{ .action = "Lançar" },
         .installments => .{},
         .budget, .evolution, .net_worth => .{ .period = .year },
         .chart => .{ .period = .none, .action = "Nova conta" },
-        .projects => .{ .period = .none, .action = "Novo projeto" },
-        .importing, .conflicts, .about, .gallery => .{ .period = .none },
+        .projects => .{ .period = .none, .search = false, .action = "Novo projeto" },
+        .importing, .conflicts => .{ .period = .none },
     };
 }
 
@@ -79,7 +79,7 @@ pub const Screens = struct {
             .evolution => self.evolution.build(ui, theme, book),
             .net_worth => self.net_worth.build(ui, theme, book),
             .budget => self.budget.build(ui, theme, book),
-            // Projetos; the gallery is built by the app.
+            // Projetos; the gallery and Configuração are built by the app.
             else => self.projects.build(ui, theme, book),
         };
     }
@@ -105,6 +105,7 @@ pub const Screens = struct {
         try texts.label(ui, theme, .{ .name = "text" }, text, .{ .kind = .muted });
         if (try buttons.button(ui, theme, .{ .name = "sample" }, "Carregar dados de exemplo", .{ .kind = .primary })) {
             self.said = if (samples.fill(context.book, context.scratch, context.today)) "" else |_| "Não foi possível carregar o exemplo.";
+            if (self.said.len == 0) context.book.notice.set("Dados de exemplo carregados");
         }
         if (self.said.len > 0) try texts.label(ui, theme, .{ .name = "said" }, self.said, .{ .color = theme.palette.negative });
         try cards.end(ui);

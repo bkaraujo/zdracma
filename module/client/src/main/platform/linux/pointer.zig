@@ -7,6 +7,7 @@ const wire = @import("platform/linux/wire.zig");
 const decoration = @import("platform/linux/decoration.zig");
 const sessions = @import("platform/linux/session.zig");
 const events = @import("platform/event.zig");
+const cursors = @import("platform/linux/cursor.zig");
 const Session = sessions.Session;
 const Error = sessions.Error;
 
@@ -23,6 +24,8 @@ pub const Pointer = struct {
     /// The wheel since the last frame, and whether it moved.
     scroll: events.Scroll = .{},
     scrolled: bool = false,
+    /// Its image.
+    cursor: cursors.Cursor = .{},
 };
 
 pub fn on(session: *Session, opcode: u16, args: *wire.Args) Error!void {
@@ -30,11 +33,13 @@ pub fn on(session: *Session, opcode: u16, args: *wire.Args) Error!void {
     switch (@as(protocol.Pointer, @enumFromInt(opcode))) {
         .enter => {
             pointer.serial = try args.uint();
+            cursors.entered(session, pointer.serial);
             _ = try args.uint();
             try moved(session, args);
         },
         .leave => {
             pointer.held = 0;
+            cursors.entered(session, 0);
             try setHover(session, .none);
         },
         .motion => {
@@ -78,10 +83,12 @@ fn moved(session: *Session, args: *wire.Args) Error!void {
     if (part == .content) try session.queue.append(session.gpa, .{ .pointer_motion = position(session) });
 }
 
-/// The app is told when the pointer leaves its area; the decoration is drawn again when its buttons light up or out.
+/// The app is told when the pointer leaves its area; the decoration is drawn again when its buttons light up or out;
+/// the pointer's image follows the part under it.
 fn setHover(session: *Session, part: decoration.Part) Error!void {
     const before = session.pointer.hover;
     session.pointer.hover = part;
+    if (part != .none) try cursors.show(session, cursors.of(part));
     if (before == part) return;
     if (before == .content) try session.queue.append(session.gpa, .pointer_leave);
     const shown = [_]decoration.Part{ .close, .maximize, .minimize };

@@ -14,7 +14,9 @@ Biblioteca do modo `client` de `dracma`: interface nativa (Linux, Windows, Andro
 
 Hoje: `store/`, o renderizador `gfx/` (Fase 2), a janela Wayland com a entrada em `platform/linux/` (E3.1, E3.2), o núcleo da UI em `ui/` e a app em `app/` (E3.3), o tema claro e escuro e os widgets em `ui/` (E3.4 a E3.6), as telas do MVP sobre o livro local em `app/` (E3.7), e um `main` vazio em Windows e Android. `run` recebe o `std.process.Init` (ambiente: `XDG_RUNTIME_DIR`, `WAYLAND_DISPLAY`), cria a app e a entrega ao `main` da plataforma.
 
-A plataforma não importa a app: recebe-a pela interface `platform/app.zig` (`App.event` diz se redesenha, `App.draw` devolve os comandos do quadro na arena do quadro; `Host` dá copiar e colar; `Frame` traz a área, a escala e as fontes).
+A plataforma não importa a app: recebe-a pela interface `platform/app.zig` (`App.event` diz se redesenha, `App.draw` devolve os comandos do quadro na arena do quadro; `App.wake` diz quando a app quer um quadro sem evento, como o fim de um aviso; `Host` dá copiar e colar; `Frame` traz a área, a escala, as fontes e o tempo `now`, em ms).
+
+A interface segue o protótipo aprovado e as regras do `AGENTS.md` da raiz: `src/test/drivers_test.zig` guarda os condutores e `src/test/navigation_test.zig` a navegação, que não muda sem o protótipo mudar antes.
 
 ## `store/`
 
@@ -37,7 +39,7 @@ Pixels físicos, origem no topo à esquerda, y para baixo; inteiros `i32`, subpi
 - `glyphs.zig`: o cache de glifos, `GlyphSource` do backend: do atlas, ou rasterizado (com hinting quando a fonte tem) e posto nele.
 - `text/`: `measure.zig` (UTF-8, avanço e kerning, métricas de linha) e `layout.zig` (quebra, reticências, alinhamento, glifos em quartos de pixel, `emit` dos comandos).
 
-`zig build bench` mede um quadro 1920×1080 em ReleaseSafe (fora do `test` e do CI).
+`zig build bench` mede um quadro 1920×1080 em ReleaseSafe (fora do `test` e do CI); `zig build bench-app` mede a troca de tela e de tema da app inteira. `damage.zig` funde os retângulos sujos de forma incremental (antes era O(n³)).
 
 ## `ui/` (E3.3)
 
@@ -63,7 +65,10 @@ Cada widget recebe `(ui, theme, chave, …)`; o estado que precisa durar fica co
 - `tabs.zig`: abas com setas esquerda/direita.
 - `dialog.zig`: camada com fundo escurecido e cartão; prende o foco, fecha por clique fora ou Esc; `actions` abre a linha de botões.
 - `field.zig` aceita `secret` (mostra `*` e não copia nem recorta).
-- `card.zig` (cartão e `stat`), `badge.zig` (selo com tom), `nav.zig` (itens da barra lateral) e `grid.zig` (grade de meses com coluna fixa e arrasto) vieram com a E3.7.
+- `card.zig` (cartão e `stat`), `badge.zig` (selo com tom), `nav.zig` (itens da barra lateral) e `grid.zig` (grade de meses com coluna fixa e arrasto) vieram com a E3.7. A grade e as tabelas crescem com a janela.
+- `dialog.zig`: `said` é a linha do erro, sempre reservada, para o diálogo não mudar de tamanho quando a recusa aparece.
+- `icon.zig`: ícones desenhados em traços (`add` verde, `edit`, `lock`/`unlock`, `delete` vermelho) do plano de contas.
+- `toast.zig`: os avisos do que foi feito, numa camada sem clique descrita por último (por cima dos diálogos); `push`, `expire`, `due` e `configure` (segundos, quantos ao mesmo tempo, posição 1 a 6).
 - `money.zig` (E3.5): `format`/`parse` de centavos no jeito brasileiro e o campo `money` (dígitos entram pela direita, `-` inverte, `+` tira o sinal, Backspace/Delete, Control+C/V).
 - `date.zig` (E3.5): `Date` (dias desde 1970, dia da semana, somar dias e meses, `dd/mm/aaaa`) e `parse`.
 - `picker.zig` (E3.5): `field` mostra a data e abre o calendário; `calendar` é um diálogo (descrever por último, na raiz) com setas, Page Up/Down, Enter e Esc.
@@ -73,7 +78,8 @@ Cada widget recebe `(ui, theme, chave, …)`; o estado que precisa durar fica co
 ## `app/` (E3.3)
 
 - `input.zig`: eventos da plataforma → eventos da UI (só o botão principal, só teclas pressionadas, rolagem em px inteiros).
-- `app.zig`: `Application` guarda a `Ui`, o tema e o estado, e repassa à plataforma os pedidos de copiar e colar.
+- `app.zig`: `Application` guarda a `Ui`, o tema e o estado, e repassa à plataforma os pedidos de copiar e colar. Quadro em que o usuário agiu é descrito duas vezes (o que a ação mudou aparece no mesmo quadro). Mudança do livro neste quadro vira aviso.
+- `notices.zig`: o texto do aviso de cada mudança do livro (`Book.notice`); `preferences.zig`: a tela Configuração (avisos) e o `settings.txt` ao lado do livro.
 - `gallery.zig` (E3.4): galeria dos widgets com dados de mentira (abas Campos, Lista, Tabela e Finanças, diálogo); `finances.zig` (E3.5) é a aba Finanças.
 
 ### Telas do MVP (E3.7)
@@ -84,9 +90,9 @@ Seguem o protótipo aprovado (barra lateral, barra superior com período, busca 
 - `book.zig`: `Book` = diário (`store/`) + `Replica` do domínio; `write` grava os eventos de uma mudança e os aplica.
 - `actions.zig`: cada mudança passa pelo caso de uso do domínio e só vira evento quando aceita; devolve a recusa a mostrar ou null.
 - `sample.zig`: livro de exemplo (contas, lançamentos, orçamento, projetos) para o botão do livro vazio e para os testes.
-- `shell.zig`: a casca (menu, título, período mês/ano/nenhum, busca, botão de ação, mês fechado, tema).
+- `shell.zig`: a casca (menu; barra de cima só com o nome da tela; no conteúdo, a linha de ferramentas com período mês/ano/nenhum, busca e botão de ação; rodapé com Conflitos, Configuração, Sobre, Componentes, mês fechado e tema).
 - `screens/screens.zig`: liga cada `Screen` ao seu estado; `context.zig` é o que toda tela recebe (livro, arena do quadro, período, hoje, busca, nomes, valores, recusas).
-- Telas: `start` (Início, a primeira: fluxo de caixa das contas banco e dinheiro com `domain/report/cash_flow.zig`; cartão entra quando a fatura é paga, transferência entre contas de dinheiro não conta), `statement` (extrato, gaveta do lançamento, `entry_form` lançar/editar), `installments`, `budget` (grade de meses, `budget_form`), `projects` (`project_view`, `project_form`: grupos em sanfona, arquivar/reabrir, itens), `evolution`, `net_worth`, `chart` (plano de contas, `account_form`, `account_removal`), `importing` (`importing_review`, `importing_line`: caminho do arquivo e senha do PDF, conta provável, total conferido, linhas, tudo ou nada), `conflicts` (fila de retidos: gravar de novo ou descartar) e `about`.
+- Telas: `start` (Início, a primeira: fluxo de caixa das contas banco e dinheiro com `domain/report/cash_flow.zig`; cartão entra quando a fatura é paga, transferência entre contas de dinheiro não conta), `statement` (extrato, gaveta do lançamento, `entry_form` lançar/editar), `installments`, `budget` (grade de meses, `budget_form`), `projects` (`project_view`, `project_form`: grupos em sanfona, busca na lateral sobre a lista, arquivar/reabrir, itens), `evolution` (só a tabela; clique num valor abre a memória de cálculo, `memory.zig`), `net_worth` (tabela e painel lateral com a composição do ativo, ou a memória de cálculo do valor clicado), `chart` (plano de contas com ícones, `account_form`, `account_removal`; `account_list.zig` é a lista de contas dos diálogos, com filtro ao vivo), `importing` (`importing_review`, `importing_line`: caminho do arquivo e senha do PDF, conta provável, total conferido, linhas, tudo ou nada), `conflicts` (fila de retidos: gravar de novo ou descartar) e `about`.
 - Testes de tela em `src/test/*_screen_test.zig` com `support/desk.zig` (a app inteira num livro temporário) e imagens de referência em `src/test/reference/` (`DRACMA_REFERENCE_UPDATE=1 zig build test` refaz).
 
 ## `platform/linux/` (E3.1, E3.2)
@@ -104,7 +110,9 @@ Wayland direto no socket (`std.os.linux`, sem libwayland), protocolos declarados
 - `buffers.zig`: dois buffers num pool; `release` os libera; copia o quadro na tela para o buffer novo para valer só a área suja. `window.zig`: monta decoração + comandos do app, `damage.diff`, `cpu.render`, `commit` com `damage_buffer`; nada é mostrado se nada mudou.
 - `system.zig`: socket (`sendmsg`/`recvmsg` com `SCM_RIGHTS`), `poll` do socket e do pipe de colar, relógio, `memfd_create` + `mmap`, pipes. `main.zig`: laço que só desenha após evento; passa os eventos à app (com `Host` sobre a sessão) e desenha o quadro dela na área do cliente.
 
-Limites: sem `wl_output` (escala só por fractional-scale ou `preferred_buffer_scale`), sem cursor próprio, sem arrastar e soltar, sem IME; escrever o que foi copiado bloqueia até o outro programa ler; sem `libxkbcommon` o teclado é ignorado.
+- `cursor.zig`: a forma do ponteiro sobre a decoração (redimensionar nas bordas e cantos): `wp_cursor_shape_v1` quando o compositor tem; senão a imagem do tema Xcursor (`xcursor.zig`: `XCURSOR_THEME`/`XCURSOR_SIZE`, `Inherits`, Yaru, Adwaita, breeze) numa superfície própria.
+
+Limites: sem `wl_output` (escala só por fractional-scale ou `preferred_buffer_scale`), sem arrastar e soltar, sem IME; escrever o que foi copiado bloqueia até o outro programa ler; sem `libxkbcommon` o teclado é ignorado.
 
 ## Testes
 

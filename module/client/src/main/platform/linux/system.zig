@@ -6,6 +6,7 @@ const std = @import("std");
 const linux = std.os.linux;
 const buffers = @import("platform/linux/buffers.zig");
 const clipboard = @import("platform/linux/clipboard.zig");
+const xcursor = @import("platform/linux/xcursor.zig");
 
 pub const Error = error{ SystemError, Closed, TooManyFds, PathTooLong };
 
@@ -184,4 +185,29 @@ pub fn createShm(_: *anyopaque, bytes: usize) error{ShmFailed}!buffers.Mapping {
 
 pub fn destroyShm(_: *anyopaque, pixels: []u32) void {
     _ = linux.munmap(@ptrCast(pixels.ptr), pixels.len * @sizeOf(u32));
+}
+
+/// Files bigger than this are not read: a cursor theme's file is far smaller.
+const largest_file = 8 << 20;
+var reader_context: u8 = 0;
+
+/// The files of the cursor themes.
+pub const reader: xcursor.Reader = .{ .context = &reader_context, .readFn = readFile };
+
+/// The whole file at `path` in `a`; null when it cannot be opened or read, or is too big.
+fn readFile(_: *anyopaque, a: std.mem.Allocator, path: []const u8) ?[]u8 {
+    var name: [std.fs.max_path_bytes:0]u8 = undefined;
+    if (path.len >= name.len) return null;
+    @memcpy(name[0..path.len], path);
+    name[path.len] = 0;
+    const fd: i32 = @intCast(again(linux.open, .{ &name, linux.O{ .CLOEXEC = true }, @as(linux.mode_t, 0) }) catch return null);
+    defer _ = linux.close(fd);
+    var bytes: std.ArrayList(u8) = .empty;
+    var chunk: [65536]u8 = undefined;
+    while (true) {
+        const got = again(linux.read, .{ fd, &chunk, chunk.len }) catch return null;
+        if (got == 0) return bytes.items;
+        if (bytes.items.len + got > largest_file) return null;
+        bytes.appendSlice(a, chunk[0..got]) catch return null;
+    }
 }

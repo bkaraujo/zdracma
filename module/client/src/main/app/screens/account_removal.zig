@@ -17,11 +17,20 @@ pub const Removal = struct {
     account: ?Id = null,
     /// Where its entries go.
     rebase: ?Id = null,
-    list: pickers.List = .{},
+    list: pickers.List,
     said: contexts.Note = .{},
 
+    pub fn init(gpa: std.mem.Allocator) Removal {
+        return .{ .list = .init(gpa) };
+    }
+
+    pub fn deinit(self: *Removal) void {
+        self.list.deinit();
+    }
+
     pub fn ask(self: *Removal, id: Id) void {
-        self.* = .{ .account = id };
+        self.* = .{ .list = self.list, .account = id };
+        self.list.reset();
     }
 
     pub fn build(self: *Removal, ui: *Ui, theme: *const themes.Theme, context: *Context) !void {
@@ -31,7 +40,7 @@ pub const Removal = struct {
         const question = try std.fmt.allocPrint(context.scratch, asked, .{context.name(id)});
         try texts.label(ui, theme, .{ .name = "question" }, question, .{ .width = .{ .grow = 1 } });
         if (try pickers.list(ui, theme, .{ .name = "rebase" }, context, &self.list, self.rebase)) |chosen| self.rebase = chosen;
-        if (self.said.len > 0) try texts.label(ui, theme, .{ .name = "said" }, self.said.text(), .{ .color = theme.palette.negative });
+        try dialogs.said(ui, theme, self.said.text());
         try dialogs.actions(ui, theme);
         if (try buttons.button(ui, theme, .{ .name = "cancel" }, "Cancelar", .{})) self.account = null;
         const confirmed = try buttons.button(ui, theme, .{ .name = "delete" }, "Excluir", .{ .kind = .primary });

@@ -9,6 +9,7 @@ const replicas = @import("domain/event/replica.zig");
 const ledgers = @import("domain/accounting/ledger.zig");
 const journals = @import("store/journal.zig");
 const snapshots = @import("store/snapshot.zig");
+const notices = @import("app/notices.zig");
 const Allocator = std.mem.Allocator;
 const Io = std.Io;
 const Id = ids.Id;
@@ -21,6 +22,8 @@ pub const Book = struct {
     clock: hlcs.Clock,
     /// Goes up on every change, so that a screen knows when what it computed of the ledger is old.
     version: u64 = 0,
+    /// What the last change was, for its notice.
+    notice: notices.Notice = .{},
 
     /// The ledger `id` of `dir`, made when there is none.
     // parameters: 6
@@ -65,6 +68,7 @@ pub const Book = struct {
         try self.journal.append(scratch, list);
         for (list) |event| _ = try reduce.receive(&self.replica, scratch, event);
         self.version +%= 1;
+        self.notice = try .of(payloads);
     }
 };
 

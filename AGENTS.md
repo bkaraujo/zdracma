@@ -14,6 +14,19 @@ Todos os comandos referentes a edição de código-fonte, e scripts `build/workt
 - Erros com `!T`; alocação com `std.mem.Allocator` explícito.
 - Cobertura de ramos em 100% (`coverage` do `build.conf`): toda mudança fecha com `zig build test` verde.
 
+## Interface: protótipo e condutores
+
+- O protótipo aprovado ("Protótipo Dracma desktop") é a fonte da verdade da interface. Mudança pedida que altere o que ele mostra
+  entra primeiro no protótipo (nova versão no mesmo link) e só depois no código.
+- Os condutores arquiteturais da interface são testados em código para não mudarem sem querer:
+  `module/client/src/test/drivers_test.zig` (quadro da tela, tabelas e cartões na largura da janela, diálogos que guardam a linha
+  do erro, avisos por cima de tudo, valores com 2 casas).
+- Testes de navegação (`module/client/src/test/navigation_test.zig`: menu, ordem e nome das telas, ferramentas de cada tela,
+  ações e diálogos) nunca são alterados depois do protótipo aprovado. Se a navegação tiver de mudar, muda o protótipo, ele é
+  aprovado de novo, e só então o teste acompanha.
+- Regras do dono: todo valor em dinheiro e todo percentual com 2 casas (49,50%); toda lista de escolha (dropdown) filtra ao vivo
+  enquanto se digita; toda ação feita mostra um aviso (toast), com posição, tempo e quantidade configuráveis na tela Configuração.
+
 ## Alocação de memória
 
 GPA (o `gpa` do `main`) para o que tem vida própria e é liberado item a item; arena para o que nasce e morre junto.

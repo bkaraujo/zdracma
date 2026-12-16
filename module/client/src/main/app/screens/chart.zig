@@ -1,6 +1,8 @@
-// imports: 19
+// imports: 20
 //! Plano de contas: the tree of the five roots, each account with its type and balance today; open and close the
-//! groups, add, change, inactivate and delete; beside it, the assets, the liabilities and the net worth.
+//! groups; the tools of a row are icons: a green "+" adds under it (a root has only this one), a pencil changes it,
+//! a padlock inactivates or reactivates it, a red trash can deletes it. Beside it, the assets, the liabilities and
+//! the net worth.
 const std = @import("std");
 const ids = @import("domain/id.zig");
 const date = @import("domain/date.zig");
@@ -10,6 +12,7 @@ const uis = @import("ui/ui.zig");
 const themes = @import("ui/theme.zig");
 const texts = @import("ui/widgets/text.zig");
 const buttons = @import("ui/widgets/button.zig");
+const icons = @import("ui/widgets/icon.zig");
 const tables = @import("ui/widgets/table.zig");
 const lists = @import("ui/widgets/list.zig");
 const cards = @import("ui/widgets/card.zig");
@@ -29,7 +32,7 @@ const columns = [_]tables.Column{
     .{ .title = "Conta" },
     .{ .title = "Tipo", .width = .{ .fixed = 130 } },
     .{ .title = "Saldo", .width = .{ .fixed = 120 }, .alignment = .right },
-    .{ .title = "", .width = .{ .fixed = 240 } },
+    .{ .title = "", .width = .{ .fixed = 140 } },
 };
 
 pub const Chart = struct {
@@ -38,16 +41,17 @@ pub const Chart = struct {
     gpa: std.mem.Allocator,
     scroll: lists.Scroll = .{},
     form: forms.Form,
-    removal: removals.Removal = .{},
+    removal: removals.Removal,
     said: contexts.Note = .{},
 
     pub fn init(gpa: std.mem.Allocator) Chart {
-        return .{ .gpa = gpa, .form = .init(gpa) };
+        return .{ .gpa = gpa, .form = .init(gpa), .removal = .init(gpa) };
     }
 
     pub fn deinit(self: *Chart) void {
         self.closed.deinit(self.gpa);
         self.form.deinit();
+        self.removal.deinit();
     }
 
     pub fn build(self: *Chart, ui: *Ui, theme: *const themes.Theme, context: *Context) !void {
@@ -109,7 +113,7 @@ pub const Chart = struct {
         try tables.coloredCell(ui, theme, &columns, 2, try context.amount(balance), color);
         const gap = ui.px(theme.space.small);
         _ = try ui.open(.{ .index = 3 }, .{ .axis = .row, .width = columns[3].width, .justify = .end, .cross = .center, .gap = gap });
-        if (!root) try self.tools(context, ui, theme, id);
+        try self.tools(context, ui, theme, id, root);
         try ui.close();
     }
 
@@ -135,15 +139,15 @@ pub const Chart = struct {
         if (shut) _ = self.closed.remove(id) else try self.closed.put(self.gpa, id, {});
     }
 
-    // parameters: 5
-    fn tools(self: *Chart, context: *Context, ui: *Ui, theme: *const themes.Theme, id: Id) !void {
+    // parameters: 6
+    fn tools(self: *Chart, context: *Context, ui: *Ui, theme: *const themes.Theme, id: Id, root: bool) !void {
+        if (try icons.button(ui, theme, .{ .name = "add" }, .add)) try self.form.create(context, id);
+        if (root) return;
         const account = context.chart().get(id);
-        if (try buttons.button(ui, theme, .{ .name = "add" }, "Nova", .{ .kind = .quiet, .dense = true })) try self.form.create(context, id);
-        if (try buttons.button(ui, theme, .{ .name = "edit" }, "Editar", .{ .kind = .quiet, .dense = true })) try self.form.change(context, id);
-        const flip = if (account.inactive) "Reativar" else "Inativar";
-        const frozen = try buttons.button(ui, theme, .{ .name = "freeze" }, flip, .{ .kind = .quiet, .dense = true });
-        if (frozen) try self.freeze(context, id, !account.inactive);
-        if (try buttons.button(ui, theme, .{ .name = "delete" }, "Excluir", .{ .kind = .quiet, .dense = true })) self.removal.ask(id);
+        if (try icons.button(ui, theme, .{ .name = "edit" }, .edit)) try self.form.change(context, id);
+        const padlock: icons.Icon = if (account.inactive) .unlock else .lock;
+        if (try icons.button(ui, theme, .{ .name = "freeze" }, padlock)) try self.freeze(context, id, !account.inactive);
+        if (try icons.button(ui, theme, .{ .name = "delete" }, .delete)) self.removal.ask(id);
     }
 
     pub fn freeze(self: *Chart, context: *Context, id: Id, inactive: bool) !void {

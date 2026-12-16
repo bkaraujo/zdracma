@@ -37,7 +37,7 @@ fn plannedOf(desk: *Desk, name: []const u8, month: u8) i64 {
 }
 
 fn search(desk: *Desk, text: []const u8) !void {
-    try desk.click(desks.bar.child("find").child("search"));
+    try desk.click(desks.tools.child("find").child("search"));
     try desk.write(text);
 }
 
@@ -91,7 +91,7 @@ test "a month of an account sets its value, for it alone or the months after" {
     try equal(@as(i64, 0), plannedOf(&desk, "Aluguel", 12));
 }
 
-test "the budget dialog says why it set nothing, and closes without saving" {
+test "the budget dialog says why it set nothing in the room kept for it, and closes without saving" {
     var desk: Desk = undefined;
     try desk.init(true);
     defer desk.deinit();
@@ -100,10 +100,13 @@ test "the budget dialog says why it set nothing, and closes without saving" {
     try desk.click(values.at(0).at(0));
     const form = &state(&desk).form;
     form.cents = -500;
+    const before = desk.rect(dialog);
     try desk.click(dialog.child("actions").child("save"));
     try expect(form.open and form.said.len > 0);
     try desk.draw();
     try expect(desk.rect(dialog.child("said")).w > 0);
+    // The line of the refusal was there before it was said: the dialog keeps its size.
+    try equal(before, desk.rect(dialog));
     try desk.click(dialog.child("actions").child("cancel"));
     try expect(!form.open);
     try desk.click(values.at(0).at(0));

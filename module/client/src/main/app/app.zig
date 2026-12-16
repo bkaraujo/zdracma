@@ -1,4 +1,4 @@
-// imports: 13
+// imports: 14
 //! The app the platform runs: it keeps the UI, the book and the screens' state, feeds the UI with the platform's
 //! events, describes the screen on each frame and hands the clipboard's requests to the platform.
 const std = @import("std");
@@ -13,10 +13,11 @@ const galleries = @import("app/gallery.zig");
 const shells = @import("app/shell.zig");
 const screens = @import("app/screens/screens.zig");
 const books = @import("app/book.zig");
+const preferences = @import("app/preferences.zig");
 const i18n = @import("commons/i18n.zig");
 const Allocator = std.mem.Allocator;
 
-// fields: 9
+// fields: 12
 pub const Application = struct {
     ui: uis.Ui,
     theme: themes.Theme = themes.light,
@@ -30,13 +31,20 @@ pub const Application = struct {
     catalog: ?i18n.Catalog = null,
     /// The system, as of the last event (the clipboard).
     host: ?platforms.Host = null,
+    /// Configuração, and the notices of what was done.
+    preferences: preferences.Preferences,
+    /// The time of the frame (`Frame.now`).
+    now: i64 = 0,
+    /// The version of the book whose change was already told.
+    told: u64 = 0,
 
     pub fn init(gpa: Allocator) Application {
-        return .{ .ui = .init(gpa, &.{}), .shell = .init(gpa), .screens = .init(gpa), .gallery = .init(gpa) };
+        return .{ .ui = .init(gpa, &.{}), .shell = .init(gpa), .screens = .init(gpa), .gallery = .init(gpa), .preferences = .init(gpa) };
     }
 
     pub fn deinit(self: *Application) void {
         if (self.book) |*book| book.close();
+        self.preferences.deinit();
         self.gallery.deinit();
         self.screens.deinit();
         self.shell.deinit();
@@ -50,7 +58,7 @@ pub const Application = struct {
     }
 
     pub fn app(self: *Application) platforms.App {
-        return .{ .context = self, .eventFn = onEvent, .drawFn = onDraw };
+        return .{ .context = self, .eventFn = onEvent, .drawFn = onDraw, .wakeFn = onWake };
     }
 
     fn onEvent(context: *anyopaque, event: events.Event, host: platforms.Host) anyerror!bool {
@@ -61,34 +69,80 @@ pub const Application = struct {
         return true;
     }
 
+    /// A frame where the user acted is described twice: what the act changed (the theme, the screen, a dialog) is read
+    /// before the part that took the act is reached, so the first pass shows the state before it; the second, with no
+    /// input left, shows it at once (else only the next event, a move of the pointer, would).
     fn onDraw(context: *anyopaque, scratch: Allocator, frame: platforms.Frame) anyerror![]const commands.Command {
         const self: *Application = @ptrCast(@alignCast(context));
         self.ui.fonts = frame.fonts;
+        self.now = frame.now;
+        self.preferences.toasts.expire(frame.now);
+        const acted = self.ui.input.acted();
+        var list = try self.pass(scratch, frame);
+        try self.clipboard();
+        if (acted) list = try self.pass(scratch, frame);
+        return list.finish();
+    }
+
+    /// When the oldest notice goes.
+    fn onWake(context: *anyopaque) ?i64 {
+        const self: *Application = @ptrCast(@alignCast(context));
+        return self.preferences.toasts.due();
+    }
+
+    fn pass(self: *Application, scratch: Allocator, frame: platforms.Frame) !commands.List {
         try self.ui.begin(scratch, frame.area, frame.scale);
         try self.describe(scratch);
         var list: commands.List = .empty;
         try self.ui.end(&list);
-        try self.clipboard();
-        return list.finish();
+        return list;
     }
 
     fn describe(self: *Application, scratch: Allocator) !void {
         self.theme = themes.of(self.shell.scheme).*;
         const screen = self.shell.screen;
-        var context: ?screens.Context = null;
-        const period = self.shell.period;
-        if (self.book) |*book| context = .{ .book = book, .scratch = scratch, .period = period, .today = self.today, .catalog = self.catalog };
+        const top = screens.top(screen);
         const closed = if (self.book) |*book| book.ledger().closed else null;
-        const acted = try self.shell.begin(&self.ui, &self.theme, screens.top(screen), closed);
-        if (context) |*found| {
-            found.acted = acted;
-            found.search = self.shell.search.slice();
-        }
+        const acted = try self.shell.begin(&self.ui, &self.theme, top, closed);
+        var context = self.contextOf(scratch, acted, if (top.search) self.shell.search.slice() else "");
         const pointer = if (context) |*found| found else null;
-        if (screen == .gallery) try self.gallery.build(&self.ui, &self.theme) else try self.screens.build(&self.ui, &self.theme, screen, pointer);
+        try self.content(scratch, screen, pointer);
         try shells.Shell.end(&self.ui);
-        if (screen == .gallery) return self.gallery.overlays(&self.ui, &self.theme);
-        try self.screens.overlays(&self.ui, &self.theme, screen, pointer);
+        const theme = &self.theme;
+        if (screen == .gallery) try self.gallery.overlays(&self.ui, theme) else try self.screens.overlays(&self.ui, theme, screen, pointer);
+        self.tell();
+        try self.preferences.toasts.describe(&self.ui, &self.theme);
+    }
+
+    fn content(self: *Application, scratch: Allocator, screen: shells.Screen, context: ?*screens.Context) !void {
+        return switch (screen) {
+            .gallery => self.gallery.build(&self.ui, &self.theme),
+            .settings => self.preferences.build(&self.ui, &self.theme, scratch, self.catalog, self.now),
+            else => self.screens.build(&self.ui, &self.theme, screen, context),
+        };
+    }
+
+    /// A change of the book on this frame shows its notice.
+    fn tell(self: *Application) void {
+        const book = if (self.book) |*found| found else return;
+        if (book.version == self.told) return;
+        self.told = book.version;
+        const text = book.notice.text();
+        if (text.len > 0) self.preferences.toasts.push(text, self.now);
+    }
+
+    /// What the screens get on this frame; none without a book.
+    fn contextOf(self: *Application, scratch: Allocator, acted: bool, search: []const u8) ?screens.Context {
+        const book = if (self.book) |*found| found else return null;
+        return .{
+            .book = book,
+            .scratch = scratch,
+            .period = self.shell.period,
+            .today = self.today,
+            .catalog = self.catalog,
+            .acted = acted,
+            .search = search,
+        };
     }
 
     fn clipboard(self: *Application) !void {

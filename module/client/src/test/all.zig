@@ -31,6 +31,11 @@ test {
     _ = @import("window_test.zig");
     _ = @import("input_test.zig");
     _ = @import("clipboard_test.zig");
+    _ = @import("cursor_test.zig");
+    _ = @import("xcursor_test.zig");
+    _ = @import("toast_test.zig");
+    _ = @import("navigation_test.zig");
+    _ = @import("drivers_test.zig");
     _ = @import("ui_layout_test.zig");
     _ = @import("ui_test.zig");
     _ = @import("app_input_test.zig");

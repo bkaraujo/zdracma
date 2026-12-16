@@ -22,10 +22,19 @@ const Theme = themes.Theme;
 
 pub const LineDialog = struct {
     editing: ?reviewing.Line = null,
-    scroll: lists.Scroll = .{},
+    list: pickers.List,
+
+    pub fn init(gpa: std.mem.Allocator) LineDialog {
+        return .{ .list = .init(gpa) };
+    }
+
+    pub fn deinit(self: *LineDialog) void {
+        self.list.deinit();
+    }
 
     pub fn open(self: *LineDialog, line: reviewing.Line) void {
-        self.* = .{ .editing = line };
+        self.editing = line;
+        self.list.reset();
     }
 
     pub fn build(self: *LineDialog, ui: *Ui, theme: *const Theme, context: *Context) !void {
@@ -47,16 +56,8 @@ pub const LineDialog = struct {
     }
 
     fn categories(self: *LineDialog, ui: *Ui, theme: *const Theme, context: *Context, category: *?Id) !void {
-        const found = try leaves(context);
-        const rows: lists.Rows = .{ .count = found.len, .height = ui.px(theme.row) };
-        const range = try lists.begin(ui, theme, .{ .name = "accounts" }, &self.scroll, rows, .{ .height = .{ .fixed = ui.px(220) } });
-        for (found[range.first..range.end], range.first..) |id, index| {
-            const picked = if (category.*) |current| ids.eql(current, id) else false;
-            if ((try tables.row(ui, theme, index, picked)).clicked) category.* = id;
-            try texts.label(ui, theme, .{ .name = "name" }, try pickers.indented(context, id), .{ .width = .{ .grow = 1 } });
-            try tables.endRow(ui);
-        }
-        try lists.end(ui);
+        const offer: pickers.Offer = .{ .all = try leaves(context), .chosen = category.*, .height = 220 };
+        if (try pickers.pick(ui, theme, .{ .name = "accounts" }, context, &self.list, offer)) |picked| category.* = picked;
     }
 };
 

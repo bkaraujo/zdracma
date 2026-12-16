@@ -250,3 +250,26 @@ test "the input of a frame: keys taken once, text and paste gathered, scroll sum
     try expect(!frame.pasted);
     try equal([2]i32{ 0, 0 }, frame.scroll);
 }
+
+test "a frame where the user acted: a press, a release, the wheel, a key, text or a paste; a move of the pointer is not" {
+    const acts = [_]inputs.Event{
+        .{ .button = .{ .pressed = true, .at = .{ 1, 1 } } },
+        .{ .button = .{ .pressed = false, .at = .{ 1, 1 } } },
+        .{ .scroll = .{ 1, 0 } },
+        .{ .scroll = .{ 0, 1 } },
+        .{ .key = .{ .key = .tab } },
+        .{ .text = "a" },
+        .{ .paste = "b" },
+    };
+    for (acts) |act| {
+        var frame: inputs.Frame = .{};
+        defer frame.deinit(gpa);
+        try frame.add(gpa, act);
+        try expect(frame.acted());
+    }
+    var frame: inputs.Frame = .{};
+    defer frame.deinit(gpa);
+    try frame.add(gpa, .{ .pointer = .{ 3, 3 } });
+    try frame.add(gpa, .{ .focus = false });
+    try expect(!frame.acted());
+}

@@ -20,6 +20,11 @@ test "typing goes in at the caret and over the selection" {
     try expect(!try editor.insert(""));
     try editor.set("xy");
     try equal([2]usize{ 2, 2 }, editor.selection());
+    editor.offset = 9;
+    editor.clear();
+    try same("", editor.slice());
+    try equal([2]usize{ 0, 0 }, editor.selection());
+    try equal(@as(i32, 0), editor.offset);
 }
 
 test "left and right step by character; with a selection they go to its ends" {

@@ -1,20 +1,21 @@
-// imports: 13
-//! Evolução: income and expense month by month in the year of the top bar. The expense of each group in stacked bars
-//! with a dashed line at the monthly average; then every account in a grid (the months scroll sideways) with its total
-//! and average, an expense month well above its average tinted as bad and well below as good. The average is of the
-//! months gone by since the first with any movement, so a book started mid-year is not averaged with empty months.
+// imports: 12
+//! Evolução: income and expense month by month in the year of the top bar, only the table: every account in a grid
+//! (the months share the width and scroll sideways when they don't fit) with its total and average, an expense month
+//! well above its average tinted as bad and well below as good. The average is of the months gone by since the first
+//! with any movement, so a book started mid-year is not averaged with empty months. A click on a value opens its
+//! memória de cálculo: the figures it comes from and the transactions behind it.
 const std = @import("std");
+const ids = @import("domain/id.zig");
 const date = @import("domain/date.zig");
 const money = @import("domain/money.zig");
 const evolutions = @import("domain/report/evolution.zig");
 const uis = @import("ui/ui.zig");
 const themes = @import("ui/theme.zig");
-const texts = @import("ui/widgets/text.zig");
-const cards = @import("ui/widgets/card.zig");
-const charts = @import("ui/widgets/chart.zig");
 const grids = @import("ui/widgets/grid.zig");
+const lists = @import("ui/widgets/list.zig");
 const contexts = @import("app/screens/context.zig");
 const statements = @import("app/screens/statement.zig");
+const memories = @import("app/screens/memory.zig");
 const Context = contexts.Context;
 const Ui = uis.Ui;
 const Report = evolutions.Evolution;
@@ -24,17 +25,81 @@ const titles = contexts.months ++ [_][]const u8{ "Total", "Média" };
 pub const Evolution = struct {
     /// Scrolled to the end at first: the last months, the total and the average.
     scroll: grids.Scroll = .{ .left = 1 << 30 },
+    /// The value whose memory is open.
+    memory: ?Asked = null,
+    lines: lists.Scroll = .{},
 
     pub fn build(self: *Evolution, ui: *Ui, theme: *const themes.Theme, context: *Context) !void {
         const found = try reportOf(context);
         _ = try ui.open(.{ .name = "screen" }, .{ .width = .{ .grow = 1 }, .height = .{ .grow = 1 }, .gap = ui.px(theme.space.large) });
         const window = windowOf(context, &found);
-        try groups(ui, theme, context, &found, window);
+        var accounts: std.ArrayList(ids.Id) = .empty;
+        const rows = try rowsOf(theme, context, &found, window, &accounts);
         const spec: grids.Spec = .{ .head = "Conta", .titles = &titles };
-        _ = try grids.grid(ui, theme, .{ .name = "grid" }, &self.scroll, spec, try rowsOf(theme, context, &found, window));
+        if (try grids.grid(ui, theme, .{ .name = "grid" }, &self.scroll, spec, rows)) |pick| {
+            self.memory = .{ .account = accounts.items[pick.row], .column = pick.column };
+            self.lines = .{};
+        }
         try ui.close();
+        const asked = self.memory orelse return;
+        const view = try viewOf(context, rowOf(&found, asked.account), window, asked.column);
+        if (try memories.dialog(ui, theme, context, view, &self.lines)) self.memory = null;
     }
 };
+
+/// A value of the grid: the account of its row and its column.
+pub const Asked = struct { account: ids.Id, column: usize };
+
+// coverage: off
+/// The row of `account`: the report lists every account it was asked of.
+fn rowOf(found: *const Report, account: ids.Id) evolutions.Row {
+    for (found.rows) |row| {
+        if (ids.eql(row.account, account)) return row;
+    }
+    return found.rows[0];
+}
+
+/// What a value is made of: a month, its transactions; the total, the months; the average, the months it is of.
+fn viewOf(context: *const Context, row: evolutions.Row, window: Window, column: usize) !memories.View {
+    const year: u16 = context.period.year;
+    const name = context.name(row.account);
+    if (column < 12) {
+        const month: date.YearMonth = .{ .year = year, .month = @as(u8, @intCast(column + 1)) };
+        const found = try memories.entriesOf(context, row.account, month, 1);
+        const title = try std.fmt.allocPrint(context.scratch, "{s} · {s}", .{ name, try contexts.short(context.scratch, month) });
+        const lines = try context.scratch.dupe(memories.Line, &.{
+            .{ .label = "Lançamentos", .value = try std.fmt.allocPrint(context.scratch, "{d}", .{found.len}) },
+            .{ .label = "Valor do mês", .value = try context.amount(row.values[column]), .strong = true },
+        });
+        return .{ .title = title, .lines = lines, .entries = found };
+    }
+    const span: Window = if (column == 12) .{ .first = 0, .end = 12 } else window;
+    return spanOf(context, row, span, column == 12);
+}
+
+/// The months of `span`, one per line, then their sum (the total) or their average.
+fn spanOf(context: *const Context, row: evolutions.Row, span: Window, total: bool) !memories.View {
+    const scratch = context.scratch;
+    var lines: std.ArrayList(memories.Line) = .empty;
+    var sum: money.Money = .zero;
+    for (span.first..span.end) |index| {
+        const month: date.YearMonth = .{ .year = context.period.year, .month = @as(u8, @intCast(index + 1)) };
+        try lines.append(scratch, .{ .label = try contexts.short(scratch, month), .value = try context.amount(row.values[index]) });
+        sum = sum.plus(row.values[index]);
+    }
+    const kind = if (total) "Total" else "Média";
+    const title = try std.fmt.allocPrint(scratch, "{s} · {s} de {d}", .{ context.name(row.account), kind, context.period.year });
+    if (total) {
+        try lines.append(scratch, .{ .label = "Total", .value = try context.amount(sum), .strong = true });
+    } else {
+        try lines.append(scratch, .{ .label = "Soma", .value = try context.amount(sum) });
+        try lines.append(scratch, .{ .label = "Meses", .value = try std.fmt.allocPrint(scratch, "{d}", .{span.end -| span.first}) });
+        try lines.append(scratch, .{ .label = "Média (soma ÷ meses)", .value = try context.amount(span.average(row)), .strong = true });
+    }
+    const first: date.YearMonth = .{ .year = context.period.year, .month = @as(u8, @intCast(span.first + 1)) };
+    const found = try memories.entriesOf(context, row.account, first, @intCast(@max(span.end -| span.first, 1)));
+    return .{ .title = title, .lines = lines.items, .entries = found };
+}
 
 // coverage: off
 /// The year of the top bar: twelve months are never refused.
@@ -75,33 +140,14 @@ fn isExpense(context: *const Context, row: evolutions.Row) bool {
     return chart.rootOf(chart.get(row.account)).type == .expense;
 }
 
-/// The expense of each group, month by month, and the average of the expense.
+/// The rows the search keeps; the account of each in `accounts`.
 // parameters: 5
-fn groups(ui: *Ui, theme: *const themes.Theme, context: *Context, found: *const Report, window: Window) !void {
-    var series: std.ArrayList(charts.Series) = .empty;
-    var average: i64 = 0;
-    for (found.rows) |row| {
-        if (!isExpense(context, row)) continue;
-        const depth = context.depth(row.account);
-        if (depth == 0) average = window.average(row).cents;
-        if (depth != 1) continue;
-        const values = try context.scratch.alloc(i64, row.values.len);
-        for (values, row.values) |*value, each| value.* = each.cents;
-        const color = statements.colorOf(context, row.account);
-        try series.append(context.scratch, .{ .name = context.name(row.account), .values = values, .color = color });
-    }
-    try cards.begin(ui, theme, .{ .name = "groups" }, .{});
-    const label = try std.fmt.allocPrint(context.scratch, "Despesas por categoria (média {s})", .{try contexts.cents(context.scratch, average)});
-    try texts.label(ui, theme, .{ .name = "label" }, label, .{ .kind = .caption, .width = .{ .grow = 1 } });
-    try charts.stacked(ui, theme, .{ .name = "bars" }, &contexts.months, series.items, average);
-    try cards.end(ui);
-}
-
-fn rowsOf(theme: *const themes.Theme, context: *Context, found: *const Report, window: Window) ![]const grids.Row {
+fn rowsOf(theme: *const themes.Theme, context: *Context, found: *const Report, window: Window, accounts: *std.ArrayList(ids.Id)) ![]const grids.Row {
     var rows: std.ArrayList(grids.Row) = .empty;
     for (found.rows) |row| {
         const name = context.name(row.account);
         if (!context.matches(name)) continue;
+        try accounts.append(context.scratch, row.account);
         const depth = context.depth(row.account);
         const dot = if (depth == 1) statements.colorOf(context, row.account) else null;
         const cells = try cellsOf(theme, context, row, window);

@@ -31,3 +31,14 @@ test "reads an invalid stored value as the default" {
     all.load(.DURATION_HIGHLIGHT, " 7 ");
     try equal(@as(u8, 7), settings.get(&all, "DURATION_HIGHLIGHT").done);
 }
+
+test "the notices' place and how many show at once have ranges of their own" {
+    var all: settings.Settings = .{};
+    try equal(@as(u8, 6), all.of(.TOAST_POSITION));
+    try equal(@as(u8, 3), all.of(.TOAST_LIMIT));
+    try equal(@as(u8, 1), settings.set(&all, "TOAST_POSITION", "1").done);
+    try equalText("settings.TOAST_POSITION.range", settings.set(&all, "TOAST_POSITION", "7").refused.key);
+    try equal(@as(u8, 5), settings.set(&all, "TOAST_LIMIT", "5").done);
+    try equalText("settings.TOAST_LIMIT.range", settings.set(&all, "TOAST_LIMIT", "6").refused.key);
+    try equal(@as(u8, 1), all.of(.TOAST_POSITION));
+}

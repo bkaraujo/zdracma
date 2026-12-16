@@ -46,16 +46,17 @@ pub const Importing = struct {
     accept: bool = false,
     done: ?Done = null,
     scroll: lists.Scroll = .{},
-    line: line_dialogs.LineDialog = .{},
+    line: line_dialogs.LineDialog,
 
     pub fn init(gpa: std.mem.Allocator) Importing {
-        return .{ .arena = .init(gpa), .path = .init(gpa), .password = .init(gpa) };
+        return .{ .arena = .init(gpa), .path = .init(gpa), .password = .init(gpa), .line = .init(gpa) };
     }
 
     pub fn deinit(self: *Importing) void {
         self.arena.deinit();
         self.path.deinit();
         self.password.deinit();
+        self.line.deinit();
     }
 
     pub fn build(self: *Importing, ui: *Ui, theme: *const Theme, context: *Context) !void {
@@ -157,7 +158,7 @@ pub const Importing = struct {
         self.read = null;
         self.accept = false;
         self.said = .{};
-        self.line = .{};
+        self.line.editing = null;
         self.scroll = .{};
     }
 
