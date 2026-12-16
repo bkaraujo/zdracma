@@ -26,16 +26,16 @@ const Screen = shells.Screen;
 
 pub const Context = contexts.Context;
 
-/// The top bar of each screen.
+/// The tools of each screen, at the top of its content.
 pub fn top(screen: Screen) shells.Top {
     return switch (screen) {
-        .home => .{ .period = .none },
+        .home, .about, .gallery => .{ .period = .none, .search = false },
         .statement => .{ .action = "Lançar" },
         .installments => .{},
         .budget, .evolution, .net_worth => .{ .period = .year },
         .chart => .{ .period = .none, .action = "Nova conta" },
-        .projects => .{ .period = .none, .action = "Novo projeto" },
-        .importing, .conflicts, .about, .gallery => .{ .period = .none },
+        .projects => .{ .period = .none, .search = false, .action = "Novo projeto" },
+        .importing, .conflicts => .{ .period = .none },
     };
 }
 

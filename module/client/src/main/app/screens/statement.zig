@@ -204,7 +204,7 @@ fn figures(ui: *Ui, theme: *const themes.Theme, context: *const Context, found: 
         if (!line.realized()) planned = planned.plus(found.value(ledger, line));
     }
     const closing = found.closing(ledger);
-    _ = try ui.open(.{ .name = "figures" }, .{ .axis = .row, .width = .{ .grow = 1 }, .gap = ui.px(theme.space.large) });
+    _ = try ui.open(.{ .name = "figures" }, .{ .axis = .row, .width = .{ .grow = 1 }, .cross = .stretch, .gap = ui.px(theme.space.large) });
     try cards.stat(ui, theme, .{ .name = "opening" }, .{ .label = "Saldo inicial", .value = try context.amount(found.opening) });
     const p = theme.palette;
     try cards.stat(ui, theme, .{ .name = "in" }, .{ .label = "Entradas", .value = try context.amount(found.increases(ledger)), .color = p.positive });

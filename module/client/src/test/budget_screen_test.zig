@@ -37,7 +37,7 @@ fn plannedOf(desk: *Desk, name: []const u8, month: u8) i64 {
 }
 
 fn search(desk: *Desk, text: []const u8) !void {
-    try desk.click(desks.bar.child("find").child("search"));
+    try desk.click(desks.tools.child("find").child("search"));
     try desk.write(text);
 }
 

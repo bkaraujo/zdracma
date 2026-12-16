@@ -60,20 +60,20 @@ test "an empty book offers the example; the menu, the period and the search" {
     try equal(shells.Screen.home, desk.application.shell.screen);
     try expect(desk.rect(desks.content.child("screen").child("flow")).w > 0);
     try desk.click(desks.side.child("menu").child("statement"));
-    try desk.click(desks.bar.child("period").child("previous"));
+    try desk.click(desks.tools.child("period").child("previous"));
     try equal(date.YearMonth{ .year = 2026, .month = 11 }, desk.application.shell.period);
-    try desk.click(desks.bar.child("period").child("next"));
-    try desk.click(desks.bar.child("period").child("next"));
+    try desk.click(desks.tools.child("period").child("next"));
+    try desk.click(desks.tools.child("period").child("next"));
     try equal(date.YearMonth{ .year = 2027, .month = 1 }, desk.application.shell.period);
     try desk.click(desks.side.child("menu").child("budget"));
-    try desk.click(desks.bar.child("period").child("previous"));
+    try desk.click(desks.tools.child("period").child("previous"));
     try equal(date.YearMonth{ .year = 2026, .month = 1 }, desk.application.shell.period);
     try desk.click(desks.side.child("menu").child("chart"));
-    try expect(desk.rect(desks.bar.child("period")).w == 0);
-    try desk.click(desks.bar.child("action"));
+    try expect(desk.rect(desks.tools.child("period")).w == 0);
+    try desk.click(desks.tools.child("action"));
     try expect(desk.application.screens.chart.form.open);
     try desk.key(.escape);
-    try desk.click(desks.bar.child("find").child("search"));
+    try desk.click(desks.tools.child("find").child("search"));
     try desk.write("mercado");
     try strings("mercado", desk.application.shell.search.slice());
 }

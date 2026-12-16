@@ -73,7 +73,7 @@ test "the statement: the month of the first account, its figures and entries; ta
     try desk.click(screen.child("show").at(0));
     try desk.click(screen.child("show").at(2));
     try expect(desk.rect(rows.at(0)).w > 0);
-    try desk.click(desks.bar.child("find").child("search"));
+    try desk.click(desks.tools.child("find").child("search"));
     try desk.write("zzz");
     try expect(desk.rect(rows.at(0)).w == 0);
 }
@@ -138,7 +138,7 @@ test "in a closed month the drawer says why it can't excluir; an entry gone clos
     defer desk.deinit();
     try desk.example(.statement);
     try desk.click(screen.child("accounts").at(2));
-    try desk.click(desks.bar.child("period").child("previous"));
+    try desk.click(desks.tools.child("period").child("previous"));
     var arena: std.heap.ArenaAllocator = .init(std.testing.allocator);
     defer arena.deinit();
     const book = &desk.application.book.?;
@@ -159,7 +159,7 @@ test "Lançar: what is missing, then a saída; an entrada in installments; the r
     defer desk.deinit();
     try desk.example(.statement);
     const before = desk.application.book.?.ledger().transactions.all().len;
-    try desk.click(desks.bar.child("action"));
+    try desk.click(desks.tools.child("action"));
     const form = &state(&desk).entry;
     try expect(form.open);
     try desk.click(entry.child("actions").child("save"));
@@ -179,7 +179,7 @@ test "Lançar: what is missing, then a saída; an entrada in installments; the r
     try desk.click(entry.child("actions").child("save"));
     try equal(before + 1, desk.application.book.?.ledger().transactions.all().len);
     try equal(@as(i64, 12345), entryOf(&desk, "Feira").?.amount().cents);
-    try desk.click(desks.bar.child("action"));
+    try desk.click(desks.tools.child("action"));
     try desk.click(entry.child("kind").at(1));
     form.other = named(&desk, "Salário");
     try desk.click(entry.child("sides").at(0).child("list").at(4));
@@ -219,7 +219,7 @@ test "with no account with a statement, the statement says how to start" {
     }
     try desk.draw();
     try expect(desk.rect(screen.child("none")).w > 0);
-    try desk.click(desks.bar.child("action"));
+    try desk.click(desks.tools.child("action"));
     try expect(state(&desk).entry.open);
     try equal(@as(?ids.Id, null), state(&desk).entry.account);
 }

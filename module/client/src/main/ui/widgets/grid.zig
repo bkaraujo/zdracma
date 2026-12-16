@@ -1,6 +1,7 @@
-//! A grid of figures: a column of names that stays, then columns of one width (the months) that scroll sideways under
-//! their titles. The wheel scrolls it both ways (sideways by the wheel's side move); a bar under it, when the columns
-//! don't fit, shows where it is and takes a click or a drag. A click on a cell says which.
+//! A grid of figures: a column of names that stays, then columns of one width (the months) that share the room
+//! left (never narrower than `cell_width`) and, when they don't fit, scroll sideways under their titles. The wheel
+//! scrolls it both ways (sideways by the wheel's side move); a bar under it, when the columns don't fit, shows where
+//! it is and takes a click or a drag. A click on a cell says which.
 const std = @import("std");
 const uis = @import("ui/ui.zig");
 const themes = @import("ui/theme.zig");
@@ -20,7 +21,7 @@ pub const Row = struct {
     cells: []const Cell,
 };
 
-/// The widths in logical pixels.
+/// The widths in logical pixels; a column of figures takes at least `cell_width`.
 pub const Spec = struct { head: []const u8, titles: []const []const u8, name_width: i32 = 220, cell_width: i32 = 104 };
 
 /// How far it is scrolled, physical pixels; the app keeps it.
@@ -65,7 +66,7 @@ fn header(ui: *Ui, theme: *const themes.Theme, left: i32, spec: Spec) !void {
     ui.clip();
     ui.shape().scroll = .{ left, 0 };
     for (spec.titles, 0..) |title, index| {
-        _ = try ui.open(.{ .index = index }, .{ .width = .{ .fixed = ui.px(spec.cell_width) }, .padding = .symmetric(ui.px(theme.space.medium), 0) });
+        _ = try ui.open(.{ .index = index }, columnBox(ui, theme, spec, .fit));
         try texts.label(ui, theme, .{ .name = "title" }, title, .{ .kind = .caption, .width = .{ .grow = 1 }, .alignment = .right });
         try ui.close();
     }
@@ -113,13 +114,12 @@ fn name(ui: *Ui, theme: *const themes.Theme, row: Row, index: usize) !void {
 /// The cells of a row; the one clicked.
 // parameters: 5
 fn line(ui: *Ui, theme: *const themes.Theme, spec: Spec, row: Row, index: usize) !?usize {
-    _ = try ui.open(.{ .index = index }, .{ .axis = .row, .height = .{ .fixed = ui.px(theme.row) } });
+    const least: [2]i32 = .{ ui.px(spec.cell_width) * @as(i32, @intCast(row.cells.len)), 0 };
+    _ = try ui.open(.{ .index = index }, .{ .axis = .row, .width = .{ .grow = 1 }, .min = least, .height = .{ .fixed = ui.px(theme.row) } });
     try ui.paint(.{ .fill = .{ .color = fillOf(theme, index) } });
     var clicked: ?usize = null;
     for (row.cells, 0..) |cell, column| {
-        const padding: uis.Insets = .symmetric(ui.px(theme.space.medium), 0);
-        const width: uis.Size = .{ .fixed = ui.px(spec.cell_width) };
-        _ = try ui.open(.{ .index = column }, .{ .axis = .row, .width = width, .height = .{ .grow = 1 }, .padding = padding, .cross = .center });
+        _ = try ui.open(.{ .index = column }, columnBox(ui, theme, spec, .{ .grow = 1 }));
         if (cell.tint) |tint| try ui.paint(.{ .fill = .{ .color = tint } });
         if ((try ui.interact(.{})).clicked) clicked = column;
         const kind: texts.Kind = if (row.strong) .strong else .body;
@@ -129,6 +129,13 @@ fn line(ui: *Ui, theme: *const themes.Theme, spec: Spec, row: Row, index: usize)
     }
     try ui.close();
     return clicked;
+}
+
+/// A column of figures: its share of the room, at least `cell_width`.
+fn columnBox(ui: *const Ui, theme: *const themes.Theme, spec: Spec, height: uis.Size) uis.Box {
+    const padding: uis.Insets = .symmetric(ui.px(theme.space.medium), 0);
+    const min: [2]i32 = .{ ui.px(spec.cell_width), 0 };
+    return .{ .axis = .row, .width = .{ .grow = 1 }, .min = min, .height = height, .padding = padding, .cross = .center };
 }
 
 /// Where the columns are, as a bar; a click or a drag on it moves them.

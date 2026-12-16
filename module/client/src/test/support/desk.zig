@@ -23,6 +23,8 @@ pub const shell = uis.Id.root.child("shell");
 pub const side = shell.child("side");
 pub const bar = shell.child("main").child("bar");
 pub const content = shell.child("main").child("content");
+/// The screen's tools: period, search and action, at the top of the content.
+pub const tools = content.child("tools");
 
 pub const Desk = struct {
     screen: screens.Screen,

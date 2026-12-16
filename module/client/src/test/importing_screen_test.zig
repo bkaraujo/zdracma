@@ -144,7 +144,7 @@ test "another account is chosen; the search keeps the lines with it; Trocar arqu
     const before = chosen(&desk).account;
     try desk.click(accounts.at(1));
     try expect(!ids.eql(before, chosen(&desk).account));
-    try desk.click(desks.bar.child("find").child("search"));
+    try desk.click(desks.tools.child("find").child("search"));
     try desk.write("Farm");
     try desk.draw();
     try expect(desk.rect(lines.at(1)).w > 0);

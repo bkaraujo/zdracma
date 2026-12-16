@@ -20,7 +20,7 @@ test "the installments of the month: totals, cards, the months ahead and each pu
     try desk.check("installments", canvas.surface());
     try expect(desk.rect(rows.at(3)).w > 0);
     try expect(desk.rect(screen.child("ahead").child("bars")).w > 0);
-    try desk.click(desks.bar.child("find").child("search"));
+    try desk.click(desks.tools.child("find").child("search"));
     try desk.write("Notebook");
     try expect(desk.rect(rows.at(0)).w > 0 and desk.rect(rows.at(1)).w == 0);
     try desk.write("zzz");

@@ -116,7 +116,7 @@ fn figures(ui: *Ui, theme: *const themes.Theme, context: *Context, plan: *const 
     const net = income.minus(expense);
     const realized = plan.realized[expense_index];
     const p = theme.palette;
-    _ = try ui.open(.{ .name = "figures" }, .{ .axis = .row, .width = .{ .grow = 1 }, .gap = ui.px(theme.space.large) });
+    _ = try ui.open(.{ .name = "figures" }, .{ .axis = .row, .width = .{ .grow = 1 }, .cross = .stretch, .gap = ui.px(theme.space.large) });
     try cards.stat(ui, theme, .{ .name = "income" }, .{ .label = "Receitas previstas", .value = try context.amount(income), .color = p.positive });
     try cards.stat(ui, theme, .{ .name = "expense" }, .{ .label = "Despesas previstas", .value = try context.amount(expense), .color = p.negative });
     const color = if (net.cents < 0) p.negative else p.positive;

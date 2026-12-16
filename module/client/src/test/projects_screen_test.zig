@@ -72,6 +72,20 @@ test "a group opens alone and closes; its projects are chosen with a click" {
     try expect(desk.rect(groups.at(0).child("projects").at(0)).w > 0);
 }
 
+test "the search of the projects is at the side, over the list, and filters it as it is typed" {
+    var desk: Desk = undefined;
+    try desk.init(true);
+    defer desk.deinit();
+    try desk.example(.projects);
+    try expect(desk.rect(desks.tools.child("find")).w == 0);
+    try desk.click(groups.at(1).child("toggle"));
+    try expect(desk.rect(groups.at(1).child("projects").at(0)).w > 0);
+    try desk.click(aside.child("search"));
+    try desk.write("zzz");
+    try std.testing.expectEqualStrings("zzz", state(&desk).filter.slice());
+    try expect(desk.rect(groups.at(1).child("projects").at(0)).w == 0);
+}
+
 test "arquivar asks first, then the project is read only and out of the main list until reopened" {
     var desk: Desk = undefined;
     try desk.init(true);
@@ -127,14 +141,14 @@ test "novo projeto, editar, novo grupo and the items of a project, with what eac
     try desk.init(true);
     defer desk.deinit();
     try desk.example(.projects);
-    try desk.click(desks.bar.child("action"));
+    try desk.click(desks.tools.child("action"));
     const form = &state(&desk).project;
     try expect(form.open and form.group != null);
     try desk.click(project_dialog.child("actions").child("save"));
     try expect(form.said.len > 0);
     try desk.key(.escape);
     try expect(!form.open);
-    try desk.click(desks.bar.child("action"));
+    try desk.click(desks.tools.child("action"));
     try desk.click(project_dialog.child("name"));
     try desk.write("Reforma");
     try desk.click(project_dialog.child("groups").child("none"));

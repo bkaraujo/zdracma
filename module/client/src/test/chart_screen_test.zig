@@ -65,7 +65,7 @@ test "a new account: refused, then saved; a change; inactivate and back" {
     defer desk.deinit();
     try desk.example(.chart);
     const before = desk.application.book.?.ledger().chart.accounts.count();
-    try desk.click(desks.bar.child("action"));
+    try desk.click(desks.tools.child("action"));
     try expect(chart(&desk).form.open);
     try desk.click(form.child("name"));
     try desk.write("X");
@@ -147,7 +147,7 @@ test "a net worth below zero shows in red, here and on the net worth screen" {
     desk.application.shell.screen = .net_worth;
     try desk.draw();
     try desk.draw();
-    try expect(desk.rect(screen.child("figures").child("grown")).w > 0);
+    try expect(desk.rect(screen.child("main").child("figures").child("grown")).w > 0);
 }
 
 fn accountNamed(chart_: anytype, name: []const u8) ids.Id {
@@ -189,7 +189,7 @@ test "the search keeps the accounts whose name has it; a closed group hides its 
     try desk.init(true);
     defer desk.deinit();
     try desk.example(.chart);
-    try desk.click(desks.bar.child("find").child("search"));
+    try desk.click(desks.tools.child("find").child("search"));
     try desk.write("mercado");
     try expect(desk.rect(rows.at(1)).w == 0);
 }

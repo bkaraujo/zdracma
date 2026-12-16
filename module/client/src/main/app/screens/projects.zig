@@ -1,7 +1,8 @@
-// imports: 15
+// imports: 17
 //! Projetos: at the side, the groups of projects, one open at a time, each project with how far it went; the projects
 //! without a group; and the archived ones, out of the main list, behind their own toggle. At the right, the project
-//! chosen. "Novo projeto" in the top bar, "Novo grupo" at the side; arquivar asks first, and an archived project is
+//! chosen. The search of the projects is at the side, over the list. "Novo projeto" in the screen's tools, "Novo
+//! grupo" at the side; arquivar asks first, and an archived project is
 //! read only until reopened.
 const std = @import("std");
 const ids = @import("domain/id.zig");
@@ -12,6 +13,8 @@ const uis = @import("ui/ui.zig");
 const themes = @import("ui/theme.zig");
 const texts = @import("ui/widgets/text.zig");
 const buttons = @import("ui/widgets/button.zig");
+const fields = @import("ui/widgets/field.zig");
+const editors = @import("ui/widgets/editor.zig");
 const cards = @import("ui/widgets/card.zig");
 const dialogs = @import("ui/widgets/dialog.zig");
 const contexts = @import("app/screens/context.zig");
@@ -40,12 +43,15 @@ pub const Projects = struct {
     project: forms.ProjectForm,
     group: forms.GroupForm,
     item: forms.ItemForm,
+    /// The search of the side: the projects whose name has it.
+    filter: editors.Editor,
 
     pub fn init(gpa: std.mem.Allocator) Projects {
-        return .{ .project = .init(gpa), .group = .init(gpa), .item = .init(gpa) };
+        return .{ .project = .init(gpa), .group = .init(gpa), .item = .init(gpa), .filter = .init(gpa) };
     }
 
     pub fn deinit(self: *Projects) void {
+        self.filter.deinit();
         self.project.deinit();
         self.group.deinit();
         self.item.deinit();
@@ -151,6 +157,8 @@ pub const Projects = struct {
         try texts.label(ui, theme, .{ .name = "title" }, "Grupos", .{ .kind = .strong, .width = .{ .grow = 1 } });
         if (try buttons.button(ui, theme, .{ .name = "new_group" }, "Novo grupo", .{ .dense = true })) try self.group.create();
         try ui.close();
+        _ = try fields.field(ui, theme, .{ .name = "search" }, &self.filter, .{ .placeholder = "Buscar projeto…" });
+        context.search = self.filter.slice();
         _ = try ui.open(.{ .name = "groups" }, .{ .width = .{ .grow = 1 }, .gap = ui.px(theme.space.small) });
         for (try project_names.sorted(context.scratch, stores.Group, store.groups.values()), 0..) |group, index| {
             try self.folder(ui, theme, context, index, .{ .group = group, .inside = try members(context, all, group.id) });

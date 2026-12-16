@@ -85,20 +85,29 @@ pub const Application = struct {
     fn describe(self: *Application, scratch: Allocator) !void {
         self.theme = themes.of(self.shell.scheme).*;
         const screen = self.shell.screen;
-        var context: ?screens.Context = null;
-        const period = self.shell.period;
-        if (self.book) |*book| context = .{ .book = book, .scratch = scratch, .period = period, .today = self.today, .catalog = self.catalog };
+        const top = screens.top(screen);
         const closed = if (self.book) |*book| book.ledger().closed else null;
-        const acted = try self.shell.begin(&self.ui, &self.theme, screens.top(screen), closed);
-        if (context) |*found| {
-            found.acted = acted;
-            found.search = self.shell.search.slice();
-        }
+        const acted = try self.shell.begin(&self.ui, &self.theme, top, closed);
+        var context = self.contextOf(scratch, acted, if (top.search) self.shell.search.slice() else "");
         const pointer = if (context) |*found| found else null;
         if (screen == .gallery) try self.gallery.build(&self.ui, &self.theme) else try self.screens.build(&self.ui, &self.theme, screen, pointer);
         try shells.Shell.end(&self.ui);
         if (screen == .gallery) return self.gallery.overlays(&self.ui, &self.theme);
         try self.screens.overlays(&self.ui, &self.theme, screen, pointer);
+    }
+
+    /// What the screens get on this frame; none without a book.
+    fn contextOf(self: *Application, scratch: Allocator, acted: bool, search: []const u8) ?screens.Context {
+        const book = if (self.book) |*found| found else return null;
+        return .{
+            .book = book,
+            .scratch = scratch,
+            .period = self.shell.period,
+            .today = self.today,
+            .catalog = self.catalog,
+            .acted = acted,
+            .search = search,
+        };
     }
 
     fn clipboard(self: *Application) !void {
