@@ -3,10 +3,7 @@
 //! depois de aprovado; quando a navegação tiver de mudar, muda primeiro o protótipo (AGENTS.md).
 const std = @import("std");
 const shells = @import("app/shell.zig");
-const screens = @import("app/screens/screens.zig");
 const desks = @import("support/desk.zig");
-const uis = @import("ui/ui.zig");
-const date = @import("domain/date.zig");
 
 const equal = std.testing.expectEqual;
 const expect = std.testing.expect;
@@ -142,6 +139,8 @@ test "Alt+Left and Alt+Right move the period, by month or year; Extrato and Parc
     try desk.example(.statement);
     const start = desk.application.shell.period;
     try desk.press(.left, .{ .alt = true });
+
+    const date = @import("domain/date.zig");
     try equal(date.plus(start, -1), desk.application.shell.period);
     try desk.visit(.installments);
     try equal(date.plus(start, -1), desk.application.shell.period);
@@ -165,6 +164,8 @@ test "the tools of each screen, at the top of its content" {
     try desk.init(true);
     defer desk.deinit();
     try desk.example(.home);
+
+    const screens = @import("app/screens/screens.zig");
     for (tools) |item| {
         const top = screens.top(item[0]);
         try equal(item[1], top.period);
@@ -185,6 +186,8 @@ test "the actions open their dialogs, and Escape takes them away" {
     defer desk.deinit();
     try desk.example(.home);
     const dialogs = [_]struct { Screen, []const u8 }{ .{ .statement, "entry" }, .{ .projects, "project" }, .{ .chart, "account" } };
+
+    const uis = @import("ui/ui.zig");
     for (dialogs) |item| {
         desk.application.shell.screen = item[0];
         try desk.draw();

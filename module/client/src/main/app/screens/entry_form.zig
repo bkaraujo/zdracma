@@ -10,11 +10,7 @@ const uis = @import("ui/ui.zig");
 const themes = @import("ui/theme.zig");
 const editors = @import("ui/widgets/editor.zig");
 const texts = @import("ui/widgets/text.zig");
-const buttons = @import("ui/widgets/button.zig");
 const fields = @import("ui/widgets/field.zig");
-const dialogs = @import("ui/widgets/dialog.zig");
-const tabs = @import("ui/widgets/tabs.zig");
-const moneys = @import("ui/widgets/money.zig");
 const dates = @import("ui/widgets/date.zig");
 const pickers = @import("ui/widgets/picker.zig");
 const lists = @import("app/screens/account_list.zig");
@@ -93,7 +89,11 @@ pub const Entry = struct {
     pub fn build(self: *Entry, ui: *Ui, theme: *const themes.Theme, context: *Context) !bool {
         if (!self.open) return false;
         const title = if (self.editing == null) "Lançar" else "Editar lançamento";
+
+        const dialogs = @import("ui/widgets/dialog.zig");
         if (try dialogs.begin(ui, theme, .{ .name = "entry" }, title, 760)) self.open = false;
+
+        const tabs = @import("ui/widgets/tabs.zig");
         _ = try tabs.tabs(ui, theme, .{ .name = "kind" }, &kinds, &self.kind);
         try texts.label(ui, theme, .{ .name = "description_label" }, "Descrição", .{ .kind = .tag });
         const typed = try fields.field(ui, theme, .{ .name = "description" }, &self.description, .{ .placeholder = "Ex.: Mercado" });
@@ -101,6 +101,8 @@ pub const Entry = struct {
         try self.sides(ui, theme, context);
         try texts.label(ui, theme, .{ .name = "note_label" }, "Observação", .{ .kind = .tag });
         _ = try fields.field(ui, theme, .{ .name = "note" }, &self.note, .{});
+
+        const buttons = @import("ui/widgets/button.zig");
         _ = try buttons.checkbox(ui, theme, .{ .name = "realized" }, &self.realized, "Realizado");
         try dialogs.said(ui, theme, self.said.text());
         try dialogs.actions(ui, theme);
@@ -117,6 +119,8 @@ pub const Entry = struct {
     fn figures(self: *Entry, ui: *Ui, theme: *const themes.Theme) !void {
         _ = try ui.open(.{ .name = "figures" }, .{ .axis = .row, .width = .{ .grow = 1 }, .gap = ui.px(theme.space.large) });
         try column(ui, theme, "value", "Valor");
+
+        const moneys = @import("ui/widgets/money.zig");
         _ = try moneys.money(ui, theme, .{ .name = "value" }, &self.cents, .{ .width = .{ .fixed = ui.px(200) } });
         try ui.close();
         try column(ui, theme, "day", "Data");

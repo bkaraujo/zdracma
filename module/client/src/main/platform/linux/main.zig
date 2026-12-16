@@ -1,6 +1,7 @@
 //! Entry point of the linux client: opens the window and draws it when something happens (never in a loop of its own).
 //! The window draws its decoration; what is inside is the app's, which gets the events and the clipboard (`Host`).
 // coverage: off
+const module_name: []const u8 = "client.platform.linux";
 const std = @import("std");
 const logger = @import("commons/logger.zig");
 const system = @import("platform/linux/system.zig");
@@ -10,8 +11,6 @@ const buffers = @import("platform/linux/buffers.zig");
 const xkb = @import("platform/linux/xkb.zig");
 const xcursor = @import("platform/linux/xcursor.zig");
 const apps = @import("platform/app.zig");
-const backends = @import("platform/linux/backend.zig");
-const x11 = @import("platform/x11/main.zig");
 const Allocator = std.mem.Allocator;
 
 pub fn main(init: std.process.Init, app: apps.App) void {
@@ -19,29 +18,33 @@ pub fn main(init: std.process.Init, app: apps.App) void {
     logger.useEnvironment(init.environ_map);
     defer logger.deinit();
     const environment = init.environ_map;
+
+    const backends = @import("platform/linux/backend.zig");
     const backend = backends.pick(environment.get("WAYLAND_DISPLAY"), environment.get("DISPLAY"));
+
+    const x11 = @import("platform/x11/main.zig");
     const done = if (backend == .x11) x11.run(init, app) else run(init, app);
-    done catch |err| logger.@"error"("client", "stopped by error: {t}", .{err});
-    logger.info("client", "application finished", .{});
+    done catch |err| logger.@"error"(module_name, "stopped by error: {t}", .{err});
+    logger.info(module_name, "application finished", .{});
 }
 
 var shm_context: u8 = 0;
 
 fn run(init: std.process.Init, app: apps.App) !void {
-    logger.debug("client", "starting", .{});
+    logger.debug(module_name, "starting", .{});
     const runtime = init.environ_map.get("XDG_RUNTIME_DIR") orelse return error.NoRuntimeDir;
     const display = init.environ_map.get("WAYLAND_DISPLAY") orelse "wayland-0";
-    logger.debug("client", "connecting to {s}/{s}", .{ runtime, display });
+    logger.debug(module_name, "connecting to {s}/{s}", .{ runtime, display });
     const connection = try system.Connection.open(runtime, display);
     defer {
         connection.close();
-        logger.debug("client", "wayland socket closed", .{});
+        logger.debug(module_name, "wayland socket closed", .{});
     }
-    logger.debug("client", "wayland socket open", .{});
+    logger.debug(module_name, "wayland socket open", .{});
     const source: buffers.ShmSource = .{ .context = &shm_context, .createFn = system.createShm, .destroyFn = system.destroyShm };
     var layout = xkb.Xkb.open();
     defer if (layout) |*opened| opened.close();
-    if (layout == null) logger.warn("client", "libxkbcommon not found: the keyboard is not read", .{});
+    if (layout == null) logger.warn(module_name, "libxkbcommon not found: the keyboard is not read", .{});
     var services: sessions.System = .{ .files = system.files };
     if (layout) |*opened| services.keymap = opened.keymap();
     var themes: xcursor.Themes = .init(init.gpa, cursorSettings(init.environ_map), system.reader);
@@ -51,9 +54,9 @@ fn run(init: std.process.Init, app: apps.App) !void {
     var session: sessions.Session = try .init(init.gpa, source, services, options);
     defer {
         session.deinit();
-        logger.debug("client", "session released", .{});
+        logger.debug(module_name, "session released", .{});
     }
-    logger.debug("client", "session created", .{});
+    logger.debug(module_name, "session created", .{});
     const once = init.environ_map.get("DRACMA_EXIT_AFTER_FRAME") != null;
     try serve(init.gpa, connection, &session, .{ .app = app, .once = once });
 }
@@ -76,15 +79,15 @@ fn serve(gpa: Allocator, connection: system.Connection, session: *sessions.Sessi
     try window.init(gpa);
     defer {
         window.deinit();
-        logger.debug("client", "window released (fonts, buffers, frame state)", .{});
+        logger.debug(module_name, "window released (fonts, buffers, frame state)", .{});
     }
-    logger.debug("client", "window created", .{});
+    logger.debug(module_name, "window created", .{});
     try session.start();
-    logger.debug("client", "session started, entering event loop", .{});
+    logger.debug(module_name, "session started, entering event loop", .{});
     var scratch: std.heap.ArenaAllocator = .init(gpa);
     defer {
         scratch.deinit();
-        logger.debug("client", "frame arena released", .{});
+        logger.debug(module_name, "frame arena released", .{});
     }
     var presented = false;
     const round: Round = .{
@@ -96,7 +99,7 @@ fn serve(gpa: Allocator, connection: system.Connection, session: *sessions.Sessi
         .presented = &presented,
     };
     try loop(round, run_as.once);
-    logger.debug("client", "shutting down, releasing resources", .{});
+    logger.debug(module_name, "shutting down, releasing resources", .{});
 }
 
 /// One round: the time for the key held, what the session has for the app, a frame if it asks for one, the requests
@@ -109,7 +112,7 @@ fn step(round: Round) !bool {
     var draw = false;
     while (session.pop()) |event| {
         if (event == .close) {
-            logger.debug("client", "close asked, leaving the event loop", .{});
+            logger.debug(module_name, "close asked, leaving the event loop", .{});
             return false;
         }
         draw = try round.app.event(event, host(session)) or draw;
@@ -132,7 +135,7 @@ fn loop(round: Round, once: bool) !void {
     if (!once or !round.presented.*) return;
     const ready = try round.connection.wait(-1, 500);
     if (ready.socket) try read(round.connection, round.session);
-    logger.info("client", "first frame presented, no error from the compositor; leaving (DRACMA_EXIT_AFTER_FRAME)", .{});
+    logger.info(module_name, "first frame presented, no error from the compositor; leaving (DRACMA_EXIT_AFTER_FRAME)", .{});
 }
 
 /// What the compositor sent, to the session.

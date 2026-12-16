@@ -6,7 +6,6 @@
 const std = @import("std");
 const protocol = @import("platform/linux/protocol.zig");
 const wire = @import("platform/linux/wire.zig");
-const keysym = @import("platform/linux/keysym.zig");
 const sessions = @import("platform/linux/session.zig");
 const events = @import("platform/event.zig");
 const Session = sessions.Session;
@@ -119,6 +118,8 @@ fn key(session: *Session, args: *wire.Args) Error!void {
 /// character (Enter, Tab, Escape are keys).
 fn emit(session: *Session, translated: Translated, pressed: bool, repeat: bool) Error!void {
     const held = session.keyboard.modifiers;
+
+    const keysym = @import("platform/linux/keysym.zig");
     const found = keysym.which(translated.sym);
     const press: events.KeyPress = .{ .key = found.key, .codepoint = found.codepoint, .pressed = pressed, .repeat = repeat, .modifiers = held };
     try session.queue.append(session.gpa, .{ .key = press });

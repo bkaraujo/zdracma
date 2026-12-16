@@ -7,17 +7,14 @@ const ids = @import("domain/id.zig");
 const money = @import("domain/money.zig");
 const documents = @import("domain/importing/document.zig");
 const reviews = @import("domain/importing/review.zig");
-const cycles = @import("domain/importing/cycle.zig");
 const uis = @import("ui/ui.zig");
 const themes = @import("ui/theme.zig");
 const texts = @import("ui/widgets/text.zig");
 const buttons = @import("ui/widgets/button.zig");
 const cards = @import("ui/widgets/card.zig");
-const badges = @import("ui/widgets/badge.zig");
 const lists = @import("ui/widgets/list.zig");
 const tables = @import("ui/widgets/table.zig");
 const contexts = @import("app/screens/context.zig");
-const forms = @import("app/screens/project_form.zig");
 const Context = contexts.Context;
 const Ui = uis.Ui;
 const Id = ids.Id;
@@ -108,6 +105,10 @@ fn destination(ui: *Ui, theme: *const Theme, context: *Context, shown: Shown) !?
     _ = try ui.open(.{ .name = "accounts" }, .{ .axis = .row, .width = .{ .grow = 1 }, .gap = ui.px(theme.space.small) });
     const account = accountOf(shown);
     var picked: ?Id = null;
+
+    const cycles = @import("domain/importing/cycle.zig");
+
+    const forms = @import("app/screens/project_form.zig");
     for (try reviews.accounts(ledger, context.scratch), 0..) |id, index| {
         if (!cycles.fits(ledger.chart.get(id), shown.document)) continue;
         const kind: buttons.Kind = if (forms.same(account, id)) .primary else .secondary;
@@ -129,6 +130,8 @@ fn total(ui: *Ui, theme: *const Theme, context: *Context, shown: Shown) !void {
     const document = shown.document;
     const same = document.declared.eql(document.total());
     try cards.begin(ui, theme, .{ .name = "total" }, .{ .width = .{ .fixed = ui.px(420) } });
+
+    const badges = @import("ui/widgets/badge.zig");
     if (same) {
         try badges.badge(ui, theme, .{ .name = "state" }, "Total confere", .positive);
     } else try badges.badge(ui, theme, .{ .name = "state" }, "Total não confere", .warning);

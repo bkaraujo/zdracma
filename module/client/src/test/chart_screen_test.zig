@@ -3,10 +3,6 @@ const ids = @import("domain/id.zig");
 const desks = @import("support/desk.zig");
 const fake = @import("support/fake.zig");
 const uis = @import("ui/ui.zig");
-const model = @import("domain/accounting/transaction.zig");
-const actions = @import("app/actions.zig");
-const samples = @import("app/sample.zig");
-const contexts = @import("app/screens/context.zig");
 
 const equal = std.testing.expectEqual;
 const expect = std.testing.expect;
@@ -112,8 +108,12 @@ test "a root can not be inactivated: the refusal shows above the tree" {
     defer arena.deinit();
     const book = &desk.application.book.?;
     const period = desk.application.shell.period;
+
+    const contexts = @import("app/screens/context.zig");
     var context: contexts.Context = .{ .book = book, .scratch = arena.allocator(), .period = period, .today = desk.application.today };
     context.catalog = desk.application.catalog;
+
+    const samples = @import("app/sample.zig");
     try chart(&desk).freeze(&context, samples.rootOf(&book.ledger().chart, .asset), true);
     try expect(chart(&desk).said.len > 0);
     try desk.draw();
@@ -129,10 +129,14 @@ test "a net worth below zero shows in red, here and on the net worth screen" {
     defer arena.deinit();
     const book = &desk.application.book.?;
     const chart_ = &book.ledger().chart;
+
+    const model = @import("domain/accounting/transaction.zig");
     const legs = [_]model.Leg{
         .{ .id = ids.random(book.io), .account = accountNamed(chart_, "Cartão BTG"), .direction = .outgoing, .amount = .of(9_000_000) },
         .{ .id = ids.random(book.io), .account = accountNamed(chart_, "Viagens"), .direction = .incoming, .amount = .of(9_000_000) },
     };
+
+    const actions = @import("app/actions.zig");
     const refused = try actions.createTransaction(book, arena.allocator(), .{
         .id = ids.random(book.io),
         .description = "Volta ao mundo",

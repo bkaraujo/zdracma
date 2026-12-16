@@ -7,7 +7,6 @@ const texts = @import("commons/text.zig");
 const refusals = @import("refusal.zig");
 const model = @import("accounting/transaction.zig");
 const ledgers = @import("accounting/ledger.zig");
-const projects = @import("project/project.zig");
 const stores = @import("project/store.zig");
 const Allocator = std.mem.Allocator;
 const Id = ids.Id;
@@ -83,6 +82,7 @@ fn place(draft: *Draft, at: usize, wanted: Link) Allocator.Error!?Refusal {
 
 /// A project that is there and not archived.
 fn openRefusal(ledger: *const Ledger, project: Id) ?Refusal {
+    const projects = @import("project/project.zig");
     if (!ledger.projects.projects.contains(project)) return projects.missing(project);
     return if (ledger.projects.isArchived(project)) projects.archived(project) else null;
 }

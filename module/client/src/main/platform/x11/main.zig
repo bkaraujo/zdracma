@@ -1,12 +1,10 @@
 //! The X11 client, where there is no Wayland (`platform/linux/main.zig` chooses): opens the window and draws it when
 //! something happens. The window manager draws the frame; all of the window is the app's.
 // coverage: off
+const module_name: []const u8 = "client.platform.x11";
 const std = @import("std");
 const logger = @import("commons/logger.zig");
 const system = @import("platform/linux/system.zig");
-const xkb = @import("platform/linux/xkb.zig");
-const x_system = @import("platform/x11/system.zig");
-const setups = @import("platform/x11/setup.zig");
 const sessions = @import("platform/x11/session.zig");
 const windows = @import("platform/x11/window.zig");
 const apps = @import("platform/app.zig");
@@ -16,13 +14,19 @@ var shm_context: u8 = 0;
 
 pub fn run(init: std.process.Init, app: apps.App) !void {
     const display = init.environ_map.get("DISPLAY") orelse "";
+
+    const setups = @import("platform/x11/setup.zig");
     const address = setups.parseDisplay(display) orelse return error.UnsupportedDisplay;
-    logger.debug("client", "connecting to the X server {s}", .{display});
+    logger.debug(module_name, "connecting to the X server {s}", .{display});
+
+    const x_system = @import("platform/x11/system.zig");
     const connection = try x_system.connect(address.number);
     defer connection.close();
+
+    const xkb = @import("platform/linux/xkb.zig");
     var layout = xkb.Xkb.open();
     defer if (layout) |*opened| opened.close();
-    if (layout == null) logger.warn("client", "libxkbcommon not found: the keyboard is not read", .{});
+    if (layout == null) logger.warn(module_name, "libxkbcommon not found: the keyboard is not read", .{});
     var services: sessions.System = .{
         .memory = .{ .context = &shm_context, .createFn = system.createShm, .destroyFn = system.destroyShm },
         .files = system.files,
@@ -60,7 +64,7 @@ fn serve(gpa: Allocator, connection: system.Connection, session: *sessions.Sessi
         .presented = &presented,
     };
     try loop(round, run_as.once);
-    logger.debug("client", "window closed", .{});
+    logger.debug(module_name, "window closed", .{});
 }
 
 /// The rounds until the window closes; with `once`, until the first frame, then what the server says of it in half a
@@ -70,7 +74,7 @@ fn loop(round: Round, once: bool) !void {
     if (!once or !round.presented.*) return;
     const ready = try round.connection.wait(-1, 500);
     if (ready.socket) try read(round.connection, round.session);
-    logger.info("client", "first frame presented, no error from the X server; leaving (DRACMA_EXIT_AFTER_FRAME)", .{});
+    logger.info(module_name, "first frame presented, no error from the X server; leaving (DRACMA_EXIT_AFTER_FRAME)", .{});
 }
 
 const Round = struct {

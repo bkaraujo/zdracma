@@ -1,10 +1,8 @@
 //! How the lines of a name were written before, in all transactions of the ledger.
 const std = @import("std");
 const ids = @import("id.zig");
-const kind = @import("accounting/kind.zig");
 const model = @import("accounting/transaction.zig");
 const ledgers = @import("accounting/ledger.zig");
-const queries = @import("accounting/queries.zig");
 const keys = @import("importing/name_key.zig");
 const Allocator = std.mem.Allocator;
 const Id = ids.Id;
@@ -28,6 +26,8 @@ const Counted = struct { text: []const u8, uses: u32 };
 /// The category of a transaction: the first account out of `imported` that isn't of money, or the first out of it.
 fn categoryOf(ledger: *const Ledger, transaction: Transaction, imported: Id) ?Id {
     var first: ?Id = null;
+
+    const kind = @import("accounting/kind.zig");
     for (transaction.legs) |leg| {
         if (ids.eql(leg.account, imported)) continue;
         if (kind.flags(ledger.chart.get(leg.account).type).nature != .finance) return leg.account;
@@ -98,6 +98,8 @@ pub fn suggest(ledger: *const Ledger, a: Allocator, account: Id, name: []const u
 
 fn latest(ledger: *const Ledger, a: Allocator) Allocator.Error![]const Transaction {
     const result = try a.dupe(Transaction, ledger.transactions.all());
+
+    const queries = @import("accounting/queries.zig");
     std.mem.sort(Transaction, result, {}, queries.newer);
     return result;
 }

@@ -1,13 +1,10 @@
 //! The layouts of the banks over lines of cells of invented documents.
 const std = @import("std");
 const cells = @import("commons/pdf/cells.zig");
-const texts = @import("importing/bank/texts.zig");
-const amount = @import("importing/bank/amount.zig");
 const btg = @import("importing/layout/btg.zig");
 const sicoob = @import("importing/layout/sicoob.zig");
 const santander = @import("importing/layout/santander.zig");
 const consolidated = @import("importing/layout/consolidated.zig");
-const flash = @import("importing/layout/flash.zig");
 const documents = @import("importing/document.zig");
 
 const gpa = std.testing.allocator;
@@ -42,6 +39,8 @@ test "reads the amounts as the banks write them" {
     var arena: std.heap.ArenaAllocator = .init(gpa);
     defer arena.deinit();
     const a = arena.allocator();
+
+    const amount = @import("importing/bank/amount.zig");
     for ([_][]const u8{ "1.234,56", "R$ 1.234,56 C", "1.234,56*" }) |text| try equal(@as(i64, 123456), (try amount.of(a, text)).?.cents);
     for ([_][]const u8{ "-1.234,56", "1.234,56-", "1.234,56\u{a0}D", "- R$ 1.234,56" }) |text| {
         try equal(@as(i64, -123456), (try amount.of(a, text)).?.cents);
@@ -55,6 +54,8 @@ test "reads days and spaces" {
     var arena: std.heap.ArenaAllocator = .init(gpa);
     defer arena.deinit();
     const a = arena.allocator();
+
+    const texts = @import("importing/bank/texts.zig");
     try equalText("a b c", try texts.plain(a, " a\u{2009}\t b\u{3000}c\u{202f}"));
     try equalText("é…", try texts.plain(a, "é…"));
     try expect(texts.day("31/02/2026") == null and texts.day("1/2/2026") == null and texts.day("aa/02/2026") == null);
@@ -278,6 +279,8 @@ test "reads the CSV of Flash" {
     var arena: std.heap.ArenaAllocator = .init(gpa);
     defer arena.deinit();
     const a = arena.allocator();
+
+    const flash = @import("importing/layout/flash.zig");
     const text = "\n" ++ flash.header ++ "\r\n" ++
         "18/10/2026,10:00,\"Padaria, a Inventada\",\"-R$ 10,00\",Cartão,\"R$ 40,00\"\r\n" ++
         "  \r\n" ++

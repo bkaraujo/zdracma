@@ -9,7 +9,6 @@ const ledgers = @import("accounting/ledger.zig");
 const check = @import("accounting/check.zig");
 const installments = @import("accounting/installments.zig");
 const closing = @import("accounting/closing.zig");
-const marks = @import("accounting/marks.zig");
 const Allocator = std.mem.Allocator;
 const Refusal = refusal.Refusal;
 const Transaction = model.Transaction;
@@ -39,6 +38,8 @@ pub fn create(ledger: *const Ledger, scratch: Allocator, spec: CreateSpec) Alloc
     const found = if (spec.plan) |plan| try planned(ledger, scratch, spec, &draft, plan) else try typed(ledger, scratch, &draft);
     if (found) |refused| return .{ .refused = refused };
     if (closing.allowCreate(ledger, draft)) |refused| return .{ .refused = refused };
+
+    const marks = @import("accounting/marks.zig");
     return .{ .done = try marks.resolve(scratch, null, draft) };
 }
 

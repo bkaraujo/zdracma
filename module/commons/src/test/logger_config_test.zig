@@ -1,8 +1,6 @@
 const std = @import("std");
 const config = @import("logger/config.zig");
 const filter_module = @import("logger/filter.zig");
-const logger = @import("logger.zig");
-const memory_channel = @import("logger/memory_channel.zig");
 
 extern "c" fn setenv(name: [*:0]const u8, value: [*:0]const u8, overwrite: c_int) c_int;
 extern "c" fn unsetenv(name: [*:0]const u8) c_int;
@@ -41,8 +39,11 @@ test "other variables are ignored and bad ones are invalid" {
 }
 
 test "the logger reads its variables from the environment" {
+    const memory_channel = @import("logger/memory_channel.zig");
     var sink = memory_channel.MemoryChannel.init(std.testing.allocator);
     defer sink.deinit();
+
+    const logger = @import("logger.zig");
     defer logger.deinit();
     logger.setChannel(sink.channel());
     _ = setenv("DRACMA_LOG_LEVEL_ENVTEST_NOISY", "verbose", 1);

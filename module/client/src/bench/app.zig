@@ -3,20 +3,12 @@
 //! screen, a frame with nothing changed, and the change of theme both ways. Out of the tests and the CI.
 const std = @import("std");
 const commands = @import("gfx/commands.zig");
-const damage = @import("gfx/damage.zig");
-const cpu = @import("gfx/cpu/render.zig");
 const surfaces = @import("gfx/cpu/surface.zig");
 const sources = @import("gfx/sources.zig");
 const fonts = @import("gfx/font/font.zig");
-const embedded = @import("gfx/font/embedded.zig");
 const glyph_cache = @import("gfx/glyphs.zig");
 const platforms = @import("platform/app.zig");
 const applications = @import("app/app.zig");
-const books = @import("app/book.zig");
-const samples = @import("app/sample.zig");
-const shells = @import("app/shell.zig");
-const themes = @import("ui/theme.zig");
-const uis = @import("ui/ui.zig");
 
 const width = 1920;
 const height = 1080;
@@ -45,10 +37,14 @@ const Bench = struct {
         const t1 = self.now();
         self.glyphs.beginFrame();
         var dirty: std.ArrayList(commands.Rect) = .empty;
+
+        const damage = @import("gfx/damage.zig");
         try damage.diff(a, self.previous.items, list, self.surface.rect(), .{}, &dirty);
         const t2 = self.now();
         const background: commands.Color = .{ .r = 255, .g = 255, .b = 255, .a = 255 };
         const before = self.glyphs.rasterized;
+
+        const cpu = @import("gfx/cpu/render.zig");
         cpu.render(self.surface, list, dirty.items, .{ .glyphs = self.glyphs.source(), .images = none, .background = background });
         const t3 = self.now();
         self.previous.clearRetainingCapacity();
@@ -84,6 +80,8 @@ const none: sources.ImageSource = .{ .context = &nothing, .pixelsFn = noPixels }
 pub fn main(init: std.process.Init) !void {
     const gpa = init.gpa;
     const io = init.io;
+
+    const embedded = @import("gfx/font/embedded.zig");
     var font_list: [2]fonts.Font = .{ try .parse(embedded.regular), try .parse(embedded.bold) };
     var glyphs: glyph_cache.Glyphs = try .init(gpa, &font_list, 512, 512);
     defer glyphs.deinit();
@@ -98,9 +96,13 @@ pub fn main(init: std.process.Init) !void {
     std.Io.Dir.cwd().deleteTree(io, dir_path) catch {};
     try std.Io.Dir.cwd().createDirPath(io, dir_path);
     const dir = try std.Io.Dir.cwd().openDir(io, dir_path, .{});
+
+    const books = @import("app/book.zig");
     application.book = try books.Book.open(gpa, io, dir, scratch.allocator(), @splat(7), @splat(8));
     var keep: std.heap.ArenaAllocator = .init(gpa);
     defer keep.deinit();
+
+    const samples = @import("app/sample.zig");
     try samples.fill(&application.book.?, keep.allocator(), application.today);
     var previous: std.ArrayList(commands.Command) = .empty;
     defer previous.deinit(gpa);
@@ -114,6 +116,10 @@ pub fn main(init: std.process.Init) !void {
         .previous = &previous,
         .scratch = &scratch,
     };
+
+    const shells = @import("app/shell.zig");
+
+    const themes = @import("ui/theme.zig");
     for ([_]themes.Scheme{ .light, .dark }) |scheme| {
         application.shell.scheme = scheme;
         for (std.enums.values(shells.Screen)) |screen| {
@@ -127,6 +133,8 @@ pub fn main(init: std.process.Init) !void {
     application.shell.screen = .budget;
     application.shell.scheme = .light;
     try bench.frame("budget");
+
+    const uis = @import("ui/ui.zig");
     for ([_][]const u8{ "dark", "light", "dark", "light" }) |name| {
         const id = uis.Id.root.child("shell").child("side").child("footer").child("scheme").child(name);
         const where = application.ui.rectOf(id) orelse return error.NoButton;

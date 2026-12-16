@@ -3,7 +3,6 @@
 //! focused, acts.
 const uis = @import("ui/ui.zig");
 const themes = @import("ui/theme.zig");
-const buttons = @import("ui/widgets/button.zig");
 const Ui = uis.Ui;
 
 pub const Icon = enum { add, edit, lock, unlock, delete };
@@ -17,6 +16,8 @@ pub fn button(ui: *Ui, theme: *const themes.Theme, key: uis.Key, icon: Icon) !bo
     _ = try ui.leaf(key, .{ .width = side, .height = side });
     const state = try ui.interact(.{ .focusable = true });
     const clear: uis.Color = .{ .r = 0, .g = 0, .b = 0, .a = 0 };
+
+    const buttons = @import("ui/widgets/button.zig");
     const fill = buttons.shade(theme, state, clear);
     if (fill.a > 0) try ui.paint(.{ .fill = .{ .color = fill, .radius = theme.radius } });
     if (state.focused) try ui.paint(.{ .border = .{ .color = theme.palette.focus, .width = buttons.ring(ui, 2), .radius = theme.radius } });

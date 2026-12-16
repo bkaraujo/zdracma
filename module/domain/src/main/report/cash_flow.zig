@@ -5,7 +5,6 @@ const ids = @import("id.zig");
 const money = @import("money.zig");
 const date = @import("date.zig");
 const ledgers = @import("accounting/ledger.zig");
-const periods = @import("accounting/period.zig");
 const model = @import("accounting/transaction.zig");
 const sums = @import("report/sums.zig");
 const Allocator = std.mem.Allocator;
@@ -93,6 +92,7 @@ fn linesOf(ledger: *const Ledger, a: Allocator, transaction: Transaction, first:
 /// The day of a realized leg of money in the window.
 // parameters: 5
 fn counted(ledger: *const Ledger, transaction: Transaction, leg: model.Leg, first: date.YearMonth, span: u16) ?date.Date {
+    const periods = @import("accounting/period.zig");
     if (!isMoney(ledger, leg.account) or !periods.isRealized(transaction, leg)) return null;
     const day = transaction.effective(leg);
     const index = date.until(first, date.monthOf(day));

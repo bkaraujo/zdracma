@@ -1,5 +1,4 @@
 const std = @import("std");
-const machine = @import("gfx/font/hint/interpreter.zig");
 const support = @import("support/hint.zig");
 
 const equal = std.testing.expectEqualSlices;
@@ -106,6 +105,7 @@ test "instructions the interpreter does not know, and the end of a function outs
 }
 
 test "a run stops after a million instructions" {
+    const machine = @import("gfx/font/hint/interpreter.zig");
     const code = try std.testing.allocator.alloc(u8, machine.max_instructions + 1);
     defer std.testing.allocator.free(code);
     @memset(code, 0x00);

@@ -6,7 +6,6 @@ const uis = @import("ui/ui.zig");
 const themes = @import("ui/theme.zig");
 const inputs = @import("ui/input.zig");
 const editors = @import("ui/widgets/editor.zig");
-const buttons = @import("ui/widgets/button.zig");
 const Ui = uis.Ui;
 const Editor = editors.Editor;
 
@@ -44,6 +43,8 @@ pub fn field(ui: *Ui, theme: *const themes.Theme, key: uis.Key, editor: *Editor,
     if (ui.rectOf(id)) |rect| try follow(ui, editor, look, rect.w - 2 * padding);
     ui.shape().scroll = .{ editor.offset, 0 };
     try ui.paint(.{ .fill = .{ .color = theme.palette.surface, .radius = theme.radius } });
+
+    const buttons = @import("ui/widgets/button.zig");
     try buttons.outline(ui, theme, state.focused, theme.radius);
     ui.clip();
     try content(ui, theme, editor, style, .{ .focused = state.focused, .options = options });

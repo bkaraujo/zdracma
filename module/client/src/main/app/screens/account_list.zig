@@ -6,9 +6,6 @@ const ids = @import("domain/id.zig");
 const uis = @import("ui/ui.zig");
 const themes = @import("ui/theme.zig");
 const lists = @import("ui/widgets/list.zig");
-const tables = @import("ui/widgets/table.zig");
-const texts = @import("ui/widgets/text.zig");
-const fields = @import("ui/widgets/field.zig");
 const editors = @import("ui/widgets/editor.zig");
 const Context = @import("app/screens/context.zig").Context;
 const Ui = uis.Ui;
@@ -48,12 +45,17 @@ pub fn list(ui: *Ui, theme: *const themes.Theme, key: uis.Key, context: *const C
 /// The field "filter" over the list `key`: the account clicked, or the first shown when Enter is pressed in the field.
 // parameters: 6
 pub fn pick(ui: *Ui, theme: *const themes.Theme, key: uis.Key, context: *const Context, state: *List, offer: Offer) !?Id {
+    const fields = @import("ui/widgets/field.zig");
     const typed = try fields.field(ui, theme, .{ .name = "filter" }, &state.filter, .{ .placeholder = "Filtrar contas…" });
     if (typed.changed) state.scroll = .{};
     const shown = try filtered(context, offer.all, state.filter.slice());
     const rows: lists.Rows = .{ .count = shown.len, .height = ui.px(theme.row) };
     const range = try lists.begin(ui, theme, key, &state.scroll, rows, .{ .height = .{ .fixed = ui.px(offer.height) } });
     var clicked: ?Id = null;
+
+    const tables = @import("ui/widgets/table.zig");
+
+    const texts = @import("ui/widgets/text.zig");
     for (shown[range.first..range.end], range.first..) |id, index| {
         const same = if (offer.chosen) |found| ids.eql(found, id) else false;
         if ((try tables.row(ui, theme, index, same)).clicked) clicked = id;

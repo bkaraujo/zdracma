@@ -4,7 +4,6 @@
 const std = @import("std");
 const events = @import("serializer/processor.zig");
 const printing = @import("serializer/printing.zig");
-const scalars = @import("lang/yaml_scalar.zig");
 
 const Allocator = std.mem.Allocator;
 const Error = events.Error;
@@ -184,6 +183,7 @@ pub const Printer = struct {
     }
 
     fn quote(self: *Printer, value: []const u8) Error!void {
+        const scalars = @import("lang/yaml_scalar.zig");
         if (!scalars.needsQuotes(value)) return self.out.add(value);
         try self.out.add("\"");
         for (value) |c| switch (c) {

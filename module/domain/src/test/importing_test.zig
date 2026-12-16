@@ -2,16 +2,11 @@ const std = @import("std");
 const fixture = @import("fixture.zig");
 const book = @import("book.zig");
 const documents = @import("importing/document.zig");
-const keys = @import("importing/name_key.zig");
 const rules = @import("importing/rule.zig");
 const review = @import("importing/review.zig");
-const cycle = @import("importing/cycle.zig");
 const confirm = @import("importing/confirm.zig");
 const pending = @import("importing/pending.zig");
 const written_changes = @import("importing/changes.zig");
-const batches = @import("importing/batches.zig");
-const projects = @import("project/project.zig");
-const removal = @import("accounting/removal.zig");
 
 const gpa = std.testing.allocator;
 const equal = std.testing.expectEqual;
@@ -77,6 +72,8 @@ test "keys a name by its words" {
     var arena: std.heap.ArenaAllocator = .init(gpa);
     defer arena.deinit();
     const a = arena.allocator();
+
+    const keys = @import("importing/name_key.zig");
     for ([_][2][]const u8{
         .{ "IFD*PADARIA FICTICIA 03/10", "PADARIA FICTICIA" },
         .{ "Padaria Fictícia", "PADARIA FICTICIA" },
@@ -116,6 +113,8 @@ test "keeps one rule by prefix, of an active category" {
     try equalText("STEAM", edited.prefix);
     try equalText("rule.not_found", rules.delete(&b.ledger.rules, fixture.id(1)).refused.key);
     b.ledger.rules.remove(rules.delete(&b.ledger.rules, gone).done);
+
+    const removal = @import("accounting/removal.zig");
     try removal.apply(&b.ledger, a, .{ .account = market });
     try equal(@as(usize, 1), b.ledger.rules.map.count());
 }
@@ -132,6 +131,8 @@ test "offers the accounts that have a statement" {
     defer empty.deinit();
     for ([_]Id{ fixture.bank_a, fixture.bank_b, fixture.card }) |id| empty.ledger.chart.remove(id);
     try equalText("import.account.invalid", (try review.likely(&empty.ledger, a, from(.btg))).refused.key);
+
+    const batches = @import("importing/batches.zig");
     var held: batches.Batches = .{};
     defer held.deinit(gpa);
     try equalText("import.batch.gone", held.get(gone).refused.key);
@@ -206,6 +207,8 @@ test "links the line to an item of a project" {
     var b: Book = try .init(gpa);
     defer b.deinit();
     const works = fixture.id(3001);
+
+    const projects = @import("project/project.zig");
     try b.ledger.projects.putProject((try projects.save(&b.ledger.projects, b.scratch(), works, "Obras")).done);
     const sent = document(&.{line(5, "TINTAS FICTICIAS", -700)});
     var entry: Entry = .{ .index = 0, .category = fixture.market, .link = .{ .fresh = .{ .project = gone, .id = gone } } };
@@ -327,6 +330,8 @@ test "takes an invoice only into a card, and gives it the days it lacks" {
     try equalText("import.account.invalid", (try review.review(&b.ledger, a, sent, bank)).refused.key);
     const first = try reviewed(&b, sent, fixture.card);
     const known = b.ledger.chart.get(fixture.card);
+
+    const cycle = @import("importing/cycle.zig");
     const expected: cycle.State = if (known.closing_day == null and known.due_day == null) .fill else first.cycle.?.state;
     try equal(expected, first.cycle.?.state);
     var card = known.*;

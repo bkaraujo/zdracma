@@ -2,9 +2,6 @@ const std = @import("std");
 const uis = @import("ui/ui.zig");
 const lists = @import("ui/widgets/list.zig");
 const tables = @import("ui/widgets/table.zig");
-const tab_bars = @import("ui/widgets/tabs.zig");
-const dialogs = @import("ui/widgets/dialog.zig");
-const buttons = @import("ui/widgets/button.zig");
 const fake = @import("support/fake.zig");
 const screens = @import("support/screen.zig");
 
@@ -102,6 +99,8 @@ test "a table: header, striped rows, one chosen by a click, one under the pointe
 
 fn tabsFrame(screen: *Screen, chosen: *usize) !bool {
     try screen.begin();
+
+    const tab_bars = @import("ui/widgets/tabs.zig");
     const changed = try tab_bars.tabs(&screen.ui, &screen.theme, .{ .name = "tabs" }, &.{ "Contas", "Extrato", "Orçamento" }, chosen);
     _ = try screen.end();
     return changed;
@@ -152,8 +151,12 @@ fn dialogFrame(screen: *Screen, open: bool) !bool {
     try screen.begin();
     const ui = &screen.ui;
     const theme = &screen.theme;
+
+    const buttons = @import("ui/widgets/button.zig");
     _ = try buttons.button(ui, theme, .{ .name = "under" }, "Por baixo", .{});
     var closing = false;
+
+    const dialogs = @import("ui/widgets/dialog.zig");
     if (open) {
         closing = try dialogs.begin(ui, theme, .{ .name = "dialog" }, "Excluir lançamento?", 240);
         try dialogs.actions(ui, theme);

@@ -1,13 +1,11 @@
 //! `id.zig` and `refusal.zig`.
 const std = @import("std");
-const ids = @import("id.zig");
-const refusal = @import("refusal.zig");
-const messages = @import("messages.zig");
 
 const equal = std.testing.expectEqual;
 const strings = std.testing.expectEqualStrings;
 
 test "writes and reads an id" {
+    const ids = @import("id.zig");
     const id = ids.random(std.testing.io);
     var buffer: [36]u8 = undefined;
     const text = ids.text(id, &buffer);
@@ -19,10 +17,13 @@ test "writes and reads an id" {
 }
 
 test "renders a refusal with its parameters" {
+    const messages = @import("messages.zig");
     const catalog = try messages.load(std.testing.allocator, std.testing.io, "application.yaml");
     defer catalog.deinit(std.testing.allocator);
     var buffer: [128]u8 = undefined;
     var w: std.Io.Writer = .fixed(&buffer);
+
+    const refusal = @import("refusal.zig");
     const closed = refusal.Refusal.rule("ledger.closed").with("year", .{ .plain = 2026 }).with("month", .{ .code = 9 }).at(3);
     try closed.render(&w, catalog, .pt_BR);
     try strings("Posição fechada até 2026/09", w.buffered());

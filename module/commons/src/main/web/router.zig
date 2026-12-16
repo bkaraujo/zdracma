@@ -1,4 +1,6 @@
 //! The routes of the API, matched in registration order: the first that fits wins, so a literal goes before `{id}`.
+const module_name: []const u8 = "web";
+const logger = @import("logger.zig");
 
 const std = @import("std");
 const message = @import("protocol/http/message.zig");
@@ -25,10 +27,12 @@ pub const Router = struct {
     routes: std.ArrayList(Route) = .empty,
 
     pub fn init(gpa: Allocator) Router {
+        logger.trace(module_name, "router initializing", .{});
         return .{ .gpa = gpa };
     }
 
     pub fn deinit(self: *Router) void {
+        logger.trace(module_name, "router closing", .{});
         self.routes.deinit(self.gpa);
     }
 

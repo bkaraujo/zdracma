@@ -7,11 +7,8 @@ const events = @import("platform/event.zig");
 const platforms = @import("platform/app.zig");
 const applications = @import("app/app.zig");
 const shells = @import("app/shell.zig");
-const books = @import("app/book.zig");
 const uis = @import("ui/ui.zig");
 const screens = @import("screen.zig");
-const samples = @import("app/sample.zig");
-const messages = @import("domain/messages.zig");
 
 const gpa = std.testing.allocator;
 const io = std.testing.io;
@@ -50,6 +47,8 @@ pub const Desk = struct {
         if (!book) return;
         const ledger: [16]u8 = @splat(7);
         const device: [16]u8 = @splat(8);
+
+        const books = @import("app/book.zig");
         self.application.book = try books.Book.open(gpa, io, self.tmp.dir, self.screen.arena.allocator(), ledger, device);
     }
 
@@ -63,9 +62,13 @@ pub const Desk = struct {
     /// The example book and the messages of the refusals, on the screen `screen`.
     pub fn example(self: *Desk, screen: @import("app/shell.zig").Screen) !void {
         const book = &self.application.book.?;
+
+        const samples = @import("app/sample.zig");
         try samples.fill(book, self.keep.allocator(), self.application.today);
         // Loaded by the test, not by the user: no notice.
         self.application.told = book.version;
+
+        const messages = @import("domain/messages.zig");
         self.application.catalog = try messages.load(self.keep.allocator(), io, "application.yaml");
         self.application.shell.screen = screen;
         try self.draw();

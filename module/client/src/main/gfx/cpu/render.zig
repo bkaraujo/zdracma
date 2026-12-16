@@ -4,7 +4,6 @@ const std = @import("std");
 const commands = @import("gfx/commands.zig");
 const sources = @import("gfx/sources.zig");
 const surfaces = @import("gfx/cpu/surface.zig");
-const shapes = @import("gfx/cpu/shapes.zig");
 const Rect = commands.Rect;
 const Surface = surfaces.Surface;
 
@@ -27,6 +26,8 @@ fn draw(surface: Surface, list: []const commands.Command, area: Rect, from: Sour
     var clips: [commands.max_depth + 1]Rect = undefined;
     clips[0] = area;
     var depth: usize = 0;
+
+    const shapes = @import("gfx/cpu/shapes.zig");
     for (list) |command| {
         const clip = clips[depth];
         switch (command) {

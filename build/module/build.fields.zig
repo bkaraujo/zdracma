@@ -4,7 +4,6 @@
 //! A `// fields: N` line in the comments above a struct, or opening a file, raises its limit to N.
 const std = @import("std");
 const source = @import("build/tools/source.zig");
-const containers = @import("build/tools/containers.zig");
 
 pub fn main(init: std.process.Init) !void {
     try source.run(init, "fields", report);
@@ -12,6 +11,8 @@ pub fn main(init: std.process.Init) !void {
 
 fn report(arena: std.mem.Allocator, file: source.File, limit: u32) !usize {
     var failures: usize = 0;
+
+    const containers = @import("build/tools/containers.zig");
     for (try containers.measure(arena, file.text, "fields")) |found| {
         const maximum = found.allowed orelse limit;
         if (found.fields <= maximum) continue;

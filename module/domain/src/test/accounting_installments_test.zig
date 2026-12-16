@@ -2,7 +2,6 @@
 const std = @import("std");
 const t = @import("book.zig");
 const fixture = @import("fixture.zig");
-const installments = @import("accounting/installments.zig");
 
 const gpa = std.testing.allocator;
 const equal = std.testing.expectEqual;
@@ -40,6 +39,8 @@ test "writes a pair of legs for each installment" {
     }
     const uneven = try book.buy(10000, .{ .total = 3 }, day);
     try expectAmounts(&book, uneven, &.{ 3334, 3333, 3333 });
+
+    const installments = @import("accounting/installments.zig");
     const seen = try book.buy(96000, .{ .total = 10, .first = 3 }, installments.postedOn(d(2026, 11, 8), 3));
     const partial = book.get(seen);
     try equal(d(2026, 9, 8), partial.date);

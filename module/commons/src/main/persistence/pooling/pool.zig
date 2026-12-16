@@ -57,13 +57,13 @@ pub const Pool = struct {
     closed: bool = false,
 
     pub fn init(gpa: Allocator, io: Io, driver: Driver, settings: Settings) Pool {
-        logger.trace(module_name, "initializing", .{});
+        logger.trace(module_name, "pool initializing", .{});
         return .{ .gpa = gpa, .io = io, .driver = driver, .settings = settings.normalized() };
     }
 
     /// Closes the idle connections and frees the pool; the lent ones must be back.
     pub fn deinit(self: *Pool) void {
-        logger.trace(module_name, "closing", .{});
+        logger.trace(module_name, "pool closing", .{});
         self.close();
         self.idle.deinit(self.gpa);
     }

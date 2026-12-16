@@ -1,6 +1,5 @@
 //! The preferences of the screens: of the device, not of a ledger.
 const std = @import("std");
-const texts = @import("commons/text.zig");
 const refusals = @import("refusal.zig");
 const Refusal = refusals.Refusal;
 const Outcome = refusals.Outcome(u8);
@@ -61,6 +60,7 @@ pub fn set(settings: *Settings, name: []const u8, value: []const u8) Outcome {
 
 /// An integer in the setting's range, with an optional `+` and spaces at the ends.
 fn parse(setting: Setting, value: []const u8) ?u8 {
+    const texts = @import("commons/text.zig");
     const stripped = texts.strip(value);
     // `parseInt` would take `_` between digits.
     if (std.mem.findScalar(u8, stripped, '_') != null) return null;

@@ -2,10 +2,6 @@
 const std = @import("std");
 const objects = @import("pdf/object.zig");
 const files = @import("pdf/file.zig");
-const content = @import("pdf/content.zig");
-const matrices = @import("pdf/matrix.zig");
-const show = @import("pdf/show.zig");
-const words = @import("pdf/words.zig");
 const cells = @import("pdf/cells.zig");
 const Allocator = std.mem.Allocator;
 const Dict = objects.Dict;
@@ -38,10 +34,18 @@ const Reader = struct {
     fn page(self: *Reader, dict: Dict, inherited: Inherited) Error!void {
         self.pages += 1;
         if (self.pages > pages_max) return error.Unreadable;
+
+        const show = @import("pdf/show.zig");
         var glyphs: std.ArrayList(show.Glyph) = .empty;
+
+        const content = @import("pdf/content.zig");
         var interpreter: content.Interpreter = .{ .file = &self.file, .resources = inherited.resources, .out = &glyphs };
+
+        const matrices = @import("pdf/matrix.zig");
         interpreter.state.ctm = matrices.Matrix.translation(-inherited.left, 0);
         try interpreter.run(try self.contents(dict));
+
+        const words = @import("pdf/words.zig");
         try words.lines(self.file.a, glyphs.items, &self.lines);
     }
 

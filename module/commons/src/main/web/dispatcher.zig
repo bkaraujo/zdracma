@@ -1,13 +1,12 @@
 //! The end of the HTTP chain for a REST/JSON API: routes the request, answers `OPTIONS`, 404 and 405 as `Problem`s, and
 //! turns a handler's error into a 500 `Problem` (logged, never leaked).
+const module_name: []const u8 = "web";
 
 const std = @import("std");
-const logger = @import("logger.zig");
 const message = @import("protocol/http/message.zig");
 const server = @import("protocol/http/server.zig");
 const status_mod = @import("protocol/http/status.zig");
 const problem_mod = @import("web/problem.zig");
-const request_mod = @import("web/request.zig");
 const router_mod = @import("web/router.zig");
 
 const Allocator = std.mem.Allocator;
@@ -47,10 +46,13 @@ fn withAllow(arena: Allocator, status: status_mod.Status, methods: []const u8) a
 }
 
 fn run(arena: Allocator, request: *message.Request, found: router_mod.Found) anyerror!message.Response {
+    const request_mod = @import("web/request.zig");
     var web: request_mod.WebRequest = .{ .http = request, .arena = arena, .params = found.params };
     const route = found.route;
+
+    const logger = @import("logger.zig");
     var out = route.handler.call(route.handler.context, &web) catch |err| {
-        logger.@"error"("web", "{t} {s}: {t}", .{ request.method, request.path, err });
+        logger.@"error"(module_name, "{t} {s}: {t}", .{ request.method, request.path, err });
         return Problem.of(.internal_server_error).response(arena);
     };
     if (out.status.hasBody() and out.status.code() < 300) try out.mediaType(arena, route.produces);

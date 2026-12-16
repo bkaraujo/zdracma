@@ -3,15 +3,11 @@
 const std = @import("std");
 const commands = @import("gfx/commands.zig");
 const fonts = @import("gfx/font/font.zig");
-const embedded = @import("gfx/font/embedded.zig");
 const cache = @import("gfx/glyphs.zig");
-const cpu = @import("gfx/cpu/render.zig");
 const surfaces = @import("gfx/cpu/surface.zig");
 const uis = @import("ui/ui.zig");
 const inputs = @import("ui/input.zig");
 const themes = @import("ui/theme.zig");
-const pictures = @import("gfx/images.zig");
-const reference = @import("reference.zig");
 
 const gpa = std.testing.allocator;
 
@@ -26,6 +22,7 @@ pub const Screen = struct {
 
     /// In place: the UI and the glyph cache point to the fonts.
     pub fn init(self: *Screen, width: i32, height: i32) !void {
+        const embedded = @import("gfx/font/embedded.zig");
         self.* = .{
             .font_list = .{ try .parse(embedded.regular), try .parse(embedded.bold) },
             .ui = undefined,
@@ -94,7 +91,13 @@ pub const Screen = struct {
     pub fn check(self: *Screen, comptime name: []const u8, surface: surfaces.Surface) !void {
         self.glyphs.beginFrame();
         const white: commands.Color = .{ .r = 255, .g = 255, .b = 255, .a = 255 };
+
+        const cpu = @import("gfx/cpu/render.zig");
+
+        const pictures = @import("gfx/images.zig");
         cpu.render(surface, self.last, &.{surface.rect()}, .{ .glyphs = self.glyphs.source(), .images = pictures.source(), .background = white });
+
+        const reference = @import("reference.zig");
         try reference.check(name, surface);
     }
 };

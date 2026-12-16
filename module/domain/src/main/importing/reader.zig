@@ -2,15 +2,7 @@
 //! file is taken as text, and read if it is the CSV of Flash. Nothing is guessed.
 const std = @import("std");
 const refusals = @import("refusal.zig");
-const pdf = @import("commons/pdf/text.zig");
 const documents = @import("importing/document.zig");
-const btg = @import("importing/layout/btg.zig");
-const sicoob = @import("importing/layout/sicoob.zig");
-const santander = @import("importing/layout/santander.zig");
-const consolidated = @import("importing/layout/consolidated.zig");
-const flash = @import("importing/layout/flash.zig");
-const btg_invoice = @import("importing/layout/btg_invoice.zig");
-const santander_invoice = @import("importing/layout/santander_invoice.zig");
 const Allocator = std.mem.Allocator;
 const Document = documents.Document;
 const Outcome = refusals.Outcome(Document);
@@ -24,6 +16,8 @@ pub fn read(a: Allocator, bytes: []const u8, password: ?[]u8) Allocator.Error!Ou
     if (bytes.len == 0) return refused("import.file.required");
     if (bytes.len > size_max) return refused("import.file.too_large");
     if (!std.mem.startsWith(u8, bytes, "%PDF")) return csv(a, bytes);
+
+    const pdf = @import("commons/pdf/text.zig");
     const lines = pdf.read(a, bytes, password orelse "") catch |err| switch (err) {
         error.OutOfMemory => return error.OutOfMemory,
         error.Password => return refused("import.password"),
@@ -35,10 +29,23 @@ pub fn read(a: Allocator, bytes: []const u8, password: ?[]u8) Allocator.Error!Ou
 fn csv(a: Allocator, bytes: []const u8) Allocator.Error!Outcome {
     const text = if (std.mem.startsWith(u8, bytes, "\u{feff}")) bytes[3..] else bytes;
     if (!std.unicode.utf8ValidateSlice(text)) return refused("import.unreadable");
+
+    const flash = @import("importing/layout/flash.zig");
     return known(a, if (flash.accepts(text)) try flash.parse(a, text) else null);
 }
 
 fn layoutOf(a: Allocator, lines: anytype) Allocator.Error!?Document {
+    const btg = @import("importing/layout/btg.zig");
+
+    const sicoob = @import("importing/layout/sicoob.zig");
+
+    const santander = @import("importing/layout/santander.zig");
+
+    const consolidated = @import("importing/layout/consolidated.zig");
+
+    const btg_invoice = @import("importing/layout/btg_invoice.zig");
+
+    const santander_invoice = @import("importing/layout/santander_invoice.zig");
     inline for (.{ btg_invoice, santander_invoice, btg, sicoob, santander, consolidated }) |layout| {
         if (try layout.accepts(a, lines)) return layout.parse(a, lines);
     }

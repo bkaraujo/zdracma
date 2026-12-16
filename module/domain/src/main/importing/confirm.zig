@@ -6,7 +6,6 @@ const ledgers = @import("accounting/ledger.zig");
 const documents = @import("importing/document.zig");
 const reviews = @import("importing/review.zig");
 const pending = @import("importing/pending.zig");
-const cycles = @import("importing/cycle.zig");
 const written = @import("importing/changes.zig");
 const Allocator = std.mem.Allocator;
 const Id = ids.Id;
@@ -41,6 +40,8 @@ pub fn confirm(ledger: *const Ledger, a: Allocator, spec: Spec) Allocator.Error!
         const line = lineOf(review, entry.index) orelse return at(entry, .notFound("import.line.gone"));
         if (try draft.write(line, entry)) |refused| return at(entry, refused);
     }
+
+    const cycles = @import("importing/cycle.zig");
     draft.changes.account = cycles.filled(ledger.chart.get(spec.account), review.cycle);
     return .{ .done = draft.changes };
 }

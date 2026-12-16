@@ -4,12 +4,9 @@
 const std = @import("std");
 const ids = @import("domain/id.zig");
 const model = @import("domain/accounting/transaction.zig");
-const reversals = @import("domain/accounting/reversal.zig");
 const uis = @import("ui/ui.zig");
 const themes = @import("ui/theme.zig");
 const texts = @import("ui/widgets/text.zig");
-const buttons = @import("ui/widgets/button.zig");
-const badges = @import("ui/widgets/badge.zig");
 const contexts = @import("app/screens/context.zig");
 const entries = @import("app/screens/entry_form.zig");
 const actions = @import("app/actions.zig");
@@ -61,6 +58,8 @@ pub const Drawer = struct {
     fn tools(self: *Drawer, ui: *Ui, theme: *const themes.Theme, context: *Context, target: Target) !void {
         const found = target.found;
         _ = try ui.open(.{ .name = "actions" }, .{ .axis = .row, .width = .{ .grow = 1 }, .gap = ui.px(theme.space.medium) });
+
+        const buttons = @import("ui/widgets/button.zig");
         if (editable(found) and try buttons.button(ui, theme, .{ .name = "edit" }, "Editar", .{})) {
             try target.entry.change(context, target.account, found);
             self.shown = null;
@@ -72,6 +71,7 @@ pub const Drawer = struct {
 
     /// Every installment, credited today.
     fn reverse(self: *Drawer, context: *Context, found: *const Transaction) !void {
+        const reversals = @import("domain/accounting/reversal.zig");
         var days: std.ArrayList(reversals.Day) = .empty;
         for (try found.only(context.scratch, .purchase)) |leg| {
             if (leg.direction != .incoming) continue;
@@ -101,6 +101,8 @@ fn facts(ui: *Ui, theme: *const themes.Theme, context: *const Context, found: *c
     try fact(ui, theme, "day", "Data", try contexts.day(context.scratch, found.date));
     _ = try ui.open(.{ .name = "status" }, .{ .axis = .row, .gap = ui.px(theme.space.medium), .cross = .center });
     try texts.label(ui, theme, .{ .name = "label" }, "Situação", .{ .kind = .muted, .width = .{ .fixed = ui.px(110) } });
+
+    const badges = @import("ui/widgets/badge.zig");
     const tone: badges.Tone = if (found.realized) .positive else .warning;
     try badges.badge(ui, theme, .{ .name = "badge" }, if (found.realized) "Realizado" else "Planejado", tone);
     if (found.status() != .none) try badges.badge(ui, theme, .{ .name = "reversed" }, "Estornado", .negative);

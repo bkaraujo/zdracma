@@ -1,6 +1,5 @@
 const std = @import("std");
 const core = @import("logger/core.zig");
-const config = @import("logger/config.zig");
 const filter_module = @import("logger/filter.zig");
 const memory_channel = @import("logger/memory_channel.zig");
 
@@ -63,6 +62,8 @@ test "a scope that cannot be kept is reported invalid" {
     var failing = std.testing.FailingAllocator.init(std.testing.allocator, .{ .fail_index = 0 });
     var filter = filter_module.LogFilter.init(failing.allocator(), .info);
     defer filter.deinit();
+
+    const config = @import("logger/config.zig");
     try std.testing.expectEqual(config.Outcome.invalid, config.entry(&filter, "DRACMA_LOG_LEVEL_TEST", "debug"));
 }
 

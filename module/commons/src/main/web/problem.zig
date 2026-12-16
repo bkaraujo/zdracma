@@ -1,7 +1,6 @@
 //! The uniform error body of the API: a simplified RFC 9457 `problem` object. Never put personal data in `detail`.
 
 const std = @import("std");
-const json = @import("lang/json.zig");
 const message = @import("protocol/http/message.zig");
 const status_mod = @import("protocol/http/status.zig");
 
@@ -20,6 +19,7 @@ pub const Problem = struct {
 
     /// `{"type":"about:blank","title":<reason>,"status":<n>,"detail":..,"code":..}`; absent fields are `null`.
     pub fn response(self: Problem, arena: Allocator) !message.Response {
+        const json = @import("lang/json.zig");
         const body = try json.write(arena, .{
             .type = "about:blank",
             .title = self.status.reason(),

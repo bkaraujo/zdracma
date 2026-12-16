@@ -1,7 +1,5 @@
 const std = @import("std");
 const wire = @import("platform/linux/wire.zig");
-const sessions = @import("platform/linux/session.zig");
-const keysym = @import("platform/linux/keysym.zig");
 const keyboard = @import("platform/linux/keyboard.zig");
 const events = @import("platform/event.zig");
 const compositor = @import("support/compositor.zig");
@@ -158,6 +156,8 @@ test "a seat before frames gives the wheel at once" {
     var f: Fixture = undefined;
     try f.init();
     defer f.deinit();
+
+    const sessions = @import("platform/linux/session.zig");
     try equal(@as(u32, 0), sessions.seatVersion(&f.session));
     try f.session.start();
     for ([_][]const u8{ "wl_compositor", "wl_shm", "xdg_wm_base" }, 1..) |name, number| try f.server.announce(&f.session, @intCast(number), name);
@@ -401,6 +401,7 @@ test "a rate of zero is no repetition, and stops the one going on" {
 }
 
 test "keysyms are the app's keys: by the table, a character by its code point, the rest `other`" {
+    const keysym = @import("platform/linux/keysym.zig");
     try equal(keysym.Which{ .key = .backspace }, keysym.which(0xff08));
     try equal(keysym.Which{ .key = .tab }, keysym.which(0xfe20));
     try equal(keysym.Which{ .key = .f12 }, keysym.which(0xffc9));

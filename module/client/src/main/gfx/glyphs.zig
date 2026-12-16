@@ -1,5 +1,7 @@
 //! The glyph cache: the coverage of a glyph key, from the atlas or rasterized and put in it. It is the glyph source of
 //! the backend, which asks with no allocator, so it keeps its own.
+const module_name: []const u8 = "client.gfx";
+const logger = @import("commons/logger.zig");
 const std = @import("std");
 const commands = @import("gfx/commands.zig");
 const sources = @import("gfx/sources.zig");
@@ -7,7 +9,6 @@ const atlases = @import("gfx/atlas.zig");
 const fonts = @import("gfx/font/font.zig");
 const outlines = @import("gfx/font/outline.zig");
 const hinters = @import("gfx/font/hint/hinter.zig");
-const icons = @import("gfx/icons.zig");
 const Allocator = std.mem.Allocator;
 const GlyphKey = commands.GlyphKey;
 
@@ -25,6 +26,7 @@ pub const Glyphs = struct {
 
     /// `list` must outlive it.
     pub fn init(gpa: Allocator, list: []const fonts.Font, width: u16, height: u16) Allocator.Error!Glyphs {
+        logger.trace(module_name, "glyphs initializing ({d} fonts, atlas {d}x{d})", .{ list.len, width, height });
         const hinting = try gpa.alloc(?hinters.Hinter, list.len);
         @memset(hinting, null);
         var self: Glyphs = .{ .gpa = gpa, .fonts = list, .hinters = hinting, .atlas = .{ .pixels = &.{}, .width = 0, .height = 0 } };
@@ -35,6 +37,7 @@ pub const Glyphs = struct {
     }
 
     pub fn deinit(self: *Glyphs) void {
+        logger.trace(module_name, "glyphs closing", .{});
         for (self.hinters) |*hinter| {
             if (hinter.*) |*h| h.deinit(self.gpa);
         }
@@ -76,6 +79,8 @@ pub const Glyphs = struct {
     fn rasterize(self: *Glyphs, key: GlyphKey) !outlines.Bitmap {
         const size: i32 = @intCast(@as(u32, key.size) * key.scale / 120);
         if (size <= 0 or size > outlines.max_pixel_size * 64) return error.InvalidSize;
+
+        const icons = @import("gfx/icons.zig");
         if (key.font == icons.font) {
             try icons.outline(self.gpa, key.glyph, &self.outline);
             self.rasterized += 1;

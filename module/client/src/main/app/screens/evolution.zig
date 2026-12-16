@@ -14,7 +14,6 @@ const themes = @import("ui/theme.zig");
 const grids = @import("ui/widgets/grid.zig");
 const lists = @import("ui/widgets/list.zig");
 const contexts = @import("app/screens/context.zig");
-const statements = @import("app/screens/statement.zig");
 const memories = @import("app/screens/memory.zig");
 const Context = contexts.Context;
 const Ui = uis.Ui;
@@ -144,6 +143,8 @@ fn isExpense(context: *const Context, row: evolutions.Row) bool {
 // parameters: 5
 fn rowsOf(theme: *const themes.Theme, context: *Context, found: *const Report, window: Window, accounts: *std.ArrayList(ids.Id)) ![]const grids.Row {
     var rows: std.ArrayList(grids.Row) = .empty;
+
+    const statements = @import("app/screens/statement.zig");
     for (found.rows) |row| {
         const name = context.name(row.account);
         if (!context.matches(name)) continue;

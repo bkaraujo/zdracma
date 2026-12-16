@@ -6,12 +6,8 @@ const ids = @import("domain/id.zig");
 const date = @import("domain/date.zig");
 const kind = @import("domain/accounting/kind.zig");
 const charts = @import("domain/accounting/chart.zig");
-const chart_edit = @import("domain/accounting/chart_edit.zig");
 const model = @import("domain/accounting/transaction.zig");
-const budgets = @import("domain/budget/budget.zig");
-const project_entries = @import("domain/project/entry.zig");
 const links = @import("domain/project/link.zig");
-const Item = @import("domain/project/item.zig").Spec;
 const actions = @import("app/actions.zig");
 const books = @import("app/book.zig");
 const Allocator = std.mem.Allocator;
@@ -153,6 +149,8 @@ const Shelves = struct { projects: [project_plans.len]Id, items: std.enums.EnumA
 /// Fills `book`, a ledger with only its roots.
 pub fn fill(book: *Book, scratch: Allocator, today: date.Date) !void {
     var found: std.enums.EnumArray(Key, Id) = .initUndefined();
+
+    const chart_edit = @import("domain/accounting/chart_edit.zig");
     for (entries) |entry| {
         const id = ids.random(book.io);
         const parent = switch (entry.parent) {
@@ -185,6 +183,8 @@ fn shelve(book: *Book, scratch: Allocator, found: *const std.enums.EnumArray(Key
         id.* = ids.random(book.io);
         try expectDone(try actions.saveProject(book, scratch, id.*, each.name, groups[each.group]));
     }
+
+    const Item = @import("domain/project/item.zig").Spec;
     for (std.enums.values(Shelf)) |shelf| {
         const thing = things.get(shelf);
         const id = ids.random(book.io);
@@ -209,6 +209,7 @@ const planned = [_]Planned{
 
 /// The budget of `year`: the same each month.
 fn plan(book: *Book, scratch: Allocator, year: u16, found: *const std.enums.EnumArray(Key, Id)) !void {
+    const budgets = @import("domain/budget/budget.zig");
     var items: std.ArrayList(budgets.Item) = .empty;
     for (planned) |each| {
         for (1..13) |month| try items.append(scratch, .{ .account = found.get(each.key), .month = @intCast(month), .amount = .of(each.cents) });
@@ -237,6 +238,7 @@ fn pay(book: *Book, scratch: Allocator, payment: Payment) !void {
 
 /// With the rows of the legs on items.
 fn payOn(book: *Book, scratch: Allocator, payment: Payment, rows: []const links.Row) !void {
+    const project_entries = @import("domain/project/entry.zig");
     const spec: project_entries.Spec = .{ .change = .{ .create = .{
         .id = ids.random(book.io),
         .description = payment.name,

@@ -8,9 +8,7 @@ const std = @import("std");
 const events = @import("serializer/processor.zig");
 const pipeline = @import("serializer/pipeline.zig");
 const tree = @import("serializer/tree.zig");
-const flow = @import("lang/yaml_flow.zig");
 const lines = @import("lang/yaml_lines.zig");
-const scalars = @import("lang/yaml_scalar.zig");
 const printer = @import("lang/yaml_printer.zig");
 
 const Allocator = std.mem.Allocator;
@@ -62,6 +60,8 @@ pub const Emitter = struct {
     /// An inline value found in row `row`: a syntax error is reported there.
     fn inlineAt(self: *Emitter, p: Processor, text: []const u8, row: usize) Error!void {
         self.position = row + 1;
+
+        const flow = @import("lang/yaml_flow.zig");
         try flow.inlineValue(self.a, text, p);
     }
 
@@ -95,6 +95,8 @@ pub const Emitter = struct {
         }
         var end: usize = 0;
         self.position = self.at + 1;
+
+        const scalars = @import("lang/yaml_scalar.zig");
         const decoded = try scalars.quoted(self.a, text, &end);
         if (end != text.len) return self.fail();
         return decoded;

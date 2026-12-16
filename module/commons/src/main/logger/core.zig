@@ -10,7 +10,6 @@ const types = @import("logger/types.zig");
 const filter_module = @import("logger/filter.zig");
 const channel = @import("logger/channel.zig");
 const console_channel = @import("logger/console_channel.zig");
-const config = @import("logger/config.zig");
 
 const LogLevel = types.LogLevel;
 const LogFilter = filter_module.LogFilter;
@@ -193,6 +192,7 @@ pub const Core = struct {
     }
 
     fn applyEntry(self: *Core, name: []const u8, value: []const u8) void {
+        const config = @import("logger/config.zig");
         if (config.entry(&self.filter, name, value) != .invalid) return;
         var buffer: [message_capacity]u8 = undefined;
         self.deliverLine(.warn, "logger", render(&buffer, "invalid log level in {s}: {s}", .{ name, value }));

@@ -6,8 +6,6 @@ const texts = @import("commons/text.zig");
 const refusal = @import("refusal.zig");
 const model = @import("accounting/transaction.zig");
 const charts = @import("accounting/chart.zig");
-const kind = @import("accounting/kind.zig");
-const installments = @import("accounting/installments.zig");
 const Allocator = std.mem.Allocator;
 const Refusal = refusal.Refusal;
 const Leg = model.Leg;
@@ -105,6 +103,8 @@ fn opposed(legs: []const Leg) bool {
 pub fn balance(chart: *const Chart, legs: []const Leg) ?Refusal {
     var held = false;
     var total: i128 = 0;
+
+    const kind = @import("accounting/kind.zig");
     for (legs) |leg| {
         total += if (leg.direction == .incoming) leg.amount.cents else -leg.amount.cents;
         held = held or kind.flags(chart.accounting(chart.get(leg.account))).balance_sheet;
@@ -120,6 +120,8 @@ pub fn uneven(chart: *const Chart, scratch: Allocator, purchase: []const Leg, le
         const same = try numbered(scratch, legs, leg.number());
         if (balance(chart, same) != null or !oneDue(same)) return splits;
     }
+
+    const installments = @import("accounting/installments.zig");
     if (!installments.onCredit(chart, purchase)) return null;
     for (legs) |leg| {
         const same = try numbered(scratch, legs, leg.number());

@@ -1,6 +1,8 @@
 // imports: 14
 //! The app the platform runs: it keeps the UI, the book and the screens' state, feeds the UI with the platform's
 //! events, describes the screen on each frame and hands the clipboard's requests to the platform.
+const module_name: []const u8 = "client.app";
+const logger = @import("commons/logger.zig");
 const std = @import("std");
 const commands = @import("gfx/commands.zig");
 const platforms = @import("platform/app.zig");
@@ -8,7 +10,6 @@ const events = @import("platform/event.zig");
 const uis = @import("ui/ui.zig");
 const themes = @import("ui/theme.zig");
 const date = @import("domain/date.zig");
-const inputs = @import("app/input.zig");
 const galleries = @import("app/gallery.zig");
 const shells = @import("app/shell.zig");
 const screens = @import("app/screens/screens.zig");
@@ -39,10 +40,12 @@ pub const Application = struct {
     told: u64 = 0,
 
     pub fn init(gpa: Allocator) Application {
+        logger.trace(module_name, "application initializing", .{});
         return .{ .ui = .init(gpa, &.{}), .shell = .init(gpa), .screens = .init(gpa), .gallery = .init(gpa), .preferences = .init(gpa) };
     }
 
     pub fn deinit(self: *Application) void {
+        logger.trace(module_name, "application closing", .{});
         if (self.book) |*book| book.close();
         self.preferences.deinit();
         self.gallery.deinit();
@@ -53,6 +56,7 @@ pub const Application = struct {
 
     /// The day the app opens on: the period starts in its month.
     pub fn start(self: *Application, today: date.Date) void {
+        logger.trace(module_name, "application starting", .{});
         self.today = today;
         self.shell.period = date.monthOf(today);
     }
@@ -64,6 +68,8 @@ pub const Application = struct {
     fn onEvent(context: *anyopaque, event: events.Event, host: platforms.Host) anyerror!bool {
         const self: *Application = @ptrCast(@alignCast(context));
         self.host = host;
+
+        const inputs = @import("app/input.zig");
         const converted = inputs.convert(&event) orelse return event == .configure or event == .redraw;
         try self.ui.feed(converted);
         return true;

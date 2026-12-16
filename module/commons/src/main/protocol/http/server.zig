@@ -1,15 +1,15 @@
 //! The HTTP/1.1 server over `std.Io.net`: one thread accepts and queues the connections, an elastic pool of worker threads
 //! serves them, each through a chain of filters and then the handler.
 //! No routes, JSON or error format: that belongs to the layers above.
+const module_name: []const u8 = "protocol.http";
+const logger = @import("logger.zig");
 
 const std = @import("std");
 const message = @import("protocol/http/message.zig");
 const parser = @import("protocol/http/parser.zig");
 const status_mod = @import("protocol/http/status.zig");
-const writer = @import("protocol/http/writer.zig");
 const workers_mod = @import("protocol/http/workers.zig");
 const Workers = workers_mod.Workers;
-const uuid = @import("uuid.zig");
 
 const Allocator = std.mem.Allocator;
 const net = std.Io.net;
@@ -63,6 +63,7 @@ pub const Server = struct {
     port_number: u16 = 0,
 
     pub fn init(gpa: Allocator, io: std.Io, config: Config) Server {
+        logger.trace(module_name, "server initializing", .{});
         return .{ .gpa = gpa, .io = io, .config = config };
     }
 
@@ -70,6 +71,7 @@ pub const Server = struct {
     /// the server must not move until `stop`.
     // unwraps: 2
     pub fn start(self: *Server, port_request: u16) !void {
+        logger.trace(module_name, "server starting on port {d}", .{port_request});
         try self.open(port_request);
         errdefer self.stop();
         const hands = &self.hands.?;
@@ -83,6 +85,7 @@ pub const Server = struct {
 
     /// Stops accepting, hangs up the connections in flight, joins the threads and closes the socket.
     pub fn stop(self: *Server) void {
+        logger.trace(module_name, "server stopping", .{});
         if (self.hands) |*hands| hands.halt();
         self.group.cancel(self.io);
         if (self.hands) |*hands| hands.deinit();
@@ -108,11 +111,14 @@ pub const Server = struct {
 
     /// One request from `reader` to one response on `out`; false when the connection must close.
     pub fn exchange(self: *Server, arena: Allocator, reader: *std.Io.Reader, out: *std.Io.Writer) !bool {
+        const writer = @import("protocol/http/writer.zig");
         var request = parser.readRequest(arena, reader, self.config.limits) catch |err| {
             const status = parser.statusOf(err) orelse return false;
             try writer.writeResponse(out, &message.Response.init(status, ""), false, false);
             return false;
         };
+
+        const uuid = @import("uuid.zig");
         request.id = try uuid.v4(arena, self.io);
         var response = self.chain(arena, &request);
         try response.header(arena, "x-request-id", request.id);

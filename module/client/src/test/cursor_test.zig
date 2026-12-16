@@ -1,6 +1,5 @@
 const std = @import("std");
 const cursors = @import("platform/linux/cursor.zig");
-const decoration = @import("platform/linux/decoration.zig");
 const compositor = @import("support/compositor.zig");
 const fixtures = @import("support/fixture.zig");
 
@@ -35,6 +34,7 @@ fn only(f: *Fixture, object: u32, opcode: u16) ![]const u32 {
 }
 
 test "each border and corner has its double arrow; the rest of the window has the arrow" {
+    const decoration = @import("platform/linux/decoration.zig");
     const parts = [_]decoration.Part{ .top, .bottom, .left, .right, .top_left, .top_right, .bottom_left, .bottom_right, .title, .content };
     const shapes = [_]Shape{ .n_resize, .s_resize, .w_resize, .e_resize, .nw_resize, .ne_resize, .sw_resize, .se_resize, .default, .default };
     for (parts, shapes) |part, shape| try equal(shape, cursors.of(part));

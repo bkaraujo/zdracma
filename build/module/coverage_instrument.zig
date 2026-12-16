@@ -7,7 +7,6 @@
 //! functions, or files, with a `// coverage: off` line in the comments above them, or opening them.
 const std = @import("std");
 const source = @import("build/tools/source.zig");
-const probe = @import("build/tools/coverage_probe.zig");
 const Ast = std.zig.Ast;
 
 const call = "@import(\"coverage_probe\").";
@@ -41,6 +40,8 @@ pub fn main(init: std.process.Init) !void {
             else => {},
         }
     }
+
+    const probe = @import("build/tools/coverage_probe.zig");
     if (next > probe.capacity) std.process.fatal("{d} branches, more than the {d} of coverage_probe.zig", .{ next, probe.capacity });
     try to.writeFile(io, .{ .sub_path = "branches.tsv", .data = branches.written() });
 }

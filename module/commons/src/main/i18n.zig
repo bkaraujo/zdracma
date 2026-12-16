@@ -2,6 +2,8 @@
 //! named placeholders (`{name}`). The `format.*` keys say how the language writes money and dates. The files are
 //! outside the binary. Both languages must have the same keys, each with the same placeholders: `check` enforces it
 //! on build and `Catalog.load` on reading.
+const module_name: []const u8 = "i18n";
+const logger = @import("logger.zig");
 const std = @import("std");
 pub const Locale = @import("i18n/locale.zig").Locale;
 pub const format = @import("i18n/format.zig");
@@ -53,6 +55,7 @@ pub const Catalog = struct {
 
     /// `error.Mismatch` when the files differ, so that an edited file can't leave a message out.
     pub fn load(a: std.mem.Allocator, io: std.Io, dir: std.Io.Dir) !Catalog {
+        logger.trace(module_name, "catalog loading", .{});
         const pt_br = try dir.readFileAlloc(io, "pt_BR.properties", a, limit);
         errdefer a.free(pt_br);
         const en_us = try dir.readFileAlloc(io, "en_US.properties", a, limit);
@@ -65,6 +68,7 @@ pub const Catalog = struct {
     }
 
     pub fn deinit(self: Catalog, a: std.mem.Allocator) void {
+        logger.trace(module_name, "catalog closing", .{});
         a.free(self.pt_br);
         a.free(self.en_us);
     }

@@ -4,13 +4,14 @@
 //! `coverage_probe.zig` writes the branches taken, and compares them with the ones of `<branches.tsv>`.
 //! A decision known at compile time (`if (builtin.is_test)`, a `switch` on a type) is not counted.
 const std = @import("std");
-const conf = @import("build/tools/conf.zig");
 
 pub fn main(init: std.process.Init) !void {
     const arena = init.arena.allocator();
     const io = init.io;
     const args = try init.minimal.args.toSlice(arena);
     if (args.len != 6) std.process.fatal("usage: {s} <build.conf> <source directory> <branches.tsv> <hits> <tests>", .{args[0]});
+
+    const conf = @import("build/tools/conf.zig");
     const settings = try conf.load(io, arena, args[1], args[2]);
     const minimum = settings.number("coverage");
     if (minimum > 100) std.process.fatal("{s}: 'coverage': {d} is not a percentage", .{ settings.file("coverage"), minimum });

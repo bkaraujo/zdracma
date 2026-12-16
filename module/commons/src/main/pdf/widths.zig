@@ -2,7 +2,6 @@
 const std = @import("std");
 const objects = @import("pdf/object.zig");
 const files = @import("pdf/file.zig");
-const helvetica = @import("pdf/helvetica.zig");
 const Dict = objects.Dict;
 const Value = objects.Value;
 const File = files.File;
@@ -37,6 +36,8 @@ fn standard(file: *File, name: []const u8, codes: *const [256]u21) Error!Widths 
     var result: Widths = .{};
     if (std.mem.find(u8, name, "Courier") != null) result.other = 0.6;
     if (std.mem.find(u8, name, "Helvetica") == null and std.mem.find(u8, name, "Arial") == null) return result;
+
+    const helvetica = @import("pdf/helvetica.zig");
     const table = if (std.mem.find(u8, name, "Bold") != null) &helvetica.bold else &helvetica.regular;
     for (codes, 0..) |character, code| {
         const measured = latin(character) orelse continue;

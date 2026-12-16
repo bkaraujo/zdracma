@@ -3,7 +3,6 @@ const std = @import("std");
 const ids = @import("id.zig");
 const money = @import("money.zig");
 const date = @import("date.zig");
-const kind = @import("accounting/kind.zig");
 const charts = @import("accounting/chart.zig");
 const model = @import("accounting/transaction.zig");
 const ledgers = @import("accounting/ledger.zig");
@@ -29,6 +28,8 @@ pub const Balances = struct { realized: Money = .zero, planned: Money = .zero };
 /// What `net`, incoming less outgoing, does to the balance of `account`: inverted in income and equity.
 pub fn effect(ledger: *const Ledger, account: Id, net: Money) Money {
     const found = ledger.chart.get(account);
+
+    const kind = @import("accounting/kind.zig");
     return if (kind.flags(ledger.chart.accounting(found)).reversed) net.negated() else net;
 }
 

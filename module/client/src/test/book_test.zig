@@ -1,6 +1,5 @@
 const std = @import("std");
 const ids = @import("domain/id.zig");
-const date = @import("domain/date.zig");
 const statements = @import("domain/accounting/statement.zig");
 const homes = @import("app/home.zig");
 const books = @import("app/book.zig");
@@ -73,6 +72,8 @@ test "the example ledger, and the changes of accounts and transactions" {
     const a = arena.allocator();
     var book: books.Book = try .open(gpa, io, tmp.dir, a, ledger, device);
     defer book.close();
+
+    const date = @import("domain/date.zig");
     const today: date.Date = .{ .year = 2026, .month = 12, .day = 15 };
     try samples.fill(&book, a, today);
     const chart = &book.ledger().chart;

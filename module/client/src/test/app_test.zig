@@ -1,13 +1,11 @@
 const std = @import("std");
 const commands = @import("gfx/commands.zig");
 const fonts = @import("gfx/font/font.zig");
-const embedded = @import("gfx/font/embedded.zig");
 const events = @import("platform/event.zig");
 const platforms = @import("platform/app.zig");
 const applications = @import("app/app.zig");
 const uis = @import("ui/ui.zig");
 const themes = @import("ui/theme.zig");
-const shells = @import("app/shell.zig");
 
 const gpa = std.testing.allocator;
 const equal = std.testing.expectEqual;
@@ -41,6 +39,7 @@ const Fixture = struct {
     clipboard: Clipboard = .{},
 
     fn init(self: *Fixture) !void {
+        const embedded = @import("gfx/font/embedded.zig");
         self.* = .{ .font_list = .{ try .parse(embedded.regular), try .parse(embedded.bold) }, .application = .init(gpa), .arena = .init(gpa) };
         self.application.shell.screen = .gallery;
     }
@@ -230,6 +229,8 @@ test "the menu's foot switches between light, dark and the system's, by icons" {
     try equal(themes.Scheme.light, fixture.application.shell.scheme());
     fixture.application.shell.system = .dark;
     try fixture.click(scheme.child("system"));
+
+    const shells = @import("app/shell.zig");
     try equal(shells.Choice.system, fixture.application.shell.choice);
     try equal(themes.Scheme.dark, fixture.application.shell.scheme());
     fixture.application.shell.system = .light;

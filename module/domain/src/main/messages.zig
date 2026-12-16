@@ -2,7 +2,6 @@
 //! outside the binary, where `application.yaml`, beside it, says.
 const std = @import("std");
 const i18n = @import("commons/i18n.zig");
-const yaml = @import("commons/lang/yaml.zig");
 
 comptime {
     i18n.check(@embedFile("messages/pt_BR.properties"), @embedFile("messages/en_US.properties"));
@@ -27,6 +26,7 @@ pub fn load(a: std.mem.Allocator, io: std.Io, config: ?[]const u8) !i18n.Catalog
 
 /// `dracma.i18n.directory` of the configuration `text`.
 pub fn directoryOf(arena: std.mem.Allocator, text: []const u8) ![]const u8 {
+    const yaml = @import("commons/lang/yaml.zig");
     const document = try yaml.parse(arena, text) orelse return error.MissingDirectory;
     const root = document.get("dracma") orelse return error.MissingDirectory;
     const section = root.get("i18n") orelse return error.MissingDirectory;

@@ -2,8 +2,6 @@
 const std = @import("std");
 const text = @import("pdf/text.zig");
 const cells = @import("pdf/cells.zig");
-const encoding = @import("pdf/encoding.zig");
-const cmap = @import("pdf/cmap.zig");
 const builder = @import("pdf_builder.zig");
 
 const equal = std.testing.expectEqual;
@@ -180,6 +178,7 @@ test "maps the codes of a simple font to their text" {
 }
 
 test "names the glyphs" {
+    const encoding = @import("pdf/encoding.zig");
     try equal(@as(?u21, 'a'), encoding.named("a"));
     try equal(@as(?u21, 0x58), encoding.named("uni0058"));
     try equal(@as(?u21, null), encoding.named("uniXXXX"));
@@ -195,6 +194,8 @@ test "says when there is no room for the map" {
     const room = try std.testing.allocator.alloc(u8, 4096);
     defer std.testing.allocator.free(room);
     var refused: usize = 0;
+
+    const cmap = @import("pdf/cmap.zig");
     for (0..room.len / 8) |size| {
         var short: std.heap.FixedBufferAllocator = .init(room[0 .. size * 8]);
         var arena: std.heap.ArenaAllocator = .init(short.allocator());

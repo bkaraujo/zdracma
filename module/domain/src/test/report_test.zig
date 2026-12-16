@@ -2,10 +2,7 @@ const std = @import("std");
 const fixture = @import("fixture.zig");
 const book = @import("book.zig");
 const Money = @import("money.zig").Money;
-const sums = @import("report/sums.zig");
-const evolution = @import("report/evolution.zig");
 const net_worth = @import("report/net_worth.zig");
-const cash_flow = @import("report/cash_flow.zig");
 
 const gpa = std.testing.allocator;
 const equal = std.testing.expectEqual;
@@ -37,6 +34,8 @@ test "shows income and expense by month" {
     var b: Book = try .init(gpa);
     defer b.deinit();
     const a = b.scratch();
+
+    const evolution = @import("report/evolution.zig");
     const spec: evolution.Spec = .{ .first = .{ .year = 2027, .month = 1 }, .span = 3, .today = d(2027, 2, 10) };
     const none = try evolution.evolution(&b.ledger, a, .{ .first = spec.first, .span = 0, .today = spec.today });
     try std.testing.expectEqualStrings("report.span.positive", none.refused.key);
@@ -56,6 +55,8 @@ test "shows income and expense by month" {
     const all = (try evolution.evolution(&b.ledger, a, planned)).done;
     try equal(@as(i64, 1000), rowOf(all.rows, fixture.market).values[1].cents);
     const range: @import("accounting/period.zig").Range = .{ .first = d(2027, 1, 1), .last = d(2027, 2, 28) };
+
+    const sums = @import("report/sums.zig");
     try equal(@as(usize, 1), (try sums.entries(&b.ledger, a, .{ .account = fixture.market, .range = range })).len);
     const both = try sums.entries(&b.ledger, a, .{ .account = fixture.market, .range = range, .planned = true });
     try equal(@as(usize, 2), both.len);
@@ -123,6 +124,8 @@ test "adds up the money that came into and went out of the accounts of money, mo
     var plan = try b.draft(d(2027, 2, 25), &.{ out(fixture.bank_b, 2000), in(fixture.leisure, 2000) });
     plan.plan = .{ .total = 2 };
     try book.expectDone(try b.create(plan));
+
+    const cash_flow = @import("report/cash_flow.zig");
     const result = try cash_flow.cashFlow(&b.ledger, a, .{ .last = .{ .year = 2027, .month = 3 }, .span = 3 });
     try equal(@as(usize, 3), result.months.len);
     try equal(@as(u8, 1), result.months[0].month);

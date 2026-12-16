@@ -2,7 +2,6 @@
 //! colored dot (a category).
 const uis = @import("ui/ui.zig");
 const themes = @import("ui/theme.zig");
-const buttons = @import("ui/widgets/button.zig");
 const texts = @import("ui/widgets/text.zig");
 const Ui = uis.Ui;
 const Color = uis.Color;
@@ -38,6 +37,8 @@ pub fn chip(ui: *Ui, theme: *const themes.Theme, key: uis.Key, text: []const u8,
     _ = try ui.leaf(key, box);
     const state = try ui.interact(.{ .focusable = true });
     const p = theme.palette;
+
+    const buttons = @import("ui/widgets/button.zig");
     try ui.paint(.{ .fill = .{ .color = if (on.*) p.accent_tint else buttons.shade(theme, state, p.surface), .radius = 14 } });
     try ui.paint(.{ .border = .{ .color = if (state.focused) p.focus else if (on.*) p.accent else p.border, .radius = 14 } });
     try ui.paint(.{ .text = .{ .text = text, .style = style, .color = if (on.*) p.accent else p.text, .alignment = .center } });

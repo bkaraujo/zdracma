@@ -11,19 +11,11 @@ const periods = @import("domain/accounting/period.zig");
 const uis = @import("ui/ui.zig");
 const themes = @import("ui/theme.zig");
 const texts = @import("ui/widgets/text.zig");
-const buttons = @import("ui/widgets/button.zig");
-const icons = @import("ui/widgets/icon.zig");
 const tables = @import("ui/widgets/table.zig");
 const lists = @import("ui/widgets/list.zig");
-const cards = @import("ui/widgets/card.zig");
-const badges = @import("ui/widgets/badge.zig");
 const contexts = @import("app/screens/context.zig");
-const names = @import("app/screens/names.zig");
 const forms = @import("app/screens/account_form.zig");
 const removals = @import("app/screens/account_removal.zig");
-const pickers = @import("app/screens/account_list.zig");
-const actions = @import("app/actions.zig");
-const samples = @import("app/sample.zig");
 const Context = contexts.Context;
 const Ui = uis.Ui;
 const Id = ids.Id;
@@ -107,6 +99,8 @@ pub const Chart = struct {
         const account = chart.get(id);
         try self.nameCell(ui, theme, context, id);
         const root = chart.parentOf(account) == null;
+
+        const names = @import("app/screens/names.zig");
         try tables.cell(ui, theme, &columns, 1, if (root) "" else names.types.get(account.type));
         const balance = periods.opening(context.book.ledger(), id, date.fromSerial(date.serial(context.today) + 1)).realized;
         const color = if (balance.cents < 0) theme.palette.negative else theme.palette.text;
@@ -121,6 +115,8 @@ pub const Chart = struct {
     fn nameCell(self: *Chart, ui: *Ui, theme: *const themes.Theme, context: *const Context, id: Id) !void {
         const chart = context.chart();
         const account = chart.get(id);
+
+        const pickers = @import("app/screens/account_list.zig");
         const depth: i32 = @intCast(pickers.depthOf(context, id));
         const padding: uis.Insets = .{ .left = ui.px(depth * 20) };
         _ = try ui.open(.{ .index = 0 }, .{ .axis = .row, .width = .{ .grow = 1 }, .padding = padding, .cross = .center, .gap = ui.px(6) });
@@ -128,6 +124,8 @@ pub const Chart = struct {
         const kind_: texts.Kind = if (chart.parentOf(account) == null) .strong else .body;
         const color = if (account.inactive) theme.palette.muted else null;
         try texts.label(ui, theme, .{ .name = "name" }, context.name(id), .{ .kind = kind_, .color = color });
+
+        const badges = @import("ui/widgets/badge.zig");
         if (account.inactive) try badges.badge(ui, theme, .{ .name = "inactive" }, "Inativa", .neutral);
         try ui.close();
     }
@@ -135,12 +133,15 @@ pub const Chart = struct {
     fn toggle(self: *Chart, ui: *Ui, theme: *const themes.Theme, id: Id) !void {
         const shut = self.closed.contains(id);
         const square: uis.Size = .{ .fixed = ui.px(24) };
+
+        const buttons = @import("ui/widgets/button.zig");
         if (!try buttons.button(ui, theme, .{ .name = "toggle" }, if (shut) "+" else "−", .{ .kind = .quiet, .width = square })) return;
         if (shut) _ = self.closed.remove(id) else try self.closed.put(self.gpa, id, {});
     }
 
     // parameters: 6
     fn tools(self: *Chart, context: *Context, ui: *Ui, theme: *const themes.Theme, id: Id, root: bool) !void {
+        const icons = @import("ui/widgets/icon.zig");
         if (try icons.button(ui, theme, .{ .name = "add" }, .add)) try self.form.create(context, id);
         if (root) return;
         const account = context.chart().get(id);
@@ -151,6 +152,7 @@ pub const Chart = struct {
     }
 
     pub fn freeze(self: *Chart, context: *Context, id: Id, inactive: bool) !void {
+        const actions = @import("app/actions.zig");
         const refused = try actions.freezeAccount(context.book, context.scratch, id, inactive);
         if (refused) |found| self.said.set(try context.refusal(found)) else self.said.len = 0;
     }
@@ -164,6 +166,8 @@ fn totals(ui: *Ui, theme: *const themes.Theme, context: *const Context) !void {
     const assets = periods.opening(ledger, rootOf(context, .asset), day).realized;
     const liabilities = periods.opening(ledger, rootOf(context, .liability), day).realized;
     const worth = assets.plus(liabilities);
+
+    const cards = @import("ui/widgets/card.zig");
     try cards.stat(ui, theme, .{ .name = "assets" }, .{ .label = "Ativos", .value = try context.amount(assets) });
     try cards.stat(ui, theme, .{ .name = "liabilities" }, .{ .label = "Passivos", .value = try context.amount(liabilities) });
     const color = if (worth.cents < 0) theme.palette.negative else theme.palette.positive;
@@ -172,5 +176,6 @@ fn totals(ui: *Ui, theme: *const themes.Theme, context: *const Context) !void {
 }
 
 fn rootOf(context: *const Context, wanted: kind.Type) Id {
+    const samples = @import("app/sample.zig");
     return samples.rootOf(context.chart(), wanted);
 }

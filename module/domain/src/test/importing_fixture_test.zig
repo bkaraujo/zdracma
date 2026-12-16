@@ -1,7 +1,6 @@
 //! Invented documents of every bank, in the geometry of real ones, read from the file to the lines: `name.pdf` (or `.csv`)
 //! says what `name.expected` does.
 const std = @import("std");
-const reader = @import("importing/reader.zig");
 const documents = @import("importing/document.zig");
 const date = @import("date.zig");
 
@@ -41,6 +40,8 @@ fn expectRead(bytes: []const u8, expected: []const u8) !void {
     var arena: std.heap.ArenaAllocator = .init(gpa);
     defer arena.deinit();
     const a = arena.allocator();
+
+    const reader = @import("importing/reader.zig");
     const document = (try reader.read(a, bytes, null)).done;
     try std.testing.expectEqualStrings(expected, try written(a, document));
     try std.testing.expectEqual(document.declared.cents, document.total().cents);

@@ -6,12 +6,8 @@ const themes = @import("ui/theme.zig");
 const editors = @import("ui/widgets/editor.zig");
 const texts = @import("ui/widgets/text.zig");
 const buttons = @import("ui/widgets/button.zig");
-const fields = @import("ui/widgets/field.zig");
 const lists = @import("ui/widgets/list.zig");
 const tables = @import("ui/widgets/table.zig");
-const tab_bars = @import("ui/widgets/tabs.zig");
-const dialogs = @import("ui/widgets/dialog.zig");
-const moneys = @import("ui/widgets/money.zig");
 const finances = @import("app/finances.zig");
 const Ui = uis.Ui;
 
@@ -47,6 +43,8 @@ pub const Gallery = struct {
     pub fn build(self: *Gallery, ui: *Ui, theme: *const themes.Theme) !void {
         const space = ui.px(theme.space.large);
         _ = try ui.open(.{ .name = "screen" }, .{ .width = .{ .grow = 1 }, .height = .{ .grow = 1 }, .gap = space });
+
+        const tab_bars = @import("ui/widgets/tabs.zig");
         _ = try tab_bars.tabs(ui, theme, .{ .name = "tabs" }, &pages, &self.page);
         switch (self.page) {
             0 => try self.form(ui, theme),
@@ -67,6 +65,8 @@ pub const Gallery = struct {
         const wide: [2]i32 = .{ ui.px(480), std.math.maxInt(i32) };
         _ = try ui.open(.{ .name = "form" }, .{ .width = .{ .grow = 1 }, .gap = ui.px(theme.space.medium), .max = wide });
         try texts.label(ui, theme, .{ .name = "label" }, "Descrição", .{ .kind = .caption });
+
+        const fields = @import("ui/widgets/field.zig");
         const typed = try fields.field(ui, theme, .{ .name = "description" }, &self.description, .{ .placeholder = "Ex.: mercado" });
         if (typed.submitted) self.said = "Enter no campo";
         if (try buttons.checkbox(ui, theme, .{ .name = "reconciled" }, &self.reconciled, "Conciliado")) self.said = "caixa marcada";
@@ -100,6 +100,8 @@ pub const Gallery = struct {
 
     fn grid(self: *Gallery, ui: *Ui, theme: *const themes.Theme) !void {
         const range = try tables.begin(ui, theme, .{ .name = "table" }, &columns, &self.table, rows);
+
+        const moneys = @import("ui/widgets/money.zig");
         for (range.first..range.end) |index| {
             const state = try tables.row(ui, theme, index, self.chosen == index);
             if (state.clicked) self.chosen = index;
@@ -117,6 +119,7 @@ pub const Gallery = struct {
     }
 
     fn confirm(self: *Gallery, ui: *Ui, theme: *const themes.Theme) !void {
+        const dialogs = @import("ui/widgets/dialog.zig");
         if (try dialogs.begin(ui, theme, .{ .name = "dialog" }, "Confirmar", 360)) self.dialog = false;
         try texts.label(ui, theme, .{ .name = "text" }, "Salvar o lançamento?", .{});
         try dialogs.actions(ui, theme);

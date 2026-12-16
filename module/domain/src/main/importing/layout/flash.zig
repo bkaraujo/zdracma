@@ -3,8 +3,6 @@
 const std = @import("std");
 const date = @import("date.zig");
 const money = @import("money.zig");
-const texts = @import("importing/bank/texts.zig");
-const amount = @import("importing/bank/amount.zig");
 const documents = @import("importing/document.zig");
 const Allocator = std.mem.Allocator;
 const Document = documents.Document;
@@ -46,7 +44,11 @@ fn widened(range: ?[2]date.Date, day: date.Date) [2]date.Date {
 fn rowOf(a: Allocator, row: []const u8) Allocator.Error!?Row {
     const fields = try fieldsOf(a, row);
     if (fields.len != 6) return null;
+
+    const texts = @import("importing/bank/texts.zig");
     const day = texts.day(fields[0]) orelse return null;
+
+    const amount = @import("importing/bank/amount.zig");
     const value = try amount.of(a, fields[3]) orelse return null;
     const balance = try amount.of(a, fields[5]) orelse return null;
     return .{ .line = .{ .date = day, .name = try texts.join(a, &.{fields[2]}), .amount = value }, .balance = balance };

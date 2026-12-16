@@ -2,11 +2,11 @@
 //! (debit) after it; a `C` (credit) or a `*` after it changes nothing.
 const std = @import("std");
 const money = @import("money.zig");
-const texts = @import("importing/bank/texts.zig");
 const Allocator = std.mem.Allocator;
 
 /// The amount `source` is, whole; null when it is not one.
 pub fn of(a: Allocator, source: []const u8) Allocator.Error!?money.Money {
+    const texts = @import("importing/bank/texts.zig");
     var rest = try texts.plain(a, source);
     var negative = take(&rest, "-");
     _ = take(&rest, " ");

@@ -4,7 +4,6 @@
 const std = @import("std");
 const commands = @import("gfx/commands.zig");
 const outlines = @import("gfx/font/outline.zig");
-const awesome = @import("commons/icons.zig");
 const shapes = @import("commons/icons/outline.zig");
 
 /// The `FontId` of the icons; no font of the platform has it.
@@ -25,6 +24,7 @@ pub fn outline(gpa: std.mem.Allocator, glyph: u16, into: *outlines.Outline) Erro
 
 /// The contours of the solid icon `name` (or an alias of it) into `into`, cleared first.
 pub fn outlineOf(gpa: std.mem.Allocator, name: []const u8, into: *outlines.Outline) Error!void {
+    const awesome = @import("commons/icons.zig");
     const icon = awesome.find(.solid, name) orelse return error.UnknownIcon;
     var shape: shapes.Outline = .{};
     defer shape.deinit(gpa);

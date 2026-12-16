@@ -13,10 +13,7 @@ const uis = @import("ui/ui.zig");
 const themes = @import("ui/theme.zig");
 const texts = @import("ui/widgets/text.zig");
 const buttons = @import("ui/widgets/button.zig");
-const fields = @import("ui/widgets/field.zig");
 const editors = @import("ui/widgets/editor.zig");
-const cards = @import("ui/widgets/card.zig");
-const dialogs = @import("ui/widgets/dialog.zig");
 const contexts = @import("app/screens/context.zig");
 const actions = @import("app/actions.zig");
 const forms = @import("app/screens/project_form.zig");
@@ -125,6 +122,8 @@ pub const Projects = struct {
     fn confirm(self: *Projects, ui: *Ui, theme: *const Theme, context: *Context) !void {
         const project = self.confirming orelse return;
         const title = try std.fmt.allocPrint(context.scratch, "Arquivar {s}?", .{project.name});
+
+        const dialogs = @import("ui/widgets/dialog.zig");
         if (try dialogs.begin(ui, theme, .{ .name = "archive" }, title, 480)) self.confirming = null;
         const figures = views.summary(try reports.report(context.book.ledger(), context.scratch, project.id));
         const left = try context.amount(figures.expected.minus(figures.spent));
@@ -152,11 +151,15 @@ pub const Projects = struct {
     fn aside(self: *Projects, ui: *Ui, theme: *const Theme, context: *Context) !void {
         const store = &context.book.ledger().projects;
         const all = try project_names.sorted(context.scratch, Project, store.projects.values());
+
+        const cards = @import("ui/widgets/card.zig");
         try cards.begin(ui, theme, .{ .name = "aside" }, .{ .width = .{ .fixed = ui.px(300) } });
         _ = try ui.open(.{ .name = "head" }, .{ .axis = .row, .width = .{ .grow = 1 }, .cross = .center });
         try texts.label(ui, theme, .{ .name = "title" }, "Grupos", .{ .kind = .strong, .width = .{ .grow = 1 } });
         if (try buttons.button(ui, theme, .{ .name = "new_group" }, "Novo grupo", .{ .dense = true })) try self.group.create();
         try ui.close();
+
+        const fields = @import("ui/widgets/field.zig");
         _ = try fields.field(ui, theme, .{ .name = "search" }, &self.filter, .{ .placeholder = "Buscar projeto…" });
         context.search = self.filter.slice();
         _ = try ui.open(.{ .name = "groups" }, .{ .width = .{ .grow = 1 }, .gap = ui.px(theme.space.small) });

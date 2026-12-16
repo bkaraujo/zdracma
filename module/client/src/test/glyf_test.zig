@@ -1,7 +1,6 @@
 const std = @import("std");
 const fonts = @import("gfx/font/font.zig");
 const outlines = @import("gfx/font/outline.zig");
-const embedded = @import("gfx/font/embedded.zig");
 const sfnt = @import("support/sfnt.zig");
 
 const gpa = std.testing.allocator;
@@ -19,6 +18,7 @@ fn outlineOf(arena: std.mem.Allocator, made: sfnt.Font, glyph: u16, out: *outlin
 }
 
 test "Liberation Sans: simple and composite glyphs" {
+    const embedded = @import("gfx/font/embedded.zig");
     const font: fonts.Font = try .parse(embedded.regular);
     var outline: outlines.Outline = .{};
     defer outline.deinit(gpa);

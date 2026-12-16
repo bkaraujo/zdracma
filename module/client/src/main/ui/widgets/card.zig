@@ -1,7 +1,6 @@
 //! Cards: a bordered panel (`begin`/`end`), and the card of one figure, its label above it (`stat`).
 const uis = @import("ui/ui.zig");
 const themes = @import("ui/theme.zig");
-const texts = @import("ui/widgets/text.zig");
 const Ui = uis.Ui;
 
 pub const Options = struct { width: uis.Size = .{ .grow = 1 }, height: uis.Size = .fit, axis: uis.Axis = .column };
@@ -26,6 +25,8 @@ pub const Stat = struct { label: []const u8, value: []const u8, color: ?uis.Colo
 /// A figure in large type, with its label and a note under it.
 pub fn stat(ui: *Ui, theme: *const themes.Theme, key: uis.Key, figure: Stat) !void {
     try begin(ui, theme, key, .{});
+
+    const texts = @import("ui/widgets/text.zig");
     try texts.label(ui, theme, .{ .name = "label" }, figure.label, .{ .kind = .caption, .width = .{ .grow = 1 } });
     try texts.label(ui, theme, .{ .name = "value" }, figure.value, .{ .kind = .heading, .width = .{ .grow = 1 }, .color = figure.color });
     if (figure.note.len > 0) try texts.label(ui, theme, .{ .name = "note" }, figure.note, .{ .kind = .caption, .width = .{ .grow = 1 } });

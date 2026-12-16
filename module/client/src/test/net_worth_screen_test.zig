@@ -1,7 +1,6 @@
 const std = @import("std");
 const desks = @import("support/desk.zig");
 const fake = @import("support/fake.zig");
-const worths = @import("app/screens/net_worth.zig");
 
 const expect = std.testing.expect;
 const equal = std.testing.expectEqual;
@@ -57,6 +56,8 @@ test "the month of the figures: today's, December of a year gone by, January of 
         .period = .{ .year = 2026, .month = 3 },
         .today = desk.application.today,
     };
+
+    const worths = @import("app/screens/net_worth.zig");
     try equal(@as(usize, 11), worths.lastOf(&context));
     context.period = .{ .year = 2025, .month = 6 };
     try equal(@as(usize, 11), worths.lastOf(&context));

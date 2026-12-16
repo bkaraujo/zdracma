@@ -4,7 +4,6 @@ const refusals = @import("refusal.zig");
 const ledgers = @import("accounting/ledger.zig");
 const creation = @import("accounting/create.zig");
 const edition = @import("accounting/update.zig");
-const closing = @import("accounting/closing.zig");
 const links = @import("project/link.zig");
 const Allocator = std.mem.Allocator;
 const Ledger = ledgers.Ledger;
@@ -28,6 +27,8 @@ pub fn entry(ledger: *const Ledger, a: Allocator, spec: Spec) Allocator.Error!Ou
         .refused => |refused| return .{ .refused = refused },
         .done => |done| done,
     };
+
+    const closing = @import("accounting/closing.zig");
     if (ledger.transactions.find(transaction.id)) |stored| {
         if (ledger.projects.touchesArchived(stored.*)) return .{ .refused = Refusal.rule("project.archived") };
         if (try closing.itemsRefusal(ledger, a, stored.*, linked.transaction)) |refused| return .{ .refused = refused };

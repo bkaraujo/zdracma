@@ -3,7 +3,6 @@ const std = @import("std");
 const ids = @import("id.zig");
 const money = @import("money.zig");
 const date = @import("date.zig");
-const kind = @import("accounting/kind.zig");
 const model = @import("accounting/transaction.zig");
 const ledgers = @import("accounting/ledger.zig");
 const periods = @import("accounting/period.zig");
@@ -67,6 +66,7 @@ fn on(leg: Leg, item: Id) bool {
 
 /// What the leg spends: nothing out of the accounts of expense.
 fn spentBy(ledger: *const Ledger, leg: Leg) Money {
+    const kind = @import("accounting/kind.zig");
     const flags = kind.flags(ledger.chart.get(leg.account).type);
     if (!flags.evolution or flags.revenue) return .zero;
     return if (leg.direction == .incoming) leg.amount else leg.amount.negated();

@@ -6,7 +6,6 @@ const std = @import("std");
 const uis = @import("ui/ui.zig");
 const themes = @import("ui/theme.zig");
 const texts = @import("ui/widgets/text.zig");
-const badges = @import("ui/widgets/badge.zig");
 const Ui = uis.Ui;
 
 /// `tint` fills the cell (a figure out of the usual).
@@ -106,6 +105,8 @@ fn name(ui: *Ui, theme: *const themes.Theme, row: Row, index: usize) !void {
     const box: uis.Box = .{ .axis = .row, .width = .{ .grow = 1 }, .height = height, .padding = padding, .cross = .center, .gap = gap };
     _ = try ui.open(.{ .index = index }, box);
     try ui.paint(.{ .fill = .{ .color = fillOf(theme, index) } });
+
+    const badges = @import("ui/widgets/badge.zig");
     if (row.dot) |color| try badges.dot(ui, .{ .name = "dot" }, color);
     try texts.label(ui, theme, .{ .name = "name" }, row.name, .{ .kind = if (row.strong) .strong else .body, .width = .{ .grow = 1 } });
     try ui.close();

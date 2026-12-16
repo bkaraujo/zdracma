@@ -1,9 +1,6 @@
 const std = @import("std");
-const commands = @import("gfx/commands.zig");
 const fonts = @import("gfx/font/font.zig");
 const outlines = @import("gfx/font/outline.zig");
-const hinters = @import("gfx/font/hint/hinter.zig");
-const cache = @import("gfx/glyphs.zig");
 const sfnt = @import("support/sfnt.zig");
 
 const gpa = std.testing.allocator;
@@ -26,6 +23,8 @@ fn line(a: std.mem.Allocator, code: []const u8) []const u8 {
 fn hinted(a: std.mem.Allocator, font: sfnt.Font, glyph: u16, out: *outlines.Outline) !?bool {
     const parsed = try a.create(fonts.Font);
     parsed.* = try .parse(font.build(a));
+
+    const hinters = @import("gfx/font/hint/hinter.zig");
     var hinter = try hinters.Hinter.init(gpa, parsed) orelse return null;
     defer hinter.deinit(gpa);
     return try hinter.outline(gpa, glyph, size, out);
@@ -137,9 +136,13 @@ test "the glyph cache: a size of 0 gives nothing; a font with nothing to hint is
     defer arena.deinit();
     const a = arena.allocator();
     const list = [_]fonts.Font{try .parse((sfnt.Font{ .glyphs = &.{ &.{}, line(a, &round_first) } }).build(a))};
+
+    const cache = @import("gfx/glyphs.zig");
     var glyphs: cache.Glyphs = try .init(gpa, &list, 64, 64);
     defer glyphs.deinit();
     glyphs.beginFrame();
+
+    const commands = @import("gfx/commands.zig");
     const key: commands.GlyphKey = .{ .font = @enumFromInt(0), .glyph = 1, .size = 0, .scale = 120, .subpixel = 0 };
     try equal(null, glyphs.coverage(key));
     var sized = key;

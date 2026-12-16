@@ -5,8 +5,6 @@ const money = @import("money.zig");
 const date = @import("date.zig");
 const model = @import("accounting/transaction.zig");
 const ledgers = @import("accounting/ledger.zig");
-const periods = @import("accounting/period.zig");
-const queries = @import("accounting/queries.zig");
 const Allocator = std.mem.Allocator;
 const Id = ids.Id;
 const Money = money.Money;
@@ -36,6 +34,7 @@ pub const Plan = struct {
 
     /// Each leg of the installment by its own mark.
     pub fn realized(self: Plan) bool {
+        const periods = @import("accounting/period.zig");
         for (self.transaction.legs) |leg| {
             if (leg.number() == self.number and !periods.isRealized(self.transaction, leg)) return false;
         }
@@ -66,6 +65,8 @@ pub fn of(ledger: *const Ledger, a: Allocator, month: date.YearMonth) Allocator.
     var plans: std.ArrayList(Plan) = .empty;
     var total: Money = .zero;
     var remaining: Money = .zero;
+
+    const queries = @import("accounting/queries.zig");
     for (try queries.installed(ledger, a)) |transaction| {
         const plan = planOf(transaction, month) orelse continue;
         try plans.append(a, plan);

@@ -1,5 +1,4 @@
 const std = @import("std");
-const wire = @import("platform/linux/wire.zig");
 const buffers = @import("platform/linux/buffers.zig");
 const objects = @import("platform/linux/objects.zig");
 const compositor = @import("support/compositor.zig");
@@ -20,6 +19,8 @@ test "the memory is unmapped even when the requests cannot be written" {
     var pool: buffers.Buffers = .{ .source = memory.source() };
     var o: objects.Objects = try .init(gpa);
     defer o.deinit();
+
+    const wire = @import("platform/linux/wire.zig");
     var out: wire.Outbox = .{ .gpa = gpa };
     defer out.deinit();
     try pool.resize(.{ .objects = &o, .out = &out, .shm = 5 }, 4, 4);

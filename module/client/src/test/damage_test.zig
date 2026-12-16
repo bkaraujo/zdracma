@@ -1,9 +1,7 @@
 const std = @import("std");
 const gfx = @import("gfx/commands.zig");
 const damage = @import("gfx/damage.zig");
-const cpu = @import("gfx/cpu/render.zig");
 const fake = @import("support/fake.zig");
-const reference = @import("support/reference.zig");
 
 const Rect = gfx.Rect;
 const Color = gfx.Color;
@@ -196,6 +194,8 @@ test "out of memory" {
 fn render(surface: @import("gfx/cpu/surface.zig").Surface, list: []const gfx.Command, dirty: []const Rect) void {
     var glyphs: fake.Glyphs = .{};
     var images: fake.Images = .{};
+
+    const cpu = @import("gfx/cpu/render.zig");
     cpu.render(surface, list, dirty, .{ .glyphs = glyphs.source(), .images = images.source(), .background = white });
 }
 
@@ -214,6 +214,8 @@ test "drawing only the damage gives the same frame as drawing it whole" {
     changes[7].buttons = .{ .{ .at = rect(0, 0, 8, 8) }, .{ .at = rect(70, 40, 20, 20) }, .{ .at = rect(30, 30, 9, 9) } };
     changes[8].line_y = 0;
     changes[9].buttons[0].label = 4;
+
+    const reference = @import("support/reference.zig");
     for (changes) |b| {
         const before = try (Screen{}).list(scratch);
         const after = try b.list(scratch);

@@ -2,7 +2,6 @@
 //! `persistence.pool`. What is absent keeps the default; unknown keys are ignored.
 
 const std = @import("std");
-const yaml = @import("commons/lang/yaml.zig");
 const tree = @import("commons/serializer/tree.zig");
 const pool = @import("commons/persistence/pooling/pool.zig");
 const pg = @import("commons/persistence/driver/postgresql.zig");
@@ -52,6 +51,8 @@ pub const Error = error{InvalidSetting};
 /// The configuration of `text`; its strings live in `arena`.
 pub fn parse(arena: std.mem.Allocator, text: []const u8) !Config {
     var out: Config = .{};
+
+    const yaml = @import("commons/lang/yaml.zig");
     const document = try yaml.parse(arena, text) orelse return out;
     const root = document.get("dracma") orelse tree.Value.null;
     const server = root.get("server") orelse tree.Value.null;

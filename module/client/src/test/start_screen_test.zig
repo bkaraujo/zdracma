@@ -1,7 +1,6 @@
 const std = @import("std");
 const desks = @import("support/desk.zig");
 const fake = @import("support/fake.zig");
-const starts = @import("app/screens/start.zig");
 
 const expect = std.testing.expect;
 const strings = std.testing.expectEqualStrings;
@@ -51,6 +50,8 @@ test "the caption of each tab and period" {
     var arena: std.heap.ArenaAllocator = .init(std.testing.allocator);
     defer arena.deinit();
     const a = arena.allocator();
+
+    const starts = @import("app/screens/start.zig");
     try strings("Fluxo geral nos últimos 6 meses", try starts.captionOf(a, .all, .half));
     try strings("Entradas neste mês", try starts.captionOf(a, .incoming, .month));
     try strings("Saídas nos últimos 3 meses", try starts.captionOf(a, .outgoing, .quarter));

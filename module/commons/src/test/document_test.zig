@@ -1,7 +1,5 @@
 const std = @import("std");
 const json = @import("lang/json.zig");
-const yaml = @import("lang/yaml.zig");
-const tree = @import("serializer/tree.zig");
 const doc_api = @import("serializer/document.zig");
 const scalars = @import("serializer/scalars.zig");
 
@@ -158,6 +156,8 @@ test "binding a whole document, lists and values" {
     const list = try nums.as([]const i32, a);
     try std.testing.expectEqual(3, list.len);
     try std.testing.expectEqual(2, list[1]);
+
+    const tree = @import("serializer/tree.zig");
     const raw = try nums.as(tree.Value, a);
     try std.testing.expectEqual(3, raw.list.len);
     const point = Document.of(try json.parse(a, "{\"number\": 7}"), .wire);
@@ -183,6 +183,8 @@ test "a YAML document queries the same way" {
     var arena = std.heap.ArenaAllocator.init(std.testing.allocator);
     defer arena.deinit();
     const a = arena.allocator();
+
+    const yaml = @import("lang/yaml.zig");
     const d = Document.of(try yaml.parse(a, "server:\n  port: 9090\n  hosts: [a, b]\n"), .config);
     try std.testing.expectEqual(9090, try d.asInt(u16, "server.port", 0));
     try std.testing.expectEqualStrings("b", (try d.asString(a, "server.hosts.1")).?);

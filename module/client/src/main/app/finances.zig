@@ -1,12 +1,8 @@
 //! The money widgets on one page of the gallery, with made-up numbers: an amount, a date, budgets and two charts.
 const uis = @import("ui/ui.zig");
 const themes = @import("ui/theme.zig");
-const texts = @import("ui/widgets/text.zig");
-const moneys = @import("ui/widgets/money.zig");
 const dates = @import("ui/widgets/date.zig");
 const pickers = @import("ui/widgets/picker.zig");
-const budgets = @import("ui/widgets/budget.zig");
-const charts = @import("ui/widgets/chart.zig");
 const Ui = uis.Ui;
 
 const months = [_][]const u8{ "Jul", "Ago", "Set", "Out", "Nov", "Dez" };
@@ -22,15 +18,23 @@ pub const Finances = struct {
     pub fn build(self: *Finances, ui: *Ui, theme: *const themes.Theme) !void {
         _ = try ui.open(.{ .name = "finances" }, .{ .width = .{ .grow = 1 }, .gap = ui.px(theme.space.large) });
         _ = try ui.open(.{ .name = "entry" }, .{ .axis = .row, .gap = ui.px(theme.space.medium), .cross = .center });
+
+        const texts = @import("ui/widgets/text.zig");
         try texts.label(ui, theme, .{ .name = "amount_label" }, "Valor", .{ .kind = .caption });
+
+        const moneys = @import("ui/widgets/money.zig");
         _ = try moneys.money(ui, theme, .{ .name = "amount" }, &self.amount, .{ .width = .{ .fixed = ui.px(180) } });
         try texts.label(ui, theme, .{ .name = "date_label" }, "Data", .{ .kind = .caption });
         _ = try pickers.field(ui, theme, .{ .name = "date" }, self.date, &self.picker);
         try ui.close();
+
+        const budgets = @import("ui/widgets/budget.zig");
         try budgets.budget(ui, theme, .{ .name = "food" }, "Alimentação", .{ .spent = 61_000, .limit = 120_000 });
         try budgets.budget(ui, theme, .{ .name = "transport" }, "Transporte", .{ .spent = 41_500, .limit = 50_000 });
         try budgets.budget(ui, theme, .{ .name = "leisure" }, "Lazer", .{ .spent = 38_000, .limit = 30_000 });
         _ = try ui.open(.{ .name = "charts" }, .{ .axis = .row, .width = .{ .grow = 1 }, .gap = ui.px(theme.space.huge) });
+
+        const charts = @import("ui/widgets/chart.zig");
         try charts.bars(ui, theme, .{ .name = "balance" }, &months, &balance, null);
         const series = [_]charts.Series{
             .{ .name = "Receitas", .values = &income, .color = theme.palette.positive },

@@ -1,6 +1,5 @@
 //! What makes two names of a bank the same merchant.
 const std = @import("std");
-const texts = @import("commons/text.zig");
 const Allocator = std.mem.Allocator;
 
 /// Prefixes of the card machines.
@@ -8,6 +7,7 @@ const machines = [_][]const u8{ "IFD", "PAG", "PG", "EC", "MP" };
 
 /// Without accents, in capitals, only the words of two letters or more, without the prefix of the machine.
 pub fn nameKey(a: Allocator, name: []const u8) Allocator.Error![]const u8 {
+    const texts = @import("commons/text.zig");
     const normalized = try texts.normalize(a, name);
     var result: std.ArrayList(u8) = .empty;
     var words: usize = 0;

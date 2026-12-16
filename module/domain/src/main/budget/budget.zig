@@ -3,7 +3,6 @@ const std = @import("std");
 const ids = @import("id.zig");
 const money = @import("money.zig");
 const refusals = @import("refusal.zig");
-const kind = @import("accounting/kind.zig");
 const charts = @import("accounting/chart.zig");
 const Allocator = std.mem.Allocator;
 const Id = ids.Id;
@@ -94,6 +93,8 @@ fn find(items: []Item, account: Id, month: u8) ?*Item {
 /// Whether the account may be planned: it is of income or expense.
 pub fn plans(chart: *const charts.Chart, account: Id) bool {
     const found = chart.find(account) orelse return false;
+
+    const kind = @import("accounting/kind.zig");
     return kind.flags(chart.rootOf(found).type).evolution;
 }
 

@@ -1,5 +1,4 @@
 const std = @import("std");
-const fixed = @import("gfx/font/hint/fixed.zig");
 const rounding = @import("gfx/font/hint/round.zig");
 
 const equal = std.testing.expectEqual;
@@ -32,6 +31,7 @@ test "each round state keeps the sign; past 0, the smallest of the sign" {
 }
 
 test "fixed point: a 0 divisor gives the largest value; unit vectors of any size and sign" {
+    const fixed = @import("gfx/font/hint/fixed.zig");
     try equal(0x7FFFFFFF, fixed.mulDiv(1, 1, 0));
     try equal(0x7FFFFFFF, fixed.mulDivNoRound(1, 1, 0));
     try equal(0x7FFFFFFF, fixed.divFix(1, 0));

@@ -4,7 +4,6 @@
 //! the caller then draws the glyph without hinting.
 const std = @import("std");
 const fixed = @import("gfx/font/hint/fixed.zig");
-const rounding = @import("gfx/font/hint/round.zig");
 const state = @import("gfx/font/hint/state.zig");
 const ops_stack = @import("gfx/font/hint/ops_stack.zig");
 const ops_state = @import("gfx/font/hint/ops_state.zig");
@@ -178,6 +177,7 @@ pub const Exec = struct {
     }
 
     pub fn round(self: *const Exec, distance: i32) i32 {
+        const rounding = @import("gfx/font/hint/round.zig");
         return rounding.apply(self.gs.round, self.gs.super, distance);
     }
 

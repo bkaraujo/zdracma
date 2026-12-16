@@ -12,7 +12,6 @@ const uis = @import("ui/ui.zig");
 const themes = @import("ui/theme.zig");
 const texts = @import("ui/widgets/text.zig");
 const cards = @import("ui/widgets/card.zig");
-const charts = @import("ui/widgets/chart.zig");
 const grids = @import("ui/widgets/grid.zig");
 const lists = @import("ui/widgets/list.zig");
 const ids = @import("domain/id.zig");
@@ -145,6 +144,8 @@ fn worth(ui: *Ui, theme: *const themes.Theme, context: *Context, found: *const R
     for (values, found.worth) |*value, each| value.* = each.cents;
     try cards.begin(ui, theme, .{ .name = "worth" }, .{});
     try texts.label(ui, theme, .{ .name = "label" }, "Patrimônio líquido por mês", .{ .kind = .caption, .width = .{ .grow = 1 } });
+
+    const charts = @import("ui/widgets/chart.zig");
     try charts.bars(ui, theme, .{ .name = "bars" }, &contexts.months, values, null);
     try cards.end(ui);
 }

@@ -5,7 +5,6 @@
 //! A `// nesting: N` line in the comments above a function raises its limit to N.
 const std = @import("std");
 const source = @import("build/tools/source.zig");
-const flow = @import("build/tools/flow.zig");
 
 pub const Function = struct { name: []const u8, line: usize, nesting: u32, allowed: ?u32 };
 
@@ -38,6 +37,7 @@ pub fn measure(arena: std.mem.Allocator, text: [:0]const u8) ![]Function {
         };
     }
 
+    const flow = @import("build/tools/flow.zig");
     const controls = try flow.controls(arena, parsed);
     for (controls) |control| {
         if (control.handler or control.chained) continue;

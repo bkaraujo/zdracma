@@ -1,7 +1,6 @@
 //! Money in cents: a value of its own, with its arithmetic, the share in parts, the reading of typed text and the writing.
 const std = @import("std");
 const i18n = @import("i18n.zig");
-const texts = @import("text.zig");
 
 pub const Money = struct {
     cents: i64,
@@ -117,6 +116,8 @@ fn withoutSymbol(buffer: []u8, source: []const u8, symbol: []const u8) ?[]const 
     const size = std.mem.replacementSize(u8, source, symbol, "");
     if (size > buffer.len) return null;
     _ = std.mem.replace(u8, source, symbol, "", buffer);
+
+    const texts = @import("text.zig");
     return texts.strip(buffer[0..size]);
 }
 

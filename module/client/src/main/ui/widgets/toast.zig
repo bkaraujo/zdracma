@@ -4,7 +4,6 @@
 const std = @import("std");
 const uis = @import("ui/ui.zig");
 const themes = @import("ui/theme.zig");
-const texts = @import("ui/widgets/text.zig");
 const Ui = uis.Ui;
 
 /// The most that can show at once, whatever the setting.
@@ -96,6 +95,8 @@ fn card(ui: *Ui, theme: *const themes.Theme, index: usize, line: []const u8) !vo
     const mark: uis.Size = .{ .fixed = ui.px(4) };
     _ = try ui.leaf(.{ .name = "mark" }, .{ .width = mark, .height = .{ .fixed = ui.px(18) } });
     try ui.paint(.{ .fill = .{ .color = theme.palette.positive, .radius = 2 } });
+
+    const texts = @import("ui/widgets/text.zig");
     try texts.label(ui, theme, .{ .name = "text" }, line, .{});
     try ui.close();
 }

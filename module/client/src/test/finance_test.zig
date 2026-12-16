@@ -1,10 +1,7 @@
 const std = @import("std");
 const uis = @import("ui/ui.zig");
-const themes = @import("ui/theme.zig");
 const charts = @import("ui/widgets/chart.zig");
 const budgets = @import("ui/widgets/budget.zig");
-const moneys = @import("ui/widgets/money.zig");
-const pickers = @import("ui/widgets/picker.zig");
 const fake = @import("support/fake.zig");
 const screens = @import("support/screen.zig");
 
@@ -24,6 +21,7 @@ test "a chart's scale holds zero and is never empty" {
 }
 
 test "a budget's bar fills to the share spent, in a color for how close it is to the limit" {
+    const themes = @import("ui/theme.zig");
     const theme = &themes.light;
     const p = theme.palette;
     try equal(.{ @as(f32, 0.5), p.positive }, budgets.level(theme, .{ .spent = 50, .limit = 100 }));
@@ -43,12 +41,16 @@ test "the money widgets: an amount, a date, budgets, bars and lines" {
     try screen.init(480, 620);
     defer screen.deinit();
     var cents: i64 = -123_456;
+
+    const pickers = @import("ui/widgets/picker.zig");
     var picker: pickers.Picker = .{};
     try screen.begin();
     const ui = &screen.ui;
     const theme = &screen.theme;
     _ = try ui.open(.{ .name = "page" }, .{ .width = .{ .grow = 1 }, .padding = .all(8), .gap = 8 });
     _ = try ui.open(.{ .name = "entry" }, .{ .axis = .row, .gap = 8 });
+
+    const moneys = @import("ui/widgets/money.zig");
     _ = try moneys.money(ui, theme, .{ .name = "amount" }, &cents, .{ .width = .{ .fixed = 180 } });
     _ = try pickers.field(ui, theme, .{ .name = "date" }, .{ .year = 2026, .month = 12, .day = 15 }, &picker);
     try ui.close();

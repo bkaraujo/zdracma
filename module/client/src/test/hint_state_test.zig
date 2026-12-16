@@ -1,6 +1,5 @@
 const std = @import("std");
 const fixed = @import("gfx/font/hint/fixed.zig");
-const rounding = @import("gfx/font/hint/round.zig");
 const support = @import("support/hint.zig");
 
 const equal = std.testing.expectEqual;
@@ -79,6 +78,8 @@ test "reference points, zones and the loop" {
 test "round states" {
     var m: support.Machine = .{};
     m.init(&support.square);
+
+    const rounding = @import("gfx/font/hint/round.zig");
     const cases = [_]struct { op: u8, mode: rounding.Mode }{
         .{ .op = 0x19, .mode = .half_grid }, .{ .op = 0x18, .mode = .grid }, .{ .op = 0x3D, .mode = .double_grid },
         .{ .op = 0x7A, .mode = .off },       .{ .op = 0x7C, .mode = .up },   .{ .op = 0x7D, .mode = .down },

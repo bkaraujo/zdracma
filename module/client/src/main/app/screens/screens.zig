@@ -5,12 +5,9 @@ const std = @import("std");
 const uis = @import("ui/ui.zig");
 const themes = @import("ui/theme.zig");
 const texts = @import("ui/widgets/text.zig");
-const buttons = @import("ui/widgets/button.zig");
 const cards = @import("ui/widgets/card.zig");
 const shells = @import("app/shell.zig");
-const samples = @import("app/sample.zig");
 const contexts = @import("app/screens/context.zig");
-const abouts = @import("app/screens/about.zig");
 const charts = @import("app/screens/chart.zig");
 const statements = @import("app/screens/statement.zig");
 const installments = @import("app/screens/installments.zig");
@@ -66,6 +63,7 @@ pub const Screens = struct {
 
     /// The content of `screen`, inside the shell.
     pub fn build(self: *Screens, ui: *Ui, theme: *const themes.Theme, screen: Screen, context: ?*Context) !void {
+        const abouts = @import("app/screens/about.zig");
         if (screen == .about) return abouts.build(ui, theme);
         const book = context orelse return missing(ui, theme);
         if (screen == .chart) return self.chart.build(ui, theme, book);
@@ -103,6 +101,10 @@ pub const Screens = struct {
         try texts.label(ui, theme, .{ .name = "title" }, "Seu livro está vazio", .{ .kind = .title });
         const text = "Lance a primeira movimentação, ou carregue um livro de exemplo para conhecer as telas.";
         try texts.label(ui, theme, .{ .name = "text" }, text, .{ .kind = .muted });
+
+        const buttons = @import("ui/widgets/button.zig");
+
+        const samples = @import("app/sample.zig");
         if (try buttons.button(ui, theme, .{ .name = "sample" }, "Carregar dados de exemplo", .{ .kind = .primary })) {
             self.said = if (samples.fill(context.book, context.scratch, context.today)) "" else |_| "Não foi possível carregar o exemplo.";
             if (self.said.len == 0) context.book.notice.set("Dados de exemplo carregados");

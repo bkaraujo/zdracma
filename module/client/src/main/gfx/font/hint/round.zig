@@ -1,6 +1,5 @@
 //! The round state: how a distance goes to the grid. A distance keeps its sign; rounded, a distance that is not 0 may
 //! become 0, never change sign (half grid and super: the smallest of their sign).
-const fixed = @import("gfx/font/hint/fixed.zig");
 
 pub const Mode = enum { half_grid, grid, double_grid, down, up, off, super, super_45 };
 
@@ -26,6 +25,8 @@ pub const Super = struct {
 
 pub fn apply(mode: Mode, super: Super, distance: i32) i32 {
     const magnitude: i32 = if (distance >= 0) distance else 0 -% distance;
+
+    const fixed = @import("gfx/font/hint/fixed.zig");
     const result = switch (mode) {
         .off => magnitude,
         .grid => fixed.round(magnitude),

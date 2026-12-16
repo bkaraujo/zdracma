@@ -2,9 +2,7 @@
 
 const std = @import("std");
 const builtin = @import("builtin");
-const messages = @import("domain/messages.zig");
 const modes = @import("mode.zig");
-const server = @import("server/run.zig");
 const client = @import("client/run.zig");
 const logger = @import("commons/logger.zig");
 const FileChannel = @import("commons/logger/file_channel.zig").FileChannel;
@@ -31,10 +29,14 @@ pub fn main(init: std.process.Init) !void {
 // coverage: off
 fn hosted(init: std.process.Init, argument: ?[]const u8) !void {
     const arena = init.arena.allocator();
+
+    const messages = @import("domain/messages.zig");
     const path = init.environ_map.get("DRACMA_CONFIG") orelse try messages.beside(arena, init.io);
     const text = try std.Io.Dir.cwd().readFileAlloc(init.io, path, arena, .limited(1 << 20));
     const mode = try modes.parse(argument, try modes.configured(arena, text));
     if (mode == .client) return client.run(init);
+
+    const server = @import("server/run.zig");
     try server.run(init, text, if (mode == .standalone) client.run else null);
 }
 

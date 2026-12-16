@@ -11,7 +11,6 @@ const reports = @import("domain/project/report.zig");
 const uis = @import("ui/ui.zig");
 const themes = @import("ui/theme.zig");
 const texts = @import("ui/widgets/text.zig");
-const buttons = @import("ui/widgets/button.zig");
 const cards = @import("ui/widgets/card.zig");
 const lists = @import("ui/widgets/list.zig");
 const tables = @import("ui/widgets/table.zig");
@@ -173,6 +172,7 @@ pub fn groupOf(store: *const stores.Projects, project: stores.Project) ?[]const 
 
 /// Reabrir an archived project; arquivar, editar or add an item to an open one.
 fn tools(ui: *Ui, theme: *const Theme, archived: bool) !Pressed {
+    const buttons = @import("ui/widgets/button.zig");
     if (archived) {
         const reopened = try buttons.button(ui, theme, .{ .name = "reopen" }, "Reabrir projeto", .{ .kind = .primary });
         return if (reopened) .reopen else .none;

@@ -1,13 +1,11 @@
 //! What every screen gets on each frame: the book, the period of the top bar, today, the top bar's action and the
 //! search; and small helpers to show money and names.
 const std = @import("std");
-const names = @import("app/screens/names.zig");
 const date = @import("domain/date.zig");
 const ids = @import("domain/id.zig");
 const charts = @import("domain/accounting/chart.zig");
 const money = @import("domain/money.zig");
 const books = @import("app/book.zig");
-const moneys = @import("ui/widgets/money.zig");
 const refusals = @import("domain/refusal.zig");
 const i18n = @import("commons/i18n.zig");
 const Allocator = std.mem.Allocator;
@@ -30,6 +28,8 @@ pub const Context = struct {
     /// The account's name, or a dash for an account no longer there.
     pub fn name(self: *const Context, id: ids.Id) []const u8 {
         const account = self.chart().find(id) orelse return "—";
+
+        const names = @import("app/screens/names.zig");
         return if (account.parent == null) names.roots.get(account.type) else account.name;
     }
 
@@ -62,6 +62,7 @@ pub const Context = struct {
 };
 
 pub fn cents(scratch: Allocator, value: i64) ![]const u8 {
+    const moneys = @import("ui/widgets/money.zig");
     var buffer: moneys.Buffer = undefined;
     return scratch.dupe(u8, moneys.format(&buffer, value));
 }

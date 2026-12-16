@@ -4,8 +4,6 @@ const std = @import("std");
 const date = @import("date.zig");
 const money = @import("money.zig");
 const cells = @import("commons/pdf/cells.zig");
-const texts = @import("importing/bank/texts.zig");
-const amount = @import("importing/bank/amount.zig");
 const documents = @import("importing/document.zig");
 const Allocator = std.mem.Allocator;
 const Line = cells.Line;
@@ -40,6 +38,7 @@ pub fn fallsOn(purchase: date.Date, number: u8, closing: date.Date) date.Date {
 
 /// The number of an installment in `02/10`; one when `text` is not it.
 pub fn installment(text: []const u8) u8 {
+    const texts = @import("importing/bank/texts.zig");
     if (!texts.shaped(text, "00/00")) return 1;
     return texts.number(u8, text[0..2]);
 }
@@ -58,6 +57,7 @@ pub fn summary(a: Allocator, lines: []const Line, title: []const u8) Allocator.E
 }
 
 fn moneyOf(a: Allocator, found: []const cells.Cell) Allocator.Error!?money.Money {
+    const amount = @import("importing/bank/amount.zig");
     for (found) |cell| {
         if (try amount.of(a, cell.text)) |value| return value;
     }

@@ -5,7 +5,6 @@ const money = @import("money.zig");
 const date = @import("date.zig");
 const model = @import("accounting/transaction.zig");
 const ledgers = @import("accounting/ledger.zig");
-const periods = @import("accounting/period.zig");
 const documents = @import("importing/document.zig");
 const Allocator = std.mem.Allocator;
 const Id = ids.Id;
@@ -40,6 +39,8 @@ const Draft = struct {
 pub fn targetsOf(ledger: *const Ledger, a: Allocator, account: Id, line: ParsedLine) Allocator.Error![]const Target {
     var draft: Draft = .{ .ledger = ledger, .a = a, .account = account, .credit = line.amount };
     const since = date.addMonths(line.date, -12);
+
+    const periods = @import("accounting/period.zig");
     const range: periods.Range = .{ .first = since, .last = line.date };
     for (ledger.transactions.all()) |transaction| {
         if (range.contains(transaction.date)) try collect(&draft, transaction);

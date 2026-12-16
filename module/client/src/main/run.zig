@@ -1,10 +1,8 @@
 //! The client mode of `dracma`: the entry point of the platform being compiled.
 const std = @import("std");
 const builtin = @import("builtin");
-const applications = @import("app/app.zig");
 const homes = @import("app/home.zig");
 const books = @import("app/book.zig");
-const actions = @import("app/actions.zig");
 const messages = @import("domain/messages.zig");
 const preferences = @import("app/preferences.zig");
 
@@ -24,8 +22,11 @@ const appearance = if (builtin.os.tag == .linux and !builtin.abi.isAndroid()) @i
 /// The app lives as long as the platform's loop.
 // coverage: off
 pub fn run(init: std.process.Init) void {
+    const applications = @import("app/app.zig");
     var application: applications.Application = .init(init.gpa);
     defer application.deinit();
+
+    const actions = @import("app/actions.zig");
     application.start(actions.today(init.io));
     const dark = appearance.prefersDark(init.environ_map.get("DBUS_SESSION_BUS_ADDRESS"), init.environ_map.get("XDG_RUNTIME_DIR"));
     application.shell.system = if (dark orelse false) .dark else .light;

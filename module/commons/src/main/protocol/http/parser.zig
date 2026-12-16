@@ -4,7 +4,6 @@
 const std = @import("std");
 const headers_mod = @import("protocol/http/headers.zig");
 const message = @import("protocol/http/message.zig");
-const method_mod = @import("protocol/http/method.zig");
 const status_mod = @import("protocol/http/status.zig");
 
 const Allocator = std.mem.Allocator;
@@ -47,6 +46,8 @@ pub fn readRequest(arena: Allocator, reader: *Reader, limits: Limits) Error!mess
     const target = parts.next() orelse return error.BadRequest;
     const version = parts.next() orelse return error.BadRequest;
     if (parts.next() != null or !std.mem.startsWith(u8, version, "HTTP/1.")) return error.BadRequest;
+
+    const method_mod = @import("protocol/http/method.zig");
     const method = method_mod.Method.parse(method_text) orelse return error.MethodNotAllowed;
 
     var request: message.Request = .{ .method = method, .path = "" };

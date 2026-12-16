@@ -3,8 +3,6 @@
 const std = @import("std");
 const uis = @import("ui/ui.zig");
 const themes = @import("ui/theme.zig");
-const texts = @import("ui/widgets/text.zig");
-const moneys = @import("ui/widgets/money.zig");
 const Ui = uis.Ui;
 
 /// Amounts in cents.
@@ -21,7 +19,11 @@ pub fn level(theme: *const themes.Theme, amounts: Amounts) struct { f32, uis.Col
 pub fn budget(ui: *Ui, theme: *const themes.Theme, key: uis.Key, name: []const u8, amounts: Amounts) !void {
     _ = try ui.open(key, .{ .width = .{ .grow = 1 }, .gap = ui.px(theme.space.small) });
     _ = try ui.open(.{ .name = "top" }, .{ .axis = .row, .width = .{ .grow = 1 }, .gap = ui.px(theme.space.medium) });
+
+    const texts = @import("ui/widgets/text.zig");
     try texts.label(ui, theme, .{ .name = "name" }, name, .{ .width = .{ .grow = 1 } });
+
+    const moneys = @import("ui/widgets/money.zig");
     var spent: moneys.Buffer = undefined;
     var limit: moneys.Buffer = undefined;
     const numbers = .{ moneys.format(&spent, amounts.spent), moneys.format(&limit, amounts.limit) };

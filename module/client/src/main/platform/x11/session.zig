@@ -9,7 +9,6 @@ const std = @import("std");
 const protocol = @import("platform/x11/protocol.zig");
 const wire = @import("platform/x11/wire.zig");
 const setups = @import("platform/x11/setup.zig");
-const properties = @import("platform/x11/properties.zig");
 const images = @import("platform/x11/image.zig");
 const inputs = @import("platform/x11/input.zig");
 const clipboards = @import("platform/x11/clipboard.zig");
@@ -253,6 +252,8 @@ pub const Session = struct {
 
     fn onReply(self: *Session, reply: []const u8) Error!void {
         const kind = self.take(wire.read16(reply, 2)) orelse return;
+
+        const properties = @import("platform/x11/properties.zig");
         switch (kind) {
             .atom => |which| self.atoms.set(which, wire.read32(reply, 8)),
             .shm => try self.onShm(reply),

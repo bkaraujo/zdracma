@@ -1,10 +1,11 @@
 //! The journal of a ledger: a header and records of events, only appended.
+const module_name: []const u8 = "client.store";
+const logger = @import("commons/logger.zig");
 const std = @import("std");
 const builtin = @import("builtin");
 const record = @import("store/record.zig");
 const ids = @import("domain/id.zig");
 const events = @import("domain/event/event.zig");
-const codec = @import("domain/event/codec.zig");
 const Allocator = std.mem.Allocator;
 const Io = std.Io;
 
@@ -24,12 +25,15 @@ pub const Journal = struct {
     end: u64,
 
     pub fn close(self: *Journal) void {
+        logger.trace(module_name, "journal closing", .{});
         self.file.close(self.io);
     }
 
     /// Writes the events of one command, with one `sync`. `scratch` is an arena.
     pub fn append(self: *Journal, scratch: Allocator, list: []const events.Event) !void {
         var out: Io.Writer.Allocating = .init(scratch);
+
+        const codec = @import("domain/event/codec.zig");
         for (list) |event| {
             var one: Io.Writer.Allocating = .init(scratch);
             try codec.encode(&one.writer, event);
@@ -51,6 +55,7 @@ pub const Opened = struct {
 
 /// Opens the journal of `ledger` in `dir`, creating it when there is none. `scratch` is an arena.
 pub fn open(io: Io, dir: Io.Dir, scratch: Allocator, ledger: ids.Id) !Opened {
+    logger.trace(module_name, "journal opening", .{});
     const bytes = dir.readFileAlloc(io, file_name, scratch, .limited(1 << 30)) catch |err| switch (err) {
         error.FileNotFound => return .{ .journal = try create(io, dir, ledger, 0), .payloads = &.{}, .discarded = 0 },
         else => return err,
@@ -76,6 +81,7 @@ fn headerOf(bytes: []const u8, ledger: ids.Id) Error!u64 {
 
 /// A journal without records, in place of any: written aside and renamed.
 pub fn create(io: Io, dir: Io.Dir, ledger: ids.Id, generation: u64) !Journal {
+    logger.trace(module_name, "journal creating (generation {d})", .{generation});
     var header: [header_size]u8 = @splat(0);
     header[0..4].* = magic.*;
     std.mem.writeInt(u16, header[4..6], version, .little);

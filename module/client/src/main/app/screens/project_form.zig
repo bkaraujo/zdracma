@@ -4,8 +4,6 @@
 const std = @import("std");
 const ids = @import("domain/id.zig");
 const stores = @import("domain/project/store.zig");
-const project_names = @import("domain/project/project.zig");
-const items = @import("domain/project/item.zig");
 const uis = @import("ui/ui.zig");
 const themes = @import("ui/theme.zig");
 const editors = @import("ui/widgets/editor.zig");
@@ -13,7 +11,6 @@ const texts = @import("ui/widgets/text.zig");
 const buttons = @import("ui/widgets/button.zig");
 const fields = @import("ui/widgets/field.zig");
 const dialogs = @import("ui/widgets/dialog.zig");
-const moneys = @import("ui/widgets/money.zig");
 const lists = @import("ui/widgets/list.zig");
 const tables = @import("ui/widgets/table.zig");
 const pickers = @import("app/screens/account_list.zig");
@@ -100,6 +97,8 @@ pub const ProjectForm = struct {
 
     fn groups(self: *ProjectForm, ui: *Ui, theme: *const Theme, context: *Context) !void {
         const store = &context.book.ledger().projects;
+
+        const project_names = @import("domain/project/project.zig");
         const all = try project_names.sorted(context.scratch, stores.Group, store.groups.values());
         _ = try ui.open(.{ .name = "groups" }, .{ .axis = .row, .gap = ui.px(theme.space.small) });
         if (try buttons.button(ui, theme, .{ .name = "none" }, "Sem grupo", .{ .kind = kindOf(self.group == null) })) self.group = null;
@@ -185,9 +184,13 @@ pub const ItemForm = struct {
         try texts.label(ui, theme, .{ .name = "account_label" }, "Categoria", .{ .kind = .tag });
         try self.categories(ui, theme, context);
         try texts.label(ui, theme, .{ .name = "value_label" }, "Esperado", .{ .kind = .tag });
+
+        const moneys = @import("ui/widgets/money.zig");
         const valued = try moneys.money(ui, theme, .{ .name = "value" }, &self.cents, .{});
         const saved = try foot(ui, theme, &self.said, &self.open);
         if (!saved and !typed.submitted and !valued.submitted) return false;
+
+        const items = @import("domain/project/item.zig");
         const spec: items.Spec = .{
             .id = self.editing orelse ids.random(context.book.io),
             .project = self.project,

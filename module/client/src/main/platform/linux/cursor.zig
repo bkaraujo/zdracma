@@ -6,7 +6,6 @@
 const std = @import("std");
 const protocol = @import("platform/linux/protocol.zig");
 const decoration = @import("platform/linux/decoration.zig");
-const wire = @import("platform/linux/wire.zig");
 const sessions = @import("platform/linux/session.zig");
 const Session = sessions.Session;
 const Error = sessions.Error;
@@ -107,6 +106,8 @@ fn imageOf(session: *Session, shape: Shape) Error!?Made {
     const pool = try session.objects.create(.pool);
     errdefer session.objects.remove(pool);
     const length: i32 = @intCast(bytes);
+
+    const wire = @import("platform/linux/wire.zig");
     try session.out.send(session.ids.get(.shm), protocol.shm_create_pool, .{ pool, wire.Fd{ .fd = mapping.fd }, length });
     const buffer = try session.objects.create(.buffer);
     errdefer session.objects.remove(buffer);

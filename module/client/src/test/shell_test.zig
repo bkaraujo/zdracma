@@ -1,10 +1,7 @@
 const std = @import("std");
-const date = @import("domain/date.zig");
 const shells = @import("app/shell.zig");
-const screens = @import("app/screens/screens.zig");
 const contexts = @import("app/screens/context.zig");
 const samples = @import("app/sample.zig");
-const actions = @import("app/actions.zig");
 const desks = @import("support/desk.zig");
 const fake = @import("support/fake.zig");
 
@@ -30,6 +27,7 @@ test "the period's text, the month closed's, money, days and percents" {
 }
 
 test "each screen's top bar" {
+    const screens = @import("app/screens/screens.zig");
     try equal(shells.Period.month, screens.top(.statement).period);
     try strings("Lançar", screens.top(.statement).action.?);
     try equal(shells.Period.month, screens.top(.installments).period);
@@ -61,6 +59,8 @@ test "an empty book offers the example; the menu, the period and the search" {
     try expect(desk.rect(desks.content.child("screen").child("flow")).w > 0);
     try desk.visit(.statement);
     try desk.click(desks.tools.child("period").child("previous"));
+
+    const date = @import("domain/date.zig");
     try equal(date.YearMonth{ .year = 2026, .month = 11 }, desk.application.shell.period);
     try desk.click(desks.tools.child("period").child("next"));
     try desk.click(desks.tools.child("period").child("next"));
@@ -86,6 +86,8 @@ test "the example fails over a book that has its accounts; the month closed show
     var arena: std.heap.ArenaAllocator = .init(gpa);
     defer arena.deinit();
     try samples.fill(book, arena.allocator(), desk.application.today);
+
+    const actions = @import("app/actions.zig");
     for (book.ledger().projects.archived.keys()) |project| {
         try expect(try actions.archiveProject(book, arena.allocator(), project, null) == null);
     }

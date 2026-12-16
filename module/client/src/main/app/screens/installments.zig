@@ -4,14 +4,11 @@
 //! installment counts in the month (with a bar of how far it went), its value and what is left.
 const std = @import("std");
 const ids = @import("domain/id.zig");
-const date = @import("domain/date.zig");
-const money = @import("domain/money.zig");
 const plans = @import("domain/accounting/installment_plan.zig");
 const uis = @import("ui/ui.zig");
 const themes = @import("ui/theme.zig");
 const texts = @import("ui/widgets/text.zig");
 const cards = @import("ui/widgets/card.zig");
-const charts = @import("ui/widgets/chart.zig");
 const lists = @import("ui/widgets/list.zig");
 const tables = @import("ui/widgets/table.zig");
 const contexts = @import("app/screens/context.zig");
@@ -100,6 +97,7 @@ fn cardOf(plan: Plan) Id {
 
 /// What the installments of the month take from each card.
 fn byCard(ui: *Ui, theme: *const themes.Theme, context: *Context, found: []const Plan) !void {
+    const money = @import("domain/money.zig");
     var totals: std.AutoArrayHashMapUnmanaged(Id, money.Money) = .empty;
     for (found) |plan| {
         const entry = try totals.getOrPutValue(context.scratch, cardOf(plan), .zero);
@@ -121,6 +119,8 @@ fn byCard(ui: *Ui, theme: *const themes.Theme, context: *Context, found: []const
 fn months(ui: *Ui, theme: *const themes.Theme, context: *Context) !void {
     var labels: [ahead][]const u8 = undefined;
     var values: [ahead]i64 = undefined;
+
+    const date = @import("domain/date.zig");
     for (0..ahead) |index| {
         const month = date.plus(context.period, @intCast(index));
         labels[index] = try contexts.short(context.scratch, month);
@@ -128,6 +128,8 @@ fn months(ui: *Ui, theme: *const themes.Theme, context: *Context) !void {
     }
     try cards.begin(ui, theme, .{ .name = "ahead" }, .{});
     try texts.label(ui, theme, .{ .name = "label" }, "Próximos meses", .{ .kind = .caption, .width = .{ .grow = 1 } });
+
+    const charts = @import("ui/widgets/chart.zig");
     try charts.bars(ui, theme, .{ .name = "bars" }, &labels, &values, theme.palette.accent);
     try cards.end(ui);
 }
