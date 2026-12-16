@@ -1,15 +1,17 @@
-// imports: 11
+// imports: 12
 //! The conversation with the X server, with no socket: bytes in (`feed`), requests out (`out`), events for the app
-//! (`pop`). It sends the setup, asks for the atoms, MIT-SHM and the desktop's scale, then makes the window (its name,
-//! its class, the arrow of the pointer, closing by the window manager) and follows its size; the window manager draws
-//! the frame. Replies are matched to their requests by sequence number. Input is in `input.zig`, the clipboard in
-//! `clipboard.zig`, the memory drawn in and its way to the server in `image.zig`. What it never does is touch the
+//! (`pop`). It sends the setup, asks for the atoms, MIT-SHM, the desktop's scale and the monitors (RandR), then makes
+//! the window in the middle of a monitor (its size and place, its name, its class, the arrow of the pointer, closing by
+//! the window manager) and follows its size; the window manager draws the frame. Replies are matched to their requests
+//! by sequence number. Input is in `input.zig`, the clipboard in `clipboard.zig`, the memory drawn in and its way to
+//! the server in `image.zig`, the monitors in `randr.zig`. What it never does is touch the
 //! system: the socket, the memory and the descriptors are the driver's (`System`).
 const std = @import("std");
 const protocol = @import("platform/x11/protocol.zig");
 const wire = @import("platform/x11/wire.zig");
 const setups = @import("platform/x11/setup.zig");
 const images = @import("platform/x11/image.zig");
+const randrs = @import("platform/x11/randr.zig");
 const inputs = @import("platform/x11/input.zig");
 const clipboards = @import("platform/x11/clipboard.zig");
 const files = @import("platform/linux/clipboard.zig");
@@ -34,11 +36,8 @@ pub const Error = error{ ProtocolError, OutOfIds, TooLong, ShmFailed } || setups
 pub const System = struct { memory: buffers.ShmSource, files: files.Files, layout: ?inputs.Layout = null };
 
 /// What a reply answers.
-pub const Kind = union(enum) { atom: Atom, shm, shm_version, resources, rules, paste };
+pub const Kind = union(enum) { atom: Atom, shm, shm_version, resources, rules, paste, randr, randr_version, monitors };
 const Pending = struct { sequence: u16, kind: Kind };
-
-/// The size of a window the window manager leaves to the client, in logical pixels.
-pub const default_size: [2]u32 = .{ 960, 640 };
 
 /// The value of a `GetProperty` reply: its bytes, as many as it says (and the reply has).
 pub fn propertyValue(reply: []const u8) []const u8 {
@@ -46,6 +45,7 @@ pub fn propertyValue(reply: []const u8) []const u8 {
     return reply[32..][0..@min(length, reply.len - 32)];
 }
 
+// fields: 21
 pub const Session = struct {
     gpa: Allocator,
     options: Options,
@@ -66,6 +66,7 @@ pub const Session = struct {
     geometry: [2]u32 = .{ 0, 0 },
     scale: u16 = 120,
     image: images.Image = .{},
+    randr: randrs.RandR = .{},
     input: inputs.Input = .{},
     clipboard: clipboards.Clipboard = .{},
     /// The time of the last key or click: what taking the selection and asking for it need.
@@ -142,14 +143,19 @@ pub const Session = struct {
             try self.out.data(which.name());
             try self.finish(sequence, .{ .atom = which });
         }
-        const extension = "MIT-SHM";
-        const sequence = try self.request(.query_extension, 0, &.{});
-        try self.out.card16(extension.len);
-        try self.out.card16(0);
-        try self.out.data(extension);
-        try self.finish(sequence, .shm);
+        try self.extension("MIT-SHM", .shm);
+        try self.extension(randrs.extension_name, .randr);
         try self.getProperty(protocol.atom_resource_manager, protocol.atom_string, .resources);
-        self.waiting = @intCast(std.enums.values(Atom).len + 2);
+        self.waiting = @intCast(std.enums.values(Atom).len + 3);
+    }
+
+    /// Whether the server has the extension `name`, and its opcode.
+    fn extension(self: *Session, name_of: []const u8, kind: Kind) Error!void {
+        const sequence = try self.request(.query_extension, 0, &.{});
+        try self.out.card16(@intCast(name_of.len));
+        try self.out.card16(0);
+        try self.out.data(name_of);
+        try self.finish(sequence, kind);
     }
 
     /// Opens a request of the core protocol with its first fields.
@@ -239,6 +245,7 @@ pub const Session = struct {
         const kind = self.take(wire.read16(bytes, 2));
         const major = bytes[10];
         if (self.image.shm.major != 0 and major == self.image.shm.major) return images.failed(self);
+        if (self.randr.major != 0 and major == self.randr.major) return self.answered();
         const minor_ones = [_]protocol.Request{ .change_property, .send_event, .convert_selection };
         for (minor_ones) |minor| {
             if (major == @intFromEnum(minor)) return;
@@ -261,7 +268,13 @@ pub const Session = struct {
             .resources => self.scale = properties.scale(propertyValue(reply)),
             .rules => inputs.loadNames(self, propertyValue(reply)),
             .paste => return clipboards.read(self, reply),
+            .randr, .randr_version, .monitors => try randrs.onReply(self, kind, reply),
         }
+        try self.answered();
+    }
+
+    /// A reply (or the error of RandR) the window waited for came: the window is made after the last one.
+    fn answered(self: *Session) Error!void {
         if (self.waiting == 0) return;
         self.waiting -= 1;
         if (self.waiting == 0) try self.createWindow();
@@ -279,10 +292,12 @@ pub const Session = struct {
     fn createWindow(self: *Session) Error!void {
         const cursor = try self.makeCursor();
         self.window = try self.ids.make();
-        self.geometry = .{ default_size[0] * self.scale / 120, default_size[1] * self.scale / 120 };
+        const place = randrs.window(self);
+        self.geometry = .{ place.width, place.height };
         const values = [_]u32{ protocol.gravity_north_west, protocol.event_mask, cursor };
         const mask = protocol.cw_bit_gravity | protocol.cw_event_mask | protocol.cw_cursor;
-        _ = try self.request(.create_window, self.setup.depth, &.{ self.window, self.setup.root, 0 });
+        _ = try self.request(.create_window, self.setup.depth, &.{ self.window, self.setup.root });
+        for ([_]i32{ place.x, place.y }) |at| try self.out.card16(@bitCast(@as(i16, @intCast(at))));
         for (self.geometry) |side| try self.out.card16(@intCast(side));
         try self.out.card16(0);
         try self.out.card16(protocol.window_class_input_output);
@@ -292,6 +307,9 @@ pub const Session = struct {
         _ = try self.request(.create_gc, 0, &.{ self.gc, self.window, 0 });
         try self.out.end(self.setup.max_request);
         try self.name();
+        const hints = randrs.normalHints(place);
+        const what = [3]u32{ self.window, protocol.atom_wm_normal_hints, protocol.atom_wm_size_hints };
+        try clipboards.change(self, what, 32, std.mem.sliceAsBytes(&hints));
         _ = try self.request(.map_window, 0, &.{self.window});
         try self.out.end(self.setup.max_request);
         try self.rules();

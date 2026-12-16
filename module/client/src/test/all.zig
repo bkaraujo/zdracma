@@ -29,6 +29,8 @@ test {
     _ = @import("wire_test.zig");
     _ = @import("decoration_test.zig");
     _ = @import("session_test.zig");
+    _ = @import("placement_test.zig");
+    _ = @import("output_test.zig");
     _ = @import("buffers_test.zig");
     _ = @import("window_test.zig");
     _ = @import("input_test.zig");
@@ -37,6 +39,7 @@ test {
     _ = @import("xcursor_test.zig");
     _ = @import("x11_wire_test.zig");
     _ = @import("x11_session_test.zig");
+    _ = @import("x11_randr_test.zig");
     _ = @import("x11_input_test.zig");
     _ = @import("toast_test.zig");
     _ = @import("navigation_test.zig");

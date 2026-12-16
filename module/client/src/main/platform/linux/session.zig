@@ -1,9 +1,9 @@
-// imports: 12
+// imports: 13
 //! The conversation with the Wayland compositor, with no socket: bytes in (`feed`), requests out (`outbox`), events for
-//! the app (`pop`). It learns the globals, makes the window (surface, xdg-shell toplevel, decoration, scale), answers the
-//! compositor's pings, follows its size, state and scale, and moves, resizes, maximizes or closes the window when the
-//! decoration it draws is clicked. The input is in `pointer.zig`, `keyboard.zig` and `clipboard.zig`. What it never
-//! does is touch the system: the socket, the memory, the descriptors and the clock are the driver's (`System`).
+//! the app (`pop`). It learns the globals, makes the window (surface, xdg-shell toplevel, decoration, scale), sizes it
+//! by the monitor (`output.zig`), answers the compositor's pings, follows its size, state and scale, and moves, resizes,
+//! maximizes or closes the window when the decoration it draws is clicked. The input is in `pointer.zig`, `keyboard.zig`
+//! and `clipboard.zig`. What it never does is touch the system: the socket, the memory, the descriptors and the clock are the driver's (`System`).
 const std = @import("std");
 const protocol = @import("platform/linux/protocol.zig");
 const wire = @import("platform/linux/wire.zig");
@@ -14,6 +14,7 @@ const pointers = @import("platform/linux/pointer.zig");
 const keyboards = @import("platform/linux/keyboard.zig");
 const clipboards = @import("platform/linux/clipboard.zig");
 const cursors = @import("platform/linux/cursor.zig");
+const outputs = @import("platform/linux/output.zig");
 const events = @import("platform/event.zig");
 const commands = @import("gfx/commands.zig");
 const Allocator = std.mem.Allocator;
@@ -40,6 +41,7 @@ pub fn seatVersion(session: *const Session) u32 {
 /// A global the registry announced: its name (a number) and the version it has.
 const Global = struct { name: u32, version: u32, interface: []const u8 };
 
+// fields: 21
 pub const Session = struct {
     gpa: Allocator,
     options: Options,
@@ -52,6 +54,7 @@ pub const Session = struct {
     /// The singletons: the ids bound, and the ones of the window (0 is none).
     ids: std.EnumArray(Interface, u32) = .initFill(0),
     geometry: geometries.Geometry = .{},
+    output: outputs.Output = .{},
     client_decoration: bool = true,
     /// The scale of `wl_surface.preferred_buffer_scale`, used when the compositor has no fractional scale.
     whole_scale: u16 = 1,
@@ -170,6 +173,7 @@ pub const Session = struct {
             .toplevel => try self.onToplevel(message.opcode, &args),
             .decoration => self.client_decoration = (try args.uint()) == protocol.decoration_client_side,
             .scale => try self.setScale(@intCast(try args.uint())),
+            .output => try outputs.on(self, message.opcode, &args),
             else => {},
         }
     }
@@ -197,7 +201,7 @@ pub const Session = struct {
         const version = try args.uint();
         for (std.enums.values(Interface)) |known| {
             const wanted = known.global() orelse continue;
-            if (!std.mem.eql(u8, wanted, interface)) continue;
+            if (!std.mem.eql(u8, wanted, interface) or self.globals.get(known) != null) continue;
             self.globals.set(known, .{ .name = name, .version = @min(version, known.version()), .interface = wanted });
         }
     }
@@ -217,7 +221,17 @@ pub const Session = struct {
         for ([_]Interface{ .compositor, .shm, .wm_base }) |needed| {
             if (self.globals.get(needed) == null) return error.MissingGlobal;
         }
-        const wanted = [_]Interface{ .compositor, .shm, .wm_base, .seat, .decoration_manager, .viewporter, .scale_manager, .data_device_manager };
+        const wanted = [_]Interface{
+            .compositor,
+            .shm,
+            .wm_base,
+            .seat,
+            .decoration_manager,
+            .viewporter,
+            .scale_manager,
+            .data_device_manager,
+            .output,
+        };
         for (wanted) |interface| _ = try self.bind(interface);
         const manager = self.ids.get(.data_device_manager);
         const seat = self.ids.get(.seat);
@@ -282,6 +296,7 @@ pub const Session = struct {
 
     /// The `configure` of the window's surface: the state of the last `toplevel.configure` is final.
     fn onConfigure(self: *Session, serial: u32) Error!void {
+        self.output.applied = true;
         try self.out.send(self.ids.get(.xdg_surface), protocol.xdg_surface_ack_configure, .{serial});
         try self.queue.append(self.gpa, .{ .configure = self.configured() });
     }

@@ -20,7 +20,8 @@ test "the client asks for the registry and a sync, then makes the window with ev
     try f.server.say(&f.session, id.callback, 0, .{@as(u32, 0)});
     try f.expectPairs(&.{
         .{ id.registry, 0 }, .{ id.registry, 0 }, .{ id.registry, 0 }, .{ id.registry, 0 },
-        .{ id.registry, 0 }, .{ id.registry, 0 }, .{ id.registry, 0 }, .{ id.registry, 0 }, // eight binds
+        .{ id.registry, 0 }, .{ id.registry, 0 }, .{ id.registry, 0 }, .{ id.registry, 0 },
+        .{ id.registry, 0 }, // nine binds
         .{ id.data_device_manager, 1 }, // get_data_device
         .{ id.compositor, 0 }, // create_surface
         .{ id.wm_base, 2 }, // get_xdg_surface
@@ -312,7 +313,7 @@ test "buffers are made for the window's size, two of them, and shown with what c
     const target = (try f.session.acquire()).?;
     try expect(target.fresh);
     try equal(@as(u32, 400), target.surface.width);
-    try f.expectPairs(&.{ .{ id.shm, 0 }, .{ 19, 0 }, .{ 19, 0 }, .{ 19, 1 } });
+    try f.expectPairs(&.{ .{ id.shm, 0 }, .{ 20, 0 }, .{ 20, 0 }, .{ 20, 1 } });
     try f.session.commit(target, &.{.{ .x = 1, .y = 2, .w = 3, .h = 4 }});
     try f.expectPairs(&.{ .{ id.viewport, 2 }, .{ id.surface, 1 }, .{ id.surface, 9 }, .{ id.surface, 6 } });
     try equal(@as(u32, 1), f.memory.created);

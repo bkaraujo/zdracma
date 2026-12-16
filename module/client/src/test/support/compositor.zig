@@ -18,15 +18,16 @@ pub const id = struct {
     pub const viewporter = 9;
     pub const scale_manager = 10;
     pub const data_device_manager = 11;
-    pub const data_device = 12;
-    pub const surface = 13;
-    pub const xdg_surface = 14;
-    pub const toplevel = 15;
-    pub const decoration = 16;
-    pub const viewport = 17;
-    pub const scale = 18;
-    pub const pointer = 19;
-    pub const keyboard = 20;
+    pub const output = 12;
+    pub const data_device = 13;
+    pub const surface = 14;
+    pub const xdg_surface = 15;
+    pub const toplevel = 16;
+    pub const decoration = 17;
+    pub const viewport = 18;
+    pub const scale = 19;
+    pub const pointer = 20;
+    pub const keyboard = 21;
 };
 
 /// Memory for the buffers from the heap, with fake descriptors; it can be told to fail.

@@ -17,7 +17,7 @@ const put16 = xserver.put16;
 const put32 = xserver.put32;
 const get32 = xserver.get32;
 
-test "the setup, the atoms, MIT-SHM and the resources come first; then the window is made, named and shown" {
+test "the setup, the atoms, MIT-SHM, RandR and the resources come first; then the window is made, named and shown" {
     var f: Fixture = undefined;
     f.init();
     defer f.deinit();
@@ -26,25 +26,25 @@ test "the setup, the atoms, MIT-SHM and the resources come first; then the windo
     f.clear();
     try f.setUp();
     const asked = try f.opcodes();
-    try equal(@as(usize, 13), asked.len);
+    try equal(@as(usize, 14), asked.len);
     for (asked[0..11]) |code| try equal(op(.intern_atom), code);
-    try equalSlices(u8, &.{ op(.query_extension), op(.get_property) }, asked[11..]);
+    try equalSlices(u8, &.{ op(.query_extension), op(.query_extension), op(.get_property) }, asked[11..]);
     try f.answer();
     try equalSlices(u8, &.{
         xserver.shm_major, op(.open_font),       op(.create_glyph_cursor), op(.create_window), op(.create_gc),
-        op(.change_property), op(.change_property), op(.change_property),     op(.change_property), op(.map_window),
-        op(.get_property),
+        op(.change_property), op(.change_property), op(.change_property),     op(.change_property), op(.change_property),
+        op(.map_window),      op(.get_property),
     }, try f.opcodes());
-    try equal(@as(?events.Event, .{ .configure = .{ .width = 960, .height = 640, .scale = 120, .client_decoration = false } }), f.session.pop());
+    try equal(@as(?events.Event, .{ .configure = .{ .width = 960, .height = 540, .scale = 120, .client_decoration = false } }), f.session.pop());
     try equal(@as(u32, 1), f.keys.calls);
     try equalStrings("br", f.keys.layoutName());
     try expect(f.session.input.loaded);
     try expect(f.session.image.shm.usable);
     try equal(@as(u32, xserver.atomOf(.clipboard)), f.session.atom(.clipboard));
-    try equal([2]u32{ 960, 640 }, f.session.size());
+    try equal([2]u32{ 960, 540 }, f.session.size());
 }
 
-test "the window's requests: its size, events and cursor, its title, class and closing by the window manager" {
+test "the window's requests: its place, size, events and cursor, its title, class, hints and closing by the window manager" {
     var f: Fixture = undefined;
     f.init();
     defer f.deinit();
@@ -63,16 +63,18 @@ test "the window's requests: its size, events and cursor, its title, class and c
     const window = sent[2].bytes;
     try equal(@as(u32, f.session.window), get32(window, 4));
     try equal(@as(u32, xserver.root), get32(window, 8));
-    try equal(@as(u16, 960), xserver.get16(window, 16));
+    try equalSlices(u16, &.{ 480, 270, 960, 540 }, &.{ xserver.get16(window, 12), xserver.get16(window, 14), xserver.get16(window, 16), xserver.get16(window, 18) });
     try equal(@as(u32, protocol.cw_bit_gravity | protocol.cw_event_mask | protocol.cw_cursor), get32(window, 28));
     try equal(@as(u32, protocol.event_mask), get32(window, 36));
     try equalStrings("dracma", sent[4].bytes[24..30]);
     try equalStrings("dracma\x00app\x00", sent[6].bytes[24..35]);
     try equal(@as(u32, xserver.atomOf(.wm_delete_window)), get32(sent[7].bytes, 24));
+    try equalSlices(u32, &.{ protocol.atom_wm_normal_hints, protocol.atom_wm_size_hints, 18 }, &.{ get32(sent[8].bytes, 8), get32(sent[8].bytes, 12), get32(sent[8].bytes, 20) });
+    try equalSlices(u32, &.{ 0xf, 480, 270, 960, 540 }, &.{ get32(sent[8].bytes, 24), get32(sent[8].bytes, 28), get32(sent[8].bytes, 32), get32(sent[8].bytes, 36), get32(sent[8].bytes, 40) });
     try expect(!f.session.image.shm.usable);
 }
 
-test "the desktop's scale makes the window bigger; a cookie goes in the setup" {
+test "the desktop's scale is told and leaves the window's size to the monitor; a cookie goes in the setup" {
     var f: Fixture = undefined;
     f.initWith(.{ .title = "dracma", .app_id = "app", .cookie = "0123456789abcdef" });
     defer f.deinit();
@@ -82,7 +84,7 @@ test "the desktop's scale makes the window bigger; a cookie goes in the setup" {
     f.clear();
     try f.setUp();
     try f.answer();
-    try equal([2]u32{ 1440, 960 }, f.session.size());
+    try equal([2]u32{ 960, 540 }, f.session.size());
     try equal(@as(u16, 180), f.session.pop().?.configure.scale);
 }
 
@@ -190,7 +192,7 @@ test "the window manager's size is told once; its close is a close; other messag
     _ = try f.drain();
     var configure = xserver.event(.configure_notify);
     put16(&configure, 20, 960);
-    put16(&configure, 22, 640);
+    put16(&configure, 22, 540);
     try f.feed(&configure);
     try equal(@as(usize, 0), (try f.drain()).len);
     put16(&configure, 20, 800);
@@ -364,7 +366,7 @@ test "the window draws the app's commands in all of it, and only what changed" {
     try window.init(gpa);
     defer window.deinit();
     const area = windows.Window.content(&f.session);
-    try equal(commands.Rect{ .x = 0, .y = 0, .w = 960, .h = 640 }, area);
+    try equal(commands.Rect{ .x = 0, .y = 0, .w = 960, .h = 540 }, area);
     const app = try panel(f.arena.allocator(), area);
     try window.present(&f.session, f.arena.allocator(), app);
     const sent = try f.requests();
