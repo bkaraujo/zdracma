@@ -1,7 +1,9 @@
 // imports: 11
-//! The screen's frame, after the prototype: the side menu (the screens, the month closed, light or dark), the top
-//! bar (only the name of the screen, as in the menu) and the content: the screen's tools (period, search and its
-//! action) on a row at its top, then the screen itself.
+//! The screen's frame, after the prototype: the side menu (the logo and the name, the screens in groups that open and
+//! close, the month closed, light, dark or the system's), the top bar (only the name of the screen, as in the menu, in
+//! its middle) and the content: the screen's tools (period, search and its action) on a row at its top, then the
+//! screen itself. Alt+Left and Alt+Right move the period; Alt+Up and Alt+Down go to the screen before or after in the
+//! menu.
 const std = @import("std");
 const uis = @import("ui/ui.zig");
 const themes = @import("ui/theme.zig");
@@ -10,7 +12,10 @@ const texts = @import("ui/widgets/text.zig");
 const buttons = @import("ui/widgets/button.zig");
 const fields = @import("ui/widgets/field.zig");
 const navs = @import("ui/widgets/nav.zig");
+const inputs = @import("ui/input.zig");
 const date = @import("domain/date.zig");
+const icons = @import("gfx/icons.zig");
+const images = @import("gfx/images.zig");
 const Ui = uis.Ui;
 const Theme = themes.Theme;
 
@@ -46,8 +51,36 @@ pub const titles = std.enums.EnumArray(Screen, []const u8).init(.{
     .gallery = "Componentes",
 });
 
-/// The menu, in the dracma's order; the rest goes at its foot.
-const menu = [_]Screen{ .home, .statement, .installments, .budget, .projects, .evolution, .net_worth, .importing, .chart };
+/// The groups of the menu, each opened alone: reports, records and entries.
+pub const Group = enum { reports, records, entries };
+
+pub const group_titles = std.enums.EnumArray(Group, []const u8).init(.{
+    .reports = "Relatórios",
+    .records = "Cadastro",
+    .entries = "Lançamentos",
+});
+
+pub const groups = std.enums.EnumArray(Group, []const Screen).init(.{
+    .reports = &.{ .home, .evolution, .net_worth },
+    .records = &.{ .chart, .projects, .budget },
+    .entries = &.{ .statement, .installments, .importing },
+});
+
+/// The screens of the menu, top to bottom, its groups open: what Alt+Up and Alt+Down go through.
+pub const order = groups.get(.reports) ++ groups.get(.records) ++ groups.get(.entries);
+
+/// The group of `screen`; null for one at the foot of the menu.
+pub fn groupOf(screen: Screen) ?Group {
+    for (std.enums.values(Group)) |group| {
+        if (std.mem.indexOfScalar(Screen, groups.get(group), screen) != null) return group;
+    }
+    return null;
+}
+
+/// Light, dark, or as the system is (`Shell.system`).
+pub const Choice = enum { light, dark, system };
+
+/// The rest of the screens, at the foot of the menu.
 const foot = [_]Screen{ .conflicts, .settings, .about, .gallery };
 
 pub const month_names = [_][]const u8{
@@ -69,7 +102,12 @@ pub const Period = enum { none, month, year };
 pub const Shell = struct {
     screen: Screen = .home,
     period: date.YearMonth = .{ .year = 2000, .month = 1 },
-    scheme: themes.Scheme = .light,
+    /// The theme chosen; `system` follows `system`, the system's when the app opened.
+    choice: Choice = .light,
+    system: themes.Scheme = .light,
+    /// The group open in the menu, if any; when the screen changes, its own opens.
+    opened: ?Group = .reports,
+    shown: Screen = .home,
     search: editors.Editor,
 
     pub fn init(gpa: std.mem.Allocator) Shell {
@@ -80,9 +118,19 @@ pub const Shell = struct {
         self.search.deinit();
     }
 
+    /// The scheme of the theme chosen.
+    pub fn scheme(self: *const Shell) themes.Scheme {
+        return switch (self.choice) {
+            .light => .light,
+            .dark => .dark,
+            .system => self.system,
+        };
+    }
+
     /// Describes the menu and the top bar, then opens the content with the screen's tools. True when the screen's
     /// action was pressed.
     pub fn begin(self: *Shell, ui: *Ui, theme: *const Theme, top: Top, closed: ?date.YearMonth) !bool {
+        self.shortcuts(ui, top.period);
         _ = try ui.open(.{ .name = "shell" }, .{ .axis = .row, .width = .{ .grow = 1 }, .height = .{ .grow = 1 } });
         try ui.paint(.{ .fill = .{ .color = theme.palette.background } });
         try self.side(ui, theme, closed);
@@ -110,13 +158,34 @@ pub const Shell = struct {
         _ = try ui.open(.{ .name = "side" }, box);
         try ui.paint(.{ .fill = .{ .color = theme.palette.side } });
         const brand: uis.Insets = .{ .left = ui.px(12), .bottom = ui.px(theme.space.large) };
-        _ = try ui.open(.{ .name = "brand" }, .{ .width = .{ .grow = 1 }, .padding = brand });
+        _ = try ui.open(.{ .name = "brand" }, .{ .axis = .row, .width = .{ .grow = 1 }, .padding = brand, .cross = .center, .gap = ui.px(10) });
+        const logo: uis.Size = .{ .fixed = ui.px(28) };
+        _ = try ui.leaf(.{ .name = "logo" }, .{ .width = logo, .height = logo });
+        try ui.paint(.{ .image = images.logo });
         try texts.label(ui, theme, .{ .name = "name" }, "dracma", .{ .kind = .title });
         try ui.close();
-        try self.items(ui, theme, "menu", &menu);
+        try self.menu(ui, theme);
         _ = try ui.leaf(.{ .name = "space" }, .{ .height = .{ .grow = 1 } });
         try self.items(ui, theme, "foot", &foot);
         try self.footer(ui, theme, closed);
+        try ui.close();
+    }
+
+    /// The groups, the one of the screen opened when it changes.
+    fn menu(self: *Shell, ui: *Ui, theme: *const Theme) !void {
+        if (self.shown != self.screen) {
+            self.shown = self.screen;
+            self.opened = groupOf(self.screen);
+        }
+        _ = try ui.open(.{ .name = "menu" }, .{ .width = .{ .grow = 1 }, .gap = ui.px(2) });
+        for (std.enums.values(Group)) |group| {
+            _ = try ui.open(.{ .name = @tagName(group) }, .{ .width = .{ .grow = 1 }, .gap = ui.px(2) });
+            const open = self.opened == group;
+            const head: navs.Group = .{ .text = group_titles.get(group), .count = groups.get(group).len, .open = open };
+            if (try navs.group(ui, theme, .{ .name = "head" }, head)) self.opened = if (open) null else group;
+            if (open) try self.items(ui, theme, "items", groups.get(group));
+            try ui.close();
+        }
         try ui.close();
     }
 
@@ -128,25 +197,24 @@ pub const Shell = struct {
         try ui.close();
     }
 
-    /// The month closed, and light or dark.
+    /// The month closed, and light, dark or the system's, by icons.
     fn footer(self: *Shell, ui: *Ui, theme: *const Theme, closed: ?date.YearMonth) !void {
         const padding: uis.Insets = .{ .left = ui.px(12), .top = ui.px(theme.space.medium) };
         _ = try ui.open(.{ .name = "footer" }, .{ .width = .{ .grow = 1 }, .padding = padding, .gap = ui.px(theme.space.medium) });
         try texts.label(ui, theme, .{ .name = "closed" }, try closedText(ui.scratch, closed), .{ .kind = .caption });
         _ = try ui.open(.{ .name = "scheme" }, .{ .axis = .row, .gap = ui.px(theme.space.small) });
-        for ([_]themes.Scheme{ .dark, .light }) |scheme| {
-            const kind: buttons.Kind = if (self.scheme == scheme) .secondary else .quiet;
-            const text = if (scheme == .dark) "Escuro" else "Claro";
-            if (try buttons.button(ui, theme, .{ .name = @tagName(scheme) }, text, .{ .kind = kind })) self.scheme = scheme;
+        const choices = [_]struct { Choice, icons.Icon }{ .{ .light, .sun }, .{ .dark, .moon }, .{ .system, .desktop } };
+        for (choices) |item| {
+            if (try navs.choice(ui, theme, .{ .name = @tagName(item[0]) }, item[1], self.choice == item[0])) self.choice = item[0];
         }
         try ui.close();
         try ui.close();
     }
 
-    /// The name of the screen, as in the menu, and nothing else.
+    /// The name of the screen, as in the menu, in its middle, and nothing else.
     fn bar(self: *Shell, ui: *Ui, theme: *const Theme) !void {
         const padding: uis.Insets = .symmetric(ui.px(theme.space.huge), ui.px(theme.space.medium));
-        const box: uis.Box = .{ .axis = .row, .width = .{ .grow = 1 }, .padding = padding, .cross = .center };
+        const box: uis.Box = .{ .axis = .row, .width = .{ .grow = 1 }, .padding = padding, .justify = .center, .cross = .center };
         _ = try ui.open(.{ .name = "bar" }, box);
         ui.shape().min[1] = ui.px(theme.layout.topbar);
         try texts.label(ui, theme, .{ .name = "title" }, titles.get(self.screen), .{ .kind = .title });
@@ -170,8 +238,20 @@ pub const Shell = struct {
         return acted;
     }
 
+    /// Alt and an arrow, not taken by a part of the screen: Left and Right move the period of a screen that has one;
+    /// Up and Down go to the screen before or after in the menu (none past its ends, none from its foot).
+    fn shortcuts(self: *Shell, ui: *Ui, period: Period) void {
+        const alt: inputs.Modifiers = .{ .alt = true };
+        const step = stepOf(period);
+        if (ui.input.take(.left, alt) and period != .none) self.period = date.plus(self.period, -step);
+        if (ui.input.take(.right, alt) and period != .none) self.period = date.plus(self.period, step);
+        const at = std.mem.indexOfScalar(Screen, order, self.screen) orelse return;
+        if (ui.input.take(.up, alt) and at > 0) self.screen = order[at - 1];
+        if (ui.input.take(.down, alt) and at + 1 < order.len) self.screen = order[at + 1];
+    }
+
     fn periods(self: *Shell, ui: *Ui, theme: *const Theme, period: Period) !void {
-        const step: i32 = if (period == .year) 12 else 1;
+        const step = stepOf(period);
         _ = try ui.open(.{ .name = "period" }, .{ .axis = .row, .cross = .center, .gap = ui.px(theme.space.small) });
         const square: uis.Size = .{ .fixed = ui.px(theme.row) };
         if (try buttons.button(ui, theme, .{ .name = "previous" }, "<", .{ .width = square })) self.period = date.plus(self.period, -step);
@@ -181,6 +261,11 @@ pub const Shell = struct {
         try ui.close();
     }
 };
+
+/// Months a step of the period moves.
+fn stepOf(period: Period) i32 {
+    return if (period == .year) 12 else 1;
+}
 
 pub fn periodText(a: std.mem.Allocator, month: date.YearMonth, period: Period) ![]const u8 {
     if (period == .year) return std.fmt.allocPrint(a, "{d}", .{month.year});

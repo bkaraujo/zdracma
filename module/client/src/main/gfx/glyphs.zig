@@ -7,6 +7,7 @@ const atlases = @import("gfx/atlas.zig");
 const fonts = @import("gfx/font/font.zig");
 const outlines = @import("gfx/font/outline.zig");
 const hinters = @import("gfx/font/hint/hinter.zig");
+const icons = @import("gfx/icons.zig");
 const Allocator = std.mem.Allocator;
 const GlyphKey = commands.GlyphKey;
 
@@ -70,13 +71,19 @@ pub const Glyphs = struct {
         return self.coverage(key);
     }
 
-    /// At `size · scale / 120` pixels (26.6): hinted when the font can be, the outline then in pixels.
+    /// At `size · scale / 120` pixels (26.6): hinted when the font can be, the outline then in pixels. The font of the
+    /// icons has their outlines, not hinted.
     fn rasterize(self: *Glyphs, key: GlyphKey) !outlines.Bitmap {
+        const size: i32 = @intCast(@as(u32, key.size) * key.scale / 120);
+        if (size <= 0 or size > outlines.max_pixel_size * 64) return error.InvalidSize;
+        if (key.font == icons.font) {
+            try icons.outline(self.gpa, key.glyph, &self.outline);
+            self.rasterized += 1;
+            return self.rasterizer.rasterize(self.gpa, &self.outline, .{ .units_per_em = icons.units_per_em, .pixel_size = size });
+        }
         const index = @intFromEnum(key.font);
         if (index >= self.fonts.len) return error.InvalidFont;
         const font = &self.fonts[index];
-        const size: i32 = @intCast(@as(u32, key.size) * key.scale / 120);
-        if (size <= 0 or size > outlines.max_pixel_size * 64) return error.InvalidSize;
         var spec: outlines.Spec = .{ .units_per_em = font.units_per_em, .pixel_size = size, .subpixel = key.subpixel };
         const hinted = if (self.hinters[index]) |*hinter| try hinter.outline(self.gpa, key.glyph, size, &self.outline) else false;
         if (hinted) {

@@ -99,7 +99,7 @@ pub const Application = struct {
     }
 
     fn describe(self: *Application, scratch: Allocator) !void {
-        self.theme = themes.of(self.shell.scheme).*;
+        self.theme = themes.of(self.shell.scheme()).*;
         const screen = self.shell.screen;
         const top = screens.top(screen);
         const closed = if (self.book) |*book| book.ledger().closed else null;

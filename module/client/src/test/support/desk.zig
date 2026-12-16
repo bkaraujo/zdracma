@@ -6,6 +6,7 @@ const surfaces = @import("gfx/cpu/surface.zig");
 const events = @import("platform/event.zig");
 const platforms = @import("platform/app.zig");
 const applications = @import("app/app.zig");
+const shells = @import("app/shell.zig");
 const books = @import("app/book.zig");
 const uis = @import("ui/ui.zig");
 const screens = @import("screen.zig");
@@ -94,6 +95,14 @@ pub const Desk = struct {
 
     /// A click inside the part (left, at mid height): a frame after the press, one after the release and one more
     /// (the layout of the screen it led to).
+    /// Through the menu to `screen`: its group opened first, if closed; a screen of the foot directly.
+    pub fn visit(self: *Desk, screen: shells.Screen) !void {
+        const group = shells.groupOf(screen) orelse return self.click(side.child("foot").child(@tagName(screen)));
+        const menu = side.child("menu").child(@tagName(group));
+        if (self.application.shell.opened != group) try self.click(menu.child("head"));
+        try self.click(menu.child("items").child(@tagName(screen)));
+    }
+
     pub fn click(self: *Desk, id: uis.Id) !void {
         const where = self.rect(id);
         if (where.w == 0) return error.NotOnScreen;
@@ -108,7 +117,12 @@ pub const Desk = struct {
     }
 
     pub fn key(self: *Desk, which: events.Key) !void {
-        try self.event(.{ .key = .{ .key = which, .pressed = true, .modifiers = .{} } });
+        try self.press(which, .{});
+    }
+
+    /// `which` with `modifiers` held (Alt and an arrow).
+    pub fn press(self: *Desk, which: events.Key, modifiers: events.Modifiers) !void {
+        try self.event(.{ .key = .{ .key = which, .pressed = true, .modifiers = modifiers } });
         try self.draw();
         try self.draw();
     }

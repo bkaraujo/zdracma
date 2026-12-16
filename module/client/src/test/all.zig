@@ -1,5 +1,7 @@
 test {
     _ = @import("store_test.zig");
+    _ = @import("assets_test.zig");
+    _ = @import("dbus_test.zig");
     _ = @import("commands_test.zig");
     _ = @import("surface_test.zig");
     _ = @import("render_test.zig");

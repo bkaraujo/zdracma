@@ -4,7 +4,7 @@ const std = @import("std");
 const commands = @import("gfx/commands.zig");
 const damage = @import("gfx/damage.zig");
 const cpu = @import("gfx/cpu/render.zig");
-const sources = @import("gfx/sources.zig");
+const pictures = @import("gfx/images.zig");
 const fonts = @import("gfx/font/font.zig");
 const embedded = @import("gfx/font/embedded.zig");
 const glyph_cache = @import("gfx/glyphs.zig");
@@ -54,18 +54,9 @@ pub const Window = struct {
         var dirty: std.ArrayList(commands.Rect) = .empty;
         try damage.diff(scratch, self.previous.items, frame, target.surface.rect(), .{}, &dirty);
         if (dirty.items.len == 0) return;
-        cpu.render(target.surface, frame, dirty.items, .{ .glyphs = self.glyphs.source(), .images = none, .background = background });
+        cpu.render(target.surface, frame, dirty.items, .{ .glyphs = self.glyphs.source(), .images = pictures.source(), .background = background });
         try images.put(session, dirty.items);
         self.previous.clearRetainingCapacity();
         try self.previous.appendSlice(self.gpa, frame);
     }
 };
-
-fn noPixels(_: *anyopaque, _: commands.ImageId) ?sources.ImagePixels {
-    return null;
-}
-
-var nothing: u8 = 0;
-
-/// The app has no images yet.
-const none: sources.ImageSource = .{ .context = &nothing, .pixelsFn = noPixels };
