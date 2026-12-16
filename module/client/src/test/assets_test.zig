@@ -18,6 +18,9 @@ test "each icon is closed contours inside its square; a glyph that is no icon is
         for (outline.points.items) |point| try expect(point.x >= -1 and point.x <= icons.units_per_em + 1);
     }
     try std.testing.expectError(error.UnknownIcon, icons.outline(gpa, 99, &outline));
+    try std.testing.expectError(error.UnknownIcon, icons.outlineOf(gpa, "no-such-icon", &outline));
+    try icons.outlineOf(gpa, "home", &outline);
+    try expect(outline.contour_ends.items.len > 0);
 }
 
 test "the logo is a square of premultiplied pixels; any other image is not the app's" {
