@@ -8,6 +8,7 @@ const sessions = @import("platform/linux/session.zig");
 const windows = @import("platform/linux/window.zig");
 const buffers = @import("platform/linux/buffers.zig");
 const xkb = @import("platform/linux/xkb.zig");
+const xcursor = @import("platform/linux/xcursor.zig");
 const apps = @import("platform/app.zig");
 const Allocator = std.mem.Allocator;
 
@@ -38,6 +39,9 @@ fn run(init: std.process.Init, app: apps.App) !void {
     if (layout == null) logger.warn("client", "libxkbcommon not found: the keyboard is not read", .{});
     var services: sessions.System = .{ .files = system.files };
     if (layout) |*opened| services.keymap = opened.keymap();
+    var themes: xcursor.Themes = .init(init.gpa, cursorSettings(init.environ_map), system.reader);
+    defer themes.deinit();
+    services.cursors = themes.source();
     const options: sessions.Options = .{ .title = "dracma", .app_id = "br.comunidade.dracma" };
     var session: sessions.Session = try .init(init.gpa, source, services, options);
     defer {
@@ -46,6 +50,18 @@ fn run(init: std.process.Init, app: apps.App) !void {
     }
     logger.debug("client", "session created", .{});
     try serve(init.gpa, connection, &session, app);
+}
+
+/// Where the cursor themes are and which one, as the environment says.
+fn cursorSettings(environment: *const std.process.Environ.Map) xcursor.Settings {
+    const size = environment.get("XCURSOR_SIZE") orelse "24";
+    return .{
+        .path = environment.get("XCURSOR_PATH"),
+        .theme = environment.get("XCURSOR_THEME"),
+        .size = std.fmt.parseInt(u32, size, 10) catch 24,
+        .data_home = environment.get("XDG_DATA_HOME"),
+        .home = environment.get("HOME"),
+    };
 }
 
 /// The window and the frame arena live as long as the event loop; each is released, and logged, when it ends.

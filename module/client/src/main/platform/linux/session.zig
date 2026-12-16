@@ -1,4 +1,4 @@
-// imports: 11
+// imports: 12
 //! The conversation with the Wayland compositor, with no socket: bytes in (`feed`), requests out (`outbox`), events for
 //! the app (`pop`). It learns the globals, makes the window (surface, xdg-shell toplevel, decoration, scale), answers the
 //! compositor's pings, follows its size, state and scale, and moves, resizes, maximizes or closes the window when the
@@ -14,6 +14,7 @@ const decoration = @import("platform/linux/decoration.zig");
 const pointers = @import("platform/linux/pointer.zig");
 const keyboards = @import("platform/linux/keyboard.zig");
 const clipboards = @import("platform/linux/clipboard.zig");
+const cursors = @import("platform/linux/cursor.zig");
 const events = @import("platform/event.zig");
 const commands = @import("gfx/commands.zig");
 const Allocator = std.mem.Allocator;
@@ -28,8 +29,8 @@ pub const Options = struct {
 pub const Error = error{ ProtocolError, MissingGlobal, Malformed, Truncated, TooLong, ShmFailed, MissingFd } || Allocator.Error;
 
 /// What the session asks of the system besides the memory of the buffers: descriptors, and the keyboard's layout
-/// (null when the system has no libxkbcommon).
-pub const System = struct { files: clipboards.Files, keymap: ?keyboards.Keymap = null };
+/// (null when the system has no libxkbcommon), and the images of the pointer when the compositor draws none.
+pub const System = struct { files: clipboards.Files, keymap: ?keyboards.Keymap = null, cursors: ?cursors.Source = null };
 
 /// The version of `wl_seat` bound, which the pointer's events depend on.
 pub fn seatVersion(session: *const Session) u32 {
@@ -86,6 +87,7 @@ pub const Session = struct {
     /// Descriptors received that no message took are closed.
     pub fn deinit(self: *Session) void {
         clipboards.deinit(self);
+        cursors.deinit(self);
         while (self.inbox.takeFd()) |fd| self.system.files.close(fd);
         self.buffers.deinit(&self.out);
         self.queue.deinit(self.gpa);
@@ -202,7 +204,7 @@ pub const Session = struct {
     }
 
     /// Binds a global: its new id, or 0 when the compositor does not have it.
-    fn bind(self: *Session, interface: Interface) Error!u32 {
+    pub fn bind(self: *Session, interface: Interface) Error!u32 {
         const global = self.globals.get(interface) orelse return 0;
         const id = try self.objects.create(interface);
         errdefer self.objects.remove(id);
@@ -231,7 +233,7 @@ pub const Session = struct {
     }
 
     /// An object made by `parent` with request `opcode`: its new id comes first, then `extra`.
-    fn child(self: *Session, interface: Interface, parent: u32, opcode: u16, extra: anytype) Error!u32 {
+    pub fn child(self: *Session, interface: Interface, parent: u32, opcode: u16, extra: anytype) Error!u32 {
         const id = try self.objects.create(interface);
         errdefer self.objects.remove(id);
         self.ids.set(interface, id);
@@ -313,7 +315,9 @@ pub const Session = struct {
     }
 
     fn device(self: *Session, interface: Interface, request: u16) Error!void {
-        if (self.ids.get(interface) == 0) _ = try self.child(interface, self.ids.get(.seat), request, .{});
+        if (self.ids.get(interface) != 0) return;
+        const id = try self.child(interface, self.ids.get(.seat), request, .{});
+        if (interface == .pointer) try cursors.attach(self, id);
     }
 
     /// A buffer of the size of the window to draw in, the buffers made again when the size or the scale changed; null
