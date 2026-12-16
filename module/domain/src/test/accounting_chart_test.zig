@@ -103,6 +103,18 @@ test "refuses what a new account may not be" {
     try equal(@as(u32, 19), state.chart.find(book.id(101)).?.sequence);
 }
 
+test "tells which groups take a type" {
+    var state = try State.init();
+    defer state.deinit();
+    const chart = &state.chart;
+    try expect(edit.takes(chart, chart.get(book.banks), .bank));
+    try expect(edit.takes(chart, chart.get(book.cards), .credit));
+    try expect(!edit.takes(chart, chart.get(book.bank_a), .bank));
+    try expect(!edit.takes(chart, chart.get(book.banks), .expense));
+    try expect(edit.takes(chart, chart.get(book.housing), .expense));
+    try expect(!edit.takes(chart, chart.get(book.housing), .cash));
+}
+
 test "edits a root without moving it" {
     var state: State = try .init();
     defer state.deinit();

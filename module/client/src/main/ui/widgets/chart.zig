@@ -11,6 +11,8 @@ pub const Options = struct {
     /// Of the plot, logical pixels.
     height: i32 = 160,
     width: uis.Size = .{ .grow = 1 },
+    /// The plot takes the height its parent leaves, in place of `height`.
+    grow: bool = false,
 };
 
 /// One line: its name in the legend, a value for each label, its color.
@@ -151,8 +153,10 @@ pub fn lines(ui: *Ui, theme: *const themes.Theme, key: uis.Key, labels: []const 
 
 /// Opens the chart's column and makes its plot, which takes the paints that follow.
 fn plot(ui: *Ui, theme: *const themes.Theme, key: uis.Key, options: Options) !void {
-    _ = try ui.open(key, .{ .width = options.width, .gap = ui.px(theme.space.small) });
-    _ = try ui.leaf(.{ .name = "plot" }, .{ .width = .{ .grow = 1 }, .height = .{ .fixed = ui.px(options.height) } });
+    const column: uis.Size = if (options.grow) .{ .grow = 1 } else .fit;
+    _ = try ui.open(key, .{ .width = options.width, .height = column, .gap = ui.px(theme.space.small) });
+    const height: uis.Size = if (options.grow) .{ .grow = 1 } else .{ .fixed = ui.px(options.height) };
+    _ = try ui.leaf(.{ .name = "plot" }, .{ .width = .{ .grow = 1 }, .height = height });
 }
 
 fn axis(ui: *Ui, theme: *const themes.Theme, zero: f32) !void {
