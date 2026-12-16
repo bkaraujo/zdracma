@@ -137,15 +137,6 @@ test "adds up the money that came into and went out of the accounts of money, mo
     try equal(@as(i64, 10000), result.flows[2].outgoing.cents);
     try equal(@as(i64, 500000), result.total.incoming.cents);
     try equal(@as(i64, 32000), result.total.outgoing.cents);
-    try equal(@as(usize, 6), result.lines.len);
-    try equal(@as(i64, -1000), result.lines[0].value.cents);
-    try equal(@as(i64, -9000), result.lines[1].value.cents);
-    try equal(fixture.card, result.lines[1].other);
-    try equal(@as(i64, -1000), result.lines[2].value.cents);
-    try equal(@as(i64, -1000), result.lines[3].value.cents);
-    try equal(@as(i64, -20000), result.lines[4].value.cents);
-    try equal(@as(i64, 500000), result.lines[5].value.cents);
-    try equal(fixture.salary, result.lines[5].other);
     try expect(cash_flow.isMoney(&b.ledger, fixture.bank_b));
     try expect(!cash_flow.isMoney(&b.ledger, fixture.card));
 }

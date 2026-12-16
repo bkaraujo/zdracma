@@ -1,8 +1,8 @@
-// imports: 15
+// imports: 12
 //! Início: the money that came into and went out of the accounts of money (bank and cash) in the last months. Geral,
 //! Entradas or Saídas; the figure of the period in large type, with what came in and went out; a pair of bars for
-//! each month; the period (this month, 3, 6 or 12 months); and the last entries that moved money, newest first. A
-//! card's purchase counts when its invoice is paid. The eye hides the values.
+//! each month; and the period (this month, 3, 6 or 12 months). A card's purchase counts when its invoice is paid. The
+//! eye hides the values.
 const std = @import("std");
 const money = @import("domain/money.zig");
 const flows = @import("domain/report/cash_flow.zig");
@@ -13,7 +13,6 @@ const texts = @import("ui/widgets/text.zig");
 const buttons = @import("ui/widgets/button.zig");
 const cards = @import("ui/widgets/card.zig");
 const charts = @import("ui/widgets/chart.zig");
-const lists = @import("ui/widgets/list.zig");
 const contexts = @import("app/screens/context.zig");
 const Context = contexts.Context;
 const Ui = uis.Ui;
@@ -34,19 +33,15 @@ pub const Start = struct {
     kind: Kind = .all,
     span: Span = .half,
     hidden: bool = false,
-    scroll: lists.Scroll = .{},
 
     pub fn build(self: *Start, ui: *Ui, theme: *const themes.Theme, context: *Context) !void {
         const date = @import("domain/date.zig");
         const spec: flows.Spec = .{ .last = date.monthOf(context.today), .span = lengths[@backingInt(self.span)] };
         const found = try flows.cashFlow(context.book.ledger(), context.scratch, spec);
-        _ = try ui.open(.{ .name = "screen" }, .{ .axis = .row, .width = .{ .grow = 1 }, .height = .{ .grow = 1 }, .gap = ui.px(theme.space.large) });
-        _ = try ui.open(.{ .name = "flow" }, .{ .width = .{ .grow = 3 }, .height = .{ .grow = 1 }, .gap = ui.px(theme.space.large) });
+        _ = try ui.open(.{ .name = "screen" }, .{ .width = .{ .grow = 1 }, .height = .{ .grow = 1 }, .gap = ui.px(theme.space.large) });
         try self.head(ui, theme);
         try self.summary(ui, theme, context, &found);
         try self.period(ui, theme);
-        try ui.close();
-        try self.latest(ui, theme, context, &found);
         try ui.close();
     }
 
@@ -65,7 +60,7 @@ pub const Start = struct {
 
     /// The figure of the period, what came in and went out, and the bars.
     fn summary(self: *Start, ui: *Ui, theme: *const themes.Theme, context: *Context, found: *const Report) !void {
-        try cards.begin(ui, theme, .{ .name = "summary" }, .{});
+        try cards.begin(ui, theme, .{ .name = "summary" }, .{ .height = .{ .grow = 1 } });
         const caption = try captionOf(context.scratch, self.kind, self.span);
         try texts.label(ui, theme, .{ .name = "caption" }, caption, .{ .kind = .muted, .width = .{ .grow = 1 } });
         const figure = try self.amount(context, figureOf(self.kind, found.total), self.kind == .all);
@@ -75,7 +70,7 @@ pub const Start = struct {
         const labels = try context.scratch.alloc([]const u8, found.months.len);
         for (labels, found.months) |*label, month| label.* = upper[month.month - 1];
         const series = try seriesOf(context.scratch, theme, self.kind, found.flows);
-        try charts.grouped(ui, theme, .{ .name = "bars" }, labels, series, .{ .height = 220 });
+        try charts.grouped(ui, theme, .{ .name = "bars" }, labels, series, .{ .grow = true });
         try cards.end(ui);
     }
 
@@ -112,42 +107,9 @@ pub const Start = struct {
         try ui.close();
     }
 
-    /// The entries of the period that moved money, of the tab, newest first.
-    fn latest(self: *Start, ui: *Ui, theme: *const themes.Theme, context: *Context, found: *const Report) !void {
-        var lines: std.ArrayList(flows.Line) = .empty;
-        for (found.lines) |line| {
-            if (self.kind == .incoming and line.value.cents < 0) continue;
-            if (self.kind == .outgoing and line.value.cents > 0) continue;
-            try lines.append(context.scratch, line);
-        }
-        try cards.begin(ui, theme, .{ .name = "latest" }, .{ .width = .{ .grow = 2 }, .height = .{ .grow = 1 } });
-        try texts.label(ui, theme, .{ .name = "title" }, "Últimos lançamentos", .{ .kind = .title });
-        if (lines.items.len == 0) try texts.label(ui, theme, .{ .name = "none" }, "Nada entrou nem saiu no período.", .{ .kind = .muted });
-        const rows: lists.Rows = .{ .count = lines.items.len, .height = ui.px(56) };
-        const range = try lists.begin(ui, theme, .{ .name = "lines" }, &self.scroll, rows, .{});
-        for (lines.items[range.first..range.end], range.first..) |line, index| try self.row(ui, theme, context, line, index);
-        try lists.end(ui);
-        try cards.end(ui);
-    }
-
-    // parameters: 6
-    fn row(self: *Start, ui: *Ui, theme: *const themes.Theme, context: *Context, line: flows.Line, index: usize) !void {
-        const height: uis.Size = .{ .fixed = ui.px(56) };
-        const box: uis.Box = .{ .axis = .row, .width = .{ .grow = 1 }, .height = height, .gap = ui.px(theme.space.medium), .cross = .center };
-        _ = try ui.open(.{ .index = index }, box);
-        _ = try ui.open(.{ .name = "text" }, .{ .width = .{ .grow = 1 }, .gap = ui.px(2) });
-        try texts.label(ui, theme, .{ .name = "name" }, line.transaction.shown(), .{ .kind = .strong, .width = .{ .grow = 1 } });
-        try texts.label(ui, theme, .{ .name = "detail" }, try detailOf(context, line), .{ .kind = .caption, .width = .{ .grow = 1 } });
-        try ui.close();
-        const color = if (line.value.cents > 0) theme.palette.positive else theme.palette.negative;
-        const value = try self.amount(context, line.value, true);
-        try texts.label(ui, theme, .{ .name = "value" }, value, .{ .kind = .strong, .color = color });
-        try ui.close();
-    }
-
     /// "R$ 1.234,56", with its sign when `signed` ("+R$", "-R$"); dots when hidden.
     fn amount(self: *const Start, context: *Context, value: money.Money, signed: bool) ![]const u8 {
-        const sign: []const u8 = if (!signed or value.cents == 0) "" else if (value.cents > 0) "+" else "-";
+        const sign = if (signed) signOf(value) else "";
         if (self.hidden) return std.fmt.allocPrint(context.scratch, "{s}R$ ••••••", .{sign});
 
         const moneys = @import("ui/widgets/money.zig");
@@ -170,6 +132,11 @@ pub fn captionOf(scratch: std.mem.Allocator, kind: Kind, span: Span) ![]const u8
         .year => "nos últimos 12 meses",
     };
     return std.fmt.allocPrint(scratch, "{s} {s}", .{ what, when });
+}
+
+/// "+" when it came in, "-" when it went out, nothing when zero.
+pub fn signOf(value: money.Money) []const u8 {
+    return if (value.cents > 0) "+" else if (value.cents < 0) "-" else "";
 }
 
 fn figureOf(kind: Kind, total: sums.Flow) money.Money {
@@ -196,11 +163,4 @@ fn seriesOf(scratch: std.mem.Allocator, theme: *const themes.Theme, kind: Kind, 
         .incoming => both[0..1],
         .outgoing => both[1..2],
     };
-}
-
-/// "08 de dezembro • Supermercado • Nubank".
-fn detailOf(context: *Context, line: flows.Line) ![]const u8 {
-    const shells = @import("app/shell.zig");
-    const day = try std.fmt.allocPrint(context.scratch, "{d:0>2} de {s}", .{ line.day.day, shells.month_names[line.day.month - 1] });
-    return std.fmt.allocPrint(context.scratch, "{s} • {s} • {s}", .{ day, context.name(line.other), context.name(line.account) });
 }
