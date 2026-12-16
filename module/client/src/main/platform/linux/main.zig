@@ -49,7 +49,8 @@ fn run(init: std.process.Init, app: apps.App) !void {
         logger.debug("client", "session released", .{});
     }
     logger.debug("client", "session created", .{});
-    try serve(init.gpa, connection, &session, app);
+    const once = init.environ_map.get("DRACMA_EXIT_AFTER_FRAME") != null;
+    try serve(init.gpa, connection, &session, .{ .app = app, .once = once });
 }
 
 /// Where the cursor themes are and which one, as the environment says.
@@ -65,7 +66,7 @@ fn cursorSettings(environment: *const std.process.Environ.Map) xcursor.Settings 
 }
 
 /// The window and the frame arena live as long as the event loop; each is released, and logged, when it ends.
-fn serve(gpa: Allocator, connection: system.Connection, session: *sessions.Session, app: apps.App) !void {
+fn serve(gpa: Allocator, connection: system.Connection, session: *sessions.Session, run_as: RunAs) !void {
     var window: windows.Window = undefined;
     try window.init(gpa);
     defer {
@@ -80,8 +81,16 @@ fn serve(gpa: Allocator, connection: system.Connection, session: *sessions.Sessi
         scratch.deinit();
         logger.debug("client", "frame arena released", .{});
     }
-    const round: Round = .{ .connection = connection, .session = session, .window = &window, .scratch = &scratch, .app = app };
-    while (try step(round)) {}
+    var presented = false;
+    const round: Round = .{
+        .connection = connection,
+        .session = session,
+        .window = &window,
+        .scratch = &scratch,
+        .app = run_as.app,
+        .presented = &presented,
+    };
+    try loop(round, run_as.once);
     logger.debug("client", "shutting down, releasing resources", .{});
 }
 
@@ -107,13 +116,30 @@ fn step(round: Round) !bool {
     if (session.queue.items.len > 0) return true;
     const ready = try connection.wait(session.pasting() orelse -1, timeout(session, round.app));
     if (ready.other) try readPaste(session);
-    if (!ready.socket) return true;
+    if (ready.socket) try read(connection, session);
+    return true;
+}
+
+/// The rounds until the window closes; with `once`, until the first frame, then what the compositor says of it in half a
+/// second (a protocol error in that frame stops the client there).
+fn loop(round: Round, once: bool) !void {
+    while (try step(round)) if (once and round.presented.*) break;
+    if (!once or !round.presented.*) return;
+    const ready = try round.connection.wait(-1, 500);
+    if (ready.socket) try read(round.connection, round.session);
+    logger.info("client", "first frame presented, no error from the compositor; leaving (DRACMA_EXIT_AFTER_FRAME)", .{});
+}
+
+/// What the compositor sent, to the session.
+fn read(connection: system.Connection, session: *sessions.Session) !void {
     var input: [4096]u8 = undefined;
     var fds: [system.max_fds]i32 = undefined;
     const received = try connection.receive(&input, &fds);
     try session.feed(input[0..received.bytes], received.fds);
-    return true;
 }
+
+/// The app and whether to leave after its first frame (`DRACMA_EXIT_AFTER_FRAME`, for the smoke test of the CI).
+const RunAs = struct { app: apps.App, once: bool };
 
 /// What one round of the loop works with.
 const Round = struct {
@@ -122,6 +148,8 @@ const Round = struct {
     window: *windows.Window,
     scratch: *std.heap.ArenaAllocator,
     app: apps.App,
+    /// Set when a frame went to the compositor (the round flushes it before it waits).
+    presented: *bool,
 };
 
 /// The app's frame in the client's area, drawn under the decoration.
@@ -130,6 +158,7 @@ fn present(round: Round) !void {
     const geometry = round.session.geometry;
     const frame: apps.Frame = .{ .area = round.session.content(), .scale = geometry.scale, .fonts = &round.window.font_list, .now = system.now() };
     try round.window.present(round.session, scratch, try round.app.draw(scratch, frame));
+    round.presented.* = true;
 }
 
 fn host(session: *sessions.Session) apps.Host {
