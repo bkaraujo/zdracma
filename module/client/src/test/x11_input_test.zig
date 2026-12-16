@@ -72,14 +72,49 @@ test "a release at the end of what came is a release; a release and a press at o
     defer f.deinit();
     try f.feed(&keyEvent(.key_press, key.a, 10, 0));
     _ = try f.drain();
-    try f.feed(&(keyEvent(.key_release, key.a, 20, 0) ++ keyEvent(.key_press, key.a, 20, 0)));
+    try f.feed(&(keyEvent(.key_release, key.a, 610, 0) ++ keyEvent(.key_press, key.a, 610, 0)));
     const repeated = try f.drain();
     try equal(@as(usize, 2), repeated.len);
     try expect(repeated[0].key.pressed and repeated[0].key.repeat);
-    try f.feed(&keyEvent(.key_release, key.a, 30, 0));
+    try f.feed(&keyEvent(.key_release, key.a, 630, 0));
     const released = try f.drain();
     try equal(@as(usize, 1), released.len);
     try expect(!released[0].key.pressed);
+}
+
+test "a repetition sooner than 200 ms after the press is not told: a quick tap is one key" {
+    var f: Fixture = undefined;
+    try ready(&f);
+    defer f.deinit();
+    try f.feed(&keyEvent(.key_press, key.a, 1000, 0));
+    try equal(@as(usize, 2), (try f.drain()).len);
+    try f.feed(&(keyEvent(.key_release, key.a, 1050, 0) ++ keyEvent(.key_press, key.a, 1050, 0)));
+    try equal(@as(usize, 0), (try f.drain()).len);
+    try f.feed(&(keyEvent(.key_release, key.a, 1199, 0) ++ keyEvent(.key_press, key.a, 1199, 0)));
+    try equal(@as(usize, 0), (try f.drain()).len);
+    try f.feed(&(keyEvent(.key_release, key.a, 1200, 0) ++ keyEvent(.key_press, key.a, 1200, 0)));
+    try expect((try f.drain())[0].key.repeat);
+    try f.feed(&keyEvent(.key_release, key.a, 1210, 0));
+    try expect(!(try f.drain())[0].key.pressed);
+}
+
+test "a repetition with other modifiers than the press stops the key held until the next press" {
+    var f: Fixture = undefined;
+    try ready(&f);
+    defer f.deinit();
+    const alt = protocol.state_mod1;
+    try f.feed(&keyEvent(.key_press, key.a, 1000, alt | (1 << 8)));
+    try equal(@as(usize, 1), (try f.drain()).len);
+    try f.feed(&(keyEvent(.key_release, key.a, 1700, alt) ++ keyEvent(.key_press, key.a, 1700, alt)));
+    try expect((try f.drain())[0].key.modifiers.alt);
+    try f.feed(&(keyEvent(.key_release, key.a, 1740, alt) ++ keyEvent(.key_press, key.a, 1740, 0)));
+    try equal(@as(usize, 0), (try f.drain()).len);
+    try f.feed(&(keyEvent(.key_release, key.a, 1780, alt) ++ keyEvent(.key_press, key.a, 1780, alt)));
+    try equal(@as(usize, 0), (try f.drain()).len);
+    try f.feed(&(keyEvent(.key_release, key.a, 1800, 0) ++ keyEvent(.key_press, key.a, 2500, 0)));
+    const again = try f.drain();
+    try expect(!again[0].key.pressed);
+    try expect(again[1].key.pressed and !again[1].key.repeat);
 }
 
 test "a release then a press of another time or key are both told; any other event tells a release first" {

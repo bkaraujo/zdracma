@@ -2,6 +2,7 @@ const std = @import("std");
 const wire = @import("platform/linux/wire.zig");
 const sessions = @import("platform/linux/session.zig");
 const keysym = @import("platform/linux/keysym.zig");
+const keyboard = @import("platform/linux/keyboard.zig");
 const events = @import("platform/event.zig");
 const compositor = @import("support/compositor.zig");
 const fixtures = @import("support/fixture.zig");
@@ -287,7 +288,7 @@ test "the window's focus is told to the app; losing it stops the key held" {
     try none(&f);
 }
 
-test "a key held repeats after the delay, at the rate, once per tick at most" {
+test "a key held repeats after the delay, counted from the first tick after the press, at the rate, once per tick" {
     var f: Fixture = undefined;
     try f.init();
     defer f.deinit();
@@ -298,6 +299,9 @@ test "a key held repeats after the delay, at the rate, once per tick at most" {
     try equal(@as(?i64, null), f.session.deadline());
     try key(&f, input.code.a, true);
     while (f.session.pop()) |_| {}
+    try equal(@as(?i64, 1000), f.session.deadline());
+    try f.session.tick(1000);
+    try none(&f);
     try equal(@as(?i64, 1600), f.session.deadline());
     try f.session.tick(1599);
     try none(&f);
@@ -306,6 +310,10 @@ test "a key held repeats after the delay, at the rate, once per tick at most" {
     try expect(press.repeat and press.pressed);
     try equalStrings("a", f.session.pop().?.text.slice());
     try equal(@as(?i64, 1640), f.session.deadline());
+    try f.session.tick(1650);
+    _ = f.session.pop();
+    _ = f.session.pop();
+    try equal(@as(?i64, 1680), f.session.deadline());
     try f.session.tick(2000);
     _ = f.session.pop();
     _ = f.session.pop();
@@ -320,6 +328,63 @@ test "a key held repeats after the delay, at the rate, once per tick at most" {
     try equal(@as(?i64, null), f.session.deadline());
 }
 
+test "a quick tap after a long sleep of the loop is one key: the wait does not count from the old time" {
+    var f: Fixture = undefined;
+    try f.init();
+    defer f.deinit();
+    try fixtures.withPointer(&f);
+    try keymap(&f);
+    try repeatInfo(&f, 33, 500);
+    try f.session.tick(1000);
+    try key(&f, input.code.a, true);
+    try expect(f.session.pop().?.key.pressed);
+    _ = f.session.pop();
+    for ([_]i64{ 120_000, 120_040, 120_150 }) |now| {
+        try f.session.tick(now);
+        try none(&f);
+    }
+    try key(&f, input.code.a, false);
+    try expect(!f.session.pop().?.key.pressed);
+    try f.session.tick(121_000);
+    try none(&f);
+    try equal(@as(?i64, null), f.session.deadline());
+}
+
+test "the wait before a repetition is never under 200 ms, whatever the system says" {
+    var f: Fixture = undefined;
+    try f.init();
+    defer f.deinit();
+    try fixtures.withPointer(&f);
+    try keymap(&f);
+    try repeatInfo(&f, 40, 30);
+    try equal(keyboard.min_delay, f.session.keyboard.delay);
+    try key(&f, input.code.a, true);
+    while (f.session.pop()) |_| {}
+    try f.session.tick(5000);
+    try f.session.tick(5199);
+    try none(&f);
+    try f.session.tick(5200);
+    try expect(f.session.pop().?.key.repeat);
+}
+
+test "a change of the modifiers stops the key held; the same modifiers told again do not" {
+    var f: Fixture = undefined;
+    try f.init();
+    defer f.deinit();
+    try fixtures.withPointer(&f);
+    try keymap(&f);
+    try mods(&f, input.mask.alt, 0);
+    try key(&f, input.code.a, true);
+    while (f.session.pop()) |_| {}
+    try f.session.tick(0);
+    try mods(&f, input.mask.alt, 0);
+    try equal(@as(?i64, 600), f.session.deadline());
+    try mods(&f, 0, 0);
+    try equal(@as(?i64, null), f.session.deadline());
+    try f.session.tick(700);
+    try none(&f);
+}
+
 test "a rate of zero is no repetition, and stops the one going on" {
     var f: Fixture = undefined;
     try f.init();
@@ -330,7 +395,7 @@ test "a rate of zero is no repetition, and stops the one going on" {
     try expect(f.session.deadline() != null);
     try repeatInfo(&f, 0, -5);
     try equal(@as(?i64, null), f.session.deadline());
-    try equal(@as(u32, 0), f.session.keyboard.delay);
+    try equal(keyboard.min_delay, f.session.keyboard.delay);
     try key(&f, input.code.a, true);
     try equal(@as(?i64, null), f.session.deadline());
 }
