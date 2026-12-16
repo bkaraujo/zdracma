@@ -5,9 +5,10 @@ const commands = @import("gfx/commands.zig");
 const fonts = @import("gfx/font/font.zig");
 const events = @import("platform/event.zig");
 
-/// What a frame is drawn in: the app's area of the window (physical pixels), the scale (1/120) and the fonts the
-/// platform draws with (`FontId` is the index).
-pub const Frame = struct { area: commands.Rect, scale: u16, fonts: []const fonts.Font };
+/// What a frame is drawn in: the app's area of the window (physical pixels), the scale (1/120), the fonts the
+/// platform draws with (`FontId` is the index) and the time, in milliseconds of the platform's clock (what goes away
+/// on its own, a notice, counts from it).
+pub const Frame = struct { area: commands.Rect, scale: u16, fonts: []const fonts.Font, now: i64 = 0 };
 
 pub const Host = struct {
     context: *anyopaque,
@@ -31,6 +32,8 @@ pub const App = struct {
     eventFn: *const fn (context: *anyopaque, event: events.Event, host: Host) anyerror!bool,
     /// The commands of a frame, in `scratch` (the frame's arena).
     drawFn: *const fn (context: *anyopaque, scratch: std.mem.Allocator, frame: Frame) anyerror![]const commands.Command,
+    /// When the app wants a frame with no event (a notice to take off), in the time of `Frame.now`; null for never.
+    wakeFn: ?*const fn (context: *anyopaque) ?i64 = null,
 
     pub fn event(self: App, value: events.Event, host: Host) !bool {
         return self.eventFn(self.context, value, host);
@@ -38,5 +41,10 @@ pub const App = struct {
 
     pub fn draw(self: App, scratch: std.mem.Allocator, frame: Frame) ![]const commands.Command {
         return self.drawFn(self.context, scratch, frame);
+    }
+
+    pub fn wake(self: App) ?i64 {
+        const wakeFn = self.wakeFn orelse return null;
+        return wakeFn(self.context);
     }
 };

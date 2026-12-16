@@ -33,6 +33,7 @@ test {
     _ = @import("clipboard_test.zig");
     _ = @import("cursor_test.zig");
     _ = @import("xcursor_test.zig");
+    _ = @import("toast_test.zig");
     _ = @import("ui_layout_test.zig");
     _ = @import("ui_test.zig");
     _ = @import("app_input_test.zig");

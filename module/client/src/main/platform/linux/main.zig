@@ -100,11 +100,12 @@ fn step(round: Round) !bool {
         }
         draw = try round.app.event(event, host(session)) or draw;
     }
+    if (due(round.app)) draw = true;
     if (draw) try present(round);
     _ = round.scratch.reset(.retain_capacity);
     try flush(connection, session);
     if (session.queue.items.len > 0) return true;
-    const ready = try connection.wait(session.pasting() orelse -1, timeout(session));
+    const ready = try connection.wait(session.pasting() orelse -1, timeout(session, round.app));
     if (ready.other) try readPaste(session);
     if (!ready.socket) return true;
     var input: [4096]u8 = undefined;
@@ -126,7 +127,8 @@ const Round = struct {
 /// The app's frame in the client's area, drawn under the decoration.
 fn present(round: Round) !void {
     const scratch = round.scratch.allocator();
-    const frame: apps.Frame = .{ .area = round.session.content(), .scale = round.session.geometry.scale, .fonts = &round.window.font_list };
+    const geometry = round.session.geometry;
+    const frame: apps.Frame = .{ .area = round.session.content(), .scale = geometry.scale, .fonts = &round.window.font_list, .now = system.now() };
     try round.window.present(round.session, scratch, try round.app.draw(scratch, frame));
 }
 
@@ -144,10 +146,18 @@ fn paste(context: *anyopaque) anyerror!void {
     return session.paste();
 }
 
-/// Until the next repetition of a key, forever when none.
-fn timeout(session: *const sessions.Session) i32 {
-    const due = session.deadline() orelse return -1;
-    return @intCast(std.math.clamp(due - system.now(), 0, 1000));
+/// Until the next repetition of a key or the time the app asked for, forever when neither.
+fn timeout(session: *const sessions.Session, app: apps.App) i32 {
+    const key = session.deadline();
+    const asked = app.wake();
+    const soonest = if (key) |at| @min(at, asked orelse at) else asked orelse return -1;
+    return @intCast(std.math.clamp(soonest - system.now(), 0, 1000));
+}
+
+/// Whether the time the app asked for a frame has come.
+fn due(app: apps.App) bool {
+    const at = app.wake() orelse return false;
+    return at <= system.now();
 }
 
 fn readPaste(session: *sessions.Session) !void {

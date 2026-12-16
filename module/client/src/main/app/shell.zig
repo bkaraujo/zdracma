@@ -14,7 +14,21 @@ const date = @import("domain/date.zig");
 const Ui = uis.Ui;
 const Theme = themes.Theme;
 
-pub const Screen = enum { home, statement, installments, budget, projects, evolution, net_worth, importing, chart, conflicts, about, gallery };
+pub const Screen = enum {
+    home,
+    statement,
+    installments,
+    budget,
+    projects,
+    evolution,
+    net_worth,
+    importing,
+    chart,
+    conflicts,
+    settings,
+    about,
+    gallery,
+};
 
 pub const titles = std.enums.EnumArray(Screen, []const u8).init(.{
     .home = "Início",
@@ -27,13 +41,14 @@ pub const titles = std.enums.EnumArray(Screen, []const u8).init(.{
     .importing = "Importação",
     .chart = "Plano de contas",
     .conflicts = "Conflitos",
+    .settings = "Configuração",
     .about = "Sobre",
     .gallery = "Componentes",
 });
 
 /// The menu, in the dracma's order; the rest goes at its foot.
 const menu = [_]Screen{ .home, .statement, .installments, .budget, .projects, .evolution, .net_worth, .importing, .chart };
-const foot = [_]Screen{ .conflicts, .about, .gallery };
+const foot = [_]Screen{ .conflicts, .settings, .about, .gallery };
 
 pub const month_names = [_][]const u8{
     "janeiro",  "fevereiro",

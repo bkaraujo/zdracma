@@ -1,0 +1,109 @@
+//! The notices of what was done (toasts): a few lines over the screen, along the top or the bottom of the window, each
+//! gone when its time is over. They take no clicks and hold no focus. Describe them last, at the root, after any
+//! dialog, so that they show over it.
+const std = @import("std");
+const uis = @import("ui/ui.zig");
+const themes = @import("ui/theme.zig");
+const texts = @import("ui/widgets/text.zig");
+const Ui = uis.Ui;
+
+/// The most that can show at once, whatever the setting.
+pub const max = 5;
+/// The bytes kept of a notice's text.
+pub const capacity = 120;
+
+/// Where on the window: 1 to 3 along the top, left to right; 4 to 6 along the bottom.
+pub const Place = enum(u8) { top_left = 1, top, top_right, bottom_left, bottom, bottom_right };
+
+const Notice = struct { text: [capacity]u8 = undefined, len: u8 = 0, until: i64 = 0 };
+
+pub const Toasts = struct {
+    list: [max]Notice = @splat(.{}),
+    count: u8 = 0,
+    /// How long each one shows (milliseconds), how many at once and where.
+    duration: i64 = 3000,
+    limit: u8 = 3,
+    place: Place = .bottom_right,
+
+    /// Takes the settings: the seconds a notice shows, how many show at once and where. Past the new limit, the
+    /// oldest go.
+    pub fn configure(self: *Toasts, seconds: u8, limit: u8, place: u8) void {
+        self.duration = @as(i64, seconds) * 1000;
+        self.limit = std.math.clamp(limit, 1, max);
+        self.place = std.enums.fromInt(Place, place) orelse .bottom_right;
+        while (self.count > self.limit) self.drop(0);
+    }
+
+    /// Shows `text` from `now` (milliseconds); past the limit the oldest goes.
+    pub fn push(self: *Toasts, line: []const u8, now: i64) void {
+        while (self.count >= self.limit) self.drop(0);
+        var notice: Notice = .{ .until = now + self.duration };
+        const kept = cut(line);
+        @memcpy(notice.text[0..kept.len], kept);
+        notice.len = @intCast(kept.len);
+        self.list[self.count] = notice;
+        self.count += 1;
+    }
+
+    /// Takes off those whose time is over at `now`.
+    pub fn expire(self: *Toasts, now: i64) void {
+        var index: u8 = 0;
+        while (index < self.count) {
+            if (self.list[index].until <= now) self.drop(index) else index += 1;
+        }
+    }
+
+    /// When the next one goes; null with none.
+    pub fn due(self: *const Toasts) ?i64 {
+        var soonest: ?i64 = null;
+        for (self.list[0..self.count]) |shown| soonest = @min(soonest orelse shown.until, shown.until);
+        return soonest;
+    }
+
+    /// The text of the `index`th shown, the oldest first.
+    pub fn text(self: *const Toasts, index: usize) []const u8 {
+        return self.list[index].text[0..self.list[index].len];
+    }
+
+    pub fn describe(self: *const Toasts, ui: *Ui, theme: *const themes.Theme) !void {
+        if (self.count == 0) return;
+        const place = @intFromEnum(self.place);
+        const cross: @FieldType(uis.Box, "cross") = switch ((place - 1) % 3) {
+            0 => .start,
+            1 => .center,
+            else => .end,
+        };
+        const justify: uis.Justify = if (place <= 3) .start else .end;
+        const padding: uis.Insets = .all(ui.px(theme.space.huge));
+        const box: uis.Box = .{ .layer = true, .justify = justify, .cross = cross, .padding = padding, .gap = ui.px(theme.space.medium) };
+        _ = try ui.open(.{ .name = "toasts" }, box);
+        for (0..self.count) |index| try card(ui, theme, index, self.text(index));
+        try ui.close();
+    }
+
+    fn drop(self: *Toasts, index: usize) void {
+        std.mem.copyForwards(Notice, self.list[index .. self.count - 1], self.list[index + 1 .. self.count]);
+        self.count -= 1;
+    }
+};
+
+fn card(ui: *Ui, theme: *const themes.Theme, index: usize, line: []const u8) !void {
+    const padding: uis.Insets = .symmetric(ui.px(theme.space.large), ui.px(theme.space.medium));
+    const box: uis.Box = .{ .axis = .row, .cross = .center, .gap = ui.px(theme.space.medium), .padding = padding };
+    _ = try ui.open(.{ .index = index }, box);
+    try ui.paint(.{ .fill = .{ .color = theme.palette.raised, .radius = theme.radius *| 2 } });
+    try ui.paint(.{ .border = .{ .color = theme.palette.border, .radius = theme.radius *| 2 } });
+    const mark: uis.Size = .{ .fixed = ui.px(4) };
+    _ = try ui.leaf(.{ .name = "mark" }, .{ .width = mark, .height = .{ .fixed = ui.px(18) } });
+    try ui.paint(.{ .fill = .{ .color = theme.palette.positive, .radius = 2 } });
+    try texts.label(ui, theme, .{ .name = "text" }, line, .{});
+    try ui.close();
+}
+
+/// The text up to `capacity` bytes, not cutting a character in two.
+fn cut(line: []const u8) []const u8 {
+    if (line.len <= capacity) return line;
+    var end: usize = capacity;
+    while (end > 0 and line[end] & 0xC0 == 0x80) end -= 1;
+    return line[0..end];
+}

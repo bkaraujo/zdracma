@@ -32,6 +32,8 @@ pub const Desk = struct {
     tmp: std.testing.TmpDir,
     /// What outlives the frames: the messages.
     keep: std.heap.ArenaAllocator,
+    /// The time of the frames, in milliseconds (`wait` moves it).
+    now: i64 = 0,
 
     /// In place; with `book`, a new book in a temporary folder.
     pub fn init(self: *Desk, book: bool) !void {
@@ -39,6 +41,7 @@ pub const Desk = struct {
         self.application = .init(gpa);
         self.application.start(.{ .year = 2026, .month = 12, .day = 15 });
         self.tmp = std.testing.tmpDir(.{});
+        self.now = 0;
         self.keep = .init(gpa);
         if (!book) return;
         const ledger: [16]u8 = @splat(7);
@@ -55,7 +58,10 @@ pub const Desk = struct {
 
     /// The example book and the messages of the refusals, on the screen `screen`.
     pub fn example(self: *Desk, screen: @import("app/shell.zig").Screen) !void {
-        try samples.fill(&self.application.book.?, self.keep.allocator(), self.application.today);
+        const book = &self.application.book.?;
+        try samples.fill(book, self.keep.allocator(), self.application.today);
+        // Loaded by the test, not by the user: no notice.
+        self.application.told = book.version;
         self.application.catalog = try messages.load(self.keep.allocator(), io, "application.yaml");
         self.application.shell.screen = screen;
         try self.draw();
@@ -64,8 +70,15 @@ pub const Desk = struct {
 
     pub fn draw(self: *Desk) !void {
         _ = self.screen.arena.reset(.retain_capacity);
-        const frame: platforms.Frame = .{ .area = .{ .x = 0, .y = 0, .w = width, .h = height }, .scale = 120, .fonts = &self.screen.font_list };
+        const area: commands.Rect = .{ .x = 0, .y = 0, .w = width, .h = height };
+        const frame: platforms.Frame = .{ .area = area, .scale = 120, .fonts = &self.screen.font_list, .now = self.now };
         self.screen.last = try self.application.app().draw(self.screen.arena.allocator(), frame);
+    }
+
+    /// `ms` go by, then a frame.
+    pub fn wait(self: *Desk, ms: i64) !void {
+        self.now += ms;
+        try self.draw();
     }
 
     pub fn event(self: *Desk, value: events.Event) !void {
