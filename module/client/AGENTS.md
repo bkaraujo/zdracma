@@ -12,7 +12,7 @@ Biblioteca do modo `client` de `dracma`: interface nativa (Linux, Windows, Andro
 | `gfx/` | primitivas, atlas de glifos, backend `cpu/` | `ui`, `app`, `platform` |
 | `platform/` | janela, entrada, relógio, área de transferência, apresentação | `ui`, `app` |
 
-Hoje: `store/`, o renderizador `gfx/` (Fase 2), a janela Wayland com a entrada em `platform/linux/` (E3.1, E3.2), o núcleo da UI em `ui/` e a app em `app/` (E3.3), o tema claro e escuro e os widgets em `ui/` (E3.4 a E3.6), as telas do MVP sobre o livro local em `app/` (E3.7), e um `main` vazio em Windows e Android. `run` recebe o `std.process.Init` (ambiente: `XDG_RUNTIME_DIR`, `WAYLAND_DISPLAY`), cria a app e a entrega ao `main` da plataforma.
+Hoje: `store/`, o renderizador `gfx/` (Fase 2), a janela Wayland com a entrada em `platform/linux/` (E3.1, E3.2), a janela X11 de reserva em `platform/x11/` (E3.9), o núcleo da UI em `ui/` e a app em `app/` (E3.3), o tema claro e escuro e os widgets em `ui/` (E3.4 a E3.6), as telas do MVP sobre o livro local em `app/` (E3.7), e um `main` vazio em Windows e Android. `run` recebe o `std.process.Init` (ambiente: `XDG_RUNTIME_DIR`, `WAYLAND_DISPLAY`, `DISPLAY`), cria a app e a entrega ao `main` da plataforma.
 
 A plataforma não importa a app: recebe-a pela interface `platform/app.zig` (`App.event` diz se redesenha, `App.draw` devolve os comandos do quadro na arena do quadro; `App.wake` diz quando a app quer um quadro sem evento, como o fim de um aviso; `Host` dá copiar e colar; `Frame` traz a área, a escala, as fontes e o tempo `now`, em ms).
 
@@ -114,8 +114,22 @@ Wayland direto no socket (`std.os.linux`, sem libwayland), protocolos declarados
 
 Limites: sem `wl_output` (escala só por fractional-scale ou `preferred_buffer_scale`), sem arrastar e soltar, sem IME; escrever o que foi copiado bloqueia até o outro programa ler; sem `libxkbcommon` o teclado é ignorado.
 
+## `platform/x11/` (E3.9)
+
+Reserva para onde não há Wayland: `platform/linux/backend.zig` escolhe Wayland se houver `WAYLAND_DISPLAY`, senão X11 se houver `DISPLAY` (o `main` do Linux chama `x11.run`). Protocolo X11 direto no socket, sem libX11/xcb, mesmo contrato da janela Wayland (`platform/app.zig`). Tudo é função pura sobre bytes, menos `system.zig` e `main.zig` (`// coverage: off`); o teclado usa o mesmo `platform/linux/xkb.zig`.
+
+- `wire.zig`: pedidos (`Request` com tamanho em palavras) e leitura de respostas, eventos e erros de 32 bytes. `protocol.zig`: opcodes, eventos, máscaras e átomos usados.
+- `setup.zig`: abertura (`MIT-MAGIC-COOKIE-1`), tela, visual de 24/32 bits e ordem dos bytes; recusa o que não for TrueColor.
+- `session.zig`: a conversa, sem socket: `feed(bytes)` entra, `out` sai, `pop()` dá `platform/event.zig`. Pede os átomos, `MIT-SHM` (1.2, `AttachFd`), `Xft.dpi` (escala) e `_XKB_RULES_NAMES` (layout), cria a janela com `WM_DELETE_WINDOW`, segue `ConfigureNotify`, `Expose`, foco e `MappingNotify`; casa respostas pelo número de sequência.
+- `properties.zig`: leitura de propriedades e dos recursos (`Xft.dpi`). `input.zig`: botões 1–3, roda 4–7 (um entalhe = 10 px lógicos, `steps_*` = 1), teclas pelo keycode − 8 no `xkb` (layout pelos nomes RMLVO), repetição do servidor sem `key_up` falso, modificadores, entrada e saída do ponteiro.
+- `clipboard.zig`: `CLIPBOARD` com `UTF8_STRING`/`STRING`/`TARGETS`; copiar toma a posse e responde `SelectionRequest`; colar pede `UTF8_STRING` numa propriedade da janela e lê em `SelectionNotify`.
+- `image.zig`: o quadro em memória `memfd`; com `MIT-SHM`, `ShmPutImage` e espera o `ShmCompletion`; sem ele, `PutImage` em faixas que cabem no maior pedido. `window.zig`: comandos do app, `damage.diff`, `cpu.render` e só envia a área suja.
+- `system.zig`: socket abstrato e depois `/tmp/.X11-unix/X<n>`, cookie de `XAUTHORITY` ou `~/.Xauthority`. `main.zig`: laço com `poll`, desenha só após evento.
+
+Limites: a moldura, o redimensionar e o cursor de redimensionar vêm do gerenciador de janelas (sem decoração própria); sem `INCR` (textos grandes na área de transferência ficam de fora, acima do maior pedido); sem compose de teclas mortas (como no Wayland); só socket Unix (sem `DISPLAY` por TCP); sem `libxkbcommon` o teclado é ignorado.
+
 ## Testes
 
-`src/test/all.zig` reúne os testes; coverage em 100% como nos demais projetos. Em `support/`: `compositor.zig` (compositor de mentira para a sessão e a janela), `fixture.zig` (sessão pronta com janela, ponteiro e teclado), `input.zig` (descritores e layout de teclado de mentira), `fake.zig` (superfície, glifos e imagens de mentira), `sfnt.zig` (monta fontes sintéticas, com ou sem tabelas de hinting), `hint.zig` (máquina para rodar programas de bytes), `direct.zig` (glifos rasterizados sem atlas), `pam.zig`, `reference.zig` e `screen.zig` (UI com fontes, tema e cache de glifos para testar widgets e desenhar referências).
+`src/test/all.zig` reúne os testes; coverage em 100% como nos demais projetos. Em `support/`: `compositor.zig` (compositor de mentira para a sessão e a janela), `xserver.zig` (servidor X de mentira para a sessão X11), `fixture.zig` (sessão pronta com janela, ponteiro e teclado), `input.zig` (descritores e layout de teclado de mentira), `fake.zig` (superfície, glifos e imagens de mentira), `sfnt.zig` (monta fontes sintéticas, com ou sem tabelas de hinting), `hint.zig` (máquina para rodar programas de bytes), `direct.zig` (glifos rasterizados sem atlas), `pam.zig`, `reference.zig` e `screen.zig` (UI com fontes, tema e cache de glifos para testar widgets e desenhar referências).
 
 Referências de imagem em `src/test/reference/<nome>.pam`, comparadas pelo hash dos pixels. Referência nova começa como arquivo vazio; para gerar ou atualizar, `DRACMA_REFERENCE_UPDATE=1 zig build test` (confira a imagem antes de commitar). Numa diferença sem a variável, a imagem desenhada vai para `zig-out/reference/<nome>.actual.pam` e o teste falha. Os testes rodam a partir da raiz do repositório.

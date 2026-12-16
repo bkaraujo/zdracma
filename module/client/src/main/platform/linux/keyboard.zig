@@ -113,10 +113,17 @@ fn emit(session: *Session, translated: Translated, pressed: bool, repeat: bool) 
     const found = keysym.which(translated.sym);
     const press: events.KeyPress = .{ .key = found.key, .codepoint = found.codepoint, .pressed = pressed, .repeat = repeat, .modifiers = held };
     try session.queue.append(session.gpa, .{ .key = press });
-    const text = translated.text;
-    if (!pressed or text.len == 0 or held.control or held.alt) return;
-    if (text.bytes[0] < 0x20 or text.bytes[0] == 0x7f) return;
+    if (!pressed) return;
+    const text = typed(translated.text, held) orelse return;
     try session.queue.append(session.gpa, .{ .text = text });
+}
+
+/// What a key pressed with `held` types: nothing with Control or Alt (a shortcut) nor for a control character (Enter,
+/// Tab, Escape are keys).
+pub fn typed(text: events.Text, held: events.Modifiers) ?events.Text {
+    if (text.len == 0 or held.control or held.alt) return null;
+    if (text.bytes[0] < 0x20 or text.bytes[0] == 0x7f) return null;
+    return text;
 }
 
 /// The time is `now`: the key held repeats once if it is due.

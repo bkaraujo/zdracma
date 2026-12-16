@@ -83,7 +83,8 @@ jobs:
           docker run --rm --user "$(id -u):$(id -g)" -e HOME=/tmp -v "$HOME/zig:/opt/zig:ro"
           -v "$PWD:/work" -w /work "$IMAGE" /opt/zig/zig build test
 
-  # The window of the client in the compositor of each desktop, with no screen, up to its first frame (Wayland).
+  # The window of the client in the compositor of each desktop, with no screen, up to its first frame (Wayland, and X11
+  # where there is none).
   desktops:
     strategy:
       fail-fast: false
@@ -92,6 +93,8 @@ jobs:
           - { desktop: gnome, packages: mutter }
           - { desktop: kde, packages: kwin-wayland }
           - { desktop: xfce, packages: labwc }
+          # XFCE's X session (xfwm4 on Xvfb): no Wayland, so the client falls back to X11.
+          - { desktop: xfce-x11, packages: xvfb xfwm4 }
     name: ${{ matrix.desktop }}
     runs-on: ubuntu-24.04
     steps:
