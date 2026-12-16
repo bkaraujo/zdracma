@@ -1,6 +1,5 @@
 const std = @import("std");
 const pool = @import("persistence/pooling/pool.zig");
-const Keeper = @import("persistence/pooling/keeper.zig").Keeper;
 
 const Pool = pool.Pool;
 
@@ -203,6 +202,8 @@ test "the keeper thread maintains the pool until stopped" {
     var fake = Fake{};
     var p = Pool.init(std.testing.allocator, std.testing.io, fake.driver(), .{ .min_idle = 1, .maintenance_interval_ms = 5 });
     defer p.deinit();
+
+    const Keeper = @import("persistence/pooling/keeper.zig").Keeper;
     var keeper = Keeper.init(&p, std.testing.io);
     try keeper.start();
     sleepMs(40);

@@ -10,7 +10,6 @@ const wire = @import("platform/x11/wire.zig");
 const properties = @import("platform/x11/properties.zig");
 const sessions = @import("platform/x11/session.zig");
 const keyboard = @import("platform/linux/keyboard.zig");
-const keysym = @import("platform/linux/keysym.zig");
 const events = @import("platform/event.zig");
 const Session = sessions.Session;
 const Error = sessions.Error;
@@ -115,6 +114,8 @@ fn key(session: *Session, code: u8, state: u16, how: [2]bool) Error!void {
     const map = layout.keymap;
     const held = map.modifiersFn(map.context, .{ state & 0xff, 0, 0, (state >> 13) & 3 });
     const translated = map.keyFn(map.context, code - 8);
+
+    const keysym = @import("platform/linux/keysym.zig");
     const found = keysym.which(translated.sym);
     const event: events.KeyPress = .{ .key = found.key, .codepoint = found.codepoint, .pressed = how[0], .repeat = how[1], .modifiers = held };
     try session.queue.append(session.gpa, .{ .key = event });

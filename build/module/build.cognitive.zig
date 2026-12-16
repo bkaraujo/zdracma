@@ -6,7 +6,6 @@
 //! A `// cognitive: N` line in the comments above a function raises its limit to N.
 const std = @import("std");
 const source = @import("build/tools/source.zig");
-const flow = @import("build/tools/flow.zig");
 const Ast = std.zig.Ast;
 
 pub const Function = struct { name: []const u8, line: usize, complexity: u32, allowed: ?u32 };
@@ -40,6 +39,7 @@ pub fn measure(arena: std.mem.Allocator, text: [:0]const u8) ![]Function {
         };
     }
 
+    const flow = @import("build/tools/flow.zig");
     const controls = try flow.controls(arena, parsed);
     for (controls) |control| {
         const added: u32 = if (control.chained) 1 else 1 + flow.depth(controls, control, true);

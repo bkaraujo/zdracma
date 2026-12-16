@@ -1,6 +1,5 @@
 //! The preferences of the device, in `settings.txt`: a `NAME=value` by line.
 const std = @import("std");
-const journals = @import("store/journal.zig");
 const domain = @import("domain/settings.zig");
 const Allocator = std.mem.Allocator;
 const Io = std.Io;
@@ -30,6 +29,8 @@ pub fn save(io: Io, dir: Io.Dir, settings: *const domain.Settings) !void {
         const value = settings.values.get(setting) orelse continue;
         try out.print("{t}={d}\n", .{ setting, value });
     }
+
+    const journals = @import("store/journal.zig");
     const file = try journals.replace(io, dir, file_name, &.{out.buffered()});
     file.close(io);
 }

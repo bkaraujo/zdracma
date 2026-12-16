@@ -1,7 +1,6 @@
 //! The chart of accounts of a ledger: a tree under five roots.
 const std = @import("std");
 const ids = @import("id.zig");
-const texts = @import("commons/text.zig");
 const kind = @import("accounting/kind.zig");
 const Allocator = std.mem.Allocator;
 const Id = ids.Id;
@@ -118,6 +117,8 @@ pub const Chart = struct {
     /// The daughters, by normalized name and then sequence.
     pub fn children(self: *const Chart, scratch: Allocator, parent: Id) Allocator.Error![]const Id {
         var found: std.ArrayList(Named) = .empty;
+
+        const texts = @import("commons/text.zig");
         for (self.accounts.values()) |account| {
             if (!childOf(account, parent)) continue;
             try found.append(scratch, .{ .key = try texts.normalize(scratch, account.name), .sequence = account.sequence, .id = account.id });

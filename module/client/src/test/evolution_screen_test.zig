@@ -1,7 +1,6 @@
 const std = @import("std");
 const desks = @import("support/desk.zig");
 const fake = @import("support/fake.zig");
-const themes = @import("ui/theme.zig");
 const money = @import("domain/money.zig");
 const evolutions = @import("app/screens/evolution.zig");
 
@@ -82,6 +81,7 @@ test "the memória de cálculo of a year with nothing: no entries, an average of
 }
 
 test "a month against the average: bad above 25%, good below 15%" {
+    const themes = @import("ui/theme.zig");
     const theme = themes.light;
     try equal(theme.palette.negative_tint, evolutions.tintOf(&theme, .of(130), .of(100)).?);
     try equal(theme.palette.positive_tint, evolutions.tintOf(&theme, .of(80), .of(100)).?);

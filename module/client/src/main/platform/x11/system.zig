@@ -4,7 +4,6 @@
 const std = @import("std");
 const linux = std.os.linux;
 const system = @import("platform/linux/system.zig");
-const setups = @import("platform/x11/setup.zig");
 
 pub const Error = error{ SystemError, PathTooLong };
 
@@ -42,5 +41,7 @@ pub fn cookie(a: std.mem.Allocator, environment: *const std.process.Environ.Map,
     var host: linux.utsname = undefined;
     if (linux.errno(linux.uname(&host)) != .SUCCESS) return null;
     const nodename = std.mem.sliceTo(&host.nodename, 0);
+
+    const setups = @import("platform/x11/setup.zig");
     return setups.findCookie(file, nodename, number);
 }

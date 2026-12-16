@@ -1,6 +1,5 @@
 //! The structs of a file and their size, shared by the fields and public functions checks.
 const std = @import("std");
-const source = @import("build/tools/source.zig");
 const Ast = std.zig.Ast;
 
 /// The file itself has line 1.
@@ -11,6 +10,8 @@ pub fn measure(arena: std.mem.Allocator, text: [:0]const u8, comptime key: []con
     const tree = try Ast.parse(arena, text, .{});
     var result: std.ArrayList(Struct) = .empty;
     if (tree.errors.len != 0) return result.items;
+
+    const source = @import("build/tools/source.zig");
     try result.append(arena, count(&tree, tree.containerDeclRoot().ast.members, 1, source.opening(text, key)));
 
     for (0..tree.nodes.len) |index| {

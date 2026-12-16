@@ -10,7 +10,6 @@ const wire = @import("platform/linux/wire.zig");
 const objects = @import("platform/linux/objects.zig");
 const buffers = @import("platform/linux/buffers.zig");
 const geometries = @import("platform/linux/geometry.zig");
-const decoration = @import("platform/linux/decoration.zig");
 const pointers = @import("platform/linux/pointer.zig");
 const keyboards = @import("platform/linux/keyboard.zig");
 const clipboards = @import("platform/linux/clipboard.zig");
@@ -299,6 +298,7 @@ pub const Session = struct {
 
     /// Where the app may draw, in physical pixels.
     pub fn content(self: *const Session) commands.Rect {
+        const decoration = @import("platform/linux/decoration.zig");
         const logical = decoration.content(self.geometry.frame(), self.decorated());
         const scale = self.geometry.scale;
         const top = decoration.pixels(logical.y, scale);

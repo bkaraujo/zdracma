@@ -10,12 +10,8 @@ const themes = @import("ui/theme.zig");
 const editors = @import("ui/widgets/editor.zig");
 const texts = @import("ui/widgets/text.zig");
 const buttons = @import("ui/widgets/button.zig");
-const fields = @import("ui/widgets/field.zig");
 const navs = @import("ui/widgets/nav.zig");
-const inputs = @import("ui/input.zig");
 const date = @import("domain/date.zig");
-const icons = @import("gfx/icons.zig");
-const images = @import("gfx/images.zig");
 const Ui = uis.Ui;
 const Theme = themes.Theme;
 
@@ -161,6 +157,8 @@ pub const Shell = struct {
         _ = try ui.open(.{ .name = "brand" }, .{ .axis = .row, .width = .{ .grow = 1 }, .padding = brand, .cross = .center, .gap = ui.px(10) });
         const logo: uis.Size = .{ .fixed = ui.px(28) };
         _ = try ui.leaf(.{ .name = "logo" }, .{ .width = logo, .height = logo });
+
+        const images = @import("gfx/images.zig");
         try ui.paint(.{ .image = images.logo });
         try texts.label(ui, theme, .{ .name = "name" }, "dracma", .{ .kind = .title });
         try ui.close();
@@ -203,6 +201,8 @@ pub const Shell = struct {
         _ = try ui.open(.{ .name = "footer" }, .{ .width = .{ .grow = 1 }, .padding = padding, .gap = ui.px(theme.space.medium) });
         try texts.label(ui, theme, .{ .name = "closed" }, try closedText(ui.scratch, closed), .{ .kind = .caption });
         _ = try ui.open(.{ .name = "scheme" }, .{ .axis = .row, .gap = ui.px(theme.space.small) });
+
+        const icons = @import("gfx/icons.zig");
         const choices = [_]struct { Choice, icons.Icon }{ .{ .light, .sun }, .{ .dark, .moon }, .{ .system, .desktop } };
         for (choices) |item| {
             if (try navs.choice(ui, theme, .{ .name = @tagName(item[0]) }, item[1], self.choice == item[0])) self.choice = item[0];
@@ -227,6 +227,8 @@ pub const Shell = struct {
         _ = try ui.open(.{ .name = "tools" }, .{ .axis = .row, .width = .{ .grow = 1 }, .cross = .center, .gap = ui.px(12) });
         if (top.period != .none) try self.periods(ui, theme, top.period);
         _ = try ui.leaf(.{ .name = "space" }, .{ .width = .{ .grow = 1 } });
+
+        const fields = @import("ui/widgets/field.zig");
         if (top.search) {
             _ = try ui.open(.{ .name = "find" }, .{ .width = .{ .grow = 1 }, .max = .{ ui.px(320), std.math.maxInt(i32) } });
             _ = try fields.field(ui, theme, .{ .name = "search" }, &self.search, .{ .placeholder = "Buscar…" });
@@ -241,6 +243,7 @@ pub const Shell = struct {
     /// Alt and an arrow, not taken by a part of the screen: Left and Right move the period of a screen that has one;
     /// Up and Down go to the screen before or after in the menu (none past its ends, none from its foot).
     fn shortcuts(self: *Shell, ui: *Ui, period: Period) void {
+        const inputs = @import("ui/input.zig");
         const alt: inputs.Modifiers = .{ .alt = true };
         const step = stepOf(period);
         if (ui.input.take(.left, alt) and period != .none) self.period = date.plus(self.period, -step);

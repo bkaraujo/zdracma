@@ -1,7 +1,6 @@
 const std = @import("std");
 const fixture = @import("fixture.zig");
 const budgets = @import("budget/budget.zig");
-const removal = @import("accounting/removal.zig");
 const money = @import("money.zig");
 
 const gpa = std.testing.allocator;
@@ -62,6 +61,8 @@ test "moves what was planned for an excluded account" {
         item(fixture.market, 7, 3),
     } });
     try ledger.budgets.put(.{ .year = 2028, .items = &.{item(fixture.games, 1, 1)} });
+
+    const removal = @import("accounting/removal.zig");
     try removal.apply(&ledger, a, .{ .account = fixture.market, .rebase = fixture.rent });
     const left = ledger.budgets.get(2027).items;
     try equal(@as(usize, 4), left.len);

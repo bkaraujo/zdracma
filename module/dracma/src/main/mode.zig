@@ -1,7 +1,6 @@
 //! How `dracma` runs: its first argument, or else `dracma.mode` of `application.yaml`.
 
 const std = @import("std");
-const yaml = @import("commons/lang/yaml.zig");
 
 pub const Mode = enum {
     /// The HTTP API alone.
@@ -23,6 +22,7 @@ pub fn parse(argument: ?[]const u8, default: Mode) Error!Mode {
 
 /// `dracma.mode` of the configuration `text`; `standalone` when it does not say.
 pub fn configured(arena: std.mem.Allocator, text: []const u8) !Mode {
+    const yaml = @import("commons/lang/yaml.zig");
     const document = try yaml.parse(arena, text) orelse return .standalone;
     const section = document.get("dracma") orelse return .standalone;
     const value = section.get("mode") orelse return .standalone;

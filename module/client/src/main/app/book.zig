@@ -4,11 +4,9 @@ const std = @import("std");
 const ids = @import("domain/id.zig");
 const events = @import("domain/event/event.zig");
 const hlcs = @import("domain/event/hlc.zig");
-const reduce = @import("domain/event/reduce.zig");
 const replicas = @import("domain/event/replica.zig");
 const ledgers = @import("domain/accounting/ledger.zig");
 const journals = @import("store/journal.zig");
-const snapshots = @import("store/snapshot.zig");
 const notices = @import("app/notices.zig");
 const Allocator = std.mem.Allocator;
 const Io = std.Io;
@@ -28,6 +26,7 @@ pub const Book = struct {
     /// The ledger `id` of `dir`, made when there is none.
     // parameters: 6
     pub fn open(gpa: Allocator, io: Io, dir: Io.Dir, scratch: Allocator, id: Id, device: Id) !Book {
+        const snapshots = @import("store/snapshot.zig");
         var loaded = try snapshots.load(gpa, io, dir, id);
         if (loaded.replica) |replica| {
             return .{ .io = io, .journal = loaded.journal, .replica = replica, .device = device, .clock = clockAfter(replica) };
@@ -66,6 +65,8 @@ pub const Book = struct {
             event.* = .{ .header = header, .payload = payload };
         }
         try self.journal.append(scratch, list);
+
+        const reduce = @import("domain/event/reduce.zig");
         for (list) |event| _ = try reduce.receive(&self.replica, scratch, event);
         self.version +%= 1;
         self.notice = try .of(payloads);

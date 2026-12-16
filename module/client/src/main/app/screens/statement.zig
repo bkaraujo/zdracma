@@ -4,9 +4,7 @@
 //! pick some to add them up. Lançar, in the top bar, writes a new one.
 const std = @import("std");
 const ids = @import("domain/id.zig");
-const kind = @import("domain/accounting/kind.zig");
 const statements = @import("domain/accounting/statement.zig");
-const money = @import("domain/money.zig");
 const uis = @import("ui/ui.zig");
 const themes = @import("ui/theme.zig");
 const texts = @import("ui/widgets/text.zig");
@@ -15,7 +13,6 @@ const badges = @import("ui/widgets/badge.zig");
 const cards = @import("ui/widgets/card.zig");
 const lists = @import("ui/widgets/list.zig");
 const tables = @import("ui/widgets/table.zig");
-const tabs = @import("ui/widgets/tabs.zig");
 const contexts = @import("app/screens/context.zig");
 const entries = @import("app/screens/entry_form.zig");
 const drawers = @import("app/screens/statement_drawer.zig");
@@ -65,6 +62,8 @@ pub const Statement = struct {
         try self.chips(ui, theme, context, accounts, chosen);
         const found = try monthOf(context, chosen);
         try figures(ui, theme, context, &found);
+
+        const tabs = @import("ui/widgets/tabs.zig");
         _ = try tabs.tabs(ui, theme, .{ .name = "show" }, &shows, &self.show);
         try self.table(ui, theme, context, &found);
         try self.foot(ui, theme, context, &found);
@@ -151,6 +150,7 @@ pub const Statement = struct {
     /// The sum of the entries picked, and a way to drop them.
     // parameters: 5
     fn foot(self: *Statement, ui: *Ui, theme: *const themes.Theme, context: *Context, found: *const statements.Statement) !void {
+        const money = @import("domain/money.zig");
         var total: money.Money = .zero;
         var count: usize = 0;
         for (found.lines) |line| {
@@ -171,6 +171,8 @@ pub const Statement = struct {
 pub fn statementAccounts(context: *const Context) ![]const Id {
     const chart = context.chart();
     var result: std.ArrayList(Id) = .empty;
+
+    const kind = @import("domain/accounting/kind.zig");
     for (try chart.ordered(context.scratch, try chart.rootIds(context.scratch))) |id| {
         const account = chart.get(id);
         if (kind.flags(account.type).statement and !account.inactive) try result.append(context.scratch, id);

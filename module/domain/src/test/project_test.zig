@@ -6,8 +6,6 @@ const items = @import("project/item.zig");
 const links = @import("project/link.zig");
 const entries = @import("project/entry.zig");
 const reports = @import("project/report.zig");
-const removal = @import("accounting/removal.zig");
-const money = @import("money.zig");
 
 const gpa = std.testing.allocator;
 const equal = std.testing.expectEqual;
@@ -86,6 +84,8 @@ test "asks of an item a description, a value and an account of expense" {
     spec.description = "ok";
     spec.expected = .of(0);
     try refusedItem(&b, spec, "project.item.expected.invalid");
+
+    const money = @import("money.zig");
     spec.expected = .of(money.max_leg.cents + 1);
     try refusedItem(&b, spec, "project.item.expected.too_large");
     spec.expected = .of(1);
@@ -231,6 +231,8 @@ test "leaves the legs without project when an item goes" {
     try expect((try items.unlink(&b.ledger, a, paint, gone)).done == null);
     try expect((try items.unlink(&b.ledger, a, floor, spec.id)).done == null);
     try expect((try items.unlink(&b.ledger, a, paint, spec.id)).done.?.legs[1].item == null);
+
+    const removal = @import("accounting/removal.zig");
     try removal.apply(&b.ledger, a, .{ .account = fixture.rent, .rebase = fixture.market });
     try equal(@as(usize, 1), b.ledger.projects.items.count());
     try items.removeProject(&b.ledger, a, works);

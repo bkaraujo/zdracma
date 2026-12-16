@@ -4,9 +4,6 @@
 const std = @import("std");
 const logger = @import("commons/logger.zig");
 const system = @import("platform/linux/system.zig");
-const xkb = @import("platform/linux/xkb.zig");
-const x_system = @import("platform/x11/system.zig");
-const setups = @import("platform/x11/setup.zig");
 const sessions = @import("platform/x11/session.zig");
 const windows = @import("platform/x11/window.zig");
 const apps = @import("platform/app.zig");
@@ -16,10 +13,16 @@ var shm_context: u8 = 0;
 
 pub fn run(init: std.process.Init, app: apps.App) !void {
     const display = init.environ_map.get("DISPLAY") orelse "";
+
+    const setups = @import("platform/x11/setup.zig");
     const address = setups.parseDisplay(display) orelse return error.UnsupportedDisplay;
     logger.debug("client", "connecting to the X server {s}", .{display});
+
+    const x_system = @import("platform/x11/system.zig");
     const connection = try x_system.connect(address.number);
     defer connection.close();
+
+    const xkb = @import("platform/linux/xkb.zig");
     var layout = xkb.Xkb.open();
     defer if (layout) |*opened| opened.close();
     if (layout == null) logger.warn("client", "libxkbcommon not found: the keyboard is not read", .{});

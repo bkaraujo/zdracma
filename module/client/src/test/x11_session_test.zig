@@ -2,7 +2,6 @@ const std = @import("std");
 const protocol = @import("platform/x11/protocol.zig");
 const sessions = @import("platform/x11/session.zig");
 const images = @import("platform/x11/image.zig");
-const windows = @import("platform/x11/window.zig");
 const commands = @import("gfx/commands.zig");
 const events = @import("platform/event.zig");
 const xserver = @import("support/xserver.zig");
@@ -359,6 +358,8 @@ test "the window draws the app's commands in all of it, and only what changed" {
     f.init();
     defer f.deinit();
     try f.boot();
+
+    const windows = @import("platform/x11/window.zig");
     var window: windows.Window = undefined;
     try window.init(gpa);
     defer window.deinit();

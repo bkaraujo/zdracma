@@ -5,9 +5,7 @@ const money = @import("money.zig");
 const refusal = @import("refusal.zig");
 const model = @import("accounting/transaction.zig");
 const charts = @import("accounting/chart.zig");
-const check = @import("accounting/check.zig");
 const installments = @import("accounting/installments.zig");
-const creation = @import("accounting/create.zig");
 const Allocator = std.mem.Allocator;
 const Refusal = refusal.Refusal;
 const Transaction = model.Transaction;
@@ -22,11 +20,15 @@ pub const Sent = struct { purchase: Transaction, legs: []const Leg, source: ids.
 /// The legs of a purchase in installments: from the two legs of the purchase, or leg by leg.
 pub fn revised(chart: *const Chart, scratch: Allocator, sent: Sent) Allocator.Error!Outcome {
     const kept = stored(sent.purchase) orelse return splits;
+
+    const creation = @import("accounting/create.zig");
     if (creation.isPurchase(sent.legs)) return redistributed(scratch, sent, kept);
     for (sent.legs) |leg| {
         if (leg.installment == null) return splits;
     }
     if (!follows(chart, sent, kept)) return splits;
+
+    const check = @import("accounting/check.zig");
     if (try check.uneven(chart, scratch, sent.purchase.legs, sent.legs)) |refused| return .{ .refused = refused };
     return .{ .done = sent.legs };
 }

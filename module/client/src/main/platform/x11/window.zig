@@ -2,13 +2,8 @@
 //! the session's memory, then copies those rectangles to the server. The window manager draws the frame.
 const std = @import("std");
 const commands = @import("gfx/commands.zig");
-const damage = @import("gfx/damage.zig");
-const cpu = @import("gfx/cpu/render.zig");
-const pictures = @import("gfx/images.zig");
 const fonts = @import("gfx/font/font.zig");
-const embedded = @import("gfx/font/embedded.zig");
 const glyph_cache = @import("gfx/glyphs.zig");
-const images = @import("platform/x11/image.zig");
 const sessions = @import("platform/x11/session.zig");
 const Allocator = std.mem.Allocator;
 
@@ -25,6 +20,7 @@ pub const Window = struct {
 
     /// In place: the glyph cache points to the fonts.
     pub fn init(self: *Window, gpa: Allocator) !void {
+        const embedded = @import("gfx/font/embedded.zig");
         self.* = .{ .gpa = gpa, .font_list = .{ try .parse(embedded.regular), try .parse(embedded.bold) }, .glyphs = undefined };
         self.glyphs = try .init(gpa, &self.font_list, atlas_side, atlas_side);
     }
@@ -43,6 +39,7 @@ pub const Window = struct {
     /// Draws `app` and shows it; nothing is shown when nothing changed, and nothing is drawn while the server still
     /// copies the memory (the session then sends `redraw`).
     pub fn present(self: *Window, session: *sessions.Session, scratch: Allocator, app: []const commands.Command) !void {
+        const images = @import("platform/x11/image.zig");
         const target = try images.acquire(session) orelse return;
         if (target.fresh) self.previous.clearRetainingCapacity();
         self.glyphs.beginFrame();
@@ -52,8 +49,14 @@ pub const Window = struct {
         try list.popClip(scratch);
         const frame = try list.finish();
         var dirty: std.ArrayList(commands.Rect) = .empty;
+
+        const damage = @import("gfx/damage.zig");
         try damage.diff(scratch, self.previous.items, frame, target.surface.rect(), .{}, &dirty);
         if (dirty.items.len == 0) return;
+
+        const cpu = @import("gfx/cpu/render.zig");
+
+        const pictures = @import("gfx/images.zig");
         cpu.render(target.surface, frame, dirty.items, .{ .glyphs = self.glyphs.source(), .images = pictures.source(), .background = background });
         try images.put(session, dirty.items);
         self.previous.clearRetainingCapacity();

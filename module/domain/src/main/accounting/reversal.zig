@@ -7,9 +7,6 @@ const refusal = @import("refusal.zig");
 const model = @import("accounting/transaction.zig");
 const ledgers = @import("accounting/ledger.zig");
 const closing = @import("accounting/closing.zig");
-const marks = @import("accounting/marks.zig");
-const links = @import("project/link.zig");
-const creation = @import("accounting/create.zig");
 const Allocator = std.mem.Allocator;
 const Refusal = refusal.Refusal;
 const Transaction = model.Transaction;
@@ -44,6 +41,7 @@ const Draft = struct {
 };
 
 pub fn reverse(ledger: *const Ledger, scratch: Allocator, spec: ReverseSpec) Allocator.Error!Outcome {
+    const creation = @import("accounting/create.zig");
     const stored = ledger.transactions.find(spec.id) orelse return .{ .refused = creation.missing(spec.id) };
     return reversed(ledger, scratch, stored.*, spec);
 }
@@ -64,9 +62,13 @@ pub fn reversed(ledger: *const Ledger, scratch: Allocator, stored: Transaction, 
     if (try installmentsOf(&draft, spec.days)) |refused| return .{ .refused = refused };
     if (try refundsOf(&draft, stored.amount(), spec.refunds)) |refused| return .{ .refused = refused };
     var updated = stored;
+
+    const links = @import("project/link.zig");
     links.follow(draft.legs.items);
     updated.legs = draft.legs.items;
     if (closing.allowReverse(ledger, stored, updated)) |refused| return .{ .refused = refused };
+
+    const marks = @import("accounting/marks.zig");
     return .{ .done = try marks.resolve(scratch, stored, updated) };
 }
 

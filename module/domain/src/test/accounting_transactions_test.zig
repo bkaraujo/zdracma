@@ -4,7 +4,6 @@ const t = @import("book.zig");
 const fixture = @import("fixture.zig");
 const creation = @import("accounting/create.zig");
 const queries = @import("accounting/queries.zig");
-const marks = @import("accounting/marks.zig");
 
 const gpa = std.testing.allocator;
 const equal = std.testing.expectEqual;
@@ -219,6 +218,8 @@ test "finds the leg a new one replaces by id, then position" {
     moved[0].id = fixture.id(5);
     moved[1].id = fixture.id(6);
     updated.legs = &moved;
+
+    const marks = @import("accounting/marks.zig");
     var resolved = try marks.resolve(book.scratch(), stored, updated);
     try expect(resolved.legs[0].realized.? and resolved.realized);
     updated.installments = 2;

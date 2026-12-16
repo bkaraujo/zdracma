@@ -3,15 +3,8 @@
 //! value for the months after it in the year. The whole year's budget is written again.
 const std = @import("std");
 const ids = @import("domain/id.zig");
-const budgets = @import("domain/budget/budget.zig");
 const uis = @import("ui/ui.zig");
 const themes = @import("ui/theme.zig");
-const texts = @import("ui/widgets/text.zig");
-const buttons = @import("ui/widgets/button.zig");
-const dialogs = @import("ui/widgets/dialog.zig");
-const moneys = @import("ui/widgets/money.zig");
-const shells = @import("app/shell.zig");
-const actions = @import("app/actions.zig");
 const contexts = @import("app/screens/context.zig");
 const Context = contexts.Context;
 const Ui = uis.Ui;
@@ -40,11 +33,21 @@ pub const Form = struct {
     pub fn build(self: *Form, ui: *Ui, theme: *const themes.Theme, context: *Context) !bool {
         if (!self.open) return false;
         const title = try std.fmt.allocPrint(context.scratch, "Orçamento de {s}", .{context.name(self.account)});
+
+        const dialogs = @import("ui/widgets/dialog.zig");
         if (try dialogs.begin(ui, theme, .{ .name = "budget" }, title, 440)) self.open = false;
+
+        const shells = @import("app/shell.zig");
         const when = try std.fmt.allocPrint(context.scratch, "{s} de {d}", .{ shells.month_names[self.month - 1], self.year });
+
+        const texts = @import("ui/widgets/text.zig");
         try texts.label(ui, theme, .{ .name = "when" }, when, .{ .kind = .muted });
+
+        const moneys = @import("ui/widgets/money.zig");
         const typed = try moneys.money(ui, theme, .{ .name = "value" }, &self.cents, .{});
         const rest = if (self.month == 12) "" else "Repetir nos meses seguintes do ano";
+
+        const buttons = @import("ui/widgets/button.zig");
         if (rest.len > 0) _ = try buttons.checkbox(ui, theme, .{ .name = "following" }, &self.following, rest);
         try dialogs.said(ui, theme, self.said.text());
         try dialogs.actions(ui, theme);
@@ -58,6 +61,8 @@ pub const Form = struct {
 
     fn save(self: *Form, context: *Context) !bool {
         const last: u8 = if (self.following) 12 else self.month;
+
+        const budgets = @import("domain/budget/budget.zig");
         var items: std.ArrayList(budgets.Item) = .empty;
         for (context.book.ledger().budgets.get(self.year).items) |item| {
             const replaced = ids.eql(item.account, self.account) and item.month >= self.month and item.month <= last;
@@ -69,6 +74,8 @@ pub const Form = struct {
             }
         }
         const budget: budgets.Budget = .{ .year = self.year, .items = items.items };
+
+        const actions = @import("app/actions.zig");
         if (try actions.saveBudget(context.book, context.scratch, budget)) |refused| {
             self.said.set(try context.refusal(refused));
             return false;

@@ -4,7 +4,6 @@ const builtin = @import("builtin");
 const record = @import("store/record.zig");
 const ids = @import("domain/id.zig");
 const events = @import("domain/event/event.zig");
-const codec = @import("domain/event/codec.zig");
 const Allocator = std.mem.Allocator;
 const Io = std.Io;
 
@@ -30,6 +29,8 @@ pub const Journal = struct {
     /// Writes the events of one command, with one `sync`. `scratch` is an arena.
     pub fn append(self: *Journal, scratch: Allocator, list: []const events.Event) !void {
         var out: Io.Writer.Allocating = .init(scratch);
+
+        const codec = @import("domain/event/codec.zig");
         for (list) |event| {
             var one: Io.Writer.Allocating = .init(scratch);
             try codec.encode(&one.writer, event);

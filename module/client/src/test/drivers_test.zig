@@ -4,8 +4,6 @@
 const std = @import("std");
 const desks = @import("support/desk.zig");
 const uis = @import("ui/ui.zig");
-const themes = @import("ui/theme.zig");
-const contexts = @import("app/screens/context.zig");
 
 const equal = std.testing.expectEqual;
 const expect = std.testing.expect;
@@ -19,6 +17,8 @@ test "the frame: the menu keeps its width, the top bar its height, the content t
     try desk.init(true);
     defer desk.deinit();
     try desk.example(.statement);
+
+    const themes = @import("ui/theme.zig");
     for ([_][2]i32{ .{ 1280, 800 }, .{ 1600, 900 }, .{ 1024, 700 } }) |size| {
         desk.size = size;
         try desk.draw();
@@ -83,6 +83,8 @@ test "money and percents always with 2 places" {
     var arena: std.heap.ArenaAllocator = .init(std.testing.allocator);
     defer arena.deinit();
     const a = arena.allocator();
+
+    const contexts = @import("app/screens/context.zig");
     try strings("0,50", try contexts.cents(a, 50));
     try strings("-1.000,00", try contexts.cents(a, -100_000));
     try strings("49,50%", try contexts.percent(a, 4950, 10_000));

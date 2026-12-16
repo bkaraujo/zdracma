@@ -7,7 +7,6 @@ const atlases = @import("gfx/atlas.zig");
 const fonts = @import("gfx/font/font.zig");
 const outlines = @import("gfx/font/outline.zig");
 const hinters = @import("gfx/font/hint/hinter.zig");
-const icons = @import("gfx/icons.zig");
 const Allocator = std.mem.Allocator;
 const GlyphKey = commands.GlyphKey;
 
@@ -76,6 +75,8 @@ pub const Glyphs = struct {
     fn rasterize(self: *Glyphs, key: GlyphKey) !outlines.Bitmap {
         const size: i32 = @intCast(@as(u32, key.size) * key.scale / 120);
         if (size <= 0 or size > outlines.max_pixel_size * 64) return error.InvalidSize;
+
+        const icons = @import("gfx/icons.zig");
         if (key.font == icons.font) {
             try icons.outline(self.gpa, key.glyph, &self.outline);
             self.rasterized += 1;

@@ -5,7 +5,6 @@ const std = @import("std");
 const uis = @import("ui/ui.zig");
 const themes = @import("ui/theme.zig");
 const inputs = @import("ui/input.zig");
-const buttons = @import("ui/widgets/button.zig");
 const Ui = uis.Ui;
 
 /// Twelve digits: up to R$ 9.999.999.999,99.
@@ -111,6 +110,8 @@ pub fn money(ui: *Ui, theme: *const themes.Theme, key: uis.Key, cents: *i64, opt
     var result: Result = .{ .focused = state.focused };
     if (state.focused) try edit(ui, cents, options, &result);
     try ui.paint(.{ .fill = .{ .color = theme.palette.surface, .radius = theme.radius } });
+
+    const buttons = @import("ui/widgets/button.zig");
     try buttons.outline(ui, theme, state.focused, theme.radius);
     ui.clip();
     var buffer: Buffer = undefined;

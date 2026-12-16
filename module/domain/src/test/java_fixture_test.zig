@@ -4,13 +4,8 @@ const std = @import("std");
 const fixture = @import("fixture.zig");
 const book = @import("book.zig");
 const date = @import("date.zig");
-const kind = @import("accounting/kind.zig");
 const statements = @import("accounting/statement.zig");
-const installment_plan = @import("accounting/installment_plan.zig");
 const periods = @import("accounting/period.zig");
-const sums = @import("report/sums.zig");
-const evolution = @import("report/evolution.zig");
-const net_worth = @import("report/net_worth.zig");
 const Money = @import("money.zig").Money;
 
 const gpa = std.testing.allocator;
@@ -45,6 +40,8 @@ const Writer = struct {
 
     fn name(self: *Writer, id: Id) !void {
         const account = self.b.ledger.chart.get(id);
+
+        const kind = @import("accounting/kind.zig");
         if (account.parent == null) return self.w().print("root:{s}", .{kind.code(account.type)});
         for (keys) |entry| {
             if (std.mem.eql(u8, &entry[1], &id)) return self.w().writeAll(entry[0]);
@@ -166,6 +163,8 @@ fn writeStatements(o: *Writer) !void {
 
 fn writeInstallments(o: *Writer) !void {
     var month: date.YearMonth = .{ .year = 2026, .month = 9 };
+
+    const installment_plan = @import("accounting/installment_plan.zig");
     while (date.until(month, .{ .year = 2027, .month = 8 }) >= 0) : (month = date.plus(month, 1)) {
         const found = try installment_plan.of(&o.b.ledger, o.b.scratch(), month);
         try o.w().writeAll("installments\t");
@@ -186,8 +185,12 @@ fn writeEvolution(o: *Writer) !void {
     const a = o.b.scratch();
     const first: date.YearMonth = .{ .year = 2026, .month = 10 };
     const today = try parseDay(recorded_today);
+
+    const evolution = @import("report/evolution.zig");
     const none = try evolution.evolution(&o.b.ledger, a, .{ .first = first, .span = 0, .today = today });
     try o.w().print("evolution-span\t{}\n", .{none == .refused});
+
+    const sums = @import("report/sums.zig");
     for ([_]bool{ false, true }) |planned| {
         const found = (try evolution.evolution(&o.b.ledger, a, .{ .first = first, .span = 4, .planned = planned, .today = today })).done;
         try o.w().print("evolution\t{}\t{d}\t", .{ planned, found.elapsed });
@@ -222,6 +225,8 @@ fn joined(w: *std.Io.Writer, years: []const u16) !void {
 fn writeNetWorth(o: *Writer) !void {
     const a = o.b.scratch();
     const first: date.YearMonth = .{ .year = 2026, .month = 10 };
+
+    const net_worth = @import("report/net_worth.zig");
     try o.w().print("networth-span\t{}\n", .{(try net_worth.netWorth(&o.b.ledger, a, first, 0)) == .refused});
     for ([_]u16{ 4, 1 }) |span| {
         const found = (try net_worth.netWorth(&o.b.ledger, a, first, span)).done;

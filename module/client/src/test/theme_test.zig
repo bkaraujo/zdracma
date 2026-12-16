@@ -1,11 +1,6 @@
 const std = @import("std");
 const uis = @import("ui/ui.zig");
 const themes = @import("ui/theme.zig");
-const editors = @import("ui/widgets/editor.zig");
-const fields = @import("ui/widgets/field.zig");
-const buttons = @import("ui/widgets/button.zig");
-const budgets = @import("ui/widgets/budget.zig");
-const charts = @import("ui/widgets/chart.zig");
 const fake = @import("support/fake.zig");
 const screens = @import("support/screen.zig");
 
@@ -27,6 +22,8 @@ test "the dark theme: a field, a box, buttons, a budget and bars" {
     try screen.init(360, 440);
     defer screen.deinit();
     screen.theme = themes.dark;
+
+    const editors = @import("ui/widgets/editor.zig");
     var editor: editors.Editor = .init(gpa);
     defer editor.deinit();
     try editor.set("Mercado");
@@ -36,14 +33,22 @@ test "the dark theme: a field, a box, buttons, a budget and bars" {
     const theme = &screen.theme;
     _ = try ui.open(.{ .name = "page" }, .{ .width = .{ .grow = 1 }, .height = .{ .grow = 1 }, .padding = .all(12), .gap = 10 });
     try ui.paint(.{ .fill = .{ .color = theme.palette.background } });
+
+    const fields = @import("ui/widgets/field.zig");
     _ = try fields.field(ui, theme, .{ .name = "field" }, &editor, .{});
+
+    const buttons = @import("ui/widgets/button.zig");
     _ = try buttons.checkbox(ui, theme, .{ .name = "box" }, &checked, "Conciliado");
     _ = try ui.open(.{ .name = "actions" }, .{ .axis = .row, .gap = 8 });
     _ = try buttons.button(ui, theme, .{ .name = "save" }, "Salvar", .{ .kind = .primary });
     _ = try buttons.button(ui, theme, .{ .name = "cancel" }, "Cancelar", .{});
     _ = try buttons.button(ui, theme, .{ .name = "more" }, "Mais", .{ .kind = .quiet });
     try ui.close();
+
+    const budgets = @import("ui/widgets/budget.zig");
     try budgets.budget(ui, theme, .{ .name = "budget" }, "Transporte", .{ .spent = 41_500, .limit = 50_000 });
+
+    const charts = @import("ui/widgets/chart.zig");
     try charts.bars(ui, theme, .{ .name = "bars" }, &.{ "Out", "Nov", "Dez" }, &.{ 2100, -150, 950 }, null);
     try ui.close();
     _ = try screen.end();

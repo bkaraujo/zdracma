@@ -4,7 +4,6 @@
 //! each month; the period (this month, 3, 6 or 12 months); and the last entries that moved money, newest first. A
 //! card's purchase counts when its invoice is paid. The eye hides the values.
 const std = @import("std");
-const date = @import("domain/date.zig");
 const money = @import("domain/money.zig");
 const flows = @import("domain/report/cash_flow.zig");
 const sums = @import("domain/report/sums.zig");
@@ -15,8 +14,6 @@ const buttons = @import("ui/widgets/button.zig");
 const cards = @import("ui/widgets/card.zig");
 const charts = @import("ui/widgets/chart.zig");
 const lists = @import("ui/widgets/list.zig");
-const moneys = @import("ui/widgets/money.zig");
-const shells = @import("app/shell.zig");
 const contexts = @import("app/screens/context.zig");
 const Context = contexts.Context;
 const Ui = uis.Ui;
@@ -40,6 +37,7 @@ pub const Start = struct {
     scroll: lists.Scroll = .{},
 
     pub fn build(self: *Start, ui: *Ui, theme: *const themes.Theme, context: *Context) !void {
+        const date = @import("domain/date.zig");
         const spec: flows.Spec = .{ .last = date.monthOf(context.today), .span = lengths[@backingInt(self.span)] };
         const found = try flows.cashFlow(context.book.ledger(), context.scratch, spec);
         _ = try ui.open(.{ .name = "screen" }, .{ .axis = .row, .width = .{ .grow = 1 }, .height = .{ .grow = 1 }, .gap = ui.px(theme.space.large) });
@@ -151,6 +149,8 @@ pub const Start = struct {
     fn amount(self: *const Start, context: *Context, value: money.Money, signed: bool) ![]const u8 {
         const sign: []const u8 = if (!signed or value.cents == 0) "" else if (value.cents > 0) "+" else "-";
         if (self.hidden) return std.fmt.allocPrint(context.scratch, "{s}R$ ••••••", .{sign});
+
+        const moneys = @import("ui/widgets/money.zig");
         var buffer: moneys.Buffer = undefined;
         return std.fmt.allocPrint(context.scratch, "{s}R$ {s}", .{ sign, moneys.format(&buffer, @intCast(@abs(value.cents))) });
     }
@@ -200,6 +200,7 @@ fn seriesOf(scratch: std.mem.Allocator, theme: *const themes.Theme, kind: Kind, 
 
 /// "08 de dezembro • Supermercado • Nubank".
 fn detailOf(context: *Context, line: flows.Line) ![]const u8 {
+    const shells = @import("app/shell.zig");
     const day = try std.fmt.allocPrint(context.scratch, "{d:0>2} de {s}", .{ line.day.day, shells.month_names[line.day.month - 1] });
     return std.fmt.allocPrint(context.scratch, "{s} • {s} • {s}", .{ day, context.name(line.other), context.name(line.account) });
 }

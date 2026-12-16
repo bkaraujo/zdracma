@@ -6,8 +6,6 @@ const uis = @import("ui/ui.zig");
 const themes = @import("ui/theme.zig");
 const dates = @import("ui/widgets/date.zig");
 const buttons = @import("ui/widgets/button.zig");
-const dialogs = @import("ui/widgets/dialog.zig");
-const texts = @import("ui/widgets/text.zig");
 const Ui = uis.Ui;
 const Date = dates.Date;
 
@@ -40,6 +38,8 @@ pub fn calendar(ui: *Ui, theme: *const themes.Theme, key: uis.Key, value: *Date,
     if (!picker.open) return false;
     steer(ui, picker);
     const title = try std.fmt.allocPrint(ui.scratch, "{s} de {d}", .{ dates.months[picker.cursor.month - 1], picker.cursor.year });
+
+    const dialogs = @import("ui/widgets/dialog.zig");
     if (try dialogs.begin(ui, theme, key, title, cell * 7 + theme.space.huge * 2)) picker.open = false;
     try header(ui, theme, picker);
     var picked = try grid(ui, theme, value.*, picker);
@@ -73,6 +73,8 @@ fn header(ui: *Ui, theme: *const themes.Theme, picker: *Picker) !void {
     if (try buttons.button(ui, theme, .{ .name = "next" }, ">", .{ .kind = .quiet })) picker.cursor = picker.cursor.addMonths(1);
     try ui.close();
     _ = try ui.open(.{ .name = "weekdays" }, .{ .axis = .row });
+
+    const texts = @import("ui/widgets/text.zig");
     for (dates.weekdays, 0..) |initial, index| {
         const options: texts.Options = .{ .kind = .caption, .width = .{ .fixed = ui.px(cell) }, .alignment = .center };
         try texts.label(ui, theme, .{ .index = index }, initial, options);

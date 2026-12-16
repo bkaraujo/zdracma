@@ -8,7 +8,6 @@
 //! An invalid value is reported as a warning and ignored.
 
 const std = @import("std");
-const logger = @import("logger.zig");
 
 pub const prefix = "DRACMA_POOL_";
 
@@ -114,5 +113,7 @@ fn applyVariable(settings: *Settings, name: []const u8, field: []const u8) void 
     if (key.len == 0) return;
     const value = std.c.getenv(key.ptr) orelse return;
     if (settings.set(field, std.mem.span(value))) return;
+
+    const logger = @import("logger.zig");
     logger.warn("persistence.pooling", "invalid pool setting {s}={s}", .{ key, value });
 }

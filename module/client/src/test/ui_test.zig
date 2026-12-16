@@ -1,7 +1,6 @@
 const std = @import("std");
 const commands = @import("gfx/commands.zig");
 const fonts = @import("gfx/font/font.zig");
-const embedded = @import("gfx/font/embedded.zig");
 const uis = @import("ui/ui.zig");
 const inputs = @import("ui/input.zig");
 
@@ -21,6 +20,7 @@ const Fixture = struct {
     list: commands.List = .empty,
 
     fn init(self: *Fixture) !void {
+        const embedded = @import("gfx/font/embedded.zig");
         self.font_list = .{try .parse(embedded.regular)};
         self.ui = .init(gpa, &self.font_list);
         self.arena = .init(gpa);

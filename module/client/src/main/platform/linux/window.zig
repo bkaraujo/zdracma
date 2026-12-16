@@ -2,14 +2,8 @@
 //! backend, only where they differ from the frame before, in a buffer the compositor then shows.
 const std = @import("std");
 const commands = @import("gfx/commands.zig");
-const damage = @import("gfx/damage.zig");
-const cpu = @import("gfx/cpu/render.zig");
-const pictures = @import("gfx/images.zig");
 const fonts = @import("gfx/font/font.zig");
-const embedded = @import("gfx/font/embedded.zig");
 const glyph_cache = @import("gfx/glyphs.zig");
-const layouts = @import("gfx/text/layout.zig");
-const decoration = @import("platform/linux/decoration.zig");
 const sessions = @import("platform/linux/session.zig");
 const Allocator = std.mem.Allocator;
 
@@ -28,6 +22,7 @@ pub const Window = struct {
 
     /// In place: the glyph cache points to the fonts.
     pub fn init(self: *Window, gpa: Allocator) !void {
+        const embedded = @import("gfx/font/embedded.zig");
         self.* = .{ .gpa = gpa, .font_list = .{ try .parse(embedded.regular), try .parse(embedded.bold) }, .glyphs = undefined };
         self.glyphs = try .init(gpa, &self.font_list, atlas_side, atlas_side);
     }
@@ -45,8 +40,14 @@ pub const Window = struct {
         self.glyphs.beginFrame();
         const list = try self.compose(session, scratch, app);
         var dirty: std.ArrayList(commands.Rect) = .empty;
+
+        const damage = @import("gfx/damage.zig");
         try damage.diff(scratch, self.previous.items, list, target.surface.rect(), .{}, &dirty);
         if (dirty.items.len == 0) return;
+
+        const cpu = @import("gfx/cpu/render.zig");
+
+        const pictures = @import("gfx/images.zig");
         cpu.render(target.surface, list, dirty.items, .{ .glyphs = self.glyphs.source(), .images = pictures.source(), .background = background });
         try session.commit(target, dirty.items);
         self.previous.clearRetainingCapacity();
@@ -66,7 +67,11 @@ pub const Window = struct {
     fn decorate(self: *Window, list: *commands.List, session: *sessions.Session, scratch: Allocator) !void {
         const frame = session.geometry.frame();
         const scale = session.geometry.scale;
+
+        const layouts = @import("gfx/text/layout.zig");
         const style: layouts.Style = .{ .font = @enumFromInt(0), .size = title_size * 64, .scale = scale };
+
+        const decoration = @import("platform/linux/decoration.zig");
         const options: layouts.Options = .{ .max_width = decoration.titleWidth(frame, scale), .wrap = false };
         const laid = try layouts.layout(scratch, &self.font_list[0], style, session.options.title, options);
         try decoration.build(list, scratch, .{ .frame = frame, .scale = scale, .hover = session.pointer.hover }, .{ .laid = laid, .style = style });

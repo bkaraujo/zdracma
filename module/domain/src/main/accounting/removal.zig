@@ -2,13 +2,7 @@
 const std = @import("std");
 const ids = @import("id.zig");
 const refusal = @import("refusal.zig");
-const model = @import("accounting/transaction.zig");
 const ledgers = @import("accounting/ledger.zig");
-const kind = @import("accounting/kind.zig");
-const queries = @import("accounting/queries.zig");
-const closing = @import("accounting/closing.zig");
-const budgets = @import("budget/budget.zig");
-const items = @import("project/item.zig");
 const Allocator = std.mem.Allocator;
 const Refusal = refusal.Refusal;
 const Ledger = ledgers.Ledger;
@@ -20,6 +14,8 @@ pub const Deletion = struct { account: Id, rebase: ?Id = null };
 pub fn delete(ledger: *const Ledger, spec: Deletion) refusal.Outcome(Deletion) {
     const account = ledger.chart.find(spec.account) orelse return .{ .refused = missing(spec.account) };
     if (account.parent == null) return .{ .refused = Refusal.rule("account.root.not_deletable") };
+
+    const queries = @import("accounting/queries.zig");
     const count = queries.count(ledger, spec.account);
     if (count == 0) return .{ .done = spec };
     const into = spec.rebase orelse return .{ .refused = Refusal.rule("account.rebase.required").with("count", .{ .plain = count }) };
@@ -33,6 +29,8 @@ pub fn apply(ledger: *Ledger, scratch: Allocator, spec: Deletion) Allocator.Erro
     const subtree = try ledger.chart.subtree(scratch, spec.account);
     if (spec.rebase) |into| try rebase(ledger, scratch, spec.account, into);
     try ledger.budgets.rebase(scratch, subtree, planned(ledger, spec.rebase));
+
+    const items = @import("project/item.zig");
     try items.remove(ledger, scratch, try items.of(ledger, scratch, .{ .accounts = subtree }));
     ledger.rules.removeCategories(subtree);
     var left = subtree.len;
@@ -43,6 +41,7 @@ pub fn apply(ledger: *Ledger, scratch: Allocator, spec: Deletion) Allocator.Erro
 }
 
 fn rebase(ledger: *Ledger, scratch: Allocator, account: Id, into: Id) Allocator.Error!void {
+    const model = @import("accounting/transaction.zig");
     // By index: writing may move the list.
     for (0..ledger.transactions.all().len) |i| {
         const transaction = ledger.transactions.all()[i];
@@ -63,18 +62,23 @@ fn rebase(ledger: *Ledger, scratch: Allocator, account: Id, into: Id) Allocator.
 /// The destination of what was planned, if it may be planned.
 fn planned(ledger: *const Ledger, into: ?Id) ?Id {
     const target = into orelse return null;
+
+    const budgets = @import("budget/budget.zig");
     return if (budgets.plans(&ledger.chart, target)) target else null;
 }
 
 fn destinationRefusal(ledger: *const Ledger, account: Id, into: Id) ?Refusal {
     const destination = ledger.chart.find(into) orelse return missing(into);
     if (ledger.chart.within(into, account)) return Refusal.rule("account.rebase.within");
+
+    const kind = @import("accounting/kind.zig");
     if (kind.flags(destination.type).nature == .finance or ledger.chart.hasChildren(into)) return Refusal.rule("account.rebase.not_ledger");
     if (ledger.chart.frozen(into)) return Refusal.rule("account.rebase.inactive");
     return null;
 }
 
 fn closedRefusal(ledger: *const Ledger, account: Id) ?Refusal {
+    const closing = @import("accounting/closing.zig");
     for (ledger.transactions.all()) |transaction| {
         for (transaction.legs) |leg| {
             if (!ledger.chart.within(leg.account, account)) continue;

@@ -8,17 +8,14 @@ const documents = @import("domain/importing/document.zig");
 const reader = @import("domain/importing/reader.zig");
 const reviews = @import("domain/importing/review.zig");
 const confirm = @import("domain/importing/confirm.zig");
-const pending = @import("domain/importing/pending.zig");
 const uis = @import("ui/ui.zig");
 const themes = @import("ui/theme.zig");
 const editors = @import("ui/widgets/editor.zig");
 const texts = @import("ui/widgets/text.zig");
 const buttons = @import("ui/widgets/button.zig");
-const fields = @import("ui/widgets/field.zig");
 const cards = @import("ui/widgets/card.zig");
 const lists = @import("ui/widgets/list.zig");
 const contexts = @import("app/screens/context.zig");
-const actions = @import("app/actions.zig");
 const reviewing = @import("app/screens/importing_review.zig");
 const line_dialogs = @import("app/screens/importing_line.zig");
 const Context = contexts.Context;
@@ -81,6 +78,8 @@ pub const Importing = struct {
         try texts.label(ui, theme, .{ .name = "title" }, "Arquivo", .{ .kind = .strong });
         try texts.label(ui, theme, .{ .name = "accepted" }, accepted, .{ .kind = .caption, .width = .{ .grow = 1 } });
         try texts.label(ui, theme, .{ .name = "path_label" }, "Caminho do arquivo", .{ .kind = .tag });
+
+        const fields = @import("ui/widgets/field.zig");
         const options: fields.Options = .{ .placeholder = "Ex.: /home/voce/Downloads/extrato.pdf", .width = .{ .grow = 1 } };
         const typed = try fields.field(ui, theme, .{ .name = "path" }, &self.path, options);
         try texts.label(ui, theme, .{ .name = "password_label" }, "Senha do PDF (se pedir)", .{ .kind = .tag });
@@ -164,6 +163,7 @@ pub const Importing = struct {
 
     /// Writes the lines chosen, all or none.
     fn write(self: *Importing, context: *Context, document: Document, chosen: Chosen) !void {
+        const pending = @import("domain/importing/pending.zig");
         var entries: std.ArrayList(pending.Entry) = .empty;
         for (chosen.review.lines, chosen.choices, 0..) |line, choice, index| {
             if (line.status != .new or !choice.include) continue;
@@ -177,6 +177,8 @@ pub const Importing = struct {
             .accept_difference = self.accept,
             .source = source,
         };
+
+        const actions = @import("app/actions.zig");
         if (try actions.importLines(context.book, context.scratch, spec)) |refused| return self.refuse(context, refused);
         self.forget();
         self.done = .{ .count = entries.items.len, .account = chosen.account };

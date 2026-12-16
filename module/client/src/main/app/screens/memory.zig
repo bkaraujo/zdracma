@@ -11,7 +11,6 @@ const uis = @import("ui/ui.zig");
 const themes = @import("ui/theme.zig");
 const texts = @import("ui/widgets/text.zig");
 const buttons = @import("ui/widgets/button.zig");
-const dialogs = @import("ui/widgets/dialog.zig");
 const lists = @import("ui/widgets/list.zig");
 const tables = @import("ui/widgets/table.zig");
 const contexts = @import("app/screens/context.zig");
@@ -33,6 +32,7 @@ pub fn entriesOf(context: *const Context, account: ids.Id, first: date.YearMonth
 
 /// The memory over the screen, the figures at the left and the transactions at the right. True to close it.
 pub fn dialog(ui: *Ui, theme: *const themes.Theme, context: *const Context, view: View, scroll: *lists.Scroll) !bool {
+    const dialogs = @import("ui/widgets/dialog.zig");
     var close = try dialogs.begin(ui, theme, .{ .name = "memory" }, view.title, 920);
     _ = try ui.open(.{ .name = "body" }, .{ .axis = .row, .width = .{ .grow = 1 }, .gap = ui.px(theme.space.large) });
     _ = try ui.open(.{ .name = "figures" }, .{ .width = .{ .fixed = ui.px(280) }, .gap = ui.px(theme.space.small) });
@@ -110,7 +110,6 @@ fn entries(ui: *Ui, theme: *const themes.Theme, context: *const Context, found: 
     }
     try tables.end(ui);
 }
-
 
 /// The description, with the installment of a purchase in installments ("Geladeira (3/10)").
 fn describe(context: *const Context, transaction: model.Transaction, leg: model.Leg) ![]const u8 {

@@ -2,7 +2,6 @@
 //! "." (glyph 2, box 100 × 100) 520, a space (glyph 3) 530 and a no-break space (glyph 4) 540; ascender 800,
 //! descender −200, line gap 50, so lines are 13 + 4 + 1 = 18 px. It has no "…", so its ellipsis is "...", 1560 wide.
 const std = @import("std");
-const commands = @import("gfx/commands.zig");
 const fonts = @import("gfx/font/font.zig");
 const embedded = @import("gfx/font/embedded.zig");
 const measures = @import("gfx/text/measure.zig");
@@ -236,6 +235,8 @@ test "out of memory is an error, never a crash" {
             var arena: std.heap.ArenaAllocator = .init(gpa);
             defer arena.deinit();
             const laid = try layouts.layout(arena.allocator(), f, liberation_style, "Ação\nR$ 1.234,56 no mês", .{ .max_width = 90, .max_lines = 2 });
+
+            const commands = @import("gfx/commands.zig");
             var list: commands.List = .empty;
             try layouts.emit(&list, arena.allocator(), laid, liberation_style, .{ 0, 0 }, .{ .r = 0, .g = 0, .b = 0, .a = 255 });
         }

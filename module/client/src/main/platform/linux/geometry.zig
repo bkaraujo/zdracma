@@ -1,6 +1,5 @@
 //! The size and state of the window as the compositor last said: in logical pixels, which is what it speaks.
 const std = @import("std");
-const protocol = @import("platform/linux/protocol.zig");
 const decoration = @import("platform/linux/decoration.zig");
 
 /// The size of a window the compositor leaves to the client.
@@ -24,6 +23,8 @@ pub const Geometry = struct {
         self.fullscreen = false;
         self.active = false;
         var at: usize = 0;
+
+        const protocol = @import("platform/linux/protocol.zig");
         while (at < states.len) : (at += 4) {
             const state: protocol.State = @enumFromInt(std.mem.readInt(u32, states[at..][0..4], @import("builtin").cpu.arch.endian()));
             switch (state) {

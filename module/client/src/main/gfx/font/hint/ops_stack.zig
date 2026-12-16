@@ -1,7 +1,5 @@
 //! Instructions on the stack: pushing data, moving values, arithmetic, comparisons and rounding.
 const std = @import("std");
-const fixed = @import("gfx/font/hint/fixed.zig");
-const rounding = @import("gfx/font/hint/round.zig");
 const machine = @import("gfx/font/hint/interpreter.zig");
 const Exec = machine.Exec;
 const Error = machine.Error;
@@ -132,6 +130,8 @@ fn not(ex: *Exec) Error!void {
 /// `ADD` to `CEILING`, in 26.6; dividing by 0 is an error.
 fn arithmetic(ex: *Exec) Error!void {
     const a = ex.args();
+
+    const fixed = @import("gfx/font/hint/fixed.zig");
     a[0] = switch (ex.program.opcode) {
         0x60 => a[0] +% a[1],
         0x61 => a[0] -% a[1],
@@ -147,6 +147,8 @@ fn arithmetic(ex: *Exec) Error!void {
 /// `ROUND` in the round state; `NROUND` keeps the value.
 fn round(ex: *Exec) Error!void {
     const a = ex.args();
+
+    const rounding = @import("gfx/font/hint/round.zig");
     a[0] = if (ex.program.opcode < 0x6C) ex.round(a[0]) else rounding.apply(.off, .{}, a[0]);
 }
 

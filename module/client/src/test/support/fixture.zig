@@ -1,6 +1,5 @@
 //! The session with a made-up compositor and system, as most tests of the window and of the input start it.
 const std = @import("std");
-const wire = @import("platform/linux/wire.zig");
 const sessions = @import("platform/linux/session.zig");
 const compositor = @import("compositor.zig");
 const input = @import("input.zig");
@@ -52,6 +51,7 @@ pub const Fixture = struct {
 
     /// The compositor says how big the window is and in which state; `states` are `xdg_toplevel` states.
     pub fn configure(self: *Fixture, width: i32, height: i32, states: []const u32) !void {
+        const wire = @import("platform/linux/wire.zig");
         const array: wire.Array = .{ .bytes = std.mem.sliceAsBytes(states) };
         try self.server.say(&self.session, id.toplevel, 0, .{ width, height, array });
         try self.server.say(&self.session, id.xdg_surface, 0, .{@as(u32, 77)});

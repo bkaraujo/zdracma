@@ -3,7 +3,6 @@ const commands = @import("gfx/commands.zig");
 const sessions = @import("platform/linux/session.zig");
 const windows = @import("platform/linux/window.zig");
 const surfaces = @import("gfx/cpu/surface.zig");
-const wire = @import("platform/linux/wire.zig");
 const compositor = @import("support/compositor.zig");
 const input = @import("support/input.zig");
 const reference = @import("support/reference.zig");
@@ -31,6 +30,8 @@ const Fixture = struct {
         try self.server.announceAll(&self.session);
         try self.server.say(&self.session, id.callback, 0, .{@as(u32, 0)});
         try self.server.say(&self.session, id.scale, 0, .{scale});
+
+        const wire = @import("platform/linux/wire.zig");
         try self.server.say(&self.session, id.toplevel, 0, .{ width, height, wire.Array{ .bytes = &.{ 4, 0, 0, 0 } } });
         try self.server.say(&self.session, id.xdg_surface, 0, .{@as(u32, 1)});
         _ = try self.server.requests(&self.session, self.arena.allocator());

@@ -1,7 +1,5 @@
 const std = @import("std");
 const outlines = @import("gfx/font/outline.zig");
-const fonts = @import("gfx/font/font.zig");
-const embedded = @import("gfx/font/embedded.zig");
 
 const gpa = std.testing.allocator;
 const equal = std.testing.expectEqual;
@@ -88,6 +86,9 @@ test "sizes out of range and an empty outline" {
 }
 
 test "Liberation Sans: the A at 16 px" {
+    const fonts = @import("gfx/font/font.zig");
+
+    const embedded = @import("gfx/font/embedded.zig");
     const font: fonts.Font = try .parse(embedded.regular);
     var glyph: Glyph = .{};
     defer glyph.deinit();

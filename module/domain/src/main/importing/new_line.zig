@@ -1,10 +1,8 @@
 //! A line written as a transaction of two legs, between the account and the category.
 const std = @import("std");
 const ids = @import("id.zig");
-const texts = @import("commons/text.zig");
 const refusals = @import("refusal.zig");
 const model = @import("accounting/transaction.zig");
-const creation = @import("accounting/create.zig");
 const links = @import("project/link.zig");
 const reviews = @import("importing/review.zig");
 const pending = @import("importing/pending.zig");
@@ -19,7 +17,11 @@ pub const Link = links.Link;
 /// It moves in the account the value of the line.
 pub fn write(into: *Pending, line: reviews.Line, entry: pending.Entry) Allocator.Error!?Refusal {
     const category = entry.category orelse return .validation("import.category.required");
+
+    const texts = @import("commons/text.zig");
     const description = texts.strip(entry.description);
+
+    const creation = @import("accounting/create.zig");
     const spec: creation.CreateSpec = .{
         .id = into.source.next(),
         .name = line.parsed.name,

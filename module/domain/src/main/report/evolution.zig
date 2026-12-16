@@ -6,7 +6,6 @@ const date = @import("date.zig");
 const refusals = @import("refusal.zig");
 const kind = @import("accounting/kind.zig");
 const ledgers = @import("accounting/ledger.zig");
-const periods = @import("accounting/period.zig");
 const sums = @import("report/sums.zig");
 const Allocator = std.mem.Allocator;
 const Id = ids.Id;
@@ -78,6 +77,8 @@ fn rowsOf(ledger: *const Ledger, a: Allocator, spec: Spec) Allocator.Error![]Row
     const accounts = try accountsUnder(ledger, a, evolves);
     const moved = try sums.flows(ledger, a, spec.planned);
     const rows = try a.alloc(Row, accounts.len);
+
+    const periods = @import("accounting/period.zig");
     for (rows, accounts) |*row, account| {
         row.* = .{ .account = account, .values = try a.alloc(Money, spec.span) };
         for (row.values, 0..) |*value, i| {

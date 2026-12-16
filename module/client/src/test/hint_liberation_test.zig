@@ -1,8 +1,4 @@
 const std = @import("std");
-const fonts = @import("gfx/font/font.zig");
-const embedded = @import("gfx/font/embedded.zig");
-const outlines = @import("gfx/font/outline.zig");
-const hinters = @import("gfx/font/hint/hinter.zig");
 
 const gpa = std.testing.allocator;
 
@@ -32,9 +28,16 @@ const cases = [_]Case{
 };
 
 test "'A' at 12 px, 'a' at 13 and 'P' at 16 land where FreeType puts them" {
+    const fonts = @import("gfx/font/font.zig");
+
+    const embedded = @import("gfx/font/embedded.zig");
     const font: fonts.Font = try .parse(embedded.regular);
+
+    const hinters = @import("gfx/font/hint/hinter.zig");
     var hinter = (try hinters.Hinter.init(gpa, &font)) orelse return error.NoHinting;
     defer hinter.deinit(gpa);
+
+    const outlines = @import("gfx/font/outline.zig");
     var out: outlines.Outline = .{};
     defer out.deinit(gpa);
     for (cases) |case| {

@@ -3,7 +3,6 @@ const desks = @import("support/desk.zig");
 const fake = @import("support/fake.zig");
 const uis = @import("ui/ui.zig");
 const ids = @import("domain/id.zig");
-const model = @import("domain/accounting/transaction.zig");
 const conflicts = @import("app/screens/conflicts.zig");
 const actions = @import("app/actions.zig");
 
@@ -38,6 +37,8 @@ fn idOf(desk: *Desk, name: []const u8) ids.Id {
 fn written(desk: *Desk, name: []const u8, day: u8, from: ids.Id, to: ids.Id) !void {
     const scratch = desk.keep.allocator();
     const amount: @import("domain/money.zig").Money = .of(12345);
+
+    const model = @import("domain/accounting/transaction.zig");
     const legs = try scratch.dupe(model.Leg, &.{
         .{ .id = ids.random(io), .account = from, .direction = .outgoing, .amount = amount },
         .{ .id = ids.random(io), .account = to, .direction = .incoming, .amount = amount },

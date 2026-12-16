@@ -3,8 +3,6 @@
 const std = @import("std");
 const gfx = @import("gfx/commands.zig");
 const sources = @import("gfx/sources.zig");
-const cpu = @import("gfx/cpu/render.zig");
-const surfaces = @import("gfx/cpu/surface.zig");
 
 const width = 1920;
 const height = 1080;
@@ -58,11 +56,15 @@ pub fn main(init: std.process.Init) !void {
     defer gpa.free(pixels);
     const commands = try scene(init.arena.allocator());
     var glyphs: Glyphs = .init();
+
+    const cpu = @import("gfx/cpu/render.zig");
     const from: cpu.Sources = .{
         .glyphs = .{ .context = &glyphs, .coverageFn = Glyphs.get },
         .images = .{ .context = &glyphs, .pixelsFn = noImage },
         .background = .{ .r = 255, .g = 255, .b = 255, .a = 255 },
     };
+
+    const surfaces = @import("gfx/cpu/surface.zig");
     const surface: surfaces.Surface = .{ .pixels = pixels, .width = width, .height = height, .stride = width };
     var best: i96 = std.math.maxInt(i96);
     for (0..frames) |_| {

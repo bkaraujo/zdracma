@@ -8,7 +8,6 @@ const events = @import("platform/event.zig");
 const uis = @import("ui/ui.zig");
 const themes = @import("ui/theme.zig");
 const date = @import("domain/date.zig");
-const inputs = @import("app/input.zig");
 const galleries = @import("app/gallery.zig");
 const shells = @import("app/shell.zig");
 const screens = @import("app/screens/screens.zig");
@@ -64,6 +63,8 @@ pub const Application = struct {
     fn onEvent(context: *anyopaque, event: events.Event, host: platforms.Host) anyerror!bool {
         const self: *Application = @ptrCast(@alignCast(context));
         self.host = host;
+
+        const inputs = @import("app/input.zig");
         const converted = inputs.convert(&event) orelse return event == .configure or event == .redraw;
         try self.ui.feed(converted);
         return true;

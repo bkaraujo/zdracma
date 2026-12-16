@@ -1,7 +1,5 @@
 const std = @import("std");
 const message = @import("protocol/http/message.zig");
-const server_mod = @import("protocol/http/server.zig");
-const dispatcher_mod = @import("web/dispatcher.zig");
 const problem_mod = @import("web/problem.zig");
 const reply = @import("web/reply.zig");
 const request_mod = @import("web/request.zig");
@@ -50,7 +48,10 @@ fn newRouter() !Router {
 
 /// The whole answer (head and body) to a raw request, through the HTTP exchange and the dispatcher.
 fn answer(router: *const Router, text: []const u8, out: *std.Io.Writer.Allocating) !void {
+    const dispatcher_mod = @import("web/dispatcher.zig");
     var dispatcher: dispatcher_mod.Dispatcher = .{ .router = router };
+
+    const server_mod = @import("protocol/http/server.zig");
     var server = server_mod.Server.init(std.testing.allocator, std.testing.io, .{ .handler = dispatcher.handler() });
     var arena = std.heap.ArenaAllocator.init(std.testing.allocator);
     defer arena.deinit();

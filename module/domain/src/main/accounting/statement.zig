@@ -4,11 +4,9 @@ const ids = @import("id.zig");
 const money = @import("money.zig");
 const date = @import("date.zig");
 const refusals = @import("refusal.zig");
-const kind = @import("accounting/kind.zig");
 const model = @import("accounting/transaction.zig");
 const ledgers = @import("accounting/ledger.zig");
 const periods = @import("accounting/period.zig");
-const queries = @import("accounting/queries.zig");
 const Allocator = std.mem.Allocator;
 const Id = ids.Id;
 const Money = money.Money;
@@ -102,6 +100,8 @@ pub fn year(ledger: *const Ledger, a: Allocator, account: Id, y: u16) Allocator.
 
 fn build(ledger: *const Ledger, a: Allocator, account: Id, range: periods.Range) Allocator.Error!Outcome(Statement) {
     const found = ledger.chart.find(account);
+
+    const kind = @import("accounting/kind.zig");
     const lists = if (found) |present| kind.flags(present.type).statement else false;
     if (!lists) return .{ .refused = .rule("statement.not_allowed") };
     const opening = periods.opening(ledger, account, range.first);
@@ -128,5 +128,6 @@ fn linesOf(ledger: *const Ledger, a: Allocator, account: Id, range: periods.Rang
 }
 
 fn newer(context: void, a: Line, b: Line) bool {
+    const queries = @import("accounting/queries.zig");
     return queries.newer(context, a.tx.*, b.tx.*);
 }

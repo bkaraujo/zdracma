@@ -2,7 +2,6 @@
 //! choose the one beside it.
 const uis = @import("ui/ui.zig");
 const themes = @import("ui/theme.zig");
-const buttons = @import("ui/widgets/button.zig");
 const Ui = uis.Ui;
 
 /// True when `chosen` changed.
@@ -28,6 +27,8 @@ fn tab(ui: *Ui, theme: *const themes.Theme, which: Tab, chosen: *usize) !void {
     _ = try ui.open(.{ .index = index }, box);
     const state = try ui.interact(.{ .focusable = true });
     if (state.hovered and !on) try ui.paint(.{ .fill = .{ .color = theme.palette.hover, .radius = theme.radius } });
+
+    const buttons = @import("ui/widgets/button.zig");
     if (state.focused) try ui.paint(.{ .border = .{ .color = theme.palette.focus, .width = buttons.ring(ui, 2), .radius = theme.radius } });
     try ui.paint(.{ .text = .{ .text = text, .style = style, .color = if (on) theme.palette.text else theme.palette.muted, .alignment = .center } });
     _ = try ui.leaf(.{ .name = "line" }, .{ .width = .{ .grow = 1 }, .height = .{ .fixed = ui.px(2) } });

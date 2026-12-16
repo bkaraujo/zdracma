@@ -8,7 +8,6 @@ const cache = @import("gfx/glyphs.zig");
 const direct = @import("support/direct.zig");
 const fake = @import("support/fake.zig");
 const reference = @import("support/reference.zig");
-const layouts = @import("gfx/text/layout.zig");
 
 const white: commands.Color = .{ .r = 255, .g = 255, .b = 255, .a = 255 };
 
@@ -53,6 +52,8 @@ test "a block laid out in lines, centered, draws within the bounds of its glyphs
     var glyphs: cache.Glyphs = try .init(std.testing.allocator, &list, 256, 256);
     defer glyphs.deinit();
     glyphs.beginFrame();
+
+    const layouts = @import("gfx/text/layout.zig");
     const style: layouts.Style = .{ .font = @enumFromInt(0), .size = 15 * 64, .scale = 150 };
     const options: layouts.Options = .{ .max_width = 150, .max_lines = 4, .alignment = .center };
     const laid = try layouts.layout(a, &list[0], style, "Transferência PIX de R$ 1.234,56 para Maria José, recebida às 14h no mês de dezembro", options);

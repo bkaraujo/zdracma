@@ -1,7 +1,6 @@
 //! The cross reference: tables and streams, followed from the end of the file; the newest entry of an object wins.
 const std = @import("std");
 const objects = @import("pdf/object.zig");
-const filter = @import("pdf/filter.zig");
 const Allocator = std.mem.Allocator;
 const Error = objects.Error;
 const Dict = objects.Dict;
@@ -75,6 +74,8 @@ fn stream(a: Allocator, table: *Table, parser: *Parser) Error!Dict {
     if (std.mem.startsWith(u8, parser.bytes[start..], "\n")) start += 1;
     const length = dict.get("Length").asIndex();
     if (length > parser.bytes.len - start) return error.Unreadable;
+
+    const filter = @import("pdf/filter.zig");
     try rows(a, table, dict, try filter.decode(a, dict, parser.bytes[start..][0..length]));
     return dict;
 }

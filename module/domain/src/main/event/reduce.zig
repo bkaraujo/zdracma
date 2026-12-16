@@ -2,9 +2,6 @@
 const std = @import("std");
 const events = @import("event/event.zig");
 const replicas = @import("event/replica.zig");
-const accounts = @import("event/apply_accounts.zig");
-const transactions = @import("event/apply_transactions.zig");
-const projects = @import("event/apply_projects.zig");
 const Allocator = std.mem.Allocator;
 const Event = events.Event;
 const Replica = replicas.Replica;
@@ -22,6 +19,11 @@ pub fn receive(replica: *Replica, scratch: Allocator, event: Event) Allocator.Er
 }
 
 pub fn apply(replica: *Replica, scratch: Allocator, event: Event) Allocator.Error!void {
+    const accounts = @import("event/apply_accounts.zig");
+
+    const transactions = @import("event/apply_transactions.zig");
+
+    const projects = @import("event/apply_projects.zig");
     switch (event.payload) {
         .ledger_created => {},
         .account_created => |account| try accounts.created(replica, account),

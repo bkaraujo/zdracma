@@ -3,7 +3,6 @@ const std = @import("std");
 const layouts = @import("importing_layout_test.zig");
 const btg = @import("importing/layout/btg_invoice.zig");
 const santander = @import("importing/layout/santander_invoice.zig");
-const invoices = @import("importing/bank/invoice.zig");
 const documents = @import("importing/document.zig");
 const date = @import("date.zig");
 
@@ -167,6 +166,8 @@ test "refuses an invoice of Santander that lacks a piece" {
 test "puts an installment in its month, never after the closing" {
     const closing: date.Date = .{ .year = 2027, .month = 1, .day = 9 };
     const purchase: date.Date = .{ .year = 2027, .month = 1, .day = 5 };
+
+    const invoices = @import("importing/bank/invoice.zig");
     try equal(date.Date{ .year = 2027, .month = 1, .day = 5 }, invoices.fallsOn(purchase, 0, closing));
     // Brought forward: it keeps the day written.
     try equal(purchase, invoices.fallsOn(purchase, 2, closing));

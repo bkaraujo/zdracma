@@ -9,11 +9,8 @@ const money = @import("domain/money.zig");
 const evolutions = @import("domain/report/evolution.zig");
 const uis = @import("ui/ui.zig");
 const themes = @import("ui/theme.zig");
-const texts = @import("ui/widgets/text.zig");
-const cards = @import("ui/widgets/card.zig");
 const grids = @import("ui/widgets/grid.zig");
 const contexts = @import("app/screens/context.zig");
-const statements = @import("app/screens/statement.zig");
 const forms = @import("app/screens/budget_form.zig");
 const Context = contexts.Context;
 const Ui = uis.Ui;
@@ -34,6 +31,8 @@ pub const Budget = struct {
         const plan = try planOf(context);
         _ = try ui.open(.{ .name = "screen" }, .{ .width = .{ .grow = 1 }, .height = .{ .grow = 1 }, .gap = ui.px(theme.space.large) });
         try figures(ui, theme, context, &plan);
+
+        const texts = @import("ui/widgets/text.zig");
         if (self.said.len > 0) try texts.label(ui, theme, .{ .name = "said" }, self.said, .{ .kind = .muted });
         var shown: std.ArrayList(?Id) = .empty;
         const rows = try rowsOf(theme, context, &plan, &shown);
@@ -117,6 +116,8 @@ fn figures(ui: *Ui, theme: *const themes.Theme, context: *Context, plan: *const 
     const realized = plan.realized[expense_index];
     const p = theme.palette;
     _ = try ui.open(.{ .name = "figures" }, .{ .axis = .row, .width = .{ .grow = 1 }, .cross = .stretch, .gap = ui.px(theme.space.large) });
+
+    const cards = @import("ui/widgets/card.zig");
     try cards.stat(ui, theme, .{ .name = "income" }, .{ .label = "Receitas previstas", .value = try context.amount(income), .color = p.positive });
     try cards.stat(ui, theme, .{ .name = "expense" }, .{ .label = "Despesas previstas", .value = try context.amount(expense), .color = p.negative });
     const color = if (net.cents < 0) p.negative else p.positive;
@@ -129,6 +130,8 @@ fn figures(ui: *Ui, theme: *const themes.Theme, context: *Context, plan: *const 
 /// The rows of the accounts that have the search, and the result; `shown` gets the account of each (none for the result).
 fn rowsOf(theme: *const themes.Theme, context: *Context, plan: *const Plan, shown: *std.ArrayList(?Id)) ![]const grids.Row {
     var rows: std.ArrayList(grids.Row) = .empty;
+
+    const statements = @import("app/screens/statement.zig");
     for (plan.accounts, plan.months, plan.before) |id, months, before| {
         const name = context.name(id);
         if (!context.matches(name)) continue;

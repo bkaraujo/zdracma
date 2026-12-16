@@ -3,10 +3,7 @@
 //! `pdftotext` of Poppler.
 const std = @import("std");
 const text = @import("pdf/text.zig");
-const objects = @import("pdf/object.zig");
 const crypt = @import("pdf/crypt.zig");
-const builder = @import("pdf_builder.zig");
-const aes = @import("cripto/aes.zig");
 
 const equal = std.testing.expectEqual;
 const equalText = std.testing.expectEqualStrings;
@@ -33,6 +30,7 @@ test "opens each cipher with its password, and only with it" {
 }
 
 fn open(a: std.mem.Allocator, source: []const u8) !crypt.Cipher {
+    const objects = @import("pdf/object.zig");
     var parser: objects.Parser = .{ .a = a, .bytes = source };
     return crypt.open(a, (try parser.value()).asDict(), "id", "");
 }
@@ -65,6 +63,8 @@ test "takes an identifier that is missing as empty" {
     const a = arena.allocator();
     const key = "(0123456789012345678901234567890123456789012345678)";
     const trailer = "/Encrypt << /Filter /Standard /R 2 /P -4 /O " ++ key ++ " /U " ++ key ++ " >>";
+
+    const builder = @import("pdf_builder.zig");
     const bytes = try builder.build(a, &.{"<< >>"}, .{ .trailer = trailer });
     try refuses(error.Password, text.read(a, bytes, ""));
 }
@@ -74,6 +74,8 @@ test "refuses data that AES cannot have written" {
     defer arena.deinit();
     const a = arena.allocator();
     const key: [16]u8 = @splat(7);
+
+    const aes = @import("cripto/aes.zig");
     try refuses(error.Unreadable, aes.decrypt(a, &key, "short"));
     const odd: [20]u8 = @splat(1);
     try refuses(error.Unreadable, aes.decrypt(a, &key, &odd));

@@ -2,7 +2,6 @@
 const std = @import("std");
 const objects = @import("pdf/object.zig");
 const files = @import("pdf/file.zig");
-const fonts = @import("pdf/font.zig");
 const matrices = @import("pdf/matrix.zig");
 const show = @import("pdf/show.zig");
 const Allocator = std.mem.Allocator;
@@ -80,6 +79,8 @@ pub const Interpreter = struct {
         if (operands.len < 2) return error.Unreadable;
         const listed = (try self.file.get(self.resources, "Font")).asDict();
         const found = (try self.file.get(listed, operands[operands.len - 2].asName())).asDict();
+
+        const fonts = @import("pdf/font.zig");
         const loaded = try self.file.a.create(fonts.Font);
         loaded.* = try fonts.load(self.file, found);
         self.state.font = loaded;

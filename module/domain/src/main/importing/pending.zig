@@ -5,7 +5,6 @@ const refusals = @import("refusal.zig");
 const ledgers = @import("accounting/ledger.zig");
 const reviews = @import("importing/review.zig");
 const targets = @import("importing/targets.zig");
-const given_back = @import("importing/given_back.zig");
 const changes = @import("importing/changes.zig");
 const new_line = @import("importing/new_line.zig");
 const Allocator = std.mem.Allocator;
@@ -42,6 +41,8 @@ pub const Pending = struct {
         if (!offers(line.targets, target)) return gone;
         // A target offered is of a purchase of the ledger.
         const current = self.changes.transactions.get(target.purchase) orelse self.ledger.transactions.find(target.purchase).?.*;
+
+        const given_back = @import("importing/given_back.zig");
         const credit: given_back.Credit = .{ .target = target, .line = line.parsed };
         switch (try given_back.givenBack(self.ledger, self.a, current, credit, self.source)) {
             .refused => |refused| return refused,

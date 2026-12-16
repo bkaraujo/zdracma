@@ -1,15 +1,11 @@
 const std = @import("std");
-const ids = @import("domain/id.zig");
 const events = @import("domain/event/event.zig");
 const toasts = @import("ui/widgets/toast.zig");
-const notices = @import("app/notices.zig");
-const preferences = @import("app/preferences.zig");
 const stores = @import("store/settings.zig");
 const platforms = @import("platform/app.zig");
 const desks = @import("support/desk.zig");
 const fake = @import("support/fake.zig");
 const uis = @import("ui/ui.zig");
-const messages = @import("domain/messages.zig");
 
 const equal = std.testing.expectEqual;
 const expect = std.testing.expect;
@@ -60,6 +56,7 @@ test "a notice keeps up to its room, without cutting a character in two" {
 }
 
 fn told(payloads: []const events.Payload) ![]const u8 {
+    const notices = @import("app/notices.zig");
     const notice = try notices.Notice.of(payloads);
     return gpa.dupe(u8, notice.text());
 }
@@ -71,6 +68,7 @@ fn expectTold(expected: []const u8, payloads: []const events.Payload) !void {
 }
 
 test "what each change says" {
+    const ids = @import("domain/id.zig");
     const id: ids.Id = @splat(3);
     const transaction: @FieldType(events.Payload, "transaction_written") = .{ .id = id, .date = .{ .year = 2026, .month = 1, .day = 1 }, .legs = &.{} };
     try expectTold("", &.{});
@@ -110,6 +108,8 @@ test "Configuração: a time out of range is refused; saved, the notice shows wh
     try desk.init(false);
     defer desk.deinit();
     try desk.application.preferences.load(.{ .io = io, .dir = desk.tmp.dir }, desk.keep.allocator());
+
+    const messages = @import("domain/messages.zig");
     desk.application.catalog = try messages.load(desk.keep.allocator(), io, "application.yaml");
     try desk.draw();
     try desk.click(desks.side.child("foot").child("settings"));
@@ -130,6 +130,8 @@ test "Configuração: a time out of range is refused; saved, the notice shows wh
     const list = &desk.application.preferences.toasts;
     try equal(toasts.Place.top_left, list.place);
     try equal(@as(u8, 1), list.count);
+
+    const preferences = @import("app/preferences.zig");
     try strings(preferences.saved, list.text(0));
     try desk.check("settings", canvas.surface());
     const stored = try stores.load(io, desk.tmp.dir, desk.keep.allocator());

@@ -3,7 +3,6 @@
 const std = @import("std");
 const objects = @import("pdf/object.zig");
 const aes = @import("cripto/aes.zig");
-const password_hash = @import("cripto/hash6.zig");
 const rc4 = @import("cripto/rc4.zig");
 const Allocator = std.mem.Allocator;
 const Dict = objects.Dict;
@@ -122,6 +121,8 @@ fn open6(a: Allocator, dict: Dict, password: []const u8) Error!Cipher {
     const wrapped = dict.get("UE").asString();
     if (user.len < 48 or wrapped.len != 32) return error.Unreadable;
     const given = password[0..@min(password.len, 127)];
+
+    const password_hash = @import("cripto/hash6.zig");
     const proof = try password_hash.hash(a, given, user[32..40]);
     if (!std.mem.eql(u8, &proof, user[0..32])) return error.Password;
     const intermediate = try password_hash.hash(a, given, user[40..48]);

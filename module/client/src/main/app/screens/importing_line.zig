@@ -3,13 +3,9 @@
 //! accounts of income and expense without subaccounts that are not frozen.
 const std = @import("std");
 const ids = @import("domain/id.zig");
-const kinds = @import("domain/accounting/kind.zig");
 const reviews = @import("domain/importing/review.zig");
 const uis = @import("ui/ui.zig");
 const themes = @import("ui/theme.zig");
-const texts = @import("ui/widgets/text.zig");
-const buttons = @import("ui/widgets/button.zig");
-const dialogs = @import("ui/widgets/dialog.zig");
 const lists = @import("ui/widgets/list.zig");
 const tables = @import("ui/widgets/table.zig");
 const pickers = @import("app/screens/account_list.zig");
@@ -40,12 +36,18 @@ pub const LineDialog = struct {
     pub fn build(self: *LineDialog, ui: *Ui, theme: *const Theme, context: *Context) !void {
         const editing = self.editing orelse return;
         const choice = editing.choice;
+
+        const dialogs = @import("ui/widgets/dialog.zig");
         if (try dialogs.begin(ui, theme, .{ .name = "line" }, "Linha do documento", 560)) self.editing = null;
         const parsed = editing.line.parsed;
+
+        const texts = @import("ui/widgets/text.zig");
         try texts.label(ui, theme, .{ .name = "name" }, parsed.name, .{ .kind = .strong, .width = .{ .grow = 1 } });
         const values = .{ try contexts.day(context.scratch, parsed.date), try context.amount(parsed.amount) };
         const text = try std.fmt.allocPrint(context.scratch, "{s} · {s}", values);
         try texts.label(ui, theme, .{ .name = "what" }, text, .{ .kind = .caption, .width = .{ .grow = 1 } });
+
+        const buttons = @import("ui/widgets/button.zig");
         _ = try buttons.checkbox(ui, theme, .{ .name = "include" }, &choice.include, "Importar esta linha");
         try texts.label(ui, theme, .{ .name = "category_label" }, "Categoria", .{ .kind = .tag });
         try self.categories(ui, theme, context, &choice.category);
@@ -65,6 +67,8 @@ pub const LineDialog = struct {
 fn leaves(context: *Context) ![]const Id {
     const chart = context.chart();
     var result: std.ArrayList(Id) = .empty;
+
+    const kinds = @import("domain/accounting/kind.zig");
     for (try chart.rootIds(context.scratch)) |root| {
         if (!kinds.flags(chart.get(root).type).evolution) continue;
         for ((try chart.subtree(context.scratch, root))[1..]) |id| {

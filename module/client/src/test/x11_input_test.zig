@@ -1,6 +1,5 @@
 const std = @import("std");
 const protocol = @import("platform/x11/protocol.zig");
-const inputs = @import("platform/x11/input.zig");
 const events = @import("platform/event.zig");
 const xserver = @import("support/xserver.zig");
 
@@ -224,6 +223,8 @@ test "the keyboard's focus is told when it changes, not for the pointer's" {
     const told = try f.drain();
     try equal(@as(usize, 2), told.len);
     try expect(told[0].focus and !told[1].focus);
+
+    const inputs = @import("platform/x11/input.zig");
     try equal(events.Modifiers{}, inputs.modifiers(0));
 }
 

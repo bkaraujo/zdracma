@@ -6,10 +6,8 @@ const std = @import("std");
 const message = @import("protocol/http/message.zig");
 const parser = @import("protocol/http/parser.zig");
 const status_mod = @import("protocol/http/status.zig");
-const writer = @import("protocol/http/writer.zig");
 const workers_mod = @import("protocol/http/workers.zig");
 const Workers = workers_mod.Workers;
-const uuid = @import("uuid.zig");
 
 const Allocator = std.mem.Allocator;
 const net = std.Io.net;
@@ -108,11 +106,14 @@ pub const Server = struct {
 
     /// One request from `reader` to one response on `out`; false when the connection must close.
     pub fn exchange(self: *Server, arena: Allocator, reader: *std.Io.Reader, out: *std.Io.Writer) !bool {
+        const writer = @import("protocol/http/writer.zig");
         var request = parser.readRequest(arena, reader, self.config.limits) catch |err| {
             const status = parser.statusOf(err) orelse return false;
             try writer.writeResponse(out, &message.Response.init(status, ""), false, false);
             return false;
         };
+
+        const uuid = @import("uuid.zig");
         request.id = try uuid.v4(arena, self.io);
         var response = self.chain(arena, &request);
         try response.header(arena, "x-request-id", request.id);

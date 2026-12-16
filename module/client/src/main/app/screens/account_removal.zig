@@ -3,12 +3,8 @@ const std = @import("std");
 const ids = @import("domain/id.zig");
 const uis = @import("ui/ui.zig");
 const themes = @import("ui/theme.zig");
-const texts = @import("ui/widgets/text.zig");
-const buttons = @import("ui/widgets/button.zig");
-const dialogs = @import("ui/widgets/dialog.zig");
 const contexts = @import("app/screens/context.zig");
 const pickers = @import("app/screens/account_list.zig");
-const actions = @import("app/actions.zig");
 const Context = contexts.Context;
 const Ui = uis.Ui;
 const Id = ids.Id;
@@ -35,13 +31,19 @@ pub const Removal = struct {
 
     pub fn build(self: *Removal, ui: *Ui, theme: *const themes.Theme, context: *Context) !void {
         const id = self.account orelse return;
+
+        const dialogs = @import("ui/widgets/dialog.zig");
         if (try dialogs.begin(ui, theme, .{ .name = "removal" }, "Excluir conta", 520)) self.account = null;
         const asked = "Excluir \"{s}\"? Se ela tiver lançamentos, escolha para onde vão.";
         const question = try std.fmt.allocPrint(context.scratch, asked, .{context.name(id)});
+
+        const texts = @import("ui/widgets/text.zig");
         try texts.label(ui, theme, .{ .name = "question" }, question, .{ .width = .{ .grow = 1 } });
         if (try pickers.list(ui, theme, .{ .name = "rebase" }, context, &self.list, self.rebase)) |chosen| self.rebase = chosen;
         try dialogs.said(ui, theme, self.said.text());
         try dialogs.actions(ui, theme);
+
+        const buttons = @import("ui/widgets/button.zig");
         if (try buttons.button(ui, theme, .{ .name = "cancel" }, "Cancelar", .{})) self.account = null;
         const confirmed = try buttons.button(ui, theme, .{ .name = "delete" }, "Excluir", .{ .kind = .primary });
         try ui.close();
@@ -50,6 +52,7 @@ pub const Removal = struct {
     }
 
     fn delete(self: *Removal, context: *Context, id: Id) !void {
+        const actions = @import("app/actions.zig");
         const refused = try actions.deleteAccount(context.book, context.scratch, .{ .account = id, .rebase = self.rebase }) orelse {
             self.account = null;
             return;

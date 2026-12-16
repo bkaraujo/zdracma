@@ -1,7 +1,6 @@
 //! A document open: where each object is, and reading them.
 const std = @import("std");
 const objects = @import("pdf/object.zig");
-const filter = @import("pdf/filter.zig");
 const crypt = @import("pdf/crypt.zig");
 const xref = @import("pdf/xref.zig");
 const Allocator = std.mem.Allocator;
@@ -65,6 +64,8 @@ pub const File = struct {
             .stream => |stream| stream,
             else => return error.Unreadable,
         };
+
+        const filter = @import("pdf/filter.zig");
         return filter.decode(self.a, stream.dict, stream.raw);
     }
 

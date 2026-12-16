@@ -5,8 +5,6 @@ const uis = @import("ui/ui.zig");
 const ids = @import("domain/id.zig");
 const stores = @import("domain/project/store.zig");
 const projects = @import("app/screens/projects.zig");
-const actions = @import("app/actions.zig");
-const entries = @import("domain/project/entry.zig");
 
 const expect = std.testing.expect;
 const equal = std.testing.expectEqual;
@@ -222,6 +220,10 @@ test "an entry the domain refuses writes nothing" {
     defer desk.deinit();
     try desk.example(.projects);
     const book = &desk.application.book.?;
+
+    const entries = @import("domain/project/entry.zig");
     const change: entries.Change = .{ .update = .{ .id = @splat(9), .description = null, .legs = &.{}, .source = .{ .random = book.io } } };
+
+    const actions = @import("app/actions.zig");
     try expect(try actions.enter(book, std.testing.allocator, .{ .change = change }) != null);
 }

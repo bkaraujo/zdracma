@@ -3,7 +3,6 @@ const std = @import("std");
 const ids = @import("id.zig");
 const texts = @import("commons/text.zig");
 const refusals = @import("refusal.zig");
-const kind = @import("accounting/kind.zig");
 const ledgers = @import("accounting/ledger.zig");
 const documents = @import("importing/document.zig");
 const history = @import("importing/history.zig");
@@ -42,6 +41,8 @@ pub fn accounts(ledger: *const Ledger, a: Allocator) Allocator.Error![]const Id 
 
 fn offered(ledger: *const Ledger, id: Id) bool {
     const account = ledger.chart.find(id) orelse return false;
+
+    const kind = @import("accounting/kind.zig");
     return kind.flags(account.type).statement and !ledger.chart.frozen(id);
 }
 

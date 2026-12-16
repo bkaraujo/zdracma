@@ -9,7 +9,6 @@ const uis = @import("ui/ui.zig");
 const themes = @import("ui/theme.zig");
 const texts = @import("ui/widgets/text.zig");
 const buttons = @import("ui/widgets/button.zig");
-const dialogs = @import("ui/widgets/dialog.zig");
 const lists = @import("ui/widgets/list.zig");
 const tables = @import("ui/widgets/table.zig");
 const contexts = @import("app/screens/context.zig");
@@ -52,6 +51,8 @@ pub const Conflicts = struct {
     pub fn overlays(self: *Conflicts, ui: *Ui, theme: *const Theme, context: *Context) !void {
         if (!self.confirming) return;
         const transaction = self.current(context) orelse return;
+
+        const dialogs = @import("ui/widgets/dialog.zig");
         if (try dialogs.begin(ui, theme, .{ .name = "discard" }, "Descartar lançamento", 480)) self.confirming = false;
         const question = try std.fmt.allocPrint(context.scratch, "Descartar \"{s}\"? Ele não volta.", .{transaction.shown()});
         try texts.label(ui, theme, .{ .name = "question" }, question, .{ .width = .{ .grow = 1 } });

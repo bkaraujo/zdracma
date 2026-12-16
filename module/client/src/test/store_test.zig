@@ -3,9 +3,6 @@ const record = @import("store/record.zig");
 const journals = @import("store/journal.zig");
 const snapshots = @import("store/snapshot.zig");
 const events = @import("domain/event/event.zig");
-const states = @import("domain/event/snapshot.zig");
-const preferences = @import("store/settings.zig");
-const codec = @import("domain/event/codec.zig");
 
 const gpa = std.testing.allocator;
 const io = std.testing.io;
@@ -59,6 +56,10 @@ fn hash(loaded: *const snapshots.Loaded) !u64 {
     var arena: std.heap.ArenaAllocator = .init(gpa);
     defer arena.deinit();
     var out: std.Io.Writer.Allocating = .init(arena.allocator());
+
+    const states = @import("domain/event/snapshot.zig");
+
+    const codec = @import("domain/event/codec.zig");
     for (try states.state(arena.allocator(), &loaded.replica.?)) |payload| try codec.encode(&out.writer, event(0, payload));
     return std.hash.Wyhash.hash(0, out.written());
 }
@@ -207,6 +208,8 @@ test "keeps the preferences of the device" {
     var arena: std.heap.ArenaAllocator = .init(gpa);
     defer arena.deinit();
     const a = arena.allocator();
+
+    const preferences = @import("store/settings.zig");
     var settings = try preferences.load(io, tmp.dir, a);
     try preferences.save(io, tmp.dir, &settings);
     settings.load(.DURATION_HIGHLIGHT, "9");

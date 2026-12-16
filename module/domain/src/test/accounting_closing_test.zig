@@ -2,7 +2,6 @@
 const std = @import("std");
 const t = @import("book.zig");
 const fixture = @import("fixture.zig");
-const removal = @import("accounting/removal.zig");
 
 const gpa = std.testing.allocator;
 const equal = std.testing.expectEqual;
@@ -116,6 +115,7 @@ test "refuses a reversal that counts up to the month closed" {
 }
 
 fn delete(book: *Book, account: t.Id, rebase: ?t.Id) !?[]const u8 {
+    const removal = @import("accounting/removal.zig");
     switch (removal.delete(&book.ledger, .{ .account = account, .rebase = rebase })) {
         .done => |spec| try removal.apply(&book.ledger, book.scratch(), spec),
         .refused => |refused| {

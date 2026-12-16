@@ -1,6 +1,5 @@
 const std = @import("std");
 const server_mod = @import("protocol/http/server.zig");
-const writer = @import("protocol/http/writer.zig");
 const message = @import("protocol/http/message.zig");
 const workers_mod = @import("protocol/http/workers.zig");
 const Workers = workers_mod.Workers;
@@ -114,6 +113,8 @@ test "a streamed body goes out in chunks; HEAD gets none" {
 test "statuses without a body carry no length" {
     var out = std.Io.Writer.Allocating.init(std.testing.allocator);
     defer out.deinit();
+
+    const writer = @import("protocol/http/writer.zig");
     try writer.writeResponse(&out.writer, &message.Response.noContent(), true, false);
     try std.testing.expect(std.mem.find(u8, out.written(), "content-length") == null);
 }

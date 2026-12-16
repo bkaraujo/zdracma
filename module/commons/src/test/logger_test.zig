@@ -1,6 +1,5 @@
 const std = @import("std");
 const logger = @import("logger.zig");
-const core = @import("logger/core.zig");
 const memory_channel = @import("logger/memory_channel.zig");
 
 const MemoryChannel = memory_channel.MemoryChannel;
@@ -144,6 +143,8 @@ test "there is a limit of channels" {
     var extra = MemoryChannel.init(std.testing.allocator);
     defer extra.deinit();
     var added: usize = 1;
+
+    const core = @import("logger/core.zig");
     while (added < core.max_channels) : (added += 1) try logger.addChannel(extra.channel());
     try std.testing.expectError(error.TooManyChannels, logger.addChannel(extra.channel()));
 }

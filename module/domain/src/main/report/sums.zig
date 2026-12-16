@@ -6,7 +6,6 @@ const date = @import("date.zig");
 const model = @import("accounting/transaction.zig");
 const ledgers = @import("accounting/ledger.zig");
 const periods = @import("accounting/period.zig");
-const queries = @import("accounting/queries.zig");
 const Allocator = std.mem.Allocator;
 const Id = ids.Id;
 const Money = money.Money;
@@ -96,5 +95,6 @@ fn counts(ledger: *const Ledger, transaction: Transaction, leg: Leg, spec: Entri
 }
 
 fn newer(context: void, a: Entry, b: Entry) bool {
+    const queries = @import("accounting/queries.zig");
     return queries.newer(context, a.transaction, b.transaction);
 }

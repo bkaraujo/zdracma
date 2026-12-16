@@ -7,9 +7,6 @@ const themes = @import("ui/theme.zig");
 const editors = @import("ui/widgets/editor.zig");
 const texts = @import("ui/widgets/text.zig");
 const buttons = @import("ui/widgets/button.zig");
-const fields = @import("ui/widgets/field.zig");
-const cards = @import("ui/widgets/card.zig");
-const dialogs = @import("ui/widgets/dialog.zig");
 const toasts = @import("ui/widgets/toast.zig");
 const domain = @import("domain/settings.zig");
 const stores = @import("store/settings.zig");
@@ -68,15 +65,20 @@ pub const Preferences = struct {
 
     // parameters: 6
     pub fn build(self: *Preferences, ui: *Ui, theme: *const Theme, scratch: Allocator, catalog: ?i18n.Catalog, now: i64) !void {
+        const cards = @import("ui/widgets/card.zig");
         try cards.begin(ui, theme, .{ .name = "notices" }, .{ .width = .{ .grow = 1 } });
         try texts.label(ui, theme, .{ .name = "title" }, "Avisos", .{ .kind = .heading });
         try texts.label(ui, theme, .{ .name = "text" }, "Cada ação feita mostra um aviso do que foi feito.", .{ .kind = .muted });
         try caption(ui, theme, "seconds_label", "Tempo de exibição do aviso, em segundos");
+
+        const fields = @import("ui/widgets/field.zig");
         const typed = try fields.field(ui, theme, .{ .name = "seconds" }, &self.seconds, .{ .width = .{ .fixed = ui.px(96) }, .justify = .end });
         try caption(ui, theme, "place_label", "Posição na janela");
         try self.placeGrid(ui, theme);
         try caption(ui, theme, "limit_label", "Avisos visíveis ao mesmo tempo");
         try self.limits(ui, theme);
+
+        const dialogs = @import("ui/widgets/dialog.zig");
         try dialogs.said(ui, theme, self.said.text());
         try dialogs.actions(ui, theme);
         const pressed = try buttons.button(ui, theme, .{ .name = "save" }, "Salvar", .{ .kind = .primary });
