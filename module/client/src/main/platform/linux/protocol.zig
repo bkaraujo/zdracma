@@ -31,6 +31,7 @@ pub const Interface = enum {
     cursor_shape_manager,
     cursor_shape_device,
     cursor_surface,
+    output,
 
     /// The name the registry announces; null for the ones that are not globals.
     pub fn global(self: Interface) ?[]const u8 {
@@ -44,6 +45,7 @@ pub const Interface = enum {
             .scale_manager => "wp_fractional_scale_manager_v1",
             .data_device_manager => "wl_data_device_manager",
             .cursor_shape_manager => "wp_cursor_shape_manager_v1",
+            .output => "wl_output",
             else => null,
         };
     }
@@ -55,6 +57,7 @@ pub const Interface = enum {
             .seat => 5,
             .wm_base => 5,
             .data_device_manager => 3,
+            .output => 2,
             else => 1,
         };
     }
@@ -179,6 +182,10 @@ pub const viewport_set_destination: u16 = 2;
 
 pub const scale_manager_get: u16 = 1;
 pub const scale_preferred: u16 = 0;
+
+/// `wl_output`: its events, and the flag of the mode it is in.
+pub const Output = enum(u16) { geometry, mode, done, scale, _ };
+pub const output_mode_current: u32 = 1;
 
 pub const cursor_shape_manager_get_pointer: u16 = 1;
 pub const cursor_shape_device_set_shape: u16 = 1;

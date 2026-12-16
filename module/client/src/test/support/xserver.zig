@@ -21,6 +21,8 @@ pub const id_mask = 0x1fffff;
 /// MIT-SHM's major opcode and first event, when the server has it.
 pub const shm_major = 130;
 pub const shm_event = 65;
+/// RandR's major opcode, when the server has it.
+pub const randr_major = 140;
 
 /// The value of an atom the session asked for.
 pub fn atomOf(which: protocol.Atom) u32 {
@@ -191,6 +193,26 @@ pub const Keys = struct {
     }
 };
 
+/// A monitor RandR lists: where it is on the screen, its size, whether it is the primary one, how many outputs it has.
+pub const Monitor = struct { x: i16 = 0, y: i16 = 0, width: u16, height: u16, primary: bool = false, outputs: u16 = 1 };
+
+/// The monitors of a `RRGetMonitors` reply, after its 32 bytes.
+pub fn monitorList(a: std.mem.Allocator, monitors: []const Monitor) ![]u8 {
+    var bytes: std.ArrayList(u8) = .empty;
+    for (monitors) |monitor| {
+        const start = bytes.items.len;
+        try bytes.appendNTimes(a, 0, 24 + @as(usize, monitor.outputs) * 4);
+        const info = bytes.items[start..];
+        info[4] = @intFromBool(monitor.primary);
+        put16(info, 6, monitor.outputs);
+        put16(info, 8, @bitCast(monitor.x));
+        put16(info, 10, @bitCast(monitor.y));
+        put16(info, 12, monitor.width);
+        put16(info, 14, monitor.height);
+    }
+    return bytes.toOwnedSlice(a);
+}
+
 /// How the server answers what the session waits for.
 pub const Answers = struct {
     screens: Screens = .{},
@@ -199,6 +221,10 @@ pub const Answers = struct {
     shm_version: [2]u16 = .{ 1, 2 },
     resources: []const u8 = "Xft.antialias:\t1\nXft.dpi:\t96\n",
     rules: []const u8 = "evdev\x00pc105\x00br\x00\x00\x00",
+    /// RandR is there, its version, and the monitors it lists. With none, the window opens on the whole screen.
+    randr: bool = false,
+    randr_version: [2]u32 = .{ 1, 5 },
+    monitors: []const Monitor = &.{},
 };
 
 pub const Fixture = struct {
@@ -253,6 +279,12 @@ pub const Fixture = struct {
         }
     }
 
+    /// Answers the first request the session waits for.
+    pub fn answerFirst(self: *Fixture) !void {
+        const first = self.session.pending.items[0];
+        try self.feed(try self.replyTo(first.sequence, first.kind));
+    }
+
     fn replyTo(self: *Fixture, sequence: u16, kind: sessions.Kind) ![]u8 {
         const a = self.arena.allocator();
         var fields: [24]u8 = @splat(0);
@@ -266,6 +298,15 @@ pub const Fixture = struct {
             .resources => return propertyReply(a, sequence, protocol.atom_string, 8, self.answers.resources),
             .rules => return propertyReply(a, sequence, protocol.atom_string, 8, self.answers.rules),
             .paste => {},
+            .randr => fields[0..2].* = .{ @intFromBool(self.answers.randr), randr_major },
+            .randr_version => {
+                put32(&fields, 0, self.answers.randr_version[0]);
+                put32(&fields, 4, self.answers.randr_version[1]);
+            },
+            .monitors => {
+                put32(&fields, 4, @intCast(self.answers.monitors.len));
+                return reply(a, sequence, 0, &fields, try monitorList(a, self.answers.monitors));
+            },
         }
         return reply(a, sequence, 0, &fields, "");
     }

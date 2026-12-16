@@ -73,6 +73,8 @@ pub const atom_atom = 4;
 pub const atom_resource_manager = 23;
 pub const atom_string = 31;
 pub const atom_wm_name = 39;
+pub const atom_wm_normal_hints = 40;
+pub const atom_wm_size_hints = 41;
 pub const atom_wm_class = 67;
 
 /// `CurrentTime`, for the requests that take a timestamp.
