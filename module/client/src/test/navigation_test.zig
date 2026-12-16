@@ -206,14 +206,14 @@ test "Projetos keeps its search at the side, over its list" {
     try expect(desk.rect(desks.content.child("screen").child("body").child("aside").child("search")).w > 0);
 }
 
-test "a value of Evolução opens its memória de cálculo; one of Patrimônio shows it in the panel at the side" {
+test "a value of Evolução opens its transactions in the panel at the side, and so does one of Patrimônio" {
     var desk: Desk = undefined;
     try desk.init(true);
     defer desk.deinit();
     try desk.example(.evolution);
     const grid = desks.content.child("screen").child("grid");
     try desk.click(grid.child("body").child("values").at(4).at(11));
-    try expect(desk.rect(desks.content.child("memory").child("card")).w > 0);
+    try expect(desk.rect(desks.content.child("screen").child("detail")).w > 0);
     desk.application.shell.screen = .net_worth;
     try desk.draw();
     try desk.draw();
