@@ -3,6 +3,7 @@
 //! One `Connection` per thread. Nothing is allocated per query: a `Row` points into the read buffer and lives until the
 //! next call.
 
+const logger = @import("logger.zig");
 const std = @import("std");
 const Allocator = std.mem.Allocator;
 const net = std.Io.net;
@@ -10,6 +11,7 @@ const net = std.Io.net;
 const scram = @import("cripto/scram.zig");
 
 const protocol_version = 196608;
+const module_name: []const u8 = "persistence.driver";
 
 pub const Options = struct {
     host: []const u8 = "localhost",
@@ -47,6 +49,7 @@ pub const Connection = struct {
     message_len: usize = 0,
 
     pub fn open(gpa: Allocator, io: std.Io, options: Options) !*Connection {
+        logger.verbose(module_name, "conn openning", .{});
         const self = try gpa.create(Connection);
         errdefer gpa.destroy(self);
         const stream = try connect(io, options.host, options.port);
@@ -61,6 +64,7 @@ pub const Connection = struct {
     }
 
     pub fn close(self: *Connection) void {
+        logger.verbose(module_name, "conn closing", .{});
         if (!self.broken) self.terminate() catch {};
         self.stream.close(self.io);
         self.gpa.destroy(self);
@@ -97,6 +101,7 @@ pub const Connection = struct {
     }
 
     fn startup(self: *Connection, options: Options) !void {
+        logger.verbose(module_name, "conn starting", .{});
         var buffer: [512]u8 = undefined;
         var body = std.Io.Writer.fixed(&buffer);
         try body.writeInt(u32, protocol_version, .big);
@@ -109,6 +114,7 @@ pub const Connection = struct {
     }
 
     fn authenticate(self: *Connection, password: []const u8) !void {
+        logger.verbose(module_name, "conn authentication", .{});
         var random: [18]u8 = undefined;
         self.io.random(&random);
         var client = scram.Client.init(random);
@@ -153,6 +159,7 @@ pub const Connection = struct {
     }
 
     fn terminate(self: *Connection) !void {
+        logger.verbose(module_name, "conn terminating", .{});
         try header(&self.writer.interface, 'X', 0);
         try self.writer.interface.flush();
     }

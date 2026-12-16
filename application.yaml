@@ -1,5 +1,5 @@
 dracma:
-  mode: standalone # server, client
+  mode: standalone #, standalone # server, client
 
   i18n:
     directory: module/domain/src/main/messages
@@ -24,7 +24,7 @@ dracma:
         user: dracma
         schema: public
       pool:
-        min_idle: 0
+        min_idle: 2
         max_size: 10
         acquire_timeout_ms: 30000
         idle_timeout_ms: 600000

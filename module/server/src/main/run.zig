@@ -3,12 +3,6 @@
 const std = @import("std");
 const messages = @import("domain/messages.zig");
 const logger = @import("commons/logger.zig");
-const pool_module = @import("commons/persistence/pooling/pool.zig");
-const Keeper = @import("commons/persistence/pooling/keeper.zig").Keeper;
-const pg_driver = @import("commons/persistence/pooling/pg_driver.zig");
-const Router = @import("commons/web/router.zig").Router;
-const Dispatcher = @import("commons/web/dispatcher.zig").Dispatcher;
-const Server = @import("commons/protocol/http/server.zig").Server;
 const config = @import("config.zig");
 
 // coverage: off
@@ -19,13 +13,18 @@ pub fn run(init: std.process.Init, text: []const u8, while_running: ?*const fn (
     defer catalog.deinit(init.gpa);
     const settings = try config.parse(init.arena.allocator(), text);
 
+    const pg_driver = @import("commons/persistence/pooling/pg_driver.zig");
     var source = pg_driver.Source{
         .gpa = init.gpa,
         .io = init.io,
         .options = settings.database.options(init.environ_map.get("DRACMA_DB_PASSWORD") orelse ""),
     };
+
+    const pool_module = @import("commons/persistence/pooling/pool.zig");
     var pool = pool_module.Pool.init(init.gpa, init.io, pg_driver.driver(&source), settings.pool.overridden("main"));
     defer pool.deinit();
+
+    const Keeper = @import("commons/persistence/pooling/keeper.zig").Keeper;
     var keeper = Keeper.init(&pool, init.io);
     try keeper.start();
     defer keeper.stop();
@@ -35,9 +34,14 @@ pub fn run(init: std.process.Init, text: []const u8, while_running: ?*const fn (
 /// Runs the HTTP server until `while_running` returns, or forever without it; no routes yet, so every request is a 404.
 // coverage: off
 fn serve(init: std.process.Init, http: config.Http, while_running: ?*const fn (std.process.Init) void) !void {
+    const Router = @import("commons/web/router.zig").Router;
     var router = Router.init(init.gpa);
     defer router.deinit();
+
+    const Dispatcher = @import("commons/web/dispatcher.zig").Dispatcher;
     var dispatcher = Dispatcher{ .router = &router };
+
+    const Server = @import("commons/protocol/http/server.zig").Server;
     var server = Server.init(init.gpa, init.io, .{
         .handler = dispatcher.handler(),
         .pool = .{
