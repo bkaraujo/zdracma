@@ -34,6 +34,8 @@ pub const Desk = struct {
     keep: std.heap.ArenaAllocator,
     /// The time of the frames, in milliseconds (`wait` moves it).
     now: i64 = 0,
+    /// The window's size: the canvas of `check` has the default one.
+    size: [2]i32 = .{ width, height },
 
     /// In place; with `book`, a new book in a temporary folder.
     pub fn init(self: *Desk, book: bool) !void {
@@ -42,6 +44,7 @@ pub const Desk = struct {
         self.application.start(.{ .year = 2026, .month = 12, .day = 15 });
         self.tmp = std.testing.tmpDir(.{});
         self.now = 0;
+        self.size = .{ width, height };
         self.keep = .init(gpa);
         if (!book) return;
         const ledger: [16]u8 = @splat(7);
@@ -70,7 +73,7 @@ pub const Desk = struct {
 
     pub fn draw(self: *Desk) !void {
         _ = self.screen.arena.reset(.retain_capacity);
-        const area: commands.Rect = .{ .x = 0, .y = 0, .w = width, .h = height };
+        const area: commands.Rect = .{ .x = 0, .y = 0, .w = self.size[0], .h = self.size[1] };
         const frame: platforms.Frame = .{ .area = area, .scale = 120, .fonts = &self.screen.font_list, .now = self.now };
         self.screen.last = try self.application.app().draw(self.screen.arena.allocator(), frame);
     }
