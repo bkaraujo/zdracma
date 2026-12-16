@@ -14,6 +14,9 @@ const has_server = builtin.os.tag == .linux and !builtin.abi.isAndroid() and bui
 pub fn main(init: std.process.Init) !void {
     const args = try init.minimal.args.toSlice(init.arena.allocator());
     const argument: ?[]const u8 = if (args.len > 1) args[1] else null;
+    logger.init(init.gpa);
+    logger.useEnvironment(init.environ_map);
+    defer logger.deinit();
     var file: ?FileChannel = null;
     openLog(init, &file);
     defer closeLog(&file);
