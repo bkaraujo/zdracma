@@ -7,6 +7,7 @@ const platforms = @import("platform/app.zig");
 const applications = @import("app/app.zig");
 const uis = @import("ui/ui.zig");
 const themes = @import("ui/theme.zig");
+const shells = @import("app/shell.zig");
 
 const gpa = std.testing.allocator;
 const equal = std.testing.expectEqual;
@@ -215,18 +216,24 @@ test "the money page: the date field opens its calendar over the screen, and a d
     try equal(@as(u8, 8), finances.date.day);
 }
 
-test "the menu's foot switches between light and dark" {
+test "the menu's foot switches between light, dark and the system's, by icons" {
     var fixture: Fixture = undefined;
     try fixture.init();
     defer fixture.deinit();
     const scheme = shell.child("side").child("footer").child("scheme");
     _ = try fixture.draw();
     try fixture.click(scheme.child("dark"));
-    try equal(themes.Scheme.dark, fixture.application.shell.scheme);
+    try equal(themes.Scheme.dark, fixture.application.shell.scheme());
     _ = try fixture.draw();
     try equal(@as(u8, 0x11), fixture.application.theme.palette.background.r);
     try fixture.click(scheme.child("light"));
-    try equal(themes.Scheme.light, fixture.application.shell.scheme);
+    try equal(themes.Scheme.light, fixture.application.shell.scheme());
+    fixture.application.shell.system = .dark;
+    try fixture.click(scheme.child("system"));
+    try equal(shells.Choice.system, fixture.application.shell.choice);
+    try equal(themes.Scheme.dark, fixture.application.shell.scheme());
+    fixture.application.shell.system = .light;
+    try equal(themes.Scheme.light, fixture.application.shell.scheme());
 }
 
 test "what a click changes shows in that same frame, not only on the next event" {

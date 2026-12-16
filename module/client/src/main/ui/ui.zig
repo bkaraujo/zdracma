@@ -10,6 +10,7 @@ const texts = @import("gfx/text/layout.zig");
 const layouts = @import("ui/layout.zig");
 const inputs = @import("ui/input.zig");
 const ids = @import("ui/id.zig");
+const icons = @import("gfx/icons.zig");
 const Allocator = std.mem.Allocator;
 const Rect = commands.Rect;
 const none = layouts.none;
@@ -54,7 +55,20 @@ pub const Patch = struct { span: Span, color: Color, radius: u16 = 0 };
 /// A line between two points given as fractions of the part (x, y); `width` in pixels.
 pub const Segment = struct { from: [2]f32, to: [2]f32, width: u16, color: Color };
 
-pub const Paint = union(enum) { fill: Fill, border: Border, bar: Bar, text: Text, patch: Patch, segment: Segment };
+/// An icon of `gfx/icons.zig` in `color`, a square as big as the part's shorter side, centered.
+pub const Icon = struct { icon: icons.Icon, color: Color };
+
+/// `image` fills the part.
+pub const Paint = union(enum) {
+    fill: Fill,
+    border: Border,
+    bar: Bar,
+    text: Text,
+    patch: Patch,
+    segment: Segment,
+    icon: Icon,
+    image: commands.ImageId,
+};
 
 pub const Interaction = struct {
     hovered: bool = false,
@@ -346,14 +360,26 @@ pub const Ui = struct {
                 const area: Rect = .{ .x = from[0], .y = from[1], .w = to[0] -| from[0], .h = to[1] -| from[1] };
                 try list.fill(self.scratch, .{ .rect = area, .radius = patch.radius, .color = patch.color });
             },
-            .segment => |segment| {
-                const from = place(rect, segment.from);
-                const to = place(rect, segment.to);
-                const width: commands.Fixed = @as(commands.Fixed, segment.width) * 64;
-                const line: commands.Line = .{ .from = fixed(from), .to = fixed(to), .width = width, .color = segment.color };
-                try list.line(self.scratch, line);
-            },
+            .segment => |segment| try self.drawSegment(list, rect, segment),
+            .icon => |icon| try self.drawIcon(list, rect, icon),
+            .image => |id| try list.image(self.scratch, .{ .id = id, .dest = rect }),
         }
+    }
+
+    fn drawSegment(self: *Ui, list: *commands.List, rect: Rect, segment: Segment) Error!void {
+        const from = place(rect, segment.from);
+        const to = place(rect, segment.to);
+        const width: commands.Fixed = @as(commands.Fixed, segment.width) * 64;
+        try list.line(self.scratch, .{ .from = fixed(from), .to = fixed(to), .width = width, .color = segment.color });
+    }
+
+    /// The icon's square has its pen at its bottom left: the icon's units go from there, up and right.
+    fn drawIcon(self: *Ui, list: *commands.List, rect: Rect, icon: Icon) Error!void {
+        const side = std.math.clamp(@min(rect.w, rect.h), 0, 1023);
+        const square: Rect = .{ .x = rect.x +| @divFloor(rect.w -| side, 2), .y = rect.y +| @divFloor(rect.h -| side, 2), .w = side, .h = side };
+        const glyph = @intFromEnum(icon.icon);
+        const key: commands.GlyphKey = .{ .font = icons.font, .glyph = glyph, .size = @intCast(side * 64), .scale = 120, .subpixel = 0 };
+        try list.glyph(self.scratch, .{ .key = key, .origin = .{ square.x, square.y +| side }, .bounds = square.outset(1), .color = icon.color });
     }
 
     /// The pixel at fractions `at` of `rect`.

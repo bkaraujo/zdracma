@@ -10,7 +10,7 @@ const surfaces = @import("gfx/cpu/surface.zig");
 const uis = @import("ui/ui.zig");
 const inputs = @import("ui/input.zig");
 const themes = @import("ui/theme.zig");
-const fake = @import("fake.zig");
+const pictures = @import("gfx/images.zig");
 const reference = @import("reference.zig");
 
 const gpa = std.testing.allocator;
@@ -92,10 +92,9 @@ pub const Screen = struct {
 
     /// The last frame drawn on `surface`, against `src/test/reference/<name>.pam`.
     pub fn check(self: *Screen, comptime name: []const u8, surface: surfaces.Surface) !void {
-        var images: fake.Images = .{};
         self.glyphs.beginFrame();
         const white: commands.Color = .{ .r = 255, .g = 255, .b = 255, .a = 255 };
-        cpu.render(surface, self.last, &.{surface.rect()}, .{ .glyphs = self.glyphs.source(), .images = images.source(), .background = white });
+        cpu.render(surface, self.last, &.{surface.rect()}, .{ .glyphs = self.glyphs.source(), .images = pictures.source(), .background = white });
         try reference.check(name, surface);
     }
 };

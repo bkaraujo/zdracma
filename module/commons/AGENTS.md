@@ -15,6 +15,7 @@ Biblioteca de utilitários para os demais módulos, importada como `commons/<cam
 | `uuid.zig` | UUID |
 | `money.zig` | `Money`: centavos com aritmética (`plus`/`minus` para valores já limitados; `add`/`sub` verificados), comparação, rateio, leitura e escrita por idioma |
 | `text.zig`, `latin.zig` | texto digitado: espaços Unicode, comprimento, normalização, composição |
+| `icons.zig`, `icons/` | todos os ícones do Font Awesome Free 7.3.1 (solid, regular, brands), busca por nome ou apelido; `icons/outline.zig` dá o contorno em quadráticas (y para cima, quadrado de 640). Dados gerados por `build/fontawesome/update.zig` do pacote npm; licença em `icons/LICENSE.txt` (ícones CC BY 4.0: quem os mostra dá o crédito `icons.attribution`) |
 | `i18n.zig`, `i18n/` | idiomas (pt-BR, en-US), mensagens `chave=valor` lidas em execução, formatação de número, dinheiro e data |
 
 Detalhes nos `AGENTS.md` das subpastas.

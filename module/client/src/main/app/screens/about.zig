@@ -9,6 +9,7 @@ const lines = [_][2][]const u8{
     .{ "Programa", "dracma: finanças pessoais, sem nuvem obrigatória." },
     .{ "Dados", "O livro fica neste computador, em $XDG_DATA_HOME/dracma (ou ~/.local/share/dracma)." },
     .{ "Fonte", "Liberation Sans, licença SIL Open Font License 1.1." },
+    .{ "Ícones", "Font Awesome Free 7.3.1 by Fonticons, Inc. (fontawesome.com), licença CC BY 4.0." },
     .{ "Valores", "Todo valor tem duas casas decimais; datas pelo calendário do computador (UTC)." },
 };
 

@@ -14,12 +14,21 @@ const platform = switch (builtin.os.tag) {
     else => @compileError("unsupported platform"),
 };
 
+/// Whether the system prefers dark, where the platform can tell.
+const appearance = if (builtin.os.tag == .linux and !builtin.abi.isAndroid()) @import("platform/linux/appearance.zig") else struct {
+    pub fn prefersDark(_: ?[]const u8, _: ?[]const u8) ?bool {
+        return null;
+    }
+};
+
 /// The app lives as long as the platform's loop.
 // coverage: off
 pub fn run(init: std.process.Init) void {
     var application: applications.Application = .init(init.gpa);
     defer application.deinit();
     application.start(actions.today(init.io));
+    const dark = appearance.prefersDark(init.environ_map.get("DBUS_SESSION_BUS_ADDRESS"), init.environ_map.get("XDG_RUNTIME_DIR"));
+    application.shell.system = if (dark orelse false) .dark else .light;
     const folder = place(init) catch null;
     application.book = if (folder) |found| open(init, found) catch null else null;
     application.preferences.load(folder, init.arena.allocator()) catch {};

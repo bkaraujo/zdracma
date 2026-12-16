@@ -6,6 +6,7 @@ const shells = @import("app/shell.zig");
 const screens = @import("app/screens/screens.zig");
 const desks = @import("support/desk.zig");
 const uis = @import("ui/ui.zig");
+const date = @import("domain/date.zig");
 
 const equal = std.testing.expectEqual;
 const expect = std.testing.expect;
@@ -13,17 +14,12 @@ const strings = std.testing.expectEqualStrings;
 const Desk = desks.Desk;
 const Screen = shells.Screen;
 
-/// The menu, top to bottom, with each name as the prototype has it; then its foot.
-const menu = [_]struct { Screen, []const u8 }{
-    .{ .home, "Início" },
-    .{ .statement, "Extrato" },
-    .{ .installments, "Parcelamentos" },
-    .{ .budget, "Orçamento" },
-    .{ .projects, "Projetos" },
-    .{ .evolution, "Evolução" },
-    .{ .net_worth, "Patrimônio" },
-    .{ .importing, "Importação" },
-    .{ .chart, "Plano de contas" },
+/// The groups of the menu, top to bottom, each with its screens and their names as the prototype has them; then its
+/// foot. One group is open at a time (a sanfona).
+const groups = [_]struct { shells.Group, []const u8, []const struct { Screen, []const u8 } }{
+    .{ .reports, "Relatórios", &.{ .{ .home, "Início" }, .{ .evolution, "Evolução" }, .{ .net_worth, "Patrimônio" } } },
+    .{ .records, "Cadastro", &.{ .{ .chart, "Plano de contas" }, .{ .projects, "Projetos" }, .{ .budget, "Orçamento" } } },
+    .{ .entries, "Lançamentos", &.{ .{ .statement, "Extrato" }, .{ .installments, "Parcelamentos" }, .{ .importing, "Importação" } } },
 };
 const foot = [_]struct { Screen, []const u8 }{
     .{ .conflicts, "Conflitos" },
@@ -49,32 +45,119 @@ const tools = [_]struct { Screen, shells.Period, bool, ?[]const u8 }{
     .{ .gallery, .none, false, null },
 };
 
-test "the menu: its screens in the prototype's order, each with its name; the app opens on Início" {
+test "the menu: its groups in the prototype's order, each with its screens and their names, one open at a time; the app opens on Início" {
     var desk: Desk = undefined;
     try desk.init(true);
     defer desk.deinit();
     try equal(Screen.home, desk.application.shell.screen);
     try desk.example(.home);
+    try equal(@as(?shells.Group, .reports), desk.application.shell.opened);
+    var top: i32 = 0;
     var y: i32 = 0;
-    for (menu ++ foot, 0..) |item, index| {
+    for (groups) |group| {
+        try strings(group[1], shells.group_titles.get(group[0]));
+        const head = desks.side.child("menu").child(@tagName(group[0])).child("head");
+        if (desk.application.shell.opened != group[0]) try desk.click(head);
+        try equal(@as(?shells.Group, group[0]), desk.application.shell.opened);
+        try expect(desk.rect(head).y > top);
+        top = desk.rect(head).y;
+        y = top;
+        for (group[2]) |item| {
+            try strings(item[1], shells.titles.get(item[0]));
+            const where = desk.rect(desks.side.child("menu").child(@tagName(group[0])).child("items").child(@tagName(item[0])));
+            try expect(where.w > 0 and where.y > y);
+            y = where.y;
+        }
+        for (groups) |other| try equal(other[0] == group[0], desk.rect(desks.side.child("menu").child(@tagName(other[0])).child("items")).w > 0);
+    }
+    for (foot) |item| {
         try strings(item[1], shells.titles.get(item[0]));
-        const where = desk.rect(desks.side.child(if (index < menu.len) "menu" else "foot").child(@tagName(item[0])));
+        const where = desk.rect(desks.side.child("foot").child(@tagName(item[0])));
         try expect(where.w > 0 and where.y > y);
         y = where.y;
     }
+    const head = desks.side.child("menu").child("entries").child("head");
+    try desk.click(head);
+    try equal(@as(?shells.Group, null), desk.application.shell.opened);
 }
 
-test "each item of the menu opens its screen; the top bar has only its name" {
+test "each item of the menu opens its screen, its group open; the top bar has only its name, in its middle" {
     var desk: Desk = undefined;
     try desk.init(true);
     defer desk.deinit();
     try desk.example(.home);
-    for (menu ++ foot, 0..) |item, index| {
-        try desk.click(desks.side.child(if (index < menu.len) "menu" else "foot").child(@tagName(item[0])));
-        try equal(item[0], desk.application.shell.screen);
-        try expect(desk.rect(desks.bar.child("title")).w > 0);
-        for ([_][]const u8{ "period", "find", "action" }) |part| try equal(@as(i32, 0), desk.rect(desks.bar.child(part)).w);
+    for (groups) |group| {
+        for (group[2]) |item| {
+            try desk.visit(item[0]);
+            try equal(item[0], desk.application.shell.screen);
+            try equal(@as(?shells.Group, group[0]), desk.application.shell.opened);
+            try centered(&desk);
+        }
     }
+    for (foot) |item| {
+        try desk.click(desks.side.child("foot").child(@tagName(item[0])));
+        try equal(item[0], desk.application.shell.screen);
+        try equal(@as(?shells.Group, null), desk.application.shell.opened);
+        try centered(&desk);
+    }
+}
+
+/// The name of the screen alone in the top bar, in its middle.
+fn centered(desk: *Desk) !void {
+    const title = desk.rect(desks.bar.child("title"));
+    const bar = desk.rect(desks.bar);
+    try expect(title.w > 0);
+    try expect(@abs((title.x + @divFloor(title.w, 2)) - (bar.x + @divFloor(bar.w, 2))) <= 1);
+    for ([_][]const u8{ "period", "find", "action" }) |part| try equal(@as(i32, 0), desk.rect(desks.bar.child(part)).w);
+}
+
+test "Alt+Up and Alt+Down go through the screens of the menu, in its order, opening their groups; none past its ends" {
+    var desk: Desk = undefined;
+    try desk.init(true);
+    defer desk.deinit();
+    try desk.example(.home);
+    try desk.press(.up, .{ .alt = true });
+    try equal(Screen.home, desk.application.shell.screen);
+    for (groups) |group| {
+        for (group[2]) |item| {
+            try equal(item[0], desk.application.shell.screen);
+            try equal(@as(?shells.Group, group[0]), desk.application.shell.opened);
+            try desk.press(.down, .{ .alt = true });
+        }
+    }
+    try equal(Screen.importing, desk.application.shell.screen);
+    try desk.press(.up, .{ .alt = true });
+    try equal(Screen.installments, desk.application.shell.screen);
+    try desk.press(.up, .{});
+    try equal(Screen.installments, desk.application.shell.screen);
+    desk.application.shell.screen = .settings;
+    try desk.press(.down, .{ .alt = true });
+    try equal(Screen.settings, desk.application.shell.screen);
+}
+
+test "Alt+Left and Alt+Right move the period, by month or year; Extrato and Parcelamentos show the same month" {
+    var desk: Desk = undefined;
+    try desk.init(true);
+    defer desk.deinit();
+    try desk.example(.statement);
+    const start = desk.application.shell.period;
+    try desk.press(.left, .{ .alt = true });
+    try equal(date.plus(start, -1), desk.application.shell.period);
+    try desk.visit(.installments);
+    try equal(date.plus(start, -1), desk.application.shell.period);
+    try desk.press(.right, .{ .alt = true });
+    try desk.press(.right, .{ .alt = true });
+    try equal(date.plus(start, 1), desk.application.shell.period);
+    try desk.visit(.statement);
+    try equal(date.plus(start, 1), desk.application.shell.period);
+    try desk.click(desks.tools.child("period").child("previous"));
+    try equal(start, desk.application.shell.period);
+    desk.application.shell.screen = .budget;
+    try desk.press(.right, .{ .alt = true });
+    try equal(date.plus(start, 12), desk.application.shell.period);
+    desk.application.shell.screen = .projects;
+    try desk.press(.left, .{ .alt = true });
+    try equal(date.plus(start, 12), desk.application.shell.period);
 }
 
 test "the tools of each screen, at the top of its content" {
