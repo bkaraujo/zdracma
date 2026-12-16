@@ -102,6 +102,10 @@ fn step(round: Round) !bool {
     try flush(round.connection, session);
     if (session.queue.items.len > 0) return true;
     const ready = try round.connection.wait(-1, timeout(round.app));
+    if (ready.interrupted) {
+        logger.debug(module_name, "SIGINT or SIGTERM, leaving the event loop", .{});
+        return false;
+    }
     if (ready.socket) try read(round.connection, session);
     return true;
 }

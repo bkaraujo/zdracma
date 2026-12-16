@@ -18,14 +18,19 @@ test "what the file says replaces the defaults" {
         \\      pool:
         \\        max_size: 3
         \\        validate_on_acquire: false
+        \\    threads:
+        \\      size: 4
         \\    http:
-        \\      max_size: 2
+        \\      max_connections: 2
+        \\      max_size: 8
         \\      unknown: 1
     );
     try std.testing.expectEqualStrings("db", found.database.host);
     try std.testing.expectEqual(3, found.pool.max_size);
     try std.testing.expect(!found.pool.validate_on_acquire);
-    try std.testing.expectEqual(2, found.http.max_size);
+    try std.testing.expectEqual(2, found.http.max_connections);
+    try std.testing.expectEqual(4, found.threads.size);
+    try std.testing.expectEqual(256, found.threads.queue);
     try std.testing.expectEqual(8080, found.http.port);
     const options = found.database.options("secret");
     try std.testing.expectEqual(6000, options.port);

@@ -1,24 +1,26 @@
-//! What the server reads of `application.yaml`, under `dracma.server`: `http`, `persistence.database` and
-//! `persistence.pool`. What is absent keeps the default; unknown keys are ignored.
+//! What the server reads of `application.yaml`, under `dracma.server`: `threads`, `http`, `persistence.database` and
+//! `persistence.pool`. What is absent keeps the default; unknown keys are ignored, and the ones that are no longer
+//! used are warned about.
+const module_name: []const u8 = "server";
 
 const std = @import("std");
 const tree = @import("commons/serializer/tree.zig");
-const pool = @import("commons/persistence/pooling/pool.zig");
+const pool = @import("commons/concurrency/settings.zig");
 const pg = @import("commons/persistence/driver/postgresql.zig");
+const thread_pool = @import("commons/concurrency/thread_pool.zig");
 
 pub const Http = struct {
     port: u16 = 8080,
-    /// Worker threads kept free, ready for the next connection.
-    min_idle: u16 = 2,
-    /// Worker threads at once.
-    max_size: u16 = 8,
-    /// Accepted connections waiting for a worker.
-    queue_size: u16 = 64,
-    /// A worker idle for this long beyond `min_idle` ends; 0 keeps them all.
-    idle_timeout_ms: u32 = 60_000,
+    /// Connections open at once; more wait in the system's queue until one closes.
+    max_connections: u16 = 256,
     /// A connection silent between requests for this long is closed; 0 is no limit.
     keep_alive_timeout_ms: u32 = 30_000,
+    /// Longest wait for the rest of a request, or for the client to take the response; 0 is no limit.
+    request_timeout_ms: u32 = 30_000,
 };
+
+/// The keys of `http` from when it had threads of its own; the shared ones are under `threads`.
+const retired_http = [_][]const u8{ "min_idle", "max_size", "queue_size", "idle_timeout_ms" };
 
 /// Without the password, which never goes in the file.
 pub const Database = struct {
@@ -43,6 +45,7 @@ pub const Database = struct {
 pub const Config = struct {
     database: Database = .{},
     pool: pool.Settings = .{},
+    threads: thread_pool.Options = .{},
     http: Http = .{},
 };
 
@@ -59,8 +62,18 @@ pub fn parse(arena: std.mem.Allocator, text: []const u8) !Config {
     const persistence = server.get("persistence") orelse tree.Value.null;
     try fill(Database, &out.database, persistence.get("database"));
     try fill(pool.Settings, &out.pool, persistence.get("pool"));
+    try fill(thread_pool.Options, &out.threads, server.get("threads"));
     try fill(Http, &out.http, server.get("http"));
+    warnRetired(server.get("http"));
     return out;
+}
+
+fn warnRetired(section: ?tree.Value) void {
+    const found = section orelse return;
+    const logger = @import("commons/logger.zig");
+    for (retired_http) |name| {
+        if (found.get(name) != null) logger.warn(module_name, "dracma.server.http.{s} is no longer used; see dracma.server.threads", .{name});
+    }
 }
 
 fn fill(comptime T: type, into: *T, section: ?tree.Value) Error!void {

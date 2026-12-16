@@ -91,18 +91,21 @@ pub const Connection = struct {
     }
 
     /// Waits for something to read on the socket or on `other` (a pipe, -1 for none), up to `timeout_ms` (negative:
-    /// forever): which of the two has it (an `other` that hung up counts as readable).
+    /// forever), or for SIGINT or SIGTERM while the server blocks them: which has it (an `other` that hung up counts as
+    /// readable).
     pub fn wait(self: Connection, other: i32, timeout_ms: i32) Error!Ready {
-        var fds = [2]linux.pollfd{
+        const signals = @import("commons/process/signals.zig");
+        // A negative descriptor is left out by `poll`.
+        var fds = [3]linux.pollfd{
             .{ .fd = self.fd, .events = linux.POLL.IN, .revents = 0 },
             .{ .fd = other, .events = linux.POLL.IN, .revents = 0 },
+            .{ .fd = signals.handle(), .events = linux.POLL.IN, .revents = 0 },
         };
-        const count: usize = if (other < 0) 1 else 2;
-        _ = try again(linux.poll, .{ &fds, count, timeout_ms });
-        return .{ .socket = fds[0].revents != 0, .other = other >= 0 and fds[1].revents != 0 };
+        _ = try again(linux.poll, .{ &fds, fds.len, timeout_ms });
+        return .{ .socket = fds[0].revents != 0, .other = fds[1].revents != 0, .interrupted = fds[2].revents != 0 };
     }
 
-    pub const Ready = struct { socket: bool, other: bool };
+    pub const Ready = struct { socket: bool, other: bool, interrupted: bool };
 
     /// What `receive` read: the bytes in the buffer, and the descriptors that came (the caller's to close).
     pub const Received = struct { bytes: usize, fds: []i32 };

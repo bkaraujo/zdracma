@@ -1,8 +1,8 @@
 const std = @import("std");
 const server_mod = @import("protocol/http/server.zig");
 const message = @import("protocol/http/message.zig");
-const workers_mod = @import("protocol/http/workers.zig");
-const Workers = workers_mod.Workers;
+const reactor_module = @import("concurrency/reactor.zig");
+const thread_pool = @import("concurrency/thread_pool.zig");
 
 const Server = server_mod.Server;
 
@@ -136,134 +136,223 @@ test "a connection ends when the response cannot be written" {
     server.connection(&reader, &out);
 }
 
-test "only a cancellation ends the accept loop" {
-    try std.testing.expectError(error.Canceled, server_mod.keepAccepting(error.Canceled));
-    try server_mod.keepAccepting(error.NetworkDown);
-}
+const io = std.testing.io;
 
-test "it serves over a real socket, and stops" {
-    var server = Server.init(std.testing.allocator, std.testing.io, .{ .handler = .{ .call = echo } });
-    try server.start(0);
-    defer server.stop();
-    try std.testing.expect(server.port() != 0);
+/// The threads and the reactor a running server needs.
+const Fixture = struct {
+    pool: thread_pool.ThreadPool,
+    reactor: reactor_module.Reactor,
 
-    const address: std.Io.net.IpAddress = .{ .ip4 = .loopback(server.port()) };
-    const stream = try address.connect(std.testing.io, .{ .mode = .stream });
-    defer stream.close(std.testing.io);
-    var in_buffer: [1024]u8 = undefined;
-    var out_buffer: [256]u8 = undefined;
-    var reader = stream.reader(std.testing.io, &in_buffer);
-    var out = stream.writer(std.testing.io, &out_buffer);
-    try out.interface.writeAll("POST /x HTTP/1.1\r\nContent-Length: 3\r\nConnection: close\r\n\r\nabc");
-    try out.interface.flush();
-    var all: [512]u8 = undefined;
-    const size = try reader.interface.readSliceShort(&all);
-    try contains(all[0..size], "HTTP/1.1 200 OK\r\n");
-    try contains(all[0..size], "\r\n\r\nabc");
+    fn init(self: *Fixture, slots: u32) !void {
+        self.pool = try thread_pool.ThreadPool.init(std.testing.allocator, io, .{ .size = 2 });
+        self.reactor = try reactor_module.Reactor.init(std.testing.allocator, io, &self.pool, .{ .slots = slots });
+        try self.pool.start();
+        try self.reactor.start();
+    }
+
+    fn deinit(self: *Fixture) void {
+        self.reactor.deinit();
+        self.pool.deinit();
+    }
+};
+
+fn sleepMs(ms: u32) void {
+    std.Io.sleep(io, .fromMilliseconds(ms), .awake) catch {};
 }
 
 fn connect(port: u16) !std.Io.net.Stream {
     const address: std.Io.net.IpAddress = .{ .ip4 = .loopback(port) };
-    return address.connect(std.testing.io, .{ .mode = .stream });
+    return address.connect(io, .{ .mode = .stream });
+}
+
+fn send(stream: std.Io.net.Stream, text: []const u8) !void {
+    var buffer: [256]u8 = undefined;
+    var out = stream.writer(io, &buffer);
+    try out.interface.writeAll(text);
+    try out.interface.flush();
 }
 
 /// Bytes received until the other side closes.
-fn drain(stream: std.Io.net.Stream) !usize {
+fn drain(stream: std.Io.net.Stream, into: []u8) !usize {
     var buffer: [256]u8 = undefined;
-    var reader = stream.reader(std.testing.io, &buffer);
-    var all: [256]u8 = undefined;
-    return reader.interface.readSliceShort(&all);
+    var reader = stream.reader(io, &buffer);
+    return reader.interface.readSliceShort(into);
 }
 
-test "a silent connection is closed after the keep-alive timeout" {
-    var server = Server.init(std.testing.allocator, std.testing.io, .{ .handler = .{ .call = echo }, .keep_alive_timeout_ms = 20 });
-    try server.start(0);
+/// Reads until `count` responses have arrived.
+fn responses(stream: std.Io.net.Stream, count: usize) !void {
+    var buffer: [1024]u8 = undefined;
+    var reader = stream.reader(io, &buffer);
+    var all: [4096]u8 = undefined;
+    var size: usize = 0;
+    while (std.mem.count(u8, all[0..size], "HTTP/1.1 200 OK") < count) {
+        size += try reader.interface.readSliceShort(all[size .. size + 1]);
+    }
+}
+
+test "it serves over a real socket, keeps the connection, takes pipelined requests, and stops" {
+    var fixture: Fixture = undefined;
+    try fixture.init(16);
+    defer fixture.deinit();
+    var server = Server.init(std.testing.allocator, io, .{ .handler = .{ .call = echo } });
+    try server.start(0, &fixture.reactor);
     defer server.stop();
+    try std.testing.expect(server.port() != 0);
+
     const stream = try connect(server.port());
-    defer stream.close(std.testing.io);
-    try std.testing.expectEqual(0, try drain(stream));
+    defer stream.close(io);
+    try send(stream, "GET /a HTTP/1.1\r\n\r\n");
+    try responses(stream, 1);
+    try send(stream, "GET /b HTTP/1.1\r\n\r\nGET /c HTTP/1.1\r\n\r\n");
+    try responses(stream, 2);
+    try send(stream, "POST /x HTTP/1.1\r\nContent-Length: 3\r\nConnection: close\r\n\r\nabc");
+    var all: [512]u8 = undefined;
+    const size = try drain(stream, &all);
+    try contains(all[0..size], "HTTP/1.1 200 OK\r\n");
+    try contains(all[0..size], "\r\n\r\nabc");
 }
 
-test "stop hangs up the served, queued and waiting connections" {
-    const limits: workers_mod.Limits = .{ .min_idle = 0, .max_size = 1, .queue_size = 1 };
-    var server = Server.init(std.testing.allocator, std.testing.io, .{ .handler = .{ .call = echo }, .pool = limits });
-    try server.start(0);
-    var streams: [3]std.Io.net.Stream = undefined;
-    for (&streams) |*stream| stream.* = try connect(server.port());
-    defer for (streams) |stream| stream.close(std.testing.io);
+test "a silent connection is closed after the keep-alive timeout, a stalled request after the request timeout" {
+    var fixture: Fixture = undefined;
+    try fixture.init(16);
+    defer fixture.deinit();
+    const config: server_mod.Config = .{ .handler = .{ .call = echo }, .keep_alive_timeout_ms = 20, .request_timeout_ms = 20 };
+    var server = Server.init(std.testing.allocator, io, config);
+    try server.start(0, &fixture.reactor);
+    defer server.stop();
+    var all: [256]u8 = undefined;
+    const silent = try connect(server.port());
+    defer silent.close(io);
+    try std.testing.expectEqual(0, try drain(silent, &all));
+    const stalled = try connect(server.port());
+    defer stalled.close(io);
+    try send(stalled, "GET / HTTP/1.1\r\nHost:");
+    _ = try drain(stalled, &all);
+}
+
+test "past max_connections a client waits until a connection closes" {
+    var fixture: Fixture = undefined;
+    try fixture.init(16);
+    defer fixture.deinit();
+    var server = Server.init(std.testing.allocator, io, .{ .handler = .{ .call = echo }, .max_connections = 1 });
+    try server.start(0, &fixture.reactor);
+    defer server.stop();
+    const first = try connect(server.port());
+    sleepMs(10);
+    const second = try connect(server.port());
+    defer second.close(io);
+    try send(second, "GET / HTTP/1.1\r\nConnection: close\r\n\r\n");
+    sleepMs(40);
+    first.close(io);
+    var all: [256]u8 = undefined;
+    try contains(all[0..try drain(second, &all)], "HTTP/1.1 200 OK\r\n");
+}
+
+test "a refused accept is tried again" {
+    var fixture: Fixture = undefined;
+    try fixture.init(16);
+    defer fixture.deinit();
+    var server = Server.init(std.testing.allocator, io, .{ .handler = .{ .call = echo } });
+    try server.start(0, &fixture.reactor);
+    defer server.stop();
+    const before = try std.posix.getrlimit(.NOFILE);
+    const stream = try connect(server.port());
+    defer stream.close(io);
+    const probe = std.os.linux.dup(0);
+    _ = std.os.linux.close(@intCast(probe));
+    try std.posix.setrlimit(.NOFILE, .{ .cur = probe, .max = before.max });
+    try send(stream, "GET / HTTP/1.1\r\nConnection: close\r\n\r\n");
     sleepMs(30);
-    server.stop();
+    try std.posix.setrlimit(.NOFILE, before);
+    var all: [256]u8 = undefined;
+    try contains(all[0..try drain(stream, &all)], "HTTP/1.1 200 OK\r\n");
 }
 
-fn sleepMs(ms: u32) void {
-    std.Io.sleep(std.testing.io, .fromMilliseconds(ms), .awake) catch {};
-}
+/// A handler that takes the reactor's last slot, so the connection cannot be parked again, nor the listener.
+const Hog = struct {
+    reactor: *reactor_module.Reactor,
+    wait: reactor_module.Wait = .{ .task = .{ .run = idle } },
 
-/// A job that holds every connection until the gate opens.
-const Gate = struct {
-    open: std.Io.Event = .unset,
-
-    fn job(self: *Gate) workers_mod.Job {
-        return .{ .context = self, .serve = hold };
+    fn call(context: ?*anyopaque, _: std.mem.Allocator, _: *message.Request) anyerror!message.Response {
+        const self: *Hog = @ptrCast(@alignCast(context.?));
+        try self.reactor.park(&self.wait, null, 60_000);
+        return message.Response.init(.ok, "");
     }
 
-    fn hold(context: *anyopaque, _: std.Io.net.Stream) void {
-        const self: *Gate = @ptrCast(@alignCast(context));
-        self.open.waitUncancelable(std.testing.io);
+    fn idle(_: *thread_pool.Task) void {}
+};
+
+test "with no room in the reactor the connection closes, and the listener stops" {
+    var fixture: Fixture = undefined;
+    try fixture.init(3);
+    defer fixture.deinit();
+    var hog = Hog{ .reactor = &fixture.reactor };
+    var server = Server.init(std.testing.allocator, io, .{ .handler = .{ .context = &hog, .call = Hog.call } });
+    try server.start(0, &fixture.reactor);
+    defer server.stop();
+    const stream = try connect(server.port());
+    defer stream.close(io);
+    try send(stream, "GET / HTTP/1.1\r\n\r\n");
+    var all: [256]u8 = undefined;
+    try contains(all[0..try drain(stream, &all)], "HTTP/1.1 200 OK\r\n");
+    const late = try connect(server.port());
+    defer late.close(io);
+    sleepMs(20);
+}
+
+/// A handler that stops the server while answering, or holds the request until its gate opens.
+const Stopper = struct {
+    server: *Server = undefined,
+    gate: std.Io.Event = .unset,
+    hold: bool = false,
+
+    fn call(context: ?*anyopaque, _: std.mem.Allocator, _: *message.Request) anyerror!message.Response {
+        const self: *Stopper = @ptrCast(@alignCast(context.?));
+        if (self.hold) self.gate.waitUncancelable(io) else self.server.stopping.store(true, .seq_cst);
+        return message.Response.init(.ok, "");
+    }
+
+    fn open(self: *Stopper) void {
+        sleepMs(30);
+        self.gate.set(io);
     }
 };
 
-/// Pushes one accepted connection per element; the client ends stay in `clients`, for the caller to close.
-fn pushSome(hands: *Workers, listener: *std.Io.net.Server, clients: []std.Io.net.Stream) !void {
-    for (clients) |*client| {
-        client.* = try connect(listener.socket.address.getPort());
-        try std.testing.expect(hands.push(try listener.accept(std.testing.io)));
-    }
+test "a connection parked again as the server stops is closed" {
+    var fixture: Fixture = undefined;
+    try fixture.init(16);
+    defer fixture.deinit();
+    var stopper = Stopper{};
+    var server = Server.init(std.testing.allocator, io, .{ .handler = .{ .context = &stopper, .call = Stopper.call } });
+    stopper.server = &server;
+    try server.start(0, &fixture.reactor);
+    defer server.stop();
+    const stream = try connect(server.port());
+    defer stream.close(io);
+    try send(stream, "GET / HTTP/1.1\r\n\r\n");
+    var all: [256]u8 = undefined;
+    try contains(all[0..try drain(stream, &all)], "HTTP/1.1 200 OK\r\n");
 }
 
-fn listen() !std.Io.net.Server {
-    const address: std.Io.net.IpAddress = .{ .ip4 = .loopback(0) };
-    return address.listen(std.testing.io, .{ .reuse_address = true });
-}
-
-test "workers grow up to max_size and go back to min_idle" {
-    var listener = try listen();
-    defer listener.deinit(std.testing.io);
-    var gate = Gate{};
-    const limits: workers_mod.Limits = .{ .min_idle = 1, .max_size = 3, .idle_timeout_ms = 20 };
-    var hands = try Workers.init(std.testing.allocator, std.testing.io, gate.job(), limits);
-    defer hands.deinit();
-    try hands.prestart();
-    try std.testing.expectEqual(1, hands.size());
-
-    var clients: [4]std.Io.net.Stream = undefined;
-    try pushSome(&hands, &listener, &clients);
-    defer for (clients) |client| client.close(std.testing.io);
-    try std.testing.expectEqual(3, hands.size());
-    gate.open.set(std.testing.io);
-    sleepMs(200);
-    try std.testing.expectEqual(1, hands.size());
-
-    var more: [3]std.Io.net.Stream = undefined;
-    try pushSome(&hands, &listener, &more);
-    defer for (more) |client| client.close(std.testing.io);
-    for (more) |client| try std.testing.expectEqual(0, try drain(client));
-}
-
-test "without an idle timeout the workers stay" {
-    var listener = try listen();
-    defer listener.deinit(std.testing.io);
-    var gate = Gate{};
-    gate.open.set(std.testing.io);
-    const limits: workers_mod.Limits = .{ .min_idle = 0, .max_size = 2, .idle_timeout_ms = 0 };
-    var hands = try Workers.init(std.testing.allocator, std.testing.io, gate.job(), limits);
-    defer hands.deinit();
-    var clients: [1]std.Io.net.Stream = undefined;
-    try pushSome(&hands, &listener, &clients);
-    defer clients[0].close(std.testing.io);
-    try std.testing.expectEqual(0, try drain(clients[0]));
-    sleepMs(30);
-    try std.testing.expectEqual(1, hands.size());
+test "stop closes the waiting connections and waits, warning, for the one being served" {
+    var fixture: Fixture = undefined;
+    try fixture.init(16);
+    defer fixture.deinit();
+    var stopper = Stopper{ .hold = true };
+    const config: server_mod.Config = .{ .handler = .{ .context = &stopper, .call = Stopper.call }, .report_ms = 5 };
+    var server = Server.init(std.testing.allocator, io, config);
+    try server.start(0, &fixture.reactor);
+    const waiting = try connect(server.port());
+    defer waiting.close(io);
+    const served = try connect(server.port());
+    defer served.close(io);
+    try send(served, "GET / HTTP/1.1\r\n\r\n");
+    sleepMs(20);
+    const opener = try std.Thread.spawn(.{}, Stopper.open, .{&stopper});
+    server.stop();
+    opener.join();
+    var all: [256]u8 = undefined;
+    try std.testing.expectEqual(0, try drain(waiting, &all));
 }
 
 test "a server that never started stops without a socket, its port is zero" {

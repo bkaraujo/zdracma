@@ -1,0 +1,72 @@
+//! `Periodic`: runs a job every few milliseconds on the `ThreadPool`, timed by the `Reactor`, with no thread of its own.
+//! The upkeep of an `ObjectPool` (`maintain` and `checkLeases`) is one.
+//!
+//! Between runs the job is a timer parked in the reactor. `stop` cancels the timer, or lets the run in progress finish,
+//! and returns once no run is left; the job is never run again after it. Must not move once started.
+const module_name: []const u8 = "concurrency";
+
+const std = @import("std");
+const logger = @import("logger.zig");
+const reactor_module = @import("concurrency/reactor.zig");
+
+const Reactor = reactor_module.Reactor;
+const Task = @import("concurrency/thread_pool.zig").Task;
+
+pub const Job = struct {
+    context: *anyopaque,
+    run: *const fn (context: *anyopaque) void,
+};
+
+pub const Periodic = struct {
+    reactor: *Reactor,
+    io: std.Io,
+    interval_ms: u32,
+    job: Job,
+    wait: reactor_module.Wait = .{ .task = .{ .run = tick } },
+    stopping: std.atomic.Value(bool) = .init(false),
+    /// The parked timer and each thread parking it again; `stop` waits for 0, after which nothing touches `self`.
+    holds: std.atomic.Value(u32) = .init(0),
+
+    pub fn init(reactor: *Reactor, io: std.Io, interval_ms: u32, job: Job) Periodic {
+        return .{ .reactor = reactor, .io = io, .interval_ms = @max(interval_ms, 1), .job = job };
+    }
+
+    /// The first run comes after one interval.
+    pub fn start(self: *Periodic) reactor_module.ParkError!void {
+        logger.trace(module_name, "periodic job starting every {d} ms", .{self.interval_ms});
+        self.stopping.store(false, .seq_cst);
+        self.holds.store(1, .seq_cst);
+        errdefer self.holds.store(0, .seq_cst);
+        try self.reactor.park(&self.wait, null, self.interval_ms);
+    }
+
+    pub fn stop(self: *Periodic) void {
+        logger.trace(module_name, "periodic job stopping", .{});
+        self.stopping.store(true, .seq_cst);
+        _ = self.reactor.cancel(&self.wait);
+        while (true) {
+            const left = self.holds.load(.acquire);
+            if (left == 0) return;
+            self.io.futexWaitUncancelable(u32, &self.holds.raw, left);
+        }
+    }
+
+    fn tick(task: *Task) void {
+        const wait: *reactor_module.Wait = @fieldParentPtr("task", task);
+        const self: *Periodic = @fieldParentPtr("wait", wait);
+        if (wait.outcome == .canceled or self.stopping.load(.seq_cst)) return self.leave();
+        self.job.run(self.job.context);
+        // The timer may fire, and its run end everything, before this thread is done with `self`.
+        _ = self.holds.fetchAdd(1, .acq_rel);
+        defer self.leave();
+        self.reactor.park(&self.wait, null, self.interval_ms) catch return self.leave();
+        // `stop` may have tried to cancel before the timer was parked again.
+        if (self.stopping.load(.seq_cst)) _ = self.reactor.cancel(&self.wait);
+    }
+
+    fn leave(self: *Periodic) void {
+        const io = self.io;
+        const holds = &self.holds;
+        if (holds.fetchSub(1, .acq_rel) == 1) io.futexWake(u32, &holds.raw, 1);
+    }
+};

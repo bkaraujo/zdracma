@@ -8,13 +8,15 @@ dracma:
     api: https://localhost:5000
 
   server:
+    threads:
+      size: 10
+      queue: 256
+      stack_kb: 1024
     http:
       port: 5000
-      min_idle: 2
-      max_size: 8
-      queue_size: 64
-      idle_timeout_ms: 60000
+      max_connections: 256
       keep_alive_timeout_ms: 30000
+      request_timeout_ms: 30000
 
     persistence:
       database:

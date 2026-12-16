@@ -1,6 +1,7 @@
 //! The `wl_pointer` of the session. Over the title bar and the borders it lights the buttons and moves, resizes,
-//! maximizes, minimizes or closes the window; over the app's area its motion, buttons and wheel are events for the app,
-//! in physical pixels. A button pressed over the app's area keeps the pointer the app's until it is released.
+//! maximizes, minimizes or closes the window, and a double click on the title maximizes it or gives back its size;
+//! over the app's area its motion, buttons and wheel are events for the app, in physical pixels. A button pressed over
+//! the app's area keeps the pointer the app's until it is released.
 const std = @import("std");
 const protocol = @import("platform/linux/protocol.zig");
 const wire = @import("platform/linux/wire.zig");
@@ -10,6 +11,13 @@ const events = @import("platform/event.zig");
 const cursors = @import("platform/linux/cursor.zig");
 const Session = sessions.Session;
 const Error = sessions.Error;
+
+/// Two presses on the title bar at most this far apart, in time and in logical pixels, are a double click.
+const double_click_ms = 400;
+const double_click_px = 5;
+
+/// A press on the title bar: when (the compositor's milliseconds) and where (logical pixels).
+pub const Press = struct { time: u32, x: i32, y: i32 };
 
 pub const Pointer = struct {
     /// Under the pointer, as `decoration.hit` says; `content` is the app's area.
@@ -26,6 +34,8 @@ pub const Pointer = struct {
     scrolled: bool = false,
     /// Its image.
     cursor: cursors.Cursor = .{},
+    /// The last press on the title bar that did not end a double click.
+    title_press: ?Press = null,
 };
 
 pub fn on(session: *Session, opcode: u16, args: *wire.Args) Error!void {
@@ -99,11 +109,11 @@ fn setHover(session: *Session, part: decoration.Part) Error!void {
 fn button(session: *Session, args: *wire.Args) Error!void {
     session.pointer.serial = try args.uint();
     session.input_serial = session.pointer.serial;
-    _ = try args.uint();
+    const time = try args.uint();
     const code = try args.uint();
     const pressed = try args.uint() == protocol.button_pressed;
     if (session.pointer.hover == .content) return click(session, code, pressed);
-    if (code == protocol.button_left and pressed) try press(session);
+    if (code == protocol.button_left and pressed) try press(session, time);
 }
 
 fn mouseButton(code: u32) events.MouseButton {
@@ -131,22 +141,40 @@ fn click(session: *Session, code: u32, pressed: bool) Error!void {
     if (pointer.held == 0) try setHover(session, hit(session));
 }
 
-/// A click on the part of the decoration under the pointer.
-fn press(session: *Session) Error!void {
+/// A click on the part of the decoration under the pointer, at `time`.
+fn press(session: *Session, time: u32) Error!void {
     const toplevel = session.ids.get(.toplevel);
     const seat = session.ids.get(.seat);
     const serial = session.pointer.serial;
     const hover = session.pointer.hover;
     if (decoration.edge(hover)) |side| return session.out.send(toplevel, @intFromEnum(protocol.Toplevel.resize), .{ seat, serial, side });
     const request: ?protocol.Toplevel = switch (hover) {
-        .title => .move,
+        .title => if (doubled(&session.pointer, time)) toggled(session) else .move,
         .minimize => .set_minimized,
-        .maximize => if (session.geometry.maximized) .unset_maximized else .set_maximized,
+        .maximize => toggled(session),
         else => null,
     };
     if (request == .move) return session.out.send(toplevel, @intFromEnum(protocol.Toplevel.move), .{ seat, serial });
     if (request) |kind| return session.out.send(toplevel, @intFromEnum(kind), .{});
     if (hover == .close) try session.queue.append(session.gpa, .close);
+}
+
+/// Maximizes the window, or gives back its size when it is maximized.
+fn toggled(session: *const Session) protocol.Toplevel {
+    return if (session.geometry.maximized) .unset_maximized else .set_maximized;
+}
+
+/// Whether this press on the title bar, at `time`, ends a double click; a press that does is not the first of the next.
+/// The compositor's clock wraps, so the time apart is a wrapping difference.
+fn doubled(pointer: *Pointer, time: u32) bool {
+    const now: Press = .{ .time = time, .x = pointer.x >> 8, .y = pointer.y >> 8 };
+    const last = pointer.title_press;
+    pointer.title_press = now;
+    const before = last orelse return false;
+    if (now.time -% before.time > double_click_ms) return false;
+    if (@abs(now.x - before.x) > double_click_px or @abs(now.y - before.y) > double_click_px) return false;
+    pointer.title_press = null;
+    return true;
 }
 
 /// The wheel or the touchpad, in 24.8 logical pixels: kept until the frame ends, at once when there are no frames.

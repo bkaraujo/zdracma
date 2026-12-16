@@ -1,5 +1,5 @@
 const std = @import("std");
-const settings = @import("persistence/pooling/settings.zig");
+const settings = @import("concurrency/settings.zig");
 
 const Settings = settings.Settings;
 

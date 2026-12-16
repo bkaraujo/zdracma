@@ -1,4 +1,4 @@
-//! Pool settings and where they come from: defaults, then the environment, then whatever the caller sets.
+//! `ObjectPool` settings and where they come from: defaults, then the environment, then whatever the caller sets.
 //!
 //!     DRACMA_POOL_MAX_SIZE=20             every pool
 //!     DRACMA_POOL_MAIN_MAX_SIZE=40        the pool named `main` (wins over the line above)
@@ -6,36 +6,36 @@
 //! Fields: `MIN_IDLE`, `MAX_SIZE`, `ACQUIRE_TIMEOUT_MS`, `IDLE_TIMEOUT_MS`, `MAX_LIFETIME_MS`, `VALIDATE_ON_ACQUIRE`,
 //! `LEASE_TIMEOUT_MS`, `MAINTENANCE_INTERVAL_MS`. Times of 0 switch the limit off (the interval is at least 1 ms).
 //! An invalid value is reported as a warning and ignored.
-const module_name: []const u8 = "persistence.pooling";
+const module_name: []const u8 = "concurrency";
 
 const std = @import("std");
 
 pub const prefix = "DRACMA_POOL_";
 
 const field_names = .{
-    "min_idle",            "max_size",          "acquire_timeout_ms",      "idle_timeout_ms", "max_lifetime_ms",
+    "min_idle",            "max_size",         "acquire_timeout_ms",      "idle_timeout_ms", "max_lifetime_ms",
     "validate_on_acquire", "lease_timeout_ms", "maintenance_interval_ms",
 };
 
 pub const Settings = extern struct {
-    /// Connections `maintain` keeps open while the pool is idle.
+    /// Objects `maintain` keeps ready while the pool is idle.
     min_idle: u32 = 0,
-    /// Connections open at once, borrowed or idle.
+    /// Objects alive at once, lent or idle.
     max_size: u32 = 10,
-    /// How long `acquire` waits for a free connection.
+    /// How long `acquire` waits for a free object.
     acquire_timeout_ms: u32 = 30_000,
-    /// An idle connection older than this is closed instead of lent.
+    /// An object idle for longer than this is closed instead of lent, unless it is one of the `min_idle` kept open.
     idle_timeout_ms: u32 = 600_000,
-    /// A connection older than this is closed instead of lent.
+    /// An object older than this is closed instead of lent.
     max_lifetime_ms: u32 = 1_800_000,
-    /// Ask the driver whether an idle connection still works before lending it.
+    /// Ask the factory whether an idle object still works before lending it.
     validate_on_acquire: bool = true,
-    /// A connection lent for longer than this is reported.
+    /// An object lent for longer than this is reported.
     lease_timeout_ms: u32 = 60_000,
-    /// How often the `Keeper` thread looks after the pool.
+    /// How often the pool is looked after (`maintain` and `checkLeases`).
     maintenance_interval_ms: u32 = 1000,
 
-    /// A usable copy: at least one connection, and no more idle ones than the pool can hold.
+    /// A usable copy: at least one object, and no more idle ones than the pool can hold.
     pub fn normalized(self: Settings) Settings {
         var out = self;
         out.max_size = @max(self.max_size, 1);

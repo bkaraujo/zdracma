@@ -123,6 +123,10 @@ fn step(round: Round) !bool {
     try flush(connection, session);
     if (session.queue.items.len > 0) return true;
     const ready = try connection.wait(session.pasting() orelse -1, timeout(session, round.app));
+    if (ready.interrupted) {
+        logger.debug(module_name, "SIGINT or SIGTERM, leaving the event loop", .{});
+        return false;
+    }
     if (ready.other) try readPaste(session);
     if (ready.socket) try read(connection, session);
     return true;
