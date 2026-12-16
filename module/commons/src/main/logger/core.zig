@@ -17,7 +17,7 @@ const Channel = channel.Channel;
 
 pub const message_capacity = 2048;
 const line_capacity = message_capacity + 512;
-pub const timestamp_length = 19;
+pub const timestamp_length = 26;
 pub const max_channels = 8;
 /// 9999-12-31 23:59:59: the last moment the line has four digits for.
 const last_utc_second = 253_402_300_799;
@@ -225,25 +225,27 @@ pub fn render(buffer: []u8, comptime format: []const u8, args: anytype) [:0]cons
 
 fn timestamp(out: *[timestamp_length]u8) []const u8 {
     const now = std.Io.Clock.real.now(std.Io.Threaded.global_single_threaded.io());
-    return formatMoment(@intCast(@divFloor(now.nanoseconds, std.time.ns_per_s)), out);
+    const seconds: i64 = @intCast(@divFloor(now.nanoseconds, std.time.ns_per_s));
+    const micros: u32 = @intCast(@divFloor(@mod(now.nanoseconds, std.time.ns_per_s), std.time.ns_per_us));
+    return formatMoment(seconds, micros, out);
 }
 
-/// `seconds` since the epoch as `YYYY-MM-DD HH:MM:SS` in local time; empty when the time cannot be represented.
-pub fn formatMoment(seconds: i64, out: *[timestamp_length]u8) []const u8 {
-    if (with_libc) return formatLocal(seconds, out);
-    return formatUtc(seconds, out);
+/// `seconds` since the epoch as `YYYY-MM-DD HH:MM:SS.uuuuuu` in local time; empty when the time cannot be represented.
+pub fn formatMoment(seconds: i64, micros: u32, out: *[timestamp_length]u8) []const u8 {
+    if (with_libc) return formatLocal(seconds, micros, out);
+    return formatUtc(seconds, micros, out);
 }
 
-fn formatLocal(seconds: i64, out: *[timestamp_length]u8) []const u8 {
+fn formatLocal(seconds: i64, micros: u32, out: *[timestamp_length]u8) []const u8 {
     var parts: Tm = undefined;
     const moment = libc_time.localtime_r(&seconds, &parts) orelse return "";
     return write(out, @bitCast(1900 + moment.year), @bitCast(moment.mon + 1), .{
         @bitCast(moment.mday), @bitCast(moment.hour), @bitCast(moment.min), @bitCast(moment.sec),
-    });
+    }, micros);
 }
 
 /// The same line from the epoch, without time zones.
-pub fn formatUtc(seconds: i64, out: *[timestamp_length]u8) []const u8 {
+pub fn formatUtc(seconds: i64, micros: u32, out: *[timestamp_length]u8) []const u8 {
     if (seconds < 0 or seconds > last_utc_second) return "";
     const second: u64 = @intCast(seconds);
     const day = std.time.epoch.EpochSeconds{ .secs = second };
@@ -252,12 +254,12 @@ pub fn formatUtc(seconds: i64, out: *[timestamp_length]u8) []const u8 {
     const clock = day.getDaySeconds();
     return write(out, date.year, @intFromEnum(month.month), .{
         month.day_index + 1, clock.getHoursIntoDay(), clock.getMinutesIntoHour(), clock.getSecondsIntoMinute(),
-    });
+    }, micros);
 }
 
-fn write(out: *[timestamp_length]u8, year: u32, month: u32, rest: [4]u32) []const u8 {
-    return std.fmt.bufPrint(out, "{d:0>4}-{d:0>2}-{d:0>2} {d:0>2}:{d:0>2}:{d:0>2}", .{
-        year, month, rest[0], rest[1], rest[2], rest[3],
+fn write(out: *[timestamp_length]u8, year: u32, month: u32, rest: [4]u32, micros: u32) []const u8 {
+    return std.fmt.bufPrint(out, "{d:0>4}-{d:0>2}-{d:0>2} {d:0>2}:{d:0>2}:{d:0>2}.{d:0>6}", .{
+        year, month, rest[0], rest[1], rest[2], rest[3], micros,
     }) catch "";
 }
 
