@@ -1,7 +1,7 @@
 const std = @import("std");
-const Socket = @import("protocol/http/socket.zig").Socket;
-
 const linux = std.os.linux;
+
+const Socket = @import("protocol/http/socket.zig").Socket;
 
 /// Two connected ends; the caller closes both.
 fn pair() ![2]linux.fd_t {

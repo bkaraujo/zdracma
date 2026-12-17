@@ -1,7 +1,7 @@
 const std = @import("std");
-const placement = @import("platform/placement.zig");
-
 const equal = std.testing.expectEqual;
+
+const placement = @import("platform/placement.zig");
 
 test "the window is half of a monitor up to Full HD, and Full HD on a monitor bigger on both sides" {
     const cases = [_]struct { monitor: [2]u32, window: [2]u32 }{

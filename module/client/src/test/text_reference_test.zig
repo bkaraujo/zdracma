@@ -1,10 +1,11 @@
 const std = @import("std");
+
 const commands = @import("gfx/commands.zig");
-const sources = @import("gfx/sources.zig");
 const cpu = @import("gfx/cpu/render.zig");
-const fonts = @import("gfx/font/font.zig");
 const embedded = @import("gfx/font/embedded.zig");
+const fonts = @import("gfx/font/font.zig");
 const cache = @import("gfx/glyphs.zig");
+const sources = @import("gfx/sources.zig");
 const direct = @import("support/direct.zig");
 const fake = @import("support/fake.zig");
 const reference = @import("support/reference.zig");

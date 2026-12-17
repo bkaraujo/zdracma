@@ -3,23 +3,24 @@
 //! final (with what is planned); the entries realized, planned or both; a click opens the drawer of one, the boxes
 //! pick some to add them up. Lançar, in the top bar, writes a new one.
 const std = @import("std");
-const ids = @import("domain/id.zig");
+
+const contexts = @import("app/screens/context.zig");
+const Context = contexts.Context;
+const entries = @import("app/screens/entry_form.zig");
+const drawers = @import("app/screens/statement_drawer.zig");
 const statements = @import("domain/accounting/statement.zig");
-const uis = @import("ui/ui.zig");
+const Line = statements.Line;
+const ids = @import("domain/id.zig");
+const Id = ids.Id;
 const themes = @import("ui/theme.zig");
-const texts = @import("ui/widgets/text.zig");
-const buttons = @import("ui/widgets/button.zig");
+const uis = @import("ui/ui.zig");
+const Ui = uis.Ui;
 const badges = @import("ui/widgets/badge.zig");
+const buttons = @import("ui/widgets/button.zig");
 const cards = @import("ui/widgets/card.zig");
 const lists = @import("ui/widgets/list.zig");
 const tables = @import("ui/widgets/table.zig");
-const contexts = @import("app/screens/context.zig");
-const entries = @import("app/screens/entry_form.zig");
-const drawers = @import("app/screens/statement_drawer.zig");
-const Context = contexts.Context;
-const Ui = uis.Ui;
-const Id = ids.Id;
-const Line = statements.Line;
+const texts = @import("ui/widgets/text.zig");
 
 const columns = [_]tables.Column{
     .{ .title = "", .width = .{ .fixed = 36 } },

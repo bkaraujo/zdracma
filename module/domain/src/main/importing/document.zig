@@ -1,5 +1,6 @@
 //! What a reader takes out of a file of a bank.
 const std = @import("std");
+
 const date = @import("date.zig");
 const money = @import("money.zig");
 

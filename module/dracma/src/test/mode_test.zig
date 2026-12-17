@@ -1,4 +1,5 @@
 const std = @import("std");
+
 const modes = @import("mode.zig");
 
 test "the argument names the mode" {

@@ -1,9 +1,9 @@
 //! Instructions that move one point from a reference or to a control value, and that measure points.
 const fixed = @import("gfx/font/hint/fixed.zig");
-const state = @import("gfx/font/hint/state.zig");
 const machine = @import("gfx/font/hint/interpreter.zig");
 const Exec = machine.Exec;
 const Error = machine.Error;
+const state = @import("gfx/font/hint/state.zig");
 const Zone = state.Zone;
 
 pub const entries = [_]machine.Entry{

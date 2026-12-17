@@ -8,14 +8,14 @@
 //! Idle threads sleep on a futex over `epoch`, which every submission moves on; `sleepers` lets a submission skip the
 //! wake-up call when nobody sleeps. A task runs once for each successful submission; the pool keeps no reference to it
 //! afterwards. The pool must not move once `start` was called.
-const module_name: []const u8 = "concurrency";
-
 const std = @import("std");
-const logger = @import("logger.zig");
-const Ring = @import("concurrency/ring.zig").Ring;
-const atomics = @import("concurrency/atomics.zig");
-
 const Allocator = std.mem.Allocator;
+
+const atomics = @import("concurrency/atomics.zig");
+const Ring = @import("concurrency/ring.zig").Ring;
+const logger = @import("logger.zig");
+
+const module_name: []const u8 = "concurrency";
 
 /// The smallest stack of a thread here: safe builds keep a 256 KiB signal stack in each thread's TLS, and glibc refuses
 /// a thread whose stack does not hold its TLS.

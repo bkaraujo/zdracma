@@ -4,26 +4,26 @@
 //! pointer is tested against where the parts were in the frame before. Tab and Shift+Tab move the keyboard focus
 //! through the parts that take it, in the order they are described.
 const std = @import("std");
-const commands = @import("gfx/commands.zig");
-const fonts = @import("gfx/font/font.zig");
-const texts = @import("gfx/text/layout.zig");
-const layouts = @import("ui/layout.zig");
-const inputs = @import("ui/input.zig");
-const ids = @import("ui/id.zig");
-const icons = @import("gfx/icons.zig");
 const Allocator = std.mem.Allocator;
-const Rect = commands.Rect;
-const none = layouts.none;
 
+const commands = @import("gfx/commands.zig");
+const Rect = commands.Rect;
+pub const Color = commands.Color;
+const fonts = @import("gfx/font/font.zig");
+const icons = @import("gfx/icons.zig");
+const texts = @import("gfx/text/layout.zig");
+pub const Style = texts.Style;
+pub const TextAlign = texts.Align;
+const ids = @import("ui/id.zig");
 pub const Id = ids.Id;
+const inputs = @import("ui/input.zig");
+const layouts = @import("ui/layout.zig");
+const none = layouts.none;
 pub const Box = layouts.Box;
 pub const Axis = layouts.Axis;
 pub const Insets = layouts.Insets;
 pub const Size = layouts.Size;
 pub const Justify = layouts.Justify;
-pub const Style = texts.Style;
-pub const TextAlign = texts.Align;
-pub const Color = commands.Color;
 
 /// No part: the root takes no input.
 pub const nobody: Id = .root;

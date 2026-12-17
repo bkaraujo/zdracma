@@ -2,17 +2,18 @@
 //! A ledger of example, for a first look at the screens: accounts like the prototype's, and the movements of the last
 //! five months up to `today` (later days of this month and the next month, planned), with purchases in installments.
 const std = @import("std");
-const ids = @import("domain/id.zig");
-const date = @import("domain/date.zig");
-const kind = @import("domain/accounting/kind.zig");
-const charts = @import("domain/accounting/chart.zig");
-const model = @import("domain/accounting/transaction.zig");
-const links = @import("domain/project/link.zig");
+const Allocator = std.mem.Allocator;
+
 const actions = @import("app/actions.zig");
 const books = @import("app/book.zig");
-const Allocator = std.mem.Allocator;
-const Id = ids.Id;
 const Book = books.Book;
+const charts = @import("domain/accounting/chart.zig");
+const kind = @import("domain/accounting/kind.zig");
+const model = @import("domain/accounting/transaction.zig");
+const date = @import("domain/date.zig");
+const ids = @import("domain/id.zig");
+const Id = ids.Id;
+const links = @import("domain/project/link.zig");
 
 pub const Error = error{Refused};
 

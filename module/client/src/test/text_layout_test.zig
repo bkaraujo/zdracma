@@ -2,16 +2,16 @@
 //! "." (glyph 2, box 100 × 100) 520, a space (glyph 3) 530 and a no-break space (glyph 4) 540; ascender 800,
 //! descender −200, line gap 50, so lines are 13 + 4 + 1 = 18 px. It has no "…", so its ellipsis is "...", 1560 wide.
 const std = @import("std");
-const fonts = @import("gfx/font/font.zig");
-const embedded = @import("gfx/font/embedded.zig");
-const measures = @import("gfx/text/measure.zig");
-const layouts = @import("gfx/text/layout.zig");
-const sfnt = @import("support/sfnt.zig");
-
 const equal = std.testing.expectEqual;
+
+const embedded = @import("gfx/font/embedded.zig");
+const fonts = @import("gfx/font/font.zig");
+const layouts = @import("gfx/text/layout.zig");
 const Laid = layouts.Laid;
 const Options = layouts.Options;
 const Placed = layouts.Placed;
+const measures = @import("gfx/text/measure.zig");
+const sfnt = @import("support/sfnt.zig");
 
 /// 1000 / 64 px: a unit of the made-up font is 1/64 px.
 const made_style: measures.Style = .{ .font = @enumFromInt(0), .size = 1000, .scale = 120 };

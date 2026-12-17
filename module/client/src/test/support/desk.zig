@@ -1,17 +1,17 @@
 //! The whole app in a test: a book in a temporary folder (or none), frames drawn at a window's size, clicks and keys
 //! through the platform's events, and a frame against its reference image.
 const std = @import("std");
-const commands = @import("gfx/commands.zig");
-const surfaces = @import("gfx/cpu/surface.zig");
-const events = @import("platform/event.zig");
-const platforms = @import("platform/app.zig");
-const applications = @import("app/app.zig");
-const shells = @import("app/shell.zig");
-const uis = @import("ui/ui.zig");
-const screens = @import("screen.zig");
-
 const gpa = std.testing.allocator;
 const io = std.testing.io;
+
+const applications = @import("app/app.zig");
+const shells = @import("app/shell.zig");
+const commands = @import("gfx/commands.zig");
+const surfaces = @import("gfx/cpu/surface.zig");
+const platforms = @import("platform/app.zig");
+const events = @import("platform/event.zig");
+const screens = @import("screen.zig");
+const uis = @import("ui/ui.zig");
 
 pub const width = 1280;
 pub const height = 800;

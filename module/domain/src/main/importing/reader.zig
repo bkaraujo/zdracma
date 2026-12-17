@@ -1,10 +1,12 @@
 //! The documents of the banks: a PDF is read in lines of cells and given to the first layout that knows it; any other
 //! file is taken as text, and read if it is the CSV of Flash. Nothing is guessed.
 const std = @import("std");
-const refusals = @import("refusal.zig");
-const documents = @import("importing/document.zig");
 const Allocator = std.mem.Allocator;
+
+const documents = @import("importing/document.zig");
 const Document = documents.Document;
+const refusals = @import("refusal.zig");
+
 const Outcome = refusals.Outcome(Document);
 
 /// Greater than this is not a statement.

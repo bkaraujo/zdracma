@@ -2,21 +2,22 @@
 //! Orçamento: what each income and expense account plans month by month in the year of the top bar, the groups adding
 //! up their accounts, with the year's total and what was realized the year before; the result (income less expense)
 //! at the foot. Previsto and realizado in cards. A month of an account without subaccounts is edited in its own cell,
-//! as in a spreadsheet (`ui/widgets/cell.zig`): Enter, Tab and the arrows save it and go to the next one, Control+Enter
-//! saves it for the months after it too, Escape gives up, a click elsewhere saves it.
 const std = @import("std");
-const ids = @import("domain/id.zig");
-const kind = @import("domain/accounting/kind.zig");
-const money = @import("domain/money.zig");
-const evolutions = @import("domain/report/evolution.zig");
-const uis = @import("ui/ui.zig");
-const themes = @import("ui/theme.zig");
-const grids = @import("ui/widgets/grid.zig");
-const cell = @import("ui/widgets/cell.zig");
+
+const forms = @import("app/screens/budget_form.zig");
 const contexts = @import("app/screens/context.zig");
 const Context = contexts.Context;
-const Ui = uis.Ui;
+const kind = @import("domain/accounting/kind.zig");
+const ids = @import("domain/id.zig");
 const Id = ids.Id;
+const money = @import("domain/money.zig");
+const Money = money.Money;
+const evolutions = @import("domain/report/evolution.zig");
+const themes = @import("ui/theme.zig");
+const uis = @import("ui/ui.zig");
+const Ui = uis.Ui;
+const grids = @import("ui/widgets/grid.zig");
+
 const Money = money.Money;
 
 /// The plan of the year: for each account (income, then expense, each root before its descendants), the months, and

@@ -2,23 +2,24 @@
 //! The dialog that writes an entry: Lançar a new one or Editar one of two legs. A saída takes from the account and
 //! goes to the category; an entrada comes from the category into the account. More than one installment makes a plan.
 const std = @import("std");
-const ids = @import("domain/id.zig");
-const date = @import("domain/date.zig");
-const model = @import("domain/accounting/transaction.zig");
-const money = @import("domain/money.zig");
-const uis = @import("ui/ui.zig");
-const themes = @import("ui/theme.zig");
-const editors = @import("ui/widgets/editor.zig");
-const texts = @import("ui/widgets/text.zig");
-const fields = @import("ui/widgets/field.zig");
-const dates = @import("ui/widgets/date.zig");
-const pickers = @import("ui/widgets/picker.zig");
+
+const actions = @import("app/actions.zig");
 const lists = @import("app/screens/account_list.zig");
 const contexts = @import("app/screens/context.zig");
-const actions = @import("app/actions.zig");
 const Context = contexts.Context;
-const Ui = uis.Ui;
+const model = @import("domain/accounting/transaction.zig");
+const date = @import("domain/date.zig");
+const ids = @import("domain/id.zig");
 const Id = ids.Id;
+const money = @import("domain/money.zig");
+const themes = @import("ui/theme.zig");
+const uis = @import("ui/ui.zig");
+const Ui = uis.Ui;
+const dates = @import("ui/widgets/date.zig");
+const editors = @import("ui/widgets/editor.zig");
+const fields = @import("ui/widgets/field.zig");
+const pickers = @import("ui/widgets/picker.zig");
+const texts = @import("ui/widgets/text.zig");
 
 const kinds = [_][]const u8{ "Saída", "Entrada" };
 

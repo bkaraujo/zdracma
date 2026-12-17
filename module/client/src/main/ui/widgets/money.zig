@@ -2,9 +2,10 @@
 //! right (1, 2, 3 is 1,23), Backspace takes the last digit off, `-` flips the sign and `+` drops it; Control+C copies
 //! the amount and Control+V reads one (`R$ -1.234,56`, `1234,5`, `12`).
 const std = @import("std");
-const uis = @import("ui/ui.zig");
-const themes = @import("ui/theme.zig");
+
 const inputs = @import("ui/input.zig");
+const themes = @import("ui/theme.zig");
+const uis = @import("ui/ui.zig");
 const Ui = uis.Ui;
 
 /// Twelve digits: up to R$ 9.999.999.999,99.

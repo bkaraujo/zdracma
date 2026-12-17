@@ -1,7 +1,8 @@
 const std = @import("std");
-const i18n = @import("i18n.zig");
 
+const i18n = @import("i18n.zig");
 const Locale = i18n.Locale;
+
 const formats_pt =
     \\format.money={symbol} {amount}
     \\format.currency.symbol=R$

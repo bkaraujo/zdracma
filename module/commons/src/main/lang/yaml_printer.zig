@@ -2,10 +2,10 @@
 //! plain would read as something else (`scalars.needsQuotes`).
 
 const std = @import("std");
-const events = @import("serializer/processor.zig");
-const printing = @import("serializer/printing.zig");
-
 const Allocator = std.mem.Allocator;
+
+const printing = @import("serializer/printing.zig");
+const events = @import("serializer/processor.zig");
 const Error = events.Error;
 const Processor = events.Processor;
 

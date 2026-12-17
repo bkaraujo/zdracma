@@ -1,18 +1,19 @@
 //! Loading a ledger from the snapshot and the journal, and compacting the journal into a snapshot.
 //! `snapshot.bin` = `DRS1`, version, reserved, ledger, generation, CRC-32, size; then the key of the last event and
 //! the records of the state.
-const module_name: []const u8 = "client.store";
 const std = @import("std");
-const record = @import("store/record.zig");
-const journals = @import("store/journal.zig");
-const ids = @import("domain/id.zig");
-const events = @import("domain/event/event.zig");
-const codec = @import("domain/event/codec.zig");
-const states = @import("domain/event/snapshot.zig");
-const replicas = @import("domain/event/replica.zig");
 const Allocator = std.mem.Allocator;
 const Io = std.Io;
 
+const codec = @import("domain/event/codec.zig");
+const events = @import("domain/event/event.zig");
+const replicas = @import("domain/event/replica.zig");
+const states = @import("domain/event/snapshot.zig");
+const ids = @import("domain/id.zig");
+const journals = @import("store/journal.zig");
+const record = @import("store/record.zig");
+
+const module_name: []const u8 = "client.store";
 pub const file_name = "snapshot.bin";
 const magic = "DRS1";
 const header_size = 40;

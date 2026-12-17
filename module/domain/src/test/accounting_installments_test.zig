@@ -1,19 +1,20 @@
 //! Purchases in installments: the plan, the edition and sending one installment again.
 const std = @import("std");
-const t = @import("book.zig");
-const fixture = @import("fixture.zig");
-
 const gpa = std.testing.allocator;
 const equal = std.testing.expectEqual;
 const expect = std.testing.expect;
+
+const fixture = @import("fixture.zig");
+const card = fixture.card;
+const market = fixture.market;
+const bank = fixture.bank_a;
+const t = @import("book.zig");
 const Book = t.Book;
 const d = t.d;
 const n = t.numbered;
 const out = t.out;
 const in = t.in;
-const card = fixture.card;
-const market = fixture.market;
-const bank = fixture.bank_a;
+
 const day = d(2026, 11, 10);
 const splits = "transaction.installments.splits";
 

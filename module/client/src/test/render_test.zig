@@ -1,12 +1,12 @@
 const std = @import("std");
+const equal = std.testing.expectEqual;
+
 const gfx = @import("gfx/commands.zig");
+const Rect = gfx.Rect;
+const Color = gfx.Color;
 const cpu = @import("gfx/cpu/render.zig");
 const fake = @import("support/fake.zig");
 const reference = @import("support/reference.zig");
-
-const Rect = gfx.Rect;
-const Color = gfx.Color;
-const equal = std.testing.expectEqual;
 
 const white: Color = .{ .r = 255, .g = 255, .b = 255, .a = 255 };
 const ink: Color = .{ .r = 20, .g = 40, .b = 120, .a = 255 };

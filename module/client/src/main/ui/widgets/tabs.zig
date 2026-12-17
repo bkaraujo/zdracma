@@ -1,7 +1,7 @@
 //! Tabs: one per label, the chosen one underlined. A click or Enter/Space chooses; with a tab focused, Left and Right
 //! choose the one beside it.
-const uis = @import("ui/ui.zig");
 const themes = @import("ui/theme.zig");
+const uis = @import("ui/ui.zig");
 const Ui = uis.Ui;
 
 /// True when `chosen` changed.

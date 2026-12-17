@@ -1,11 +1,11 @@
 //! The session with a made-up compositor and system, as most tests of the window and of the input start it.
 const std = @import("std");
-const sessions = @import("platform/linux/session.zig");
-const compositor = @import("compositor.zig");
-const input = @import("input.zig");
-
 const gpa = std.testing.allocator;
+
+const compositor = @import("compositor.zig");
 const id = compositor.id;
+const input = @import("input.zig");
+const sessions = @import("platform/linux/session.zig");
 
 pub const Fixture = struct {
     memory: compositor.Memory,

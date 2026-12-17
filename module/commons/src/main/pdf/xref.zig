@@ -1,7 +1,8 @@
 //! The cross reference: tables and streams, followed from the end of the file; the newest entry of an object wins.
 const std = @import("std");
-const objects = @import("pdf/object.zig");
 const Allocator = std.mem.Allocator;
+
+const objects = @import("pdf/object.zig");
 const Error = objects.Error;
 const Dict = objects.Dict;
 const Parser = objects.Parser;

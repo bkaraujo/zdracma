@@ -1,7 +1,7 @@
 const std = @import("std");
-const raster = @import("gfx/raster.zig");
-
 const gpa = std.testing.allocator;
+
+const raster = @import("gfx/raster.zig");
 
 /// Coverage of a polygon in an accumulator of `width` × `height`.
 fn polygon(width: u32, height: u32, points: []const [2]f32, out: []u8) !void {

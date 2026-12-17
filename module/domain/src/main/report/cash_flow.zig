@@ -1,17 +1,18 @@
 //! The money that came into and went out of the accounts of money (bank and cash), month by month, only the realized:
 //! a card's purchase counts when its invoice is paid, and a move between two accounts of money counts as neither.
 const std = @import("std");
-const ids = @import("id.zig");
-const money = @import("money.zig");
-const date = @import("date.zig");
-const ledgers = @import("accounting/ledger.zig");
-const model = @import("accounting/transaction.zig");
-const sums = @import("report/sums.zig");
 const Allocator = std.mem.Allocator;
-const Id = ids.Id;
-const Money = money.Money;
+
+const ledgers = @import("accounting/ledger.zig");
 const Ledger = ledgers.Ledger;
+const model = @import("accounting/transaction.zig");
 const Transaction = model.Transaction;
+const date = @import("date.zig");
+const ids = @import("id.zig");
+const Id = ids.Id;
+const money = @import("money.zig");
+const Money = money.Money;
+const sums = @import("report/sums.zig");
 
 /// The months up to `last`, `span` of them.
 pub const Spec = struct { last: date.YearMonth, span: u16 };

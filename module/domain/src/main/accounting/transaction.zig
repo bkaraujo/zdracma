@@ -1,10 +1,11 @@
 //! A transaction and its legs, with what is derived from them.
 const std = @import("std");
-const ids = @import("id.zig");
-const money = @import("money.zig");
+
 const date = @import("date.zig");
-const Id = ids.Id;
 const Date = date.Date;
+const ids = @import("id.zig");
+const Id = ids.Id;
+const money = @import("money.zig");
 const Money = money.Money;
 
 pub const Direction = enum {

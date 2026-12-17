@@ -2,13 +2,13 @@
 //! fixa, barra do título, conteúdo com o resto), tabelas e cartões que acompanham a janela, diálogos que guardam a
 //! linha do erro, avisos por cima de tudo e valores sempre com 2 casas. Mudar um deles é decisão do protótipo.
 const std = @import("std");
-const desks = @import("support/desk.zig");
-const uis = @import("ui/ui.zig");
-
 const equal = std.testing.expectEqual;
 const expect = std.testing.expect;
 const strings = std.testing.expectEqualStrings;
+
+const desks = @import("support/desk.zig");
 const Desk = desks.Desk;
+const uis = @import("ui/ui.zig");
 
 const screen = desks.content.child("screen");
 

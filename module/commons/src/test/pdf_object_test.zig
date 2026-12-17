@@ -1,10 +1,10 @@
 //! The syntax of the objects of a PDF.
 const std = @import("std");
-const objects = @import("pdf/object.zig");
-
 const equal = std.testing.expectEqual;
 const equalText = std.testing.expectEqualStrings;
 const refuses = std.testing.expectError;
+
+const objects = @import("pdf/object.zig");
 const Value = objects.Value;
 
 fn parse(a: std.mem.Allocator, source: []const u8) objects.Error!Value {

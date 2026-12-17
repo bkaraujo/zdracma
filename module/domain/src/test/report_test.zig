@@ -1,16 +1,16 @@
 const std = @import("std");
-const fixture = @import("fixture.zig");
-const book = @import("book.zig");
-const Money = @import("money.zig").Money;
-const net_worth = @import("report/net_worth.zig");
-
 const gpa = std.testing.allocator;
 const equal = std.testing.expectEqual;
 const expect = std.testing.expect;
+
+const book = @import("book.zig");
 const Book = book.Book;
 const out = book.out;
 const in = book.in;
 const d = book.d;
+const fixture = @import("fixture.zig");
+const Money = @import("money.zig").Money;
+const net_worth = @import("report/net_worth.zig");
 
 fn move(b: *Book, from: book.Id, to: book.Id, amount: i64, day: @import("date.zig").Date, realized: bool) !void {
     var spec = try b.draft(day, &.{ out(from, amount), in(to, amount) });

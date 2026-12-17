@@ -1,6 +1,6 @@
 //! Buttons and check boxes: a click, or Enter/Space while focused, acts.
-const uis = @import("ui/ui.zig");
 const themes = @import("ui/theme.zig");
+const uis = @import("ui/ui.zig");
 const Ui = uis.Ui;
 const Color = uis.Color;
 

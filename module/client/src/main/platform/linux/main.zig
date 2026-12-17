@@ -1,18 +1,19 @@
 //! Entry point of the linux client: opens the window and draws it when something happens (never in a loop of its own).
 //! The window draws its decoration; what is inside is the app's, which gets the events and the clipboard (`Host`).
 // coverage: off
-const module_name: []const u8 = "client.platform.linux";
 const std = @import("std");
-const logger = @import("commons/logger.zig");
-const system = @import("platform/linux/system.zig");
-const sessions = @import("platform/linux/session.zig");
-const windows = @import("platform/linux/window.zig");
-const buffers = @import("platform/linux/buffers.zig");
-const xkb = @import("platform/linux/xkb.zig");
-const xcursor = @import("platform/linux/xcursor.zig");
-const apps = @import("platform/app.zig");
 const Allocator = std.mem.Allocator;
 
+const logger = @import("commons/logger.zig");
+const apps = @import("platform/app.zig");
+const buffers = @import("platform/linux/buffers.zig");
+const sessions = @import("platform/linux/session.zig");
+const system = @import("platform/linux/system.zig");
+const windows = @import("platform/linux/window.zig");
+const xcursor = @import("platform/linux/xcursor.zig");
+const xkb = @import("platform/linux/xkb.zig");
+
+const module_name: []const u8 = "client.platform.linux";
 pub fn main(init: std.process.Init, app: apps.App) void {
     const environment = init.environ_map;
 

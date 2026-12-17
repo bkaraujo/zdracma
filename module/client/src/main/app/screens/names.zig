@@ -1,6 +1,7 @@
 //! The words of the interface for the domain's kinds.
-const kind = @import("domain/accounting/kind.zig");
 const std = @import("std");
+
+const kind = @import("domain/accounting/kind.zig");
 
 pub const types = std.enums.EnumArray(kind.Type, []const u8).init(.{
     .bank = "Conta bancária",

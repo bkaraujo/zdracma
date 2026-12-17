@@ -2,12 +2,12 @@
 //! The reader's buffer bounds the longest line; `Limits` bound the rest.
 
 const std = @import("std");
+const Allocator = std.mem.Allocator;
+const Reader = std.Io.Reader;
+
 const headers_mod = @import("protocol/http/headers.zig");
 const message = @import("protocol/http/message.zig");
 const status_mod = @import("protocol/http/status.zig");
-
-const Allocator = std.mem.Allocator;
-const Reader = std.Io.Reader;
 
 pub const Limits = struct {
     /// Request line plus fields, in bytes.

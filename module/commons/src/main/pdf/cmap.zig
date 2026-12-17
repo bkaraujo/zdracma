@@ -1,7 +1,8 @@
 //! The map of codes to text of a font (`/ToUnicode`): `bfchar` and `bfrange`.
 const std = @import("std");
-const objects = @import("pdf/object.zig");
 const Allocator = std.mem.Allocator;
+
+const objects = @import("pdf/object.zig");
 const Value = objects.Value;
 const Parser = objects.Parser;
 

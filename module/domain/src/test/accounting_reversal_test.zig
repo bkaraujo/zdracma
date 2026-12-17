@@ -1,18 +1,19 @@
 //! Reversals of installments and refunds of items.
 const std = @import("std");
-const t = @import("book.zig");
-const fixture = @import("fixture.zig");
-const reversal = @import("accounting/reversal.zig");
-
 const gpa = std.testing.allocator;
 const equal = std.testing.expectEqual;
 const expect = std.testing.expect;
+
+const reversal = @import("accounting/reversal.zig");
+const fixture = @import("fixture.zig");
+const card = fixture.card;
+const market = fixture.market;
+const t = @import("book.zig");
 const Book = t.Book;
 const d = t.d;
 const out = t.out;
 const in = t.in;
-const card = fixture.card;
-const market = fixture.market;
+
 const bought = d(2027, 2, 5);
 const credited = d(2027, 3, 10);
 

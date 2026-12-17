@@ -1,6 +1,7 @@
 const std = @import("std");
-const parser = @import("protocol/http/parser.zig");
+
 const message = @import("protocol/http/message.zig");
+const parser = @import("protocol/http/parser.zig");
 
 fn parse(arena: *std.heap.ArenaAllocator, text: []const u8, limits: parser.Limits) parser.Error!message.Request {
     var reader = std.Io.Reader.fixed(text);

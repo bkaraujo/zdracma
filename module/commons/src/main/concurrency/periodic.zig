@@ -3,14 +3,14 @@
 //!
 //! Between runs the job is a timer parked in the reactor. `stop` cancels the timer, or lets the run in progress finish,
 //! and returns once no run is left; the job is never run again after it. Must not move once started.
-const module_name: []const u8 = "concurrency";
-
 const std = @import("std");
-const logger = @import("logger.zig");
-const reactor_module = @import("concurrency/reactor.zig");
 
+const reactor_module = @import("concurrency/reactor.zig");
 const Reactor = reactor_module.Reactor;
 const Task = @import("concurrency/thread_pool.zig").Task;
+const logger = @import("logger.zig");
+
+const module_name: []const u8 = "concurrency";
 
 pub const Job = struct {
     context: *anyopaque,

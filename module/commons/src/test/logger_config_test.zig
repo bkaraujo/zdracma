@@ -1,4 +1,5 @@
 const std = @import("std");
+
 const config = @import("logger/config.zig");
 const filter_module = @import("logger/filter.zig");
 

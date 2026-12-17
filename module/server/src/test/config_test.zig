@@ -1,4 +1,5 @@
 const std = @import("std");
+
 const config = @import("config.zig");
 
 fn parse(arena: *std.heap.ArenaAllocator, text: []const u8) !config.Config {

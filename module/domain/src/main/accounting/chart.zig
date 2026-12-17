@@ -1,8 +1,9 @@
 //! The chart of accounts of a ledger: a tree under five roots.
 const std = @import("std");
-const ids = @import("id.zig");
-const kind = @import("accounting/kind.zig");
 const Allocator = std.mem.Allocator;
+
+const kind = @import("accounting/kind.zig");
+const ids = @import("id.zig");
 const Id = ids.Id;
 
 pub const Account = struct {

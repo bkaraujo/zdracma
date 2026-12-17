@@ -1,6 +1,7 @@
 //! The images the app shows, in the binary: the logo, the coin of the dracma (its `static/coin.png`, reduced to 64 by
 //! 64, straight RGBA in `logo.rgba`). The image source of the backend.
 const std = @import("std");
+
 const commands = @import("gfx/commands.zig");
 const sources = @import("gfx/sources.zig");
 

@@ -3,27 +3,28 @@
 //! document read, into the account most likely; and, once imported, how many lines were written. Nothing is written
 //! before Importar.
 const std = @import("std");
+
+const contexts = @import("app/screens/context.zig");
+const Context = contexts.Context;
+const line_dialogs = @import("app/screens/importing_line.zig");
+const reviewing = @import("app/screens/importing_review.zig");
+const Chosen = reviewing.Chosen;
 const ids = @import("domain/id.zig");
+const Id = ids.Id;
+const confirm = @import("domain/importing/confirm.zig");
 const documents = @import("domain/importing/document.zig");
+const Document = documents.Document;
 const reader = @import("domain/importing/reader.zig");
 const reviews = @import("domain/importing/review.zig");
-const confirm = @import("domain/importing/confirm.zig");
-const uis = @import("ui/ui.zig");
 const themes = @import("ui/theme.zig");
-const editors = @import("ui/widgets/editor.zig");
-const texts = @import("ui/widgets/text.zig");
+const Theme = themes.Theme;
+const uis = @import("ui/ui.zig");
+const Ui = uis.Ui;
 const buttons = @import("ui/widgets/button.zig");
 const cards = @import("ui/widgets/card.zig");
+const editors = @import("ui/widgets/editor.zig");
 const lists = @import("ui/widgets/list.zig");
-const contexts = @import("app/screens/context.zig");
-const reviewing = @import("app/screens/importing_review.zig");
-const line_dialogs = @import("app/screens/importing_line.zig");
-const Context = contexts.Context;
-const Ui = uis.Ui;
-const Id = ids.Id;
-const Theme = themes.Theme;
-const Document = documents.Document;
-const Chosen = reviewing.Chosen;
+const texts = @import("ui/widgets/text.zig");
 
 /// The document read and its file; the account chosen, when one fits.
 const Read = struct { document: Document, file: []const u8, chosen: ?Chosen = null };

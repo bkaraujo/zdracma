@@ -1,14 +1,14 @@
 //! The text of a PDF, page by page, in lines of cells: what a table shows, each value with where it stands.
 const std = @import("std");
-const objects = @import("pdf/object.zig");
-const files = @import("pdf/file.zig");
-const cells = @import("pdf/cells.zig");
 const Allocator = std.mem.Allocator;
+
+const cells = @import("pdf/cells.zig");
+const files = @import("pdf/file.zig");
+const File = files.File;
+pub const Error = files.Error;
+const objects = @import("pdf/object.zig");
 const Dict = objects.Dict;
 const Value = objects.Value;
-const File = files.File;
-
-pub const Error = files.Error;
 
 const pages_max = 500;
 

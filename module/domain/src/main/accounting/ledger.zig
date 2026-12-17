@@ -1,14 +1,15 @@
 //! The root of everything of one owner.
 const std = @import("std");
-const ids = @import("id.zig");
-const date = @import("date.zig");
+const Allocator = std.mem.Allocator;
+
 const charts = @import("accounting/chart.zig");
 const store = @import("accounting/store.zig");
 const budgets = @import("budget/budget.zig");
-const projects = @import("project/store.zig");
-const rules = @import("importing/rule.zig");
-const Allocator = std.mem.Allocator;
+const date = @import("date.zig");
+const ids = @import("id.zig");
 const Id = ids.Id;
+const rules = @import("importing/rule.zig");
+const projects = @import("project/store.zig");
 
 pub const Ledger = struct {
     id: Id,

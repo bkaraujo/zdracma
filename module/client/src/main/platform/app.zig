@@ -1,6 +1,7 @@
 //! What a platform runs, without knowing it: the app is handed to the platform's `main` as this interface. The
 //! platform tells it what happened and asks it for a frame; the app reaches the system (the clipboard) through `Host`.
 const std = @import("std");
+
 const commands = @import("gfx/commands.zig");
 const fonts = @import("gfx/font/font.zig");
 const events = @import("platform/event.zig");

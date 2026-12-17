@@ -1,13 +1,14 @@
 const std = @import("std");
-const record = @import("store/record.zig");
-const journals = @import("store/journal.zig");
-const snapshots = @import("store/snapshot.zig");
-const events = @import("domain/event/event.zig");
-
 const gpa = std.testing.allocator;
 const io = std.testing.io;
 const equal = std.testing.expectEqual;
 const expect = std.testing.expect;
+
+const events = @import("domain/event/event.zig");
+const journals = @import("store/journal.zig");
+const record = @import("store/record.zig");
+const snapshots = @import("store/snapshot.zig");
+
 const Id = [16]u8;
 
 const ledger: Id = @splat(9);

@@ -4,8 +4,9 @@
 //! theme being `XCURSOR_THEME`, the system's `default`, what they inherit, then the usual ones. The files are read by
 //! the driver (`Reader`).
 const std = @import("std");
-const cursors = @import("platform/linux/cursor.zig");
 const Allocator = std.mem.Allocator;
+
+const cursors = @import("platform/linux/cursor.zig");
 const Image = cursors.Image;
 const Shape = cursors.Shape;
 

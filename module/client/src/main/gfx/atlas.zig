@@ -2,10 +2,11 @@
 //! least recently used first, when a new one does not fit. A glyph used in the current frame is never evicted: the
 //! frame's list already draws it. Knows nothing of fonts.
 const std = @import("std");
-const commands = @import("gfx/commands.zig");
-const sources = @import("gfx/sources.zig");
 const Allocator = std.mem.Allocator;
+
+const commands = @import("gfx/commands.zig");
 const GlyphKey = commands.GlyphKey;
+const sources = @import("gfx/sources.zig");
 
 /// Where a glyph is in the atlas, and where it goes from the pen.
 pub const Entry = struct { x: u16, y: u16, width: u16, height: u16, left: i16, top: i16 };

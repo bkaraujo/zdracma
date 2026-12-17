@@ -7,18 +7,19 @@
 //! the server in `image.zig`, the monitors in `randr.zig`. What it never does is touch the
 //! system: the socket, the memory and the descriptors are the driver's (`System`).
 const std = @import("std");
-const protocol = @import("platform/x11/protocol.zig");
-const wire = @import("platform/x11/wire.zig");
-const setups = @import("platform/x11/setup.zig");
-const images = @import("platform/x11/image.zig");
-const randrs = @import("platform/x11/randr.zig");
-const inputs = @import("platform/x11/input.zig");
-const clipboards = @import("platform/x11/clipboard.zig");
-const files = @import("platform/linux/clipboard.zig");
-const buffers = @import("platform/linux/buffers.zig");
-const events = @import("platform/event.zig");
 const Allocator = std.mem.Allocator;
+
+const events = @import("platform/event.zig");
+const buffers = @import("platform/linux/buffers.zig");
+const files = @import("platform/linux/clipboard.zig");
+const clipboards = @import("platform/x11/clipboard.zig");
+const images = @import("platform/x11/image.zig");
+const inputs = @import("platform/x11/input.zig");
+const protocol = @import("platform/x11/protocol.zig");
 const Atom = protocol.Atom;
+const randrs = @import("platform/x11/randr.zig");
+const setups = @import("platform/x11/setup.zig");
+const wire = @import("platform/x11/wire.zig");
 
 pub const Options = struct {
     /// All live as long as the session.

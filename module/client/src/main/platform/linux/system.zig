@@ -4,6 +4,7 @@
 // coverage: off
 const std = @import("std");
 const linux = std.os.linux;
+
 const buffers = @import("platform/linux/buffers.zig");
 const clipboard = @import("platform/linux/clipboard.zig");
 const xcursor = @import("platform/linux/xcursor.zig");

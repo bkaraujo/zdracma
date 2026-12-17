@@ -3,14 +3,15 @@
 //! Any error (an unknown instruction, an index out of range, a full stack, a loop that does not end) stops the run;
 //! the caller then draws the glyph without hinting.
 const std = @import("std");
+
 const fixed = @import("gfx/font/hint/fixed.zig");
-const state = @import("gfx/font/hint/state.zig");
-const ops_stack = @import("gfx/font/hint/ops_stack.zig");
-const ops_state = @import("gfx/font/hint/ops_state.zig");
 const ops_flow = @import("gfx/font/hint/ops_flow.zig");
 const ops_move = @import("gfx/font/hint/ops_move.zig");
 const ops_points = @import("gfx/font/hint/ops_points.zig");
 const ops_shift = @import("gfx/font/hint/ops_shift.zig");
+const ops_stack = @import("gfx/font/hint/ops_stack.zig");
+const ops_state = @import("gfx/font/hint/ops_state.zig");
+const state = @import("gfx/font/hint/state.zig");
 const Zone = state.Zone;
 
 pub const Error = error{Hint};

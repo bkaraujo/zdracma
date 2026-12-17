@@ -1,18 +1,19 @@
 //! The statement of an account that has one, with its subaccounts, by month or year.
 const std = @import("std");
-const ids = @import("id.zig");
-const money = @import("money.zig");
-const date = @import("date.zig");
-const refusals = @import("refusal.zig");
-const model = @import("accounting/transaction.zig");
-const ledgers = @import("accounting/ledger.zig");
-const periods = @import("accounting/period.zig");
 const Allocator = std.mem.Allocator;
-const Id = ids.Id;
-const Money = money.Money;
+
+const ledgers = @import("accounting/ledger.zig");
+const Ledger = ledgers.Ledger;
+const periods = @import("accounting/period.zig");
+const model = @import("accounting/transaction.zig");
 const Leg = model.Leg;
 const Transaction = model.Transaction;
-const Ledger = ledgers.Ledger;
+const date = @import("date.zig");
+const ids = @import("id.zig");
+const Id = ids.Id;
+const money = @import("money.zig");
+const Money = money.Money;
+const refusals = @import("refusal.zig");
 const Outcome = refusals.Outcome;
 
 /// A transaction with the legs of the period only.

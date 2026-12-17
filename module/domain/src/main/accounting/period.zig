@@ -1,18 +1,19 @@
 //! The legs of a period, what a leg does to a balance, and what a scope of accounts held before a day.
 const std = @import("std");
-const ids = @import("id.zig");
-const money = @import("money.zig");
-const date = @import("date.zig");
-const charts = @import("accounting/chart.zig");
-const model = @import("accounting/transaction.zig");
-const ledgers = @import("accounting/ledger.zig");
 const Allocator = std.mem.Allocator;
-const Id = ids.Id;
-const Money = money.Money;
-const Date = date.Date;
+
+const charts = @import("accounting/chart.zig");
+const ledgers = @import("accounting/ledger.zig");
+const Ledger = ledgers.Ledger;
+const model = @import("accounting/transaction.zig");
 const Leg = model.Leg;
 const Transaction = model.Transaction;
-const Ledger = ledgers.Ledger;
+const date = @import("date.zig");
+const Date = date.Date;
+const ids = @import("id.zig");
+const Id = ids.Id;
+const money = @import("money.zig");
+const Money = money.Money;
 
 pub const Range = struct {
     first: Date,

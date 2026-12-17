@@ -1,10 +1,10 @@
 const std = @import("std");
-const events = @import("platform/event.zig");
-const inputs = @import("ui/input.zig");
-const converts = @import("app/input.zig");
-
 const equal = std.testing.expectEqual;
 const expect = std.testing.expect;
+
+const converts = @import("app/input.zig");
+const events = @import("platform/event.zig");
+const inputs = @import("ui/input.zig");
 
 fn convert(event: events.Event) ?inputs.Event {
     return converts.convert(&event);

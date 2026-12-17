@@ -1,6 +1,7 @@
 //! The messages of the business, by the keys its errors carry; client and server translate them. The files are
 //! outside the binary, where `application.yaml`, beside it, says.
 const std = @import("std");
+
 const i18n = @import("commons/i18n.zig");
 
 comptime {

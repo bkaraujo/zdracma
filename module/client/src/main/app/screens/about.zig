@@ -1,6 +1,6 @@
 //! Sobre: the version of the format on disk, where the book lives and the font's license.
-const uis = @import("ui/ui.zig");
 const themes = @import("ui/theme.zig");
+const uis = @import("ui/ui.zig");
 const Ui = uis.Ui;
 
 const lines = [_][2][]const u8{

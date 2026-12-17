@@ -2,14 +2,14 @@
 //! de ferramentas de cada uma tem e onde levam as ações. O protótipo é a fonte da verdade: estes testes não mudam
 //! depois de aprovado; quando a navegação tiver de mudar, muda primeiro o protótipo (AGENTS.md).
 const std = @import("std");
-const shells = @import("app/shell.zig");
-const desks = @import("support/desk.zig");
-
 const equal = std.testing.expectEqual;
 const expect = std.testing.expect;
 const strings = std.testing.expectEqualStrings;
-const Desk = desks.Desk;
+
+const shells = @import("app/shell.zig");
 const Screen = shells.Screen;
+const desks = @import("support/desk.zig");
+const Desk = desks.Desk;
 
 /// The groups of the menu, top to bottom, each with its screens and their names as the prototype has them; then its
 /// foot. One group is open at a time (a sanfona).

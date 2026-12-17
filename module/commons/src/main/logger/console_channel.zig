@@ -1,6 +1,7 @@
 //! The console channel: writes each line to the standard error.
 
 const std = @import("std");
+
 const channel = @import("logger/channel.zig");
 
 pub const console: channel.Channel = .{ .write_fn = &writeLine };

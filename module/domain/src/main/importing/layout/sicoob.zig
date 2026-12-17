@@ -2,16 +2,17 @@
 //! tells more; the value and its sign may fall in lines of their own. "SALDO ANTERIOR" is the initial balance, the last
 //! "SALDO DO DIA" the final.
 const std = @import("std");
-const date = @import("date.zig");
+const Allocator = std.mem.Allocator;
+
 const cells = @import("commons/pdf/cells.zig");
+const Line = cells.Line;
+const date = @import("date.zig");
 const texts = @import("importing/bank/texts.zig");
 const documents = @import("importing/document.zig");
-const sicoob_entries = @import("importing/layout/sicoob_entries.zig");
-const Allocator = std.mem.Allocator;
-const Line = cells.Line;
-const Money = @import("money.zig").Money;
 const Document = documents.Document;
+const sicoob_entries = @import("importing/layout/sicoob_entries.zig");
 const Entry = sicoob_entries.Entry;
+const Money = @import("money.zig").Money;
 
 pub fn accepts(a: Allocator, lines: []const Line) Allocator.Error!bool {
     return try texts.has(a, lines, "SICOOB") and try texts.has(a, lines, "EXTRATO CONTA CORRENTE");

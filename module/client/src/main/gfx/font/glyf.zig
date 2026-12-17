@@ -1,8 +1,9 @@
 //! The `loca` and `glyf` tables: where each glyph is and its contours, simple or made of other glyphs.
 const std = @import("std");
+const Allocator = std.mem.Allocator;
+
 const bytes = @import("gfx/font/bytes.zig");
 const outlines = @import("gfx/font/outline.zig");
-const Allocator = std.mem.Allocator;
 const Outline = outlines.Outline;
 
 pub const Error = bytes.Error || Allocator.Error;

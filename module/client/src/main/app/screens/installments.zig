@@ -3,19 +3,20 @@
 //! after it and what each card takes; the totals of the months ahead in bars; and each purchase, its card, which
 //! installment counts in the month (with a bar of how far it went), its value and what is left.
 const std = @import("std");
-const ids = @import("domain/id.zig");
+
+const contexts = @import("app/screens/context.zig");
+const Context = contexts.Context;
 const plans = @import("domain/accounting/installment_plan.zig");
-const uis = @import("ui/ui.zig");
+const Plan = plans.Plan;
+const ids = @import("domain/id.zig");
+const Id = ids.Id;
 const themes = @import("ui/theme.zig");
-const texts = @import("ui/widgets/text.zig");
+const uis = @import("ui/ui.zig");
+const Ui = uis.Ui;
 const cards = @import("ui/widgets/card.zig");
 const lists = @import("ui/widgets/list.zig");
 const tables = @import("ui/widgets/table.zig");
-const contexts = @import("app/screens/context.zig");
-const Context = contexts.Context;
-const Ui = uis.Ui;
-const Id = ids.Id;
-const Plan = plans.Plan;
+const texts = @import("ui/widgets/text.zig");
 
 const columns = [_]tables.Column{
     .{ .title = "Compra" },

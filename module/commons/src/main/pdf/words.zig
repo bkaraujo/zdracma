@@ -1,9 +1,10 @@
 //! The glyphs of a page as lines of cells: a gap wider than 1.8 spaces starts a new cell, a narrower one is a space
 //! inside it, as the reader of the Java does.
 const std = @import("std");
+const Allocator = std.mem.Allocator;
+
 const cells = @import("pdf/cells.zig");
 const show = @import("pdf/show.zig");
-const Allocator = std.mem.Allocator;
 const Glyph = show.Glyph;
 
 /// How many widths of a space part two cells.

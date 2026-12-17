@@ -1,10 +1,10 @@
 //! YAML flow collections and inline scalars on one line: `[a, b]`, `{a: 1}`, quoted and plain scalars.
 
 const std = @import("std");
-const events = @import("serializer/processor.zig");
-const scalars = @import("lang/yaml_scalar.zig");
-
 const Allocator = std.mem.Allocator;
+
+const scalars = @import("lang/yaml_scalar.zig");
+const events = @import("serializer/processor.zig");
 const Error = events.Error;
 const Processor = events.Processor;
 

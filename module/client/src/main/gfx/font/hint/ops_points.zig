@@ -1,10 +1,10 @@
 //! `IUP`, which moves the points no instruction touched along with their neighbours, and the exceptions at one size:
 //! `DELTAP` for points and `DELTAC` for control values.
 const fixed = @import("gfx/font/hint/fixed.zig");
-const state = @import("gfx/font/hint/state.zig");
 const machine = @import("gfx/font/hint/interpreter.zig");
 const Exec = machine.Exec;
 const Error = machine.Error;
+const state = @import("gfx/font/hint/state.zig");
 const Zone = state.Zone;
 
 pub const entries = [_]machine.Entry{

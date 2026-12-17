@@ -1,10 +1,10 @@
 //! What the app draws of its own: the icons of the theme's choice (Font Awesome Free) and the logo.
 const std = @import("std");
-const images = @import("gfx/images.zig");
-
 const gpa = std.testing.allocator;
 const equal = std.testing.expectEqual;
 const expect = std.testing.expect;
+
+const images = @import("gfx/images.zig");
 
 test "each icon is closed contours inside its square; a glyph that is no icon is an error" {
     const outlines = @import("gfx/font/outline.zig");

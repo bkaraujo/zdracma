@@ -1,7 +1,7 @@
 const std = @import("std");
-const signals = @import("process/signals.zig");
-
 const linux = std.os.linux;
+
+const signals = @import("process/signals.zig");
 
 /// To this thread only, where the signal is blocked: other threads of the test runner may not block it.
 fn raise(signal: linux.SIG) void {

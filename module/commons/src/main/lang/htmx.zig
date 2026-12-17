@@ -4,15 +4,15 @@
 //! memory it uses. `hxOn` takes JavaScript: never concatenate user data into it.
 
 const std = @import("std");
-const events_api = @import("serializer/processor.zig");
-const html = @import("lang/html.zig");
-const json = @import("lang/json.zig");
-const pipeline = @import("serializer/pipeline.zig");
-const tree = @import("serializer/tree.zig");
-
 const Allocator = std.mem.Allocator;
+
+const html = @import("lang/html.zig");
 const Attribute = html.Attribute;
 const Builder = html.Builder;
+const json = @import("lang/json.zig");
+const pipeline = @import("serializer/pipeline.zig");
+const events_api = @import("serializer/processor.zig");
+const tree = @import("serializer/tree.zig");
 
 /// The swap styles of `hx-swap`.
 pub const HxSwap = enum {

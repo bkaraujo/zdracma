@@ -1,16 +1,16 @@
 const std = @import("std");
-const wire = @import("platform/linux/wire.zig");
-const protocol = @import("platform/linux/protocol.zig");
-const compositor = @import("support/compositor.zig");
-const fixtures = @import("support/fixture.zig");
-
 const equal = std.testing.expectEqual;
 const expect = std.testing.expect;
 const equalStrings = std.testing.expectEqualStrings;
+
+const protocol = @import("platform/linux/protocol.zig");
+const first = protocol.server_ids;
+const wire = @import("platform/linux/wire.zig");
+const compositor = @import("support/compositor.zig");
 const id = compositor.id;
+const fixtures = @import("support/fixture.zig");
 const Fixture = fixtures.Fixture;
 
-const first = protocol.server_ids;
 const second = protocol.server_ids + 1;
 
 fn ready(f: *Fixture) !void {

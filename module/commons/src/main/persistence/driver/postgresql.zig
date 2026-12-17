@@ -3,12 +3,12 @@
 //! One `Connection` per thread. Nothing is allocated per query: a `Row` points into the read buffer and lives until the
 //! next call.
 
-const logger = @import("logger.zig");
 const std = @import("std");
 const Allocator = std.mem.Allocator;
 const net = std.Io.net;
 
 const scram = @import("cripto/scram.zig");
+const logger = @import("logger.zig");
 
 const protocol_version = 196608;
 const module_name: []const u8 = "persistence.driver";

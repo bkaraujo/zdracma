@@ -3,24 +3,25 @@
 //! add up to the total it declares, each line with where it goes and whether it is imported, and the foot with how
 //! many lines go and the button that writes them. Nothing is written before that button.
 const std = @import("std");
+
+const contexts = @import("app/screens/context.zig");
+const Context = contexts.Context;
 const ids = @import("domain/id.zig");
-const money = @import("domain/money.zig");
+const Id = ids.Id;
 const documents = @import("domain/importing/document.zig");
+const Document = documents.Document;
 const reviews = @import("domain/importing/review.zig");
-const uis = @import("ui/ui.zig");
+const money = @import("domain/money.zig");
+const Money = money.Money;
 const themes = @import("ui/theme.zig");
-const texts = @import("ui/widgets/text.zig");
+const Theme = themes.Theme;
+const uis = @import("ui/ui.zig");
+const Ui = uis.Ui;
 const buttons = @import("ui/widgets/button.zig");
 const cards = @import("ui/widgets/card.zig");
 const lists = @import("ui/widgets/list.zig");
 const tables = @import("ui/widgets/table.zig");
-const contexts = @import("app/screens/context.zig");
-const Context = contexts.Context;
-const Ui = uis.Ui;
-const Id = ids.Id;
-const Theme = themes.Theme;
-const Money = money.Money;
-const Document = documents.Document;
+const texts = @import("ui/widgets/text.zig");
 
 /// What is done with a line: imported or not, and into which category.
 pub const Choice = struct { include: bool, category: ?Id };

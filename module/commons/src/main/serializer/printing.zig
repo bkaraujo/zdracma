@@ -1,7 +1,6 @@
 //! The text buffer the printers of every format write to.
 
 const std = @import("std");
-
 const Allocator = std.mem.Allocator;
 
 pub const Output = struct {

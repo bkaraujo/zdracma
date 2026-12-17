@@ -3,14 +3,15 @@
 //! over the app's area its motion, buttons and wheel are events for the app, in physical pixels. A button pressed over
 //! the app's area keeps the pointer the app's until it is released.
 const std = @import("std");
-const protocol = @import("platform/linux/protocol.zig");
-const wire = @import("platform/linux/wire.zig");
-const decoration = @import("platform/linux/decoration.zig");
-const sessions = @import("platform/linux/session.zig");
+
 const events = @import("platform/event.zig");
 const cursors = @import("platform/linux/cursor.zig");
+const decoration = @import("platform/linux/decoration.zig");
+const protocol = @import("platform/linux/protocol.zig");
+const sessions = @import("platform/linux/session.zig");
 const Session = sessions.Session;
 const Error = sessions.Error;
+const wire = @import("platform/linux/wire.zig");
 
 /// Two presses on the title bar at most this far apart, in time and in logical pixels, are a double click.
 const double_click_ms = 400;

@@ -6,9 +6,9 @@
 //! Levels are case-insensitive (`warning` is `warn`). In a scope name `_` stands for the `.` that shells cannot hold.
 
 const std = @import("std");
-const types = @import("logger/types.zig");
-const filter_module = @import("logger/filter.zig");
 
+const filter_module = @import("logger/filter.zig");
+const types = @import("logger/types.zig");
 const LogLevel = types.LogLevel;
 
 pub const prefix = "DRACMA_LOG_LEVEL";

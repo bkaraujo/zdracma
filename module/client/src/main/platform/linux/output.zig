@@ -1,10 +1,10 @@
 //! The monitor the window opens on (`wl_output`): its mode and its scale say how big the window starts, as
 //! `placement.zig` sizes it. Where it opens is the compositor's to choose: Wayland gives a client no way to place
 //! its window. With more than one monitor, the first the compositor announced is the one used.
-const sessions = @import("platform/linux/session.zig");
 const protocol = @import("platform/linux/protocol.zig");
-const wire = @import("platform/linux/wire.zig");
+const sessions = @import("platform/linux/session.zig");
 const Session = sessions.Session;
+const wire = @import("platform/linux/wire.zig");
 
 /// What the compositor said of the monitor: the pixels of the mode in use and its integer scale; `applied` once the
 /// window's size can no longer come from it (taken, or the compositor sized the window first).

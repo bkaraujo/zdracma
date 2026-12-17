@@ -1,6 +1,7 @@
 //! The platform's events in the UI's terms: the main button only, key presses only (a release does nothing in the UI),
 //! the scroll in whole pixels. What the UI has no use for is null.
 const std = @import("std");
+
 const events = @import("platform/event.zig");
 const inputs = @import("ui/input.zig");
 

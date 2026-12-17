@@ -3,11 +3,11 @@
 //! new reference; without it, it is written to `zig-out/reference/<name>.actual.pam` and the test fails.
 //! The tests run from the root of the repository.
 const std = @import("std");
-const pam = @import("pam.zig");
-const surfaces = @import("gfx/cpu/surface.zig");
-
 const gpa = std.testing.allocator;
 const io = std.testing.io;
+
+const surfaces = @import("gfx/cpu/surface.zig");
+const pam = @import("pam.zig");
 
 /// The visible pixels, row after row, without the excess of the stride.
 pub fn visible(surface: surfaces.Surface) ![]u32 {

@@ -1,9 +1,9 @@
 //! The money widgets on one page of the gallery, with made-up numbers: an amount, a date, budgets and two charts.
-const uis = @import("ui/ui.zig");
 const themes = @import("ui/theme.zig");
+const uis = @import("ui/ui.zig");
+const Ui = uis.Ui;
 const dates = @import("ui/widgets/date.zig");
 const pickers = @import("ui/widgets/picker.zig");
-const Ui = uis.Ui;
 
 const months = [_][]const u8{ "Jul", "Ago", "Set", "Out", "Nov", "Dez" };
 const balance = [_]i64{ 120_000, -45_000, 80_000, 210_000, -15_000, 95_000 };

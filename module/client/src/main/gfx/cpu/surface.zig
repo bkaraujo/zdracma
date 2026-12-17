@@ -2,6 +2,7 @@
 //! little-endian), which is `WL_SHM_FORMAT_ARGB8888` and the 32-bit DIB of Win32. Blending is `src-over` in linear
 //! light: the colors go to linear by table, are mixed there with the alpha and the coverage, and come back to sRGB.
 const std = @import("std");
+
 const commands = @import("gfx/commands.zig");
 const Color = commands.Color;
 const Rect = commands.Rect;

@@ -1,8 +1,8 @@
 const std = @import("std");
-const date = @import("date.zig");
-
-const Date = date.Date;
 const equal = std.testing.expectEqual;
+
+const date = @import("date.zig");
+const Date = date.Date;
 
 fn d(year: u16, month: u8, day: u8) Date {
     return .{ .year = year, .month = month, .day = day };

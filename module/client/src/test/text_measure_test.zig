@@ -1,10 +1,10 @@
 //! Values of Liberation Sans at 32 px, where a font unit is 1/64 px: A advances 1366, A V kerns −152.
 const std = @import("std");
-const fonts = @import("gfx/font/font.zig");
-const embedded = @import("gfx/font/embedded.zig");
-const measures = @import("gfx/text/measure.zig");
-
 const equal = std.testing.expectEqual;
+
+const embedded = @import("gfx/font/embedded.zig");
+const fonts = @import("gfx/font/font.zig");
+const measures = @import("gfx/text/measure.zig");
 
 /// 2048 / 64 = 32 px, so a font unit is 1/64 px.
 const style: measures.Style = .{ .font = @enumFromInt(0), .size = 2048, .scale = 120 };

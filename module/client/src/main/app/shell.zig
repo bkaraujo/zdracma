@@ -5,15 +5,16 @@
 //! screen itself. Alt+Left and Alt+Right move the period; Alt+Up and Alt+Down go to the screen before or after in the
 //! menu.
 const std = @import("std");
-const uis = @import("ui/ui.zig");
-const themes = @import("ui/theme.zig");
-const editors = @import("ui/widgets/editor.zig");
-const texts = @import("ui/widgets/text.zig");
-const buttons = @import("ui/widgets/button.zig");
-const navs = @import("ui/widgets/nav.zig");
+
 const date = @import("domain/date.zig");
-const Ui = uis.Ui;
+const themes = @import("ui/theme.zig");
 const Theme = themes.Theme;
+const uis = @import("ui/ui.zig");
+const Ui = uis.Ui;
+const buttons = @import("ui/widgets/button.zig");
+const editors = @import("ui/widgets/editor.zig");
+const navs = @import("ui/widgets/nav.zig");
+const texts = @import("ui/widgets/text.zig");
 
 pub const Screen = enum {
     home,

@@ -1,12 +1,13 @@
 //! The standard security handler (ISO 32000-1 7.6, and revision 6 of ISO 32000-2): RC4 of 40 to 128 bits, AES of 128
 //! and of 256. Only the password of the user opens.
 const std = @import("std");
-const objects = @import("pdf/object.zig");
+const Allocator = std.mem.Allocator;
+const Md5 = std.crypto.hash.Md5;
+
 const aes = @import("cripto/aes.zig");
 const rc4 = @import("cripto/rc4.zig");
-const Allocator = std.mem.Allocator;
+const objects = @import("pdf/object.zig");
 const Dict = objects.Dict;
-const Md5 = std.crypto.hash.Md5;
 
 pub const Error = error{ Unreadable, Password } || Allocator.Error;
 

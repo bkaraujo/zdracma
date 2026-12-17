@@ -1,21 +1,21 @@
 const std = @import("std");
-const fixture = @import("fixture.zig");
-const book = @import("book.zig");
-const projects = @import("project/project.zig");
-const items = @import("project/item.zig");
-const links = @import("project/link.zig");
-const entries = @import("project/entry.zig");
-const reports = @import("project/report.zig");
-
 const gpa = std.testing.allocator;
 const equal = std.testing.expectEqual;
 const expect = std.testing.expect;
 const equalText = std.testing.expectEqualStrings;
+
+const book = @import("book.zig");
 const Book = book.Book;
 const Id = book.Id;
 const out = book.out;
 const in = book.in;
 const d = book.d;
+const fixture = @import("fixture.zig");
+const entries = @import("project/entry.zig");
+const items = @import("project/item.zig");
+const links = @import("project/link.zig");
+const projects = @import("project/project.zig");
+const reports = @import("project/report.zig");
 
 const works = fixture.id(3001);
 const party = fixture.id(3002);

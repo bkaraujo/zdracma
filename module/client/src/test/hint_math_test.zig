@@ -1,7 +1,7 @@
 const std = @import("std");
-const rounding = @import("gfx/font/hint/round.zig");
-
 const equal = std.testing.expectEqual;
+
+const rounding = @import("gfx/font/hint/round.zig");
 
 test "super rounding from its selector: half, double and one period, phase, threshold" {
     try equal(rounding.Super{ .period = 32, .phase = 0, .threshold = 31 }, rounding.Super.of(0x4000, 0x00));

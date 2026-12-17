@@ -2,10 +2,11 @@
 
 const std = @import("std");
 const builtin = @import("builtin");
-const modes = @import("mode.zig");
+
 const client = @import("client/run.zig");
 const logger = @import("commons/logger.zig");
 const FileChannel = @import("commons/logger/file_channel.zig").FileChannel;
+const modes = @import("mode.zig");
 
 /// The server needs libc and POSIX sockets; elsewhere, and in `zig build cross`, there is only the client.
 const has_server = builtin.os.tag == .linux and !builtin.abi.isAndroid() and builtin.link_libc;

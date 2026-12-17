@@ -1,10 +1,10 @@
 const std = @import("std");
-const wire = @import("platform/linux/wire.zig");
-
 const gpa = std.testing.allocator;
 const equal = std.testing.expectEqual;
 const expect = std.testing.expect;
 const equalStrings = std.testing.expectEqualStrings;
+
+const wire = @import("platform/linux/wire.zig");
 
 test "a request is the header, then the arguments in words" {
     var out: wire.Outbox = .{ .gpa = gpa };

@@ -1,10 +1,10 @@
 //! A ledger with invented accounts, and ids that repeat from one run to the next.
 const std = @import("std");
-const ids = @import("id.zig");
-const kind = @import("accounting/kind.zig");
-const charts = @import("accounting/chart.zig");
-const ledgers = @import("accounting/ledger.zig");
 
+const charts = @import("accounting/chart.zig");
+const kind = @import("accounting/kind.zig");
+const ledgers = @import("accounting/ledger.zig");
+const ids = @import("id.zig");
 const Id = ids.Id;
 
 pub fn id(n: u32) Id {

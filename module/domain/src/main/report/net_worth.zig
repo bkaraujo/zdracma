@@ -1,19 +1,20 @@
 //! Assets and liabilities month by month, only the realized. A liability is read as a debt.
 const std = @import("std");
-const ids = @import("id.zig");
-const money = @import("money.zig");
-const date = @import("date.zig");
-const refusals = @import("refusal.zig");
+const Allocator = std.mem.Allocator;
+
 const kind = @import("accounting/kind.zig");
 const ledgers = @import("accounting/ledger.zig");
+const Ledger = ledgers.Ledger;
 const periods = @import("accounting/period.zig");
 const model = @import("accounting/transaction.zig");
-const sums = @import("report/sums.zig");
-const evolution = @import("report/evolution.zig");
-const Allocator = std.mem.Allocator;
+const date = @import("date.zig");
+const ids = @import("id.zig");
 const Id = ids.Id;
+const money = @import("money.zig");
 const Money = money.Money;
-const Ledger = ledgers.Ledger;
+const refusals = @import("refusal.zig");
+const evolution = @import("report/evolution.zig");
+const sums = @import("report/sums.zig");
 
 /// `raised` is what made the asset or the debt grow, `amortized` what made it shrink.
 pub const Month = struct { previous: Money, raised: Money, amortized: Money, balance: Money };

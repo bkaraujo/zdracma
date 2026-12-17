@@ -1,9 +1,9 @@
 //! What a route handler receives: the HTTP request, the path parameters of the matched template and the exchange arena.
 
 const std = @import("std");
-const message = @import("protocol/http/message.zig");
-
 const Allocator = std.mem.Allocator;
+
+const message = @import("protocol/http/message.zig");
 
 pub const WebRequest = struct {
     http: *message.Request,

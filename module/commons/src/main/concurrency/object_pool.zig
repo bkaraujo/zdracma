@@ -9,16 +9,16 @@
 //! The factory is called with no lock held, so making, checking and closing objects may block. `maintain` and
 //! `checkLeases` are called from outside (`lookAfter`, run by a `Periodic`). The pool must not move once shared, and
 //! every lease must be back before `deinit`.
-const module_name: []const u8 = "concurrency";
-
 const std = @import("std");
-const logger = @import("logger.zig");
+const Allocator = std.mem.Allocator;
+const nanos_per_milli = std.time.ns_per_ms;
+
 const atomics = @import("concurrency/atomics.zig");
 const settings_module = @import("concurrency/settings.zig");
-
-const Allocator = std.mem.Allocator;
-
 pub const Settings = settings_module.Settings;
+const logger = @import("logger.zig");
+
+const module_name: []const u8 = "concurrency";
 
 pub const Error = error{ Timeout, Closed, CreateFailed };
 
@@ -35,8 +35,6 @@ pub fn Factory(comptime T: type) type {
         noun: []const u8 = "object",
     };
 }
-
-const nanos_per_milli = std.time.ns_per_ms;
 
 const State = enum(u8) { empty, idle, lent };
 

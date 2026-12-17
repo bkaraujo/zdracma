@@ -2,26 +2,28 @@
 //! The changes the screens ask of the ledger: each one is decided by a use case of the domain and written as events
 //! only when accepted. What comes back is the refusal to show, or null when it was written.
 const std = @import("std");
-const ids = @import("domain/id.zig");
-const date = @import("domain/date.zig");
-const refusals = @import("domain/refusal.zig");
-const events = @import("domain/event/event.zig");
-const chart_edit = @import("domain/accounting/chart_edit.zig");
-const removal = @import("domain/accounting/removal.zig");
-const creation = @import("domain/accounting/create.zig");
-const updates = @import("domain/accounting/update.zig");
-const reversals = @import("domain/accounting/reversal.zig");
-const budgets = @import("domain/budget/budget.zig");
-const projects = @import("domain/project/project.zig");
-const items = @import("domain/project/item.zig");
-const entries = @import("domain/project/entry.zig");
-const confirm = @import("domain/importing/confirm.zig");
-const model = @import("domain/accounting/transaction.zig");
-const books = @import("app/book.zig");
 const Allocator = std.mem.Allocator;
 const Io = std.Io;
-const Refusal = refusals.Refusal;
+
+const books = @import("app/book.zig");
 const Book = books.Book;
+const chart_edit = @import("domain/accounting/chart_edit.zig");
+const creation = @import("domain/accounting/create.zig");
+const removal = @import("domain/accounting/removal.zig");
+const reversals = @import("domain/accounting/reversal.zig");
+const model = @import("domain/accounting/transaction.zig");
+const updates = @import("domain/accounting/update.zig");
+const budgets = @import("domain/budget/budget.zig");
+const date = @import("domain/date.zig");
+const events = @import("domain/event/event.zig");
+const ids = @import("domain/id.zig");
+const confirm = @import("domain/importing/confirm.zig");
+const entries = @import("domain/project/entry.zig");
+const items = @import("domain/project/item.zig");
+const projects = @import("domain/project/project.zig");
+const refusals = @import("domain/refusal.zig");
+const Refusal = refusals.Refusal;
+
 const Tag = std.meta.Tag(events.Payload);
 
 /// Writes what the use case decided, as one event of `tag`.

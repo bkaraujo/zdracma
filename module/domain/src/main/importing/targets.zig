@@ -1,17 +1,18 @@
 //! What a credit may give back: installments of purchases paid by the account, or items of them.
 const std = @import("std");
-const ids = @import("id.zig");
-const money = @import("money.zig");
-const date = @import("date.zig");
-const model = @import("accounting/transaction.zig");
-const ledgers = @import("accounting/ledger.zig");
-const documents = @import("importing/document.zig");
 const Allocator = std.mem.Allocator;
-const Id = ids.Id;
+
+const ledgers = @import("accounting/ledger.zig");
 const Ledger = ledgers.Ledger;
+const model = @import("accounting/transaction.zig");
 const Transaction = model.Transaction;
 const Leg = model.Leg;
+const date = @import("date.zig");
+const ids = @import("id.zig");
+const Id = ids.Id;
+const documents = @import("importing/document.zig");
 const ParsedLine = documents.ParsedLine;
+const money = @import("money.zig");
 
 /// An installment whole (`item` null) or an item of it.
 pub const Target = struct {

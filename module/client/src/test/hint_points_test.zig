@@ -1,9 +1,9 @@
 const std = @import("std");
-const state = @import("gfx/font/hint/state.zig");
-const support = @import("support/hint.zig");
-
 const equal = std.testing.expectEqual;
 const fails = std.testing.expectError;
+
+const state = @import("gfx/font/hint/state.zig");
+const support = @import("support/hint.zig");
 
 fn machine(m: *support.Machine) void {
     m.* = .{};

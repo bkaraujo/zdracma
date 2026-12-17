@@ -1,12 +1,13 @@
 //! The side menu: its items (36 high, the chosen one in the accent's tint), the heads of its groups and the choices
 //! shown by an icon.
 const std = @import("std");
-const uis = @import("ui/ui.zig");
+
+const icons = @import("gfx/icons.zig");
 const themes = @import("ui/theme.zig");
+const uis = @import("ui/ui.zig");
+const Ui = uis.Ui;
 const buttons = @import("ui/widgets/button.zig");
 const texts = @import("ui/widgets/text.zig");
-const icons = @import("gfx/icons.zig");
-const Ui = uis.Ui;
 
 /// True when it was chosen.
 pub fn item(ui: *Ui, theme: *const themes.Theme, key: uis.Key, text: []const u8, chosen: bool) !bool {

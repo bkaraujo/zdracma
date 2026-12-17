@@ -5,14 +5,15 @@
 //! told apart and the press is a repetition. A repetition sooner than `keyboard.min_delay` after the press, or with other
 //! modifiers than the press had, is not told (and none after it, until the next press): a quick tap is one key.
 const std = @import("std");
-const protocol = @import("platform/x11/protocol.zig");
-const wire = @import("platform/x11/wire.zig");
-const properties = @import("platform/x11/properties.zig");
-const sessions = @import("platform/x11/session.zig");
-const keyboard = @import("platform/linux/keyboard.zig");
+
 const events = @import("platform/event.zig");
+const keyboard = @import("platform/linux/keyboard.zig");
+const properties = @import("platform/x11/properties.zig");
+const protocol = @import("platform/x11/protocol.zig");
+const sessions = @import("platform/x11/session.zig");
 const Session = sessions.Session;
 const Error = sessions.Error;
+const wire = @import("platform/x11/wire.zig");
 
 /// The keyboard of the system: the `Keymap` of the Wayland window, made from XKB's names instead of the compositor's
 /// keymap. `loadFn` of the keymap is not used.

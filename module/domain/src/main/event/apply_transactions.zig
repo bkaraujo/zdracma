@@ -1,13 +1,14 @@
 //! Applying the events of transactions and of the closing.
 const std = @import("std");
-const ids = @import("id.zig");
+const Allocator = std.mem.Allocator;
+
+const closing = @import("accounting/closing.zig");
+const model = @import("accounting/transaction.zig");
+const Transaction = model.Transaction;
 const events = @import("event/event.zig");
 const replicas = @import("event/replica.zig");
-const model = @import("accounting/transaction.zig");
-const closing = @import("accounting/closing.zig");
-const Allocator = std.mem.Allocator;
 const Replica = replicas.Replica;
-const Transaction = model.Transaction;
+const ids = @import("id.zig");
 
 /// Writes the transaction, or holds it: an account that is gone, or a change of what a month closed moves.
 pub fn written(replica: *Replica, scratch: Allocator, header: events.Header, transaction: Transaction) Allocator.Error!void {

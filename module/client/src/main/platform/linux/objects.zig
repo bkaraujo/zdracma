@@ -2,8 +2,9 @@
 //! tells (`wl_display.delete_id`) when it no longer knows an id, and only then is it forgotten here. Objects the server
 //! makes (`wl_data_offer`) have ids of its own, from `protocol.server_ids` up, and are forgotten when destroyed.
 const std = @import("std");
-const protocol = @import("platform/linux/protocol.zig");
 const Allocator = std.mem.Allocator;
+
+const protocol = @import("platform/linux/protocol.zig");
 
 pub const Objects = struct {
     gpa: Allocator,

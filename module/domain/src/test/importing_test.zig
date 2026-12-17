@@ -1,24 +1,24 @@
 const std = @import("std");
-const fixture = @import("fixture.zig");
-const book = @import("book.zig");
-const documents = @import("importing/document.zig");
-const rules = @import("importing/rule.zig");
-const review = @import("importing/review.zig");
-const confirm = @import("importing/confirm.zig");
-const pending = @import("importing/pending.zig");
-const written_changes = @import("importing/changes.zig");
-
 const gpa = std.testing.allocator;
 const equal = std.testing.expectEqual;
 const expect = std.testing.expect;
 const equalText = std.testing.expectEqualStrings;
+
+const book = @import("book.zig");
 const Book = book.Book;
 const Id = book.Id;
 const out = book.out;
 const in = book.in;
 const d = book.d;
+const fixture = @import("fixture.zig");
+const written_changes = @import("importing/changes.zig");
+const confirm = @import("importing/confirm.zig");
+const documents = @import("importing/document.zig");
 const Line = documents.ParsedLine;
+const pending = @import("importing/pending.zig");
 const Entry = pending.Entry;
+const review = @import("importing/review.zig");
+const rules = @import("importing/rule.zig");
 
 const steam = fixture.id(4001);
 const food = fixture.id(4002);

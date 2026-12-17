@@ -1,11 +1,11 @@
 const std = @import("std");
-const fonts = @import("gfx/font/font.zig");
-const outlines = @import("gfx/font/outline.zig");
-const sfnt = @import("support/sfnt.zig");
-
 const gpa = std.testing.allocator;
 const equal = std.testing.expectEqual;
+
+const fonts = @import("gfx/font/font.zig");
+const outlines = @import("gfx/font/outline.zig");
 const Point = outlines.Point;
+const sfnt = @import("support/sfnt.zig");
 
 /// SVTCA[y], MDAP[rnd] 0: the first point's height to the pixel.
 const round_first = [_]u8{ 0x00, 0xB0, 0, 0x2F };

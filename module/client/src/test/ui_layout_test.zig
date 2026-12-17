@@ -1,10 +1,10 @@
 const std = @import("std");
-const commands = @import("gfx/commands.zig");
-const layouts = @import("ui/layout.zig");
-
 const gpa = std.testing.allocator;
 const equal = std.testing.expectEqual;
+
+const commands = @import("gfx/commands.zig");
 const Rect = commands.Rect;
+const layouts = @import("ui/layout.zig");
 const Box = layouts.Box;
 const none = layouts.none;
 

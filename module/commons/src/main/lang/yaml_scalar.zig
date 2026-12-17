@@ -1,9 +1,9 @@
 //! YAML scalars: the YAML 1.2 core schema for plain text, and the quoted forms, all on one line.
 
 const std = @import("std");
-const events = @import("serializer/processor.zig");
-
 const Allocator = std.mem.Allocator;
+
+const events = @import("serializer/processor.zig");
 const Error = events.Error;
 const Scalar = events.Scalar;
 

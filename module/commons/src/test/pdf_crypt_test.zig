@@ -2,12 +2,12 @@
 //! were written by Ghostscript; those of crypt filters and of AES from the standard, with OpenSSL, and checked with the
 //! `pdftotext` of Poppler.
 const std = @import("std");
-const text = @import("pdf/text.zig");
-const crypt = @import("pdf/crypt.zig");
-
 const equal = std.testing.expectEqual;
 const equalText = std.testing.expectEqualStrings;
 const refuses = std.testing.expectError;
+
+const crypt = @import("pdf/crypt.zig");
+const text = @import("pdf/text.zig");
 
 const documents = [_][]const u8{
     @embedFile("fixtures/rc4_r2.pdf"),

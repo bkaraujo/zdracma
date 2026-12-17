@@ -1,19 +1,20 @@
 //! A document seen against the account it goes into: what is new, and where each line would go.
 const std = @import("std");
-const ids = @import("id.zig");
-const texts = @import("commons/text.zig");
-const refusals = @import("refusal.zig");
-const ledgers = @import("accounting/ledger.zig");
-const documents = @import("importing/document.zig");
-const history = @import("importing/history.zig");
-const targets = @import("importing/targets.zig");
-const duplicates = @import("importing/duplicates.zig");
-const cycles = @import("importing/cycle.zig");
 const Allocator = std.mem.Allocator;
-const Id = ids.Id;
+
+const ledgers = @import("accounting/ledger.zig");
 const Ledger = ledgers.Ledger;
+const texts = @import("commons/text.zig");
+const ids = @import("id.zig");
+const Id = ids.Id;
+const cycles = @import("importing/cycle.zig");
+const documents = @import("importing/document.zig");
 const Document = documents.Document;
 const ParsedLine = documents.ParsedLine;
+const duplicates = @import("importing/duplicates.zig");
+const history = @import("importing/history.zig");
+const targets = @import("importing/targets.zig");
+const refusals = @import("refusal.zig");
 
 pub const Status = enum { new, duplicate, closed };
 pub const Source = enum { rule, history, none };

@@ -2,14 +2,15 @@
 //! A structure is its fields in order; a date, days since 1970 in an `i32`; text and lists, a `u16` length; an
 //! optional, a `u8` 0 or 1 before the value.
 const std = @import("std");
-const ids = @import("id.zig");
-const date = @import("date.zig");
-const hlcs = @import("event/hlc.zig");
-const events = @import("event/event.zig");
 const Allocator = std.mem.Allocator;
 const Writer = std.Io.Writer;
+
+const date = @import("date.zig");
+const events = @import("event/event.zig");
 const Event = events.Event;
 const Payload = events.Payload;
+const hlcs = @import("event/hlc.zig");
+const ids = @import("id.zig");
 
 pub const version = 1;
 /// The longest text: 500 characters of four bytes.

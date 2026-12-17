@@ -1,19 +1,21 @@
 //! Creating and removing transactions. These only decide: the answer is written with `Transactions.put` or `remove`.
 //! `scratch` is an arena, and the answer borrows from it, from the spec and from the ledger.
 const std = @import("std");
-const ids = @import("id.zig");
-const date = @import("date.zig");
-const refusal = @import("refusal.zig");
-const model = @import("accounting/transaction.zig");
-const ledgers = @import("accounting/ledger.zig");
-const check = @import("accounting/check.zig");
-const installments = @import("accounting/installments.zig");
-const closing = @import("accounting/closing.zig");
 const Allocator = std.mem.Allocator;
-const Refusal = refusal.Refusal;
+
+const check = @import("accounting/check.zig");
+const closing = @import("accounting/closing.zig");
+const installments = @import("accounting/installments.zig");
+const ledgers = @import("accounting/ledger.zig");
+const Ledger = ledgers.Ledger;
+const model = @import("accounting/transaction.zig");
 const Transaction = model.Transaction;
 const Leg = model.Leg;
-const Ledger = ledgers.Ledger;
+const date = @import("date.zig");
+const ids = @import("id.zig");
+const refusal = @import("refusal.zig");
+const Refusal = refusal.Refusal;
+
 const Outcome = refusal.Outcome(Transaction);
 
 pub const Plan = struct { total: u16, first: u16 = 1 };

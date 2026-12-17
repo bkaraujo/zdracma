@@ -1,11 +1,11 @@
 const std = @import("std");
-const fonts = @import("gfx/font/font.zig");
-const outlines = @import("gfx/font/outline.zig");
-const sfnt = @import("support/sfnt.zig");
-
 const gpa = std.testing.allocator;
 const equal = std.testing.expectEqual;
+
+const fonts = @import("gfx/font/font.zig");
+const outlines = @import("gfx/font/outline.zig");
 const Point = outlines.Point;
+const sfnt = @import("support/sfnt.zig");
 
 fn point(x: f32, y: f32, on: bool) Point {
     return .{ .x = x, .y = y, .on = on };

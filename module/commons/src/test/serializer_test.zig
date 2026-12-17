@@ -1,8 +1,8 @@
 const std = @import("std");
-const events = @import("serializer/processor.zig");
-const pipeline = @import("serializer/pipeline.zig");
-const tree = @import("serializer/tree.zig");
 
+const pipeline = @import("serializer/pipeline.zig");
+const events = @import("serializer/processor.zig");
+const tree = @import("serializer/tree.zig");
 const Value = tree.Value;
 
 /// An emitter that plays the events of a script, to feed the processors out of order too.

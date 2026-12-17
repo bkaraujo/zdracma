@@ -1,6 +1,6 @@
 const std = @import("std");
-const types = @import("logger/types.zig");
 
+const types = @import("logger/types.zig");
 const LogLevel = types.LogLevel;
 
 test "every level has a label of the same width" {

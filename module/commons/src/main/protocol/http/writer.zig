@@ -1,6 +1,7 @@
 //! Writes a response to a `std.Io.Writer`: status line, fields, then the body (sized or chunked).
 
 const std = @import("std");
+
 const message = @import("protocol/http/message.zig");
 
 /// `keep_alive` picks the `Connection` field; `head_only` answers a HEAD (fields, no body).

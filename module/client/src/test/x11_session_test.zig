@@ -1,16 +1,16 @@
 const std = @import("std");
-const protocol = @import("platform/x11/protocol.zig");
-const sessions = @import("platform/x11/session.zig");
-const images = @import("platform/x11/image.zig");
-const commands = @import("gfx/commands.zig");
-const events = @import("platform/event.zig");
-const xserver = @import("support/xserver.zig");
-
 const gpa = std.testing.allocator;
 const equal = std.testing.expectEqual;
 const equalSlices = std.testing.expectEqualSlices;
 const equalStrings = std.testing.expectEqualStrings;
 const expect = std.testing.expect;
+
+const commands = @import("gfx/commands.zig");
+const events = @import("platform/event.zig");
+const images = @import("platform/x11/image.zig");
+const protocol = @import("platform/x11/protocol.zig");
+const sessions = @import("platform/x11/session.zig");
+const xserver = @import("support/xserver.zig");
 const Fixture = xserver.Fixture;
 const op = xserver.op;
 const put16 = xserver.put16;

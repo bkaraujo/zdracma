@@ -1,6 +1,6 @@
 const std = @import("std");
-const filter_module = @import("logger/filter.zig");
 
+const filter_module = @import("logger/filter.zig");
 const LogFilter = filter_module.LogFilter;
 
 test "without scopes the global level answers" {

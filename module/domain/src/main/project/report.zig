@@ -1,19 +1,20 @@
 //! What is expected and used of a project, by item and by group of expense.
 const std = @import("std");
-const ids = @import("id.zig");
-const money = @import("money.zig");
-const date = @import("date.zig");
-const model = @import("accounting/transaction.zig");
+const Allocator = std.mem.Allocator;
+
 const ledgers = @import("accounting/ledger.zig");
+const Ledger = ledgers.Ledger;
 const periods = @import("accounting/period.zig");
 const queries = @import("accounting/queries.zig");
-const stores = @import("project/store.zig");
-const Allocator = std.mem.Allocator;
-const Id = ids.Id;
-const Money = money.Money;
-const Ledger = ledgers.Ledger;
+const model = @import("accounting/transaction.zig");
 const Transaction = model.Transaction;
 const Leg = model.Leg;
+const date = @import("date.zig");
+const ids = @import("id.zig");
+const Id = ids.Id;
+const money = @import("money.zig");
+const Money = money.Money;
+const stores = @import("project/store.zig");
 const Item = stores.Item;
 
 /// `entries` counts the transactions on the item; `used` only the realized legs in expense.

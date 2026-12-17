@@ -1,10 +1,11 @@
 //! The client mode of `dracma`: the entry point of the platform being compiled.
 const std = @import("std");
 const builtin = @import("builtin");
-const homes = @import("app/home.zig");
+
 const books = @import("app/book.zig");
-const messages = @import("domain/messages.zig");
+const homes = @import("app/home.zig");
 const preferences = @import("app/preferences.zig");
+const messages = @import("domain/messages.zig");
 
 const platform = switch (builtin.os.tag) {
     .linux => if (builtin.abi.isAndroid()) @import("platform/android/main.zig") else @import("platform/linux/main.zig"),

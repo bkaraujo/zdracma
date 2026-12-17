@@ -1,11 +1,12 @@
 //! Projects, groups of projects and the items of the projects of one ledger.
 const std = @import("std");
-const ids = @import("id.zig");
-const money = @import("money.zig");
-const date = @import("date.zig");
-const model = @import("accounting/transaction.zig");
 const Allocator = std.mem.Allocator;
+
+const model = @import("accounting/transaction.zig");
+const date = @import("date.zig");
+const ids = @import("id.zig");
 const Id = ids.Id;
+const money = @import("money.zig");
 
 /// A project is in one group at most.
 pub const Project = struct { id: Id, name: []const u8, group: ?Id = null };

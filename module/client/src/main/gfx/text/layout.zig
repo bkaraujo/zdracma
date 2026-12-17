@@ -2,12 +2,13 @@
 //! at a quarter of a pixel. One font, no shaping: precomposed accents draw as they are, combining marks as glyphs of
 //! their own. The pen sums are the ones of `measure`.
 const std = @import("std");
-const commands = @import("gfx/commands.zig");
-const fonts = @import("gfx/font/font.zig");
-const measures = @import("gfx/text/measure.zig");
 const Allocator = std.mem.Allocator;
-const Font = fonts.Font;
+
+const commands = @import("gfx/commands.zig");
 const Rect = commands.Rect;
+const fonts = @import("gfx/font/font.zig");
+const Font = fonts.Font;
+const measures = @import("gfx/text/measure.zig");
 pub const Style = measures.Style;
 
 pub const Align = enum { left, center, right };

@@ -2,10 +2,11 @@
 //! the caller has cut to the clip and the surface. Coverage is analytic, per pixel center, in `f32` (no fused
 //! multiply-add, so the same in every build).
 const std = @import("std");
+
 const commands = @import("gfx/commands.zig");
-const surfaces = @import("gfx/cpu/surface.zig");
 const Rect = commands.Rect;
 const Color = commands.Color;
+const surfaces = @import("gfx/cpu/surface.zig");
 const Surface = surfaces.Surface;
 
 /// Coverages computed in one go.

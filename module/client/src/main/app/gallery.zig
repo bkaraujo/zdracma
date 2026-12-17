@@ -1,15 +1,16 @@
 // imports: 12
 //! Componentes: the widgets on one screen, to see and try them in a real window.
 const std = @import("std");
-const uis = @import("ui/ui.zig");
+
+const finances = @import("app/finances.zig");
 const themes = @import("ui/theme.zig");
-const editors = @import("ui/widgets/editor.zig");
-const texts = @import("ui/widgets/text.zig");
+const uis = @import("ui/ui.zig");
+const Ui = uis.Ui;
 const buttons = @import("ui/widgets/button.zig");
+const editors = @import("ui/widgets/editor.zig");
 const lists = @import("ui/widgets/list.zig");
 const tables = @import("ui/widgets/table.zig");
-const finances = @import("app/finances.zig");
-const Ui = uis.Ui;
+const texts = @import("ui/widgets/text.zig");
 
 pub const rows = 1000;
 const pages = [_][]const u8{ "Campos", "Lista", "Tabela", "Finanças" };

@@ -2,14 +2,15 @@
 //! named placeholders (`{name}`). The `format.*` keys say how the language writes money and dates. The files are
 //! outside the binary. Both languages must have the same keys, each with the same placeholders: `check` enforces it
 //! on build and `Catalog.load` on reading.
-const module_name: []const u8 = "i18n";
-const logger = @import("logger.zig");
 const std = @import("std");
-pub const Locale = @import("i18n/locale.zig").Locale;
-pub const format = @import("i18n/format.zig");
-const Money = @import("money.zig").Money;
 const Writer = std.Io.Writer;
 
+pub const format = @import("i18n/format.zig");
+pub const Locale = @import("i18n/locale.zig").Locale;
+const logger = @import("logger.zig");
+const Money = @import("money.zig").Money;
+
+const module_name: []const u8 = "i18n";
 /// What fills a placeholder. `plain` is a number without separator of thousands, `code` also with two digits at
 /// least; `amount` is money without symbol.
 pub const Value = union(enum) {

@@ -3,11 +3,12 @@
 //! (`SelectionNotify`). Pasting asks the owner to write it in a property of this window, then reads it from there.
 //! Not done: the incremental transfer (`INCR`) of texts too big for one request; they are refused, or pasted empty.
 const std = @import("std");
+
 const protocol = @import("platform/x11/protocol.zig");
-const wire = @import("platform/x11/wire.zig");
 const sessions = @import("platform/x11/session.zig");
 const Session = sessions.Session;
 const Error = sessions.Error;
+const wire = @import("platform/x11/wire.zig");
 
 pub const Clipboard = struct {
     /// What the app copied, while the window owns the selection.

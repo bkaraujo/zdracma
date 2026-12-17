@@ -1,29 +1,28 @@
 //! The clock, the binary of events and the reduction of them.
 const std = @import("std");
-const hlcs = @import("event/hlc.zig");
-const events = @import("event/event.zig");
-const codec = @import("event/codec.zig");
-const reduce = @import("event/reduce.zig");
-const snapshot = @import("event/snapshot.zig");
-const replicas = @import("event/replica.zig");
-const model = @import("accounting/transaction.zig");
-const charts = @import("accounting/chart.zig");
-const fixture = @import("fixture.zig");
-
 const gpa = std.testing.allocator;
 const equal = std.testing.expectEqual;
 const expect = std.testing.expect;
+
+const charts = @import("accounting/chart.zig");
+const model = @import("accounting/transaction.zig");
+const codec = @import("event/codec.zig");
+const events = @import("event/event.zig");
 const Event = events.Event;
 const Payload = events.Payload;
+const hlcs = @import("event/hlc.zig");
+const reduce = @import("event/reduce.zig");
+const replicas = @import("event/replica.zig");
+const snapshot = @import("event/snapshot.zig");
+const fixture = @import("fixture.zig");
+const bank = fixture.bank_a;
+const market = fixture.market;
 const Id = @import("id.zig").Id;
 
 const ledger_id = fixture.id(1000);
 const desktop = fixture.id(2001);
 const phone = fixture.id(2002);
 const roots = [5]Id{ fixture.asset, fixture.liability, fixture.equity, fixture.income, fixture.expense };
-const bank = fixture.bank_a;
-const market = fixture.market;
-
 fn event(n: u32, device: Id, payload: Payload) Event {
     return .{ .header = .{ .id = fixture.id(5000 + n), .ledger = ledger_id, .device = device, .hlc = .{ .wall_ms = n } }, .payload = payload };
 }

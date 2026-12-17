@@ -1,12 +1,12 @@
 //! Runs a source of events into a processor; `ValueEmitter` is the source for Zig values.
 
 const std = @import("std");
-const events = @import("serializer/processor.zig");
-const tree = @import("serializer/tree.zig");
-
 const Allocator = std.mem.Allocator;
+
+const events = @import("serializer/processor.zig");
 const Error = events.Error;
 const Processor = events.Processor;
+const tree = @import("serializer/tree.zig");
 const Value = tree.Value;
 
 /// The document of `emitter` (any type with `emit(self, Processor) Error!void`) as a tree, built in `a` (an arena).

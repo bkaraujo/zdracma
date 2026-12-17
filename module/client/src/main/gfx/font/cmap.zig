@@ -1,5 +1,6 @@
 //! The `cmap` table: from code point to glyph, by the subtable of format 4 or 12 of a Unicode encoding.
 const std = @import("std");
+
 const bytes = @import("gfx/font/bytes.zig");
 
 pub const Format = enum { four, twelve };

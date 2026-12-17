@@ -1,16 +1,18 @@
 //! Rules of creating, editing and inactivating accounts. Each function only decides: it answers the account to be
 //! written with `Chart.put`. `scratch` is an arena, and the answer borrows from it, from the spec and from the chart.
 const std = @import("std");
-const ids = @import("id.zig");
-const texts = @import("commons/text.zig");
-const refusal = @import("refusal.zig");
-const kind = @import("accounting/kind.zig");
-const charts = @import("accounting/chart.zig");
 const Allocator = std.mem.Allocator;
-const Id = ids.Id;
+
+const charts = @import("accounting/chart.zig");
 const Account = charts.Account;
 const Chart = charts.Chart;
+const kind = @import("accounting/kind.zig");
+const texts = @import("commons/text.zig");
+const ids = @import("id.zig");
+const Id = ids.Id;
+const refusal = @import("refusal.zig");
 const Refusal = refusal.Refusal;
+
 const Outcome = refusal.Outcome(Account);
 
 pub const name_min = 2;

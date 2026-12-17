@@ -1,12 +1,12 @@
 const std = @import("std");
-const gfx = @import("gfx/commands.zig");
-const damage = @import("gfx/damage.zig");
-const fake = @import("support/fake.zig");
-
-const Rect = gfx.Rect;
-const Color = gfx.Color;
 const equal = std.testing.expectEqual;
 const equalSlices = std.testing.expectEqualSlices;
+
+const gfx = @import("gfx/commands.zig");
+const Rect = gfx.Rect;
+const Color = gfx.Color;
+const damage = @import("gfx/damage.zig");
+const fake = @import("support/fake.zig");
 
 const screen: Rect = .{ .x = 0, .y = 0, .w = 96, .h = 64 };
 const white: Color = .{ .r = 255, .g = 255, .b = 255, .a = 255 };

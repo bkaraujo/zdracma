@@ -1,5 +1,4 @@
 const std = @import("std");
-
 const gpa = std.testing.allocator;
 
 /// A glyph of Liberation Sans hinted at `ppem`, its points in 26.6 as FreeType 2.13 (interpreter 40) gives them.

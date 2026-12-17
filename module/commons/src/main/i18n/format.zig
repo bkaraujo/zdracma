@@ -1,9 +1,10 @@
 //! Numbers, money and dates as each language writes them: the patterns, separators, currency symbol and month names
 //! are the `format.*` keys of the message file.
 const std = @import("std");
+const Writer = std.Io.Writer;
+
 const i18n = @import("i18n.zig");
 const Money = @import("money.zig").Money;
-const Writer = std.Io.Writer;
 
 /// A civil date; `month` from 1 to 12.
 pub const Date = struct { year: u16, month: u8, day: u8 = 1 };

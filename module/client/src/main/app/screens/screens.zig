@@ -2,26 +2,26 @@
 //! The screens of the app: what each shows in the top bar, its state and its frame. Without a book (no place on
 //! disk) or with an empty one, the screens of the ledger show why and how to start.
 const std = @import("std");
-const uis = @import("ui/ui.zig");
-const themes = @import("ui/theme.zig");
-const texts = @import("ui/widgets/text.zig");
-const cards = @import("ui/widgets/card.zig");
-const shells = @import("app/shell.zig");
-const contexts = @import("app/screens/context.zig");
-const charts = @import("app/screens/chart.zig");
-const statements = @import("app/screens/statement.zig");
-const installments = @import("app/screens/installments.zig");
-const evolutions = @import("app/screens/evolution.zig");
-const worths = @import("app/screens/net_worth.zig");
-const budgets = @import("app/screens/budget.zig");
-const projects = @import("app/screens/projects.zig");
-const importings = @import("app/screens/importing.zig");
-const conflicts = @import("app/screens/conflicts.zig");
-const starts = @import("app/screens/start.zig");
-const Ui = uis.Ui;
-const Screen = shells.Screen;
 
+const budgets = @import("app/screens/budget.zig");
+const charts = @import("app/screens/chart.zig");
+const conflicts = @import("app/screens/conflicts.zig");
+const contexts = @import("app/screens/context.zig");
 pub const Context = contexts.Context;
+const evolutions = @import("app/screens/evolution.zig");
+const importings = @import("app/screens/importing.zig");
+const installments = @import("app/screens/installments.zig");
+const worths = @import("app/screens/net_worth.zig");
+const projects = @import("app/screens/projects.zig");
+const starts = @import("app/screens/start.zig");
+const statements = @import("app/screens/statement.zig");
+const shells = @import("app/shell.zig");
+const Screen = shells.Screen;
+const themes = @import("ui/theme.zig");
+const uis = @import("ui/ui.zig");
+const Ui = uis.Ui;
+const cards = @import("ui/widgets/card.zig");
+const texts = @import("ui/widgets/text.zig");
 
 /// The tools of each screen, at the top of its content.
 pub fn top(screen: Screen) shells.Top {

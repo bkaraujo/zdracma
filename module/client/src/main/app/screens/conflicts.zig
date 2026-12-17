@@ -3,21 +3,22 @@
 //! deleted. They are out of the balances until resolved: written again (once the month is reopened) or discarded,
 //! after asking.
 const std = @import("std");
-const ids = @import("domain/id.zig");
+
+const actions = @import("app/actions.zig");
+const contexts = @import("app/screens/context.zig");
+const Context = contexts.Context;
 const model = @import("domain/accounting/transaction.zig");
-const uis = @import("ui/ui.zig");
+const Transaction = model.Transaction;
+const ids = @import("domain/id.zig");
+const Id = ids.Id;
 const themes = @import("ui/theme.zig");
-const texts = @import("ui/widgets/text.zig");
+const Theme = themes.Theme;
+const uis = @import("ui/ui.zig");
+const Ui = uis.Ui;
 const buttons = @import("ui/widgets/button.zig");
 const lists = @import("ui/widgets/list.zig");
 const tables = @import("ui/widgets/table.zig");
-const contexts = @import("app/screens/context.zig");
-const actions = @import("app/actions.zig");
-const Context = contexts.Context;
-const Ui = uis.Ui;
-const Id = ids.Id;
-const Theme = themes.Theme;
-const Transaction = model.Transaction;
+const texts = @import("ui/widgets/text.zig");
 
 const columns = [_]tables.Column{
     .{ .title = "Data", .width = .{ .fixed = 120 } },

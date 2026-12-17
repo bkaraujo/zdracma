@@ -1,8 +1,8 @@
 const std = @import("std");
-const spaces = @import("text.zig");
-
 const equal = std.testing.expectEqual;
 const strings = std.testing.expectEqualStrings;
+
+const spaces = @import("text.zig");
 
 test "strips the Unicode spaces and counts code points" {
     try strings("a", spaces.strip("\u{00A0} a \u{3000}\t"));

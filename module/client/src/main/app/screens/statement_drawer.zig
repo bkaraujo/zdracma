@@ -2,18 +2,19 @@
 //! The drawer of an entry, at the right over the statement: valor, data, situação, the legs, the installments and the
 //! note; and what can be done to it: Editar (an entry of two legs, paid at once), Estornar, Excluir.
 const std = @import("std");
-const ids = @import("domain/id.zig");
-const model = @import("domain/accounting/transaction.zig");
-const uis = @import("ui/ui.zig");
-const themes = @import("ui/theme.zig");
-const texts = @import("ui/widgets/text.zig");
-const contexts = @import("app/screens/context.zig");
-const entries = @import("app/screens/entry_form.zig");
+
 const actions = @import("app/actions.zig");
+const contexts = @import("app/screens/context.zig");
 const Context = contexts.Context;
-const Ui = uis.Ui;
-const Id = ids.Id;
+const entries = @import("app/screens/entry_form.zig");
+const model = @import("domain/accounting/transaction.zig");
 const Transaction = model.Transaction;
+const ids = @import("domain/id.zig");
+const Id = ids.Id;
+const themes = @import("ui/theme.zig");
+const uis = @import("ui/ui.zig");
+const Ui = uis.Ui;
+const texts = @import("ui/widgets/text.zig");
 
 pub const Drawer = struct {
     /// The entry shown; null when closed.

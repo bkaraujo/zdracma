@@ -1,6 +1,6 @@
 const std = @import("std");
-const settings = @import("concurrency/settings.zig");
 
+const settings = @import("concurrency/settings.zig");
 const Settings = settings.Settings;
 
 extern "c" fn setenv(name: [*:0]const u8, value: [*:0]const u8, overwrite: c_int) c_int;

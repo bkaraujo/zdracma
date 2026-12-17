@@ -1,6 +1,6 @@
 const std = @import("std");
-const file_channel = @import("logger/file_channel.zig");
 
+const file_channel = @import("logger/file_channel.zig");
 const FileChannel = file_channel.FileChannel;
 
 test "the colors of a line stay out of the file" {

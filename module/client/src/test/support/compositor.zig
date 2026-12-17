@@ -1,10 +1,11 @@
 //! A compositor made up for the tests of the window: it says what a real one says (the globals, the configures, the
 //! pointer), and lists what the client asked, as `(object, opcode)` and the body.
 const std = @import("std");
-const wire = @import("platform/linux/wire.zig");
-const sessions = @import("platform/linux/session.zig");
-const buffers = @import("platform/linux/buffers.zig");
 const Allocator = std.mem.Allocator;
+
+const buffers = @import("platform/linux/buffers.zig");
+const sessions = @import("platform/linux/session.zig");
+const wire = @import("platform/linux/wire.zig");
 
 /// The ids of the objects the client makes, in the order it makes them with every global announced.
 pub const id = struct {

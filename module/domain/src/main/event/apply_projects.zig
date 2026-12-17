@@ -1,12 +1,13 @@
 //! Applying the events of projects. Deleting wins; what hangs from something gone is left out.
 const std = @import("std");
-const ids = @import("id.zig");
-const stores = @import("project/store.zig");
-const items = @import("project/item.zig");
-const replicas = @import("event/replica.zig");
-const events = @import("event/event.zig");
 const Allocator = std.mem.Allocator;
+
+const events = @import("event/event.zig");
+const replicas = @import("event/replica.zig");
 const Replica = replicas.Replica;
+const ids = @import("id.zig");
+const items = @import("project/item.zig");
+const stores = @import("project/store.zig");
 
 /// An event of a project, group or item.
 pub fn apply(replica: *Replica, scratch: Allocator, payload: events.Payload) Allocator.Error!void {

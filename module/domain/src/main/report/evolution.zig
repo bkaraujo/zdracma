@@ -1,16 +1,17 @@
 //! Income and expense month by month.
 const std = @import("std");
-const ids = @import("id.zig");
-const money = @import("money.zig");
-const date = @import("date.zig");
-const refusals = @import("refusal.zig");
+const Allocator = std.mem.Allocator;
+
 const kind = @import("accounting/kind.zig");
 const ledgers = @import("accounting/ledger.zig");
-const sums = @import("report/sums.zig");
-const Allocator = std.mem.Allocator;
-const Id = ids.Id;
-const Money = money.Money;
 const Ledger = ledgers.Ledger;
+const date = @import("date.zig");
+const ids = @import("id.zig");
+const Id = ids.Id;
+const money = @import("money.zig");
+const Money = money.Money;
+const refusals = @import("refusal.zig");
+const sums = @import("report/sums.zig");
 
 pub const Spec = struct { first: date.YearMonth, span: u16, planned: bool = false, today: date.Date };
 

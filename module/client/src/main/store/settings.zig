@@ -1,10 +1,11 @@
 //! The preferences of the device, in `settings.txt`: a `NAME=value` by line.
-const module_name: []const u8 = "client.store";
 const std = @import("std");
-const domain = @import("domain/settings.zig");
 const Allocator = std.mem.Allocator;
 const Io = std.Io;
 
+const domain = @import("domain/settings.zig");
+
+const module_name: []const u8 = "client.store";
 pub const file_name = "settings.txt";
 
 /// What can't be understood is left at its default. `scratch` is an arena.

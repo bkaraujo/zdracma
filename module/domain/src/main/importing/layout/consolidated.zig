@@ -3,17 +3,18 @@
 //! of its column, what tells more of it stands in the column; the first "SALDO EM" is the initial balance, the next the
 //! final, and ends it.
 const std = @import("std");
-const date = @import("date.zig");
-const money = @import("money.zig");
-const cells = @import("commons/pdf/cells.zig");
-const texts = @import("importing/bank/texts.zig");
-const amount = @import("importing/bank/amount.zig");
-const documents = @import("importing/document.zig");
 const Allocator = std.mem.Allocator;
+
+const cells = @import("commons/pdf/cells.zig");
 const Line = cells.Line;
 const Cell = cells.Cell;
-const Money = money.Money;
+const date = @import("date.zig");
+const amount = @import("importing/bank/amount.zig");
+const texts = @import("importing/bank/texts.zig");
+const documents = @import("importing/document.zig");
 const Document = documents.Document;
+const money = @import("money.zig");
+const Money = money.Money;
 
 const header = "Nº Documento";
 /// Where a movement, the lines under it, the values and the balances start; past `other`, no column of it.

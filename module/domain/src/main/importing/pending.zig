@@ -1,14 +1,15 @@
 //! A confirmation under way, so that a later line sees what an earlier one did.
 const std = @import("std");
-const ids = @import("id.zig");
-const refusals = @import("refusal.zig");
+const Allocator = std.mem.Allocator;
+
 const ledgers = @import("accounting/ledger.zig");
-const reviews = @import("importing/review.zig");
-const targets = @import("importing/targets.zig");
+const ids = @import("id.zig");
+const Id = ids.Id;
 const changes = @import("importing/changes.zig");
 const new_line = @import("importing/new_line.zig");
-const Allocator = std.mem.Allocator;
-const Id = ids.Id;
+const reviews = @import("importing/review.zig");
+const targets = @import("importing/targets.zig");
+const refusals = @import("refusal.zig");
 const Refusal = refusals.Refusal;
 
 /// A line to write: into a category, or giving back a target.

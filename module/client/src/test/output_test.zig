@@ -1,12 +1,13 @@
 const std = @import("std");
-const wire = @import("platform/linux/wire.zig");
-const protocol = @import("platform/linux/protocol.zig");
-const compositor = @import("support/compositor.zig");
-const fixtures = @import("support/fixture.zig");
-
 const equal = std.testing.expectEqual;
+
+const protocol = @import("platform/linux/protocol.zig");
+const wire = @import("platform/linux/wire.zig");
+const compositor = @import("support/compositor.zig");
 const id = compositor.id;
+const fixtures = @import("support/fixture.zig");
 const Fixture = fixtures.Fixture;
+
 const op = struct {
     const geometry = @backingInt(protocol.Output.geometry);
     const mode = @backingInt(protocol.Output.mode);

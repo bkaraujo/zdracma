@@ -1,12 +1,13 @@
 //! What the invoices of cards share: the detail in two columns side by side, the month of each installment and the days
 //! of the cycle.
 const std = @import("std");
-const date = @import("date.zig");
-const money = @import("money.zig");
-const cells = @import("commons/pdf/cells.zig");
-const documents = @import("importing/document.zig");
 const Allocator = std.mem.Allocator;
+
+const cells = @import("commons/pdf/cells.zig");
 const Line = cells.Line;
+const date = @import("date.zig");
+const documents = @import("importing/document.zig");
+const money = @import("money.zig");
 
 /// Where the right column starts, and how far it is from the left one.
 pub const Columns = struct { right: i32, offset: i32 };

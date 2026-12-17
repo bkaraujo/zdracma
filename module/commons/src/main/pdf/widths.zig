@@ -1,11 +1,12 @@
 //! How wide each code of a font is.
 const std = @import("std");
-const objects = @import("pdf/object.zig");
+
 const files = @import("pdf/file.zig");
-const Dict = objects.Dict;
-const Value = objects.Value;
 const File = files.File;
 const Error = files.Error;
+const objects = @import("pdf/object.zig");
+const Dict = objects.Dict;
+const Value = objects.Value;
 
 pub const Widths = struct {
     by_code: std.array_hash_map.Auto(u32, f64) = .empty,

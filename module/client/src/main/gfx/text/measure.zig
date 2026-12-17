@@ -1,6 +1,7 @@
 //! The sizes of text in one font with no shaping: code points from UTF-8, one glyph each, moved by advance and kerning.
 //! Lengths are 26.6 (`Fixed`, 64 = 1 px) at `size · scale / 120`; every sum here is the same that `layout` makes.
 const std = @import("std");
+
 const commands = @import("gfx/commands.zig");
 const fonts = @import("gfx/font/font.zig");
 const Font = fonts.Font;

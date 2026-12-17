@@ -1,15 +1,16 @@
 //! Applying the events of accounts. There is no refusing: the rules of convergence settle what diverged.
 const std = @import("std");
-const ids = @import("id.zig");
+const Allocator = std.mem.Allocator;
+
 const charts = @import("accounting/chart.zig");
+const Account = charts.Account;
 const chart_edit = @import("accounting/chart_edit.zig");
 const removal = @import("accounting/removal.zig");
 const budgets = @import("budget/budget.zig");
-const rules = @import("importing/rule.zig");
 const replicas = @import("event/replica.zig");
-const Allocator = std.mem.Allocator;
 const Replica = replicas.Replica;
-const Account = charts.Account;
+const ids = @import("id.zig");
+const rules = @import("importing/rule.zig");
 
 pub fn created(replica: *Replica, account: Account) Allocator.Error!void {
     if (replica.deleted.contains(account.id)) return;

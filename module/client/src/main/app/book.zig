@@ -1,19 +1,20 @@
 //! The ledger of this device on disk: loaded from the snapshot and the journal; each change is a list of events,
 //! written to the journal (one `sync`) and only then applied. A new ledger starts with its five roots.
-const module_name: []const u8 = "client.app";
-const logger = @import("commons/logger.zig");
 const std = @import("std");
-const ids = @import("domain/id.zig");
+const Allocator = std.mem.Allocator;
+const Io = std.Io;
+
+const notices = @import("app/notices.zig");
+const logger = @import("commons/logger.zig");
+const ledgers = @import("domain/accounting/ledger.zig");
 const events = @import("domain/event/event.zig");
 const hlcs = @import("domain/event/hlc.zig");
 const replicas = @import("domain/event/replica.zig");
-const ledgers = @import("domain/accounting/ledger.zig");
-const journals = @import("store/journal.zig");
-const notices = @import("app/notices.zig");
-const Allocator = std.mem.Allocator;
-const Io = std.Io;
+const ids = @import("domain/id.zig");
 const Id = ids.Id;
+const journals = @import("store/journal.zig");
 
+const module_name: []const u8 = "client.app";
 pub const Book = struct {
     io: Io,
     journal: journals.Journal,

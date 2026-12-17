@@ -1,8 +1,8 @@
 const std = @import("std");
-const outlines = @import("gfx/font/outline.zig");
-
 const gpa = std.testing.allocator;
 const equal = std.testing.expectEqual;
+
+const outlines = @import("gfx/font/outline.zig");
 const Point = outlines.Point;
 
 /// One pixel a font unit: an em of 16 units at 16 pixels.

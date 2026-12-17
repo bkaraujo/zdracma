@@ -1,12 +1,12 @@
 const std = @import("std");
-const uis = @import("ui/ui.zig");
-const charts = @import("ui/widgets/chart.zig");
-const budgets = @import("ui/widgets/budget.zig");
+const equal = std.testing.expectEqual;
+
 const fake = @import("support/fake.zig");
 const screens = @import("support/screen.zig");
-
-const equal = std.testing.expectEqual;
 const Screen = screens.Screen;
+const uis = @import("ui/ui.zig");
+const budgets = @import("ui/widgets/budget.zig");
+const charts = @import("ui/widgets/chart.zig");
 
 test "a chart's scale holds zero and is never empty" {
     const empty: charts.Scale = .of(&.{});

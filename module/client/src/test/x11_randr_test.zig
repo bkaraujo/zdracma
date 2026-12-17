@@ -1,9 +1,9 @@
 const std = @import("std");
-const randr = @import("platform/x11/randr.zig");
-const xserver = @import("support/xserver.zig");
-
 const equal = std.testing.expectEqual;
 const equalSlices = std.testing.expectEqualSlices;
+
+const randr = @import("platform/x11/randr.zig");
+const xserver = @import("support/xserver.zig");
 const Fixture = xserver.Fixture;
 const Monitor = xserver.Monitor;
 const op = xserver.op;

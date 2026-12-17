@@ -2,15 +2,16 @@
 //! installment and value in reais. A purchase leaves the card; a credit comes back; the payment of the last invoice is of
 //! the checking account and not of this one.
 const std = @import("std");
-const date = @import("date.zig");
-const money = @import("money.zig");
+const Allocator = std.mem.Allocator;
+
 const cells = @import("commons/pdf/cells.zig");
-const texts = @import("importing/bank/texts.zig");
+const Line = cells.Line;
+const date = @import("date.zig");
 const amount = @import("importing/bank/amount.zig");
 const invoices = @import("importing/bank/invoice.zig");
+const texts = @import("importing/bank/texts.zig");
 const documents = @import("importing/document.zig");
-const Allocator = std.mem.Allocator;
-const Line = cells.Line;
+const money = @import("money.zig");
 const Money = money.Money;
 
 /// Where the right column starts.

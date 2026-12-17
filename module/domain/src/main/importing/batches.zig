@@ -1,11 +1,12 @@
 //! The documents read and not yet confirmed, in memory.
 const std = @import("std");
-const ids = @import("id.zig");
-const refusals = @import("refusal.zig");
-const documents = @import("importing/document.zig");
 const Allocator = std.mem.Allocator;
+
+const ids = @import("id.zig");
 const Id = ids.Id;
+const documents = @import("importing/document.zig");
 const Document = documents.Document;
+const refusals = @import("refusal.zig");
 
 pub const Batches = struct {
     map: std.array_hash_map.Auto(Id, Document) = .empty,

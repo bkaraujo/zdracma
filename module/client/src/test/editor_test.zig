@@ -1,10 +1,10 @@
 const std = @import("std");
-const editors = @import("ui/widgets/editor.zig");
-
 const gpa = std.testing.allocator;
 const equal = std.testing.expectEqual;
 const expect = std.testing.expect;
 const same = std.testing.expectEqualStrings;
+
+const editors = @import("ui/widgets/editor.zig");
 
 test "typing goes in at the caret and over the selection" {
     var editor: editors.Editor = .init(gpa);

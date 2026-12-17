@@ -1,7 +1,7 @@
 const std = @import("std");
-const Money = @import("money.zig").Money;
-
 const equal = std.testing.expectEqual;
+
+const Money = @import("money.zig").Money;
 
 const pt_br =
     \\format.currency.symbol=R$

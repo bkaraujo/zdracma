@@ -2,8 +2,9 @@
 //! gone when its time is over. They take no clicks and hold no focus. Describe them last, at the root, after any
 //! dialog, so that they show over it.
 const std = @import("std");
-const uis = @import("ui/ui.zig");
+
 const themes = @import("ui/theme.zig");
+const uis = @import("ui/ui.zig");
 const Ui = uis.Ui;
 
 /// The most that can show at once, whatever the setting.

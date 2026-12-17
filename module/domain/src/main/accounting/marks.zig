@@ -1,11 +1,12 @@
 //! What is settled when a transaction is written: the mark of realized and the due day of each leg
 //! (`TransactionJDBCRepository` of the Java).
 const std = @import("std");
-const ids = @import("id.zig");
-const model = @import("accounting/transaction.zig");
 const Allocator = std.mem.Allocator;
+
+const model = @import("accounting/transaction.zig");
 const Transaction = model.Transaction;
 const Leg = model.Leg;
+const ids = @import("id.zig");
 
 /// `updated` as it is written over `stored`: a leg without mark keeps that of the one it replaces, unless the mark of
 /// the whole changed, which then prevails.

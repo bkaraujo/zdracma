@@ -1,8 +1,9 @@
 //! PostgreSQL connections for an `ObjectPool`: `Pool.init(gpa, io, "main", pg_driver.factory(&source), settings)`.
 
 const std = @import("std");
-const pg = @import("persistence/driver/postgresql.zig");
+
 const object_pool = @import("concurrency/object_pool.zig");
+const pg = @import("persistence/driver/postgresql.zig");
 
 /// The pool of PostgreSQL connections.
 pub const Pool = object_pool.ObjectPool(pg.Connection);

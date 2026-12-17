@@ -2,7 +2,6 @@
 //! read or write (0 is no limit): a client that stops halfway through a request, or stops taking the response, frees
 //! the thread after that long. Writes never raise SIGPIPE. Must not move once initialized.
 const std = @import("std");
-
 const linux = std.os.linux;
 const Reader = std.Io.Reader;
 const Writer = std.Io.Writer;

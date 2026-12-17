@@ -1,15 +1,16 @@
 //! The purchases in installments seen from a month: the installment that counts in it and what is left after it.
 const std = @import("std");
-const ids = @import("id.zig");
-const money = @import("money.zig");
-const date = @import("date.zig");
-const model = @import("accounting/transaction.zig");
-const ledgers = @import("accounting/ledger.zig");
 const Allocator = std.mem.Allocator;
-const Id = ids.Id;
-const Money = money.Money;
-const Transaction = model.Transaction;
+
+const ledgers = @import("accounting/ledger.zig");
 const Ledger = ledgers.Ledger;
+const model = @import("accounting/transaction.zig");
+const Transaction = model.Transaction;
+const date = @import("date.zig");
+const ids = @import("id.zig");
+const Id = ids.Id;
+const money = @import("money.zig");
+const Money = money.Money;
 
 pub const Plan = struct {
     transaction: Transaction,

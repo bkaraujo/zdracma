@@ -1,15 +1,16 @@
 //! A transaction and the items of its legs, decided as one: a refusal of either writes nothing.
 const std = @import("std");
-const refusals = @import("refusal.zig");
-const ledgers = @import("accounting/ledger.zig");
+const Allocator = std.mem.Allocator;
+
 const creation = @import("accounting/create.zig");
+const ledgers = @import("accounting/ledger.zig");
+const Ledger = ledgers.Ledger;
 const edition = @import("accounting/update.zig");
 const links = @import("project/link.zig");
-const Allocator = std.mem.Allocator;
-const Ledger = ledgers.Ledger;
-const Outcome = refusals.Outcome(links.Linked);
+const refusals = @import("refusal.zig");
 const Refusal = refusals.Refusal;
 
+const Outcome = refusals.Outcome(links.Linked);
 pub const Change = union(enum) { create: creation.CreateSpec, update: edition.UpdateSpec };
 pub const Spec = struct { change: Change, rows: []const links.Row = &.{} };
 

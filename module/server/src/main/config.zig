@@ -1,13 +1,14 @@
 //! What the server reads of `application.yaml`, under `dracma.server`: `threads`, `http`, `persistence.database` and
 //! `persistence.pool`. What is absent keeps the default; unknown keys are ignored, and the ones that are no longer
 //! used are warned about.
-const module_name: []const u8 = "server";
-
 const std = @import("std");
-const tree = @import("commons/serializer/tree.zig");
+
 const pool = @import("commons/concurrency/settings.zig");
-const pg = @import("commons/persistence/driver/postgresql.zig");
 const thread_pool = @import("commons/concurrency/thread_pool.zig");
+const pg = @import("commons/persistence/driver/postgresql.zig");
+const tree = @import("commons/serializer/tree.zig");
+
+const module_name: []const u8 = "server";
 
 pub const Http = struct {
     port: u16 = 8080,

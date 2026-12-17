@@ -1,14 +1,14 @@
 //! The request and the response as the handlers see them. Everything a request holds lives in the arena of its exchange.
 
 const std = @import("std");
-const headers_mod = @import("protocol/http/headers.zig");
+const Allocator = std.mem.Allocator;
+
 const cookie_mod = @import("protocol/http/cookie.zig");
+const headers_mod = @import("protocol/http/headers.zig");
+const Headers = headers_mod.Headers;
+const media_type_mod = @import("protocol/http/media_type.zig");
 const method_mod = @import("protocol/http/method.zig");
 const status_mod = @import("protocol/http/status.zig");
-const media_type_mod = @import("protocol/http/media_type.zig");
-
-const Allocator = std.mem.Allocator;
-const Headers = headers_mod.Headers;
 
 pub const Param = struct { name: []const u8, value: []const u8 };
 

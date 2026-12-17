@@ -1,11 +1,11 @@
 const std = @import("std");
-const commands = @import("gfx/commands.zig");
-const fonts = @import("gfx/font/font.zig");
-const embedded = @import("gfx/font/embedded.zig");
-const cache = @import("gfx/glyphs.zig");
-
 const gpa = std.testing.allocator;
 const equal = std.testing.expectEqual;
+
+const commands = @import("gfx/commands.zig");
+const embedded = @import("gfx/font/embedded.zig");
+const fonts = @import("gfx/font/font.zig");
+const cache = @import("gfx/glyphs.zig");
 
 fn key(font: u8, glyph: u16, size: u16) commands.GlyphKey {
     return .{ .font = @enumFromInt(font), .glyph = glyph, .size = size * 64, .scale = 120, .subpixel = 0 };

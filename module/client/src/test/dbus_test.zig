@@ -1,11 +1,11 @@
 //! The little of D-Bus the client speaks to read the system's color scheme: the opening, the calls, the replies.
 const std = @import("std");
-const dbus = @import("platform/linux/dbus.zig");
-
 const equal = std.testing.expectEqual;
 const expect = std.testing.expect;
 const strings = std.testing.expectEqualStrings;
 const failure = std.testing.expectError;
+
+const dbus = @import("platform/linux/dbus.zig");
 
 test "the opening names the user by the hexadecimal of its id's digits, and fits its room" {
     var into: [64]u8 = undefined;

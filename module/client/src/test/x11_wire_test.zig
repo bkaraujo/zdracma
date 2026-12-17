@@ -1,14 +1,14 @@
 const std = @import("std");
-const wire = @import("platform/x11/wire.zig");
-const setups = @import("platform/x11/setup.zig");
-const properties = @import("platform/x11/properties.zig");
-const xserver = @import("support/xserver.zig");
-
 const gpa = std.testing.allocator;
 const equal = std.testing.expectEqual;
 const equalSlices = std.testing.expectEqualSlices;
 const equalStrings = std.testing.expectEqualStrings;
 const expect = std.testing.expect;
+
+const properties = @import("platform/x11/properties.zig");
+const setups = @import("platform/x11/setup.zig");
+const wire = @import("platform/x11/wire.zig");
+const xserver = @import("support/xserver.zig");
 
 test "Wayland wins; X11 only with a DISPLAY and no WAYLAND_DISPLAY; with neither, Wayland's default" {
     const backends = @import("platform/linux/backend.zig");

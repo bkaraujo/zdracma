@@ -1,15 +1,16 @@
 //! Rules of the texts and legs of a transaction.
 const std = @import("std");
+const Allocator = std.mem.Allocator;
+
+const charts = @import("accounting/chart.zig");
+const Chart = charts.Chart;
+const model = @import("accounting/transaction.zig");
+const Leg = model.Leg;
+const texts = @import("commons/text.zig");
 const ids = @import("id.zig");
 const money = @import("money.zig");
-const texts = @import("commons/text.zig");
 const refusal = @import("refusal.zig");
-const model = @import("accounting/transaction.zig");
-const charts = @import("accounting/chart.zig");
-const Allocator = std.mem.Allocator;
 const Refusal = refusal.Refusal;
-const Leg = model.Leg;
-const Chart = charts.Chart;
 
 pub const description_max = 80;
 pub const note_max = 500;

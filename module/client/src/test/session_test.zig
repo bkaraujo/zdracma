@@ -1,14 +1,20 @@
 const std = @import("std");
-const wire = @import("platform/linux/wire.zig");
-const sessions = @import("platform/linux/session.zig");
-const compositor = @import("support/compositor.zig");
-const fixtures = @import("support/fixture.zig");
-
 const gpa = std.testing.allocator;
 const equal = std.testing.expectEqual;
 const expect = std.testing.expect;
+
+const Event = @import("platform/event.zig").Event;
+const sessions = @import("platform/linux/session.zig");
+const wire = @import("platform/linux/wire.zig");
+const compositor = @import("support/compositor.zig");
 const id = compositor.id;
+const fixtures = @import("support/fixture.zig");
 const Fixture = fixtures.Fixture;
+const fixed = fixtures.fixed;
+const withPointer = fixtures.withPointer;
+const motion = fixtures.motion;
+const click = fixtures.click;
+const clickAt = fixtures.clickAt;
 
 test "the client asks for the registry and a sync, then makes the window with everything the compositor has" {
     var f: Fixture = undefined;
@@ -196,15 +202,6 @@ test "without the fractional scale, the whole scale of the surface is used" {
     try f.server.say(&f.session, 7, 2, .{@as(u32, 0)});
     try equal(@as(u16, 120), f.session.pop().?.configure.scale);
 }
-
-const Event = @import("platform/event.zig").Event;
-
-const fixed = fixtures.fixed;
-
-const withPointer = fixtures.withPointer;
-const motion = fixtures.motion;
-const click = fixtures.click;
-const clickAt = fixtures.clickAt;
 
 test "a seat with a pointer gives one, once" {
     var f: Fixture = undefined;

@@ -1,12 +1,13 @@
 //! Purchases in installments.
 const std = @import("std");
+const Allocator = std.mem.Allocator;
+
+const charts = @import("accounting/chart.zig");
+const model = @import("accounting/transaction.zig");
+const Leg = model.Leg;
+const date = @import("date.zig");
 const ids = @import("id.zig");
 const money = @import("money.zig");
-const date = @import("date.zig");
-const model = @import("accounting/transaction.zig");
-const charts = @import("accounting/chart.zig");
-const Allocator = std.mem.Allocator;
-const Leg = model.Leg;
 
 pub const max = 999;
 

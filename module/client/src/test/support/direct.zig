@@ -1,12 +1,12 @@
 //! A glyph source with no atlas: it rasterizes each glyph when asked, from one font. Enough to draw text in the tests
 //! of the font before the cache exists; any error gives no glyph.
 const std = @import("std");
+const gpa = std.testing.allocator;
+
 const commands = @import("gfx/commands.zig");
-const sources = @import("gfx/sources.zig");
 const fonts = @import("gfx/font/font.zig");
 const outlines = @import("gfx/font/outline.zig");
-
-const gpa = std.testing.allocator;
+const sources = @import("gfx/sources.zig");
 
 pub const Glyphs = struct {
     font: *const fonts.Font,

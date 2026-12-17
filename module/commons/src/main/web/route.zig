@@ -2,12 +2,12 @@
 //! segment each; repeated slashes are ignored.
 
 const std = @import("std");
+const Allocator = std.mem.Allocator;
+
+const media_type_mod = @import("protocol/http/media_type.zig");
 const message = @import("protocol/http/message.zig");
 const method_mod = @import("protocol/http/method.zig");
-const media_type_mod = @import("protocol/http/media_type.zig");
 const request_mod = @import("web/request.zig");
-
-const Allocator = std.mem.Allocator;
 
 pub const Handler = struct {
     context: ?*anyopaque = null,

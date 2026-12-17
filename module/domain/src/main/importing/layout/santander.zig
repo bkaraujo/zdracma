@@ -1,14 +1,15 @@
 //! The statement of the account of Santander ("EXTRATO DE CONTA", since November 2026): the balances in a box at the
 //! top, and the movements. A description of two lines moves the first above the day and the second under it.
 const std = @import("std");
-const cells = @import("commons/pdf/cells.zig");
-const texts = @import("importing/bank/texts.zig");
-const amount = @import("importing/bank/amount.zig");
-const documents = @import("importing/document.zig");
 const Allocator = std.mem.Allocator;
+
+const cells = @import("commons/pdf/cells.zig");
 const Line = cells.Line;
-const Money = @import("money.zig").Money;
+const amount = @import("importing/bank/amount.zig");
+const texts = @import("importing/bank/texts.zig");
+const documents = @import("importing/document.zig");
 const Document = documents.Document;
+const Money = @import("money.zig").Money;
 
 /// Where the description and the value are.
 const description: texts.Span = .{ .from = 100, .to = 400 };

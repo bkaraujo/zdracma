@@ -1,9 +1,9 @@
 //! A dialog over the screen: describe it last, at the root, between `begin` and `end`. The screen behind is dimmed and
 //! takes no clicks; Tab stays inside. Escape, or a click on the dimmed screen, asks to close it (the app decides).
-const uis = @import("ui/ui.zig");
 const themes = @import("ui/theme.zig");
-const texts = @import("ui/widgets/text.zig");
+const uis = @import("ui/ui.zig");
 const Ui = uis.Ui;
+const texts = @import("ui/widgets/text.zig");
 
 /// True when the user asked to close it.
 pub fn begin(ui: *Ui, theme: *const themes.Theme, key: uis.Key, title: []const u8, width: i32) !bool {

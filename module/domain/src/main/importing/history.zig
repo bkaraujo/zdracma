@@ -1,13 +1,14 @@
 //! How the lines of a name were written before, in all transactions of the ledger.
 const std = @import("std");
-const ids = @import("id.zig");
-const model = @import("accounting/transaction.zig");
-const ledgers = @import("accounting/ledger.zig");
-const keys = @import("importing/name_key.zig");
 const Allocator = std.mem.Allocator;
-const Id = ids.Id;
+
+const ledgers = @import("accounting/ledger.zig");
 const Ledger = ledgers.Ledger;
+const model = @import("accounting/transaction.zig");
 const Transaction = model.Transaction;
+const ids = @import("id.zig");
+const Id = ids.Id;
+const keys = @import("importing/name_key.zig");
 
 /// A name shown in a category, and how many times.
 pub const Name = struct { text: []const u8, category: Id, uses: u32 };

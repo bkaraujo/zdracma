@@ -1,14 +1,14 @@
 //! JSON: text to document events and back. Numbers without a fraction or exponent are integers, others floats.
 
 const std = @import("std");
-const events = @import("serializer/processor.zig");
-const pipeline = @import("serializer/pipeline.zig");
-const tree = @import("serializer/tree.zig");
-const printing = @import("serializer/printing.zig");
-
 const Allocator = std.mem.Allocator;
+
+const pipeline = @import("serializer/pipeline.zig");
+const printing = @import("serializer/printing.zig");
+const events = @import("serializer/processor.zig");
 const Error = events.Error;
 const Processor = events.Processor;
+const tree = @import("serializer/tree.zig");
 
 /// JSON text as events, by recursive descent: one value and nothing but whitespace after it (an empty text is an empty
 /// document). A key repeated in an object is sent again (the processor decides). On `error.Syntax`, `position` is where.

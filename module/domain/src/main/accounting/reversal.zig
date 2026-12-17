@@ -1,17 +1,19 @@
 //! Reversals of whole installments and refunds of items. It only decides, as `create.zig`.
 const std = @import("std");
-const ids = @import("id.zig");
-const date = @import("date.zig");
-const money = @import("money.zig");
-const refusal = @import("refusal.zig");
-const model = @import("accounting/transaction.zig");
-const ledgers = @import("accounting/ledger.zig");
-const closing = @import("accounting/closing.zig");
 const Allocator = std.mem.Allocator;
-const Refusal = refusal.Refusal;
+
+const closing = @import("accounting/closing.zig");
+const ledgers = @import("accounting/ledger.zig");
+const Ledger = ledgers.Ledger;
+const model = @import("accounting/transaction.zig");
 const Transaction = model.Transaction;
 const Leg = model.Leg;
-const Ledger = ledgers.Ledger;
+const date = @import("date.zig");
+const ids = @import("id.zig");
+const money = @import("money.zig");
+const refusal = @import("refusal.zig");
+const Refusal = refusal.Refusal;
+
 const Outcome = refusal.Outcome(Transaction);
 
 /// An installment (zero for what is paid at once) and the day of the credit.

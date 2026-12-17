@@ -1,15 +1,15 @@
 const std = @import("std");
-const commands = @import("gfx/commands.zig");
-const fonts = @import("gfx/font/font.zig");
-const events = @import("platform/event.zig");
-const platforms = @import("platform/app.zig");
-const applications = @import("app/app.zig");
-const uis = @import("ui/ui.zig");
-const themes = @import("ui/theme.zig");
-
 const gpa = std.testing.allocator;
 const equal = std.testing.expectEqual;
 const expect = std.testing.expect;
+
+const applications = @import("app/app.zig");
+const commands = @import("gfx/commands.zig");
+const fonts = @import("gfx/font/font.zig");
+const platforms = @import("platform/app.zig");
+const events = @import("platform/event.zig");
+const themes = @import("ui/theme.zig");
+const uis = @import("ui/ui.zig");
 
 /// What the app asked of the system.
 const Clipboard = struct {

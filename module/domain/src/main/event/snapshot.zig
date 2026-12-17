@@ -1,12 +1,13 @@
 //! The canonical state as events, one per living thing: what compaction writes, and reads back without the rules of
 //! convergence. The same state gives the same events.
 const std = @import("std");
-const ids = @import("id.zig");
-const events = @import("event/event.zig");
-const replicas = @import("event/replica.zig");
 const Allocator = std.mem.Allocator;
-const Replica = replicas.Replica;
+
+const events = @import("event/event.zig");
 const Payload = events.Payload;
+const replicas = @import("event/replica.zig");
+const Replica = replicas.Replica;
+const ids = @import("id.zig");
 
 /// The payloads that rebuild `replica`, in order. `scratch` is an arena; the payloads borrow from it and the replica.
 pub fn state(scratch: Allocator, replica: *const Replica) Allocator.Error![]const Payload {

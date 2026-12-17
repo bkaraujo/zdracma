@@ -1,12 +1,12 @@
 //! The reader of a file: what it takes for a PDF, what for the CSV of Flash, and what it refuses.
 const std = @import("std");
-const reader = @import("importing/reader.zig");
-const flash = @import("importing/layout/flash.zig");
-
 const gpa = std.testing.allocator;
 const equal = std.testing.expectEqual;
 const equalText = std.testing.expectEqualStrings;
 const Allocator = std.mem.Allocator;
+
+const flash = @import("importing/layout/flash.zig");
+const reader = @import("importing/reader.zig");
 
 /// A PDF of one page that writes each text on a line of its own, from the column 10.
 fn pdf(a: Allocator, texts: []const []const u8, trailer: []const u8) ![]const u8 {

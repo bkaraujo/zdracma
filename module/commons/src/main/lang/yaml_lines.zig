@@ -1,9 +1,9 @@
 //! YAML source split into lines: indentation, and the content with comments and trailing space removed.
 
 const std = @import("std");
-const events = @import("serializer/processor.zig");
-
 const Allocator = std.mem.Allocator;
+
+const events = @import("serializer/processor.zig");
 const Error = events.Error;
 
 pub const Line = struct {

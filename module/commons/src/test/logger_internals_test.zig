@@ -1,8 +1,8 @@
 const std = @import("std");
+
 const core = @import("logger/core.zig");
 const filter_module = @import("logger/filter.zig");
 const memory_channel = @import("logger/memory_channel.zig");
-
 const MemoryChannel = memory_channel.MemoryChannel;
 
 test "a moment is written in the local time, or comes out empty" {

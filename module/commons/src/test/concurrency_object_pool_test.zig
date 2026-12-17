@@ -1,8 +1,8 @@
 const std = @import("std");
+const io = std.testing.io;
+
 const atomics = @import("concurrency/atomics.zig");
 const object_pool = @import("concurrency/object_pool.zig");
-
-const io = std.testing.io;
 
 /// What the pool lends in these tests: a number the factory counts.
 const Item = struct { id: u32 };

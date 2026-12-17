@@ -1,18 +1,19 @@
 // imports: 15
 //! The dialog of an account: new or changed. Name, then its type and the group it goes under, each a dropdown with a
-//! filter. The groups offered are the accounting accounts whose root takes the type (`chart_edit.takes`), in the
-//! chart's order, indented; picking a type the group does not take leaves the group to be chosen again.
 const std = @import("std");
-const ids = @import("domain/id.zig");
-const kind = @import("domain/accounting/kind.zig");
-const chart_edit = @import("domain/accounting/chart_edit.zig");
-const uis = @import("ui/ui.zig");
-const themes = @import("ui/theme.zig");
-const editors = @import("ui/widgets/editor.zig");
-const buttons = @import("ui/widgets/button.zig");
-const dropdowns = @import("ui/widgets/dropdown.zig");
-const texts = @import("ui/widgets/text.zig");
+
+const pickers = @import("app/screens/account_list.zig");
 const contexts = @import("app/screens/context.zig");
+const Context = contexts.Context;
+const kind = @import("domain/accounting/kind.zig");
+const ids = @import("domain/id.zig");
+const Id = ids.Id;
+const themes = @import("ui/theme.zig");
+const uis = @import("ui/ui.zig");
+const Ui = uis.Ui;
+const buttons = @import("ui/widgets/button.zig");
+const editors = @import("ui/widgets/editor.zig");
+
 const Context = contexts.Context;
 const Ui = uis.Ui;
 const Id = ids.Id;

@@ -1,21 +1,21 @@
 const std = @import("std");
-const wire = @import("platform/linux/wire.zig");
-const keyboard = @import("platform/linux/keyboard.zig");
-const events = @import("platform/event.zig");
-const compositor = @import("support/compositor.zig");
-const fixtures = @import("support/fixture.zig");
-const input = @import("support/input.zig");
-
 const gpa = std.testing.allocator;
 const equal = std.testing.expectEqual;
 const expect = std.testing.expect;
 const equalStrings = std.testing.expectEqualStrings;
-const id = compositor.id;
-const Fixture = fixtures.Fixture;
+
+const events = @import("platform/event.zig");
 const Event = events.Event;
+const keyboard = @import("platform/linux/keyboard.zig");
+const wire = @import("platform/linux/wire.zig");
+const compositor = @import("support/compositor.zig");
+const id = compositor.id;
+const fixtures = @import("support/fixture.zig");
+const Fixture = fixtures.Fixture;
 const fixed = fixtures.fixed;
 const motion = fixtures.motion;
 const click = fixtures.click;
+const input = @import("support/input.zig");
 
 fn none(f: *Fixture) !void {
     try equal(@as(?Event, null), f.session.pop());

@@ -1,7 +1,8 @@
 //! Typed and imported text: lengths in code points, Unicode spaces.
 const std = @import("std");
-const latin = @import("latin.zig");
 const Allocator = std.mem.Allocator;
+
+const latin = @import("latin.zig");
 
 /// `text` without the spaces of its ends: the ASCII ones, U+00A0, U+2000..U+200A, U+202F and U+3000.
 pub fn strip(text: []const u8) []const u8 {

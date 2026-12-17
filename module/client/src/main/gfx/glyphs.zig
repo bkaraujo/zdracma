@@ -1,17 +1,18 @@
 //! The glyph cache: the coverage of a glyph key, from the atlas or rasterized and put in it. It is the glyph source of
 //! the backend, which asks with no allocator, so it keeps its own.
-const module_name: []const u8 = "client.gfx";
-const logger = @import("commons/logger.zig");
 const std = @import("std");
-const commands = @import("gfx/commands.zig");
-const sources = @import("gfx/sources.zig");
-const atlases = @import("gfx/atlas.zig");
-const fonts = @import("gfx/font/font.zig");
-const outlines = @import("gfx/font/outline.zig");
-const hinters = @import("gfx/font/hint/hinter.zig");
 const Allocator = std.mem.Allocator;
-const GlyphKey = commands.GlyphKey;
 
+const logger = @import("commons/logger.zig");
+const atlases = @import("gfx/atlas.zig");
+const commands = @import("gfx/commands.zig");
+const GlyphKey = commands.GlyphKey;
+const fonts = @import("gfx/font/font.zig");
+const hinters = @import("gfx/font/hint/hinter.zig");
+const outlines = @import("gfx/font/outline.zig");
+const sources = @import("gfx/sources.zig");
+
+const module_name: []const u8 = "client.gfx";
 pub const Glyphs = struct {
     gpa: Allocator,
     /// By `FontId`.

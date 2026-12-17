@@ -1,10 +1,10 @@
 //! Small marks: a badge in a tone (a state: Planejado, Inativa), a chip that turns on and off (a filter), and a
 //! colored dot (a category).
-const uis = @import("ui/ui.zig");
 const themes = @import("ui/theme.zig");
-const texts = @import("ui/widgets/text.zig");
+const uis = @import("ui/ui.zig");
 const Ui = uis.Ui;
 const Color = uis.Color;
+const texts = @import("ui/widgets/text.zig");
 
 pub const Tone = enum { neutral, accent, positive, negative, warning };
 

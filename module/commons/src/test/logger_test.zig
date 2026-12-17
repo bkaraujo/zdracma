@@ -1,7 +1,7 @@
 const std = @import("std");
+
 const logger = @import("logger.zig");
 const memory_channel = @import("logger/memory_channel.zig");
-
 const MemoryChannel = memory_channel.MemoryChannel;
 
 /// The logger is shared: each test starts it from the same state, writing to a fresh memory channel.

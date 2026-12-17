@@ -2,14 +2,15 @@
 //! glyph by running its instructions as FreeType's interpreter version 40 does in backward compatibility: points
 //! move only in y, so advances and x stay as scaled.
 const std = @import("std");
-const fixed = @import("gfx/font/hint/fixed.zig");
-const state = @import("gfx/font/hint/state.zig");
-const machine = @import("gfx/font/hint/interpreter.zig");
-const tables = @import("gfx/font/hint/tables.zig");
-const load = @import("gfx/font/hint/load.zig");
-const fonts = @import("gfx/font/font.zig");
-const outlines = @import("gfx/font/outline.zig");
 const Allocator = std.mem.Allocator;
+
+const fonts = @import("gfx/font/font.zig");
+const fixed = @import("gfx/font/hint/fixed.zig");
+const machine = @import("gfx/font/hint/interpreter.zig");
+const load = @import("gfx/font/hint/load.zig");
+const state = @import("gfx/font/hint/state.zig");
+const tables = @import("gfx/font/hint/tables.zig");
+const outlines = @import("gfx/font/outline.zig");
 
 pub const Hinter = struct {
     font: *const fonts.Font,

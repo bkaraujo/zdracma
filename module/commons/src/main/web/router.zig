@@ -1,16 +1,15 @@
 //! The routes of the API, matched in registration order: the first that fits wins, so a literal goes before `{id}`.
-const module_name: []const u8 = "web";
-const logger = @import("logger.zig");
-
 const std = @import("std");
+const Allocator = std.mem.Allocator;
+
+const logger = @import("logger.zig");
 const message = @import("protocol/http/message.zig");
 const method_mod = @import("protocol/http/method.zig");
-const route_mod = @import("web/route.zig");
-
-const Allocator = std.mem.Allocator;
 const Method = method_mod.Method;
+const route_mod = @import("web/route.zig");
 const Route = route_mod.Route;
 
+const module_name: []const u8 = "web";
 pub const RegisterError = route_mod.TemplateError || error{ OptionsReserved, OutOfMemory };
 
 pub const Found = struct { route: *const Route, params: []const message.Param };

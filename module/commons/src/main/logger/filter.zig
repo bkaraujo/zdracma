@@ -4,9 +4,10 @@
 //! (`commons.uuid`, then `commons`) and falls back to the global level. Not thread-safe: the owner locks.
 
 const std = @import("std");
-const types = @import("logger/types.zig");
 
+const types = @import("logger/types.zig");
 const LogLevel = types.LogLevel;
+
 const Levels = std.StringHashMapUnmanaged(LogLevel);
 
 pub const LogFilter = struct {

@@ -1,7 +1,9 @@
 //! The preferences of the screens: of the device, not of a ledger.
 const std = @import("std");
+
 const refusals = @import("refusal.zig");
 const Refusal = refusals.Refusal;
+
 const Outcome = refusals.Outcome(u8);
 
 /// The durations are seconds, from 1 to 60, and their names are those of the Java. The notices (toasts) also have

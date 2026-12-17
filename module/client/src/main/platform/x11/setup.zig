@@ -2,8 +2,9 @@
 //! `Xauthority` file), the setup request and what the server answers (the ids the client may make, the screen, its
 //! visual). All on bytes: the files and the socket are `system.zig`'s.
 const std = @import("std");
-const wire = @import("platform/x11/wire.zig");
 const Allocator = std.mem.Allocator;
+
+const wire = @import("platform/x11/wire.zig");
 
 /// This machine's byte order, as the setup request says it ('l' or 'B') and as the server's answer says it (0 or 1).
 const byte_order: u8 = switch (@import("builtin").cpu.arch.endian()) {

@@ -1,18 +1,19 @@
 //! The items of a project, and taking them out: the legs on them are left without project.
 const std = @import("std");
-const ids = @import("id.zig");
-const money = @import("money.zig");
-const texts = @import("commons/text.zig");
-const refusals = @import("refusal.zig");
-const model = @import("accounting/transaction.zig");
+const Allocator = std.mem.Allocator;
+
 const ledgers = @import("accounting/ledger.zig");
+const Ledger = ledgers.Ledger;
+const model = @import("accounting/transaction.zig");
+const texts = @import("commons/text.zig");
+const ids = @import("id.zig");
+const Id = ids.Id;
+const money = @import("money.zig");
 const projects = @import("project/project.zig");
 const stores = @import("project/store.zig");
-const Allocator = std.mem.Allocator;
-const Id = ids.Id;
-const Refusal = refusals.Refusal;
-const Ledger = ledgers.Ledger;
 const Item = stores.Item;
+const refusals = @import("refusal.zig");
+const Refusal = refusals.Refusal;
 const Outcome = refusals.Outcome;
 
 pub const description_min = 2;

@@ -1,9 +1,10 @@
 //! The system of the session made up for the tests of the input: descriptors that are only numbers (closed, piped and
 //! written are listed) and a keyboard layout of a few keys.
 const std = @import("std");
+
 const events = @import("platform/event.zig");
-const keyboard = @import("platform/linux/keyboard.zig");
 const clipboard = @import("platform/linux/clipboard.zig");
+const keyboard = @import("platform/linux/keyboard.zig");
 const sessions = @import("platform/linux/session.zig");
 
 /// Linux input codes of the keys the layout knows.

@@ -1,15 +1,15 @@
 //! A TrueType font (outlines in `glyf`): its metrics, the glyph of each code point, kerning and outlines. Only reads
 //! `data`, which must outlive the `Font`; a malformed font is `InvalidFont`, never a read outside it.
 const std = @import("std");
-const bytes = @import("gfx/font/bytes.zig");
-const cmap = @import("gfx/font/cmap.zig");
-const glyf = @import("gfx/font/glyf.zig");
-const kern = @import("gfx/font/kern.zig");
-const outlines = @import("gfx/font/outline.zig");
-const hint_tables = @import("gfx/font/hint/tables.zig");
 const Allocator = std.mem.Allocator;
 
+const bytes = @import("gfx/font/bytes.zig");
 pub const Error = bytes.Error;
+const cmap = @import("gfx/font/cmap.zig");
+const glyf = @import("gfx/font/glyf.zig");
+const hint_tables = @import("gfx/font/hint/tables.zig");
+const kern = @import("gfx/font/kern.zig");
+const outlines = @import("gfx/font/outline.zig");
 
 /// Horizontal metrics in font units: how far the pen moves, and where the outline starts from it.
 pub const HMetrics = struct { advance: u16, left_bearing: i16 };

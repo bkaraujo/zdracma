@@ -3,24 +3,23 @@
 //! request that has started to arrive. Each request goes through a chain of filters and then the handler.
 //! The buffers of the connections come from an `ObjectPool`, trimmed when idle.
 //! No routes, JSON or error format: that belongs to the layers above.
-const module_name: []const u8 = "protocol.http";
-const logger = @import("logger.zig");
-
 const std = @import("std");
-const message = @import("protocol/http/message.zig");
-const parser = @import("protocol/http/parser.zig");
-const object_pool = @import("concurrency/object_pool.zig");
-const reactor_module = @import("concurrency/reactor.zig");
-const Periodic = @import("concurrency/periodic.zig").Periodic;
-const Socket = @import("protocol/http/socket.zig").Socket;
-
 const Allocator = std.mem.Allocator;
-const Reactor = reactor_module.Reactor;
-const Task = reactor_module.Task;
-const Wait = reactor_module.Wait;
 const linux = std.os.linux;
 const net = std.Io.net;
 
+const object_pool = @import("concurrency/object_pool.zig");
+const Periodic = @import("concurrency/periodic.zig").Periodic;
+const reactor_module = @import("concurrency/reactor.zig");
+const Reactor = reactor_module.Reactor;
+const Task = reactor_module.Task;
+const Wait = reactor_module.Wait;
+const logger = @import("logger.zig");
+const message = @import("protocol/http/message.zig");
+const parser = @import("protocol/http/parser.zig");
+const Socket = @import("protocol/http/socket.zig").Socket;
+
+const module_name: []const u8 = "protocol.http";
 /// The end of the chain. `context` is yours; return an error and `Config.on_failure` answers.
 pub const Handler = struct {
     context: ?*anyopaque = null,

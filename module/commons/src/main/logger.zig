@@ -10,12 +10,12 @@
 //!     try logger.setScopeLevel("commons", .debug);
 
 const std = @import("std");
-const types = @import("logger/types.zig");
-const core = @import("logger/core.zig");
-const channel = @import("logger/channel.zig");
 
-pub const LogLevel = types.LogLevel;
+const channel = @import("logger/channel.zig");
 pub const Channel = channel.Channel;
+const core = @import("logger/core.zig");
+const types = @import("logger/types.zig");
+pub const LogLevel = types.LogLevel;
 
 /// Gives the logger the long-lived memory of its scope levels and reads the environment; call it from `main`.
 /// Without it messages still reach the console at the global level, and `setScopeLevel` fails.

@@ -1,17 +1,18 @@
 //! What the closed month and the frozen accounts refuse (`LedgerTransactionRules` of the Java). `stored` is what is
 //! written; `updated` is what would be, with the marks of the legs still as sent.
 const std = @import("std");
-const ids = @import("id.zig");
-const date = @import("date.zig");
-const money = @import("money.zig");
-const refusal = @import("refusal.zig");
-const model = @import("accounting/transaction.zig");
-const ledgers = @import("accounting/ledger.zig");
 const Allocator = std.mem.Allocator;
-const Refusal = refusal.Refusal;
+
+const ledgers = @import("accounting/ledger.zig");
+const Ledger = ledgers.Ledger;
+const model = @import("accounting/transaction.zig");
 const Transaction = model.Transaction;
 const Leg = model.Leg;
-const Ledger = ledgers.Ledger;
+const date = @import("date.zig");
+const ids = @import("id.zig");
+const money = @import("money.zig");
+const refusal = @import("refusal.zig");
+const Refusal = refusal.Refusal;
 
 /// Refused up to the end of the month closed.
 pub fn openDay(ledger: *const Ledger, day: date.Date) ?Refusal {

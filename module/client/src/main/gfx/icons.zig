@@ -2,15 +2,15 @@
 //! `moon` and `desktop` of its style solid, turned into quadratic contours, y up, in a square of `units_per_em`, so the
 //! glyph cache rasterizes them as glyphs of the font `font`, in the color of the command.
 const std = @import("std");
+
+const shapes = @import("commons/icons/outline.zig");
+/// The side of the square of an icon, in its units.
+pub const units_per_em = shapes.units_per_em;
 const commands = @import("gfx/commands.zig");
 const outlines = @import("gfx/font/outline.zig");
-const shapes = @import("commons/icons/outline.zig");
 
 /// The `FontId` of the icons; no font of the platform has it.
 pub const font: commands.FontId = @fromBackingInt(@intCast(255));
-/// The side of the square of an icon, in its units.
-pub const units_per_em = shapes.units_per_em;
-
 /// The glyph of each, as `GlyphKey.glyph`; its name is the icon's in Font Awesome.
 pub const Icon = enum(u16) { sun, moon, desktop };
 

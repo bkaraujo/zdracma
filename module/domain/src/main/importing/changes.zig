@@ -1,13 +1,14 @@
 //! What a confirmation is going to write.
 const std = @import("std");
-const ids = @import("id.zig");
-const model = @import("accounting/transaction.zig");
-const ledgers = @import("accounting/ledger.zig");
-const stores = @import("project/store.zig");
-const rules = @import("importing/rule.zig");
-const charts = @import("accounting/chart.zig");
 const Allocator = std.mem.Allocator;
+
+const charts = @import("accounting/chart.zig");
+const ledgers = @import("accounting/ledger.zig");
+const model = @import("accounting/transaction.zig");
+const ids = @import("id.zig");
 const Id = ids.Id;
+const rules = @import("importing/rule.zig");
+const stores = @import("project/store.zig");
 
 pub const Changes = struct {
     /// The card, when the invoice told its days.

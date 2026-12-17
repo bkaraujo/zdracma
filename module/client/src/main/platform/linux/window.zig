@@ -1,11 +1,12 @@
 //! Draws the window: the decoration of the session (when the client draws it) and the app's commands, with the CPU
 //! backend, only where they differ from the frame before, in a buffer the compositor then shows.
 const std = @import("std");
+const Allocator = std.mem.Allocator;
+
 const commands = @import("gfx/commands.zig");
 const fonts = @import("gfx/font/font.zig");
 const glyph_cache = @import("gfx/glyphs.zig");
 const sessions = @import("platform/linux/session.zig");
-const Allocator = std.mem.Allocator;
 
 /// The size of the title, in logical pixels.
 const title_size = 13;

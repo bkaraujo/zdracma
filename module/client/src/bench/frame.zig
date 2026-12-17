@@ -1,6 +1,7 @@
 //! `zig build bench`: the time of a whole 1920 × 1080 frame of about 2,000 commands in the CPU backend, always built
 //! in ReleaseSafe. Out of the tests and the CI: the target is under 16 ms on the development machine.
 const std = @import("std");
+
 const gfx = @import("gfx/commands.zig");
 const sources = @import("gfx/sources.zig");
 

@@ -1,19 +1,20 @@
 const std = @import("std");
-const commands = @import("gfx/commands.zig");
-const uis = @import("ui/ui.zig");
-const editors = @import("ui/widgets/editor.zig");
-const fields = @import("ui/widgets/field.zig");
-const buttons = @import("ui/widgets/button.zig");
-const texts = @import("ui/widgets/text.zig");
-const fake = @import("support/fake.zig");
-const screens = @import("support/screen.zig");
-// imports: 9
-
 const gpa = std.testing.allocator;
 const equal = std.testing.expectEqual;
 const expect = std.testing.expect;
 const same = std.testing.expectEqualStrings;
+
+const commands = @import("gfx/commands.zig");
+const fake = @import("support/fake.zig");
+const screens = @import("support/screen.zig");
 const Screen = screens.Screen;
+const uis = @import("ui/ui.zig");
+const buttons = @import("ui/widgets/button.zig");
+const editors = @import("ui/widgets/editor.zig");
+const fields = @import("ui/widgets/field.zig");
+const texts = @import("ui/widgets/text.zig");
+
+// imports: 9
 
 const field_id = uis.Id.root.child("field");
 const text_id = field_id.child("text");

@@ -4,11 +4,11 @@
 //! `DRACMA_PDF_PASSWORDS` (apart by commas) opens the locked ones; without it they are only counted. A document kept in a
 //! `legado` folder, anywhere under the root, is in a layout no longer supported: it is skipped.
 const std = @import("std");
-const reader = @import("importing/reader.zig");
-
 const gpa = std.testing.allocator;
 const io = std.testing.io;
 const Allocator = std.mem.Allocator;
+
+const reader = @import("importing/reader.zig");
 
 const Outcome = @import("refusal.zig").Outcome(@import("importing/document.zig").Document);
 

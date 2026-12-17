@@ -1,7 +1,8 @@
 //! The filters of the streams: Flate, with the predictors of PNG, and ASCII hexadecimal.
 const std = @import("std");
-const objects = @import("pdf/object.zig");
 const Allocator = std.mem.Allocator;
+
+const objects = @import("pdf/object.zig");
 const Error = objects.Error;
 const Value = objects.Value;
 const Dict = objects.Dict;

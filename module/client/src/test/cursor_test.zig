@@ -1,13 +1,13 @@
 const std = @import("std");
-const cursors = @import("platform/linux/cursor.zig");
-const compositor = @import("support/compositor.zig");
-const fixtures = @import("support/fixture.zig");
-
 const equal = std.testing.expectEqual;
 const equalSlices = std.testing.expectEqualSlices;
-const id = compositor.id;
-const Fixture = fixtures.Fixture;
+
+const cursors = @import("platform/linux/cursor.zig");
 const Shape = cursors.Shape;
+const compositor = @import("support/compositor.zig");
+const id = compositor.id;
+const fixtures = @import("support/fixture.zig");
+const Fixture = fixtures.Fixture;
 const fixed = fixtures.fixed;
 const motion = fixtures.motion;
 

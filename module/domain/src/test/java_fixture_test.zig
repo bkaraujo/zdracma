@@ -1,17 +1,17 @@
 //! What the Java dracma answered on an invented book (`fixtures/java/ledger.txt`, recorded by `ZigFixtureTest` of the Java
 //! project): the same book is built from its `tx` lines and every other line is written again from the domain and compared.
 const std = @import("std");
-const fixture = @import("fixture.zig");
-const book = @import("book.zig");
-const date = @import("date.zig");
-const statements = @import("accounting/statement.zig");
-const periods = @import("accounting/period.zig");
-const Money = @import("money.zig").Money;
-
 const gpa = std.testing.allocator;
 const Allocator = std.mem.Allocator;
+
+const periods = @import("accounting/period.zig");
+const statements = @import("accounting/statement.zig");
+const book = @import("book.zig");
 const Book = book.Book;
 const Id = book.Id;
+const date = @import("date.zig");
+const fixture = @import("fixture.zig");
+const Money = @import("money.zig").Money;
 
 const recorded = @embedFile("fixtures/java/ledger.txt");
 

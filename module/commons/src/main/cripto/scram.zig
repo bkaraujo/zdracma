@@ -4,9 +4,9 @@ const std = @import("std");
 const Sha256 = std.crypto.hash.sha2.Sha256;
 const Hmac = std.crypto.auth.hmac.sha2.HmacSha256;
 const base64 = std.base64.standard;
+const digest = Sha256.digest_length;
 
 pub const mechanism = "SCRAM-SHA-256";
-const digest = Sha256.digest_length;
 /// `n,,` in base64: no channel binding.
 const binding = "c=biws";
 

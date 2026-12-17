@@ -5,23 +5,24 @@
 //! the right, the panel of detail: what the assets are made of, or, after a click on a value of the table, its
 //! memória de cálculo (the balance before, what raised and lowered it, and the transactions).
 const std = @import("std");
+
+const contexts = @import("app/screens/context.zig");
+const Context = contexts.Context;
+const memories = @import("app/screens/memory.zig");
+const statements = @import("app/screens/statement.zig");
 const date = @import("domain/date.zig");
+const ids = @import("domain/id.zig");
 const money = @import("domain/money.zig");
+const Money = money.Money;
 const worths = @import("domain/report/net_worth.zig");
-const uis = @import("ui/ui.zig");
+const Report = worths.NetWorth;
 const themes = @import("ui/theme.zig");
-const texts = @import("ui/widgets/text.zig");
+const uis = @import("ui/ui.zig");
+const Ui = uis.Ui;
 const cards = @import("ui/widgets/card.zig");
 const grids = @import("ui/widgets/grid.zig");
 const lists = @import("ui/widgets/list.zig");
-const ids = @import("domain/id.zig");
-const contexts = @import("app/screens/context.zig");
-const statements = @import("app/screens/statement.zig");
-const memories = @import("app/screens/memory.zig");
-const Context = contexts.Context;
-const Ui = uis.Ui;
-const Money = money.Money;
-const Report = worths.NetWorth;
+const texts = @import("ui/widgets/text.zig");
 
 const titles = contexts.months ++ [_][]const u8{"Variação"};
 

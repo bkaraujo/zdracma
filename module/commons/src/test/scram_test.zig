@@ -1,7 +1,7 @@
 const std = @import("std");
-const scram = @import("cripto/scram.zig");
-
 const base64 = std.base64.standard;
+
+const scram = @import("cripto/scram.zig");
 const Reference = @import("scram_reference.zig").Reference;
 
 const random: [18]u8 = .{ 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18 };

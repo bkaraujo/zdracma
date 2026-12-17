@@ -1,14 +1,15 @@
 //! The journal of a ledger: a header and records of events, only appended.
-const module_name: []const u8 = "client.store";
-const logger = @import("commons/logger.zig");
 const std = @import("std");
-const builtin = @import("builtin");
-const record = @import("store/record.zig");
-const ids = @import("domain/id.zig");
-const events = @import("domain/event/event.zig");
 const Allocator = std.mem.Allocator;
 const Io = std.Io;
+const builtin = @import("builtin");
 
+const logger = @import("commons/logger.zig");
+const events = @import("domain/event/event.zig");
+const ids = @import("domain/id.zig");
+const record = @import("store/record.zig");
+
+const module_name: []const u8 = "client.store";
 pub const file_name = "journal.bin";
 pub const version = 1;
 const magic = "DRJ1";

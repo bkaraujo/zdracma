@@ -2,19 +2,20 @@
 //! The dialog of a line of the document still to be imported: whether it goes, and into which category, among the
 //! accounts of income and expense without subaccounts that are not frozen.
 const std = @import("std");
-const ids = @import("domain/id.zig");
-const reviews = @import("domain/importing/review.zig");
-const uis = @import("ui/ui.zig");
-const themes = @import("ui/theme.zig");
-const lists = @import("ui/widgets/list.zig");
-const tables = @import("ui/widgets/table.zig");
+
 const pickers = @import("app/screens/account_list.zig");
 const contexts = @import("app/screens/context.zig");
-const reviewing = @import("app/screens/importing_review.zig");
 const Context = contexts.Context;
-const Ui = uis.Ui;
+const reviewing = @import("app/screens/importing_review.zig");
+const ids = @import("domain/id.zig");
 const Id = ids.Id;
+const reviews = @import("domain/importing/review.zig");
+const themes = @import("ui/theme.zig");
 const Theme = themes.Theme;
+const uis = @import("ui/ui.zig");
+const Ui = uis.Ui;
+const lists = @import("ui/widgets/list.zig");
+const tables = @import("ui/widgets/table.zig");
 
 pub const LineDialog = struct {
     editing: ?reviewing.Line = null,

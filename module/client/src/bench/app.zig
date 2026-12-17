@@ -2,13 +2,14 @@
 //! the Linux window draws them (describe and lay out, decoration aside, damage, CPU backend): the first frame of each
 //! screen, a frame with nothing changed, and the change of theme both ways. Out of the tests and the CI.
 const std = @import("std");
+
+const applications = @import("app/app.zig");
 const commands = @import("gfx/commands.zig");
 const surfaces = @import("gfx/cpu/surface.zig");
-const sources = @import("gfx/sources.zig");
 const fonts = @import("gfx/font/font.zig");
 const glyph_cache = @import("gfx/glyphs.zig");
+const sources = @import("gfx/sources.zig");
 const platforms = @import("platform/app.zig");
-const applications = @import("app/app.zig");
 
 const width = 1920;
 const height = 1080;

@@ -1,18 +1,19 @@
 //! The closed month and the exclusion of an account.
 const std = @import("std");
-const t = @import("book.zig");
-const fixture = @import("fixture.zig");
-
 const gpa = std.testing.allocator;
 const equal = std.testing.expectEqual;
 const expect = std.testing.expect;
+
+const fixture = @import("fixture.zig");
+const card = fixture.card;
+const market = fixture.market;
+const bank = fixture.bank_a;
+const t = @import("book.zig");
 const Book = t.Book;
 const d = t.d;
 const out = t.out;
 const in = t.in;
-const card = fixture.card;
-const market = fixture.market;
-const bank = fixture.bank_a;
+
 const closed = "ledger.closed";
 
 test "refuses to write up to the end of the month closed" {

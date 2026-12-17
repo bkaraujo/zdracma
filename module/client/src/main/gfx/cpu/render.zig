@@ -1,11 +1,12 @@
 //! Draws a list of commands into a surface, only inside the dirty rectangles: each one is cleared with the background
 //! and every command that touches it is drawn again, in order, inside the clips. Allocates nothing.
 const std = @import("std");
+
 const commands = @import("gfx/commands.zig");
-const sources = @import("gfx/sources.zig");
-const surfaces = @import("gfx/cpu/surface.zig");
 const Rect = commands.Rect;
+const surfaces = @import("gfx/cpu/surface.zig");
 const Surface = surfaces.Surface;
+const sources = @import("gfx/sources.zig");
 
 pub const Sources = struct {
     glyphs: sources.GlyphSource,

@@ -1,17 +1,17 @@
 //! A document open: where each object is, and reading them.
-const module_name: []const u8 = "pdf";
 const std = @import("std");
-const objects = @import("pdf/object.zig");
-const crypt = @import("pdf/crypt.zig");
-const xref = @import("pdf/xref.zig");
 const Allocator = std.mem.Allocator;
+
+const crypt = @import("pdf/crypt.zig");
+pub const Error = crypt.Error;
+const objects = @import("pdf/object.zig");
 const Value = objects.Value;
 const Dict = objects.Dict;
 const Ref = objects.Ref;
 const Parser = objects.Parser;
+const xref = @import("pdf/xref.zig");
 
-pub const Error = crypt.Error;
-
+const module_name: []const u8 = "pdf";
 pub const File = struct {
     a: Allocator,
     bytes: []const u8,

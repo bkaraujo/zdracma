@@ -2,16 +2,17 @@
 //! Diário"), which takes the yield of the account that no line shows. A cell of two lines moves its first line above the
 //! movement, which takes it.
 const std = @import("std");
-const date = @import("date.zig");
-const money = @import("money.zig");
-const cells = @import("commons/pdf/cells.zig");
-const texts = @import("importing/bank/texts.zig");
-const amount = @import("importing/bank/amount.zig");
-const documents = @import("importing/document.zig");
 const Allocator = std.mem.Allocator;
+
+const cells = @import("commons/pdf/cells.zig");
 const Line = cells.Line;
-const Money = money.Money;
+const date = @import("date.zig");
+const amount = @import("importing/bank/amount.zig");
+const texts = @import("importing/bank/texts.zig");
+const documents = @import("importing/document.zig");
 const Document = documents.Document;
+const money = @import("money.zig");
+const Money = money.Money;
 
 /// The name of the line of the yield of the account.
 pub const yield_name = "Rendimento da conta";

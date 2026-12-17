@@ -1,9 +1,10 @@
 //! Where this device keeps its ledger: `$XDG_DATA_HOME/dracma`, else `$HOME/.local/share/dracma`; and the ids of the
 //! device and of its ledger there, made on the first run (`device.id`, `ledger.id`, 36 characters each).
 const std = @import("std");
-const ids = @import("domain/id.zig");
 const Allocator = std.mem.Allocator;
 const Io = std.Io;
+
+const ids = @import("domain/id.zig");
 const Id = ids.Id;
 
 pub const device_file = "device.id";

@@ -1,9 +1,9 @@
 const std = @import("std");
+const equal = std.testing.expectEqual;
+
+const Color = @import("gfx/commands.zig").Color;
 const surfaces = @import("gfx/cpu/surface.zig");
 const fake = @import("support/fake.zig");
-
-const equal = std.testing.expectEqual;
-const Color = @import("gfx/commands.zig").Color;
 
 const white: Color = .{ .r = 255, .g = 255, .b = 255, .a = 255 };
 const black: Color = .{ .r = 0, .g = 0, .b = 0, .a = 255 };

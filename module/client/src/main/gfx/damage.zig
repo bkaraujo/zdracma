@@ -2,10 +2,12 @@
 //! when close. A command is known by the hash of itself and of the clip it is drawn in; the commands of the two lists
 //! are paired in order, and what has no pair dirties the pixels it touches.
 const std = @import("std");
-const commands = @import("gfx/commands.zig");
 const Allocator = std.mem.Allocator;
+
+const commands = @import("gfx/commands.zig");
 const Command = commands.Command;
 const Rect = commands.Rect;
+
 const Rects = std.ArrayList(Rect);
 
 pub const Options = struct {

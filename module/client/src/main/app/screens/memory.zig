@@ -2,21 +2,22 @@
 //! Memória de cálculo: what a value of a report is made of. Its figures, one per line down to the value itself, and
 //! the transactions behind it. Shown in the side panel of detail (`panel`), the one style every screen uses to detail
 //! a value at the right; a screen that shows only the transactions (Evolução) builds the panel with `begin`, `entries`
-//! and `end`.
 const std = @import("std");
-const ids = @import("domain/id.zig");
-const date = @import("domain/date.zig");
-const sums = @import("domain/report/sums.zig");
+
+const contexts = @import("app/screens/context.zig");
+const Context = contexts.Context;
 const model = @import("domain/accounting/transaction.zig");
-const uis = @import("ui/ui.zig");
+const date = @import("domain/date.zig");
+const ids = @import("domain/id.zig");
+const sums = @import("domain/report/sums.zig");
 const themes = @import("ui/theme.zig");
-const texts = @import("ui/widgets/text.zig");
+const uis = @import("ui/ui.zig");
+const Ui = uis.Ui;
 const buttons = @import("ui/widgets/button.zig");
 const lists = @import("ui/widgets/list.zig");
 const tables = @import("ui/widgets/table.zig");
-const contexts = @import("app/screens/context.zig");
-const Context = contexts.Context;
-const Ui = uis.Ui;
+const texts = @import("ui/widgets/text.zig");
+
 
 /// One figure of the memory; `strong` for the value it comes to.
 pub const Line = struct { label: []const u8, value: []const u8, strong: bool = false };

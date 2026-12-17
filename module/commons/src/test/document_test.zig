@@ -1,9 +1,9 @@
 const std = @import("std");
+
 const json = @import("lang/json.zig");
 const doc_api = @import("serializer/document.zig");
-const scalars = @import("serializer/scalars.zig");
-
 const Document = doc_api.Document;
+const scalars = @import("serializer/scalars.zig");
 
 const sample =
     \\{"server": {"host": " h ", "port": 8080, "ratio": 0.5, "on": "TRUE", "ports": [{"number": 1}, {"number": 2}], "nothing": null},

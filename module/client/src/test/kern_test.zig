@@ -1,8 +1,8 @@
 const std = @import("std");
+const equal = std.testing.expectEqual;
+
 const kern = @import("gfx/font/kern.zig");
 const sfnt = @import("support/sfnt.zig");
-
-const equal = std.testing.expectEqual;
 
 /// A subtable of format 0 with `coverage` and the pairs (left, right, value).
 fn subtable(out: *sfnt.Bytes, coverage: u16, pairs: []const [3]i16) void {

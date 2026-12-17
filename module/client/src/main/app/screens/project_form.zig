@@ -2,24 +2,25 @@
 //! The dialogs of the projects screen: a project (name and group), a group (name) and an item (description,
 //! category of expense and the value expected).
 const std = @import("std");
-const ids = @import("domain/id.zig");
-const stores = @import("domain/project/store.zig");
-const uis = @import("ui/ui.zig");
-const themes = @import("ui/theme.zig");
-const editors = @import("ui/widgets/editor.zig");
-const texts = @import("ui/widgets/text.zig");
-const buttons = @import("ui/widgets/button.zig");
-const fields = @import("ui/widgets/field.zig");
-const dialogs = @import("ui/widgets/dialog.zig");
-const lists = @import("ui/widgets/list.zig");
-const tables = @import("ui/widgets/table.zig");
+
+const actions = @import("app/actions.zig");
 const pickers = @import("app/screens/account_list.zig");
 const contexts = @import("app/screens/context.zig");
-const actions = @import("app/actions.zig");
 const Context = contexts.Context;
-const Ui = uis.Ui;
+const ids = @import("domain/id.zig");
 const Id = ids.Id;
+const stores = @import("domain/project/store.zig");
+const themes = @import("ui/theme.zig");
 const Theme = themes.Theme;
+const uis = @import("ui/ui.zig");
+const Ui = uis.Ui;
+const buttons = @import("ui/widgets/button.zig");
+const dialogs = @import("ui/widgets/dialog.zig");
+const editors = @import("ui/widgets/editor.zig");
+const fields = @import("ui/widgets/field.zig");
+const lists = @import("ui/widgets/list.zig");
+const tables = @import("ui/widgets/table.zig");
+const texts = @import("ui/widgets/text.zig");
 
 /// Whether `chosen` is `id`.
 pub fn same(chosen: ?Id, id: Id) bool {

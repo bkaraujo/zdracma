@@ -1,15 +1,15 @@
 const std = @import("std");
-const shells = @import("app/shell.zig");
-const contexts = @import("app/screens/context.zig");
-const samples = @import("app/sample.zig");
-const desks = @import("support/desk.zig");
-const fake = @import("support/fake.zig");
-
 const gpa = std.testing.allocator;
 const equal = std.testing.expectEqual;
 const expect = std.testing.expect;
 const strings = std.testing.expectEqualStrings;
+
+const samples = @import("app/sample.zig");
+const contexts = @import("app/screens/context.zig");
+const shells = @import("app/shell.zig");
+const desks = @import("support/desk.zig");
 const Desk = desks.Desk;
+const fake = @import("support/fake.zig");
 
 var canvas: fake.Canvas(desks.width, desks.height, desks.width) = .{};
 

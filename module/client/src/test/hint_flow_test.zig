@@ -1,7 +1,7 @@
 const std = @import("std");
-const support = @import("support/hint.zig");
-
 const slices = std.testing.expectEqualSlices;
+
+const support = @import("support/hint.zig");
 
 fn machine() support.Machine {
     return .{};

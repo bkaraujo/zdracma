@@ -1,9 +1,10 @@
 //! What the layouts look for in the lines of a document, and the amounts and days as the banks write them.
 const std = @import("std");
-const date = @import("date.zig");
-const cells = @import("commons/pdf/cells.zig");
 const Allocator = std.mem.Allocator;
+
+const cells = @import("commons/pdf/cells.zig");
 const Line = cells.Line;
+const date = @import("date.zig");
 
 /// Any run of spaces (a no-break one, a thin one) made one plain space, without those of the ends.
 pub fn plain(a: Allocator, source: []const u8) Allocator.Error![]const u8 {

@@ -1,7 +1,7 @@
 const std = @import("std");
-const support = @import("support/hint.zig");
-
 const equal = std.testing.expectEqualSlices;
+
+const support = @import("support/hint.zig");
 
 fn stackOf(code: []const u8) ![]const i32 {
     const m = struct {

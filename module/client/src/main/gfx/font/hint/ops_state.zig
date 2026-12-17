@@ -1,11 +1,11 @@
 //! Instructions on the graphics state, the control values and the storage: vectors, zones, reference points,
 //! rounding, cut-ins, deltas, and what the interpreter tells of itself.
 const fixed = @import("gfx/font/hint/fixed.zig");
-const rounding = @import("gfx/font/hint/round.zig");
-const state = @import("gfx/font/hint/state.zig");
 const machine = @import("gfx/font/hint/interpreter.zig");
 const Exec = machine.Exec;
 const Error = machine.Error;
+const rounding = @import("gfx/font/hint/round.zig");
+const state = @import("gfx/font/hint/state.zig");
 
 pub const entries = [_]machine.Entry{
     .{ .first = 0x00, .last = 0x05, .run = axes },

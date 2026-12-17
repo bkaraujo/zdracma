@@ -1,10 +1,11 @@
 //! The transactions of a ledger, by id and in the order of writing. It owns their texts and legs.
 const std = @import("std");
-const ids = @import("id.zig");
-const model = @import("accounting/transaction.zig");
 const Allocator = std.mem.Allocator;
-const Id = ids.Id;
+
+const model = @import("accounting/transaction.zig");
 const Transaction = model.Transaction;
+const ids = @import("id.zig");
+const Id = ids.Id;
 
 pub const Transactions = struct {
     /// What is replaced stays until `deinit`.

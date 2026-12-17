@@ -2,16 +2,17 @@
 //! fed to the session, and the requests it sent, read back. Replies answer what the session waits for, by the kind it
 //! noted for each request.
 const std = @import("std");
-const protocol = @import("platform/x11/protocol.zig");
-const sessions = @import("platform/x11/session.zig");
-const inputs = @import("platform/x11/input.zig");
-const properties = @import("platform/x11/properties.zig");
-const keyboard = @import("platform/linux/keyboard.zig");
-const events = @import("platform/event.zig");
+const gpa = std.testing.allocator;
+
 const compositor = @import("compositor.zig");
 const input = @import("input.zig");
+const events = @import("platform/event.zig");
+const keyboard = @import("platform/linux/keyboard.zig");
+const inputs = @import("platform/x11/input.zig");
+const properties = @import("platform/x11/properties.zig");
+const protocol = @import("platform/x11/protocol.zig");
+const sessions = @import("platform/x11/session.zig");
 
-const gpa = std.testing.allocator;
 const native = @import("builtin").cpu.arch.endian();
 
 pub const root = 0x100;

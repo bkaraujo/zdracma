@@ -1,15 +1,15 @@
 const std = @import("std");
-const commands = @import("gfx/commands.zig");
-const sessions = @import("platform/linux/session.zig");
-const windows = @import("platform/linux/window.zig");
-const surfaces = @import("gfx/cpu/surface.zig");
-const compositor = @import("support/compositor.zig");
-const input = @import("support/input.zig");
-const reference = @import("support/reference.zig");
-
 const gpa = std.testing.allocator;
 const equal = std.testing.expectEqual;
+
+const commands = @import("gfx/commands.zig");
+const surfaces = @import("gfx/cpu/surface.zig");
+const sessions = @import("platform/linux/session.zig");
+const windows = @import("platform/linux/window.zig");
+const compositor = @import("support/compositor.zig");
 const id = compositor.id;
+const input = @import("support/input.zig");
+const reference = @import("support/reference.zig");
 
 const Fixture = struct {
     memory: compositor.Memory,

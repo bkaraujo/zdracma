@@ -1,18 +1,18 @@
 //! A line written as a transaction of two legs, between the account and the category.
 const std = @import("std");
-const ids = @import("id.zig");
-const refusals = @import("refusal.zig");
-const model = @import("accounting/transaction.zig");
-const links = @import("project/link.zig");
-const reviews = @import("importing/review.zig");
-const pending = @import("importing/pending.zig");
 const Allocator = std.mem.Allocator;
-const Money = @import("money.zig").Money;
-const Id = ids.Id;
-const Refusal = refusals.Refusal;
-const Pending = pending.Pending;
 
+const model = @import("accounting/transaction.zig");
+const ids = @import("id.zig");
+const Id = ids.Id;
+const pending = @import("importing/pending.zig");
+const Pending = pending.Pending;
+const reviews = @import("importing/review.zig");
+const Money = @import("money.zig").Money;
+const links = @import("project/link.zig");
 pub const Link = links.Link;
+const refusals = @import("refusal.zig");
+const Refusal = refusals.Refusal;
 
 /// It moves in the account the value of the line.
 pub fn write(into: *Pending, line: reviews.Line, entry: pending.Entry) Allocator.Error!?Refusal {

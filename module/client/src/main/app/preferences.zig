@@ -2,19 +2,20 @@
 //! Configuração: the notices (toasts) of what was done, where on the window they show, how long each stays and how
 //! many show at once. Kept in `settings.txt`, beside the book; saving shows a notice, already as it was set.
 const std = @import("std");
-const uis = @import("ui/ui.zig");
-const themes = @import("ui/theme.zig");
-const editors = @import("ui/widgets/editor.zig");
-const texts = @import("ui/widgets/text.zig");
-const buttons = @import("ui/widgets/button.zig");
-const toasts = @import("ui/widgets/toast.zig");
-const domain = @import("domain/settings.zig");
-const stores = @import("store/settings.zig");
-const i18n = @import("commons/i18n.zig");
-const Ui = uis.Ui;
-const Theme = themes.Theme;
 const Allocator = std.mem.Allocator;
 const Io = std.Io;
+
+const i18n = @import("commons/i18n.zig");
+const domain = @import("domain/settings.zig");
+const stores = @import("store/settings.zig");
+const themes = @import("ui/theme.zig");
+const Theme = themes.Theme;
+const uis = @import("ui/ui.zig");
+const Ui = uis.Ui;
+const buttons = @import("ui/widgets/button.zig");
+const editors = @import("ui/widgets/editor.zig");
+const texts = @import("ui/widgets/text.zig");
+const toasts = @import("ui/widgets/toast.zig");
 
 /// Where `settings.txt` is.
 pub const Folder = struct { io: Io, dir: Io.Dir };

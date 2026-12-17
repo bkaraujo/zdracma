@@ -2,11 +2,12 @@
 //! asks for it; what the app pastes (`paste`) is the text of the selection, read from a pipe the driver watches
 //! (`pasteData`, `pasteDone`). Dragging and dropping is not taken: an offer that comes with it is let go.
 const std = @import("std");
+
 const protocol = @import("platform/linux/protocol.zig");
-const wire = @import("platform/linux/wire.zig");
 const sessions = @import("platform/linux/session.zig");
 const Session = sessions.Session;
 const Error = sessions.Error;
+const wire = @import("platform/linux/wire.zig");
 
 /// The descriptors the clipboard opens, writes and closes: `system.zig` in the program, a fake in the tests.
 pub const Files = struct {

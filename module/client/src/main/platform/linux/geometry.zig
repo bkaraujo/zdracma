@@ -1,5 +1,6 @@
 //! The size and state of the window as the compositor last said: in logical pixels, which is what it speaks.
 const std = @import("std");
+
 const decoration = @import("platform/linux/decoration.zig");
 
 /// The size of a window the compositor leaves to the client.

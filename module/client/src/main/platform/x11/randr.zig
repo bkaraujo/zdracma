@@ -1,11 +1,11 @@
 //! The monitors of the X screen, from RandR 1.5 (`RRGetMonitors`), so the window opens in the middle of one of them
 //! with the size `placement.zig` gives it. Without RandR, or with an older one, the whole screen counts as the monitor
 //! (with two monitors side by side, the window then opens between them).
-const wire = @import("platform/x11/wire.zig");
 const placement = @import("platform/placement.zig");
 const sessions = @import("platform/x11/session.zig");
 const Session = sessions.Session;
 const Error = sessions.Error;
+const wire = @import("platform/x11/wire.zig");
 
 pub const extension_name = "RANDR";
 /// Minor opcodes of RandR, under the major opcode the server gives the extension.

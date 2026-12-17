@@ -2,12 +2,12 @@
 //! logged. `block` must come before any thread starts, so that every thread inherits the blocked signals; from then on
 //! `handle` becomes readable once one arrives, for a loop that also waits on other things, and `wait` waits for one.
 //! `unblock` gives them back their usual effect. Linux only.
-const module_name: []const u8 = "process";
-
 const std = @import("std");
+const linux = std.os.linux;
+
 const logger = @import("logger.zig");
 
-const linux = std.os.linux;
+const module_name: []const u8 = "process";
 
 pub const Error = error{SystemResources};
 

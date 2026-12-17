@@ -10,19 +10,19 @@
 //! an armed slot off by compare-and-swap (an event, a deadline, a cancellation) is the only one that fires it, and an
 //! event left from an older wait of the same slot is ignored. The deadlines are found by going through the table when
 //! the earliest of them is due: no heap, no lock. Linux only.
-const module_name: []const u8 = "concurrency";
-
 const std = @import("std");
-const builtin = @import("builtin");
-const logger = @import("logger.zig");
-const Ring = @import("concurrency/ring.zig").Ring;
-const thread_pool = @import("concurrency/thread_pool.zig");
-const atomics = @import("concurrency/atomics.zig");
-
 const linux = std.os.linux;
 const Allocator = std.mem.Allocator;
+const builtin = @import("builtin");
+
+const atomics = @import("concurrency/atomics.zig");
+const Ring = @import("concurrency/ring.zig").Ring;
+const thread_pool = @import("concurrency/thread_pool.zig");
 pub const Task = thread_pool.Task;
 const ThreadPool = thread_pool.ThreadPool;
+const logger = @import("logger.zig");
+
+const module_name: []const u8 = "concurrency";
 
 pub const Outcome = enum(u8) { ready, timeout, canceled };
 

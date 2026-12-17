@@ -1,8 +1,7 @@
 //! What the domain adds to `commons/money.zig`: the greatest value and the refusals of typed text.
 const commons = @import("commons/money.zig");
-const refusal = @import("refusal.zig");
-
 pub const Money = commons.Money;
+const refusal = @import("refusal.zig");
 
 /// The greatest value of a leg or item: 9.999.999.999,99.
 pub const max_leg: Money = .of(999_999_999_999);

@@ -1,8 +1,8 @@
 const std = @import("std");
+const equal = std.testing.expectEqual;
+
 const cmap = @import("gfx/font/cmap.zig");
 const sfnt = @import("support/sfnt.zig");
-
-const equal = std.testing.expectEqual;
 
 test "the best subtable wins, whatever the order" {
     var arena: std.heap.ArenaAllocator = .init(std.testing.allocator);

@@ -1,8 +1,8 @@
 const std = @import("std");
-const settings = @import("settings.zig");
-
 const equal = std.testing.expectEqual;
 const equalText = std.testing.expectEqualStrings;
+
+const settings = @import("settings.zig");
 
 test "takes whole seconds from 1 to 60" {
     var all: settings.Settings = .{};

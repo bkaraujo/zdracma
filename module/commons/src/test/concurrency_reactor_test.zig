@@ -1,10 +1,10 @@
 const std = @import("std");
-const reactor_module = @import("concurrency/reactor.zig");
-const thread_pool = @import("concurrency/thread_pool.zig");
-
 const linux = std.os.linux;
 const io = std.testing.io;
+
+const reactor_module = @import("concurrency/reactor.zig");
 const Reactor = reactor_module.Reactor;
+const thread_pool = @import("concurrency/thread_pool.zig");
 const ThreadPool = thread_pool.ThreadPool;
 const Task = thread_pool.Task;
 

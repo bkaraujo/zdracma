@@ -1,5 +1,6 @@
 //! What a change of the book was, in a few words, for the notice (toast) that shows it was done.
 const std = @import("std");
+
 const events = @import("domain/event/event.zig");
 
 /// The words of the last change; empty when it needs no notice (the ledger made, a transaction held).

@@ -1,11 +1,12 @@
 //! Draws the X11 window: the app's commands, with the CPU backend, only where they differ from the frame before, in
 //! the session's memory, then copies those rectangles to the server. The window manager draws the frame.
 const std = @import("std");
+const Allocator = std.mem.Allocator;
+
 const commands = @import("gfx/commands.zig");
 const fonts = @import("gfx/font/font.zig");
 const glyph_cache = @import("gfx/glyphs.zig");
 const sessions = @import("platform/x11/session.zig");
-const Allocator = std.mem.Allocator;
 
 /// The glyph atlas: 512 × 512 holds the app's text at a size or two.
 const atlas_side = 512;

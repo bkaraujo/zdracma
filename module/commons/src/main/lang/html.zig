@@ -7,9 +7,9 @@
 //! `b.div(.{ cls("box"), b.text("hi") })`; `Builder.render` reports the failure.
 
 const std = @import("std");
-const printing = @import("serializer/printing.zig");
-
 const Allocator = std.mem.Allocator;
+
+const printing = @import("serializer/printing.zig");
 
 pub const Error = error{ OutOfMemory, InvalidName };
 

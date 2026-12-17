@@ -1,14 +1,14 @@
 const std = @import("std");
-const status_mod = @import("protocol/http/status.zig");
-const method_mod = @import("protocol/http/method.zig");
-const media_type_mod = @import("protocol/http/media_type.zig");
-const headers_mod = @import("protocol/http/headers.zig");
-const cookie_mod = @import("protocol/http/cookie.zig");
-const message = @import("protocol/http/message.zig");
 
-const Status = status_mod.Status;
-const Method = method_mod.Method;
+const cookie_mod = @import("protocol/http/cookie.zig");
+const headers_mod = @import("protocol/http/headers.zig");
+const media_type_mod = @import("protocol/http/media_type.zig");
 const MediaType = media_type_mod.MediaType;
+const message = @import("protocol/http/message.zig");
+const method_mod = @import("protocol/http/method.zig");
+const Method = method_mod.Method;
+const status_mod = @import("protocol/http/status.zig");
+const Status = status_mod.Status;
 
 fn arenaOf() std.heap.ArenaAllocator {
     return std.heap.ArenaAllocator.init(std.testing.allocator);

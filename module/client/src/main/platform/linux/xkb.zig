@@ -3,8 +3,9 @@
 // coverage: off
 const std = @import("std");
 const linux = std.os.linux;
-const keyboard = @import("platform/linux/keyboard.zig");
+
 const events = @import("platform/event.zig");
+const keyboard = @import("platform/linux/keyboard.zig");
 const x11_input = @import("platform/x11/input.zig");
 const x11_properties = @import("platform/x11/properties.zig");
 

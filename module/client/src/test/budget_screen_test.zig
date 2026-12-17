@@ -1,13 +1,13 @@
 const std = @import("std");
-const desks = @import("support/desk.zig");
-const fake = @import("support/fake.zig");
-const uis = @import("ui/ui.zig");
-const ids = @import("domain/id.zig");
-const budgets = @import("app/screens/budget.zig");
-
 const expect = std.testing.expect;
 const equal = std.testing.expectEqual;
+
+const budgets = @import("app/screens/budget.zig");
+const ids = @import("domain/id.zig");
+const desks = @import("support/desk.zig");
 const Desk = desks.Desk;
+const fake = @import("support/fake.zig");
+const uis = @import("ui/ui.zig");
 
 var canvas: fake.Canvas(desks.width, desks.height, desks.width) = .{};
 

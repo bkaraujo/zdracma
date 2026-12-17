@@ -1,11 +1,12 @@
 //! The statement of the benefit card of Flash, a CSV: a line per movement, the latest first, each with the balance after
 //! it.
 const std = @import("std");
-const date = @import("date.zig");
-const money = @import("money.zig");
-const documents = @import("importing/document.zig");
 const Allocator = std.mem.Allocator;
+
+const date = @import("date.zig");
+const documents = @import("importing/document.zig");
 const Document = documents.Document;
+const money = @import("money.zig");
 
 pub const header = "Data,Hora,Movimentação,Valor,Meio de Pagamento,Saldo";
 const Row = struct { line: documents.ParsedLine, balance: money.Money };

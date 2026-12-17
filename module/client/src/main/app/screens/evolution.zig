@@ -4,21 +4,22 @@
 //! well above its average tinted as bad and well below as good. The average is of the months gone by since the first
 //! with any movement, so a book started mid-year is not averaged with empty months. A click on a value marks it and
 //! opens the panel of detail at the right: the path of its account from the root, what the value is (the month, the
-//! total or the average, how many transactions and how much) and the transactions behind it, with a scroll bar always
-//! in sight. The panel closes with Fechar.
 const std = @import("std");
-const ids = @import("domain/id.zig");
+
+const contexts = @import("app/screens/context.zig");
+const Context = contexts.Context;
+const memories = @import("app/screens/memory.zig");
 const date = @import("domain/date.zig");
+const ids = @import("domain/id.zig");
 const money = @import("domain/money.zig");
 const evolutions = @import("domain/report/evolution.zig");
-const uis = @import("ui/ui.zig");
+const Report = evolutions.Evolution;
 const themes = @import("ui/theme.zig");
+const uis = @import("ui/ui.zig");
+const Ui = uis.Ui;
 const grids = @import("ui/widgets/grid.zig");
 const lists = @import("ui/widgets/list.zig");
-const texts = @import("ui/widgets/text.zig");
-const contexts = @import("app/screens/context.zig");
-const memories = @import("app/screens/memory.zig");
-const Context = contexts.Context;
+
 const Ui = uis.Ui;
 const Report = evolutions.Evolution;
 

@@ -1,15 +1,15 @@
 //! A UI with the embedded fonts and the light theme, fed with simulated events, frame after frame; a frame can be
 //! drawn by the CPU backend and compared with its reference image.
 const std = @import("std");
+const gpa = std.testing.allocator;
+
 const commands = @import("gfx/commands.zig");
+const surfaces = @import("gfx/cpu/surface.zig");
 const fonts = @import("gfx/font/font.zig");
 const cache = @import("gfx/glyphs.zig");
-const surfaces = @import("gfx/cpu/surface.zig");
-const uis = @import("ui/ui.zig");
 const inputs = @import("ui/input.zig");
 const themes = @import("ui/theme.zig");
-
-const gpa = std.testing.allocator;
+const uis = @import("ui/ui.zig");
 
 pub const Screen = struct {
     font_list: [2]fonts.Font,

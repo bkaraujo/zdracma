@@ -4,14 +4,14 @@
 //! becomes the `value` key; an empty element is null; every scalar is text. A DTD is refused (no external entities).
 
 const std = @import("std");
-const events = @import("serializer/processor.zig");
-const pipeline = @import("serializer/pipeline.zig");
-const tree = @import("serializer/tree.zig");
-const printing = @import("serializer/printing.zig");
-
 const Allocator = std.mem.Allocator;
+
+const pipeline = @import("serializer/pipeline.zig");
+const printing = @import("serializer/printing.zig");
+const events = @import("serializer/processor.zig");
 const Error = events.Error;
 const Processor = events.Processor;
+const tree = @import("serializer/tree.zig");
 
 const Attribute = struct { name: []const u8, value: []const u8 };
 const Child = struct { name: []const u8, element: Element };

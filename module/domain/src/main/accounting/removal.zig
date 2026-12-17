@@ -1,12 +1,13 @@
 //! Excluding an account with its subaccounts, moving what its transactions move to another.
 const std = @import("std");
-const ids = @import("id.zig");
-const refusal = @import("refusal.zig");
-const ledgers = @import("accounting/ledger.zig");
 const Allocator = std.mem.Allocator;
-const Refusal = refusal.Refusal;
+
+const ledgers = @import("accounting/ledger.zig");
 const Ledger = ledgers.Ledger;
+const ids = @import("id.zig");
 const Id = ids.Id;
+const refusal = @import("refusal.zig");
+const Refusal = refusal.Refusal;
 
 pub const Deletion = struct { account: Id, rebase: ?Id = null };
 

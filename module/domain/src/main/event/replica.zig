@@ -1,11 +1,12 @@
 //! A ledger as one device sees it: the state, and what merging events needs to remember.
 const std = @import("std");
-const ids = @import("id.zig");
-const hlcs = @import("event/hlc.zig");
-const events = @import("event/event.zig");
+const Allocator = std.mem.Allocator;
+
 const ledgers = @import("accounting/ledger.zig");
 const store = @import("accounting/store.zig");
-const Allocator = std.mem.Allocator;
+const events = @import("event/event.zig");
+const hlcs = @import("event/hlc.zig");
+const ids = @import("id.zig");
 const Id = ids.Id;
 
 /// Who wrote a transaction last.

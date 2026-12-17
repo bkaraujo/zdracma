@@ -3,23 +3,24 @@
 //! reabrir when archived, with why it is read only), Previsto, Consumido and Saldo in cards, then what each group of
 //! expense expects and spent, and each item with what it expects, what it used and how many entries it has.
 const std = @import("std");
-const ids = @import("domain/id.zig");
+
+const contexts = @import("app/screens/context.zig");
+const Context = contexts.Context;
 const date = @import("domain/date.zig");
+const ids = @import("domain/id.zig");
 const money = @import("domain/money.zig");
-const stores = @import("domain/project/store.zig");
+const Money = money.Money;
 const reports = @import("domain/project/report.zig");
-const uis = @import("ui/ui.zig");
+const Report = reports.Report;
+const stores = @import("domain/project/store.zig");
 const themes = @import("ui/theme.zig");
-const texts = @import("ui/widgets/text.zig");
+const Theme = themes.Theme;
+const uis = @import("ui/ui.zig");
+const Ui = uis.Ui;
 const cards = @import("ui/widgets/card.zig");
 const lists = @import("ui/widgets/list.zig");
 const tables = @import("ui/widgets/table.zig");
-const contexts = @import("app/screens/context.zig");
-const Context = contexts.Context;
-const Ui = uis.Ui;
-const Theme = themes.Theme;
-const Money = money.Money;
-const Report = reports.Report;
+const texts = @import("ui/widgets/text.zig");
 
 /// What was pressed on the project.
 pub const Pressed = union(enum) { none, archive, reopen, edit, add, item: stores.Item };

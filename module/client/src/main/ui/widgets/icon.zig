@@ -1,8 +1,8 @@
 //! Buttons of one icon drawn in lines, for the tools of a table's row: a green "+" to add, a pencil to edit, a
 //! padlock closed (to inactivate) or open (to reactivate), a red trash can to delete. A click, or Enter or Space while
 //! focused, acts.
-const uis = @import("ui/ui.zig");
 const themes = @import("ui/theme.zig");
+const uis = @import("ui/ui.zig");
 const Ui = uis.Ui;
 
 pub const Icon = enum { add, edit, lock, unlock, delete };

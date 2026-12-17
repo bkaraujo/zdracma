@@ -2,11 +2,12 @@
 //! other is drawn. The memory itself comes from a `ShmSource` (a file in memory, mapped); what this does is the
 //! protocol with it and which buffer is free. A buffer is busy from the commit that shows it to its `release`.
 const std = @import("std");
+const Allocator = std.mem.Allocator;
+
+const surfaces = @import("gfx/cpu/surface.zig");
+const objects = @import("platform/linux/objects.zig");
 const protocol = @import("platform/linux/protocol.zig");
 const wire = @import("platform/linux/wire.zig");
-const objects = @import("platform/linux/objects.zig");
-const surfaces = @import("gfx/cpu/surface.zig");
-const Allocator = std.mem.Allocator;
 
 pub const bytes_per_pixel = 4;
 const count = 2;

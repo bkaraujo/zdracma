@@ -1,9 +1,9 @@
 const std = @import("std");
+const io = std.testing.io;
+
+const Periodic = @import("concurrency/periodic.zig").Periodic;
 const reactor_module = @import("concurrency/reactor.zig");
 const thread_pool = @import("concurrency/thread_pool.zig");
-const Periodic = @import("concurrency/periodic.zig").Periodic;
-
-const io = std.testing.io;
 
 const Counter = struct {
     runs: std.atomic.Value(u32) = .init(0),

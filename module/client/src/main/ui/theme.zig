@@ -1,8 +1,8 @@
 //! The look in one place: colors (light and dark), spaces, corners, type sizes and the screen's frame. Widgets take
 //! their colors and sizes from a `Theme`; spaces and sizes are logical pixels and points (the UI scales them).
 const commands = @import("gfx/commands.zig");
-const texts = @import("gfx/text/layout.zig");
 const Color = commands.Color;
+const texts = @import("gfx/text/layout.zig");
 
 // fields: 23
 pub const Palette = struct {

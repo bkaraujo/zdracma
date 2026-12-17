@@ -1,5 +1,6 @@
 //! Money in cents: a value of its own, with its arithmetic, the share in parts, the reading of typed text and the writing.
 const std = @import("std");
+
 const i18n = @import("i18n.zig");
 
 pub const Money = struct {

@@ -5,9 +5,10 @@
 //! in strips that fit the longest request. One buffer: what the server shows is always also here, so an `Expose` is
 //! sent again from it without drawing.
 const std = @import("std");
-const protocol = @import("platform/x11/protocol.zig");
-const surfaces = @import("gfx/cpu/surface.zig");
+
 const commands = @import("gfx/commands.zig");
+const surfaces = @import("gfx/cpu/surface.zig");
+const protocol = @import("platform/x11/protocol.zig");
 const sessions = @import("platform/x11/session.zig");
 const Session = sessions.Session;
 const Error = sessions.Error;

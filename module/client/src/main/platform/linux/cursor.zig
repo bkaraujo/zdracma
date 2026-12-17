@@ -4,8 +4,9 @@
 //! made once into a buffer and set on a surface of its own. It is set on each `enter`, and whenever the part under the
 //! pointer asks for another.
 const std = @import("std");
-const protocol = @import("platform/linux/protocol.zig");
+
 const decoration = @import("platform/linux/decoration.zig");
+const protocol = @import("platform/linux/protocol.zig");
 const sessions = @import("platform/linux/session.zig");
 const Session = sessions.Session;
 const Error = sessions.Error;

@@ -1,16 +1,17 @@
 //! The operators of a content stream that show text, or move it: what comes out is each glyph where it stands.
 const std = @import("std");
-const objects = @import("pdf/object.zig");
-const files = @import("pdf/file.zig");
-const matrices = @import("pdf/matrix.zig");
-const show = @import("pdf/show.zig");
 const Allocator = std.mem.Allocator;
+
+const files = @import("pdf/file.zig");
+const File = files.File;
+const Error = files.Error;
+const matrices = @import("pdf/matrix.zig");
+const Matrix = matrices.Matrix;
+const objects = @import("pdf/object.zig");
 const Value = objects.Value;
 const Dict = objects.Dict;
 const Parser = objects.Parser;
-const File = files.File;
-const Error = files.Error;
-const Matrix = matrices.Matrix;
+const show = @import("pdf/show.zig");
 
 /// Forms inside forms deeper than this are a loop.
 const forms_max = 8;

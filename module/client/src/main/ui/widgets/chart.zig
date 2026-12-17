@@ -2,10 +2,11 @@
 //! or more series over the same labels). The bars' scale holds zero, the lines' fits their values; the labels go under
 //! the plot.
 const std = @import("std");
-const uis = @import("ui/ui.zig");
+
 const themes = @import("ui/theme.zig");
-const texts = @import("ui/widgets/text.zig");
+const uis = @import("ui/ui.zig");
 const Ui = uis.Ui;
+const texts = @import("ui/widgets/text.zig");
 
 pub const Options = struct {
     /// Of the plot, logical pixels.

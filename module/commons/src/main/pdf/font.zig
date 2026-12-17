@@ -1,14 +1,15 @@
 //! A font of a page: what each code shows and how wide it is.
 const std = @import("std");
-const objects = @import("pdf/object.zig");
-const files = @import("pdf/file.zig");
-const encoding = @import("pdf/encoding.zig");
-const cmap = @import("pdf/cmap.zig");
-const widths = @import("pdf/widths.zig");
 const Allocator = std.mem.Allocator;
-const Dict = objects.Dict;
+
+const cmap = @import("pdf/cmap.zig");
+const encoding = @import("pdf/encoding.zig");
+const files = @import("pdf/file.zig");
 const File = files.File;
 const Error = files.Error;
+const objects = @import("pdf/object.zig");
+const Dict = objects.Dict;
+const widths = @import("pdf/widths.zig");
 
 pub const Font = struct {
     /// Composite fonts have codes of two bytes.

@@ -1,10 +1,10 @@
 const std = @import("std");
-const pg = @import("persistence/driver/postgresql.zig");
-const Reference = @import("scram_reference.zig").Reference;
-
 const net = std.Io.net;
 const io = std.testing.io;
 const gpa = std.testing.allocator;
+
+const pg = @import("persistence/driver/postgresql.zig");
+const Reference = @import("scram_reference.zig").Reference;
 
 const Message = struct { tag: u8, body: []const u8 };
 

@@ -1,13 +1,13 @@
 const std = @import("std");
-const commands = @import("gfx/commands.zig");
-const fonts = @import("gfx/font/font.zig");
-const uis = @import("ui/ui.zig");
-const inputs = @import("ui/input.zig");
-
 const gpa = std.testing.allocator;
 const equal = std.testing.expectEqual;
 const expect = std.testing.expect;
+
+const commands = @import("gfx/commands.zig");
 const Rect = commands.Rect;
+const fonts = @import("gfx/font/font.zig");
+const inputs = @import("ui/input.zig");
+const uis = @import("ui/ui.zig");
 const Ui = uis.Ui;
 
 const red: commands.Color = .{ .r = 255, .g = 0, .b = 0, .a = 255 };

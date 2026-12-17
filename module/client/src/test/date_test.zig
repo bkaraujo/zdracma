@@ -1,15 +1,15 @@
 const std = @import("std");
-const uis = @import("ui/ui.zig");
-const dates = @import("ui/widgets/date.zig");
-const pickers = @import("ui/widgets/picker.zig");
-const fake = @import("support/fake.zig");
-const screens = @import("support/screen.zig");
-
 const equal = std.testing.expectEqual;
 const expect = std.testing.expect;
 const same = std.testing.expectEqualStrings;
-const Date = dates.Date;
+
+const fake = @import("support/fake.zig");
+const screens = @import("support/screen.zig");
 const Screen = screens.Screen;
+const uis = @import("ui/ui.zig");
+const dates = @import("ui/widgets/date.zig");
+const Date = dates.Date;
+const pickers = @import("ui/widgets/picker.zig");
 
 fn date(year: i32, month: u8, day: u8) Date {
     return .{ .year = year, .month = month, .day = day };

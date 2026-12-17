@@ -8,9 +8,9 @@
 //! Lock-free, not wait-free: a producer stopped between claiming a position and publishing it holds back the consumers
 //! of that one cell until it resumes. Nothing is allocated after `init`.
 const std = @import("std");
-const atomics = @import("concurrency/atomics.zig");
-
 const Allocator = std.mem.Allocator;
+
+const atomics = @import("concurrency/atomics.zig");
 
 pub fn Ring(comptime T: type) type {
     return struct {

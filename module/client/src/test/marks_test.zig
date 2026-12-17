@@ -1,11 +1,11 @@
 const std = @import("std");
-const uis = @import("ui/ui.zig");
-const fake = @import("support/fake.zig");
-const screens = @import("support/screen.zig");
-
 const equal = std.testing.expectEqual;
 const expect = std.testing.expect;
+
+const fake = @import("support/fake.zig");
+const screens = @import("support/screen.zig");
 const Screen = screens.Screen;
+const uis = @import("ui/ui.zig");
 
 var canvas: fake.Canvas(420, 360, 420) = .{};
 

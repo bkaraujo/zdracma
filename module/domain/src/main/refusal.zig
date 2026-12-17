@@ -1,8 +1,9 @@
 //! A business error as a value: message key and parameters, never ready text.
 const std = @import("std");
+
 const i18n = @import("commons/i18n.zig");
-const ids = @import("id.zig");
 const Money = @import("commons/money.zig").Money;
+const ids = @import("id.zig");
 
 /// `BusinessError.Validation`, `BusinessRule` and `NotFound` of the Java.
 pub const Kind = enum { validation, rule, not_found };

@@ -1,16 +1,16 @@
 //! The end of the HTTP chain for a REST/JSON API: routes the request, answers `OPTIONS`, 404 and 405 as `Problem`s, and
 //! turns a handler's error into a 500 `Problem` (logged, never leaked).
-const module_name: []const u8 = "web";
-
 const std = @import("std");
+const Allocator = std.mem.Allocator;
+
 const message = @import("protocol/http/message.zig");
 const server = @import("protocol/http/server.zig");
 const status_mod = @import("protocol/http/status.zig");
 const problem_mod = @import("web/problem.zig");
+const Problem = problem_mod.Problem;
 const router_mod = @import("web/router.zig");
 
-const Allocator = std.mem.Allocator;
-const Problem = problem_mod.Problem;
+const module_name: []const u8 = "web";
 
 pub const Dispatcher = struct {
     router: *const router_mod.Router,

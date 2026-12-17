@@ -2,11 +2,12 @@
 //! extends), Backspace/Delete, Control+A/C/X/V with the system's clipboard, Enter submits. The text scrolls sideways to
 //! keep the caret in sight.
 const std = @import("std");
-const uis = @import("ui/ui.zig");
-const themes = @import("ui/theme.zig");
+
 const inputs = @import("ui/input.zig");
-const editors = @import("ui/widgets/editor.zig");
+const themes = @import("ui/theme.zig");
+const uis = @import("ui/ui.zig");
 const Ui = uis.Ui;
+const editors = @import("ui/widgets/editor.zig");
 const Editor = editors.Editor;
 
 pub const Options = struct {

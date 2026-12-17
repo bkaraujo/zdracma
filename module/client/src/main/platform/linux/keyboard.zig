@@ -4,12 +4,13 @@
 //! The wait before the first repetition counts from the first `tick` after the press, never from an older time: the
 //! loop may have slept for minutes before the press came, and a wait counted from then is already over.
 const std = @import("std");
-const protocol = @import("platform/linux/protocol.zig");
-const wire = @import("platform/linux/wire.zig");
-const sessions = @import("platform/linux/session.zig");
+
 const events = @import("platform/event.zig");
+const protocol = @import("platform/linux/protocol.zig");
+const sessions = @import("platform/linux/session.zig");
 const Session = sessions.Session;
 const Error = sessions.Error;
+const wire = @import("platform/linux/wire.zig");
 
 /// A key in the layout, with the modifiers in effect: its keysym, what it types, and whether it repeats when held.
 pub const Translated = struct { sym: u32 = 0, text: events.Text = .{}, repeats: bool = false };

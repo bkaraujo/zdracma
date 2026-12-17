@@ -1,9 +1,9 @@
 const std = @import("std");
-const decoration = @import("platform/linux/decoration.zig");
-const commands = @import("gfx/commands.zig");
-
 const equal = std.testing.expectEqual;
 const expect = std.testing.expect;
+
+const commands = @import("gfx/commands.zig");
+const decoration = @import("platform/linux/decoration.zig");
 
 const frame: decoration.Frame = .{ .width = 400, .height = 300 };
 

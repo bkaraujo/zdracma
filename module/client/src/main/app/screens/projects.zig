@@ -5,24 +5,25 @@
 //! grupo" at the side; arquivar asks first, and an archived project is
 //! read only until reopened.
 const std = @import("std");
-const ids = @import("domain/id.zig");
-const stores = @import("domain/project/store.zig");
-const project_names = @import("domain/project/project.zig");
-const reports = @import("domain/project/report.zig");
-const uis = @import("ui/ui.zig");
-const themes = @import("ui/theme.zig");
-const texts = @import("ui/widgets/text.zig");
-const buttons = @import("ui/widgets/button.zig");
-const editors = @import("ui/widgets/editor.zig");
-const contexts = @import("app/screens/context.zig");
+
 const actions = @import("app/actions.zig");
+const contexts = @import("app/screens/context.zig");
+const Context = contexts.Context;
 const forms = @import("app/screens/project_form.zig");
 const views = @import("app/screens/project_view.zig");
-const Context = contexts.Context;
-const Ui = uis.Ui;
+const ids = @import("domain/id.zig");
 const Id = ids.Id;
-const Theme = themes.Theme;
+const project_names = @import("domain/project/project.zig");
+const reports = @import("domain/project/report.zig");
+const stores = @import("domain/project/store.zig");
 const Project = stores.Project;
+const themes = @import("ui/theme.zig");
+const Theme = themes.Theme;
+const uis = @import("ui/ui.zig");
+const Ui = uis.Ui;
+const buttons = @import("ui/widgets/button.zig");
+const editors = @import("ui/widgets/editor.zig");
+const texts = @import("ui/widgets/text.zig");
 
 /// A group of the side and its open projects.
 const Folder = struct { group: stores.Group, inside: []const Project };

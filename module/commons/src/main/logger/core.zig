@@ -6,14 +6,15 @@
 
 const std = @import("std");
 const builtin = @import("builtin");
-const types = @import("logger/types.zig");
-const filter_module = @import("logger/filter.zig");
-const channel = @import("logger/channel.zig");
-const console_channel = @import("logger/console_channel.zig");
+const with_libc = builtin.link_libc;
 
-const LogLevel = types.LogLevel;
-const LogFilter = filter_module.LogFilter;
+const channel = @import("logger/channel.zig");
 const Channel = channel.Channel;
+const console_channel = @import("logger/console_channel.zig");
+const filter_module = @import("logger/filter.zig");
+const LogFilter = filter_module.LogFilter;
+const types = @import("logger/types.zig");
+const LogLevel = types.LogLevel;
 
 pub const message_capacity = 2048;
 const line_capacity = message_capacity + 512;
@@ -36,8 +37,6 @@ pub const Tm = extern struct {
     gmtoff: c_long,
     zone: ?[*:0]const u8,
 };
-
-const with_libc = builtin.link_libc;
 
 /// Local time needs the C library; without it the line carries UTC.
 const libc_time = if (with_libc) struct {

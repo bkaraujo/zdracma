@@ -1,12 +1,12 @@
 const std = @import("std");
-const protocol = @import("platform/x11/protocol.zig");
-const events = @import("platform/event.zig");
-const xserver = @import("support/xserver.zig");
-
 const equal = std.testing.expectEqual;
 const equalSlices = std.testing.expectEqualSlices;
 const equalStrings = std.testing.expectEqualStrings;
 const expect = std.testing.expect;
+
+const events = @import("platform/event.zig");
+const protocol = @import("platform/x11/protocol.zig");
+const xserver = @import("support/xserver.zig");
 const Fixture = xserver.Fixture;
 const key = xserver.key;
 const op = xserver.op;

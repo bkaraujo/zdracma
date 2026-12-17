@@ -2,14 +2,15 @@
 //! The server mode of `dracma`. Everything runs on one shared pool of threads, timed by one reactor: the HTTP server,
 //! the upkeep of the database pool and whatever else turns asynchronous. SIGINT and SIGTERM end it in order: the
 //! server, the upkeep, the database pool, the reactor, then the threads, each logging its closing.
-const module_name: []const u8 = "server";
-
 const std = @import("std");
-const messages = @import("domain/messages.zig");
+
+const reactor_module = @import("commons/concurrency/reactor.zig");
 const logger = @import("commons/logger.zig");
 const signals = @import("commons/process/signals.zig");
 const config = @import("config.zig");
-const reactor_module = @import("commons/concurrency/reactor.zig");
+const messages = @import("domain/messages.zig");
+
+const module_name: []const u8 = "server";
 
 /// Reactor slots beyond one per connection: the listener, the upkeeps and room to spare.
 const spare_slots = 64;

@@ -5,17 +5,16 @@
 //! multi-line plain or quoted scalars, a second document, tabs in the indentation, duplicate keys.
 
 const std = @import("std");
-const events = @import("serializer/processor.zig");
-const pipeline = @import("serializer/pipeline.zig");
-const tree = @import("serializer/tree.zig");
+const Allocator = std.mem.Allocator;
+
 const lines = @import("lang/yaml_lines.zig");
 const printer = @import("lang/yaml_printer.zig");
-
-const Allocator = std.mem.Allocator;
+pub const Printer = printer.Printer;
+const pipeline = @import("serializer/pipeline.zig");
+const events = @import("serializer/processor.zig");
 const Error = events.Error;
 const Processor = events.Processor;
-
-pub const Printer = printer.Printer;
+const tree = @import("serializer/tree.zig");
 
 /// YAML text as events. On `error.Syntax`, `position` is the line (counting from 1).
 pub const Emitter = struct {

@@ -1,9 +1,10 @@
 //! The state of the text, and showing a string: a glyph for each code.
 const std = @import("std");
-const matrices = @import("pdf/matrix.zig");
-const fonts = @import("pdf/font.zig");
-const content = @import("pdf/content.zig");
 const Allocator = std.mem.Allocator;
+
+const content = @import("pdf/content.zig");
+const fonts = @import("pdf/font.zig");
+const matrices = @import("pdf/matrix.zig");
 const Matrix = matrices.Matrix;
 
 /// Where it starts and ends on the page, with `y` growing upwards, and the width of a space there.

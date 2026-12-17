@@ -1,9 +1,9 @@
 const std = @import("std");
-const fixed = @import("gfx/font/hint/fixed.zig");
-const support = @import("support/hint.zig");
-
 const equal = std.testing.expectEqual;
 const slices = std.testing.expectEqualSlices;
+
+const fixed = @import("gfx/font/hint/fixed.zig");
+const support = @import("support/hint.zig");
 
 test "vectors on the axes, read back" {
     var m: support.Machine = .{};

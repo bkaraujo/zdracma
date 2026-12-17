@@ -1,12 +1,15 @@
 const std = @import("std");
-const desks = @import("support/desk.zig");
-const fake = @import("support/fake.zig");
-const uis = @import("ui/ui.zig");
-const importing = @import("app/screens/importing.zig");
-
 const expect = std.testing.expect;
 const equal = std.testing.expectEqual;
+
+const actions = @import("app/actions.zig");
+const importing = @import("app/screens/importing.zig");
+const reviewing = @import("app/screens/importing_review.zig");
+const ids = @import("domain/id.zig");
+const desks = @import("support/desk.zig");
 const Desk = desks.Desk;
+const fake = @import("support/fake.zig");
+const uis = @import("ui/ui.zig");
 
 var canvas: fake.Canvas(desks.width, desks.height, desks.width) = .{};
 
@@ -61,9 +64,6 @@ test "a statement read goes into the account most likely, its lines into review"
     try expect(state(&desk).read.?.chosen != null);
 }
 
-const reviewing = @import("app/screens/importing_review.zig");
-const ids = @import("domain/id.zig");
-const actions = @import("app/actions.zig");
 const santander = "module/domain/src/test/fixtures/santander-invoice-2026-10.pdf";
 const accounts = review.child("setup").child("account").child("accounts");
 const total = review.child("setup").child("total");

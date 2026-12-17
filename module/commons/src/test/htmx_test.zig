@@ -1,8 +1,8 @@
 const std = @import("std");
-const html = @import("lang/html.zig");
-const htmx = @import("lang/htmx.zig");
 
+const html = @import("lang/html.zig");
 const Builder = html.Builder;
+const htmx = @import("lang/htmx.zig");
 
 test "swap styles, strategies and edges have their htmx text" {
     const styles = [_]htmx.HxSwap{ .inner_html, .outer_html, .text_content, .before_begin, .after_begin, .before_end, .after_end, .delete, .none };

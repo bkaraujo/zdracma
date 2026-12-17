@@ -1,12 +1,12 @@
 const std = @import("std");
-const uis = @import("ui/ui.zig");
-const themes = @import("ui/theme.zig");
-const fake = @import("support/fake.zig");
-const screens = @import("support/screen.zig");
-
 const gpa = std.testing.allocator;
 const equal = std.testing.expectEqual;
+
+const fake = @import("support/fake.zig");
+const screens = @import("support/screen.zig");
 const Screen = screens.Screen;
+const themes = @import("ui/theme.zig");
+const uis = @import("ui/ui.zig");
 
 test "each scheme has its theme; the two share spaces, sizes and the screen's frame" {
     try equal(&themes.light, themes.of(.light));

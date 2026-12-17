@@ -1,9 +1,9 @@
 //! The one internal representation of a document, and the processor that builds it from events.
 
 const std = @import("std");
-const events = @import("serializer/processor.zig");
-
 const Allocator = std.mem.Allocator;
+
+const events = @import("serializer/processor.zig");
 const Error = events.Error;
 const Scalar = events.Scalar;
 

@@ -1,14 +1,15 @@
 //! What every screen gets on each frame: the book, the period of the top bar, today, the top bar's action and the
 //! search; and small helpers to show money and names.
 const std = @import("std");
+const Allocator = std.mem.Allocator;
+
+const books = @import("app/book.zig");
+const i18n = @import("commons/i18n.zig");
+const charts = @import("domain/accounting/chart.zig");
 const date = @import("domain/date.zig");
 const ids = @import("domain/id.zig");
-const charts = @import("domain/accounting/chart.zig");
 const money = @import("domain/money.zig");
-const books = @import("app/book.zig");
 const refusals = @import("domain/refusal.zig");
-const i18n = @import("commons/i18n.zig");
-const Allocator = std.mem.Allocator;
 
 pub const Context = struct {
     book: *books.Book,

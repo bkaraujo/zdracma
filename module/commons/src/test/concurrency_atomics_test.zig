@@ -1,4 +1,5 @@
 const std = @import("std");
+
 const atomics = @import("concurrency/atomics.zig");
 
 test "lower keeps the smaller value, and tries again after a lost swap" {

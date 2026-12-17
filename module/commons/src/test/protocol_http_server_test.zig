@@ -1,9 +1,10 @@
 const std = @import("std");
-const server_mod = @import("protocol/http/server.zig");
-const message = @import("protocol/http/message.zig");
+const io = std.testing.io;
+
 const reactor_module = @import("concurrency/reactor.zig");
 const thread_pool = @import("concurrency/thread_pool.zig");
-
+const message = @import("protocol/http/message.zig");
+const server_mod = @import("protocol/http/server.zig");
 const Server = server_mod.Server;
 
 fn echo(_: ?*anyopaque, arena: std.mem.Allocator, request: *message.Request) anyerror!message.Response {
@@ -135,8 +136,6 @@ test "a connection ends when the response cannot be written" {
     var out = std.Io.Writer.fixed(&small);
     server.connection(&reader, &out);
 }
-
-const io = std.testing.io;
 
 /// The threads and the reactor a running server needs.
 const Fixture = struct {

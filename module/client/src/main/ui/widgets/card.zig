@@ -1,6 +1,6 @@
 //! Cards: a bordered panel (`begin`/`end`), and the card of one figure, its label above it (`stat`).
-const uis = @import("ui/ui.zig");
 const themes = @import("ui/theme.zig");
+const uis = @import("ui/ui.zig");
 const Ui = uis.Ui;
 
 pub const Options = struct { width: uis.Size = .{ .grow = 1 }, height: uis.Size = .fit, axis: uis.Axis = .column };

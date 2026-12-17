@@ -1,9 +1,10 @@
 //! The state of a ledger is the reduction of its events in their total order, repeated ones once.
 const std = @import("std");
-const events = @import("event/event.zig");
-const replicas = @import("event/replica.zig");
 const Allocator = std.mem.Allocator;
+
+const events = @import("event/event.zig");
 const Event = events.Event;
+const replicas = @import("event/replica.zig");
 const Replica = replicas.Replica;
 
 /// `.stale`: the event is before what was applied, so the state has to be reduced again.

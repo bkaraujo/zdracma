@@ -1,8 +1,9 @@
 //! How much of a budget is spent: a name, `R$ gasto de R$ limite`, and a bar that turns to the warning color from 80%
 //! and to the negative one past the limit.
 const std = @import("std");
-const uis = @import("ui/ui.zig");
+
 const themes = @import("ui/theme.zig");
+const uis = @import("ui/ui.zig");
 const Ui = uis.Ui;
 
 /// Amounts in cents.

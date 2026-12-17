@@ -1,17 +1,18 @@
 //! Writing the lines chosen of a document: all or none.
 const std = @import("std");
-const ids = @import("id.zig");
-const refusals = @import("refusal.zig");
-const ledgers = @import("accounting/ledger.zig");
-const documents = @import("importing/document.zig");
-const reviews = @import("importing/review.zig");
-const pending = @import("importing/pending.zig");
-const written = @import("importing/changes.zig");
 const Allocator = std.mem.Allocator;
-const Id = ids.Id;
+
+const ledgers = @import("accounting/ledger.zig");
 const Ledger = ledgers.Ledger;
-const Refusal = refusals.Refusal;
+const ids = @import("id.zig");
+const Id = ids.Id;
+const written = @import("importing/changes.zig");
+const documents = @import("importing/document.zig");
+const pending = @import("importing/pending.zig");
 const Entry = pending.Entry;
+const reviews = @import("importing/review.zig");
+const refusals = @import("refusal.zig");
+const Refusal = refusals.Refusal;
 
 pub const Spec = struct {
     document: documents.Document,

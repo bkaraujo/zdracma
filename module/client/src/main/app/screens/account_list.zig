@@ -2,14 +2,15 @@
 //! entries of a deleted one go, the accounts of an entry, the category of an imported line or of a project's item.
 //! Over it a field filters it as it is typed: only the accounts whose name has the text stay, and Enter takes the first.
 const std = @import("std");
-const ids = @import("domain/id.zig");
-const uis = @import("ui/ui.zig");
-const themes = @import("ui/theme.zig");
-const lists = @import("ui/widgets/list.zig");
-const editors = @import("ui/widgets/editor.zig");
+
 const Context = @import("app/screens/context.zig").Context;
-const Ui = uis.Ui;
+const ids = @import("domain/id.zig");
 const Id = ids.Id;
+const themes = @import("ui/theme.zig");
+const uis = @import("ui/ui.zig");
+const Ui = uis.Ui;
+const editors = @import("ui/widgets/editor.zig");
+const lists = @import("ui/widgets/list.zig");
 
 pub const List = struct {
     scroll: lists.Scroll = .{},

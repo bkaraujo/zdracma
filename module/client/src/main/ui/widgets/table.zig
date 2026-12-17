@@ -1,11 +1,11 @@
 //! A table: a header, then rows in a scrolling list (only those in sight are described). Per row: `row`, a `cell`
 //! per column, `endRow`. A row is chosen by a click; the app keeps which one. `beginBar` (closed by `endBar`) gives
-//! the rows a scroll bar always in sight.
-const uis = @import("ui/ui.zig");
 const themes = @import("ui/theme.zig");
+const uis = @import("ui/ui.zig");
+const Ui = uis.Ui;
 const lists = @import("ui/widgets/list.zig");
 const texts = @import("ui/widgets/text.zig");
-const Ui = uis.Ui;
+
 
 pub const Column = struct {
     title: []const u8,

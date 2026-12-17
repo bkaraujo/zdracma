@@ -1,12 +1,13 @@
 //! Lists over the transactions.
 const std = @import("std");
-const ids = @import("id.zig");
-const date = @import("date.zig");
-const model = @import("accounting/transaction.zig");
-const ledgers = @import("accounting/ledger.zig");
 const Allocator = std.mem.Allocator;
-const Transaction = model.Transaction;
+
+const ledgers = @import("accounting/ledger.zig");
 const Ledger = ledgers.Ledger;
+const model = @import("accounting/transaction.zig");
+const Transaction = model.Transaction;
+const date = @import("date.zig");
+const ids = @import("id.zig");
 
 /// The purchases in installments, the latest day of purchase first, then the last written.
 pub fn installed(ledger: *const Ledger, scratch: Allocator) Allocator.Error![]const Transaction {

@@ -2,15 +2,16 @@
 //! instructions; a composite glyph from its components, each hinted, transformed and moved, then its own
 //! instructions on all their points.
 const std = @import("std");
+const Allocator = std.mem.Allocator;
+
 const bytes = @import("gfx/font/bytes.zig");
 const glyf = @import("gfx/font/glyf.zig");
-const outlines = @import("gfx/font/outline.zig");
 const fixed = @import("gfx/font/hint/fixed.zig");
-const state = @import("gfx/font/hint/state.zig");
-const machine = @import("gfx/font/hint/interpreter.zig");
 const hinters = @import("gfx/font/hint/hinter.zig");
-const Allocator = std.mem.Allocator;
 const Hinter = hinters.Hinter;
+const machine = @import("gfx/font/hint/interpreter.zig");
+const state = @import("gfx/font/hint/state.zig");
+const outlines = @import("gfx/font/outline.zig");
 
 pub const Error = glyf.Error || machine.Error;
 

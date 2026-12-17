@@ -1,6 +1,5 @@
 //! `id.zig` and `refusal.zig`.
 const std = @import("std");
-
 const equal = std.testing.expectEqual;
 const strings = std.testing.expectEqualStrings;
 

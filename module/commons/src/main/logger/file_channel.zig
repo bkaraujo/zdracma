@@ -4,6 +4,7 @@
 //! Must not move while the logger holds `channel()`; close it after `logger.removeChannel`.
 
 const std = @import("std");
+
 const log_channel = @import("logger/channel.zig");
 
 pub const FileChannel = struct {

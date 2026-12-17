@@ -2,13 +2,14 @@
 //! without it, or else waits for the next; a sign alone goes to the last one still without it; any other line tells more
 //! of the last.
 const std = @import("std");
-const date = @import("date.zig");
-const money = @import("money.zig");
-const cells = @import("commons/pdf/cells.zig");
-const texts = @import("importing/bank/texts.zig");
-const amounts = @import("importing/bank/amount.zig");
 const Allocator = std.mem.Allocator;
+
+const cells = @import("commons/pdf/cells.zig");
 const Line = cells.Line;
+const date = @import("date.zig");
+const amounts = @import("importing/bank/amount.zig");
+const texts = @import("importing/bank/texts.zig");
+const money = @import("money.zig");
 
 /// Where the history and the value start.
 const history_column: texts.Span = .{ .from = 145, .to = 400 };

@@ -1,15 +1,17 @@
 //! A credit written as the reversal or refund of a purchase, over what the purchase already has.
 const std = @import("std");
-const ids = @import("id.zig");
-const refusals = @import("refusal.zig");
-const model = @import("accounting/transaction.zig");
-const ledgers = @import("accounting/ledger.zig");
-const reversal = @import("accounting/reversal.zig");
-const targets = @import("importing/targets.zig");
-const documents = @import("importing/document.zig");
 const Allocator = std.mem.Allocator;
+
+const ledgers = @import("accounting/ledger.zig");
 const Ledger = ledgers.Ledger;
+const reversal = @import("accounting/reversal.zig");
+const model = @import("accounting/transaction.zig");
 const Transaction = model.Transaction;
+const ids = @import("id.zig");
+const documents = @import("importing/document.zig");
+const targets = @import("importing/targets.zig");
+const refusals = @import("refusal.zig");
+
 const Outcome = refusals.Outcome(Transaction);
 
 pub const Credit = struct { target: targets.Target, line: documents.ParsedLine };

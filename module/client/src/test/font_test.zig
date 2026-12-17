@@ -1,12 +1,12 @@
 //! The expected values of Liberation Sans come from a reading of the file apart from this code (a Python script with
 //! `struct`, run when the font was added).
 const std = @import("std");
-const fonts = @import("gfx/font/font.zig");
-const embedded = @import("gfx/font/embedded.zig");
-const sfnt = @import("support/sfnt.zig");
-
 const equal = std.testing.expectEqual;
+
+const embedded = @import("gfx/font/embedded.zig");
+const fonts = @import("gfx/font/font.zig");
 const Font = fonts.Font;
+const sfnt = @import("support/sfnt.zig");
 
 test "Liberation Sans: metrics of the font" {
     for ([_][]const u8{ embedded.regular, embedded.bold }) |data| {

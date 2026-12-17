@@ -1,17 +1,18 @@
 //! Projects and their groups. These only decide: the answer is written with the store.
 const std = @import("std");
-const ids = @import("id.zig");
+const Allocator = std.mem.Allocator;
+
 const texts = @import("commons/text.zig");
 const date = @import("date.zig");
-const refusals = @import("refusal.zig");
-const stores = @import("project/store.zig");
-const Allocator = std.mem.Allocator;
+const ids = @import("id.zig");
 const Id = ids.Id;
-const Refusal = refusals.Refusal;
+const stores = @import("project/store.zig");
 const Projects = stores.Projects;
 const Project = stores.Project;
 const Group = stores.Group;
 const Archiving = stores.Archiving;
+const refusals = @import("refusal.zig");
+const Refusal = refusals.Refusal;
 const Outcome = refusals.Outcome;
 
 pub const name_max = 60;

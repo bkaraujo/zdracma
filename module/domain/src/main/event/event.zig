@@ -1,17 +1,18 @@
 //! Every change of a ledger is an event; its state is the reduction of them. An event carries the whole entity.
 //! The tags are the format on disk: never reuse one.
 const std = @import("std");
-const ids = @import("id.zig");
-const date = @import("date.zig");
-const hlcs = @import("event/hlc.zig");
+
 const charts = @import("accounting/chart.zig");
 const chart_edit = @import("accounting/chart_edit.zig");
-const model = @import("accounting/transaction.zig");
 const removal = @import("accounting/removal.zig");
+const model = @import("accounting/transaction.zig");
 const budgets = @import("budget/budget.zig");
-const projects = @import("project/store.zig");
-const rules = @import("importing/rule.zig");
+const date = @import("date.zig");
+const hlcs = @import("event/hlc.zig");
+const ids = @import("id.zig");
 const Id = ids.Id;
+const rules = @import("importing/rule.zig");
+const projects = @import("project/store.zig");
 
 pub const Header = struct { id: Id, ledger: Id, device: Id, hlc: hlcs.Hlc };
 

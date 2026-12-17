@@ -1,12 +1,13 @@
 //! One budget by year: what each account of income or expense is expected to move by month.
 const std = @import("std");
-const ids = @import("id.zig");
-const money = @import("money.zig");
-const refusals = @import("refusal.zig");
-const charts = @import("accounting/chart.zig");
 const Allocator = std.mem.Allocator;
+
+const charts = @import("accounting/chart.zig");
+const ids = @import("id.zig");
 const Id = ids.Id;
+const money = @import("money.zig");
 const Money = money.Money;
+const refusals = @import("refusal.zig");
 const Refusal = refusals.Refusal;
 
 pub const year_min = 1900;

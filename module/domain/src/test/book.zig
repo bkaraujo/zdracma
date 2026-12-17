@@ -1,18 +1,18 @@
 //! A ledger under test: decides and writes, keeping the last refusal.
 const std = @import("std");
+const Allocator = std.mem.Allocator;
+
+const creation = @import("accounting/create.zig");
+const ledgers = @import("accounting/ledger.zig");
+const reversal = @import("accounting/reversal.zig");
+const model = @import("accounting/transaction.zig");
+pub const Leg = model.Leg;
+const edition = @import("accounting/update.zig");
+const date = @import("date.zig");
 const fixture = @import("fixture.zig");
 const ids = @import("id.zig");
-const date = @import("date.zig");
-const refusal = @import("refusal.zig");
-const ledgers = @import("accounting/ledger.zig");
-const model = @import("accounting/transaction.zig");
-const creation = @import("accounting/create.zig");
-const edition = @import("accounting/update.zig");
-const reversal = @import("accounting/reversal.zig");
-
-const Allocator = std.mem.Allocator;
-pub const Leg = model.Leg;
 pub const Id = ids.Id;
+const refusal = @import("refusal.zig");
 
 pub const Book = struct {
     ledger: ledgers.Ledger,

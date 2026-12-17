@@ -1,8 +1,8 @@
 const std = @import("std");
+const testing = std.testing;
+
 const icons = @import("icons.zig");
 const outlines = @import("icons/outline.zig");
-
-const testing = std.testing;
 
 test "has every icon of Font Awesome Free 7.3.1" {
     try testing.expectEqualStrings("7.3.1", icons.version);

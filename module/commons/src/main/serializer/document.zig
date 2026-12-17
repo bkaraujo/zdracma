@@ -2,15 +2,14 @@
 //! it (`br.commons`) is found as written. Immutable; it borrows its tree.
 
 const std = @import("std");
-const tree = @import("serializer/tree.zig");
-const scalars = @import("serializer/scalars.zig");
-const binding = @import("serializer/binding.zig");
-
 const Allocator = std.mem.Allocator;
-const Value = tree.Value;
 
+const binding = @import("serializer/binding.zig");
+const scalars = @import("serializer/scalars.zig");
 pub const Error = scalars.Error;
 pub const Policy = scalars.Policy;
+const tree = @import("serializer/tree.zig");
+const Value = tree.Value;
 
 pub const Document = struct {
     root: ?Value,

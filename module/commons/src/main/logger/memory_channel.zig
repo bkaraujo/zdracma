@@ -1,6 +1,7 @@
 //! `MemoryChannel`: keeps the lines it receives, for tests and for screens that show the log.
 
 const std = @import("std");
+
 const log_channel = @import("logger/channel.zig");
 
 pub const MemoryChannel = struct {

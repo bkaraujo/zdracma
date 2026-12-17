@@ -1,10 +1,10 @@
 const std = @import("std");
+const gpa = std.testing.allocator;
+const equal = std.testing.expectEqual;
+
 const buffers = @import("platform/linux/buffers.zig");
 const objects = @import("platform/linux/objects.zig");
 const compositor = @import("support/compositor.zig");
-
-const gpa = std.testing.allocator;
-const equal = std.testing.expectEqual;
 
 test "with no memory there is no buffer, and no buffer is released" {
     var memory: compositor.Memory = .{ .gpa = gpa };

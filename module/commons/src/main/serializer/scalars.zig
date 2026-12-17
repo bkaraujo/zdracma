@@ -1,9 +1,9 @@
 //! Coercion of a scalar `Value` to a Zig type. A `Policy` says how text is read.
 
 const std = @import("std");
-const tree = @import("serializer/tree.zig");
-
 const Allocator = std.mem.Allocator;
+
+const tree = @import("serializer/tree.zig");
 const Value = tree.Value;
 
 pub const Error = error{

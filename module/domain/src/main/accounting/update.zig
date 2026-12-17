@@ -1,20 +1,22 @@
 //! Editing a transaction and sending one installment again. These only decide, as `create.zig`.
 const std = @import("std");
+const Allocator = std.mem.Allocator;
+
+const check = @import("accounting/check.zig");
+const closing = @import("accounting/closing.zig");
+const creation = @import("accounting/create.zig");
+const ledgers = @import("accounting/ledger.zig");
+const Ledger = ledgers.Ledger;
+const marks = @import("accounting/marks.zig");
+const revision = @import("accounting/revision.zig");
+const model = @import("accounting/transaction.zig");
+const Transaction = model.Transaction;
+const Leg = model.Leg;
 const ids = @import("id.zig");
 const money = @import("money.zig");
 const refusal = @import("refusal.zig");
-const model = @import("accounting/transaction.zig");
-const ledgers = @import("accounting/ledger.zig");
-const check = @import("accounting/check.zig");
-const revision = @import("accounting/revision.zig");
-const closing = @import("accounting/closing.zig");
-const marks = @import("accounting/marks.zig");
-const creation = @import("accounting/create.zig");
-const Allocator = std.mem.Allocator;
 const Refusal = refusal.Refusal;
-const Transaction = model.Transaction;
-const Leg = model.Leg;
-const Ledger = ledgers.Ledger;
+
 const Outcome = refusal.Outcome(Transaction);
 
 pub const UpdateSpec = struct {

@@ -1,10 +1,10 @@
 //! The filters of the streams; the compressed bytes were made with zlib.
 const std = @import("std");
-const objects = @import("pdf/object.zig");
-const filter = @import("pdf/filter.zig");
-
 const equalText = std.testing.expectEqualStrings;
 const refuses = std.testing.expectError;
+
+const filter = @import("pdf/filter.zig");
+const objects = @import("pdf/object.zig");
 
 const hello = "\x78\x9c\xf3\x48\xcd\xc9\xc9\xd7\x51\x48\xcb\xcc\x29\x49\x2d\x4a\x4d\x51\x28\xcf\x2f\xca\x49\x01\x00\x53\xaa\x07\xd8";
 /// Six rows of three bytes, with the filters 0, 1, 2, 3, 4 and 4 of PNG.

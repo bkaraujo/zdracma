@@ -1,8 +1,9 @@
 //! An amount as the banks write it: `1.234,56`, with `R$` or not, negative with a `-` before or after it or a `D`
 //! (debit) after it; a `C` (credit) or a `*` after it changes nothing.
 const std = @import("std");
-const money = @import("money.zig");
 const Allocator = std.mem.Allocator;
+
+const money = @import("money.zig");
 
 /// The amount `source` is, whole; null when it is not one.
 pub fn of(a: Allocator, source: []const u8) Allocator.Error!?money.Money {

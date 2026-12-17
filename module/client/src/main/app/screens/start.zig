@@ -4,21 +4,22 @@
 //! each month; and the period (this month, 3, 6 or 12 months). A card's purchase counts when its invoice is paid. The
 //! eye hides the values.
 const std = @import("std");
+
+const contexts = @import("app/screens/context.zig");
+const Context = contexts.Context;
 const money = @import("domain/money.zig");
 const flows = @import("domain/report/cash_flow.zig");
+const Report = flows.CashFlow;
 const sums = @import("domain/report/sums.zig");
-const uis = @import("ui/ui.zig");
 const themes = @import("ui/theme.zig");
-const texts = @import("ui/widgets/text.zig");
+const uis = @import("ui/ui.zig");
+const Ui = uis.Ui;
 const buttons = @import("ui/widgets/button.zig");
 const cards = @import("ui/widgets/card.zig");
 const charts = @import("ui/widgets/chart.zig");
-const contexts = @import("app/screens/context.zig");
-const Context = contexts.Context;
-const Ui = uis.Ui;
-const Report = flows.CashFlow;
+const lists = @import("ui/widgets/list.zig");
+const texts = @import("ui/widgets/text.zig");
 
-pub const Kind = enum { all, incoming, outgoing };
 
 pub const Span = enum { month, quarter, half, year };
 

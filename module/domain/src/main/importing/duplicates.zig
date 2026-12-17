@@ -1,19 +1,20 @@
 //! The lines already in the account. Each transaction or credit given back stands for one line.
 const std = @import("std");
-const ids = @import("id.zig");
-const money = @import("money.zig");
-const date = @import("date.zig");
-const model = @import("accounting/transaction.zig");
-const ledgers = @import("accounting/ledger.zig");
-const periods = @import("accounting/period.zig");
-const documents = @import("importing/document.zig");
 const Allocator = std.mem.Allocator;
-const Id = ids.Id;
-const Money = money.Money;
+
+const ledgers = @import("accounting/ledger.zig");
 const Ledger = ledgers.Ledger;
+const periods = @import("accounting/period.zig");
+const model = @import("accounting/transaction.zig");
 const Transaction = model.Transaction;
+const date = @import("date.zig");
+const ids = @import("id.zig");
+const Id = ids.Id;
+const documents = @import("importing/document.zig");
 const Document = documents.Document;
 const ParsedLine = documents.ParsedLine;
+const money = @import("money.zig");
+const Money = money.Money;
 
 const Written = struct { day: date.Date, value: Money, name: []const u8 };
 const Credit = struct { day: date.Date, value: Money };

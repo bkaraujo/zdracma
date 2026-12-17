@@ -4,21 +4,22 @@
 //! a padlock inactivates or reactivates it, a red trash can deletes it. Beside it, the assets, the liabilities and
 //! the net worth.
 const std = @import("std");
-const ids = @import("domain/id.zig");
-const date = @import("domain/date.zig");
-const kind = @import("domain/accounting/kind.zig");
-const periods = @import("domain/accounting/period.zig");
-const uis = @import("ui/ui.zig");
-const themes = @import("ui/theme.zig");
-const texts = @import("ui/widgets/text.zig");
-const tables = @import("ui/widgets/table.zig");
-const lists = @import("ui/widgets/list.zig");
-const contexts = @import("app/screens/context.zig");
+
 const forms = @import("app/screens/account_form.zig");
 const removals = @import("app/screens/account_removal.zig");
+const contexts = @import("app/screens/context.zig");
 const Context = contexts.Context;
-const Ui = uis.Ui;
+const kind = @import("domain/accounting/kind.zig");
+const periods = @import("domain/accounting/period.zig");
+const date = @import("domain/date.zig");
+const ids = @import("domain/id.zig");
 const Id = ids.Id;
+const themes = @import("ui/theme.zig");
+const uis = @import("ui/ui.zig");
+const Ui = uis.Ui;
+const lists = @import("ui/widgets/list.zig");
+const tables = @import("ui/widgets/table.zig");
+const texts = @import("ui/widgets/text.zig");
 
 const columns = [_]tables.Column{
     .{ .title = "Conta" },

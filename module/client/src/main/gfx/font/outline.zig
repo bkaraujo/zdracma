@@ -1,9 +1,10 @@
 //! A glyph's outline in font units and its rasterization: scaled, its quadratic curves cut into segments, and its
 //! coverage summed by `gfx/raster.zig`.
 const std = @import("std");
+const Allocator = std.mem.Allocator;
+
 const commands = @import("gfx/commands.zig");
 const raster = @import("gfx/raster.zig");
-const Allocator = std.mem.Allocator;
 
 /// A point of a contour; off the curve, it is the control point of a quadratic.
 pub const Point = struct { x: f32, y: f32, on: bool };

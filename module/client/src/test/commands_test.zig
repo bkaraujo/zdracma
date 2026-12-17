@@ -1,9 +1,10 @@
 const std = @import("std");
-const gfx = @import("gfx/commands.zig");
-
-const Rect = gfx.Rect;
 const equal = std.testing.expectEqual;
 const expect = std.testing.expect;
+
+const gfx = @import("gfx/commands.zig");
+const Rect = gfx.Rect;
+
 const black: gfx.Color = .{ .r = 0, .g = 0, .b = 0, .a = 255 };
 const clear: gfx.Color = .{ .r = 0, .g = 0, .b = 0, .a = 0 };
 

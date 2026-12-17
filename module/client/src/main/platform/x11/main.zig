@@ -1,15 +1,16 @@
 //! The X11 client, where there is no Wayland (`platform/linux/main.zig` chooses): opens the window and draws it when
 //! something happens. The window manager draws the frame; all of the window is the app's.
 // coverage: off
-const module_name: []const u8 = "client.platform.x11";
 const std = @import("std");
+const Allocator = std.mem.Allocator;
+
 const logger = @import("commons/logger.zig");
+const apps = @import("platform/app.zig");
 const system = @import("platform/linux/system.zig");
 const sessions = @import("platform/x11/session.zig");
 const windows = @import("platform/x11/window.zig");
-const apps = @import("platform/app.zig");
-const Allocator = std.mem.Allocator;
 
+const module_name: []const u8 = "client.platform.x11";
 var shm_context: u8 = 0;
 
 pub fn run(init: std.process.Init, app: apps.App) !void {

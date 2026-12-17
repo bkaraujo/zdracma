@@ -1,17 +1,17 @@
 //! The layouts of the banks over lines of cells of invented documents.
 const std = @import("std");
-const cells = @import("commons/pdf/cells.zig");
-const btg = @import("importing/layout/btg.zig");
-const sicoob = @import("importing/layout/sicoob.zig");
-const santander = @import("importing/layout/santander.zig");
-const consolidated = @import("importing/layout/consolidated.zig");
-const documents = @import("importing/document.zig");
-
 const gpa = std.testing.allocator;
 const equal = std.testing.expectEqual;
 const expect = std.testing.expect;
 const equalText = std.testing.expectEqualStrings;
+
+const cells = @import("commons/pdf/cells.zig");
 const Line = cells.Line;
+const documents = @import("importing/document.zig");
+const btg = @import("importing/layout/btg.zig");
+const consolidated = @import("importing/layout/consolidated.zig");
+const santander = @import("importing/layout/santander.zig");
+const sicoob = @import("importing/layout/sicoob.zig");
 
 /// Each line is cells apart by `|`, each one `left text`.
 pub fn page(a: std.mem.Allocator, written: []const []const u8) ![]const Line {

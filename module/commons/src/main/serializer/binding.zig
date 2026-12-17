@@ -2,12 +2,12 @@
 //! slices from lists, optionals, enums by name, text, numbers and booleans, and `Value` itself.
 
 const std = @import("std");
-const tree = @import("serializer/tree.zig");
-const scalars = @import("serializer/scalars.zig");
-
 const Allocator = std.mem.Allocator;
+
+const scalars = @import("serializer/scalars.zig");
 const Error = scalars.Error;
 const Policy = scalars.Policy;
+const tree = @import("serializer/tree.zig");
 const Value = tree.Value;
 
 /// `v` as a `T`; slices and text are allocated in `a` (an arena).

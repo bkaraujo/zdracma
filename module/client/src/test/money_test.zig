@@ -1,12 +1,12 @@
 const std = @import("std");
-const uis = @import("ui/ui.zig");
-const moneys = @import("ui/widgets/money.zig");
-const screens = @import("support/screen.zig");
-
 const equal = std.testing.expectEqual;
 const expect = std.testing.expect;
 const same = std.testing.expectEqualStrings;
+
+const screens = @import("support/screen.zig");
 const Screen = screens.Screen;
+const uis = @import("ui/ui.zig");
+const moneys = @import("ui/widgets/money.zig");
 
 test "amounts are written with dots between thousands and a comma before the cents" {
     var buffer: moneys.Buffer = undefined;

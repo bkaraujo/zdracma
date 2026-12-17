@@ -2,11 +2,12 @@
 //! calendar is a dialog, so describe it last, at the root. In it, the arrows move a day or a week, Page Up/Down a month,
 //! Enter or a click picks, Escape closes.
 const std = @import("std");
-const uis = @import("ui/ui.zig");
+
 const themes = @import("ui/theme.zig");
-const dates = @import("ui/widgets/date.zig");
-const buttons = @import("ui/widgets/button.zig");
+const uis = @import("ui/ui.zig");
 const Ui = uis.Ui;
+const buttons = @import("ui/widgets/button.zig");
+const dates = @import("ui/widgets/date.zig");
 const Date = dates.Date;
 
 /// Whether the calendar is open, and the day the keyboard is on.

@@ -1,20 +1,21 @@
 //! Which item each leg of a transaction is on. A row (account and memo) is linked, in all its installments; reversals
 //! and refunds follow the leg they undo.
 const std = @import("std");
-const ids = @import("id.zig");
-const money = @import("money.zig");
-const texts = @import("commons/text.zig");
-const refusals = @import("refusal.zig");
-const model = @import("accounting/transaction.zig");
-const ledgers = @import("accounting/ledger.zig");
-const stores = @import("project/store.zig");
 const Allocator = std.mem.Allocator;
-const Id = ids.Id;
-const Refusal = refusals.Refusal;
+
+const ledgers = @import("accounting/ledger.zig");
 const Ledger = ledgers.Ledger;
+const model = @import("accounting/transaction.zig");
 const Transaction = model.Transaction;
 const Leg = model.Leg;
+const texts = @import("commons/text.zig");
+const ids = @import("id.zig");
+const Id = ids.Id;
+const money = @import("money.zig");
+const stores = @import("project/store.zig");
 const Item = stores.Item;
+const refusals = @import("refusal.zig");
+const Refusal = refusals.Refusal;
 
 pub const Link = union(enum) {
     on: struct { project: Id, item: ?Id },

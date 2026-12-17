@@ -2,11 +2,12 @@
 //! is asked to, and this is not drawn). Layout and hit testing are in logical pixels, as the compositor's window is;
 //! drawing is in physical ones, at the scale of the surface (1/120).
 const std = @import("std");
-const commands = @import("gfx/commands.zig");
-const layouts = @import("gfx/text/layout.zig");
 const Allocator = std.mem.Allocator;
+
+const commands = @import("gfx/commands.zig");
 const Rect = commands.Rect;
 const Color = commands.Color;
+const layouts = @import("gfx/text/layout.zig");
 
 pub const title_height = 32;
 /// Width of each button of the bar.

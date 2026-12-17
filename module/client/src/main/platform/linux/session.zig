@@ -5,20 +5,21 @@
 //! maximizes or closes the window when the decoration it draws is clicked. The input is in `pointer.zig`, `keyboard.zig`
 //! and `clipboard.zig`. What it never does is touch the system: the socket, the memory, the descriptors and the clock are the driver's (`System`).
 const std = @import("std");
-const protocol = @import("platform/linux/protocol.zig");
-const wire = @import("platform/linux/wire.zig");
-const objects = @import("platform/linux/objects.zig");
+const Allocator = std.mem.Allocator;
+
+const commands = @import("gfx/commands.zig");
+const events = @import("platform/event.zig");
 const buffers = @import("platform/linux/buffers.zig");
-const geometries = @import("platform/linux/geometry.zig");
-const pointers = @import("platform/linux/pointer.zig");
-const keyboards = @import("platform/linux/keyboard.zig");
 const clipboards = @import("platform/linux/clipboard.zig");
 const cursors = @import("platform/linux/cursor.zig");
+const geometries = @import("platform/linux/geometry.zig");
+const keyboards = @import("platform/linux/keyboard.zig");
+const objects = @import("platform/linux/objects.zig");
 const outputs = @import("platform/linux/output.zig");
-const events = @import("platform/event.zig");
-const commands = @import("gfx/commands.zig");
-const Allocator = std.mem.Allocator;
+const pointers = @import("platform/linux/pointer.zig");
+const protocol = @import("platform/linux/protocol.zig");
 const Interface = protocol.Interface;
+const wire = @import("platform/linux/wire.zig");
 
 pub const Options = struct {
     /// Both live as long as the session.

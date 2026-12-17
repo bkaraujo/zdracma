@@ -1,6 +1,6 @@
 const std = @import("std");
-const html = @import("lang/html.zig");
 
+const html = @import("lang/html.zig");
 const Builder = html.Builder;
 
 fn expectPage(build: anytype, expected: []const u8) !void {

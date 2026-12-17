@@ -1,11 +1,11 @@
 const std = @import("std");
-const fixture = @import("fixture.zig");
-const budgets = @import("budget/budget.zig");
-const money = @import("money.zig");
-
 const gpa = std.testing.allocator;
 const equal = std.testing.expectEqual;
+
+const budgets = @import("budget/budget.zig");
 const Item = budgets.Item;
+const fixture = @import("fixture.zig");
+const money = @import("money.zig");
 
 fn item(account: [16]u8, month: u8, amount: i64) Item {
     return .{ .account = account, .month = month, .amount = .of(amount) };

@@ -1,12 +1,12 @@
 const std = @import("std");
-const xcursor = @import("platform/linux/xcursor.zig");
-const cursors = @import("platform/linux/cursor.zig");
-
 const gpa = std.testing.allocator;
 const equal = std.testing.expectEqual;
 const expect = std.testing.expect;
 const equalStrings = std.testing.expectEqualStrings;
+
+const cursors = @import("platform/linux/cursor.zig");
 const Shape = cursors.Shape;
+const xcursor = @import("platform/linux/xcursor.zig");
 
 /// An image of a file: its nominal size, its sides, its hot spot and the color of all its pixels.
 const Entry = struct { size: u32, width: u32 = 2, height: u32 = 2, hot: [2]u32 = .{ 0, 0 }, color: u32 = 1 };
