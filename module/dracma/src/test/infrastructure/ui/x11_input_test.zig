@@ -65,6 +65,24 @@ test "a key types its text through the layout; with Shift it is the capital; wit
     try equal(@as(usize, 1), (try f.drain()).len);
 }
 
+test "a dead key types nothing; the key after it types what both make" {
+    var f: Fixture = undefined;
+    try ready(&f);
+    defer f.deinit();
+    try f.feed(&keyEvent(.key_press, key.dead_tilde, 10, 0));
+    const dead = try f.drain();
+    try equal(@as(usize, 1), dead.len);
+    try expect(dead[0].key.pressed);
+    try f.feed(&keyEvent(.key_press, key.a, 20, 0));
+    const typed = try f.drain();
+    try equal(@as(usize, 2), typed.len);
+    try equalStrings("ã", typed[1].text.slice());
+    // A layout without dead keys (no Compose table): the key types what it is.
+    f.session.system.layout.?.keymap.composeFn = null;
+    try f.feed(&keyEvent(.key_press, key.dead_tilde, 30, 0));
+    try equalStrings("~", (try f.drain())[1].text.slice());
+}
+
 test "a release at the end of what came is a release; a release and a press at once are a repetition" {
     var f: Fixture = undefined;
     try ready(&f);

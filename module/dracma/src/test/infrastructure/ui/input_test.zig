@@ -254,6 +254,32 @@ test "a key is an event, and what it types another; Shift changes it, Control an
     }
 }
 
+test "a dead key types nothing; the key after it types what both make, and the next one only itself" {
+    var f: Fixture = undefined;
+    try f.init();
+    defer f.deinit();
+    try fixtures.withPointer(&f);
+    try keymap(&f);
+    try key(&f, input.code.dead_tilde, true);
+    try expect(f.session.pop().?.key.pressed);
+    try key(&f, input.code.dead_tilde, false);
+    try expect(!f.session.pop().?.key.pressed);
+    try none(&f);
+    try key(&f, input.code.a, true);
+    try equal(@as(u21, 'a'), f.session.pop().?.key.codepoint);
+    try equalStrings("ã", f.session.pop().?.text.slice());
+    try key(&f, input.code.a, false);
+    _ = f.session.pop();
+    try key(&f, input.code.a, true);
+    _ = f.session.pop();
+    try equalStrings("a", f.session.pop().?.text.slice());
+    // A layout without dead keys (no Compose table): the key types what it is.
+    f.session.keyboard.keymap.?.composeFn = null;
+    try key(&f, input.code.dead_tilde, true);
+    _ = f.session.pop();
+    try equalStrings("~", f.session.pop().?.text.slice());
+}
+
 test "Enter and Escape are keys and type nothing; a key the layout does not know is `other`" {
     var f: Fixture = undefined;
     try f.init();

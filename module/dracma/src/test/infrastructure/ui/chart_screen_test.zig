@@ -112,12 +112,19 @@ test "a net worth below zero shows in red, here and on the net worth screen" {
     try expect(desk.rect(screen.child("main").child("figures").child("grown")).w > 0);
 }
 
-test "the search keeps the accounts whose name has it; a closed group hides its accounts" {
+test "the search keeps the accounts whose name has it and the groups above them, open, ignoring case and accents" {
     var desk: Desk = undefined;
     try desk.init(true);
     defer desk.deinit();
     try desk.example(.chart);
+    // Supermercado is under Alimentação, under the root of the expenses, a group closed at first.
     try desk.click(desks.tools.child("find").child("search"));
-    try desk.write("mercado");
-    try expect(desk.rect(rows.at(1)).w == 0);
+    try desk.write("MERCADO");
+    try expect(chart(&desk).tree.searching);
+    for (0..3) |index| try expect(desk.rect(rows.at(index)).w > 0);
+    try equal(@as(i32, 0), desk.rect(rows.at(3)).w);
+    for ("MERCADO") |_| try desk.key(.backspace);
+    try desk.write("alimentacao");
+    try expect(desk.rect(rows.at(1)).w > 0);
+    try equal(@as(i32, 0), desk.rect(rows.at(2)).w);
 }

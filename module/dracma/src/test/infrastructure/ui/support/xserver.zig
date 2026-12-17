@@ -35,6 +35,7 @@ pub const key = struct {
     pub const escape = input.code.escape + 8;
     pub const enter = input.code.enter + 8;
     pub const a = input.code.a + 8;
+    pub const dead_tilde = input.code.dead_tilde + 8;
     pub const shift = input.code.shift + 8;
 };
 
@@ -164,7 +165,8 @@ pub const Keys = struct {
     calls: u32 = 0,
 
     pub fn of(self: *Keys) inputs.Layout {
-        return .{ .keymap = .{ .context = self, .loadFn = load, .modifiersFn = modifiers, .keyFn = translate }, .namesFn = names };
+        const keymap: keyboard.Keymap = .{ .context = self, .loadFn = load, .modifiersFn = modifiers, .keyFn = translate, .composeFn = compose };
+        return .{ .keymap = keymap, .namesFn = names };
     }
 
     pub fn layoutName(self: *const Keys) []const u8 {
@@ -183,6 +185,11 @@ pub const Keys = struct {
     fn translate(context: *anyopaque, code: u32) keyboard.Translated {
         const self: *Keys = @ptrCast(@alignCast(context));
         return self.base.keymap().keyFn(&self.base, code);
+    }
+
+    fn compose(context: *anyopaque, translated: keyboard.Translated) keyboard.Translated {
+        const self: *Keys = @ptrCast(@alignCast(context));
+        return self.base.keymap().composeFn.?(&self.base, translated);
     }
 
     fn names(context: *anyopaque, given: properties.Names) bool {

@@ -79,13 +79,14 @@ pub const Context = struct {
 
 /// The bytes of the first character of `text`; one for what is not valid UTF-8.
 fn step(text: []const u8) usize {
-    const size = std.unicode.utf8ByteSequenceLength(text[0]) catch return 1;
-    return if (size <= text.len) size else 1;
+    return next(text)[1];
 }
 
-/// The first character of `text` folded (lowercase, no accent), and its bytes.
+/// The first character of `text` folded (lowercase, no accent), and its bytes. What is not valid UTF-8 is its first
+/// byte, as it is, so the byte after a broken sequence is read on its own.
 fn next(text: []const u8) struct { u21, usize } {
-    const size = step(text);
+    const size = std.unicode.utf8ByteSequenceLength(text[0]) catch return .{ text[0], 1 };
+    if (size > text.len) return .{ text[0], 1 };
     const point = std.unicode.utf8Decode(text[0..size]) catch return .{ text[0], 1 };
     return .{ fold(point), size };
 }

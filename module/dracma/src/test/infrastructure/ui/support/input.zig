@@ -1,5 +1,5 @@
 //! The system of the session made up for the tests of the input: descriptors that are only numbers (closed, piped and
-//! written are listed) and a keyboard layout of a few keys.
+//! written are listed) and a keyboard layout of a few keys, with one dead key.
 const std = @import("std");
 
 const events = @import("infrastructure/ui/platform/event.zig");
@@ -12,9 +12,14 @@ pub const code = struct {
     pub const escape = 1;
     pub const enter = 28;
     pub const a = 30;
+    /// `dead_tilde`: types nothing, and the `a` after it types "ã".
+    pub const dead_tilde = 40;
     pub const shift = 42;
     pub const unknown = 99;
 };
+
+/// The keysym of `code.dead_tilde`.
+pub const dead_tilde_sym = 0xfe53;
 
 /// The bits of `wl_keyboard.modifiers` the layout reads (the ones of a usual layout).
 pub const mask = struct {
@@ -70,9 +75,11 @@ pub const Layout = struct {
     loaded_fd: i32 = -1,
     loaded_size: u32 = 0,
     shift: bool = false,
+    /// The dead key was pressed, and waits for the next key.
+    dead: bool = false,
 
     pub fn keymap(self: *Layout) keyboard.Keymap {
-        return .{ .context = self, .loadFn = load, .modifiersFn = modifiers, .keyFn = key };
+        return .{ .context = self, .loadFn = load, .modifiersFn = modifiers, .keyFn = key, .composeFn = compose };
     }
 
     fn load(context: *anyopaque, fd: i32, size: u32) bool {
@@ -101,9 +108,28 @@ pub const Layout = struct {
             code.escape => translated(0xff1b, "\x1b", false),
             code.enter => translated(0xff0d, "\r", true),
             code.a => if (self.shift) translated('A', "A", true) else translated('a', "a", true),
+            code.dead_tilde => translated(dead_tilde_sym, "~", false),
             code.shift => translated(0xffe1, "", false),
             else => .{},
         };
+    }
+
+    /// As `xkb.zig` does with its Compose table: the dead key types nothing; the `a` after it types "ã", any other
+    /// key after it is as it was.
+    fn compose(context: *anyopaque, given: keyboard.Translated) keyboard.Translated {
+        const self: *Layout = @ptrCast(@alignCast(context));
+        var result = given;
+        if (given.sym == dead_tilde_sym) {
+            self.dead = true;
+            result.text.len = 0;
+            return result;
+        }
+        if (!self.dead) return result;
+        self.dead = false;
+        if (given.sym != 'a') return result;
+        @memcpy(result.text.bytes[0.."ã".len], "ã");
+        result.text.len = "ã".len;
+        return result;
     }
 
     fn translated(sym: u32, text: []const u8, repeats: bool) keyboard.Translated {
