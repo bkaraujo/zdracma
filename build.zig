@@ -7,6 +7,8 @@ const zig_version = "0.17.1";
 /// The programs the build runs, and the tools they import by path from the root (`@import("build/tools/source.zig")`).
 const checks_dir = "build/module";
 const tools_dir = "build/tools";
+/// Runs the tests of a binary in parallel processes, each with its share of the files: `--shard=<k>/<n>`.
+const test_runner = "build/test_runner.zig";
 const conf_file = "build.conf";
 /// Overrides `conf_file` for one project: `module/<name>/src/<own_conf_dir>/<conf_file>`.
 const own_conf_dir = "build";
@@ -40,6 +42,8 @@ pub fn build(b: *std.Build) void {
     const optimize = b.standardOptimizeOption(.{});
     // Debug builds use LLVM (complete debug info); release builds use Zig's own backend.
     const use_llvm = b.option(bool, "llvm", "Force or forbid LLVM (default: only in debug)") orelse (optimize == .debug);
+    const shards = b.option(u32, "test-shards", "Processes that run the tests of a project at once (default: the CPUs)") orelse
+        @as(u32, @intCast(std.Thread.getCpuCount() catch 4));
 
     const checked = checks(b);
     const test_step = b.step("test", "Run the tests");
@@ -70,7 +74,7 @@ pub fn build(b: *std.Build) void {
             run.setEnvironmentVariable("DRACMA_CONFIG", "application.yaml");
             b.step("run", "Run dracma (`-- server|client|standalone`)").dependOn(&run.step);
         }
-        addTests(b, project, sources, libraries, checked, test_step, target, optimize, use_llvm);
+        addTests(b, project, sources, libraries, checked, test_step, target, optimize, .{ .use_llvm = use_llvm, .shards = @max(shards, 1) });
     }
     addCross(b, checked, optimize);
     addBench(b, target);
@@ -131,7 +135,11 @@ fn addCross(b: *std.Build, checked: Checks, optimize: std.lang.Optimize) void {
     }
 }
 
+/// How the tests are built and run.
+const TestOptions = struct { use_llvm: bool, shards: u32 };
+
 /// Tests of `module/<name>/src/test/all.zig`, if it exists; they import the project as `<name>`.
+/// One binary, run by `options.shards` processes at once, each with its share of the files.
 fn addTests(
     b: *std.Build,
     project: Project,
@@ -141,7 +149,7 @@ fn addTests(
     test_step: *std.Build.Step,
     target: std.Build.ResolvedTarget,
     optimize: std.lang.Optimize,
-    use_llvm: bool,
+    options: TestOptions,
 ) void {
     const root = b.fmt("module/{s}/src/test/all.zig", .{project.name});
     b.root.access(b.graph.io, root, .{}) catch |err| switch (err) {
@@ -151,15 +159,24 @@ fn addTests(
     const test_module = moduleAt(b, b.path(root), target, optimize, true);
     addAll(test_module, "", sources);
     addDepsTo(test_module, project, libraries);
-    const tests = b.addTest(.{ .name = b.fmt("{s}_tests", .{project.name}), .root_module = test_module, .use_llvm = use_llvm });
+    const tests = b.addTest(.{
+        .name = b.fmt("{s}_tests", .{project.name}),
+        .root_module = test_module,
+        .use_llvm = options.use_llvm,
+        .test_runner = .{ .path = b.path(test_runner), .mode = .server },
+    });
     for (checked.run) |check| tests.step.dependOn(check);
-    const run = b.addRunArtifact(tests);
-    // From the root, like the coverage: the drawing tests write their reference images by path.
-    run.setCwd(b.path("."));
-    test_step.dependOn(&run.step);
-    addSamples(b, project, sources, libraries, test_step, target, optimize, use_llvm);
+    for (0..options.shards) |shard| {
+        const run = b.addRunArtifact(tests);
+        run.setName(b.fmt("run test {s}_tests {d}/{d}", .{ project.name, shard + 1, options.shards }));
+        run.addArg(b.fmt("--shard={d}/{d}", .{ shard, options.shards }));
+        // From the root, like the coverage: the drawing tests write their reference images by path.
+        run.setCwd(b.path("."));
+        test_step.dependOn(&run.step);
+    }
+    addSamples(b, project, sources, libraries, test_step, target, optimize, options.use_llvm);
 
-    const coverage = coverageRun(b, project, libraries, target, optimize, use_llvm);
+    const coverage = coverageRun(b, project, libraries, target, optimize, options);
     b.step(b.fmt("coverage-{s}", .{project.name}), b.fmt("Measure the branches the tests of {s} take", .{project.name})).dependOn(&coverage.step);
     test_step.dependOn(&coverage.step);
 }
@@ -201,7 +218,7 @@ fn coverageRun(
     libraries: Libraries,
     target: std.Build.ResolvedTarget,
     optimize: std.lang.Optimize,
-    use_llvm: bool,
+    options: TestOptions,
 ) *std.Build.Step.Run {
     const host = b.graph.host;
     const source_dir = b.fmt("module/{s}/src/main", .{project.name});
@@ -223,7 +240,12 @@ fn coverageRun(
     const test_module = moduleAt(b, b.path(b.fmt("module/{s}/src/test/all.zig", .{project.name})), target, optimize, true);
     addAll(test_module, "", sources);
     addDepsTo(test_module, project, libraries);
-    const tests = b.addTest(.{ .name = b.fmt("{s}_coverage_tests", .{project.name}), .root_module = test_module, .use_llvm = use_llvm });
+    const tests = b.addTest(.{
+        .name = b.fmt("{s}_coverage_tests", .{project.name}),
+        .root_module = test_module,
+        .use_llvm = options.use_llvm,
+        .test_runner = .{ .path = b.path(test_runner), .mode = .server },
+    });
 
     const checker = b.addExecutable(.{ .name = "coverage", .root_module = b.createModule(.{
         .root_source_file = b.path(checks_dir ++ "/coverage.zig"),
@@ -237,6 +259,7 @@ fn coverageRun(
     run.addFileArg(instrumented.path(b, "branches.tsv"));
     _ = run.addOutputFileArg(b.fmt("hits-{s}", .{project.name}));
     run.addArtifactArg(tests);
+    run.addArg(b.fmt("{d}", .{options.shards}));
     run.setCwd(b.path("."));
     return run;
 }

@@ -1,7 +1,8 @@
 //! Build module: fails when the tests take less of the branches of the application than `coverage` of `build.conf`,
-//! a percentage. Run as `coverage <build.conf> <source directory> <branches.tsv> <hits> <tests>`: runs `<tests>`,
-//! built from the sources `coverage_instrument.zig` rewrote, with `DRACMA_COVERAGE=<hits>`, where
-//! `coverage_probe.zig` writes the branches taken, and compares them with the ones of `<branches.tsv>`.
+//! a percentage. Run as `coverage <build.conf> <source directory> <branches.tsv> <hits> <tests> <shards>`: runs
+//! `<tests>`, built from the sources `coverage_instrument.zig` rewrote, in `<shards>` processes at once (`--shard=k/n`
+//! of `build/test_runner.zig`), with `DRACMA_COVERAGE=<hits>`, where `coverage_probe.zig` of each appends the branches
+//! taken, and compares them with the ones of `<branches.tsv>`.
 //! A decision known at compile time (`if (builtin.is_test)`, a `switch` on a type) is not counted.
 const std = @import("std");
 
@@ -9,14 +10,15 @@ pub fn main(init: std.process.Init) !void {
     const arena = init.arena.allocator();
     const io = init.io;
     const args = try init.minimal.args.toSlice(arena);
-    if (args.len != 6) std.process.fatal("usage: {s} <build.conf> <source directory> <branches.tsv> <hits> <tests>", .{args[0]});
+    if (args.len != 7) std.process.fatal("usage: {s} <build.conf> <source directory> <branches.tsv> <hits> <tests> <shards>", .{args[0]});
 
     const conf = @import("build/tools/conf.zig");
     const settings = try conf.load(io, arena, args[1], args[2]);
     const minimum = settings.number("coverage");
     if (minimum > 100) std.process.fatal("{s}: 'coverage': {d} is not a percentage", .{ settings.file("coverage"), minimum });
 
-    try runTests(init, args[4], args[5]);
+    const shards = std.fmt.parseUnsigned(u32, args[6], 10) catch std.process.fatal("<shards>: {s}", .{args[6]});
+    try runTests(init, args[4], args[5], @max(shards, 1));
     const cwd = std.Io.Dir.cwd();
     const branches = try parseBranches(arena, try cwd.readFileAlloc(io, args[3], arena, .unlimited));
     const hits = try parseHits(arena, try cwd.readFileAlloc(io, args[4], arena, .unlimited));
@@ -30,26 +32,35 @@ pub fn main(init: std.process.Init) !void {
     std.process.exit(1);
 }
 
-/// Runs `tests` writing the branches taken to `hits`, emptied first. Failed tests fail the check.
-fn runTests(init: std.process.Init, hits: []const u8, tests: []const u8) !void {
+/// Runs `tests` in `shards` processes at once, writing the branches taken to `hits`, emptied first: each appends whole
+/// lines, so they share it. Failed tests fail the check.
+fn runTests(init: std.process.Init, hits: []const u8, tests: []const u8, shards: u32) !void {
     const io = init.io;
+    const arena = init.arena.allocator();
     const file = try std.Io.Dir.cwd().createFile(io, hits, .{});
     file.close(io);
 
-    var environ = try init.environ_map.clone(init.arena.allocator());
+    var environ = try init.environ_map.clone(arena);
     // The progress pipe of the build is this check's, not the tests'.
     _ = environ.swapRemove("ZIG_PROGRESS");
     try environ.put("DRACMA_COVERAGE", hits);
-    // Quiet: the failures are the `test` step's to show.
-    var child = try std.process.spawn(io, .{
-        .argv = &.{tests},
-        .environ_map = &environ,
-        .stdin = .ignore,
-        .stdout = .ignore,
-        .stderr = .ignore,
-    });
-    const term = try child.wait(io);
-    if (!term.success()) std.process.fatal("the tests failed ({any}): `zig build test` shows why; coverage is not measured", .{term});
+    const children = try arena.alloc(std.process.Child, shards);
+    for (children, 0..) |*child, shard| {
+        // Quiet: the failures are the `test` step's to show.
+        child.* = try std.process.spawn(io, .{
+            .argv = &.{ tests, try std.fmt.allocPrint(arena, "--shard={d}/{d}", .{ shard, shards }) },
+            .environ_map = &environ,
+            .stdin = .ignore,
+            .stdout = .ignore,
+            .stderr = .ignore,
+        });
+    }
+    var failure: ?std.process.Child.Term = null;
+    for (children) |*child| {
+        const term = try child.wait(io);
+        if (!term.success()) failure = term;
+    }
+    if (failure) |term| std.process.fatal("the tests failed ({any}): `zig build test` shows why; coverage is not measured", .{term});
 }
 
 pub const Branch = struct { id: u32, decision: u32, path: []const u8, line: u32, kind: []const u8 };

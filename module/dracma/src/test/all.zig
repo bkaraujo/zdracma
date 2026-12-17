@@ -81,11 +81,16 @@ test {
     _ = @import("infrastructure/ui/marks_test.zig");
     _ = @import("infrastructure/ui/shell_test.zig");
     _ = @import("infrastructure/ui/chart_screen_test.zig");
+    _ = @import("infrastructure/ui/chart_form_test.zig");
+    _ = @import("infrastructure/ui/chart_filter_test.zig");
+    _ = @import("infrastructure/ui/chart_removal_test.zig");
     _ = @import("infrastructure/ui/chart_mirror_test.zig");
     _ = @import("infrastructure/ui/statement_screen_test.zig");
     _ = @import("infrastructure/ui/installments_screen_test.zig");
     _ = @import("infrastructure/ui/evolution_screen_test.zig");
     _ = @import("infrastructure/ui/budget_screen_test.zig");
+    _ = @import("infrastructure/ui/budget_moves_test.zig");
+    _ = @import("infrastructure/ui/budget_scroll_test.zig");
     _ = @import("infrastructure/ui/net_worth_screen_test.zig");
     _ = @import("infrastructure/ui/projects_screen_test.zig");
     _ = @import("infrastructure/ui/importing_screen_test.zig");

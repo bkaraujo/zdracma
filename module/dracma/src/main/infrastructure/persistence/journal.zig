@@ -41,7 +41,7 @@ pub const Journal = struct {
             try record.frame(&out.writer, one.written());
         }
         try self.file.writePositionalAll(self.io, out.written(), self.end);
-        try self.file.sync(self.io);
+        try sync(self.io, self.file);
         self.end += out.written().len;
     }
 };
@@ -67,7 +67,7 @@ pub fn open(io: Io, dir: Io.Dir, scratch: Allocator, ledger: ids.Id) !Opened {
     const file = try dir.openFile(io, file_name, .{ .mode = .read_write });
     errdefer file.close(io);
     try file.setLength(io, end);
-    try file.sync(io);
+    try sync(io, file);
     const journal: Journal = .{ .io = io, .file = file, .ledger = ledger, .generation = generation, .end = end };
     return .{ .journal = journal, .payloads = found.payloads, .discarded = bytes.len - end };
 }
@@ -102,13 +102,20 @@ pub fn replace(io: Io, dir: Io.Dir, comptime name: []const u8, parts: []const []
         try file.writePositionalAll(io, part, at);
         at += part.len;
     }
-    try file.sync(io);
+    try sync(io, file);
     try dir.rename(temporary, dir, name, io);
     syncDirectory(dir);
     return file;
 }
 
-/// So that the rename survives a power cut; where the system can't, it is left to it.
+/// So that what was written survives a power cut. Not in the tests: no test sees a power cut, and the thousands of
+/// `fsync` of the books they write took half of their time.
+fn sync(io: Io, file: Io.File) !void {
+    if (builtin.is_test) return;
+    try file.sync(io);
+}
+
+/// So that the rename survives a power cut; where the system can't, it is left to it. Not in the tests, like `sync`.
 fn syncDirectory(dir: Io.Dir) void {
-    if (builtin.os.tag == .linux) _ = std.os.linux.fsync(dir.handle);
+    if (builtin.os.tag == .linux and !builtin.is_test) _ = std.os.linux.fsync(dir.handle);
 }
