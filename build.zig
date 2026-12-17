@@ -42,8 +42,10 @@ pub fn build(b: *std.Build) void {
     }
     const target = b.standardTargetOptions(.{});
     const optimize = b.standardOptimizeOption(.{});
-    // Zig's own backend by default: it compiles the tests in two thirds of LLVM's time. `-Dllvm=true` for a debugger.
-    const use_llvm = b.option(bool, "llvm", "Compile with LLVM (default: no)") orelse false;
+    // Zig's own backend by default on x86_64: it compiles the tests in two thirds of LLVM's time. `-Dllvm=true` for a
+    // debugger. Elsewhere LLVM: on aarch64 Zig's own does not finish compiling dracma, and the CI's runner runs out of memory.
+    const use_llvm = b.option(bool, "llvm", "Compile with LLVM (default: only where the target is not x86_64)") orelse
+        (target.result.cpu.arch != .x86_64);
     const shards = b.option(u32, "test-shards", "Processes that run the tests of a project at once (default: the CPUs)") orelse
         @as(u32, @intCast(std.Thread.getCpuCount() catch 4));
 

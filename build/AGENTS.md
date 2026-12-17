@@ -24,7 +24,7 @@ Cada arquivo de `src/main` é um módulo Zig com o nome do seu caminho a partir 
 | `zig build <grupo>` | roda só um grupo de checks: `of_file`, `of_function`, `of_complexity`, `of_architecture`, `of_correctness` |
 | `zig build coverage-<projeto>` | só o coverage de um projeto |
 
-Backend: **LLVM em debug** (debug info completo), **backend próprio do Zig em release**. `-Dllvm=true|false` força.
+Backend: **o próprio do Zig em x86_64** (compila mais rápido), **LLVM nas outras CPUs** (em aarch64 o do Zig não termina de compilar o `dracma`). `-Dllvm=true|false` força: `true` dá debug info completo e, com `-Doptimize=ReleaseSafe`, o executável mais rápido.
 
 ## Estrutura de `build/`
 
