@@ -1,4 +1,7 @@
 #!/usr/bin/env sh
+# Compila, testa e roda o dracma: `./dracma.sh [--release] [server|client|standalone]`.
+# --release: ReleaseSafe com LLVM, em zig-out/release (a interface desenha muito mais rápido; compilar leva mais de um
+# minuto quando há mudança). Sem ela, debug em zig-out. Os testes rodam sempre em debug.
 set -eu
 
 clear
@@ -6,8 +9,16 @@ clear
 export PATH="$HOME/.local/share/zig/0.17.1:$PATH"
 
 ROOT_DIR="$(cd "$(dirname "$0")" && pwd)"
-BUILD_DIR="$ROOT_DIR/zig-out/bin"
+PREFIX="$ROOT_DIR/zig-out"
 TEST_STAMP="$ROOT_DIR/.zig-cache/.last-test-ok"
+
+RELEASE=
+if [ "${1:-}" = --release ]; then
+    RELEASE=1
+    PREFIX="$ROOT_DIR/zig-out/release"
+    shift
+fi
+BUILD_DIR="$PREFIX/bin"
 
 cd "$ROOT_DIR"
 
@@ -23,8 +34,13 @@ timed() {
     [ "$rc" -eq 0 ] || exit "$rc"
 }
 
-printf '##########\nzig build\n'
-timed 'tempo de build' zig build
+if [ -n "$RELEASE" ]; then
+    printf '##########\nzig build (ReleaseSafe, LLVM)\n'
+    timed 'tempo de build' zig build -Doptimize=ReleaseSafe -Dllvm=true --prefix "$PREFIX"
+else
+    printf '##########\nzig build\n'
+    timed 'tempo de build' zig build
+fi
 
 mkdir -p "$ROOT_DIR/.zig-cache"
 
