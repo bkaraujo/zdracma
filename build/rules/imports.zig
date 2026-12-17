@@ -1,27 +1,32 @@
-//! Build module: fails when a file imports more modules than the limit.
-//! `build.zig` finds it and runs it as `imports <build.conf> <directory>...`; its limit is `imports` of that file.
+//! Build rule: fails when a file imports more modules than the limit.
+//! Run by `build.of_file.zig`; its limit is `imports` of `build.conf`.
 //! Each module counts once; `std` and `builtin` don't count.
 //! A `// imports: N` line in the comments that open a file raises its limit to N.
 const std = @import("std");
+const group = @import("build/tools/group.zig");
 const source = @import("build/tools/source.zig");
 
-pub fn main(init: std.process.Init) !void {
-    try source.run(init, "imports", report);
-}
+pub const Context = u32;
+pub const read = group.limit("imports");
 
-fn report(arena: std.mem.Allocator, file: source.File, limit: u32) !usize {
-    const found = try measure(arena, file.text);
-    const maximum = source.opening(file.text, "imports") orelse limit;
+pub fn check(unit: *group.Unit, limit: u32) !usize {
+    const parsed = try unit.parsed();
+    const found = try measureIn(unit.arena, &parsed.tree);
+    const maximum = source.opening(unit.text, "imports") orelse limit;
     if (found <= maximum) return 0;
-    std.debug.print("{s}/{s}:1: error: file has {d} imports (limit {d})\n", .{ file.root, file.path, found, maximum });
+    std.debug.print("{s}/{s}:1: error: file has {d} imports (limit {d})\n", .{ unit.root, unit.path, found, maximum });
     return 1;
 }
 
 pub fn measure(arena: std.mem.Allocator, text: [:0]const u8) !usize {
     const tree = try std.zig.Ast.parse(arena, text, .{});
+    return measureIn(arena, &tree);
+}
+
+fn measureIn(arena: std.mem.Allocator, tree: *const std.zig.Ast) !usize {
     if (tree.errors.len != 0) return 0;
     var result: usize = 0;
-    for ((try source.imports(arena, &tree)).keys()) |name| {
+    for ((try source.imports(arena, tree)).keys()) |name| {
         if (!std.mem.eql(u8, name, "std") and !std.mem.eql(u8, name, "builtin")) result += 1;
     }
     return result;

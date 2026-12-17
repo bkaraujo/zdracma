@@ -1,33 +1,36 @@
-//! Build module: fails when the code forces an optional with `.?` or uses `unreachable`; test blocks are free.
-//! `build.zig` finds it and runs it as `unwraps <build.conf> <directory>...`; its limit, of those by function,
-//! is `unwraps` of that file. The ones outside any function count for the file.
+//! Build rule: fails when the code forces an optional with `.?` or uses `unreachable`; test blocks are free.
+//! Run by `build.of_correctness.zig`; its limit, of those by function, is `unwraps` of `build.conf`.
+//! The ones outside any function count for the file.
 //! A `// unwraps: N` line in the comments above a function, or opening a file, raises its limit to N.
 const std = @import("std");
+const group = @import("build/tools/group.zig");
 const source = @import("build/tools/source.zig");
 const Ast = std.zig.Ast;
 
 /// The ones outside any function are named after the file, at line 1.
 pub const Place = struct { name: []const u8, line: usize, unwraps: u32, allowed: ?u32 };
 
-pub fn main(init: std.process.Init) !void {
-    try source.run(init, "unwraps", report);
-}
+pub const Context = u32;
+pub const read = group.limit("unwraps");
 
-fn report(arena: std.mem.Allocator, file: source.File, limit: u32) !usize {
+pub fn check(unit: *group.Unit, limit: u32) !usize {
     var failures: usize = 0;
-    for (try measure(arena, file.text)) |place| {
+    for (try measureIn(unit.arena, try unit.parsed(), unit.text)) |place| {
         const maximum = place.allowed orelse limit;
         if (place.unwraps <= maximum) continue;
         failures += 1;
         std.debug.print("{s}/{s}:{d}: error: '{s}' has {d} '.?' or 'unreachable' (limit {d})\n", .{
-            file.root, file.path, place.line, place.name, place.unwraps, maximum,
+            unit.root, unit.path, place.line, place.name, place.unwraps, maximum,
         });
     }
     return failures;
 }
 
 pub fn measure(arena: std.mem.Allocator, text: [:0]const u8) ![]Place {
-    const parsed = try source.parse(arena, text);
+    return measureIn(arena, try source.parse(arena, text), text);
+}
+
+fn measureIn(arena: std.mem.Allocator, parsed: source.Parsed, text: []const u8) ![]Place {
     const tree = &parsed.tree;
     if (tree.errors.len != 0) return &.{};
     const result = try arena.alloc(Place, parsed.functions.len + 1);

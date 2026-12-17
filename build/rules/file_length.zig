@@ -1,20 +1,20 @@
-//! Build module: fails when a file has more lines than the limit.
-//! `build.zig` finds it and runs it as `file_length <build.conf> <directory>...`; its limit is `file_length` of that file.
+//! Build rule: fails when a file has more lines than the limit.
+//! Run by `build.of_file.zig`; its limit is `file_length` of `build.conf`.
 //! Every line counts. A `// file_length: N` line in the comments that open a file raises its limit to N.
 const std = @import("std");
+const group = @import("build/tools/group.zig");
 const source = @import("build/tools/source.zig");
 
 pub const File = struct { length: u32, allowed: ?u32 };
 
-pub fn main(init: std.process.Init) !void {
-    try source.run(init, "file_length", report);
-}
+pub const Context = u32;
+pub const read = group.limit("file_length");
 
-fn report(_: std.mem.Allocator, file: source.File, limit: u32) !usize {
-    const found = measure(file.text);
+pub fn check(unit: *group.Unit, limit: u32) !usize {
+    const found = measure(unit.text);
     const maximum = found.allowed orelse limit;
     if (found.length <= maximum) return 0;
-    std.debug.print("{s}/{s}:1: error: file has {d} lines (limit {d})\n", .{ file.root, file.path, found.length, maximum });
+    std.debug.print("{s}/{s}:1: error: file has {d} lines (limit {d})\n", .{ unit.root, unit.path, found.length, maximum });
     return 1;
 }
 

@@ -8,11 +8,16 @@ pub const Struct = struct { line: usize, fields: u32, public_functions: u32, all
 /// Every struct of `text`, with the allowance of `key`. Files that don't parse have none.
 pub fn measure(arena: std.mem.Allocator, text: [:0]const u8, comptime key: []const u8) ![]Struct {
     const tree = try Ast.parse(arena, text, .{});
+    return of(arena, &tree, text, key);
+}
+
+/// `measure` over a tree already parsed from `text`.
+pub fn of(arena: std.mem.Allocator, tree: *const Ast, text: []const u8, comptime key: []const u8) ![]Struct {
     var result: std.ArrayList(Struct) = .empty;
     if (tree.errors.len != 0) return result.items;
 
     const source = @import("build/tools/source.zig");
-    try result.append(arena, count(&tree, tree.containerDeclRoot().ast.members, 1, source.opening(text, key)));
+    try result.append(arena, count(tree, tree.containerDeclRoot().ast.members, 1, source.opening(text, key)));
 
     for (0..tree.nodes.len) |index| {
         const node: Ast.Node.Index = @fromBackingInt(@intCast(index));
@@ -22,7 +27,7 @@ pub fn measure(arena: std.mem.Allocator, text: [:0]const u8, comptime key: []con
         const token = full.ast.main_token;
         if (tree.tokenTag(token) != .keyword_struct) continue;
         const allowed = source.allowance(text[0..tree.tokenStart(token)], key);
-        try result.append(arena, count(&tree, full.ast.members, tree.tokenLocation(0, token).line + 1, allowed));
+        try result.append(arena, count(tree, full.ast.members, tree.tokenLocation(0, token).line + 1, allowed));
     }
     return result.items;
 }

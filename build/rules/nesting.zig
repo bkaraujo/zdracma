@@ -1,25 +1,26 @@
-//! Build module: fails when a function nests more blocks than the limit; prefer guard clauses.
-//! `build.zig` finds it and runs it as `nesting <build.conf> <directory>...`; its limit is `nesting` of that file.
+//! Build rule: fails when a function nests more blocks than the limit; prefer guard clauses.
+//! Run by `build.of_complexity.zig`; its limit is `nesting` of `build.conf`.
 //! The levels are `if`, `while`, `for` and `switch`, expressions included; an `else if` stays on the level of
 //! its `if`. A nested function counts on its own.
 //! A `// nesting: N` line in the comments above a function raises its limit to N.
 const std = @import("std");
+const flow = @import("build/tools/flow.zig");
+const group = @import("build/tools/group.zig");
 const source = @import("build/tools/source.zig");
 
 pub const Function = struct { name: []const u8, line: usize, nesting: u32, allowed: ?u32 };
 
-pub fn main(init: std.process.Init) !void {
-    try source.run(init, "nesting", report);
-}
+pub const Context = u32;
+pub const read = group.limit("nesting");
 
-fn report(arena: std.mem.Allocator, file: source.File, limit: u32) !usize {
+pub fn check(unit: *group.Unit, limit: u32) !usize {
     var failures: usize = 0;
-    for (try measure(arena, file.text)) |function| {
+    for (try measureIn(unit.arena, try unit.parsed(), try unit.controls())) |function| {
         const maximum = function.allowed orelse limit;
         if (function.nesting <= maximum) continue;
         failures += 1;
         std.debug.print("{s}/{s}:{d}: error: '{s}' has nesting depth {d} (limit {d})\n", .{
-            file.root, file.path, function.line, function.name, function.nesting, maximum,
+            unit.root, unit.path, function.line, function.name, function.nesting, maximum,
         });
     }
     return failures;
@@ -27,6 +28,10 @@ fn report(arena: std.mem.Allocator, file: source.File, limit: u32) !usize {
 
 pub fn measure(arena: std.mem.Allocator, text: [:0]const u8) ![]Function {
     const parsed = try source.parse(arena, text);
+    return measureIn(arena, parsed, try flow.controls(arena, parsed));
+}
+
+fn measureIn(arena: std.mem.Allocator, parsed: source.Parsed, controls: []const flow.Control) ![]Function {
     const result = try arena.alloc(Function, parsed.functions.len);
     for (parsed.functions, result) |function, *measured| {
         measured.* = .{
@@ -37,8 +42,6 @@ pub fn measure(arena: std.mem.Allocator, text: [:0]const u8) ![]Function {
         };
     }
 
-    const flow = @import("build/tools/flow.zig");
-    const controls = try flow.controls(arena, parsed);
     for (controls) |control| {
         if (control.handler or control.chained) continue;
         const function = &result[control.function];

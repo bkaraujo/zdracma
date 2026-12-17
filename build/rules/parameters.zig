@@ -1,32 +1,35 @@
-//! Build module: fails when a function has more parameters than the limit; group them in a struct.
-//! `build.zig` finds it and runs it as `parameters <build.conf> <directory>...`; its limit is `parameters` of that file.
+//! Build rule: fails when a function has more parameters than the limit; group them in a struct.
+//! Run by `build.of_function.zig`; its limit is `parameters` of `build.conf`.
 //! Every parameter counts, `self` and `comptime` ones included. Only functions with a body are checked, so
 //! the `extern` declarations of C libraries are not.
 //! A `// parameters: N` line in the comments above a function raises its limit to N.
 const std = @import("std");
+const group = @import("build/tools/group.zig");
 const source = @import("build/tools/source.zig");
 
 pub const Function = struct { name: []const u8, line: usize, parameters: u32, allowed: ?u32 };
 
-pub fn main(init: std.process.Init) !void {
-    try source.run(init, "parameters", report);
-}
+pub const Context = u32;
+pub const read = group.limit("parameters");
 
-fn report(arena: std.mem.Allocator, file: source.File, limit: u32) !usize {
+pub fn check(unit: *group.Unit, limit: u32) !usize {
     var failures: usize = 0;
-    for (try measure(arena, file.text)) |function| {
+    for (try measureIn(unit.arena, try unit.parsed())) |function| {
         const maximum = function.allowed orelse limit;
         if (function.parameters <= maximum) continue;
         failures += 1;
         std.debug.print("{s}/{s}:{d}: error: '{s}' has {d} parameters (limit {d})\n", .{
-            file.root, file.path, function.line, function.name, function.parameters, maximum,
+            unit.root, unit.path, function.line, function.name, function.parameters, maximum,
         });
     }
     return failures;
 }
 
 pub fn measure(arena: std.mem.Allocator, text: [:0]const u8) ![]Function {
-    const parsed = try source.parse(arena, text);
+    return measureIn(arena, try source.parse(arena, text));
+}
+
+fn measureIn(arena: std.mem.Allocator, parsed: source.Parsed) ![]Function {
     const result = try arena.alloc(Function, parsed.functions.len);
     for (parsed.functions, result) |function, *measured| {
         var buffer: [1]std.zig.Ast.Node.Index = undefined;

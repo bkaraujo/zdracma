@@ -4,8 +4,10 @@ const builtin = @import("builtin");
 /// The project builds only with the Zig of `~/.local/share/zig/<version>`.
 const zig_version = "0.17.1";
 
-/// The programs the build runs, and the tools they import by path from the root (`@import("build/tools/source.zig")`).
+/// The programs the build runs, the rules they apply and the tools both import by path from the root
+/// (`@import("build/tools/source.zig")`).
 const checks_dir = "build/module";
+const rules_dir = "build/rules";
 const tools_dir = "build/tools";
 /// Runs the tests of a binary in parallel processes, each with its share of the files: `--shard=<k>/<n>`.
 const test_runner = "build/test_runner.zig";
@@ -343,20 +345,31 @@ const Checks = struct { run: []const *std.Build.Step, tests: []const *std.Build.
 /// The files of `tools_dir`, as modules for the machine that compiles, named by their path and each importing the others.
 /// libc for `coverage_probe.zig`, which writes with it.
 fn tools(b: *std.Build) Modules {
+    return directoryModules(b, tools_dir, .empty);
+}
+
+/// The files of `rules_dir`, the same way, each also importing the `tools`.
+fn rules(b: *std.Build, shared: Modules) Modules {
+    return directoryModules(b, rules_dir, shared);
+}
+
+/// The `.zig` files of `dir_path` as modules named by their path, each importing the others and all of `base`.
+fn directoryModules(b: *std.Build, dir_path: []const u8, base: Modules) Modules {
     const io = b.graph.io;
-    var dir = b.root.openDir(io, tools_dir, .{ .iterate = true }) catch |err| std.debug.panic("{s}: {t}", .{ tools_dir, err });
+    var dir = b.root.openDir(io, dir_path, .{ .iterate = true }) catch |err| std.debug.panic("{s}: {t}", .{ dir_path, err });
     defer dir.close(io);
-    b.dependOnDirectoryContents(b.path(tools_dir));
+    b.dependOnDirectoryContents(b.path(dir_path));
 
     var result: Modules = .empty;
     var items = dir.iterate();
-    while (items.next(io) catch |err| std.debug.panic("{s}: {t}", .{ tools_dir, err })) |item| {
+    while (items.next(io) catch |err| std.debug.panic("{s}: {t}", .{ dir_path, err })) |item| {
         if (!std.mem.endsWith(u8, item.name, ".zig")) continue;
-        const source = b.path(b.fmt("{s}/{s}", .{ tools_dir, item.name }));
+        const source = b.path(b.fmt("{s}/{s}", .{ dir_path, item.name }));
         const created = b.createModule(.{ .root_source_file = source, .target = b.graph.host, .link_libc = true });
-        result.put(b.allocator, b.fmt("{s}/{s}", .{ tools_dir, item.name }), created) catch @panic("OOM");
+        result.put(b.allocator, b.fmt("{s}/{s}", .{ dir_path, item.name }), created) catch @panic("OOM");
     }
     for (result.values()) |importer| {
+        addAll(importer, "", base);
         for (result.keys(), result.values()) |name, imported| {
             if (importer != imported) importer.addImport(name, imported);
         }
@@ -364,12 +377,14 @@ fn tools(b: *std.Build) Modules {
     return result;
 }
 
-/// Every `build/module/build.<name>.zig` is a check, run before compiling as `<name> <build.conf> <module>/src/main...`:
-/// it reads its own parameters and a non-zero exit fails the build. `zig build <name>` runs it alone.
-/// The other files of `build/module` and the tools are only built for their tests, or run by the coverage check.
+/// Every `build/module/build.<name>.zig` is a group of rules, run before compiling as `<name> <build.conf> <module>/src/main...`:
+/// it runs the rules of `build/rules` it lists over each file, once, and a non-zero exit fails the build.
+/// `zig build <name>` runs it alone. The other files of `build/module`, the rules and the tools are only built for
+/// their tests, or run by the coverage check.
 fn checks(b: *std.Build) Checks {
     const io = b.graph.io;
     const shared = tools(b);
+    const ruleset = rules(b, shared);
     var dir = b.root.openDir(io, checks_dir, .{ .iterate = true }) catch |err| std.debug.panic("{s}: {t}", .{ checks_dir, err });
     defer dir.close(io);
     b.dependOnDirectoryContents(b.path(checks_dir));
@@ -381,9 +396,13 @@ fn checks(b: *std.Build) Checks {
     for (projects) |project| {
         sources.appendSlice(b.allocator, treeFiles(b, b.fmt("module/{s}/src/main", .{project.name}))) catch @panic("OOM");
     }
-    const build_sources = std.mem.concat(b.allocator, std.Build.LazyPath, &.{ treeFiles(b, checks_dir), treeFiles(b, tools_dir) }) catch @panic("OOM");
-    for (shared.values()) |tool| {
-        tests.append(b.allocator, &b.addRunArtifact(b.addTest(.{ .root_module = tool })).step) catch @panic("OOM");
+    const build_sources = std.mem.concat(b.allocator, std.Build.LazyPath, &.{
+        treeFiles(b, checks_dir), treeFiles(b, rules_dir), treeFiles(b, tools_dir),
+    }) catch @panic("OOM");
+    for ([_]Modules{ shared, ruleset }) |library| {
+        for (library.values()) |module| {
+            tests.append(b.allocator, &b.addRunArtifact(b.addTest(.{ .root_module = module })).step) catch @panic("OOM");
+        }
     }
     var items = dir.iterate();
     while (items.next(io) catch |err| std.debug.panic("{s}: {t}", .{ checks_dir, err })) |item| {
@@ -392,6 +411,7 @@ fn checks(b: *std.Build) Checks {
         const source = b.path(b.fmt("{s}/{s}", .{ checks_dir, item.name }));
         const checker = b.createModule(.{ .root_source_file = source, .target = b.graph.host, .link_libc = true });
         addAll(checker, "", shared);
+        addAll(checker, "", ruleset);
         tests.append(b.allocator, &b.addRunArtifact(b.addTest(.{ .root_module = checker })).step) catch @panic("OOM");
         if (!std.mem.startsWith(u8, item.name, "build.")) continue;
         const name = b.dupe(item.name["build.".len .. item.name.len - ".zig".len]);
@@ -404,8 +424,10 @@ fn checks(b: *std.Build) Checks {
         }
         addInputs(check, sources.items);
         // The imports of the build itself are held to the same rule, and only to it: its code has other limits.
-        if (std.mem.eql(u8, name, "absolute_imports")) {
+        if (std.mem.eql(u8, name, "of_architecture")) {
+            check.addArg("--");
             check.addDirectoryArg(b.path(checks_dir));
+            check.addDirectoryArg(b.path(rules_dir));
             check.addDirectoryArg(b.path(tools_dir));
             addInputs(check, build_sources);
         }

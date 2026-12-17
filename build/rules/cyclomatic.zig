@@ -1,33 +1,36 @@
-//! Build module: fails when a function's cyclomatic complexity is above the limit.
-//! `build.zig` finds it and runs it as `cyclomatic <build.conf> <directory>...`; its limit is `complexity` of that file.
+//! Build rule: fails when a function's cyclomatic complexity is above the limit.
+//! Run by `build.of_complexity.zig`; its limit is `complexity` of `build.conf`.
 //! Complexity is 1 plus one for each `if`, `while`, `for`, `and`, `or`, `catch`,
 //! `orelse` and `switch` prong (`else` excluded). A nested function counts on its own.
 //! A `// complexity: N` line in the comments above a function raises its limit to N.
 const std = @import("std");
+const group = @import("build/tools/group.zig");
 const source = @import("build/tools/source.zig");
 const Ast = std.zig.Ast;
 
 pub const Function = struct { name: []const u8, line: usize, complexity: u32, allowed: ?u32 };
 
-pub fn main(init: std.process.Init) !void {
-    try source.run(init, "complexity", report);
-}
+pub const Context = u32;
+pub const read = group.limit("complexity");
 
-fn report(arena: std.mem.Allocator, file: source.File, limit: u32) !usize {
+pub fn check(unit: *group.Unit, limit: u32) !usize {
     var failures: usize = 0;
-    for (try measure(arena, file.text)) |function| {
+    for (try measureIn(unit.arena, try unit.parsed())) |function| {
         const maximum = function.allowed orelse limit;
         if (function.complexity <= maximum) continue;
         failures += 1;
         std.debug.print("{s}/{s}:{d}: error: '{s}' has cyclomatic complexity {d} (limit {d})\n", .{
-            file.root, file.path, function.line, function.name, function.complexity, maximum,
+            unit.root, unit.path, function.line, function.name, function.complexity, maximum,
         });
     }
     return failures;
 }
 
 pub fn measure(arena: std.mem.Allocator, text: [:0]const u8) ![]Function {
-    const parsed = try source.parse(arena, text);
+    return measureIn(arena, try source.parse(arena, text));
+}
+
+fn measureIn(arena: std.mem.Allocator, parsed: source.Parsed) ![]Function {
     const result = try arena.alloc(Function, parsed.functions.len);
     for (parsed.functions, result) |function, *measured| {
         measured.* = .{

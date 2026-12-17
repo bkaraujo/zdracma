@@ -21,57 +21,59 @@ Cada arquivo de `src/main` é um módulo Zig com o nome do seu caminho a partir 
 | `zig build test` | checks, testes dos projetos, testes dos próprios checks e coverage |
 | `zig build bench` | tempo de um quadro 1920×1080 do renderizador do client, sempre em ReleaseSafe; fora do `test` e do CI |
 | `zig build bench-app` | tempo da troca de tela e de tema da app inteira |
-| `zig build <check>` | roda só um check (nomes abaixo) |
+| `zig build <grupo>` | roda só um grupo de checks: `of_file`, `of_function`, `of_complexity`, `of_architecture`, `of_correctness` |
 | `zig build coverage-<projeto>` | só o coverage de um projeto |
 
 Backend: **LLVM em debug** (debug info completo), **backend próprio do Zig em release**. `-Dllvm=true|false` força.
 
 ## Estrutura de `build/`
 
-- `module/`: programas executados durante o build: os checks (`build.<nome>.zig`) e o coverage (`coverage.zig`, `coverage_instrument.zig`).
-- `tools/`: apoio importado pelos de `module/` (`conf.zig`, `source.zig`, `flow.zig`, `containers.zig`, `coverage_probe.zig`).
-  Cada arquivo é um módulo que importa os outros pelo caminho a partir da raiz do projeto (`@import("build/tools/source.zig")`); `module/` importa todos eles do mesmo jeito. Não use caminhos relativos (`../tools/...`): o Zig os recusa fora da raiz do módulo.
+- `module/`: programas executados durante o build: os grupos de checks (`build.of_<grupo>.zig`) e o coverage (`coverage.zig`, `coverage_instrument.zig`).
+- `rules/`: uma regra por arquivo (`cyclomatic.zig`, `layers.zig`...), sem `main`; cada grupo de `module/` lista as suas.
+- `tools/`: apoio importado pelos de `module/` e `rules/` (`conf.zig`, `source.zig`, `group.zig`, `flow.zig`, `containers.zig`, `coverage_probe.zig`).
+  Cada arquivo é um módulo que importa os outros pelo caminho a partir da raiz do projeto (`@import("build/tools/source.zig")`, `@import("build/rules/layers.zig")`); `module/` importa todos eles do mesmo jeito. Não use caminhos relativos (`../tools/...`): o Zig os recusa fora da raiz do módulo.
 - `debug/` e `worktree/`: scripts fora do `zig build` (ver o fim deste arquivo).
 - `fontawesome/update.zig`: gera os ícones de `commons/icons.zig` a partir do pacote npm do Font Awesome Free (`zig run build/fontawesome/update.zig -- <package> module/commons/src/main/icons`); fora do `zig build`.
 
-## Checks (`build/module/build.<nome>.zig`)
+## Checks (`build/module/build.of_<grupo>.zig` + `build/rules/<regra>.zig`)
 
-Todo `build.<nome>.zig` de `module/` é um check descoberto sozinho pelo `build.zig` (basta criar o arquivo). Roda antes de compilar como
-`<nome> build.conf module/commons/src/main module/dracma/src/main`; sai com código ≠ 0 se violar, e isso quebra o build.
+Todo `build.<nome>.zig` de `module/` é um grupo de checks descoberto sozinho pelo `build.zig` (basta criar o arquivo). Roda antes de compilar como
+`<nome> build.conf module/commons/src/main module/dracma/src/main`; lê cada arquivo uma vez, faz no máximo um parse (e um `flow.controls`) por arquivo e passa o resultado a cada regra do grupo. Sai com código ≠ 0 se alguma violar, e isso quebra o build.
+Uma regra é um arquivo de `rules/` com `Context`, `read(arena, settings) !Context` e `check(unit, context) !usize` (imprime os erros e devolve quantos); `group.limit("<chave>")` serve de `read` para as de um número só. Para uma regra nova: crie o arquivo e liste-o no `main` do grupo (`group.run(init, &.{ ... })`).
 Os limites vêm de `build.conf` (`chave = valor`).
 `module/<projeto>/src/build/build.conf`, se existir, sobrescreve para aquele projeto só as chaves que definir (as demais vêm do geral);
 chave repetida (`layer`, `arenas`) substitui todas as linhas do geral. Vale também para o `coverage`.
 Alguns limites aceitam um comentário `// <chave>: N` acima da função (ou abrindo o arquivo) para elevar o limite só ali.
 
-| Check | Chave de `build.conf` | Limita |
-|---|---|---|
-| `cyclomatic` | `complexity` | complexidade ciclomática da função |
-| `cognitive` | `cognitive` | complexidade cognitiva da função |
-| `nesting` | `nesting` | `if`/`while`/`for`/`switch` aninhados |
-| `function_length` | `function_length` | linhas de código da função |
-| `parameters` | `parameters` | parâmetros da função |
-| `line_length` | `line_length` | caracteres por linha |
-| `file_length` | `file_length` | linhas do arquivo |
-| `imports` | `imports` | módulos importados por arquivo (`std` e `builtin` fora) |
-| `fields` | `fields` | campos de uma struct |
-| `public_functions` | `public_functions` | funções públicas de uma struct |
-| `errdefer` | `errdefer` | alocações sem `errdefer` antes da próxima; `arenas` lista alocadores que são arenas |
-| `unwraps` | `unwraps` | `.?` e `unreachable` por função (testes fora) |
-| `absolute_imports` | — | imports relativos ou que não sejam um arquivo a partir da raiz (abaixo); **sem exceção** |
-| `layers` | `layer` (várias linhas) | imports proibidos entre camadas; **sem comentário de exceção** |
+| Grupo | Regra | Chave de `build.conf` | Limita |
+|---|---|---|---|
+| `of_file` | `file_length` | `file_length` | linhas do arquivo |
+| | `line_length` | `line_length` | caracteres por linha |
+| | `imports` | `imports` | módulos importados por arquivo (`std` e `builtin` fora) |
+| | `fields` | `fields` | campos de uma struct |
+| | `public_functions` | `public_functions` | funções públicas de uma struct |
+| `of_function` | `function_length` | `function_length` | linhas de código da função |
+| | `parameters` | `parameters` | parâmetros da função |
+| `of_complexity` | `cyclomatic` | `complexity` | complexidade ciclomática da função |
+| | `cognitive` | `cognitive` | complexidade cognitiva da função |
+| | `nesting` | `nesting` | `if`/`while`/`for`/`switch` aninhados |
+| `of_architecture` | `layers` | `layer` (várias linhas) | imports proibidos entre camadas; **sem comentário de exceção** |
+| | `absolute_imports` | — | imports relativos ou que não sejam um arquivo a partir da raiz (abaixo); **sem exceção** |
+| `of_correctness` | `errdefer` | `errdefer` | alocações sem `errdefer` antes da próxima; `arenas` lista alocadores que são arenas |
+| | `unwraps` | `unwraps` | `.?` e `unreachable` por função (testes fora) |
 
 `layer = <arquivos>: <módulos proibidos>`: nomes como `<projeto>/<caminho>`, separados por espaço; terminar em `/` é um diretório.
 Em `layers`, imports sem prefixo contam como do próprio projeto (`dracma/domain/...`); `commons/...` é sempre a biblioteca.
 
 **`absolute_imports`:** todo `@import("....zig")` é o caminho de um arquivo, igual em qualquer lugar:
 - `module/<projeto>/src/main`: a partir do `src/main` do projeto (`lang/json.zig`), ou `commons/<caminho>` para a biblioteca;
-- `build/module` e `build/tools`: a partir da raiz do projeto (`build/tools/source.zig`).
+- `build/module`, `build/rules` e `build/tools`: a partir da raiz do projeto (`build/tools/source.zig`).
 
-Recusa `./x.zig`, `../x.zig` e nomes que não são arquivo a partir dessa raiz (`json.zig` dentro de `lang/`). Só este check também olha `build/`; os demais olham só os `src/main`.
+Recusa `./x.zig`, `../x.zig` e nomes que não são arquivo a partir dessa raiz (`json.zig` dentro de `lang/`). Só esta regra também olha `build/` (`reads_build = true`; o `of_architecture` passa os diretórios do build depois de `--`); as demais olham só os `src/main`.
 
-Ferramentas de `tools/`: `conf.zig` (lê `build.conf`), `source.zig` (percorre os fontes, acha funções e os comentários `// chave: N`),
+Ferramentas de `tools/`: `conf.zig` (lê `build.conf`), `source.zig` (acha funções e os comentários `// chave: N`), `group.zig` (lê os fontes uma vez e roda as regras de um grupo; `Unit` guarda o parse e o fluxo),
 `flow.zig` (fluxo de controle: nesting e cognitive), `containers.zig` (structs: fields e public_functions), `coverage_probe.zig` (usado pelo coverage).
-O `build.zig` também roda os `test` de **todo** `.zig` de `module/` e `tools/`.
+O `build.zig` também roda os `test` de **todo** `.zig` de `module/`, `rules/` e `tools/`.
 
 ## Testes e coverage
 

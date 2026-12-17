@@ -1,18 +1,17 @@
-//! Build module: fails when a file imports a module of a layer it must not depend on.
-//! `build.zig` finds it and runs it as `layers <build.conf> <directory>...`; its rules are the `layer` lines of
-//! that file, as `<files>: <forbidden modules>`, names separated by spaces and paths from the directory.
+//! Build rule: fails when a file imports a module of a layer it must not depend on.
+//! Run by `build.of_architecture.zig`; its rules are the `layer` lines of `build.conf`,
+//! as `<files>: <forbidden modules>`, names separated by spaces and paths from the directory.
 //! A name ending in `/` is a whole directory. There is no comment that allows an exception.
 const std = @import("std");
 const conf = @import("build/tools/conf.zig");
+const group = @import("build/tools/group.zig");
 const source = @import("build/tools/source.zig");
 
 pub const Rule = struct { files: []const u8, forbidden: []const u8 };
 
-pub fn main(init: std.process.Init) !void {
-    try source.configured(init, []const Rule, readRules, report);
-}
+pub const Context = []const Rule;
 
-fn readRules(arena: std.mem.Allocator, settings: conf.Conf) ![]const Rule {
+pub fn read(arena: std.mem.Allocator, settings: conf.Conf) ![]const Rule {
     const lines = try settings.texts(arena, "layer");
     const rules = try arena.alloc(Rule, lines.len);
     for (lines, rules) |line, *rule| {
@@ -26,17 +25,18 @@ fn parseRule(line: []const u8) ?Rule {
     return .{ .files = line[0..colon], .forbidden = line[colon + 1 ..] };
 }
 
-fn report(arena: std.mem.Allocator, file: source.File, rules: []const Rule) !usize {
-    const tree = try std.zig.Ast.parse(arena, file.text, .{});
+pub fn check(unit: *group.Unit, rules: []const Rule) !usize {
+    const arena = unit.arena;
+    const tree = (try unit.parsed()).tree;
     if (tree.errors.len != 0) return 0;
     const imports = try source.imports(arena, &tree);
     var failures: usize = 0;
-    const project = projectOf(file.root);
-    const path = try std.fmt.allocPrint(arena, "{s}/{s}", .{ project, file.path });
+    const project = projectOf(unit.root);
+    const path = try std.fmt.allocPrint(arena, "{s}/{s}", .{ project, unit.path });
     for (imports.keys(), imports.values()) |name, line| {
         if (!forbidden(rules, path, try qualified(arena, project, name))) continue;
         failures += 1;
-        std.debug.print("{s}/{s}:{d}: error: this layer must not import '{s}'\n", .{ file.root, file.path, line, name });
+        std.debug.print("{s}/{s}:{d}: error: this layer must not import '{s}'\n", .{ unit.root, unit.path, line, name });
     }
     return failures;
 }

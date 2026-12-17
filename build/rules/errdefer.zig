@@ -1,19 +1,19 @@
-//! Build module: fails when a function makes a fallible allocation after another with no `errdefer` or `defer`
+//! Build rule: fails when a function makes a fallible allocation after another with no `errdefer` or `defer`
 //! between them, which leaks the first one if the second fails.
-//! `build.zig` finds it and runs it as `errdefer <build.conf> <directory>...`; its limit, of unprotected
-//! allocations by function, is `errdefer` of that file.
+//! Run by `build.of_correctness.zig`; its limit, of unprotected allocations by function, is `errdefer` of `build.conf`.
 //! The allocations are the `try` of `alloc`, `create`, `dupe` and the like; the ones through an arena don't count:
 //! an allocator with `arena` in its name or listed in the `arenas` lines of the file. It reads the code in order,
 //! not by branch.
 //! A `// errdefer: N` line in the comments above a function raises its limit to N.
 const std = @import("std");
 const conf = @import("build/tools/conf.zig");
+const group = @import("build/tools/group.zig");
 const source = @import("build/tools/source.zig");
 const Ast = std.zig.Ast;
 
 pub const Function = struct { name: []const u8, line: usize, unprotected: u32, allowed: ?u32 };
 
-const Context = struct { limit: u32, arenas: []const []const u8 };
+pub const Context = struct { limit: u32, arenas: []const []const u8 };
 
 const allocations = std.StaticStringMap(void).initComptime(.{
     .{"alloc"},        .{"alignedAlloc"},       .{"allocSentinel"}, .{"create"},
@@ -21,29 +21,28 @@ const allocations = std.StaticStringMap(void).initComptime(.{
     .{"toOwnedSlice"}, .{"allocPrintSentinel"},
 });
 
-pub fn main(init: std.process.Init) !void {
-    try source.configured(init, Context, readContext, report);
-}
-
-fn readContext(arena: std.mem.Allocator, settings: conf.Conf) !Context {
+pub fn read(arena: std.mem.Allocator, settings: conf.Conf) !Context {
     return .{ .limit = settings.number("errdefer"), .arenas = try settings.texts(arena, "arenas") };
 }
 
-fn report(arena: std.mem.Allocator, file: source.File, context: Context) !usize {
+pub fn check(unit: *group.Unit, context: Context) !usize {
     var failures: usize = 0;
-    for (try measure(arena, file.text, context.arenas)) |function| {
+    for (try measureIn(unit.arena, try unit.parsed(), context.arenas)) |function| {
         const maximum = function.allowed orelse context.limit;
         if (function.unprotected <= maximum) continue;
         failures += 1;
         std.debug.print("{s}/{s}:{d}: error: '{s}' has {d} allocations without errdefer (limit {d})\n", .{
-            file.root, file.path, function.line, function.name, function.unprotected, maximum,
+            unit.root, unit.path, function.line, function.name, function.unprotected, maximum,
         });
     }
     return failures;
 }
 
 pub fn measure(arena: std.mem.Allocator, text: [:0]const u8, arenas: []const []const u8) ![]Function {
-    const parsed = try source.parse(arena, text);
+    return measureIn(arena, try source.parse(arena, text), arenas);
+}
+
+fn measureIn(arena: std.mem.Allocator, parsed: source.Parsed, arenas: []const []const u8) ![]Function {
     const result = try arena.alloc(Function, parsed.functions.len);
     for (parsed.functions, result) |function, *measured| {
         measured.* = .{

@@ -1,20 +1,29 @@
-//! Build module: fails when a file imports another by a relative path.
-//! `build.zig` finds it and runs it as `absolute_imports <build.conf> <directory>...`.
+//! Build rule: fails when a file imports another by a relative path.
+//! Run by `build.of_architecture.zig`, which also gives it the directories of the build itself.
 //! Every `.zig` import is the path of a file from the `src/main` of its project (`lang/json.zig`), or from the
 //! `src/main` of a library as `<library>/<path>` (`commons`): the same name from any file.
-//! In `build/module` and `build/tools`
+//! In `build/module`, `build/rules` and `build/tools`
 //! it is the path from the root of the project (`build/tools/source.zig`). `./` and `../` don't resolve, and
 //! neither does a name that is not a file there, such as `json.zig` imported from `lang/xml.zig`.
 //! There is no comment that allows an exception.
 const std = @import("std");
+const conf = @import("build/tools/conf.zig");
+const group = @import("build/tools/group.zig");
 const source = @import("build/tools/source.zig");
 
-pub fn main(init: std.process.Init) !void {
-    try source.walk(init, init.io, report);
+/// The build directories are checked only by this rule.
+pub const reads_build = true;
+
+pub const Context = void;
+
+pub fn read(_: std.mem.Allocator, _: conf.Conf) !void {}
+
+pub fn check(unit: *group.Unit, _: void) !usize {
+    return report(unit.arena, unit, unit.io);
 }
 
-fn report(arena: std.mem.Allocator, file: source.File, io: std.Io) !usize {
-    const tree = try std.zig.Ast.parse(arena, file.text, .{});
+fn report(arena: std.mem.Allocator, file: *group.Unit, io: std.Io) !usize {
+    const tree = (try file.parsed()).tree;
     if (tree.errors.len != 0) return 0;
     const imports = try source.imports(arena, &tree);
     var failures: usize = 0;
@@ -51,7 +60,10 @@ fn libraryOf(name: []const u8) ?[]const u8 {
 
 /// The directories of the build itself, whose imports start at the root of the project.
 fn isBuild(root: []const u8) bool {
-    return std.mem.endsWith(u8, root, "build/module") or std.mem.endsWith(u8, root, "build/tools");
+    for ([_][]const u8{ "build/module", "build/rules", "build/tools" }) |dir| {
+        if (std.mem.endsWith(u8, root, dir)) return true;
+    }
+    return false;
 }
 
 /// Without `.` or `..` among its parts, and not starting at the root of the file system.

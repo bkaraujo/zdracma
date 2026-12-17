@@ -1,27 +1,28 @@
-//! Build module: fails when a function's cognitive complexity is above the limit.
-//! `build.zig` finds it and runs it as `cognitive <build.conf> <directory>...`; its limit is `cognitive` of that file.
+//! Build rule: fails when a function's cognitive complexity is above the limit.
+//! Run by `build.of_complexity.zig`; its limit is `cognitive` of `build.conf`.
 //! Each `if`, `while`, `for`, `switch` and `catch` with a block adds 1 plus the number of those it is nested in.
 //! Each `else` and `else if` adds 1, and so does each run of the same `and` or `or`. `switch` prongs, `orelse`
 //! and a `catch` that only gives a value or returns add nothing. A nested function counts on its own.
 //! A `// cognitive: N` line in the comments above a function raises its limit to N.
 const std = @import("std");
+const flow = @import("build/tools/flow.zig");
+const group = @import("build/tools/group.zig");
 const source = @import("build/tools/source.zig");
 const Ast = std.zig.Ast;
 
 pub const Function = struct { name: []const u8, line: usize, complexity: u32, allowed: ?u32 };
 
-pub fn main(init: std.process.Init) !void {
-    try source.run(init, "cognitive", report);
-}
+pub const Context = u32;
+pub const read = group.limit("cognitive");
 
-fn report(arena: std.mem.Allocator, file: source.File, limit: u32) !usize {
+pub fn check(unit: *group.Unit, limit: u32) !usize {
     var failures: usize = 0;
-    for (try measure(arena, file.text)) |function| {
+    for (try measureIn(unit.arena, try unit.parsed(), try unit.controls())) |function| {
         const maximum = function.allowed orelse limit;
         if (function.complexity <= maximum) continue;
         failures += 1;
         std.debug.print("{s}/{s}:{d}: error: '{s}' has cognitive complexity {d} (limit {d})\n", .{
-            file.root, file.path, function.line, function.name, function.complexity, maximum,
+            unit.root, unit.path, function.line, function.name, function.complexity, maximum,
         });
     }
     return failures;
@@ -29,6 +30,10 @@ fn report(arena: std.mem.Allocator, file: source.File, limit: u32) !usize {
 
 pub fn measure(arena: std.mem.Allocator, text: [:0]const u8) ![]Function {
     const parsed = try source.parse(arena, text);
+    return measureIn(arena, parsed, try flow.controls(arena, parsed));
+}
+
+fn measureIn(arena: std.mem.Allocator, parsed: source.Parsed, controls: []const flow.Control) ![]Function {
     const result = try arena.alloc(Function, parsed.functions.len);
     for (parsed.functions, result) |function, *measured| {
         measured.* = .{
@@ -39,8 +44,6 @@ pub fn measure(arena: std.mem.Allocator, text: [:0]const u8) ![]Function {
         };
     }
 
-    const flow = @import("build/tools/flow.zig");
-    const controls = try flow.controls(arena, parsed);
     for (controls) |control| {
         const added: u32 = if (control.chained) 1 else 1 + flow.depth(controls, control, true);
         result[control.function].complexity += added + @intFromBool(control.plain_else);

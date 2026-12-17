@@ -1,19 +1,18 @@
-//! Build module: fails when a line is longer than the limit, counted in characters.
-//! `build.zig` finds it and runs it as `line_length <build.conf> <directory>...`; its limit is `line_length` of that file.
+//! Build rule: fails when a line is longer than the limit, counted in characters.
+//! Run by `build.of_file.zig`; its limit is `line_length` of `build.conf`.
 const std = @import("std");
-const source = @import("build/tools/source.zig");
+const group = @import("build/tools/group.zig");
 
 pub const Line = struct { number: usize, length: usize };
 
-pub fn main(init: std.process.Init) !void {
-    try source.run(init, "line_length", report);
-}
+pub const Context = u32;
+pub const read = group.limit("line_length");
 
-fn report(arena: std.mem.Allocator, file: source.File, limit: u32) !usize {
-    const found = try measure(arena, file.text, limit);
+pub fn check(unit: *group.Unit, limit: u32) !usize {
+    const found = try measure(unit.arena, unit.text, limit);
     for (found) |line| {
         std.debug.print("{s}/{s}:{d}: error: line has {d} characters (limit {d})\n", .{
-            file.root, file.path, line.number, line.length, limit,
+            unit.root, unit.path, line.number, line.length, limit,
         });
     }
     return found.len;
