@@ -21,7 +21,7 @@ test "delete: one with entries asks where they go; cancel; one without entries g
     try desk.example(.chart);
     try desk.expand();
     const before = desk.application.book.?.ledger().chart.accounts.count();
-    try desk.click(rows.at(2).at(3).child("delete"));
+    try desk.click(rows.at(2).at(2).child("delete"));
     try expect(chart(&desk).removal.account != null);
     try desk.click(removal.child("actions").child("delete"));
     try expect(chart(&desk).removal.said.len > 0);
@@ -29,15 +29,15 @@ test "delete: one with entries asks where they go; cancel; one without entries g
     try expect(chart(&desk).removal.rebase != null);
     try desk.click(removal.child("actions").child("cancel"));
     try expect(chart(&desk).removal.account == null);
-    try desk.click(rows.at(1).at(3).child("delete"));
+    try desk.click(rows.at(1).at(2).child("delete"));
     try desk.key(.escape);
     try expect(chart(&desk).removal.account == null);
-    try desk.click(rows.at(1).at(3).child("add"));
+    try desk.click(rows.at(1).at(2).child("add"));
     try desk.click(form.child("name"));
     try desk.write("Poupança");
     try desk.click(form.child("actions").child("save"));
     const row = try charts.rowOf(&desk, "Poupança");
-    try desk.click(row.at(3).child("delete"));
+    try desk.click(row.at(2).child("delete"));
     try desk.click(removal.child("actions").child("delete"));
     try equal(before, desk.application.book.?.ledger().chart.accounts.count());
 }
@@ -48,7 +48,7 @@ test "the list of where the entries go is filtered as it is typed; Enter takes t
     defer desk.deinit();
     try desk.example(.chart);
     try desk.expand();
-    try desk.click(rows.at(2).at(3).child("delete"));
+    try desk.click(rows.at(2).at(2).child("delete"));
     try desk.click(removal.child("filter"));
     try desk.write("sAúde");
     const rebase = removal.child("rebase");

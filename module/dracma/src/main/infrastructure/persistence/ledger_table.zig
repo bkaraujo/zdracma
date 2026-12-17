@@ -7,3 +7,5 @@ pub const name = "ledger";
 pub const current = "00000000-0000-0000-0000-000000000000";
 
 pub const id = "id_ledger";
+/// The last day of the month closed; null, the ledger is open.
+pub const closed = "dat_closed_until";

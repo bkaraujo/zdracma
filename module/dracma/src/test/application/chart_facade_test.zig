@@ -6,12 +6,13 @@ const locals = @import("infrastructure/ui/screens/facade/local/local_chart_facad
 const kind = @import("domain/ledger/kind.zig");
 const fixture = @import("../domain/fixture.zig");
 const memory = @import("memory_charts.zig");
+const unused = @import("memory_transactions.zig").unused;
 
 test "lists each root followed by its accounts, with the depth of each" {
     var ledger = try fixture.ledger(gpa);
     defer ledger.deinit();
     var charts: memory.MemoryCharts = .{};
-    var local: locals.LocalChartFacade = .{ .gpa = gpa, .use_case = .{ .ledger = &ledger, .charts = charts.repository() } };
+    var local: locals.LocalChartFacade = .{ .gpa = gpa, .use_case = .{ .ledger = &ledger, .charts = charts.repository(), .transactions = unused() } };
     var arena: std.heap.ArenaAllocator = .init(gpa);
     defer arena.deinit();
 
@@ -32,7 +33,7 @@ test "a repository that fails fails the listing and keeps the chart" {
     defer ledger.deinit();
     const before = ledger.chart.accounts.count();
     var charts: memory.MemoryCharts = .{ .fail = true };
-    var local: locals.LocalChartFacade = .{ .gpa = gpa, .use_case = .{ .ledger = &ledger, .charts = charts.repository() } };
+    var local: locals.LocalChartFacade = .{ .gpa = gpa, .use_case = .{ .ledger = &ledger, .charts = charts.repository(), .transactions = unused() } };
     var arena: std.heap.ArenaAllocator = .init(gpa);
     defer arena.deinit();
 
@@ -50,7 +51,7 @@ const Fixture = struct {
         self.ledger = try fixture.ledger(gpa);
         self.arena = .init(gpa);
         self.charts = .{};
-        self.local = .{ .gpa = gpa, .use_case = .{ .ledger = &self.ledger, .charts = self.charts.repository() } };
+        self.local = .{ .gpa = gpa, .use_case = .{ .ledger = &self.ledger, .charts = self.charts.repository(), .transactions = unused() } };
     }
 
     fn close(self: *Fixture) void {

@@ -91,7 +91,7 @@ test "a new account shows its notice over the screen, until its time is over" {
     try desk.example(.chart);
     try desk.expand();
     try equal(@as(u8, 0), desk.application.preferences.toasts.count);
-    try desk.click(rows.at(1).at(3).child("add"));
+    try desk.click(rows.at(1).at(2).child("add"));
     try desk.click(form.child("name"));
     try desk.write("Poupança");
     try desk.click(form.child("actions").child("save"));

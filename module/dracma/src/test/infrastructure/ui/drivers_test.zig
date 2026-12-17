@@ -37,14 +37,15 @@ test "tables and the cards of figures follow the window's width; the cards of a 
     try desk.init(true);
     defer desk.deinit();
     try desk.example(.statement);
-    const narrow = desk.rect(screen.child("entries")).w;
+    const main = screen.child("columns").child("main");
+    const narrow = desk.rect(main.child("entries")).w;
     desk.size = .{ 1600, 800 };
     try desk.draw();
     try desk.draw();
-    try equal(narrow + 320, desk.rect(screen.child("entries")).w);
-    const first = desk.rect(screen.child("figures").child("opening"));
+    try equal(narrow + 320, desk.rect(main.child("entries")).w);
+    const first = desk.rect(main.child("figures").child("opening"));
     for ([_][]const u8{ "in", "out", "closing" }) |name| {
-        const card = desk.rect(screen.child("figures").child(name));
+        const card = desk.rect(main.child("figures").child(name));
         try equal(first.h, card.h);
         try expect(@abs(first.w - card.w) <= 1);
     }

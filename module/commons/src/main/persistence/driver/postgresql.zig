@@ -76,8 +76,12 @@ pub const Connection = struct {
 
     /// The rows must be read to the end, or `finish`ed, before the next query.
     pub fn query(self: *Connection, sql: []const u8, params: []const Param) !Rows {
+        const started = std.Io.Timestamp.now(self.io, .awake);
         self.send(sql, params) catch return self.lost();
-        return .{ .connection = self };
+        var rows: Rows = .{ .connection = self, .started = started };
+        rows.label_len = @min(sql.len, rows.label.len);
+        @memcpy(rows.label[0..rows.label_len], sql[0..rows.label_len]);
+        return rows;
     }
 
     pub fn exec(self: *Connection, sql: []const u8, params: []const Param) !void {
@@ -210,6 +214,10 @@ pub const Connection = struct {
 pub const Rows = struct {
     connection: *Connection,
     done: bool = false,
+    /// When the query was sent, and the start of its SQL, for the timing log.
+    started: std.Io.Timestamp,
+    label: [64]u8 = undefined,
+    label_len: usize = 0,
 
     pub fn next(self: *Rows) !?Row {
         while (!self.done) {
@@ -219,6 +227,7 @@ pub const Rows = struct {
                 'Z' => {
                     self.connection.ready(message.body);
                     self.done = true;
+                    self.logElapsed();
                 },
                 'E' => return self.fail(message.body),
                 else => {},
@@ -230,6 +239,12 @@ pub const Rows = struct {
     /// Drops what is left.
     pub fn finish(self: *Rows) void {
         while (self.next() catch null) |_| {}
+    }
+
+    fn logElapsed(self: *const Rows) void {
+        const elapsed = self.started.untilNow(self.connection.io, .awake);
+        const micros: i96 = @divTrunc(elapsed.nanoseconds, std.time.ns_per_us);
+        logger.verbose(module_name, "query {d}us: {s}", .{ micros, self.label[0..self.label_len] });
     }
 
     fn fail(self: *Rows, body: []const u8) anyerror {

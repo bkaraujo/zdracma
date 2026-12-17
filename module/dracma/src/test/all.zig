@@ -10,6 +10,7 @@ test {
     _ = @import("domain/ledger/accounting_closing_test.zig");
     _ = @import("domain/replication/event_test.zig");
     _ = @import("domain/ledger/accounting_statement_test.zig");
+    _ = @import("domain/ledger/accounting_lines_test.zig");
     _ = @import("domain/budget/budget_test.zig");
     _ = @import("domain/projects/project_test.zig");
     _ = @import("domain/reporting/report_test.zig");
@@ -88,6 +89,7 @@ test {
     _ = @import("infrastructure/ui/chart_removal_test.zig");
     _ = @import("infrastructure/ui/chart_mirror_test.zig");
     _ = @import("infrastructure/ui/statement_screen_test.zig");
+    _ = @import("infrastructure/ui/statement_mirror_test.zig");
     _ = @import("infrastructure/ui/installments_screen_test.zig");
     _ = @import("infrastructure/ui/evolution_screen_test.zig");
     _ = @import("infrastructure/ui/budget_screen_test.zig");
@@ -102,7 +104,10 @@ test {
     _ = @import("application/settings_facade_test.zig");
     _ = @import("application/use_cases_test.zig");
     _ = @import("application/chart_facade_test.zig");
+    _ = @import("application/local_cache_test.zig");
+    _ = @import("application/entry_facade_test.zig");
     _ = @import("domain/ledger/kind_code_test.zig");
     _ = @import("infrastructure/persistence/chart_rows_test.zig");
+    _ = @import("infrastructure/persistence/transaction_rows_test.zig");
     _ = @import("mode_test.zig");
 }

@@ -1,4 +1,4 @@
-//! The chart of accounts: the tree, its groups, the totals and the search. The dialogs are in `chart_form_test.zig`,
+//! The chart of accounts: the tree, its groups and the search. The dialogs are in `chart_form_test.zig`,
 //! `chart_filter_test.zig` and `chart_removal_test.zig`, apart so the tests run in parallel: see `build/test_runner.zig`.
 const std = @import("std");
 const equal = std.testing.expectEqual;
@@ -15,7 +15,7 @@ const rows = charts.rows;
 
 var canvas: fake.Canvas(desks.width, desks.height, desks.width) = .{};
 
-test "the chart: the tree with balances and the totals; a group closes and opens" {
+test "the chart: the tree, with no balances; a group closes and opens" {
     var desk: Desk = undefined;
     try desk.init(true);
     defer desk.deinit();
@@ -35,9 +35,9 @@ test "a click anywhere on a group's row opens or closes it" {
     defer desk.deinit();
     try desk.example(.chart);
     const before = chart(&desk).tree.closed.count();
-    try desk.click(rows.at(0).at(2));
+    try desk.click(rows.at(0).at(1));
     try equal(before + 1, chart(&desk).tree.closed.count());
-    try desk.click(rows.at(0).at(2));
+    try desk.click(rows.at(0).at(1));
     try equal(before, chart(&desk).tree.closed.count());
 }
 
@@ -78,7 +78,7 @@ test "a root can not be inactivated: the refusal shows above the tree" {
     try expect(desk.rect(screen.child("tree").child("said")).w > 0);
 }
 
-test "a net worth below zero shows in red, here and on the net worth screen" {
+test "a net worth below zero shows in red on the net worth screen" {
     var desk: Desk = undefined;
     try desk.init(true);
     defer desk.deinit();
@@ -105,7 +105,6 @@ test "a net worth below zero shows in red, here and on the net worth screen" {
     });
     try expect(refused == null);
     try desk.draw();
-    try expect(desk.rect(screen.child("totals").child("worth")).w > 0);
     desk.application.shell.screen = .net_worth;
     try desk.draw();
     try desk.draw();

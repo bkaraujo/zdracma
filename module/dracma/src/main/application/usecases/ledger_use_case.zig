@@ -1,23 +1,35 @@
-//! Use cases of the ledger context (chart, transactions, installments, reversal, closing). Done: the closing and the chart.
+// imports: 15
+//! Use cases of the ledger context (chart, transactions, installments, reversal, closing). Done: the closing, the chart and
+//! the transactions (write, change, reverse, remove).
 const std = @import("std");
 const Allocator = std.mem.Allocator;
 
 const charts = @import("domain/ledger/chart.zig");
 const chart_edit = @import("domain/ledger/chart_edit.zig");
+const creation = @import("domain/ledger/create.zig");
 const kind = @import("domain/ledger/kind.zig");
 const ledgers = @import("domain/ledger/ledger.zig");
+const reversals = @import("domain/ledger/reversal.zig");
+const store = @import("domain/ledger/store.zig");
+const model = @import("domain/ledger/transaction.zig");
+const updates = @import("domain/ledger/update.zig");
 const refusals = @import("domain/shared/refusal.zig");
 const removals = @import("domain/ledger/removal.zig");
 const date = @import("domain/shared/date.zig");
 const Id = @import("domain/shared/id.zig").Id;
 const repositories = @import("application/ports/chart_repository.zig");
+const transaction_repositories = @import("application/ports/transaction_repository.zig");
 
 /// An account of the chart as the screen lists it: `depth` is 0 for a root.
 pub const ChartEntry = struct { id: Id, parent: ?Id, name: []const u8, type: kind.Type, depth: u8, inactive: bool };
 
+/// The transactions of the ledger and the last month closed (null: open).
+pub const Entries = struct { transactions: []const model.Transaction, closed: ?date.YearMonth };
+
 pub const LedgerUseCase = struct {
     ledger: *ledgers.Ledger,
     charts: repositories.ChartRepository,
+    transactions: transaction_repositories.TransactionRepository,
 
     /// Closing another month moves the limit; null reopens.
     pub fn close(self: LedgerUseCase, period: ?date.YearMonth) void {
@@ -29,6 +41,58 @@ pub const LedgerUseCase = struct {
         const loaded = try self.charts.load(gpa);
         self.ledger.chart.deinit();
         self.ledger.chart = loaded;
+    }
+
+    /// Replaces the chart, the transactions and the month closed with what the repositories keep.
+    pub fn loadLedger(self: LedgerUseCase, gpa: Allocator) !void {
+        try self.loadChart(gpa);
+        var fresh: store.Transactions = .init(gpa);
+        errdefer fresh.deinit();
+        try self.transactions.load(&fresh);
+        const closed = try self.transactions.closed();
+        self.ledger.transactions.deinit();
+        self.ledger.transactions = fresh;
+        self.ledger.closed = closed;
+    }
+
+    /// Borrowed from the ledger: valid until it changes. Works on the ledger loaded by `loadLedger`, as the writes below.
+    pub fn listing(self: LedgerUseCase) Entries {
+        return .{ .transactions = self.ledger.transactions.all(), .closed = self.ledger.closed };
+    }
+
+    /// A new transaction (a plan of installments, when the spec has one), if the rules accept it.
+    pub fn createTransaction(self: LedgerUseCase, scratch: Allocator, spec: creation.CreateSpec) !?refusals.Refusal {
+        return self.keep(try creation.create(self.ledger, scratch, spec));
+    }
+
+    pub fn changeTransaction(self: LedgerUseCase, scratch: Allocator, spec: updates.UpdateSpec) !?refusals.Refusal {
+        return self.keep(try updates.update(self.ledger, scratch, spec));
+    }
+
+    /// The reversals and refunds of a transaction, as `reversal.zig` decides.
+    pub fn reverseTransaction(self: LedgerUseCase, scratch: Allocator, spec: reversals.ReverseSpec) !?refusals.Refusal {
+        return self.keep(try reversals.reverse(self.ledger, scratch, spec));
+    }
+
+    pub fn removeTransaction(self: LedgerUseCase, id: Id) !?refusals.Refusal {
+        switch (creation.delete(self.ledger, id)) {
+            .refused => |refused| return refused,
+            .done => {},
+        }
+        try self.transactions.remove(id);
+        self.ledger.transactions.remove(id);
+        return null;
+    }
+
+    /// Written where it is kept first: a storage that fails leaves the ledger as it was.
+    fn keep(self: LedgerUseCase, outcome: refusals.Outcome(model.Transaction)) !?refusals.Refusal {
+        const transaction = switch (outcome) {
+            .refused => |refused| return refused,
+            .done => |found| found,
+        };
+        try self.transactions.save(transaction);
+        try self.ledger.transactions.put(transaction);
+        return null;
     }
 
     /// A new account, if the rules of the chart accept it; the refusal otherwise. Works on the chart loaded by `loadChart`.

@@ -76,6 +76,13 @@ pub const Book = struct {
         self.version +%= 1;
         self.notice = try .of(payloads);
     }
+
+    /// Shows `text` as the notice of this frame, with nothing written: what the screen did (a line added to an
+    /// entry being edited), or a write through the facades, which the book doesn't see.
+    pub fn say(self: *Book, text: []const u8) void {
+        self.version +%= 1;
+        self.notice.set(text);
+    }
 };
 
 /// A clock whose next stamp comes after every event applied.

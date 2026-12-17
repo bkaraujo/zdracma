@@ -1,11 +1,11 @@
 //! Buttons of one icon drawn in lines, for the tools of a table's row: a green "+" to add, a pencil to edit, a
-//! padlock closed (to inactivate) or open (to reactivate), a red trash can to delete. A click, or Enter or Space while
-//! focused, acts.
+//! padlock closed (to inactivate) or open (to reactivate), a red trash can to delete, two links of a chain to link, a
+//! bent arrow back to reverse, and an "x" to close. A click, or Enter or Space while focused, acts.
 const themes = @import("infrastructure/ui/toolkit/theme.zig");
 const uis = @import("infrastructure/ui/toolkit/ui.zig");
 const Ui = uis.Ui;
 
-pub const Icon = enum { add, edit, lock, unlock, delete };
+pub const Icon = enum { add, edit, lock, unlock, delete, link, reverse, close };
 
 /// A stroke from one point to another, each a fraction of the button's side.
 const Stroke = [2][2]f32;
@@ -31,7 +31,8 @@ fn colorOf(theme: *const themes.Theme, icon: Icon) uis.Color {
     return switch (icon) {
         .add => theme.palette.positive,
         .delete => theme.palette.negative,
-        .edit, .lock, .unlock => theme.palette.text,
+        .edit, .lock, .unlock, .close => theme.palette.text,
+        .link, .reverse => theme.palette.muted,
     };
 }
 
@@ -42,6 +43,9 @@ pub fn strokesOf(icon: Icon) []const Stroke {
         .lock => &lock,
         .unlock => &unlock,
         .delete => &trash,
+        .link => &chain,
+        .reverse => &back,
+        .close => &cross,
     };
 }
 
@@ -87,4 +91,33 @@ const trash = [_]Stroke{
     .{ .{ 0.64, 0.76 }, .{ 0.68, 0.32 } },
     .{ .{ 0.46, 0.42 }, .{ 0.46, 0.66 } },
     .{ .{ 0.54, 0.42 }, .{ 0.54, 0.66 } },
+};
+
+/// Two links, slanted, one into the other.
+const chain = [_]Stroke{
+    .{ .{ 0.28, 0.56 }, .{ 0.40, 0.44 } },
+    .{ .{ 0.40, 0.44 }, .{ 0.50, 0.54 } },
+    .{ .{ 0.50, 0.54 }, .{ 0.38, 0.66 } },
+    .{ .{ 0.38, 0.66 }, .{ 0.28, 0.56 } },
+    .{ .{ 0.50, 0.46 }, .{ 0.62, 0.34 } },
+    .{ .{ 0.62, 0.34 }, .{ 0.72, 0.44 } },
+    .{ .{ 0.72, 0.44 }, .{ 0.60, 0.56 } },
+    .{ .{ 0.60, 0.56 }, .{ 0.50, 0.46 } },
+    .{ .{ 0.42, 0.58 }, .{ 0.58, 0.42 } },
+};
+
+/// An arrow back to the left that bends down: undo.
+const back = [_]Stroke{
+    .{ .{ 0.28, 0.40 }, .{ 0.40, 0.28 } },
+    .{ .{ 0.28, 0.40 }, .{ 0.40, 0.52 } },
+    .{ .{ 0.28, 0.40 }, .{ 0.60, 0.40 } },
+    .{ .{ 0.60, 0.40 }, .{ 0.72, 0.50 } },
+    .{ .{ 0.72, 0.50 }, .{ 0.72, 0.60 } },
+    .{ .{ 0.72, 0.60 }, .{ 0.60, 0.72 } },
+    .{ .{ 0.60, 0.72 }, .{ 0.46, 0.72 } },
+};
+
+const cross = [_]Stroke{
+    .{ .{ 0.32, 0.32 }, .{ 0.68, 0.68 } },
+    .{ .{ 0.68, 0.32 }, .{ 0.32, 0.68 } },
 };

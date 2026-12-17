@@ -24,6 +24,8 @@ pub const UpdateSpec = struct {
     description: ?[]const u8,
     note: ?[]const u8 = null,
     realized: bool = true,
+    /// The day of the purchase; null keeps the stored one.
+    date: ?@TypeOf(@as(Transaction, undefined).date) = null,
     /// Reversals among them are ignored.
     legs: []const Leg,
     source: ids.Source,
@@ -44,6 +46,7 @@ pub fn update(ledger: *const Ledger, scratch: Allocator, spec: UpdateSpec) Alloc
     updated.description = description;
     updated.note = note;
     updated.realized = spec.realized;
+    updated.date = spec.date orelse found.date;
     switch (try rewritten(ledger, scratch, found, .{ .purchase = found, .legs = legs, .source = spec.source })) {
         .refused => |refused| return .{ .refused = refused },
         .done => |result| updated.legs = result,

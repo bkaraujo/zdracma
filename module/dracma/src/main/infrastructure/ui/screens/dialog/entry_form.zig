@@ -1,9 +1,10 @@
 // imports: 19
-//! The dialog that writes an entry: Lançar a new one or Editar one of two legs. A saída takes from the account and
-//! goes to the category; an entrada comes from the category into the account. More than one installment makes a plan.
+//! The dialog that writes a new entry (Lançar); an entry is edited in its drawer (`statement_drawer.zig`). A saída
+//! takes from the account and goes to the category; an entrada comes from the category into the account. More than one
+//! installment makes a plan.
 const std = @import("std");
 
-const actions = @import("infrastructure/ui/shell/actions.zig");
+const writes = @import("infrastructure/ui/screens/entry_writes.zig");
 const lists = @import("infrastructure/ui/screens/account_list.zig");
 const contexts = @import("infrastructure/ui/screens/context.zig");
 const Context = contexts.Context;
@@ -23,11 +24,8 @@ const texts = @import("infrastructure/ui/widgets/text.zig");
 
 const kinds = [_][]const u8{ "Saída", "Entrada" };
 
-// fields: 14
 pub const Entry = struct {
     open: bool = false,
-    /// The transaction changed; null for a new one.
-    editing: ?Id = null,
     /// 0 a saída, 1 an entrada.
     kind: usize = 0,
     description: editors.Editor,
@@ -69,30 +67,12 @@ pub const Entry = struct {
         try self.installments.set("1");
     }
 
-    /// The entry `id` of the statement of `account`: what it moves, between the account and the other side.
-    pub fn change(self: *Entry, context: *const Context, account: Id, found: *const model.Transaction) !void {
-        self.reopen();
-        self.editing = found.id;
-        self.day = shown(found.date);
-        self.realized = found.realized;
-        self.cents = found.amount().cents;
-        for (found.legs) |leg| {
-            const mine = context.chart().within(leg.account, account);
-            if (mine) self.account = leg.account else self.other = leg.account;
-            if (mine and leg.direction == .incoming) self.kind = 1;
-        }
-        try self.description.set(found.shown());
-        try self.note.set(found.note orelse "");
-        try self.installments.set("1");
-    }
-
     /// The dialog and its calendar, over the screen; true when the book changed.
     pub fn build(self: *Entry, ui: *Ui, theme: *const themes.Theme, context: *Context) !bool {
         if (!self.open) return false;
-        const title = if (self.editing == null) "Lançar" else "Editar lançamento";
 
         const dialogs = @import("infrastructure/ui/widgets/dialog.zig");
-        if (try dialogs.begin(ui, theme, .{ .name = "entry" }, title, 760)) self.open = false;
+        if (try dialogs.begin(ui, theme, .{ .name = "entry" }, "Lançar", 760)) self.open = false;
 
         const tabs = @import("infrastructure/ui/widgets/tabs.zig");
         _ = try tabs.tabs(ui, theme, .{ .name = "kind" }, &kinds, &self.kind);
@@ -127,11 +107,9 @@ pub const Entry = struct {
         try column(ui, theme, "day", "Data");
         _ = try pickers.field(ui, theme, .{ .name = "day" }, self.day, &self.picker);
         try ui.close();
-        if (self.editing == null) {
-            try column(ui, theme, "plan", "Parcelas");
-            _ = try fields.field(ui, theme, .{ .name = "installments" }, &self.installments, .{ .width = .{ .fixed = ui.px(80) } });
-            try ui.close();
-        }
+        try column(ui, theme, "plan", "Parcelas");
+        _ = try fields.field(ui, theme, .{ .name = "installments" }, &self.installments, .{ .width = .{ .fixed = ui.px(80) } });
+        try ui.close();
         try ui.close();
     }
 
@@ -171,7 +149,8 @@ pub const Entry = struct {
         return if (value >= 1 and value <= 360) value else null;
     }
 
-    /// Asks the ledger to move the value from `ends[0]` to `ends[1]`; the refusal in words, or null when written.
+    /// Asks the ledger (the book's, or the facades') to move the value from `ends[0]` to `ends[1]`; the refusal in words,
+    /// or null when written.
     fn write(self: *const Entry, context: *Context, ends: [2]Id, total: u16) !?[]const u8 {
         const io = context.book.io;
         const amount: money.Money = .of(@intCast(@abs(self.cents)));
@@ -180,26 +159,16 @@ pub const Entry = struct {
             .{ .id = ids.random(io), .account = ends[1], .direction = .incoming, .amount = amount },
         };
         const description, const note = .{ trimmed(&self.description), trimmed(&self.note) };
-        const refused = if (self.editing) |id|
-            try actions.changeTransaction(context.book, context.scratch, .{
-                .id = id,
-                .description = description,
-                .note = note,
-                .realized = self.realized,
-                .legs = &legs,
-                .source = .{ .random = io },
-            })
-        else
-            try actions.createTransaction(context.book, context.scratch, .{
-                .id = ids.random(io),
-                .description = description,
-                .note = note,
-                .date = stored(self.day),
-                .realized = self.realized,
-                .plan = if (total > 1) .{ .total = total } else null,
-                .legs = &legs,
-                .source = .{ .random = io },
-            });
+        const refused = try writes.create(context, .{
+            .id = ids.random(io),
+            .description = description,
+            .note = note,
+            .date = stored(self.day),
+            .realized = self.realized,
+            .plan = if (total > 1) .{ .total = total } else null,
+            .legs = &legs,
+            .source = .{ .random = io },
+        });
         return if (refused) |found| try context.refusal(found) else null;
     }
 };

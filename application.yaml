@@ -7,6 +7,10 @@ dracma:
   client:
     api: https://localhost:5000
 
+  standalone:
+    # How long the ledger read from the database stays in memory (ms); 0 reads it again on every call.
+    cache_ttl_ms: 600000
+
   server:
     threads:
       size: 10

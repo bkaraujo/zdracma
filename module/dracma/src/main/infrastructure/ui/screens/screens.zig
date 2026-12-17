@@ -40,6 +40,8 @@ pub fn top(screen: Screen) shells.Top {
 pub const Screens = struct {
     /// What the last try to load the example said.
     said: []const u8 = "",
+    /// The screen whose opening was already timed (trace); the first frame of a screen is the one that opens it.
+    opened: ?Screen = null,
     chart: charts.Chart,
     statement: statements.Statement,
     installments: installments.Installments = .{},
@@ -94,6 +96,11 @@ pub const Screens = struct {
             .conflicts => try self.conflicts.overlays(ui, theme, book),
             else => {},
         }
+    }
+
+    /// When `screen` wants its next frame while something on it moves; null when nothing does.
+    pub fn wake(self: *const Screens, screen: Screen, now: i64) ?i64 {
+        return if (screen == .statement) self.statement.wake(now) else null;
     }
 
     fn empty(self: *Screens, ui: *Ui, theme: *const themes.Theme, context: *Context) !void {

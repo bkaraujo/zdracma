@@ -1,6 +1,6 @@
 //! What the server reads of `application.yaml`, under `dracma.server`: `threads`, `http`, `persistence.database` and
-//! `persistence.pool`. What is absent keeps the default; unknown keys are ignored, and the ones that are no longer
-//! used are warned about.
+//! `persistence.pool`; and, under `dracma.standalone`, the cache of the ledger. What is absent keeps the default;
+//! unknown keys are ignored, and the ones that are no longer used are warned about.
 const std = @import("std");
 
 const pool = @import("commons/concurrency/settings.zig");
@@ -43,7 +43,14 @@ pub const Database = struct {
     }
 };
 
+/// What only the standalone mode reads, under `dracma.standalone`.
+pub const Standalone = struct {
+    /// How long the ledger read from the database stays in memory, in milliseconds; 0 reads it again on every call.
+    cache_ttl_ms: u64 = 600_000,
+};
+
 pub const Config = struct {
+    standalone: Standalone = .{},
     database: Database = .{},
     pool: pool.Settings = .{},
     threads: thread_pool.Options = .{},
@@ -60,6 +67,7 @@ pub fn parse(arena: std.mem.Allocator, text: []const u8) !Config {
     const document = try yaml.parse(arena, text) orelse return out;
     const root = document.get("dracma") orelse tree.Value.null;
     const server = root.get("server") orelse tree.Value.null;
+    try fill(Standalone, &out.standalone, root.get("standalone"));
     const persistence = server.get("persistence") orelse tree.Value.null;
     try fill(Database, &out.database, persistence.get("database"));
     try fill(pool.Settings, &out.pool, persistence.get("pool"));

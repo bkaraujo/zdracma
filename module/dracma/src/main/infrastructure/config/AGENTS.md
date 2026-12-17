@@ -1,6 +1,6 @@
 # infrastructure/config
 
-**Papel.** Leitura do `application.yaml` do servidor: `threads`, `http`, banco (`database.options`, senha só por `DRACMA_DB_PASSWORD`) e pool (`pool.overridden`).
+**Papel.** Leitura do `application.yaml` do servidor: `threads`, `http`, banco (`database.options`, senha só por `DRACMA_DB_PASSWORD`) e pool (`pool.overridden`); em `dracma.standalone`, `cache_ttl_ms` (quanto tempo o ledger lido do banco fica em memória; 0 lê a cada chamada).
 
 **Restrições.** Só configura; sem lógica de negócio. A senha nunca vem de arquivo.
 

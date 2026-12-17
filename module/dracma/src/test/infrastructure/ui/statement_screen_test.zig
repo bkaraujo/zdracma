@@ -4,6 +4,10 @@ const expect = std.testing.expect;
 
 const actions = @import("infrastructure/ui/shell/actions.zig");
 const statements = @import("infrastructure/ui/screens/form/statement.zig");
+const drawers = @import("infrastructure/ui/screens/dialog/statement_drawer.zig");
+const contexts = @import("infrastructure/ui/screens/context.zig");
+const lines = @import("domain/ledger/lines.zig");
+const reversals = @import("domain/ledger/reversal.zig");
 const model = @import("domain/ledger/transaction.zig");
 const ids = @import("domain/shared/id.zig");
 const desks = @import("support/desk.zig");
@@ -14,12 +18,23 @@ const uis = @import("infrastructure/ui/toolkit/ui.zig");
 var canvas: fake.Canvas(desks.width, desks.height, desks.width) = .{};
 
 const screen = desks.content.child("screen");
-const rows = screen.child("entries").child("rows").child("rows");
+const side = screen.child("columns").child("side");
+const main = screen.child("columns").child("main");
+const rows = main.child("entries").child("rows").child("rows");
 const entry = uis.Id.root.child("entry").child("card");
 const panel = uis.Id.root.child("drawer").child("panel");
+const head = panel.child("head").child("actions");
+const body = panel.child("body").child("content");
+const legs = body.child("legs").child("rows");
+const removal = uis.Id.root.child("removal").child("card");
 
 fn state(desk: *Desk) *statements.Statement {
     return &desk.application.screens.statement;
+}
+
+/// What the screens get, on the book, in December of 2026.
+fn contextOf(desk: *Desk, scratch: std.mem.Allocator) contexts.Context {
+    return .{ .book = &desk.application.book.?, .scratch = scratch, .period = .{ .year = 2026, .month = 12 }, .today = desk.application.today };
 }
 
 fn named(desk: *Desk, name: []const u8) ids.Id {
@@ -27,6 +42,17 @@ fn named(desk: *Desk, name: []const u8) ids.Id {
         if (std.mem.eql(u8, account.name, name)) return account.id;
     }
     return @splat(0);
+}
+
+/// The box of account `name`, in group `group` (0 Banco, 1 Cartão de crédito, 2 Corretora).
+fn box(desk: *Desk, group: usize, name: []const u8) !uis.Id {
+    var arena: std.heap.ArenaAllocator = .init(std.testing.allocator);
+    defer arena.deinit();
+    const context = contextOf(desk, arena.allocator());
+    for (try statements.statementAccounts(&context), 0..) |id, index| {
+        if (ids.eql(id, named(desk, name))) return side.child("accounts").at(group).at(index).child("box");
+    }
+    return error.NotFound;
 }
 
 /// The first transaction whose description is `name`.
@@ -41,116 +67,346 @@ fn find(desk: *Desk, id: ids.Id) *const model.Transaction {
     return desk.application.book.?.ledger().transactions.find(id).?;
 }
 
+/// Option `index` of the open list `popup`.
+fn option(popup: uis.Id, index: usize) uis.Id {
+    return popup.child("box").child("options").at(index);
+}
+
+/// Lets the drawer come in, or go.
+fn settle(desk: *Desk) !void {
+    try desk.draw();
+    try desk.wait(drawers.coming + 40);
+    try desk.draw();
+    try desk.draw();
+}
+
 /// Opens the drawer of the row that shows `name`; its transaction.
 fn rowOf(desk: *Desk, name: []const u8) !ids.Id {
     var index: usize = 0;
     while (index < 40) : (index += 1) {
+        state(desk).drawer.close();
+        try settle(desk);
         if (desk.rect(rows.at(index)).w == 0) continue;
-        state(desk).drawer.shown = null;
-        try desk.draw();
-        try desk.click(rows.at(index).at(2));
+        try desk.click(rows.at(index).at(0));
         const shown = state(desk).drawer.shown orelse continue;
-        if (std.mem.eql(u8, find(desk, shown).shown(), name)) return shown;
+        if (std.mem.eql(u8, find(desk, shown).shown(), name)) {
+            try settle(desk);
+            return shown;
+        }
     }
     return error.NotFound;
 }
 
-test "the statement: the month of the first account, its figures and entries; tabs, chips and the sum of a pick" {
+/// The undoing line of `found` of `kind` (and `cents`, unless null): its place among them.
+fn undoing(desk: *Desk, found: ids.Id, kind: model.LegKind, cents: ?i64) !usize {
+    var arena: std.heap.ArenaAllocator = .init(std.testing.allocator);
+    defer arena.deinit();
+    for (try lines.of(arena.allocator(), find(desk, found).*, .undoing), 0..) |line, index| {
+        if (line.kind == kind and (cents == null or line.amount.cents == cents.?)) return index;
+    }
+    return error.NotFound;
+}
+
+test "the statement: the banks checked; what is counted, by click and by keyboard; the accounts by hand; the search" {
     var desk: Desk = undefined;
     try desk.init(true);
     defer desk.deinit();
     try desk.example(.statement);
-    try desk.click(screen.child("accounts").at(2));
-    try equal(named(&desk, "Nubank"), state(&desk).account.?);
-    try desk.check("statement", canvas.surface());
-    try desk.click(rows.at(0).at(0).child("pick"));
-    try desk.click(rows.at(1).at(0).child("pick"));
-    try desk.click(rows.at(1).at(0).child("pick"));
-    try equal(@as(usize, 1), state(&desk).picked.count());
-    try expect(desk.rect(screen.child("foot")).w > 0);
-    try desk.click(screen.child("foot").child("clear"));
-    try equal(@as(usize, 0), state(&desk).picked.count());
-    try desk.click(screen.child("show").at(0));
-    try desk.click(screen.child("show").at(2));
     try expect(desk.rect(rows.at(0)).w > 0);
+    try desk.check("statement", canvas.surface());
+    try desk.click(try box(&desk, 1, "Cartão BTG"));
+    try equal(@as(?bool, true), state(&desk).checked.get(named(&desk, "Cartão BTG")));
+    try desk.click(side.child("show").at(0));
+    try desk.key(.down);
+    try equal(@as(usize, 1), state(&desk).show);
+    try desk.key(.up);
+    try desk.key(.up);
+    try equal(@as(usize, 0), state(&desk).show);
+    try desk.click(side.child("show").at(2));
+    try desk.key(.down);
+    try expect(desk.rect(rows.at(0)).w > 0);
+    try desk.click(side.child("show").at(1));
+
+    try desk.click(rows.at(0).at(4).child("delete"));
+    try expect(state(&desk).removal.open());
+    try desk.click(removal.child("actions").child("cancel"));
+    try expect(!state(&desk).removal.open());
+
     try desk.click(desks.tools.child("find").child("search"));
     try desk.write("zzz");
     try expect(desk.rect(rows.at(0)).w == 0);
+    try expect(desk.rect(main.child("foot")).w > 0);
+    for ([_]struct { usize, []const u8 }{ .{ 0, "Itaú" }, .{ 0, "Nubank" }, .{ 1, "Cartão BTG" } }) |each| {
+        try desk.click(try box(&desk, each[0], each[1]));
+    }
+    try expect(desk.rect(main.child("empty")).w > 0);
 }
 
-test "the drawer of an entry, closed by Escape; Editar keeps the note; Excluir" {
+test "the drawer comes in, and goes by Escape, by its close and by a click outside" {
     var desk: Desk = undefined;
     try desk.init(true);
     defer desk.deinit();
     try desk.example(.statement);
-    try desk.click(screen.child("accounts").at(2));
-    try desk.click(rows.at(0).at(2));
+    try equal(@as(?i64, null), state(&desk).wake(desk.now));
+    try desk.click(rows.at(0).at(2).child("name"));
     try expect(state(&desk).drawer.shown != null);
+    try equal(@as(?i64, desk.now + 16), desk.application.screens.wake(.statement, desk.now));
+    try equal(@as(?i64, desk.now + 16), desk.application.app().wake());
+    try desk.draw();
+    try desk.wait(100);
+    try expect(state(&desk).drawer.presence(desk.now) > 0.5);
+    try expect(state(&desk).drawer.presence(desk.now) < 1);
+    try settle(&desk);
+    try equal(@as(?i64, null), state(&desk).wake(desk.now));
     try desk.check("statement_drawer", canvas.surface());
     try desk.key(.escape);
+    try expect(state(&desk).wake(desk.now) != null);
+    try settle(&desk);
     try expect(state(&desk).drawer.shown == null);
+    try equal(@as(?i64, null), desk.application.screens.wake(.home, desk.now));
+
+    _ = try rowOf(&desk, "Aluguel");
+    state(&desk).drawer.close();
+    try equal(@as(f32, 1), state(&desk).drawer.presence(desk.now));
+    try equal(@as(?i64, desk.now), state(&desk).wake(desk.now));
+    try settle(&desk);
+    var arena: std.heap.ArenaAllocator = .init(std.testing.allocator);
+    defer arena.deinit();
+    const context = contextOf(&desk, arena.allocator());
+    try state(&desk).drawer.show(&context, entryOf(&desk, "Aluguel").?, false);
+    try equal(@as(f32, 0), state(&desk).drawer.presence(desk.now));
+    try settle(&desk);
+    try desk.click(panel.child("head").child("close"));
+    try settle(&desk);
+    try expect(state(&desk).drawer.shown == null);
+    _ = try rowOf(&desk, "Aluguel");
+    try desk.click(uis.Id.root.child("drawer"));
+    try settle(&desk);
+    try expect(state(&desk).drawer.shown == null);
+}
+
+test "Editar in the drawer: the title, the mark, the note, a line's value; Cancelar; the pencil" {
+    var desk: Desk = undefined;
+    try desk.init(true);
+    defer desk.deinit();
+    try desk.example(.statement);
     const rent = try rowOf(&desk, "Aluguel");
-    try desk.click(panel.child("actions").child("edit"));
-    try expect(state(&desk).entry.editing != null);
-    try desk.click(entry.child("note"));
+    try desk.click(head.child("edit"));
+    try expect(state(&desk).drawer.edit.editing());
+    try desk.check("statement_edit", canvas.surface());
+    state(&desk).drawer.edit.title.clear();
+    try desk.click(panel.child("head").child("title"));
+    try desk.write("Aluguel novo");
+    try desk.click(body.child("note").child("text"));
     try desk.write("Contrato novo");
-    try desk.click(entry.child("actions").child("save"));
-    try expect(!state(&desk).entry.open);
+    state(&desk).drawer.edit.rows.items[0].cents = 0;
+    try desk.click(legs.at(0).child("value"));
+    try desk.write("150000");
+    try desk.click(head.child("save"));
+    try expect(!state(&desk).drawer.edit.editing());
     try std.testing.expectEqualStrings("Contrato novo", find(&desk, rent).note.?);
-    _ = try rowOf(&desk, "Aluguel");
-    try expect(desk.rect(panel.child("note")).w > 0);
-    try desk.click(panel.child("actions").child("edit"));
-    try desk.key(.escape);
-    _ = try rowOf(&desk, "Salário");
-    try desk.click(panel.child("actions").child("edit"));
-    try equal(@as(usize, 1), state(&desk).entry.kind);
-    try desk.click(entry.child("actions").child("cancel"));
-    try expect(!state(&desk).entry.open);
-    _ = try rowOf(&desk, "Aluguel");
-    const before = desk.application.book.?.ledger().transactions.all().len;
-    try desk.click(panel.child("actions").child("delete"));
-    try equal(before, desk.application.book.?.ledger().transactions.all().len + 1);
-    try expect(state(&desk).drawer.shown == null);
+    try std.testing.expectEqualStrings("Aluguel novo", find(&desk, rent).shown());
+    try equal(@as(i64, 150000), find(&desk, rent).amount().cents);
+
+    try desk.click(head.child("edit"));
+    try desk.click(body.child("facts").child("status").child("realized"));
+    try desk.click(head.child("cancel"));
+    try expect(!state(&desk).drawer.edit.editing());
+    try expect(find(&desk, rent).realized);
+    state(&desk).drawer.close();
+    try settle(&desk);
+
+    try desk.click(rows.at(0).at(4).child("edit"));
+    try expect(state(&desk).drawer.edit.editing());
 }
 
-test "Estornar an entry and an installment plan; Editar is not offered for a plan" {
+test "the lines while editing: one added, one taken out, what is missing; a day, accounts and a project" {
     var desk: Desk = undefined;
     try desk.init(true);
     defer desk.deinit();
     try desk.example(.statement);
-    try desk.click(screen.child("accounts").at(2));
+    var arena: std.heap.ArenaAllocator = .init(std.testing.allocator);
+    defer arena.deinit();
+    try expect(try actions.freezeAccount(&desk.application.book.?, arena.allocator(), named(&desk, "Corretora"), true) == null);
     const rent = try rowOf(&desk, "Aluguel");
-    try desk.click(panel.child("actions").child("reverse"));
-    try equal(model.Status.whole, find(&desk, rent).status());
-    try expect(desk.rect(panel.child("actions").child("reverse")).w == 0);
+    const drawer = &state(&desk).drawer;
+    try desk.click(head.child("edit"));
+    try desk.click(body.child("legs").child("top").child("add"));
+    try equal(@as(usize, 2), drawer.edit.rows.items.len);
+    try drawer.edit.rows.items[0].installment.set("0");
+    try desk.click(head.child("save"));
+    try expect(drawer.said.len > 0);
+    drawer.edit.rows.items[1].from = named(&desk, "Nubank");
+    try desk.click(head.child("save"));
+    drawer.edit.rows.items[1].to = named(&desk, "Supermercado");
+    try desk.click(head.child("save"));
+    try expect(drawer.said.len > 0);
+    try desk.click(legs.at(1).child("tools").child("delete"));
+    try equal(@as(usize, 1), drawer.edit.rows.items.len);
+
+    try desk.click(legs.at(0).child("from"));
+    try expect(drawer.edit.rows.items[0].lists[0].open);
     try desk.key(.escape);
-    try desk.click(screen.child("accounts").at(4));
-    const trip = try rowOf(&desk, "Passagens");
-    try expect(desk.rect(panel.child("plan")).w > 0);
-    try expect(desk.rect(panel.child("actions").child("edit")).w == 0);
-    try desk.click(panel.child("actions").child("reverse"));
-    try equal(model.Status.whole, find(&desk, trip).status());
+    try expect(drawer.shown != null);
+    try desk.click(legs.at(0).child("from"));
+    try desk.write("Nubank");
+    try desk.click(option(uis.Id.root.at(0).child("from"), 0));
+    try equal(named(&desk, "Nubank"), drawer.edit.rows.items[0].from.?);
+    try desk.click(legs.at(0).child("to"));
+    try desk.write("Supermercado");
+    try desk.click(option(uis.Id.root.at(0).child("to"), 0));
+    try equal(named(&desk, "Supermercado"), drawer.edit.rows.items[0].to.?);
+    try desk.click(legs.at(0).child("project").child("list"));
+    try desk.click(option(uis.Id.root.at(0).child("project"), 1));
+    try expect(drawer.edit.rows.items[0].line.item != null);
+    try desk.click(legs.at(0).child("installment"));
+    try desk.write("2");
+    try desk.click(legs.at(0).child("memo"));
+    try desk.write("Dezembro");
+    try desk.click(legs.at(0).child("when").child("day"));
+    try expect(drawer.edit.picker.open);
+    try desk.key(.escape);
+    try expect(drawer.shown != null);
+    try desk.click(legs.at(0).child("when").child("day"));
+    try desk.key(.right);
+    try desk.key(.enter);
+    try expect(!drawer.edit.picker.open);
+    try equal(@as(u8, 9), drawer.edit.rows.items[0].day.day);
+    try desk.click(head.child("save"));
+    try expect(!drawer.edit.editing());
+    var memo: ?[]const u8 = null;
+    for (find(&desk, rent).legs) |leg| memo = leg.memo orelse memo;
+    try std.testing.expectEqualStrings("Dezembro", memo.?);
+
+    try desk.click(legs.at(0).child("tools").child("link"));
+    try expect(drawer.edit.editing());
+    try expect(drawer.edit.rows.items[0].lists[2].open);
+    try desk.key(.escape);
+    try expect(!drawer.edit.rows.items[0].lists[2].open);
+    try desk.click(head.child("cancel"));
+    try expect(!drawer.edit.editing());
+    try desk.click(legs.at(0).child("tools").child("delete"));
+    try expect(drawer.edit.editing());
+    try equal(@as(usize, 0), drawer.edit.rows.items.len);
+    drawer.edit.drop(3);
+    drawer.edit.reveal(3, .from);
 }
 
-test "in a closed month the drawer says why it can't excluir; an entry gone closes it" {
+test "Estornar a line and take back reversals and refunds; a plan's year; Excluir asks first" {
     var desk: Desk = undefined;
     try desk.init(true);
     defer desk.deinit();
     try desk.example(.statement);
-    try desk.click(screen.child("accounts").at(2));
+    var arena: std.heap.ArenaAllocator = .init(std.testing.allocator);
+    defer arena.deinit();
+    const book = &desk.application.book.?;
+    const today = desk.application.today;
+    const rent = try rowOf(&desk, "Aluguel");
+    try expect(desk.rect(body.child("reversals").child("none")).w > 0);
+    try desk.click(legs.at(0).child("tools").child("reverse"));
+    try equal(model.Status.whole, find(&desk, rent).status());
+    try expect(desk.rect(legs.at(0).child("tools").child("reverse")).w == 0);
+    try desk.click(body.child("reversals").at(0).child("tools").child("delete"));
+    try equal(model.Status.none, find(&desk, rent).status());
+
+    // A reversal and two refunds of the item "Dezembro"; the first refund goes, then the reversal.
+    try desk.click(head.child("edit"));
+    try desk.click(legs.at(0).child("memo"));
+    try desk.write("Dezembro");
+    try desk.click(head.child("save"));
+    const refunds = [_]reversals.Refund{
+        .{ .item = "Dezembro", .amount = .of(10000), .day = today },
+        .{ .item = "Dezembro", .amount = .of(5000), .day = today },
+    };
+    const spec: reversals.ReverseSpec = .{ .id = rent, .days = &.{.{ .installment = 0, .day = today }}, .refunds = &refunds, .source = .{ .random = book.io } };
+    try expect(try actions.reverseTransaction(book, arena.allocator(), spec) == null);
+    try desk.draw();
+    try desk.click(body.child("reversals").at(try undoing(&desk, rent, .refund, 10000)).child("tools").child("delete"));
+    var kept = try reversals.kept(arena.allocator(), find(&desk, rent).*);
+    try equal(@as(usize, 1), kept.days.len);
+    try equal(@as(usize, 1), kept.refunds.len);
+    try desk.click(body.child("reversals").at(try undoing(&desk, rent, .reversal, null)).child("tools").child("delete"));
+    kept = try reversals.kept(arena.allocator(), find(&desk, rent).*);
+    try equal(@as(usize, 0), kept.days.len);
+    try equal(@as(usize, 1), kept.refunds.len);
+
+    // A notice shows while the drawer goes: the next frame is the drawer's.
+    state(&desk).drawer.close();
+    try expect(desk.application.preferences.toasts.due() != null);
+    try equal(@as(?i64, desk.now), desk.application.app().wake());
+    try settle(&desk);
+    try desk.click(try box(&desk, 1, "Cartão BTG"));
+    try desk.click(desks.tools.child("find").child("search"));
+    try desk.write("Passagens");
+    const trip = try rowOf(&desk, "Passagens");
+    try expect(find(&desk, trip).installed());
+    try desk.click(legs.at(0).child("tools").child("reverse"));
+    const drawer = &state(&desk).drawer;
+    try desk.click(body.child("facts").child("year").child("years"));
+    try expect(drawer.years.open);
+    try desk.key(.escape);
+    try expect(!drawer.years.open);
+    try desk.click(body.child("facts").child("year").child("years"));
+    try desk.click(option(uis.Id.root.child("years"), 1));
+    try equal(@as(u16, 2027), drawer.year);
+    try desk.click(legs.at(1).child("tools").child("reverse"));
+    try equal(@as(usize, 2), (try reversals.kept(arena.allocator(), find(&desk, trip).*)).days.len);
+    try desk.click(body.child("reversals").at(0).child("tools").child("delete"));
+    try equal(@as(usize, 1), (try reversals.kept(arena.allocator(), find(&desk, trip).*)).days.len);
+    drawer.year = 1999;
+    try desk.draw();
+    try desk.click(head.child("edit"));
+    try desk.click(head.child("save"));
+    try expect(!drawer.edit.editing());
+
+    const before = book.ledger().transactions.all().len;
+    try desk.click(head.child("delete"));
+    try expect(state(&desk).removal.open());
+    try desk.check("statement_removal", canvas.surface());
+    try desk.key(.escape);
+    try expect(drawer.shown != null);
+    try desk.click(head.child("delete"));
+    try desk.click(removal.child("actions").child("cancel"));
+    try expect(!state(&desk).removal.open());
+    try desk.click(head.child("delete"));
+    try desk.click(removal.child("actions").child("delete"));
+    try equal(before, book.ledger().transactions.all().len + 1);
+    try expect(desk.application.app().wake() != null);
+    try settle(&desk);
+    try expect(drawer.shown == null);
+}
+
+test "in a closed month a line stays as it is and Excluir says why it can't; an entry gone closes the drawer" {
+    var desk: Desk = undefined;
+    try desk.init(true);
+    defer desk.deinit();
+    try desk.example(.statement);
     try desk.click(desks.tools.child("period").child("previous"));
     var arena: std.heap.ArenaAllocator = .init(std.testing.allocator);
     defer arena.deinit();
     const book = &desk.application.book.?;
-    try actions.close(book, arena.allocator(), .{ .year = 2026, .month = 11 });
-    _ = try rowOf(&desk, "Aluguel");
-    try desk.click(panel.child("actions").child("delete"));
+    // Through December: what is reversed today is refused too.
+    try actions.close(book, arena.allocator(), .{ .year = 2026, .month = 12 });
+    const rent = try rowOf(&desk, "Aluguel");
+    try expect(desk.rect(legs.at(0).child("tools").child("delete")).w == 0);
+    try desk.click(legs.at(0).child("tools").child("reverse"));
     try expect(state(&desk).drawer.said.len > 0);
-    try expect(state(&desk).drawer.shown != null);
+    try desk.click(head.child("edit"));
+    try expect(desk.rect(legs.at(0).child("closed")).w > 0);
+    try desk.click(head.child("save"));
+    try expect(state(&desk).drawer.said.len > 0);
+    try desk.click(head.child("cancel"));
+    try desk.click(head.child("delete"));
+    try desk.click(removal.child("actions").child("delete"));
+    try expect(state(&desk).removal.said.len > 0);
+    try desk.key(.escape);
     try actions.close(book, arena.allocator(), null);
-    try expect(try actions.deleteTransaction(book, arena.allocator(), state(&desk).drawer.shown.?) == null);
+    try expect(try actions.deleteTransaction(book, arena.allocator(), rent) == null);
     try desk.draw();
     try expect(state(&desk).drawer.shown == null);
+    state(&desk).removal.ask(rent);
+    try desk.draw();
+    try expect(!state(&desk).removal.open());
 }
 
 test "Lançar: what is missing, then a saída; an entrada in installments; the refusal of the ledger" {
@@ -179,6 +435,9 @@ test "Lançar: what is missing, then a saída; an entrada in installments; the r
     try desk.click(entry.child("actions").child("save"));
     try equal(before + 1, desk.application.book.?.ledger().transactions.all().len);
     try equal(@as(i64, 12345), entryOf(&desk, "Feira").?.amount().cents);
+    try desk.click(desks.tools.child("action"));
+    try desk.click(entry.child("actions").child("cancel"));
+    try expect(!form.open);
     try desk.click(desks.tools.child("action"));
     try desk.click(entry.child("kind").at(1));
     form.other = named(&desk, "Salário");
@@ -210,7 +469,6 @@ test "with no account with a statement, the statement says how to start" {
     try desk.init(true);
     defer desk.deinit();
     try desk.example(.statement);
-    try desk.click(screen.child("accounts").at(0));
     var arena: std.heap.ArenaAllocator = .init(std.testing.allocator);
     defer arena.deinit();
     const book = &desk.application.book.?;
@@ -231,15 +489,9 @@ test "the color of a category is its group's" {
     try desk.example(.statement);
     var arena: std.heap.ArenaAllocator = .init(std.testing.allocator);
     defer arena.deinit();
-    const book = &desk.application.book.?;
-    const context: @import("infrastructure/ui/screens/context.zig").Context = .{
-        .book = book,
-        .scratch = arena.allocator(),
-        .period = .{ .year = 2026, .month = 12 },
-        .today = desk.application.today,
-    };
+    const context = contextOf(&desk, arena.allocator());
     try equal(statements.colorOf(&context, named(&desk, "Supermercado")), statements.colorOf(&context, named(&desk, "Alimentação")));
-    const chart = &book.ledger().chart;
+    const chart = &desk.application.book.?.ledger().chart;
     const root = @import("infrastructure/ui/shell/sample.zig").rootOf(chart, .expense);
     _ = statements.colorOf(&context, root);
 }

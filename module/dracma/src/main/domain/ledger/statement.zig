@@ -1,4 +1,5 @@
-//! The statement of an account that has one, with its subaccounts, by month or year.
+//! The statement of an account that has one, with its subaccounts, by month or year; or of several such accounts at
+//! once (`scope`), each leg counted once even when an account and one of its subaccounts are both in it.
 const std = @import("std");
 const Allocator = std.mem.Allocator;
 
@@ -30,9 +31,39 @@ pub const Line = struct {
     }
 };
 
+/// Which lines the figures count: the realized, all, or the planned.
+pub const Show = enum {
+    realized,
+    both,
+    planned,
+
+    pub fn counts(self: Show, line: Line) bool {
+        return switch (self) {
+            .realized => line.realized(),
+            .both => true,
+            .planned => !line.realized(),
+        };
+    }
+};
+
+/// Saldo inicial, entradas and saídas of what a `Show` counts; the opening has the planned before the period unless it
+/// counts only the realized.
+pub const Figures = struct {
+    opening: Money,
+    increases: Money = .zero,
+    decreases: Money = .zero,
+
+    pub fn closing(self: Figures) Money {
+        return self.opening.plus(self.increases).plus(self.decreases);
+    }
+};
+
 /// Borrows from the ledger: valid until it changes.
 pub const Statement = struct {
+    /// The first account of the scope.
     account: Id,
+    /// The accounts whose legs count, with their subaccounts.
+    scope: []const Id,
     first: date.Date,
     last: date.Date,
     /// Realized before the period.
@@ -50,82 +81,121 @@ pub const Statement = struct {
     pub fn valueOf(self: *const Statement, ledger: *const Ledger, line: Line, reversal: bool) Money {
         var total: Money = .zero;
         for (line.legs) |leg| {
-            if (!ledger.chart.within(leg.account, self.account)) continue;
+            if (!self.holds(ledger, leg.account)) continue;
             if ((leg.kind != .purchase) == reversal) total = total.plus(periods.legEffect(ledger, leg));
         }
         return total;
     }
 
+    /// Whether `account` is one of the scope or under one.
+    pub fn holds(self: *const Statement, ledger: *const Ledger, account: Id) bool {
+        return inScope(ledger, self.scope, account);
+    }
+
     pub fn increases(self: *const Statement, ledger: *const Ledger) Money {
-        return self.sum(ledger, .gt);
+        return self.figures(ledger, .realized).increases;
     }
 
     pub fn decreases(self: *const Statement, ledger: *const Ledger) Money {
-        return self.sum(ledger, .lt);
+        return self.figures(ledger, .realized).decreases;
     }
 
     pub fn closing(self: *const Statement, ledger: *const Ledger) Money {
-        return self.opening.plus(self.increases(ledger)).plus(self.decreases(ledger));
+        return self.figures(ledger, .realized).closing();
     }
 
-    /// The values of the realized lines on one side of zero, purchase and reversal apart.
-    fn sum(self: *const Statement, ledger: *const Ledger, side: std.math.Order) Money {
-        var total: Money = .zero;
+    /// The values of the lines `show` counts on each side of zero, purchase and reversal apart.
+    pub fn figures(self: *const Statement, ledger: *const Ledger, show: Show) Figures {
+        var result: Figures = .{ .opening = if (show == .realized) self.opening else self.opening.plus(self.pending) };
         for (self.lines) |line| {
-            if (!line.realized()) continue;
+            if (!show.counts(line)) continue;
             for ([_]bool{ false, true }) |reversal| {
                 const part = self.valueOf(ledger, line, reversal);
-                if (part.order(.zero) == side) total = total.plus(part);
+                switch (part.order(.zero)) {
+                    .gt => result.increases = result.increases.plus(part),
+                    .lt => result.decreases = result.decreases.plus(part),
+                    .eq => {},
+                }
             }
         }
-        return total;
+        return result;
     }
 
     /// The accounts of the line outside the scope.
     pub fn counterparts(self: *const Statement, ledger: *const Ledger, a: Allocator, line: Line) Allocator.Error![]const Id {
         var result: std.array_hash_map.Auto(Id, void) = .empty;
         for (line.legs) |leg| {
-            if (!ledger.chart.within(leg.account, self.account)) try result.put(a, leg.account, {});
+            if (!self.holds(ledger, leg.account)) try result.put(a, leg.account, {});
+        }
+        return result.keys();
+    }
+
+    /// The accounts of the scope the line moves, in the order of its legs.
+    pub fn touched(self: *const Statement, ledger: *const Ledger, a: Allocator, line: Line) Allocator.Error![]const Id {
+        var result: std.array_hash_map.Auto(Id, void) = .empty;
+        for (line.legs) |leg| {
+            if (self.holds(ledger, leg.account)) try result.put(a, leg.account, {});
         }
         return result.keys();
     }
 };
 
 pub fn month(ledger: *const Ledger, a: Allocator, account: Id, m: date.YearMonth) Allocator.Error!Outcome(Statement) {
-    return build(ledger, a, account, .{ .first = date.first(m), .last = date.last(m) });
+    return build(ledger, a, try a.dupe(Id, &.{account}), .{ .first = date.first(m), .last = date.last(m) });
 }
 
 pub fn year(ledger: *const Ledger, a: Allocator, account: Id, y: u16) Allocator.Error!Outcome(Statement) {
-    return build(ledger, a, account, .{ .first = .{ .year = y, .month = 1, .day = 1 }, .last = .{ .year = y, .month = 12, .day = 31 } });
+    const range: periods.Range = .{ .first = .{ .year = y, .month = 1, .day = 1 }, .last = .{ .year = y, .month = 12, .day = 31 } };
+    return build(ledger, a, try a.dupe(Id, &.{account}), range);
 }
 
-fn build(ledger: *const Ledger, a: Allocator, account: Id, range: periods.Range) Allocator.Error!Outcome(Statement) {
-    const found = ledger.chart.find(account);
+/// The month of every account of `scope` together; refused when one has no statement, or there is none.
+pub fn scoped(ledger: *const Ledger, a: Allocator, scope: []const Id, m: date.YearMonth) Allocator.Error!Outcome(Statement) {
+    return build(ledger, a, try a.dupe(Id, scope), .{ .first = date.first(m), .last = date.last(m) });
+}
 
-    const kind = @import("domain/ledger/kind.zig");
-    const lists = if (found) |present| kind.flags(present.type).statement else false;
-    if (!lists) return .{ .refused = .rule("statement.not_allowed") };
-    const opening = periods.opening(ledger, account, range.first);
+fn build(ledger: *const Ledger, a: Allocator, scope: []const Id, range: periods.Range) Allocator.Error!Outcome(Statement) {
+    if (scope.len == 0) return .{ .refused = .rule("statement.not_allowed") };
+    for (scope) |account| {
+        const found = ledger.chart.find(account);
+
+        const kind = @import("domain/ledger/kind.zig");
+        const lists = if (found) |present| kind.flags(present.type).statement else false;
+        if (!lists) return .{ .refused = .rule("statement.not_allowed") };
+    }
+    const opening = periods.openingOf(ledger, scope, range.first);
     return .{ .done = .{
-        .account = account,
+        .account = scope[0],
+        .scope = scope,
         .first = range.first,
         .last = range.last,
         .opening = opening.realized,
         .pending = opening.planned,
-        .lines = try linesOf(ledger, a, account, range),
+        .lines = try linesOf(ledger, a, scope, range),
     } };
 }
 
+fn inScope(ledger: *const Ledger, scope: []const Id, account: Id) bool {
+    return periods.within(&ledger.chart, scope, account);
+}
+
 /// The latest day of purchase first, then the last written.
-fn linesOf(ledger: *const Ledger, a: Allocator, account: Id, range: periods.Range) Allocator.Error![]const Line {
+fn linesOf(ledger: *const Ledger, a: Allocator, scope: []const Id, range: periods.Range) Allocator.Error![]const Line {
     var result: std.ArrayList(Line) = .empty;
     for (ledger.transactions.all()) |*transaction| {
-        if (!periods.touches(&ledger.chart, transaction.*, account)) continue;
+        if (!touchesAny(ledger, transaction.*, scope)) continue;
         const legs = try periods.legs(a, transaction.*, range);
         if (legs.len > 0) try result.append(a, .{ .tx = transaction, .legs = legs });
     }
     std.mem.sort(Line, result.items, {}, newer);
     return result.items;
+}
+
+fn touchesAny(ledger: *const Ledger, transaction: Transaction, scope: []const Id) bool {
+    for (transaction.legs) |leg| {
+        if (inScope(ledger, scope, leg.account)) return true;
+    }
+    return false;
 }
 
 fn newer(context: void, a: Line, b: Line) bool {

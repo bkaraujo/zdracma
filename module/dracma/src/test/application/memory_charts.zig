@@ -10,6 +10,8 @@ const fixture = @import("../domain/fixture.zig");
 pub const MemoryCharts = struct {
     loads: u32 = 0,
     fail: bool = false,
+    /// Only the writes fail: the chart loads.
+    fail_save: bool = false,
     /// What `save` and `remove` were asked, in order.
     saved: u32 = 0,
     removed: u32 = 0,
@@ -29,7 +31,7 @@ pub const MemoryCharts = struct {
 
     fn save(context: *anyopaque, _: charts.Account) anyerror!void {
         const self: *MemoryCharts = @ptrCast(@alignCast(context));
-        if (self.fail) return error.NoDatabase;
+        if (self.fail or self.fail_save) return error.NoDatabase;
         self.saved += 1;
     }
 

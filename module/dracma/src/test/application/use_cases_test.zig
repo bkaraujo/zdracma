@@ -14,7 +14,7 @@ test "closing moves the limit of the ledger and null reopens it" {
     var ledger = try fixture.ledger(gpa);
     defer ledger.deinit();
     var charts: memory.MemoryCharts = .{};
-    const use_case: ledgers.LedgerUseCase = .{ .ledger = &ledger, .charts = charts.repository() };
+    const use_case: ledgers.LedgerUseCase = .{ .ledger = &ledger, .charts = charts.repository(), .transactions = @import("memory_transactions.zig").unused() };
 
     use_case.close(.{ .year = 2026, .month = 9 });
     try equal(@as(u16, 2026), ledger.closed.?.year);

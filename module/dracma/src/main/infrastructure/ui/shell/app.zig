@@ -2,6 +2,7 @@
 //! The app the platform runs: it keeps the UI, the book and the screens' state, feeds the UI with the platform's
 //! events, describes the screen on each frame and hands the clipboard's requests to the platform.
 const std = @import("std");
+const builtin = @import("builtin");
 const Allocator = std.mem.Allocator;
 
 const books = @import("infrastructure/ui/shell/book.zig");
@@ -94,10 +95,12 @@ pub const Application = struct {
         return list.finish();
     }
 
-    /// When the oldest notice goes.
+    /// When the oldest notice goes, or sooner the next frame of what moves on the screen (a drawer coming in).
     fn onWake(context: *anyopaque) ?i64 {
         const self: *Application = @ptrCast(@alignCast(context));
-        return self.preferences.toasts.due();
+        const notice = self.preferences.toasts.due();
+        const moving = self.screens.wake(self.shell.screen, self.now) orelse return notice;
+        return @min(notice orelse moving, moving);
     }
 
     fn pass(self: *Application, scratch: Allocator, frame: platforms.Frame) !commands.List {
@@ -109,6 +112,7 @@ pub const Application = struct {
     }
 
     fn describe(self: *Application, scratch: Allocator) !void {
+        const started = if (self.screens.opened == self.shell.screen) 0 else nanos();
         self.theme = themes.of(self.shell.scheme()).*;
         const screen = self.shell.screen;
         // Leaving the Plano de contas forgets its open groups: it opens again with the second level closed.
@@ -124,6 +128,10 @@ pub const Application = struct {
         if (screen == .gallery) try self.gallery.overlays(&self.ui, theme) else try self.screens.overlays(&self.ui, theme, screen, pointer);
         self.tell();
         try self.preferences.toasts.describe(&self.ui, &self.theme);
+        if (started != 0) {
+            self.screens.opened = screen;
+            logger.trace(module_name, "screen {s} opened in {d} us", .{ @tagName(screen), @divTrunc(nanos() - started, 1000) });
+        }
     }
 
     fn content(self: *Application, scratch: Allocator, screen: shells.Screen, context: ?*screens.Context) !void {
@@ -151,6 +159,7 @@ pub const Application = struct {
             .scratch = scratch,
             .period = self.shell.period,
             .today = self.today,
+            .now = self.now,
             .catalog = self.catalog,
             .source = if (self.mirror) |*mirror| mirror else null,
             .acted = acted,
@@ -164,3 +173,11 @@ pub const Application = struct {
         if (self.ui.clipboard.paste) try host.paste();
     }
 };
+
+/// Nanoseconds of a clock that only goes forward; 1 where the platform has none here, so a timer still starts.
+fn nanos() i64 {
+    if (builtin.os.tag != .linux) return 1;
+    var time: std.os.linux.timespec = undefined;
+    _ = std.os.linux.clock_gettime(.MONOTONIC, &time);
+    return @as(i64, time.sec) * 1_000_000_000 + time.nsec;
+}

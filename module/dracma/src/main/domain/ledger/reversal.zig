@@ -23,6 +23,34 @@ pub const Refund = struct { item: []const u8, amount: money.Money, day: date.Dat
 /// All the reversals and refunds there are after the change; empty undoes them.
 pub const ReverseSpec = struct { id: ids.Id, days: []const Day = &.{}, refunds: []const Refund = &.{}, source: ids.Source };
 
+/// The reversals and refunds `stored` has, as a spec keeps them: to add one or drop one, send them changed.
+pub const Kept = struct { days: []const Day, refunds: []const Refund };
+
+pub fn kept(scratch: Allocator, stored: Transaction) Allocator.Error!Kept {
+    var days: std.ArrayList(Day) = .empty;
+    var refunds: std.ArrayList(Refund) = .empty;
+    for (stored.legs) |leg| {
+        switch (leg.kind) {
+            .purchase => {},
+            .reversal => if (!dayOf(days.items, leg.number())) {
+                try days.append(scratch, .{ .installment = leg.number(), .day = stored.effective(leg) });
+            },
+            // The item's leg, which went in and now goes out, has the memo the refund names.
+            .refund => if (leg.direction == .outgoing) {
+                if (leg.memo) |memo| try refunds.append(scratch, .{ .item = memo, .amount = leg.amount, .day = stored.effective(leg) });
+            },
+        }
+    }
+    return .{ .days = days.items, .refunds = refunds.items };
+}
+
+fn dayOf(days: []const Day, installment: u16) bool {
+    for (days) |day| {
+        if (day.installment == installment) return true;
+    }
+    return false;
+}
+
 const Draft = struct {
     scratch: Allocator,
     purchase: []const Leg,

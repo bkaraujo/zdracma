@@ -1,10 +1,11 @@
-//! Buttons and check boxes: a click, or Enter/Space while focused, acts.
+//! Buttons, links and check boxes: a click, or Enter/Space while focused, acts.
 const themes = @import("infrastructure/ui/toolkit/theme.zig");
 const uis = @import("infrastructure/ui/toolkit/ui.zig");
 const Ui = uis.Ui;
 const Color = uis.Color;
 
-pub const Kind = enum { primary, secondary, quiet };
+/// `danger`: what deletes, in red.
+pub const Kind = enum { primary, secondary, quiet, danger };
 
 /// `dense` is smaller, for the tools on a table's row.
 pub const Options = struct { kind: Kind = .secondary, width: uis.Size = .fit, dense: bool = false };
@@ -48,9 +49,23 @@ fn paletteOf(theme: *const themes.Theme, kind: Kind, state: uis.Interaction) [2]
     const clear: Color = .{ .r = 0, .g = 0, .b = 0, .a = 0 };
     return switch (kind) {
         .primary => .{ if (state.held) darker(p.primary) else p.primary, p.on_primary },
+        .danger => .{ if (state.held) darker(p.negative) else p.negative, p.on_primary },
         .secondary => .{ shade(theme, state, p.surface), p.text },
         .quiet => .{ shade(theme, state, clear), p.accent },
     };
+}
+
+/// Text in the accent color, underlined, that acts as a button (a name that opens what it names).
+pub fn link(ui: *Ui, theme: *const themes.Theme, key: uis.Key, text: []const u8) !bool {
+    const style = themes.style(themes.regular, theme.sizes.caption, ui.scale);
+    const size = try ui.measure(text, style);
+    _ = try ui.leaf(key, .{ .content = .{ size[0], size[1] +| ui.px(3) } });
+    const state = try ui.interact(.{ .focusable = true });
+    if (state.focused) try ui.paint(.{ .border = .{ .color = theme.palette.focus, .width = ring(ui, 2), .radius = 2 } });
+    const color = if (state.hovered) theme.palette.text else theme.palette.accent;
+    try ui.paint(.{ .text = .{ .text = text, .style = style, .color = color, .middle = false } });
+    try ui.paint(.{ .segment = .{ .from = .{ 0, 0.94 }, .to = .{ 1, 0.94 }, .width = ring(ui, 1), .color = color } });
+    return activated(ui, state);
 }
 
 /// `rest`, or the color of the pointer over it or pressing it.

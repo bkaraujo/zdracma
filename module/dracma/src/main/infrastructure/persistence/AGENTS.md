@@ -3,7 +3,7 @@
 Adaptadores de saída que guardam dados. Dois mundos:
 
 - Diário local de eventos do app (`journal`, `record`, `snapshot`, `codec`, `settings_file`).
-- Banco PostgreSQL do dracma Java (somente o Plano de contas hoje), sobre o repositório genérico de `commons/persistence/repository/` (ver o `AGENTS.md` de `commons/persistence`).
+- Banco PostgreSQL do dracma Java (Plano de contas e lançamentos hoje), sobre o repositório genérico de `commons/persistence/repository/` (ver o `AGENTS.md` de `commons/persistence`).
 
 ## Plano de contas no banco (`public.account`)
 
@@ -16,3 +16,14 @@ Adaptadores de saída que guardam dados. Dois mundos:
 | `postgres_chart_repository.zig` | Adaptador da porta `application/ports/chart_repository.zig` (`load`, `save`, `remove`, `uses`) sobre o pool. Cada operação pega uma conexão do pool; sem transação. Precisa de servidor: `// coverage: off`. |
 
 Regras: o repositório lê só o ledger corrente, ordenado por `num_sequence`; a senha vem de `DRACMA_DB_PASSWORD`, nunca de arquivo; logs só com contagens (os dados são reais). Esta camada pode importar `commons/persistence`; `application` e `domain` não.
+
+## Lançamentos no banco (`public.transaction`, `public.transaction_split`)
+
+| Arquivo | Papel |
+|---|---|
+| `transaction_table.zig` | Constantes das duas tabelas (`Split` para as pernas); `ledger_table.closed` é `dat_closed_until`. |
+| `cell_text.zig` | Texto do servidor ↔ domínio: `date` (`2026-12-17`), `numeric(12, 2)` em centavos (`-12.30`), inteiro de `numeric`. |
+| `transaction_row_mapper.zig` | `Mapping` do cabeçalho: linha → `Transaction` sem pernas (imutável no update: criação). |
+| `split_row_mapper.zig` | `Mapping` da perna (`Split = { transaction, position, leg }`): `dec_amount` com sinal (positivo entra) ↔ `direction` + valor positivo; `flg_reversal` 0/1/2 ↔ `LegKind`; `cod_item` ↔ `item`. |
+| `transaction_assembler.zig` | Cabeçalhos + pernas → `Transactions` (ordem de escrita = ordem de criação); realizado quando todas as pernas são. Perna sem cabeçalho é `BadRow`. `splitsOf` faz o caminho de volta. |
+| `postgres_transaction_repository.zig` | Adaptador da porta `application/ports/transaction_repository.zig` (`load`, `closed`, `save`, `remove`). Lê os lançamentos com alguma perna em conta do ledger corrente. `save` é uma transação do banco (`begin`; upsert do cabeçalho; apaga e reinsere as pernas; `commit`, ou `rollback` no erro): a criação das pernas vira `now`. `remove` apaga o cabeçalho (pernas em cascata). `// coverage: off`. |

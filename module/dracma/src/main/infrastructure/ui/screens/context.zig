@@ -1,3 +1,4 @@
+// imports: 11
 //! What every screen gets on each frame: the book, the period of the top bar, today, the top bar's action and the
 //! search; and small helpers to show money and names.
 const std = @import("std");
@@ -7,6 +8,7 @@ const mirrors = @import("infrastructure/ui/screens/facade/mirror.zig");
 const books = @import("infrastructure/ui/shell/book.zig");
 const i18n = @import("commons/i18n.zig");
 const charts = @import("domain/ledger/chart.zig");
+const ledgers = @import("domain/ledger/ledger.zig");
 const date = @import("domain/shared/date.zig");
 const ids = @import("domain/shared/id.zig");
 const money = @import("domain/shared/money.zig");
@@ -17,23 +19,41 @@ pub const Context = struct {
     scratch: Allocator,
     period: date.YearMonth,
     today: date.Date,
+    /// The time of the frame, in milliseconds of the platform's clock (what moves: a drawer coming in).
+    now: i64 = 0,
     /// The top bar's action was pressed on this frame.
     acted: bool = false,
     search: []const u8 = "",
     /// The messages of the refusals; without them a refusal shows its key.
     catalog: ?i18n.Catalog = null,
-    /// The chart as the facade keeps it, where the app has one: the Plano de contas shows and writes it.
+    /// The ledger as the facades keep it, where the app has one: the Plano de contas and, when the facades give the
+    /// transactions, the Extrato show and write it.
     source: ?*mirrors.Mirror = null,
-    /// The copy of `source` that `chart` answers: only the Plano de contas, whose ids are the ones of the facade.
-    shown: ?*const charts.Chart = null,
+    /// The copy of `source` that `chart` and `ledger` answer: only on the screens that read it (`through`), whose ids are
+    /// the ones of the facade.
+    shown: ?*const ledgers.Ledger = null,
 
     pub fn chart(self: *const Context) *const charts.Chart {
-        return self.shown orelse &self.book.ledger().chart;
+        return &self.ledger().chart;
     }
 
-    /// Where the writes of the chart go, when they go through the facade.
+    pub fn ledger(self: *const Context) *const ledgers.Ledger {
+        return self.shown orelse self.book.ledger();
+    }
+
+    /// Where the writes go, when they go through the facades.
     pub fn facade(self: *const Context) ?*mirrors.Mirror {
         return if (self.shown != null) self.source else null;
+    }
+
+    /// The context of a screen that reads the copy of the facades: `shown` is the copy, or null when there is none yet.
+    /// The copy is listed again only at the start of the screen's `build`: the texts of a frame point into it, so
+    /// nothing may replace it before the frame is drawn.
+    pub fn through(self: *const Context) Context {
+        var context = self.*;
+        const source = context.source orelse return context;
+        context.shown = if (source.ledger) |*kept| kept else null;
+        return context;
     }
 
     /// The account's name, or a dash for an account no longer there.

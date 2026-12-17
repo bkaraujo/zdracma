@@ -16,11 +16,11 @@ timed() {
     label=$1
     shift
     start=$(date +%s%N)
-    status=0
-    "$@" || status=$?
+    rc=0
+    "$@" || rc=$?
     ms=$(( ($(date +%s%N) - start) / 1000000 ))
     printf '%s: %d.%03d s\n' "$label" $((ms / 1000)) $((ms % 1000))
-    [ "$status" -eq 0 ] || exit "$status"
+    [ "$rc" -eq 0 ] || exit "$rc"
 }
 
 printf '##########\nzig build\n'

@@ -140,3 +140,29 @@ test "tells what is planned and leaves out what is of other accounts" {
     unmarked.legs = &.{out(fixture.card, 1)};
     try expect(periods.isRealized(.{ .id = unmarked.id, .date = unmarked.date, .legs = unmarked.legs }, unmarked.legs[0]));
 }
+
+test "several accounts at once: a move between two of them nets zero, a parent and its child count each leg once" {
+    var b: Book = try .init(gpa);
+    defer b.deinit();
+    try move(&b, fixture.salary, fixture.bank_a, 10000, d(2026, 11, 30), true);
+    try move(&b, fixture.bank_a, fixture.card, 3000, d(2026, 12, 5), true);
+    try move(&b, fixture.card, fixture.market, 500, d(2026, 12, 6), false);
+    const m: @import("domain/shared/date.zig").YearMonth = .{ .year = 2026, .month = 12 };
+    const both = (try statements.scoped(&b.ledger, b.scratch(), &.{ fixture.bank_a, fixture.card }, m)).done;
+    try equal(@as(i64, 10000), both.opening.cents);
+    try equal(@as(usize, 2), both.lines.len);
+    try equal(@as(i64, 0), both.value(&b.ledger, both.lines[1]).cents);
+    try equal(@as(usize, 2), (try both.touched(&b.ledger, b.scratch(), both.lines[1])).len);
+    try equal(@as(usize, 1), (try both.touched(&b.ledger, b.scratch(), both.lines[0])).len);
+    try equal(@as(usize, 0), (try both.counterparts(&b.ledger, b.scratch(), both.lines[1])).len);
+    try equal(@as(i64, 10000), both.closing(&b.ledger).cents);
+    const planned = both.figures(&b.ledger, .planned);
+    try equal(@as(i64, -500), planned.decreases.cents);
+    try equal(@as(i64, 0), planned.increases.cents);
+    try equal(@as(i64, 9500), both.figures(&b.ledger, .both).closing().cents);
+    const nested = (try statements.scoped(&b.ledger, b.scratch(), &.{ fixture.bank_a, fixture.bank_a }, m)).done;
+    try equal(@as(i64, 10000), nested.opening.cents);
+    try equal(@as(i64, -3000), nested.decreases(&b.ledger).cents);
+    try expect(try statements.scoped(&b.ledger, b.scratch(), &.{}, m) == .refused);
+    try expect(try statements.scoped(&b.ledger, b.scratch(), &.{ fixture.bank_a, fixture.market }, m) == .refused);
+}

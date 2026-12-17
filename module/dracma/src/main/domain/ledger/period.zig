@@ -52,20 +52,17 @@ pub fn legs(scratch: Allocator, transaction: Transaction, range: Range) Allocato
     return result.items;
 }
 
-/// Whether some leg, of any day, is of `scope` or of its subaccounts.
-pub fn touches(chart: *const charts.Chart, transaction: Transaction, scope: Id) bool {
-    for (transaction.legs) |leg| {
-        if (chart.within(leg.account, scope)) return true;
-    }
-    return false;
-}
-
 /// What the legs of `scope` with an effective day before `day` add up to.
 pub fn opening(ledger: *const Ledger, scope: Id, day: Date) Balances {
+    return openingOf(ledger, &.{scope}, day);
+}
+
+/// As `opening`, for several accounts at once: each leg counts once, even under two of them.
+pub fn openingOf(ledger: *const Ledger, scope: []const Id, day: Date) Balances {
     var result: Balances = .{};
     for (ledger.transactions.all()) |transaction| {
         for (transaction.legs) |leg| {
-            if (!heldBefore(ledger, transaction, leg, scope, day)) continue;
+            if (!within(&ledger.chart, scope, leg.account) or date.order(transaction.effective(leg), day) != .lt) continue;
             const total = if (isRealized(transaction, leg)) &result.realized else &result.planned;
             total.* = total.plus(legEffect(ledger, leg));
         }
@@ -73,6 +70,10 @@ pub fn opening(ledger: *const Ledger, scope: Id, day: Date) Balances {
     return result;
 }
 
-fn heldBefore(ledger: *const Ledger, transaction: Transaction, leg: Leg, scope: Id, day: Date) bool {
-    return ledger.chart.within(leg.account, scope) and date.order(transaction.effective(leg), day) == .lt;
+/// Whether `account` is one of `scope` or under one.
+pub fn within(chart: *const charts.Chart, scope: []const Id, account: Id) bool {
+    for (scope) |each| {
+        if (chart.within(account, each)) return true;
+    }
+    return false;
 }

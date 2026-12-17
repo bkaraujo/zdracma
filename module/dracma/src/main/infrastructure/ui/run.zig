@@ -1,10 +1,11 @@
-// imports: 11
+// imports: 12
 //! The client mode of `dracma`: the entry point of the platform being compiled.
 const std = @import("std");
 const builtin = @import("builtin");
 
 const books = @import("infrastructure/ui/shell/book.zig");
 const ChartFacade = @import("infrastructure/ui/screens/facade/chart_facade.zig").ChartFacade;
+const EntryFacade = @import("infrastructure/ui/screens/facade/entry_facade.zig").EntryFacade;
 const homes = @import("infrastructure/ui/shell/home.zig");
 const preferences = @import("infrastructure/ui/screens/form/preferences.zig");
 const messages = @import("domain/shared/messages.zig");
@@ -28,19 +29,21 @@ const appearance = if (builtin.os.tag == .linux and !builtin.abi.isAndroid()) @i
 /// The app lives as long as the platform's loop.
 // coverage: off
 pub fn run(init: std.process.Init) void {
-    runWith(init, null);
+    runWith(init, null, null);
 }
 
-/// With `chart`, the Plano de contas shows and writes the chart that facade keeps (the database of `standalone`).
+/// With `chart`, the Plano de contas shows and writes the chart that facade keeps (the database of `standalone`); with
+/// `entries` too, the Extrato and Lançar show and write its transactions, read only when one of them is opened; the
+/// Plano de contas never needs them.
 // coverage: off
-pub fn runWith(init: std.process.Init, chart: ?ChartFacade) void {
+pub fn runWith(init: std.process.Init, chart: ?ChartFacade, entries: ?EntryFacade) void {
     const applications = @import("infrastructure/ui/shell/app.zig");
     var application: applications.Application = .init(init.gpa);
     defer application.deinit();
 
     const actions = @import("infrastructure/ui/shell/actions.zig");
     application.start(actions.today(init.io));
-    if (chart) |facade| application.mirror = .{ .gpa = init.gpa, .facade = facade };
+    if (chart) |facade| application.mirror = .{ .gpa = init.gpa, .facade = facade, .entries = entries };
     const dark = appearance.prefersDark(init.environ_map.get("DBUS_SESSION_BUS_ADDRESS"), init.environ_map.get("XDG_RUNTIME_DIR"));
     application.shell.system = if (dark orelse false) .dark else .light;
     const folder = place(init) catch null;
