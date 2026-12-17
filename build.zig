@@ -40,8 +40,8 @@ pub fn build(b: *std.Build) void {
     }
     const target = b.standardTargetOptions(.{});
     const optimize = b.standardOptimizeOption(.{});
-    // Debug builds use LLVM (complete debug info); release builds use Zig's own backend.
-    const use_llvm = b.option(bool, "llvm", "Force or forbid LLVM (default: only in debug)") orelse (optimize == .debug);
+    // Zig's own backend by default: it compiles the tests in two thirds of LLVM's time. `-Dllvm=true` for a debugger.
+    const use_llvm = b.option(bool, "llvm", "Compile with LLVM (default: no)") orelse false;
     const shards = b.option(u32, "test-shards", "Processes that run the tests of a project at once (default: the CPUs)") orelse
         @as(u32, @intCast(std.Thread.getCpuCount() catch 4));
 
@@ -205,9 +205,43 @@ fn addSamples(
     addDepsTo(module, project, libraries);
     const tests = b.addTest(.{ .name = b.fmt("{s}_samples", .{project.name}), .root_module = module, .use_llvm = use_llvm });
     const run = b.addRunArtifact(tests);
-    run.has_side_effects = true;
+    // Run again when a document or the passwords change; the cache sees only a digest of the passwords.
+    addInputs(run, treeFiles(b, "docs/sensivel"));
+    const passwords = b.graph.environ_map.get(passwords_key) orelse "";
+    var digest: [std.crypto.hash.sha2.Sha256.digest_length]u8 = undefined;
+    std.crypto.hash.sha2.Sha256.hash(passwords, &digest, .{});
+    run.addFileInput(b.addWriteFiles().add("passwords", &std.fmt.bytesToHex(digest, .lower)));
     run.setCwd(b.path("."));
     test_step.dependOn(&run.step);
+}
+
+/// Read by `module/<name>/src/test/samples.zig` to open the locked documents.
+const passwords_key = "DRACMA_PDF_PASSWORDS";
+
+/// The files under `dir_path`, for a step that reads them by the path of the directory, which the cache does not look
+/// into. The build is configured again when a folder changes, so a new file is seen.
+fn treeFiles(b: *std.Build, dir_path: []const u8) []const std.Build.LazyPath {
+    const io = b.graph.io;
+    var dir = b.root.openDir(io, dir_path, .{ .iterate = true }) catch |err| std.debug.panic("{s}: {t}", .{ dir_path, err });
+    defer dir.close(io);
+    b.dependOnDirectoryContents(b.path(dir_path));
+
+    var result: std.ArrayList(std.Build.LazyPath) = .empty;
+    var walker = dir.walk(b.allocator) catch @panic("OOM");
+    defer walker.deinit();
+    while (walker.next(io) catch |err| std.debug.panic("{s}: {t}", .{ dir_path, err })) |item| {
+        const path = b.path(b.fmt("{s}/{s}", .{ dir_path, item.path }));
+        switch (item.kind) {
+            .directory => b.dependOnDirectoryContents(path),
+            .file => result.append(b.allocator, path) catch @panic("OOM"),
+            else => {},
+        }
+    }
+    return result.items;
+}
+
+fn addInputs(run: *std.Build.Step.Run, files: []const std.Build.LazyPath) void {
+    for (files) |file| run.addFileInput(file);
 }
 
 /// The coverage check of a project: its tests, built from the sources with every branch instrumented by
@@ -228,9 +262,9 @@ fn coverageRun(
     }) });
     addAll(instrumenter.root_module, "", tools(b));
     const instrument = b.addRunArtifact(instrumenter);
-    // A directory argument is cached by its path, not by what is in it: always run, or a change goes unseen.
-    instrument.has_side_effects = true;
     instrument.addDirectoryArg(b.path(source_dir));
+    // A directory argument is cached by its path, not by what is in it.
+    addInputs(instrument, treeFiles(b, source_dir));
     const instrumented = instrument.addOutputDirectoryArg(b.fmt("instrumented-{s}", .{project.name}));
 
     const probe = moduleAt(b, b.path(tools_dir ++ "/coverage_probe.zig"), target, optimize, true);
@@ -342,6 +376,12 @@ fn checks(b: *std.Build) Checks {
 
     var run: std.ArrayList(*std.Build.Step) = .empty;
     var tests: std.ArrayList(*std.Build.Step) = .empty;
+    // A directory argument is cached by its path, not by what is in it: each check depends on the files.
+    var sources: std.ArrayList(std.Build.LazyPath) = .empty;
+    for (projects) |project| {
+        sources.appendSlice(b.allocator, treeFiles(b, b.fmt("module/{s}/src/main", .{project.name}))) catch @panic("OOM");
+    }
+    const build_sources = std.mem.concat(b.allocator, std.Build.LazyPath, &.{ treeFiles(b, checks_dir), treeFiles(b, tools_dir) }) catch @panic("OOM");
     for (shared.values()) |tool| {
         tests.append(b.allocator, &b.addRunArtifact(b.addTest(.{ .root_module = tool })).step) catch @panic("OOM");
     }
@@ -358,14 +398,17 @@ fn checks(b: *std.Build) Checks {
         const check = b.addRunArtifact(b.addExecutable(.{ .name = name, .root_module = checker }));
         check.addFileArg(b.path(conf_file));
         // Only the application's own code: not the tests, the build tools or the dependencies.
-        for (projects) |project| check.addDirectoryArg(b.path(b.fmt("module/{s}/src/main", .{project.name})));
+        for (projects) |project| {
+            check.addDirectoryArg(b.path(b.fmt("module/{s}/src/main", .{project.name})));
+            addOwnConf(b, check, project);
+        }
+        addInputs(check, sources.items);
         // The imports of the build itself are held to the same rule, and only to it: its code has other limits.
         if (std.mem.eql(u8, name, "absolute_imports")) {
             check.addDirectoryArg(b.path(checks_dir));
             check.addDirectoryArg(b.path(tools_dir));
+            addInputs(check, build_sources);
         }
-        // Cached by the path of the directory, not by its files: always run.
-        check.has_side_effects = true;
         b.step(name, b.fmt("Run the {s} check", .{name})).dependOn(&check.step);
         run.append(b.allocator, &check.step) catch @panic("OOM");
     }
