@@ -92,5 +92,6 @@ test {
     _ = @import("infrastructure/ui/start_screen_test.zig");
     _ = @import("infrastructure/config/config_test.zig");
     _ = @import("application/settings_facade_test.zig");
+    _ = @import("application/use_cases_test.zig");
     _ = @import("mode_test.zig");
 }

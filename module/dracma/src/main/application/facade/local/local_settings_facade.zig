@@ -3,7 +3,7 @@ const facades = @import("application/facade/settings_facade.zig");
 const use_cases = @import("application/usecases/preferences_use_case.zig");
 
 pub const LocalSettingsFacade = struct {
-    use_case: use_cases.SettingsUseCase,
+    use_case: use_cases.PreferencesUseCase,
 
     /// Valid while `self` is.
     pub fn facade(self: *LocalSettingsFacade) facades.SettingsFacade {

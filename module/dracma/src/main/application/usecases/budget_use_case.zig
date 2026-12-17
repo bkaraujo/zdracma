@@ -1,0 +1,23 @@
+//! Use cases of the budget context: the rule decides (`domain/budget`), the ledger keeps.
+const budgets = @import("domain/budget/budget.zig");
+const ledgers = @import("domain/ledger/ledger.zig");
+const refusals = @import("domain/shared/refusal.zig");
+
+pub const BudgetUseCase = struct {
+    ledger: *ledgers.Ledger,
+
+    /// The budget of the year; empty when there is none.
+    pub fn get(self: BudgetUseCase, year: u16) budgets.Budget {
+        return self.ledger.budgets.get(year);
+    }
+
+    /// Replaces the whole year when the rule accepts it; a refusal keeps nothing.
+    pub fn save(self: BudgetUseCase, budget: budgets.Budget) !refusals.Outcome(budgets.Budget) {
+        const outcome = budgets.save(&self.ledger.chart, budget);
+        switch (outcome) {
+            .done => |accepted| try self.ledger.budgets.put(accepted),
+            .refused => {},
+        }
+        return outcome;
+    }
+};
