@@ -128,3 +128,19 @@ test "the search keeps the accounts whose name has it and the groups above them,
     try expect(desk.rect(rows.at(1)).w > 0);
     try equal(@as(i32, 0), desk.rect(rows.at(2)).w);
 }
+
+test "Escape in the search field clears it and ends the search" {
+    var desk: Desk = undefined;
+    try desk.init(true);
+    defer desk.deinit();
+    try desk.example(.chart);
+    try desk.click(desks.tools.child("find").child("search"));
+    try desk.write("MERCADO");
+    try expect(chart(&desk).tree.searching);
+    try desk.key(.tab);
+    try equal(@as(usize, 7), desk.application.shell.search.slice().len);
+    try desk.click(desks.tools.child("find").child("search"));
+    try desk.key(.escape);
+    try equal(@as(usize, 0), desk.application.shell.search.slice().len);
+    try expect(!chart(&desk).tree.searching);
+}

@@ -82,6 +82,9 @@ test "the search of the projects is at the side, over the list, and filters it a
     try desk.write("zzz");
     try std.testing.expectEqualStrings("zzz", state(&desk).filter.slice());
     try expect(desk.rect(groups.at(1).child("projects").at(0)).w == 0);
+    try desk.key(.escape);
+    try std.testing.expectEqualStrings("", state(&desk).filter.slice());
+    try expect(desk.rect(groups.at(1).child("projects").at(0)).w > 0);
 }
 
 test "arquivar asks first, then the project is read only and out of the main list until reopened" {

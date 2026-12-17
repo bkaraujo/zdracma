@@ -229,10 +229,10 @@ pub const Shell = struct {
         if (top.period != .none) try self.periods(ui, theme, top.period);
         _ = try ui.leaf(.{ .name = "space" }, .{ .width = .{ .grow = 1 } });
 
-        const fields = @import("infrastructure/ui/widgets/field.zig");
+        const searches = @import("infrastructure/ui/widgets/search.zig");
         if (top.search) {
             _ = try ui.open(.{ .name = "find" }, .{ .width = .{ .grow = 1 }, .max = .{ ui.px(320), std.math.maxInt(i32) } });
-            _ = try fields.field(ui, theme, .{ .name = "search" }, &self.search, .{ .placeholder = "Buscar…" });
+            _ = try searches.search(ui, theme, .{ .name = "search" }, &self.search, "Buscar…");
             try ui.close();
         }
         const label = top.action orelse "";

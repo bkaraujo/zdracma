@@ -139,8 +139,8 @@ pub const Projects = struct {
         if (try buttons.button(ui, theme, .{ .name = "new_group" }, "Novo grupo", .{ .dense = true })) try self.group.create();
         try ui.close();
 
-        const fields = @import("infrastructure/ui/widgets/field.zig");
-        _ = try fields.field(ui, theme, .{ .name = "search" }, &self.filter, .{ .placeholder = "Buscar projeto…" });
+        const searches = @import("infrastructure/ui/widgets/search.zig");
+        _ = try searches.search(ui, theme, .{ .name = "search" }, &self.filter, "Buscar projeto…");
         context.search = self.filter.slice();
         _ = try ui.open(.{ .name = "groups" }, .{ .width = .{ .grow = 1 }, .gap = ui.px(theme.space.small) });
         for (try project_names.sorted(context.scratch, stores.Group, store.groups.values()), 0..) |group, index| {
