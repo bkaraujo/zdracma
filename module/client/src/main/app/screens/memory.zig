@@ -2,6 +2,7 @@
 //! Memória de cálculo: what a value of a report is made of. Its figures, one per line down to the value itself, and
 //! the transactions behind it. Shown in the side panel of detail (`panel`), the one style every screen uses to detail
 //! a value at the right; a screen that shows only the transactions (Evolução) builds the panel with `begin`, `entries`
+//! and `end`.
 const std = @import("std");
 
 const contexts = @import("app/screens/context.zig");

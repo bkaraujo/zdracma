@@ -100,7 +100,7 @@ pub const Shell = struct {
     screen: Screen = .home,
     period: date.YearMonth = .{ .year = 2000, .month = 1 },
     /// The theme chosen; `system` follows `system`, the system's when the app opened.
-    choice: Choice = .light,
+    choice: Choice = .system,
     system: themes.Scheme = .light,
     /// The group open in the menu, if any; when the screen changes, its own opens.
     opened: ?Group = .reports,

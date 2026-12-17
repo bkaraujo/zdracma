@@ -1,6 +1,7 @@
 //! A list that only describes the rows in sight: `begin` says which rows to describe (each a part keyed by its index,
 //! `row` pixels high), `end` closes it. The wheel over it scrolls; the offset is the app's (`Scroll`), so the list keeps
 //! its place across frames. With `bar`, a scroll bar always in sight at its right (the rows leave it room): its thumb
+//! shows which rows are in sight, the whole track when all fit, and a click or a drag on it moves the list.
 const std = @import("std");
 
 const themes = @import("ui/theme.zig");

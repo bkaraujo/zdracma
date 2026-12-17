@@ -2,14 +2,14 @@
 //! left (never narrower than `cell_width`) and, when they don't fit, scroll sideways under their titles. The wheel
 //! scrolls it both ways (sideways by the wheel's side move); a bar under it, when the columns don't fit, shows where
 //! it is and takes a click or a drag. A click on a cell says which; a cell being edited holds an editor (`cell.zig`), and
+//! the grid scrolls to show it when it opens or moves.
 const std = @import("std");
 
 const themes = @import("ui/theme.zig");
 const uis = @import("ui/ui.zig");
 const Ui = uis.Ui;
+const cells = @import("ui/widgets/cell.zig");
 const texts = @import("ui/widgets/text.zig");
-
-const Ui = uis.Ui;
 
 /// `tint` fills the cell (a figure out of the usual).
 pub const Cell = struct { text: []const u8, color: ?uis.Color = null, tint: ?uis.Color = null };

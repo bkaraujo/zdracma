@@ -17,9 +17,9 @@ const Ui = uis.Ui;
 const buttons = @import("ui/widgets/button.zig");
 const cards = @import("ui/widgets/card.zig");
 const charts = @import("ui/widgets/chart.zig");
-const lists = @import("ui/widgets/list.zig");
 const texts = @import("ui/widgets/text.zig");
 
+pub const Kind = enum { all, incoming, outgoing };
 
 pub const Span = enum { month, quarter, half, year };
 

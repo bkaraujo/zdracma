@@ -3,6 +3,7 @@ const equal = std.testing.expectEqual;
 const expect = std.testing.expect;
 const strings = std.testing.expectEqualStrings;
 
+const kind = @import("domain/accounting/kind.zig");
 const ids = @import("domain/id.zig");
 const desks = @import("support/desk.zig");
 const Desk = desks.Desk;
