@@ -1,8 +1,7 @@
-// imports: 14
+// imports: 15
 //! The app the platform runs: it keeps the UI, the book and the screens' state, feeds the UI with the platform's
 //! events, describes the screen on each frame and hands the clipboard's requests to the platform.
 const std = @import("std");
-const builtin = @import("builtin");
 const Allocator = std.mem.Allocator;
 
 const books = @import("infrastructure/ui/shell/book.zig");
@@ -17,6 +16,7 @@ const commands = @import("infrastructure/ui/gfx/commands.zig");
 const platforms = @import("infrastructure/ui/platform/app.zig");
 const events = @import("infrastructure/ui/platform/event.zig");
 const themes = @import("infrastructure/ui/toolkit/theme.zig");
+const clock = @import("commons/clock.zig");
 const uis = @import("infrastructure/ui/toolkit/ui.zig");
 
 const module_name: []const u8 = "dracma.infrastructure.ui.shell";
@@ -88,10 +88,14 @@ pub const Application = struct {
         self.ui.fonts = frame.fonts;
         self.now = frame.now;
         self.preferences.toasts.expire(frame.now);
+        const watch: clock.Stopwatch = .start();
         const acted = self.ui.input.acted();
         var list = try self.pass(scratch, frame);
         try self.clipboard();
-        if (acted) list = try self.pass(scratch, frame);
+        if (acted) {
+            list = try self.pass(scratch, frame);
+            watch.trace(module_name, "act on screen {s} drawn", .{@tagName(self.shell.screen)});
+        }
         return list.finish();
     }
 
@@ -104,15 +108,18 @@ pub const Application = struct {
     }
 
     fn pass(self: *Application, scratch: Allocator, frame: platforms.Frame) !commands.List {
+        var watch: clock.Stopwatch = .start();
         try self.ui.begin(scratch, frame.area, frame.scale);
         try self.describe(scratch);
+        const described = watch.lap();
         var list: commands.List = .empty;
         try self.ui.end(&list);
+        watch.verbose(module_name, "pass at {d} ms: described in {d} us, laid out", .{ frame.now, described });
         return list;
     }
 
     fn describe(self: *Application, scratch: Allocator) !void {
-        const started = if (self.screens.opened == self.shell.screen) 0 else nanos();
+        const watch: ?clock.Stopwatch = if (self.screens.opened == self.shell.screen) null else .start();
         self.theme = themes.of(self.shell.scheme()).*;
         const screen = self.shell.screen;
         // Leaving the Plano de contas forgets its open groups: it opens again with the second level closed.
@@ -128,9 +135,9 @@ pub const Application = struct {
         if (screen == .gallery) try self.gallery.overlays(&self.ui, theme) else try self.screens.overlays(&self.ui, theme, screen, pointer);
         self.tell();
         try self.preferences.toasts.describe(&self.ui, &self.theme);
-        if (started != 0) {
+        if (watch) |started| {
             self.screens.opened = screen;
-            logger.trace(module_name, "screen {s} opened in {d} us", .{ @tagName(screen), @divTrunc(nanos() - started, 1000) });
+            started.trace(module_name, "screen {s} opened", .{@tagName(screen)});
         }
     }
 
@@ -163,6 +170,7 @@ pub const Application = struct {
             .catalog = self.catalog,
             .source = if (self.mirror) |*mirror| mirror else null,
             .acted = acted,
+            .timed = self.ui.input.acted() or self.screens.opened != self.shell.screen,
             .search = search,
         };
     }
@@ -173,11 +181,3 @@ pub const Application = struct {
         if (self.ui.clipboard.paste) try host.paste();
     }
 };
-
-/// Nanoseconds of a clock that only goes forward; 1 where the platform has none here, so a timer still starts.
-fn nanos() i64 {
-    if (builtin.os.tag != .linux) return 1;
-    var time: std.os.linux.timespec = undefined;
-    _ = std.os.linux.clock_gettime(.MONOTONIC, &time);
-    return @as(i64, time.sec) * 1_000_000_000 + time.nsec;
-}

@@ -65,6 +65,25 @@ test "a solid span replaces when opaque and blends when not" {
     try equal([3]u32{ 0xFFFFFFFF, 0xFFBABABA, 0xFFFFFFFF }, canvas.pixels);
 }
 
+test "a solid span over pixels of several colors blends each as alone; a clear color or no pixel changes nothing" {
+    const below = [5]u32{ 0xFFFFFFFF, 0xFFFFFFFF, 0xFF142878, 0, 0xFFFFFFFF };
+    var together: fake.Canvas(5, 1, 5) = .{ .pixels = below };
+    var alone: fake.Canvas(5, 1, 5) = .{ .pixels = below };
+    together.surface().blendSolid(0, 0, 5, red_half);
+    for (0..5) |x| alone.surface().blendSolid(@intCast(x), 0, 1, red_half);
+    try equal(alone.pixels, together.pixels);
+    try equal(together.pixels[0], together.pixels[4]);
+    together.surface().blendSolid(0, 0, 0, red_half);
+    together.surface().blendSolid(0, 0, 5, .{ .r = 9, .g = 9, .b = 9, .a = 0 });
+    try equal(alone.pixels, together.pixels);
+}
+
+test "a long opaque span is whole, and nothing past it" {
+    var canvas: fake.Canvas(60, 1, 60) = .{ .pixels = @splat(7) };
+    canvas.surface().blendSolid(1, 0, 57, black);
+    for (canvas.pixels, 0..) |pixel, x| try equal(@as(u32, if (x >= 1 and x < 58) 0xFF000000 else 7), pixel);
+}
+
 test "blending a premultiplied pixel" {
     var canvas: fake.Canvas(3, 1, 3) = .{};
     const surface = canvas.surface();

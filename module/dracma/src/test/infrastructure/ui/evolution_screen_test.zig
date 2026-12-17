@@ -167,3 +167,38 @@ test "evolution of a year with nothing: no window, no average" {
     try desk.draw();
     try expect(desk.rect(grid).w > 0);
 }
+
+test "the report is kept while nothing changes, and computed again when the book, the year or the day does" {
+    const actions = @import("infrastructure/ui/shell/actions.zig");
+    var desk: Desk = undefined;
+    try desk.init(true);
+    defer desk.deinit();
+    try desk.example(.evolution);
+    const report = &state(&desk).computed.report;
+    try equal(@as(u16, 12), report.elapsed);
+    // No report of these says 0 months gone by: a 0 still there was not computed again.
+    report.elapsed = 0;
+    try desk.event(.{ .pointer_motion = .{ .x = 600, .y = 400 } });
+    try desk.draw();
+    try equal(@as(u16, 0), report.elapsed);
+
+    const book = &desk.application.book.?;
+    const first = book.ledger().transactions.all()[0].id;
+    try expect(try actions.deleteTransaction(book, desk.keep.allocator(), first) == null);
+    try desk.draw();
+    try equal(@as(u16, 12), report.elapsed);
+
+    report.elapsed = 0;
+    desk.application.shell.period.year = 2025;
+    try desk.draw();
+    try equal(@as(u16, 12), report.elapsed);
+    try equal(@as(u16, 2025), report.months[0].year);
+
+    desk.application.shell.period.year = 2026;
+    desk.application.today = .{ .year = 2026, .month = 3, .day = 1 };
+    try desk.draw();
+    try equal(@as(u16, 3), report.elapsed);
+    desk.application.today = .{ .year = 2026, .month = 4, .day = 1 };
+    try desk.draw();
+    try equal(@as(u16, 4), report.elapsed);
+}

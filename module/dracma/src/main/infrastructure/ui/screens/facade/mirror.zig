@@ -5,6 +5,7 @@
 const std = @import("std");
 const Allocator = std.mem.Allocator;
 
+const clock = @import("commons/clock.zig");
 const creation = @import("domain/ledger/create.zig");
 const kind = @import("domain/ledger/kind.zig");
 const ledgers = @import("domain/ledger/ledger.zig");
@@ -14,6 +15,8 @@ const Id = @import("domain/shared/id.zig").Id;
 const Refusal = @import("domain/shared/refusal.zig").Refusal;
 const facades = @import("infrastructure/ui/screens/facade/chart_facade.zig");
 const entry_facades = @import("infrastructure/ui/screens/facade/entry_facade.zig");
+
+const module_name: []const u8 = "dracma.infrastructure.ui.mirror";
 
 pub const Mirror = struct {
     gpa: Allocator,
@@ -69,7 +72,9 @@ pub const Mirror = struct {
         const listing = if (transactions) self.entries else null;
         if (listing) |facade| {
             const listed = try facade.list(scratch);
+            const watch: clock.Stopwatch = .start();
             for (listed.transactions) |transaction| try fresh.transactions.put(transaction);
+            watch.trace(module_name, "{d} transactions copied", .{listed.transactions.len});
             fresh.closed = listed.closed;
         }
         self.deinit();

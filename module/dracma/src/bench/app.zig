@@ -1,6 +1,7 @@
 //! `zig build bench-app [-Doptimize=…]`: the time of the app's frames on a 1920 × 1080 window with the example book, as
 //! the Linux window draws them (describe and lay out, decoration aside, damage, CPU backend): the first frame of each
-//! screen, a frame with nothing changed, and the change of theme both ways. Out of the tests and the CI.
+//! screen, a frame with nothing changed, the change of theme both ways, and the drawer of the statement coming in. Out
+//! of the tests and the CI.
 const std = @import("std");
 
 const applications = @import("infrastructure/ui/shell/app.zig");
@@ -33,7 +34,7 @@ const Bench = struct {
         _ = self.scratch.reset(.retain_capacity);
         const a = self.scratch.allocator();
         const t0 = self.now();
-        const frame_in: platforms.Frame = .{ .area = self.surface.rect(), .scale = 120, .fonts = self.font_list };
+        const frame_in: platforms.Frame = .{ .area = self.surface.rect(), .scale = 120, .fonts = self.font_list, .now = time };
         const list = try self.application.app().draw(a, frame_in);
         const t1 = self.now();
         self.glyphs.beginFrame();
@@ -68,6 +69,8 @@ fn noPixels(_: *anyopaque, _: commands.ImageId) ?sources.ImagePixels {
 }
 
 var nothing: u8 = 0;
+/// The time of the frames, in milliseconds.
+var time: i64 = 0;
 const host: platforms.Host = .{ .context = &nothing, .copyFn = copy, .pasteFn = paste };
 
 fn copy(_: *anyopaque, _: []const u8) anyerror!bool {
@@ -120,9 +123,8 @@ pub fn main(init: std.process.Init) !void {
 
     const shells = @import("infrastructure/ui/shell/shell.zig");
 
-    const themes = @import("infrastructure/ui/toolkit/theme.zig");
-    for ([_]themes.Scheme{ .light, .dark }) |scheme| {
-        application.shell.scheme = scheme;
+    for ([_]shells.Choice{ .light, .dark }) |scheme| {
+        application.shell.choice = scheme;
         for (std.enums.values(shells.Screen)) |screen| {
             if (screen == .gallery) continue;
             application.shell.screen = screen;
@@ -132,7 +134,7 @@ pub fn main(init: std.process.Init) !void {
         }
     }
     application.shell.screen = .budget;
-    application.shell.scheme = .light;
+    application.shell.choice = .light;
     try bench.frame("budget");
 
     const uis = @import("infrastructure/ui/toolkit/ui.zig");
@@ -155,9 +157,33 @@ pub fn main(init: std.process.Init) !void {
         application.shell.screen = screen;
         try bench.frame("screen");
         var label: [64]u8 = undefined;
-        for ([_]themes.Scheme{ .light, .dark, .light }) |scheme| {
-            application.shell.scheme = scheme;
+        for ([_]shells.Choice{ .light, .dark, .light }) |scheme| {
+            application.shell.choice = scheme;
             try bench.frame(try std.fmt.bufPrint(&label, "{t} to {t}", .{ screen, scheme }));
         }
+    }
+    try drawer(bench);
+}
+
+/// The drawer of a purchase in 12 installments, as it comes in, in place and as it goes.
+fn drawer(bench: Bench) !void {
+    const application = bench.application;
+    application.shell.screen = .statement;
+    try bench.frame("statement");
+    const shown = &application.screens.statement.drawer;
+    for (application.book.?.ledger().transactions.all()) |transaction| {
+        if (transaction.installments == 12) shown.shown = transaction.id;
+    }
+    shown.year = application.today.year;
+    var label: [64]u8 = undefined;
+    for (0..10) |step| {
+        try bench.frame(try std.fmt.bufPrint(&label, "drawer in {d} ms", .{step * 32}));
+        time += 32;
+    }
+    try bench.frame("drawer in place");
+    shown.close();
+    for (0..8) |step| {
+        try bench.frame(try std.fmt.bufPrint(&label, "drawer out {d} ms", .{step * 32}));
+        time += 32;
     }
 }

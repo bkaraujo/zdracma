@@ -8,6 +8,9 @@
 //! screen reads and writes their copy (the database of `standalone`); else the book.
 const std = @import("std");
 
+const clock = @import("commons/clock.zig");
+
+const module_name: []const u8 = "dracma.infrastructure.ui.statement";
 const contexts = @import("infrastructure/ui/screens/context.zig");
 const Context = contexts.Context;
 const mirrors = @import("infrastructure/ui/screens/facade/mirror.zig");
@@ -76,6 +79,8 @@ pub const Statement = struct {
     /// What is counted and shown: 0 realized, 1 both, 2 planned.
     show: usize = 1,
     scroll: lists.Scroll = .{},
+    /// Of the list of the accounts at the left, which has a bar when they do not all fit.
+    accounts_scroll: lists.Scroll = .{},
     drawer: drawers.Drawer,
     removal: removals.Removal = .{},
     entry: entries.Entry,
@@ -109,7 +114,9 @@ pub const Statement = struct {
 
     // parameters: 5
     fn screen(self: *Statement, ui: *Ui, theme: *const themes.Theme, context: *Context, source: ?*mirrors.Mirror) !void {
+        var watch: clock.Stopwatch = .start();
         const computed = try self.compute(context);
+        const ready = watch.lap();
         const scope = computed.scope;
         if (context.acted) try self.entry.create(context, if (scope.len > 0) scope[0] else null);
         const gap = ui.px(theme.space.large);
@@ -122,12 +129,16 @@ pub const Statement = struct {
         _ = try tabs.stack(ui, theme, .{ .name = "show" }, &shows, &self.show);
         try self.accountList(ui, theme, context, computed);
         try ui.close();
+        const listed = watch.lap();
         _ = try ui.open(.{ .name = "main" }, .{ .width = .{ .grow = 1 }, .height = .{ .grow = 1 }, .gap = gap });
         if (computed.month) |*found| {
             try self.figures(ui, theme, context, found);
+            const summed = watch.lap();
             const shown = try self.visible(context, found);
             try self.table(ui, theme, context, .{ .statement = found, .lines = shown });
             try foot(ui, theme, context, shown.len);
+            const times = .{ ready, listed, summed, shown.len };
+            watch.verbose(module_name, "statement: computed in {d} us, accounts in {d} us, figures in {d} us, table of {d} lines", times);
         } else {
             try texts.label(ui, theme, .{ .name = "empty" }, "Marque ao menos uma conta para ver o extrato.", .{ .kind = .muted });
         }
@@ -152,13 +163,17 @@ pub const Statement = struct {
             if (std.meta.eql(old, key)) return kept;
         }
         kept.key = null;
+        var watch: clock.Stopwatch = .start();
         _ = kept.arena.reset(.retain_capacity);
         var lasting = context.*;
         lasting.scratch = kept.arena.allocator();
         kept.accounts = try statementAccounts(&lasting);
+        const listed = watch.lap();
         kept.scope = try self.scopeOf(&lasting, kept.accounts);
         kept.month = if (kept.scope.len > 0) try monthOf(&lasting, kept.scope) else null;
         kept.key = key;
+        const shown = .{ kept.accounts.len, listed, kept.scope.len };
+        watch.trace(module_name, "statement computed: {d} accounts listed in {d} us, {d} counted, the month", shown);
         return kept;
     }
 
@@ -188,31 +203,49 @@ pub const Statement = struct {
         return result.items;
     }
 
-    /// The accounts by group, each with its box and its balance at the end of the month.
+    /// A row of the list of the accounts: the title of a group, or an account (its place in `accounts`).
+    const Place = union(enum) { title: []const u8, account: usize };
+
+    /// The accounts by group, each with its box, in a list that scrolls (with a bar) when they do not all fit.
     fn accountList(self: *Statement, ui: *Ui, theme: *const themes.Theme, context: *Context, computed: *const Computed) !void {
         const accounts = computed.accounts;
         try cards.begin(ui, theme, .{ .name = "accounts" }, .{ .height = .{ .grow = 1 } });
-        for (groups, 0..) |group, number| {
-            var members: std.ArrayList(usize) = .empty;
+        var flat: std.ArrayList(Place) = .empty;
+        for (groups) |group| {
+            const first = flat.items.len;
+            try flat.append(context.scratch, .{ .title = group[0] });
             for (accounts, 0..) |id, index| {
                 const kind = context.chart().get(id).type;
-                if (std.mem.indexOfScalar(kinds.Type, group[1], kind) != null) try members.append(context.scratch, index);
+                if (std.mem.indexOfScalar(kinds.Type, group[1], kind) != null) try flat.append(context.scratch, .{ .account = index });
             }
-            if (members.items.len == 0) continue;
-            _ = try ui.open(.{ .index = number }, .{ .width = .{ .grow = 1 }, .gap = ui.px(theme.space.small) });
-            try texts.label(ui, theme, .{ .name = "title" }, group[0], .{ .kind = .tag });
-            for (members.items) |index| try self.account(ui, theme, context, .{ .id = accounts[index], .index = index });
-            try ui.close();
+            if (flat.items.len == first + 1) _ = flat.pop();
         }
+        const rows: lists.Rows = .{ .count = flat.items.len, .height = ui.px(theme.row) };
+        const range = try lists.begin(ui, theme, .{ .name = "list" }, &self.accounts_scroll, rows, .{ .bar = true });
+        for (flat.items[range.first..range.end], range.first..) |item, place| {
+            switch (item) {
+                .title => |text| try self.heading(ui, theme, place, text),
+                .account => |index| try self.account(ui, theme, context, .{ .id = accounts[index], .index = place }),
+            }
+        }
+        try lists.endBar(ui);
         try cards.end(ui);
     }
 
-    /// An account with a statement, and its place among them (its key).
+    /// An account with a statement, and its place in the list (its key).
     const Member = struct { id: Id, index: usize };
+
+    fn heading(self: *Statement, ui: *Ui, theme: *const themes.Theme, place: usize, text: []const u8) !void {
+        _ = self;
+        _ = try ui.open(.{ .index = place }, .{ .axis = .row, .width = .{ .grow = 1 }, .height = .{ .fixed = ui.px(theme.row) }, .cross = .center });
+        try texts.label(ui, theme, .{ .name = "title" }, text, .{ .kind = .tag });
+        try ui.close();
+    }
 
     fn account(self: *Statement, ui: *Ui, theme: *const themes.Theme, context: *Context, member: Member) !void {
         const id = member.id;
-        const box: uis.Box = .{ .axis = .row, .width = .{ .grow = 1 }, .cross = .center, .gap = ui.px(theme.space.small) };
+        const height: uis.Size = .{ .fixed = ui.px(theme.row) };
+        const box: uis.Box = .{ .axis = .row, .width = .{ .grow = 1 }, .height = height, .cross = .center, .gap = ui.px(theme.space.small) };
         _ = try ui.open(.{ .index = member.index }, box);
         var on = self.isChecked(context, id);
         if (try buttons.checkbox(ui, theme, .{ .name = "box" }, &on, context.name(id))) {

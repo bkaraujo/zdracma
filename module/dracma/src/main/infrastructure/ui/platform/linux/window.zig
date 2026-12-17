@@ -1,8 +1,10 @@
+// imports: 11
 //! Draws the window: the decoration of the session (when the client draws it) and the app's commands, with the CPU
 //! backend, only where they differ from the frame before, in a buffer the compositor then shows.
 const std = @import("std");
 const Allocator = std.mem.Allocator;
 
+const clock = @import("commons/clock.zig");
 const commands = @import("infrastructure/ui/gfx/commands.zig");
 const fonts = @import("infrastructure/ui/gfx/font/font.zig");
 const glyph_cache = @import("infrastructure/ui/gfx/glyphs.zig");
@@ -13,6 +15,7 @@ const title_size = 13;
 /// The glyph atlas: 512 × 512 holds the title and the app's text at a size or two.
 const atlas_side = 512;
 const background: commands.Color = .{ .r = 255, .g = 255, .b = 255, .a = 255 };
+const module_name: []const u8 = "dracma.infrastructure.ui.platform.linux";
 
 pub const Window = struct {
     gpa: Allocator,
@@ -36,7 +39,12 @@ pub const Window = struct {
     /// Draws `app` (physical pixels, inside `session.content()`) and shows it; nothing is shown when nothing changed,
     /// and nothing is drawn when the compositor holds both buffers (the session then sends `redraw`).
     pub fn present(self: *Window, session: *sessions.Session, scratch: Allocator, app: []const commands.Command) !void {
-        const target = try session.acquire() orelse return;
+        var watch: clock.Stopwatch = .start();
+        const target = try session.acquire() orelse {
+            watch.verbose(module_name, "frame skipped, the compositor holds both buffers", .{});
+            return;
+        };
+        const acquired = watch.lap();
         if (target.fresh) self.previous.clearRetainingCapacity();
         self.glyphs.beginFrame();
         const list = try self.compose(session, scratch, app);
@@ -45,6 +53,7 @@ pub const Window = struct {
         const damage = @import("infrastructure/ui/gfx/damage.zig");
         try damage.diff(scratch, self.previous.items, list, target.surface.rect(), .{}, &dirty);
         if (dirty.items.len == 0) return;
+        const compared = watch.lap();
 
         const cpu = @import("infrastructure/ui/gfx/cpu/render.zig");
 
@@ -53,6 +62,10 @@ pub const Window = struct {
         try session.commit(target, dirty.items);
         self.previous.clearRetainingCapacity();
         try self.previous.appendSlice(self.gpa, list);
+        var area: i64 = 0;
+        for (dirty.items) |rect| area += rect.area();
+        const shown = .{ acquired, compared, area, list.len };
+        watch.verbose(module_name, "frame: buffer in {d} us, diff in {d} us, {d} pixels of {d} commands painted", shown);
     }
 
     /// The decoration, then the app's commands clipped to what is left for it.

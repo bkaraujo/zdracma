@@ -90,6 +90,18 @@ pub fn over(dst: Premultiplied, ink: Ink, alpha: u32) Premultiplied {
         mix.channel(ink.b, below.b, weights, out_alpha);
 }
 
+/// All of `pixels` set to `value`: a few, then copies of what is set, twice as many each time. A `@memset` of words is a
+/// loop in the compiler's own backend, several times slower.
+fn flood(pixels: []u32, value: u32) void {
+    var done: usize = @min(pixels.len, 16);
+    @memset(pixels[0..done], value);
+    while (done < pixels.len) {
+        const count = @min(done, pixels.len - done);
+        @memcpy(pixels[done..][0..count], pixels[0..count]);
+        done += count;
+    }
+}
+
 /// Pixels, `width` × `height`, `stride` pixels apart from one row to the next; the excess of a row is never touched.
 pub const Surface = struct {
     pixels: []u32,
@@ -112,7 +124,7 @@ pub const Surface = struct {
         const inside = area.intersect(self.rect());
         const value = premultiply(color);
         for (0..@intCast(@max(inside.h, 0))) |dy| {
-            @memset(self.row(inside.x, inside.y + @as(i32, @intCast(dy)), @intCast(inside.w)), value);
+            flood(self.row(inside.x, inside.y + @as(i32, @intCast(dy)), @intCast(inside.w)), value);
         }
     }
 
@@ -128,11 +140,21 @@ pub const Surface = struct {
     }
 
     /// `color` blended over `len` pixels from `x, y` with full coverage; an opaque one only replaces them.
+    /// A pixel as the one before it has the same result: most of a screen is runs of one color, and blending is slow.
     pub fn blendSolid(self: Surface, x: i32, y: i32, len: usize, color: Color) void {
         const pixels = self.row(x, y, len);
-        if (color.a == 255) return @memset(pixels, premultiply(color));
+        if (color.a == 255) return flood(pixels, premultiply(color));
+        if (color.a == 0 or len == 0) return;
         const ink: Ink = .of(color);
-        for (pixels) |*pixel| pixel.* = over(pixel.*, ink, ink.a);
+        var below = pixels[0];
+        var blended = over(below, ink, ink.a);
+        for (pixels) |*pixel| {
+            if (pixel.* != below) {
+                below = pixel.*;
+                blended = over(below, ink, ink.a);
+            }
+            pixel.* = blended;
+        }
     }
 
     /// The premultiplied `pixel` blended over the one at `x, y`; inside the surface.

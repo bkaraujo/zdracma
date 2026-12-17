@@ -6,6 +6,7 @@
 //! (`entry_edit.zig`); Excluir asks first (`entry_removal.zig`).
 const std = @import("std");
 
+const clock = @import("commons/clock.zig");
 const writes = @import("infrastructure/ui/screens/entry_writes.zig");
 const contexts = @import("infrastructure/ui/screens/context.zig");
 const Context = contexts.Context;
@@ -30,6 +31,8 @@ const texts = @import("infrastructure/ui/widgets/text.zig");
 /// How long it takes to come in, and to go, in milliseconds.
 pub const coming = 260;
 pub const going = 200;
+
+const module_name: []const u8 = "dracma.infrastructure.ui.statement";
 
 pub const Drawer = struct {
     /// The entry shown; null when closed.
@@ -102,13 +105,12 @@ pub const Drawer = struct {
         if (self.since == null) self.since = context.now;
         const seen = self.presence(context.now);
         if (self.leaving and seen <= 0) return self.forget();
+        var watch: clock.Stopwatch = .start();
         const area = ui.bounds();
         const width = area.w - std.math.clamp(area.w - ui.px(960), 0, ui.px(320));
         const offset: i32 = @intFromFloat(@round(@as(f32, @floatFromInt(width)) * (1 - seen)));
         _ = try ui.open(.{ .name = "drawer" }, .{ .layer = true, .axis = .row, .justify = .end, .scroll = .{ -offset, 0 } });
-        var scrim = theme.palette.scrim;
-        scrim.a = @intFromFloat(@round(@as(f32, @floatFromInt(scrim.a)) * seen));
-        try ui.paint(.{ .fill = .{ .color = scrim } });
+        try shade(ui, theme, seen, area.w - width + offset);
         const outside = try ui.interact(.{});
         ui.trapFocus();
         const busy = removal.open() or dropdowns.dismiss(ui, &self.years) or self.edit.dismiss(ui);
@@ -118,10 +120,16 @@ pub const Drawer = struct {
         try ui.paint(.{ .border = .{ .color = theme.palette.border } });
         _ = try ui.interact(.{});
         try self.header(ui, theme, context, .{ .found = found, .removal = removal });
-        try self.body(ui, theme, context, found);
+        const headed = watch.lap();
+        const it = try self.shownOf(context, found);
+        try self.body(ui, theme, context, it);
+        const bodied = watch.lap();
         try ui.close();
         try ui.close();
-        try self.popups(ui, theme, context, found);
+        try self.popups(ui, theme, context, it);
+        const since = self.since orelse context.now;
+        const shown = .{ context.now - since, offset, found.legs.len, headed, bodied };
+        watch.verbose(module_name, "drawer at {d} ms, {d} px out, {d} legs: header in {d} us, body in {d} us, popups", shown);
     }
 
     const Target = struct { found: *const Transaction, removal: *removals.Removal };
@@ -168,7 +176,7 @@ pub const Drawer = struct {
     }
 
     /// What scrolls under the header: the figures, the lines, the reversals and the note.
-    fn body(self: *Drawer, ui: *Ui, theme: *const themes.Theme, context: *Context, found: *const Transaction) !void {
+    fn body(self: *Drawer, ui: *Ui, theme: *const themes.Theme, context: *Context, it: Shown) !void {
         const frame = try ui.open(.{ .name = "body" }, .{ .width = .{ .grow = 1 }, .height = .{ .grow = 1 } });
         ui.clip();
         const content = frame.child("content");
@@ -179,19 +187,35 @@ pub const Drawer = struct {
         const padding: uis.Insets = .all(ui.px(theme.space.huge));
         _ = try ui.open(.{ .name = "content" }, .{ .width = .{ .grow = 1 }, .padding = padding, .gap = ui.px(theme.space.large) });
         if (self.said.len > 0) try texts.label(ui, theme, .{ .name = "said" }, self.said.text(), .{ .color = theme.palette.negative });
-        const years = try yearsOf(context, found);
-        const at = std.mem.indexOfScalar(u16, years, self.year) orelse 0;
-        const it: Shown = .{ .found = found, .years = years, .at = at, .year = years[at] };
         try self.facts(ui, theme, context, it);
         try self.legs(ui, theme, context, it);
-        try self.undoings(ui, theme, context, found);
-        try self.note(ui, theme, found);
+        try self.undoings(ui, theme, context, it.found);
+        try self.note(ui, theme, it.found);
         try ui.close();
         try ui.close();
     }
 
-    /// The entry, the years of its lines (it has at least one), and the one shown.
-    const Shown = struct { found: *const Transaction, years: []const u16, at: usize, year: u16 };
+    /// The entry, its lines, the years they fall in (it has at least one) with their labels, and the one shown. Found
+    /// once a frame: an entry may have hundreds of legs.
+    const Shown = struct {
+        found: *const Transaction,
+        lines: []const lines.Line,
+        years: []const Year,
+        labels: []const dropdowns.Option,
+        at: usize,
+        year: u16,
+    };
+
+    fn shownOf(self: *const Drawer, context: *const Context, found: *const Transaction) !Shown {
+        const purchase = try lines.of(context.scratch, found.*, .purchase);
+        const years = try yearsOf(context, found, purchase);
+        var at: usize = 0;
+        for (years, 0..) |each, index| {
+            if (each.year == self.year) at = index;
+        }
+        const labels = try yearLabels(context, found, years);
+        return .{ .found = found, .lines = purchase, .years = years, .labels = labels, .at = at, .year = years[at].year };
+    }
 
     /// Data, Valor, Situação, Parcelas and Ano.
     fn facts(self: *Drawer, ui: *Ui, theme: *const themes.Theme, context: *const Context, it: Shown) !void {
@@ -209,12 +233,11 @@ pub const Drawer = struct {
         try fact(ui, theme, "plan", "Parcelas", count);
         try cards.begin(ui, theme, .{ .name = "year" }, .{ .width = .{ .grow = 2 } });
         try texts.label(ui, theme, .{ .name = "label" }, "Ano", .{ .kind = .caption });
-        const labels = try yearLabels(context, found, it.years);
-        const shown: dropdowns.Shown = .{ .chosen = it.at, .options = labels, .placeholder = "—" };
+        const shown: dropdowns.Shown = .{ .chosen = it.at, .options = it.labels, .placeholder = "—" };
         if (it.years.len > 1) {
             _ = try dropdowns.field(ui, theme, .{ .name = "years" }, &self.years, shown);
         } else {
-            try texts.label(ui, theme, .{ .name = "only" }, labels[it.at].text, .{ .kind = .strong, .width = .{ .grow = 1 } });
+            try texts.label(ui, theme, .{ .name = "only" }, it.labels[it.at].text, .{ .kind = .strong, .width = .{ .grow = 1 } });
         }
         try cards.end(ui);
         try ui.close();
@@ -239,7 +262,7 @@ pub const Drawer = struct {
 
     fn shownRows(self: *Drawer, ui: *Ui, theme: *const themes.Theme, context: *Context, it: Shown) !void {
         const found = it.found;
-        for (try lines.of(context.scratch, found.*, .purchase), 0..) |line, index| {
+        for (it.lines, 0..) |line, index| {
             const day = lines.day(found.*, line);
             if (day.year != it.year) continue;
             _ = try ui.open(.{ .index = index }, rowBox(ui, theme));
@@ -355,40 +378,51 @@ pub const Drawer = struct {
     }
 
     /// The year's list and the edit's lists and calendar, over the drawer.
-    fn popups(self: *Drawer, ui: *Ui, theme: *const themes.Theme, context: *const Context, found: *const Transaction) !void {
-        const years = try yearsOf(context, found);
-        const offer: dropdowns.Offer = .{ .options = try yearLabels(context, found, years), .none = "Nenhum ano." };
-        if (try dropdowns.popup(ui, theme, .{ .name = "years" }, &self.years, offer)) |at| self.year = years[at];
+    fn popups(self: *Drawer, ui: *Ui, theme: *const themes.Theme, context: *const Context, it: Shown) !void {
+        const offer: dropdowns.Offer = .{ .options = it.labels, .none = "Nenhum ano." };
+        if (try dropdowns.popup(ui, theme, .{ .name = "years" }, &self.years, offer)) |at| self.year = it.years[at].year;
         if (self.edit.editing()) try self.edit.popups(ui, theme, context);
     }
 };
 
-/// The years the lines of the purchase fall in, in order.
-fn yearsOf(context: *const Context, found: *const Transaction) ![]const u16 {
-    var years: std.ArrayList(u16) = .empty;
-    for (try lines.of(context.scratch, found.*, .purchase)) |line| {
+/// The screen darkened by how much of the drawer is in sight, only the `width` pixels at its left: the panel, opaque,
+/// covers the rest, and blending is what costs most in a frame.
+fn shade(ui: *Ui, theme: *const themes.Theme, seen: f32, width: i32) !void {
+    var scrim = theme.palette.scrim;
+    scrim.a = @intFromFloat(@round(@as(f32, @floatFromInt(scrim.a)) * seen));
+    const right = @as(f32, @floatFromInt(width)) / @as(f32, @floatFromInt(@max(ui.bounds().w, 1)));
+    try ui.paint(.{ .patch = .{ .span = .{ .left = 0, .top = 0, .right = right, .bottom = 1 }, .color = scrim } });
+}
+
+/// A year the lines of the purchase fall in: how many, and what they move.
+const Year = struct { year: u16, count: usize = 0, cents: i64 = 0 };
+
+/// The years of `purchase`, the lines of the entry, in order.
+fn yearsOf(context: *const Context, found: *const Transaction, purchase: []const lines.Line) ![]const Year {
+    var years: std.array_hash_map.Auto(u16, Year) = .empty;
+    for (purchase) |line| {
         const year = lines.day(found.*, line).year;
-        if (std.mem.indexOfScalar(u16, years.items, year) == null) try years.append(context.scratch, year);
+        const entry = try years.getOrPutValue(context.scratch, year, .{ .year = year });
+        entry.value_ptr.count += 1;
+        entry.value_ptr.cents += line.amount.cents;
     }
-    std.mem.sort(u16, years.items, {}, std.sort.asc(u16));
-    return years.items;
+    const result = years.values();
+    std.mem.sort(Year, result, {}, struct {
+        fn before(_: void, a: Year, b: Year) bool {
+            return a.year < b.year;
+        }
+    }.before);
+    return result;
 }
 
 /// "2026 · 3 parcelas · R$ 1.169,70": the year, its installments and what they move.
-fn yearLabels(context: *const Context, found: *const Transaction, years: []const u16) ![]const dropdowns.Option {
+fn yearLabels(context: *const Context, found: *const Transaction, years: []const Year) ![]const dropdowns.Option {
     const options = try context.scratch.alloc(dropdowns.Option, years.len);
     for (years, options) |year, *option| {
-        var count: usize = 0;
-        var total: i64 = 0;
-        for (try lines.of(context.scratch, found.*, .purchase)) |line| {
-            if (lines.day(found.*, line).year != year) continue;
-            count += 1;
-            total += line.amount.cents;
-        }
         const nouns: [2][]const u8 = if (found.installed()) .{ "parcela", "parcelas" } else .{ "perna", "pernas" };
-        const noun = nouns[@intFromBool(count != 1)];
-        const value = try contexts.cents(context.scratch, total);
-        option.* = .{ .text = try std.fmt.allocPrint(context.scratch, "{d} · {d} {s} · {s}", .{ year, count, noun, value }) };
+        const noun = nouns[@intFromBool(year.count != 1)];
+        const value = try contexts.cents(context.scratch, year.cents);
+        option.* = .{ .text = try std.fmt.allocPrint(context.scratch, "{d} · {d} {s} · {s}", .{ year.year, year.count, noun, value }) };
     }
     return options;
 }

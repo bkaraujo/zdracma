@@ -45,7 +45,7 @@ pub const Screens = struct {
     chart: charts.Chart,
     statement: statements.Statement,
     installments: installments.Installments = .{},
-    evolution: evolutions.Evolution = .{},
+    evolution: evolutions.Evolution,
     net_worth: worths.NetWorth = .{},
     budget: budgets.Budget = .{},
     projects: projects.Projects,
@@ -54,12 +54,19 @@ pub const Screens = struct {
     start: starts.Start = .{},
 
     pub fn init(gpa: std.mem.Allocator) Screens {
-        return .{ .chart = .init(gpa), .statement = .init(gpa), .projects = .init(gpa), .importing = .init(gpa) };
+        return .{
+            .chart = .init(gpa),
+            .statement = .init(gpa),
+            .evolution = .init(gpa),
+            .projects = .init(gpa),
+            .importing = .init(gpa),
+        };
     }
 
     pub fn deinit(self: *Screens) void {
         self.chart.deinit();
         self.statement.deinit();
+        self.evolution.deinit();
         self.projects.deinit();
         self.importing.deinit();
     }

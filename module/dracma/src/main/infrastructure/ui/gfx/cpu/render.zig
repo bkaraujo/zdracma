@@ -1,5 +1,6 @@
 //! Draws a list of commands into a surface, only inside the dirty rectangles: each one is cleared with the background
 //! and every command that touches it is drawn again, in order, inside the clips. Allocates nothing.
+//! What an opaque rectangle drawn later hides whole (the screen under a drawer) is not drawn.
 const std = @import("std");
 
 const commands = @import("infrastructure/ui/gfx/commands.zig");
@@ -27,10 +28,12 @@ fn draw(surface: Surface, list: []const commands.Command, area: Rect, from: Sour
     var clips: [commands.max_depth + 1]Rect = undefined;
     clips[0] = area;
     var depth: usize = 0;
+    const covers: Covers = .of(list, area);
 
     const shapes = @import("infrastructure/ui/gfx/cpu/shapes.zig");
-    for (list) |command| {
+    for (list, 0..) |command, index| {
         const clip = clips[depth];
+        if (covers.hide(index, clip.intersect(boundsOf(command) orelse .empty))) continue;
         switch (command) {
             .push_clip => |rect| {
                 const next = @min(depth + 1, commands.max_depth);
@@ -46,6 +49,62 @@ fn draw(surface: Surface, list: []const commands.Command, area: Rect, from: Sour
         }
     }
 }
+
+/// The pixels a command may touch, its clip aside; null for a clip, which paints nothing.
+fn boundsOf(command: commands.Command) ?Rect {
+    return switch (command) {
+        .push_clip, .pop_clip => null,
+        .fill => |value| value.rect,
+        .border => |value| value.rect,
+        .line => |value| commands.lineBounds(value),
+        .glyph => |value| value.bounds,
+        .image => |value| value.dest,
+    };
+}
+
+/// The last opaque square-cornered fills of a list that take at least an eighth of the area drawn: what comes before one
+/// of them and is inside it is never seen.
+const Covers = struct {
+    const Cover = struct { index: usize = 0, rect: Rect = .empty };
+
+    items: [4]Cover = @splat(.{}),
+    count: usize = 0,
+
+    fn of(list: []const commands.Command, area: Rect) Covers {
+        var result: Covers = .{};
+        var clips: [commands.max_depth + 1]Rect = undefined;
+        clips[0] = area;
+        var depth: usize = 0;
+        for (list, 0..) |command, index| {
+            switch (command) {
+                .push_clip => |rect| {
+                    const next = @min(depth + 1, commands.max_depth);
+                    clips[next] = clips[depth].intersect(rect);
+                    depth = next;
+                },
+                .pop_clip => depth -|= 1,
+                .fill => |value| {
+                    if (value.color.a != 255 or value.radius != 0) continue;
+                    const rect = clips[depth].intersect(value.rect);
+                    if (rect.isEmpty() or rect.area() * 8 < area.area()) continue;
+                    result.items[result.count % result.items.len] = .{ .index = index, .rect = rect };
+                    result.count += 1;
+                },
+                else => {},
+            }
+        }
+        return result;
+    }
+
+    /// Whether `rect`, painted by the command at `index`, is all under one drawn later.
+    fn hide(self: *const Covers, index: usize, rect: Rect) bool {
+        if (rect.isEmpty()) return false;
+        for (self.items) |cover| {
+            if (cover.index > index and std.meta.eql(cover.rect.intersect(rect), rect)) return true;
+        }
+        return false;
+    }
+};
 
 fn glyph(surface: Surface, area: Rect, value: commands.Glyph, source: sources.GlyphSource) void {
     if (area.isEmpty()) return;

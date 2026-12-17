@@ -52,17 +52,25 @@ pub fn legs(scratch: Allocator, transaction: Transaction, range: Range) Allocato
     return result.items;
 }
 
-/// What the legs of `scope` with an effective day before `day` add up to.
-pub fn opening(ledger: *const Ledger, scope: Id, day: Date) Balances {
-    return openingOf(ledger, &.{scope}, day);
+/// The accounts of a scope: each one of the chart that is one of the scope or under one, found once, so that asking for
+/// an account costs a lookup and not a walk up the tree.
+pub const Members = std.AutoHashMapUnmanaged(Id, void);
+
+pub fn membersOf(a: Allocator, chart: *const charts.Chart, scope: []const Id) Allocator.Error!Members {
+    var result: Members = .empty;
+    for (chart.accounts.keys()) |id| {
+        if (within(chart, scope, id)) try result.put(a, id, {});
+    }
+    return result;
 }
 
-/// As `opening`, for several accounts at once: each leg counts once, even under two of them.
-pub fn openingOf(ledger: *const Ledger, scope: []const Id, day: Date) Balances {
+/// What the legs of the `members` with an effective day before `day` add up to: each leg counts once, even under two
+/// accounts of the scope.
+pub fn openingOf(ledger: *const Ledger, members: *const Members, day: Date) Balances {
     var result: Balances = .{};
     for (ledger.transactions.all()) |transaction| {
         for (transaction.legs) |leg| {
-            if (!within(&ledger.chart, scope, leg.account) or date.order(transaction.effective(leg), day) != .lt) continue;
+            if (!members.contains(leg.account) or date.order(transaction.effective(leg), day) != .lt) continue;
             const total = if (isRealized(transaction, leg)) &result.realized else &result.planned;
             total.* = total.plus(legEffect(ledger, leg));
         }

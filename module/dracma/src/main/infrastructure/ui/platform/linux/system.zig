@@ -142,9 +142,7 @@ pub const Connection = struct {
 
 /// Milliseconds of a clock that only goes forward.
 pub fn now() i64 {
-    var time: linux.timespec = undefined;
-    _ = linux.clock_gettime(.MONOTONIC, &time);
-    return @as(i64, time.sec) * 1000 + @divTrunc(time.nsec, 1_000_000);
+    return @import("commons/clock.zig").millis();
 }
 
 /// Reads what the pipe has into `buffer`: 0 at its end; an error is the end too.

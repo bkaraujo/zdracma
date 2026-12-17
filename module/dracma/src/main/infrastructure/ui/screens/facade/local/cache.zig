@@ -3,7 +3,7 @@
 //! writer, so what was read stays good, and the writes keep it up to date; it is read again when `ttl_ms` has passed
 //! since it was read, and a write that fails drops both, so the next call reads again.
 const std = @import("std");
-const builtin = @import("builtin");
+const clocks = @import("commons/clock.zig");
 
 /// When a part of the ledger was read.
 pub const Stamp = struct {
@@ -15,7 +15,7 @@ pub const Cache = struct {
     /// How long what was read stays good, in milliseconds; 0 reads again on every call (no cache).
     ttl_ms: u64 = std.math.maxInt(u64),
     /// Milliseconds of a clock that only goes forward.
-    clock: *const fn () i64 = monotonic,
+    clock: *const fn () i64 = clocks.millis,
     chart: Stamp = .{},
     transactions: Stamp = .{},
 
@@ -37,11 +37,3 @@ pub const Cache = struct {
         self.transactions.loaded = false;
     }
 };
-
-// coverage: off
-fn monotonic() i64 {
-    if (builtin.os.tag != .linux) return 0;
-    var time: std.os.linux.timespec = undefined;
-    _ = std.os.linux.clock_gettime(.MONOTONIC, &time);
-    return @as(i64, time.sec) * 1000 + @divTrunc(time.nsec, 1_000_000);
-}

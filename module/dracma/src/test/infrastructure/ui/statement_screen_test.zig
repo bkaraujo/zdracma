@@ -44,13 +44,30 @@ fn named(desk: *Desk, name: []const u8) ids.Id {
     return @splat(0);
 }
 
-/// The box of account `name`, in group `group` (0 Banco, 1 Cartão de crédito, 2 Corretora).
+fn groupOf(desk: *Desk, id: ids.Id) usize {
+    return switch (desk.application.book.?.ledger().chart.get(id).type) {
+        .bank, .cash => 0,
+        .credit => 1,
+        else => 2,
+    };
+}
+
+/// The box of account `name`, in group `group` (0 Banco, 1 Cartão de crédito, 2 Corretora): the list has a row for the
+/// title of each group that has accounts, then one for each of them.
 fn box(desk: *Desk, group: usize, name: []const u8) !uis.Id {
     var arena: std.heap.ArenaAllocator = .init(std.testing.allocator);
     defer arena.deinit();
     const context = contextOf(desk, arena.allocator());
-    for (try statements.statementAccounts(&context), 0..) |id, index| {
-        if (ids.eql(id, named(desk, name))) return side.child("accounts").at(group).at(index).child("box");
+    const accounts = try statements.statementAccounts(&context);
+    var place: usize = 0;
+    for (0..group + 1) |each| {
+        var count: usize = 0;
+        for (accounts) |id| {
+            if (groupOf(desk, id) != each) continue;
+            if (each == group and ids.eql(id, named(desk, name))) return side.child("accounts").child("list").child("rows").at(place + 1 + count).child("box");
+            count += 1;
+        }
+        if (count > 0) place += 1 + count;
     }
     return error.NotFound;
 }

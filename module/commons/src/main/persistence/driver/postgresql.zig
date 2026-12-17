@@ -9,6 +9,7 @@ const net = std.Io.net;
 
 const scram = @import("cripto/scram.zig");
 const logger = @import("logger.zig");
+const clock = @import("clock.zig");
 
 const protocol_version = 196608;
 const module_name: []const u8 = "persistence.driver";
@@ -76,7 +77,7 @@ pub const Connection = struct {
 
     /// The rows must be read to the end, or `finish`ed, before the next query.
     pub fn query(self: *Connection, sql: []const u8, params: []const Param) !Rows {
-        const started = std.Io.Timestamp.now(self.io, .awake);
+        const started: clock.Stopwatch = .start();
         self.send(sql, params) catch return self.lost();
         var rows: Rows = .{ .connection = self, .started = started };
         rows.label_len = @min(sql.len, rows.label.len);
@@ -215,7 +216,7 @@ pub const Rows = struct {
     connection: *Connection,
     done: bool = false,
     /// When the query was sent, and the start of its SQL, for the timing log.
-    started: std.Io.Timestamp,
+    started: clock.Stopwatch,
     label: [64]u8 = undefined,
     label_len: usize = 0,
 
@@ -242,9 +243,7 @@ pub const Rows = struct {
     }
 
     fn logElapsed(self: *const Rows) void {
-        const elapsed = self.started.untilNow(self.connection.io, .awake);
-        const micros: i96 = @divTrunc(elapsed.nanoseconds, std.time.ns_per_us);
-        logger.verbose(module_name, "query {d}us: {s}", .{ micros, self.label[0..self.label_len] });
+        self.started.verbose(module_name, "query {s}", .{self.label[0..self.label_len]});
     }
 
     fn fail(self: *Rows, body: []const u8) anyerror {

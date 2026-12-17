@@ -8,6 +8,7 @@
 //! in sight. The panel closes with Fechar.
 const std = @import("std");
 
+const clock = @import("commons/clock.zig");
 const contexts = @import("infrastructure/ui/screens/context.zig");
 const Context = contexts.Context;
 const memories = @import("infrastructure/ui/screens/form/memory.zig");
@@ -23,8 +24,20 @@ const grids = @import("infrastructure/ui/widgets/grid.zig");
 const texts = @import("infrastructure/ui/widgets/text.zig");
 const lists = @import("infrastructure/ui/widgets/list.zig");
 
+const module_name: []const u8 = "dracma.infrastructure.ui.evolution";
 
 const titles = contexts.months ++ [_][]const u8{ "Total", "Média" };
+
+/// The report of the year, which reads the whole ledger: each event (a move of the pointer) draws a frame, so it is
+/// kept until what it depends on changes.
+const Computed = struct {
+    arena: std.heap.ArenaAllocator,
+    key: ?Key = null,
+    report: Report = undefined,
+};
+
+/// What `Computed` depends on: the ledger read and its version, the year and the day (the months gone by).
+const Key = struct { ledger: usize, book: u64, year: u16, today: date.Date };
 
 pub const Evolution = struct {
     /// Scrolled to the end at first: the last months, the total and the average.
@@ -32,22 +45,58 @@ pub const Evolution = struct {
     /// The value whose memory is open.
     memory: ?Asked = null,
     lines: lists.Scroll = .{},
+    computed: Computed,
+
+    pub fn init(gpa: std.mem.Allocator) Evolution {
+        return .{ .computed = .{ .arena = .init(gpa) } };
+    }
+
+    pub fn deinit(self: *Evolution) void {
+        self.computed.arena.deinit();
+    }
 
     pub fn build(self: *Evolution, ui: *Ui, theme: *const themes.Theme, context: *Context) !void {
-        const found = try reportOf(context);
+        var watch: clock.Stopwatch = .start();
+        const found = try self.compute(context);
+        const reported = watch.lap();
         const gap = ui.px(theme.space.large);
         const screen = try ui.open(.{ .name = "screen" }, .{ .axis = .row, .width = .{ .grow = 1 }, .height = .{ .grow = 1 }, .gap = gap });
-        const window = windowOf(context, &found);
+        const window = windowOf(context, found);
         var accounts: std.ArrayList(ids.Id) = .empty;
-        const rows = try rowsOf(theme, context, &found, window, &accounts, self.memory);
+        const rows = try rowsOf(theme, context, found, window, &accounts, self.memory);
+        const listed = watch.lap();
         const spec: grids.Spec = .{ .head = "Conta", .titles = &titles };
         if (try grids.grid(ui, theme, .{ .name = "grid" }, &self.scroll, spec, rows)) |pick| {
             if (self.memory == null) self.keep(ui, screen.child("grid"), ui.px(memories.width) + gap, spec.cell_width);
             self.memory = .{ .account = accounts.items[pick.row], .column = pick.column };
             self.lines = .{};
         }
-        try self.detail(ui, theme, context, &found, window);
+        const drawn = watch.lap();
+        try self.detail(ui, theme, context, found, window);
         try ui.close();
+        const shown = .{ reported, rows.len, listed, drawn };
+        if (context.timed) watch.trace(module_name, "evolution: report in {d} us, {d} rows in {d} us, grid in {d} us, detail", shown);
+    }
+
+    /// The report as kept, or computed again when the ledger, the year or the day changed.
+    fn compute(self: *Evolution, context: *const Context) !*const Report {
+        const key: Key = .{
+            .ledger = @intFromPtr(context.book.ledger()),
+            .book = context.book.version,
+            .year = context.period.year,
+            .today = context.today,
+        };
+        const kept = &self.computed;
+        if (kept.key) |old| {
+            if (std.meta.eql(old, key)) return &kept.report;
+        }
+        kept.key = null;
+        _ = kept.arena.reset(.retain_capacity);
+        var lasting = context.*;
+        lasting.scratch = kept.arena.allocator();
+        kept.report = try reportOf(&lasting);
+        kept.key = key;
+        return &kept.report;
     }
 
     // coverage: off

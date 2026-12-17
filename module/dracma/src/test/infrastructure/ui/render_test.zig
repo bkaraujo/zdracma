@@ -211,6 +211,30 @@ test "the glyph source is not asked for a glyph out of the dirty rectangle" {
     try equal(@as(u32, 0), backend.glyphs.asked);
 }
 
+test "what an opaque rectangle hides whole is not drawn; what shows beside it, or comes after it, is" {
+    const Case = struct { cover: gfx.Fill, asked: u32 };
+    const whole = rect(16, 0, 48, 64);
+    for ([_]Case{
+        .{ .cover = .{ .rect = whole, .color = ink }, .asked = 2 },
+        .{ .cover = .{ .rect = whole, .color = orange }, .asked = 3 },
+        .{ .cover = .{ .rect = whole, .radius = 4, .color = ink }, .asked = 3 },
+        .{ .cover = .{ .rect = rect(30, 30, 12, 12), .color = ink }, .asked = 3 },
+    }) |case| {
+        var scene: Scene = .init();
+        defer scene.deinit();
+        const s = scene.scratch();
+        // One beside the rectangle in part, one under it, one over it.
+        try scene.list.glyph(s, .{ .key = key(1), .origin = .{ 12, 40 }, .bounds = rect(12, 30, 8, 10), .color = green });
+        try scene.list.glyph(s, .{ .key = key(2), .origin = .{ 32, 40 }, .bounds = rect(32, 30, 8, 10), .color = green });
+        try scene.list.fill(s, case.cover);
+        try scene.list.glyph(s, .{ .key = key(3), .origin = .{ 50, 40 }, .bounds = rect(50, 30, 8, 10), .color = green });
+        var backend: Backend = .{};
+        var canvas: fake.Canvas(64, 64, 64) = .{};
+        cpu.render(canvas.surface(), try scene.list.finish(), &.{rect(0, 0, 64, 64)}, backend.sources());
+        try equal(case.asked, backend.glyphs.asked);
+    }
+}
+
 test "a clip deeper than the list allows is cut at the deepest" {
     var commands: [gfx.max_depth + 3]gfx.Command = undefined;
     for (commands[0 .. gfx.max_depth + 1]) |*command| command.* = .{ .push_clip = rect(0, 0, 8, 8) };

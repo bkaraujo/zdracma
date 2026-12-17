@@ -1,4 +1,4 @@
-// imports: 17
+// imports: 18
 //! Adapter of the port `TransactionRepository` over the PostgreSQL pool: the generic repositories of `transaction` and
 //! `transaction_split` (the Java `TransactionJDBCRepository`) read and write the transactions whose legs move accounts of
 //! the current ledger. Writing one is a database transaction: the header in place, its legs deleted and written again.
@@ -6,6 +6,7 @@ const std = @import("std");
 const Allocator = std.mem.Allocator;
 
 const repositories = @import("application/ports/transaction_repository.zig");
+const clock = @import("commons/clock.zig");
 const logger = @import("commons/logger.zig");
 const pg_driver = @import("commons/persistence/pooling/pg_driver.zig");
 const PgExecutor = @import("commons/persistence/repository/pg_executor.zig").PgExecutor;
@@ -61,7 +62,9 @@ pub const PostgresTransactionRepository = struct {
         const found = try (Headers{ .executor = executor.executor() }).findWhere(scratch, statements.transactions, &.{ledgers.current});
         const legs = try (Splits{ .executor = executor.executor() }).findWhere(scratch, statements.legs, &.{ledgers.current});
         logger.trace(module_name, "transactions loaded ({d} transactions, {d} legs)", .{ found.len, legs.len });
+        const watch: clock.Stopwatch = .start();
         try assembler.assemble(scratch, into, found, legs);
+        watch.trace(module_name, "transactions assembled", .{});
     }
 
     // coverage: off

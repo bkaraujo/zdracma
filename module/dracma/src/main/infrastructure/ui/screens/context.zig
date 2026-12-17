@@ -23,6 +23,9 @@ pub const Context = struct {
     now: i64 = 0,
     /// The top bar's action was pressed on this frame.
     acted: bool = false,
+    /// Whether the times of this frame are worth a log: the user acted, or the screen is opening. The other frames (a
+    /// move of the pointer) would flood it.
+    timed: bool = false,
     search: []const u8 = "",
     /// The messages of the refusals; without them a refusal shows its key.
     catalog: ?i18n.Catalog = null,

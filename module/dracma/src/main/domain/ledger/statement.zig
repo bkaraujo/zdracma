@@ -64,6 +64,8 @@ pub const Statement = struct {
     account: Id,
     /// The accounts whose legs count, with their subaccounts.
     scope: []const Id,
+    /// The accounts of the scope, with their subaccounts, found once.
+    members: periods.Members,
     first: date.Date,
     last: date.Date,
     /// Realized before the period.
@@ -89,7 +91,8 @@ pub const Statement = struct {
 
     /// Whether `account` is one of the scope or under one.
     pub fn holds(self: *const Statement, ledger: *const Ledger, account: Id) bool {
-        return inScope(ledger, self.scope, account);
+        _ = ledger;
+        return self.members.contains(account);
     }
 
     pub fn increases(self: *const Statement, ledger: *const Ledger) Money {
@@ -163,27 +166,25 @@ fn build(ledger: *const Ledger, a: Allocator, scope: []const Id, range: periods.
         const lists = if (found) |present| kind.flags(present.type).statement else false;
         if (!lists) return .{ .refused = .rule("statement.not_allowed") };
     }
-    const opening = periods.openingOf(ledger, scope, range.first);
+    const members = try periods.membersOf(a, &ledger.chart, scope);
+    const opening = periods.openingOf(ledger, &members, range.first);
     return .{ .done = .{
         .account = scope[0],
         .scope = scope,
+        .members = members,
         .first = range.first,
         .last = range.last,
         .opening = opening.realized,
         .pending = opening.planned,
-        .lines = try linesOf(ledger, a, scope, range),
+        .lines = try linesOf(ledger, a, &members, range),
     } };
 }
 
-fn inScope(ledger: *const Ledger, scope: []const Id, account: Id) bool {
-    return periods.within(&ledger.chart, scope, account);
-}
-
 /// The latest day of purchase first, then the last written.
-fn linesOf(ledger: *const Ledger, a: Allocator, scope: []const Id, range: periods.Range) Allocator.Error![]const Line {
+fn linesOf(ledger: *const Ledger, a: Allocator, members: *const periods.Members, range: periods.Range) Allocator.Error![]const Line {
     var result: std.ArrayList(Line) = .empty;
     for (ledger.transactions.all()) |*transaction| {
-        if (!touchesAny(ledger, transaction.*, scope)) continue;
+        if (!touchesAny(transaction.*, members)) continue;
         const legs = try periods.legs(a, transaction.*, range);
         if (legs.len > 0) try result.append(a, .{ .tx = transaction, .legs = legs });
     }
@@ -191,9 +192,9 @@ fn linesOf(ledger: *const Ledger, a: Allocator, scope: []const Id, range: period
     return result.items;
 }
 
-fn touchesAny(ledger: *const Ledger, transaction: Transaction, scope: []const Id) bool {
+fn touchesAny(transaction: Transaction, members: *const periods.Members) bool {
     for (transaction.legs) |leg| {
-        if (inScope(ledger, scope, leg.account)) return true;
+        if (members.contains(leg.account)) return true;
     }
     return false;
 }
