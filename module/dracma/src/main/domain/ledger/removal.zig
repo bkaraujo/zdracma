@@ -1,0 +1,94 @@
+//! Excluding an account with its subaccounts, moving what its transactions move to another.
+const std = @import("std");
+const Allocator = std.mem.Allocator;
+
+const ledgers = @import("domain/ledger/ledger.zig");
+const Ledger = ledgers.Ledger;
+const ids = @import("domain/shared/id.zig");
+const Id = ids.Id;
+const refusal = @import("domain/shared/refusal.zig");
+const Refusal = refusal.Refusal;
+
+pub const Deletion = struct { account: Id, rebase: ?Id = null };
+
+/// Only decides; `apply` excludes.
+pub fn delete(ledger: *const Ledger, spec: Deletion) refusal.Outcome(Deletion) {
+    const account = ledger.chart.find(spec.account) orelse return .{ .refused = missing(spec.account) };
+    if (account.parent == null) return .{ .refused = Refusal.rule("account.root.not_deletable") };
+
+    const queries = @import("domain/ledger/queries.zig");
+    const count = queries.count(ledger, spec.account);
+    if (count == 0) return .{ .done = spec };
+    const into = spec.rebase orelse return .{ .refused = Refusal.rule("account.rebase.required").with("count", .{ .plain = count }) };
+    if (destinationRefusal(ledger, spec.account, into)) |refused| return .{ .refused = refused };
+    if (closedRefusal(ledger, spec.account)) |refused| return .{ .refused = refused };
+    return .{ .done = spec };
+}
+
+/// Moves the legs, in place, and removes the accounts from the deepest up.
+pub fn apply(ledger: *Ledger, scratch: Allocator, spec: Deletion) Allocator.Error!void {
+    const subtree = try ledger.chart.subtree(scratch, spec.account);
+    if (spec.rebase) |into| try rebase(ledger, scratch, spec.account, into);
+    try ledger.budgets.rebase(scratch, subtree, planned(ledger, spec.rebase));
+
+    const items = @import("domain/projects/item.zig");
+    try items.remove(ledger, scratch, try items.of(ledger, scratch, .{ .accounts = subtree }));
+    ledger.rules.removeCategories(subtree);
+    var left = subtree.len;
+    while (left > 0) {
+        left -= 1;
+        ledger.chart.remove(subtree[left]);
+    }
+}
+
+fn rebase(ledger: *Ledger, scratch: Allocator, account: Id, into: Id) Allocator.Error!void {
+    const model = @import("domain/ledger/transaction.zig");
+    // By index: writing may move the list.
+    for (0..ledger.transactions.all().len) |i| {
+        const transaction = ledger.transactions.all()[i];
+        const legs = try scratch.dupe(model.Leg, transaction.legs);
+        var found = false;
+        for (legs) |*leg| {
+            if (!ledger.chart.within(leg.account, account)) continue;
+            leg.account = into;
+            found = true;
+        }
+        if (!found) continue;
+        var updated = transaction;
+        updated.legs = legs;
+        try ledger.transactions.put(updated);
+    }
+}
+
+/// The destination of what was planned, if it may be planned.
+fn planned(ledger: *const Ledger, into: ?Id) ?Id {
+    const target = into orelse return null;
+
+    const budgets = @import("domain/budget/budget.zig");
+    return if (budgets.plans(&ledger.chart, target)) target else null;
+}
+
+fn destinationRefusal(ledger: *const Ledger, account: Id, into: Id) ?Refusal {
+    const destination = ledger.chart.find(into) orelse return missing(into);
+    if (ledger.chart.within(into, account)) return Refusal.rule("account.rebase.within");
+
+    const kind = @import("domain/ledger/kind.zig");
+    if (kind.flags(destination.type).nature == .finance or ledger.chart.hasChildren(into)) return Refusal.rule("account.rebase.not_ledger");
+    if (ledger.chart.frozen(into)) return Refusal.rule("account.rebase.inactive");
+    return null;
+}
+
+fn closedRefusal(ledger: *const Ledger, account: Id) ?Refusal {
+    const closing = @import("domain/ledger/closing.zig");
+    for (ledger.transactions.all()) |transaction| {
+        for (transaction.legs) |leg| {
+            if (!ledger.chart.within(leg.account, account)) continue;
+            if (closing.openDay(ledger, transaction.effective(leg))) |refused| return refused;
+        }
+    }
+    return null;
+}
+
+fn missing(id: Id) Refusal {
+    return Refusal.notFound("account.not_found").with("id", .{ .id = id });
+}

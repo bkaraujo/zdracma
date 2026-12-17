@@ -1,0 +1,63 @@
+//! The client mode of `dracma`: the entry point of the platform being compiled.
+const std = @import("std");
+const builtin = @import("builtin");
+
+const books = @import("infrastructure/ui/shell/book.zig");
+const homes = @import("infrastructure/ui/shell/home.zig");
+const preferences = @import("infrastructure/ui/shell/preferences.zig");
+const messages = @import("domain/shared/messages.zig");
+
+const platform = switch (builtin.os.tag) {
+    .linux => if (builtin.abi.isAndroid())
+        @import("infrastructure/ui/platform/android/main.zig")
+    else
+        @import("infrastructure/ui/platform/linux/main.zig"),
+    .windows => @import("infrastructure/ui/platform/windows/main.zig"),
+    else => @compileError("unsupported platform"),
+};
+
+/// Whether the system prefers dark, where the platform can tell.
+const appearance = if (builtin.os.tag == .linux and !builtin.abi.isAndroid()) @import("infrastructure/ui/platform/linux/appearance.zig") else struct {
+    pub fn prefersDark(_: ?[]const u8, _: ?[]const u8) ?bool {
+        return null;
+    }
+};
+
+/// The app lives as long as the platform's loop.
+// coverage: off
+pub fn run(init: std.process.Init) void {
+    const applications = @import("infrastructure/ui/shell/app.zig");
+    var application: applications.Application = .init(init.gpa);
+    defer application.deinit();
+
+    const actions = @import("infrastructure/ui/shell/actions.zig");
+    application.start(actions.today(init.io));
+    const dark = appearance.prefersDark(init.environ_map.get("DBUS_SESSION_BUS_ADDRESS"), init.environ_map.get("XDG_RUNTIME_DIR"));
+    application.shell.system = if (dark orelse false) .dark else .light;
+    const folder = place(init) catch null;
+    application.book = if (folder) |found| open(init, found) catch null else null;
+    application.preferences.load(folder, init.arena.allocator()) catch {};
+    application.catalog = messages.load(init.arena.allocator(), init.io, init.environ_map.get("DRACMA_CONFIG")) catch null;
+    platform.main(init, application.app());
+}
+
+/// The folder of data of this device (made the first time); null where there is none.
+// coverage: off
+fn place(init: std.process.Init) !?preferences.Folder {
+    const arena = init.arena.allocator();
+    const where = try homes.path(arena, init.environ_map.get("XDG_DATA_HOME"), init.environ_map.get("HOME")) orelse return null;
+    return .{ .io = init.io, .dir = try std.Io.Dir.cwd().createDirPathOpen(init.io, where, .{}) };
+}
+
+/// The book of this device, in its folder.
+// coverage: off
+fn open(init: std.process.Init, folder: preferences.Folder) !books.Book {
+    const arena = init.arena.allocator();
+    const home = try homes.load(init.io, folder.dir, arena);
+    return try books.Book.open(init.gpa, init.io, folder.dir, arena, home.ledger, home.device);
+}
+
+// Compiles the catalog: a message missing in one language fails the build.
+comptime {
+    _ = messages.load;
+}

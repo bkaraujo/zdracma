@@ -51,10 +51,10 @@ fn projectOf(given: []const u8) []const u8 {
     return rest[0 .. std.mem.indexOfScalar(u8, rest, '/') orelse rest.len];
 }
 
-/// An import as the rules name it: `<project>/<path>`. `commons/...` and `domain/...` are those libraries from any project.
+/// An import as the rules name it: `<project>/<path>`. `commons/...` is that library from any project.
 fn qualified(arena: std.mem.Allocator, project: []const u8, name: []const u8) ![]const u8 {
     if (!std.mem.endsWith(u8, name, ".zig")) return name;
-    if (std.mem.startsWith(u8, name, "commons/") or std.mem.startsWith(u8, name, "domain/")) return name;
+    if (std.mem.startsWith(u8, name, "commons/")) return name;
     return std.fmt.allocPrint(arena, "{s}/{s}", .{ project, name });
 }
 
@@ -89,6 +89,6 @@ test "names a project by its directory and qualifies its imports" {
     try std.testing.expectEqualStrings("domain", projectOf("./module/domain/src/main"));
     try std.testing.expectEqualStrings("server/a.zig", try qualified(arena.allocator(), "server", "a.zig"));
     try std.testing.expectEqualStrings("commons/a.zig", try qualified(arena.allocator(), "server", "commons/a.zig"));
-    try std.testing.expectEqualStrings("domain/a.zig", try qualified(arena.allocator(), "server", "domain/a.zig"));
+    try std.testing.expectEqualStrings("server/domain/a.zig", try qualified(arena.allocator(), "server", "domain/a.zig"));
     try std.testing.expectEqualStrings("std", try qualified(arena.allocator(), "server", "std"));
 }

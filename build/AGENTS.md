@@ -4,9 +4,8 @@ Zig **0.17.1** de `~/.local/share/zig/0.17.1` (o `build.zig` recusa outra versã
 
 ## Estrutura do projeto
 
-`module/<projeto>/src/{main,test}`, com os projetos `commons`, `domain`, `server` e `client` (bibliotecas) e `dracma` (o único executável: `dracma [server|client|standalone]`, ou `dracma.mode` do `application.yaml`).
-Cada projeto enxerga os arquivos das bibliotecas de que depende (`deps` no `build.zig`) como `commons/<caminho>` e `domain/<caminho>`:
-`domain` depende de `commons`; `server` e `client`, das duas; `dracma`, das quatro (`server/<caminho>`, `client/<caminho>`).
+`module/<projeto>/src/{main,test}`, com os projetos `commons` (biblioteca) e `dracma` (o único executável: `dracma [server|client|standalone]`, ou `dracma.mode` do `application.yaml`).
+`dracma` enxerga os arquivos de `commons` (`deps` no `build.zig`) como `commons/<caminho>`; as camadas `domain/`, `application/` e `infrastructure/` são diretórios de `dracma`, e seus arquivos se importam por `domain/<caminho>` etc. (a partir do `src/main` de `dracma`).
 
 Cada arquivo de `src/main` é um módulo Zig com o nome do seu caminho a partir de `src/main` e importa todos os outros do projeto:
 `@import("lang/json.zig")` vale de qualquer arquivo do projeto. Nenhuma biblioteca linkada nem pacote Zig: o client carrega as do sistema em execução (`std.DynLib`).
@@ -37,7 +36,7 @@ Backend: **LLVM em debug** (debug info completo), **backend próprio do Zig em r
 ## Checks (`build/module/build.<nome>.zig`)
 
 Todo `build.<nome>.zig` de `module/` é um check descoberto sozinho pelo `build.zig` (basta criar o arquivo). Roda antes de compilar como
-`<nome> build.conf module/commons/src/main module/domain/src/main module/server/src/main module/client/src/main`; sai com código ≠ 0 se violar, e isso quebra o build.
+`<nome> build.conf module/commons/src/main module/dracma/src/main`; sai com código ≠ 0 se violar, e isso quebra o build.
 Os limites vêm de `build.conf` (`chave = valor`).
 `module/<projeto>/src/build/build.conf`, se existir, sobrescreve para aquele projeto só as chaves que definir (as demais vêm do geral);
 chave repetida (`layer`, `arenas`) substitui todas as linhas do geral. Vale também para o `coverage`.
@@ -61,10 +60,10 @@ Alguns limites aceitam um comentário `// <chave>: N` acima da função (ou abri
 | `layers` | `layer` (várias linhas) | imports proibidos entre camadas; **sem comentário de exceção** |
 
 `layer = <arquivos>: <módulos proibidos>`: nomes como `<projeto>/<caminho>`, separados por espaço; terminar em `/` é um diretório.
-Em `layers`, imports sem prefixo contam como do próprio projeto; `commons/...` e `domain/...` são sempre essas bibliotecas.
+Em `layers`, imports sem prefixo contam como do próprio projeto (`dracma/domain/...`); `commons/...` é sempre a biblioteca.
 
 **`absolute_imports`:** todo `@import("....zig")` é o caminho de um arquivo, igual em qualquer lugar:
-- `module/<projeto>/src/main`: a partir do `src/main` do projeto (`lang/json.zig`), ou `commons/<caminho>` e `domain/<caminho>` para as bibliotecas;
+- `module/<projeto>/src/main`: a partir do `src/main` do projeto (`lang/json.zig`), ou `commons/<caminho>` para a biblioteca;
 - `build/module` e `build/tools`: a partir da raiz do projeto (`build/tools/source.zig`).
 
 Recusa `./x.zig`, `../x.zig` e nomes que não são arquivo a partir dessa raiz (`json.zig` dentro de `lang/`). Só este check também olha `build/`; os demais olham só os `src/main`.

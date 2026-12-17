@@ -1,23 +1,27 @@
 # Module
 
-Cada diretório é um módulo da aplicação
+Dois módulos: `commons` (biblioteca) e `dracma` (o único binário).
 
 ## dracma
 
-O único binário: escolhe o modo `server`, `client` ou `standalone`. Os demais módulos são bibliotecas
+Escolhe o modo `server`, `client` ou `standalone` (`src/main/main.zig`). O código vive em `src/main/` em três camadas (arquitetura hexagonal):
+
+| Diretório | Papel | Importa |
+|---|---|---|
+| `domain/` | o negócio em Zig puro, por bounded context (`shared`, `ledger`, `budget`, `projects`, `reporting`, `importing`, `replication`, `preferences`) | `commons` |
+| `application/` | facades por tela, casos de uso (`usecases/`) e portas de saída (`ports/`) | `domain`, `commons` |
+| `infrastructure/` | adaptadores: `ui/` (GUI), `http/server/`, `persistence/`, `importing/` (leitores de arquivo), `config/` | `application`, `domain`, `commons` |
+
+Testes em `src/test/`, espelhando `src/main/`. Mensagens (`.properties`) em `src/resources/`. Cada camada tem o seu `AGENTS.md`.
+
+### Modos de operação
+
+- `server`: expõe a API HTTP; não tem interface.
+- `client`: consome uma API HTTP externa.
+- `standalone`: invoca direto as funções-alvo da API, sem iniciar o serviço HTTP (sem socket, sem serialização de rede).
+
+A tela só enxerga a facade; quem monta a aplicação escolhe a implementação (local ou HTTP).
 
 ## commons
 
-Commons traz em si um conjunto de utilitário padrão para construção dos demais módulos
-
-## Domain
-
-O negócio da aplicação em Zig puro, usado por client e server
-
-## Server
-
-É um servidor HTTP de uma API REST/JSON que serve o negócio da aplicação
-
-## Client
-
-É a interface própria (renderizador em `gfx/`, widgets em `ui/`) que consome a API JSON
+Commons traz em si um conjunto de utilitário padrão para construção do `dracma`. Não conhece `dracma`.

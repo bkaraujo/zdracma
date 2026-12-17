@@ -1,0 +1,97 @@
+//! What the server reads of `application.yaml`, under `dracma.server`: `threads`, `http`, `persistence.database` and
+//! `persistence.pool`. What is absent keeps the default; unknown keys are ignored, and the ones that are no longer
+//! used are warned about.
+const std = @import("std");
+
+const pool = @import("commons/concurrency/settings.zig");
+const thread_pool = @import("commons/concurrency/thread_pool.zig");
+const pg = @import("commons/persistence/driver/postgresql.zig");
+const tree = @import("commons/serializer/tree.zig");
+
+const module_name: []const u8 = "dracma.infrastructure.config";
+
+pub const Http = struct {
+    port: u16 = 8080,
+    /// Connections open at once; more wait in the system's queue until one closes.
+    max_connections: u16 = 256,
+    /// A connection silent between requests for this long is closed; 0 is no limit.
+    keep_alive_timeout_ms: u32 = 30_000,
+    /// Longest wait for the rest of a request, or for the client to take the response; 0 is no limit.
+    request_timeout_ms: u32 = 30_000,
+};
+
+/// The keys of `http` from when it had threads of its own; the shared ones are under `threads`.
+const retired_http = [_][]const u8{ "min_idle", "max_size", "queue_size", "idle_timeout_ms" };
+
+/// Without the password, which never goes in the file.
+pub const Database = struct {
+    host: []const u8 = "localhost",
+    port: u16 = 5432,
+    database: []const u8 = "dracma",
+    user: []const u8 = "dracma",
+    schema: []const u8 = "public",
+
+    pub fn options(self: Database, password: []const u8) pg.Options {
+        return .{
+            .host = self.host,
+            .port = self.port,
+            .database = self.database,
+            .user = self.user,
+            .password = password,
+            .schema = self.schema,
+        };
+    }
+};
+
+pub const Config = struct {
+    database: Database = .{},
+    pool: pool.Settings = .{},
+    threads: thread_pool.Options = .{},
+    http: Http = .{},
+};
+
+pub const Error = error{InvalidSetting};
+
+/// The configuration of `text`; its strings live in `arena`.
+pub fn parse(arena: std.mem.Allocator, text: []const u8) !Config {
+    var out: Config = .{};
+
+    const yaml = @import("commons/lang/yaml.zig");
+    const document = try yaml.parse(arena, text) orelse return out;
+    const root = document.get("dracma") orelse tree.Value.null;
+    const server = root.get("server") orelse tree.Value.null;
+    const persistence = server.get("persistence") orelse tree.Value.null;
+    try fill(Database, &out.database, persistence.get("database"));
+    try fill(pool.Settings, &out.pool, persistence.get("pool"));
+    try fill(thread_pool.Options, &out.threads, server.get("threads"));
+    try fill(Http, &out.http, server.get("http"));
+    warnRetired(server.get("http"));
+    return out;
+}
+
+fn warnRetired(section: ?tree.Value) void {
+    const found = section orelse return;
+    const logger = @import("commons/logger.zig");
+    for (retired_http) |name| {
+        if (found.get(name) != null) logger.warn(module_name, "dracma.server.http.{s} is no longer used; see dracma.server.threads", .{name});
+    }
+}
+
+fn fill(comptime T: type, into: *T, section: ?tree.Value) Error!void {
+    const found = section orelse return;
+    const info = @typeInfo(T).@"struct";
+    inline for (info.field_names, info.field_types) |name, Field| {
+        if (found.get(name)) |value| @field(into, name) = try convert(Field, value);
+    }
+}
+
+fn convert(comptime T: type, value: tree.Value) Error!T {
+    switch (T) {
+        bool => return if (value == .boolean) value.boolean else error.InvalidSetting,
+        []const u8 => return if (value == .string) value.string else error.InvalidSetting,
+        else => {
+            if (value != .int) return error.InvalidSetting;
+            return std.math.cast(T, value.int) orelse error.InvalidSetting;
+        },
+    }
+}

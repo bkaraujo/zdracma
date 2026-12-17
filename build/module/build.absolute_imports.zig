@@ -1,7 +1,7 @@
 //! Build module: fails when a file imports another by a relative path.
 //! `build.zig` finds it and runs it as `absolute_imports <build.conf> <directory>...`.
 //! Every `.zig` import is the path of a file from the `src/main` of its project (`lang/json.zig`), or from the
-//! `src/main` of a library as `<library>/<path>` (`commons`, `domain`, `server`, `client`): the same name from any file.
+//! `src/main` of a library as `<library>/<path>` (`commons`): the same name from any file.
 //! In `build/module` and `build/tools`
 //! it is the path from the root of the project (`build/tools/source.zig`). `./` and `../` don't resolve, and
 //! neither does a name that is not a file there, such as `json.zig` imported from `lang/xml.zig`.
@@ -43,7 +43,7 @@ fn resolves(arena: std.mem.Allocator, io: std.Io, root: []const u8, name: []cons
 
 /// The library `name` starts with, if any.
 fn libraryOf(name: []const u8) ?[]const u8 {
-    for ([_][]const u8{ "commons", "domain", "server", "client" }) |library| {
+    for ([_][]const u8{"commons"}) |library| {
         if (name.len > library.len and name[library.len] == '/' and std.mem.startsWith(u8, name, library)) return library;
     }
     return null;
@@ -92,6 +92,7 @@ test "finds a library from the directory of any project" {
     var arena: std.heap.ArenaAllocator = .init(std.testing.allocator);
     defer arena.deinit();
     try std.testing.expectEqualStrings("module/commons/src/main", try sibling(arena.allocator(), "module/server/src/main", "commons"));
-    try std.testing.expectEqualStrings("domain", libraryOf("domain/a.zig").?);
-    try std.testing.expect(libraryOf("domain.zig") == null);
+    try std.testing.expectEqualStrings("commons", libraryOf("commons/a.zig").?);
+    try std.testing.expect(libraryOf("domain/a.zig") == null);
+    try std.testing.expect(libraryOf("commons.zig") == null);
 }

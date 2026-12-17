@@ -2,7 +2,7 @@ dracma:
   mode: standalone #, standalone # server, client
 
   i18n:
-    directory: module/domain/src/main/messages
+    directory: module/dracma/src/resources
   
   client:
     api: https://localhost:5000

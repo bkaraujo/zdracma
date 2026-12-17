@@ -32,7 +32,7 @@ Todos os comandos referentes a edição de código-fonte, e scripts `build/workt
 ## `@import` no menor escopo
 
 - Um `@import` usado só dentro de uma função (ou de um bloco `test`) é declarado dentro dela, na linha antes do comando que o
-  usa primeiro, separado do comando anterior por uma linha em branco (como em `server/src/main/run.zig`).
+  usa primeiro, separado do comando anterior por uma linha em branco (como em `infrastructure/http/server/run.zig`).
 - Fica no topo do arquivo quando:
   - é `std` ou `builtin`;
   - é `pub` (reexporta algo);
@@ -48,9 +48,10 @@ Todos os comandos referentes a edição de código-fonte, e scripts `build/workt
 - Todo arquivo que loga declara no topo `const module_name: []const u8 = "<escopo>";` e passa `module_name` como escopo de
   toda chamada, nunca o texto literal.
 - Escopo: o diretório do arquivo a partir de `src/main`, com pontos. Em `commons`, sem prefixo
-  (`concurrency/object_pool.zig` → `concurrency`); em `server` e `client`, com o nome do projeto na frente
-  (`client/src/main/store/journal.zig` → `client.store`); arquivo na raiz de `src/main` usa só o nome do projeto (`server`).
-  Assim `DRACMA_LOG_LEVEL_CLIENT=trace` liga o client inteiro.
+  (`concurrency/object_pool.zig` → `concurrency`); em `dracma`, o mesmo diretório com o nome do projeto na frente
+  (`infrastructure/persistence/journal.zig` → `dracma.infrastructure.persistence`; `infrastructure/http/server/run.zig` →
+  `dracma.infrastructure.http.server`; `config/config.zig` → `dracma.infrastructure.config`); arquivo na raiz de `src/main` usa só o nome do projeto (`dracma`).
+  Assim `DRACMA_LOG_LEVEL_DRACMA=trace` liga o dracma inteiro.
 - Recurso de vida longa (conexão, pool, servidor, roteador, catálogo, livro, diário, janela, cache de glifos) loga o próprio
   ciclo de vida na primeira linha de `init`/`open`/`start`/`load` e de `deinit`/`close`/`stop`. Mensagem curta, em inglês,
   minúscula: `"<coisa> <verbo em -ing>"`, com números entre parênteses quando ajudam (`"pool initializing"`,
@@ -75,9 +76,9 @@ Todos os comandos referentes a edição de código-fonte, e scripts `build/workt
 - O protótipo aprovado ("Protótipo Dracma desktop") é a fonte da verdade da interface. Mudança pedida que altere o que ele mostra
   entra primeiro no protótipo (nova versão no mesmo link) e só depois no código.
 - Os condutores arquiteturais da interface são testados em código para não mudarem sem querer:
-  `module/client/src/test/drivers_test.zig` (quadro da tela, tabelas e cartões na largura da janela, diálogos que guardam a linha
+  `module/dracma/src/test/infrastructure/ui/drivers_test.zig` (quadro da tela, tabelas e cartões na largura da janela, diálogos que guardam a linha
   do erro, avisos por cima de tudo, valores com 2 casas).
-- Testes de navegação (`module/client/src/test/navigation_test.zig`: menu, ordem e nome das telas, ferramentas de cada tela,
+- Testes de navegação (`module/dracma/src/test/infrastructure/ui/navigation_test.zig`: menu, ordem e nome das telas, ferramentas de cada tela,
   ações e diálogos) nunca são alterados depois do protótipo aprovado. Se a navegação tiver de mudar, muda o protótipo, ele é
   aprovado de novo, e só então o teste acompanha.
 - Regras do dono: todo valor em dinheiro e todo percentual com 2 casas (49,50%); toda lista de escolha (dropdown) filtra ao vivo

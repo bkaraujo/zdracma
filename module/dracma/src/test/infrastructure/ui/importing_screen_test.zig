@@ -1,0 +1,223 @@
+const std = @import("std");
+const expect = std.testing.expect;
+const equal = std.testing.expectEqual;
+
+const actions = @import("infrastructure/ui/shell/actions.zig");
+const importing = @import("infrastructure/ui/screens/importing.zig");
+const reviewing = @import("infrastructure/ui/screens/importing_review.zig");
+const ids = @import("domain/shared/id.zig");
+const desks = @import("support/desk.zig");
+const Desk = desks.Desk;
+const fake = @import("support/fake.zig");
+const uis = @import("infrastructure/ui/toolkit/ui.zig");
+
+var canvas: fake.Canvas(desks.width, desks.height, desks.width) = .{};
+
+const screen = desks.content.child("screen");
+const file = screen.child("file");
+const review = screen.child("review");
+const lines = review.child("lines").child("rows");
+const flash = "module/dracma/src/test/fixtures/flash-statement-2026-10.csv";
+
+fn state(desk: *Desk) *importing.Importing {
+    return &desk.application.screens.importing;
+}
+
+fn said(desk: *Desk) []const u8 {
+    return state(desk).said.text();
+}
+
+/// Types `path` and reads it.
+fn read(desk: *Desk, path: []const u8) !void {
+    try state(desk).path.set(path);
+    try desk.click(file.child("read"));
+}
+
+test "importing: the file to read, with the password of the PDF" {
+    var desk: Desk = undefined;
+    try desk.init(true);
+    defer desk.deinit();
+    try desk.example(.importing);
+    try desk.check("importing", canvas.surface());
+}
+
+test "a file that isn't there, or no path, is said" {
+    var desk: Desk = undefined;
+    try desk.init(true);
+    defer desk.deinit();
+    try desk.example(.importing);
+    try read(&desk, "nowhere.csv");
+    try std.testing.expectEqualStrings("Não foi possível ler o arquivo.", said(&desk));
+    try read(&desk, "");
+    try expect(said(&desk).len > 0);
+    try expect(state(&desk).read == null);
+}
+
+test "a statement read goes into the account most likely, its lines into review" {
+    var desk: Desk = undefined;
+    try desk.init(true);
+    defer desk.deinit();
+    try desk.example(.importing);
+    try read(&desk, flash);
+    try desk.draw();
+    try desk.check("importing_review", canvas.surface());
+    try expect(state(&desk).read.?.chosen != null);
+}
+
+const santander = "module/dracma/src/test/fixtures/santander-invoice-2026-10.pdf";
+const accounts = review.child("setup").child("account").child("accounts");
+const total = review.child("setup").child("total");
+const foot = review.child("foot");
+const dialog = uis.Id.root.child("line").child("card");
+
+fn chosen(desk: *Desk) reviewing.Chosen {
+    return state(desk).read.?.chosen.?;
+}
+
+fn idOf(desk: *Desk, name: []const u8) ids.Id {
+    const chart = &desk.application.book.?.ledger().chart;
+    for (chart.accounts.values()) |account| {
+        if (std.mem.eql(u8, account.name, name)) return account.id;
+    }
+    unreachable;
+}
+
+test "the names of the issuers and of the situations" {
+    try std.testing.expectEqualStrings("BTG", reviewing.issuerName(.btg));
+    try std.testing.expectEqualStrings("Sicoob", reviewing.issuerName(.sicoob));
+    try std.testing.expectEqualStrings("Santander", reviewing.issuerName(.santander));
+    try std.testing.expectEqualStrings("Flash", reviewing.issuerName(.flash));
+    try std.testing.expectEqualStrings("Já no livro", reviewing.situation(.duplicate, true));
+    try std.testing.expectEqualStrings("Mês fechado", reviewing.situation(.closed, true));
+    try std.testing.expectEqualStrings("Ignorar", reviewing.situation(.new, false));
+}
+
+test "a line is chosen in its dialog: imported or not, and its category" {
+    var desk: Desk = undefined;
+    try desk.init(true);
+    defer desk.deinit();
+    try desk.example(.importing);
+    _ = try actions.freezeAccount(&desk.application.book.?, desk.keep.allocator(), idOf(&desk, "Cursos"), true);
+    try read(&desk, flash);
+    try desk.click(lines.at(0));
+    try expect(desk.rect(dialog).w > 0);
+    try desk.click(dialog.child("accounts").at(0));
+    try desk.click(dialog.child("include"));
+    try desk.check("importing_line", canvas.surface());
+    try expect(chosen(&desk).choices[0].category != null);
+    try expect(!chosen(&desk).choices[0].include);
+    try desk.click(dialog.child("actions").child("done"));
+    try expect(desk.rect(dialog).w == 0);
+    try desk.click(lines.at(1));
+    try desk.key(.escape);
+    try expect(state(&desk).line.editing == null);
+}
+
+test "lines without a category are refused by line; once chosen they are written, and read again they are in the book" {
+    var desk: Desk = undefined;
+    try desk.init(true);
+    defer desk.deinit();
+    try desk.example(.importing);
+    try read(&desk, flash);
+    try desk.click(foot.child("import"));
+    try expect(std.mem.startsWith(u8, said(&desk), "Linha 1: "));
+    const market = idOf(&desk, "Supermercado");
+    for (chosen(&desk).choices) |*choice| choice.category = market;
+    try desk.draw();
+    try desk.click(foot.child("import"));
+    try desk.check("importing_done", canvas.surface());
+    try equal(@as(usize, 14), state(&desk).done.?.count);
+    try desk.click(screen.child("done").child("again"));
+    try read(&desk, flash);
+    try desk.click(lines.at(0));
+    try expect(state(&desk).line.editing == null);
+    try desk.click(foot.child("import"));
+    try expect(said(&desk).len > 0);
+}
+
+test "another account is chosen; the search keeps the lines with it; Trocar arquivo goes back" {
+    var desk: Desk = undefined;
+    try desk.init(true);
+    defer desk.deinit();
+    try desk.example(.importing);
+    try read(&desk, flash);
+    const before = chosen(&desk).account;
+    try desk.click(accounts.at(1));
+    try expect(!ids.eql(before, chosen(&desk).account));
+    try desk.click(desks.tools.child("find").child("search"));
+    try desk.write("Farm");
+    try desk.draw();
+    try expect(desk.rect(lines.at(1)).w > 0);
+    try expect(desk.rect(lines.at(2)).w == 0);
+    try desk.click(review.child("file").child("change"));
+    try expect(state(&desk).read == null);
+}
+
+test "a total that doesn't add up is imported only when accepted" {
+    var desk: Desk = undefined;
+    try desk.init(true);
+    defer desk.deinit();
+    try desk.example(.importing);
+    try read(&desk, flash);
+    const market = idOf(&desk, "Supermercado");
+    for (chosen(&desk).choices) |*choice| choice.category = market;
+    state(&desk).read.?.document.declared = .of(-100);
+    try desk.draw();
+    try desk.check("importing_mismatch", canvas.surface());
+    try desk.click(foot.child("import"));
+    try expect(said(&desk).len > 0);
+    try desk.click(total.child("accept"));
+    try desk.click(foot.child("import"));
+    try expect(state(&desk).done != null);
+}
+
+test "an invoice goes only into a card; with the card frozen no account fits" {
+    var desk: Desk = undefined;
+    try desk.init(true);
+    defer desk.deinit();
+    try desk.example(.importing);
+    try read(&desk, santander);
+    try desk.draw();
+    try desk.check("importing_invoice", canvas.surface());
+    try equal(idOf(&desk, "Cartão BTG"), chosen(&desk).account);
+    try desk.click(review.child("file").child("change"));
+    _ = try actions.freezeAccount(&desk.application.book.?, desk.keep.allocator(), idOf(&desk, "Cartão BTG"), true);
+    try read(&desk, santander);
+    try expect(state(&desk).read.?.chosen == null);
+    try expect(desk.rect(review.child("setup").child("account").child("none")).w > 0);
+}
+
+test "Enter in the path or in the password reads the file, and the password leaves the field" {
+    var desk: Desk = undefined;
+    try desk.init(true);
+    defer desk.deinit();
+    try desk.example(.importing);
+    try desk.click(file.child("password"));
+    try desk.write("segredo");
+    try desk.key(.enter);
+    try equal(@as(usize, 0), state(&desk).password.slice().len);
+    try expect(said(&desk).len > 0);
+    try state(&desk).path.set(flash);
+    try desk.click(file.child("path"));
+    try desk.key(.enter);
+    try expect(state(&desk).read != null);
+}
+
+test "an invoice into a card without its days gives the card the days of the invoice" {
+    var desk: Desk = undefined;
+    try desk.init(true);
+    defer desk.deinit();
+    try desk.example(.importing);
+    const card = ids.random(std.testing.io);
+    const spec: @import("domain/ledger/chart_edit.zig").CreateSpec = .{ .id = card, .name = "Cartão Santander", .type = .credit, .parent = idOf(&desk, "Cartões de crédito") };
+    try expect(try actions.createAccount(&desk.application.book.?, desk.keep.allocator(), spec) == null);
+    try read(&desk, santander);
+    try equal(card, chosen(&desk).account);
+    const market = idOf(&desk, "Supermercado");
+    for (chosen(&desk).choices) |*choice| choice.category = market;
+    state(&desk).accept = true;
+    try desk.draw();
+    try desk.click(foot.child("import"));
+    try expect(state(&desk).done != null);
+    try expect(desk.application.book.?.ledger().chart.get(card).closing_day != null);
+}

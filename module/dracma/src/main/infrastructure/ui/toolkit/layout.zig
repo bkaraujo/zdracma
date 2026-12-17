@@ -1,0 +1,245 @@
+//! The layout of a tree of boxes in rows and columns, in physical pixels: each box measures what it needs (its
+//! content, or its children with the gaps and its padding), then gets a rectangle from its parent. Along the parent's
+//! axis a box is as big as it needs (`fit`), of a fixed size, or grows (`grow`) to share the room left by weight; across
+//! it a box is aligned or stretched. Nothing shrinks below what it needs: what does not fit overflows, and the parent
+//! may clip it.
+const std = @import("std");
+
+const commands = @import("infrastructure/ui/gfx/commands.zig");
+const Rect = commands.Rect;
+
+pub const none: u32 = std.math.maxInt(u32);
+
+pub const Axis = enum { row, column };
+
+/// `grow`: the weight of the room left it takes along its parent's axis; across, any weight fills the parent.
+pub const Size = union(enum) { fit, fixed: i32, grow: u16 };
+
+/// Where the children go along the axis when they leave room (no child grows).
+pub const Justify = enum { start, center, end, between };
+
+/// Where a child goes across the axis; `stretch` fills it.
+pub const Align = enum { start, center, end, stretch };
+
+pub const Insets = struct {
+    left: i32 = 0,
+    top: i32 = 0,
+    right: i32 = 0,
+    bottom: i32 = 0,
+
+    pub fn all(n: i32) Insets {
+        return .{ .left = n, .top = n, .right = n, .bottom = n };
+    }
+
+    pub fn symmetric(horizontal: i32, vertical: i32) Insets {
+        return .{ .left = horizontal, .top = vertical, .right = horizontal, .bottom = vertical };
+    }
+};
+
+/// How a box asks to be laid out.
+pub const Box = struct {
+    axis: Axis = .column,
+    width: Size = .fit,
+    height: Size = .fit,
+    /// Bounds of the size, the padding included.
+    min: [2]i32 = .{ 0, 0 },
+    max: [2]i32 = .{ std.math.maxInt(i32), std.math.maxInt(i32) },
+    padding: Insets = .{},
+    gap: i32 = 0,
+    justify: Justify = .start,
+    /// How its children go across its axis.
+    cross: Align = .start,
+    /// What its own content needs (text, an image), inside the padding.
+    content: [2]i32 = .{ 0, 0 },
+    /// How far its children are moved up and left (the part scrolled out of sight).
+    scroll: [2]i32 = .{ 0, 0 },
+    /// Out of its parent's flow: it covers the parent's whole rectangle (a dialog over the screen), and its parent
+    /// neither makes room for it nor measures it.
+    layer: bool = false,
+};
+
+// fields: 7
+pub const Node = struct {
+    box: Box,
+    parent: u32 = none,
+    first: u32 = none,
+    last: u32 = none,
+    next: u32 = none,
+    /// What it needs, then where it is.
+    need: [2]i32 = .{ 0, 0 },
+    rect: Rect = .empty,
+};
+
+/// Adds `box` as the last child of `parent` (none: a root); its index.
+pub fn add(nodes: *std.ArrayList(Node), gpa: std.mem.Allocator, parent: u32, box: Box) !u32 {
+    const index: u32 = @intCast(nodes.items.len);
+    try nodes.append(gpa, .{ .box = box, .parent = parent });
+    if (parent == none) return index;
+    const owner = &nodes.items[parent];
+    if (owner.last == none) owner.first = index else nodes.items[owner.last].next = index;
+    owner.last = index;
+    return index;
+}
+
+/// Lays out the tree under `root` in `area`.
+pub fn arrange(nodes: []Node, root: u32, area: Rect) void {
+    measure(nodes, root);
+    place(nodes, root, area);
+}
+
+fn sizeOf(box: Box, dimension: usize) Size {
+    return if (dimension == 0) box.width else box.height;
+}
+
+fn mainOf(axis: Axis) usize {
+    return if (axis == .row) 0 else 1;
+}
+
+fn clampTo(box: Box, dimension: usize, value: i32) i32 {
+    return std.math.clamp(value, box.min[dimension], @max(box.min[dimension], box.max[dimension]));
+}
+
+/// Children first: what each box needs.
+fn measure(nodes: []Node, index: u32) void {
+    var child = nodes[index].first;
+    while (child != none) : (child = nodes[child].next) measure(nodes, child);
+    const node = &nodes[index];
+    const inner = childrenNeed(nodes, index);
+    const padding = node.box.padding;
+    const wanted = [2]i32{
+        @max(inner[0], node.box.content[0]) +| padding.left +| padding.right,
+        @max(inner[1], node.box.content[1]) +| padding.top +| padding.bottom,
+    };
+    for (0..2) |dimension| {
+        const fixed = switch (sizeOf(node.box, dimension)) {
+            .fixed => |value| value,
+            .fit => wanted[dimension],
+            .grow => node.box.min[dimension],
+        };
+        node.need[dimension] = clampTo(node.box, dimension, fixed);
+    }
+}
+
+/// The children laid along the axis with their gaps, and the biggest across it.
+fn childrenNeed(nodes: []const Node, index: u32) [2]i32 {
+    const node = nodes[index];
+    const main = mainOf(node.box.axis);
+    var total = [2]i32{ 0, 0 };
+    var count: i32 = 0;
+    var child = node.first;
+    while (child != none) : (child = nodes[child].next) {
+        if (nodes[child].box.layer) continue;
+        total[main] +|= nodes[child].need[main];
+        total[1 - main] = @max(total[1 - main], nodes[child].need[1 - main]);
+        count += 1;
+    }
+    if (count > 1) total[main] +|= node.box.gap *| (count - 1);
+    return total;
+}
+
+/// What is left along the axis once each child has what it needs, and the weights that share it.
+const Room = struct { left: i32, weights: u32 };
+
+fn room(nodes: []const Node, index: u32, length: i32) Room {
+    const node = nodes[index];
+    const main = mainOf(node.box.axis);
+    var used: i32 = 0;
+    var count: i32 = 0;
+    var weights: u32 = 0;
+    var child = node.first;
+    while (child != none) : (child = nodes[child].next) {
+        if (nodes[child].box.layer) continue;
+        used +|= nodes[child].need[main];
+        count += 1;
+        if (sizeOf(nodes[child].box, main) == .grow) weights += sizeOf(nodes[child].box, main).grow;
+    }
+    if (count > 1) used +|= node.box.gap *| (count - 1);
+    return .{ .left = @max(length -| used, 0), .weights = weights };
+}
+
+/// Where the first child starts along the axis, and what goes between two.
+fn spacing(justify: Justify, left: i32, count: i32) [2]i32 {
+    return switch (justify) {
+        .start => .{ 0, 0 },
+        .center => .{ @divFloor(left, 2), 0 },
+        .end => .{ left, 0 },
+        .between => if (count > 1) .{ 0, @divFloor(left, count - 1) } else .{ 0, 0 },
+    };
+}
+
+fn place(nodes: []Node, index: u32, rect: Rect) void {
+    nodes[index].rect = rect;
+    const box = nodes[index].box;
+    const inner: Rect = .{
+        .x = rect.x +| box.padding.left,
+        .y = rect.y +| box.padding.top,
+        .w = @max(rect.w -| box.padding.left -| box.padding.right, 0),
+        .h = @max(rect.h -| box.padding.top -| box.padding.bottom, 0),
+    };
+    placeChildren(nodes, index, .{ .x = inner.x -| box.scroll[0], .y = inner.y -| box.scroll[1], .w = inner.w, .h = inner.h });
+}
+
+fn placeChildren(nodes: []Node, index: u32, inner: Rect) void {
+    const box = nodes[index].box;
+    const main = mainOf(box.axis);
+    const length = if (main == 0) inner.w else inner.h;
+    const left = room(nodes, index, length);
+    const count = childCount(nodes, index);
+    const start = spacing(if (left.weights > 0) .start else box.justify, left.left, count);
+    var pen: i32 = (if (main == 0) inner.x else inner.y) +| start[0];
+    var share: Share = .{ .left = left.left, .weights = left.weights };
+    var child = nodes[index].first;
+    while (child != none) : (child = nodes[child].next) {
+        if (nodes[child].box.layer) {
+            place(nodes, child, nodes[index].rect);
+            continue;
+        }
+        const along = nodes[child].need[main] +| share.take(sizeOf(nodes[child].box, main));
+        place(nodes, child, oriented(main, .{ pen, along }, crossOf(nodes[child], box.cross, main, inner)));
+        pen +|= along +| box.gap +| start[1];
+    }
+}
+
+/// The rectangle of start and length `along` the axis `main` and `across` it.
+fn oriented(main: usize, along: [2]i32, across: [2]i32) Rect {
+    if (main == 0) return .{ .x = along[0], .y = across[0], .w = along[1], .h = across[1] };
+    return .{ .x = across[0], .y = along[0], .w = across[1], .h = along[1] };
+}
+
+fn childCount(nodes: []const Node, index: u32) i32 {
+    var count: i32 = 0;
+    var child = nodes[index].first;
+    while (child != none) : (child = nodes[child].next) count += @intFromBool(!nodes[child].box.layer);
+    return count;
+}
+
+/// The room left, handed out by weight; the last to grow takes what rounding left.
+const Share = struct {
+    left: i32,
+    weights: u32,
+
+    fn take(self: *Share, size: Size) i32 {
+        if (size != .grow or self.weights == 0) return 0;
+        const weight = size.grow;
+        const part: i32 = if (weight >= self.weights) self.left else @intCast(@divFloor(@as(i64, self.left) * weight, self.weights));
+        self.left -= part;
+        self.weights -= weight;
+        return part;
+    }
+};
+
+/// Start and length of `node` across its parent's axis.
+fn crossOf(node: Node, alignment: Align, main: usize, inner: Rect) [2]i32 {
+    const cross = 1 - main;
+    const start = if (cross == 0) inner.x else inner.y;
+    const length = if (cross == 0) inner.w else inner.h;
+    const own = sizeOf(node.box, cross);
+    const fills = own == .grow or (alignment == .stretch and own != .fixed);
+    const size = if (fills) clampTo(node.box, cross, @max(length, node.need[cross])) else node.need[cross];
+    const free = length -| size;
+    return switch (alignment) {
+        .start, .stretch => .{ start, size },
+        .center => .{ start +| @divFloor(free, 2), size },
+        .end => .{ start +| free, size },
+    };
+}

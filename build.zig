@@ -16,10 +16,7 @@ const own_conf_dir = "build";
 const Project = struct { name: []const u8, executable: bool = false, deps: []const []const u8 = &.{} };
 const projects = [_]Project{
     .{ .name = "commons" },
-    .{ .name = "domain", .deps = &.{"commons"} },
-    .{ .name = "server", .deps = &.{ "commons", "domain" } },
-    .{ .name = "client", .deps = &.{ "commons", "domain" } },
-    .{ .name = "dracma", .executable = true, .deps = &.{ "commons", "domain", "server", "client" } },
+    .{ .name = "dracma", .executable = true, .deps = &.{"commons"} },
 };
 
 /// The targets of `zig build cross`: the platforms of the client, where `dracma` has no server.
@@ -29,7 +26,11 @@ const cross_targets = [_]std.Target.Query{
     .{ .cpu_arch = .aarch64, .os_tag = .linux, .abi = .android },
 };
 
-const messages_dir = "module/domain/src/main/messages";
+/// The messages of the business, outside the sources: `application.yaml` says where they are at run time, and
+/// `domain/shared/messages.zig` embeds them at compile time only to check that both languages have the same keys.
+const messages_dir = "module/dracma/src/resources";
+const messages_source = "domain/shared/messages.zig";
+const messages_files = [_][]const u8{ "pt_BR.properties", "en_US.properties" };
 
 pub fn build(b: *std.Build) void {
     if (!std.mem.eql(u8, builtin.zig_version_string, zig_version)) {
@@ -79,15 +80,15 @@ pub fn build(b: *std.Build) void {
 /// `zig build bench-app`: the time of the app's frames (screens, theme), in the optimization asked; out of `test` and the CI.
 fn addBenchApp(b: *std.Build, target: std.Build.ResolvedTarget, optimize: std.lang.Optimize, use_llvm: bool) void {
     var libraries: Libraries = .empty;
-    for (projects[0..2]) |project| {
+    for (projects[0..1]) |project| {
         const sources = sourceModules(b, project, target, optimize);
         addDeps(project, sources, libraries);
         libraries.put(b.allocator, project.name, sources) catch @panic("OOM");
     }
-    const client: Project = projects[3];
+    const client: Project = projects[1];
     const sources = sourceModules(b, client, target, optimize);
     addDeps(client, sources, libraries);
-    const root = moduleAt(b, b.path("module/client/src/bench/app.zig"), target, optimize, true);
+    const root = moduleAt(b, b.path("module/dracma/src/bench/app.zig"), target, optimize, true);
     addAll(root, "", sources);
     addDepsTo(root, client, libraries);
     const exe = b.addExecutable(.{ .name = "bench-app", .root_module = root, .use_llvm = use_llvm });
@@ -99,9 +100,9 @@ fn addBenchApp(b: *std.Build, target: std.Build.ResolvedTarget, optimize: std.la
 /// `zig build bench`: the time of a frame of the client's renderer, always in ReleaseSafe; out of `test` and the CI.
 fn addBench(b: *std.Build, target: std.Build.ResolvedTarget) void {
     // Only the files of the renderer are compiled: no library nor system one is needed.
-    const client: Project = .{ .name = "client" };
+    const client: Project = .{ .name = "dracma" };
     const sources = sourceModules(b, client, target, .ReleaseSafe);
-    const root = moduleAt(b, b.path("module/client/src/bench/frame.zig"), target, .ReleaseSafe, true);
+    const root = moduleAt(b, b.path("module/dracma/src/bench/frame.zig"), target, .ReleaseSafe, true);
     addAll(root, "", sources);
     const exe = b.addExecutable(.{ .name = "bench", .root_module = root });
     b.step("bench", "Time a whole frame of the client's renderer").dependOn(&b.addRunArtifact(exe).step);
@@ -379,7 +380,9 @@ fn sourceModulesFrom(
         } else if (std.mem.endsWith(u8, item.path, ".zig")) {
             const name = b.dupe(item.path);
             const file = if (root) |from| from.path(b, name) else b.path(b.fmt("{s}/{s}", .{ source_dir, name }));
-            result.put(b.allocator, name, moduleAt(b, file, target, optimize, native)) catch @panic("OOM");
+            const created = moduleAt(b, file, target, optimize, native);
+            if (std.mem.eql(u8, name, messages_source)) addMessages(b, created);
+            result.put(b.allocator, name, created) catch @panic("OOM");
         }
     }
 
@@ -389,6 +392,13 @@ fn sourceModulesFrom(
         }
     }
     return result;
+}
+
+/// `@embedFile("pt_BR.properties")` in the module that checks the messages: the files are outside its directory.
+fn addMessages(b: *std.Build, module: *std.Build.Module) void {
+    inline for (messages_files) |file| {
+        module.addAnonymousImport(file, .{ .root_source_file = b.path(messages_dir ++ "/" ++ file) });
+    }
 }
 
 /// No system library and no Zig package. Not `native`, a module of `cross`: no libc.
