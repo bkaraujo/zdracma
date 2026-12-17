@@ -3,7 +3,7 @@ const equal = std.testing.expectEqual;
 const expect = std.testing.expect;
 
 const actions = @import("infrastructure/ui/shell/actions.zig");
-const statements = @import("infrastructure/ui/screens/statement.zig");
+const statements = @import("infrastructure/ui/screens/form/statement.zig");
 const model = @import("domain/ledger/transaction.zig");
 const ids = @import("domain/shared/id.zig");
 const desks = @import("support/desk.zig");

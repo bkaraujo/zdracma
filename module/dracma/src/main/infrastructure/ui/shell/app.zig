@@ -5,8 +5,8 @@ const std = @import("std");
 const Allocator = std.mem.Allocator;
 
 const books = @import("infrastructure/ui/shell/book.zig");
-const galleries = @import("infrastructure/ui/shell/gallery.zig");
-const preferences = @import("infrastructure/ui/shell/preferences.zig");
+const galleries = @import("infrastructure/ui/screens/form/gallery.zig");
+const preferences = @import("infrastructure/ui/screens/form/preferences.zig");
 const screens = @import("infrastructure/ui/screens/screens.zig");
 const shells = @import("infrastructure/ui/shell/shell.zig");
 const i18n = @import("commons/i18n.zig");
@@ -19,7 +19,7 @@ const themes = @import("infrastructure/ui/toolkit/theme.zig");
 const uis = @import("infrastructure/ui/toolkit/ui.zig");
 
 const module_name: []const u8 = "dracma.infrastructure.ui.shell";
-// fields: 12
+// fields: 13
 pub const Application = struct {
     ui: uis.Ui,
     theme: themes.Theme = themes.light,
@@ -39,6 +39,8 @@ pub const Application = struct {
     now: i64 = 0,
     /// The version of the book whose change was already told.
     told: u64 = 0,
+    /// The chart of the facade of the mode, where there is one (the Plano de contas shows and writes it).
+    mirror: ?screens.Mirror = null,
 
     pub fn init(gpa: Allocator) Application {
         logger.trace(module_name, "application initializing", .{});
@@ -48,6 +50,7 @@ pub const Application = struct {
     pub fn deinit(self: *Application) void {
         logger.trace(module_name, "application closing", .{});
         if (self.book) |*book| book.close();
+        if (self.mirror) |*mirror| mirror.deinit();
         self.preferences.deinit();
         self.gallery.deinit();
         self.screens.deinit();
@@ -147,6 +150,7 @@ pub const Application = struct {
             .period = self.shell.period,
             .today = self.today,
             .catalog = self.catalog,
+            .source = if (self.mirror) |*mirror| mirror else null,
             .acted = acted,
             .search = search,
         };

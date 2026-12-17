@@ -1,20 +1,21 @@
-// imports: 20
+// imports: 21
 //! The screens of the app: what each shows in the top bar, its state and its frame. Without a book (no place on
 //! disk) or with an empty one, the screens of the ledger show why and how to start.
 const std = @import("std");
 
-const budgets = @import("infrastructure/ui/screens/budget.zig");
+const budgets = @import("infrastructure/ui/screens/form/budget.zig");
 const charts = @import("infrastructure/ui/screens/chart.zig");
-const conflicts = @import("infrastructure/ui/screens/conflicts.zig");
+const conflicts = @import("infrastructure/ui/screens/form/conflicts.zig");
 const contexts = @import("infrastructure/ui/screens/context.zig");
 pub const Context = contexts.Context;
-const evolutions = @import("infrastructure/ui/screens/evolution.zig");
-const importings = @import("infrastructure/ui/screens/importing.zig");
-const installments = @import("infrastructure/ui/screens/installments.zig");
-const worths = @import("infrastructure/ui/screens/net_worth.zig");
-const projects = @import("infrastructure/ui/screens/projects.zig");
-const starts = @import("infrastructure/ui/screens/start.zig");
-const statements = @import("infrastructure/ui/screens/statement.zig");
+pub const Mirror = @import("infrastructure/ui/screens/facade/mirror.zig").Mirror;
+const evolutions = @import("infrastructure/ui/screens/form/evolution.zig");
+const importings = @import("infrastructure/ui/screens/form/importing.zig");
+const installments = @import("infrastructure/ui/screens/form/installments.zig");
+const worths = @import("infrastructure/ui/screens/form/net_worth.zig");
+const projects = @import("infrastructure/ui/screens/form/projects.zig");
+const starts = @import("infrastructure/ui/screens/form/start.zig");
+const statements = @import("infrastructure/ui/screens/form/statement.zig");
 const shells = @import("infrastructure/ui/shell/shell.zig");
 const Screen = shells.Screen;
 const themes = @import("infrastructure/ui/toolkit/theme.zig");
@@ -63,7 +64,7 @@ pub const Screens = struct {
 
     /// The content of `screen`, inside the shell.
     pub fn build(self: *Screens, ui: *Ui, theme: *const themes.Theme, screen: Screen, context: ?*Context) !void {
-        const abouts = @import("infrastructure/ui/screens/about.zig");
+        const abouts = @import("infrastructure/ui/screens/form/about.zig");
         if (screen == .about) return abouts.build(ui, theme);
         const book = context orelse return missing(ui, theme);
         if (screen == .chart) return self.chart.build(ui, theme, book);

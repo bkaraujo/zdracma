@@ -52,5 +52,13 @@ pub fn code(t: Type) []const u8 {
     return codes[@intFromEnum(t)];
 }
 
+/// The type a code names (`BANK`…); null when no type has it.
+pub fn fromCode(text: []const u8) ?Type {
+    for (std.enums.values(Type)) |t| {
+        if (std.mem.eql(u8, code(t), text)) return t;
+    }
+    return null;
+}
+
 /// Types of the five roots of a ledger, in their order.
 pub const roots = [_]Type{ .asset, .liability, .equity, .income, .expense };

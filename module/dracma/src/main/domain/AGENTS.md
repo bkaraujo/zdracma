@@ -4,11 +4,11 @@ Negócio do dracma em Zig puro, usado pela `application` e pela `infrastructure`
 
 Bounded contexts em `src/main/domain/`: `shared/` (kernel: `date`, `id`, `money`, `refusal`, `messages`), `ledger/` (ex-`accounting`), `budget/`, `projects/`, `reporting/`, `importing/` (regras; a leitura de arquivo está em `infrastructure/importing/`), `replication/` (ex-`event`; o `codec` está em `infrastructure/persistence/`) e `preferences/` (`settings`). Contextos não se importam entre si, só via `shared/`. Código da Fase 1 (`docs/fase-1.md`), concluída.
 
-## Casos de uso e eventos
+## Regras e eventos
 
-Um caso de uso só decide: `fn(ledger, scratch, spec) !Outcome(entidade)`; aplicar é `chart.put`, `transactions.put`/`remove`, `removal.apply`. Os eventos (`event/`) carregam a entidade inteira.
+Uma regra do domínio só decide: `fn(ledger, scratch, spec) !Outcome(entidade)`; aplicar é `chart.put`, `transactions.put`/`remove`, `removal.apply` (quem orquestra é `application/usecases/`). Os eventos (`replication/`) carregam a entidade inteira.
 
-- `hlc.zig`, `event.zig` (tags do payload são o formato em disco: nunca reusar), `codec.zig` (binário canônico).
+- `hlc.zig`, `event.zig` (tags do payload são o formato em disco: nunca reusar); o binário canônico é `infrastructure/persistence/codec.zig`.
 - `reduce.zig`: ordena por `(hlc, device, id)`, ignora repetidos, aplica sem recusar. Exclusão vence escrita; mudança que faria ciclo mantém o pai; perna em conta excluída segue para o destino, senão a transação vai para a fila de conflitos (`replica.held`); o que foi escrito no mês fechado sem o dispositivo que fechou saber também (`ledger_closed` leva o que ele tinha visto).
 - `snapshot.zig`: o estado como lista canônica de eventos (compactação e comparação).
 
@@ -43,7 +43,7 @@ Levantadas do dracma Java (`br.comunidade.dracma._0_context`, `_1_application` e
 - Erros são valores (validação, regra, não encontrado). Recusa não grava nada; cada operação é atômica.
 - `ledger` (livro) é a raiz dos dados de um dono.
 
-### Plano de contas (`accounting`)
+### Plano de contas (`ledger`)
 
 | Tipo | Natureza | Extrato | Sinal invertido | Balanço | Evolução | Receita |
 |---|---|---|---|---|---|---|
@@ -61,7 +61,7 @@ Levantadas do dracma Java (`br.comunidade.dracma._0_context`, `_1_application` e
 - Inativar: raiz não. Inativa (ela ou um ancestral) está **congelada**: não recebe transação nova nem é trazida para uma; as que já a usam continuam editáveis, estornáveis e removíveis.
 - Excluir: raiz não; leva as subcontas. Se há transações, exige conta de destino: fora da subárvore, ACCOUNTING, sem filhas, não congelada. Recusado se alguma delas for até o mês fechado.
 
-### Transações em partidas dobradas (`accounting`)
+### Transações em partidas dobradas (`ledger`)
 
 - Perna: conta, direção (entra/sai), valor **positivo**, parcela, vencimento, realizada, memo (item de compra, 2+ caracteres).
 - 2+ pernas; entra = sai; ao menos uma em ASSET/LIABILITY (pelo tipo contábil); a mesma conta não é origem e destino.
@@ -106,7 +106,7 @@ Levantadas do dracma Java (`br.comunidade.dracma._0_context`, `_1_application` e
 - Previsto × realizado: realizado vem do relatório de evolução do ano.
 - Conta excluída: os valores vão para a conta de destino se ela for orçável; senão somem.
 
-### Projetos (`project`)
+### Projetos (`projects`)
 
 Projeto é um planejamento simples, sem a formalidade do orçamento: sem datas. O vínculo é por perna porque uma mesma compra (mercado, por exemplo) pode levar coisas para mais de um projeto.
 
@@ -117,7 +117,7 @@ Projeto é um planejamento simples, sem a formalidade do orçamento: sem datas. 
 - Excluir item ou desvincular: a perna sai do projeto, a transação fica. Excluir projeto: itens somem. Excluir a conta: itens dela somem.
 - Usado = pernas realizadas em contas de despesa. A tela mostra previsto e usado por item e por grupo de despesa (omite grupos zerados).
 
-### Relatórios (`report`)
+### Relatórios (`reporting`)
 
 - Saem de somas por conta e mês pela data efetiva; o valor de uma conta inclui o das subcontas; período de 1+ meses.
 - **Evolução**: receitas e despesas mês a mês, realizado ou com planejado; a raiz de receita é a base dos percentuais.

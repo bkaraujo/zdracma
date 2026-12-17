@@ -3,8 +3,8 @@ const expect = std.testing.expect;
 const equal = std.testing.expectEqual;
 
 const actions = @import("infrastructure/ui/shell/actions.zig");
-const importing = @import("infrastructure/ui/screens/importing.zig");
-const reviewing = @import("infrastructure/ui/screens/importing_review.zig");
+const importing = @import("infrastructure/ui/screens/form/importing.zig");
+const reviewing = @import("infrastructure/ui/screens/form/importing_review.zig");
 const ids = @import("domain/shared/id.zig");
 const desks = @import("support/desk.zig");
 const Desk = desks.Desk;

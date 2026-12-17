@@ -1,7 +1,7 @@
 # commons::logger — logging in plain Zig
 
 Facade in `logger.zig` (one level up); implementation here. `Core` (`core.zig`) is one shared instance per process: a
-spin `Lock` (no libc, no `Io`), the filter and the channels. No GLib, and libc is optional (the client is built
+spin `Lock` (no libc, no `Io`), the filter and the channels. No GLib, and libc is optional (`zig build cross` builds
 without it): with libc, local time comes from `localtime_r` (hand-declared, with its `Tm` layout checked by a test) and
 `init` reads `std.c.environ`; without it the line carries UTC and the environment comes from
 `logger.useEnvironment(init.environ_map)`.
@@ -25,8 +25,8 @@ if (logger.enabled(.trace, "commons.uuid")) { ...expensive argument... }
 
 ## Memory and lifetime
 
-The singleton is built without memory; `main` gives it the application's GPA with `logger.init(gpa)` (the server and the client
-do so today). The GPA holds the scope levels and their cache, both freed by `logger.deinit()`; the logger takes no
+The singleton is built without memory; `main` gives it the application's GPA with `logger.init(gpa)` (only the `main` of
+`dracma`, for every mode). The GPA holds the scope levels and their cache, both freed by `logger.deinit()`; the logger takes no
 memory from libc.
 
 - `init` keeps the global level in force, drops scope levels of an earlier `init` and reads the environment.

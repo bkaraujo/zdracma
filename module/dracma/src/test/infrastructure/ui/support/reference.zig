@@ -1,4 +1,4 @@
-//! Compares a drawn surface with its reference image in `src/test/reference/<name>.pam`, by the hash of the pixels.
+//! Compares a drawn surface with its reference image in `src/test/infrastructure/ui/reference/<name>.pam`, by the hash of the pixels.
 //! A new reference starts as an empty file. When they differ, with `DRACMA_REFERENCE_UPDATE=1` the surface becomes the
 //! new reference; without it, it is written to `zig-out/reference/<name>.actual.pam` and the test fails.
 //! The tests run from the root of the repository.

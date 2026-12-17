@@ -3,14 +3,14 @@
 # a copy of public (tables and data).
 #   build/worktree/setup.sh <name>
 # worktree_dir: set in the build.conf of the repository root.
-# DRACMA_PORT: web port of the worktree's application (default 9001; 9000 belongs to the main one).
+# DRACMA_PORT: HTTP port of the worktree's application (default 5001; 5000 belongs to the main one).
 set -euo pipefail
 
 die() { echo "setup: $*" >&2; exit 1; }
 
 [[ $# -eq 1 ]] || die "usage: $0 <name>"
 name=$1
-port=${DRACMA_PORT:-9001}
+port=${DRACMA_PORT:-5001}
 
 # No "/": the worktree is a single folder. Lowercase: PostgreSQL folds the unquoted names of search_path.
 [[ $name =~ ^[a-z][a-z0-9_-]{0,62}$ ]] || die "invalid name '$name': use a-z, 0-9, '-' and '_', starting with a letter"
@@ -50,16 +50,20 @@ undo() {
 git -C "$root" worktree add -b "$name" "$path" master
 trap undo EXIT
 
-# Untracked configuration of the worktree: same as the tracked one, pointing to its schema and port
+# Untracked configuration of the worktree: same as the tracked one, with its schema
+# (dracma.server.persistence.database.schema) and its HTTP port (dracma.server.http.port and dracma.client.api).
+# The port of the database stays.
 mkdir -p "$path/.excluded"
 config=$path/.excluded/application.yaml
-sed -E -e "s|^([[:space:]]*url:[[:space:]]*jdbc:postgresql:[^?[:space:]]+).*$|\1?currentSchema=$name|" \
-    -e "s|^([[:space:]]*port:[[:space:]]*).*$|\1$port|" \
-    "$path/application.yaml" > "$config"
-grep -q "currentSchema=$name" "$config" || die "database url not found in application.yaml"
-
-# Database password, ignored by git
-if [[ -f $root/.env ]]; then ln -s "$root/.env" "$path/.env"; fi
+awk -v name="$name" -v port="$port" '
+    /^[[:space:]]*[a-z_]+:[[:space:]]*(#.*)?$/ { section = $1 }
+    section == "http:" && /^[[:space:]]*port:/ { sub(/port:.*/, "port: " port) }
+    section == "database:" && /^[[:space:]]*schema:/ { sub(/schema:.*/, "schema: " name) }
+    section == "client:" && /^[[:space:]]*api:/ { sub(/localhost:[0-9]+/, "localhost:" port) }
+    { print }
+' "$path/application.yaml" > "$config"
+grep -Eq "^[[:space:]]*schema: $name$" "$config" || die "dracma.server.persistence.database.schema not found in application.yaml"
+grep -Eq "^[[:space:]]*port: $port$" "$config" || die "dracma.server.http.port not found in application.yaml"
 
 # Schema with the tables and data of public, migration history included: only the newer migrations run.
 # Renaming in a scratch database fixes every reference (sequences, defaults, foreign keys) without editing the dump.
@@ -76,6 +80,6 @@ trap - EXIT
 cat <<EOF
 worktree: $path
 branch:   $name
-schema:   $name (copy of public; the newer migrations run at the first start)
-run, from the worktree, with: DRACMA_CONFIG=.excluded/application.yaml  (http://localhost:$port)
+schema:   $name (copy of public)
+run, from the worktree, with: DRACMA_CONFIG=.excluded/application.yaml zig build run  (server on port $port)
 EOF

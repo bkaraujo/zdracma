@@ -1,0 +1,7 @@
+# application/ports
+
+**Papel.** Portas de saída (driven ports): o que um caso de uso precisa de fora — `chart_repository.zig` (onde o plano de contas é guardado) e `settings_store.zig` (onde ficam as preferências). Em Zig, struct `{ context: *anyopaque, fn... }` com métodos que delegam.
+
+**Restrições.** Só tipos de interface: nada de SQL, arquivo, HTTP ou socket. Importa apenas `domain` e `commons` (não `commons/persistence`, `web`, `protocol`).
+
+**Encaixe na arquitetura.** O caso de uso (`../usecases/`) chama a porta; o adaptador concreto vive em `infrastructure/` (ex.: `persistence/postgres_chart_repository.zig`) e é entregue pela raiz de composição. Testes usam adaptadores em memória (`src/test/application/memory_*.zig`).

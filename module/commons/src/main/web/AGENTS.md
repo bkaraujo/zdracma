@@ -1,7 +1,7 @@
 # commons::web — routes and JSON over `protocol/http`
 
 The REST/JSON layer: router with path parameters, JSON bodies bound to Zig types, JSON answers and the `Problem` error
-body. It sits on `protocol/http` (never the other way) and uses `lang/json` + `serializer`; it knows no HTML, htmx or GTK.
+body. It sits on `protocol/http` (never the other way) and uses `lang/json` + `serializer`; it knows no HTML or htmx.
 Zig `std` only. Counterpart of the Java `br.commons.web`.
 
 | File | Role |
@@ -40,7 +40,7 @@ Templates: literals and `{name}` (`[A-Za-z][A-Za-z0-9]*`, once per template), on
 ```zig
 var dispatcher: Dispatcher = .{ .router = &router };
 var server = http.Server.init(gpa, io, .{ .handler = dispatcher.handler(), .filters = &.{auth} });
-try server.start(8080);
+try server.start(8080, &reactor);   // see concurrency/AGENTS.md
 ```
 
 Filters (auth, logging) are `protocol/http` filters and run before the router.
@@ -79,7 +79,7 @@ personal data in `detail`.
 - [ ] `produces` matches the real body (2xx answers with a body are forced to it).
 - [ ] No route shadowed by an earlier one.
 - [ ] `body(T)` failures answered with a 4xx, not left to become a 500.
-- [ ] No dependency on `lang/html`, `lang/htmx` or `gtk`.
+- [ ] No dependency on `lang/html` or `lang/htmx`.
 
 ---
 

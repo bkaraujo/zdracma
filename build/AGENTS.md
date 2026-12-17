@@ -1,6 +1,6 @@
 # Build
 
-Zig **0.17.1** de `~/.local/share/zig/0.17.1` (o `build.zig` recusa outra versão). O `.envrc` põe esse diretório no `PATH`.
+Zig **0.17.1** de `~/.local/share/zig/0.17.1` (o `build.zig` recusa outra versão): `export PATH=$HOME/.local/share/zig/0.17.1:$PATH`.
 
 ## Estrutura do projeto
 
@@ -8,7 +8,7 @@ Zig **0.17.1** de `~/.local/share/zig/0.17.1` (o `build.zig` recusa outra versã
 `dracma` enxerga os arquivos de `commons` (`deps` no `build.zig`) como `commons/<caminho>`; as camadas `domain/`, `application/` e `infrastructure/` são diretórios de `dracma`, e seus arquivos se importam por `domain/<caminho>` etc. (a partir do `src/main` de `dracma`).
 
 Cada arquivo de `src/main` é um módulo Zig com o nome do seu caminho a partir de `src/main` e importa todos os outros do projeto:
-`@import("lang/json.zig")` vale de qualquer arquivo do projeto. Nenhuma biblioteca linkada nem pacote Zig: o client carrega as do sistema em execução (`std.DynLib`).
+`@import("lang/json.zig")` vale de qualquer arquivo do projeto. Nenhum pacote Zig nem biblioteca linkada além do libc (só no build nativo): o client carrega as do sistema em execução (`std.DynLib`).
 
 ## Comandos
 
@@ -20,6 +20,7 @@ Cada arquivo de `src/main` é um módulo Zig com o nome do seu caminho a partir 
 | `zig build cross` | compila o `dracma` (só client) para Linux, Windows e Android em `zig-out/cross/<alvo>`, sem libs do sistema nem libc |
 | `zig build test` | checks, testes dos projetos, testes dos próprios checks e coverage |
 | `zig build bench` | tempo de um quadro 1920×1080 do renderizador do client, sempre em ReleaseSafe; fora do `test` e do CI |
+| `zig build bench-app` | tempo da troca de tela e de tema da app inteira |
 | `zig build <check>` | roda só um check (nomes abaixo) |
 | `zig build coverage-<projeto>` | só o coverage de um projeto |
 
@@ -30,7 +31,7 @@ Backend: **LLVM em debug** (debug info completo), **backend próprio do Zig em r
 - `module/`: programas executados durante o build: os checks (`build.<nome>.zig`) e o coverage (`coverage.zig`, `coverage_instrument.zig`).
 - `tools/`: apoio importado pelos de `module/` (`conf.zig`, `source.zig`, `flow.zig`, `containers.zig`, `coverage_probe.zig`).
   Cada arquivo é um módulo que importa os outros pelo caminho a partir da raiz do projeto (`@import("build/tools/source.zig")`); `module/` importa todos eles do mesmo jeito. Não use caminhos relativos (`../tools/...`): o Zig os recusa fora da raiz do módulo.
-- `config/`: scripts fora do `zig build`.
+- `debug/` e `worktree/`: scripts fora do `zig build` (ver o fim deste arquivo).
 - `fontawesome/update.zig`: gera os ícones de `commons/icons.zig` a partir do pacote npm do Font Awesome Free (`zig run build/fontawesome/update.zig -- <package> module/commons/src/main/icons`); fora do `zig build`.
 
 ## Checks (`build/module/build.<nome>.zig`)
@@ -83,17 +84,17 @@ Os testes de cada projeto ficam em `module/<projeto>/src/test/`:
 `zig build coverage-<projeto>` roda só o coverage; em sucesso não imprime nada, em falha lista por arquivo as linhas dos ramos não tomados.
 Para ver o número, suba `coverage` em `build.conf` temporariamente (ex.: 100).
 
-Testes de `commons` hoje (`module/commons/src/test/`):
+Testes de `commons` (`module/commons/src/test/`), um prefixo por pasta de `src/main`:
 
-| Arquivo | Cobre |
+| Arquivos | Cobrem |
 |---|---|
-| `uuid_test.zig` | `uuid.zig` |
-| `logger_types_test.zig` | `LogLevel` (rótulos, cores) |
-| `logger_filter_test.zig` | `LogFilter` (herança por prefixo, cache, remoção) |
-| `logger_config_test.zig` | variáveis de ambiente do logger (`DRACMA_LOG_LEVEL*`), incluindo a leitura do ambiente por `logger.init`, com `setenv` do libc |
-| `logger_test.zig` | fachada `logger.zig` sobre `Core`, com `MemoryChannel` capturando as linhas |
-| `logger_internals_test.zig` | `Core` próprio, `formatMoment`, layout de `Tm` |
-| `pool_test.zig`, `pool_settings_test.zig`, `pool_pg_test.zig` | `Pool` (`std.Io`), `Settings` e o driver PostgreSQL |
+| `concurrency_*_test.zig` | `atomics`, `ring`, `thread_pool`, `reactor`, `periodic`, `object_pool`, `settings` |
+| `logger_*_test.zig` | `logger.zig`, `Core`, `LogFilter`, `LogLevel`, ambiente (`DRACMA_LOG_LEVEL*`), `FileChannel` |
+| `protocol_http_*_test.zig`, `web_test.zig` | HTTP (status, mensagem, parser, socket, servidor) e rotas/JSON |
+| `json_test`, `yaml_test`, `xml_test`, `html_test`, `htmx_test`, `serializer_test`, `document_test` | `lang/` e `serializer/` |
+| `pg_test`, `pool_pg_test`, `persistence_repository_test`, `scram_test` | driver PostgreSQL, pool de conexões, repositório genérico, SCRAM |
+| `pdf_*_test.zig` | `pdf/` (com `pdf_builder.zig`) |
+| `process_signals_test`, `i18n_test`, `icons_test`, `money_test`, `text_test`, `uuid_test` | os demais |
 
 O logger é um singleton do processo e os testes rodam em série no mesmo binário: cada teste de `logger_test.zig` recomeça do mesmo estado
 (`begin()`: `logger.init(std.testing.allocator)`, canal novo, nível `info`, escopos limpos) e termina em `end()`: `logger.deinit()`, que devolve o console ao logger, antes de soltar o canal.
@@ -112,7 +113,7 @@ Como o coverage funciona, por projeto:
 `// coverage: off` acima de uma função, ou abrindo o arquivo, tira da medição. Decisões conhecidas em compile time, `unreachable` e `@panic` não contam.
 Arquivos sem ramos (como `uuid.zig`) não pesam na porcentagem: ficam valendo pelo comportamento testado. Projeto sem nenhum ramo conta 100%.
 
-## `config/`
+## `debug/` e `worktree/`
 
 Scripts de apoio, fora do `zig build`: `debug/gdbserver.sh` (deixa o binário parado sob gdbserver para o CLion) e `worktree/setup.sh` / `teardown.sh` (worktree + schema do banco por branch).
-Foram trazidos do projeto anterior e ainda não foram adaptados a este.
+O `worktree/setup.sh` veio do projeto Java e ainda não foi adaptado: procura `url: jdbc:postgresql:` no `application.yaml`, que este projeto não tem.

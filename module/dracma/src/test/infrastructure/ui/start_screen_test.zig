@@ -46,7 +46,7 @@ test "the caption of each tab and period" {
     defer arena.deinit();
     const a = arena.allocator();
 
-    const starts = @import("infrastructure/ui/screens/start.zig");
+    const starts = @import("infrastructure/ui/screens/form/start.zig");
     try strings("Fluxo geral nos últimos 6 meses", try starts.captionOf(a, .all, .half));
     try strings("Entradas neste mês", try starts.captionOf(a, .incoming, .month));
     try strings("Saídas nos últimos 3 meses", try starts.captionOf(a, .outgoing, .quarter));
@@ -54,7 +54,7 @@ test "the caption of each tab and period" {
 }
 
 test "the sign of the figure: in, out or nothing" {
-    const starts = @import("infrastructure/ui/screens/start.zig");
+    const starts = @import("infrastructure/ui/screens/form/start.zig");
     try strings("+", starts.signOf(.{ .cents = 1 }));
     try strings("-", starts.signOf(.{ .cents = -1 }));
     try strings("", starts.signOf(.{ .cents = 0 }));

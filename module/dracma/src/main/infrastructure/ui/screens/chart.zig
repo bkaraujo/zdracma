@@ -1,12 +1,13 @@
-// imports: 20
+// imports: 21
 //! Plano de contas: the tree of the five roots, each account with its type and balance today; open and close the
 //! groups; the tools of a row are icons: a green "+" adds under it (a root has only this one), a pencil changes it,
 //! a padlock inactivates or reactivates it, a red trash can deletes it. Beside it, the assets, the liabilities and
 //! the net worth.
 const std = @import("std");
 
-const forms = @import("infrastructure/ui/screens/account_form.zig");
-const removals = @import("infrastructure/ui/screens/account_removal.zig");
+const forms = @import("infrastructure/ui/screens/form/account_form.zig");
+const removals = @import("infrastructure/ui/screens/dialog/account_removal.zig");
+const mirrors = @import("infrastructure/ui/screens/facade/mirror.zig");
 const contexts = @import("infrastructure/ui/screens/context.zig");
 const Context = contexts.Context;
 const kind = @import("domain/ledger/kind.zig");
@@ -47,20 +48,36 @@ pub const Chart = struct {
         self.removal.deinit();
     }
 
-    pub fn build(self: *Chart, ui: *Ui, theme: *const themes.Theme, context: *Context) !void {
-        if (context.acted) try self.form.create(context, null);
+    pub fn build(self: *Chart, ui: *Ui, theme: *const themes.Theme, outer: *Context) !void {
+        if (outer.source) |source| source.sync(outer.scratch);
+        var context = through(outer);
+        if (context.source) |source| {
+            if (context.shown == null) return self.unavailable(ui, theme, source);
+        }
+        if (context.acted) try self.form.create(&context, null);
         _ = try ui.open(.{ .name = "screen" }, .{ .axis = .row, .width = .{ .grow = 1 }, .height = .{ .grow = 1 }, .gap = ui.px(theme.space.large) });
         _ = try ui.open(.{ .name = "tree" }, .{ .width = .{ .grow = 1 }, .height = .{ .grow = 1 }, .gap = ui.px(theme.space.medium) });
         if (self.said.len > 0) try texts.label(ui, theme, .{ .name = "said" }, self.said.text(), .{ .color = theme.palette.negative });
-        try self.table(ui, theme, context);
+        if (context.source) |source| try failure(ui, theme, source);
+        try self.table(ui, theme, &context);
         try ui.close();
-        try totals(ui, theme, context);
+        if (context.shown == null) try totals(ui, theme, &context);
         try ui.close();
     }
 
-    pub fn overlays(self: *Chart, ui: *Ui, theme: *const themes.Theme, context: *Context) !void {
-        _ = try self.form.build(ui, theme, context);
-        try self.removal.build(ui, theme, context);
+    pub fn overlays(self: *Chart, ui: *Ui, theme: *const themes.Theme, outer: *Context) !void {
+        var context = through(outer);
+        if (context.source != null and context.shown == null) return;
+        _ = try self.form.build(ui, theme, &context);
+        try self.removal.build(ui, theme, &context);
+    }
+
+    /// The facade did not list and there is no earlier copy: why, and the way to ask again.
+    fn unavailable(self: *Chart, ui: *Ui, theme: *const themes.Theme, source: *mirrors.Mirror) !void {
+        _ = self;
+        _ = try ui.open(.{ .name = "screen" }, .{ .width = .{ .grow = 1 }, .height = .{ .grow = 1 }, .gap = ui.px(theme.space.medium) });
+        try failure(ui, theme, source);
+        try ui.close();
     }
 
     fn table(self: *Chart, ui: *Ui, theme: *const themes.Theme, context: *Context) !void {
@@ -103,9 +120,7 @@ pub const Chart = struct {
 
         const names = @import("infrastructure/ui/screens/names.zig");
         try tables.cell(ui, theme, &columns, 1, if (root) "" else names.types.get(account.type));
-        const balance = periods.opening(context.book.ledger(), id, date.fromSerial(date.serial(context.today) + 1)).realized;
-        const color = if (balance.cents < 0) theme.palette.negative else theme.palette.text;
-        try tables.coloredCell(ui, theme, &columns, 2, try context.amount(balance), color);
+        try self.balanceCell(ui, theme, context, id);
         const gap = ui.px(theme.space.small);
         _ = try ui.open(.{ .index = 3 }, .{ .axis = .row, .width = columns[3].width, .justify = .end, .cross = .center, .gap = gap });
         try self.tools(context, ui, theme, id, root);
@@ -131,6 +146,15 @@ pub const Chart = struct {
         try ui.close();
     }
 
+    /// The balance today; a chart of the facade has no entries here, so no balance.
+    fn balanceCell(self: *const Chart, ui: *Ui, theme: *const themes.Theme, context: *const Context, id: Id) !void {
+        _ = self;
+        if (context.shown != null) return tables.cell(ui, theme, &columns, 2, "—");
+        const balance = periods.opening(context.book.ledger(), id, date.fromSerial(date.serial(context.today) + 1)).realized;
+        const color = if (balance.cents < 0) theme.palette.negative else theme.palette.text;
+        try tables.coloredCell(ui, theme, &columns, 2, try context.amount(balance), color);
+    }
+
     fn toggle(self: *Chart, ui: *Ui, theme: *const themes.Theme, id: Id) !void {
         const shut = self.closed.contains(id);
         const square: uis.Size = .{ .fixed = ui.px(24) };
@@ -154,10 +178,30 @@ pub const Chart = struct {
 
     pub fn freeze(self: *Chart, context: *Context, id: Id, inactive: bool) !void {
         const actions = @import("infrastructure/ui/shell/actions.zig");
-        const refused = try actions.freezeAccount(context.book, context.scratch, id, inactive);
+        const refused = if (context.facade()) |mirror|
+            try mirror.freeze(id, inactive)
+        else
+            try actions.freezeAccount(context.book, context.scratch, id, inactive);
         if (refused) |found| self.said.set(try context.refusal(found)) else self.said.len = 0;
     }
 };
+
+/// The context for this screen: the copy of the facade's chart, when there is a facade. It is listed again only at the
+/// start of `build`: the texts of a frame point into the copy, so nothing may replace it before the frame is drawn.
+fn through(outer: *const Context) Context {
+    var context = outer.*;
+    const source = context.source orelse return context;
+    context.shown = if (source.chart) |*kept| kept else null;
+    return context;
+}
+
+/// Why the facade could not list, with the button that lists again.
+fn failure(ui: *Ui, theme: *const themes.Theme, source: *mirrors.Mirror) !void {
+    const why = source.failure orelse return;
+    try texts.label(ui, theme, .{ .name = "failure" }, @errorName(why), .{ .color = theme.palette.negative });
+    const buttons = @import("infrastructure/ui/widgets/button.zig");
+    if (try buttons.button(ui, theme, .{ .name = "reload" }, "Tentar de novo", .{})) source.reload();
+}
 
 /// Ativos, passivos and the net worth today.
 fn totals(ui: *Ui, theme: *const themes.Theme, context: *const Context) !void {

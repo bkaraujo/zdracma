@@ -1,0 +1,7 @@
+# domain/replication
+
+**Papel.** Convergência entre dispositivos: eventos (`event.zig`), relógio lógico híbrido (`hlc.zig`), redução do estado (`reduce.zig`), aplicação por entidade (`apply_*`), réplica e snapshot canônico.
+
+**Restrições.** Puro e determinístico: a ordem total dos eventos define o estado; sem rede nem disco (o diário vive em `infrastructure/persistence/`).
+
+**Encaixe na arquitetura.** O `Book` da UI (`infrastructure/ui/shell/book.zig`) grava e relê eventos; `infrastructure/persistence/{journal,record,snapshot,codec}.zig` os serializa.

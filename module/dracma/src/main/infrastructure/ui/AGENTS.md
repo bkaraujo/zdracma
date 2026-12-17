@@ -1,6 +1,6 @@
 # infrastructure/ui
 
-Adaptador de entrada do modo `client` e `standalone` de `dracma`: interface nativa (Linux, Windows, Android), desenhada só na CPU. O web (HTML5/jQuery) é à parte, sobre a API do `server`. Usa `application`, `domain` e `commons`; não importa `infrastructure/http/server`. A tela só enxerga a facade da `application` (`application/facade/`).
+Adaptador de entrada do modo `client` e `standalone` de `dracma`: interface nativa (Linux, Windows, Android), desenhada só na CPU. O web (HTML5/jQuery) é à parte, sobre a API do `server`. Usa `application`, `domain` e `commons`; não importa `infrastructure/http/server`. A tela só enxerga a facade (`infrastructure/ui/screens/facade/`), que chama os casos de uso da `application`.
 
 `run.zig` escolhe o `main` de `platform/<so>/` por `builtin.os.tag` (Android pela ABI). `zig build cross` compila todas as plataformas.
 
@@ -12,7 +12,7 @@ Adaptador de entrada do modo `client` e `standalone` de `dracma`: interface nati
 | `gfx/` | primitivas, atlas de glifos, backend `cpu/` | `toolkit`, `widgets`, `shell`, `screens`, `platform`, `persistence`, `domain` |
 | `platform/` | janela, entrada, relógio, área de transferência, apresentação | `toolkit`, `widgets`, `shell`, `screens` |
 
-Hoje: `persistence/`, o renderizador `gfx/` (Fase 2), a janela Wayland com a entrada em `platform/linux/` (E3.1, E3.2), a janela X11 de reserva em `platform/x11/` (E3.9), o núcleo da UI em `toolkit/` e a app em `shell/` e `screens/` (E3.3), o tema claro e escuro em `toolkit/` e os widgets em `widgets/` (E3.4 a E3.6), as telas do MVP sobre o livro local em `app/` (E3.7), e um `main` vazio em Windows e Android. `run` recebe o `std.process.Init` (ambiente: `XDG_RUNTIME_DIR`, `WAYLAND_DISPLAY`, `DISPLAY`), cria a app e a entrega ao `main` da plataforma.
+Hoje: `persistence/`, o renderizador `gfx/` (Fase 2), a janela Wayland com a entrada em `platform/linux/` (E3.1, E3.2), a janela X11 de reserva em `platform/x11/` (E3.9), o núcleo da UI em `toolkit/` e a app em `shell/` e `screens/` (E3.3), o tema claro e escuro em `toolkit/` e os widgets em `widgets/` (E3.4 a E3.6), as telas do MVP sobre o livro local em `shell/` e `screens/` (E3.7), e um `main` vazio em Windows e Android. `run` recebe o `std.process.Init` (ambiente: `XDG_RUNTIME_DIR`, `WAYLAND_DISPLAY`, `DISPLAY`), cria a app e a entrega ao `main` da plataforma.
 
 A plataforma não importa a app: recebe-a pela interface `platform/app.zig` (`App.event` diz se redesenha, `App.draw` devolve os comandos do quadro na arena do quadro; `App.wake` diz quando a app quer um quadro sem evento, como o fim de um aviso; `Host` dá copiar e colar; `Frame` traz a área, a escala, as fontes e o tempo `now`, em ms).
 
@@ -81,8 +81,16 @@ Cada widget recebe `(ui, theme, chave, …)`; o estado que precisa durar fica co
 
 - `input.zig`: eventos da plataforma → eventos da UI (só o botão principal, só teclas pressionadas, rolagem em px inteiros).
 - `app.zig`: `Application` guarda a `Ui`, o tema e o estado, e repassa à plataforma os pedidos de copiar e colar. Quadro em que o usuário agiu é descrito duas vezes (o que a ação mudou aparece no mesmo quadro). Mudança do livro neste quadro vira aviso.
-- `notices.zig`: o texto do aviso de cada mudança do livro (`Book.notice`); `preferences.zig`: a tela Configuração (avisos) e o `settings.txt` ao lado do livro.
-- `gallery.zig` (E3.4): galeria dos widgets com dados de mentira (abas Campos, Lista, Tabela e Finanças, diálogo); `finances.zig` (E3.5) é a aba Finanças.
+- `notices.zig`: o texto do aviso de cada mudança do livro (`Book.notice`); `screens/form/preferences.zig`: a tela Configuração (avisos) e o `settings.txt` ao lado do livro.
+- `screens/form/gallery.zig` (E3.4): galeria dos widgets com dados de mentira (abas Campos, Lista, Tabela e Finanças; diálogo em `dialog/gallery_confirm.zig`); `form/finances.zig` (E3.5) é a aba Finanças.
+
+`screens/` separa cada tela em três pastas:
+
+- `form/`: a tela que a opção do menu abre (e as partes dela, como `importing_review`, `project_view` e o painel `memory`).
+- `dialog/`: o que aparece por cima da tela aberta (diálogos, gavetas, confirmações).
+- `facade/`: as facades que trazem os dados da tela, onde houver (`local/` com as implementações locais).
+
+Na raiz ficam só o que várias telas usam: `screens.zig`, `context.zig`, `names.zig` e `account_list.zig` (e `chart.zig`, ainda a mover).
 
 ### Telas do MVP (E3.7)
 
@@ -94,8 +102,8 @@ Seguem o protótipo aprovado (barra lateral, barra superior com período, busca 
 - `sample.zig`: livro de exemplo (contas, lançamentos, orçamento, projetos) para o botão do livro vazio e para os testes.
 - `shell.zig`: a casca (menu; barra de cima só com o nome da tela; no conteúdo, a linha de ferramentas com período mês/ano/nenhum, busca e botão de ação; rodapé com Conflitos, Configuração, Sobre, Componentes, mês fechado e tema).
 - `screens/screens.zig`: liga cada `Screen` ao seu estado; `context.zig` é o que toda tela recebe (livro, arena do quadro, período, hoje, busca, nomes, valores, recusas).
-- Telas: `start` (Início, a primeira: fluxo de caixa das contas banco e dinheiro com `domain/reporting/cash_flow.zig`; cartão entra quando a fatura é paga, transferência entre contas de dinheiro não conta), `statement` (extrato, gaveta do lançamento, `entry_form` lançar/editar), `installments`, `budget` (grade de meses, cada mês editado na própria célula com `widgets/cell.zig`), `projects` (`project_view`, `project_form`: grupos em sanfona, busca na lateral sobre a lista, arquivar/reabrir, itens), `evolution` (a tabela; clique num valor marca a célula e abre o painel à direita, só então: título com o caminho da conta desde a raiz, legenda com mês/total/média, quantidade e valor, e os lançamentos com barra de rolagem sempre visível; fecha em Fechar; `memory.zig`), `net_worth` (tabela e painel lateral com a composição do ativo, ou a memória de cálculo do valor clicado), `chart` (plano de contas com ícones, `account_form` com tipo e grupo em `dropdown.zig`, o grupo só entre os que aceitam o tipo, `account_removal`; `account_list.zig` é a lista de contas dos diálogos, com filtro ao vivo), `importing` (`importing_review`, `importing_line`: caminho do arquivo e senha do PDF, conta provável, total conferido, linhas, tudo ou nada), `conflicts` (fila de retidos: gravar de novo ou descartar) e `about`.
-- Testes de tela em `src/test/*_screen_test.zig` com `support/desk.zig` (a app inteira num livro temporário) e imagens de referência em `src/test/reference/` (`DRACMA_REFERENCE_UPDATE=1 zig build test` refaz).
+- Telas: `start` (Início, a primeira: fluxo de caixa das contas banco e dinheiro com `domain/reporting/cash_flow.zig`; cartão entra quando a fatura é paga, transferência entre contas de dinheiro não conta), `statement` (extrato; `dialog/statement_drawer` a gaveta do lançamento, `dialog/entry_form` lançar/editar), `installments`, `budget` (grade de meses, cada mês editado na própria célula com `widgets/cell.zig`), `projects` (`project_view`; `dialog/project_form` e `dialog/project_archive`: grupos em sanfona, busca na lateral sobre a lista, arquivar/reabrir, itens), `evolution` (a tabela; clique num valor marca a célula e abre o painel à direita, só então: título com o caminho da conta desde a raiz, legenda com mês/total/média, quantidade e valor, e os lançamentos com barra de rolagem sempre visível; fecha em Fechar; `memory.zig`), `net_worth` (tabela e painel lateral com a composição do ativo, ou a memória de cálculo do valor clicado), `chart` (plano de contas com ícones, `account_form` com tipo e grupo em `dropdown.zig`, o grupo só entre os que aceitam o tipo, `account_removal`; `account_list.zig` é a lista de contas dos diálogos, com filtro ao vivo), `importing` (`importing_review`, `dialog/importing_line`: caminho do arquivo e senha do PDF, conta provável, total conferido, linhas, tudo ou nada), `conflicts` (fila de retidos: gravar de novo ou descartar, `dialog/conflict_discard`) e `about`.
+- Testes de tela em `src/test/infrastructure/ui/*_screen_test.zig` com `support/desk.zig` (a app inteira num livro temporário) e imagens de referência em `src/test/infrastructure/ui/reference/` (`DRACMA_REFERENCE_UPDATE=1 zig build test` refaz).
 
 ## `platform/linux/` (E3.1, E3.2)
 
@@ -114,7 +122,7 @@ Wayland direto no socket (`std.os.linux`, sem libwayland), protocolos declarados
 
 - `cursor.zig`: a forma do ponteiro sobre a decoração (redimensionar nas bordas e cantos): `wp_cursor_shape_v1` quando o compositor tem; senão a imagem do tema Xcursor (`xcursor.zig`: `XCURSOR_THEME`/`XCURSOR_SIZE`, `Inherits`, Yaru, Adwaita, breeze) numa superfície própria.
 
-Limites: sem `wl_output` (escala só por fractional-scale ou `preferred_buffer_scale`), sem arrastar e soltar, sem IME; escrever o que foi copiado bloqueia até o outro programa ler; sem `libxkbcommon` o teclado é ignorado.
+Limites: `wl_output` só dá o tamanho inicial da janela (`output.zig`, `../placement.zig`; com vários monitores, o primeiro anunciado) e a escala vem só de fractional-scale ou `preferred_buffer_scale`; sem arrastar e soltar, sem IME; escrever o que foi copiado bloqueia até o outro programa ler; sem `libxkbcommon` o teclado é ignorado.
 
 ## `platform/x11/` (E3.9)
 
@@ -132,6 +140,6 @@ Limites: a moldura, o redimensionar e o cursor de redimensionar vêm do gerencia
 
 ## Testes
 
-`src/test/all.zig` reúne os testes; coverage em 100% como nos demais projetos. Em `support/`: `compositor.zig` (compositor de mentira para a sessão e a janela), `xserver.zig` (servidor X de mentira para a sessão X11), `fixture.zig` (sessão pronta com janela, ponteiro e teclado), `input.zig` (descritores e layout de teclado de mentira), `fake.zig` (superfície, glifos e imagens de mentira), `sfnt.zig` (monta fontes sintéticas, com ou sem tabelas de hinting), `hint.zig` (máquina para rodar programas de bytes), `direct.zig` (glifos rasterizados sem atlas), `pam.zig`, `reference.zig` e `screen.zig` (UI com fontes, tema e cache de glifos para testar widgets e desenhar referências).
+`src/test/all.zig` reúne os testes; os da UI ficam em `src/test/infrastructure/ui/`; coverage em 100% como nos demais projetos. Em `src/test/infrastructure/ui/support/`: `compositor.zig` (compositor de mentira para a sessão e a janela), `xserver.zig` (servidor X de mentira para a sessão X11), `fixture.zig` (sessão pronta com janela, ponteiro e teclado), `input.zig` (descritores e layout de teclado de mentira), `fake.zig` (superfície, glifos e imagens de mentira), `sfnt.zig` (monta fontes sintéticas, com ou sem tabelas de hinting), `hint.zig` (máquina para rodar programas de bytes), `direct.zig` (glifos rasterizados sem atlas), `pam.zig`, `reference.zig` e `screen.zig` (UI com fontes, tema e cache de glifos para testar widgets e desenhar referências).
 
-Referências de imagem em `src/test/reference/<nome>.pam`, comparadas pelo hash dos pixels. Referência nova começa como arquivo vazio; para gerar ou atualizar, `DRACMA_REFERENCE_UPDATE=1 zig build test` (confira a imagem antes de commitar). Numa diferença sem a variável, a imagem desenhada vai para `zig-out/reference/<nome>.actual.pam` e o teste falha. Os testes rodam a partir da raiz do repositório.
+Referências de imagem em `src/test/infrastructure/ui/reference/<nome>.pam`, comparadas pelo hash dos pixels. Referência nova começa como arquivo vazio; para gerar ou atualizar, `DRACMA_REFERENCE_UPDATE=1 zig build test` (confira a imagem antes de commitar). Numa diferença sem a variável, a imagem desenhada vai para `zig-out/reference/<nome>.actual.pam` e o teste falha. Os testes rodam a partir da raiz do repositório.

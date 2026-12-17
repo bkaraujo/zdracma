@@ -87,7 +87,7 @@ pub const Screen = struct {
         return .{ where.x + x, where.y + @divFloor(where.h, 2) };
     }
 
-    /// The last frame drawn on `surface`, against `src/test/reference/<name>.pam`.
+    /// The last frame drawn on `surface`, against `src/test/infrastructure/ui/reference/<name>.pam`.
     pub fn check(self: *Screen, comptime name: []const u8, surface: surfaces.Surface) !void {
         self.glyphs.beginFrame();
         const white: commands.Color = .{ .r = 255, .g = 255, .b = 255, .a = 255 };

@@ -4,7 +4,7 @@ const equal = std.testing.expectEqual;
 const io = std.testing.io;
 
 const actions = @import("infrastructure/ui/shell/actions.zig");
-const conflicts = @import("infrastructure/ui/screens/conflicts.zig");
+const conflicts = @import("infrastructure/ui/screens/form/conflicts.zig");
 const ids = @import("domain/shared/id.zig");
 const desks = @import("support/desk.zig");
 const Desk = desks.Desk;
@@ -92,7 +92,7 @@ test "discarding asks first" {
     try expect(desk.rect(dialog).w == 0);
     try desk.click(foot.child("discard"));
     try desk.key(.escape);
-    try expect(!state(&desk).confirming);
+    try expect(!state(&desk).discard.open);
     try desk.click(foot.child("discard"));
     try desk.click(dialog.child("actions").child("confirm"));
     try equal(@as(usize, 1), held(&desk));
@@ -104,7 +104,7 @@ test "a conflict resolved elsewhere closes its dialog" {
     try desk.init(true);
     defer desk.deinit();
     try conflicted(&desk);
-    state(&desk).confirming = true;
+    state(&desk).discard.open = true;
     try desk.draw();
     try expect(desk.rect(dialog).w == 0);
 }

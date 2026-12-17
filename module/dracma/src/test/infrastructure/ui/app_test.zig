@@ -100,7 +100,7 @@ test "a frame paints the gallery; a click on its buttons acts" {
     try fixture.click(actions.child("save"));
     try equal(@as(u32, 1), fixture.application.gallery.saved);
     try fixture.click(actions.child("open"));
-    try expect(fixture.application.gallery.dialog);
+    try expect(fixture.application.gallery.dialog.open);
 }
 
 fn key(fixture: *Fixture, which: events.Key, modifiers: events.Modifiers) !void {
@@ -175,18 +175,18 @@ test "the dialog: Cancel, Escape and Save close it" {
     const gallery = &fixture.application.gallery;
     const card = uis.Id.root.child("dialog").child("card");
     _ = try fixture.draw();
-    gallery.dialog = true;
+    gallery.dialog.open = true;
     _ = try fixture.draw();
     try fixture.click(card.child("actions").child("cancel"));
-    try expect(!gallery.dialog);
-    gallery.dialog = true;
+    try expect(!gallery.dialog.open);
+    gallery.dialog.open = true;
     _ = try fixture.draw();
     try key(&fixture, .escape, .{});
-    try expect(!gallery.dialog);
-    gallery.dialog = true;
+    try expect(!gallery.dialog.open);
+    gallery.dialog.open = true;
     _ = try fixture.draw();
     try fixture.click(card.child("actions").child("ok"));
-    try expect(!gallery.dialog);
+    try expect(!gallery.dialog.open);
     try equal(@as(u32, 1), gallery.saved);
 }
 

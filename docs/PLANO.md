@@ -161,7 +161,7 @@ Estrutura de `domain`: `accounting/`, `budget/`, `project/`, `importing/`, `repo
 
 ## Fase 2 — Renderizador (CPU, sem janela)
 
-Situação (2026-12-15): E2.1 a E2.6 e E2.4b implementadas em `module/client/src/main/gfx/`; `zig build test` (coverage 100%) e `zig build cross` passam. Desvios do detalhamento em `docs/fase-2.md`.
+Situação (2026-12-15): E2.1 a E2.6 e E2.4b implementadas em `module/dracma/src/main/infrastructure/ui/gfx/`; `zig build test` (coverage 100%) e `zig build cross` passam. Desvios do detalhamento em `docs/fase-2.md`.
 
 **E2.1 Primitivas** (`gfx/commands.zig`) — ✅ concluída
 - Entregável: retângulo cheio com cantos arredondados, borda, linha, glifo do atlas (um comando por glifo), imagem com redimensionamento, recorte (push/pop); caixa delimitadora de cada comando. Escala da tela em 1/120.
@@ -171,7 +171,7 @@ Situação (2026-12-15): E2.1 a E2.6 e E2.4b implementadas em `module/client/src
 **E2.2 Backend CPU** — ✅ concluída
 - Entregável: rasteriza a lista num buffer `0xAARRGGBB` premultiplicado, com recorte e mistura alfa com correção de gama, só nos retângulos sujos.
 - Pronto: testes por hash contra imagens de referência (PAM no repositório); quadro cheio 1920×1080 em menos de 16 ms em ReleaseSafe, medido por comando à parte, fora do CI.
-- Feito: `gfx/cpu/`, referências em `module/client/src/test/reference/`; `zig build bench`: 4,7 ms por quadro.
+- Feito: `gfx/cpu/`, referências em `module/dracma/src/test/infrastructure/ui/reference/`; `zig build bench`: 4,7 ms por quadro.
 
 **E2.3 Área suja** — ✅ concluída
 - Entregável: compara a lista do quadro com a anterior e devolve os retângulos alterados, fundindo os próximos.
@@ -205,7 +205,7 @@ Situação (2026-12-15): E2.1 a E2.6 e E2.4b implementadas em `module/client/src
 - Decisão: protocolo direto no socket, sem `libwayland-client` (não há Vulkan).
 - O GNOME não desenha a barra de título: a janela traz a própria decoração.
 - Pronto: janela abre, redimensiona e fecha no GNOME e no KDE.
-- Feito: `platform/linux/` (ver `module/client/AGENTS.md`); `zig build test` (coverage 100%) e `cross` passam; aberta de verdade no GNOME (decoração própria, escala 1/120). Falta conferir no KDE (decoração do servidor). Ponteiro só para a decoração; `run` passou a receber o `Init`.
+- Feito: `platform/linux/` (ver `module/dracma/src/main/infrastructure/ui/AGENTS.md`); `zig build test` (coverage 100%) e `cross` passam; aberta de verdade no GNOME (decoração própria, escala 1/120). Falta conferir no KDE (decoração do servidor). Ponteiro só para a decoração; `run` passou a receber o `Init`.
 
 **E3.2 Entrada** — ✅ concluída (falta conferir no GNOME e no KDE)
 - Entregável: ponteiro, rolagem, teclado com `libxkbcommon` via `DynLib`, área de transferência; tudo convertido para `platform/event.zig` (tipos próprios, testáveis).
@@ -248,7 +248,7 @@ Situação (2026-12-15): E2.1 a E2.6 e E2.4b implementadas em `module/client/src
 - Entregável: onde não há Wayland (`WAYLAND_DISPLAY` vazio), abrir em X11 pelo `DISPLAY`, com o mesmo contrato da janela Wayland: janela, redimensionar, ponteiro, rolagem, teclado (layout do servidor via `libxkbcommon`), área de transferência e cópia do quadro.
 - Decisão: protocolo X11 direto no socket, só `std`, sem libX11/xcb; `MIT-SHM` (`AttachFd` + `memfd`) quando houver, senão `PutImage` em faixas. A moldura e o cursor de redimensionar ficam com o gerenciador de janelas.
 - Pronto: abre, desenha, redimensiona, digita e copia/cola num servidor X.
-- Feito: `platform/x11/` e `platform/linux/backend.zig` (ver `module/client/AGENTS.md`); servidor X de mentira nos testes (`support/xserver.zig`), coverage 100%, `cross` passa; conferido no Xvfb com e sem `MIT-SHM` e com o xfwm4 (moldura do XFCE, cliques, tema, Ctrl+C/Ctrl+V com o `xclip`, redimensionar, layout br); o CI abre a janela no XFCE em X11 (`xfce-x11`).
+- Feito: `platform/x11/` e `platform/linux/backend.zig` (ver `module/dracma/src/main/infrastructure/ui/AGENTS.md`); servidor X de mentira nos testes (`support/xserver.zig`), coverage 100%, `cross` passa; conferido no Xvfb com e sem `MIT-SHM` e com o xfwm4 (moldura do XFCE, cliques, tema, Ctrl+C/Ctrl+V com o `xclip`, redimensionar, layout br); o CI abre a janela no XFCE em X11 (`xfce-x11`).
 - Falta: `INCR` para textos grandes na área de transferência e compose de teclas mortas (também falta no Wayland).
 
 ## Fase 5 — Windows

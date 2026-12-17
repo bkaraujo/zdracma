@@ -2,8 +2,16 @@
 
 | Dir | Role |
 |---|---|
-| `driver/pg.zig` | Minimal PostgreSQL client (protocol 3.0, SCRAM-SHA-256). One `Connection` per thread. |
-| `pooling/` | Connection pool (`Pool`, plain Zig over `std.Io`), driver-agnostic, configurable by `DRACMA_POOL_*`. See `pooling/AGENTS.md`. |
-| `repository/` | Empty. |
+| `driver/postgresql.zig` | Minimal PostgreSQL client (protocol 3.0, SCRAM-SHA-256). One `Connection` per thread. |
+| `pooling/` | `pg_driver.zig`: the connection pool, an `ObjectPool(pg.Connection)` of `concurrency/`, configurable by `DRACMA_POOL_*`. See `pooling/AGENTS.md`. |
+| `repository/` | Generic repository of one table (the Java `JDBCRepository`). See below. |
 
-Pool over PostgreSQL: `pooling/pg_driver.zig` adapts `pg.Connection` to the pool `Driver`.
+Pool over PostgreSQL: `pooling/pg_driver.zig` gives the `Factory` that opens, closes and validates a `pg.Connection`.
+
+## repository/
+
+- `sql.zig`: `Table{schema, name, columns, primary_keys, immutable}` and `Sql(table)`, the statements built at compile time (`select_all`, `select_by_key`, `exists_by_key`, `count`, `insert`, `update`, `upsert` = `on conflict (pk) do update`/`do nothing`, `delete`, `selectWhere(tail)`). `$n` placeholders; nothing else spells a table or a column. An update writes the columns that are neither of the key nor `immutable`.
+- `executor.zig`: driven port `Executor` (`query`, `exec`) and `Cursor` (`next`, `finish`), params and cells as text. `pg_executor.zig` is its adapter over a `pg.Connection`.
+- `repository.zig`: `Repository(T, Mapping)` with `findAll`, `findWhere`, `findById`, `exists`, `count`, `insert`, `update`, `save`, `deleteById`. The `Mapping` (pub decls) gives `table`, `map(arena, cells) !T` and, to write, `values(arena, entity) ![columns]Param`; without `values` a write is a compile error.
+- A repository opens no transaction; SQL beyond the CRUD is built from the constants of the table (`dracma/infrastructure/persistence/account_table.zig`).
+- Layers: `dracma/application` and `dracma/domain` cannot import `commons/persistence`; only `infrastructure/` uses this.

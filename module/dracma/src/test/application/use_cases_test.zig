@@ -8,11 +8,13 @@ const ledgers = @import("application/usecases/ledger_use_case.zig");
 const reports = @import("application/usecases/reporting_use_case.zig");
 const date = @import("domain/shared/date.zig");
 const fixture = @import("../domain/fixture.zig");
+const memory = @import("memory_charts.zig");
 
 test "closing moves the limit of the ledger and null reopens it" {
     var ledger = try fixture.ledger(gpa);
     defer ledger.deinit();
-    const use_case: ledgers.LedgerUseCase = .{ .ledger = &ledger };
+    var charts: memory.MemoryCharts = .{};
+    const use_case: ledgers.LedgerUseCase = .{ .ledger = &ledger, .charts = charts.repository() };
 
     use_case.close(.{ .year = 2026, .month = 9 });
     try equal(@as(u16, 2026), ledger.closed.?.year);

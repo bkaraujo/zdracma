@@ -3,6 +3,7 @@
 const std = @import("std");
 const Allocator = std.mem.Allocator;
 
+const mirrors = @import("infrastructure/ui/screens/facade/mirror.zig");
 const books = @import("infrastructure/ui/shell/book.zig");
 const i18n = @import("commons/i18n.zig");
 const charts = @import("domain/ledger/chart.zig");
@@ -21,9 +22,18 @@ pub const Context = struct {
     search: []const u8 = "",
     /// The messages of the refusals; without them a refusal shows its key.
     catalog: ?i18n.Catalog = null,
+    /// The chart as the facade keeps it, where the app has one: the Plano de contas shows and writes it.
+    source: ?*mirrors.Mirror = null,
+    /// The copy of `source` that `chart` answers: only the Plano de contas, whose ids are the ones of the facade.
+    shown: ?*const charts.Chart = null,
 
     pub fn chart(self: *const Context) *const charts.Chart {
-        return &self.book.ledger().chart;
+        return self.shown orelse &self.book.ledger().chart;
+    }
+
+    /// Where the writes of the chart go, when they go through the facade.
+    pub fn facade(self: *const Context) ?*mirrors.Mirror {
+        return if (self.shown != null) self.source else null;
     }
 
     /// The account's name, or a dash for an account no longer there.

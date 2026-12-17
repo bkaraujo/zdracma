@@ -8,9 +8,9 @@ Todos os comandos referentes a edição de código-fonte, e scripts `build/workt
 
 ## Zig puro
 
-- Nenhuma biblioteca linkada: o que o client precisa do sistema (`libxkbcommon`, depois Vulkan e `libandroid`) é carregado em execução com `std.DynLib`; o Wayland é falado direto no socket.
+- Nenhuma biblioteca linkada além do libc (só no build nativo; `zig build cross` sai sem ele): o que o client precisa do sistema (`libxkbcommon`, depois Vulkan e `libandroid`) é carregado em execução com `std.DynLib`; o Wayland é falado direto no socket.
 - Ponto de extensão = struct com vtable (`{ context, fn }`), como o `Channel` do logger e a `Factory` do `ObjectPool`.
-- Sincronização com `std.Io.Mutex` / `std.Io.Condition` (recebe `io`), ou `pthread` do libc quando não há `io` (logger).
+- Sincronização com `std.Io.Mutex` / `std.Io.Condition` (recebe `io`), ou trava de giro quando não há `io` (o `Lock` de `commons/logger/core.zig`).
 
 ## Concorrência (`commons/concurrency/`)
 
@@ -50,7 +50,7 @@ Todos os comandos referentes a edição de código-fonte, e scripts `build/workt
 - Escopo: o diretório do arquivo a partir de `src/main`, com pontos. Em `commons`, sem prefixo
   (`concurrency/object_pool.zig` → `concurrency`); em `dracma`, o mesmo diretório com o nome do projeto na frente
   (`infrastructure/persistence/journal.zig` → `dracma.infrastructure.persistence`; `infrastructure/http/server/run.zig` →
-  `dracma.infrastructure.http.server`; `config/config.zig` → `dracma.infrastructure.config`); arquivo na raiz de `src/main` usa só o nome do projeto (`dracma`).
+  `dracma.infrastructure.http.server`; `infrastructure/config/config.zig` → `dracma.infrastructure.config`); arquivo na raiz de `src/main` usa só o nome do projeto (`dracma`).
   Assim `DRACMA_LOG_LEVEL_DRACMA=trace` liga o dracma inteiro.
 - Recurso de vida longa (conexão, pool, servidor, roteador, catálogo, livro, diário, janela, cache de glifos) loga o próprio
   ciclo de vida na primeira linha de `init`/`open`/`start`/`load` e de `deinit`/`close`/`stop`. Mensagem curta, em inglês,
@@ -69,7 +69,8 @@ Todos os comandos referentes a edição de código-fonte, e scripts `build/workt
   importada, por byte do protocolo. Cada chamada consulta o nível do escopo sob uma trava, mesmo com o nível desligado.
 - `domain/` não loga: é puro; quem o chama loga.
 - Só o `main` de `dracma` chama `logger.init`/`useEnvironment`/`deinit` e abre o arquivo de log. Nenhum modo (servidor,
-  cliente, plataforma) fecha o logger: no modo standalone o cliente termina antes do servidor, e o desligamento sumiria.
+  cliente, standalone, plataforma) fecha o logger: o `main` o fecha depois que o modo retorna, quando o desligamento
+  (pool, reator, servidor) já foi logado.
 
 ## Interface: protótipo e condutores
 
@@ -91,7 +92,7 @@ GPA (o `gpa` do `main`) para o que tem vida própria e é liberado item a item; 
 | Caso | Alocador |
 |---|---|
 | Pool de conexão | GPA: conexões abrem e fecham em momentos diferentes |
-| Logger | GPA: canais e cache de níveis duram o processo (hoje o cache usa `std.heap.c_allocator`: trocar) |
+| Logger | GPA: níveis por escopo e o cache deles duram o processo (`logger.init(gpa)`) |
 | Mensageria | GPA para a fila e as mensagens pendentes; arena por mensagem para processá-la (abre, processa, fecha) |
 | Requisição HTTP | arena por requisição |
 | Sessão do usuário | arena por sessão; o que muda muito é reconstruído em arena nova |
@@ -126,7 +127,7 @@ Antes de criar branch ou editar o primeiro arquivo, sempre:
 2. Se houver alteração que não é sua (modificada, staged ou nova): **parar e perguntar** ao usuário antes de qualquer edição — não
    criar branch por cima, não misturar com o trabalho novo. Sugerir: commit/stash do usuário, ou `git worktree` separado.
 3. Só começar com a árvore limpa (ou com a decisão explícita do usuário) e com o build compilando no ponto de partida
-   (`mvn -q -o compile`).
+   (`zig build`).
 4. Antes de rodar testes ou commitar, rodar `git status --short` de novo e conferir que só há arquivos seus.
 5. Sugira trabalhar em worktree separado, criado com o script (nunca com `git worktree add` direto):
    `build/worktree/setup.sh <branch>`. Ele cria, a partir do `master`, a branch, o worktree `build/worktree/<branch>` e o

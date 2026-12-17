@@ -57,7 +57,7 @@ test "the month of the figures: today's, December of a year gone by, January of 
         .today = desk.application.today,
     };
 
-    const worths = @import("infrastructure/ui/screens/net_worth.zig");
+    const worths = @import("infrastructure/ui/screens/form/net_worth.zig");
     try equal(@as(usize, 11), worths.lastOf(&context));
     context.period = .{ .year = 2025, .month = 6 };
     try equal(@as(usize, 11), worths.lastOf(&context));

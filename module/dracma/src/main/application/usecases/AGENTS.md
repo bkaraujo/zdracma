@@ -1,0 +1,7 @@
+# application/usecases
+
+**Papel.** Casos de uso por bounded context, um arquivo por contexto: `ledger_use_case` (plano de contas, fechamento), `budget_use_case`, `reporting_use_case`, `preferences_use_case`; `projects`, `importing` e `replication` ainda são marcadores. Cada caso orquestra: carrega pela porta, aplica a regra do `domain`, grava pela porta.
+
+**Restrições.** Sem regra de negócio própria (ela é do `domain`) e sem conhecer `infrastructure`, UI ou HTTP. Recusa de regra volta como `?Refusal`/`Outcome`; erro de armazenamento sobe como erro. Importa `domain`, `commons` e `../ports/`.
+
+**Encaixe na arquitetura.** Meio da cadeia UI → Facade → **UseCase** → BusinessService → DomainObject. Chamado pelas facades (`infrastructure/ui/screens/facade/`) e, no futuro, pelos endpoints do `server`.

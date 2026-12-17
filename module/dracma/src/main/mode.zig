@@ -7,7 +7,7 @@ pub const Mode = enum {
     server,
     /// The interface alone.
     client,
-    /// Both in one process: the server runs while the interface is open.
+    /// The interface calls the use cases directly, with no HTTP service (`standalone.zig`).
     standalone,
 };
 

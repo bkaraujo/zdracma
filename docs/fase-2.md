@@ -40,8 +40,8 @@ Onde o código ficou diferente do que está abaixo:
 
 O que existe e serve à Fase 2:
 
-- `module/client/src/main/`: `store/` implementado (E1.6, E1.13); `app/`, `ui/`, `gfx/cpu/` só com `.gitkeep`; `main.zig` escolhe `platform/<so>/main.zig`, todos com `main` vazio.
-- **O client já tem testes e coverage**: `module/client/src/test/all.zig` e `store_test.zig`. Vale `coverage = 100`; a Fase 2 só acrescenta linhas ao `all.zig`.
+- `module/dracma/src/main/infrastructure/ui/`: `store/` implementado (E1.6, E1.13; hoje `infrastructure/persistence/`); `app/`, `ui/`, `gfx/cpu/` só com `.gitkeep`; `main.zig` escolhe `platform/<so>/main.zig`, todos com `main` vazio.
+- **O client já tem testes e coverage**: `module/dracma/src/test/all.zig` e `store_test.zig`. Vale `coverage = 100`; a Fase 2 só acrescenta linhas ao `all.zig`.
 - Regras de `layer` do cliente no `build.conf` raiz: `client/gfx/` não importa `client/ui/`, `client/app/`, `client/platform/`; `client/ui/` não importa `client/platform/` nem `client/gfx/cpu/`.
 - Checks de código (`build/module/build.*.zig`): função ≤ 30 linhas, ≤ 5 parâmetros, ciclomática ≤ 15, cognitiva ≤ 10, aninhamento ≤ 3, arquivo ≤ 500 linhas, linha ≤ 150, ≤ 10 imports, struct ≤ 20 campos e ≤ 20 funções públicas, `unwraps = 0` (nada de `.?` nem `unreachable` fora de teste), `errdefer = 0`, imports absolutos a partir de `src/main`. No `errdefer`, alocador chamado `a` ou `scratch` (ou com `arena` no nome) conta como arena e não é verificado (`arenas` do `build.conf`).
 - Coverage por projeto (`build/module/coverage*.zig`): o instrumentador copia também os arquivos que não são `.zig`, então `@embedFile` de uma fonte funciona na cópia instrumentada. Limite de 65.536 ramos por projeto (`coverage_probe.capacity`).
@@ -86,7 +86,7 @@ Valem para as seis etapas; fixá-las na E2.1 evita retrabalho.
 
 **Determinismo.** Rasterização com inteiros ou `f32` em modo estrito (padrão do Zig, sem `@setFloatMode(.optimized)`), sem SIMD dependente de CPU no caminho que muda o resultado. O hash tem de bater em Debug e ReleaseSafe e em x86_64 e aarch64.
 
-**Hash e referências** [Plano: PAM]. Hash = `std.hash.XxHash64.hash(0, std.mem.sliceAsBytes(pixels))` sobre as linhas visíveis (sem o excedente do `stride`). Imagens de referência em `module/client/src/test/reference/<nome>.pam` (PAM `P7`, RGB_ALPHA, sem compressão: abre no GIMP/ImageMagick e o leitor/escritor cabe em ~60 linhas de teste). O teste lê a referência com `@embedFile` (os testes ficam em cache: lida em execução, uma referência editada não refaria o teste; referência nova começa como arquivo vazio) e compara o hash do buffer com o dos pixels dela. Se divergir e `DRACMA_REFERENCE_UPDATE=1` (`std.testing.environ`), grava o buffer como nova referência; sem a variável, grava `zig-out/reference/<nome>.actual.pam` e falha. Para os caminhos relativos, `addTests` do `build.zig` passa a fixar o diretório na raiz (`setCwd`, como já faz o `addSamples`). Decidido (A2).
+**Hash e referências** [Plano: PAM]. Hash = `std.hash.XxHash64.hash(0, std.mem.sliceAsBytes(pixels))` sobre as linhas visíveis (sem o excedente do `stride`). Imagens de referência em `module/dracma/src/test/infrastructure/ui/reference/<nome>.pam` (PAM `P7`, RGB_ALPHA, sem compressão: abre no GIMP/ImageMagick e o leitor/escritor cabe em ~60 linhas de teste). O teste lê a referência com `@embedFile` (os testes ficam em cache: lida em execução, uma referência editada não refaria o teste; referência nova começa como arquivo vazio) e compara o hash do buffer com o dos pixels dela. Se divergir e `DRACMA_REFERENCE_UPDATE=1` (`std.testing.environ`), grava o buffer como nova referência; sem a variável, grava `zig-out/reference/<nome>.actual.pam` e falha. Para os caminhos relativos, `addTests` do `build.zig` passa a fixar o diretório na raiz (`setCwd`, como já faz o `addSamples`). Decidido (A2).
 
 **Alocação** (`AGENTS.md` raiz, "Alocação de memória"). Duas arenas por quadro, alternadas, mais buffers fixos no `gpa`; desenhar sem nada novo não aloca.
 
@@ -108,7 +108,7 @@ Todo tipo que aloca recebe `std.mem.Allocator` explícito. O nome diz o tempo de
 
 **Arquivos.** Um conceito por arquivo, dentro dos limites dos checks (500 linhas, 20 funções públicas). Imports absolutos a partir de `src/main` (`@import("gfx/commands.zig")`).
 
-**Testes.** Em `module/client/src/test/`, um `<assunto>_test.zig` por arquivo testado, reunidos no `all.zig` que já existe. Apoio só de teste (PAM, hash, fontes falsas) em `module/client/src/test/support/`, fora da medição de coverage. Superfícies de teste pequenas (até 256×256) para o CI em Debug não ficar lento.
+**Testes.** Em `module/dracma/src/test/infrastructure/ui/`, um `<assunto>_test.zig` por arquivo testado, reunidos no `module/dracma/src/test/all.zig` que já existe. Apoio só de teste (PAM, hash, fontes falsas) em `module/dracma/src/test/infrastructure/ui/support/`, fora da medição de coverage. Superfícies de teste pequenas (até 256×256) para o CI em Debug não ficar lento.
 
 **Camadas (novas linhas no `build.conf` raiz, antes do código)** [Proposta]:
 
@@ -122,7 +122,7 @@ A primeira garante que só o backend depende das primitivas, nunca o contrário 
 ## Mapa de arquivos [Proposta]
 
 ```
-module/client/src/main/gfx/
+module/dracma/src/main/infrastructure/ui/gfx/
   commands.zig        E2.1  Rect, Color, Point, Command, List, bounds()
   raster.zig          E2.2  acumulador de cobertura (área assinada), usado por linha e glifo
   cpu/surface.zig     E2.2  Surface (pixels, largura, altura, stride), clear, blend
@@ -139,11 +139,11 @@ module/client/src/main/gfx/
   font/hint/          E2.4b interpretador TrueType
   atlas.zig           E2.5  empacotamento e despejo LRU por glifo
   glyphs.zig          E2.5  cache: chave → cobertura (atlas ou rasterização), GlyphSource do backend
-module/client/src/main/gfx/text/
+module/dracma/src/main/infrastructure/ui/gfx/text/
   measure.zig         E2.6  avanço, kerning, métricas de linha
   layout.zig          E2.6  quebra, reticências, alinhamento → glifos posicionados → comandos
-module/client/src/test/
-  all.zig (já existe), support/{pam,hash,fake_glyphs}.zig, reference/*.pam, <assunto>_test.zig
+module/dracma/src/test/infrastructure/ui/
+  support/{pam,hash,fake_glyphs}.zig, reference/*.pam, <assunto>_test.zig (reunidos em src/test/all.zig, que já existe)
 ```
 
 O texto (E2.6) fica em `gfx/text/` (A7).
@@ -172,10 +172,10 @@ Grafo de dependências: E2.1 → E2.2 → {E2.3, E2.4}; E2.4 → E2.5 → E2.6; 
 **Dependências.** Nenhuma etapa da fase. Pré-requisito de build: linhas de `layer` novas no `build.conf` raiz.
 
 **Arquivos.**
-- Criar `module/client/src/main/gfx/commands.zig`.
-- Criar `module/client/src/test/commands_test.zig` e acrescentá-lo ao `all.zig`.
-- Alterar `build.conf` (camadas), `module/client/AGENTS.md` (`gfx/`), `build/AGENTS.md` (a frase "hoje `commons` e `domain`" sobre quem tem `all.zig`: o `client` já tem).
-- Remover `module/client/src/test/.gitkeep`, que sobrou.
+- Criar `module/dracma/src/main/infrastructure/ui/gfx/commands.zig`.
+- Criar `module/dracma/src/test/infrastructure/ui/commands_test.zig` e acrescentá-lo ao `all.zig`.
+- Alterar `build.conf` (camadas), `module/dracma/src/main/infrastructure/ui/AGENTS.md` (`gfx/`), `build/AGENTS.md` (a frase "hoje `commons` e `domain`" sobre quem tem `all.zig`: o `client` já tem).
+- Remover `module/dracma/src/test/.gitkeep`, que sobrou.
 
 **Tipos e assinaturas** [Proposta]:
 
@@ -688,7 +688,7 @@ pub fn emit(list: *List, scratch: Allocator, laid: Laid, style: Style, origin: [
 
 ## Atualizações de documentação ao longo da fase
 
-- `module/client/AGENTS.md`: tirar "Hoje só a estrutura"; descrever `gfx/` (convenções, arquivos, `text/`, como gerar e atualizar referências) e os testes do client.
+- `module/dracma/src/main/infrastructure/ui/AGENTS.md`: tirar "Hoje só a estrutura"; descrever `gfx/` (convenções, arquivos, `text/`, como gerar e atualizar referências) e os testes do client.
 - `build/AGENTS.md`: o client já tem `all.zig` e coverage; registrar o passo de medição e o `setCwd` dos testes.
 - `docs/PLANO.md`: marcar cada E2.x concluída com "Feito:" (como na Fase 0) e subir para "Decisões" o que aqui é proposta e for aceito (pixel, escala, fonte, local do texto).
 

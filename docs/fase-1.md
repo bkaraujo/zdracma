@@ -863,7 +863,7 @@ Truncamento de cauda é silencioso para o usuário (só log).
 - Falta de memória e falha de E/S: `failing_allocator`; E/S por arquivo somente-leitura no `tmpDir`.
 
 **Passos.** (1) `record.zig` puro com testes; (2) `client/src/test/all.zig`; (3) `journal.zig`; (4) `snapshot.zig` e
-`compact`; (5) testes de queda; (6) `module/client/AGENTS.md` (seção `store/`).
+`compact`; (5) testes de queda; (6) `module/dracma/src/main/infrastructure/ui/AGENTS.md` (seção `store/`, hoje `persistence/`).
 
 **Pronto.** Escrita cortada no meio recupera tudo até o último registro íntegro; compactar não muda o estado.
 

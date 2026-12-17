@@ -1,0 +1,7 @@
+# infrastructure/ui/platform/x11
+
+**Papel.** Reserva onde não há Wayland: X11 direto no socket (sem Xlib/xcb): setup com `MIT-MAGIC-COOKIE-1`, sessão, propriedades (`Xft.dpi`), RandR, MIT-SHM, clipboard por seleções, entrada, janela.
+
+**Restrições.** Mesmo contrato de `../app.zig`; teclado compartilha `../linux/xkb.zig`. Sem decoração própria, sem `INCR`, só socket Unix.
+
+**Encaixe na arquitetura.** Escolhido por `../linux/backend.zig` se houver `DISPLAY` e não `WAYLAND_DISPLAY`.

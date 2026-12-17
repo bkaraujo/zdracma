@@ -81,6 +81,7 @@ test {
     _ = @import("infrastructure/ui/marks_test.zig");
     _ = @import("infrastructure/ui/shell_test.zig");
     _ = @import("infrastructure/ui/chart_screen_test.zig");
+    _ = @import("infrastructure/ui/chart_mirror_test.zig");
     _ = @import("infrastructure/ui/statement_screen_test.zig");
     _ = @import("infrastructure/ui/installments_screen_test.zig");
     _ = @import("infrastructure/ui/evolution_screen_test.zig");
@@ -93,5 +94,8 @@ test {
     _ = @import("infrastructure/config/config_test.zig");
     _ = @import("application/settings_facade_test.zig");
     _ = @import("application/use_cases_test.zig");
+    _ = @import("application/chart_facade_test.zig");
+    _ = @import("domain/ledger/kind_code_test.zig");
+    _ = @import("infrastructure/persistence/chart_rows_test.zig");
     _ = @import("mode_test.zig");
 }

@@ -2,7 +2,7 @@ const std = @import("std");
 const expect = std.testing.expect;
 const equal = std.testing.expectEqual;
 
-const projects = @import("infrastructure/ui/screens/projects.zig");
+const projects = @import("infrastructure/ui/screens/form/projects.zig");
 const ids = @import("domain/shared/id.zig");
 const stores = @import("domain/projects/store.zig");
 const desks = @import("support/desk.zig");
@@ -91,12 +91,12 @@ test "arquivar asks first, then the project is read only and out of the main lis
     try desk.example(.projects);
     const id = state(&desk).chosen.?;
     try desk.click(head.child("archive"));
-    try expect(state(&desk).confirming != null);
+    try expect(state(&desk).archive.confirming != null);
     try desk.key(.escape);
-    try expect(state(&desk).confirming == null);
+    try expect(state(&desk).archive.confirming == null);
     try desk.click(head.child("archive"));
     try desk.click(archiving.child("actions").child("cancel"));
-    try expect(state(&desk).confirming == null);
+    try expect(state(&desk).archive.confirming == null);
     try desk.click(head.child("archive"));
     try desk.check("projects_archive", canvas.surface());
     try desk.click(archiving.child("actions").child("save"));

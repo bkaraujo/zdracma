@@ -1,0 +1,7 @@
+# infrastructure/ui/platform
+
+**Papel.** Fronteira com o sistema: janela, entrada, relógio, clipboard e apresentação. `app.zig` é o contrato que a plataforma roda (`event`, `draw`, `wake`, `Host`, `Frame`); `event.zig` são os eventos em tipos próprios; `placement.zig` posiciona a janela.
+
+**Restrições.** Não importa `toolkit`, `widgets`, `shell` nem `screens`: recebe a app pela interface `app.zig`. Nada de Wayland/Win32 nos tipos do contrato.
+
+**Encaixe na arquitetura.** Subdiretórios por sistema: `linux/` (Wayland), `x11/` (reserva), `windows/` e `android/` (vazios). `ui/run.zig` escolhe pelo `builtin.os.tag`.

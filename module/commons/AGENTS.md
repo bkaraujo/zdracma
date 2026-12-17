@@ -1,15 +1,17 @@
 # commons
 
-Biblioteca de utilitários para os demais módulos, importada como `commons/<caminho>`. Não depende de `domain`, `server` nem `client`.
+Biblioteca de utilitários para os demais módulos, importada como `commons/<caminho>`. Não depende de `dracma` (regra `layer`).
 
 | Caminho em `src/main` | O que faz |
 |---|---|
 | `logger.zig`, `logger/` | log com níveis, filtro por escopo e canais |
+| `concurrency/` | atômicos, fila sem trava, pool de threads, reator (`epoll`), tarefa periódica, pool de objetos |
+| `process/` | sinais do processo (`signals.zig`: bloquear e esperar SIGINT/SIGTERM) |
 | `lang/` | JSON, XML, YAML, HTML e HTMX |
 | `serializer/` | documento em árvore, binding e pipeline de leitura e escrita |
 | `protocol/http/` | parser, mensagens e servidor HTTP |
 | `web/` | rotas, requisição, resposta e erros da API |
-| `persistence/` | pool de conexões e driver PostgreSQL |
+| `persistence/` | driver PostgreSQL, pool de conexões e repositório genérico de uma tabela |
 | `cripto/` | criptografia: SCRAM, AES-CBC, RC4, hash de senha do PDF R6 |
 | `pdf/` | texto de PDF em linhas de células com posição (objetos, filtros, cifra padrão, fontes); `text.zig` é a entrada |
 | `uuid.zig` | UUID |

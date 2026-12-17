@@ -1,10 +1,12 @@
+// imports: 11
 //! The client mode of `dracma`: the entry point of the platform being compiled.
 const std = @import("std");
 const builtin = @import("builtin");
 
 const books = @import("infrastructure/ui/shell/book.zig");
+const ChartFacade = @import("infrastructure/ui/screens/facade/chart_facade.zig").ChartFacade;
 const homes = @import("infrastructure/ui/shell/home.zig");
-const preferences = @import("infrastructure/ui/shell/preferences.zig");
+const preferences = @import("infrastructure/ui/screens/form/preferences.zig");
 const messages = @import("domain/shared/messages.zig");
 
 const platform = switch (builtin.os.tag) {
@@ -26,12 +28,19 @@ const appearance = if (builtin.os.tag == .linux and !builtin.abi.isAndroid()) @i
 /// The app lives as long as the platform's loop.
 // coverage: off
 pub fn run(init: std.process.Init) void {
+    runWith(init, null);
+}
+
+/// With `chart`, the Plano de contas shows and writes the chart that facade keeps (the database of `standalone`).
+// coverage: off
+pub fn runWith(init: std.process.Init, chart: ?ChartFacade) void {
     const applications = @import("infrastructure/ui/shell/app.zig");
     var application: applications.Application = .init(init.gpa);
     defer application.deinit();
 
     const actions = @import("infrastructure/ui/shell/actions.zig");
     application.start(actions.today(init.io));
+    if (chart) |facade| application.mirror = .{ .gpa = init.gpa, .facade = facade };
     const dark = appearance.prefersDark(init.environ_map.get("DBUS_SESSION_BUS_ADDRESS"), init.environ_map.get("XDG_RUNTIME_DIR"));
     application.shell.system = if (dark orelse false) .dark else .light;
     const folder = place(init) catch null;

@@ -39,9 +39,10 @@ fn hosted(init: std.process.Init, argument: ?[]const u8) !void {
     const text = try std.Io.Dir.cwd().readFileAlloc(init.io, path, arena, .limited(1 << 20));
     const mode = try modes.parse(argument, try modes.configured(arena, text));
     if (mode == .client) return client.run(init);
+    if (mode == .standalone) return @import("standalone.zig").run(init, text);
 
     const server = @import("infrastructure/http/server/run.zig");
-    try server.run(init, text, if (mode == .standalone) client.run else null);
+    try server.run(init, text, null);
 }
 
 /// The log goes to a file only, created anew at each run: `dracma.log` of the working directory, or the one

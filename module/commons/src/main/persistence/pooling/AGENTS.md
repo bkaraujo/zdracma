@@ -13,4 +13,4 @@ const conn = lease.object;
 ```
 
 `pg_driver.create`/`valid` are `// coverage: off`: they need a live server. The server looks after the pool with a
-`Periodic` on its reactor (`server/src/main/run.zig`).
+`Periodic` on its reactor (`module/dracma/src/main/infrastructure/http/server/run.zig`); the `standalone` mode does not.

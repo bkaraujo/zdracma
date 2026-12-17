@@ -131,7 +131,7 @@ test "Configuração: a time out of range is refused; saved, the notice shows wh
     try equal(toasts.Place.top_left, list.place);
     try equal(@as(u8, 1), list.count);
 
-    const preferences = @import("infrastructure/ui/shell/preferences.zig");
+    const preferences = @import("infrastructure/ui/screens/form/preferences.zig");
     try strings(preferences.saved, list.text(0));
     try desk.check("settings", canvas.surface());
     const stored = try stores.load(io, desk.tmp.dir, desk.keep.allocator());
