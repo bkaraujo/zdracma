@@ -16,7 +16,7 @@ var canvas: fake.Canvas(desks.width, desks.height, desks.width) = .{};
 const screen = desks.content.child("screen");
 const file = screen.child("file");
 const review = screen.child("review");
-const lines = review.child("lines").child("rows");
+const lines = review.child("lines").child("rows").child("rows");
 const flash = "module/dracma/src/test/fixtures/flash-statement-2026-10.csv";
 
 fn state(desk: *Desk) *importing.Importing {

@@ -114,7 +114,10 @@ fn key(session: *Session, code: u8, state: u16, how: [2]bool) Error!void {
     if (!session.input.loaded or code < 8) return;
     const map = layout.keymap;
     const held = map.modifiersFn(map.context, .{ state & 0xff, 0, 0, (state >> 13) & 3 });
-    const translated = map.keyFn(map.context, code - 8);
+    var translated = map.keyFn(map.context, code - 8);
+    if (how[0] and !how[1]) {
+        if (map.composeFn) |compose| translated = compose(map.context, translated);
+    }
 
     const keysym = @import("infrastructure/ui/platform/linux/keysym.zig");
     const found = keysym.which(translated.sym);

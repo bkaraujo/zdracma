@@ -111,6 +111,8 @@ pub const Application = struct {
     fn describe(self: *Application, scratch: Allocator) !void {
         self.theme = themes.of(self.shell.scheme()).*;
         const screen = self.shell.screen;
+        // Leaving the Plano de contas forgets its open groups: it opens again with the second level closed.
+        if (screen != .chart) self.screens.chart.reset();
         const top = screens.top(screen);
         const closed = if (self.book) |*book| book.ledger().closed else null;
         const acted = try self.shell.begin(&self.ui, &self.theme, top, closed);

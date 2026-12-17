@@ -70,7 +70,7 @@ pub const Evolution = struct {
         if (try memories.begin(ui, theme, .{ .name = "detail" }, try pathOf(context, row.account), true)) self.memory = null;
         const caption = try captionOf(context, row, window, asked.column, entries.len);
         try texts.label(ui, theme, .{ .name = "caption" }, caption, .{ .kind = .muted, .width = .{ .grow = 1 } });
-        try memories.entries(ui, theme, context, entries, &self.lines, true);
+        try memories.entries(ui, theme, context, entries, &self.lines);
         try memories.end(ui);
     }
 };

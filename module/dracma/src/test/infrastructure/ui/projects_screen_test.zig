@@ -40,7 +40,7 @@ test "projects: the groups at the side, one open, and the project chosen with it
     try expect(desk.rect(detail.child("by_item").child("items")).w > 0);
 }
 
-const items = detail.child("by_item").child("items").child("rows");
+const items = detail.child("by_item").child("items").child("rows").child("rows");
 const shelf = aside.child("shelf");
 const archiving = uis.Id.root.child("archive").child("card");
 const project_dialog = uis.Id.root.child("project").child("card");

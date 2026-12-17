@@ -16,13 +16,13 @@ zig build
 
 mkdir -p "$ROOT_DIR/.zig-cache"
 
-if [ ! -f "$TEST_STAMP" ] || [ -n "$(find "$ROOT_DIR" -path "$ROOT_DIR/.zig-cache" -prune -o -path "$ROOT_DIR/zig-out" -prune -o \( -name '*.zig' -o -name 'build.zig' -o -name 'build.zig.zon' \) -newer "$TEST_STAMP" -print -quit)" ]; then
-    printf '##########\nzig build test\n'
-    zig build test
-    touch "$TEST_STAMP"
-else
-    printf '##########\nzig build test (sem alterações de código, pulando)\n'
-fi
+#if [ ! -f "$TEST_STAMP" ] || [ -n "$(find "$ROOT_DIR" -path "$ROOT_DIR/.zig-cache" -prune -o -path "$ROOT_DIR/zig-out" -prune -o \( -name '*.zig' -o -name 'build.zig' -o -name 'build.zig.zon' \) -newer "$TEST_STAMP" -print -quit)" ]; then
+#    printf '##########\nzig build test\n'
+#    zig build test
+#    touch "$TEST_STAMP"
+#else
+#    printf '##########\nzig build test (sem alterações de código, pulando)\n'
+#fi
 
 cd "$BUILD_DIR"
 

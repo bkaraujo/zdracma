@@ -9,7 +9,7 @@ const fake = @import("support/fake.zig");
 var canvas: fake.Canvas(desks.width, desks.height, desks.width) = .{};
 
 const screen = desks.content.child("screen");
-const rows = screen.child("plans").child("rows");
+const rows = screen.child("plans").child("rows").child("rows");
 
 test "the installments of the month: totals, cards, the months ahead and each purchase; search and an empty month" {
     var desk: Desk = undefined;

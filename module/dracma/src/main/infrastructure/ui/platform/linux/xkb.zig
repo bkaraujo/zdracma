@@ -12,6 +12,8 @@ const x11_properties = @import("infrastructure/ui/platform/x11/properties.zig");
 const Context = opaque {};
 const Map = opaque {};
 const State = opaque {};
+const ComposeTable = opaque {};
+const ComposeState = opaque {};
 /// `struct xkb_rule_names`: rules, model, layout, variant and options; an empty one is the default.
 const RuleNames = extern struct { names: [5][*:0]const u8 };
 
@@ -19,6 +21,10 @@ const RuleNames = extern struct { names: [5][*:0]const u8 };
 const format_text_v1 = 1;
 const mods_effective = 1 << 3;
 const evdev_offset = 8;
+/// `XKB_COMPOSE_COMPOSING`, `_COMPOSED` and `_CANCELLED`.
+const composing = 1;
+const composed = 2;
+const cancelled = 3;
 
 /// The functions used, each `xkb_<name>` in the library.
 const Api = struct {
@@ -34,6 +40,13 @@ const Api = struct {
     state_key_get_one_sym: *const fn (state: *State, key: u32) callconv(.c) u32,
     state_key_get_utf8: *const fn (state: *State, key: u32, buffer: [*]u8, size: usize) callconv(.c) c_int,
     state_mod_name_is_active: *const fn (state: *State, name: [*:0]const u8, kind: c_int) callconv(.c) c_int,
+    compose_table_new_from_locale: *const fn (context: *Context, locale: [*:0]const u8, flags: c_int) callconv(.c) ?*ComposeTable,
+    compose_table_unref: *const fn (table: ?*ComposeTable) callconv(.c) void,
+    compose_state_new: *const fn (table: *ComposeTable, flags: c_int) callconv(.c) ?*ComposeState,
+    compose_state_unref: *const fn (state: ?*ComposeState) callconv(.c) void,
+    compose_state_feed: *const fn (state: *ComposeState, sym: u32) callconv(.c) c_int,
+    compose_state_get_status: *const fn (state: *ComposeState) callconv(.c) c_int,
+    compose_state_get_utf8: *const fn (state: *ComposeState, buffer: [*]u8, size: usize) callconv(.c) c_int,
 };
 
 pub const Xkb = struct {
@@ -42,6 +55,9 @@ pub const Xkb = struct {
     context: *Context,
     map: ?*Map = null,
     state: ?*State = null,
+    /// The dead keys and the Compose key (`~` then `a` types `ã`); without a table, a dead key types nothing.
+    compose_table: ?*ComposeTable = null,
+    compose: ?*ComposeState = null,
 
     /// Null when the system has no libxkbcommon, or one without the functions used.
     pub fn open() ?Xkb {
@@ -57,10 +73,27 @@ pub const Xkb = struct {
             library.close();
             return null;
         };
-        return .{ .library = library, .api = api, .context = context };
+        var result: Xkb = .{ .library = library, .api = api, .context = context };
+        result.openCompose();
+        return result;
+    }
+
+    fn openCompose(self: *Xkb) void {
+        const locales = [_][*:0]const u8{ "pt_BR.UTF-8", "en_US.UTF-8" };
+        for (locales) |locale| {
+            const table = self.api.compose_table_new_from_locale(self.context, locale, 0) orelse continue;
+            self.compose = self.api.compose_state_new(table, 0) orelse {
+                self.api.compose_table_unref(table);
+                continue;
+            };
+            self.compose_table = table;
+            return;
+        }
     }
 
     pub fn close(self: *Xkb) void {
+        self.api.compose_state_unref(self.compose);
+        self.api.compose_table_unref(self.compose_table);
         self.api.state_unref(self.state);
         self.api.keymap_unref(self.map);
         self.api.context_unref(self.context);
@@ -69,7 +102,7 @@ pub const Xkb = struct {
 
     /// The `keyboard.Keymap` of this; `self` lives as long as the session.
     pub fn keymap(self: *Xkb) keyboard.Keymap {
-        return .{ .context = self, .loadFn = load, .modifiersFn = modifiers, .keyFn = key };
+        return .{ .context = self, .loadFn = load, .modifiersFn = modifiers, .keyFn = key, .composeFn = composeKey };
     }
 
     fn load(context: *anyopaque, fd: i32, size: u32) bool {
@@ -147,4 +180,23 @@ pub const Xkb = struct {
         if (written > 0 and written < result.text.bytes.len) result.text.len = @intCast(written);
         return result;
     }
+    /// A key pressed, through the Compose table: a dead key or part of a sequence types nothing yet, the end of one
+    /// types its character; any other key is as it was.
+    fn composeKey(context: *anyopaque, translated: keyboard.Translated) keyboard.Translated {
+        const self: *Xkb = @ptrCast(@alignCast(context));
+        const state = self.compose orelse return translated;
+        if (self.api.compose_state_feed(state, translated.sym) == 0) return translated;
+        var result = translated;
+        switch (self.api.compose_state_get_status(state)) {
+            composing => result.text.len = 0,
+            composed => {
+                const written = self.api.compose_state_get_utf8(state, &result.text.bytes, result.text.bytes.len);
+                result.text.len = if (written > 0 and written < result.text.bytes.len) @intCast(written) else 0;
+            },
+            cancelled => {},
+            else => {},
+        }
+        return result;
+    }
 };
+

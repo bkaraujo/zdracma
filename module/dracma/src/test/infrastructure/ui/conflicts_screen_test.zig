@@ -14,7 +14,7 @@ const uis = @import("infrastructure/ui/toolkit/ui.zig");
 var canvas: fake.Canvas(desks.width, desks.height, desks.width) = .{};
 
 const screen = desks.content.child("screen");
-const rows = screen.child("held").child("rows");
+const rows = screen.child("held").child("rows").child("rows");
 const foot = screen.child("foot");
 const dialog = uis.Id.root.child("discard").child("card");
 

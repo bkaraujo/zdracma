@@ -1,6 +1,6 @@
-//! A table: a header, then rows in a scrolling list (only those in sight are described). Per row: `row`, a `cell`
-//! per column, `endRow`. A row is chosen by a click; the app keeps which one. `beginBar` (closed by `endBar`) gives
-//! the rows a scroll bar always in sight.
+//! A table: a header, then rows in a scrolling list (only those in sight are described) with a scroll bar always in
+//! sight at their right. Per row: `row`, a `cell` per column, `endRow`. A row is chosen by a click; the app keeps
+//! which one. For rows that are a tree, see `tree.zig`.
 const themes = @import("infrastructure/ui/toolkit/theme.zig");
 const uis = @import("infrastructure/ui/toolkit/ui.zig");
 const Ui = uis.Ui;
@@ -16,23 +16,12 @@ pub const Column = struct {
 
 // parameters: 6
 pub fn begin(ui: *Ui, theme: *const themes.Theme, key: uis.Key, columns: []const Column, scroll: *lists.Scroll, count: usize) !lists.Range {
-    return open(ui, theme, key, columns, scroll, count, false);
-}
-
-/// The table with a scroll bar always in sight at the right of its rows.
-// parameters: 6
-pub fn beginBar(ui: *Ui, theme: *const themes.Theme, key: uis.Key, columns: []const Column, scroll: *lists.Scroll, count: usize) !lists.Range {
-    return open(ui, theme, key, columns, scroll, count, true);
-}
-
-// parameters: 7
-fn open(ui: *Ui, theme: *const themes.Theme, key: uis.Key, columns: []const Column, scroll: *lists.Scroll, count: usize, bar: bool) !lists.Range {
     _ = try ui.open(key, .{ .width = .{ .grow = 1 }, .height = .{ .grow = 1 } });
     try ui.paint(.{ .border = .{ .color = theme.palette.border, .radius = theme.radius } });
     ui.clip();
     const height: uis.Size = .{ .fixed = ui.px(theme.row) };
     var inset = padding(ui, theme);
-    if (bar) inset.right += ui.px(lists.bar_width);
+    inset.right += ui.px(lists.bar_width);
     const header: uis.Box = .{ .axis = .row, .width = .{ .grow = 1 }, .height = height, .padding = inset, .cross = .center };
     _ = try ui.open(.{ .name = "header" }, header);
     try ui.paint(.{ .fill = .{ .color = theme.palette.stripe } });
@@ -41,7 +30,7 @@ fn open(ui: *Ui, theme: *const themes.Theme, key: uis.Key, columns: []const Colu
         try texts.label(ui, theme, .{ .index = index }, column.title, options);
     }
     try ui.close();
-    return lists.begin(ui, theme, .{ .name = "rows" }, scroll, .{ .count = count, .height = ui.px(theme.row) }, .{ .bar = bar });
+    return lists.begin(ui, theme, .{ .name = "rows" }, scroll, .{ .count = count, .height = ui.px(theme.row) }, .{ .bar = true });
 }
 
 fn padding(ui: *const Ui, theme: *const themes.Theme) uis.Insets {
@@ -77,11 +66,6 @@ pub fn endRow(ui: *Ui) !void {
 }
 
 pub fn end(ui: *Ui) !void {
-    try lists.end(ui);
-    try ui.close();
-}
-
-pub fn endBar(ui: *Ui) !void {
     try lists.endBar(ui);
     try ui.close();
 }

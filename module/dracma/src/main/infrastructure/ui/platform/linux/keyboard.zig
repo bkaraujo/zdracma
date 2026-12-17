@@ -24,6 +24,8 @@ pub const Keymap = struct {
     modifiersFn: *const fn (context: *anyopaque, mask: [4]u32) events.Modifiers,
     /// A key by its Linux input code, as `wl_keyboard.key` has it.
     keyFn: *const fn (context: *anyopaque, code: u32) Translated,
+    /// A key pressed (not a repetition), through the dead keys and the Compose sequences, when the keymap has them.
+    composeFn: ?*const fn (context: *anyopaque, translated: Translated) Translated = null,
 };
 
 /// The shortest wait before a key held repeats, whatever the system says: a quick tap is one key.
@@ -103,7 +105,10 @@ fn key(session: *Session, args: *wire.Args) Error!void {
     const board = &session.keyboard;
     const map = board.keymap orelse return;
     if (!board.loaded) return;
-    const translated = map.keyFn(map.context, code);
+    var translated = map.keyFn(map.context, code);
+    if (pressed) {
+        if (map.composeFn) |compose| translated = compose(map.context, translated);
+    }
     try emit(session, translated, pressed, false);
     if (!pressed) {
         if (board.code == code) board.repeating = null;

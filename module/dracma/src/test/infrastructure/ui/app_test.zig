@@ -163,7 +163,7 @@ test "the list and the table pages; a row chosen by a click" {
     _ = try fixture.draw();
     try fixture.click(tabs.at(2));
     _ = try fixture.draw();
-    const rows = screen.child("table").child("rows");
+    const rows = screen.child("table").child("rows").child("rows");
     try fixture.click(rows.at(3));
     try equal(@as(?usize, 3), fixture.application.gallery.chosen);
 }

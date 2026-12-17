@@ -18,9 +18,9 @@ const Id = ids.Id;
 const themes = @import("infrastructure/ui/toolkit/theme.zig");
 const uis = @import("infrastructure/ui/toolkit/ui.zig");
 const Ui = uis.Ui;
-const lists = @import("infrastructure/ui/widgets/list.zig");
 const tables = @import("infrastructure/ui/widgets/table.zig");
 const texts = @import("infrastructure/ui/widgets/text.zig");
+const trees = @import("infrastructure/ui/widgets/tree.zig");
 
 const columns = [_]tables.Column{
     .{ .title = "Conta" },
@@ -31,23 +31,25 @@ const columns = [_]tables.Column{
 
 pub const Chart = struct {
     /// The groups closed; the others show their accounts. The groups of the second level start closed.
-    closed: std.AutoHashMapUnmanaged(Id, void) = .empty,
-    /// The second-level groups were already closed once (the user may open them).
-    seeded: bool = false,
+    tree: trees.Tree(Id),
     gpa: std.mem.Allocator,
-    scroll: lists.Scroll = .{},
     form: forms.Form,
     removal: removals.Removal,
     said: contexts.Note = .{},
 
     pub fn init(gpa: std.mem.Allocator) Chart {
-        return .{ .gpa = gpa, .form = .init(gpa), .removal = .init(gpa) };
+        return .{ .gpa = gpa, .tree = .init(gpa), .form = .init(gpa), .removal = .init(gpa) };
     }
 
     pub fn deinit(self: *Chart) void {
-        self.closed.deinit(self.gpa);
+        self.tree.deinit();
         self.form.deinit();
         self.removal.deinit();
+    }
+
+    /// Forgets which groups are closed: the next time the screen shows, the second level starts closed again.
+    pub fn reset(self: *Chart) void {
+        self.tree.reset();
     }
 
     pub fn build(self: *Chart, ui: *Ui, theme: *const themes.Theme, outer: *Context) !void {
@@ -57,6 +59,7 @@ pub const Chart = struct {
             if (context.shown == null) return self.unavailable(ui, theme, source);
         }
         try self.seed(&context);
+        self.tree.searching = context.search.len > 0;
         if (context.acted) try self.form.create(&context, null);
         _ = try ui.open(.{ .name = "screen" }, .{ .axis = .row, .width = .{ .grow = 1 }, .height = .{ .grow = 1 }, .gap = ui.px(theme.space.large) });
         _ = try ui.open(.{ .name = "tree" }, .{ .width = .{ .grow = 1 }, .height = .{ .grow = 1 }, .gap = ui.px(theme.space.medium) });
@@ -85,34 +88,49 @@ pub const Chart = struct {
 
     /// Closes, once, the groups right under the roots.
     fn seed(self: *Chart, context: *const Context) !void {
-        if (self.seeded) return;
-        self.seeded = true;
+        if (self.tree.seeded) return;
         const pickers = @import("infrastructure/ui/screens/account_list.zig");
         const chart = context.chart();
+        var groups: std.ArrayList(Id) = .empty;
         for (try chart.ordered(context.scratch, try chart.rootIds(context.scratch))) |id| {
-            if (pickers.depthOf(context, id) == 1 and chart.hasChildren(id)) try self.closed.put(self.gpa, id, {});
+            if (pickers.depthOf(context, id) == 1 and chart.hasChildren(id)) try groups.append(context.scratch, id);
         }
+        try self.tree.seed(groups.items);
     }
 
     fn table(self: *Chart, ui: *Ui, theme: *const themes.Theme, context: *Context) !void {
         const shown = try self.visible(context);
-        const range = try tables.beginBar(ui, theme, .{ .name = "accounts" }, &columns, &self.scroll, shown.len);
+        const range = try tables.begin(ui, theme, .{ .name = "accounts" }, &columns, &self.tree.scroll, shown.len);
         for (shown[range.first..range.end], range.first..) |id, index| {
-            _ = try tables.row(ui, theme, index, false);
+            const state = try tables.row(ui, theme, index, false);
             try self.row(ui, theme, context, id);
             try tables.endRow(ui);
+            try self.tree.rowClicked(state, id, context.chart().hasChildren(id));
         }
-        try tables.endBar(ui);
+        try tables.end(ui);
     }
 
     /// The accounts whose groups are all open, in the tree's order.
     fn visible(self: *const Chart, context: *const Context) ![]const Id {
         const chart = context.chart();
         var result: std.ArrayList(Id) = .empty;
-        for (try chart.ordered(context.scratch, try chart.rootIds(context.scratch))) |id| {
-            if (self.hidden(context, id)) continue;
-            if (!context.matches(chart.get(id).name)) continue;
-            try result.append(context.scratch, id);
+        const ordered = try chart.ordered(context.scratch, try chart.rootIds(context.scratch));
+        if (context.search.len == 0) {
+            for (ordered) |id| {
+                if (!self.hidden(context, id)) try result.append(context.scratch, id);
+            }
+            return result.items;
+        }
+        // Searching: the matches show even under closed groups, and so do their parents.
+        var wanted: std.AutoHashMapUnmanaged(Id, void) = .empty;
+        for (ordered) |id| {
+            var account = chart.get(id);
+            if (!context.matches(account.name)) continue;
+            try wanted.put(context.scratch, id, {});
+            while (chart.parentOf(account)) |parent| : (account = parent) try wanted.put(context.scratch, parent.id, {});
+        }
+        for (ordered) |id| {
+            if (wanted.contains(id)) try result.append(context.scratch, id);
         }
         return result.items;
     }
@@ -121,7 +139,7 @@ pub const Chart = struct {
         const chart = context.chart();
         var account = chart.get(id);
         while (chart.parentOf(account)) |parent| : (account = parent) {
-            if (self.closed.contains(parent.id)) return true;
+            if (self.tree.isClosed(parent.id)) return true;
         }
         return false;
     }
@@ -150,7 +168,7 @@ pub const Chart = struct {
         const depth: i32 = @intCast(pickers.depthOf(context, id));
         const padding: uis.Insets = .{ .left = ui.px(depth * 20) };
         _ = try ui.open(.{ .index = 0 }, .{ .axis = .row, .width = .{ .grow = 1 }, .padding = padding, .cross = .center, .gap = ui.px(6) });
-        if (chart.hasChildren(id)) try self.toggle(ui, theme, id) else _ = try ui.leaf(.{ .name = "toggle" }, .{ .width = .{ .fixed = ui.px(24) } });
+        if (chart.hasChildren(id) and !self.tree.searching) try self.tree.toggle(ui, theme, id) else try trees.Tree(Id).spacer(ui);
         const kind_: texts.Kind = if (chart.parentOf(account) == null) .strong else .body;
         const color = if (account.inactive) theme.palette.muted else null;
         try texts.label(ui, theme, .{ .name = "name" }, context.name(id), .{ .kind = kind_, .color = color });
@@ -167,15 +185,6 @@ pub const Chart = struct {
         const balance = periods.opening(context.book.ledger(), id, date.fromSerial(date.serial(context.today) + 1)).realized;
         const color = if (balance.cents < 0) theme.palette.negative else theme.palette.text;
         try tables.coloredCell(ui, theme, &columns, 2, try context.amount(balance), color);
-    }
-
-    fn toggle(self: *Chart, ui: *Ui, theme: *const themes.Theme, id: Id) !void {
-        const shut = self.closed.contains(id);
-        const square: uis.Size = .{ .fixed = ui.px(24) };
-
-        const buttons = @import("infrastructure/ui/widgets/button.zig");
-        if (!try buttons.button(ui, theme, .{ .name = "toggle" }, if (shut) "+" else "−", .{ .kind = .quiet, .width = square })) return;
-        if (shut) _ = self.closed.remove(id) else try self.closed.put(self.gpa, id, {});
     }
 
     // parameters: 6

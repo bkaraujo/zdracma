@@ -85,7 +85,7 @@ test "a table: header, striped rows, one chosen by a click, one under the pointe
     var scroll: lists.Scroll = .{};
     var chosen: ?usize = null;
     try tableFrame(&screen, &scroll, &chosen);
-    const rows = uis.Id.root.child("table").child("rows");
+    const rows = uis.Id.root.child("table").child("rows").child("rows");
     try screen.press(screen.at(rows.at(1), 10));
     try tableFrame(&screen, &scroll, &chosen);
     try screen.release(screen.at(rows.at(1), 10));

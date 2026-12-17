@@ -84,7 +84,7 @@ pub const Desk = struct {
 
     /// Opens every group of the chart (the second level starts closed), then a frame.
     pub fn expand(self: *Desk) !void {
-        self.application.screens.chart.closed.clearRetainingCapacity();
+        self.application.screens.chart.tree.closed.clearRetainingCapacity();
         try self.draw();
         try self.draw();
     }

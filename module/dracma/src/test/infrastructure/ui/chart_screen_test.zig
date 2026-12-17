@@ -21,12 +21,40 @@ test "the chart: the tree with balances and the totals; a group closes and opens
     defer desk.deinit();
     try desk.example(.chart);
     try desk.check("chart", canvas.surface());
-    const second_level = chart(&desk).closed.count();
+    const second_level = chart(&desk).tree.closed.count();
     try expect(second_level > 0);
     try desk.click(rows.at(0).at(0).child("toggle"));
-    try equal(second_level + 1, chart(&desk).closed.count());
+    try equal(second_level + 1, chart(&desk).tree.closed.count());
     try desk.click(rows.at(0).at(0).child("toggle"));
-    try equal(second_level, chart(&desk).closed.count());
+    try equal(second_level, chart(&desk).tree.closed.count());
+}
+
+test "a click anywhere on a group's row opens or closes it" {
+    var desk: Desk = undefined;
+    try desk.init(true);
+    defer desk.deinit();
+    try desk.example(.chart);
+    const before = chart(&desk).tree.closed.count();
+    try desk.click(rows.at(0).at(2));
+    try equal(before + 1, chart(&desk).tree.closed.count());
+    try desk.click(rows.at(0).at(2));
+    try equal(before, chart(&desk).tree.closed.count());
+}
+
+test "leaving the screen and coming back closes the second level again" {
+    var desk: Desk = undefined;
+    try desk.init(true);
+    defer desk.deinit();
+    try desk.example(.chart);
+    const before = chart(&desk).tree.closed.count();
+    try desk.expand();
+    try equal(@as(u32, 0), chart(&desk).tree.closed.count());
+    desk.application.shell.screen = .budget;
+    try desk.draw();
+    desk.application.shell.screen = .chart;
+    try desk.draw();
+    try desk.draw();
+    try equal(before, chart(&desk).tree.closed.count());
 }
 
 test "a root can not be inactivated: the refusal shows above the tree" {

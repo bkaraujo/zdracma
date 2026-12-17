@@ -14,7 +14,7 @@ const uis = @import("infrastructure/ui/toolkit/ui.zig");
 var canvas: fake.Canvas(desks.width, desks.height, desks.width) = .{};
 
 const screen = desks.content.child("screen");
-const rows = screen.child("entries").child("rows");
+const rows = screen.child("entries").child("rows").child("rows");
 const entry = uis.Id.root.child("entry").child("card");
 const panel = uis.Id.root.child("drawer").child("panel");
 

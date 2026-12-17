@@ -66,11 +66,61 @@ pub const Context = struct {
         return out.written();
     }
 
-    /// Whether `text` holds the search, ignoring case (ASCII).
+    /// Whether `text` holds the search, ignoring case and accents ("pensao" finds "Pensão").
     pub fn matches(self: *const Context, text: []const u8) bool {
-        return self.search.len == 0 or std.ascii.findIgnoreCase(text, self.search) != null;
+        if (self.search.len == 0) return true;
+        var start: usize = 0;
+        while (start < text.len) : (start += step(text[start..])) {
+            if (startsWith(text[start..], self.search)) return true;
+        }
+        return false;
     }
 };
+
+/// The bytes of the first character of `text`; one for what is not valid UTF-8.
+fn step(text: []const u8) usize {
+    const size = std.unicode.utf8ByteSequenceLength(text[0]) catch return 1;
+    return if (size <= text.len) size else 1;
+}
+
+/// The first character of `text` folded (lowercase, no accent), and its bytes.
+fn next(text: []const u8) struct { u21, usize } {
+    const size = step(text);
+    const point = std.unicode.utf8Decode(text[0..size]) catch return .{ text[0], 1 };
+    return .{ fold(point), size };
+}
+
+/// Whether `text` starts with `prefix`, character by character, folded.
+fn startsWith(text: []const u8, prefix: []const u8) bool {
+    var at: usize = 0;
+    var from: usize = 0;
+    while (from < prefix.len) {
+        if (at >= text.len) return false;
+        const left = next(text[at..]);
+        const right = next(prefix[from..]);
+        if (left[0] != right[0]) return false;
+        at += left[1];
+        from += right[1];
+    }
+    return true;
+}
+
+/// Lowercase without the accent, for the letters of Latin-1; other characters in lowercase when ASCII.
+fn fold(point: u21) u21 {
+    if (point < 0x80) return std.ascii.toLower(@intCast(point));
+    const lower: u21 = if (point >= 0xC0 and point <= 0xDE and point != 0xD7) point + 0x20 else point;
+    return switch (lower) {
+        0xE0...0xE5 => 'a',
+        0xE7 => 'c',
+        0xE8...0xEB => 'e',
+        0xEC...0xEF => 'i',
+        0xF1 => 'n',
+        0xF2...0xF6, 0xF8 => 'o',
+        0xF9...0xFC => 'u',
+        0xFD, 0xFF => 'y',
+        else => lower,
+    };
+}
 
 pub fn cents(scratch: Allocator, value: i64) ![]const u8 {
     const moneys = @import("infrastructure/ui/widgets/money.zig");

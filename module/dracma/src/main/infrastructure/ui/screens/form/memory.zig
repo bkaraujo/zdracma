@@ -61,7 +61,7 @@ pub fn end(ui: *Ui) !void {
 pub fn panel(ui: *Ui, theme: *const themes.Theme, context: *const Context, view: View, scroll: *lists.Scroll) !bool {
     const closed = try begin(ui, theme, .{ .name = "detail" }, view.title, true);
     try lines(ui, theme, view.lines);
-    try entries(ui, theme, context, view.entries, scroll, false);
+    try entries(ui, theme, context, view.entries, scroll);
     try end(ui);
     return closed;
 }
@@ -83,14 +83,12 @@ const columns = [_]tables.Column{
     .{ .title = "Valor", .width = .{ .fixed = 104 }, .alignment = .right },
 };
 
-/// The transactions, the latest first, on the day each counts; "Nenhum lançamento" when there is none. With `bar`, a
-/// scroll bar always in sight at the right of them.
-// parameters: 6
-pub fn entries(ui: *Ui, theme: *const themes.Theme, context: *const Context, found: []const sums.Entry, scroll: *lists.Scroll, bar: bool) !void {
+/// The transactions, the latest first, on the day each counts; "Nenhum lançamento" when there is none.
+// parameters: 5
+pub fn entries(ui: *Ui, theme: *const themes.Theme, context: *const Context, found: []const sums.Entry, scroll: *lists.Scroll) !void {
     if (found.len == 0) return texts.label(ui, theme, .{ .name = "none" }, "Nenhum lançamento", .{ .kind = .muted, .width = .{ .grow = 1 } });
     const key: uis.Key = .{ .name = "entries" };
-    const open = if (bar) &tables.beginBar else &tables.begin;
-    const range = try open(ui, theme, key, &columns, scroll, found.len);
+    const range = try tables.begin(ui, theme, key, &columns, scroll, found.len);
     for (found[range.first..range.end], range.first..) |entry, index| {
         _ = try tables.row(ui, theme, index, false);
         const leg = entry.legs[0];
@@ -99,7 +97,7 @@ pub fn entries(ui: *Ui, theme: *const themes.Theme, context: *const Context, fou
         try tables.cell(ui, theme, &columns, 2, try context.amount(entry.value));
         try tables.endRow(ui);
     }
-    if (bar) try tables.endBar(ui) else try tables.end(ui);
+    try tables.end(ui);
 }
 
 /// The description, with the installment of a purchase in installments ("Geladeira (3/10)").
