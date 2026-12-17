@@ -30,8 +30,10 @@ const columns = [_]tables.Column{
 };
 
 pub const Chart = struct {
-    /// The groups closed by the user; the others show their accounts.
+    /// The groups closed; the others show their accounts. The groups of the second level start closed.
     closed: std.AutoHashMapUnmanaged(Id, void) = .empty,
+    /// The second-level groups were already closed once (the user may open them).
+    seeded: bool = false,
     gpa: std.mem.Allocator,
     scroll: lists.Scroll = .{},
     form: forms.Form,
@@ -54,6 +56,7 @@ pub const Chart = struct {
         if (context.source) |source| {
             if (context.shown == null) return self.unavailable(ui, theme, source);
         }
+        try self.seed(&context);
         if (context.acted) try self.form.create(&context, null);
         _ = try ui.open(.{ .name = "screen" }, .{ .axis = .row, .width = .{ .grow = 1 }, .height = .{ .grow = 1 }, .gap = ui.px(theme.space.large) });
         _ = try ui.open(.{ .name = "tree" }, .{ .width = .{ .grow = 1 }, .height = .{ .grow = 1 }, .gap = ui.px(theme.space.medium) });
@@ -80,15 +83,26 @@ pub const Chart = struct {
         try ui.close();
     }
 
+    /// Closes, once, the groups right under the roots.
+    fn seed(self: *Chart, context: *const Context) !void {
+        if (self.seeded) return;
+        self.seeded = true;
+        const pickers = @import("infrastructure/ui/screens/account_list.zig");
+        const chart = context.chart();
+        for (try chart.ordered(context.scratch, try chart.rootIds(context.scratch))) |id| {
+            if (pickers.depthOf(context, id) == 1 and chart.hasChildren(id)) try self.closed.put(self.gpa, id, {});
+        }
+    }
+
     fn table(self: *Chart, ui: *Ui, theme: *const themes.Theme, context: *Context) !void {
         const shown = try self.visible(context);
-        const range = try tables.begin(ui, theme, .{ .name = "accounts" }, &columns, &self.scroll, shown.len);
+        const range = try tables.beginBar(ui, theme, .{ .name = "accounts" }, &columns, &self.scroll, shown.len);
         for (shown[range.first..range.end], range.first..) |id, index| {
             _ = try tables.row(ui, theme, index, false);
             try self.row(ui, theme, context, id);
             try tables.endRow(ui);
         }
-        try tables.end(ui);
+        try tables.endBar(ui);
     }
 
     /// The accounts whose groups are all open, in the tree's order.

@@ -18,7 +18,7 @@ const memory = @import("../../application/memory_charts.zig");
 const fixture = @import("../../domain/fixture.zig");
 
 const screen = desks.content.child("screen");
-const rows = screen.child("tree").child("accounts").child("rows");
+const rows = screen.child("tree").child("accounts").child("rows").child("rows");
 const form = uis.Id.root.child("account").child("card");
 const removal = uis.Id.root.child("removal").child("card");
 
@@ -36,6 +36,7 @@ const Over = struct {
         self.local = .{ .gpa = gpa, .use_case = .{ .ledger = &self.ledger, .charts = self.charts.repository() } };
         self.desk.application.mirror = .{ .gpa = gpa, .facade = self.local.facade() };
         try self.desk.example(.chart);
+        try self.desk.expand();
     }
 
     fn close(self: *Over) void {

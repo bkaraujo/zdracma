@@ -82,6 +82,14 @@ pub const Desk = struct {
         self.screen.last = try self.application.app().draw(self.screen.arena.allocator(), frame);
     }
 
+    /// Opens every group of the chart (the second level starts closed), then a frame.
+    pub fn expand(self: *Desk) !void {
+        self.application.screens.chart.closed.clearRetainingCapacity();
+        try self.draw();
+        try self.draw();
+    }
+
+
     /// `ms` go by, then a frame.
     pub fn wait(self: *Desk, ms: i64) !void {
         self.now += ms;

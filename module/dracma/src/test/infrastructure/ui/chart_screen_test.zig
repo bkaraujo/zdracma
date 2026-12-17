@@ -14,7 +14,7 @@ const uis = @import("infrastructure/ui/toolkit/ui.zig");
 var canvas: fake.Canvas(desks.width, desks.height, desks.width) = .{};
 
 const screen = desks.content.child("screen");
-const rows = screen.child("tree").child("accounts").child("rows");
+const rows = screen.child("tree").child("accounts").child("rows").child("rows");
 const dialog = uis.Id.root.child("account");
 const form = dialog.child("card");
 const type_field = form.child("choices").child("type").child("field");
@@ -56,10 +56,12 @@ test "the chart: the tree with balances and the totals; a group closes and opens
     defer desk.deinit();
     try desk.example(.chart);
     try desk.check("chart", canvas.surface());
+    const second_level = chart(&desk).closed.count();
+    try expect(second_level > 0);
     try desk.click(rows.at(0).at(0).child("toggle"));
-    try equal(@as(u32, 1), chart(&desk).closed.count());
+    try equal(second_level + 1, chart(&desk).closed.count());
     try desk.click(rows.at(0).at(0).child("toggle"));
-    try equal(@as(u32, 0), chart(&desk).closed.count());
+    try equal(second_level, chart(&desk).closed.count());
 }
 
 test "a new account: refused, then saved; a change; inactivate and back" {
@@ -67,6 +69,7 @@ test "a new account: refused, then saved; a change; inactivate and back" {
     try desk.init(true);
     defer desk.deinit();
     try desk.example(.chart);
+    try desk.expand();
     const before = desk.application.book.?.ledger().chart.accounts.count();
     try desk.click(desks.tools.child("action"));
     try expect(chart(&desk).form.open);
@@ -189,6 +192,7 @@ test "delete: one with entries asks where they go; cancel; one without entries g
     try desk.init(true);
     defer desk.deinit();
     try desk.example(.chart);
+    try desk.expand();
     const before = desk.application.book.?.ledger().chart.accounts.count();
     try desk.click(rows.at(2).at(3).child("delete"));
     try expect(chart(&desk).removal.account != null);
@@ -216,6 +220,7 @@ test "the list of where the entries go is filtered as it is typed; Enter takes t
     try desk.init(true);
     defer desk.deinit();
     try desk.example(.chart);
+    try desk.expand();
     try desk.click(rows.at(2).at(3).child("delete"));
     try desk.click(removal.child("filter"));
     try desk.write("sAúde");
@@ -251,6 +256,7 @@ test "the lists of a dialog are filtered as it is typed, ignoring case; Enter ta
     try desk.init(true);
     defer desk.deinit();
     try desk.example(.chart);
+    try desk.expand();
     try desk.click(desks.tools.child("action"));
     try desk.click(parent_field);
     try desk.write("sAúde");

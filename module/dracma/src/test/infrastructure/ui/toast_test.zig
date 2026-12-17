@@ -18,7 +18,7 @@ var canvas: fake.Canvas(desks.width, desks.height, desks.width) = .{};
 
 const shown = uis.Id.root.child("toasts");
 const page = desks.content.child("notices");
-const rows = desks.content.child("screen").child("tree").child("accounts").child("rows");
+const rows = desks.content.child("screen").child("tree").child("accounts").child("rows").child("rows");
 const form = uis.Id.root.child("account").child("card");
 
 test "the notices: past the limit the oldest goes; each goes when its time is over" {
@@ -89,6 +89,7 @@ test "a new account shows its notice over the screen, until its time is over" {
     try desk.init(true);
     defer desk.deinit();
     try desk.example(.chart);
+    try desk.expand();
     try equal(@as(u8, 0), desk.application.preferences.toasts.count);
     try desk.click(rows.at(1).at(3).child("add"));
     try desk.click(form.child("name"));
