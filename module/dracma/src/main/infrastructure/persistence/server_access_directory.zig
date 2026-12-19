@@ -1,10 +1,12 @@
 // imports: 11
 //! Adapter of the port `AccessDirectory` for the server mode: the database does not know who asks. The connection is one
-//! of the shared pool, logged in as the owner of the database (whom the policies do not hold), inside the transaction of
-//! the request; the user is the actor the guard of the route found, and every query names it: a user reads and writes
-//! only what is its own, or of a ledger it is in, as its role there allows. The use case checks the actor before; these
-//! queries keep to it again. The password of a user of the server is an argon2id hash in `app.app_user`, checked here;
-//! it is never kept, logged or sent to the database.
+//! of the shared pool, logged in as the owner of the database (whom the policies do not hold), taken by the transaction
+//! of the request at its first statement (`Link`); the user is the actor the guard of the route found, and every query
+//! names it: a user reads and writes only what is its own, or of a ledger it is in, as its role there allows. The use
+//! case checks the actor before; these queries keep to it again. The password of a user of the server is an argon2id
+//! hash in `app.app_user`, worked out with no connection held: Entrar reads the hash and gives the connection back
+//! before it checks it, Criar usuário hashes before it takes one. The password is never kept, logged or sent to the
+//! database.
 const std = @import("std");
 const Allocator = std.mem.Allocator;
 
@@ -23,11 +25,26 @@ pub const hash_params = std.crypto.pwhash.argon2.Params.owasp_2id;
 /// The longest PHC string of an argon2id hash.
 pub const hash_max = 128;
 
+/// The connection of the transaction of the request: taken from the pool at the first statement, given back by `release`
+/// (committed) or by the end of the request.
+pub const Link = struct {
+    context: *anyopaque,
+    acquire_fn: *const fn (*anyopaque) anyerror!*pg.Connection,
+    release_fn: *const fn (*anyopaque) void,
+
+    pub fn acquire(self: Link) !*pg.Connection {
+        return self.acquire_fn(self.context);
+    }
+
+    pub fn release(self: Link) void {
+        self.release_fn(self.context);
+    }
+};
+
 pub const ServerAccessDirectory = struct {
     gpa: Allocator,
     io: std.Io,
-    /// A connection of the pool, inside the transaction of the request.
-    conn: *pg.Connection,
+    link: Link,
     /// The user of the session; null before it signs in (Entrar, Criar usuário).
     me: ?Id = null,
     /// The ledger of the route, for what has none of its own (revoke an invitation).
@@ -74,24 +91,39 @@ pub const ServerAccessDirectory = struct {
     // coverage: off
     fn signIn(context: *anyopaque, credentials: directories.Credentials) anyerror!?access.User {
         const self = of(context);
-        var answered = try self.conn.query(sql.find_user, &.{credentials.login});
-        defer answered.finish();
-        const row = try answered.next() orelse return refusedSignIn();
-        const stored = row.get(2) orelse return refusedSignIn();
+        var hash: [hash_max]u8 = undefined;
+        const found = try self.stored(credentials.login, &hash) orelse return refusedSignIn();
         const argon2 = std.crypto.pwhash.argon2;
 
-        argon2.strVerify(stored, credentials.password, .{ .allocator = self.gpa }, self.io) catch |err| switch (err) {
+        argon2.strVerify(found.hash, credentials.password, .{ .allocator = self.gpa }, self.io) catch |err| switch (err) {
             error.PasswordVerificationFailed => return refusedSignIn(),
             else => return err,
         };
-        self.me = try rows.id(row.text(0));
+        self.me = found.user;
         self.login_len = @min(credentials.login.len, self.login.len);
         @memcpy(self.login[0..self.login_len], credentials.login[0..self.login_len]);
+        logger.info(module_name, "signed in", .{});
+        return .{ .login = self.login[0..self.login_len], .name = self.name[0..self.name_len] };
+    }
+
+    const Stored = struct { user: Id, hash: []const u8 };
+
+    /// The id, the name (into `self.name`) and the hash (into `out`) of `login`, read with the connection given back
+    /// right after; null for a login with no password of the server.
+    // coverage: off
+    fn stored(self: *ServerAccessDirectory, login: []const u8, out: *[hash_max]u8) !?Stored {
+        defer self.link.release();
+        const conn = try self.link.acquire();
+        var answered = conn.query(sql.find_user, &.{login}) catch |err| return settled(conn, err);
+        defer answered.finish();
+        const row = (answered.next() catch |err| return settled(conn, err)) orelse return null;
+        const hash = row.get(2) orelse return null;
+        if (hash.len > out.len) return null;
+        @memcpy(out[0..hash.len], hash);
         const name = row.text(1);
         self.name_len = @min(name.len, self.name.len);
         @memcpy(self.name[0..self.name_len], name[0..self.name_len]);
-        logger.info(module_name, "signed in", .{});
-        return .{ .login = self.login[0..self.login_len], .name = self.name[0..self.name_len] };
+        return .{ .user = try rows.id(row.text(0)), .hash = out[0..hash.len] };
     }
 
     fn signOut(_: *anyopaque) void {}
@@ -232,15 +264,17 @@ pub const ServerAccessDirectory = struct {
     /// Runs `text`, dropping what it answers.
     // coverage: off
     fn call(self: *ServerAccessDirectory, text: []const u8, params: []const pg.Param) !void {
-        self.conn.exec(text, params) catch |err| return settled(self.conn, err);
+        const conn = try self.link.acquire();
+        conn.exec(text, params) catch |err| return settled(conn, err);
     }
 
     /// The first column of the first row, copied to `out`; null when there is no row.
     // coverage: off
     fn single(self: *ServerAccessDirectory, text: []const u8, params: []const pg.Param, out: *[36]u8) !?[]const u8 {
-        var answered = self.conn.query(text, params) catch |err| return settled(self.conn, err);
+        const conn = try self.link.acquire();
+        var answered = conn.query(text, params) catch |err| return settled(conn, err);
         defer answered.finish();
-        const row = (answered.next() catch |err| return settled(self.conn, err)) orelse return null;
+        const row = (answered.next() catch |err| return settled(conn, err)) orelse return null;
         const value = row.text(0);
         const size = @min(value.len, out.len);
         @memcpy(out[0..size], value[0..size]);
@@ -260,9 +294,10 @@ pub const ServerAccessDirectory = struct {
         params: []const pg.Param,
     ) ![]const T {
         var found: std.ArrayList(T) = .empty;
-        var answered = self.conn.query(text, params) catch |err| return settled(self.conn, err);
+        const conn = try self.link.acquire();
+        var answered = conn.query(text, params) catch |err| return settled(conn, err);
         defer answered.finish();
-        while (answered.next() catch |err| return settled(self.conn, err)) |row| {
+        while (answered.next() catch |err| return settled(conn, err)) |row| {
             var cells: [width][]const u8 = undefined;
             for (&cells, 0..) |*cell, at| cell.* = row.text(at);
             try found.append(scratch, try map(scratch, cells));

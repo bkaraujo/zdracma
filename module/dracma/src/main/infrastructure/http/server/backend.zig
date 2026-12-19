@@ -1,6 +1,6 @@
-//! What the routes ask of the storage, one transaction per request: `begin` takes a connection of the shared pool and
-//! opens a transaction, with the directory of access bound to the actor of the request; `finish` commits or rolls back
-//! and gives the connection back. `roleOf` is the one query of the guard. A port, so that the routes are tested over
+//! What the routes ask of the storage, one transaction per request: `begin` gives the directory of access bound to the
+//! actor of the request, which takes a connection of the shared pool and opens the transaction at its first statement;
+//! `finish` commits or rolls back and gives the connection back. `roleOf` is the one query of the guard. A port, so that the routes are tested over
 //! memory; `Postgres` is the one of the server.
 const std = @import("std");
 const Allocator = std.mem.Allocator;
@@ -56,8 +56,13 @@ pub const Postgres = struct {
 
     const Open = struct {
         owner: *Postgres,
-        lease: Pool.Lease,
+        /// Taken at the first statement of the request; null until then and once given back.
+        lease: ?Pool.Lease = null,
         directory: Directory,
+
+        fn link(self: *Open) @import("infrastructure/persistence/server_access_directory.zig").Link {
+            return .{ .context = self, .acquire_fn = acquire, .release_fn = release };
+        }
     };
 
     pub fn backend(self: *Postgres) Backend {
@@ -66,14 +71,14 @@ pub const Postgres = struct {
 
     // Everything below needs a live server: it is tested in `test/database.zig`.
 
+    /// No connection yet: the directory takes one at its first statement (`acquire`), so a request holds one only from
+    /// then to its end, and never while it works out a password.
     // coverage: off
     fn begin(context: *anyopaque, arena: Allocator, actor: ?access.Actor) anyerror!Unit {
         const self: *Postgres = @ptrCast(@alignCast(context));
-        const lease = try self.pool.acquire();
-        errdefer self.pool.discard(lease);
-        try lease.object.exec("begin", &.{});
         const open = try arena.create(Open);
-        open.* = .{ .owner = self, .lease = lease, .directory = .{ .gpa = self.gpa, .io = self.io, .conn = lease.object } };
+        open.* = .{ .owner = self, .directory = .{ .gpa = self.gpa, .io = self.io, .link = undefined } };
+        open.directory.link = open.link();
         if (actor) |who| {
             open.directory.me = who.user;
             open.directory.ledger = who.ledger;
@@ -81,12 +86,35 @@ pub const Postgres = struct {
         return .{ .directory = open.directory.directory(), .context = open, .finish_fn = finish, .signed_fn = signed };
     }
 
+    /// The connection of the transaction, taken from the pool and opened the first time.
+    // coverage: off
+    fn acquire(context: *anyopaque) anyerror!*pg.Connection {
+        const open: *Open = @ptrCast(@alignCast(context));
+        if (open.lease) |lease| return lease.object;
+        const pool = open.owner.pool;
+        const lease = try pool.acquire();
+        lease.object.exec("begin", &.{}) catch |err| {
+            pool.discard(lease);
+            return err;
+        };
+        open.lease = lease;
+        return lease.object;
+    }
+
+    /// Commits what was done so far and gives the connection back; a later statement takes another.
+    // coverage: off
+    fn release(context: *anyopaque) void {
+        finish(context, true);
+    }
+
     // coverage: off
     fn finish(context: *anyopaque, commit: bool) void {
         const open: *Open = @ptrCast(@alignCast(context));
+        const lease = open.lease orelse return;
+        open.lease = null;
         const pool = open.owner.pool;
-        open.lease.object.exec(if (commit) "commit" else "rollback", &.{}) catch return pool.discard(open.lease);
-        pool.release(open.lease);
+        lease.object.exec(if (commit) "commit" else "rollback", &.{}) catch return pool.discard(lease);
+        pool.release(lease);
     }
 
     // coverage: off

@@ -618,7 +618,7 @@ const pg_driver = @import("commons/persistence/pooling/pg_driver.zig");
 const Id = @import("domain/shared/id.zig").Id;
 
 /// The backend of the server, counted: transactions begun and finished, queries of the guard, and the most connections
-/// lent at once.
+/// lent at once (seen as each transaction ends, when it still holds its own).
 const Metered = struct {
     inner: backends.Backend,
     pool: *pg_driver.Pool,
@@ -638,7 +638,6 @@ const Metered = struct {
         const unit = try self.inner.begin(arena, actor);
         errdefer unit.finish(false);
         _ = self.begun.fetchAdd(1, .monotonic);
-        self.sample();
         const wrapped = try arena.create(Wrapped);
         wrapped.* = .{ .metered = self, .unit = unit };
         return .{ .directory = unit.directory, .context = wrapped, .finish_fn = finish, .signed_fn = signed };
@@ -646,6 +645,7 @@ const Metered = struct {
 
     fn finish(context: *anyopaque, commit: bool) void {
         const wrapped: *Wrapped = @ptrCast(@alignCast(context));
+        wrapped.metered.sample();
         wrapped.unit.finish(commit);
         _ = wrapped.metered.finished.fetchAdd(1, .monotonic);
     }
@@ -790,7 +790,7 @@ test "stress: many users at once over a pool of few connections, none seeing wha
 
     const users = 32;
     const threads = 16;
-    const connections = 4;
+    const connections = 2;
     var tag: [4]u8 = undefined;
     io.random(&tag);
     const prefix = try std.fmt.allocPrint(scratch, "s{s}u", .{&std.fmt.bytesToHex(tag, .lower)});
