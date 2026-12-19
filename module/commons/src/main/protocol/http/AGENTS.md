@@ -1,6 +1,7 @@
-# commons::protocol::http — pure HTTP/1.1 layer
+# commons::protocol::http — HTTP/1.1 layer (and the server of HTTP/2)
 
-Message model, parser, writer and a server over `std.Io.net`, Zig `std` only. No routes, JSON or error format (those go
+Message model, parser, writer and a server over `std.Io.net`, Zig `std` only. The server also speaks HTTP/2 to a
+client that opens with its preface (prior knowledge): see `../http2/AGENTS.md`. No routes, JSON or error format (those go
 in the layers above, which depend on this one — never the other way).
 
 Reference: https://developer.mozilla.org/en-US/docs/Web/HTTP
@@ -15,7 +16,7 @@ Reference: https://developer.mozilla.org/en-US/docs/Web/HTTP
 | `message.zig` | `Request`, `Response`, `Body` (bytes or stream), `Chunked` |
 | `parser.zig` | `readRequest(arena, reader, Limits)`; `statusOf(err)` |
 | `writer.zig` | `writeResponse(w, response, keep_alive, head_only)` |
-| `server.zig` | `Server`, `Config`, `Handler`, `Filter`, `Next` |
+| `server.zig` | `Server`, `Config`, `Handler`, `Filter`, `Next`; detects HTTP/2 by the first bytes |
 | `socket.zig` | `Socket`: reader and writer of a non-blocking socket, each read and write bounded by a timeout (`poll`) |
 
 ## 1. Server
@@ -37,7 +38,8 @@ server.port();
 server.stop();                             // closes the waiting connections, waits for the ones being served
 ```
 
-`Config.max_connections` (256; beyond it new clients wait in the kernel's backlog), `keep_alive_timeout_ms` (30000; 0 =
+`Config.max_connections` (256; beyond it new clients wait in the kernel's backlog), `max_streams` (100; streams of one
+HTTP/2 connection at once), `keep_alive_timeout_ms` (30000; 0 =
 off), `request_timeout_ms` (30000; bounds each read and write of a request in progress; 0 = off), `report_ms` (5000;
 `stop` warns this often while connections are still served). The server reads them from `dracma.server.http` in
 `application.yaml`; its threads are `dracma.server.threads`.
@@ -94,6 +96,6 @@ Response.stream(writeEvents, ctx);                    // chunked: chunks.write(b
 
 ## 7. Not done (Java `protocol.http` has it)
 
-Multipart, HTTPS, `HTTPSession`, correlation by the client's `X-REQUEST-ID` (the id is always the server's),
+Multipart, HTTPS, the client side of HTTP/2, `HTTPSession`, correlation by the client's `X-REQUEST-ID` (the id is always the server's),
 compression. HEAD reaches the handler as `.head` (the handler decides; only the body is
 dropped on write).

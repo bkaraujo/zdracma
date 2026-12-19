@@ -93,7 +93,7 @@ Testes de `commons` (`module/commons/src/test/`), um prefixo por pasta de `src/m
 |---|---|
 | `concurrency_*_test.zig` | `atomics`, `ring`, `thread_pool`, `reactor`, `periodic`, `object_pool`, `settings` |
 | `logger_*_test.zig` | `logger.zig`, `Core`, `LogFilter`, `LogLevel`, ambiente (`DRACMA_LOG_LEVEL*`), `FileChannel` |
-| `protocol_http_*_test.zig`, `web_test.zig` | HTTP (status, mensagem, parser, socket, servidor) e rotas/JSON |
+| `protocol_http_*_test.zig`, `protocol_http2_*_test.zig`, `web_test.zig` | HTTP (status, mensagem, parser, socket, servidor), HTTP/2 (HPACK, quadros, campos, sessão) e rotas/JSON |
 | `json_test`, `yaml_test`, `xml_test`, `html_test`, `htmx_test`, `serializer_test`, `document_test` | `lang/` e `serializer/` |
 | `protobuf_wire_test`, `protobuf_test` | `protobuf.zig` e `protobuf/` |
 | `pg_test`, `pool_pg_test`, `persistence_repository_test`, `scram_test` | driver PostgreSQL, pool de conexões, repositório genérico, SCRAM |

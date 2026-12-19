@@ -1,6 +1,9 @@
+// imports: 12
 //! The HTTP/1.1 server, with no thread of its own: the listener and every connection waiting for its next request are
 //! parked in the `Reactor`, and a thread of the shared `ThreadPool` is taken only to accept, and to read and answer a
 //! request that has started to arrive. Each request goes through a chain of filters and then the handler.
+//! A connection that opens with the preface of HTTP/2 (prior knowledge, as a proxy that ends TLS speaks to its backend)
+//! is served by `protocol/http2/session.zig`, through the same filters and handler; any other speaks HTTP/1.1.
 //! The buffers of the connections come from an `ObjectPool`, trimmed when idle.
 //! No routes, JSON or error format: that belongs to the layers above.
 const std = @import("std");
@@ -18,6 +21,8 @@ const logger = @import("logger.zig");
 const message = @import("protocol/http/message.zig");
 const parser = @import("protocol/http/parser.zig");
 const Socket = @import("protocol/http/socket.zig").Socket;
+const frame = @import("protocol/http2/frame.zig");
+const sessions = @import("protocol/http2/session.zig");
 
 const module_name: []const u8 = "protocol.http";
 /// The end of the chain. `context` is yours; return an error and `Config.on_failure` answers.
@@ -54,6 +59,8 @@ pub const Config = struct {
     /// Longest wait for the next bytes of a request that has started, or for the client to take the response;
     /// 0 is no limit.
     request_timeout_ms: u32 = 30_000,
+    /// Streams of one HTTP/2 connection open at once.
+    max_streams: u32 = 100,
     /// How often `stop` warns while connections are still being served.
     report_ms: u32 = 5000,
     /// Answer for a handler or filter that failed; the default is 500 without a body (never leak the error).
@@ -71,6 +78,10 @@ const Connection = struct {
     handle: linux.fd_t,
     wait: Wait,
     socket: Socket,
+    /// Until its first bytes say which protocol the connection speaks.
+    protocol: enum { unknown, http1, http2 },
+    /// The state of HTTP/2, while the connection speaks it.
+    session: ?*sessions.Session,
     in: [8192]u8,
     out: [4096]u8,
 };
@@ -178,13 +189,27 @@ pub const Server = struct {
             return false;
         };
 
-        const uuid = @import("uuid.zig");
-        request.id = try uuid.v4(arena, self.io);
-        var response = self.chain(arena, &request);
-        try response.header(arena, "x-request-id", request.id);
+        const response = try self.respond(arena, &request);
         const keep = keepAlive(&request);
         try writer.writeResponse(out, &response, keep, request.method.headOnly());
         return keep;
+    }
+
+    /// The id of the request, the chain, and the id in the response.
+    fn respond(self: *Server, arena: Allocator, request: *message.Request) !message.Response {
+        const uuid = @import("uuid.zig");
+
+        request.id = try uuid.v4(arena, self.io);
+        var response = self.chain(arena, request);
+        try response.header(arena, "x-request-id", request.id);
+        return response;
+    }
+
+    /// `respond` for a stream of HTTP/2; a failure of its own (no memory in the arena) is answered as a failing handler is.
+    // coverage: off
+    fn respondStream(context: ?*anyopaque, arena: Allocator, request: *message.Request) message.Response {
+        const self: *Server = @ptrCast(@alignCast(context));
+        return self.respond(arena, request) catch |err| self.config.on_failure(err);
     }
 
     fn chain(self: *Server, arena: Allocator, request: *message.Request) message.Response {
@@ -199,8 +224,49 @@ pub const Server = struct {
 
     /// Answers the requests already arriving; false when the connection must close.
     fn serveSome(self: *Server, served: *Connection) bool {
+        if (served.protocol == .unknown) served.protocol = self.detect(served) orelse return false;
+        if (served.session) |session| return serveFrames(session, served);
         while (true) {
             if (!self.answer(&served.socket.reader, &served.socket.writer)) return false;
+            if (served.socket.reader.bufferedLen() == 0) return true;
+        }
+    }
+
+    /// HTTP/2 when the first bytes are its preface, and the session opened; null when the connection must close.
+    fn detect(self: *Server, served: *Connection) ?@FieldType(Connection, "protocol") {
+        const reader = &served.socket.reader;
+        while (true) {
+            const seen = reader.buffered();
+            const length = @min(seen.len, frame.preface.len);
+            if (!std.mem.eql(u8, seen[0..length], frame.preface[0..length])) return .http1;
+            if (length == frame.preface.len) break;
+            reader.fillMore() catch return null;
+        }
+        reader.toss(frame.preface.len);
+        return self.openSession(served);
+    }
+
+    /// The session of a connection of HTTP/2, its SETTINGS written; null without memory, or when they cannot be written.
+    // coverage: off
+    fn openSession(self: *Server, served: *Connection) ?@FieldType(Connection, "protocol") {
+        const out = &served.socket.writer;
+        const session = self.gpa.create(sessions.Session) catch return null;
+        session.* = .init(self.gpa, .{ .limits = self.config.limits, .max_concurrent_streams = self.config.max_streams }, .{
+            .context = self,
+            .call = respondStream,
+        });
+        session.open(out) catch {
+            session.deinit();
+            self.gpa.destroy(session);
+            return null;
+        };
+        served.session = session;
+        return .http2;
+    }
+
+    fn serveFrames(session: *sessions.Session, served: *Connection) bool {
+        while (true) {
+            if (!session.step(&served.socket.reader, &served.socket.writer)) return false;
             if (served.socket.reader.bufferedLen() == 0) return true;
         }
     }
@@ -259,6 +325,8 @@ pub const Server = struct {
         accepted.index = lease.index;
         accepted.handle = handle;
         accepted.wait = .{ .task = .{ .run = serveTask } };
+        accepted.protocol = .unknown;
+        accepted.session = null;
         accepted.socket.init(handle, self.config.request_timeout_ms, &accepted.in, &accepted.out);
         self.enter();
         self.open_connections[lease.index].store(accepted, .release);
@@ -270,7 +338,10 @@ pub const Server = struct {
         const open_connection: *Connection = @fieldParentPtr("wait", wait);
         const self = open_connection.server;
         if (wait.outcome == .timeout) logger.trace(module_name, "closing a connection idle for {d} ms", .{self.config.keep_alive_timeout_ms});
-        if (wait.outcome != .ready or self.stopping.load(.seq_cst)) return self.hangUp(open_connection);
+        if (wait.outcome != .ready or self.stopping.load(.seq_cst)) {
+            if (open_connection.session) |session| session.goAway(&open_connection.socket.writer);
+            return self.hangUp(open_connection);
+        }
         if (!self.serveSome(open_connection)) return self.hangUp(open_connection);
         self.park(open_connection);
     }
@@ -291,6 +362,11 @@ pub const Server = struct {
     }
 
     fn hangUp(self: *Server, open_connection: *Connection) void {
+        if (open_connection.session) |session| {
+            session.deinit();
+            self.gpa.destroy(session);
+            open_connection.session = null;
+        }
         self.open_connections[open_connection.index].store(null, .release);
         _ = linux.close(open_connection.handle);
         self.connections.release(.{ .index = open_connection.index, .object = open_connection });

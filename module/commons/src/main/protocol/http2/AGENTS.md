@@ -1,0 +1,33 @@
+# commons::protocol::http2 — HTTP/2 do servidor
+
+HTTP/2 (RFC 9113) e HPACK (RFC 7541) só com a `std`, servidos pelo mesmo `protocol/http/server.zig`: a conexão que abre
+com o prefácio do HTTP/2 (`PRI * HTTP/2.0...`) vira uma `Session`; qualquer outra segue em HTTP/1.1. Sem TLS e sem
+`Upgrade: h2c`: o servidor ouve em loopback, atrás do proxy reverso que termina o TLS e fala com ele em h2c por
+conhecimento prévio (ou em 1.1).
+
+| Arquivo | Papel |
+|---|---|
+| `huffman.zig` | código de Huffman do HPACK: canônico, montado em compile time a partir dos comprimentos; `encode`, `encodedLength`, `decode` |
+| `hpack.zig` | `Decoder` (tabela dinâmica que o encoder do cliente enche), `encode`/`encodedLength` sem estado (só a tabela estática), `writeInteger` |
+| `frame.zig` | cabeçalho de 9 bytes, tipos, flags, `ErrorCode`, `ConnectionError`/`codeOf`, `Settings.apply`, escrita dos quadros de controle |
+| `fields.zig` | campos do HTTP/2 ↔ `Request`/`Response` de `protocol/http`: pseudo-campos, campos de conexão proibidos, cookies juntados, `content-length` |
+| `session.zig` | lado servidor de uma conexão: `open` (SETTINGS), `step` (lê e trata um quadro), `goAway` |
+
+## Comportamento
+
+- Fluxos multiplexados; cada requisição é respondida assim que chega inteira, na thread que leu o último quadro, pelos mesmos
+  filtros e handler do 1.1 (`x-request-id` incluso). Arena por fluxo = arena da requisição: vive até o último byte da
+  resposta sair.
+- Controle de fluxo: o que as janelas do cliente não aceitam espera no fluxo até um WINDOW_UPDATE (ou SETTINGS que aumente a
+  janela). As janelas de recebimento voltam a cada DATA.
+- Corpos inteiros na memória nos dois sentidos: `Response.stream` é juntado antes de sair (sem SSE em HTTP/2).
+- Limites de `parser.Limits`: corpo acima de `max_body` → 413 (e o resto do fluxo é resetado); campos demais → 431; método
+  fora de `Method` → 405; caminho inválido → 400; requisição malformada → RST_STREAM PROTOCOL_ERROR.
+- Fluxos acima de `max_concurrent_streams` (padrão 100, `Config.max_streams` do servidor) → REFUSED_STREAM.
+- Erro de conexão → GOAWAY com o código e a conexão fecha. Conexão ociosa além do keep-alive, ou servidor parando →
+  GOAWAY NO_ERROR.
+- Sem server push, sem prioridade (PRIORITY é lido e ignorado), sem `CONNECT`. O encoder não usa a tabela dinâmica: o
+  cliente não guarda estado nosso.
+
+Testes: `protocol_http2_hpack_test` (vetores do RFC 7541), `protocol_http2_frame_test`, `protocol_http2_fields_test`,
+`protocol_http2_session_test` (quadros montados à mão) e, por socket de verdade, em `protocol_http_server_test`.

@@ -46,12 +46,15 @@ pub const Request = struct {
     }
 };
 
-/// Writes a streamed body: each `write` goes out as a chunk. Used by `Response.stream`.
+/// Writes a streamed body: each `write` goes out as a chunk. Used by `Response.stream`. Unframed (HTTP/2, which gathers
+/// the body before it leaves) it writes the bytes alone.
 pub const Chunked = struct {
     out: *std.Io.Writer,
+    framed: bool = true,
 
     pub fn write(self: Chunked, bytes: []const u8) !void {
         if (bytes.len == 0) return;
+        if (!self.framed) return self.out.writeAll(bytes);
         try self.out.print("{x}\r\n", .{bytes.len});
         try self.out.writeAll(bytes);
         try self.out.writeAll("\r\n");
