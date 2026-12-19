@@ -1,6 +1,6 @@
 # src/main (raiz)
 
-**Papel.** Pontos de entrada e composição do binário único `dracma`: `main.zig` (escolhe o modo por argumento ou `application.yaml`), `mode.zig` (`server`, `client`, `standalone`) e `standalone.zig` (raiz de composição do modo standalone: abre o pool Postgres e monta repositório → caso de uso → facade → UI).
+**Papel.** Pontos de entrada e composição do binário único `dracma`: `main.zig` (escolhe o modo por argumento ou `application.yaml`), `mode.zig` (`server`, `client`, `standalone`) e `standalone.zig` (raiz de composição do modo standalone: pega a trava exclusiva do banco e migra os esquemas (`infrastructure/persistence/schema/startup.zig`), abre o pool Postgres e monta repositório → caso de uso → facade → UI; o `server` pega a mesma trava compartilhada).
 
 **Restrições.** Só orquestra a montagem; nenhuma regra de negócio. Fora de `domain/`, `application/` e `infrastructure/`, é o único lugar que conhece todas as camadas e escolhe as implementações das portas. O servidor só entra onde há libc/POSIX (`has_server`); `zig build cross` compila só o cliente.
 

@@ -66,3 +66,14 @@ test "refuses a salt that does not fit" {
     var client = scram.Client.init(random);
     try std.testing.expectError(scram.Error.MalformedChallenge, client.final(password, text));
 }
+
+test "the verifier PostgreSQL keeps of a password" {
+    var out: [scram.verifier_max]u8 = undefined;
+    const salt: [16]u8 = .{ 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16 };
+    const kept = try scram.verifier(&out, password, salt, scram.default_rounds);
+    try std.testing.expectEqualStrings(
+        "SCRAM-SHA-256$4096:AQIDBAUGBwgJCgsMDQ4PEA==$B9Mb8TSkDsvpddTD0BDmSDpJAo08+gvK8zcSCGRjCZw=:0z4kjgndRyJQnA93HtYE376F1vMDI59QM1nDcPyu8Rw=",
+        kept,
+    );
+    try std.testing.expectError(error.WeakParameters, scram.verifier(&out, password, salt, 0));
+}
