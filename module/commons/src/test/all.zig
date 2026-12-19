@@ -30,6 +30,8 @@ test {
     _ = @import("concurrency_periodic_test.zig");
     _ = @import("pool_pg_test.zig");
     _ = @import("serializer_test.zig");
+    _ = @import("protobuf_wire_test.zig");
+    _ = @import("protobuf_test.zig");
     _ = @import("json_test.zig");
     _ = @import("xml_test.zig");
     _ = @import("yaml_test.zig");

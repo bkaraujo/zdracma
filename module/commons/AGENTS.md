@@ -9,6 +9,7 @@ Biblioteca de utilitários para os demais módulos, importada como `commons/<cam
 | `process/` | sinais do processo (`signals.zig`: bloquear e esperar SIGINT/SIGTERM) |
 | `lang/` | JSON, XML, YAML, HTML e HTMX |
 | `serializer/` | documento em árvore, binding e pipeline de leitura e escrita |
+| `protobuf.zig`, `protobuf/` | Protocol Buffers (proto3, binário) sobre structs Zig anotadas com os números dos campos |
 | `protocol/http/` | parser, mensagens e servidor HTTP |
 | `web/` | rotas, requisição, resposta e erros da API |
 | `persistence/` | driver PostgreSQL, pool de conexões e repositório genérico de uma tabela |
