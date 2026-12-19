@@ -94,6 +94,7 @@ Testes de `commons` (`module/commons/src/test/`), um prefixo por pasta de `src/m
 | `logger_*_test.zig` | `logger.zig`, `Core`, `LogFilter`, `LogLevel`, ambiente (`DRACMA_LOG_LEVEL*`), `FileChannel` |
 | `protocol_http_*_test.zig`, `web_test.zig` | HTTP (status, mensagem, parser, socket, servidor) e rotas/JSON |
 | `json_test`, `yaml_test`, `xml_test`, `html_test`, `htmx_test`, `serializer_test`, `document_test` | `lang/` e `serializer/` |
+| `protobuf_wire_test`, `protobuf_test` | `protobuf.zig` e `protobuf/` |
 | `pg_test`, `pool_pg_test`, `persistence_repository_test`, `scram_test` | driver PostgreSQL, pool de conexões, repositório genérico, SCRAM |
 | `pdf_*_test.zig` | `pdf/` (com `pdf_builder.zig`) |
 | `process_signals_test`, `i18n_test`, `icons_test`, `money_test`, `text_test`, `uuid_test` | os demais |
