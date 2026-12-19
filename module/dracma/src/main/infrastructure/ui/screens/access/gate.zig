@@ -1,0 +1,224 @@
+// imports: 13
+//! The gate of the standalone mode, after the prototype: before the menu, the window shows Entrar (or Criar usuário),
+//! then Escolher livro; once a ledger is chosen, the shell opens on it. The user of the session and the ledger open
+//! are kept here, and so are the lists of the screens of access, read again only when something changed.
+const std = @import("std");
+const Allocator = std.mem.Allocator;
+
+const i18n = @import("commons/i18n.zig");
+const access = @import("domain/access/access.zig");
+const Id = @import("domain/shared/id.zig").Id;
+const Refusal = @import("domain/shared/refusal.zig").Refusal;
+const facades = @import("infrastructure/ui/screens/facade/access_facade.zig");
+const themes = @import("infrastructure/ui/toolkit/theme.zig");
+const uis = @import("infrastructure/ui/toolkit/ui.zig");
+const editors = @import("infrastructure/ui/widgets/editor.zig");
+const toasts = @import("infrastructure/ui/widgets/toast.zig");
+const lines = @import("infrastructure/ui/screens/form/preferences.zig");
+const members = @import("infrastructure/ui/screens/access/members.zig");
+
+/// Where the gate is: a form of its own, the window to itself; `open`, the shell on the ledger.
+pub const Phase = enum { sign_in, create_user, choose, open };
+
+/// What a screen of access gets on a frame.
+pub const Here = struct {
+    ui: *uis.Ui,
+    theme: *const themes.Theme,
+    scratch: Allocator,
+    catalog: ?i18n.Catalog,
+    toasts: *toasts.Toasts,
+    now: i64,
+
+    /// `text` as a notice of what was done.
+    pub fn tell(self: Here, comptime format: []const u8, args: anytype) void {
+        var buffer: [toasts.capacity]u8 = undefined;
+        const text = std.fmt.bufPrint(&buffer, format, args) catch buffer[0..];
+        self.toasts.push(text, self.now);
+    }
+
+    /// The text of a refusal, from the catalog (its key without it).
+    pub fn said(self: Here, refused: Refusal) ![]const u8 {
+        const catalog = self.catalog orelse return refused.key;
+        var out: std.Io.Writer.Allocating = .init(self.scratch);
+        try refused.render(&out.writer, catalog, .pt_BR);
+        return out.written();
+    }
+};
+
+/// A text kept from one frame to the next, up to `size` bytes.
+pub fn Kept(comptime size: usize) type {
+    return struct {
+        buffer: [size]u8 = undefined,
+        len: usize = 0,
+
+        const Self = @This();
+
+        pub fn set(self: *Self, value: []const u8) void {
+            self.len = @min(value.len, size);
+            @memcpy(self.buffer[0..self.len], value[0..self.len]);
+        }
+
+        pub fn text(self: *const Self) []const u8 {
+            return self.buffer[0..self.len];
+        }
+    };
+}
+
+/// The ledger open, as the menu names it.
+pub const Opened = struct { id: Id, name: Kept(4 * access.ledger_name_max) = .{}, role: access.Role };
+
+/// The lists of the screens of access, in an arena of their own, read again when `stale`.
+pub const Lists = struct {
+    arena: std.heap.ArenaAllocator,
+    stale: bool = true,
+    /// The lists could not be read: the screen says it, and shows none.
+    failed: bool = false,
+    ledgers: []const access.Ledger = &.{},
+    invitations: []const access.Invitation = &.{},
+    members: []const access.Member = &.{},
+    pending: []const access.Pending = &.{},
+};
+
+/// The forms of Entrar, Criar usuário and Novo livro.
+pub const Forms = struct {
+    login: editors.Editor,
+    password: editors.Editor,
+    new_login: editors.Editor,
+    new_name: editors.Editor,
+    new_password: editors.Editor,
+    repeat: editors.Editor,
+    ledger: editors.Editor,
+
+    fn init(gpa: Allocator) Forms {
+        var forms: Forms = undefined;
+        inline for (@typeInfo(Forms).@"struct".field_names) |name| @field(forms, name) = .init(gpa);
+        forms.ledger.limit = access.ledger_name_max * 4;
+        return forms;
+    }
+
+    fn deinit(self: *Forms) void {
+        inline for (@typeInfo(Forms).@"struct".field_names) |name| @field(self, name).deinit();
+    }
+
+    /// No password stays in memory once it was sent.
+    pub fn forget(self: *Forms) void {
+        self.password.clear();
+        self.new_password.clear();
+        self.repeat.clear();
+    }
+};
+
+pub const Gate = struct {
+    facade: facades.AccessFacade,
+    phase: Phase = .sign_in,
+    /// Another `dracma` uses the database: nothing can be done until it lets go.
+    busy: bool = false,
+    login: Kept(access.login_max) = .{},
+    name: Kept(4 * access.name_max) = .{},
+    ledger: ?Opened = null,
+    forms: Forms,
+    /// What the form on the window refused.
+    said: lines.Line = .{},
+    lists: Lists,
+    /// Livro e membros.
+    membership: members.Membership,
+    /// How far Escolher livro is scrolled.
+    offset: i32 = 0,
+
+    pub fn init(gpa: Allocator, facade: facades.AccessFacade) Gate {
+        return .{
+            .facade = facade,
+            .busy = !facade.claim(),
+            .forms = .init(gpa),
+            .lists = .{ .arena = .init(gpa) },
+            .membership = .init(gpa),
+        };
+    }
+
+    pub fn deinit(self: *Gate) void {
+        if (self.phase == .choose or self.phase == .open) self.facade.signOut();
+        self.membership.deinit();
+        self.lists.arena.deinit();
+        self.forms.deinit();
+    }
+
+    /// The window is the shell's.
+    pub fn opened(self: *const Gate) bool {
+        return self.phase == .open;
+    }
+
+    /// The ledger and the first name of the user, as the menu shows them.
+    pub fn brand(self: *const Gate, scratch: Allocator) ![]const u8 {
+        const ledger = if (self.ledger) |*found| found.name.text() else "";
+        return std.fmt.allocPrint(scratch, "Livro {s} · {s}", .{ ledger, access.firstName(self.name.text()) });
+    }
+
+    /// Back to Escolher livro, signed in still.
+    pub fn choose(self: *Gate) void {
+        self.phase = .choose;
+        self.ledger = null;
+        self.lists.stale = true;
+        self.said = .{};
+    }
+
+    /// Closes the session: Entrar again.
+    pub fn signOut(self: *Gate, here: Here) void {
+        self.facade.signOut();
+        self.phase = .sign_in;
+        self.ledger = null;
+        self.lists.stale = true;
+        self.said = .{};
+        self.forms.forget();
+        here.tell("Sessão de {s} encerrada", .{self.login.text()});
+    }
+
+    /// Reads the lists again, when something changed.
+    pub fn refresh(self: *Gate) void {
+        if (!self.lists.stale) return;
+        const lists = &self.lists;
+        lists.stale = false;
+        lists.failed = false;
+        _ = lists.arena.reset(.retain_capacity);
+        const scratch = lists.arena.allocator();
+        lists.ledgers = &.{};
+        lists.invitations = &.{};
+        lists.members = &.{};
+        lists.pending = &.{};
+        self.load(scratch) catch {
+            lists.failed = true;
+        };
+    }
+
+    fn load(self: *Gate, scratch: Allocator) !void {
+        const lists = &self.lists;
+        if (self.ledger) |ledger| {
+            lists.members = try self.facade.members(scratch, ledger.id);
+            if (ledger.role == .owner) lists.pending = try self.facade.pending(scratch, ledger.id);
+            return;
+        }
+        lists.ledgers = try self.facade.ledgers(scratch);
+        lists.invitations = try self.facade.invitations(scratch);
+    }
+
+    /// Opens `ledger`: the shell shows it.
+    pub fn open(self: *Gate, ledger: access.Ledger, here: Here) void {
+        var chosen: Opened = .{ .id = ledger.id, .role = ledger.role };
+        chosen.name.set(ledger.name);
+        self.ledger = chosen;
+        self.phase = .open;
+        self.lists.stale = true;
+        self.membership.reset();
+        here.tell("Livro {s} aberto", .{ledger.name});
+    }
+
+    /// The window of the gate, until a ledger is open: Entrar or Criar usuário, or Escolher livro.
+    pub fn build(self: *Gate, here: Here) !void {
+        if (self.phase == .choose) {
+            self.refresh();
+            const choosing = @import("infrastructure/ui/screens/access/ledgers.zig");
+            return choosing.build(self, here);
+        }
+        const forms = @import("infrastructure/ui/screens/access/entry.zig");
+        try forms.build(self, here);
+    }
+};

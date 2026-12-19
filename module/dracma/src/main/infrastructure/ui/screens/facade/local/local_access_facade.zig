@@ -1,0 +1,117 @@
+//! The facade of the screens of access that answers by calling the use case, with no HTTP. What the storage fails is
+//! refused as `storage.unavailable` (and logged), so the screens say it and go on.
+const std = @import("std");
+const Allocator = std.mem.Allocator;
+
+const facades = @import("infrastructure/ui/screens/facade/access_facade.zig");
+const use_cases = @import("application/usecases/access_use_case.zig");
+const access = @import("domain/access/access.zig");
+const Id = @import("domain/shared/id.zig").Id;
+const Refusal = @import("domain/shared/refusal.zig").Refusal;
+const logger = @import("commons/logger.zig");
+
+const module_name: []const u8 = "dracma.infrastructure.ui.screens.facade";
+
+/// Who takes the database for this app (the claim of `standalone`); none, it is always this app's.
+pub const Claim = struct {
+    context: *anyopaque,
+    take_fn: *const fn (*anyopaque) bool,
+};
+
+pub const LocalAccessFacade = struct {
+    use_case: use_cases.AccessUseCase,
+    claimer: ?Claim = null,
+
+    /// Valid while `self` is.
+    pub fn facade(self: *LocalAccessFacade) facades.AccessFacade {
+        return .{
+            .context = self,
+            .claim_fn = claim,
+            .sign_in_fn = signIn,
+            .sign_out_fn = signOut,
+            .create_user_fn = createUser,
+            .ledgers_fn = ledgers,
+            .invitations_fn = invitations,
+            .create_ledger_fn = createLedger,
+            .answer_fn = answer,
+            .members_fn = members,
+            .pending_fn = pending,
+            .invite_fn = invite,
+            .revoke_fn = revoke,
+            .remove_member_fn = removeMember,
+            .rename_fn = rename,
+            .remove_ledger_fn = removeLedger,
+        };
+    }
+
+    fn of(context: *anyopaque) *LocalAccessFacade {
+        return @ptrCast(@alignCast(context));
+    }
+
+    fn claim(context: *anyopaque) bool {
+        const found = of(context).claimer orelse return true;
+        return found.take_fn(found.context);
+    }
+
+    fn signIn(context: *anyopaque, login: []const u8, password: []const u8) facades.SignedIn {
+        return of(context).use_case.signIn(login, password) catch |err| .{ .refused = unavailable(err) };
+    }
+
+    fn signOut(context: *anyopaque) void {
+        of(context).use_case.signOut();
+    }
+
+    fn createUser(context: *anyopaque, user: access.NewUser) ?Refusal {
+        return of(context).use_case.createUser(user) catch |err| unavailable(err);
+    }
+
+    fn ledgers(context: *anyopaque, scratch: Allocator) anyerror![]const access.Ledger {
+        return of(context).use_case.ledgers(scratch);
+    }
+
+    fn invitations(context: *anyopaque, scratch: Allocator) anyerror![]const access.Invitation {
+        return of(context).use_case.invitations(scratch);
+    }
+
+    fn createLedger(context: *anyopaque, scratch: Allocator, name: []const u8) ?Refusal {
+        return of(context).use_case.createLedger(scratch, name) catch |err| unavailable(err);
+    }
+
+    fn answer(context: *anyopaque, invitation: Id, accept: bool) ?Refusal {
+        return of(context).use_case.answer(invitation, accept) catch |err| unavailable(err);
+    }
+
+    fn members(context: *anyopaque, scratch: Allocator, ledger: Id) anyerror![]const access.Member {
+        return of(context).use_case.members(scratch, ledger);
+    }
+
+    fn pending(context: *anyopaque, scratch: Allocator, ledger: Id) anyerror![]const access.Pending {
+        return of(context).use_case.pending(scratch, ledger);
+    }
+
+    fn invite(context: *anyopaque, ledger: Id, login: []const u8, role: ?access.Role) ?Refusal {
+        return of(context).use_case.invite(ledger, login, role) catch |err| unavailable(err);
+    }
+
+    fn revoke(context: *anyopaque, invitation: Id) ?Refusal {
+        return of(context).use_case.revoke(invitation) catch |err| unavailable(err);
+    }
+
+    fn removeMember(context: *anyopaque, ledger: Id, user: Id) ?Refusal {
+        return of(context).use_case.removeMember(ledger, user) catch |err| unavailable(err);
+    }
+
+    fn rename(context: *anyopaque, ledger: Id, name: []const u8) ?Refusal {
+        return of(context).use_case.rename(ledger, name) catch |err| unavailable(err);
+    }
+
+    fn removeLedger(context: *anyopaque, ledger: Id, removal: facades.Removal) ?Refusal {
+        return of(context).use_case.removeLedger(ledger, removal.name, removal.typed) catch |err| unavailable(err);
+    }
+};
+
+/// An error of the storage, as the screens say it.
+fn unavailable(err: anyerror) Refusal {
+    logger.warn(module_name, "access failed: {t}", .{err});
+    return Refusal.rule("storage.unavailable");
+}

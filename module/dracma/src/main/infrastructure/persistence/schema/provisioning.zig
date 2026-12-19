@@ -17,15 +17,10 @@ pub const Error = error{
 
 pub const insert_statement = "insert into app.app_user (txt_login, txt_name) values ($1, $2)";
 
-/// Whether `login` can be the name of a role written as it is, with nothing to escape.
+/// Whether `login` can be the name of a role written as it is, with nothing to escape (the rule of `domain/access`).
 pub fn validLogin(login: []const u8) bool {
-    if (login.len == 0 or login.len > 63) return false;
-    if (std.mem.startsWith(u8, login, "pg_") or std.mem.startsWith(u8, login, "dracma_")) return false;
-    if (std.ascii.isDigit(login[0])) return false;
-    for (login) |byte| {
-        if (!std.ascii.isLower(byte) and !std.ascii.isDigit(byte) and byte != '_') return false;
-    }
-    return true;
+    const access = @import("domain/access/access.zig");
+    return access.validLogin(login);
 }
 
 /// `CREATE ROLE` takes no parameters: the login is checked and the verifier has no quote.

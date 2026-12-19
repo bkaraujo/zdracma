@@ -8,6 +8,7 @@ pub const Migration = struct { version: u32, name: []const u8, script: []const u
 pub const all = [_]Migration{
     .{ .version = 1, .name = "app", .script = @embedFile("V001__app.sql") },
     .{ .version = 2, .name = "finance", .script = @embedFile("V002__finance.sql") },
+    .{ .version = 3, .name = "access", .script = @embedFile("V003__access.sql") },
 };
 
 /// The SHA-256 of the script, in hexadecimal: what tells a script changed after it ran.

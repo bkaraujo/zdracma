@@ -1,0 +1,113 @@
+//! Use cases of the access context: sign in and out, users, the ledgers of the user and who is in each. The forms are
+//! checked by `domain/access`; who may do what is decided by the directory (the database), whose refusals come back here
+//! as `Refusal`. An error of the storage goes up as it is.
+const std = @import("std");
+const Allocator = std.mem.Allocator;
+
+const access = @import("domain/access/access.zig");
+const Id = @import("domain/shared/id.zig").Id;
+const refusals = @import("domain/shared/refusal.zig");
+const Refusal = refusals.Refusal;
+const Outcome = refusals.Outcome;
+const directories = @import("application/ports/access_directory.zig");
+const AccessDirectory = directories.AccessDirectory;
+
+/// The keys of what the directory refuses, by what was asked.
+const Keys = struct { not_found: []const u8, exists: []const u8 = "access.denied" };
+
+pub const AccessUseCase = struct {
+    directory: AccessDirectory,
+
+    /// The session of the user, if the login (in any case) and the password match.
+    pub fn signIn(self: AccessUseCase, login: []const u8, password: []const u8) !Outcome(access.User) {
+        if (access.checkSignIn(login, password)) |refused| return .{ .refused = refused };
+        const clean = access.trimmed(login);
+        if (clean.len > access.login_max) return .{ .refused = Refusal.rule("access.sign_in.refused") };
+        var lower: [access.login_max]u8 = undefined;
+        const credentials: directories.Credentials = .{ .login = std.ascii.lowerString(&lower, clean), .password = password };
+        const user = try self.directory.signIn(credentials) orelse return .{ .refused = Refusal.rule("access.sign_in.refused") };
+        return .{ .done = user };
+    }
+
+    pub fn signOut(self: AccessUseCase) void {
+        self.directory.signOut();
+    }
+
+    pub fn createUser(self: AccessUseCase, user: access.NewUser) !?Refusal {
+        if (access.checkNewUser(user)) |refused| return refused;
+        const spec: directories.NewUser = .{ .login = user.login, .name = access.trimmed(user.name), .password = user.password };
+        return settled(self.directory.createUser(spec), .{ .not_found = "access.denied", .exists = "access.user.exists" });
+    }
+
+    pub fn ledgers(self: AccessUseCase, scratch: Allocator) ![]const access.Ledger {
+        return self.directory.ledgers(scratch);
+    }
+
+    pub fn invitations(self: AccessUseCase, scratch: Allocator) ![]const access.Invitation {
+        return self.directory.invitations(scratch);
+    }
+
+    /// A new ledger of the user, named as none of its others.
+    pub fn createLedger(self: AccessUseCase, scratch: Allocator, name: []const u8) !?Refusal {
+        const owned = try self.directory.ledgers(scratch);
+        const taken = try scratch.alloc([]const u8, owned.len);
+        for (taken, owned) |*slot, ledger| slot.* = ledger.name;
+        if (access.checkLedgerName(name, taken)) |refused| return refused;
+        _ = self.directory.createLedger(access.trimmed(name)) catch |err| return refusal(err, .{ .not_found = "access.denied" });
+        return null;
+    }
+
+    pub fn answer(self: AccessUseCase, invitation: Id, accept: bool) !?Refusal {
+        return settled(self.directory.answer(invitation, accept), .{ .not_found = "access.invitation.gone", .exists = "access.invitation.gone" });
+    }
+
+    pub fn members(self: AccessUseCase, scratch: Allocator, ledger: Id) ![]const access.Member {
+        return self.directory.members(scratch, ledger);
+    }
+
+    pub fn pending(self: AccessUseCase, scratch: Allocator, ledger: Id) ![]const access.Pending {
+        return self.directory.pending(scratch, ledger);
+    }
+
+    pub fn invite(self: AccessUseCase, ledger: Id, login: []const u8, role: ?access.Role) !?Refusal {
+        const chosen = role orelse return Refusal.validation("access.invite.role");
+        if (access.checkInvite(login, chosen)) |refused| return refused;
+        const spec: directories.Invite = .{ .ledger = ledger, .login = access.trimmed(login), .role = chosen };
+        return settled(self.directory.invite(spec), .{ .not_found = "access.invite.no_user", .exists = "access.invite.exists" });
+    }
+
+    pub fn revoke(self: AccessUseCase, invitation: Id) !?Refusal {
+        return settled(self.directory.revoke(invitation), .{ .not_found = "access.invitation.gone" });
+    }
+
+    /// Takes `user` out of `ledger`; the user of the session itself leaves.
+    pub fn removeMember(self: AccessUseCase, ledger: Id, user: Id) !?Refusal {
+        return settled(self.directory.removeMember(ledger, user), .{ .not_found = "access.member.gone" });
+    }
+
+    pub fn rename(self: AccessUseCase, ledger: Id, name: []const u8) !?Refusal {
+        if (access.checkLedgerName(name, &.{})) |refused| return refused;
+        return settled(self.directory.rename(ledger, access.trimmed(name)), .{ .not_found = "access.denied" });
+    }
+
+    /// Removes the ledger once its name is typed again.
+    pub fn removeLedger(self: AccessUseCase, ledger: Id, name: []const u8, typed: []const u8) !?Refusal {
+        if (access.checkRemoval(name, typed)) |refused| return refused;
+        return settled(self.directory.removeLedger(ledger), .{ .not_found = "access.denied" });
+    }
+};
+
+/// What the directory answered: nothing, a refusal, or the error of the storage.
+fn settled(answer: anyerror!void, keys: Keys) !?Refusal {
+    answer catch |err| return refusal(err, keys);
+    return null;
+}
+
+fn refusal(err: anyerror, keys: Keys) !?Refusal {
+    return switch (err) {
+        error.NotFound => Refusal.notFound(keys.not_found),
+        error.AlreadyExists => Refusal.rule(keys.exists),
+        error.Denied => Refusal.rule("access.denied"),
+        else => err,
+    };
+}

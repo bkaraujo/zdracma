@@ -27,6 +27,7 @@ pub const Screen = enum {
     importing,
     chart,
     conflicts,
+    ledger,
     settings,
     about,
     gallery,
@@ -43,6 +44,7 @@ pub const titles = std.enums.EnumArray(Screen, []const u8).init(.{
     .importing = "Importação",
     .chart = "Plano de contas",
     .conflicts = "Conflitos",
+    .ledger = "Livro e membros",
     .settings = "Configuração",
     .about = "Sobre",
     .gallery = "Componentes",
@@ -77,8 +79,14 @@ pub fn groupOf(screen: Screen) ?Group {
 /// Light, dark, or as the system is (`Shell.system`).
 pub const Choice = enum { light, dark, system };
 
-/// The rest of the screens, at the foot of the menu.
+/// The rest of the screens, at the foot of the menu. With a session (the standalone mode), Livro e membros comes before
+/// Configuração, and Sair after it.
 const foot = [_]Screen{ .conflicts, .settings, .about, .gallery };
+const signed_foot = [_]Screen{ .conflicts, .ledger, .settings };
+const signed_rest = [_]Screen{ .about, .gallery };
+
+/// What the menu asks of the session: Escolher livro (the brand), or Sair.
+pub const Ask = enum { choose, sign_out };
 
 pub const month_names = [_][]const u8{
     "janeiro",  "fevereiro",
@@ -106,6 +114,10 @@ pub const Shell = struct {
     opened: ?Group = .reports,
     shown: Screen = .home,
     search: editors.Editor,
+    /// The ledger and the user of the session, as the brand shows them (`Livro Casa · Bruno`); null without one.
+    signed: ?[]const u8 = null,
+    /// What the menu asked of the session on this frame, for the app to do.
+    asked: ?Ask = null,
 
     pub fn init(gpa: std.mem.Allocator) Shell {
         return .{ .search = .init(gpa) };
@@ -154,19 +166,59 @@ pub const Shell = struct {
         const box: uis.Box = .{ .width = width, .height = .{ .grow = 1 }, .padding = .all(padding), .gap = ui.px(2) };
         _ = try ui.open(.{ .name = "side" }, box);
         try ui.paint(.{ .fill = .{ .color = theme.palette.side } });
-        const brand: uis.Insets = .{ .left = ui.px(12), .bottom = ui.px(theme.space.large) };
-        _ = try ui.open(.{ .name = "brand" }, .{ .axis = .row, .width = .{ .grow = 1 }, .padding = brand, .cross = .center, .gap = ui.px(10) });
+        try self.brand(ui, theme);
+        try self.menu(ui, theme);
+        _ = try ui.leaf(.{ .name = "space" }, .{ .height = .{ .grow = 1 } });
+        if (self.signed == null) try self.items(ui, theme, "foot", &foot) else try self.signedFoot(ui, theme);
+        try self.footer(ui, theme, closed);
+        try ui.close();
+    }
+
+    /// The logo and the name; with a session, the ledger and the user under it, the whole a link to Escolher livro.
+    fn brand(self: *Shell, ui: *Ui, theme: *const Theme) !void {
+        const brand_padding: uis.Insets = .{ .left = ui.px(12), .bottom = ui.px(theme.space.large) };
+        const box: uis.Box = .{ .axis = .row, .width = .{ .grow = 1 }, .padding = brand_padding, .cross = .center, .gap = ui.px(10) };
+        _ = try ui.open(.{ .name = "brand" }, box);
+        const state = if (self.signed != null) try ui.interact(.{ .focusable = true }) else null;
+        if (state) |found| {
+            const clear: uis.Color = .{ .r = 0, .g = 0, .b = 0, .a = 0 };
+            const fill = buttons.shade(theme, found, clear);
+            if (fill.a > 0) try ui.paint(.{ .fill = .{ .color = fill, .radius = theme.radius } });
+            if (found.focused) try ui.paint(.{ .border = .{ .color = theme.palette.focus, .width = buttons.ring(ui, 2), .radius = theme.radius } });
+        }
         const logo: uis.Size = .{ .fixed = ui.px(28) };
         _ = try ui.leaf(.{ .name = "logo" }, .{ .width = logo, .height = logo });
 
         const images = @import("infrastructure/ui/gfx/images.zig");
         try ui.paint(.{ .image = images.logo });
+        _ = try ui.open(.{ .name = "names" }, .{ .width = .{ .grow = 1 } });
         try texts.label(ui, theme, .{ .name = "name" }, "dracma", .{ .kind = .title });
+        if (self.signed) |text| try texts.label(ui, theme, .{ .name = "signed" }, text, .{ .kind = .caption, .width = .{ .grow = 1 } });
         try ui.close();
-        try self.menu(ui, theme);
-        _ = try ui.leaf(.{ .name = "space" }, .{ .height = .{ .grow = 1 } });
-        try self.items(ui, theme, "foot", &foot);
-        try self.footer(ui, theme, closed);
+        if (self.signed != null) {
+            const square: uis.Size = .{ .fixed = ui.px(10) };
+            _ = try ui.leaf(.{ .name = "change" }, .{ .width = square, .height = square });
+            const width = buttons.ring(ui, 2);
+            const color = theme.palette.muted;
+            try ui.paint(.{ .segment = .{ .from = .{ 0.3, 0.1 }, .to = .{ 0.7, 0.5 }, .width = width, .color = color } });
+            try ui.paint(.{ .segment = .{ .from = .{ 0.7, 0.5 }, .to = .{ 0.3, 0.9 }, .width = width, .color = color } });
+        }
+        try ui.close();
+        if (state) |found| {
+            if (buttons.activated(ui, found)) self.asked = .choose;
+        }
+    }
+
+    /// The foot with a session: Livro e membros before Configuração, Sair after it.
+    fn signedFoot(self: *Shell, ui: *Ui, theme: *const Theme) !void {
+        _ = try ui.open(.{ .name = "foot" }, .{ .width = .{ .grow = 1 }, .gap = ui.px(2) });
+        for (signed_foot) |screen| {
+            if (try navs.item(ui, theme, .{ .name = @tagName(screen) }, titles.get(screen), self.screen == screen)) self.screen = screen;
+        }
+        if (try navs.item(ui, theme, .{ .name = "sign_out" }, "Sair", false)) self.asked = .sign_out;
+        for (signed_rest) |screen| {
+            if (try navs.item(ui, theme, .{ .name = @tagName(screen) }, titles.get(screen), self.screen == screen)) self.screen = screen;
+        }
         try ui.close();
     }
 

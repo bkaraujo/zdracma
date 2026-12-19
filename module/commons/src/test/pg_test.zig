@@ -203,6 +203,15 @@ fn rejected(peer: *Peer) !void {
     try peer.fail("password authentication failed");
 }
 
+fn wrongPassword(peer: *Peer) !void {
+    try peer.startup();
+    try peer.send('E', "SFATAL\x00C28P01\x00Mpassword authentication failed\x00\x00");
+}
+
+test "a user or a password the server does not take fails the authentication" {
+    try expectOpenFails(wrongPassword, error.AuthenticationFailed);
+}
+
 test "keeps the message of an error of the server" {
     const fake = try Fake.start(rejected);
     defer fake.stop();
@@ -373,7 +382,7 @@ fn scripts(peer: *Peer) !void {
     try peer.send('C', "CREATE SCHEMA\x00");
     try peer.ready();
     _ = try peer.read();
-    try peer.fail("syntax error");
+    try peer.send('E', "SERROR\x00C42601\x00Msyntax error\x00\x00");
     try peer.ready();
     _ = try peer.read();
     try peer.send('C', "SELECT 1\x00");
@@ -390,6 +399,7 @@ test "runs a script of many statements, and answers its error after the server i
     try connection.script("create schema a; create schema b");
     try std.testing.expectError(pg.Error.Postgres, connection.script("create schema"));
     try std.testing.expectEqualStrings("syntax error", connection.lastMessage());
+    try std.testing.expectEqualStrings("42601", connection.lastCode());
     try std.testing.expectEqual('I', connection.status);
     try connection.script("select 1");
     try std.testing.expectEqual('T', connection.status);

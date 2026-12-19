@@ -13,6 +13,8 @@ const claim = @import("infrastructure/persistence/schema/claim.zig");
 const migrations = @import("infrastructure/persistence/schema/migrations.zig");
 const migrator = @import("infrastructure/persistence/schema/migrator.zig");
 const provisioning = @import("infrastructure/persistence/schema/provisioning.zig");
+const PostgresAccessDirectory = @import("infrastructure/persistence/postgres_access_directory.zig").PostgresAccessDirectory;
+const AccessUseCase = @import("application/usecases/access_use_case.zig").AccessUseCase;
 
 const Server = struct {
     options: pg.Options,
@@ -152,7 +154,7 @@ test "a user sees and writes only the ledgers it is in, as its role says" {
     defer bob.close();
     const carol = try server.as(people.login(2), "pencil");
     defer carol.close();
-    try expectError(pg.Error.Postgres, server.as(people.login(2), "wrong"));
+    try expectError(pg.Error.AuthenticationFailed, server.as(people.login(2), "wrong"));
 
     var ledger_buffer: [36]u8 = undefined;
     const ledger = try single(alice, "select finance.create_ledger('Casa')", &.{}, &ledger_buffer);
@@ -184,4 +186,68 @@ test "a user sees and writes only the ledgers it is in, as its role says" {
     try bob.exec("select finance.remove_member($1, app.current_user_id())", &.{ledger});
     try std.testing.expectEqual(0, try count(bob, "select count(*) from finance.account", &.{}));
     try expectError(pg.Error.Postgres, alice.exec("select finance.remove_member($1, app.current_user_id())", &.{ledger}));
+}
+
+fn key(refused: anytype) []const u8 {
+    return if (refused) |found| found.key else "";
+}
+
+test "the screens of access, through the use case and the directory, as the users themselves" {
+    var arena: std.heap.ArenaAllocator = .init(gpa);
+    defer arena.deinit();
+    const scratch = arena.allocator();
+    const server: Server = try .init(scratch);
+    const owner = try server.owner();
+    defer owner.close();
+    _ = try migrator.migrate(gpa, owner);
+    const people: People = try .init();
+    defer people.drop(owner);
+
+    var alice_directory: PostgresAccessDirectory = .{ .gpa = gpa, .io = io, .options = server.options };
+    defer alice_directory.deinit();
+    var bob_directory: PostgresAccessDirectory = .{ .gpa = gpa, .io = io, .options = server.options };
+    defer bob_directory.deinit();
+    const alice: AccessUseCase = .{ .directory = alice_directory.directory() };
+    const bob: AccessUseCase = .{ .directory = bob_directory.directory() };
+    const user = @import("domain/access/access.zig").NewUser;
+
+    for (0..2) |at| {
+        try std.testing.expect(try alice.createUser(user{ .login = people.login(at), .name = "Someone", .password = "pencil12", .repeat = "pencil12" }) == null);
+    }
+    try std.testing.expectEqualStrings("access.user.exists", key(try alice.createUser(user{ .login = people.login(0), .name = "Again", .password = "pencil12", .repeat = "pencil12" })));
+    try std.testing.expectEqualStrings("access.sign_in.refused", (try alice.signIn(people.login(0), "wrong123")).refused.key);
+    try std.testing.expectEqualStrings("access.sign_in.refused", (try alice.signIn(server.options.user, server.options.password)).refused.key);
+    try std.testing.expectEqualStrings("Someone", (try alice.signIn(people.login(0), "pencil12")).done.name);
+    try std.testing.expectEqualStrings(people.login(1), (try bob.signIn(people.login(1), "pencil12")).done.login);
+
+    try std.testing.expect(try alice.createLedger(scratch, "Casa") == null);
+    try std.testing.expectEqualStrings("access.ledger.name.taken", key(try alice.createLedger(scratch, "casa")));
+    const ledger = (try alice.ledgers(scratch))[0];
+    try std.testing.expectEqual(@as(u32, 1), ledger.members);
+    try std.testing.expectEqualStrings("access.invite.no_user", key(try alice.invite(ledger.id, "t_nobody", .editor)));
+    try std.testing.expect(try alice.invite(ledger.id, people.login(1), .editor) == null);
+    try std.testing.expectEqualStrings("access.invite.exists", key(try alice.invite(ledger.id, people.login(1), .reader)));
+    try std.testing.expectEqualStrings(people.login(1), (try alice.pending(scratch, ledger.id))[0].login);
+    try std.testing.expectEqual(@as(usize, 0), (try bob.ledgers(scratch)).len);
+    try std.testing.expectEqualStrings("access.denied", key(try bob.rename(ledger.id, "Minha")));
+
+    const invitation = (try bob.invitations(scratch))[0];
+    try std.testing.expectEqualStrings("Casa", invitation.ledger);
+    try std.testing.expect(try bob.answer(invitation.id, true) == null);
+    try std.testing.expectEqualStrings("access.invitation.gone", key(try bob.answer(invitation.id, true)));
+    try std.testing.expectEqual(@as(u32, 2), (try bob.ledgers(scratch))[0].members);
+    const seen = try bob.members(scratch, ledger.id);
+    try std.testing.expectEqual(@as(usize, 2), seen.len);
+    try std.testing.expect(!seen[0].me and seen[1].me);
+    try std.testing.expectEqualStrings("access.denied", key(try bob.removeMember(ledger.id, seen[0].user)));
+    try std.testing.expectEqualStrings("access.denied", key(try bob.removeLedger(ledger.id, "Casa", "Casa")));
+
+    try std.testing.expect(try alice.rename(ledger.id, "Lar") == null);
+    try std.testing.expectEqualStrings("Lar", (try bob.ledgers(scratch))[0].name);
+    try std.testing.expect(try alice.removeMember(ledger.id, seen[1].user) == null);
+    try std.testing.expectEqual(@as(usize, 0), (try bob.ledgers(scratch)).len);
+    try std.testing.expect(try alice.removeLedger(ledger.id, "Lar", "Lar") == null);
+    try std.testing.expectEqual(@as(usize, 0), (try alice.ledgers(scratch)).len);
+    alice.signOut();
+    try expectError(error.NotSignedIn, alice.ledgers(scratch));
 }

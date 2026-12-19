@@ -21,3 +21,31 @@ pub fn prepare(gpa: std.mem.Allocator, io: std.Io, options: pg.Options, kind: cl
     _ = try migrator.migrate(gpa, connection);
     return connection;
 }
+
+/// The claim of a mode, held from when it is first taken to `release`: the standalone mode starts while another
+/// `dracma` holds it, and takes it later (Tentar de novo).
+pub const Holder = struct {
+    gpa: std.mem.Allocator,
+    io: std.Io,
+    options: pg.Options,
+    kind: claim.Kind,
+    connection: ?*pg.Connection = null,
+
+    /// Takes the claim, and migrates, unless it is held already: false while another `dracma` holds it. Any other
+    /// failure (no server, a migration refused) goes up.
+    // coverage: off
+    pub fn take(self: *Holder) !bool {
+        if (self.connection != null) return true;
+        self.connection = prepare(self.gpa, self.io, self.options, self.kind) catch |err| switch (err) {
+            error.DatabaseInUse => return false,
+            else => return err,
+        };
+        return true;
+    }
+
+    // coverage: off
+    pub fn release(self: *Holder) void {
+        if (self.connection) |held| held.close();
+        self.connection = null;
+    }
+};

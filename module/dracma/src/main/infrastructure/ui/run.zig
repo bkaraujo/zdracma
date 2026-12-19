@@ -1,4 +1,4 @@
-// imports: 12
+// imports: 14
 //! The client mode of `dracma`: the entry point of the platform being compiled.
 const std = @import("std");
 const builtin = @import("builtin");
@@ -29,21 +29,32 @@ const appearance = if (builtin.os.tag == .linux and !builtin.abi.isAndroid()) @i
 /// The app lives as long as the platform's loop.
 // coverage: off
 pub fn run(init: std.process.Init) void {
-    runWith(init, null, null);
+    runWith(init, .{});
 }
 
-/// With `chart`, the Plano de contas shows and writes the chart that facade keeps (the database of `standalone`); with
-/// `entries` too, the Extrato and Lançar show and write its transactions, read only when one of them is opened; the
-/// Plano de contas never needs them.
+/// The facades of the mode. With `chart`, the Plano de contas shows and writes the chart that facade keeps (the
+/// database of `standalone`); with `entries` too, the Extrato and Lançar show and write its transactions, read only when
+/// one of them is opened; the Plano de contas never needs them. With `access`, the window opens on Entrar, and the
+/// shell only once a ledger is chosen.
+pub const Facades = struct {
+    chart: ?ChartFacade = null,
+    entries: ?EntryFacade = null,
+    access: ?@import("infrastructure/ui/screens/facade/access_facade.zig").AccessFacade = null,
+};
+
 // coverage: off
-pub fn runWith(init: std.process.Init, chart: ?ChartFacade, entries: ?EntryFacade) void {
+pub fn runWith(init: std.process.Init, facades: Facades) void {
     const applications = @import("infrastructure/ui/shell/app.zig");
     var application: applications.Application = .init(init.gpa);
     defer application.deinit();
 
     const actions = @import("infrastructure/ui/shell/actions.zig");
     application.start(actions.today(init.io));
-    if (chart) |facade| application.mirror = .{ .gpa = init.gpa, .facade = facade, .entries = entries };
+    if (facades.chart) |facade| application.mirror = .{ .gpa = init.gpa, .facade = facade, .entries = facades.entries };
+    const gates = @import("infrastructure/ui/screens/access/gate.zig");
+    var gate: ?gates.Gate = if (facades.access) |facade| .init(init.gpa, facade) else null;
+    defer if (gate) |*found| found.deinit();
+    if (gate) |*found| application.gate = found;
     const dark = appearance.prefersDark(init.environ_map.get("DBUS_SESSION_BUS_ADDRESS"), init.environ_map.get("XDG_RUNTIME_DIR"));
     application.shell.system = if (dark orelse false) .dark else .light;
     const folder = place(init) catch null;

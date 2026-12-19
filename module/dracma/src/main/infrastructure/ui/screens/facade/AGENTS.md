@@ -10,6 +10,7 @@ Facades das telas (porta de entrada da `application`) e o espelho que a tela lê
 | `local/local_entry_facade.zig` | Idem para os lançamentos: **a cada chamada recarrega plano + lançamentos + mês fechado** (`loadLedger`). |
 | `mirror.zig` | `Mirror`: cópia num `Ledger` (`ledger`) que as telas leem. Do plano viajam id, pai, nome, tipo e inativo; com `entries` (a `EntryFacade`), também os lançamentos e o mês fechado. Escritas passam pela facade e marcam `stale`; o próximo frame lista de novo. Erro de armazenamento (ou escrita de lançamento sem `entries`) vira `Refusal.rule("storage.unavailable")`. |
 | `settings_facade.zig`, `local/local_settings_facade.zig` | Configuração (mesmo padrão). |
+| `access_facade.zig`, `local/local_access_facade.zig` | Telas de acesso: `claim` (trava do banco), entrar/sair, criar usuário, livros, convites, membros. Escrita devolve `?Refusal`; erro de armazenamento vira `storage.unavailable` (logado), lista que falha sobe como erro. A local chama o `AccessUseCase`; `Claim` opcional (no standalone, `startup.Holder`). |
 
 ## Regras (aprendidas)
 

@@ -1,0 +1,90 @@
+//! The dialog of Livro e membros: taking a member out, leaving the ledger, or removing it (its name typed again).
+//! Cancelar, Escape or a click outside closes it; the confirming button does what it says, and leaving or removing goes
+//! back to Escolher livro.
+const std = @import("std");
+
+const gates = @import("infrastructure/ui/screens/access/gate.zig");
+const Gate = gates.Gate;
+const Here = gates.Here;
+const entry = @import("infrastructure/ui/screens/access/entry.zig");
+const buttons = @import("infrastructure/ui/widgets/button.zig");
+const dialogs = @import("infrastructure/ui/widgets/dialog.zig");
+const texts = @import("infrastructure/ui/widgets/text.zig");
+
+/// What the dialog says: its title, two lines and its button.
+const Words = struct { title: []const u8, first: []const u8, second: []const u8, button: []const u8 };
+
+pub fn build(gate: *Gate, here: Here) !void {
+    const self = &gate.membership;
+    const confirm = self.confirm orelse return;
+    const opened = if (gate.ledger) |*found| found else return;
+    const ledger = opened.name.text();
+    const scratch = here.scratch;
+    const words: Words = switch (confirm) {
+        .remove => |member| .{
+            .title = try std.fmt.allocPrint(scratch, "Tirar {s} do livro?", .{member.name.text()}),
+            .first = try std.fmt.allocPrint(scratch, "{s} deixa de ver o livro {s} na hora.", .{ member.name.text(), ledger }),
+            .second = "Para voltar, precisa de um convite novo.",
+            .button = "Tirar do livro",
+        },
+        .leave => .{
+            .title = try std.fmt.allocPrint(scratch, "Sair do livro {s}?", .{ledger}),
+            .first = "Você deixa de ver este livro.",
+            .second = "Para voltar, precisa de um convite novo do dono.",
+            .button = "Sair do livro",
+        },
+        .delete => .{
+            .title = try std.fmt.allocPrint(scratch, "Apagar o livro {s}?", .{ledger}),
+            .first = "Contas, lançamentos, orçamento, projetos e regras do livro somem",
+            .second = "para todos os membros. Não dá para desfazer.",
+            .button = "Apagar livro",
+        },
+    };
+    const ui = here.ui;
+    const theme = here.theme;
+    const closing = try dialogs.begin(ui, theme, .{ .name = "confirm" }, words.title, 560);
+    try texts.label(ui, theme, .{ .name = "first" }, words.first, .{ .width = .{ .grow = 1 } });
+    try texts.label(ui, theme, .{ .name = "second" }, words.second, .{ .kind = .muted, .width = .{ .grow = 1 } });
+    var typed = false;
+    const asked: entry.Labeled = .{ .name = "typed", .caption = "Digite o nome do livro para confirmar" };
+    if (confirm == .delete) typed = (try entry.labeled(here, &self.typed, asked)).submitted;
+    try dialogs.said(ui, theme, self.said_confirm.text());
+    try dialogs.actions(ui, theme);
+    const cancel = try buttons.button(ui, theme, .{ .name = "cancel" }, "Cancelar", .{});
+    const done = try buttons.button(ui, theme, .{ .name = "confirm" }, words.button, .{ .kind = .danger });
+    try ui.close();
+    try dialogs.end(ui);
+    if (closing or cancel) return dismiss(gate);
+    if (done or typed) try act(gate, opened.*, here, confirm);
+}
+
+fn dismiss(gate: *Gate) void {
+    gate.membership.confirm = null;
+    gate.membership.said_confirm = .{};
+}
+
+fn act(gate: *Gate, ledger: gates.Opened, here: Here, confirm: @import("infrastructure/ui/screens/access/members.zig").Confirm) !void {
+    const self = &gate.membership;
+    switch (confirm) {
+        .remove => |member| {
+            if (gate.facade.removeMember(ledger.id, member.user)) |refused| return self.said_confirm.set(try here.said(refused));
+            here.tell("Membro tirado do livro", .{});
+            gate.lists.stale = true;
+            dismiss(gate);
+        },
+        .leave => |me| {
+            if (gate.facade.removeMember(ledger.id, me)) |refused| return self.said_confirm.set(try here.said(refused));
+            here.tell("Você saiu do livro", .{});
+            dismiss(gate);
+            gate.choose();
+        },
+        .delete => {
+            const Removal = @import("infrastructure/ui/screens/facade/access_facade.zig").Removal;
+            const removal: Removal = .{ .name = ledger.name.text(), .typed = self.typed.slice() };
+            if (gate.facade.removeLedger(ledger.id, removal)) |refused| return self.said_confirm.set(try here.said(refused));
+            here.tell("Livro apagado", .{});
+            dismiss(gate);
+            gate.choose();
+        },
+    }
+}

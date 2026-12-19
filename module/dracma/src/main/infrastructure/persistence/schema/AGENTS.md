@@ -6,12 +6,13 @@
 |---|---|
 | `V001__app.sql` | Esquema `app`: usuário (`app_user`, um papel do PostgreSQL que faz login, membro de `dracma_user`) e personalização (`user_preference`). Nunca dado financeiro. |
 | `V002__finance.sql` | Esquema `finance`: livro (`ledger`), membros (`ledger_member`, papéis `OWNER`/`EDITOR`/`READER`), convites (`ledger_invite`) e os dados do livro (contas, lançamentos, pernas, projetos, orçamento, regras), com RLS e as funções `create_ledger`, `invite`, `answer_invite`, `revoke_invite`, `remove_member`, `remove_ledger`. |
+| `V003__access.sql` | O que as telas de acesso leem através da parede, só o que o usuário da sessão pode saber: `finance.my_invitations()`, `finance.ledger_members(livro)` e `finance.ledger_invites(livro)` (este só para o dono). |
 | `migrations.zig` | A lista das migrações (scripts embutidos no binário) e o checksum SHA-256 de cada uma. |
 | `plan.zig` | Quais rodam: as que faltam depois da última que rodou; recusa banco de `dracma` mais novo (`MigrationUnknown`) ou migração alterada depois de rodar (`MigrationChanged`). |
 | `migrator.zig` | Roda o plano, cada migração numa transação com a sua linha em `app.migration`; trava consultiva própria para dois processos não migrarem juntos. `// coverage: off`. |
 | `claim.zig` | A trava de uso: `standalone` pega exclusiva (`pg_try_advisory_lock`), `server` compartilhada; uma recusa a outra (`DatabaseInUse`). Fica na conexão que a pegou, aberta enquanto o modo roda; o PostgreSQL a solta se o processo morrer. |
 | `provisioning.zig` | Novo usuário: `create role ... login password '<verificador SCRAM>' in role dracma_user` e a linha em `app.app_user`, numa transação. A senha nunca vai ao servidor. |
-| `startup.zig` | O que `standalone` e `server` fazem antes de tudo: abre a conexão da trava, pega a trava e migra. |
+| `startup.zig` | O que `standalone` e `server` fazem antes de tudo: abre a conexão da trava, pega a trava e migra (`prepare`). `Holder` guarda a trava pega agora ou depois: o standalone abre em Entrar mesmo com outro `dracma` no banco, e Tentar de novo chama `take` (false enquanto o outro a tem). |
 
 ## Regras
 

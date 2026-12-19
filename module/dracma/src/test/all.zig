@@ -15,6 +15,10 @@ test {
     _ = @import("domain/projects/project_test.zig");
     _ = @import("domain/reporting/report_test.zig");
     _ = @import("domain/preferences/settings_test.zig");
+    _ = @import("domain/access/access_test.zig");
+    _ = @import("application/access_use_case_test.zig");
+    _ = @import("application/access_facade_test.zig");
+    _ = @import("infrastructure/ui/access_screen_test.zig");
     _ = @import("domain/importing/importing_test.zig");
     _ = @import("infrastructure/importing/importing_layout_test.zig");
     _ = @import("infrastructure/importing/importing_invoice_test.zig");
@@ -110,5 +114,6 @@ test {
     _ = @import("infrastructure/persistence/chart_rows_test.zig");
     _ = @import("infrastructure/persistence/transaction_rows_test.zig");
     _ = @import("infrastructure/persistence/schema_test.zig");
+    _ = @import("infrastructure/persistence/access_rows_test.zig");
     _ = @import("mode_test.zig");
 }

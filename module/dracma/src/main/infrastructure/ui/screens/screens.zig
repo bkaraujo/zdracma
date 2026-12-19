@@ -27,7 +27,7 @@ const texts = @import("infrastructure/ui/widgets/text.zig");
 /// The tools of each screen, at the top of its content.
 pub fn top(screen: Screen) shells.Top {
     return switch (screen) {
-        .home, .settings, .about, .gallery => .{ .period = .none, .search = false },
+        .home, .ledger, .settings, .about, .gallery => .{ .period = .none, .search = false },
         .statement => .{ .action = "Lançar" },
         .installments => .{},
         .budget, .evolution, .net_worth => .{ .period = .year },
