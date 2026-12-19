@@ -48,6 +48,15 @@ pub const Role = enum {
 /// The roles an invitation may give: never owner.
 pub const invitable = [_]Role{ .editor, .reader };
 
+/// The user of the session: its login and its name.
+pub const User = struct { login: []const u8, name: []const u8 };
+
+/// The first word of the name, as the menu shows who is in.
+pub fn firstName(name: []const u8) []const u8 {
+    const clean = trimmed(name);
+    return clean[0 .. std.mem.indexOfAny(u8, clean, " \t") orelse clean.len];
+}
+
 /// A ledger of the user, as Escolher livro lists it.
 pub const Ledger = struct { id: Id, name: []const u8, role: Role, members: u32 };
 

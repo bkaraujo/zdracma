@@ -6,7 +6,9 @@ const Allocator = std.mem.Allocator;
 
 const access = @import("domain/access/access.zig");
 const Id = @import("domain/shared/id.zig").Id;
-const Refusal = @import("domain/shared/refusal.zig").Refusal;
+const refusals = @import("domain/shared/refusal.zig");
+const Refusal = refusals.Refusal;
+const Outcome = refusals.Outcome;
 const directories = @import("application/ports/access_directory.zig");
 const AccessDirectory = directories.AccessDirectory;
 
@@ -16,11 +18,15 @@ const Keys = struct { not_found: []const u8, exists: []const u8 = "access.denied
 pub const AccessUseCase = struct {
     directory: AccessDirectory,
 
-    /// The session of the user, if the login and the password match.
-    pub fn signIn(self: AccessUseCase, login: []const u8, password: []const u8) !?Refusal {
-        if (access.checkSignIn(login, password)) |refused| return refused;
-        const signed = try self.directory.signIn(.{ .login = access.trimmed(login), .password = password });
-        return if (signed) null else Refusal.rule("access.sign_in.refused");
+    /// The session of the user, if the login (in any case) and the password match.
+    pub fn signIn(self: AccessUseCase, login: []const u8, password: []const u8) !Outcome(access.User) {
+        if (access.checkSignIn(login, password)) |refused| return .{ .refused = refused };
+        const clean = access.trimmed(login);
+        if (clean.len > access.login_max) return .{ .refused = Refusal.rule("access.sign_in.refused") };
+        var lower: [access.login_max]u8 = undefined;
+        const credentials: directories.Credentials = .{ .login = std.ascii.lowerString(&lower, clean), .password = password };
+        const user = try self.directory.signIn(credentials) orelse return .{ .refused = Refusal.rule("access.sign_in.refused") };
+        return .{ .done = user };
     }
 
     pub fn signOut(self: AccessUseCase) void {

@@ -15,9 +15,10 @@ test "signing in checks the form, then asks the directory" {
     var store: memory.MemoryAccess = .{};
     const use_case: AccessUseCase = .{ .directory = store.directory() };
 
-    try equalText("access.sign_in.empty", key(try use_case.signIn("", "x")));
-    try equalText("access.sign_in.refused", key(try use_case.signIn("bruno", "errada")));
-    try expect(try use_case.signIn(" bruno ", "segredo123") == null);
+    try equalText("access.sign_in.empty", (try use_case.signIn("", "x")).refused.key);
+    try equalText("access.sign_in.refused", (try use_case.signIn("bruno", "errada")).refused.key);
+    try equalText("access.sign_in.refused", (try use_case.signIn("bruno_with_a_login_far_longer_than_any_role_of_postgresql_may_have", "x")).refused.key);
+    try equalText("Bruno Araújo", (try use_case.signIn(" Bruno ", "segredo123")).done.name);
     try expect(store.signed);
     use_case.signOut();
     try expect(!store.signed);

@@ -21,6 +21,11 @@ pub const PostgresAccessDirectory = struct {
     options: pg.Options,
     /// The connection of the user of the session; null before signing in.
     session: ?*pg.Connection = null,
+    /// The login and the name of the user of the session.
+    login: [access.login_max]u8 = undefined,
+    login_len: usize = 0,
+    name: [4 * access.name_max]u8 = undefined,
+    name_len: usize = 0,
 
     /// Valid while `self` is.
     pub fn directory(self: *PostgresAccessDirectory) directories.AccessDirectory {
@@ -60,7 +65,7 @@ pub const PostgresAccessDirectory = struct {
     }
 
     // coverage: off
-    fn signIn(context: *anyopaque, credentials: directories.Credentials) anyerror!bool {
+    fn signIn(context: *anyopaque, credentials: directories.Credentials) anyerror!?access.User {
         const self = of(context);
         signOut(self);
         var options = self.options;
@@ -69,24 +74,26 @@ pub const PostgresAccessDirectory = struct {
         const opened = pg.Connection.open(self.gpa, self.io, options) catch |err| switch (err) {
             error.AuthenticationFailed => {
                 logger.info(module_name, "sign in refused", .{});
-                return false;
+                return null;
             },
             else => return err,
         };
-        errdefer opened.close();
-        var answered = try opened.query(rows.is_user, &.{});
-        defer answered.finish();
-        const row = try answered.next() orelse return error.BadRow;
-        if (!rows.flag(row.text(0))) {
-            logger.info(module_name, "sign in refused: not a user of dracma", .{});
-            answered.finish();
+        var out: [4 * access.name_max]u8 = undefined;
+        const name = named(opened, &out) catch |err| {
             opened.close();
-            return false;
-        }
-        answered.finish();
+            return err;
+        } orelse {
+            logger.info(module_name, "sign in refused: not a user of dracma", .{});
+            opened.close();
+            return null;
+        };
         self.session = opened;
+        self.login_len = @min(credentials.login.len, self.login.len);
+        @memcpy(self.login[0..self.login_len], credentials.login[0..self.login_len]);
+        self.name_len = name.len;
+        @memcpy(self.name[0..name.len], name);
         logger.info(module_name, "signed in", .{});
-        return true;
+        return .{ .login = self.login[0..self.login_len], .name = self.name[0..self.name_len] };
     }
 
     // coverage: off
@@ -185,6 +192,18 @@ pub const PostgresAccessDirectory = struct {
         logger.info(module_name, "ledger removed", .{});
     }
 };
+
+/// The name of the user of the connection, copied to `out`; null when it is no user of `dracma`.
+// coverage: off
+fn named(conn: *pg.Connection, out: []u8) !?[]const u8 {
+    var answered = try conn.query(rows.who, &.{});
+    defer answered.finish();
+    const row = try answered.next() orelse return null;
+    const value = row.text(0);
+    const size = @min(value.len, out.len);
+    @memcpy(out[0..size], value[0..size]);
+    return out[0..size];
+}
 
 /// The error of the port for what the server refused, or `err` as it is.
 // coverage: off

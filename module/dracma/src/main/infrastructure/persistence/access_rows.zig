@@ -9,8 +9,8 @@ const cell_text = @import("infrastructure/persistence/cell_text.zig");
 
 pub const Error = error{BadRow} || Allocator.Error;
 
-/// The user of the session is one of `dracma`: a role that logs in but has no row in `app.app_user` is not.
-pub const is_user = "select app.current_user_id() is not null";
+/// The name of the user of the session; a role that logs in but has no row in `app.app_user` is no user of `dracma`.
+pub const who = "select txt_name from app.app_user where txt_login = session_user";
 
 /// The ledgers of the user: id, name, its role, how many members.
 pub const ledgers =
@@ -29,10 +29,10 @@ pub const invite = "select finance.invite($1, $2, $3)";
 pub const revoke = "select finance.revoke_invite($1)";
 pub const remove_member = "select finance.remove_member($1, $2)";
 pub const remove_ledger = "select finance.remove_ledger($1)";
-/// Only an owner renames; a ledger it does not own answers no row.
+/// An owner or an editor renames; a ledger it does not write answers no row.
 pub const rename =
     \\update finance.ledger set txt_name = $2, tms_updated_at = now()
-    \\where id_ledger = $1 and id_ledger in (select finance.owned_ledgers())
+    \\where id_ledger = $1 and id_ledger in (select finance.writable_ledgers())
     \\returning id_ledger
 ;
 

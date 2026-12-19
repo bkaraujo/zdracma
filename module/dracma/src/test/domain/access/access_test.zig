@@ -19,6 +19,11 @@ test "a role says its name, its code and whether it writes" {
     try equal(@as(usize, 2), access.invitable.len);
 }
 
+test "the menu shows the first name" {
+    try equalText("Bruno", access.firstName(" Bruno Araújo "));
+    try equalText("Ana", access.firstName("Ana"));
+}
+
 test "a login is the name of a role written as it is" {
     try expect(access.validLogin("bruno_2"));
     try expect(access.validLogin("_x"));

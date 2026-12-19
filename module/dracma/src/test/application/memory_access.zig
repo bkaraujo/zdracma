@@ -9,6 +9,7 @@ const Id = @import("domain/shared/id.zig").Id;
 
 pub const casa: Id = @splat(1);
 pub const bruno: Id = @splat(2);
+pub const ana: Id = @splat(6);
 
 pub const MemoryAccess = struct {
     /// What every write answers; null is done.
@@ -17,6 +18,8 @@ pub const MemoryAccess = struct {
     /// How many writes were done.
     writes: u32 = 0,
     last_role: ?access.Role = null,
+    /// The lists cannot be read.
+    fail_lists: bool = false,
 
     pub fn directory(self: *MemoryAccess) directories.AccessDirectory {
         return .{
@@ -48,11 +51,11 @@ pub const MemoryAccess = struct {
         self.writes += 1;
     }
 
-    fn signIn(context: *anyopaque, credentials: directories.Credentials) anyerror!bool {
+    fn signIn(context: *anyopaque, credentials: directories.Credentials) anyerror!?access.User {
         const self = of(context);
         if (self.fails) |err| return err;
         self.signed = std.mem.eql(u8, credentials.login, "bruno") and std.mem.eql(u8, credentials.password, "segredo123");
-        return self.signed;
+        return if (self.signed) .{ .login = "bruno", .name = "Bruno Araújo" } else null;
     }
 
     fn signOut(context: *anyopaque) void {
@@ -63,8 +66,12 @@ pub const MemoryAccess = struct {
         return write(context);
     }
 
-    fn ledgers(_: *anyopaque, scratch: Allocator) anyerror![]const access.Ledger {
-        return scratch.dupe(access.Ledger, &.{.{ .id = casa, .name = "Casa", .role = .owner, .members = 2 }});
+    fn ledgers(context: *anyopaque, scratch: Allocator) anyerror![]const access.Ledger {
+        if (of(context).fail_lists) return error.NoDatabase;
+        return scratch.dupe(access.Ledger, &.{
+            .{ .id = casa, .name = "Casa", .role = .owner, .members = 2 },
+            .{ .id = @splat(7), .name = "Reforma", .role = .editor, .members = 1 },
+        });
     }
 
     fn invitations(_: *anyopaque, scratch: Allocator) anyerror![]const access.Invitation {
@@ -80,8 +87,12 @@ pub const MemoryAccess = struct {
         return write(context);
     }
 
-    fn members(_: *anyopaque, scratch: Allocator, _: Id) anyerror![]const access.Member {
-        return scratch.dupe(access.Member, &.{.{ .user = bruno, .login = "bruno", .name = "Bruno", .role = .owner, .me = true }});
+    fn members(context: *anyopaque, scratch: Allocator, _: Id) anyerror![]const access.Member {
+        if (of(context).fail_lists) return error.NoDatabase;
+        return scratch.dupe(access.Member, &.{
+            .{ .user = bruno, .login = "bruno", .name = "Bruno Araújo", .role = .owner, .me = true },
+            .{ .user = ana, .login = "ana", .name = "Ana Souza", .role = .editor, .me = false },
+        });
     }
 
     fn pending(_: *anyopaque, scratch: Allocator, _: Id) anyerror![]const access.Pending {

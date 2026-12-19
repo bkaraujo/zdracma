@@ -215,10 +215,10 @@ test "the screens of access, through the use case and the directory, as the user
         try std.testing.expect(try alice.createUser(user{ .login = people.login(at), .name = "Someone", .password = "pencil12", .repeat = "pencil12" }) == null);
     }
     try std.testing.expectEqualStrings("access.user.exists", key(try alice.createUser(user{ .login = people.login(0), .name = "Again", .password = "pencil12", .repeat = "pencil12" })));
-    try std.testing.expectEqualStrings("access.sign_in.refused", key(try alice.signIn(people.login(0), "wrong123")));
-    try std.testing.expectEqualStrings("access.sign_in.refused", key(try alice.signIn(server.options.user, server.options.password)));
-    try std.testing.expect(try alice.signIn(people.login(0), "pencil12") == null);
-    try std.testing.expect(try bob.signIn(people.login(1), "pencil12") == null);
+    try std.testing.expectEqualStrings("access.sign_in.refused", (try alice.signIn(people.login(0), "wrong123")).refused.key);
+    try std.testing.expectEqualStrings("access.sign_in.refused", (try alice.signIn(server.options.user, server.options.password)).refused.key);
+    try std.testing.expectEqualStrings("Someone", (try alice.signIn(people.login(0), "pencil12")).done.name);
+    try std.testing.expectEqualStrings(people.login(1), (try bob.signIn(people.login(1), "pencil12")).done.login);
 
     try std.testing.expect(try alice.createLedger(scratch, "Casa") == null);
     try std.testing.expectEqualStrings("access.ledger.name.taken", key(try alice.createLedger(scratch, "casa")));

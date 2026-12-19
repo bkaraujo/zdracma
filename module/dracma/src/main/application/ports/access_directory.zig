@@ -23,7 +23,7 @@ pub const Invite = struct { ledger: Id, login: []const u8, role: access.Role };
 
 pub const AccessDirectory = struct {
     context: *anyopaque,
-    sign_in_fn: *const fn (*anyopaque, Credentials) anyerror!bool,
+    sign_in_fn: *const fn (*anyopaque, Credentials) anyerror!?access.User,
     sign_out_fn: *const fn (*anyopaque) void,
     create_user_fn: *const fn (*anyopaque, NewUser) anyerror!void,
     ledgers_fn: *const fn (*anyopaque, Allocator) anyerror![]const access.Ledger,
@@ -38,8 +38,9 @@ pub const AccessDirectory = struct {
     rename_fn: *const fn (*anyopaque, Id, []const u8) anyerror!void,
     remove_ledger_fn: *const fn (*anyopaque, Id) anyerror!void,
 
-    /// Opens the session of the user; false when the login and the password do not match a user.
-    pub fn signIn(self: AccessDirectory, credentials: Credentials) !bool {
+    /// Opens the session of the user; null when the login and the password do not match a user. The user is valid
+    /// until the session closes.
+    pub fn signIn(self: AccessDirectory, credentials: Credentials) !?access.User {
         return self.sign_in_fn(self.context, credentials);
     }
 

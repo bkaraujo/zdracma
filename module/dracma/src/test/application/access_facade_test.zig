@@ -1,0 +1,41 @@
+const std = @import("std");
+const gpa = std.testing.allocator;
+const expect = std.testing.expect;
+const strings = std.testing.expectEqualStrings;
+
+const locals = @import("infrastructure/ui/screens/facade/local/local_access_facade.zig");
+const memory = @import("memory_access.zig");
+
+fn key(refused: anytype) []const u8 {
+    return if (refused) |found| found.key else "";
+}
+
+test "the local facade answers by the use case, and says a storage that fails as unavailable" {
+    var arena: std.heap.ArenaAllocator = .init(gpa);
+    defer arena.deinit();
+    const scratch = arena.allocator();
+    var store: memory.MemoryAccess = .{};
+    var local: locals.LocalAccessFacade = .{ .use_case = .{ .directory = store.directory() } };
+    const facade = local.facade();
+
+    try expect(facade.claim());
+    try strings("bruno", facade.signIn("bruno", "segredo123").done.login);
+    try strings("Casa", (try facade.ledgers(scratch))[0].name);
+    try strings("Ana", (try facade.invitations(scratch))[0].from);
+    try strings("ana", (try facade.members(scratch, memory.casa))[1].login);
+    try strings("ana", (try facade.pending(scratch, memory.casa))[0].login);
+    facade.signOut();
+    try expect(!store.signed);
+
+    store.fails = error.NoDatabase;
+    const unavailable = "storage.unavailable";
+    try strings(unavailable, facade.signIn("bruno", "segredo123").refused.key);
+    try strings(unavailable, key(facade.createUser(.{ .login = "ana", .name = "Ana", .password = "segredo123", .repeat = "segredo123" })));
+    try strings(unavailable, key(facade.createLedger(scratch, "Viagem")));
+    try strings(unavailable, key(facade.answer(memory.casa, true)));
+    try strings(unavailable, key(facade.invite(memory.casa, "ana", .reader)));
+    try strings(unavailable, key(facade.revoke(memory.casa)));
+    try strings(unavailable, key(facade.removeMember(memory.casa, memory.ana)));
+    try strings(unavailable, key(facade.rename(memory.casa, "Lar")));
+    try strings(unavailable, key(facade.removeLedger(memory.casa, .{ .name = "Casa", .typed = "Casa" })));
+}

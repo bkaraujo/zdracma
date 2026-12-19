@@ -17,6 +17,8 @@ test {
     _ = @import("domain/preferences/settings_test.zig");
     _ = @import("domain/access/access_test.zig");
     _ = @import("application/access_use_case_test.zig");
+    _ = @import("application/access_facade_test.zig");
+    _ = @import("infrastructure/ui/access_screen_test.zig");
     _ = @import("domain/importing/importing_test.zig");
     _ = @import("infrastructure/importing/importing_layout_test.zig");
     _ = @import("infrastructure/importing/importing_invoice_test.zig");

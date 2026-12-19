@@ -2,7 +2,7 @@
 
 | Dir | Role |
 |---|---|
-| `driver/postgresql.zig` | Minimal PostgreSQL client (protocol 3.0, SCRAM-SHA-256). One `Connection` per thread. `query`/`exec` use the extended query (one statement, text params); `script` the simple query (many statements, no params: migrations). |
+| `driver/postgresql.zig` | Minimal PostgreSQL client (protocol 3.0, SCRAM-SHA-256). One `Connection` per thread. `query`/`exec` use the extended query (one statement, text params); `script` the simple query (many statements, no params: migrations). `lastCode` is the SQLSTATE of the last error; a user or password the server does not take (`28P01`, `28000`) fails `open` with `AuthenticationFailed`. |
 | `pooling/` | `pg_driver.zig`: the connection pool, an `ObjectPool(pg.Connection)` of `concurrency/`, configurable by `DRACMA_POOL_*`. See `pooling/AGENTS.md`. |
 | `repository/` | Generic repository of one table (the Java `JDBCRepository`). See below. |
 

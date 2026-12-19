@@ -1,4 +1,4 @@
-// imports: 15
+// imports: 17
 //! The app the platform runs: it keeps the UI, the book and the screens' state, feeds the UI with the platform's
 //! events, describes the screen on each frame and hands the clipboard's requests to the platform.
 const std = @import("std");
@@ -18,9 +18,10 @@ const events = @import("infrastructure/ui/platform/event.zig");
 const themes = @import("infrastructure/ui/toolkit/theme.zig");
 const clock = @import("commons/clock.zig");
 const uis = @import("infrastructure/ui/toolkit/ui.zig");
+const gates = @import("infrastructure/ui/screens/access/gate.zig");
 
 const module_name: []const u8 = "dracma.infrastructure.ui.shell";
-// fields: 13
+// fields: 14
 pub const Application = struct {
     ui: uis.Ui,
     theme: themes.Theme = themes.light,
@@ -42,6 +43,8 @@ pub const Application = struct {
     told: u64 = 0,
     /// The chart of the facade of the mode, where there is one (the Plano de contas shows and writes it).
     mirror: ?screens.Mirror = null,
+    /// The session of the standalone mode: Entrar and Escolher livro before the shell; none in the other modes.
+    gate: ?*gates.Gate = null,
 
     pub fn init(gpa: Allocator) Application {
         logger.trace(module_name, "application initializing", .{});
@@ -118,7 +121,38 @@ pub const Application = struct {
         return list;
     }
 
+    /// What the screens of access get on this frame.
+    fn here(self: *Application, scratch: Allocator) gates.Here {
+        const toasts = &self.preferences.toasts;
+        return .{ .ui = &self.ui, .theme = &self.theme, .scratch = scratch, .catalog = self.catalog, .toasts = toasts, .now = self.now };
+    }
+
+    /// Before a ledger is open, the window is the gate's: no shell.
+    fn gated(self: *Application, scratch: Allocator) !bool {
+        const gate = self.gate orelse return false;
+        if (gate.opened()) return false;
+        self.theme = themes.of(self.shell.scheme()).*;
+        try gate.build(self.here(scratch));
+        try self.preferences.toasts.describe(&self.ui, &self.theme);
+        // A ledger just opened: the shell starts on Início.
+        if (gate.opened()) self.shell.screen = .home;
+        return true;
+    }
+
+    /// The brand and Sair of the menu, for the session.
+    fn session(self: *Application, scratch: Allocator) !void {
+        const gate = self.gate orelse return;
+        const asked = self.shell.asked orelse return;
+        self.shell.asked = null;
+        switch (asked) {
+            .choose => gate.choose(),
+            .sign_out => gate.signOut(self.here(scratch)),
+        }
+    }
+
     fn describe(self: *Application, scratch: Allocator) !void {
+        if (try self.gated(scratch)) return;
+        self.shell.signed = if (self.gate) |gate| try gate.brand(scratch) else null;
         const watch: ?clock.Stopwatch = if (self.screens.opened == self.shell.screen) null else .start();
         self.theme = themes.of(self.shell.scheme()).*;
         const screen = self.shell.screen;
@@ -133,6 +167,8 @@ pub const Application = struct {
         try shells.Shell.end(&self.ui);
         const theme = &self.theme;
         if (screen == .gallery) try self.gallery.overlays(&self.ui, theme) else try self.screens.overlays(&self.ui, theme, screen, pointer);
+        if (screen == .ledger) try self.ledgerOverlays(scratch);
+        try self.session(scratch);
         self.tell();
         try self.preferences.toasts.describe(&self.ui, &self.theme);
         if (watch) |started| {
@@ -141,7 +177,18 @@ pub const Application = struct {
         }
     }
 
+    fn ledgerOverlays(self: *Application, scratch: Allocator) !void {
+        const gate = self.gate orelse return;
+        const members = @import("infrastructure/ui/screens/access/members.zig");
+        try members.overlays(gate, self.here(scratch));
+    }
+
     fn content(self: *Application, scratch: Allocator, screen: shells.Screen, context: ?*screens.Context) !void {
+        if (screen == .ledger) {
+            const gate = self.gate orelse return;
+            const members = @import("infrastructure/ui/screens/access/members.zig");
+            return members.build(gate, self.here(scratch));
+        }
         return switch (screen) {
             .gallery => self.gallery.build(&self.ui, &self.theme),
             .settings => self.preferences.build(&self.ui, &self.theme, scratch, self.catalog, self.now),
