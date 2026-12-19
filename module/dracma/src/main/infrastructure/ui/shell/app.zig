@@ -1,4 +1,4 @@
-// imports: 17
+// imports: 18
 //! The app the platform runs: it keeps the UI, the book and the screens' state, feeds the UI with the platform's
 //! events, describes the screen on each frame and hands the clipboard's requests to the platform.
 const std = @import("std");
@@ -19,9 +19,10 @@ const themes = @import("infrastructure/ui/toolkit/theme.zig");
 const clock = @import("commons/clock.zig");
 const uis = @import("infrastructure/ui/toolkit/ui.zig");
 const gates = @import("infrastructure/ui/screens/access/gate.zig");
+const Id = @import("domain/shared/id.zig").Id;
 
 const module_name: []const u8 = "dracma.infrastructure.ui.shell";
-// fields: 14
+// fields: 15
 pub const Application = struct {
     ui: uis.Ui,
     theme: themes.Theme = themes.light,
@@ -45,6 +46,8 @@ pub const Application = struct {
     mirror: ?screens.Mirror = null,
     /// The session of the standalone mode: Entrar and Escolher livro before the shell; none in the other modes.
     gate: ?*gates.Gate = null,
+    /// Where the ledger chosen at the gate is read and written: the book follows the gate.
+    library: ?books.Library = null,
 
     pub fn init(gpa: Allocator) Application {
         logger.trace(module_name, "application initializing", .{});
@@ -150,7 +153,29 @@ pub const Application = struct {
         }
     }
 
+    /// The book is the ledger open at the gate: another one opened reads it, none closes it.
+    fn follow(self: *Application) void {
+        const gate = self.gate orelse return;
+        const library = self.library orelse return;
+        const wanted: ?Id = if (gate.ledger) |ledger| ledger.id else null;
+        const held: ?Id = if (self.book) |*book| book.ledger().id else null;
+        if (same(wanted, held)) return;
+        if (self.book) |*book| book.close();
+        self.book = null;
+        const id = wanted orelse return;
+        const book = library.open(id) catch |err| {
+            logger.warn(module_name, "ledger not opened: {t}", .{err});
+            gate.choose();
+            self.preferences.toasts.push(books.unread, self.now);
+            return;
+        };
+        self.told = book.version;
+        self.screens.chart.reset();
+        self.book = book;
+    }
+
     fn describe(self: *Application, scratch: Allocator) !void {
+        self.follow();
         if (try self.gated(scratch)) return;
         self.shell.signed = if (self.gate) |gate| try gate.brand(scratch) else null;
         const watch: ?clock.Stopwatch = if (self.screens.opened == self.shell.screen) null else .start();
@@ -228,3 +253,10 @@ pub const Application = struct {
         if (self.ui.clipboard.paste) try host.paste();
     }
 };
+
+/// Whether both are none, or the same ledger.
+fn same(a: ?Id, b: ?Id) bool {
+    const left = a orelse return b == null;
+    const right = b orelse return false;
+    return std.mem.eql(u8, &left, &right);
+}

@@ -4,16 +4,27 @@ Adaptadores de saída que guardam dados. Três mundos:
 
 - Diário local de eventos do app (`journal`, `record`, `snapshot`, `codec`, `settings_file`).
 - Banco PostgreSQL do dracma Java (Plano de contas e lançamentos hoje), sobre o repositório genérico de `commons/persistence/repository/` (ver o `AGENTS.md` de `commons/persistence`).
-- Banco próprio do `dracma`, multiusuário, nos esquemas `app` (usuários e personalização) e `finance` (livros e dados financeiros, isolados por livro com RLS), com migrações próprias e a trava de uso: `schema/` (ver o `AGENTS.md` de lá). Os repositórios das telas passam para ele nas próximas etapas.
+- Banco próprio do `dracma`, multiusuário, nos esquemas `app` (usuários e personalização) e `finance` (livros e dados financeiros, isolados por livro com RLS), com migrações próprias e a trava de uso: `schema/` (ver o `AGENTS.md` de lá). No standalone, as telas leem e gravam o livro escolhido nele (`finance_*`).
 
 ## Acesso no banco próprio (`app`, `finance`)
 
 | Arquivo | Papel |
 |---|---|
 | `access_rows.zig` | SQL do contexto de acesso (as funções de `finance` e `V003__access.sql`), linhas em texto → tipos de `domain/access`, e SQLSTATE → erro da porta (`P0002` NotFound, `23505`/`42710` AlreadyExists, `42501` Denied). |
-| `postgres_access_directory.zig` | Adaptador de `ports/access_directory.zig`. A sessão é uma conexão aberta com o login e a senha do próprio usuário (o RLS vê quem é); senha recusada (`28P01`) ou papel sem linha em `app.app_user` = entrar recusado. Criar usuário é a única coisa feita como dono, numa conexão aberta e fechada para isso (`schema/provisioning.zig`). Renomear: dono ou editor. Precisa de servidor: `// coverage: off`; testado em `src/test/database.zig`. |
+| `postgres_access_directory.zig` | Adaptador de `ports/access_directory.zig`. A sessão é uma conexão aberta com o login e a senha do próprio usuário (o RLS vê quem é); senha recusada (`28P01`) ou papel sem linha em `app.app_user` = entrar recusado. Criar usuário é a única coisa feita como dono, numa conexão aberta e fechada para isso (`schema/provisioning.zig`). Renomear: dono ou editor. `importLegacy`: na primeira entrada, os dados do Java viram um livro do usuário (`finance.import_legacy`). Precisa de servidor: `// coverage: off`; testado em `src/test/database.zig`. |
 
-Os dados das telas (plano, lançamentos) ainda leem o `public` do Java pelo pool do dono; passam para o livro escolhido na etapa 3.
+## O livro escolhido no banco próprio (`finance`)
+
+| Arquivo | Papel |
+|---|---|
+| `finance_rows.zig` | SQL do livro (leitura de cada tabela de `finance` por `cod_ledger`, upserts, deletes e as podas) e linhas em texto → tipos do domínio (grupo, projeto, item, regra, orçamento). |
+| `finance_reading.zig` | `read`: o livro inteiro numa `Replica` (contas → raízes → plano; lançamentos + pernas; mês fechado; orçamentos; grupos, projetos e arquivados; itens; regras). |
+| `finance_writing.zig` | `write`: uma mudança = o que seus eventos tocaram, gravado como está agora na memória (ou apagado quando sumiu). Excluir conta regrava os lançamentos que a tocavam e os orçamentos, e poda itens, regras e contas. |
+| `finance_ledger.zig` | Adaptador de `ports/ledger_store.zig` na conexão do usuário da sessão (`PostgresAccessDirectory.session`), então o RLS vê quem grava. `persist` é uma transação do banco (`begin`, `write`, `commit`; `rollback` no erro). Leitor recebe `Denied` antes de ir ao banco; `42501` do banco também vira `Denied`. |
+
+Os três últimos precisam de servidor (`// coverage: off`): o SQL e as linhas são testados em `finance_rows_test.zig`, o todo em `src/test/database.zig` (livro preenchido como as telas fazem, relido igual; leitor recusado e desfeito; importação do Java).
+
+O plano e os lançamentos abaixo leem o `public` do Java pelo pool do dono: é o caminho do `server` e do `client` com o Java, não o do standalone.
 
 ## Plano de contas no banco (`public.account`)
 
@@ -21,7 +32,7 @@ Os dados das telas (plano, lançamentos) ainda leem o `public` do Java pelo pool
 |---|---|
 | `ledger_table.zig`, `account_table.zig` | Constantes de tabela e colunas (o SQL nunca escreve um nome). `account_table.uses` lista o que aponta para uma conta (`transaction_split`, `budget_item`, `category_rule`, `project_item`). `ledger_table.current` é o ledger único do Java (`0000…0000`). |
 | `account_row_mapper.zig` | `Mapping` do repositório genérico: `table` (imutáveis no update: ledger, sequência, `flg_opening_equity`, criação), `map` (linha → `Account`, `numeric` como `5` ou `5.0`), `values` (todas as colunas em texto; os tempos são o `now` do servidor). |
-| `chart_assembler.zig` | Contas → `Chart`: as 5 sem pai são as raízes, uma de cada tipo. |
+| `chart_assembler.zig` | Contas → `Chart`: as 5 sem pai são as raízes, uma de cada tipo (`rootsOf`, usado também por `finance_reading`). |
 | `account_usage.zig` | Quantas linhas das outras tabelas apontam para a conta. |
 | `postgres_chart_repository.zig` | Adaptador da porta `application/ports/chart_repository.zig` (`load`, `save`, `remove`, `uses`) sobre o pool. Cada operação pega uma conexão do pool; sem transação. Precisa de servidor: `// coverage: off`. |
 

@@ -37,6 +37,7 @@ pub const AccessDirectory = struct {
     remove_member_fn: *const fn (*anyopaque, Id, Id) anyerror!void,
     rename_fn: *const fn (*anyopaque, Id, []const u8) anyerror!void,
     remove_ledger_fn: *const fn (*anyopaque, Id) anyerror!void,
+    import_legacy_fn: *const fn (*anyopaque, []const u8) anyerror!bool,
 
     /// Opens the session of the user; null when the login and the password do not match a user. The user is valid
     /// until the session closes.
@@ -99,5 +100,11 @@ pub const AccessDirectory = struct {
 
     pub fn removeLedger(self: AccessDirectory, ledger: Id) !void {
         return self.remove_ledger_fn(self.context, ledger);
+    }
+
+    /// The data of the Java dracma, once, as a ledger `name` of the user of the session; false when they were imported
+    /// already, or there are none.
+    pub fn importLegacy(self: AccessDirectory, name: []const u8) !bool {
+        return self.import_legacy_fn(self.context, name);
     }
 };

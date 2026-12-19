@@ -29,6 +29,7 @@ pub const invite = "select finance.invite($1, $2, $3)";
 pub const revoke = "select finance.revoke_invite($1)";
 pub const remove_member = "select finance.remove_member($1, $2)";
 pub const remove_ledger = "select finance.remove_ledger($1)";
+pub const import_legacy = "select finance.import_legacy($1)";
 /// An owner or an editor renames; a ledger it does not write answers no row.
 pub const rename =
     \\update finance.ledger set txt_name = $2, tms_updated_at = now()

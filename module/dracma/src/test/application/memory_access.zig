@@ -20,6 +20,8 @@ pub const MemoryAccess = struct {
     last_role: ?access.Role = null,
     /// The lists cannot be read.
     fail_lists: bool = false,
+    /// There are data of the Java not imported yet.
+    legacy: bool = false,
 
     pub fn directory(self: *MemoryAccess) directories.AccessDirectory {
         return .{
@@ -38,6 +40,7 @@ pub const MemoryAccess = struct {
             .remove_member_fn = removeMember,
             .rename_fn = rename,
             .remove_ledger_fn = removeLedger,
+            .import_legacy_fn = importLegacy,
         };
     }
 
@@ -118,5 +121,13 @@ pub const MemoryAccess = struct {
 
     fn removeLedger(context: *anyopaque, _: Id) anyerror!void {
         return write(context);
+    }
+
+    /// The data of the Java, the first time it is asked.
+    fn importLegacy(context: *anyopaque, _: []const u8) anyerror!bool {
+        const self = of(context);
+        if (self.fails) |err| return err;
+        defer self.legacy = false;
+        return self.legacy;
     }
 };

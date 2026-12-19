@@ -45,6 +45,7 @@ pub const PostgresAccessDirectory = struct {
             .remove_member_fn = removeMember,
             .rename_fn = rename,
             .remove_ledger_fn = removeLedger,
+            .import_legacy_fn = importLegacy,
         };
     }
 
@@ -183,6 +184,15 @@ pub const PostgresAccessDirectory = struct {
         var out: [36]u8 = undefined;
         _ = try single(of(context), rows.rename, &.{ ids.text(ledger, &text), name }, &out) orelse return error.NotFound;
         logger.info(module_name, "ledger renamed", .{});
+    }
+
+    // coverage: off
+    fn importLegacy(context: *anyopaque, name: []const u8) anyerror!bool {
+        var out: [36]u8 = undefined;
+        const made = try single(of(context), rows.import_legacy, &.{name}, &out) orelse return false;
+        if (made.len == 0) return false;
+        logger.info(module_name, "data of the Java imported", .{});
+        return true;
     }
 
     // coverage: off

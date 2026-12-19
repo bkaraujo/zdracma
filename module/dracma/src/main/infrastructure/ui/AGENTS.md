@@ -80,7 +80,7 @@ Cada widget recebe `(ui, theme, chave, …)`; o estado que precisa durar fica co
 ## `shell/` e `screens/` (ex-`app/`, E3.3)
 
 - `input.zig`: eventos da plataforma → eventos da UI (só o botão principal, só teclas pressionadas, rolagem em px inteiros).
-- `app.zig`: `Application` guarda a `Ui`, o tema e o estado, e repassa à plataforma os pedidos de copiar e colar. Quadro em que o usuário agiu é descrito duas vezes (o que a ação mudou aparece no mesmo quadro). Mudança do livro neste quadro vira aviso.
+- `app.zig`: `Application` guarda a `Ui`, o tema e o estado, e repassa à plataforma os pedidos de copiar e colar. Quadro em que o usuário agiu é descrito duas vezes (o que a ação mudou aparece no mesmo quadro). Mudança do livro neste quadro vira aviso. No standalone (`library`), `follow` abre e fecha o livro conforme o livro escolhido em `gate` (falha ao abrir volta a Escolher livro, com aviso).
 - `notices.zig`: o texto do aviso de cada mudança do livro (`Book.notice`); `screens/form/preferences.zig`: a tela Configuração (avisos) e o `settings.txt` ao lado do livro.
 - `screens/form/gallery.zig` (E3.4): galeria dos widgets com dados de mentira (abas Campos, Lista, Tabela e Finanças; diálogo em `dialog/gallery_confirm.zig`); `form/finances.zig` (E3.5) é a aba Finanças.
 
@@ -97,7 +97,7 @@ Na raiz ficam só o que várias telas usam: `screens.zig`, `context.zig`, `names
 Seguem o protótipo aprovado (barra lateral, barra superior com período, busca e ação; cartões; tabelas). Dinheiro e percentuais sempre com 2 casas.
 
 - `home.zig`: onde fica o livro (`$XDG_DATA_HOME/dracma`, senão `~/.local/share/dracma`) e os ids do livro e do dispositivo.
-- `book.zig`: `Book` = diário (`persistence/`) + `Replica` do domínio; `write` grava os eventos de uma mudança e os aplica.
+- `book.zig`: `Book` = diário (`persistence/`) + `Replica` do domínio; `write` grava os eventos de uma mudança e os aplica. No standalone o livro é o escolhido, no banco (`attach` sobre `ports/ledger_store.zig`, sem diário): aplica, depois `persist`; o que o banco recusa é desfeito (o livro é relido) e dito no aviso (`denied`: o papel não grava; `unkept`: falha do banco). `Library` abre o livro escolhido.
 - `actions.zig`: cada mudança passa pelo caso de uso do domínio e só vira evento quando aceita; devolve a recusa a mostrar ou null.
 - `sample.zig`: livro de exemplo (contas, lançamentos, orçamento, projetos) para o botão do livro vazio e para os testes.
 - `shell.zig`: a casca (menu; barra de cima só com o nome da tela; no conteúdo, a linha de ferramentas com período mês/ano/nenhum, busca e botão de ação; rodapé com Conflitos, Configuração, Sobre, Componentes, mês fechado e tema).

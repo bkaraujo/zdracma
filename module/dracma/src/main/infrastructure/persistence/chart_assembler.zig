@@ -11,6 +11,14 @@ pub const Error = error{BadRoots} || Allocator.Error;
 
 /// `accounts` in the order of first write; the chart copies the names.
 pub fn assemble(gpa: Allocator, accounts: []const charts.Account) Error!charts.Chart {
+    var chart: charts.Chart = try .init(gpa, try rootsOf(accounts));
+    errdefer chart.deinit();
+    for (accounts) |account| try chart.put(account);
+    return chart;
+}
+
+/// The five roots, in the order of the root types: the accounts without a parent, one of each.
+pub fn rootsOf(accounts: []const charts.Account) error{BadRoots}![kind.roots.len]Id {
     var roots: [kind.roots.len]?Id = @splat(null);
     for (accounts) |account| {
         if (account.parent != null) continue;
@@ -20,9 +28,5 @@ pub fn assemble(gpa: Allocator, accounts: []const charts.Account) Error!charts.C
     }
     var found: [kind.roots.len]Id = undefined;
     for (&found, roots) |*id, root| id.* = root orelse return error.BadRoots;
-
-    var chart: charts.Chart = try .init(gpa, found);
-    errdefer chart.deinit();
-    for (accounts) |account| try chart.put(account);
-    return chart;
+    return found;
 }

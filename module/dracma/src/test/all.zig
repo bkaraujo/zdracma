@@ -115,5 +115,6 @@ test {
     _ = @import("infrastructure/persistence/transaction_rows_test.zig");
     _ = @import("infrastructure/persistence/schema_test.zig");
     _ = @import("infrastructure/persistence/access_rows_test.zig");
+    _ = @import("infrastructure/persistence/finance_rows_test.zig");
     _ = @import("mode_test.zig");
 }

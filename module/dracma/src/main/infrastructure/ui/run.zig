@@ -1,4 +1,4 @@
-// imports: 14
+// imports: 15
 //! The client mode of `dracma`: the entry point of the platform being compiled.
 const std = @import("std");
 const builtin = @import("builtin");
@@ -35,11 +35,13 @@ pub fn run(init: std.process.Init) void {
 /// The facades of the mode. With `chart`, the Plano de contas shows and writes the chart that facade keeps (the
 /// database of `standalone`); with `entries` too, the Extrato and Lançar show and write its transactions, read only when
 /// one of them is opened; the Plano de contas never needs them. With `access`, the window opens on Entrar, and the
-/// shell only once a ledger is chosen.
+/// shell only once a ledger is chosen; with `ledgers` too, the book is that ledger, read and written there, and the
+/// book of this device is not opened.
 pub const Facades = struct {
     chart: ?ChartFacade = null,
     entries: ?EntryFacade = null,
     access: ?@import("infrastructure/ui/screens/facade/access_facade.zig").AccessFacade = null,
+    ledgers: ?@import("application/ports/ledger_store.zig").LedgerStore = null,
 };
 
 // coverage: off
@@ -58,7 +60,11 @@ pub fn runWith(init: std.process.Init, facades: Facades) void {
     const dark = appearance.prefersDark(init.environ_map.get("DBUS_SESSION_BUS_ADDRESS"), init.environ_map.get("XDG_RUNTIME_DIR"));
     application.shell.system = if (dark orelse false) .dark else .light;
     const folder = place(init) catch null;
-    application.book = if (folder) |found| open(init, found) catch null else null;
+    if (facades.ledgers) |store| application.library = .{ .gpa = init.gpa, .io = init.io, .store = store };
+    // The standalone mode reads the ledger chosen; the others, the book of this device.
+    if (facades.ledgers == null) {
+        if (folder) |found| application.book = open(init, found) catch null;
+    }
     application.preferences.load(folder, init.arena.allocator()) catch {};
     application.catalog = messages.load(init.arena.allocator(), init.io, init.environ_map.get("DRACMA_CONFIG")) catch null;
     platform.main(init, application.app());

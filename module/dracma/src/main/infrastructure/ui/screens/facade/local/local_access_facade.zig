@@ -41,6 +41,7 @@ pub const LocalAccessFacade = struct {
             .remove_member_fn = removeMember,
             .rename_fn = rename,
             .remove_ledger_fn = removeLedger,
+            .import_legacy_fn = importLegacy,
         };
     }
 
@@ -109,6 +110,14 @@ pub const LocalAccessFacade = struct {
         return of(context).use_case.removeLedger(ledger, removal.name, removal.typed) catch |err| unavailable(err);
     }
 };
+
+fn importLegacy(context: *anyopaque) bool {
+    const self: *LocalAccessFacade = @ptrCast(@alignCast(context));
+    return self.use_case.importLegacy() catch |err| {
+        logger.warn(module_name, "data of the Java not imported: {t}", .{err});
+        return false;
+    };
+}
 
 /// An error of the storage, as the screens say it.
 fn unavailable(err: anyerror) Refusal {

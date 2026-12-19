@@ -364,3 +364,35 @@ test "without a session, Livro e membros shows nothing; a notice too long is cut
     here.tell("{s}", .{"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"});
     try equal(@as(usize, 120), desk.application.preferences.toasts.text(desk.application.preferences.toasts.count - 1).len);
 }
+
+test "the data of the Java come on the first sign in, as a ledger of the user" {
+    var setup: Setup = undefined;
+    try setup.init(true);
+    defer setup.deinit();
+    setup.store.legacy = true;
+    try setup.signIn();
+    try strings("Dados do Dracma Java importados no livro Dracma Java", setup.toast());
+}
+
+test "in the standalone mode the book is the ledger open: read when it opens, closed when it is left" {
+    const ledgers = @import("../../application/memory_ledgers.zig");
+    var store: ledgers.MemoryLedgers = .{};
+    var setup: Setup = undefined;
+    try setup.init(true);
+    defer setup.deinit();
+    const desk = &setup.desk;
+    desk.application.book.?.close();
+    desk.application.book = null;
+    desk.application.library = .{ .gpa = gpa, .io = std.testing.io, .store = store.store() };
+    try setup.open();
+    try equal(@as(u32, 1), store.loads);
+    try expect(std.mem.eql(u8, &memory.casa, &desk.application.book.?.ledger().id));
+    try desk.click(desks.side.child("brand"));
+    try expect(desk.application.book == null);
+
+    store.unreadable = true;
+    try desk.click(main.child("ledgers").at(0).at(0));
+    try equal(gates.Phase.choose, setup.gate.phase);
+    try expect(desk.application.book == null);
+    try strings("Não foi possível abrir o livro no banco de dados.", setup.toast());
+}
