@@ -699,7 +699,8 @@ test "no memory while the request or its answer is built ends the connection" {
         try opening.request(1, "POST", "/e", 0);
         try testing.expect(server.feed(opening.bytes()));
         // The stream's arena starts over on an allocator that fails, from the request on.
-        var failing = std.testing.FailingAllocator.init(testing.allocator, .{ .fail_index = index });
+        // No resize either: with large pages the arena would grow its chunk in place, and never ask for another.
+        var failing = std.testing.FailingAllocator.init(testing.allocator, .{ .fail_index = index, .resize_fail_index = 0 });
         const stream = server.session.streams.items[0];
         stream.arena.deinit();
         stream.arena = .init(failing.allocator());
@@ -730,7 +731,8 @@ test "no memory while a header block is decoded ends the connection" {
         defer opening.deinit();
         try opening.raw(.headers, frame.flags.end_stream, 1, "");
         try testing.expect(server.feed(opening.bytes()));
-        var failing = std.testing.FailingAllocator.init(testing.allocator, .{ .fail_index = index });
+        // No resize either: with large pages the arena would grow its chunk in place, and never ask for another.
+        var failing = std.testing.FailingAllocator.init(testing.allocator, .{ .fail_index = index, .resize_fail_index = 0 });
         const stream = server.session.streams.items[0];
         stream.arena.deinit();
         stream.arena = .init(failing.allocator());
