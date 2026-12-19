@@ -90,6 +90,12 @@ pub const AccessUseCase = struct {
         return settled(self.directory.rename(ledger, access.trimmed(name)), .{ .not_found = "access.denied" });
     }
 
+    /// The data of the Java dracma, on the first sign in to this database, as a ledger of the user of the session: true
+    /// when this one brought them.
+    pub fn importLegacy(self: AccessUseCase) !bool {
+        return self.directory.importLegacy(access.legacy_ledger);
+    }
+
     /// Removes the ledger once its name is typed again.
     pub fn removeLedger(self: AccessUseCase, ledger: Id, name: []const u8, typed: []const u8) !?Refusal {
         if (access.checkRemoval(name, typed)) |refused| return refused;

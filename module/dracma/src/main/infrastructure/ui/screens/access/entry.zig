@@ -122,6 +122,7 @@ fn signing(gate: *Gate, here: Here) !void {
             forms.forget();
             gate.choose();
             here.tell("Bem-vindo, {s}", .{access.firstName(user.name)});
+            if (gate.facade.importLegacy()) here.tell("Dados do Dracma Java importados no livro {s}", .{access.legacy_ledger});
         },
     }
 }

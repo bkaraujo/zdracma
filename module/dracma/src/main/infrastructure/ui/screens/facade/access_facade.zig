@@ -28,6 +28,7 @@ pub const AccessFacade = struct {
     remove_member_fn: *const fn (*anyopaque, Id, Id) ?Refusal,
     rename_fn: *const fn (*anyopaque, Id, []const u8) ?Refusal,
     remove_ledger_fn: *const fn (*anyopaque, Id, Removal) ?Refusal,
+    import_legacy_fn: *const fn (*anyopaque) bool,
 
     /// Takes the database for this app: false while another one uses it.
     pub fn claim(self: AccessFacade) bool {
@@ -90,6 +91,12 @@ pub const AccessFacade = struct {
 
     pub fn removeLedger(self: AccessFacade, ledger: Id, removal: Removal) ?Refusal {
         return self.remove_ledger_fn(self.context, ledger, removal);
+    }
+
+    /// The data of the Java dracma as a ledger of the user of the session, on the first sign in to the database: true
+    /// when they came now. One that fails is logged, and they come on the next sign in.
+    pub fn importLegacy(self: AccessFacade) bool {
+        return self.import_legacy_fn(self.context);
     }
 };
 

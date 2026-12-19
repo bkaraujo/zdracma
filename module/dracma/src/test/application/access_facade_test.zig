@@ -38,4 +38,9 @@ test "the local facade answers by the use case, and says a storage that fails as
     try strings(unavailable, key(facade.removeMember(memory.casa, memory.ana)));
     try strings(unavailable, key(facade.rename(memory.casa, "Lar")));
     try strings(unavailable, key(facade.removeLedger(memory.casa, .{ .name = "Casa", .typed = "Casa" })));
+    try expect(!facade.importLegacy());
+    store.fails = null;
+    store.legacy = true;
+    try expect(facade.importLegacy());
+    try expect(!facade.importLegacy());
 }

@@ -1,0 +1,66 @@
+// imports: 13
+//! Adapter of the port `LedgerStore` over the ledger chosen in the standalone mode: read and written on the connection of
+//! the user of the session (`PostgresAccessDirectory`), so the policies of the database see who writes. A change is kept
+//! as what its events changed in the ledger in memory, in one transaction: the entity of each event is written as it is
+//! now, or removed when it is gone; removing an account also keeps the legs it moved, the budgets, and drops its items and
+//! rules. A ledger the user only reads refuses every change (`Denied`).
+const std = @import("std");
+const Allocator = std.mem.Allocator;
+
+const stores = @import("application/ports/ledger_store.zig");
+const pg = @import("commons/persistence/driver/postgresql.zig");
+const logger = @import("commons/logger.zig");
+const events = @import("domain/replication/event.zig");
+const replicas = @import("domain/replication/replica.zig");
+const ids = @import("domain/shared/id.zig");
+const Id = ids.Id;
+const rows = @import("infrastructure/persistence/finance_rows.zig");
+const texts = @import("infrastructure/persistence/cell_text.zig");
+const Directory = @import("infrastructure/persistence/postgres_access_directory.zig").PostgresAccessDirectory;
+
+const module_name: []const u8 = "dracma.infrastructure.persistence";
+
+pub const FinanceLedger = struct {
+    directory: *Directory,
+    /// Whether the user of the session writes in the ledger read last.
+    writable: bool = false,
+
+    /// Valid while `self` is.
+    pub fn store(self: *FinanceLedger) stores.LedgerStore {
+        return .{ .context = self, .load_fn = load, .persist_fn = persist };
+    }
+
+    // Everything below needs a live server: the SQL and the rows are tested apart, the whole in `test/database.zig`.
+
+    // coverage: off
+    fn load(context: *anyopaque, gpa: Allocator, ledger: Id) anyerror!replicas.Replica {
+        const self: *FinanceLedger = @ptrCast(@alignCast(context));
+        const conn = self.directory.session orelse return error.NotSignedIn;
+        var arena: std.heap.ArenaAllocator = .init(gpa);
+        defer arena.deinit();
+        var text: [36]u8 = undefined;
+        const key = ids.text(ledger, &text);
+        const reading = @import("infrastructure/persistence/finance_reading.zig");
+        const replica = try reading.read(gpa, arena.allocator(), conn, ledger, key);
+        self.writable = rows.flagOf(try reading.first(arena.allocator(), conn, rows.writes, &.{key}));
+        logger.info(module_name, "ledger read ({d} transactions)", .{replica.ledger.transactions.all().len});
+        return replica;
+    }
+
+    // coverage: off
+    fn persist(context: *anyopaque, scratch: Allocator, replica: *const replicas.Replica, payloads: []const events.Payload) anyerror!void {
+        const self: *FinanceLedger = @ptrCast(@alignCast(context));
+        if (!self.writable) return error.Denied;
+        const conn = self.directory.session orelse return error.NotSignedIn;
+        const writing = @import("infrastructure/persistence/finance_writing.zig");
+        try conn.exec("begin", &.{});
+        writing.write(scratch, conn, replica, payloads) catch |err| {
+            const code = conn.lastCode();
+            conn.exec("rollback", &.{}) catch {};
+            if (err == error.Postgres and std.mem.eql(u8, code, "42501")) return error.Denied;
+            return err;
+        };
+        try conn.exec("commit", &.{});
+        logger.trace(module_name, "change kept ({d} events)", .{payloads.len});
+    }
+};

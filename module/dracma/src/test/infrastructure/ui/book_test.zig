@@ -96,3 +96,33 @@ test "the example ledger, and the changes of accounts and transactions" {
     try equal(@as(u8, 0), samples.rootOf(chart, .bank)[0]);
     try expect(actions.today(io).year >= 2026);
 }
+
+test "a book of the database keeps each change in the store; one refused is undone and said" {
+    const memory = @import("../../application/memory_ledgers.zig");
+    var ledgers: memory.MemoryLedgers = .{};
+    const library: books.Library = .{ .gpa = gpa, .io = io, .store = ledgers.store() };
+    const id: ids.Id = @splat(9);
+    var book = try library.open(id);
+    defer book.close();
+    try expect(book.journal == null);
+    var arena: std.heap.ArenaAllocator = .init(gpa);
+    defer arena.deinit();
+    const scratch = arena.allocator();
+    const spec: @import("domain/ledger/chart_edit.zig").CreateSpec = .{ .id = @splat(20), .name = "Banco", .parent = memory.roots[0], .type = .bank };
+
+    try expect(try actions.createAccount(&book, scratch, spec) == null);
+    try equal(@as(u32, 1), ledgers.kept);
+    try equal(@as(usize, 6), book.ledger().chart.accounts.count());
+
+    ledgers.fails = error.Denied;
+    try expect(try actions.createAccount(&book, scratch, spec) == null);
+    try std.testing.expectEqualStrings(books.denied, book.notice.text());
+    try equal(@as(usize, 5), book.ledger().chart.accounts.count());
+
+    ledgers.fails = error.NoDatabase;
+    ledgers.unreadable = true;
+    try expect(try actions.createAccount(&book, scratch, spec) == null);
+    try std.testing.expectEqualStrings(books.unkept, book.notice.text());
+    try equal(@as(usize, 6), book.ledger().chart.accounts.count());
+    try std.testing.expectError(error.NoDatabase, library.open(id));
+}

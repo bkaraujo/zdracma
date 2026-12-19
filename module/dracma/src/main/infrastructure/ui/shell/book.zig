@@ -1,5 +1,8 @@
+// imports: 11
 //! The ledger of this device on disk: loaded from the snapshot and the journal; each change is a list of events,
-//! written to the journal (one `sync`) and only then applied. A new ledger starts with its five roots.
+//! written to the journal (one `sync`) and only then applied. A new ledger starts with its five roots. In the
+//! standalone mode the ledger is the one chosen, in the database (`attach`): each change is applied, then kept by the
+//! store; what the store refuses is undone (the ledger is read again) and said as the notice.
 const std = @import("std");
 const Allocator = std.mem.Allocator;
 const Io = std.Io;
@@ -13,11 +16,13 @@ const replicas = @import("domain/replication/replica.zig");
 const ids = @import("domain/shared/id.zig");
 const Id = ids.Id;
 const journals = @import("infrastructure/persistence/journal.zig");
+const stores = @import("application/ports/ledger_store.zig");
 
 const module_name: []const u8 = "dracma.infrastructure.ui.shell";
 pub const Book = struct {
     io: Io,
-    journal: journals.Journal,
+    /// On disk; none in the database.
+    journal: ?journals.Journal,
     replica: replicas.Replica,
     device: Id,
     clock: hlcs.Clock,
@@ -25,6 +30,8 @@ pub const Book = struct {
     version: u64 = 0,
     /// What the last change was, for its notice.
     notice: notices.Notice = .{},
+    /// The database the ledger is kept in, in the standalone mode.
+    attached: ?Attached = null,
 
     /// The ledger `id` of `dir`, made when there is none.
     // parameters: 6
@@ -50,9 +57,17 @@ pub const Book = struct {
         return book;
     }
 
+    /// The ledger `id` of `store`, as it is kept there.
+    pub fn attach(gpa: Allocator, io: Io, store: stores.LedgerStore, id: Id) !Book {
+        logger.trace(module_name, "book attaching", .{});
+        const replica = try store.load(gpa, id);
+        const attached: Attached = .{ .store = store, .gpa = gpa };
+        return .{ .io = io, .journal = null, .replica = replica, .device = ids.random(io), .clock = .{}, .attached = attached };
+    }
+
     pub fn close(self: *Book) void {
         logger.trace(module_name, "book closing", .{});
-        self.journal.close();
+        if (self.journal) |*journal| journal.close();
         self.replica.deinit();
     }
 
@@ -69,12 +84,25 @@ pub const Book = struct {
             const header: events.Header = .{ .id = ids.random(self.io), .ledger = self.replica.ledger.id, .device = self.device, .hlc = stamp };
             event.* = .{ .header = header, .payload = payload };
         }
-        try self.journal.append(scratch, list);
+        if (self.journal) |*journal| try journal.append(scratch, list);
 
         const reduce = @import("domain/replication/reduce.zig");
         for (list) |event| _ = try reduce.receive(&self.replica, scratch, event);
         self.version +%= 1;
         self.notice = try .of(payloads);
+        if (self.attached) |found| found.store.persist(scratch, &self.replica, payloads) catch |err| self.undo(found, err);
+    }
+
+    /// What the store refused is not kept: the ledger is read again, and the notice says why.
+    fn undo(self: *Book, found: Attached, err: anyerror) void {
+        logger.warn(module_name, "change not kept: {t}", .{err});
+        self.notice.set(if (err == error.Denied) denied else unkept);
+        const fresh = found.store.load(found.gpa, self.replica.ledger.id) catch |failure| {
+            logger.@"error"(module_name, "ledger not read again: {t}", .{failure});
+            return;
+        };
+        self.replica.deinit();
+        self.replica = fresh;
     }
 
     /// Shows `text` as the notice of this frame, with nothing written: what the screen did (a line added to an
@@ -84,6 +112,24 @@ pub const Book = struct {
         self.notice.set(text);
     }
 };
+
+/// Where the ledgers of the standalone mode are: opens the one chosen as a book.
+pub const Library = struct {
+    gpa: Allocator,
+    io: Io,
+    store: stores.LedgerStore,
+
+    pub fn open(self: Library, id: Id) !Book {
+        return Book.attach(self.gpa, self.io, self.store, id);
+    }
+};
+
+/// The store of the database, and the allocator the ledger read again goes to.
+pub const Attached = struct { store: stores.LedgerStore, gpa: Allocator };
+
+pub const denied = "Seu papel neste livro não permite gravar.";
+pub const unkept = "Não foi possível gravar no banco de dados.";
+pub const unread = "Não foi possível abrir o livro no banco de dados.";
 
 /// A clock whose next stamp comes after every event applied.
 fn clockAfter(replica: replicas.Replica) hlcs.Clock {

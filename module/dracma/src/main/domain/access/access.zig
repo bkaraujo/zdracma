@@ -69,6 +69,9 @@ pub const Invitation = struct { id: Id, ledger: []const u8, from: []const u8, ro
 /// An invitation of a ledger not answered yet, as its owners see it.
 pub const Pending = struct { id: Id, login: []const u8, role: Role, sent: date.Date };
 
+/// The name of the ledger the data of the Java dracma become.
+pub const legacy_ledger = "Dracma Java";
+
 pub const password_min = 8;
 pub const login_max = 63;
 pub const name_max = 80;
