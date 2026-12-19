@@ -665,7 +665,7 @@ test "every allocation failing in turn ends the connection cleanly" {
     try client.raw(.data, frame.flags.end_stream, 1, "hello");
     try client.get(3, "/stream");
     try client.heavy(5);
-    try client.get(7, "/huge");
+    // No path whose handler allocates: a handler that runs out of memory answers 500, the connection goes on.
     var index: usize = 0;
     while (true) : (index += 1) {
         var failing = std.testing.FailingAllocator.init(testing.allocator, .{ .fail_index = index });
@@ -687,8 +687,8 @@ test "every allocation failing in turn ends the connection cleanly" {
 }
 
 test "no memory while the request or its answer is built ends the connection" {
-    const huge = [_]hpack.Field{
-        .{ .name = ":method", .value = "POST" }, .{ .name = ":scheme", .value = "http" }, .{ .name = ":path", .value = "/huge" },
+    const echo = [_]hpack.Field{
+        .{ .name = ":method", .value = "POST" }, .{ .name = ":scheme", .value = "http" }, .{ .name = ":path", .value = "/e" },
     };
     var index: usize = 0;
     while (true) : (index += 1) {
@@ -696,14 +696,14 @@ test "no memory while the request or its answer is built ends the connection" {
         defer server.deinit();
         var opening = Client.init();
         defer opening.deinit();
-        try opening.request(1, "POST", "/huge", 0);
+        try opening.request(1, "POST", "/e", 0);
         try testing.expect(server.feed(opening.bytes()));
         // The stream's arena starts over on an allocator that fails, from the request on.
         var failing = std.testing.FailingAllocator.init(testing.allocator, .{ .fail_index = index });
         const stream = server.session.streams.items[0];
         stream.arena.deinit();
         stream.arena = .init(failing.allocator());
-        stream.fields = &huge;
+        stream.fields = &echo;
         stream.body = .empty;
         var closing = Client.init();
         defer closing.deinit();
