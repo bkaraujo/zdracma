@@ -716,3 +716,32 @@ test "no memory while the request or its answer is built ends the connection" {
         try testing.expect(!kept);
     }
 }
+
+test "no memory while a header block is decoded ends the connection" {
+    // In Huffman, `a` takes 5 bits: the decoded block is far larger than the block, beyond the arena's first chunk.
+    const value: [3000]u8 = @splat('a');
+    const block = try headerBlock(&(get_root ++ [_]hpack.Field{.{ .name = "x-long", .value = &value }}));
+    defer testing.allocator.free(block);
+    var index: usize = 0;
+    while (true) : (index += 1) {
+        var server = Server.init(.{});
+        defer server.deinit();
+        var opening = Client.init();
+        defer opening.deinit();
+        try opening.raw(.headers, frame.flags.end_stream, 1, "");
+        try testing.expect(server.feed(opening.bytes()));
+        var failing = std.testing.FailingAllocator.init(testing.allocator, .{ .fail_index = index });
+        const stream = server.session.streams.items[0];
+        stream.arena.deinit();
+        stream.arena = .init(failing.allocator());
+        var closing = Client.init();
+        defer closing.deinit();
+        try closing.raw(.continuation, frame.flags.end_headers, 1, block);
+        const kept = server.feed(closing.bytes());
+        if (!failing.has_induced_failure) {
+            try testing.expect(kept);
+            break;
+        }
+        try testing.expect(!kept);
+    }
+}
