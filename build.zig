@@ -179,6 +179,7 @@ fn addTests(
         test_step.dependOn(&run.step);
     }
     addSamples(b, project, sources, libraries, test_step, target, optimize, options.use_llvm);
+    addDatabase(b, project, sources, libraries, target, optimize, options.use_llvm);
 
     const coverage = coverageRun(b, project, libraries, target, optimize, options);
     b.step(b.fmt("coverage-{s}", .{project.name}), b.fmt("Measure the branches the tests of {s} take", .{project.name})).dependOn(&coverage.step);
@@ -217,6 +218,36 @@ fn addSamples(
     run.addFileInput(b.addWriteFiles().add("passwords", &std.fmt.bytesToHex(digest, .lower)));
     run.setCwd(b.path("."));
     test_step.dependOn(&run.step);
+}
+
+/// `zig build test-database`: the tests of `module/<name>/src/test/database.zig` against a live PostgreSQL, out of `test`
+/// (most machines have no server). Always run: the server is not an input the cache sees.
+fn addDatabase(
+    b: *std.Build,
+    project: Project,
+    sources: Modules,
+    libraries: Libraries,
+    target: std.Build.ResolvedTarget,
+    optimize: std.lang.Optimize,
+    use_llvm: bool,
+) void {
+    const root = b.fmt("module/{s}/src/test/database.zig", .{project.name});
+    b.root.access(b.graph.io, root, .{}) catch |err| switch (err) {
+        error.FileNotFound => return,
+        else => std.debug.panic("{s}: {t}", .{ root, err }),
+    };
+    const module = moduleAt(b, b.path(root), target, optimize, true);
+    addAll(module, "", sources);
+    addDepsTo(module, project, libraries);
+    const tests = b.addTest(.{
+        .name = b.fmt("{s}_database", .{project.name}),
+        .root_module = module,
+        .use_llvm = use_llvm,
+        .test_runner = .{ .path = b.path(test_runner), .mode = .server },
+    });
+    const run = b.addRunArtifact(tests);
+    run.has_side_effects = true;
+    b.step("test-database", "Run the tests against a live PostgreSQL (DRACMA_TEST_DB_*)").dependOn(&run.step);
 }
 
 /// Read by `module/<name>/src/test/samples.zig` to open the locked documents.

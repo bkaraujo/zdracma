@@ -1,0 +1,18 @@
+//! The migrations of the database of `dracma`, in the order they run: each one a script of `V<version>__<name>.sql`
+//! beside this file, compiled into the binary. A migration already run never changes: a change is a new one at the end.
+//! What has run is kept in `app.migration` (the `migrator` makes it), with the checksum of its script.
+const std = @import("std");
+
+pub const Migration = struct { version: u32, name: []const u8, script: []const u8 };
+
+pub const all = [_]Migration{
+    .{ .version = 1, .name = "app", .script = @embedFile("V001__app.sql") },
+    .{ .version = 2, .name = "finance", .script = @embedFile("V002__finance.sql") },
+};
+
+/// The SHA-256 of the script, in hexadecimal: what tells a script changed after it ran.
+pub fn checksum(script: []const u8) [64]u8 {
+    var digest: [std.crypto.hash.sha2.Sha256.digest_length]u8 = undefined;
+    std.crypto.hash.sha2.Sha256.hash(script, &digest, .{});
+    return std.fmt.bytesToHex(digest, .lower);
+}

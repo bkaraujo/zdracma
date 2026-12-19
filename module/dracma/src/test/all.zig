@@ -109,5 +109,6 @@ test {
     _ = @import("domain/ledger/kind_code_test.zig");
     _ = @import("infrastructure/persistence/chart_rows_test.zig");
     _ = @import("infrastructure/persistence/transaction_rows_test.zig");
+    _ = @import("infrastructure/persistence/schema_test.zig");
     _ = @import("mode_test.zig");
 }

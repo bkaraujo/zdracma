@@ -41,6 +41,48 @@ jobs:
       # same is the default, said here so the CI does not depend on it.
       - run: zig build test -Dtest-shards=$(nproc)
 
+  # The schemas against a live PostgreSQL (`zig build test-database`): the migrations, the claim on the database and the
+  # wall between the ledgers, tried as the users themselves. The image comes from AWS's mirror, not Docker Hub.
+  database:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: public.ecr.aws/docker/library/postgres:16
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 2s
+          --health-timeout 5s
+          --health-retries 30
+    steps:
+      - uses: actions/checkout@v7
+      - id: zig
+        uses: actions/cache@v6
+        with:
+          path: ~/zig
+          key: zig-install-${{ runner.os }}-${{ env.ZIG_SHA256 }}
+      - name: Download Zig
+        if: steps.zig.outputs.cache-hit != 'true'
+        run: |
+          curl -fsSL --retry 5 -o "$RUNNER_TEMP/zig.tar.xz" "https://ziglang.org/download/$ZIG_VERSION/zig-x86_64-linux-$ZIG_VERSION.tar.xz"
+          echo "$ZIG_SHA256  $RUNNER_TEMP/zig.tar.xz" | sha256sum -c -
+          mkdir -p "$HOME/zig"
+          tar -xJf "$RUNNER_TEMP/zig.tar.xz" -C "$HOME/zig" --strip-components=1
+      - run: echo "$HOME/zig" >> "$GITHUB_PATH"
+      # The owner of the test database, as in production: creates roles, is no superuser.
+      - name: Owner of the database
+        env:
+          PGPASSWORD: postgres
+        run: |
+          psql -h localhost -U postgres -v ON_ERROR_STOP=1 -c "create role dracma_test login createrole password 'dracma_test'"
+          psql -h localhost -U postgres -v ON_ERROR_STOP=1 -c "create database dracma_test owner dracma_test"
+      - run: zig build test-database
+        env:
+          DRACMA_TEST_DB_PASSWORD: dracma_test
+
   # Apart from `build`, so the client platforms compile while the tests run.
   cross:
     runs-on: ubuntu-latest

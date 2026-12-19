@@ -1,9 +1,10 @@
 # infrastructure/persistence
 
-Adaptadores de saída que guardam dados. Dois mundos:
+Adaptadores de saída que guardam dados. Três mundos:
 
 - Diário local de eventos do app (`journal`, `record`, `snapshot`, `codec`, `settings_file`).
 - Banco PostgreSQL do dracma Java (Plano de contas e lançamentos hoje), sobre o repositório genérico de `commons/persistence/repository/` (ver o `AGENTS.md` de `commons/persistence`).
+- Banco próprio do `dracma`, multiusuário, nos esquemas `app` (usuários e personalização) e `finance` (livros e dados financeiros, isolados por livro com RLS), com migrações próprias e a trava de uso: `schema/` (ver o `AGENTS.md` de lá). Os repositórios das telas passam para ele nas próximas etapas.
 
 ## Plano de contas no banco (`public.account`)
 

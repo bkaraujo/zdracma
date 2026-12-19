@@ -363,3 +363,50 @@ test "marks the connection broken when the server goes away" {
     connection.broken = false;
     connection.close();
 }
+
+fn scripts(peer: *Peer) !void {
+    try peer.welcome();
+    const first = try peer.read();
+    if (first.tag != 'Q' or !std.mem.eql(u8, first.body, "create schema a; create schema b\x00")) return error.WrongScript;
+    try peer.send('C', "CREATE SCHEMA\x00");
+    try peer.send('N', "SNOTICE\x00Mnothing\x00\x00");
+    try peer.send('C', "CREATE SCHEMA\x00");
+    try peer.ready();
+    _ = try peer.read();
+    try peer.fail("syntax error");
+    try peer.ready();
+    _ = try peer.read();
+    try peer.send('C', "SELECT 1\x00");
+    try peer.send('Z', "T");
+    _ = peer.read() catch {};
+}
+
+test "runs a script of many statements, and answers its error after the server is ready again" {
+    const fake = try Fake.start(scripts);
+    defer fake.stop();
+    const connection = try fake.open();
+    defer connection.close();
+
+    try connection.script("create schema a; create schema b");
+    try std.testing.expectError(pg.Error.Postgres, connection.script("create schema"));
+    try std.testing.expectEqualStrings("syntax error", connection.lastMessage());
+    try std.testing.expectEqual('I', connection.status);
+    try connection.script("select 1");
+    try std.testing.expectEqual('T', connection.status);
+    try std.testing.expectError(pg.Error.Protocol, connection.script("select 1\x00; drop schema a"));
+    try std.testing.expect(!connection.broken);
+}
+
+test "a script on a server that went away marks the connection broken" {
+    const fake = try Fake.start(gone);
+    defer fake.stop();
+    const connection = try fake.open();
+    var failures: usize = 0;
+    for (0..100) |_| connection.script("select 1") catch {
+        failures += 1;
+    };
+    try std.testing.expectEqual(100, failures);
+    try std.testing.expect(connection.broken);
+    connection.broken = false;
+    connection.close();
+}

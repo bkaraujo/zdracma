@@ -1,4 +1,4 @@
-// imports: 11
+// imports: 12
 //! The server mode of `dracma`. Everything runs on one shared pool of threads, timed by one reactor: the HTTP server,
 //! the upkeep of the database pool and whatever else turns asynchronous. SIGINT and SIGTERM end it in order: the
 //! server, the upkeep, the database pool, the reactor, then the threads, each logging its closing.
@@ -47,6 +47,10 @@ fn persist(init: std.process.Init, settings: config.Config, reactor: *reactor_mo
         .io = init.io,
         .options = settings.database.options(init.environ_map.get("DRACMA_DB_PASSWORD") orelse ""),
     };
+    // Shared with the other servers; refused while a `standalone` holds the database.
+    const startup = @import("infrastructure/persistence/schema/startup.zig");
+    const claimed = try startup.prepare(init.gpa, init.io, source.options, .shared);
+    defer claimed.close();
     var pool = try pg_driver.Pool.init(init.gpa, init.io, "main", pg_driver.factory(&source), settings.pool.overridden("main"));
     defer pool.deinit();
 

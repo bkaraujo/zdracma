@@ -23,6 +23,8 @@ dracma:
       request_timeout_ms: 30000
 
     persistence:
+      # The owner of the database: runs the migrations of the schemas `app` and `finance` and creates the users, so it
+      # needs CREATEROLE. The password comes from DRACMA_DB_PASSWORD, never from this file.
       database:
         host: localhost
         port: 5432

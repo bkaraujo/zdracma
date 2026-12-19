@@ -57,6 +57,34 @@ pub const Client = struct {
     }
 };
 
+/// The rounds PostgreSQL uses by default for a password it keeps.
+pub const default_rounds: u32 = 4096;
+
+/// Enough for any verifier of `verifier`.
+pub const verifier_max = 160;
+
+/// What PostgreSQL keeps of a password (`SCRAM-SHA-256$<rounds>:<salt>$<StoredKey>:<ServerKey>`), worked out here so
+/// that `CREATE ROLE ... PASSWORD` never carries the password itself. The password is taken as it is, as `Client` sends
+/// it (no SASLprep): a password outside ASCII signs in only through this client.
+pub fn verifier(out: *[verifier_max]u8, password: []const u8, salt: [16]u8, rounds: u32) ![]const u8 {
+    var salted: [digest]u8 = undefined;
+    try std.crypto.pwhash.pbkdf2(&salted, password, &salt, rounds, Hmac);
+    var stored: [digest]u8 = undefined;
+    Sha256.hash(&sign(&salted, "Client Key"), &stored, .{});
+    const server = sign(&salted, "Server Key");
+
+    var salt_text: [base64.Encoder.calcSize(16)]u8 = undefined;
+    var stored_text: [base64.Encoder.calcSize(digest)]u8 = undefined;
+    var server_text: [base64.Encoder.calcSize(digest)]u8 = undefined;
+    const parts = .{
+        rounds,
+        base64.Encoder.encode(&salt_text, &salt),
+        base64.Encoder.encode(&stored_text, &stored),
+        base64.Encoder.encode(&server_text, &server),
+    };
+    return std.fmt.bufPrint(out, mechanism ++ "${d}:{s}${s}:{s}", parts);
+}
+
 fn sign(key: *const [digest]u8, message: []const u8) [digest]u8 {
     var out: [digest]u8 = undefined;
     Hmac.create(&out, message, key);

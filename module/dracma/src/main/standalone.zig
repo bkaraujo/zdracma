@@ -1,4 +1,4 @@
-// imports: 11
+// imports: 12
 //! The standalone mode: the interface calls the use cases directly, with no HTTP service. This is the composition root:
 //! it opens the database pool and builds, from the ports to the screens, the repositories of the chart and of the
 //! transactions, the use case and the facades of the Plano de contas and of the Extrato. The password of the database
@@ -18,8 +18,8 @@ const client = @import("infrastructure/ui/run.zig");
 
 const module_name: []const u8 = "dracma.standalone";
 
-/// Runs the interface until it closes. The pool connects when a screen over the database first asks: a database that is
-/// down shows on that screen, and asking again tries again.
+/// Runs the interface until it closes. First it claims the database alone and migrates it: a database that is down, or
+/// that another `dracma` uses, stops it here. The pool connects when a screen over the database first asks.
 // coverage: off
 pub fn run(init: std.process.Init, text: []const u8) !void {
     const settings = try config.parse(init.arena.allocator(), text);
@@ -28,6 +28,10 @@ pub fn run(init: std.process.Init, text: []const u8) !void {
         .io = init.io,
         .options = settings.database.options(init.environ_map.get("DRACMA_DB_PASSWORD") orelse ""),
     };
+    // While this runs, no other `dracma` uses the database; the schemas are brought up to date before any screen reads.
+    const startup = @import("infrastructure/persistence/schema/startup.zig");
+    const claimed = try startup.prepare(init.gpa, init.io, source.options, .exclusive);
+    defer claimed.close();
     var pool = try pg_driver.Pool.init(init.gpa, init.io, "main", pg_driver.factory(&source), settings.pool.overridden("main"));
     defer pool.deinit();
 

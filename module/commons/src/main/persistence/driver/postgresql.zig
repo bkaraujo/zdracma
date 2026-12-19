@@ -90,6 +90,41 @@ pub const Connection = struct {
         while (try rows.next()) |_| {}
     }
 
+    /// Runs `sql` with the simple query: one or more statements, with no parameters, whose rows are dropped (the script
+    /// of a migration). The first error stops it; outside `begin`, the server undoes what it had done of it.
+    pub fn script(self: *Connection, sql: []const u8) !void {
+        if (std.mem.indexOfScalar(u8, sql, 0) != null) return Error.Protocol;
+        const started: clock.Stopwatch = .start();
+        self.sendScript(sql) catch return self.lost();
+        try self.settle();
+        started.verbose(module_name, "script ({d} bytes)", .{sql.len});
+    }
+
+    fn sendScript(self: *Connection, sql: []const u8) !void {
+        const w = &self.writer.interface;
+        try header(w, 'Q', sql.len + 1);
+        try w.writeAll(sql);
+        try w.writeByte(0);
+        try w.flush();
+    }
+
+    /// Reads up to `ReadyForQuery` past an error, which the simple query sends before it: the error is answered after.
+    fn settle(self: *Connection) !void {
+        var failure: ?Error = null;
+        while (true) {
+            const message = try self.receive();
+            switch (message.tag) {
+                'Z' => {
+                    self.ready(message.body);
+                    if (failure) |found| return found;
+                    return;
+                },
+                'E' => failure = self.refused(message.body),
+                else => {},
+            }
+        }
+    }
+
     fn send(self: *Connection, sql: []const u8, params: []const Param) !void {
         const w = &self.writer.interface;
         try header(w, 'P', 1 + sql.len + 1 + 2);
