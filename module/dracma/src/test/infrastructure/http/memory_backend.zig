@@ -1,5 +1,6 @@
 //! The port `Backend` of the routes over memory, for the tests: the directory is `MemoryAccess`, each transaction is
-//! counted as committed or rolled back, and Bruno owns Casa where Ana reads.
+//! counted as committed or rolled back, and Bruno owns Casa where Ana reads. The ledger of Casa lives in memory with its
+//! version: what `load` gives is a copy, which `keep` takes in while the version is still the one it was read at.
 const std = @import("std");
 const Allocator = std.mem.Allocator;
 
@@ -7,6 +8,10 @@ const access = @import("domain/access/access.zig");
 const Id = @import("domain/shared/id.zig").Id;
 const backends = @import("infrastructure/http/server/backend.zig");
 const memory = @import("../../application/memory_access.zig");
+const shared = @import("application/ports/shared_ledger.zig");
+const events = @import("domain/replication/event.zig");
+const replicas = @import("domain/replication/replica.zig");
+const snapshot = @import("domain/replication/snapshot.zig");
 
 pub const MemoryBackend = struct {
     store: memory.MemoryAccess = .{},
@@ -16,6 +21,16 @@ pub const MemoryBackend = struct {
     role_fails: ?anyerror = null,
     /// A sign in that leaves no user on the transaction.
     anonymous: bool = false,
+    /// The ledger of Casa as it is kept, made at the first `load`, and its version.
+    kept: ?replicas.Replica = null,
+    version: u64 = 0,
+    /// What `load` and `keep` answer, when set.
+    load_fails: ?anyerror = null,
+    keep_fails: ?anyerror = null,
+
+    pub fn deinit(self: *MemoryBackend) void {
+        if (self.kept) |*replica| replica.deinit();
+    }
 
     pub fn backend(self: *MemoryBackend) backends.Backend {
         return .{ .context = self, .begin_fn = begin, .role_fn = role };
@@ -32,7 +47,8 @@ pub const MemoryBackend = struct {
 
     fn begin(context: *anyopaque, _: Allocator, _: ?access.Actor) anyerror!backends.Unit {
         const self = of(context);
-        return .{ .directory = self.store.directory(), .context = self, .finish_fn = finish, .signed_fn = signed };
+        const ledger: shared.SharedLedger = .{ .context = self, .load_fn = load, .keep_fn = keep };
+        return .{ .directory = self.store.directory(), .ledger = ledger, .context = self, .finish_fn = finish, .signed_fn = signed };
     }
 
     fn finish(context: *anyopaque, commit: bool) void {
@@ -54,3 +70,28 @@ pub const MemoryBackend = struct {
         return null;
     }
 };
+
+fn load(context: *anyopaque, gpa: Allocator, ledger: Id) anyerror!shared.Loaded {
+    const self: *MemoryBackend = @ptrCast(@alignCast(context));
+    if (self.load_fails) |err| return err;
+    if (self.kept == null) self.kept = try replicas.Replica.init(std.testing.allocator, ledger, .{ @splat(11), @splat(12), @splat(13), @splat(14), @splat(15) });
+    return .{ .replica = try copy(gpa, &self.kept.?), .version = self.version };
+}
+
+fn keep(context: *anyopaque, _: Allocator, replica: *const replicas.Replica, _: []const events.Payload, version: u64) anyerror!u64 {
+    const self: *MemoryBackend = @ptrCast(@alignCast(context));
+    if (self.keep_fails) |err| return err;
+    if (version != self.version) return error.Conflict;
+    const fresh = try copy(std.testing.allocator, replica);
+    self.kept.?.deinit();
+    self.kept = fresh;
+    self.version += 1;
+    return self.version;
+}
+
+/// `replica` again, in `gpa`.
+fn copy(gpa: Allocator, replica: *const replicas.Replica) !replicas.Replica {
+    var arena: std.heap.ArenaAllocator = .init(std.testing.allocator);
+    defer arena.deinit();
+    return snapshot.restore(gpa, replica.ledger.id, try snapshot.state(arena.allocator(), replica));
+}

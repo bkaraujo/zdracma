@@ -1,4 +1,4 @@
-// imports: 16
+// imports: 18
 //! The server mode of `dracma`. Everything runs on one shared pool of threads, timed by one reactor: the HTTP server,
 //! the upkeep of the database pool and whatever else turns asynchronous. SIGINT and SIGTERM end it in order: the
 //! server, the upkeep, the database pool, the reactor, then the threads, each logging its closing.
@@ -85,12 +85,16 @@ fn guarded(init: std.process.Init, settings: config.Config, reactor: *reactor_mo
     var guard: guards.Guard = .{ .sessions = &open, .backend = postgres.backend() };
     const AccessRoutes = @import("infrastructure/http/server/access_routes.zig").AccessRoutes;
     var routes: AccessRoutes = .{ .sessions = &open, .backend = postgres.backend(), .signup = settings.session.signup };
-    try serve(init, settings.http, reactor, .{ .routes = &routes, .guard = &guard }, while_running);
+    const LedgerRoutes = @import("infrastructure/http/server/ledger_routes.zig").LedgerRoutes;
+    const ids = @import("domain/shared/id.zig");
+    var ledgers: LedgerRoutes = .{ .backend = postgres.backend(), .io = init.io, .device = ids.random(init.io) };
+    try serve(init, settings.http, reactor, .{ .routes = &routes, .ledgers = &ledgers, .guard = &guard }, while_running);
 }
 
 /// What the server answers: the routes and the guard before them.
 const Api = struct {
     routes: *@import("infrastructure/http/server/access_routes.zig").AccessRoutes,
+    ledgers: *@import("infrastructure/http/server/ledger_routes.zig").LedgerRoutes,
     guard: *@import("infrastructure/http/server/guard.zig").Guard,
 };
 
@@ -101,6 +105,7 @@ fn serve(init: std.process.Init, http: config.Http, reactor: *reactor_module.Rea
     var router = Router.init(init.gpa);
     defer router.deinit();
     try api.routes.register(&router);
+    try api.ledgers.register(&router);
     const filters = [_]@import("commons/protocol/http/server.zig").Filter{api.guard.filter()};
 
     const Dispatcher = @import("commons/web/dispatcher.zig").Dispatcher;

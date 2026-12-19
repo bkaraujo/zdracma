@@ -6,12 +6,14 @@ const std = @import("std");
 const Allocator = std.mem.Allocator;
 
 const AccessDirectory = @import("application/ports/access_directory.zig").AccessDirectory;
+const SharedLedger = @import("application/ports/shared_ledger.zig").SharedLedger;
 const access = @import("domain/access/access.zig");
 const Id = @import("domain/shared/id.zig").Id;
 
-/// One transaction: what the request reads and writes through `directory`.
+/// One transaction: what the request reads and writes through `directory` and `ledger`.
 pub const Unit = struct {
     directory: AccessDirectory,
+    ledger: SharedLedger,
     context: *anyopaque,
     finish_fn: *const fn (*anyopaque, bool) void,
     signed_fn: *const fn (*anyopaque) ?Id,
@@ -59,6 +61,7 @@ pub const Postgres = struct {
         /// Taken at the first statement of the request; null until then and once given back.
         lease: ?Pool.Lease = null,
         directory: Directory,
+        ledger: @import("infrastructure/persistence/server_ledger.zig").ServerLedger,
 
         fn link(self: *Open) @import("infrastructure/persistence/server_access_directory.zig").Link {
             return .{ .context = self, .acquire_fn = acquire, .release_fn = release };
@@ -77,13 +80,20 @@ pub const Postgres = struct {
     fn begin(context: *anyopaque, arena: Allocator, actor: ?access.Actor) anyerror!Unit {
         const self: *Postgres = @ptrCast(@alignCast(context));
         const open = try arena.create(Open);
-        open.* = .{ .owner = self, .directory = .{ .gpa = self.gpa, .io = self.io, .link = undefined } };
+        open.* = .{ .owner = self, .directory = .{ .gpa = self.gpa, .io = self.io, .link = undefined }, .ledger = .{ .link = undefined } };
         open.directory.link = open.link();
+        open.ledger.link = open.link();
         if (actor) |who| {
             open.directory.me = who.user;
             open.directory.ledger = who.ledger;
         }
-        return .{ .directory = open.directory.directory(), .context = open, .finish_fn = finish, .signed_fn = signed };
+        return .{
+            .directory = open.directory.directory(),
+            .ledger = open.ledger.port(),
+            .context = open,
+            .finish_fn = finish,
+            .signed_fn = signed,
+        };
     }
 
     /// The connection of the transaction, taken from the pool and opened the first time.

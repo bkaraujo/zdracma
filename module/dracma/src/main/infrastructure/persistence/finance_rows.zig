@@ -54,17 +54,23 @@ pub const read_rules = "select id_rule, txt_prefix, cod_account, num_uses from f
 
 // The writing: `$1` is the ledger.
 
+/// The end of an upsert: an id that is of another ledger changes nothing there (the ids are keys of the whole table,
+/// and the server writes as the owner, whom the policies do not hold).
+fn same(comptime table: []const u8) []const u8 {
+    return " where finance." ++ table ++ ".cod_ledger = excluded.cod_ledger";
+}
+
 /// The parameters of `accounts.values`, the ledger in place of the Java's.
 pub const upsert_account = "insert into finance.account (" ++ joined(&accounts.columns) ++ ") values (" ++
     placeholders(1, accounts.columns.len) ++ ") on conflict (id_account) do update set cod_parent = excluded.cod_parent, " ++
     "txt_name = excluded.txt_name, txt_type = excluded.txt_type, num_closing_day = excluded.num_closing_day, " ++
-    "num_due_day = excluded.num_due_day, flg_inactive = excluded.flg_inactive, tms_updated_at = now()";
+    "num_due_day = excluded.num_due_day, flg_inactive = excluded.flg_inactive, tms_updated_at = now()" ++ same("account");
 /// The ledger, then the parameters of `headers.values` without its two times.
 pub const upsert_transaction = "insert into finance.transaction (cod_ledger, " ++ joined(headers.columns[0..6]) ++
     ", tms_created_at, tms_updated_at) values (" ++ placeholders(1, 7) ++ ", clock_timestamp(), now()) " ++
     "on conflict (id_transaction) do update set num_installment_total = excluded.num_installment_total, " ++
     "dat_posted_on = excluded.dat_posted_on, txt_name = excluded.txt_name, txt_description = excluded.txt_description, " ++
-    "txt_note = excluded.txt_note, tms_updated_at = now()";
+    "txt_note = excluded.txt_note, tms_updated_at = now()" ++ same("transaction");
 pub const clear_splits = "delete from finance.transaction_split where cod_ledger = $1 and cod_transaction = $2";
 /// The ledger, then the parameters of `splits.values` without its two times.
 pub const insert_split = "insert into finance.transaction_split (cod_ledger, " ++ joined(splits.columns[0..11]) ++
@@ -78,10 +84,12 @@ pub const insert_budget = "insert into finance.budget (cod_ledger, id_budget, nu
 pub const insert_budget_item = "insert into finance.budget_item (cod_ledger, cod_budget, cod_account, num_month, dec_amount) " ++
     "select $1, id_budget, $3, $4, $5 from finance.budget where cod_ledger = $1 and num_year = $2";
 pub const upsert_group = "insert into finance.project_group (cod_ledger, id_group, txt_name, tms_created_at) " ++
-    "values ($1, $2, $3, clock_timestamp()) on conflict (id_group) do update set txt_name = excluded.txt_name, tms_updated_at = now()";
+    "values ($1, $2, $3, clock_timestamp()) on conflict (id_group) do update set txt_name = excluded.txt_name, tms_updated_at = now()" ++
+    same("project_group");
 pub const delete_group = "delete from finance.project_group where cod_ledger = $1 and id_group = $2";
 pub const upsert_project = "insert into finance.project (cod_ledger, id_project, txt_name, tms_created_at) " ++
-    "values ($1, $2, $3, clock_timestamp()) on conflict (id_project) do update set txt_name = excluded.txt_name, tms_updated_at = now()";
+    "values ($1, $2, $3, clock_timestamp()) on conflict (id_project) do update set txt_name = excluded.txt_name, tms_updated_at = now()" ++
+    same("project");
 pub const clear_membership = "delete from finance.project_group_member where cod_ledger = $1 and cod_project = $2";
 pub const insert_membership = "insert into finance.project_group_member (cod_ledger, cod_project, cod_group) values ($1, $2, $3)";
 pub const archive_project = "update finance.project set dat_archived = $3, tms_updated_at = now() where cod_ledger = $1 and id_project = $2";
@@ -89,11 +97,11 @@ pub const delete_project = "delete from finance.project where cod_ledger = $1 an
 pub const upsert_item = "insert into finance.project_item (cod_ledger, id_item, cod_project, cod_account, txt_description, dec_amount, " ++
     "tms_created_at) values ($1, $2, $3, $4, $5, $6, clock_timestamp()) on conflict (id_item) do update set cod_project = " ++
     "excluded.cod_project, cod_account = excluded.cod_account, txt_description = excluded.txt_description, " ++
-    "dec_amount = excluded.dec_amount, tms_updated_at = now()";
+    "dec_amount = excluded.dec_amount, tms_updated_at = now()" ++ same("project_item");
 pub const delete_item = "delete from finance.project_item where cod_ledger = $1 and id_item = $2";
 pub const upsert_rule = "insert into finance.category_rule (cod_ledger, id_rule, txt_prefix, cod_account, num_uses, tms_created_at) " ++
     "values ($1, $2, $3, $4, $5, clock_timestamp()) on conflict (id_rule) do update set txt_prefix = excluded.txt_prefix, " ++
-    "cod_account = excluded.cod_account, num_uses = excluded.num_uses, tms_updated_at = now()";
+    "cod_account = excluded.cod_account, num_uses = excluded.num_uses, tms_updated_at = now()" ++ same("category_rule");
 pub const delete_rule = "delete from finance.category_rule where cod_ledger = $1 and id_rule = $2";
 /// The ledger and the ids kept (`{a,b}`): what is not among them goes.
 pub const prune_accounts = "delete from finance.account where cod_ledger = $1 and not (id_account = any ($2::uuid[]))";

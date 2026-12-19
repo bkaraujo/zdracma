@@ -640,7 +640,7 @@ const Metered = struct {
         _ = self.begun.fetchAdd(1, .monotonic);
         const wrapped = try arena.create(Wrapped);
         wrapped.* = .{ .metered = self, .unit = unit };
-        return .{ .directory = unit.directory, .context = wrapped, .finish_fn = finish, .signed_fn = signed };
+        return .{ .directory = unit.directory, .ledger = unit.ledger, .context = wrapped, .finish_fn = finish, .signed_fn = signed };
     }
 
     fn finish(context: *anyopaque, commit: bool) void {
@@ -673,7 +673,7 @@ const Tenant = struct {
     ledger: Id = undefined,
 };
 
-const Phase = enum { sign_up, sign_in, ledger, rounds };
+const Phase = enum { sign_up, sign_in, ledger, rounds, writers };
 
 /// Many users at once over few connections: what each sees and writes, counted.
 const Stress = struct {
@@ -687,6 +687,11 @@ const Stress = struct {
     breaches: std.atomic.Value(u32) = .init(0),
     /// Any other answer than the one expected (a timeout of the pool is a 500).
     failures: std.atomic.Value(u32) = .init(0),
+    /// Changes each user keeps in the ledger of the first one, all at once.
+    writes: usize = 5,
+    /// Changes kept, and those refused because another was kept first (each read again and sent again).
+    kept: std.atomic.Value(u32) = .init(0),
+    conflicts: std.atomic.Value(u32) = .init(0),
 
     /// Runs `phase` on every thread; its time in milliseconds.
     fn run(self: *Stress, phase: Phase) !i64 {
@@ -736,6 +741,29 @@ const Stress = struct {
                 me.ledger = mine.items[0].id;
             },
             .rounds => try self.round(arena, me, &self.tenants[(index + 1) % self.tenants.len]),
+            .writers => try self.write(arena, me),
+        }
+    }
+
+    /// `writes` changes of `me` in the ledger of the first user, each read and sent again until it is kept.
+    fn write(self: *Stress, arena: std.mem.Allocator, me: *const Tenant) !void {
+        const lw = @import("infrastructure/http/wire/ledger_wire.zig");
+        const ledger = self.tenants[0].ledger;
+        for (0..self.writes) |written| {
+            var tries: usize = 0;
+            while (true) : (tries += 1) {
+                if (tries == 500) return error.Starved;
+                const now = try decode(lw.State, arena, try self.call(arena, .get, try path(arena, "/state", ledger), &me.token, null));
+                var id: Id = undefined;
+                io.random(&id);
+                const name = try std.fmt.allocPrint(arena, "{s}-{d}", .{ me.login, written });
+                const change = lw.Change{ .version = now.version, .payloads = &.{.{ .change = .{ .group_saved = .{ .id = id, .name = name } } }} };
+                const response = try self.call(arena, .post, try path(arena, "/changes", ledger), &me.token, change);
+                if (response.status == .ok) break;
+                if (response.status != .conflict) return error.UnexpectedStatus;
+                _ = self.conflicts.fetchAdd(1, .monotonic);
+            }
+            _ = self.kept.fetchAdd(1, .monotonic);
         }
     }
 
@@ -816,22 +844,30 @@ test "stress: many users at once over a pool of few connections, none seeing wha
     api.use(metered.backend());
 
     var stress: Stress = .{ .api = &api, .tenants = tenants, .threads = threads, .rounds = 20 };
-    var times: [4]i64 = undefined;
-    for (std.enums.values(Phase), &times) |phase, *time| time.* = try stress.run(phase);
+    var times: [5]i64 = undefined;
+    for ([_]Phase{ .sign_up, .sign_in, .ledger, .rounds }, times[0..4]) |phase, *time| time.* = try stress.run(phase);
+    // Everyone writes in the ledger of the first one, as editor.
+    var first: [36]u8 = undefined;
+    const shared = @import("domain/shared/id.zig").text(tenants[0].ledger, &first);
+    try owner.exec("insert into finance.ledger_member (cod_ledger, cod_user, txt_role) select $1, id_user, 'EDITOR' " ++
+        "from app.app_user where txt_login like $2 and txt_login <> $3", &.{ shared, like, tenants[0].login });
+    times[4] = try stress.run(.writers);
 
     const requests = stress.requests.load(.monotonic);
-    const total = times[0] + times[1] + times[2] + times[3];
+    const total = times[0] + times[1] + times[2] + times[3] + times[4];
     std.debug.print(
         \\
         \\stress of the pool: {d} users, {d} threads, {d} connections at most
         \\  sign up {d} ms, sign in {d} ms, ledgers {d} ms, {d} rounds {d} ms
+        \\  one shared ledger: {d} changes kept in {d} ms, {d} refused as made on an old version and sent again
         \\  {d} requests in {d} ms ({d} per second); {d} transactions, {d} queries of the guard
         \\  connections: {d} lent at most, {d} open at the end, {d} idle; breaches {d}, failures {d}
         \\
     , .{
         users,                                          threads,                       connections,
         times[0],                                       times[1],                      times[2],
-        stress.rounds,                                  times[3],                      requests,
+        stress.rounds,                                  times[3],                      stress.kept.load(.monotonic),
+        times[4],                                       stress.conflicts.load(.monotonic), requests,
         total,                                          @divTrunc(@as(i64, requests) * 1000, @max(total, 1)), metered.begun.load(.monotonic),
         metered.roles.load(.monotonic),                 metered.max_lent.load(.monotonic), pool.size(),
         pool.idleCount(),                               stress.breaches.load(.monotonic), stress.failures.load(.monotonic),
@@ -845,6 +881,69 @@ test "stress: many users at once over a pool of few connections, none seeing wha
     const kept = "select count(*) from finance.ledger l join finance.ledger_member m on m.cod_ledger = l.id_ledger " ++
         "join app.app_user u on u.id_user = m.cod_user where u.txt_login like $1 and l.txt_name = u.txt_login";
     try std.testing.expectEqual(@as(i64, users), try count(owner, kept, &.{like}));
-    try std.testing.expectEqual(@as(i64, users), try count(owner, "select count(*) from finance.ledger_member m " ++
+    try std.testing.expectEqual(@as(i64, 2 * users - 1), try count(owner, "select count(*) from finance.ledger_member m " ++
         "join app.app_user u on u.id_user = m.cod_user where u.txt_login like $1", &.{like}));
+    // No change was lost: every one kept is there, and the version counts them.
+    const changes: i64 = @intCast(users * stress.writes);
+    try std.testing.expectEqual(changes, @as(i64, stress.kept.load(.monotonic)));
+    try std.testing.expectEqual(changes, try count(owner, "select num_version from finance.ledger where id_ledger = $1", &.{shared}));
+    try std.testing.expectEqual(changes, try count(owner, "select count(*) from finance.project_group where cod_ledger = $1", &.{shared}));
+}
+
+test "a ledger over the server: read with its version, one change per version, and never into another ledger" {
+    var arena: std.heap.ArenaAllocator = .init(gpa);
+    defer arena.deinit();
+    const server: Server = try .init(arena.allocator());
+    const owner = try server.owner();
+    defer owner.close();
+    _ = try migrator.migrate(gpa, owner);
+    const people: People = try .init();
+    defer people.drop(owner);
+
+    var source = pg_driver.Source{ .gpa = gpa, .io = io, .options = server.options };
+    var pool = try pg_driver.Pool.init(gpa, io, "test", pg_driver.factory(&source), .{ .max_size = 2 });
+    defer pool.deinit();
+    var postgres: backends.Postgres = .{ .gpa = gpa, .io = io, .pool = &pool };
+    var api: Api = undefined;
+    try api.init();
+    defer api.deinit();
+    api.use(postgres.backend());
+    const p = guards.prefix;
+    const lw = @import("infrastructure/http/wire/ledger_wire.zig");
+
+    var ledgers: [2]Id = undefined;
+    var tokens: [2][]const u8 = undefined;
+    for (&ledgers, &tokens, 0..) |*ledger, *token, at| {
+        const user = wire.NewUser{ .login = people.login(at), .name = "Someone", .password = "pencil12", .repeat = "pencil12" };
+        try answered(.created, api.call(.post, p ++ "/users", null, try api.encoded(user)));
+        token.* = try session(&api, people.login(at));
+        try answered(.created, api.call(.post, p ++ "/ledgers", token.*, try api.encoded(wire.Name{ .name = "Casa" })));
+        ledger.* = (try api.decoded(wire.Ledgers, try api.call(.get, p ++ "/ledgers", token.*, ""))).items[0].id;
+    }
+    const alice = tokens[0];
+    const bob = tokens[1];
+    const state = try api.route("/ledgers/{s}/state", ledgers[0]);
+    const changes = try api.route("/ledgers/{s}/changes", ledgers[0]);
+
+    const read = try api.decoded(lw.State, try api.call(.get, state, alice, ""));
+    try std.testing.expectEqual(@as(u64, 0), read.version);
+    try std.testing.expect(read.payloads.len >= 6);
+    const group: Id = @splat(0x47);
+    const saved = lw.Change{ .version = 0, .payloads = &.{.{ .change = .{ .group_saved = .{ .id = group, .name = "Reforma" } } }} };
+    try std.testing.expectEqual(@as(u64, 1), (try api.decoded(lw.Kept, try api.call(.post, changes, alice, try api.encoded(saved)))).version);
+    try answered(.conflict, api.call(.post, changes, alice, try api.encoded(saved)));
+    try answered(.not_found, api.call(.get, state, bob, ""));
+    try answered(.not_found, api.call(.post, changes, bob, try api.encoded(saved)));
+
+    // Bob sends, in his own ledger, the id of the group of Alice: hers stays as it was, his gets nothing.
+    const stolen = lw.Change{ .version = 0, .payloads = &.{.{ .change = .{ .group_saved = .{ .id = group, .name = "Invadido" } } }} };
+    try answered(.ok, api.call(.post, try api.route("/ledgers/{s}/changes", ledgers[1]), bob, try api.encoded(stolen)));
+    var name: [32]u8 = undefined;
+    var text: [36]u8 = undefined;
+    const theirs = @import("domain/shared/id.zig").text(group, &text);
+    try std.testing.expectEqualStrings("Reforma", try single(owner, "select txt_name from finance.project_group where id_group = $1", &.{theirs}, &name));
+    var in: [36]u8 = undefined;
+    try std.testing.expectEqual(@as(i64, 0), try count(owner, "select count(*) from finance.project_group where cod_ledger = $1", &.{
+        @import("domain/shared/id.zig").text(ledgers[1], &in),
+    }));
 }
