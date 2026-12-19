@@ -9,6 +9,7 @@ test {
     _ = @import("domain/ledger/accounting_reversal_test.zig");
     _ = @import("domain/ledger/accounting_closing_test.zig");
     _ = @import("domain/replication/event_test.zig");
+    _ = @import("domain/replication/validation_test.zig");
     _ = @import("domain/ledger/accounting_statement_test.zig");
     _ = @import("domain/ledger/accounting_lines_test.zig");
     _ = @import("domain/budget/budget_test.zig");

@@ -81,7 +81,7 @@ fn values(legs: []const Leg) ?Refusal {
     return null;
 }
 
-fn memos(legs: []const Leg) ?Refusal {
+pub fn memos(legs: []const Leg) ?Refusal {
     for (legs, 0..) |leg, i| {
         const memo = leg.memo orelse continue;
         const length = texts.length(memo);
