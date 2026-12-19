@@ -1,0 +1,191 @@
+// The rules a change must keep to be applied, as the server checks what a client sends.
+const std = @import("std");
+const gpa = std.testing.allocator;
+const io = std.testing.io;
+const expect = std.testing.expect;
+const equalText = std.testing.expectEqualStrings;
+
+const books = @import("infrastructure/ui/shell/book.zig");
+const samples = @import("infrastructure/ui/shell/sample.zig");
+const model = @import("domain/ledger/transaction.zig");
+const events = @import("domain/replication/event.zig");
+const replicas = @import("domain/replication/replica.zig");
+const validation = @import("domain/replication/validation.zig");
+const Money = @import("domain/shared/money.zig").Money;
+
+const today: @import("domain/shared/date.zig").Date = .{ .year = 2026, .month = 12, .day = 15 };
+
+fn key(refused: ?@import("domain/shared/refusal.zig").Refusal) []const u8 {
+    return if (refused) |found| found.key else "";
+}
+
+/// The example ledger, in a book of `dir`.
+fn example(dir: std.Io.Dir, scratch: std.mem.Allocator) !books.Book {
+    var book: books.Book = try .open(gpa, io, dir, scratch, @splat(1), @splat(2));
+    errdefer book.close();
+    try samples.fill(&book, scratch, today);
+    return book;
+}
+
+test "every thing of the example ledger keeps the rules when the ledger is made again one by one" {
+    var tmp = std.testing.tmpDir(.{});
+    defer tmp.cleanup();
+    var arena: std.heap.ArenaAllocator = .init(gpa);
+    defer arena.deinit();
+    const scratch = arena.allocator();
+    var book = try example(tmp.dir, scratch);
+    defer book.close();
+
+    const snapshot = @import("domain/replication/snapshot.zig");
+    const payloads = try snapshot.state(scratch, &book.replica);
+    var again: replicas.Replica = try .init(gpa, book.replica.ledger.id, payloads[0].ledger_created.roots);
+    defer again.deinit();
+    // The archivings after the transactions they froze, and the closing last: as they were made.
+    var later: std.ArrayList(events.Payload) = .empty;
+    var ordered: std.ArrayList(events.Payload) = .empty;
+    for (payloads[1..]) |payload| {
+        switch (payload) {
+            .account_deleted, .transaction_deleted, .transaction_held => {},
+            .account_created => |account| if (account.parent != null) try ordered.append(scratch, payload),
+            .project_archived, .ledger_closed => try later.append(scratch, payload),
+            else => try ordered.append(scratch, payload),
+        }
+    }
+    try ordered.appendSlice(scratch, later.items);
+    const reduce = @import("domain/replication/reduce.zig");
+    for (ordered.items, 1..) |payload, at| {
+        if (try validation.check(&again, scratch, payload)) |refused| {
+            std.debug.print("{t} refused: {s}\n", .{ payload, refused.key });
+            return error.TestUnexpectedResult;
+        }
+        const header: events.Header = .{ .id = @splat(@intCast(at % 256)), .ledger = again.ledger.id, .device = @splat(3), .hlc = @bitCast(@as(u64, at) << 16) };
+        var event_id = header;
+        std.mem.writeInt(u64, event_id.id[0..8], at, .little);
+        _ = try reduce.receive(&again, scratch, .{ .header = event_id, .payload = payload });
+    }
+    try std.testing.expectEqual(book.ledger().transactions.all().len, again.ledger.transactions.all().len);
+}
+
+test "what breaks the rules of the domain is refused, as the screens would refuse it" {
+    var tmp = std.testing.tmpDir(.{});
+    defer tmp.cleanup();
+    var arena: std.heap.ArenaAllocator = .init(gpa);
+    defer arena.deinit();
+    const scratch = arena.allocator();
+    var book = try example(tmp.dir, scratch);
+    defer book.close();
+    const replica = &book.replica;
+    const ledger = book.ledger();
+    const chart = &ledger.chart;
+    const expense = samples.rootOf(chart, .expense);
+    const unknown: [16]u8 = @splat(0xEE);
+
+    const check = struct {
+        fn of(on: *const replicas.Replica, a: std.mem.Allocator, payload: events.Payload) ![]const u8 {
+            return key(try validation.check(on, a, payload));
+        }
+    }.of;
+
+    try equalText("ledger.change.invalid", try check(replica, scratch, .{ .ledger_created = .{ .roots = @splat(@splat(1)) } }));
+    const any = ledger.transactions.all()[0];
+    try equalText("ledger.change.invalid", try check(replica, scratch, .{ .transaction_held = any }));
+
+    // Accounts.
+    const existing = chart.get(expense).*;
+    try equalText("account.exists", try check(replica, scratch, .{ .account_created = existing }));
+    try equalText("account.name.min_length", try check(replica, scratch, .{ .account_created = .{ .id = unknown, .parent = expense, .name = "x", .type = .expense } }));
+    try equalText("", try check(replica, scratch, .{ .account_created = .{ .id = unknown, .parent = expense, .name = "Pets", .type = .expense } }));
+    try equalText("account.not_found", try check(replica, scratch, .{ .account_changed = .{ .id = unknown, .parent = expense, .name = "Pets", .type = .expense } }));
+    try equalText("account.root.not_inactivable", try check(replica, scratch, .{ .account_frozen = .{ .id = expense, .inactive = true } }));
+    try expect((try check(replica, scratch, .{ .account_deleted = .{ .account = expense } })).len > 0);
+
+    // Transactions.
+    const bank = for (chart.accounts.values()) |account| {
+        if (account.type == .bank and account.parent != null) break account.id;
+    } else unreachable;
+    const outgoing: model.Leg = .{ .id = @splat(0x51), .account = bank, .direction = .outgoing, .amount = Money.of(1000) };
+    const incoming: model.Leg = .{ .id = @splat(0x52), .account = expense, .direction = .incoming, .amount = Money.of(1000) };
+    const fine: model.Transaction = .{ .id = @splat(0x50), .description = "Mercado", .date = today, .legs = &.{ outgoing, incoming } };
+    try equalText("", try check(replica, scratch, .{ .transaction_written = fine }));
+    var broken = fine;
+    broken.description = null;
+    try equalText("transaction.description.required", try check(replica, scratch, .{ .transaction_written = broken }));
+    broken = fine;
+    broken.description = &(@as([81]u8, @splat('d')));
+    try equalText("transaction.description.too_long", try check(replica, scratch, .{ .transaction_written = broken }));
+    broken = fine;
+    broken.legs = &.{outgoing};
+    try equalText("transaction.splits.min", try check(replica, scratch, .{ .transaction_written = broken }));
+    var stray = incoming;
+    stray.account = unknown;
+    broken.legs = &.{ outgoing, stray };
+    try equalText("account.not_found", try check(replica, scratch, .{ .transaction_written = broken }));
+    var zero = incoming;
+    zero.amount = Money.of(0);
+    broken.legs = &.{ outgoing, zero };
+    try equalText("transaction.split.not_positive", try check(replica, scratch, .{ .transaction_written = broken }));
+    var lost = incoming;
+    lost.item = unknown;
+    broken.legs = &.{ outgoing, lost };
+    try equalText("project.item.not_found", try check(replica, scratch, .{ .transaction_written = broken }));
+    var short = incoming;
+    short.memo = "x";
+    broken.legs = &.{ outgoing, short };
+    try equalText("transaction.split.memo_too_short", try check(replica, scratch, .{ .transaction_written = broken }));
+    var more = incoming;
+    more.amount = Money.of(999);
+    broken.legs = &.{ outgoing, more };
+    try equalText("transaction.balance.sum", try check(replica, scratch, .{ .transaction_written = broken }));
+
+    // An item of the archived project, and a transaction already on one.
+    var archived_item: ?@import("domain/projects/store.zig").Item = null;
+    for (ledger.projects.items.values()) |item| {
+        if (ledger.projects.isArchived(item.project)) archived_item = item;
+    }
+    var on_item = incoming;
+    on_item.item = archived_item.?.id;
+    on_item.account = archived_item.?.account;
+    broken.legs = &.{ outgoing, on_item };
+    try equalText("project.archived", try check(replica, scratch, .{ .transaction_written = broken }));
+    for (ledger.transactions.all()) |stored| {
+        if (!ledger.projects.touchesArchived(stored)) continue;
+        var touched = stored;
+        touched.legs = &.{ outgoing, incoming };
+        try equalText("project.archived", try check(replica, scratch, .{ .transaction_written = touched }));
+        break;
+    }
+    var changed = any;
+    changed.description = "Outra";
+    _ = try check(replica, scratch, .{ .transaction_written = changed });
+    try equalText("transaction.not_found", try check(replica, scratch, .{ .transaction_deleted = .{ .id = unknown } }));
+    try equalText("", try check(replica, scratch, .{ .ledger_closed = .{ .period = .{ .year = 2026, .month = 1 } } }));
+
+    // Budgets, projects, groups, items and rules.
+    try equalText("budget.year.range", try check(replica, scratch, .{ .budget_saved = .{ .year = 1, .items = &.{} } }));
+    try equalText("project.name.required", try check(replica, scratch, .{ .project_saved = .{ .id = unknown, .name = " " } }));
+    try equalText("project.group.not_found", try check(replica, scratch, .{ .project_saved = .{ .id = unknown, .name = "Novo", .group = unknown } }));
+    const group = ledger.projects.groups.keys()[0];
+    try equalText("", try check(replica, scratch, .{ .project_saved = .{ .id = unknown, .name = "Novo", .group = group } }));
+    try equalText("", try check(replica, scratch, .{ .project_saved = .{ .id = unknown, .name = "Novo" } }));
+    try equalText("project.not_found", try check(replica, scratch, .{ .project_deleted = .{ .id = unknown } }));
+    try equalText("project.not_found", try check(replica, scratch, .{ .project_archived = .{ .project = unknown, .on = today } }));
+    try equalText("project.not_found", try check(replica, scratch, .{ .project_archived = .{ .project = unknown, .on = null } }));
+    try equalText("project.group.name.required", try check(replica, scratch, .{ .group_saved = .{ .id = unknown, .name = "" } }));
+    try equalText("project.group.not_found", try check(replica, scratch, .{ .group_deleted = .{ .id = unknown } }));
+    var item = archived_item.?;
+    try equalText("project.archived", try check(replica, scratch, .{ .item_saved = item }));
+    item.project = unknown;
+    try equalText("project.item.project.fixed", try check(replica, scratch, .{ .item_saved = item }));
+    item.id = unknown;
+    try equalText("project.not_found", try check(replica, scratch, .{ .item_saved = item }));
+    try equalText("project.item.not_found", try check(replica, scratch, .{ .item_deleted = .{ .id = unknown } }));
+    try equalText("rule.prefix.too_short", try check(replica, scratch, .{ .rule_saved = .{ .id = unknown, .prefix = "AB", .category = expense } }));
+    try equalText("rule.not_found", try check(replica, scratch, .{ .rule_deleted = .{ .id = unknown } }));
+}
+
+test "a transaction held in the queue of conflicts may be discarded" {
+    var replica: replicas.Replica = try .init(gpa, @splat(1), .{ @splat(2), @splat(3), @splat(4), @splat(5), @splat(6) });
+    defer replica.deinit();
+    try replica.held.put(.{ .id = @splat(9), .date = today, .legs = &.{} });
+    try expect(try validation.check(&replica, gpa, .{ .transaction_deleted = .{ .id = @splat(9) } }) == null);
+}

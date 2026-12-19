@@ -1,6 +1,6 @@
 # domain/replication
 
-**Papel.** Convergência entre dispositivos: eventos (`event.zig`), relógio lógico híbrido (`hlc.zig`), redução do estado (`reduce.zig`), aplicação por entidade (`apply_*`), réplica e snapshot canônico.
+**Papel.** Convergência entre dispositivos: eventos (`event.zig`), relógio lógico híbrido (`hlc.zig`), redução do estado (`reduce.zig`), aplicação por entidade (`apply_*`), réplica e snapshot canônico; `validation.zig` (`check`: as regras do domínio sobre o estado que cada payload deixa, quem quer que o tenha feito, para o que vem de fora, como a mudança que um client manda ao servidor: conta, lançamento, orçamento, projeto, grupo, item, regra e exclusões, com as mesmas recusas das telas).
 
 **Restrições.** Puro e determinístico: a ordem total dos eventos define o estado; sem rede nem disco (o diário vive em `infrastructure/persistence/`).
 

@@ -932,6 +932,15 @@ test "a ledger over the server: read with its version, one change per version, a
     const saved = lw.Change{ .version = 0, .payloads = &.{.{ .change = .{ .group_saved = .{ .id = group, .name = "Reforma" } } }} };
     try std.testing.expectEqual(@as(u64, 1), (try api.decoded(lw.Kept, try api.call(.post, changes, alice, try api.encoded(saved)))).version);
     try answered(.conflict, api.call(.post, changes, alice, try api.encoded(saved)));
+    // What breaks the rules of the domain is refused by the server, and nothing of the change is kept.
+    const nameless = lw.Change{ .version = 1, .payloads = &.{
+        .{ .change = .{ .group_saved = .{ .id = @splat(0x48), .name = "Viagem" } } },
+        .{ .change = .{ .group_saved = .{ .id = @splat(0x49), .name = " " } } },
+    } };
+    const refusal = try api.call(.post, changes, alice, try api.encoded(nameless));
+    try std.testing.expectEqual(.unprocessable_content, refusal.status);
+    try std.testing.expectEqualStrings("project.group.name.required", (try api.decoded(wire.Refused, refusal)).key);
+    try std.testing.expectEqual(@as(u64, 1), (try api.decoded(lw.State, try api.call(.get, state, alice, ""))).version);
     try answered(.not_found, api.call(.get, state, bob, ""));
     try answered(.not_found, api.call(.post, changes, bob, try api.encoded(saved)));
 

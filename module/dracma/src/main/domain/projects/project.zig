@@ -100,7 +100,7 @@ pub fn missing(id: Id) Refusal {
     return Refusal.notFound("project.not_found").with("id", .{ .id = id });
 }
 
-fn missingGroup(id: Id) Refusal {
+pub fn missingGroup(id: Id) Refusal {
     return Refusal.notFound("project.group.not_found").with("id", .{ .id = id });
 }
 

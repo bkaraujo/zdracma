@@ -1,4 +1,4 @@
-// imports: 11
+// imports: 12
 //! The ledger of this device on disk: loaded from the snapshot and the journal; each change is a list of events,
 //! written to the journal (one `sync`) and only then applied. A new ledger starts with its five roots. In the
 //! standalone mode the ledger is the one chosen, in the database (`attach`): each change is applied, then kept by the
@@ -73,6 +73,21 @@ pub const Book = struct {
 
     pub fn ledger(self: *const Book) *const ledgers.Ledger {
         return &self.replica.ledger;
+    }
+
+    /// The book as the port of the use cases of changes; valid while `self` is.
+    pub fn port(self: *Book) @import("application/ports/ledger_book.zig").LedgerBook {
+        return .{ .context = self, .replica_fn = replicaOf, .write_fn = writeOf };
+    }
+
+    fn replicaOf(context: *anyopaque) *const replicas.Replica {
+        const self: *Book = @ptrCast(@alignCast(context));
+        return &self.replica;
+    }
+
+    fn writeOf(context: *anyopaque, scratch: Allocator, payloads: []const events.Payload) anyerror!void {
+        const self: *Book = @ptrCast(@alignCast(context));
+        return self.write(scratch, payloads);
     }
 
     /// Writes the events of one change and applies them. `scratch` is an arena.
