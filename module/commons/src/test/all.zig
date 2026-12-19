@@ -17,6 +17,10 @@ test {
     _ = @import("protocol_http_message_test.zig");
     _ = @import("protocol_http_parser_test.zig");
     _ = @import("protocol_http_status_test.zig");
+    _ = @import("protocol_http2_hpack_test.zig");
+    _ = @import("protocol_http2_frame_test.zig");
+    _ = @import("protocol_http2_fields_test.zig");
+    _ = @import("protocol_http2_session_test.zig");
     _ = @import("web_test.zig");
     _ = @import("scram_test.zig");
     _ = @import("pg_test.zig");

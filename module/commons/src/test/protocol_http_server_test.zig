@@ -359,3 +359,87 @@ test "a server that never started stops without a socket, its port is zero" {
     try std.testing.expectEqual(0, server.port());
     server.stop();
 }
+
+fn h2Request(out: *std.Io.Writer) !void {
+    const frame = @import("protocol/http2/frame.zig");
+    const hpack = @import("protocol/http2/hpack.zig");
+
+    var block: [64]u8 = undefined;
+    var fields = std.Io.Writer.fixed(&block);
+    try hpack.encode(&fields, &.{
+        .{ .name = ":method", .value = "POST" }, .{ .name = ":scheme", .value = "http" }, .{ .name = ":path", .value = "/h2" },
+    });
+    try out.writeAll(frame.preface);
+    try frame.writeSettings(out, &.{});
+    try frame.write(out, .headers, frame.flags.end_headers, 1, fields.buffered());
+    try frame.write(out, .data, frame.flags.end_stream, 1, "two");
+}
+
+test "a connection that opens with the preface of HTTP/2 is served as HTTP/2, and idle it is told GOAWAY" {
+    const frame = @import("protocol/http2/frame.zig");
+
+    var fixture: Fixture = undefined;
+    try fixture.init(16);
+    defer fixture.deinit();
+    var server = Server.init(std.testing.allocator, io, .{ .handler = .{ .call = echo }, .keep_alive_timeout_ms = 50 });
+    try server.start(0, &fixture.reactor);
+    defer server.stop();
+    const stream = try connect(server.port());
+    defer stream.close(io);
+    var request: [256]u8 = undefined;
+    var out = std.Io.Writer.fixed(&request);
+    try h2Request(&out);
+    try send(stream, out.buffered());
+    var all: [1024]u8 = undefined;
+    const size = try drain(stream, &all);
+    var reader = std.Io.Reader.fixed(all[0..size]);
+    var kinds: [8]frame.Type = undefined;
+    var count: usize = 0;
+    var body: []const u8 = "";
+    while (reader.bufferedLen() > 0 and count < kinds.len) : (count += 1) {
+        const header = try frame.readHeader(&reader);
+        const payload = try reader.take(header.length);
+        kinds[count] = header.kind;
+        if (header.kind == .data) body = payload;
+    }
+    try std.testing.expectEqualSlices(frame.Type, &.{ .settings, .settings, .window_update, .headers, .data, .goaway }, kinds[0..count]);
+    try std.testing.expectEqualStrings("two", body);
+}
+
+test "a connection that stops in the middle of the preface is closed" {
+    var fixture: Fixture = undefined;
+    try fixture.init(16);
+    defer fixture.deinit();
+    var server = Server.init(std.testing.allocator, io, .{ .handler = .{ .call = echo } });
+    try server.start(0, &fixture.reactor);
+    defer server.stop();
+    const stream = try connect(server.port());
+    try send(stream, "PRI * HTTP/2");
+    stream.close(io);
+    const again = try connect(server.port());
+    defer again.close(io);
+    try send(again, "GET / HTTP/1.1\r\n\r\n");
+    try responses(again, 1);
+}
+
+test "an HTTP/2 client that says GOAWAY has its connection closed" {
+    const frame = @import("protocol/http2/frame.zig");
+
+    var fixture: Fixture = undefined;
+    try fixture.init(16);
+    defer fixture.deinit();
+    var server = Server.init(std.testing.allocator, io, .{ .handler = .{ .call = echo } });
+    try server.start(0, &fixture.reactor);
+    defer server.stop();
+    const stream = try connect(server.port());
+    defer stream.close(io);
+    var request: [64]u8 = undefined;
+    var out = std.Io.Writer.fixed(&request);
+    try out.writeAll(frame.preface);
+    try frame.writeGoaway(&out, 0, .no_error);
+    try send(stream, out.buffered());
+    var all: [256]u8 = undefined;
+    const size = try drain(stream, &all);
+    // The server's SETTINGS, then its GOAWAY.
+    try std.testing.expectEqual(@as(usize, 9 + 24 + 9 + 8), size);
+}

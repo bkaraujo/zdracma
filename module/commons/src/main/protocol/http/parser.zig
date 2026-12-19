@@ -90,7 +90,7 @@ fn readFields(arena: Allocator, reader: *Reader, limits: Limits, budget: *usize,
     }
 }
 
-fn splitTarget(arena: Allocator, target: []const u8, request: *message.Request) Error!void {
+pub fn splitTarget(arena: Allocator, target: []const u8, request: *message.Request) Error!void {
     const mark = std.mem.findScalar(u8, target, '?') orelse target.len;
     const path = try decode(arena, target[0..mark], false);
     request.path = if (path.len > 1) std.mem.trimEnd(u8, path, "/") else path;

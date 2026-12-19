@@ -1,0 +1,425 @@
+//! The server side of one connection of HTTP/2 (RFC 9113), from just after the client's preface: one frame read at a time
+//! from a `std.Io.Reader`, the answers written to a `std.Io.Writer`. The streams arrive multiplexed; each request is
+//! answered as soon as it is whole, on the thread that read its last frame, in its own arena, which lives until the
+//! last byte of its answer is written. What the client's flow-control windows do not take yet waits in its stream until a
+//! WINDOW_UPDATE. Bodies are whole in memory both ways: a streamed response (`Response.stream`) is gathered first.
+const std = @import("std");
+const Allocator = std.mem.Allocator;
+const Reader = std.Io.Reader;
+const Writer = std.Io.Writer;
+
+const logger = @import("logger.zig");
+const message = @import("protocol/http/message.zig");
+const parser = @import("protocol/http/parser.zig");
+const translate = @import("protocol/http2/fields.zig");
+const frame = @import("protocol/http2/frame.zig");
+const hpack = @import("protocol/http2/hpack.zig");
+
+const module_name: []const u8 = "protocol.http2";
+
+/// Answers one request; the response lives in `arena`.
+pub const Respond = struct {
+    context: ?*anyopaque = null,
+    call: *const fn (context: ?*anyopaque, arena: Allocator, request: *message.Request) message.Response,
+};
+
+pub const Config = struct {
+    limits: parser.Limits = .{},
+    /// Streams open at once; a client that opens more has the new ones refused (REFUSED_STREAM).
+    max_concurrent_streams: u32 = 100,
+    /// The size of the HPACK table the client's encoder may fill.
+    header_table_size: u32 = 4096,
+};
+
+const Stream = struct {
+    id: u31,
+    arena: std.heap.ArenaAllocator,
+    state: enum { headers, body, answering } = .headers,
+    /// Beyond `max_concurrent_streams`: its block is decoded, to keep HPACK in step, and the stream reset.
+    refused: bool = false,
+    /// The client ended its side (END_STREAM).
+    ended: bool = false,
+    block: std.ArrayList(u8) = .empty,
+    fields: []const hpack.Field = &.{},
+    body: std.ArrayList(u8) = .empty,
+    /// What the client lets this side send on the stream; negative when SETTINGS shrank it.
+    window: i64,
+    /// The part of the answer's body not written yet.
+    pending: []const u8 = "",
+};
+
+pub const Error = frame.ConnectionError || Reader.Error || Writer.Error || Allocator.Error || error{PeerLeft};
+
+pub const Session = struct {
+    gpa: Allocator,
+    config: Config,
+    respond: Respond,
+    decoder: hpack.Decoder,
+    /// The settings of the client.
+    peer: frame.Settings = .{},
+    streams: std.ArrayList(*Stream) = .empty,
+    /// The highest stream the client opened.
+    last_stream: u31 = 0,
+    /// What the client lets this side send on the connection.
+    window: i64 = frame.default_window,
+    /// The stream whose header block goes on in CONTINUATION frames.
+    continuing: ?*Stream = null,
+    payload: [frame.min_frame_size]u8 = undefined,
+
+    pub fn init(gpa: Allocator, config: Config, respond: Respond) Session {
+        logger.trace(module_name, "session opening", .{});
+        return .{ .gpa = gpa, .config = config, .respond = respond, .decoder = .init(gpa, config.header_table_size) };
+    }
+
+    pub fn deinit(self: *Session) void {
+        logger.trace(module_name, "session closing ({d} streams)", .{self.streams.items.len});
+        for (self.streams.items) |stream| self.destroy(stream);
+        self.streams.deinit(self.gpa);
+        self.decoder.deinit();
+    }
+
+    /// The server's SETTINGS, the first frame after the client's preface.
+    pub fn open(self: *Session, out: *Writer) Writer.Error!void {
+        try frame.writeSettings(out, &.{
+            .{ .id = .header_table_size, .value = self.config.header_table_size },
+            .{ .id = .enable_push, .value = 0 },
+            .{ .id = .max_concurrent_streams, .value = self.config.max_concurrent_streams },
+            .{ .id = .max_header_list_size, .value = @intCast(@min(self.config.limits.max_head, std.math.maxInt(u32))) },
+        });
+        try out.flush();
+    }
+
+    /// Reads one frame and acts on it; false when the connection must close: the client left, or broke the protocol
+    /// and was told so with GOAWAY.
+    pub fn step(self: *Session, reader: *Reader, out: *Writer) bool {
+        self.next(reader, out) catch |err| return self.fail(out, err);
+        out.flush() catch return false;
+        return true;
+    }
+
+    /// Tells the client the connection ends (GOAWAY, no error): the server stops, or the connection was idle too long.
+    pub fn goAway(self: *Session, out: *Writer) void {
+        frame.writeGoaway(out, self.last_stream, .no_error) catch return;
+        out.flush() catch {};
+    }
+
+    fn fail(self: *Session, out: *Writer, err: Error) bool {
+        const code: frame.ErrorCode = switch (err) {
+            error.ReadFailed, error.EndOfStream, error.WriteFailed => return false,
+            error.PeerLeft => .no_error,
+            error.OutOfMemory => .internal_error,
+            error.ProtocolError,
+            error.FlowControlError,
+            error.FrameSizeError,
+            error.CompressionError,
+            error.StreamClosed,
+            error.EnhanceYourCalm,
+            => |violation| frame.codeOf(violation),
+        };
+        if (code != .no_error) logger.debug(module_name, "connection error: {t}", .{code});
+        frame.writeGoaway(out, self.last_stream, code) catch return false;
+        out.flush() catch {};
+        return false;
+    }
+
+    fn next(self: *Session, reader: *Reader, out: *Writer) Error!void {
+        const header = try frame.readHeader(reader);
+        if (header.length > frame.min_frame_size) return error.FrameSizeError;
+        const payload = self.payload[0..header.length];
+        try reader.readSliceAll(payload);
+        if (self.continuing) |stream| {
+            if (header.kind != .continuation or header.stream != stream.id) return error.ProtocolError;
+        }
+        switch (header.kind) {
+            .data => try self.onData(out, header, payload),
+            .headers => try self.onHeaders(out, header, payload),
+            .priority => try self.onPriority(out, header, payload),
+            .rst_stream => try self.onReset(header, payload),
+            .settings => try self.onSettings(out, header, payload),
+            .push_promise => return error.ProtocolError,
+            .ping => try onPing(out, header, payload),
+            .goaway => return if (header.stream == 0) error.PeerLeft else error.ProtocolError,
+            .window_update => try self.onWindowUpdate(out, header, payload),
+            .continuation => try self.onContinuation(out, header, payload),
+            _ => {},
+        }
+    }
+
+    fn onHeaders(self: *Session, out: *Writer, header: frame.Header, payload: []const u8) Error!void {
+        if (header.stream == 0) return error.ProtocolError;
+        var fragment = try unpad(header, payload);
+        if (header.has(frame.flags.priority)) {
+            if (fragment.len < 5) return error.FrameSizeError;
+            fragment = fragment[5..];
+        }
+        const stream = if (self.find(header.stream)) |found| trailers: {
+            if (found.state != .body or !header.has(frame.flags.end_stream)) return error.ProtocolError;
+            break :trailers found;
+        } else try self.begin(header.stream);
+        stream.block = .empty;
+        if (header.has(frame.flags.end_stream)) stream.ended = true;
+        try self.collect(stream, fragment);
+        if (header.has(frame.flags.end_headers)) return self.headersDone(out, stream);
+        self.continuing = stream;
+    }
+
+    fn onContinuation(self: *Session, out: *Writer, header: frame.Header, payload: []const u8) Error!void {
+        const stream = self.continuing orelse return error.ProtocolError;
+        try self.collect(stream, payload);
+        if (header.has(frame.flags.end_headers)) try self.headersDone(out, stream);
+    }
+
+    /// A stream the client opens: an odd number above the last one.
+    fn begin(self: *Session, id: u31) Error!*Stream {
+        if (id % 2 == 0) return error.ProtocolError;
+        if (id <= self.last_stream) return error.StreamClosed;
+        self.last_stream = id;
+        const stream = try self.gpa.create(Stream);
+        stream.* = .{
+            .id = id,
+            .arena = .init(self.gpa),
+            .window = self.peer.initial_window_size,
+            .refused = self.streams.items.len >= self.config.max_concurrent_streams,
+        };
+        self.streams.append(self.gpa, stream) catch |err| {
+            stream.arena.deinit();
+            self.gpa.destroy(stream);
+            return err;
+        };
+        return stream;
+    }
+
+    /// Adds a piece of a header block; a block far beyond the limit of the fields ends the connection.
+    fn collect(self: *Session, stream: *Stream, fragment: []const u8) Error!void {
+        if (stream.block.items.len + fragment.len > 2 * self.config.limits.max_head) return error.EnhanceYourCalm;
+        try stream.block.appendSlice(stream.arena.allocator(), fragment);
+    }
+
+    fn headersDone(self: *Session, out: *Writer, stream: *Stream) Error!void {
+        self.continuing = null;
+        const decoded = self.decoder.decode(stream.arena.allocator(), stream.block.items) catch |err| return switch (err) {
+            error.CompressionFailed => error.CompressionError,
+            error.OutOfMemory => error.OutOfMemory,
+        };
+        if (stream.refused) return self.reset(out, stream, .refused_stream);
+        // Trailers: read and dropped.
+        if (stream.state == .headers) {
+            stream.fields = decoded;
+            stream.state = .body;
+        }
+        if (stream.ended) try self.answer(out, stream);
+    }
+
+    fn onData(self: *Session, out: *Writer, header: frame.Header, payload: []const u8) Error!void {
+        if (header.stream == 0) return error.ProtocolError;
+        // The connection's window comes back whatever becomes of the bytes.
+        if (header.length > 0) try frame.writeWindowUpdate(out, 0, header.length);
+        const data = try unpad(header, payload);
+        const stream = self.find(header.stream) orelse {
+            if (header.stream > self.last_stream) return error.ProtocolError;
+            return;
+        };
+        // Answering: the client ended its side, and the answer waits for a window.
+        if (stream.state != .body) return self.reset(out, stream, .stream_closed);
+        if (header.has(frame.flags.end_stream)) stream.ended = true;
+        if (stream.body.items.len + data.len > self.config.limits.max_body) {
+            return self.send(out, stream, &message.Response.init(.payload_too_large, ""), false);
+        }
+        try stream.body.appendSlice(stream.arena.allocator(), data);
+        if (stream.ended) return self.answer(out, stream);
+        if (header.length > 0) try frame.writeWindowUpdate(out, stream.id, header.length);
+    }
+
+    /// Runs the request through `respond` and starts writing the answer.
+    fn answer(self: *Session, out: *Writer, stream: *Stream) Error!void {
+        const arena = stream.arena.allocator();
+        var request = translate.request(arena, stream.fields, stream.body.items, self.config.limits) catch |err| {
+            const statuses = @import("protocol/http/status.zig");
+
+            const status: statuses.Status = switch (err) {
+                error.OutOfMemory => return error.OutOfMemory,
+                error.Malformed => return self.reset(out, stream, .protocol_error),
+                error.MethodNotAllowed => .method_not_allowed,
+                error.HeadTooLarge => .header_fields_too_large,
+                error.BadRequest => .bad_request,
+            };
+            return self.send(out, stream, &message.Response.init(status, ""), false);
+        };
+        const response = self.respond.call(self.respond.context, arena, &request);
+        try self.send(out, stream, &response, request.method.headOnly());
+    }
+
+    /// Writes the fields of `response` and as much of its body as the windows take.
+    // unwraps: 1
+    fn send(self: *Session, out: *Writer, stream: *Stream, response: *const message.Response, head_only: bool) Error!void {
+        stream.state = .answering;
+        const arena = stream.arena.allocator();
+        var answered = response.*;
+        const body = gather(arena, &answered) catch |err| switch (err) {
+            error.OutOfMemory => return error.OutOfMemory,
+            error.Failed => failed: {
+                answered = message.Response.init(.internal_server_error, "");
+                break :failed "";
+            },
+        };
+        const list = try translate.ofResponse(arena, &answered, body.len);
+        const block = try arena.alloc(u8, hpack.encodedLength(list));
+        var into = Writer.fixed(block);
+        // Sized by `encodedLength`: it fits.
+        hpack.encode(&into, list) catch unreachable;
+        stream.pending = if (head_only or !answered.status.hasBody()) "" else body;
+        try self.writeHeaders(out, stream.id, block, stream.pending.len == 0);
+        try self.flush(out, stream);
+    }
+
+    /// The header block in a HEADERS frame and as many CONTINUATION frames as the client's frame size asks.
+    fn writeHeaders(self: *Session, out: *Writer, id: u31, block: []const u8, end_stream: bool) Writer.Error!void {
+        var rest = block;
+        var kind: frame.Type = .headers;
+        var first_flags: u8 = if (end_stream) frame.flags.end_stream else 0;
+        while (true) {
+            const length = @min(rest.len, self.peer.max_frame_size);
+            const last = length == rest.len;
+            try frame.write(out, kind, first_flags | (if (last) frame.flags.end_headers else 0), id, rest[0..length]);
+            if (last) return;
+            rest = rest[length..];
+            kind = .continuation;
+            first_flags = 0;
+        }
+    }
+
+    /// Writes what the windows let of the stream's answer; once all is written the stream is done, and reset if the
+    /// client had not ended its side.
+    fn flush(self: *Session, out: *Writer, stream: *Stream) Error!void {
+        while (stream.pending.len > 0) {
+            const room = @min(self.window, stream.window, self.peer.max_frame_size);
+            if (room <= 0) return;
+            const length = @min(@as(usize, @intCast(room)), stream.pending.len);
+            const last = length == stream.pending.len;
+            try frame.write(out, .data, if (last) frame.flags.end_stream else 0, stream.id, stream.pending[0..length]);
+            self.window -= @intCast(length);
+            stream.window -= @intCast(length);
+            stream.pending = stream.pending[length..];
+        }
+        if (!stream.ended) return self.reset(out, stream, .no_error);
+        self.close(stream);
+    }
+
+    /// Goes on with every answer the windows held, oldest stream first.
+    fn flushAll(self: *Session, out: *Writer) Error!void {
+        var index: usize = 0;
+        while (index < self.streams.items.len) {
+            const stream = self.streams.items[index];
+            const before = self.streams.items.len;
+            if (stream.state == .answering) try self.flush(out, stream);
+            if (self.streams.items.len == before) index += 1;
+        }
+    }
+
+    fn onPriority(self: *Session, out: *Writer, header: frame.Header, payload: []const u8) Error!void {
+        if (header.stream == 0) return error.ProtocolError;
+        if (payload.len == 5) return;
+        if (self.find(header.stream)) |stream| return self.reset(out, stream, .frame_size_error);
+        try frame.writeReset(out, header.stream, .frame_size_error);
+    }
+
+    fn onReset(self: *Session, header: frame.Header, payload: []const u8) Error!void {
+        if (header.stream == 0) return error.ProtocolError;
+        if (payload.len != 4) return error.FrameSizeError;
+        if (self.find(header.stream)) |stream| return self.close(stream);
+        if (header.stream > self.last_stream) return error.ProtocolError;
+    }
+
+    fn onSettings(self: *Session, out: *Writer, header: frame.Header, payload: []const u8) Error!void {
+        if (header.stream != 0) return error.ProtocolError;
+        if (header.has(frame.flags.ack)) {
+            if (payload.len != 0) return error.FrameSizeError;
+            return;
+        }
+        const before: i64 = self.peer.initial_window_size;
+        try self.peer.apply(payload);
+        const delta = @as(i64, self.peer.initial_window_size) - before;
+        for (self.streams.items) |stream| {
+            stream.window += delta;
+            if (stream.window > frame.max_window) return error.FlowControlError;
+        }
+        try frame.write(out, .settings, frame.flags.ack, 0, "");
+        if (delta > 0) try self.flushAll(out);
+    }
+
+    fn onWindowUpdate(self: *Session, out: *Writer, header: frame.Header, payload: []const u8) Error!void {
+        if (payload.len != 4) return error.FrameSizeError;
+        const increment = std.mem.readInt(u32, payload[0..4], .big) & 0x7fff_ffff;
+        if (header.stream == 0) {
+            if (increment == 0) return error.ProtocolError;
+            self.window += @as(i64, increment);
+            if (self.window > frame.max_window) return error.FlowControlError;
+            return self.flushAll(out);
+        }
+        const stream = self.find(header.stream) orelse {
+            if (header.stream > self.last_stream) return error.ProtocolError;
+            return;
+        };
+        if (increment == 0) return self.reset(out, stream, .protocol_error);
+        stream.window += @as(i64, increment);
+        if (stream.window > frame.max_window) return self.reset(out, stream, .flow_control_error);
+        if (stream.state == .answering) try self.flush(out, stream);
+    }
+
+    fn find(self: *const Session, id: u31) ?*Stream {
+        for (self.streams.items) |stream| {
+            if (stream.id == id) return stream;
+        }
+        return null;
+    }
+
+    /// Resets the stream with `code` and forgets it.
+    fn reset(self: *Session, out: *Writer, stream: *Stream, code: frame.ErrorCode) Writer.Error!void {
+        try frame.writeReset(out, stream.id, code);
+        self.close(stream);
+    }
+
+    fn close(self: *Session, stream: *Stream) void {
+        for (self.streams.items, 0..) |candidate, index| {
+            if (candidate == stream) {
+                _ = self.streams.orderedRemove(index);
+                break;
+            }
+        }
+        self.destroy(stream);
+    }
+
+    fn destroy(self: *Session, stream: *Stream) void {
+        stream.arena.deinit();
+        self.gpa.destroy(stream);
+    }
+};
+
+fn onPing(out: *Writer, header: frame.Header, payload: []const u8) Error!void {
+    if (header.stream != 0) return error.ProtocolError;
+    if (payload.len != 8) return error.FrameSizeError;
+    if (header.has(frame.flags.ack)) return;
+    try frame.write(out, .ping, frame.flags.ack, 0, payload);
+}
+
+/// The payload without its padding (RFC 9113, 6.1).
+fn unpad(header: frame.Header, payload: []const u8) frame.ConnectionError![]const u8 {
+    if (!header.has(frame.flags.padded)) return payload;
+    if (payload.len == 0 or payload[0] >= payload.len) return error.ProtocolError;
+    return payload[1 .. payload.len - payload[0]];
+}
+
+/// The whole body of `response`; a stream that fails is `Failed`.
+fn gather(arena: Allocator, response: *const message.Response) error{ Failed, OutOfMemory }![]const u8 {
+    switch (response.body) {
+        .bytes => |bytes| return bytes,
+        .stream => |streamed| {
+            var out = Writer.Allocating.init(arena);
+            streamed.write(streamed.context, .{ .out = &out.writer, .framed = false }) catch |err| return switch (err) {
+                error.OutOfMemory, error.WriteFailed => error.OutOfMemory,
+                else => error.Failed,
+            };
+            return out.written();
+        },
+    }
+}
