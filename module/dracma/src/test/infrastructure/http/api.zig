@@ -11,6 +11,7 @@ const Dispatcher = @import("commons/web/dispatcher.zig").Dispatcher;
 const Router = @import("commons/web/router.zig").Router;
 const ids = @import("domain/shared/id.zig");
 const AccessRoutes = @import("infrastructure/http/server/access_routes.zig").AccessRoutes;
+const LedgerRoutes = @import("infrastructure/http/server/ledger_routes.zig").LedgerRoutes;
 const guards = @import("infrastructure/http/server/guard.zig");
 const sessions = @import("infrastructure/http/server/sessions.zig");
 const MemoryBackend = @import("memory_backend.zig").MemoryBackend;
@@ -21,6 +22,7 @@ pub const Api = struct {
     open: sessions.Sessions,
     router: Router,
     routes: AccessRoutes = undefined,
+    ledgers: LedgerRoutes = undefined,
     guard: guards.Guard = undefined,
     dispatcher: Dispatcher = undefined,
     /// Transactions begun, as `MemoryBackend` cannot count them.
@@ -30,19 +32,23 @@ pub const Api = struct {
     pub fn init(self: *Api) !void {
         self.* = .{ .arena = .init(gpa), .open = .init(gpa, std.testing.io, .{ .max_failures = 2 }), .router = .init(gpa) };
         self.routes = .{ .sessions = &self.open, .backend = self.memory.backend() };
+        self.ledgers = .{ .backend = self.memory.backend(), .io = std.testing.io, .device = @splat(99) };
         self.guard = .{ .sessions = &self.open, .backend = self.memory.backend() };
         self.dispatcher = .{ .router = &self.router };
         try self.routes.register(&self.router);
+        try self.ledgers.register(&self.router);
     }
 
     /// The routes and the guard over `backend` in place of memory.
     pub fn use(self: *Api, backend: @import("infrastructure/http/server/backend.zig").Backend) void {
         self.routes.backend = backend;
+        self.ledgers.backend = backend;
         self.guard.backend = backend;
     }
 
     pub fn deinit(self: *Api) void {
         self.router.deinit();
+        self.memory.deinit();
         self.open.deinit();
         self.arena.deinit();
     }

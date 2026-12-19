@@ -15,12 +15,17 @@ const WebRequest = @import("commons/web/request.zig").WebRequest;
 const Router = @import("commons/web/router.zig").Router;
 const AccessUseCase = @import("application/usecases/access_use_case.zig").AccessUseCase;
 const access = @import("domain/access/access.zig");
-const ids = @import("domain/shared/id.zig");
 const Refusal = @import("domain/shared/refusal.zig").Refusal;
 const backends = @import("infrastructure/http/server/backend.zig");
 const guards = @import("infrastructure/http/server/guard.zig");
 const sessions = @import("infrastructure/http/server/sessions.zig");
 const wire = @import("infrastructure/http/wire/access_wire.zig");
+const answers = @import("infrastructure/http/server/answers.zig");
+const decode = answers.decode;
+const encode = answers.encode;
+const refused = answers.refused;
+const statusOf = answers.statusOf;
+const idParam = answers.idParam;
 
 pub const AccessRoutes = struct {
     sessions: *sessions.Sessions,
@@ -227,44 +232,4 @@ fn sent(arena: Allocator, unit: backends.Unit, comptime W: type, comptime L: typ
     const response = try encode(arena, .ok, L{ .items = out });
     unit.finish(true);
     return response;
-}
-
-/// The body as a `T`; null when it does not decode.
-fn decode(comptime T: type, req: *const WebRequest) ?T {
-    const protobuf = @import("commons/protobuf.zig");
-
-    return protobuf.decode(T, req.arena, req.http.body, .{}) catch null;
-}
-
-/// `value` as the body, with `status`.
-fn encode(arena: Allocator, status: Status, value: anytype) !Response {
-    const protobuf = @import("commons/protobuf.zig");
-
-    const bytes = try arena.alloc(u8, protobuf.encodedSize(value));
-    var out = std.Io.Writer.fixed(bytes);
-    try protobuf.encode(&out, value);
-    var response = Response.init(status, bytes);
-    try response.mediaType(arena, .application_protobuf);
-    return response;
-}
-
-fn refused(arena: Allocator, refusal: Refusal, status: Status) !Response {
-    return encode(arena, status, wire.Refused.of(refusal));
-}
-
-/// The status of a refusal: 422 for a form, 404 for what is not found, `rule` for the rest.
-fn statusOf(refusal: Refusal, rule: Status) Status {
-    return switch (refusal.kind) {
-        .validation => .unprocessable_content,
-        .rule => rule,
-        .not_found => .not_found,
-    };
-}
-
-/// The id in the path parameter `name`, which the template of the route always has; null when it is not one.
-fn idParam(req: *const WebRequest, name: []const u8) ?ids.Id {
-    for (req.params) |param| {
-        if (std.mem.eql(u8, param.name, name)) return ids.parse(param.value);
-    }
-    return null;
 }
