@@ -1,0 +1,173 @@
+//! The messages of the API of access between the client and the server, in Protocol Buffers (`commons/protobuf.zig`):
+//! what the screens of access send and read. The server and the client both import it; neither imports the other.
+//! Ids travel as their 16 bytes; a date as days since 1970-01-01.
+const std = @import("std");
+
+const access = @import("domain/access/access.zig");
+const date = @import("domain/shared/date.zig");
+const refusals = @import("domain/shared/refusal.zig");
+
+/// A role on the wire: 0 is none (proto3 needs it).
+pub const Role = enum(u32) {
+    none = 0,
+    owner = 1,
+    editor = 2,
+    reader = 3,
+
+    pub fn of(given: access.Role) Role {
+        return switch (given) {
+            .owner => .owner,
+            .editor => .editor,
+            .reader => .reader,
+        };
+    }
+
+    /// Null for `none`.
+    pub fn role(self: Role) ?access.Role {
+        return switch (self) {
+            .none => null,
+            .owner => .owner,
+            .editor => .editor,
+            .reader => .reader,
+        };
+    }
+};
+
+pub const Credentials = struct {
+    login: []const u8 = "",
+    password: []const u8 = "",
+    pub const protobuf = .{ .login = .{ 1, .string }, .password = .{ 2, .string } };
+};
+
+/// The session the server opened: the token goes in `Authorization: Bearer` from then on.
+pub const Session = struct {
+    token: []const u8 = "",
+    login: []const u8 = "",
+    name: []const u8 = "",
+    pub const protobuf = .{ .token = .{ 1, .string }, .login = .{ 2, .string }, .name = .{ 3, .string } };
+};
+
+pub const NewUser = struct {
+    login: []const u8 = "",
+    name: []const u8 = "",
+    password: []const u8 = "",
+    repeat: []const u8 = "",
+    pub const protobuf = .{ .login = .{ 1, .string }, .name = .{ 2, .string }, .password = .{ 3, .string }, .repeat = .{ 4, .string } };
+};
+
+pub const Ledger = struct {
+    id: [16]u8 = @splat(0),
+    name: []const u8 = "",
+    role: Role = .none,
+    members: u32 = 0,
+    pub const protobuf = .{ .id = 1, .name = .{ 2, .string }, .role = 3, .members = 4 };
+};
+
+pub const Ledgers = struct {
+    items: []const Ledger = &.{},
+    pub const protobuf = .{ .items = 1 };
+};
+
+pub const Invitation = struct {
+    id: [16]u8 = @splat(0),
+    ledger: []const u8 = "",
+    from: []const u8 = "",
+    role: Role = .none,
+    pub const protobuf = .{ .id = 1, .ledger = .{ 2, .string }, .from = .{ 3, .string }, .role = 4 };
+};
+
+pub const Invitations = struct {
+    items: []const Invitation = &.{},
+    pub const protobuf = .{ .items = 1 };
+};
+
+pub const Member = struct {
+    user: [16]u8 = @splat(0),
+    login: []const u8 = "",
+    name: []const u8 = "",
+    role: Role = .none,
+    me: bool = false,
+    pub const protobuf = .{ .user = 1, .login = .{ 2, .string }, .name = .{ 3, .string }, .role = 4, .me = 5 };
+};
+
+pub const Members = struct {
+    items: []const Member = &.{},
+    pub const protobuf = .{ .items = 1 };
+};
+
+pub const Pending = struct {
+    id: [16]u8 = @splat(0),
+    login: []const u8 = "",
+    role: Role = .none,
+    /// Days since 1970-01-01.
+    sent: i32 = 0,
+    pub const protobuf = .{ .id = 1, .login = .{ 2, .string }, .role = 3, .sent = .{ 4, .sint } };
+};
+
+pub const Pendings = struct {
+    items: []const Pending = &.{},
+    pub const protobuf = .{ .items = 1 };
+};
+
+/// The name of a new ledger, or the new name of one.
+pub const Name = struct {
+    name: []const u8 = "",
+    pub const protobuf = .{ .name = .{ 1, .string } };
+};
+
+pub const Answer = struct {
+    accept: bool = false,
+    pub const protobuf = .{ .accept = 1 };
+};
+
+pub const Invite = struct {
+    login: []const u8 = "",
+    role: Role = .none,
+    pub const protobuf = .{ .login = .{ 1, .string }, .role = 2 };
+};
+
+/// The name of the ledger and what was typed to confirm its removal.
+pub const Removal = struct {
+    name: []const u8 = "",
+    typed: []const u8 = "",
+    pub const protobuf = .{ .name = .{ 1, .string }, .typed = .{ 2, .string } };
+};
+
+pub const Kind = enum(u32) {
+    validation = 0,
+    rule = 1,
+    not_found = 2,
+};
+
+/// Why the server refused: the key of the message, which the client shows in its own language.
+pub const Refused = struct {
+    kind: Kind = .validation,
+    key: []const u8 = "",
+    pub const protobuf = .{ .kind = 1, .key = .{ 2, .string } };
+
+    pub fn of(given: refusals.Refusal) Refused {
+        return .{ .kind = @enumFromInt(@intFromEnum(given.kind)), .key = given.key };
+    }
+
+    /// The refusal again; its parameters do not travel (the ones of access have none).
+    pub fn refusal(self: Refused) refusals.Refusal {
+        return .{ .kind = @enumFromInt(@intFromEnum(self.kind)), .key = self.key };
+    }
+};
+
+pub fn ledgerOf(ledger: access.Ledger) Ledger {
+    return .{ .id = ledger.id, .name = ledger.name, .role = .of(ledger.role), .members = ledger.members };
+}
+
+pub fn invitationOf(invitation: access.Invitation) Invitation {
+    return .{ .id = invitation.id, .ledger = invitation.ledger, .from = invitation.from, .role = .of(invitation.role) };
+}
+
+pub fn memberOf(member: access.Member) Member {
+    return .{ .user = member.user, .login = member.login, .name = member.name, .role = .of(member.role), .me = member.me };
+}
+
+pub fn pendingOf(pending: access.Pending) Pending {
+    return .{ .id = pending.id, .login = pending.login, .role = .of(pending.role), .sent = date.serial(pending.sent) };
+}
+

@@ -1,5 +1,5 @@
 //! What the server reads of `application.yaml`, under `dracma.server`: `threads`, `http`, `persistence.database` and
-//! `persistence.pool`; and, under `dracma.standalone`, the cache of the ledger. What is absent keeps the default;
+//! `persistence.pool`, `session`; and, under `dracma.standalone`, the cache of the ledger. What is absent keeps the default;
 //! unknown keys are ignored, and the ones that are no longer used are warned about.
 const std = @import("std");
 
@@ -49,8 +49,19 @@ pub const Standalone = struct {
     cache_ttl_ms: u64 = 600_000,
 };
 
+/// The sessions of the users of the server, under `dracma.server.session`.
+pub const Session = struct {
+    /// A session not used for this long ends, in milliseconds.
+    idle_timeout_ms: u64 = 1_800_000,
+    /// Whether anyone may create a user (Criar usuário).
+    signup: bool = true,
+    /// Wrong passwords in a row before a login waits; each one more doubles the wait.
+    max_failures: u32 = 5,
+};
+
 pub const Config = struct {
     standalone: Standalone = .{},
+    session: Session = .{},
     database: Database = .{},
     pool: pool.Settings = .{},
     threads: thread_pool.Options = .{},
@@ -73,6 +84,7 @@ pub fn parse(arena: std.mem.Allocator, text: []const u8) !Config {
     try fill(pool.Settings, &out.pool, persistence.get("pool"));
     try fill(thread_pool.Options, &out.threads, server.get("threads"));
     try fill(Http, &out.http, server.get("http"));
+    try fill(Session, &out.session, server.get("session"));
     warnRetired(server.get("http"));
     return out;
 }

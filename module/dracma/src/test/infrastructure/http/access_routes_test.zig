@@ -1,0 +1,211 @@
+// imports: 11
+const std = @import("std");
+const equal = std.testing.expectEqual;
+const equalText = std.testing.expectEqualStrings;
+const expect = std.testing.expect;
+
+const Status = @import("commons/protocol/http/status.zig").Status;
+const Method = @import("commons/protocol/http/method.zig").Method;
+const guards = @import("infrastructure/http/server/guard.zig");
+const wire = @import("infrastructure/http/wire/access_wire.zig");
+const Api = @import("api.zig").Api;
+const memory = @import("../../application/memory_access.zig");
+
+const other: [16]u8 = @splat(9);
+
+/// The token of Bruno.
+fn signIn(api: *Api) ![]const u8 {
+    const body = try api.encoded(wire.Credentials{ .login = " Bruno ", .password = "segredo123" });
+    const response = try api.call(.post, guards.prefix ++ "/sessions", null, body);
+    try equal(Status.created, response.status);
+    const session = try api.decoded(wire.Session, response);
+    try equalText("Bruno Araújo", session.name);
+    return session.token;
+}
+
+/// The token of Ana, reader of Casa, opened as the sessions open it.
+fn ana(api: *Api) ![]const u8 {
+    const sessions = @import("infrastructure/http/server/sessions.zig");
+    const token = try api.open.open(.of(memory.ana, .{ .login = "ana", .name = "Ana Souza" }, sessions.nowMs(api.open.io)));
+    return api.allocator().dupe(u8, &token);
+}
+
+fn status(expected: Status, response: anytype) !void {
+    try equal(expected, (try response).status);
+}
+
+fn refusedWith(api: *Api, expected: Status, key: []const u8, response: anytype) !void {
+    const answered = try response;
+    try equal(expected, answered.status);
+    try equalText(key, (try api.decoded(wire.Refused, answered)).key);
+}
+
+test "Entrar opens a session that Sair ends; wrong passwords make the login wait" {
+    var api: Api = undefined;
+    try api.init();
+    defer api.deinit();
+    const p = guards.prefix ++ "/sessions";
+
+    const token = try signIn(&api);
+    try status(.ok, api.call(.get, guards.prefix ++ "/ledgers", token, ""));
+    try status(.no_content, api.call(.delete, p, token, ""));
+    try status(.unauthorized, api.call(.get, guards.prefix ++ "/ledgers", token, ""));
+
+    try status(.bad_request, api.call(.post, p, null, "\xff\xff"));
+    const empty = try api.encoded(wire.Credentials{ .login = "", .password = "" });
+    try refusedWith(&api, .unprocessable_content, "access.sign_in.empty", api.call(.post, p, null, empty));
+    const wrong = try api.encoded(wire.Credentials{ .login = "bruno", .password = "errada" });
+    try refusedWith(&api, .unauthorized, "access.sign_in.refused", api.call(.post, p, null, wrong));
+    try refusedWith(&api, .unauthorized, "access.sign_in.refused", api.call(.post, p, null, wrong));
+    try refusedWith(&api, .too_many_requests, "access.sign_in.wait", api.call(.post, p, null, wrong));
+
+    api.open.succeeded("bruno");
+    api.memory.anonymous = true;
+    const right = try api.encoded(wire.Credentials{ .login = "bruno", .password = "segredo123" });
+    try status(.internal_server_error, api.call(.post, p, null, right));
+    try equal(@as(u32, 2), api.memory.commits);
+    try equal(@as(u32, 4), api.memory.rollbacks);
+}
+
+test "Criar usuário is open unless the server closed it" {
+    var api: Api = undefined;
+    try api.init();
+    defer api.deinit();
+    const p = guards.prefix ++ "/users";
+    const user = try api.encoded(wire.NewUser{ .login = "ana", .name = "Ana", .password = "segredo123", .repeat = "segredo123" });
+
+    try status(.created, api.call(.post, p, null, user));
+    try status(.bad_request, api.call(.post, p, null, "\xff"));
+    api.memory.store.fails = error.AlreadyExists;
+    try refusedWith(&api, .conflict, "access.user.exists", api.call(.post, p, null, user));
+    api.memory.store.fails = error.NoDatabase;
+    try status(.internal_server_error, api.call(.post, p, null, user));
+    api.routes.signup = false;
+    try refusedWith(&api, .forbidden, "access.signup.closed", api.call(.post, p, null, user));
+    try equal(@as(u32, 1), api.memory.commits);
+}
+
+test "the lists of the user and its ledgers" {
+    var api: Api = undefined;
+    try api.init();
+    defer api.deinit();
+    const token = try signIn(&api);
+    const p = guards.prefix;
+
+    const ledgers = try api.decoded(wire.Ledgers, try api.call(.get, p ++ "/ledgers", token, ""));
+    try equal(@as(usize, 2), ledgers.items.len);
+    try equal(wire.Role.owner, ledgers.items[0].role);
+    const invitations = try api.decoded(wire.Invitations, try api.call(.get, p ++ "/invitations", token, ""));
+    try equalText("Viagem", invitations.items[0].ledger);
+    const members = try api.decoded(wire.Members, try api.call(.get, try api.route("/ledgers/{s}/members", memory.casa), token, ""));
+    try expect(members.items[0].me);
+    const pendings = try api.decoded(wire.Pendings, try api.call(.get, try api.route("/ledgers/{s}/invitations", memory.casa), token, ""));
+    try equalText("ana", pendings.items[0].login);
+
+    api.memory.store.fail_lists = true;
+    try status(.internal_server_error, api.call(.get, p ++ "/ledgers", token, ""));
+    try status(.internal_server_error, api.call(.get, try api.route("/ledgers/{s}/members", memory.casa), token, ""));
+}
+
+test "the ledgers: create, answer, rename, invite, revoke, take out and remove" {
+    var api: Api = undefined;
+    try api.init();
+    defer api.deinit();
+    const token = try signIn(&api);
+    const p = guards.prefix;
+    const casa = memory.casa;
+
+    try status(.created, api.call(.post, p ++ "/ledgers", token, try api.encoded(wire.Name{ .name = "Viagem" })));
+    try refusedWith(&api, .conflict, "access.ledger.name.taken", api.call(.post, p ++ "/ledgers", token, try api.encoded(wire.Name{ .name = "casa" })));
+    try status(.no_content, api.call(.post, try api.route("/invitations/{s}", @splat(3)), token, try api.encoded(wire.Answer{ .accept = true })));
+    try status(.no_content, api.call(.patch, try api.route("/ledgers/{s}", casa), token, try api.encoded(wire.Name{ .name = "Lar" })));
+    try refusedWith(&api, .unprocessable_content, "access.ledger.name.required", api.call(.patch, try api.route("/ledgers/{s}", casa), token, ""));
+    const invite = try api.encoded(wire.Invite{ .login = "ana", .role = .reader });
+    try status(.created, api.call(.post, try api.route("/ledgers/{s}/invitations", casa), token, invite));
+    try refusedWith(&api, .unprocessable_content, "access.invite.role", api.call(.post, try api.route("/ledgers/{s}/invitations", casa), token, ""));
+    const revoke = try std.fmt.allocPrint(api.allocator(), "{s}/00000000-0000-0000-0000-000000000005", .{try api.route("/ledgers/{s}/invitations", casa)});
+    try status(.no_content, api.call(.delete, revoke, token, ""));
+    const member = try std.fmt.allocPrint(api.allocator(), "{s}/06060606-0606-0606-0606-060606060606", .{try api.route("/ledgers/{s}/members", casa)});
+    try status(.no_content, api.call(.delete, member, token, ""));
+    api.memory.store.fails = error.NotFound;
+    try refusedWith(&api, .not_found, "access.member.gone", api.call(.delete, member, token, ""));
+    api.memory.store.fails = null;
+    try status(.no_content, api.call(.delete, try api.route("/ledgers/{s}", casa), token, try api.encoded(wire.Removal{ .name = "Casa", .typed = "Casa" })));
+    try equal(@as(u32, 7), api.memory.store.writes);
+}
+
+test "a body or an id that is not one is refused before any transaction" {
+    var api: Api = undefined;
+    try api.init();
+    defer api.deinit();
+    const token = try signIn(&api);
+    const p = guards.prefix;
+    const casa = memory.casa;
+    const begun = api.memory.commits + api.memory.rollbacks;
+
+    try status(.bad_request, api.call(.post, p ++ "/ledgers", token, "\xff"));
+    try status(.bad_request, api.call(.post, try api.route("/invitations/{s}", @splat(3)), token, "\xff"));
+    try status(.not_found, api.call(.post, p ++ "/invitations/x", token, ""));
+    try status(.bad_request, api.call(.patch, try api.route("/ledgers/{s}", casa), token, "\xff"));
+    try status(.not_found, api.call(.patch, p ++ "/ledgers/x", token, ""));
+    try status(.bad_request, api.call(.delete, try api.route("/ledgers/{s}", casa), token, "\xff"));
+    try status(.not_found, api.call(.delete, p ++ "/ledgers/x", token, ""));
+    try status(.not_found, api.call(.get, p ++ "/ledgers/x/members", token, ""));
+    try status(.not_found, api.call(.delete, p ++ "/ledgers/x/members/y", token, ""));
+    try status(.not_found, api.call(.delete, try api.route("/ledgers/{s}/members/y", casa), token, ""));
+    try status(.bad_request, api.call(.post, try api.route("/ledgers/{s}/invitations", casa), token, "\xff"));
+    try status(.not_found, api.call(.post, p ++ "/ledgers/x/invitations", token, ""));
+    try status(.not_found, api.call(.delete, try api.route("/ledgers/{s}/invitations/y", casa), token, ""));
+    try equal(begun, api.memory.commits + api.memory.rollbacks);
+}
+
+test "the guard keeps each user to its own ledgers and to what its role allows" {
+    var api: Api = undefined;
+    try api.init();
+    defer api.deinit();
+    const token = try ana(&api);
+    const casa = memory.casa;
+
+    try status(.ok, api.call(.get, try api.route("/ledgers/{s}/members", casa), token, ""));
+    try status(.not_found, api.call(.get, try api.route("/ledgers/{s}/members", other), token, ""));
+    try status(.forbidden, api.call(.get, try api.route("/ledgers/{s}/invitations", casa), token, ""));
+    try status(.forbidden, api.call(.patch, try api.route("/ledgers/{s}", casa), token, ""));
+    const bruno = try std.fmt.allocPrint(api.allocator(), "{s}/02020202-0202-0202-0202-020202020202", .{try api.route("/ledgers/{s}/members", casa)});
+    try refusedWith(&api, .conflict, "access.denied", api.call(.delete, bruno, token, ""));
+    try status(.unauthorized, api.call(.get, guards.prefix ++ "/ledgers", null, ""));
+    try status(.unauthorized, api.call(.get, guards.prefix ++ "/ledgers", "nada", ""));
+    try status(.not_found, api.call(.get, "/x", null, ""));
+    api.memory.role_fails = error.NoDatabase;
+    try std.testing.expectError(error.NoDatabase, api.call(.get, try api.route("/ledgers/{s}/members", casa), token, ""));
+}
+
+test "past the guard without its ticket, nothing but Entrar and Criar usuário answers" {
+    var api: Api = undefined;
+    try api.init();
+    defer api.deinit();
+    const casa = memory.casa;
+    const id = "/00000000-0000-0000-0000-000000000003";
+    const calls = [_]struct { Method, []const u8 }{
+        .{ .delete, guards.prefix ++ "/sessions" },
+        .{ .get, guards.prefix ++ "/ledgers" },
+        .{ .post, guards.prefix ++ "/ledgers" },
+        .{ .get, guards.prefix ++ "/invitations" },
+        .{ .post, guards.prefix ++ "/invitations" ++ id },
+        .{ .patch, try api.route("/ledgers/{s}", casa) },
+        .{ .delete, try api.route("/ledgers/{s}", casa) },
+        .{ .get, try api.route("/ledgers/{s}/members", casa) },
+        .{ .delete, try api.route("/ledgers/{s}/members" ++ id, casa) },
+        .{ .get, try api.route("/ledgers/{s}/invitations", casa) },
+        .{ .post, try api.route("/ledgers/{s}/invitations", casa) },
+        .{ .delete, try api.route("/ledgers/{s}/invitations" ++ id, casa) },
+    };
+    for (calls) |call| try status(.unauthorized, api.bypass(call[0], call[1], null, ""));
+
+    const ticket: guards.Ticket = .{
+        .actor = .{ .user = memory.ana, .ledger = other, .role = .owner },
+        .session = .of(memory.ana, .{ .login = "ana", .name = "Ana" }, 0),
+        .token = "",
+    };
+    try status(.not_found, api.bypass(.get, try api.route("/ledgers/{s}/members", casa), &ticket, ""));
+    try equal(@as(u32, 1), api.memory.rollbacks);
+}

@@ -21,6 +21,11 @@ dracma:
       max_connections: 256
       keep_alive_timeout_ms: 30000
       request_timeout_ms: 30000
+    session:
+      # A session not used for this long ends; Criar usuário open to anyone; wrong passwords in a row before a login waits.
+      idle_timeout_ms: 1800000
+      signup: true
+      max_failures: 5
 
     persistence:
       # The owner of the database: runs the migrations of the schemas `app` and `finance` and creates the users, so it
