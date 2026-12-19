@@ -1,0 +1,111 @@
+//! The port `AccessDirectory` over memory, for the tests: one ledger and one invitation, the password `segredo123`,
+//! and the error each write answers.
+const std = @import("std");
+const Allocator = std.mem.Allocator;
+
+const directories = @import("application/ports/access_directory.zig");
+const access = @import("domain/access/access.zig");
+const Id = @import("domain/shared/id.zig").Id;
+
+pub const casa: Id = @splat(1);
+pub const bruno: Id = @splat(2);
+
+pub const MemoryAccess = struct {
+    /// What every write answers; null is done.
+    fails: ?anyerror = null,
+    signed: bool = false,
+    /// How many writes were done.
+    writes: u32 = 0,
+    last_role: ?access.Role = null,
+
+    pub fn directory(self: *MemoryAccess) directories.AccessDirectory {
+        return .{
+            .context = self,
+            .sign_in_fn = signIn,
+            .sign_out_fn = signOut,
+            .create_user_fn = createUser,
+            .ledgers_fn = ledgers,
+            .invitations_fn = invitations,
+            .create_ledger_fn = createLedger,
+            .answer_fn = answer,
+            .members_fn = members,
+            .pending_fn = pending,
+            .invite_fn = invite,
+            .revoke_fn = revoke,
+            .remove_member_fn = removeMember,
+            .rename_fn = rename,
+            .remove_ledger_fn = removeLedger,
+        };
+    }
+
+    fn of(context: *anyopaque) *MemoryAccess {
+        return @ptrCast(@alignCast(context));
+    }
+
+    fn write(context: *anyopaque) anyerror!void {
+        const self = of(context);
+        if (self.fails) |err| return err;
+        self.writes += 1;
+    }
+
+    fn signIn(context: *anyopaque, credentials: directories.Credentials) anyerror!bool {
+        const self = of(context);
+        if (self.fails) |err| return err;
+        self.signed = std.mem.eql(u8, credentials.login, "bruno") and std.mem.eql(u8, credentials.password, "segredo123");
+        return self.signed;
+    }
+
+    fn signOut(context: *anyopaque) void {
+        of(context).signed = false;
+    }
+
+    fn createUser(context: *anyopaque, _: directories.NewUser) anyerror!void {
+        return write(context);
+    }
+
+    fn ledgers(_: *anyopaque, scratch: Allocator) anyerror![]const access.Ledger {
+        return scratch.dupe(access.Ledger, &.{.{ .id = casa, .name = "Casa", .role = .owner, .members = 2 }});
+    }
+
+    fn invitations(_: *anyopaque, scratch: Allocator) anyerror![]const access.Invitation {
+        return scratch.dupe(access.Invitation, &.{.{ .id = @splat(3), .ledger = "Viagem", .from = "Ana", .role = .editor }});
+    }
+
+    fn createLedger(context: *anyopaque, _: []const u8) anyerror!Id {
+        try write(context);
+        return @splat(4);
+    }
+
+    fn answer(context: *anyopaque, _: Id, _: bool) anyerror!void {
+        return write(context);
+    }
+
+    fn members(_: *anyopaque, scratch: Allocator, _: Id) anyerror![]const access.Member {
+        return scratch.dupe(access.Member, &.{.{ .user = bruno, .login = "bruno", .name = "Bruno", .role = .owner, .me = true }});
+    }
+
+    fn pending(_: *anyopaque, scratch: Allocator, _: Id) anyerror![]const access.Pending {
+        return scratch.dupe(access.Pending, &.{.{ .id = @splat(5), .login = "ana", .role = .reader, .sent = .{ .year = 2026, .month = 12, .day = 19 } }});
+    }
+
+    fn invite(context: *anyopaque, spec: directories.Invite) anyerror!void {
+        try write(context);
+        of(context).last_role = spec.role;
+    }
+
+    fn revoke(context: *anyopaque, _: Id) anyerror!void {
+        return write(context);
+    }
+
+    fn removeMember(context: *anyopaque, _: Id, _: Id) anyerror!void {
+        return write(context);
+    }
+
+    fn rename(context: *anyopaque, _: Id, _: []const u8) anyerror!void {
+        return write(context);
+    }
+
+    fn removeLedger(context: *anyopaque, _: Id) anyerror!void {
+        return write(context);
+    }
+};

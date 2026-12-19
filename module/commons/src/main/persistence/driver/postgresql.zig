@@ -26,7 +26,9 @@ pub const Options = struct {
 /// A text parameter; null is SQL `NULL`.
 pub const Param = ?[]const u8;
 
-pub const Error = error{ Postgres, ConnectionLost, Protocol, UnsupportedAuthentication };
+/// `AuthenticationFailed`: the server did not take the user and the password (SQLSTATE `28P01` or `28000`), or did not
+/// prove it knows the password.
+pub const Error = error{ Postgres, ConnectionLost, Protocol, UnsupportedAuthentication, AuthenticationFailed };
 
 const Message = struct { tag: u8, body: []const u8 };
 
@@ -45,9 +47,11 @@ pub const Connection = struct {
     /// The transaction levels open, and whether one of them gave up.
     depth: u16 = 0,
     rollback_only: bool = false,
-    /// The last error the server sent.
+    /// The last error the server sent, and its SQLSTATE (`28P01`, `23505`...; empty when it sent none).
     message_buffer: [256]u8 = undefined,
     message_len: usize = 0,
+    code_buffer: [5]u8 = undefined,
+    code_len: usize = 0,
 
     pub fn open(gpa: Allocator, io: std.Io, options: Options) !*Connection {
         logger.verbose(module_name, "conn opening", .{});
@@ -73,6 +77,11 @@ pub const Connection = struct {
 
     pub fn lastMessage(self: *const Connection) []const u8 {
         return self.message_buffer[0..self.message_len];
+    }
+
+    /// The SQLSTATE of the last error the server sent: what kind of error it was.
+    pub fn lastCode(self: *const Connection) []const u8 {
+        return self.code_buffer[0..self.code_len];
     }
 
     /// The rows must be read to the end, or `finish`ed, before the next query.
@@ -160,7 +169,7 @@ pub const Connection = struct {
         var client = scram.Client.init(random);
         while (true) {
             const message = try self.receive();
-            if (message.tag == 'E') return self.refused(message.body);
+            if (message.tag == 'E') return self.unauthorized(message.body);
             if (message.tag != 'R' or message.body.len < 4) return Error.Protocol;
             const data = message.body[4..];
             switch (std.mem.readInt(u32, message.body[0..4], .big)) {
@@ -172,6 +181,14 @@ pub const Connection = struct {
                 else => return Error.UnsupportedAuthentication,
             }
         }
+    }
+
+    /// An error before the session: the user or the password not taken, or another error of the server.
+    fn unauthorized(self: *Connection, body: []const u8) Error {
+        const failure = self.refused(body);
+        const code = self.lastCode();
+        if (std.mem.eql(u8, code, "28P01") or std.mem.eql(u8, code, "28000")) return Error.AuthenticationFailed;
+        return failure;
     }
 
     fn sendPassword(self: *Connection, password: []const u8) !void {
@@ -232,11 +249,21 @@ pub const Connection = struct {
 
     /// Keeps the text of an `ErrorResponse`.
     fn refused(self: *Connection, body: []const u8) Error {
+        self.code_len = 0;
         var fields = std.mem.splitScalar(u8, body, 0);
         while (fields.next()) |field| {
-            if (field.len == 0 or field[0] != 'M') continue;
-            self.message_len = @min(field.len - 1, self.message_buffer.len);
-            @memcpy(self.message_buffer[0..self.message_len], field[1..][0..self.message_len]);
+            if (field.len == 0) continue;
+            switch (field[0]) {
+                'M' => {
+                    self.message_len = @min(field.len - 1, self.message_buffer.len);
+                    @memcpy(self.message_buffer[0..self.message_len], field[1..][0..self.message_len]);
+                },
+                'C' => {
+                    self.code_len = @min(field.len - 1, self.code_buffer.len);
+                    @memcpy(self.code_buffer[0..self.code_len], field[1..][0..self.code_len]);
+                },
+                else => {},
+            }
         }
         return Error.Postgres;
     }

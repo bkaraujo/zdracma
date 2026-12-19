@@ -1,0 +1,95 @@
+//! The SQL of the access context and the rows it reads, as text cells, into the types of `domain/access`; what the
+//! server refuses (its SQLSTATE) into the errors of the port. The strings are copied to the scratch of the caller.
+const std = @import("std");
+const Allocator = std.mem.Allocator;
+
+const access = @import("domain/access/access.zig");
+const ids = @import("domain/shared/id.zig");
+const cell_text = @import("infrastructure/persistence/cell_text.zig");
+
+pub const Error = error{BadRow} || Allocator.Error;
+
+/// The user of the session is one of `dracma`: a role that logs in but has no row in `app.app_user` is not.
+pub const is_user = "select app.current_user_id() is not null";
+
+/// The ledgers of the user: id, name, its role, how many members.
+pub const ledgers =
+    \\select l.id_ledger, l.txt_name, m.txt_role,
+    \\    (select count(*) from finance.ledger_member o where o.cod_ledger = l.id_ledger)
+    \\from finance.ledger l
+    \\join finance.ledger_member m on m.cod_ledger = l.id_ledger and m.cod_user = app.current_user_id()
+    \\order by l.txt_name, l.id_ledger
+;
+pub const invitations = "select id_invite, txt_ledger, txt_from, txt_role from finance.my_invitations()";
+pub const members = "select id_user, txt_login, txt_name, txt_role, id_user = app.current_user_id() from finance.ledger_members($1)";
+pub const pending = "select id_invite, txt_login, txt_role, dat_sent from finance.ledger_invites($1)";
+pub const create_ledger = "select finance.create_ledger($1)";
+pub const answer = "select finance.answer_invite($1, $2)";
+pub const invite = "select finance.invite($1, $2, $3)";
+pub const revoke = "select finance.revoke_invite($1)";
+pub const remove_member = "select finance.remove_member($1, $2)";
+pub const remove_ledger = "select finance.remove_ledger($1)";
+/// Only an owner renames; a ledger it does not own answers no row.
+pub const rename =
+    \\update finance.ledger set txt_name = $2, tms_updated_at = now()
+    \\where id_ledger = $1 and id_ledger in (select finance.owned_ledgers())
+    \\returning id_ledger
+;
+
+/// The error of the port for an SQLSTATE; null when it is an error of the storage.
+pub fn refused(code: []const u8) ?anyerror {
+    if (std.mem.eql(u8, code, "P0002")) return error.NotFound;
+    if (std.mem.eql(u8, code, "23505") or std.mem.eql(u8, code, "42710")) return error.AlreadyExists;
+    if (std.mem.eql(u8, code, "42501")) return error.Denied;
+    return null;
+}
+
+/// `t` of a boolean of the server.
+pub fn flag(text: []const u8) bool {
+    return std.mem.eql(u8, text, "t");
+}
+
+pub fn id(text: []const u8) Error!ids.Id {
+    return ids.parse(text) orelse error.BadRow;
+}
+
+fn role(text: []const u8) Error!access.Role {
+    return access.Role.ofCode(text) orelse error.BadRow;
+}
+
+pub fn ledger(scratch: Allocator, cells: [4][]const u8) Error!access.Ledger {
+    return .{
+        .id = try id(cells[0]),
+        .name = try scratch.dupe(u8, cells[1]),
+        .role = try role(cells[2]),
+        .members = try cell_text.whole(u32, cells[3]),
+    };
+}
+
+pub fn invitation(scratch: Allocator, cells: [4][]const u8) Error!access.Invitation {
+    return .{
+        .id = try id(cells[0]),
+        .ledger = try scratch.dupe(u8, cells[1]),
+        .from = try scratch.dupe(u8, cells[2]),
+        .role = try role(cells[3]),
+    };
+}
+
+pub fn member(scratch: Allocator, cells: [5][]const u8) Error!access.Member {
+    return .{
+        .user = try id(cells[0]),
+        .login = try scratch.dupe(u8, cells[1]),
+        .name = try scratch.dupe(u8, cells[2]),
+        .role = try role(cells[3]),
+        .me = flag(cells[4]),
+    };
+}
+
+pub fn invited(scratch: Allocator, cells: [4][]const u8) Error!access.Pending {
+    return .{
+        .id = try id(cells[0]),
+        .login = try scratch.dupe(u8, cells[1]),
+        .role = try role(cells[2]),
+        .sent = try cell_text.day(cells[3]),
+    };
+}

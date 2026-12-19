@@ -1,0 +1,242 @@
+//! Adapter of the port `AccessDirectory` over PostgreSQL: the session of the user is a connection that logs in with its
+//! own role, so the policies of the database see who it is and show it only its ledgers. Creating a user is the one
+//! thing done as the owner of the database, on a connection opened for it and closed after. The password is only passed
+//! to the server (or to the SCRAM verifier); it is never kept or logged.
+const std = @import("std");
+const Allocator = std.mem.Allocator;
+
+const directories = @import("application/ports/access_directory.zig");
+const pg = @import("commons/persistence/driver/postgresql.zig");
+const logger = @import("commons/logger.zig");
+const access = @import("domain/access/access.zig");
+const ids = @import("domain/shared/id.zig");
+const rows = @import("infrastructure/persistence/access_rows.zig");
+
+const module_name: []const u8 = "dracma.infrastructure.persistence";
+
+pub const PostgresAccessDirectory = struct {
+    gpa: Allocator,
+    io: std.Io,
+    /// Host, port and database; the user and the password are of the owner, who creates users.
+    options: pg.Options,
+    /// The connection of the user of the session; null before signing in.
+    session: ?*pg.Connection = null,
+
+    /// Valid while `self` is.
+    pub fn directory(self: *PostgresAccessDirectory) directories.AccessDirectory {
+        return .{
+            .context = self,
+            .sign_in_fn = signIn,
+            .sign_out_fn = signOut,
+            .create_user_fn = createUser,
+            .ledgers_fn = ledgers,
+            .invitations_fn = invitations,
+            .create_ledger_fn = createLedger,
+            .answer_fn = answer,
+            .members_fn = members,
+            .pending_fn = pending,
+            .invite_fn = invite,
+            .revoke_fn = revoke,
+            .remove_member_fn = removeMember,
+            .rename_fn = rename,
+            .remove_ledger_fn = removeLedger,
+        };
+    }
+
+    /// Closes the session, if any.
+    pub fn deinit(self: *PostgresAccessDirectory) void {
+        signOut(self);
+    }
+
+    // Everything below needs a live server: the SQL and the rows are tested apart, the whole in `test/database.zig`.
+
+    fn of(context: *anyopaque) *PostgresAccessDirectory {
+        return @ptrCast(@alignCast(context));
+    }
+
+    // coverage: off
+    fn connection(self: *PostgresAccessDirectory) !*pg.Connection {
+        return self.session orelse error.NotSignedIn;
+    }
+
+    // coverage: off
+    fn signIn(context: *anyopaque, credentials: directories.Credentials) anyerror!bool {
+        const self = of(context);
+        signOut(self);
+        var options = self.options;
+        options.user = credentials.login;
+        options.password = credentials.password;
+        const opened = pg.Connection.open(self.gpa, self.io, options) catch |err| switch (err) {
+            error.AuthenticationFailed => {
+                logger.info(module_name, "sign in refused", .{});
+                return false;
+            },
+            else => return err,
+        };
+        errdefer opened.close();
+        var answered = try opened.query(rows.is_user, &.{});
+        defer answered.finish();
+        const row = try answered.next() orelse return error.BadRow;
+        if (!rows.flag(row.text(0))) {
+            logger.info(module_name, "sign in refused: not a user of dracma", .{});
+            answered.finish();
+            opened.close();
+            return false;
+        }
+        answered.finish();
+        self.session = opened;
+        logger.info(module_name, "signed in", .{});
+        return true;
+    }
+
+    // coverage: off
+    fn signOut(context: *anyopaque) void {
+        const self = of(context);
+        if (self.session) |open| {
+            open.close();
+            self.session = null;
+            logger.info(module_name, "signed out", .{});
+        }
+    }
+
+    // coverage: off
+    fn createUser(context: *anyopaque, user: directories.NewUser) anyerror!void {
+        const self = of(context);
+        const provisioning = @import("infrastructure/persistence/schema/provisioning.zig");
+        const owner = try pg.Connection.open(self.gpa, self.io, self.options);
+        defer owner.close();
+        provisioning.createUser(owner, self.io, user.login, user.name, user.password) catch |err| return settled(owner, err);
+        logger.info(module_name, "user created", .{});
+    }
+
+    // coverage: off
+    fn ledgers(context: *anyopaque, scratch: Allocator) anyerror![]const access.Ledger {
+        return list(of(context), scratch, Listing(access.Ledger, 4, rows.ledger, rows.ledgers), &.{});
+    }
+
+    // coverage: off
+    fn invitations(context: *anyopaque, scratch: Allocator) anyerror![]const access.Invitation {
+        return list(of(context), scratch, Listing(access.Invitation, 4, rows.invitation, rows.invitations), &.{});
+    }
+
+    // coverage: off
+    fn members(context: *anyopaque, scratch: Allocator, ledger: ids.Id) anyerror![]const access.Member {
+        var text: [36]u8 = undefined;
+        return list(of(context), scratch, Listing(access.Member, 5, rows.member, rows.members), &.{ids.text(ledger, &text)});
+    }
+
+    // coverage: off
+    fn pending(context: *anyopaque, scratch: Allocator, ledger: ids.Id) anyerror![]const access.Pending {
+        var text: [36]u8 = undefined;
+        return list(of(context), scratch, Listing(access.Pending, 4, rows.invited, rows.pending), &.{ids.text(ledger, &text)});
+    }
+
+    // coverage: off
+    fn createLedger(context: *anyopaque, name: []const u8) anyerror!ids.Id {
+        const self = of(context);
+        var out: [36]u8 = undefined;
+        const made = try single(self, rows.create_ledger, &.{name}, &out) orelse return error.BadRow;
+        logger.info(module_name, "ledger created", .{});
+        return rows.id(made);
+    }
+
+    // coverage: off
+    fn answer(context: *anyopaque, invitation: ids.Id, accept: bool) anyerror!void {
+        var text: [36]u8 = undefined;
+        const choice: []const u8 = if (accept) "true" else "false";
+        try call(of(context), rows.answer, &.{ ids.text(invitation, &text), choice });
+        logger.info(module_name, "invitation answered", .{});
+    }
+
+    // coverage: off
+    fn invite(context: *anyopaque, spec: directories.Invite) anyerror!void {
+        var text: [36]u8 = undefined;
+        try call(of(context), rows.invite, &.{ ids.text(spec.ledger, &text), spec.login, spec.role.code() });
+        logger.info(module_name, "user invited", .{});
+    }
+
+    // coverage: off
+    fn revoke(context: *anyopaque, invitation: ids.Id) anyerror!void {
+        var text: [36]u8 = undefined;
+        try call(of(context), rows.revoke, &.{ids.text(invitation, &text)});
+        logger.info(module_name, "invitation revoked", .{});
+    }
+
+    // coverage: off
+    fn removeMember(context: *anyopaque, ledger: ids.Id, user: ids.Id) anyerror!void {
+        var ledger_text: [36]u8 = undefined;
+        var user_text: [36]u8 = undefined;
+        try call(of(context), rows.remove_member, &.{ ids.text(ledger, &ledger_text), ids.text(user, &user_text) });
+        logger.info(module_name, "member removed", .{});
+    }
+
+    // coverage: off
+    fn rename(context: *anyopaque, ledger: ids.Id, name: []const u8) anyerror!void {
+        var text: [36]u8 = undefined;
+        var out: [36]u8 = undefined;
+        _ = try single(of(context), rows.rename, &.{ ids.text(ledger, &text), name }, &out) orelse return error.NotFound;
+        logger.info(module_name, "ledger renamed", .{});
+    }
+
+    // coverage: off
+    fn removeLedger(context: *anyopaque, ledger: ids.Id) anyerror!void {
+        var text: [36]u8 = undefined;
+        try call(of(context), rows.remove_ledger, &.{ids.text(ledger, &text)});
+        logger.info(module_name, "ledger removed", .{});
+    }
+};
+
+/// The error of the port for what the server refused, or `err` as it is.
+// coverage: off
+fn settled(conn: *pg.Connection, err: anyerror) anyerror {
+    if (err != error.Postgres) return err;
+    return rows.refused(conn.lastCode()) orelse {
+        logger.warn(module_name, "access refused by the server: {s}", .{conn.lastCode()});
+        return err;
+    };
+}
+
+/// Runs `sql`, dropping what it answers.
+// coverage: off
+fn call(self: *PostgresAccessDirectory, sql: []const u8, params: []const pg.Param) !void {
+    const conn = try self.connection();
+    conn.exec(sql, params) catch |err| return settled(conn, err);
+}
+
+/// The first column of the first row, copied to `out`; null when there is no row.
+// coverage: off
+fn single(self: *PostgresAccessDirectory, sql: []const u8, params: []const pg.Param, out: *[36]u8) !?[]const u8 {
+    const conn = try self.connection();
+    var answered = conn.query(sql, params) catch |err| return settled(conn, err);
+    defer answered.finish();
+    const row = (answered.next() catch |err| return settled(conn, err)) orelse return null;
+    const value = row.text(0);
+    const size = @min(value.len, out.len);
+    @memcpy(out[0..size], value[0..size]);
+    return out[0..size];
+}
+
+/// A query of a list: its SQL, and how its first `width` cells make a `T`.
+fn Listing(comptime T: type, comptime width: usize, comptime map: fn (Allocator, [width][]const u8) rows.Error!T, comptime sql: []const u8) type {
+    return struct {
+        const Item = T;
+        const size = width;
+        const mapped = map;
+        const text = sql;
+    };
+}
+
+/// Every row of the query `Q`, mapped.
+// coverage: off
+fn list(self: *PostgresAccessDirectory, scratch: Allocator, comptime Q: type, params: []const pg.Param) ![]const Q.Item {
+    const conn = try self.connection();
+    var found: std.ArrayList(Q.Item) = .empty;
+    var answered = conn.query(Q.text, params) catch |err| return settled(conn, err);
+    defer answered.finish();
+    while (answered.next() catch |err| return settled(conn, err)) |row| {
+        var cells: [Q.size][]const u8 = undefined;
+        for (&cells, 0..) |*cell, at| cell.* = row.text(at);
+        try found.append(scratch, try Q.mapped(scratch, cells));
+    }
+    return found.items;
+}
