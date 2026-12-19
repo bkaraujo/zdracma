@@ -1,0 +1,117 @@
+//! What the routes ask of the storage, one transaction per request: `begin` takes a connection of the shared pool and
+//! opens a transaction, with the directory of access bound to the actor of the request; `finish` commits or rolls back
+//! and gives the connection back. `roleOf` is the one query of the guard. A port, so that the routes are tested over
+//! memory; `Postgres` is the one of the server.
+const std = @import("std");
+const Allocator = std.mem.Allocator;
+
+const AccessDirectory = @import("application/ports/access_directory.zig").AccessDirectory;
+const access = @import("domain/access/access.zig");
+const Id = @import("domain/shared/id.zig").Id;
+
+/// One transaction: what the request reads and writes through `directory`.
+pub const Unit = struct {
+    directory: AccessDirectory,
+    context: *anyopaque,
+    finish_fn: *const fn (*anyopaque, bool) void,
+    signed_fn: *const fn (*anyopaque) ?Id,
+
+    /// Commits when `commit`, else rolls back; the connection goes back to the pool either way.
+    pub fn finish(self: Unit, commit: bool) void {
+        self.finish_fn(self.context, commit);
+    }
+
+    /// The id of who signed in on this unit (Entrar).
+    pub fn signed(self: Unit) ?Id {
+        return self.signed_fn(self.context);
+    }
+};
+
+pub const Backend = struct {
+    context: *anyopaque,
+    begin_fn: *const fn (*anyopaque, Allocator, ?access.Actor) anyerror!Unit,
+    role_fn: *const fn (*anyopaque, Id, Id) anyerror!?access.Role,
+
+    /// A transaction for the request, its state in `arena`.
+    pub fn begin(self: Backend, arena: Allocator, actor: ?access.Actor) !Unit {
+        return self.begin_fn(self.context, arena, actor);
+    }
+
+    /// The role of `user` in `ledger`; null when it is not in it.
+    pub fn roleOf(self: Backend, user: Id, ledger: Id) !?access.Role {
+        return self.role_fn(self.context, user, ledger);
+    }
+};
+
+/// The backend of the server: the shared pool of PostgreSQL connections, logged in as the owner of the database.
+pub const Postgres = struct {
+    gpa: Allocator,
+    io: std.Io,
+    pool: *Pool,
+
+    const pg_driver = @import("commons/persistence/pooling/pg_driver.zig");
+    const pg = @import("commons/persistence/driver/postgresql.zig");
+    const Directory = @import("infrastructure/persistence/server_access_directory.zig").ServerAccessDirectory;
+    pub const Pool = pg_driver.Pool;
+
+    const Open = struct {
+        owner: *Postgres,
+        lease: Pool.Lease,
+        directory: Directory,
+    };
+
+    pub fn backend(self: *Postgres) Backend {
+        return .{ .context = self, .begin_fn = begin, .role_fn = role };
+    }
+
+    // Everything below needs a live server: it is tested in `test/database.zig`.
+
+    // coverage: off
+    fn begin(context: *anyopaque, arena: Allocator, actor: ?access.Actor) anyerror!Unit {
+        const self: *Postgres = @ptrCast(@alignCast(context));
+        const lease = try self.pool.acquire();
+        errdefer self.pool.discard(lease);
+        try lease.object.exec("begin", &.{});
+        const open = try arena.create(Open);
+        open.* = .{ .owner = self, .lease = lease, .directory = .{ .gpa = self.gpa, .io = self.io, .conn = lease.object } };
+        if (actor) |who| {
+            open.directory.me = who.user;
+            open.directory.ledger = who.ledger;
+        }
+        return .{ .directory = open.directory.directory(), .context = open, .finish_fn = finish, .signed_fn = signed };
+    }
+
+    // coverage: off
+    fn finish(context: *anyopaque, commit: bool) void {
+        const open: *Open = @ptrCast(@alignCast(context));
+        const pool = open.owner.pool;
+        open.lease.object.exec(if (commit) "commit" else "rollback", &.{}) catch return pool.discard(open.lease);
+        pool.release(open.lease);
+    }
+
+    // coverage: off
+    fn signed(context: *anyopaque) ?Id {
+        const open: *Open = @ptrCast(@alignCast(context));
+        return open.directory.me;
+    }
+
+    // coverage: off
+    fn role(context: *anyopaque, user: Id, ledger: Id) anyerror!?access.Role {
+        const self: *Postgres = @ptrCast(@alignCast(context));
+        const ids = @import("domain/shared/id.zig");
+        const sql = @import("infrastructure/persistence/server_access_directory.zig").sql;
+
+        const lease = try self.pool.acquire();
+        errdefer self.pool.discard(lease);
+        var in: [36]u8 = undefined;
+        var who: [36]u8 = undefined;
+        const found = found: {
+            var answered = try lease.object.query(sql.role_of, &.{ ids.text(ledger, &in), ids.text(user, &who) });
+            defer answered.finish();
+            const row = try answered.next() orelse break :found null;
+            break :found access.Role.ofCode(row.text(0));
+        };
+        self.pool.release(lease);
+        return found;
+    }
+};

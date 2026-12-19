@@ -43,6 +43,36 @@ pub const Role = enum {
     pub fn writes(self: Role) bool {
         return self != .reader;
     }
+
+    pub fn allows(self: Role, need: Need) bool {
+        return switch (need) {
+            .read => true,
+            .write => self.writes(),
+            .manage => self == .owner,
+        };
+    }
+};
+
+/// What a user asks to do in a ledger: read it, write in it, or manage it (invite, take members out, remove it).
+pub const Need = enum { read, write, manage };
+
+/// Who asks, in the server, where the database does not know the user: the user of the session and, for what is done in
+/// one ledger, that ledger and the user's role in it, as the guard of the route found them. The use case checks it again
+/// before it asks the directory, which keeps every query inside this user and this ledger.
+pub const Actor = struct {
+    user: Id,
+    ledger: ?Id = null,
+    role: ?Role = null,
+
+    /// Null when the actor may do `need` in `ledger`; else why not. A ledger it is not in is not found, as one that does
+    /// not exist.
+    pub fn check(self: Actor, ledger: Id, need: Need) ?Refusal {
+        const in = self.ledger orelse return Refusal.notFound("access.denied");
+        const role = self.role orelse return Refusal.notFound("access.denied");
+        if (!std.mem.eql(u8, &in, &ledger)) return Refusal.notFound("access.denied");
+        if (!role.allows(need)) return Refusal.rule("access.denied");
+        return null;
+    }
 };
 
 /// The roles an invitation may give: never owner.
