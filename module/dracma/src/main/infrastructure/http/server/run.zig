@@ -1,4 +1,4 @@
-// imports: 12
+// imports: 16
 //! The server mode of `dracma`. Everything runs on one shared pool of threads, timed by one reactor: the HTTP server,
 //! the upkeep of the database pool and whatever else turns asynchronous. SIGINT and SIGTERM end it in order: the
 //! server, the upkeep, the database pool, the reactor, then the threads, each logging its closing.
@@ -14,6 +14,9 @@ const module_name: []const u8 = "dracma.infrastructure.http.server";
 
 /// Reactor slots beyond one per connection: the listener, the upkeeps and room to spare.
 const spare_slots = 64;
+
+/// How often the sessions idle too long are ended.
+const sweep_ms = 60_000;
 
 /// What `run` calls once the server listens, in place of waiting for a signal (tests and the standalone mode).
 const Hook = ?*const fn (std.process.Init) void;
@@ -58,16 +61,47 @@ fn persist(init: std.process.Init, settings: config.Config, reactor: *reactor_mo
     var upkeep = Periodic.init(reactor, init.io, pool.settings.maintenance_interval_ms, .{ .context = &pool, .run = pg_driver.Pool.lookAfter });
     try upkeep.start();
     defer upkeep.stop();
-    try serve(init, settings.http, reactor, while_running);
+    try guarded(init, settings, reactor, &pool, while_running);
 }
 
-/// Runs the HTTP server until `while_running` returns, or until SIGINT or SIGTERM without it; no routes yet, so every
-/// request is a 404.
+/// The sessions of the users and the guard of the routes, over the pool, while the server runs.
 // coverage: off
-fn serve(init: std.process.Init, http: config.Http, reactor: *reactor_module.Reactor, while_running: Hook) !void {
+fn guarded(init: std.process.Init, settings: config.Config, reactor: *reactor_module.Reactor, pool: anytype, while_running: Hook) !void {
+    const sessions = @import("infrastructure/http/server/sessions.zig");
+    var open = sessions.Sessions.init(init.gpa, init.io, .{
+        .idle_timeout_ms = settings.session.idle_timeout_ms,
+        .max_failures = settings.session.max_failures,
+    });
+    defer open.deinit();
+
+    const Periodic = @import("commons/concurrency/periodic.zig").Periodic;
+    var sweep = Periodic.init(reactor, init.io, sweep_ms, .{ .context = &open, .run = sessions.Sessions.lookAfter });
+    try sweep.start();
+    defer sweep.stop();
+
+    const backends = @import("infrastructure/http/server/backend.zig");
+    var postgres: backends.Postgres = .{ .gpa = init.gpa, .io = init.io, .pool = pool };
+    const guards = @import("infrastructure/http/server/guard.zig");
+    var guard: guards.Guard = .{ .sessions = &open, .backend = postgres.backend() };
+    const AccessRoutes = @import("infrastructure/http/server/access_routes.zig").AccessRoutes;
+    var routes: AccessRoutes = .{ .sessions = &open, .backend = postgres.backend(), .signup = settings.session.signup };
+    try serve(init, settings.http, reactor, .{ .routes = &routes, .guard = &guard }, while_running);
+}
+
+/// What the server answers: the routes and the guard before them.
+const Api = struct {
+    routes: *@import("infrastructure/http/server/access_routes.zig").AccessRoutes,
+    guard: *@import("infrastructure/http/server/guard.zig").Guard,
+};
+
+/// Runs the HTTP server until `while_running` returns, or until SIGINT or SIGTERM without it.
+// coverage: off
+fn serve(init: std.process.Init, http: config.Http, reactor: *reactor_module.Reactor, api: Api, while_running: Hook) !void {
     const Router = @import("commons/web/router.zig").Router;
     var router = Router.init(init.gpa);
     defer router.deinit();
+    try api.routes.register(&router);
+    const filters = [_]@import("commons/protocol/http/server.zig").Filter{api.guard.filter()};
 
     const Dispatcher = @import("commons/web/dispatcher.zig").Dispatcher;
     var dispatcher = Dispatcher{ .router = &router };
@@ -75,6 +109,7 @@ fn serve(init: std.process.Init, http: config.Http, reactor: *reactor_module.Rea
     const Server = @import("commons/protocol/http/server.zig").Server;
     var server = Server.init(init.gpa, init.io, .{
         .handler = dispatcher.handler(),
+        .filters = &filters,
         .max_connections = http.max_connections,
         .keep_alive_timeout_ms = http.keep_alive_timeout_ms,
         .request_timeout_ms = http.request_timeout_ms,

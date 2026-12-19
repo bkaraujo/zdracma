@@ -1,6 +1,8 @@
 //! Use cases of the access context: sign in and out, users, the ledgers of the user and who is in each. The forms are
 //! checked by `domain/access`; who may do what is decided by the directory (the database), whose refusals come back here
-//! as `Refusal`. An error of the storage goes up as it is.
+//! as `Refusal`. An error of the storage goes up as it is. In the server, where the database does not know the user, the
+//! use case is made for one request with its `Actor`, and checks it before anything that touches a ledger: what is done
+//! is anchored in that user and that ledger.
 const std = @import("std");
 const Allocator = std.mem.Allocator;
 
@@ -17,6 +19,19 @@ const Keys = struct { not_found: []const u8, exists: []const u8 = "access.denied
 
 pub const AccessUseCase = struct {
     directory: AccessDirectory,
+    /// Who asks, in the server; null where the database knows the user (standalone).
+    actor: ?access.Actor = null,
+
+    /// Null when the actor (if any) may do `need` in `ledger`.
+    fn anchored(self: AccessUseCase, ledger: Id, need: access.Need) ?Refusal {
+        const actor = self.actor orelse return null;
+        return actor.check(ledger, need);
+    }
+
+    /// For a list: an actor that may not read `ledger` is not found.
+    fn readable(self: AccessUseCase, ledger: Id, need: access.Need) error{NotFound}!void {
+        if (self.anchored(ledger, need) != null) return error.NotFound;
+    }
 
     /// The session of the user, if the login (in any case) and the password match.
     pub fn signIn(self: AccessUseCase, login: []const u8, password: []const u8) !Outcome(access.User) {
@@ -62,30 +77,40 @@ pub const AccessUseCase = struct {
     }
 
     pub fn members(self: AccessUseCase, scratch: Allocator, ledger: Id) ![]const access.Member {
+        try self.readable(ledger, .read);
         return self.directory.members(scratch, ledger);
     }
 
     pub fn pending(self: AccessUseCase, scratch: Allocator, ledger: Id) ![]const access.Pending {
+        try self.readable(ledger, .manage);
         return self.directory.pending(scratch, ledger);
     }
 
     pub fn invite(self: AccessUseCase, ledger: Id, login: []const u8, role: ?access.Role) !?Refusal {
+        if (self.anchored(ledger, .manage)) |refused| return refused;
         const chosen = role orelse return Refusal.validation("access.invite.role");
         if (access.checkInvite(login, chosen)) |refused| return refused;
         const spec: directories.Invite = .{ .ledger = ledger, .login = access.trimmed(login), .role = chosen };
         return settled(self.directory.invite(spec), .{ .not_found = "access.invite.no_user", .exists = "access.invite.exists" });
     }
 
+    /// In the server, only in the ledger of the actor, which owns it.
     pub fn revoke(self: AccessUseCase, invitation: Id) !?Refusal {
+        if (self.actor) |actor| {
+            if (actor.check(actor.ledger orelse return Refusal.notFound("access.denied"), .manage)) |refused| return refused;
+        }
         return settled(self.directory.revoke(invitation), .{ .not_found = "access.invitation.gone" });
     }
 
     /// Takes `user` out of `ledger`; the user of the session itself leaves.
     pub fn removeMember(self: AccessUseCase, ledger: Id, user: Id) !?Refusal {
+        const leaving = if (self.actor) |actor| std.mem.eql(u8, &actor.user, &user) else true;
+        if (self.anchored(ledger, if (leaving) .read else .manage)) |refused| return refused;
         return settled(self.directory.removeMember(ledger, user), .{ .not_found = "access.member.gone" });
     }
 
     pub fn rename(self: AccessUseCase, ledger: Id, name: []const u8) !?Refusal {
+        if (self.anchored(ledger, .write)) |refused| return refused;
         if (access.checkLedgerName(name, &.{})) |refused| return refused;
         return settled(self.directory.rename(ledger, access.trimmed(name)), .{ .not_found = "access.denied" });
     }
@@ -98,6 +123,7 @@ pub const AccessUseCase = struct {
 
     /// Removes the ledger once its name is typed again.
     pub fn removeLedger(self: AccessUseCase, ledger: Id, name: []const u8, typed: []const u8) !?Refusal {
+        if (self.anchored(ledger, .manage)) |refused| return refused;
         if (access.checkRemoval(name, typed)) |refused| return refused;
         return settled(self.directory.removeLedger(ledger), .{ .not_found = "access.denied" });
     }

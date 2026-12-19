@@ -11,6 +11,7 @@ pub const MediaType = enum {
     application_xml,
     application_form,
     application_octet_stream,
+    application_protobuf,
     multipart_form_data,
 
     /// The bare MIME type.
@@ -24,6 +25,7 @@ pub const MediaType = enum {
             .application_xml => "application/xml",
             .application_form => "application/x-www-form-urlencoded",
             .application_octet_stream => "application/octet-stream",
+            .application_protobuf => "application/x-protobuf",
             .multipart_form_data => "multipart/form-data",
         };
     }
@@ -37,7 +39,7 @@ pub const MediaType = enum {
             .text_event_stream => "text/event-stream; charset=UTF-8",
             .application_json => "application/json; charset=UTF-8",
             .application_xml => "application/xml; charset=UTF-8",
-            .application_form, .application_octet_stream, .multipart_form_data => self.value(),
+            .application_form, .application_octet_stream, .application_protobuf, .multipart_form_data => self.value(),
         };
     }
 

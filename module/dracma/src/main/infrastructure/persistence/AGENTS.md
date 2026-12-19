@@ -11,6 +11,7 @@ Adaptadores de saída que guardam dados. Três mundos:
 | Arquivo | Papel |
 |---|---|
 | `access_rows.zig` | SQL do contexto de acesso (as funções de `finance` e `V003__access.sql`), linhas em texto → tipos de `domain/access`, e SQLSTATE → erro da porta (`P0002` NotFound, `23505`/`42710` AlreadyExists, `42501` Denied). |
+| `server_access_directory.zig` | Adaptador de `ports/access_directory.zig` do modo `server`: uma conexão do pool compartilhado, logada como dono, dentro da transação da requisição. O usuário é o ator que o filtro achou (`me`, e o livro da rota em `ledger`), e todo SQL (`sql`) o leva: só o que é dele ou de um livro em que está, como o papel deixa. Senha conferida e gravada como hash argon2id (`app.app_user.txt_password`); nunca a senha em claro no banco. `importLegacy` não faz nada (o Java é do standalone). `// coverage: off`; testado em `src/test/database.zig` pela API. |
 | `postgres_access_directory.zig` | Adaptador de `ports/access_directory.zig`. A sessão é uma conexão aberta com o login e a senha do próprio usuário (o RLS vê quem é); senha recusada (`28P01`) ou papel sem linha em `app.app_user` = entrar recusado. Criar usuário é a única coisa feita como dono, numa conexão aberta e fechada para isso (`schema/provisioning.zig`). Renomear: dono ou editor. `importLegacy`: na primeira entrada, os dados do Java viram um livro do usuário (`finance.import_legacy`). Precisa de servidor: `// coverage: off`; testado em `src/test/database.zig`. |
 
 ## O livro escolhido no banco próprio (`finance`)

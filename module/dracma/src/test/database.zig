@@ -523,3 +523,328 @@ test "the data of the Java become, once, a ledger of the first user that signs i
     try std.testing.expectEqual(2026, print.closed.?.year);
     try std.testing.expectEqual(0, try count(owner, "select count(*) from public.account where txt_name = 'Banco' and num_sequence <> 6", &.{}));
 }
+
+const Api = @import("infrastructure/http/api.zig").Api;
+const wire = @import("infrastructure/http/wire/access_wire.zig");
+const guards = @import("infrastructure/http/server/guard.zig");
+
+/// A status the server answered, through the routes and the guard.
+fn answered(expected: @import("commons/protocol/http/status.zig").Status, response: anytype) !void {
+    const got = try response;
+    if (got.status != expected) std.debug.print("{t} != {t}: {s}\n", .{ expected, got.status, got.body.bytes });
+    try std.testing.expectEqual(expected, got.status);
+}
+
+/// The token of `login`, signed in through the API.
+fn session(api: *Api, login: []const u8) ![]const u8 {
+    const body = try api.encoded(wire.Credentials{ .login = login, .password = "pencil12" });
+    const response = try api.call(.post, guards.prefix ++ "/sessions", null, body);
+    try std.testing.expectEqual(.created, response.status);
+    return (try api.decoded(wire.Session, response)).token;
+}
+
+test "the server keeps each user to its own ledgers, over one shared pool logged in as the owner" {
+    var arena: std.heap.ArenaAllocator = .init(gpa);
+    defer arena.deinit();
+    const server: Server = try .init(arena.allocator());
+    const owner = try server.owner();
+    defer owner.close();
+    _ = try migrator.migrate(gpa, owner);
+    const people: People = try .init();
+    defer people.drop(owner);
+
+    var source = pg_driver.Source{ .gpa = gpa, .io = io, .options = server.options };
+    var pool = try pg_driver.Pool.init(gpa, io, "test", pg_driver.factory(&source), .{});
+    defer pool.deinit();
+    var postgres: backends.Postgres = .{ .gpa = gpa, .io = io, .pool = &pool };
+    var api: Api = undefined;
+    try api.init();
+    defer api.deinit();
+    api.use(postgres.backend());
+    const p = guards.prefix;
+
+    for (0..2) |at| {
+        const user = wire.NewUser{ .login = people.login(at), .name = "Someone", .password = "pencil12", .repeat = "pencil12" };
+        try answered(.created, api.call(.post, p ++ "/users", null, try api.encoded(user)));
+    }
+    var stored: [hash_text]u8 = undefined;
+    const hash = try single(owner, "select txt_password from app.app_user where txt_login = $1", &.{people.login(0)}, &stored);
+    try std.testing.expect(std.mem.startsWith(u8, hash, "$argon2id$") and std.mem.find(u8, hash, "pencil12") == null);
+    const wrong = try api.encoded(wire.Credentials{ .login = people.login(0), .password = "wrong123" });
+    try answered(.unauthorized, api.call(.post, p ++ "/sessions", null, wrong));
+    const alice = try session(&api, people.login(0));
+    const bob = try session(&api, people.login(1));
+
+    try answered(.created, api.call(.post, p ++ "/ledgers", alice, try api.encoded(wire.Name{ .name = "Casa" })));
+    const ledger = (try api.decoded(wire.Ledgers, try api.call(.get, p ++ "/ledgers", alice, ""))).items[0];
+    try std.testing.expectEqual(wire.Role.owner, ledger.role);
+    const members = try api.route("/ledgers/{s}/members", ledger.id);
+    const invitations = try api.route("/ledgers/{s}/invitations", ledger.id);
+    const one = try api.route("/ledgers/{s}", ledger.id);
+    try answered(.not_found, api.call(.get, members, bob, ""));
+    try answered(.not_found, api.call(.patch, one, bob, try api.encoded(wire.Name{ .name = "Minha" })));
+    try std.testing.expectEqual(@as(usize, 0), (try api.decoded(wire.Ledgers, try api.call(.get, p ++ "/ledgers", bob, ""))).items.len);
+
+    const invite = wire.Invite{ .login = people.login(1), .role = .editor };
+    try answered(.created, api.call(.post, invitations, alice, try api.encoded(invite)));
+    try answered(.conflict, api.call(.post, invitations, alice, try api.encoded(invite)));
+    const invitation = (try api.decoded(wire.Invitations, try api.call(.get, p ++ "/invitations", bob, ""))).items[0];
+    try std.testing.expectEqualStrings("Casa", invitation.ledger);
+    const reply = try api.route("/invitations/{s}", invitation.id);
+    try answered(.no_content, api.call(.post, reply, bob, try api.encoded(wire.Answer{ .accept = true })));
+    const seen = (try api.decoded(wire.Members, try api.call(.get, members, bob, ""))).items;
+    try std.testing.expectEqual(@as(usize, 2), seen.len);
+    try answered(.no_content, api.call(.patch, one, bob, try api.encoded(wire.Name{ .name = "Lar" })));
+    try answered(.forbidden, api.call(.get, invitations, bob, ""));
+    try answered(.forbidden, api.call(.delete, one, bob, try api.encoded(wire.Removal{ .name = "Lar", .typed = "Lar" })));
+    var text: [36]u8 = undefined;
+    const alice_out = try std.fmt.allocPrint(api.allocator(), "{s}/{s}", .{ members, @import("domain/shared/id.zig").text(seen[0].user, &text) });
+    try answered(.conflict, api.call(.delete, alice_out, bob, ""));
+
+    const bob_out = try std.fmt.allocPrint(api.allocator(), "{s}/{s}", .{ members, @import("domain/shared/id.zig").text(seen[1].user, &text) });
+    try answered(.no_content, api.call(.delete, bob_out, alice, ""));
+    try answered(.not_found, api.call(.get, members, bob, ""));
+    try answered(.no_content, api.call(.delete, one, alice, try api.encoded(wire.Removal{ .name = "Lar", .typed = "Lar" })));
+    try std.testing.expectEqual(@as(usize, 0), (try api.decoded(wire.Ledgers, try api.call(.get, p ++ "/ledgers", alice, ""))).items.len);
+    try answered(.no_content, api.call(.delete, p ++ "/sessions", alice, ""));
+    try answered(.unauthorized, api.call(.get, p ++ "/ledgers", alice, ""));
+}
+
+/// Room for an argon2id hash in text.
+const hash_text = 128;
+
+const backends = @import("infrastructure/http/server/backend.zig");
+const pg_driver = @import("commons/persistence/pooling/pg_driver.zig");
+const Id = @import("domain/shared/id.zig").Id;
+
+/// The backend of the server, counted: transactions begun and finished, queries of the guard, and the most connections
+/// lent at once (seen as each transaction ends, when it still holds its own).
+const Metered = struct {
+    inner: backends.Backend,
+    pool: *pg_driver.Pool,
+    begun: std.atomic.Value(u32) = .init(0),
+    finished: std.atomic.Value(u32) = .init(0),
+    roles: std.atomic.Value(u32) = .init(0),
+    max_lent: std.atomic.Value(u32) = .init(0),
+
+    const Wrapped = struct { metered: *Metered, unit: backends.Unit };
+
+    fn backend(self: *Metered) backends.Backend {
+        return .{ .context = self, .begin_fn = begin, .role_fn = role };
+    }
+
+    fn begin(context: *anyopaque, arena: std.mem.Allocator, actor: ?@import("domain/access/access.zig").Actor) anyerror!backends.Unit {
+        const self: *Metered = @ptrCast(@alignCast(context));
+        const unit = try self.inner.begin(arena, actor);
+        errdefer unit.finish(false);
+        _ = self.begun.fetchAdd(1, .monotonic);
+        const wrapped = try arena.create(Wrapped);
+        wrapped.* = .{ .metered = self, .unit = unit };
+        return .{ .directory = unit.directory, .context = wrapped, .finish_fn = finish, .signed_fn = signed };
+    }
+
+    fn finish(context: *anyopaque, commit: bool) void {
+        const wrapped: *Wrapped = @ptrCast(@alignCast(context));
+        wrapped.metered.sample();
+        wrapped.unit.finish(commit);
+        _ = wrapped.metered.finished.fetchAdd(1, .monotonic);
+    }
+
+    fn signed(context: *anyopaque) ?Id {
+        const wrapped: *Wrapped = @ptrCast(@alignCast(context));
+        return wrapped.unit.signed();
+    }
+
+    fn role(context: *anyopaque, user: Id, ledger: Id) anyerror!?@import("domain/access/access.zig").Role {
+        const self: *Metered = @ptrCast(@alignCast(context));
+        _ = self.roles.fetchAdd(1, .monotonic);
+        return self.inner.roleOf(user, ledger);
+    }
+
+    fn sample(self: *Metered) void {
+        _ = self.max_lent.fetchMax(self.pool.size() -| self.pool.idleCount(), .monotonic);
+    }
+};
+
+/// One user of the stress test: its login, which is also the name of its one ledger, and what the API gave it.
+const Tenant = struct {
+    login: []const u8,
+    token: [64]u8 = undefined,
+    ledger: Id = undefined,
+};
+
+const Phase = enum { sign_up, sign_in, ledger, rounds };
+
+/// Many users at once over few connections: what each sees and writes, counted.
+const Stress = struct {
+    api: *Api,
+    tenants: []Tenant,
+    threads: usize,
+    rounds: usize,
+    phase: Phase = .sign_up,
+    requests: std.atomic.Value(u32) = .init(0),
+    /// A user that saw or changed what is not its own: must stay 0.
+    breaches: std.atomic.Value(u32) = .init(0),
+    /// Any other answer than the one expected (a timeout of the pool is a 500).
+    failures: std.atomic.Value(u32) = .init(0),
+
+    /// Runs `phase` on every thread; its time in milliseconds.
+    fn run(self: *Stress, phase: Phase) !i64 {
+        self.phase = phase;
+        const sessions = @import("infrastructure/http/server/sessions.zig");
+        const start = sessions.nowMs(io);
+        var workers: [64]std.Thread = undefined;
+        for (workers[0..self.threads], 0..) |*worker, at| worker.* = try std.Thread.spawn(.{}, work, .{ self, at });
+        for (workers[0..self.threads]) |worker| worker.join();
+        return sessions.nowMs(io) - start;
+    }
+
+    fn work(self: *Stress, at: usize) void {
+        var arena: std.heap.ArenaAllocator = .init(std.heap.page_allocator);
+        defer arena.deinit();
+        var index = at;
+        while (index < self.tenants.len) : (index += self.threads) {
+            const rounds = if (self.phase == .rounds) self.rounds else 1;
+            for (0..rounds) |_| {
+                self.step(arena.allocator(), index) catch {
+                    _ = self.failures.fetchAdd(1, .monotonic);
+                };
+                _ = arena.reset(.retain_capacity);
+            }
+        }
+    }
+
+    fn step(self: *Stress, arena: std.mem.Allocator, index: usize) !void {
+        const me = &self.tenants[index];
+        const p = guards.prefix;
+        switch (self.phase) {
+            .sign_up => {
+                const user = wire.NewUser{ .login = me.login, .name = me.login, .password = "pencil12", .repeat = "pencil12" };
+                try self.expect(.created, try self.call(arena, .post, p ++ "/users", null, user));
+            },
+            .sign_in => {
+                const response = try self.call(arena, .post, p ++ "/sessions", null, wire.Credentials{ .login = me.login, .password = "pencil12" });
+                try self.expect(.created, response);
+                const token = (try decode(wire.Session, arena, response)).token;
+                if (token.len != me.token.len) return error.BadToken;
+                @memcpy(&me.token, token);
+            },
+            .ledger => {
+                try self.expect(.created, try self.call(arena, .post, p ++ "/ledgers", &me.token, wire.Name{ .name = me.login }));
+                const mine = try decode(wire.Ledgers, arena, try self.call(arena, .get, p ++ "/ledgers", &me.token, null));
+                if (mine.items.len != 1 or !std.mem.eql(u8, mine.items[0].name, me.login)) return self.breach();
+                me.ledger = mine.items[0].id;
+            },
+            .rounds => try self.round(arena, me, &self.tenants[(index + 1) % self.tenants.len]),
+        }
+    }
+
+    /// Reads and writes of `me`, and tries on the ledger of `other`, which must look as if it did not exist.
+    fn round(self: *Stress, arena: std.mem.Allocator, me: *const Tenant, other: *const Tenant) !void {
+        const p = guards.prefix;
+        const mine = try decode(wire.Ledgers, arena, try self.call(arena, .get, p ++ "/ledgers", &me.token, null));
+        if (mine.items.len != 1 or !std.mem.eql(u8, &mine.items[0].id, &me.ledger) or !std.mem.eql(u8, mine.items[0].name, me.login)) {
+            return self.breach();
+        }
+        const members = try decode(wire.Members, arena, try self.call(arena, .get, try path(arena, "/members", me.ledger), &me.token, null));
+        if (members.items.len != 1 or !members.items[0].me or !std.mem.eql(u8, members.items[0].login, me.login)) return self.breach();
+        const theirs = try self.call(arena, .get, try path(arena, "/members", other.ledger), &me.token, null);
+        if (theirs.status != .not_found) return self.breach();
+        const renamed = try self.call(arena, .patch, try path(arena, "", other.ledger), &me.token, wire.Name{ .name = me.login });
+        if (renamed.status != .not_found) return self.breach();
+        try self.expect(.no_content, try self.call(arena, .patch, try path(arena, "", me.ledger), &me.token, wire.Name{ .name = me.login }));
+    }
+
+    // parameters: 6
+    fn call(self: *Stress, arena: std.mem.Allocator, method: @import("commons/protocol/http/method.zig").Method, to: []const u8, token: ?*const [64]u8, body: anytype) !@import("commons/protocol/http/message.zig").Response {
+        _ = self.requests.fetchAdd(1, .monotonic);
+        const bytes = if (@TypeOf(body) == @TypeOf(null)) "" else try @import("infrastructure/http/api.zig").encode(arena, body);
+        return self.api.callIn(arena, method, to, if (token) |given| given else null, bytes);
+    }
+
+    fn expect(_: *Stress, status: @import("commons/protocol/http/status.zig").Status, response: anytype) !void {
+        if (response.status != status) return error.UnexpectedStatus;
+    }
+
+    fn breach(self: *Stress) void {
+        _ = self.breaches.fetchAdd(1, .monotonic);
+    }
+};
+
+const decode = @import("infrastructure/http/api.zig").decode;
+
+/// `/api/v1/ledgers/{ledger}` and `rest`.
+fn path(arena: std.mem.Allocator, rest: []const u8, ledger: Id) ![]const u8 {
+    var text: [36]u8 = undefined;
+    return std.fmt.allocPrint(arena, "{s}/ledgers/{s}{s}", .{ guards.prefix, @import("domain/shared/id.zig").text(ledger, &text), rest });
+}
+
+test "stress: many users at once over a pool of few connections, none seeing what is another's, none left lent" {
+    var arena: std.heap.ArenaAllocator = .init(gpa);
+    defer arena.deinit();
+    const scratch = arena.allocator();
+    const server: Server = try .init(scratch);
+    const owner = try server.owner();
+    defer owner.close();
+    _ = try migrator.migrate(gpa, owner);
+
+    const users = 32;
+    const threads = 16;
+    const connections = 2;
+    var tag: [4]u8 = undefined;
+    io.random(&tag);
+    const prefix = try std.fmt.allocPrint(scratch, "s{s}u", .{&std.fmt.bytesToHex(tag, .lower)});
+    const like = try std.fmt.allocPrint(scratch, "{s}%", .{prefix});
+    defer {
+        const theirs = "(select cod_ledger from finance.ledger_member m join app.app_user u on u.id_user = m.cod_user " ++
+            "where u.txt_login like $1)";
+        owner.exec("delete from finance.transaction_split where cod_ledger in " ++ theirs, &.{like}) catch {};
+        owner.exec("delete from finance.ledger where id_ledger in " ++ theirs, &.{like}) catch {};
+        owner.exec("delete from app.app_user where txt_login like $1", &.{like}) catch {};
+    }
+    const tenants = try scratch.alloc(Tenant, users);
+    for (tenants, 0..) |*tenant, at| tenant.* = .{ .login = try std.fmt.allocPrint(scratch, "{s}{d}", .{ prefix, at }) };
+
+    var source = pg_driver.Source{ .gpa = gpa, .io = io, .options = server.options };
+    var pool = try pg_driver.Pool.init(gpa, io, "stress", pg_driver.factory(&source), .{ .max_size = connections, .acquire_timeout_ms = 120_000 });
+    defer pool.deinit();
+    var postgres: backends.Postgres = .{ .gpa = gpa, .io = io, .pool = &pool };
+    var metered: Metered = .{ .inner = postgres.backend(), .pool = &pool };
+    var api: Api = undefined;
+    try api.init();
+    defer api.deinit();
+    api.use(metered.backend());
+
+    var stress: Stress = .{ .api = &api, .tenants = tenants, .threads = threads, .rounds = 20 };
+    var times: [4]i64 = undefined;
+    for (std.enums.values(Phase), &times) |phase, *time| time.* = try stress.run(phase);
+
+    const requests = stress.requests.load(.monotonic);
+    const total = times[0] + times[1] + times[2] + times[3];
+    std.debug.print(
+        \\
+        \\stress of the pool: {d} users, {d} threads, {d} connections at most
+        \\  sign up {d} ms, sign in {d} ms, ledgers {d} ms, {d} rounds {d} ms
+        \\  {d} requests in {d} ms ({d} per second); {d} transactions, {d} queries of the guard
+        \\  connections: {d} lent at most, {d} open at the end, {d} idle; breaches {d}, failures {d}
+        \\
+    , .{
+        users,                                          threads,                       connections,
+        times[0],                                       times[1],                      times[2],
+        stress.rounds,                                  times[3],                      requests,
+        total,                                          @divTrunc(@as(i64, requests) * 1000, @max(total, 1)), metered.begun.load(.monotonic),
+        metered.roles.load(.monotonic),                 metered.max_lent.load(.monotonic), pool.size(),
+        pool.idleCount(),                               stress.breaches.load(.monotonic), stress.failures.load(.monotonic),
+    });
+
+    try std.testing.expectEqual(@as(u32, 0), stress.breaches.load(.monotonic));
+    try std.testing.expectEqual(@as(u32, 0), stress.failures.load(.monotonic));
+    try std.testing.expectEqual(metered.begun.load(.monotonic), metered.finished.load(.monotonic));
+    try std.testing.expect(pool.size() <= connections and metered.max_lent.load(.monotonic) <= connections);
+    try std.testing.expectEqual(pool.size(), pool.idleCount());
+    const kept = "select count(*) from finance.ledger l join finance.ledger_member m on m.cod_ledger = l.id_ledger " ++
+        "join app.app_user u on u.id_user = m.cod_user where u.txt_login like $1 and l.txt_name = u.txt_login";
+    try std.testing.expectEqual(@as(i64, users), try count(owner, kept, &.{like}));
+    try std.testing.expectEqual(@as(i64, users), try count(owner, "select count(*) from finance.ledger_member m " ++
+        "join app.app_user u on u.id_user = m.cod_user where u.txt_login like $1", &.{like}));
+}

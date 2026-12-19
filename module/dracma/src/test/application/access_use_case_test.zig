@@ -112,3 +112,29 @@ test "renaming and removing a ledger check the name first" {
     try equalText("access.denied", key(try use_case.removeLedger(memory.casa, "Casa", "Casa")));
     try equal(@as(u32, 2), store.writes);
 }
+
+test "in the server, what touches a ledger stays in the ledger and the role of the actor" {
+    var arena: std.heap.ArenaAllocator = .init(gpa);
+    defer arena.deinit();
+    const scratch = arena.allocator();
+    var store: memory.MemoryAccess = .{};
+    const other: [16]u8 = @splat(9);
+    const reader: AccessUseCase = .{ .directory = store.directory(), .actor = .{ .user = memory.ana, .ledger = memory.casa, .role = .reader } };
+
+    try expect((try reader.members(scratch, memory.casa)).len == 2);
+    try std.testing.expectError(error.NotFound, reader.members(scratch, other));
+    try std.testing.expectError(error.NotFound, reader.pending(scratch, memory.casa));
+    try equalText("access.denied", key(try reader.invite(memory.casa, "ana", .reader)));
+    try equalText("access.denied", key(try reader.revoke(@splat(5))));
+    try equalText("access.denied", key(try reader.rename(memory.casa, "Lar")));
+    try equalText("access.denied", key(try reader.removeLedger(memory.casa, "Casa", "Casa")));
+    try equalText("access.denied", key(try reader.removeMember(memory.casa, memory.bruno)));
+    try expect(try reader.removeMember(memory.casa, memory.ana) == null);
+    try equal(@as(u32, 1), store.writes);
+
+    const outside: AccessUseCase = .{ .directory = store.directory(), .actor = .{ .user = memory.ana } };
+    try equalText("access.denied", key(try outside.revoke(@splat(5))));
+    const owner: AccessUseCase = .{ .directory = store.directory(), .actor = .{ .user = memory.bruno, .ledger = memory.casa, .role = .owner } };
+    try expect(try owner.revoke(@splat(5)) == null);
+    try equalText("ana", (try owner.pending(scratch, memory.casa))[0].login);
+}

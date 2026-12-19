@@ -17,6 +17,10 @@ test {
     _ = @import("domain/preferences/settings_test.zig");
     _ = @import("domain/access/access_test.zig");
     _ = @import("application/access_use_case_test.zig");
+    _ = @import("infrastructure/http/sessions_test.zig");
+    _ = @import("infrastructure/http/guard_test.zig");
+    _ = @import("infrastructure/http/access_wire_test.zig");
+    _ = @import("infrastructure/http/access_routes_test.zig");
     _ = @import("application/access_facade_test.zig");
     _ = @import("infrastructure/ui/access_screen_test.zig");
     _ = @import("domain/importing/importing_test.zig");

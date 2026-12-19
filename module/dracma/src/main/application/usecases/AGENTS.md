@@ -4,4 +4,4 @@
 
 **Restrições.** Sem regra de negócio própria (ela é do `domain`) e sem conhecer `infrastructure`, UI ou HTTP. Recusa de regra volta como `?Refusal`/`Outcome`; erro de armazenamento sobe como erro. Importa `domain`, `commons` e `../ports/`.
 
-**Encaixe na arquitetura.** Meio da cadeia UI → Facade → **UseCase** → BusinessService → DomainObject. Chamado pelas facades (`infrastructure/ui/screens/facade/`) e, no futuro, pelos endpoints do `server`.
+**Encaixe na arquitetura.** Meio da cadeia UI → Facade → **UseCase** → BusinessService → DomainObject. Chamado pelas facades (`infrastructure/ui/screens/facade/`) e pelas rotas do `server` (`infrastructure/http/server/`), que fazem o caso de uso por requisição com o `actor` do filtro.

@@ -4,6 +4,7 @@ const equalText = std.testing.expectEqualStrings;
 const expect = std.testing.expect;
 
 const access = @import("domain/access/access.zig");
+const Kind = @import("domain/shared/refusal.zig").Kind;
 
 fn key(refused: anytype) []const u8 {
     return if (refused) |found| found.key else "";
@@ -68,4 +69,24 @@ test "an invitation names a login and never gives the owner, and removal asks th
     try expect(access.checkInvite("ana", .reader) == null);
     try equalText("access.ledger.confirm", key(access.checkRemoval("Casa", "casa")));
     try expect(access.checkRemoval("Casa", " Casa ") == null);
+}
+
+test "a role allows to read, to write or to manage" {
+    try expect(access.Role.reader.allows(.read) and !access.Role.reader.allows(.write) and !access.Role.reader.allows(.manage));
+    try expect(access.Role.editor.allows(.write) and !access.Role.editor.allows(.manage));
+    try expect(access.Role.owner.allows(.manage));
+}
+
+test "an actor does in its ledger only what its role allows" {
+    const casa: [16]u8 = @splat(1);
+    const outro: [16]u8 = @splat(2);
+    const user: [16]u8 = @splat(3);
+    try equalText("access.denied", key((access.Actor{ .user = user }).check(casa, .read)));
+    try equalText("access.denied", key((access.Actor{ .user = user, .ledger = casa }).check(casa, .read)));
+    const reader: access.Actor = .{ .user = user, .ledger = casa, .role = .reader };
+    try equal(Kind.not_found, reader.check(outro, .read).?.kind);
+    try expect(reader.check(casa, .read) == null);
+    const refused = reader.check(casa, .write).?;
+    try equal(Kind.rule, refused.kind);
+    try expect((access.Actor{ .user = user, .ledger = casa, .role = .owner }).check(casa, .manage) == null);
 }
