@@ -56,7 +56,8 @@ pub const Refusal = struct {
         try catalog.write(w, locale, self.key, args[0..self.count]);
     }
 
-    fn value(param: Param, buffer: *[36]u8) i18n.Value {
+    /// The value of `param` for the catalog; an id is written in `buffer`.
+    pub fn value(param: Param, buffer: *[36]u8) i18n.Value {
         return switch (param) {
             .text => |text| .{ .text = text },
             .plain => |number| .{ .plain = number },

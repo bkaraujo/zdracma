@@ -140,16 +140,25 @@ pub const Kind = enum(u32) {
 };
 
 /// Why the server refused: the key of the message, which the client shows in its own language.
+/// A parameter of a refusal, written as the message shows it ("R$ 1.234,56", "999").
+pub const Param = struct {
+    name: []const u8 = "",
+    value: []const u8 = "",
+    pub const protobuf = .{ .name = .{ 1, .string }, .value = .{ 2, .string } };
+};
+
+/// A refusal: its kind, the key of its message and the values of its placeholders.
 pub const Refused = struct {
     kind: Kind = .validation,
     key: []const u8 = "",
-    pub const protobuf = .{ .kind = 1, .key = .{ 2, .string } };
+    params: []const Param = &.{},
+    pub const protobuf = .{ .kind = 1, .key = .{ 2, .string }, .params = 3 };
 
     pub fn of(given: refusals.Refusal) Refused {
         return .{ .kind = @enumFromInt(@intFromEnum(given.kind)), .key = given.key };
     }
 
-    /// The refusal again; its parameters do not travel (the ones of access have none).
+    /// The refusal again, without its parameters (the client shows them in the text, and the ones of access have none).
     pub fn refusal(self: Refused) refusals.Refusal {
         return .{ .kind = @enumFromInt(@intFromEnum(self.kind)), .key = self.key };
     }

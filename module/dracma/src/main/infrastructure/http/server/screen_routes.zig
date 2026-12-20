@@ -1,7 +1,8 @@
-// imports: 22
+// imports: 26
 //! The routes of the screens the server computes, under `/api/v1/ledgers/{ledger}`, in Protocol Buffers
-//! (`http/wire/screen_wire.zig`): what Extrato and Parcelamentos show comes ready, so that a client only draws it; and
-//! Lançar and Excluir go through the use case of changes, as the desktop's. The reads take what they show in the query:
+//! (`http/wire/screen_wire.zig`): what Extrato, Parcelamentos and Plano de contas show comes ready, so that a client only
+//! draws it; and what they write (Lançar, Excluir, Nova conta, its changes) goes through the use case of changes, as the
+//! desktop's. The reads take what they show in the query:
 //! `year`, `month`, `search`, and for the Extrato `show` (`realized`, `planned`, else both) and `accounts` (the ids
 //! checked, by commas; none for those of their type). A write keeps only on the version it read (`SharedLedger.keep`):
 //! another change kept in between answers 409 (`ledger.changed`).
@@ -38,6 +39,11 @@ pub const ScreenRoutes = struct {
             .{ .get, p ++ "/accounts", accounts },
             .{ .post, p ++ "/transactions", launch },
             .{ .delete, p ++ "/transactions/{transaction}", remove },
+            .{ .get, p ++ "/chart", chart },
+            .{ .post, p ++ "/chart/accounts", createAccount },
+            .{ .put, p ++ "/chart/accounts/{account}", changeAccount },
+            .{ .put, p ++ "/chart/accounts/{account}/inactive", freezeAccount },
+            .{ .delete, p ++ "/chart/accounts/{account}", deleteAccount },
         };
         for (table) |row| {
             const handler: @import("commons/web/route.zig").Handler = .{ .context = self, .call = row[2] };
@@ -169,11 +175,81 @@ fn remove(context: ?*anyopaque, req: *WebRequest) anyerror!Response {
     return changed(self, req, wire.Launched{ .transaction = id }, .{ .delete = id });
 }
 
+/// Plano de contas at the end of the day of the query (`day`, days since 1970-01-01; today of the server without it).
+fn chart(context: ?*anyopaque, req: *WebRequest) anyerror!Response {
+    const self = of(context);
+    const day = dayOf(self, req) orelse return answers.refused(req.arena, Refusal.validation("screen.day.invalid"), .unprocessable_content);
+    const found = switch (try opened(self, req, .read)) {
+        .answer => |answer| return answer,
+        .ledger => |value| value,
+    };
+    errdefer found.unit.finish(false);
+    var loaded = found.loaded;
+    defer loaded.replica.deinit();
+    const records = @import("application/usecases/records_use_case.zig");
+    const use_case: records.RecordsUseCase = .{ .ledger = &loaded.replica.ledger };
+    const computed = try use_case.chart(req.arena, day, req.http.parameter("search") orelse "");
+    return concluded(found.unit, try answers.encode(req.arena, .ok, try wire.chartOf(req.arena, computed)), true);
+}
+
+/// The day of the query, days since 1970-01-01; today of the server without one; null for one that is no day.
+fn dayOf(self: *ScreenRoutes, req: *const WebRequest) ?date.Date {
+    const ledger_wire = @import("infrastructure/http/wire/ledger_wire.zig");
+    const given = req.http.parameter("day") orelse {
+        const today = @divFloor(std.Io.Clock.real.now(self.io).toSeconds(), 86_400);
+        return date.fromSerial(@intCast(today));
+    };
+    return ledger_wire.day(std.fmt.parseInt(i32, given, 10) catch return null) catch null;
+}
+
+fn createAccount(context: ?*anyopaque, req: *WebRequest) anyerror!Response {
+    const self = of(context);
+    const body = answers.decode(wire.AccountSpec, req) orelse return Response.init(.bad_request, "");
+    const id = ids.random(self.io);
+    return changed(self, req, wire.Done{ .id = id }, .{ .account_create = specOf(id, body) });
+}
+
+fn changeAccount(context: ?*anyopaque, req: *WebRequest) anyerror!Response {
+    const self = of(context);
+    const id = answers.idParam(req, "account") orelse return Response.init(.not_found, "");
+    const body = answers.decode(wire.AccountSpec, req) orelse return Response.init(.bad_request, "");
+    return changed(self, req, wire.Done{ .id = id }, .{ .account_change = specOf(id, body) });
+}
+
+fn freezeAccount(context: ?*anyopaque, req: *WebRequest) anyerror!Response {
+    const self = of(context);
+    const id = answers.idParam(req, "account") orelse return Response.init(.not_found, "");
+    const body = answers.decode(wire.Inactive, req) orelse return Response.init(.bad_request, "");
+    return changed(self, req, wire.Done{ .id = id }, .{ .account_freeze = .{ id, body.inactive } });
+}
+
+/// `rebase` in the query: where its transactions go.
+fn deleteAccount(context: ?*anyopaque, req: *WebRequest) anyerror!Response {
+    const self = of(context);
+    const id = answers.idParam(req, "account") orelse return Response.init(.not_found, "");
+    const given = req.http.parameter("rebase") orelse "";
+    const rebase: ?ids.Id = if (given.len == 0) null else ids.parse(given) orelse {
+        return answers.refused(req.arena, Refusal.validation("screen.accounts.invalid"), .unprocessable_content);
+    };
+    return changed(self, req, wire.Done{ .id = id }, .{ .account_delete = .{ .account = id, .rebase = rebase } });
+}
+
+fn specOf(id: ids.Id, body: wire.AccountSpec) @import("domain/ledger/chart_edit.zig").CreateSpec {
+    return .{ .id = id, .name = body.name, .type = @enumFromInt(@intFromEnum(body.type)), .parent = body.parent };
+}
+
 /// What a write asks of the use case of changes.
-const Asked = union(enum) { create: @import("domain/ledger/create.zig").CreateSpec, delete: ids.Id };
+const Asked = union(enum) {
+    create: @import("domain/ledger/create.zig").CreateSpec,
+    delete: ids.Id,
+    account_create: @import("domain/ledger/chart_edit.zig").CreateSpec,
+    account_change: @import("domain/ledger/chart_edit.zig").UpdateSpec,
+    account_freeze: struct { ids.Id, bool },
+    account_delete: @import("domain/ledger/removal.zig").Deletion,
+};
 
 /// Does what was asked on the ledger and keeps it; `done` is the answer when it was kept.
-fn changed(self: *ScreenRoutes, req: *WebRequest, done: wire.Launched, asked: Asked) !Response {
+fn changed(self: *ScreenRoutes, req: *WebRequest, done: anytype, asked: Asked) !Response {
     const found = switch (try opened(self, req, .write)) {
         .answer => |answer| return answer,
         .ledger => |value| value,
@@ -187,6 +263,10 @@ fn changed(self: *ScreenRoutes, req: *WebRequest, done: wire.Launched, asked: As
     const refused = switch (asked) {
         .create => |spec| try use_case.createTransaction(req.arena, spec),
         .delete => |id| try use_case.deleteTransaction(req.arena, id),
+        .account_create => |spec| try use_case.createAccount(req.arena, spec),
+        .account_change => |spec| try use_case.changeAccount(req.arena, spec),
+        .account_freeze => |spec| try use_case.freezeAccount(req.arena, spec[0], spec[1]),
+        .account_delete => |spec| try use_case.deleteAccount(req.arena, spec),
     };
     if (refused) |refusal| {
         return concluded(found.unit, try answers.refused(req.arena, refusal, answers.statusOf(refusal, .unprocessable_content)), false);

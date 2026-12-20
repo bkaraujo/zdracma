@@ -29,8 +29,21 @@ pub fn encode(arena: Allocator, status: Status, value: anytype) !Response {
     return response;
 }
 
+/// The refusal with `status`, its parameters written as the message in Portuguese shows them.
 pub fn refused(arena: Allocator, refusal: Refusal, status: Status) !Response {
-    return encode(arena, status, wire.Refused.of(refusal));
+    const i18n = @import("commons/i18n.zig");
+    const messages = @import("domain/shared/messages.zig");
+    var answer = wire.Refused.of(refusal);
+    const params = try arena.alloc(wire.Param, refusal.count);
+    for (params, refusal.names[0..refusal.count], refusal.params[0..refusal.count]) |*slot, name, param| {
+        var buffer: [36]u8 = undefined;
+        var out: std.Io.Writer.Allocating = .init(arena);
+        const arg: i18n.Arg = .{ .name = "v", .value = Refusal.value(param, &buffer) };
+        try i18n.fill(&out.writer, messages.portuguese, "{v}", &.{arg});
+        slot.* = .{ .name = name, .value = out.written() };
+    }
+    answer.params = params;
+    return encode(arena, status, answer);
 }
 
 /// The status of a refusal: 422 for a form, 404 for what is not found, `rule` for the rest.

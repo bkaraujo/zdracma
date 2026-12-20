@@ -280,6 +280,7 @@ test "a reader sees the screens and cannot write; a change kept in between is a 
     const reader: guards.Ticket = .{ .actor = .{ .user = memory.ana, .ledger = memory.casa, .role = .reader }, .session = outsider.session, .token = "" };
     try status(.unauthorized, api.bypass(.get, try casa(&api, "/statement?year=2026&month=12"), null, ""));
     try status(.unauthorized, api.bypass(.get, try casa(&api, "/installments?year=2026&month=12"), null, ""));
+    try status(.unauthorized, api.bypass(.get, try casa(&api, "/chart"), null, ""));
     try status(.forbidden, api.bypass(.post, path, &reader, launch));
 
     api.memory.keep_fails = error.Conflict;
@@ -302,6 +303,7 @@ test "out of memory at any point of a screen or of Lançar, the request fails an
         try std.mem.concat(api.allocator(), u8, &.{ try casa(&api, "/statement?year=2026&month=12&search=a&accounts="), nubank }),
         try casa(&api, "/installments?year=2026&month=12&search=a"),
         try casa(&api, "/accounts"),
+        try casa(&api, "/chart?search=a"),
     };
     const transactions = try casa(&api, "/transactions");
     for (paths ++ [_][]const u8{transactions}, 0..) |path, index| {
@@ -314,4 +316,94 @@ test "out of memory at any point of a screen or of Lançar, the request fails an
         }
     }
     try expect(api.memory.version >= version);
+}
+
+fn rowNamed(found: wire.Chart, name: []const u8) ?wire.ChartRow {
+    for (found.rows) |row| {
+        if (std.mem.eql(u8, row.name, name)) return row;
+    }
+    return null;
+}
+
+fn chartOf(api: *Api, bruno: []const u8, comptime query: []const u8) !wire.Chart {
+    const answered = try api.call(.get, try casa(api, "/chart" ++ query), bruno, "");
+    try equal(Status.ok, answered.status);
+    return api.decoded(wire.Chart, answered);
+}
+
+fn bit(t: wire.AccountType) u32 {
+    return @as(u32, 1) << @intCast(@intFromEnum(t));
+}
+
+test "Plano de contas: the tree, the balances of the accounts of money at the end of the day and their sums" {
+    var api: Api = undefined;
+    const bruno = try seeded(&api);
+    defer api.deinit();
+    const path = try std.fmt.allocPrint(api.allocator(), "?day={d}", .{fixture.day(2026, 12, 20)});
+    const answered = try api.call(.get, try std.mem.concat(api.allocator(), u8, &.{ try casa(&api, "/chart"), path }), bruno, "");
+    const found = try api.decoded(wire.Chart, answered);
+    try equal(fixture.day(2026, 12, 20), found.day);
+    try equal(@as(usize, 14), found.rows.len);
+    try equalText("Ativo", found.rows[0].name);
+    try expect(found.rows[0].root);
+    try equal(bit(.bank) | bit(.cash) | bit(.credit) | bit(.broker) | bit(.asset), found.rows[0].holds);
+    try equal(@as(i64, 628_750), rowNamed(found, "Nubank").?.balance.?);
+    try equal(@as(i64, 20_000), rowNamed(found, "Carteira").?.balance.?);
+    try equal(@as(i64, -150_000), rowNamed(found, "Cartão BTG").?.balance.?);
+    try equal(@as(u32, 0), rowNamed(found, "Nubank").?.holds);
+    try expect(rowNamed(found, "Banco Antigo").?.inactive);
+    try expect(rowNamed(found, "Aluguel").?.balance == null);
+    try equal(@as(u32, 2), rowNamed(found, "Aluguel").?.depth);
+    try equal(@as(u32, 1), rowNamed(found, "Moradia").?.color);
+    try expect(rowNamed(found, "Moradia").?.groups);
+    try equal(@as(u32, 0), rowNamed(found, "Mercado").?.color);
+    try equal(bit(.expense), rowNamed(found, "Despesas").?.holds);
+    try equal(wire.Side{ .total = 648_750, .count = 4, .inactive = 1 }, found.assets.?);
+    try equal(wire.Side{ .total = -150_000, .count = 1 }, found.liabilities.?);
+
+    const searched = try chartOf(&api, bruno, "?search=alug");
+    try equal(@as(usize, 3), searched.rows.len);
+    try equalText("Despesas", searched.rows[0].name);
+    try equalText("Aluguel", searched.rows[2].name);
+    try equal(@as(usize, 14), (try chartOf(&api, bruno, "")).rows.len);
+    try refusedWith(&api, .unprocessable_content, "screen.day.invalid", api.call(.get, try casa(&api, "/chart?day=x"), bruno, ""));
+    try refusedWith(&api, .unprocessable_content, "screen.day.invalid", api.call(.get, try casa(&api, "/chart?day=99999999"), bruno, ""));
+}
+
+test "Plano de contas: Nova conta, its changes, inactivating and deleting go through the rules of the ledger" {
+    var api: Api = undefined;
+    const bruno = try seeded(&api);
+    defer api.deinit();
+    const accounts = try casa(&api, "/chart/accounts");
+    const created = try api.decoded(wire.Done, try api.call(.post, accounts, bruno, try api.encoded(wire.AccountSpec{ .name = "Lazer", .type = .expense, .parent = fixture.expense })));
+    try equalText("Lazer", rowNamed(try chartOf(&api, bruno, ""), "Lazer").?.name);
+    try expect(ids.eql(created.id, rowNamed(try chartOf(&api, bruno, ""), "Lazer").?.id));
+
+    const short = try api.call(.post, accounts, bruno, try api.encoded(wire.AccountSpec{ .name = "a", .type = .expense, .parent = fixture.expense }));
+    try equal(Status.unprocessable_content, short.status);
+    const refused = try api.decoded(refusals.Refused, short);
+    try equalText("account.name.min_length", refused.key);
+    try equalText("min", refused.params[0].name);
+    try equalText("2", refused.params[0].value);
+    try status(.bad_request, api.call(.post, accounts, bruno, "\xff"));
+
+    const one = try std.mem.concat(api.allocator(), u8, &.{ accounts, "/", try text(&api, fixture.mercado) });
+    try status(.ok, api.call(.put, one, bruno, try api.encoded(wire.AccountSpec{ .name = "Supermercado", .type = .expense, .parent = fixture.expense })));
+    try expect(rowNamed(try chartOf(&api, bruno, ""), "Supermercado") != null);
+    try status(.bad_request, api.call(.put, one, bruno, "\xff"));
+    const inactive = try std.mem.concat(api.allocator(), u8, &.{ one, "/inactive" });
+    try status(.ok, api.call(.put, inactive, bruno, try api.encoded(wire.Inactive{ .inactive = true })));
+    try expect(rowNamed(try chartOf(&api, bruno, ""), "Supermercado").?.inactive);
+    try status(.bad_request, api.call(.put, inactive, bruno, "\xff"));
+
+    try refusedWith(&api, .unprocessable_content, "account.rebase.required", api.call(.delete, one, bruno, ""));
+    try refusedWith(&api, .unprocessable_content, "screen.accounts.invalid", api.call(.delete, try std.mem.concat(api.allocator(), u8, &.{ one, "?rebase=x" }), bruno, ""));
+    const moved = try std.mem.concat(api.allocator(), u8, &.{ one, "?rebase=", try text(&api, fixture.aluguel) });
+    try status(.ok, api.call(.delete, moved, bruno, ""));
+    try expect(rowNamed(try chartOf(&api, bruno, ""), "Supermercado") == null);
+
+    const nowhere = try std.mem.concat(api.allocator(), u8, &.{ accounts, "/x" });
+    try status(.not_found, api.call(.put, nowhere, bruno, try api.encoded(wire.AccountSpec{ .name = "Lazer" })));
+    try status(.not_found, api.call(.put, try std.mem.concat(api.allocator(), u8, &.{ nowhere, "/inactive" }), bruno, try api.encoded(wire.Inactive{})));
+    try status(.not_found, api.call(.delete, nowhere, bruno, ""));
 }

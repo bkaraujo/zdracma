@@ -6,6 +6,7 @@ const std = @import("std");
 const Allocator = std.mem.Allocator;
 
 const entries = @import("application/usecases/entries_use_case.zig");
+const records = @import("application/usecases/records_use_case.zig");
 const statements = @import("domain/ledger/statement.zig");
 const date = @import("domain/shared/date.zig");
 
@@ -170,7 +171,85 @@ pub const Launched = struct {
     pub const protobuf = .{ .transaction = 1 };
 };
 
+/// The type of an account, in the order of the domain's: a bit of `ChartRow.holds` each.
+pub const AccountType = enum(u32) { bank = 0, cash = 1, credit = 2, broker = 3, asset = 4, liability = 5, equity = 6, expense = 7, income = 8 };
+
+/// A row of Plano de contas; `balance` only for an account of money; `holds` the types it can hold, a bit each.
+pub const ChartRow = struct {
+    id: Id = @splat(0),
+    name: []const u8 = "",
+    depth: u32 = 0,
+    type: AccountType = .bank,
+    root: bool = false,
+    inactive: bool = false,
+    groups: bool = false,
+    balance: ?i64 = null,
+    holds: u32 = 0,
+    color: u32 = 0,
+    pub const protobuf = .{
+        .id = 1, .name = .{ 2, .string }, .depth = 3, .type = 4, .root = 5, .inactive = 6, .groups = 7, .balance = .{ 8, .sint },
+        .holds = 9, .color = 10,
+    };
+};
+
+/// The accounts of money under Ativo or under Passivo: their sum, how many, how many inactive.
+pub const Side = struct {
+    total: i64 = 0,
+    count: u32 = 0,
+    inactive: u32 = 0,
+    pub const protobuf = .{ .total = .{ 1, .sint }, .count = 2, .inactive = 3 };
+};
+
+/// Plano de contas: the day of the balances, the rows, and the sums of Ativo and Passivo.
+pub const Chart = struct {
+    day: i32 = 0,
+    rows: []const ChartRow = &.{},
+    assets: ?Side = null,
+    liabilities: ?Side = null,
+    pub const protobuf = .{ .day = .{ 1, .sint }, .rows = 2, .assets = 3, .liabilities = 4 };
+};
+
+/// Nova conta, or an account changed: its name, type and group (none for a root).
+pub const AccountSpec = struct {
+    name: []const u8 = "",
+    type: AccountType = .bank,
+    parent: ?Id = null,
+    pub const protobuf = .{ .name = .{ 1, .string }, .type = 2, .parent = 3 };
+};
+
+pub const Inactive = struct {
+    inactive: bool = false,
+    pub const protobuf = .{ .inactive = 1 };
+};
+
+/// What was written: its id.
+pub const Done = struct {
+    id: Id = @splat(0),
+    pub const protobuf = .{ .id = 1 };
+};
+
 // To the wire.
+
+pub fn chartOf(scratch: Allocator, found: records.Chart) Allocator.Error!Chart {
+    const rows = try scratch.alloc(ChartRow, found.rows.len);
+    for (rows, found.rows) |*slot, row| slot.* = .{
+        .id = row.id,
+        .name = row.name,
+        .depth = row.depth,
+        .type = @enumFromInt(@intFromEnum(row.type)),
+        .root = row.root,
+        .inactive = row.inactive,
+        .groups = row.groups,
+        .balance = if (row.balance) |balance| balance.cents else null,
+        .holds = row.holds,
+        .color = row.color,
+    };
+    return .{ .day = date.serial(found.day), .rows = rows, .assets = sideOf(found.assets), .liabilities = sideOf(found.liabilities) };
+}
+
+fn sideOf(side: records.Side) Side {
+    return .{ .total = side.total.cents, .count = side.count, .inactive = side.inactive };
+}
 
 pub fn showOf(show: Show) statements.Show {
     return switch (show) {
