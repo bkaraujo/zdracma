@@ -1,4 +1,4 @@
-// imports: 20
+// imports: 21
 //! The server mode of `dracma`. Everything runs on one shared pool of threads, timed by one reactor: the HTTP server,
 //! the upkeep of the database pool and whatever else turns asynchronous. SIGINT and SIGTERM end it in order: the
 //! server, the upkeep, the database pool, the reactor, then the threads, each logging its closing.
@@ -88,10 +88,14 @@ fn guarded(init: std.process.Init, settings: config.Config, reactor: *reactor_mo
     var routes: AccessRoutes = .{ .sessions = &open, .backend = postgres.backend(), .signup = settings.session.signup };
     const LedgerRoutes = @import("infrastructure/http/server/ledger_routes.zig").LedgerRoutes;
     const ids = @import("domain/shared/id.zig");
-    var ledgers: LedgerRoutes = .{ .backend = postgres.backend(), .io = init.io, .device = ids.random(init.io) };
+    const device = ids.random(init.io);
+    var ledgers: LedgerRoutes = .{ .backend = postgres.backend(), .io = init.io, .device = device };
+    const ScreenRoutes = @import("infrastructure/http/server/screen_routes.zig").ScreenRoutes;
+    var screens: ScreenRoutes = .{ .backend = postgres.backend(), .io = init.io, .device = device };
     var web = try webClient(init, settings.web);
     defer if (web.directory) |from| from.dir.close(init.io);
-    try serve(init, settings.http, reactor, .{ .routes = &routes, .ledgers = &ledgers, .guard = &guard, .web = &web }, while_running);
+    const api: Api = .{ .routes = &routes, .ledgers = &ledgers, .screens = &screens, .guard = &guard, .web = &web };
+    try serve(init, settings.http, reactor, api, while_running);
 }
 
 /// The web client: the files built into the binary or, in development, the ones of `web.directory`.
@@ -112,6 +116,7 @@ fn webClient(init: std.process.Init, web: config.Web) !static_files.StaticFiles 
 const Api = struct {
     routes: *@import("infrastructure/http/server/access_routes.zig").AccessRoutes,
     ledgers: *@import("infrastructure/http/server/ledger_routes.zig").LedgerRoutes,
+    screens: *@import("infrastructure/http/server/screen_routes.zig").ScreenRoutes,
     guard: *@import("infrastructure/http/server/guard.zig").Guard,
     web: *static_files.StaticFiles,
 };
@@ -124,6 +129,7 @@ fn serve(init: std.process.Init, http: config.Http, reactor: *reactor_module.Rea
     defer router.deinit();
     try api.routes.register(&router);
     try api.ledgers.register(&router);
+    try api.screens.register(&router);
     const filters = [_]@import("commons/protocol/http/server.zig").Filter{ api.web.filter(), api.guard.filter() };
 
     const Dispatcher = @import("commons/web/dispatcher.zig").Dispatcher;

@@ -1,0 +1,233 @@
+// imports: 22
+//! The routes of the screens the server computes, under `/api/v1/ledgers/{ledger}`, in Protocol Buffers
+//! (`http/wire/screen_wire.zig`): what Extrato and Parcelamentos show comes ready, so that a client only draws it; and
+//! Lançar and Excluir go through the use case of changes, as the desktop's. The reads take what they show in the query:
+//! `year`, `month`, `search`, and for the Extrato `show` (`realized`, `planned`, else both) and `accounts` (the ids
+//! checked, by commas; none for those of their type). A write keeps only on the version it read (`SharedLedger.keep`):
+//! another change kept in between answers 409 (`ledger.changed`).
+const std = @import("std");
+const Allocator = std.mem.Allocator;
+
+const Response = @import("commons/protocol/http/message.zig").Response;
+const Method = @import("commons/protocol/http/method.zig").Method;
+const WebRequest = @import("commons/web/request.zig").WebRequest;
+const Router = @import("commons/web/router.zig").Router;
+const entries = @import("application/usecases/entries_use_case.zig");
+const events = @import("domain/replication/event.zig");
+const replicas = @import("domain/replication/replica.zig");
+const date = @import("domain/shared/date.zig");
+const ids = @import("domain/shared/id.zig");
+const Refusal = @import("domain/shared/refusal.zig").Refusal;
+const answers = @import("infrastructure/http/server/answers.zig");
+const backends = @import("infrastructure/http/server/backend.zig");
+const guards = @import("infrastructure/http/server/guard.zig");
+const wire = @import("infrastructure/http/wire/screen_wire.zig");
+
+pub const ScreenRoutes = struct {
+    backend: backends.Backend,
+    io: std.Io,
+    /// The device the server stamps the events of the changes as.
+    device: ids.Id,
+
+    /// The routes, in `router`; `self` must outlive it.
+    pub fn register(self: *ScreenRoutes, router: *Router) !void {
+        const p = guards.prefix ++ "/ledgers/{ledger}";
+        const table = [_]struct { Method, []const u8, Call }{
+            .{ .get, p ++ "/statement", statement },
+            .{ .get, p ++ "/installments", installments },
+            .{ .get, p ++ "/accounts", accounts },
+            .{ .post, p ++ "/transactions", launch },
+            .{ .delete, p ++ "/transactions/{transaction}", remove },
+        };
+        for (table) |row| {
+            const handler: @import("commons/web/route.zig").Handler = .{ .context = self, .call = row[2] };
+            try router.register(.{ .method = row[0], .template = row[1], .produces = .application_protobuf, .handler = handler });
+        }
+    }
+};
+
+const Call = *const fn (?*anyopaque, *WebRequest) anyerror!Response;
+
+fn of(context: ?*anyopaque) *ScreenRoutes {
+    return @ptrCast(@alignCast(context));
+}
+
+/// The ledger of the route, read in a transaction of its own, for an actor that may `need` it; or the answer that it
+/// may not.
+const Opened = union(enum) {
+    answer: Response,
+    ledger: struct { unit: backends.Unit, loaded: @import("application/ports/shared_ledger.zig").Loaded },
+};
+
+fn opened(self: *ScreenRoutes, req: *WebRequest, need: @import("domain/access/access.zig").Need) !Opened {
+    const ledger = answers.idParam(req, "ledger") orelse return .{ .answer = Response.init(.not_found, "") };
+    const actor = (guards.ticketOf(req.http) orelse return .{ .answer = Response.init(.unauthorized, "") }).actor;
+    if (actor.check(ledger, need)) |refusal| {
+        return .{ .answer = try answers.refused(req.arena, refusal, answers.statusOf(refusal, .forbidden)) };
+    }
+    const unit = try self.backend.begin(req.arena, actor);
+    errdefer unit.finish(false);
+    return .{ .ledger = .{ .unit = unit, .loaded = try unit.ledger.load(req.arena, ledger) } };
+}
+
+/// The month of the query; null when it has none, or one out of range.
+fn monthOf(req: *const WebRequest) ?date.YearMonth {
+    const year = std.fmt.parseInt(u16, req.http.parameter("year") orelse return null, 10) catch return null;
+    const month = std.fmt.parseInt(u8, req.http.parameter("month") orelse return null, 10) catch return null;
+    if (year < 1 or year > 9999 or month < 1 or month > 12) return null;
+    return .{ .year = year, .month = month };
+}
+
+/// The ids checked of the query: none when it does not say, `error.Invalid` for one that is no id.
+fn checkedOf(arena: Allocator, req: *const WebRequest) !?[]const ids.Id {
+    const text = req.http.parameter("accounts") orelse return null;
+    var result: std.ArrayList(ids.Id) = .empty;
+    var parts = std.mem.tokenizeScalar(u8, text, ',');
+    while (parts.next()) |part| try result.append(arena, ids.parse(part) orelse return error.Invalid);
+    return result.items;
+}
+
+fn showOf(req: *const WebRequest) wire.Show {
+    const text = req.http.parameter("show") orelse return .both;
+    if (std.mem.eql(u8, text, "realized")) return .realized;
+    if (std.mem.eql(u8, text, "planned")) return .planned;
+    return .both;
+}
+
+const no_month = Refusal.validation("screen.month.invalid");
+
+fn statement(context: ?*anyopaque, req: *WebRequest) anyerror!Response {
+    const self = of(context);
+    const month = monthOf(req) orelse return answers.refused(req.arena, no_month, .unprocessable_content);
+    const checked = checkedOf(req.arena, req) catch |err| switch (err) {
+        error.Invalid => return answers.refused(req.arena, Refusal.validation("screen.accounts.invalid"), .unprocessable_content),
+        else => return err,
+    };
+    const found = switch (try opened(self, req, .read)) {
+        .answer => |answer| return answer,
+        .ledger => |value| value,
+    };
+    errdefer found.unit.finish(false);
+    var loaded = found.loaded;
+    defer loaded.replica.deinit();
+    const spec: entries.StatementSpec = .{
+        .month = month,
+        .show = wire.showOf(showOf(req)),
+        .checked = checked,
+        .search = req.http.parameter("search") orelse "",
+    };
+    const use_case: entries.EntriesUseCase = .{ .ledger = &loaded.replica.ledger };
+    const shown = try wire.statementOf(req.arena, try use_case.statement(req.arena, spec));
+    return concluded(found.unit, try answers.encode(req.arena, .ok, shown), true);
+}
+
+fn installments(context: ?*anyopaque, req: *WebRequest) anyerror!Response {
+    const self = of(context);
+    const month = monthOf(req) orelse return answers.refused(req.arena, no_month, .unprocessable_content);
+    const found = switch (try opened(self, req, .read)) {
+        .answer => |answer| return answer,
+        .ledger => |value| value,
+    };
+    errdefer found.unit.finish(false);
+    var loaded = found.loaded;
+    defer loaded.replica.deinit();
+    const use_case: entries.EntriesUseCase = .{ .ledger = &loaded.replica.ledger };
+    const computed = try use_case.installments(req.arena, month, req.http.parameter("search") orelse "");
+    return concluded(found.unit, try answers.encode(req.arena, .ok, try wire.installmentsOf(req.arena, computed)), true);
+}
+
+fn accounts(context: ?*anyopaque, req: *WebRequest) anyerror!Response {
+    const self = of(context);
+    const found = switch (try opened(self, req, .read)) {
+        .answer => |answer| return answer,
+        .ledger => |value| value,
+    };
+    errdefer found.unit.finish(false);
+    var loaded = found.loaded;
+    defer loaded.replica.deinit();
+    const use_case: entries.EntriesUseCase = .{ .ledger = &loaded.replica.ledger };
+    return concluded(found.unit, try answers.encode(req.arena, .ok, try wire.choicesOf(req.arena, try use_case.choices(req.arena))), true);
+}
+
+fn launch(context: ?*anyopaque, req: *WebRequest) anyerror!Response {
+    const self = of(context);
+    const body = answers.decode(wire.Launch, req) orelse return Response.init(.bad_request, "");
+    const asked = wire.launchFrom(body, ids.random(self.io)) catch {
+        return answers.refused(req.arena, Refusal.validation("ledger.change.invalid"), .unprocessable_content);
+    };
+    var legs: [2]@import("domain/ledger/transaction.zig").Leg = undefined;
+    const spec = switch (entries.launched(asked, &legs, .{ .random = self.io })) {
+        .done => |value| value,
+        .refused => |refusal| return answers.refused(req.arena, refusal, .unprocessable_content),
+    };
+    return changed(self, req, wire.Launched{ .transaction = asked.id }, .{ .create = spec });
+}
+
+fn remove(context: ?*anyopaque, req: *WebRequest) anyerror!Response {
+    const self = of(context);
+    const id = answers.idParam(req, "transaction") orelse return Response.init(.not_found, "");
+    return changed(self, req, wire.Launched{ .transaction = id }, .{ .delete = id });
+}
+
+/// What a write asks of the use case of changes.
+const Asked = union(enum) { create: @import("domain/ledger/create.zig").CreateSpec, delete: ids.Id };
+
+/// Does what was asked on the ledger and keeps it; `done` is the answer when it was kept.
+fn changed(self: *ScreenRoutes, req: *WebRequest, done: wire.Launched, asked: Asked) !Response {
+    const found = switch (try opened(self, req, .write)) {
+        .answer => |answer| return answer,
+        .ledger => |value| value,
+    };
+    errdefer found.unit.finish(false);
+    var loaded = found.loaded;
+    defer loaded.replica.deinit();
+    var book: Book = .{ .replica = &loaded.replica, .io = self.io, .device = self.device, .arena = req.arena };
+    const ChangeUseCase = @import("application/usecases/change_use_case.zig").ChangeUseCase;
+    const use_case: ChangeUseCase = .{ .book = book.port() };
+    const refused = switch (asked) {
+        .create => |spec| try use_case.createTransaction(req.arena, spec),
+        .delete => |id| try use_case.deleteTransaction(req.arena, id),
+    };
+    if (refused) |refusal| {
+        return concluded(found.unit, try answers.refused(req.arena, refusal, answers.statusOf(refusal, .unprocessable_content)), false);
+    }
+    _ = found.unit.ledger.keep(req.arena, &loaded.replica, book.written.items, loaded.version) catch |err| switch (err) {
+        error.Conflict => return concluded(found.unit, try answers.refused(req.arena, Refusal.rule("ledger.changed"), .conflict), false),
+        else => return err,
+    };
+    return concluded(found.unit, try answers.encode(req.arena, .ok, done), true);
+}
+
+/// The ledger read for the request, as the port of the use case of changes: what it writes is stamped as events of the
+/// server and applied, as a change a client sends (`replication_use_case.change`), and kept for `SharedLedger.keep`.
+const Book = struct {
+    replica: *replicas.Replica,
+    io: std.Io,
+    device: ids.Id,
+    arena: Allocator,
+    written: std.ArrayList(events.Payload) = .empty,
+
+    fn port(self: *Book) @import("application/ports/ledger_book.zig").LedgerBook {
+        return .{ .context = self, .replica_fn = replicaOf, .write_fn = writeOf };
+    }
+
+    fn replicaOf(context: *anyopaque) *const replicas.Replica {
+        const self: *Book = @ptrCast(@alignCast(context));
+        return self.replica;
+    }
+
+    /// The use case decided by the same rules the replication checks again: a refusal here is a fault of the server.
+    // coverage: off
+    fn writeOf(context: *anyopaque, scratch: Allocator, payloads: []const events.Payload) anyerror!void {
+        const self: *Book = @ptrCast(@alignCast(context));
+        const replication = @import("application/usecases/replication_use_case.zig");
+        if (try replication.change(self.io, scratch, self.replica, self.device, payloads)) |_| return error.Refused;
+        try self.written.appendSlice(self.arena, payloads);
+    }
+};
+
+/// `response`, once the transaction ends: committed when `commit`.
+fn concluded(unit: backends.Unit, response: Response, commit: bool) Response {
+    unit.finish(commit);
+    return response;
+}

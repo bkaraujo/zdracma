@@ -24,6 +24,7 @@ test {
     _ = @import("infrastructure/http/ledger_wire_test.zig");
     _ = @import("infrastructure/http/access_routes_test.zig");
     _ = @import("infrastructure/http/ledger_routes_test.zig");
+    _ = @import("infrastructure/http/screen_routes_test.zig");
     _ = @import("infrastructure/http/remote_test.zig");
     _ = @import("infrastructure/http/web_client_test.zig");
     _ = @import("infrastructure/ui/access_offline_test.zig");
@@ -117,6 +118,7 @@ test {
     _ = @import("infrastructure/config/config_test.zig");
     _ = @import("application/settings_facade_test.zig");
     _ = @import("application/use_cases_test.zig");
+    _ = @import("application/entries_use_case_test.zig");
     _ = @import("application/chart_facade_test.zig");
     _ = @import("application/local_cache_test.zig");
     _ = @import("application/entry_facade_test.zig");

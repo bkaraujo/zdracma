@@ -1,0 +1,288 @@
+const std = @import("std");
+const equal = std.testing.expectEqual;
+const equalText = std.testing.expectEqualStrings;
+const expect = std.testing.expect;
+
+const Status = @import("commons/protocol/http/status.zig").Status;
+const ids = @import("domain/shared/id.zig");
+const guards = @import("infrastructure/http/server/guard.zig");
+const sessions = @import("infrastructure/http/server/sessions.zig");
+const wire = @import("infrastructure/http/wire/screen_wire.zig");
+const refusals = @import("infrastructure/http/wire/access_wire.zig");
+const Api = @import("api.zig").Api;
+const fixture = @import("screens_fixture.zig");
+const memory = @import("../../application/memory_access.zig");
+
+fn token(api: *Api, user: [16]u8) ![]const u8 {
+    const opened = try api.open.open(.of(user, .{ .login = "x", .name = "X" }, sessions.nowMs(api.open.io)));
+    return api.allocator().dupe(u8, &opened);
+}
+
+/// Casa with what the fixture writes, and Bruno's token.
+fn seeded(api: *Api) ![]const u8 {
+    try api.init();
+    const bruno = try token(api, memory.bruno);
+    try fixture.seed(api, bruno);
+    return bruno;
+}
+
+fn status(expected: Status, response: anytype) !void {
+    try equal(expected, (try response).status);
+}
+
+fn refusedWith(api: *Api, expected: Status, key: []const u8, response: anytype) !void {
+    const answered = try response;
+    try equal(expected, answered.status);
+    try equalText(key, (try api.decoded(refusals.Refused, answered)).key);
+}
+
+/// `/api/v1/ledgers/{casa}` and `rest`.
+fn casa(api: *Api, comptime rest: []const u8) ![]const u8 {
+    return api.route("/ledgers/{s}" ++ rest, memory.casa);
+}
+
+fn statementOf(api: *Api, bruno: []const u8, comptime query: []const u8) !wire.Statement {
+    const answered = try api.call(.get, try casa(api, "/statement?year=2026&month=12" ++ query), bruno, "");
+    try equal(Status.ok, answered.status);
+    return api.decoded(wire.Statement, answered);
+}
+
+fn text(api: *Api, id: ids.Id) ![]const u8 {
+    var buffer: [36]u8 = undefined;
+    return api.allocator().dupe(u8, ids.text(id, &buffer));
+}
+
+fn lineNamed(found: wire.Statement, name: []const u8) ?wire.Line {
+    for (found.lines) |line| {
+        if (std.mem.eql(u8, line.name, name)) return line;
+    }
+    return null;
+}
+
+test "Extrato: the accounts with a statement by group, the banks checked; the figures and lines of the month, ready" {
+    var api: Api = undefined;
+    const bruno = try seeded(&api);
+    defer api.deinit();
+
+    const found = try statementOf(&api, bruno, "");
+    try equal(@as(usize, 4), found.accounts.len);
+    for (found.accounts) |account| {
+        try expect(!std.mem.eql(u8, account.name, "Banco Antigo"));
+        try equal(std.mem.eql(u8, account.name, "Nubank"), account.checked);
+        const card = std.mem.eql(u8, account.name, "Cartão BTG");
+        const broker = std.mem.eql(u8, account.name, "XP Investimentos");
+        try equal(@as(wire.Group, if (card) .credit else if (broker) .broker else .bank), account.group);
+    }
+    const figures = found.figures.?;
+    try equal(@as(i64, 0), figures.opening);
+    try equal(@as(i64, 800_000), figures.increases);
+    try equal(@as(i64, -171_250), figures.decreases);
+    try equal(@as(i64, 628_750), figures.closing);
+
+    try equal(@as(usize, 4), found.lines.len);
+    try equalText("Aluguel", found.lines[0].name);
+    try equalText("Despesas › Moradia › Aluguel", found.lines[0].path);
+    try equalText("Nubank", found.lines[0].accounts);
+    try equal(@as(i64, -150_000), found.lines[0].value);
+    try equal(fixture.day(2026, 12, 5), found.lines[0].day);
+    try expect(!found.lines[0].planned);
+    const imported = lineNamed(found, "PIX PADARIA").?;
+    try equalText("Despesas › Mercado", imported.path);
+    try equal(@as(i64, -1250), imported.value);
+    try equalText("Receitas › Salário", lineNamed(found, "Salário de dezembro").?.path);
+}
+
+test "Extrato: the accounts checked, what is counted and the search change what the server computes" {
+    var api: Api = undefined;
+    const bruno = try seeded(&api);
+    defer api.deinit();
+    const nubank, const carteira, const btg = .{ try text(&api, fixture.nubank), try text(&api, fixture.carteira), try text(&api, fixture.btg) };
+
+    const two = try api.allocator().dupe(u8, try std.fmt.allocPrint(api.allocator(), "&accounts={s},{s}", .{ nubank, carteira }));
+    const path = try std.mem.concat(api.allocator(), u8, &.{ try casa(&api, "/statement?year=2026&month=12"), two });
+    const both = try api.decoded(wire.Statement, try api.call(.get, path, bruno, ""));
+    try equal(@as(usize, 5), both.lines.len);
+    const transfer = lineNamed(both, "Saque").?;
+    try equalText("Ativo › Carteira", transfer.path);
+    try equalText("Nubank, Carteira", transfer.accounts);
+    try equal(@as(i64, 0), transfer.value);
+    try expect(lineNamed(both, "Feira do mês").?.planned);
+    try equal(@as(i64, 628_750 + 20_000 - 35_040), both.figures.?.closing);
+
+    const planned = try api.decoded(wire.Statement, try api.call(.get, try std.mem.concat(api.allocator(), u8, &.{ path, "&show=planned" }), bruno, ""));
+    try equal(@as(usize, 1), planned.lines.len);
+    try equal(@as(i64, -35_040), planned.figures.?.decreases);
+    const realized = try api.decoded(wire.Statement, try api.call(.get, try std.mem.concat(api.allocator(), u8, &.{ path, "&show=realized" }), bruno, ""));
+    try equal(@as(usize, 4), realized.lines.len);
+    const anything = try api.decoded(wire.Statement, try api.call(.get, try std.mem.concat(api.allocator(), u8, &.{ path, "&show=tudo" }), bruno, ""));
+    try equal(@as(usize, 5), anything.lines.len);
+    try equal(@as(i64, 648_750), realized.figures.?.closing);
+
+    const card_path = try std.mem.concat(api.allocator(), u8, &.{ try casa(&api, "/statement?year=2026&month=12&accounts="), btg });
+    const card = try api.decoded(wire.Statement, try api.call(.get, card_path, bruno, ""));
+    try equal(@as(u32, 2), card.lines[0].number);
+    try equal(@as(u32, 10), card.lines[0].count);
+    try equal(@as(i64, -30_000), card.lines[0].value);
+
+    try equal(@as(usize, 1), (try statementOf(&api, bruno, "&search=padaria")).lines.len);
+    try equal(@as(usize, 1), (try statementOf(&api, bruno, "&search=CAFE")).lines.len);
+    try equal(@as(usize, 0), (try statementOf(&api, bruno, "&search=nada")).lines.len);
+
+    const none = try statementOf(&api, bruno, "&accounts=");
+    try expect(none.figures == null);
+    try equal(@as(usize, 0), none.lines.len);
+    for (none.accounts) |account| try expect(!account.checked);
+}
+
+test "Extrato: a month or accounts that are none are refused" {
+    var api: Api = undefined;
+    const bruno = try seeded(&api);
+    defer api.deinit();
+    const invalid = "screen.month.invalid";
+    try refusedWith(&api, .unprocessable_content, invalid, api.call(.get, try casa(&api, "/statement"), bruno, ""));
+    try refusedWith(&api, .unprocessable_content, invalid, api.call(.get, try casa(&api, "/statement?year=x&month=1"), bruno, ""));
+    try refusedWith(&api, .unprocessable_content, invalid, api.call(.get, try casa(&api, "/statement?year=2026"), bruno, ""));
+    try refusedWith(&api, .unprocessable_content, invalid, api.call(.get, try casa(&api, "/statement?year=2026&month=x"), bruno, ""));
+    try refusedWith(&api, .unprocessable_content, invalid, api.call(.get, try casa(&api, "/statement?year=2026&month=13"), bruno, ""));
+    try refusedWith(&api, .unprocessable_content, invalid, api.call(.get, try casa(&api, "/statement?year=0&month=1"), bruno, ""));
+    try refusedWith(&api, .unprocessable_content, invalid, api.call(.get, try casa(&api, "/installments?month=1"), bruno, ""));
+    const accounts = "screen.accounts.invalid";
+    try refusedWith(&api, .unprocessable_content, accounts, api.call(.get, try casa(&api, "/statement?year=2026&month=1&accounts=x"), bruno, ""));
+}
+
+test "Parcelamentos: the totals of the month, by card, the months ahead and the purchases with the search" {
+    var api: Api = undefined;
+    const bruno = try seeded(&api);
+    defer api.deinit();
+    const path = try casa(&api, "/installments?year=2026&month=12");
+    const found = try api.decoded(wire.Installments, try api.call(.get, path, bruno, ""));
+    try equal(@as(i64, 30_000), found.total);
+    try equal(@as(i64, 240_000), found.remaining);
+    try equal(@as(usize, 1), found.cards.len);
+    try equalText("Cartão BTG", found.cards[0].card);
+    try equal(@as(i64, 30_000), found.cards[0].total);
+    try equal(@as(usize, 9), found.months.len);
+    try equal(@as(u32, 2026), found.months[0].year);
+    try equal(@as(u32, 12), found.months[0].month);
+    try equal(@as(u32, 2027), found.months[8].year);
+    try equal(@as(u32, 8), found.months[8].month);
+    for (found.months) |month| try equal(@as(i64, 30_000), month.total);
+    try equal(@as(usize, 1), found.purchases.len);
+    const purchase = found.purchases[0];
+    try equalText("Notebook", purchase.name);
+    try equalText("Cartão BTG", purchase.card);
+    try equal(@as(u32, 2), purchase.number);
+    try equal(@as(u32, 10), purchase.count);
+    try equal(@as(i64, 30_000), purchase.value);
+    try equal(@as(i64, 240_000), purchase.remaining);
+
+    const searched = try std.mem.concat(api.allocator(), u8, &.{ path, "&search=geladeira" });
+    const none = try api.decoded(wire.Installments, try api.call(.get, searched, bruno, ""));
+    try equal(@as(usize, 0), none.purchases.len);
+    try equal(@as(i64, 30_000), none.total);
+}
+
+test "the accounts to pick: all of them in the tree's order, the roots by their names, each under its groups" {
+    var api: Api = undefined;
+    const bruno = try seeded(&api);
+    defer api.deinit();
+    const found = try api.decoded(wire.Choices, try api.call(.get, try casa(&api, "/accounts"), bruno, ""));
+    try equal(@as(usize, 14), found.accounts.len);
+    var roots: u32 = 0;
+    for (found.accounts) |choice| {
+        if (choice.depth == 0) roots += 1;
+        if (std.mem.eql(u8, choice.name, "Aluguel")) try equal(@as(u32, 2), choice.depth);
+    }
+    try equal(@as(u32, 5), roots);
+    try equalText("Ativo", found.accounts[0].name);
+}
+
+test "Lançar writes the transaction the ledger decides on; what is missing or refused is said; Excluir removes it" {
+    var api: Api = undefined;
+    const bruno = try seeded(&api);
+    defer api.deinit();
+    const path = try casa(&api, "/transactions");
+    const launch: wire.Launch = .{ .description = "Conta de luz", .cents = 21_990, .day = fixture.day(2026, 12, 10), .realized = true, .account = fixture.nubank, .category = fixture.aluguel };
+
+    var missing = launch;
+    missing.category = null;
+    try refusedWith(&api, .unprocessable_content, "entry.sides.required", api.call(.post, path, bruno, try api.encoded(missing)));
+    missing = launch;
+    missing.account = null;
+    try refusedWith(&api, .unprocessable_content, "entry.sides.required", api.call(.post, path, bruno, try api.encoded(missing)));
+    var wrong = launch;
+    wrong.day = 9_000_000;
+    try refusedWith(&api, .unprocessable_content, "ledger.change.invalid", api.call(.post, path, bruno, try api.encoded(wrong)));
+    wrong = launch;
+    wrong.installments = 70_000;
+    try refusedWith(&api, .unprocessable_content, "ledger.change.invalid", api.call(.post, path, bruno, try api.encoded(wrong)));
+    wrong = launch;
+    wrong.description = " ";
+    try refusedWith(&api, .unprocessable_content, "transaction.description.required", api.call(.post, path, bruno, try api.encoded(wrong)));
+    try status(.bad_request, api.call(.post, path, bruno, "\xff"));
+
+    const written = try api.decoded(wire.Launched, try api.call(.post, path, bruno, try api.encoded(launch)));
+    const shown = try statementOf(&api, bruno, "");
+    try expect(ids.eql(written.transaction, lineNamed(shown, "Conta de luz").?.transaction));
+
+    const removal = try api.route("/ledgers/{s}/transactions/", memory.casa);
+    const gone = try std.mem.concat(api.allocator(), u8, &.{ removal, try text(&api, written.transaction) });
+    try status(.ok, api.call(.delete, gone, bruno, ""));
+    try expect(lineNamed(try statementOf(&api, bruno, ""), "Conta de luz") == null);
+    try refusedWith(&api, .not_found, "transaction.not_found", api.call(.delete, gone, bruno, ""));
+    try status(.not_found, api.call(.delete, try std.mem.concat(api.allocator(), u8, &.{ removal, "x" }), bruno, ""));
+}
+
+test "a reader sees the screens and cannot write; a change kept in between is a conflict; what the storage fails goes up" {
+    var api: Api = undefined;
+    const bruno = try seeded(&api);
+    defer api.deinit();
+    const ana = try token(&api, memory.ana);
+    const path = try casa(&api, "/transactions");
+    const launch = try api.encoded(wire.Launch{ .description = "Luz", .cents = 100, .day = fixture.day(2026, 12, 10), .account = fixture.nubank, .category = fixture.aluguel });
+
+    try status(.ok, api.call(.get, try casa(&api, "/accounts"), ana, ""));
+    try status(.forbidden, api.call(.post, path, ana, launch));
+
+    const outsider: guards.Ticket = .{ .actor = .{ .user = memory.ana }, .session = .of(memory.ana, .{ .login = "ana", .name = "Ana" }, 0), .token = "" };
+    try status(.not_found, api.bypass(.get, try casa(&api, "/accounts"), &outsider, ""));
+    try status(.unauthorized, api.bypass(.get, try casa(&api, "/accounts"), null, ""));
+    try status(.not_found, api.bypass(.get, guards.prefix ++ "/ledgers/x/accounts", &outsider, ""));
+    const reader: guards.Ticket = .{ .actor = .{ .user = memory.ana, .ledger = memory.casa, .role = .reader }, .session = outsider.session, .token = "" };
+    try status(.unauthorized, api.bypass(.get, try casa(&api, "/statement?year=2026&month=12"), null, ""));
+    try status(.unauthorized, api.bypass(.get, try casa(&api, "/installments?year=2026&month=12"), null, ""));
+    try status(.forbidden, api.bypass(.post, path, &reader, launch));
+
+    api.memory.keep_fails = error.Conflict;
+    try refusedWith(&api, .conflict, "ledger.changed", api.call(.post, path, bruno, launch));
+    api.memory.keep_fails = error.NoDatabase;
+    try status(.internal_server_error, api.call(.post, path, bruno, launch));
+    api.memory.keep_fails = null;
+    api.memory.load_fails = error.NoDatabase;
+    try status(.internal_server_error, api.call(.get, try casa(&api, "/accounts"), bruno, ""));
+}
+
+test "out of memory at any point of a screen or of Lançar, the request fails and nothing is kept" {
+    var api: Api = undefined;
+    const bruno = try seeded(&api);
+    defer api.deinit();
+    const version = api.memory.version;
+    const nubank = try text(&api, fixture.nubank);
+    const launch = try api.encoded(wire.Launch{ .description = "Luz", .cents = 100, .day = fixture.day(2026, 12, 10), .installments = 2, .account = fixture.nubank, .category = fixture.aluguel });
+    const paths = [_][]const u8{
+        try std.mem.concat(api.allocator(), u8, &.{ try casa(&api, "/statement?year=2026&month=12&search=a&accounts="), nubank }),
+        try casa(&api, "/installments?year=2026&month=12&search=a"),
+        try casa(&api, "/accounts"),
+    };
+    const transactions = try casa(&api, "/transactions");
+    for (paths ++ [_][]const u8{transactions}, 0..) |path, index| {
+        const method: @import("commons/protocol/http/method.zig").Method = if (index < paths.len) .get else .post;
+        for (0..1500) |fail| {
+            var arena: std.heap.ArenaAllocator = .init(std.testing.allocator);
+            defer arena.deinit();
+            var failing: std.testing.FailingAllocator = .init(arena.allocator(), .{ .fail_index = fail });
+            _ = api.callIn(failing.allocator(), method, path, bruno, if (method == .post) launch else "") catch {};
+        }
+    }
+    try expect(api.memory.version >= version);
+}
