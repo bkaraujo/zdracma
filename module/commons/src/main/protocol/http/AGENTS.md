@@ -1,4 +1,4 @@
-# commons::protocol::http — HTTP/1.1 layer (and the server of HTTP/2)
+# commons::protocol::http — HTTP/1.1 layer (the server of HTTP/2 and the client)
 
 Message model, parser, writer and a server over `std.Io.net`, Zig `std` only. The server also speaks HTTP/2 to a
 client that opens with its preface (prior knowledge): see `../http2/AGENTS.md`. No routes, JSON or error format (those go
@@ -18,6 +18,10 @@ Reference: https://developer.mozilla.org/en-US/docs/Web/HTTP
 | `writer.zig` | `writeResponse(w, response, keep_alive, head_only)` |
 | `server.zig` | `Server`, `Config`, `Handler`, `Filter`, `Next`; detects HTTP/2 by the first bytes |
 | `socket.zig` | `Socket`: reader and writer of a non-blocking socket, each read and write bounded by a timeout (`poll`) |
+| `call.zig` | `Call` (method, path, fields, body) and `Reply` (status, fields, body) of the client |
+| `http1_client.zig` | client side of HTTP/1.1 on one connection: `writeCall`, `readReply`, `exchange` |
+| `wire.zig` | `Wire`: a stream of `std.Io.net` with a timeout on each read and write, through `std.Io` (Linux, Windows, Android) |
+| `client.zig` | `Client`: one server, HTTP/2 by prior knowledge with fallback to HTTP/1.1, one connection kept between calls |
 
 ## 1. Server
 
@@ -94,8 +98,32 @@ Response.stream(writeEvents, ctx);                    // chunked: chunks.write(b
 - The reader's buffer bounds the longest line (`StreamTooLong` → 431). The server uses 8 KiB.
 - Query: `+` is a space; path: it is not. A bad `%XX` → 400.
 
-## 7. Not done (Java `protocol.http` has it)
+## 7. Client
 
-Multipart, HTTPS, the client side of HTTP/2, `HTTPSession`, correlation by the client's `X-REQUEST-ID` (the id is always the server's),
+```zig
+var client = Client.init(gpa, io, .{ .host = "api.local", .port = 8080, .timeout_ms = 10_000 });
+defer client.deinit();
+const reply = try client.send(arena, .{ .method = .post, .path = "/ledgers/7/changes", .body = bytes,
+                                        .headers = &.{.{ .name = "content-type", .value = "application/x-protobuf" }} });
+reply.status; reply.header("x-request-id"); reply.body;   // everything in `arena`
+```
+
+- Plain HTTP only: the TLS is the reverse proxy's, in front of the server.
+- `Protocol.auto` (default): the first connection opens with the preface of HTTP/2. A server that does not answer with
+  its SETTINGS (an HTTP/1.1 server answers 400, or closes) gets a new connection in HTTP/1.1, and `client.spoken` stays
+  `.http1` from then on. `Protocol.http1` never tries HTTP/2.
+- One call at a time, on one connection kept between calls (HTTP/1.1: unless the server says `connection: close`;
+  HTTP/2: until GOAWAY). A call that fails on a connection already used (the server closed it while idle) is sent again,
+  once, on a new connection.
+- `timeout_ms` (10000; 0 = none) bounds connecting and each read and write; writes go in pieces of 16 KiB so that one
+  write cannot outlast it.
+- Errors: `Unreachable` (refused, no route, timed out, closed midway: the server cannot be reached now),
+  `BadResponse` (not HTTP), `InvalidCall`, `HeadTooLarge`, `BodyTooLarge` (`Config.limits`; body 64 MiB), `OutOfMemory`.
+  Any error closes the connection.
+- The caller's fields go as given; `host`, `content-length` and the fields of the connection are the client's.
+
+## 8. Not done (Java `protocol.http` has it)
+
+Multipart, HTTPS, `HTTPSession`, correlation by the client's `X-REQUEST-ID` (the id is always the server's),
 compression. HEAD reaches the handler as `.head` (the handler decides; only the body is
 dropped on write).
