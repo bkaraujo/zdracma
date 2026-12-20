@@ -819,7 +819,7 @@ test "Projetos: Novo grupo, Novo projeto in it, Novo item, Arquivar after asking
     try b.waitSelector("[data-chosen=Praia] [data-action=archive]");
 }
 
-test "Orçamento: the cards, the groups adding up their accounts, the result, with the realized of the year before copied" {
+test "Orçamento: the cards, the groups adding up their accounts, the result, with the realized of the year before copied after asking" {
     var setup: Setup = undefined;
     try setup.init();
     defer setup.deinit();
@@ -834,6 +834,8 @@ test "Orçamento: the cards, the groups adding up their accounts, the result, wi
     try b.waitSelector("[data-row=Receitas]");
     try b.waitText("[data-action=copy]", "Copiar realizado de 2026");
     try b.click("[data-action=copy]");
+    try b.waitText(".dialog .heading", "Copiar realizado");
+    try b.click(".dialog [data-action=confirm]");
     try b.waitText(".toast:last-child .text", "Realizado de 2026 copiado para 2027");
     try b.waitText("[data-row=Salário] .cell:nth-child(13) button", "8.000,00");
     const figures = "return [...document.querySelectorAll('[data-figure]')].map((one) => one.innerText.replace(/\\s+/g, ' ').trim()).join('|');";
@@ -849,7 +851,7 @@ test "Orçamento: the cards, the groups adding up their accounts, the result, wi
     try equalText("Despesas|Moradia|Aluguel", try b.text(a, "return [...document.querySelectorAll('.table.budget .line:not(.result)')].map((row) => row.dataset.row).join('|');", .{}));
 }
 
-test "Orçamento: a month edited in its cell, Tab and Enter move, what is refused is said, Escape gives up; Limpar" {
+test "Orçamento: a month edited in its cell, Tab and Enter move, what is refused is said, Escape gives up; Limpar after asking" {
     var setup: Setup = undefined;
     try setup.init();
     defer setup.deinit();
@@ -887,6 +889,12 @@ test "Orçamento: a month edited in its cell, Tab and Enter move, what is refuse
     try b.waitText("[data-row=Mercado] .cell:nth-child(4) button", "1.600,00");
 
     try b.click("[data-action=clear]");
+    try b.waitText(".dialog .heading", "Limpar orçamento");
+    try b.click(".dialog [data-action=cancel]");
+    try b.wait("!document.querySelector('.dialog')");
+    try b.waitText("[data-row=Salário] .cell:nth-child(2) button", "1.000,00");
+    try b.click("[data-action=clear]");
+    try b.click(".dialog [data-action=confirm]");
     try b.waitText(".toast:last-child .text", "Orçamento limpo");
     try b.waitText("[data-row=Salário] .cell:nth-child(2) button", "0,00");
 }

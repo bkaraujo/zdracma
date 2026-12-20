@@ -4,7 +4,7 @@
  * month, with the year's total and what was realized the year before, the groups adding up their accounts, and the result
  * at the foot. A month of an account without subaccounts is edited in its own cell: Enter saves and goes down, Tab to the
  * next month, the arrows move, Control+Enter repeats it in the months after it and Escape gives up. Copiar realizado
- * fills the year with what each account realized the year before; Limpar takes the year out.
+ * fills the year with what each account realized the year before; Limpar takes the year out; both ask first.
  * The server computes everything (GET /budget) and decides every change: the screen only draws and sends what is typed.
  */
 (() => {
@@ -209,24 +209,22 @@
     /** Copiar realizado, Limpar and Salvar, in the tools of the screen. */
     const tools = ({period}) => {
         const year = period.year;
-        const run = async (call) => {
-            try {
-                await call();
-            } catch (error) {
-                failed(error);
-            }
-        };
-        const write = (method, path, said) => run(async () => {
-            const done = await App.api(method, `/ledgers/${ledgerId()}/budget/${year}${path}`, {as: "screen.Done"});
-            if (!done.ok) return Toast.show(App.said(done.refused));
-            state.editing = null;
-            Toast.show(said);
-            Shell.refresh();
-        });
+        /** Asks first: the whole year is written in place of what it plans. */
+        const write = ({method, path, title, line, button, said}) => Dialog.open({title, lines: [[line], ["O orçamento que o ano tem hoje é substituído.", "muted"]], button,
+            confirm: async (dialog) => {
+                const done = await App.api(method, `/ledgers/${ledgerId()}/budget/${year}${path}`, {as: "screen.Done"});
+                if (!done.ok) return dialog.said(App.said(done.refused));
+                dialog.close();
+                state.editing = null;
+                Toast.show(said);
+                Shell.refresh();
+            }});
         const copy = h("button", {type: "button", "data-action": "copy"}, `Copiar realizado de ${year - 1}`);
-        copy.addEventListener("click", () => write("POST", "/copy", `Realizado de ${year - 1} copiado para ${year}`));
+        copy.addEventListener("click", () => write({method: "POST", path: "/copy", title: "Copiar realizado", button: "Copiar",
+            line: `O orçamento de ${year} passa a ser o realizado de ${year - 1}, mês a mês.`, said: `Realizado de ${year - 1} copiado para ${year}`}));
         const clear = h("button", {type: "button", "data-action": "clear"}, "Limpar");
-        clear.addEventListener("click", () => write("DELETE", "", "Orçamento limpo"));
+        clear.addEventListener("click", () => write({method: "DELETE", path: "", title: "Limpar orçamento", button: "Limpar",
+            line: `Todos os valores de ${year} serão apagados.`, said: "Orçamento limpo"}));
         const keep = h("button.primary", {type: "button", "data-action": "save"}, "Salvar");
         keep.addEventListener("click", async () => {
             const done = await confirm(null);
