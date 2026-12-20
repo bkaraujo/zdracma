@@ -878,13 +878,13 @@ test "Orçamento: a month edited in its cell, Tab and Enter move, what is refuse
     try equalText("Salário|1.000,00|0,00|0,00|0,00|0,00|0,00|0,00|0,00|0,00|0,00|0,00|0,00|1.000,00|8.000,00", try b.text(a, rows_script, .{"[data-row=Salário]"}));
     try equalText("Receitas orçadas R$ 1.000,00 média de R$ 83,33 por mês", try b.text(a, "return document.querySelector('[data-figure=income]').innerText.replace(/\\s+/g, ' ').trim();", .{}));
 
-    try b.click("[data-row=Aluguel] button[aria-label='Aluguel, março']");
+    try b.click("[data-row=Mercado] button[aria-label='Mercado, março']");
     try b.fill("[data-editing] input", "1.600");
     try b.press("[data-editing] input", "Enter", false);
     try b.waitText(".toast:last-child .text", "Orçamento salvo");
-    try b.waitSelector("[data-editing] input[aria-label='Mercado, março']");
+    try b.waitSelector("[data-editing] input[aria-label='Aluguel, março']");
     try b.click("[data-action=save]");
-    try b.waitText("[data-row=Moradia] .amount:nth-child(4)", "1.600,00");
+    try b.waitText("[data-row=Mercado] .cell:nth-child(4) button", "1.600,00");
 
     try b.click("[data-action=clear]");
     try b.waitText(".toast:last-child .text", "Orçamento limpo");
