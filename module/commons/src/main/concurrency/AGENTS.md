@@ -9,6 +9,7 @@ Priority of the owner: stability, then speed, then memory.
 | `ring.zig` | `Ring(T)`: bounded MPMC queue (Vyukov), no lock, nothing allocated after `init` |
 | `thread_pool.zig` | `ThreadPool`: fixed threads shared by every task; `submit` (never blocks: `Full`/`Closed`), `submitWait`, `run` |
 | `reactor.zig` | `Reactor`: one thread on `epoll`; a `Wait` parked on a descriptor and/or a deadline leaves the pool's threads free |
+| `fiber.zig` | `Fiber`: a body on its own stack that parks on the `Reactor` and resumes on any thread of the pool; `readable`, `writable` |
 | `periodic.zig` | `Periodic`: a job every `interval_ms`, parked on the reactor between runs |
 | `object_pool.zig` | `ObjectPool(T)` + `Factory(T)`: lends objects (connections, buffers); lock-free stacks of idle and free slots |
 | `settings.zig` | `Settings` of an `ObjectPool`, from `application.yaml` and `DRACMA_POOL_*` |
@@ -22,7 +23,14 @@ try reactor.start();
 defer reactor.deinit();                                        // cancels every wait: their tasks run with .canceled
 
 try reactor.park(&wait, fd, 30_000);   // wait.task runs once, on the pool, with wait.outcome = .ready | .timeout | .canceled
+try reactor.parkOn(&wait, fd, .writable, 30_000);
 _ = reactor.cancel(&wait);             // false when it already ended
+
+try job.fiber.init(&reactor, .{ .body = Job.body, .finished = Job.finished }, .{ .stack_kb = 256 });
+try job.fiber.start();                 // or job.fiber.run(): here, until it parks or ends
+// in the body (or anything it calls): parks inside a fiber, `poll` outside one
+const outcome = try fiber.readable(fd, 30_000);   // .ready | .timeout | .canceled; error.Full | Closed | Unwatchable
+// `finished` runs on the thread that ran the fiber once `body` returned: job.fiber.deinit() there or later
 
 var pool = try ObjectPool(T).init(gpa, io, "main", factory, settings);
 defer pool.deinit();                   // debug "pool main closing (N idle, M lent)"; lent leases must be back
@@ -42,6 +50,9 @@ defer pool.release(lease);             // or pool.discard(lease) when the object
   touching `self`; `stop` waits for it to reach zero. Otherwise the wait fires, `stop` returns and the task uses freed memory.
 - Thread stacks are at least `min_stack_kb` (1024): safe builds keep a 256 KiB signal stack in each thread's TLS, and glibc
   refuses a thread whose stack does not hold its TLS.
+- A fiber's body may resume on another thread after each wait: it keeps nothing `threadlocal` across one, and holds no
+  lock while it waits. A fiber is not moved after `init`; its stack (256 KiB by default, guard page below) is mapped
+  lazily, so only the pages it touches take memory.
 - Order of shutdown: users of the reactor (`Server.stop`, `Periodic.stop`), the pools, then the reactor, then the threads.
 
 ## `ObjectPool` settings (`settings.zig`)
