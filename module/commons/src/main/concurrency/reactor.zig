@@ -1,10 +1,10 @@
 //! `Reactor`: where a task that would wait for I/O or for time parks, so its thread goes back to the `ThreadPool`.
 //!
-//! A task `park`s a `Wait` on a file descriptor (until it is readable), on a timeout, or both; one thread of the
-//! reactor's own, outside the pool, watches them with epoll and submits the task again when the descriptor is ready
-//! (`.ready`), the time runs out (`.timeout`), someone `cancel`s it or the reactor closes (`.canceled`). Each successful
-//! `park` runs its task exactly once; a task must not touch its `Wait` until it runs, and must tolerate being woken for
-//! nothing (a descriptor that says readable and then has nothing to read).
+//! A task `park`s a `Wait` on a file descriptor (until it is readable, or writable with `parkOn`), on a timeout, or
+//! both; one thread of the reactor's own, outside the pool, watches them with epoll and submits the task again when the
+//! descriptor is ready (`.ready`), the time runs out (`.timeout`), someone `cancel`s it or the reactor closes
+//! (`.canceled`). Each successful `park` runs its task exactly once; a task must not touch its `Wait` until it runs, and
+//! must tolerate being woken for nothing (a descriptor that says readable and then has nothing to read).
 //!
 //! The waits live in a table fixed at `init`. A slot's state is its generation and whether it is armed, so whoever turns
 //! an armed slot off by compare-and-swap (an event, a deadline, a cancellation) is the only one that fires it, and an
@@ -25,6 +25,9 @@ const logger = @import("logger.zig");
 const module_name: []const u8 = "concurrency";
 
 pub const Outcome = enum(u8) { ready, timeout, canceled };
+
+/// What a wait on a descriptor waits for.
+pub const Interest = enum(u8) { readable, writable };
 
 /// A parked task. `task` runs once the wait ends, with `outcome` saying why.
 pub const Wait = struct {
@@ -139,6 +142,11 @@ pub const Reactor = struct {
     /// Parks `wait` until `fd` is readable (if given) or `timeout_ms` passes (0 is no limit). On success its task runs
     /// exactly once; on error it does not run.
     pub fn park(self: *Reactor, wait: *Wait, fd: ?linux.fd_t, timeout_ms: u32) ParkError!void {
+        return self.parkOn(wait, fd, .readable, timeout_ms);
+    }
+
+    /// `park`, for `fd` ready to be read or written as `interest` says.
+    pub fn parkOn(self: *Reactor, wait: *Wait, fd: ?linux.fd_t, interest: Interest, timeout_ms: u32) ParkError!void {
         const index = self.free.pop() orelse return error.Full;
         const slot = &self.slots[index];
         const generation: u32 = @truncate((slot.state.load(.monotonic) >> 1) +% 1);
@@ -147,7 +155,7 @@ pub const Reactor = struct {
         slot.deadline_ns.store(deadline, .monotonic);
         wait.ticket.store(@as(u64, index) << 32 | generation, .monotonic);
         slot.state.store(armed(generation), .seq_cst);
-        if (fd) |handle| watch(self.epoll, handle, index, generation) catch |err| return self.withdraw(index, generation, err);
+        if (fd) |handle| watch(self.epoll, handle, interest, index, generation) catch |err| return self.withdraw(index, generation, err);
         if (self.lower(deadline)) self.wake();
         // A closing reactor refuses; `deinit` may have gone through the table before this slot was armed.
         if (self.closed.load(.seq_cst)) return self.withdraw(index, generation, error.Closed);
@@ -325,12 +333,16 @@ fn openDescriptors() error{SystemResources}![2]linux.fd_t {
     return .{ @intCast(epoll), @intCast(waker) };
 }
 
-/// Arms `fd` for one readable event carrying the slot and its generation: changes the registration left by an earlier
-/// wait, or adds the descriptor the first time.
+/// Arms `fd` for one event of `interest` carrying the slot and its generation: changes the registration left by an
+/// earlier wait, or adds the descriptor the first time.
 // coverage: off
-fn watch(epoll: linux.fd_t, fd: linux.fd_t, index: u32, generation: u32) error{Unwatchable}!void {
+fn watch(epoll: linux.fd_t, fd: linux.fd_t, interest: Interest, index: u32, generation: u32) error{Unwatchable}!void {
+    const events: u32 = switch (interest) {
+        .readable => linux.EPOLL.IN | linux.EPOLL.RDHUP,
+        .writable => linux.EPOLL.OUT,
+    };
     var event = linux.epoll_event{
-        .events = linux.EPOLL.IN | linux.EPOLL.RDHUP | linux.EPOLL.ONESHOT,
+        .events = events | linux.EPOLL.ONESHOT,
         .data = .{ .u64 = @as(u64, generation) << 32 | index },
     };
     switch (linux.errno(linux.epoll_ctl(epoll, linux.EPOLL.CTL_MOD, fd, &event))) {

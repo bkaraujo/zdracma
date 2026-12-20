@@ -103,6 +103,19 @@ test "a descriptor ends with ready, again and again, and a stale event is ignore
     try std.testing.expectEqual(1, timed.runs.load(.monotonic));
 }
 
+test "a descriptor waited on for writing ends with ready when there is room" {
+    var fixture: Fixture = undefined;
+    try fixture.init(.{ .size = 2 }, .{ .slots = 2 }, true);
+    defer fixture.deinit();
+    const fds = try pipe();
+    defer for (fds) |fd| {
+        _ = linux.close(fd);
+    };
+    var probe = Probe{};
+    try fixture.reactor.parkOn(&probe.wait, fds[1], .writable, 5000);
+    try std.testing.expectEqual(.ready, probe.outcome());
+}
+
 test "cancel ends a wait once; deinit cancels the rest" {
     var fixture: Fixture = undefined;
     try fixture.init(.{ .size = 1 }, .{ .slots = 4 }, true);
