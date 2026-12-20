@@ -55,7 +55,7 @@ test "a silent peer fails the read after the timeout, a broken socket at once" {
     defer broken.close();
     const directory: linux.fd_t = @intCast(linux.open("/", .{ .DIRECTORY = true, .CLOEXEC = true }, 0));
     defer _ = linux.close(directory);
-    broken.socket.handle = directory;
+    broken.socket.link.fd = directory;
     try std.testing.expectError(error.ReadFailed, broken.socket.reader.takeByte());
 }
 

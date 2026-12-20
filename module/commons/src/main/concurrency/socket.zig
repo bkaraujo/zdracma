@@ -1,7 +1,7 @@
-//! `Socket`: a TCP socket in non-blocking mode, whose reads and writes that would block wait with `fiber.readable` and
-//! `fiber.writable`: parked on the `Reactor` in a fiber, so the thread goes on with other work, and `poll` outside one.
-//! Its `Reader` and `Writer` are `std.Io` interfaces, so protocol code (the PostgreSQL driver) uses them as any stream.
-//! Linux only.
+//! `Socket`: a stream socket read and written without blocking (each call, whatever the mode of the descriptor); a read
+//! or write that would block waits with `fiber.readable` or `fiber.writable`: parked on the `Reactor` in a fiber, so the
+//! thread goes on with other work, and `poll` outside one. Its `Reader` and `Writer` are `std.Io` interfaces, so protocol
+//! code (the PostgreSQL driver, the HTTP server) uses them as any stream. Linux only.
 const std = @import("std");
 const linux = std.os.linux;
 const net = std.Io.net;
@@ -77,7 +77,7 @@ pub const Socket = struct {
     /// Reads what has come, at least one byte; 0 when the peer closed.
     pub fn receive(self: *Socket, into: []u8) error{ReadFailed}!usize {
         while (true) {
-            const result = linux.recvfrom(self.fd, into.ptr, into.len, 0, null, null);
+            const result = linux.recvfrom(self.fd, into.ptr, into.len, linux.MSG.DONTWAIT, null, null);
             switch (linux.errno(result)) {
                 .SUCCESS => {
                     if (result == 0) self.failure = .closed;
@@ -93,7 +93,7 @@ pub const Socket = struct {
     /// Writes what fits now, at least one byte.
     pub fn send(self: *Socket, bytes: []const u8) error{WriteFailed}!usize {
         while (true) {
-            const result = linux.sendto(self.fd, bytes.ptr, bytes.len, linux.MSG.NOSIGNAL, null, 0);
+            const result = linux.sendto(self.fd, bytes.ptr, bytes.len, linux.MSG.NOSIGNAL | linux.MSG.DONTWAIT, null, 0);
             switch (linux.errno(result)) {
                 .SUCCESS => return result,
                 .AGAIN, .INTR => self.pause(.writable) catch return error.WriteFailed,

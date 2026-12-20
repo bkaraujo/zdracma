@@ -80,6 +80,14 @@ pub const Fiber = struct {
         self.* = .{ .reactor = reactor, .hooks = hooks, .stack = stack, .context = first(top) };
     }
 
+    /// Makes a finished fiber ready to run its body again, on the same stack.
+    pub fn reset(self: *Fiber) void {
+        self.context = first(@intFromPtr(self.stack.ptr) + self.stack.len - 16);
+        self.request = .finish;
+        self.failure = null;
+        self.held = null;
+    }
+
     /// Unmaps the stack: the fiber finished, or never ran.
     pub fn deinit(self: *Fiber) void {
         _ = linux.munmap(self.stack.ptr, self.stack.len);

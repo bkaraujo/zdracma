@@ -16,8 +16,8 @@ Reference: https://developer.mozilla.org/en-US/docs/Web/HTTP
 | `message.zig` | `Request`, `Response`, `Body` (bytes or stream), `Chunked` |
 | `parser.zig` | `readRequest(arena, reader, Limits)`; `statusOf(err)` |
 | `writer.zig` | `writeResponse(w, response, keep_alive, head_only)` |
-| `server.zig` | `Server`, `Config`, `Handler`, `Filter`, `Next`; detects HTTP/2 by the first bytes |
-| `socket.zig` | `Socket`: reader and writer of a non-blocking socket, each read and write bounded by a timeout (`poll`) |
+| `server.zig` | `Server`, `Config`, `Handler`, `Filter`, `Next`; detects HTTP/2 by the first bytes; answers in the `Fiber` of each connection |
+| `socket.zig` | `Socket`: reader and writer of a socket, each read and write bounded by a timeout (`concurrency/socket.zig`: parked in a fiber, `poll` outside) |
 | `call.zig` | `Call` (method, path, fields, body) and `Reply` (status, fields, body) of the client |
 | `http1_client.zig` | client side of HTTP/1.1 on one connection: `writeCall`, `readReply`, `exchange` |
 | `wire.zig` | `Wire`: a stream of `std.Io.net` with a timeout on each read and write, through `std.Io` (Linux, Windows, Android) |
@@ -38,6 +38,8 @@ fn log(_: ?*anyopaque, arena: Allocator, req: *Request, next: Next) anyerror!Res
 var server = Server.init(gpa, io, .{ .handler = .{ .call = app }, .filters = &.{.{ .call = log }},
                                      .limits = .{ .max_body = 10 * 1024 * 1024 } });
 try server.start(8080, &reactor);          // loopback; 0 = free port; see concurrency/AGENTS.md
+// Handlers and filters run in the fiber of the connection (512 KiB of stack): a wait for the client or for the
+// database (pool and driver) parks it and frees the thread; they keep nothing threadlocal across such a wait.
 server.port();
 server.stop();                             // closes the waiting connections, waits for the ones being served
 ```
