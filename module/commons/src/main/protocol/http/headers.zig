@@ -53,6 +53,11 @@ fn entry(arena: Allocator, name: []const u8, value: []const u8) Error!Entry {
     return .{ .name = lower, .value = try arena.dupe(u8, value) };
 }
 
+/// Whether `name: value` can go on the wire as it is.
+pub fn valid(name: []const u8, value: []const u8) bool {
+    return validName(name) and validValue(value);
+}
+
 /// An RFC 9110 token: letters, digits and ``!#$%&'*+-.^_`|~``.
 fn validName(name: []const u8) bool {
     if (name.len == 0) return false;

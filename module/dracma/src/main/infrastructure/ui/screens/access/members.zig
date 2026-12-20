@@ -216,7 +216,7 @@ fn inviting(gate: *Gate, ledger: Id, here: Here) !void {
     const send = try buttons.button(ui, theme, .{ .name = "send" }, "Convidar", .{ .kind = .primary });
     try ui.close();
     try entry.refusal(here, self.said_invite.text());
-    try pendingOf(gate, here);
+    try pendingOf(gate, ledger, here);
     try ui.close();
     if (typed.changed) self.said_invite = .{};
     if (!(send or typed.submitted)) return;
@@ -229,7 +229,7 @@ fn inviting(gate: *Gate, ledger: Id, here: Here) !void {
 }
 
 /// Convites pendentes: who, as what, since when; each can be taken back.
-fn pendingOf(gate: *Gate, here: Here) !void {
+fn pendingOf(gate: *Gate, ledger: Id, here: Here) !void {
     const ui = here.ui;
     const list = gate.lists.pending;
     _ = try ui.open(.{ .name = "pending" }, .{ .width = .{ .grow = 1 }, .gap = ui.px(8) });
@@ -250,7 +250,7 @@ fn pendingOf(gate: *Gate, here: Here) !void {
     }
     try ui.close();
     const taken = revoked orelse return;
-    if (gate.facade.revoke(taken.id)) |refused| return gate.membership.said_invite.set(try here.said(refused));
+    if (gate.facade.revoke(ledger, taken.id)) |refused| return gate.membership.said_invite.set(try here.said(refused));
     here.tell("Convite para {s} cancelado", .{taken.login});
     gate.lists.stale = true;
 }

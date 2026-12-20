@@ -1,7 +1,11 @@
 //! Entrar and Criar usuário, after the prototype: the window to themselves, a column in its middle with the logo and
-//! the name, the warning while another `dracma` uses the database (and Tentar de novo), then the form. Creating a user
-//! comes back to Entrar with its login typed.
+//! the name, the warning while another `dracma` uses the database or while the server cannot be reached (each with
+//! Tentar de novo), then the form. Creating a user comes back to Entrar with its login typed.
+// imports: 11
+const std = @import("std");
+
 const access = @import("domain/access/access.zig");
+const Refusal = @import("domain/shared/refusal.zig").Refusal;
 const gates = @import("infrastructure/ui/screens/access/gate.zig");
 const Gate = gates.Gate;
 const Here = gates.Here;
@@ -21,6 +25,7 @@ pub fn build(gate: *Gate, here: Here) !void {
     _ = try ui.open(.{ .name = "column" }, column);
     try brand(ui, theme);
     if (gate.busy) try busy(gate, here);
+    if (gate.offline) try offline(gate, here);
     if (gate.phase == .create_user) try creating(gate, here) else try signing(gate, here);
     try ui.close();
     try ui.close();
@@ -57,8 +62,38 @@ fn busy(gate: *Gate, here: Here) !void {
     const retry = try buttons.button(ui, theme, .{ .name = "retry" }, "Tentar de novo", .{});
     try ui.close();
     if (!retry) return;
-    gate.busy = !gate.facade.claim();
-    if (!gate.busy) here.tell("Banco liberado", .{});
+    if (gate.reach()) here.tell("Banco liberado", .{});
+}
+
+/// The server does not answer: the forms wait for it.
+fn offline(gate: *Gate, here: Here) !void {
+    const ui = here.ui;
+    const theme = here.theme;
+    const padding: uis.Insets = .all(ui.px(14));
+    _ = try ui.open(.{ .name = "offline" }, .{ .width = .{ .grow = 1 }, .padding = padding, .gap = ui.px(theme.space.medium) });
+    const radius = theme.radius +| 2;
+    try ui.paint(.{ .fill = .{ .color = theme.palette.negative_tint, .radius = radius } });
+    try ui.paint(.{ .border = .{ .color = theme.palette.negative, .radius = radius } });
+    try texts.label(ui, theme, .{ .name = "title" }, "Servidor fora do ar", .{ .kind = .strong, .width = .{ .grow = 1 } });
+    // The prototype's sentence, a line at a time: a label does not wrap.
+    const muted: texts.Options = .{ .kind = .muted, .width = .{ .grow = 1 } };
+    try texts.label(ui, theme, .{ .name = "why" }, "O Dracma não conseguiu falar com o servidor", muted);
+    try texts.label(ui, theme, .{ .name = "server" }, try std.fmt.allocPrint(here.scratch, "{s}.", .{gate.server}), muted);
+    try texts.label(ui, theme, .{ .name = "how" }, "Confira a sua conexão e tente de novo.", muted);
+    const retry = try buttons.button(ui, theme, .{ .name = "retry" }, "Tentar de novo", .{});
+    try ui.close();
+    if (!retry) return;
+    if (gate.reach()) here.tell("Conectado ao servidor", .{});
+}
+
+/// What was refused, on the form; a server that cannot be reached shows its warning instead.
+fn refused(gate: *Gate, here: Here, why: Refusal) !void {
+    if (std.mem.eql(u8, why.key, "server.unreachable")) {
+        gate.offline = true;
+        gate.said = .{};
+        return;
+    }
+    gate.said.set(try here.said(why));
 }
 
 /// A field under its name, and a hint under it (none when empty).
@@ -108,14 +143,14 @@ fn signing(gate: *Gate, here: Here) !void {
     try ui.close();
     try ui.close();
     if (login.changed or password.changed) gate.said = .{};
-    if (create) {
+    if (create and !gate.offline) {
         gate.phase = .create_user;
         gate.said = .{};
         return;
     }
-    if (gate.busy or !(enter or password.submitted or login.submitted)) return;
+    if (gate.stopped() or !(enter or password.submitted or login.submitted)) return;
     switch (gate.facade.signIn(forms.login.slice(), forms.password.slice())) {
-        .refused => |refused| gate.said.set(try here.said(refused)),
+        .refused => |why| try refused(gate, here, why),
         .done => |user| {
             gate.login.set(user.login);
             gate.name.set(user.name);
@@ -154,7 +189,7 @@ fn creating(gate: *Gate, here: Here) !void {
         gate.said = .{};
         return;
     }
-    if (gate.busy or !(create or repeat.submitted)) return;
+    if (gate.stopped() or !(create or repeat.submitted)) return;
     try made(gate, here);
 }
 
@@ -167,7 +202,7 @@ fn made(gate: *Gate, here: Here) !void {
         .password = forms.new_password.slice(),
         .repeat = forms.repeat.slice(),
     };
-    if (gate.facade.createUser(user)) |refused| return gate.said.set(try here.said(refused));
+    if (gate.facade.createUser(user)) |why| return refused(gate, here, why);
     try forms.login.set(user.login);
     here.tell("Usuário {s} criado", .{user.login});
     inline for (.{ "new_login", "new_name" }) |name| @field(forms, name).clear();

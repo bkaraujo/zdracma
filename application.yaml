@@ -5,7 +5,7 @@ dracma:
     directory: module/dracma/src/resources
   
   client:
-    api: https://localhost:5000
+    api: http://localhost:5000
 
   standalone:
     # How long the ledger read from the database stays in memory (ms); 0 reads it again on every call.

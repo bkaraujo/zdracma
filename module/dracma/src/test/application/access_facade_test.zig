@@ -18,7 +18,7 @@ test "the local facade answers by the use case, and says a storage that fails as
     var local: locals.LocalAccessFacade = .{ .use_case = .{ .directory = store.directory() } };
     const facade = local.facade();
 
-    try expect(facade.claim());
+    try expect(facade.claim() == .ready);
     try strings("bruno", facade.signIn("bruno", "segredo123").done.login);
     try strings("Casa", (try facade.ledgers(scratch))[0].name);
     try strings("Ana", (try facade.invitations(scratch))[0].from);
@@ -34,7 +34,7 @@ test "the local facade answers by the use case, and says a storage that fails as
     try strings(unavailable, key(facade.createLedger(scratch, "Viagem")));
     try strings(unavailable, key(facade.answer(memory.casa, true)));
     try strings(unavailable, key(facade.invite(memory.casa, "ana", .reader)));
-    try strings(unavailable, key(facade.revoke(memory.casa)));
+    try strings(unavailable, key(facade.revoke(memory.casa, memory.casa)));
     try strings(unavailable, key(facade.removeMember(memory.casa, memory.ana)));
     try strings(unavailable, key(facade.rename(memory.casa, "Lar")));
     try strings(unavailable, key(facade.removeLedger(memory.casa, .{ .name = "Casa", .typed = "Casa" })));

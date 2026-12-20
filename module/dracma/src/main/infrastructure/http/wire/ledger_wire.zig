@@ -23,8 +23,8 @@ const Id = @import("domain/shared/id.zig").Id;
 pub const Error = error{Invalid} || Allocator.Error;
 
 /// The days of 0001-01-01 and of 9999-12-31: a day out of them is none.
-const first_day = -719162;
-const last_day = 2932896;
+pub const first_day = -719162;
+pub const last_day = 2932896;
 
 pub const Type = enum(u32) { bank = 0, cash = 1, credit = 2, broker = 3, asset = 4, liability = 5, equity = 6, expense = 7, income = 8 };
 pub const Direction = enum(u32) { incoming = 0, outgoing = 1 };

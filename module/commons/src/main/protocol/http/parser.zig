@@ -57,7 +57,7 @@ pub fn readRequest(arena: Allocator, reader: *Reader, limits: Limits) Error!mess
     return request;
 }
 
-fn readLine(reader: *Reader, budget: *usize) Error![]const u8 {
+pub fn readLine(reader: *Reader, budget: *usize) Error![]const u8 {
     const raw = reader.takeDelimiterInclusive('\n') catch |err| return mapRead(err);
     if (raw.len > budget.*) return error.HeadTooLarge;
     budget.* -= raw.len;
@@ -79,7 +79,7 @@ pub fn mapHeader(err: headers_mod.Error) Error {
     };
 }
 
-fn readFields(arena: Allocator, reader: *Reader, limits: Limits, budget: *usize, headers: *headers_mod.Headers) Error!void {
+pub fn readFields(arena: Allocator, reader: *Reader, limits: Limits, budget: *usize, headers: *headers_mod.Headers) Error!void {
     while (true) {
         const line = try readLine(reader, budget);
         if (line.len == 0) return;
@@ -132,7 +132,7 @@ fn escape(text: []const u8, index: usize) Error!u8 {
     return std.fmt.parseInt(u8, text[index + 1 .. index + 3], 16) catch error.BadRequest;
 }
 
-fn readBody(arena: Allocator, reader: *Reader, headers: *const headers_mod.Headers, max: usize) Error![]const u8 {
+pub fn readBody(arena: Allocator, reader: *Reader, headers: *const headers_mod.Headers, max: usize) Error![]const u8 {
     const encoding = headers.get("transfer-encoding");
     const length = headers.get("content-length");
     if (encoding != null and length != null) return error.BadRequest;

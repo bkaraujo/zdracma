@@ -1,4 +1,4 @@
-# commons::protocol::http2 — HTTP/2 do servidor
+# commons::protocol::http2 — HTTP/2 do servidor e do cliente
 
 HTTP/2 (RFC 9113) e HPACK (RFC 7541) só com a `std`, servidos pelo mesmo `protocol/http/server.zig`: a conexão que abre
 com o prefácio do HTTP/2 (`PRI * HTTP/2.0...`) vira uma `Session`; qualquer outra segue em HTTP/1.1. Sem TLS e sem
@@ -12,6 +12,7 @@ conhecimento prévio (ou em 1.1).
 | `frame.zig` | cabeçalho de 9 bytes, tipos, flags, `ErrorCode`, `ConnectionError`/`codeOf`, `Settings.apply`, escrita dos quadros de controle |
 | `fields.zig` | campos do HTTP/2 ↔ `Request`/`Response` de `protocol/http`: pseudo-campos, campos de conexão proibidos, cookies juntados, `content-length` |
 | `session.zig` | lado servidor de uma conexão: `open` (SETTINGS), `step` (lê e trata um quadro), `goAway` |
+| `client.zig` | lado cliente de uma conexão (h2c por conhecimento prévio): `open` (prefácio e SETTINGS), `handshake` (SETTINGS do servidor, ou `NotHttp2`), `exchange` (uma chamada por vez, num fluxo novo) |
 
 ## Comportamento
 
@@ -29,5 +30,16 @@ conhecimento prévio (ou em 1.1).
 - Sem server push, sem prioridade (PRIORITY é lido e ignorado), sem `CONNECT`. O encoder não usa a tabela dinâmica: o
   cliente não guarda estado nosso.
 
-Testes: `protocol_http2_hpack_test` (vetores do RFC 7541), `protocol_http2_frame_test`, `protocol_http2_fields_test`,
+## Cliente
+
+Usado por `protocol/http/client.zig`. Uma chamada por vez: HEADERS (e CONTINUATION pelo tamanho de quadro do servidor),
+o corpo em DATA dentro das janelas do servidor (espera WINDOW_UPDATE quando elas acabam; se o servidor responder antes,
+o resto não vai), e lê quadros até o fim da resposta. Respostas 1xx são puladas, trailers descartados, padding e
+prioridade lidos. As janelas de recebimento voltam a cada DATA. SETTINGS, PING e WINDOW_UPDATE são tratados; RST_STREAM
+do fluxo → `StreamReset`; GOAWAY antes de o servidor aceitar o fluxo → `PeerLeft` (a chamada pode ir de novo noutra
+conexão), depois → a chamada termina e a conexão não recebe outra. PUSH_PROMISE é erro (push desligado). Sem a tabela
+dinâmica no encoder. Qualquer erro deixa a conexão inutilizável.
+
+Testes: `protocol_http2_client_test` (quadros do servidor montados à mão), `protocol_http_client_test` (socket de
+verdade, contra o servidor de `protocol/http` e contra servidores falsos), `protocol_http2_hpack_test` (vetores do RFC 7541), `protocol_http2_frame_test`, `protocol_http2_fields_test`,
 `protocol_http2_session_test` (quadros montados à mão) e, por socket de verdade, em `protocol_http_server_test`.

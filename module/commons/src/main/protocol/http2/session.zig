@@ -147,7 +147,7 @@ pub const Session = struct {
 
     fn onHeaders(self: *Session, out: *Writer, header: frame.Header, payload: []const u8) Error!void {
         if (header.stream == 0) return error.ProtocolError;
-        var fragment = try unpad(header, payload);
+        var fragment = try frame.unpad(header, payload);
         if (header.has(frame.flags.priority)) {
             if (fragment.len < 5) return error.FrameSizeError;
             fragment = fragment[5..];
@@ -214,7 +214,7 @@ pub const Session = struct {
         if (header.stream == 0) return error.ProtocolError;
         // The connection's window comes back whatever becomes of the bytes.
         if (header.length > 0) try frame.writeWindowUpdate(out, 0, header.length);
-        const data = try unpad(header, payload);
+        const data = try frame.unpad(header, payload);
         const stream = self.find(header.stream) orelse {
             if (header.stream > self.last_stream) return error.ProtocolError;
             return;
@@ -400,13 +400,6 @@ fn onPing(out: *Writer, header: frame.Header, payload: []const u8) Error!void {
     if (payload.len != 8) return error.FrameSizeError;
     if (header.has(frame.flags.ack)) return;
     try frame.write(out, .ping, frame.flags.ack, 0, payload);
-}
-
-/// The payload without its padding (RFC 9113, 6.1).
-fn unpad(header: frame.Header, payload: []const u8) frame.ConnectionError![]const u8 {
-    if (!header.has(frame.flags.padded)) return payload;
-    if (payload.len == 0 or payload[0] >= payload.len) return error.ProtocolError;
-    return payload[1 .. payload.len - payload[0]];
 }
 
 /// The whole body of `response`; a stream that fails is `Failed`.

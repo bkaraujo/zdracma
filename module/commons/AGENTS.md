@@ -10,8 +10,8 @@ Biblioteca de utilitários para os demais módulos, importada como `commons/<cam
 | `lang/` | JSON, XML, YAML, HTML e HTMX |
 | `serializer/` | documento em árvore, binding e pipeline de leitura e escrita |
 | `protobuf.zig`, `protobuf/` | Protocol Buffers (proto3, binário) sobre structs Zig anotadas com os números dos campos |
-| `protocol/http/` | parser, mensagens e servidor HTTP (1.1, e 2 por conhecimento prévio) |
-| `protocol/http2/` | HTTP/2 do servidor: HPACK, Huffman, quadros e sessão de uma conexão |
+| `protocol/http/` | parser, mensagens, servidor e cliente HTTP (1.1, e 2 por conhecimento prévio, com fallback para 1.1 no cliente) |
+| `protocol/http2/` | HTTP/2: HPACK, Huffman, quadros, sessão do servidor e conexão do cliente |
 | `web/` | rotas, requisição, resposta e erros da API |
 | `persistence/` | driver PostgreSQL, pool de conexões e repositório genérico de uma tabela |
 | `cripto/` | criptografia: SCRAM, AES-CBC, RC4, hash de senha do PDF R6 |

@@ -82,3 +82,23 @@ test "the sessions of the server: idle time, sign up and wrong passwords" {
     try std.testing.expect(!found.session.signup);
     try std.testing.expectEqual(5, found.session.max_failures);
 }
+
+test "the client reads the server it calls, as http://host:port" {
+    var arena: std.heap.ArenaAllocator = .init(std.testing.allocator);
+    defer arena.deinit();
+    const found = try parse(&arena,
+        \\dracma:
+        \\  client:
+        \\    api: http://api.local:5000/
+        \\    timeout_ms: 2000
+    );
+    try std.testing.expectEqualStrings("http://api.local:5000/", found.client.api);
+    try std.testing.expectEqual(2000, found.client.timeout_ms);
+    const where = try config.endpoint(found.client.api);
+    try std.testing.expectEqualStrings("api.local", where.host);
+    try std.testing.expectEqual(5000, where.port);
+    try std.testing.expectEqual(80, (try config.endpoint("HTTP://api")).port);
+    const refused = [_][]const u8{ "https://api:5000", "api:5000", "http://", "http://api:x", "http://api:0", "http://api/v1", "http://a b:1", "http://:80" };
+    for (refused) |api| try std.testing.expectError(error.InvalidSetting, config.endpoint(api));
+    try std.testing.expectEqualStrings("", (try parse(&arena, "dracma: {}")).client.api);
+}

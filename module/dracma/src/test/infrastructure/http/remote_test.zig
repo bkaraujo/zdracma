@@ -1,0 +1,245 @@
+// imports: 12
+//! The adapters of the client mode over the routes of the server, as the server answers them (`api.zig`), through a
+//! transport that can also be down, fail, or answer what the test says.
+const std = @import("std");
+const gpa = std.testing.allocator;
+const equal = std.testing.expectEqual;
+const equalText = std.testing.expectEqualStrings;
+const expect = std.testing.expect;
+
+const calls = @import("commons/protocol/http/call.zig");
+const Status = @import("commons/protocol/http/status.zig").Status;
+const remotes = @import("infrastructure/http/client/remote.zig");
+const RemoteAccessFacade = @import("infrastructure/http/client/remote_access_facade.zig").RemoteAccessFacade;
+const RemoteLedgerStore = @import("infrastructure/http/client/remote_ledger_store.zig").RemoteLedgerStore;
+const access_wire = @import("infrastructure/http/wire/access_wire.zig");
+const ledger_wire = @import("infrastructure/http/wire/ledger_wire.zig");
+const apis = @import("api.zig");
+const memory = @import("../../application/memory_access.zig");
+
+/// The routes of the server as the transport, or what the test sets instead.
+const Loop = struct {
+    api: *apis.Api,
+    down: bool = false,
+    fail: bool = false,
+    /// Answered in place of the routes.
+    canned: ?calls.Reply = null,
+    /// The path of the last call that reached the server.
+    seen: []const u8 = "",
+
+    fn transport(self: *Loop) remotes.Transport {
+        return .{ .context = self, .send_fn = send };
+    }
+
+    fn send(context: *anyopaque, arena: std.mem.Allocator, call: calls.Call) remotes.Error!calls.Reply {
+        const self: *Loop = @ptrCast(@alignCast(context));
+        if (self.down) return error.Unreachable;
+        if (self.fail) return error.Failed;
+        self.seen = self.api.allocator().dupe(u8, call.path) catch return error.OutOfMemory;
+        if (self.canned) |reply| return reply;
+        var token: ?[]const u8 = null;
+        for (call.headers) |field| {
+            if (std.mem.eql(u8, field.name, "authorization")) token = field.value["Bearer ".len..];
+        }
+        const response = self.api.callIn(arena, call.method, call.path, token, call.body) catch return error.Failed;
+        return .{ .status = response.status, .body = response.body.bytes };
+    }
+};
+
+/// The adapters over one server in memory.
+const Setup = struct {
+    api: apis.Api,
+    loop: Loop,
+    remote: remotes.Remote,
+    access: RemoteAccessFacade,
+    store: RemoteLedgerStore,
+
+    fn init(self: *Setup) !void {
+        try self.api.init();
+        self.loop = .{ .api = &self.api };
+        self.remote = .{ .gpa = gpa, .transport = self.loop.transport() };
+        self.access = .{ .remote = &self.remote };
+        self.store = .{ .remote = &self.remote };
+    }
+
+    fn deinit(self: *Setup) void {
+        self.store.deinit();
+        self.access.deinit();
+        self.remote.deinit();
+        self.api.deinit();
+    }
+
+    /// The body of a reply the test answers.
+    fn answer(self: *Setup, status: Status, value: anytype) !void {
+        self.loop.canned = .{ .status = status, .body = try apis.encode(self.api.allocator(), value) };
+    }
+};
+
+fn key(refused: anytype) []const u8 {
+    return if (refused) |found| found.key else "";
+}
+
+test "Entrar, the lists and Sair go to the server, with the token of the session" {
+    var setup: Setup = undefined;
+    try setup.init();
+    defer setup.deinit();
+    const facade = setup.access.facade();
+    const scratch = setup.api.allocator();
+
+    try equal(.ready, facade.claim());
+    try equalText("access.sign_in.refused", facade.signIn("bruno", "errada12").refused.key);
+    const user = facade.signIn(" Bruno ", "segredo123").done;
+    try equalText("Bruno Araújo", user.name);
+    try expect(setup.remote.token.items.len > 0);
+    try equalText("Casa", (try facade.ledgers(scratch))[0].name);
+    try equalText("Ana", (try facade.invitations(scratch))[0].from);
+    try equalText("ana", (try facade.members(scratch, memory.casa))[1].login);
+    try equalText("ana", (try facade.pending(scratch, memory.casa))[0].login);
+    try expect(!facade.importLegacy());
+
+    facade.signOut();
+    try equal(@as(usize, 0), setup.remote.token.items.len);
+    try std.testing.expectError(error.Refused, facade.ledgers(scratch));
+    try equalText("access.session.expired", key(facade.createLedger(scratch, "Viagem")));
+}
+
+test "the writes of access go to their routes, and what the server refuses is said" {
+    var setup: Setup = undefined;
+    try setup.init();
+    defer setup.deinit();
+    const facade = setup.access.facade();
+    const scratch = setup.api.allocator();
+    _ = facade.signIn("bruno", "segredo123").done;
+
+    try expect(facade.createUser(.{ .login = "ana2", .name = "Ana", .password = "segredo123", .repeat = "segredo123" }) == null);
+    try equalText("access.password.short", key(facade.createUser(.{ .login = "ana2", .name = "Ana", .password = "1", .repeat = "1" })));
+    try expect(facade.createLedger(scratch, "Viagem") == null);
+    try expect(facade.answer(memory.casa, true) == null);
+    try expect(facade.invite(memory.casa, "ana", .reader) == null);
+    try expect(facade.invite(memory.casa, "ana", null) != null);
+    try expect(facade.revoke(memory.casa, @splat(5)) == null);
+    try expect(std.mem.find(u8, setup.loop.seen, "/ledgers/") != null and std.mem.find(u8, setup.loop.seen, "/invitations/") != null);
+    try expect(facade.removeMember(memory.casa, memory.ana) == null);
+    try expect(facade.rename(memory.casa, "Lar") == null);
+    try expect(facade.removeLedger(memory.casa, .{ .name = "Casa", .typed = "Casa" }) == null);
+    try equalText("access.ledger.confirm", key(facade.removeLedger(memory.casa, .{ .name = "Casa", .typed = "Lar" })));
+    // A ledger the user is not in: the guard answers 404 with no body.
+    try equalText("server.failed", key(facade.rename(@splat(9), "Lar")));
+    try std.testing.expectError(error.Refused, facade.members(scratch, @splat(9)));
+}
+
+test "a server that cannot be reached or fails is said so, and Entrar knows it is down" {
+    var setup: Setup = undefined;
+    try setup.init();
+    defer setup.deinit();
+    const facade = setup.access.facade();
+    const scratch = setup.api.allocator();
+
+    setup.loop.down = true;
+    try equal(.offline, facade.claim());
+    try equalText("server.unreachable", facade.signIn("bruno", "segredo123").refused.key);
+    try equalText("server.unreachable", key(facade.createLedger(scratch, "Viagem")));
+    try std.testing.expectError(error.Unreachable, facade.ledgers(scratch));
+    facade.signOut();
+    setup.loop.down = false;
+    setup.loop.fail = true;
+    try equal(.ready, facade.claim());
+    try equalText("server.failed", key(facade.rename(memory.casa, "Lar")));
+    setup.loop.fail = false;
+
+    // Answers this client cannot read.
+    setup.loop.canned = .{ .status = .ok, .body = "\xff" };
+    try std.testing.expectError(error.Failed, facade.ledgers(scratch));
+    setup.loop.canned = .{ .status = .internal_server_error };
+    try equalText("server.failed", key(facade.rename(memory.casa, "Lar")));
+    setup.loop.canned = .{ .status = .not_modified };
+    try equalText("server.failed", key(facade.rename(memory.casa, "Lar")));
+    setup.loop.canned = .{ .status = .conflict, .body = "\xff" };
+    try equalText("server.failed", key(facade.rename(memory.casa, "Lar")));
+    setup.loop.canned = .{ .status = .forbidden };
+    try equalText("access.denied", key(facade.rename(memory.casa, "Lar")));
+    try setup.answer(.ok, access_wire.Ledgers{ .items = &.{.{ .name = "Casa" }} });
+    try std.testing.expectError(error.Invalid, facade.ledgers(scratch));
+}
+
+test "without memory to keep the session, Entrar says the server failed" {
+    var setup: Setup = undefined;
+    try setup.init();
+    defer setup.deinit();
+    var failing = std.testing.FailingAllocator.init(gpa, .{ .fail_index = 2 });
+    setup.remote.gpa = failing.allocator();
+    try equalText("server.failed", setup.access.facade().signIn("bruno", "segredo123").refused.key);
+    setup.remote.gpa = gpa;
+    var tight = std.testing.FailingAllocator.init(gpa, .{ .fail_index = 0 });
+    setup.remote.gpa = tight.allocator();
+    try equalText("server.failed", key(setup.access.facade().revoke(memory.casa, memory.casa)));
+    try equalText("server.failed", key(setup.access.facade().removeMember(memory.casa, memory.ana)));
+    try equalText("server.failed", key(setup.access.facade().rename(memory.casa, "Lar")));
+    setup.remote.gpa = gpa;
+}
+
+test "the ledger is read with its version, a change keeps on it, and one made on an older version is Changed" {
+    var setup: Setup = undefined;
+    try setup.init();
+    defer setup.deinit();
+    _ = setup.access.facade().signIn("bruno", "segredo123").done;
+    const store = setup.store.store();
+
+    var replica = try store.load(gpa, memory.casa);
+    defer replica.deinit();
+    try equal(@as(u64, 0), setup.store.versions.get(memory.casa).?);
+    const group: @import("domain/replication/event.zig").Payload = .{ .group_saved = .{ .id = @splat(40), .name = "Casa" } };
+    try store.persist(setup.api.allocator(), &replica, &.{group});
+    try equal(@as(u64, 1), setup.store.versions.get(memory.casa).?);
+    _ = setup.store.versions.remove(memory.casa);
+    try std.testing.expectError(error.Changed, store.persist(setup.api.allocator(), &replica, &.{group}));
+    try std.testing.expectError(error.Refused, store.persist(setup.api.allocator(), &replica, &.{}));
+    try std.testing.expectError(error.Refused, store.load(gpa, @splat(9)));
+}
+
+test "a reader cannot change the ledger, and a ledger that does not come whole is not opened" {
+    var setup: Setup = undefined;
+    try setup.init();
+    defer setup.deinit();
+    const sessions = @import("infrastructure/http/server/sessions.zig");
+    const opened = try setup.api.open.open(.of(memory.ana, .{ .login = "ana", .name = "Ana" }, sessions.nowMs(setup.api.open.io)));
+    try setup.remote.keep(&opened);
+    const store = setup.store.store();
+
+    var replica = try store.load(gpa, memory.casa);
+    defer replica.deinit();
+    const group: @import("domain/replication/event.zig").Payload = .{ .group_saved = .{ .id = @splat(40), .name = "Casa" } };
+    try std.testing.expectError(error.Denied, store.persist(setup.api.allocator(), &replica, &.{group}));
+
+    try setup.answer(.ok, ledger_wire.State{});
+    try std.testing.expectError(error.NoLedger, store.load(gpa, memory.casa));
+    try setup.answer(.ok, ledger_wire.State{ .payloads = &.{.{}} });
+    try std.testing.expectError(error.Invalid, store.load(gpa, memory.casa));
+    setup.loop.down = true;
+    try std.testing.expectError(error.Unreachable, store.load(gpa, memory.casa));
+}
+
+test "pending invitations with a day out of range are refused" {
+    try std.testing.expectError(error.Invalid, access_wire.pendingFrom(.{ .role = .reader, .sent = std.math.maxInt(i32) }));
+    try std.testing.expectError(error.Invalid, access_wire.pendingFrom(.{ .role = .reader, .sent = std.math.minInt(i32) }));
+    try std.testing.expectError(error.Invalid, access_wire.memberFrom(.{}));
+    try std.testing.expectError(error.Invalid, access_wire.invitationFrom(.{}));
+    try equal(@as(u8, 1), (try access_wire.pendingFrom(.{ .role = .owner, .sent = 0 })).sent.day);
+}
+
+test "the book reads the ledger again when someone else changed it, and says so" {
+    var setup: Setup = undefined;
+    try setup.init();
+    defer setup.deinit();
+    _ = setup.access.facade().signIn("bruno", "segredo123").done;
+    const books = @import("infrastructure/ui/shell/book.zig");
+    var book = try books.Book.attach(gpa, std.testing.io, setup.store.store(), memory.casa);
+    defer book.close();
+    const group: @import("domain/replication/event.zig").Payload = .{ .group_saved = .{ .id = @splat(40), .name = "Casa" } };
+    try book.write(setup.api.allocator(), &.{group});
+    // Someone else's change: the server is one version ahead of what this book read.
+    _ = setup.store.versions.remove(memory.casa);
+    const other: @import("domain/replication/event.zig").Payload = .{ .group_saved = .{ .id = @splat(41), .name = "Lar" } };
+    try book.write(setup.api.allocator(), &.{other});
+    try equalText(books.changed, book.notice.text());
+}

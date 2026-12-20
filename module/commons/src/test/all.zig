@@ -21,6 +21,10 @@ test {
     _ = @import("protocol_http2_frame_test.zig");
     _ = @import("protocol_http2_fields_test.zig");
     _ = @import("protocol_http2_session_test.zig");
+    _ = @import("protocol_http2_client_test.zig");
+    _ = @import("protocol_http_http1_client_test.zig");
+    _ = @import("protocol_http_client_test.zig");
+    _ = @import("protocol_http_wire_test.zig");
     _ = @import("web_test.zig");
     _ = @import("scram_test.zig");
     _ = @import("pg_test.zig");

@@ -1,5 +1,6 @@
 //! What the server reads of `application.yaml`, under `dracma.server`: `threads`, `http`, `persistence.database` and
-//! `persistence.pool`, `session`; and, under `dracma.standalone`, the cache of the ledger. What is absent keeps the default;
+//! `persistence.pool`, `session`; under `dracma.standalone`, the cache of the ledger; and, under `dracma.client`, the
+//! server the client mode calls. What is absent keeps the default;
 //! unknown keys are ignored, and the ones that are no longer used are warned about.
 const std = @import("std");
 
@@ -59,8 +60,38 @@ pub const Session = struct {
     max_failures: u32 = 5,
 };
 
+/// What the client mode reads, under `dracma.client`.
+pub const Client = struct {
+    /// The server, as `http://host:port`; empty, the client keeps the book of this device. Only http: the TLS, where
+    /// there is one, is the reverse proxy's in front of the server.
+    api: []const u8 = "",
+    /// Longest wait to connect to the server, and for each read and write of a call; 0 is no limit.
+    timeout_ms: u32 = 10_000,
+};
+
+/// Where the server is.
+pub const Endpoint = struct { host: []const u8, port: u16 };
+
+/// The host and the port of `api` (`http://host[:port][/]`; 80 without a port); `InvalidSetting` for any other.
+pub fn endpoint(api: []const u8) Error!Endpoint {
+    const scheme = "http://";
+    if (!std.ascii.startsWithIgnoreCase(api, scheme)) return error.InvalidSetting;
+    const rest = std.mem.trimEnd(u8, api[scheme.len..], "/");
+    if (std.mem.findScalar(u8, rest, '/') != null) return error.InvalidSetting;
+    const colon = std.mem.findScalarLast(u8, rest, ':') orelse return .{ .host = try host(rest), .port = 80 };
+    const port = std.fmt.parseInt(u16, rest[colon + 1 ..], 10) catch return error.InvalidSetting;
+    if (port == 0) return error.InvalidSetting;
+    return .{ .host = try host(rest[0..colon]), .port = port };
+}
+
+fn host(text: []const u8) Error![]const u8 {
+    if (text.len == 0 or std.mem.findAny(u8, text, " \t@?#") != null) return error.InvalidSetting;
+    return text;
+}
+
 pub const Config = struct {
     standalone: Standalone = .{},
+    client: Client = .{},
     session: Session = .{},
     database: Database = .{},
     pool: pool.Settings = .{},
@@ -79,6 +110,7 @@ pub fn parse(arena: std.mem.Allocator, text: []const u8) !Config {
     const root = document.get("dracma") orelse tree.Value.null;
     const server = root.get("server") orelse tree.Value.null;
     try fill(Standalone, &out.standalone, root.get("standalone"));
+    try fill(Client, &out.client, root.get("client"));
     const persistence = server.get("persistence") orelse tree.Value.null;
     try fill(Database, &out.database, persistence.get("database"));
     try fill(pool.Settings, &out.pool, persistence.get("pool"));

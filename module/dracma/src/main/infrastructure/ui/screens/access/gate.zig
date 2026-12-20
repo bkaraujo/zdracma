@@ -113,6 +113,10 @@ pub const Gate = struct {
     phase: Phase = .sign_in,
     /// Another `dracma` uses the database: nothing can be done until it lets go.
     busy: bool = false,
+    /// The server cannot be reached: nothing can be done until it answers.
+    offline: bool = false,
+    /// The server of the client mode, as Entrar names it when it cannot be reached.
+    server: []const u8 = "",
     login: Kept(access.login_max) = .{},
     name: Kept(4 * access.name_max) = .{},
     ledger: ?Opened = null,
@@ -126,13 +130,28 @@ pub const Gate = struct {
     offset: i32 = 0,
 
     pub fn init(gpa: Allocator, facade: facades.AccessFacade) Gate {
+        const found = facade.claim();
         return .{
             .facade = facade,
-            .busy = !facade.claim(),
+            .busy = found == .in_use,
+            .offline = found == .offline,
             .forms = .init(gpa),
             .lists = .{ .arena = .init(gpa) },
             .membership = .init(gpa),
         };
+    }
+
+    /// Asks again whether the screens can go on; true when they can.
+    pub fn reach(self: *Gate) bool {
+        const found = self.facade.claim();
+        self.busy = found == .in_use;
+        self.offline = found == .offline;
+        return found == .ready;
+    }
+
+    /// Nothing is sent while the database is another's or the server cannot be reached.
+    pub fn stopped(self: *const Gate) bool {
+        return self.busy or self.offline;
     }
 
     pub fn deinit(self: *Gate) void {

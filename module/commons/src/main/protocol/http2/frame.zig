@@ -105,6 +105,13 @@ pub fn write(w: *Writer, kind: Type, frame_flags: u8, stream: u31, payload: []co
     try w.writeAll(payload);
 }
 
+/// The payload without its padding (RFC 9113, 6.1).
+pub fn unpad(header: Header, payload: []const u8) ConnectionError![]const u8 {
+    if (!header.has(flags.padded)) return payload;
+    if (payload.len == 0 or payload[0] >= payload.len) return error.ProtocolError;
+    return payload[1 .. payload.len - payload[0]];
+}
+
 pub fn writeSettings(w: *Writer, values: []const Setting) Writer.Error!void {
     try writeHeader(w, .{ .length = @intCast(values.len * 6), .kind = .settings });
     for (values) |setting| {

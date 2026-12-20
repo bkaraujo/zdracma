@@ -1,0 +1,43 @@
+//! The client mode: the interface calls the server of `dracma.client.api` (`application.yaml`) over HTTP. This is the
+//! composition root: it builds the HTTP client of `commons` (HTTP/2, or 1.1 when the server does not speak it), the
+//! facade of the screens of access and the store of the ledger chosen, both on the server. Without `dracma.client.api`
+//! the interface keeps the book of this device, as before there was a server.
+const std = @import("std");
+
+const logger = @import("commons/logger.zig");
+const config = @import("infrastructure/config/config.zig");
+const ui = @import("infrastructure/ui/run.zig");
+
+const module_name: []const u8 = "dracma.client";
+
+/// Runs the interface until it closes. A server that cannot be reached opens Entrar with its warning, until Tentar
+/// de novo reaches it.
+// coverage: off
+pub fn run(init: std.process.Init, text: []const u8) !void {
+    const settings = try config.parse(init.arena.allocator(), text);
+    if (settings.client.api.len == 0) {
+        logger.info(module_name, "no dracma.client.api: the book of this device", .{});
+        return ui.run(init);
+    }
+    const where = config.endpoint(settings.client.api) catch |err| {
+        logger.@"error"(module_name, "dracma.client.api must be http://host:port (the TLS is the reverse proxy's)", .{});
+        return err;
+    };
+
+    const Client = @import("commons/protocol/http/client.zig").Client;
+    var http = Client.init(init.gpa, init.io, .{ .host = where.host, .port = where.port, .timeout_ms = settings.client.timeout_ms });
+    defer http.deinit();
+    const remotes = @import("infrastructure/http/client/remote.zig");
+    var remote: remotes.Remote = .{ .gpa = init.gpa, .transport = remotes.transportOf(&http) };
+    defer remote.deinit();
+    var access: @import("infrastructure/http/client/remote_access_facade.zig").RemoteAccessFacade = .{ .remote = &remote };
+    defer access.deinit();
+    var ledgers: @import("infrastructure/http/client/remote_ledger_store.zig").RemoteLedgerStore = .{ .remote = &remote };
+    defer ledgers.deinit();
+
+    logger.info(module_name, "client of {s}:{d}", .{ where.host, where.port });
+    // As Entrar names it: the host, and the port when it is not that of http.
+    const arena = init.arena.allocator();
+    const server = if (where.port == 80) where.host else try std.fmt.allocPrint(arena, "{s}:{d}", .{ where.host, where.port });
+    ui.runWith(init, .{ .access = access.facade(), .ledgers = ledgers.store(), .server = server });
+}

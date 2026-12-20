@@ -49,9 +49,9 @@ pub const LocalAccessFacade = struct {
         return @ptrCast(@alignCast(context));
     }
 
-    fn claim(context: *anyopaque) bool {
-        const found = of(context).claimer orelse return true;
-        return found.take_fn(found.context);
+    fn claim(context: *anyopaque) facades.Reach {
+        const found = of(context).claimer orelse return .ready;
+        return if (found.take_fn(found.context)) .ready else .in_use;
     }
 
     fn signIn(context: *anyopaque, login: []const u8, password: []const u8) facades.SignedIn {
@@ -94,7 +94,7 @@ pub const LocalAccessFacade = struct {
         return of(context).use_case.invite(ledger, login, role) catch |err| unavailable(err);
     }
 
-    fn revoke(context: *anyopaque, invitation: Id) ?Refusal {
+    fn revoke(context: *anyopaque, _: Id, invitation: Id) ?Refusal {
         return of(context).use_case.revoke(invitation) catch |err| unavailable(err);
     }
 

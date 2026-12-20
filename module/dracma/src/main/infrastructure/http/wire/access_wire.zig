@@ -171,3 +171,28 @@ pub fn pendingOf(pending: access.Pending) Pending {
     return .{ .id = pending.id, .login = pending.login, .role = .of(pending.role), .sent = date.serial(pending.sent) };
 }
 
+
+/// What the client cannot take from the server: a role of none, a date out of range.
+pub const Error = error{Invalid};
+
+pub fn ledgerFrom(ledger: Ledger) Error!access.Ledger {
+    return .{ .id = ledger.id, .name = ledger.name, .role = try roleFrom(ledger.role), .members = ledger.members };
+}
+
+pub fn invitationFrom(invitation: Invitation) Error!access.Invitation {
+    return .{ .id = invitation.id, .ledger = invitation.ledger, .from = invitation.from, .role = try roleFrom(invitation.role) };
+}
+
+pub fn memberFrom(member: Member) Error!access.Member {
+    return .{ .user = member.user, .login = member.login, .name = member.name, .role = try roleFrom(member.role), .me = member.me };
+}
+
+pub fn pendingFrom(pending: Pending) Error!access.Pending {
+    const days = @import("infrastructure/http/wire/ledger_wire.zig");
+    if (pending.sent < days.first_day or pending.sent > days.last_day) return error.Invalid;
+    return .{ .id = pending.id, .login = pending.login, .role = try roleFrom(pending.role), .sent = date.fromSerial(pending.sent) };
+}
+
+fn roleFrom(role: Role) Error!access.Role {
+    return role.role() orelse error.Invalid;
+}
