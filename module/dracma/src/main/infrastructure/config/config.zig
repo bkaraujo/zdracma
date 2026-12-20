@@ -1,5 +1,5 @@
 //! What the server reads of `application.yaml`, under `dracma.server`: `threads`, `http`, `persistence.database` and
-//! `persistence.pool`, `session`; under `dracma.standalone`, the cache of the ledger; and, under `dracma.client`, the
+//! `persistence.pool`, `session`, `web`; under `dracma.standalone`, the cache of the ledger; and, under `dracma.client`, the
 //! server the client mode calls. What is absent keeps the default;
 //! unknown keys are ignored, and the ones that are no longer used are warned about.
 const std = @import("std");
@@ -60,6 +60,13 @@ pub const Session = struct {
     max_failures: u32 = 5,
 };
 
+/// The web client the server hands to the browser, under `dracma.server.web`.
+pub const Web = struct {
+    /// Development: the folder whose files are served in place of the ones built into the binary (`module/dracma/src/web`),
+    /// read again on each request; empty, the ones built in.
+    directory: []const u8 = "",
+};
+
 /// What the client mode reads, under `dracma.client`.
 pub const Client = struct {
     /// The server, as `http://host:port`; empty, the client keeps the book of this device. Only http: the TLS, where
@@ -97,6 +104,7 @@ pub const Config = struct {
     pool: pool.Settings = .{},
     threads: thread_pool.Options = .{},
     http: Http = .{},
+    web: Web = .{},
 };
 
 pub const Error = error{InvalidSetting};
@@ -117,6 +125,7 @@ pub fn parse(arena: std.mem.Allocator, text: []const u8) !Config {
     try fill(thread_pool.Options, &out.threads, server.get("threads"));
     try fill(Http, &out.http, server.get("http"));
     try fill(Session, &out.session, server.get("session"));
+    try fill(Web, &out.web, server.get("web"));
     warnRetired(server.get("http"));
     return out;
 }

@@ -1,4 +1,4 @@
-// imports: 18
+// imports: 20
 //! The server mode of `dracma`. Everything runs on one shared pool of threads, timed by one reactor: the HTTP server,
 //! the upkeep of the database pool and whatever else turns asynchronous. SIGINT and SIGTERM end it in order: the
 //! server, the upkeep, the database pool, the reactor, then the threads, each logging its closing.
@@ -7,6 +7,7 @@ const std = @import("std");
 const reactor_module = @import("commons/concurrency/reactor.zig");
 const logger = @import("commons/logger.zig");
 const signals = @import("commons/process/signals.zig");
+const static_files = @import("commons/web/static_files.zig");
 const config = @import("infrastructure/config/config.zig");
 const messages = @import("domain/shared/messages.zig");
 
@@ -88,14 +89,31 @@ fn guarded(init: std.process.Init, settings: config.Config, reactor: *reactor_mo
     const LedgerRoutes = @import("infrastructure/http/server/ledger_routes.zig").LedgerRoutes;
     const ids = @import("domain/shared/id.zig");
     var ledgers: LedgerRoutes = .{ .backend = postgres.backend(), .io = init.io, .device = ids.random(init.io) };
-    try serve(init, settings.http, reactor, .{ .routes = &routes, .ledgers = &ledgers, .guard = &guard }, while_running);
+    var web = try webClient(init, settings.web);
+    defer if (web.directory) |from| from.dir.close(init.io);
+    try serve(init, settings.http, reactor, .{ .routes = &routes, .ledgers = &ledgers, .guard = &guard, .web = &web }, while_running);
 }
 
-/// What the server answers: the routes and the guard before them.
+/// The web client: the files built into the binary or, in development, the ones of `web.directory`.
+// coverage: off
+fn webClient(init: std.process.Init, web: config.Web) !static_files.StaticFiles {
+    const web_client = @import("infrastructure/http/server/web_client.zig");
+
+    if (web.directory.len == 0) {
+        logger.info(module_name, "web client built in ({d} files)", .{web_client.files.len});
+        return web_client.of(null);
+    }
+    const dir = try std.Io.Dir.cwd().openDir(init.io, web.directory, .{});
+    logger.info(module_name, "web client read from {s}", .{web.directory});
+    return web_client.of(.{ .dir = dir, .io = init.io });
+}
+
+/// What the server answers: the files of the web client, then the guard, then the routes.
 const Api = struct {
     routes: *@import("infrastructure/http/server/access_routes.zig").AccessRoutes,
     ledgers: *@import("infrastructure/http/server/ledger_routes.zig").LedgerRoutes,
     guard: *@import("infrastructure/http/server/guard.zig").Guard,
+    web: *static_files.StaticFiles,
 };
 
 /// Runs the HTTP server until `while_running` returns, or until SIGINT or SIGTERM without it.
@@ -106,7 +124,7 @@ fn serve(init: std.process.Init, http: config.Http, reactor: *reactor_module.Rea
     defer router.deinit();
     try api.routes.register(&router);
     try api.ledgers.register(&router);
-    const filters = [_]@import("commons/protocol/http/server.zig").Filter{api.guard.filter()};
+    const filters = [_]@import("commons/protocol/http/server.zig").Filter{ api.web.filter(), api.guard.filter() };
 
     const Dispatcher = @import("commons/web/dispatcher.zig").Dispatcher;
     var dispatcher = Dispatcher{ .router = &router };
