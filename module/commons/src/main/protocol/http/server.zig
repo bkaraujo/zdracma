@@ -1,7 +1,8 @@
-// imports: 12
+// imports: 13
 //! The HTTP/1.1 server, with no thread of its own: the listener and every connection waiting for its next request are
 //! parked in the `Reactor`, and a thread of the shared `ThreadPool` is taken only to accept, and to read and answer a
-//! request that has started to arrive. Each request goes through a chain of filters and then the handler.
+//! request that has started to arrive. Each request goes through a chain of filters and then the handler, in the
+//! `Fiber` of its connection: a wait for the client or the database parks it and gives the thread to other requests.
 //! A connection that opens with the preface of HTTP/2 (prior knowledge, as a proxy that ends TLS speaks to its backend)
 //! is served by `protocol/http2/session.zig`, through the same filters and handler; any other speaks HTTP/1.1.
 //! The buffers of the connections come from an `ObjectPool`, trimmed when idle.
@@ -11,6 +12,7 @@ const Allocator = std.mem.Allocator;
 const linux = std.os.linux;
 const net = std.Io.net;
 
+const Fiber = @import("concurrency/fiber.zig").Fiber;
 const object_pool = @import("concurrency/object_pool.zig");
 const Periodic = @import("concurrency/periodic.zig").Periodic;
 const reactor_module = @import("concurrency/reactor.zig");
@@ -84,6 +86,10 @@ const Connection = struct {
     session: ?*sessions.Session,
     in: [8192]u8,
     out: [4096]u8,
+    /// Where its requests are answered; kept, with its stack, while the connection's buffers are.
+    fiber: Fiber,
+    /// Whether the connection stays open once the fiber has answered what had arrived.
+    alive: bool,
 };
 
 const Connections = object_pool.ObjectPool(Connection);
@@ -94,6 +100,9 @@ const retry_ms = 10;
 const accept_batch = 64;
 /// Buffers left unused this long are freed.
 const buffers_idle_ms = 60_000;
+/// Stack of the fiber of each connection: handlers, filters and the database driver run on it. Only the pages a request
+/// touches take memory.
+const fiber_stack_kb = 512;
 
 pub const Server = struct {
     gpa: Allocator,
@@ -342,7 +351,21 @@ pub const Server = struct {
             if (open_connection.session) |session| session.goAway(&open_connection.socket.writer);
             return self.hangUp(open_connection);
         }
-        if (!self.serveSome(open_connection)) return self.hangUp(open_connection);
+        open_connection.fiber.reset();
+        open_connection.fiber.run();
+    }
+
+    /// The body of a connection's fiber: what has arrived, answered.
+    fn serveFiber(fiber: *Fiber) void {
+        const open_connection: *Connection = @fieldParentPtr("fiber", fiber);
+        open_connection.alive = open_connection.server.serveSome(open_connection);
+    }
+
+    /// Once the fiber has answered, on the thread it ended on: the connection waits for its next request, or closes.
+    fn answered(fiber: *Fiber) void {
+        const open_connection: *Connection = @fieldParentPtr("fiber", fiber);
+        const self = open_connection.server;
+        if (!open_connection.alive) return self.hangUp(open_connection);
         self.park(open_connection);
     }
 
@@ -415,11 +438,17 @@ pub const Server = struct {
     // coverage: off
     fn create(context: *anyopaque) ?*Connection {
         const self: *Server = @ptrCast(@alignCast(context));
-        return self.gpa.create(Connection) catch null;
+        const created = self.gpa.create(Connection) catch return null;
+        created.fiber.init(self.reactor, .{ .body = serveFiber, .finished = answered }, .{ .stack_kb = fiber_stack_kb }) catch {
+            self.gpa.destroy(created);
+            return null;
+        };
+        return created;
     }
 
     fn destroy(context: *anyopaque, object: *Connection) void {
         const self: *Server = @ptrCast(@alignCast(context));
+        object.fiber.deinit();
         self.gpa.destroy(object);
     }
 

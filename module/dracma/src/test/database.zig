@@ -1031,3 +1031,85 @@ test "slow queries in fibers leave their one thread free, and more fibers than c
     try std.testing.expectEqual(4, pool.size());
     try std.testing.expectEqual(4, pool.idleCount());
 }
+
+/// The server of the stress of slow queries: `/slow` holds a connection for `pg_sleep(0.5)`, any other path answers at
+/// once, without the database.
+const SlowRoutes = struct {
+    const message = @import("commons/protocol/http/message.zig");
+
+    fn handle(context: ?*anyopaque, _: std.mem.Allocator, request: *message.Request) anyerror!message.Response {
+        if (!std.mem.eql(u8, request.path, "/slow")) return message.Response.init(.ok, "fast");
+        const pool: *pg_driver.Pool = @ptrCast(@alignCast(context));
+        const lease = try pool.acquire();
+        defer pool.release(lease);
+        try lease.object.exec("select pg_sleep(0.5)", &.{});
+        return message.Response.init(.ok, "slow");
+    }
+
+    /// One request on its own connection; whether the answer was 200, and its time in milliseconds.
+    fn get(port: u16, target: []const u8) struct { bool, i64 } {
+        const start = std.Io.Clock.awake.now(io).toMilliseconds();
+        const ok = fetch(port, target) catch false;
+        return .{ ok, std.Io.Clock.awake.now(io).toMilliseconds() - start };
+    }
+
+    fn fetch(port: u16, target: []const u8) !bool {
+        const address = try std.Io.net.IpAddress.parse("127.0.0.1", port);
+        const stream = try address.connect(io, .{ .mode = .stream });
+        defer stream.close(io);
+        var out: [256]u8 = undefined;
+        var writer = stream.writer(io, &out);
+        try writer.interface.print("GET {s} HTTP/1.1\r\nhost: test\r\nconnection: close\r\n\r\n", .{target});
+        try writer.interface.flush();
+        var in: [1024]u8 = undefined;
+        var reader = stream.reader(io, &in);
+        const line = try reader.interface.takeDelimiterExclusive('\n');
+        return std.mem.startsWith(u8, line, "HTTP/1.1 200");
+    }
+
+    const Slow = struct {
+        port: u16,
+        ok: bool = false,
+        thread: std.Thread = undefined,
+
+        fn run(self: *Slow) void {
+            self.ok, _ = get(self.port, "/slow");
+        }
+    };
+};
+
+test "stress: slow queries hold the database, and a request that needs none still answers at once" {
+    const thread_pool = @import("commons/concurrency/thread_pool.zig");
+    const Reactor = @import("commons/concurrency/reactor.zig").Reactor;
+    const HttpServer = @import("commons/protocol/http/server.zig").Server;
+    var arena: std.heap.ArenaAllocator = .init(gpa);
+    defer arena.deinit();
+    const server: Server = try .init(arena.allocator());
+    var threads = try thread_pool.ThreadPool.init(gpa, io, .{ .size = 2 });
+    try threads.start();
+    defer threads.deinit();
+    var reactor = try Reactor.init(gpa, io, &threads, .{ .slots = 256 });
+    try reactor.start();
+    defer reactor.deinit();
+    var source = pg_driver.Source{ .gpa = gpa, .io = io, .options = server.options };
+    var pool = try pg_driver.Pool.init(gpa, io, "slow", pg_driver.factory(&source), .{ .max_size = 2, .acquire_timeout_ms = 30_000 });
+    defer pool.deinit();
+    var http = HttpServer.init(gpa, io, .{ .handler = .{ .context = &pool, .call = SlowRoutes.handle } });
+    try http.start(0, &reactor);
+    defer http.stop();
+
+    // Eight slow requests over two threads and two connections: four rounds of 0.5 s.
+    var slow: [8]SlowRoutes.Slow = @splat(.{ .port = http.port() });
+    for (&slow) |*request| request.thread = try std.Thread.spawn(.{}, SlowRoutes.Slow.run, .{request});
+    std.Io.sleep(io, .fromMilliseconds(150), .awake) catch {};
+    var slowest: i64 = 0;
+    for (0..5) |_| {
+        const ok, const ms = SlowRoutes.get(http.port(), "/fast");
+        try std.testing.expect(ok);
+        slowest = @max(slowest, ms);
+    }
+    for (&slow) |*request| request.thread.join();
+    for (slow) |request| try std.testing.expect(request.ok);
+    try std.testing.expect(slowest < 250);
+    try std.testing.expectEqual(2, pool.idleCount());
+}

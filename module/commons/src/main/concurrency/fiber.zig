@@ -80,6 +80,14 @@ pub const Fiber = struct {
         self.* = .{ .reactor = reactor, .hooks = hooks, .stack = stack, .context = first(top) };
     }
 
+    /// Makes a finished fiber ready to run its body again, on the same stack.
+    pub fn reset(self: *Fiber) void {
+        self.context = first(@intFromPtr(self.stack.ptr) + self.stack.len - 16);
+        self.request = .finish;
+        self.failure = null;
+        self.held = null;
+    }
+
     /// Unmaps the stack: the fiber finished, or never ran.
     pub fn deinit(self: *Fiber) void {
         _ = linux.munmap(self.stack.ptr, self.stack.len);
@@ -182,22 +190,27 @@ fn first(top: usize) switching.Context {
 }
 
 /// The first instruction of a fiber: calls `begin` with its `Start` (the switch message is already the second argument).
+/// The return address it leaves is 0, so a stack trace taken in the fiber (the testing allocator takes one at each
+/// free) ends at `begin` instead of walking into the stack of the thread that last ran it.
 // coverage: off
 fn entry() callconv(.naked) void {
     switch (builtin.cpu.arch) {
         .aarch64 => asm volatile (
             \\ mov x0, sp
+            \\ mov x30, xzr
             \\ b %[begin]
             :
             : [begin] "X" (&begin),
         ),
         .riscv64 => asm volatile (
             \\ mv a0, sp
+            \\ mv ra, zero
             \\ tail %[begin]@plt
             :
             : [begin] "X" (&begin),
         ),
         .x86_64 => asm volatile (
+            \\ movq $0, (%%rsp)
             \\ leaq 8(%%rsp), %%rdi
             \\ jmp %[begin:P]
             :
