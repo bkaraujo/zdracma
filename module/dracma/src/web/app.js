@@ -199,7 +199,9 @@ const App = (() => {
         },
     };
 
-    $(() => {
+    // Not jQuery's ready: with the scripts deferred, it can run before the last of them has registered its screens.
+    // DOMContentLoaded comes once every deferred script has run.
+    const start = () => {
         scheme.apply();
         matchMedia("(prefers-color-scheme: dark)").addEventListener("change", scheme.apply);
         $(document).on("click", "a[data-link]", (event) => {
@@ -209,7 +211,9 @@ const App = (() => {
         });
         window.addEventListener("popstate", render);
         render();
-    });
+    };
+    if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start);
+    else setTimeout(start);
 
     return Object.freeze({h, api, said, session, ledger, screen, go, render, labeled, saidLine, busy, scheme, takeNotice, Offline, Expired});
 })();

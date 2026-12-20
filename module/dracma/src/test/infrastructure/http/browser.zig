@@ -153,6 +153,8 @@ pub const Browser = struct {
         self.wait(condition) catch |err| {
             const shown = self.text(arena.allocator(), "return document.querySelector(arguments[0])?.textContent.trim() ?? null;", .{selector}) catch "?";
             std.debug.print("{s}: expected \"{s}\", shows \"{s}\"\n", .{ selector, expected, shown });
+            const page = "return document.querySelector('#content').innerText.slice(0, 600) + ' | ' + String(window.lastError);";
+            std.debug.print("the page shows: {s}\n", .{self.text(arena.allocator(), page, .{}) catch "?"});
             return err;
         };
     }
