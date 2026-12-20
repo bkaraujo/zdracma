@@ -12,6 +12,7 @@ const Router = @import("commons/web/router.zig").Router;
 const ids = @import("domain/shared/id.zig");
 const AccessRoutes = @import("infrastructure/http/server/access_routes.zig").AccessRoutes;
 const LedgerRoutes = @import("infrastructure/http/server/ledger_routes.zig").LedgerRoutes;
+const ScreenRoutes = @import("infrastructure/http/server/screen_routes.zig").ScreenRoutes;
 const guards = @import("infrastructure/http/server/guard.zig");
 const sessions = @import("infrastructure/http/server/sessions.zig");
 const MemoryBackend = @import("memory_backend.zig").MemoryBackend;
@@ -23,6 +24,7 @@ pub const Api = struct {
     router: Router,
     routes: AccessRoutes = undefined,
     ledgers: LedgerRoutes = undefined,
+    screens: ScreenRoutes = undefined,
     guard: guards.Guard = undefined,
     dispatcher: Dispatcher = undefined,
     /// Transactions begun, as `MemoryBackend` cannot count them.
@@ -33,16 +35,19 @@ pub const Api = struct {
         self.* = .{ .arena = .init(gpa), .open = .init(gpa, std.testing.io, .{ .max_failures = 2 }), .router = .init(gpa) };
         self.routes = .{ .sessions = &self.open, .backend = self.memory.backend() };
         self.ledgers = .{ .backend = self.memory.backend(), .io = std.testing.io, .device = @splat(99) };
+        self.screens = .{ .backend = self.memory.backend(), .io = std.testing.io, .device = @splat(99) };
         self.guard = .{ .sessions = &self.open, .backend = self.memory.backend() };
         self.dispatcher = .{ .router = &self.router };
         try self.routes.register(&self.router);
         try self.ledgers.register(&self.router);
+        try self.screens.register(&self.router);
     }
 
     /// The routes and the guard over `backend` in place of memory.
     pub fn use(self: *Api, backend: @import("infrastructure/http/server/backend.zig").Backend) void {
         self.routes.backend = backend;
         self.ledgers.backend = backend;
+        self.screens.backend = backend;
         self.guard.backend = backend;
     }
 
@@ -66,6 +71,7 @@ pub const Api = struct {
     pub fn callIn(self: *Api, arena: Allocator, method: Method, path: []const u8, token: ?[]const u8, body: []const u8) !message.Response {
         const filters = [_]server.Filter{self.guard.filter()};
         var request: message.Request = .{ .method = method, .path = path, .body = body };
+        try target(arena, &request);
         if (token) |given| try request.headers.add(arena, "authorization", try std.fmt.allocPrint(arena, "Bearer {s}", .{given}));
         const next: server.Next = .{ .filters = &filters, .handler = self.dispatcher.handler() };
         return next.run(arena, &request);
@@ -74,6 +80,7 @@ pub const Api = struct {
     /// The answer of the routes alone, with `ticket` as if the guard had left it.
     pub fn bypass(self: *Api, method: Method, path: []const u8, ticket: ?*const guards.Ticket, body: []const u8) !message.Response {
         var request: message.Request = .{ .method = method, .path = path, .body = body, .context = @constCast(ticket) };
+        try target(self.allocator(), &request);
         const next: server.Next = .{ .filters = &.{}, .handler = self.dispatcher.handler() };
         return next.run(self.allocator(), &request);
     }
@@ -94,6 +101,12 @@ pub const Api = struct {
         return std.fmt.allocPrint(self.allocator(), guards.prefix ++ rest, .{ids.text(id, &text)});
     }
 };
+
+/// The path and the query of `request.path`, as the server parses them.
+fn target(arena: Allocator, request: *message.Request) !void {
+    if (std.mem.indexOfScalar(u8, request.path, '?') == null) return;
+    try @import("commons/protocol/http/parser.zig").splitTarget(arena, request.path, request);
+}
 
 /// `value` in Protocol Buffers, in `arena`.
 pub fn encode(arena: Allocator, value: anytype) ![]const u8 {

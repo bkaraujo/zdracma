@@ -41,6 +41,9 @@ const Shell = (() => {
     /** The group open, or null; it follows the screen shown. */
     let opened = "reports";
     let shownScreen = null;
+    /** What is typed in Buscar, for the screen shown; it starts empty on each screen. */
+    let query = "";
+    let typing = null;
     /** What draws the body of each screen; none, the screen still to come. */
     const bodies = {};
 
@@ -121,7 +124,15 @@ const Shell = (() => {
             row.append(h("div.period", {"data-period": spec.period}, previous, h("span.shown", periodText(spec.period)), next));
         }
         row.append(h("div.grow"));
-        if (spec.search) row.append(h("div.find", h("input", {type: "search", name: "search", placeholder: "Buscar…", "aria-label": "Buscar"})));
+        if (spec.search) {
+            const input = h("input", {type: "search", name: "search", placeholder: "Buscar…", "aria-label": "Buscar", value: query});
+            input.addEventListener("input", () => {
+                query = input.value;
+                clearTimeout(typing);
+                typing = setTimeout(refresh, 250);
+            });
+            row.append(h("div.find", input));
+        }
         if (spec.action !== null) {
             const ready = bodies[screen]?.action;
             const action = h("button.primary", {type: "button", "data-action": "screen_action", disabled: !ready}, spec.action);
@@ -138,19 +149,33 @@ const Shell = (() => {
         if (shownScreen !== screen) {
             shownScreen = screen;
             opened = groupOf(screen);
+            query = "";
         }
         drawn = {content, screen};
         const body = h("div.screen", {"data-body": screen});
         content.replaceChildren(h("div.shell", side(screen), h("div.main",
             h("header.bar", h("h1.title", screens[screen].title)),
             h("div.content", tools(screen), body))));
+        fillBody(body, screen);
+    };
+
+    /** The body of `screen`: what the screen draws, with the period and the search. */
+    const fillBody = (body, screen) => {
         const draws = bodies[screen]?.draw;
-        if (draws) draws(body, {period: {...period}});
+        if (draws) draws(body, {period: {...period}, search: query});
         else body.append(h("p.muted", {"data-coming": ""}, "Esta tela ainda vai chegar ao Dracma web."));
     };
 
     const redraw = () => {
         if (drawn) draw(drawn.content, drawn.screen);
+    };
+
+    /** The body alone, drawn again: the tools (and what is being typed) stay. */
+    const refresh = () => {
+        const body = drawn?.content.querySelector(".screen[data-body]");
+        if (!body) return;
+        body.replaceChildren();
+        fillBody(body, drawn.screen);
     };
 
     Object.entries(screens).forEach(([name, spec]) => App.screen({name, path: spec.path, needs: "ledger", draw: (content) => draw(content, name)}));
@@ -170,11 +195,12 @@ const Shell = (() => {
     });
 
     return Object.freeze({
-        /** The body of a screen: draw(body, {period}) and, for its action, action(). */
+        /** The body of a screen: draw(body, {period, search}) and, for its action, action(). */
         body: (screen, spec) => {
             bodies[screen] = spec;
         },
         redraw,
+        refresh,
         screens,
         groups,
         order,

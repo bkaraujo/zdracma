@@ -325,7 +325,7 @@ Depende da Fase 7 (servidor e login).
 **E11.2 Client HTML5/jQuery**
 - Entregável: as telas do dracma numa página só, como no client do dracma Java, falando protobuf com a API `/api/v1` (a mesma dos clients nativos; sem API JSON). O que o web grava vira evento e chega aos clients nativos pelo sync.
 - Decisão do dono: os cálculos ficam no servidor; o navegador recebe cada tela pronta (rotas de leitura e de ação por tela, sobre os mesmos casos de uso do desktop) e só exibe.
-- Em PRs: (1) codec gerado (`wire.js`), casca, Entrar, Escolher livro, Livro e membros e o teste no navegador ✅; (2) Extrato e Parcelamentos; (3) Plano de contas, Projetos e Orçamento; (4) Início, Evolução e Patrimônio; (5) Importação, Conflitos, Configuração, Sobre e Componentes.
+- Em PRs: (1) codec gerado (`wire.js`), casca, Entrar, Escolher livro, Livro e membros e o teste no navegador ✅; (2) Extrato e Parcelamentos (rotas `statement`, `installments`, `accounts`, `transactions`; o painel do lançamento fica para depois); (3) Plano de contas, Projetos e Orçamento; (4) Início, Evolução e Patrimônio; (5) Importação, Conflitos, Configuração, Sobre e Componentes.
 - Pronto: app usável no navegador com login.
 
 ---

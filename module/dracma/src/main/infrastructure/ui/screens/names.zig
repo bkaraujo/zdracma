@@ -16,14 +16,4 @@ pub const types = std.enums.EnumArray(kind.Type, []const u8).init(.{
 });
 
 /// The roots, as the chart shows them.
-pub const roots = std.enums.EnumArray(kind.Type, []const u8).init(.{
-    .bank = "",
-    .cash = "",
-    .credit = "",
-    .broker = "",
-    .asset = "Ativo",
-    .liability = "Passivo",
-    .equity = "Patrimônio líquido",
-    .expense = "Despesas",
-    .income = "Receitas",
-});
+pub const roots = @import("application/usecases/entries_use_case.zig").root_names;
