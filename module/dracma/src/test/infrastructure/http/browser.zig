@@ -1,16 +1,18 @@
 //! A browser for the tests of the web client, driven by WebDriver (the W3C protocol that chromedriver and geckodriver
-//! speak) over the HTTP client of `commons`: a session, a page, and scripts run in it. What the tests do on the page
+//! speak) over plain HTTP/1.1, a blocking connection for each command: a session, a page, and scripts run in it. What the tests do on the page
 //! (click, type, press a key) they do with scripts, which fire the same events a person would.
 const std = @import("std");
 const Allocator = std.mem.Allocator;
 
-const http = @import("commons/protocol/http/client.zig");
-const Method = @import("commons/protocol/http/method.zig").Method;
+const Method = enum { get, post, delete };
+
+/// Where the driver answers.
+const Driver = struct { io: std.Io, address: std.Io.net.IpAddress };
 
 pub const Browser = struct {
     gpa: Allocator,
     io: std.Io,
-    client: http.Client,
+    driver: Driver,
     /// The id of the WebDriver session, in `gpa`.
     session: []const u8,
     /// Where the server under test answers: `http://127.0.0.1:<port>`, in `gpa`.
@@ -20,8 +22,7 @@ pub const Browser = struct {
     pub fn open(gpa: Allocator, io: std.Io, driver: []const u8, port: u16) !Browser {
         const colon = std.mem.findScalarLast(u8, driver, ':') orelse return error.InvalidDriver;
         const driver_port = try std.fmt.parseInt(u16, driver[colon + 1 ..], 10);
-        var client = http.Client.init(gpa, io, .{ .host = driver[0..colon], .port = driver_port, .protocol = .http1, .timeout_ms = 60_000 });
-        errdefer client.deinit();
+        var client: Driver = .{ .io = io, .address = try std.Io.net.IpAddress.parse(driver[0..colon], driver_port) };
         var arena = std.heap.ArenaAllocator.init(gpa);
         defer arena.deinit();
         const capabilities =
@@ -33,15 +34,14 @@ pub const Browser = struct {
         const session = try gpa.dupe(u8, id.string);
         errdefer gpa.free(session);
         const origin = try std.fmt.allocPrint(gpa, "http://127.0.0.1:{d}", .{port});
-        return .{ .gpa = gpa, .io = io, .client = client, .session = session, .origin = origin };
+        return .{ .gpa = gpa, .io = io, .driver = client, .session = session, .origin = origin };
     }
 
     pub fn close(self: *Browser) void {
         var arena = std.heap.ArenaAllocator.init(self.gpa);
         defer arena.deinit();
         const path = std.fmt.allocPrint(arena.allocator(), "/session/{s}", .{self.session}) catch "";
-        _ = call(&self.client, arena.allocator(), .delete, path, "") catch {};
-        self.client.deinit();
+        _ = call(&self.driver, arena.allocator(), .delete, path, "") catch {};
         self.gpa.free(self.session);
         self.gpa.free(self.origin);
     }
@@ -53,14 +53,14 @@ pub const Browser = struct {
         const a = arena.allocator();
         const url = try std.fmt.allocPrint(a, "{s}{s}", .{ self.origin, path });
         const body = try std.json.Stringify.valueAlloc(a, .{ .url = url }, .{});
-        _ = try call(&self.client, a, .post, try self.at(a, "/url"), body);
+        _ = try call(&self.driver, a, .post, try self.at(a, "/url"), body);
         try self.wait("document.querySelector('#content[data-screen]') !== null");
     }
 
     /// Runs `script` (the body of a function) in the page with `args`, and answers what it returns.
     pub fn run(self: *Browser, arena: Allocator, script: []const u8, args: anytype) !std.json.Value {
         const body = try std.json.Stringify.valueAlloc(arena, .{ .script = script, .args = args }, .{});
-        return call(&self.client, arena, .post, try self.at(arena, "/execute/sync"), body);
+        return call(&self.driver, arena, .post, try self.at(arena, "/execute/sync"), body);
     }
 
     /// The text `script` returns, in `arena`.
@@ -153,20 +153,54 @@ pub const Browser = struct {
 };
 
 /// A command of WebDriver: the `value` of its answer, or `error.Script` with what the driver said.
-fn call(client: *http.Client, arena: Allocator, method: Method, path: []const u8, body: []const u8) !std.json.Value {
-    const headers = [_]@import("commons/protocol/http/headers.zig").Entry{.{ .name = "content-type", .value = "application/json; charset=utf-8" }};
-    // A connection for each command: the driver's answers are small, and none is read after another's.
-    defer client.drop();
-    const reply = try client.send(arena, .{ .method = method, .path = path, .headers = &headers, .body = body });
-    const parsed = std.json.parseFromSliceLeaky(std.json.Value, arena, reply.body, .{}) catch {
-        std.debug.print("webdriver {s} {s} answered {d}, not JSON: [{s}]\n", .{ @tagName(method), path, @intFromEnum(reply.status), reply.body });
+fn call(driver: *const Driver, arena: Allocator, method: Method, path: []const u8, body: []const u8) !std.json.Value {
+    const status, const answer = try exchange(driver, arena, method, path, body);
+    const parsed = std.json.parseFromSliceLeaky(std.json.Value, arena, answer, .{}) catch {
+        std.debug.print("webdriver {s} {s} answered {d}, not JSON: [{s}]\n", .{ @tagName(method), path, status, answer });
         return error.BadAnswer;
     };
     const value = parsed.object.get("value") orelse return error.BadAnswer;
-    if (@intFromEnum(reply.status) >= 300) {
+    if (status >= 300) {
         const message = if (value == .object) value.object.get("message") else null;
-        std.debug.print("webdriver {s} {s}: {s}\n", .{ @tagName(method), path, if (message) |found| found.string else reply.body });
+        std.debug.print("webdriver {s} {s}: {s}\n", .{ @tagName(method), path, if (message) |found| found.string else answer });
         return error.Script;
     }
     return value;
+}
+
+/// One request on its own connection, which the driver closes after answering: the status and the body.
+fn exchange(driver: *const Driver, arena: Allocator, method: Method, path: []const u8, body: []const u8) !struct { u16, []const u8 } {
+    const io = driver.io;
+    const stream = try driver.address.connect(io, .{ .mode = .stream });
+    defer stream.close(io);
+    var out_buffer: [4096]u8 = undefined;
+    var out = stream.writer(io, &out_buffer);
+    const name = switch (method) {
+        .get => "GET",
+        .post => "POST",
+        .delete => "DELETE",
+    };
+    try out.interface.print("{s} {s} HTTP/1.1\r\nHost: localhost\r\nContent-Type: application/json; charset=utf-8\r\n" ++
+        "Content-Length: {d}\r\nConnection: close\r\n\r\n", .{ name, path, body.len });
+    try out.interface.writeAll(body);
+    try out.interface.flush();
+    var in_buffer: [64 * 1024]u8 = undefined;
+    var in = stream.reader(io, &in_buffer);
+    const reader = &in.interface;
+    // The head, line by line, then exactly the body it announces: the driver may keep the connection open.
+    const first = try reader.takeDelimiterInclusive('\n');
+    if (first.len < 12 or !std.mem.startsWith(u8, first, "HTTP/1.")) return error.BadAnswer;
+    const status = try std.fmt.parseInt(u16, first[9..12], 10);
+    var length: ?usize = null;
+    while (true) {
+        const line = std.mem.trimEnd(u8, try reader.takeDelimiterInclusive('\n'), "\r\n");
+        if (line.len == 0) break;
+        const colon = std.mem.findScalar(u8, line, ':') orelse continue;
+        if (!std.ascii.eqlIgnoreCase(std.mem.trim(u8, line[0..colon], " "), "content-length")) continue;
+        length = try std.fmt.parseInt(usize, std.mem.trim(u8, line[colon + 1 ..], " \t"), 10);
+    }
+    const size = length orelse return .{ status, try reader.allocRemaining(arena, .limited(64 << 20)) };
+    const rest = try arena.alloc(u8, size);
+    try reader.readSliceAll(rest);
+    return .{ status, rest };
 }
