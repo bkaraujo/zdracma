@@ -2,7 +2,8 @@
  * What every screen shares, by the rules of the owner (AGENTS.md, "Interface: protótipo e condutores"):
  * - Toast: every action done shows a notice, at the position, for the time and as many at once as Configuração says
  *   (kept on this device, as the desktop keeps them: DURATION_TOAST 1 to 60 s, TOAST_POSITION 1 to 6, TOAST_LIMIT 1 to 5).
- * - Money: every amount and every percentage with 2 places (1.234,56 and 49,50%).
+ * - Money: every amount and every percentage with 2 places (1.234,56, R$ 1.234,56 and 49,50%).
+ * - Days: the days and months the server sends (days since 1970-01-01), as the screens write them.
  * - Combo: every list of choice filters while something is typed.
  * - Dialog: a window over the screen; Cancelar, Escape or a click outside closes it.
  */
@@ -63,6 +64,16 @@ const Money = (() => {
     /** A ratio (0.495) as 49,50%. */
     const percent = (ratio) => `${places.format(Number(ratio) * 100)}%`;
 
+    /** Hundredths of a percent (4950) as 49,50%, with no rounding of its own. */
+    const hundredths = (value) => `${format(value)}%`;
+
+    /** Cents as R$ 1.234,56: with − when negative, and + when `signed` and positive. */
+    const real = (cents, {signed = false} = {}) => {
+        const value = BigInt(cents);
+        const sign = value < 0n ? "−" : (signed && value > 0n ? "+" : "");
+        return `${sign}R$ ${format(value < 0n ? -value : value)}`;
+    };
+
     /** An amount as the screens show it: in red when negative, in green with its + when `signed` and positive. */
     const element = (cents, {signed = false} = {}) => {
         const value = BigInt(cents);
@@ -71,7 +82,52 @@ const Money = (() => {
         return App.h("data.money", {value: value.toString()}, format(value));
     };
 
-    return Object.freeze({format, percent, element});
+    return Object.freeze({format, percent, hundredths, real, element});
+})();
+
+const Days = (() => {
+    "use strict";
+    const short = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"];
+    const long = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"];
+    const two = (number) => String(number).padStart(2, "0");
+    const of = (serial) => new Date(Number(serial) * 86_400_000);
+
+    /** The day as 19/12/2026. */
+    const day = (serial) => {
+        const date = of(serial);
+        return `${two(date.getUTCDate())}/${two(date.getUTCMonth() + 1)}/${date.getUTCFullYear()}`;
+    };
+
+    /** The day as 17 dez. */
+    const dayMonth = (serial) => {
+        const date = of(serial);
+        return `${date.getUTCDate()} ${short[date.getUTCMonth()]}`;
+    };
+
+    /** A month {year, month} as dez/26, or as ago/2027 when `full`. */
+    const month = ({year, month}, {full = false} = {}) => `${short[month - 1]}/${full ? year : String(year).slice(-2)}`;
+
+    /** The name of a month, 1 to 12. */
+    const name = (month) => long[month - 1];
+
+    /** 19/12/2026 as days since 1970-01-01; null when it is no day. */
+    const parse = (text) => {
+        const found = /^\s*(\d{1,2})\/(\d{1,2})\/(\d{4})\s*$/.exec(text);
+        if (!found) return null;
+        const [day, month, year] = [Number(found[1]), Number(found[2]), Number(found[3])];
+        const time = Date.UTC(year, month - 1, day);
+        const back = new Date(time);
+        if (back.getUTCDate() !== day || back.getUTCMonth() !== month - 1) return null;
+        return Math.round(time / 86_400_000);
+    };
+
+    /** Today, as days since 1970-01-01 of this device's day. */
+    const today = () => {
+        const now = new Date();
+        return Math.round(Date.UTC(now.getFullYear(), now.getMonth(), now.getDate()) / 86_400_000);
+    };
+
+    return Object.freeze({day, dayMonth, month, name, parse, today});
 })();
 
 const Combo = (() => {
@@ -161,15 +217,16 @@ const Dialog = (() => {
 
     /**
      * Opens a dialog: {title, lines, field, button, danger, confirm}. `confirm(dialog)` runs on the button (and on Enter in
-     * the field); it shows a refusal with dialog.said(text) and closes it with dialog.close().
+     * the field); it shows a refusal with dialog.said(text) and closes it with dialog.close(). The button is red unless
+     * `danger` is false.
      */
-    const open = ({title, lines = [], field = null, button, confirm}) => {
+    const open = ({title, lines = [], field = null, button, danger = true, confirm}) => {
         const h = App.h;
         const said = App.saidLine();
-        const action = h("button.danger", {type: "button", "data-action": "confirm"}, button);
+        const action = h(danger ? "button.danger" : "button.primary", {type: "button", "data-action": "confirm"}, button);
         const cancel = h("button", {type: "button", "data-action": "cancel"}, "Cancelar");
         const box = h("div.dialog", {role: "dialog", "aria-modal": "true"}, h("h2.heading", title),
-            lines.map(([text, kind]) => h(kind === "muted" ? "p.muted" : "p", text)), field, said, h("div.row.end", cancel, action));
+            lines.map((line) => line instanceof Node ? line : h(line[1] === "muted" ? "p.muted" : "p", line[0])), field, said, h("div.row.end", cancel, action));
         const scrim = h("div.scrim", box);
         const dialog = {
             close: () => {
@@ -190,9 +247,9 @@ const Dialog = (() => {
         });
         cancel.addEventListener("click", dialog.close);
         action.addEventListener("click", run);
-        field?.querySelector("input")?.addEventListener("keydown", (event) => {
+        field?.querySelectorAll("input:not([role=combobox])").forEach((input) => input.addEventListener("keydown", (event) => {
             if (event.key === "Enter") run();
-        });
+        }));
         document.addEventListener("keydown", escape);
         document.body.append(scrim);
         (field?.querySelector("input") ?? action).focus();
@@ -200,4 +257,31 @@ const Dialog = (() => {
     };
 
     return Object.freeze({open});
+})();
+
+const Screens = (() => {
+    "use strict";
+
+    /**
+     * Fills `body` with what the server computes: `ask()` is the call, `show(done)` draws its answer. While it comes, the
+     * body says so; the server out of reach is said in it.
+     */
+    const load = async (body, ask, show) => {
+        if (body.childElementCount === 0) App.fill(body, App.h("p.muted.loading", "Carregando…"));
+        let done;
+        try {
+            done = await ask();
+        } catch (error) {
+            if (error instanceof App.Offline) return App.fill(body, App.h("p.said", App.said({key: "server.unreachable"})));
+            if (error instanceof App.Expired) return;
+            throw error;
+        }
+        show(done);
+    };
+
+    /** The trash can of Excluir, as the prototype draws it. */
+    const trash = '<svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" ' +
+        'stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg>';
+
+    return Object.freeze({load, trash});
 })();

@@ -77,6 +77,29 @@ const Setup = struct {
         try b.wait("document.querySelector('#content').dataset.screen === 'choose' && document.querySelector('[data-ledger]')");
     }
 
+    /// Writes in Casa what the screens of the entries show (`screens_fixture.zig`), as Bruno.
+    fn seed(self: *Setup) !void {
+        const api = &self.served.api;
+        const sessions = @import("infrastructure/http/server/sessions.zig");
+        const memory = @import("application/memory_access.zig");
+        const opened = try api.open.open(.of(memory.bruno, .{ .login = "bruno", .name = "Bruno" }, sessions.nowMs(api.open.io)));
+        try @import("infrastructure/http/screens_fixture.zig").seed(api, try api.allocator().dupe(u8, &opened));
+    }
+
+    /// Moves the period of the screen shown to `month` of `year`, by its buttons.
+    fn month(self: *Setup, a: std.mem.Allocator, year: u32, number: u32, name: []const u8) !void {
+        const b = &self.browser;
+        const script =
+            \\const names = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro",
+            \\    "novembro", "dezembro"];
+            \\const [shown, year] = document.querySelector(".period .shown").textContent.split(" de ");
+            \\return String(arguments[0] - (Number(year) * 12 + names.indexOf(shown)));
+        ;
+        const steps = try std.fmt.parseInt(i32, try b.text(a, script, .{year * 12 + number - 1}), 10);
+        for (0..@abs(steps)) |_| try b.click(if (steps > 0) "[data-action=next]" else "[data-action=previous]");
+        try b.waitText(".period .shown", try std.fmt.allocPrint(a, "{s} de {d}", .{ name, year }));
+    }
+
     /// Opens Casa: Início, in the shell.
     fn open(self: *Setup) !void {
         try self.signIn();
@@ -472,4 +495,159 @@ test "the codec of the browser reads the bytes of the server and writes them aga
     try std.testing.expectEqual(3, change.version);
     try equalText("Casa", change.payloads[0].change.?.group_saved.name);
     try std.testing.expectEqual(@as([16]u8, @splat(5)), change.payloads[0].change.?.group_saved.id);
+}
+
+/// The cells of each row of `selector`, by "|", one row a line.
+const rows_script =
+    \\return [...document.querySelectorAll(arguments[0])].map((row) => [...row.children]
+    \\    .map((cell) => cell.innerText.replace(/\s+/g, " ").trim()).join("|")).join("\n");
+;
+
+test "Extrato: the figures, the accounts by group and the lines of the month, as the server computes them" {
+    var setup: Setup = undefined;
+    try setup.init();
+    defer setup.deinit();
+    const b = &setup.browser;
+    var arena = std.heap.ArenaAllocator.init(gpa);
+    defer arena.deinit();
+    const a = arena.allocator();
+    try setup.seed();
+    try setup.open();
+    try b.go("/extrato");
+    try setup.month(a, 2026, 12, "dezembro");
+    try b.waitText("[data-figure=closing] .value", "R$ 6.287,50");
+    const figures = "return [...document.querySelectorAll('[data-figure] .value')].map((one) => one.textContent).join('|');";
+    try equalText("R$ 0,00|+R$ 8.000,00|−R$ 1.712,50|R$ 6.287,50", try b.text(a, figures, .{}));
+    const accounts =
+        \\return [...document.querySelectorAll(".accounts fieldset")].map((group) => group.querySelector("legend").textContent + ":" +
+        \\    [...group.querySelectorAll(".account")].map((one) => (one.querySelector("input").checked ? "x " : "") + one.textContent).join(",")).join(";");
+    ;
+    try equalText("Banco:Carteira,x Nubank;Cartão de crédito:Cartão BTG;Corretora:XP Investimentos", try b.text(a, accounts, .{}));
+    try equalText("1 de 4 contas no extrato", try b.text(a, "return document.querySelector('.accounts .count').textContent;", .{}));
+    const lines = try b.text(a, rows_script, .{".table.statement .line"});
+    try equalText(
+        \\05/12/2026|Nubank|Despesas › Moradia › Aluguel Aluguel|−R$ 1.500,00|
+        \\03/12/2026|Nubank|Ativo › Carteira Saque|−R$ 200,00|
+        \\02/12/2026|Nubank|Despesas › Mercado PIX PADARIA|−R$ 12,50|
+        \\01/12/2026|Nubank|Receitas › Salário Salário de dezembro|+R$ 8.000,00|
+    , lines);
+    try equalText("4 lançamentos em dezembro · mais recentes primeiro", try b.text(a, "return document.querySelector('.lines .foot').textContent;", .{}));
+}
+
+test "Extrato: what is counted, the accounts checked and the search change the lines" {
+    var setup: Setup = undefined;
+    try setup.init();
+    defer setup.deinit();
+    const b = &setup.browser;
+    var arena = std.heap.ArenaAllocator.init(gpa);
+    defer arena.deinit();
+    const a = arena.allocator();
+    try setup.seed();
+    try setup.open();
+    try b.go("/extrato");
+    try setup.month(a, 2026, 12, "dezembro");
+    try b.waitSelector("[data-line=Aluguel]");
+    try b.click("[data-account=Carteira] input");
+    try b.waitSelector("[data-line='Feira do mês']");
+    try equalText("2 de 4 contas no extrato", try b.text(a, "return document.querySelector('.accounts .count').textContent;", .{}));
+    try equalText("03/12/2026|Nubank, Carteira|Ativo › Carteira Saque|R$ 200,00|", try b.text(a, rows_script, .{"[data-line=Saque]"}));
+    try equalText("Planejado", try b.text(a, "return document.querySelector(\"[data-line='Feira do mês'] .badge\").textContent;", .{}));
+
+    const count = "return String(document.querySelectorAll('.table.statement .line').length);";
+    try b.click("[data-show=planned]");
+    try b.wait("document.querySelectorAll('.table.statement .line').length === 1");
+    try equalText("−R$ 350,40", try b.text(a, "return document.querySelector('[data-figure=decreases] .value').textContent;", .{}));
+    try b.click("[data-show=realized]");
+    try b.wait("document.querySelectorAll('.table.statement .line').length === 4");
+    try b.click("[data-show=both]");
+    try b.wait("document.querySelectorAll('.table.statement .line').length === 5");
+    try equalText("5", try b.text(a, count, .{}));
+
+    try b.fill("input[name=search]", "padaria");
+    try b.wait("document.querySelectorAll('.table.statement .line').length === 1");
+    try b.waitSelector("[data-line='PIX PADARIA']");
+    try b.fill("input[name=search]", "nada");
+    try b.waitText("[data-empty]", "Nenhum lançamento nas contas marcadas.");
+    try b.fill("input[name=search]", "");
+    try b.wait("document.querySelectorAll('.table.statement .line').length === 5");
+
+    try b.click("[data-account=Carteira] input");
+    try b.wait("document.querySelectorAll('.table.statement .line').length === 4");
+    try b.click("[data-account=Nubank] input");
+    try b.waitText("[data-empty]", "Marque ao menos uma conta para ver o extrato.");
+    try equalText("0 de 4 contas no extrato", try b.text(a, "return document.querySelector('.accounts .count').textContent;", .{}));
+}
+
+test "Lançar: from an account to another, both picked from lists that filter; Excluir asks first" {
+    var setup: Setup = undefined;
+    try setup.init();
+    defer setup.deinit();
+    const b = &setup.browser;
+    var arena = std.heap.ArenaAllocator.init(gpa);
+    defer arena.deinit();
+    const a = arena.allocator();
+    try setup.seed();
+    try setup.open();
+    try b.go("/extrato");
+    try setup.month(a, 2026, 12, "dezembro");
+    try b.waitSelector("[data-line=Aluguel]");
+
+    try b.click("[data-action=screen_action]");
+    try b.waitText(".dialog .heading", "Novo lançamento");
+    try b.click(".dialog [data-action=confirm]");
+    try b.waitText(".dialog .said", "Escolha as duas contas na lista.");
+    try b.fill(".dialog [data-field=day] input", "10/12/2026");
+    try b.fill(".dialog [data-field=amount] input", "219,90");
+    try b.fill(".dialog [data-field=description] input", "Conta de luz");
+    try b.fill("[data-combo=from] input", "nub");
+    try b.press("[data-combo=from] input", "Enter", false);
+    try b.fill("[data-combo=to] input", "alug");
+    const options = "return [...document.querySelectorAll('[data-combo=to] .options:not(.hidden) .option')].map((one) => one.textContent.trim()).join('|');";
+    try equalText("Aluguel", try b.text(a, options, .{}));
+    try b.press("[data-combo=to] input", "Enter", false);
+    try b.click(".dialog [data-action=confirm]");
+    try b.waitText(".toast:last-child .text", "Lançamento salvo");
+    try b.waitSelector("[data-line='Conta de luz']");
+    try equalText("10/12/2026|Nubank|Despesas › Moradia › Aluguel Conta de luz|−R$ 219,90|", try b.text(a, rows_script, .{"[data-line='Conta de luz']"}));
+
+    try b.click("[data-line='Conta de luz'] [data-action=delete]");
+    try b.waitText(".dialog .heading", "Excluir lançamento");
+    const said = "return document.querySelector('.dialog p').textContent;";
+    try equalText("O lançamento “Conta de luz”, de 10/12/2026, no valor de R$ 219,90, será excluído com todas as suas linhas.", try b.text(a, said, .{}));
+    try b.click(".dialog [data-action=confirm]");
+    try b.waitText(".toast:last-child .text", "Lançamento excluído");
+    try b.wait("!document.querySelector(\"[data-line='Conta de luz']\")");
+}
+
+test "Parcelamentos: the invoices, the months ahead and the purchases of the month, as the server computes them" {
+    var setup: Setup = undefined;
+    try setup.init();
+    defer setup.deinit();
+    const b = &setup.browser;
+    var arena = std.heap.ArenaAllocator.init(gpa);
+    defer arena.deinit();
+    const a = arena.allocator();
+    try setup.seed();
+    try setup.open();
+    try b.go("/parcelamentos");
+    try setup.month(a, 2026, 12, "dezembro");
+    try b.waitSelector("[data-purchase=Notebook]");
+    const figures = "return [...document.querySelectorAll('[data-figure]')].map((one) => [...one.children].map((part) => part.textContent).join(' ')).join('|');";
+    try equalText("Total do mês R$ 525,00 2 compras parceladas vigentes|Total a pagar depois de dezembro R$ 2.400,00 até ago/2027|" ++
+        "Fatura Cartão BTG · vence 15 dez R$ 525,00 2 parcelas, 1 termina agora", try b.text(a, figures, .{}));
+    const months = "return [...document.querySelectorAll('.bars .column')].map((one) => one.dataset.month + ' ' + one.firstChild.textContent).join('|');";
+    try equalText("dez/26 525,00|jan/27 300,00|fev/27 300,00|mar/27 300,00|abr/27 300,00|mai/27 300,00|jun/27 300,00|jul/27 300,00|ago/27 300,00",
+        try b.text(a, months, .{}));
+    try equalText("Notebook|Cartão BTG|02/10|20,00%|R$ 300,00|R$ 3.000,00|R$ 2.400,00|nov/26 a ago/27|10 dez", try b.text(a, rows_script, .{"[data-purchase=Notebook]"}));
+    try equalText("Óculos|Cartão BTG|04/04 última|100,00%|R$ 225,00|R$ 900,00|R$ 0,00|set/26 a dez/26|15 dez", try b.text(a, rows_script, .{"[data-purchase=Óculos]"}));
+    const sums = "return [...document.querySelectorAll('[data-sum]')].map((one) => one.textContent).join('|');";
+    try equalText("R$ 525,00|R$ 3.900,00|R$ 2.400,00", try b.text(a, sums, .{}));
+
+    try b.fill("input[name=search]", "oculos");
+    try b.wait("!document.querySelector('[data-purchase=Notebook]') && document.querySelector('[data-purchase=Óculos]')");
+    try equalText("R$ 225,00|R$ 900,00|R$ 0,00", try b.text(a, sums, .{}));
+    try b.fill("input[name=search]", "");
+    try b.waitSelector("[data-purchase=Notebook]");
+    try setup.month(a, 2026, 8, "agosto");
+    try b.waitText("[data-empty]", "Nenhuma parcela neste mês.");
 }
