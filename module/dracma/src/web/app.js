@@ -7,6 +7,14 @@
  * or "ledger", and draw(content) fills the content. Links with data-link and App.go change the address without loading
  * the page again, keeping the history. The session (its token) and the ledger open live in sessionStorage, for this tab.
  */
+/** The last error of a script of the page, for whoever looks into a page that did not draw (the tests). */
+window.addEventListener("error", (event) => {
+    window.lastError = `${event.message} (${event.filename}:${event.lineno})`;
+});
+window.addEventListener("unhandledrejection", (event) => {
+    window.lastError = String(event.reason?.stack ?? event.reason);
+});
+
 const App = (() => {
     "use strict";
     const SESSION = "dracma.session";

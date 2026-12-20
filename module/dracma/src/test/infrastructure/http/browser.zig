@@ -54,7 +54,14 @@ pub const Browser = struct {
         const url = try std.fmt.allocPrint(a, "{s}{s}", .{ self.origin, path });
         const body = try std.json.Stringify.valueAlloc(a, .{ .url = url }, .{});
         _ = try call(&self.driver, a, .post, try self.at(a, "/url"), body);
-        try self.wait("document.querySelector('#content[data-screen]') !== null");
+        self.wait("document.querySelector('#content[data-screen]') !== null") catch |err| {
+            const state =
+                \return [location.href, document.readyState, typeof jQuery, typeof Wire, typeof Protobuf, typeof App,
+                \    typeof Shell, String(window.lastError), document.documentElement.outerHTML.slice(0, 400)].join(" | ");
+            ;
+            std.debug.print("page not drawn: {s}\n", .{self.text(a, state, .{}) catch "?"});
+            return err;
+        };
     }
 
     /// Runs `script` (the body of a function) in the page with `args`, and answers what it returns.
