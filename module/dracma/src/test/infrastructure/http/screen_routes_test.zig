@@ -547,6 +547,11 @@ test "Orçamento: the realized of the year before copied, the rows, the result a
     try equal(@as(i64, 150_000), budgetRow(copied, "Moradia").?.months[11]);
     try equal(@as(i64, 800_000), copied.income);
     try equal(@as(i64, 66_667), copied.income_average);
+    try equal(@as(i64, 331_250), copied.expense);
+    try equal(@as(i64, 27_604), copied.expense_average);
+    try equal(@as(i64, 468_750), copied.before);
+    try equal(@as(i64, 5859), copied.percent);
+    try equal(@as(i64, 83_750), budgetRow(copied, "Mercado").?.months[11]);
     try equal(copied.income - copied.expense, copied.total);
     try equal(copied.before, copied.total);
     try equal(@as(usize, 12), copied.result.len);

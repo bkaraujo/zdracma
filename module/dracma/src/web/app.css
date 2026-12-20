@@ -269,6 +269,33 @@ button.project .fill, .figure .fill { display: block; height: 4px; border-radius
 .table .center { text-align: center; }
 .table .line.total { border-top: 1px solid var(--border); border-bottom: none; }
 
+/* Orçamento */
+.budget { display: flex; flex-direction: column; gap: 12px; }
+.budget .hint { margin: 0; }
+.grid-scroll { background: var(--surface); border: 1px solid var(--border); border-radius: calc(var(--radius) + 2px); overflow-x: auto; }
+.table.budget .head, .table.budget .line { grid-template-columns: 16% repeat(12, 5.5%) 9% 9%; min-width: 1420px; gap: 0; padding: 0; }
+.table.budget .head > span { padding: 8px 6px; }
+.table.budget .head > span:first-child { padding: 8px 12px; }
+.table.budget .line > .amount { padding: 4px 6px; font-weight: 400; }
+.table.budget .line > .amount.strong, .table.budget .line.group > .amount, .table.budget .line.result > .amount { font-weight: 700; }
+.table.budget .line > .amount.muted { color: var(--muted); font-weight: 400; }
+.table.budget .line > .amount:nth-last-child(-n+2) { padding: 4px 12px; }
+.table.budget .name { display: flex; align-items: center; gap: 8px; padding: 6px 12px; min-width: 0; }
+.table.budget .line.group { background: var(--stripe); }
+.table.budget .line.title { grid-template-columns: 1fr; }
+.table.budget .line.title .name { font-size: 12px; font-weight: 700; color: var(--muted); padding: 10px 12px 6px; }
+.table.budget .line.result { border-top: 1px solid var(--border); border-bottom: none; }
+.table.budget .line.result.pos > .amount:not(.muted) { color: var(--positive); }
+.table.budget .line.result.neg > .amount:not(.muted) { color: var(--negative); }
+.table.budget .dot { width: 8px; height: 8px; border-radius: 4px; flex: none; }
+.table.budget .dot.income { background: var(--positive); }
+.table.budget .cell { padding: 3px 4px; }
+.table.budget button.cell { display: block; width: 100%; min-height: 0; padding: 4px 6px; border: 1px solid var(--border); border-radius: 4px;
+    background: var(--background); text-align: right; cursor: text; font-variant-numeric: tabular-nums; }
+.table.budget .cell input { display: block; width: 100%; box-sizing: border-box; padding: 3px 5px; border: 2px solid var(--focus); border-radius: 4px;
+    text-align: right; font-variant-numeric: tabular-nums; outline: none; }
+.table.budget .cell.refused input { border-color: var(--negative); }
+
 @media (max-width: 900px) {
     .statement { grid-template-columns: minmax(0, 1fr); grid-template-areas: "modes" "figures" "accounts" "lines"; }
 }

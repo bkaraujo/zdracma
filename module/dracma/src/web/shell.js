@@ -133,6 +133,8 @@ const Shell = (() => {
             });
             row.append(h("div.find", input));
         }
+        const extra = bodies[screen]?.tools;
+        if (extra) row.append(...extra({period: {...period}}));
         if (spec.action !== null) {
             const ready = bodies[screen]?.action;
             const action = h("button.primary", {type: "button", "data-action": "screen_action", disabled: !ready}, spec.action);
@@ -195,7 +197,8 @@ const Shell = (() => {
     });
 
     return Object.freeze({
-        /** The body of a screen: draw(body, {period, search}) and, for its action, action(). */
+        /** The body of a screen: draw(body, {period, search}), for its action action(), and tools({period}) for the buttons of
+         * its own in the tools, before the action. */
         body: (screen, spec) => {
             bodies[screen] = spec;
         },

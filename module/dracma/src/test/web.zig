@@ -100,6 +100,15 @@ const Setup = struct {
         try b.waitText(".period .shown", try std.fmt.allocPrint(a, "{s} de {d}", .{ name, year }));
     }
 
+    /// Moves the period of the screen shown, by year, to `year`, by its buttons.
+    fn toYear(self: *Setup, a: std.mem.Allocator, number: u32) !void {
+        const b = &self.browser;
+        const script = "return String(arguments[0] - Number(document.querySelector('.period .shown').textContent));";
+        const steps = try std.fmt.parseInt(i32, try b.text(a, script, .{number}), 10);
+        for (0..@abs(steps)) |_| try b.click(if (steps > 0) "[data-action=next]" else "[data-action=previous]");
+        try b.waitText(".period .shown", try std.fmt.allocPrint(a, "{d}", .{number}));
+    }
+
     /// Opens Casa: Início, in the shell.
     fn open(self: *Setup) !void {
         try self.signIn();
@@ -808,4 +817,76 @@ test "Projetos: Novo grupo, Novo projeto in it, Novo item, Arquivar after asking
     try b.click("[data-chosen=Praia] [data-action=reopen]");
     try b.waitText(".toast:last-child .text", "Projeto reaberto");
     try b.waitSelector("[data-chosen=Praia] [data-action=archive]");
+}
+
+test "Orçamento: the cards, the groups adding up their accounts, the result, with the realized of the year before copied" {
+    var setup: Setup = undefined;
+    try setup.init();
+    defer setup.deinit();
+    const b = &setup.browser;
+    var arena = std.heap.ArenaAllocator.init(gpa);
+    defer arena.deinit();
+    const a = arena.allocator();
+    try setup.seed();
+    try setup.open();
+    try b.go("/orcamento");
+    try setup.toYear(a, 2027);
+    try b.waitSelector("[data-row=Receitas]");
+    try b.waitText("[data-action=copy]", "Copiar realizado de 2026");
+    try b.click("[data-action=copy]");
+    try b.waitText(".toast:last-child .text", "Realizado de 2026 copiado para 2027");
+    try b.waitText("[data-row=Salário] .cell:nth-child(13) button", "8.000,00");
+    const figures = "return [...document.querySelectorAll('[data-figure]')].map((one) => one.innerText.replace(/\\s+/g, ' ').trim()).join('|');";
+    try equalText("Receitas orçadas R$ 8.000,00 média de R$ 666,67 por mês|Despesas orçadas R$ 3.312,50 média de R$ 276,04 por mês|" ++
+        "Resultado orçado R$ 4.687,50 58,59% da receita|Resultado realizado em 2026 R$ 4.687,50 referência para o ano novo", try b.text(a, figures, .{}));
+    try equalText("Receitas|0,00|0,00|0,00|0,00|0,00|0,00|0,00|0,00|0,00|0,00|0,00|8.000,00|8.000,00|8.000,00", try b.text(a, rows_script, .{"[data-row=Receitas]"}));
+    try equalText("DESPESAS", try b.text(a, rows_script, .{"[data-row=Despesas]"}));
+    try equalText("Moradia|0,00|0,00|0,00|0,00|0,00|0,00|0,00|0,00|0,00|0,00|0,00|1.500,00|1.500,00|1.500,00", try b.text(a, rows_script, .{"[data-row=Moradia]"}));
+    try equalText("Mercado|0,00|0,00|0,00|0,00|0,00|0,00|0,00|0,00|225,00|225,00|525,00|837,50|1.812,50|1.812,50", try b.text(a, rows_script, .{"[data-row=Mercado]"}));
+    try equalText("Resultado|0,00|0,00|0,00|0,00|0,00|0,00|0,00|0,00|-225,00|-225,00|-525,00|5.662,50|4.687,50|4.687,50", try b.text(a, rows_script, .{"[data-row=Resultado]"}));
+    try b.fill("input[name=search]", "alug");
+    try b.wait("!document.querySelector('[data-row=Mercado]') && document.querySelector('[data-row=Aluguel]')");
+    try equalText("Despesas|Moradia|Aluguel", try b.text(a, "return [...document.querySelectorAll('.table.budget .line:not(.result)')].map((row) => row.dataset.row).join('|');", .{}));
+}
+
+test "Orçamento: a month edited in its cell, Tab and Enter move, what is refused is said, Escape gives up; Limpar" {
+    var setup: Setup = undefined;
+    try setup.init();
+    defer setup.deinit();
+    const b = &setup.browser;
+    var arena = std.heap.ArenaAllocator.init(gpa);
+    defer arena.deinit();
+    const a = arena.allocator();
+    try setup.seed();
+    try setup.open();
+    try b.go("/orcamento");
+    try setup.toYear(a, 2027);
+    try b.click("[data-row=Salário] button[aria-label='Salário, janeiro']");
+    try b.fill("[data-editing] input[aria-label='Salário, janeiro']", "1.000,00");
+    try b.press("[data-editing] input", "Tab", false);
+    try b.waitText(".toast:last-child .text", "Orçamento salvo");
+    try b.waitSelector("[data-editing] input[aria-label='Salário, fevereiro']");
+    try b.fill("[data-editing] input", "abc");
+    try b.press("[data-editing] input", "Enter", false);
+    try b.waitText(".budget .said", "Valor inválido: use números como 1.234,56.");
+    try b.fill("[data-editing] input", "-5");
+    try b.press("[data-editing] input", "Enter", false);
+    try b.waitText(".budget .said", "O orçamento não aceita valor negativo.");
+    try b.waitSelector("[data-editing].refused input[aria-label='Salário, fevereiro']");
+    try b.press("[data-editing] input", "Escape", false);
+    try b.wait("!document.querySelector('[data-editing]') && !document.querySelector('.budget .said')");
+    try equalText("Salário|1.000,00|0,00|0,00|0,00|0,00|0,00|0,00|0,00|0,00|0,00|0,00|0,00|1.000,00|8.000,00", try b.text(a, rows_script, .{"[data-row=Salário]"}));
+    try equalText("Receitas orçadas R$ 1.000,00 média de R$ 83,33 por mês", try b.text(a, "return document.querySelector('[data-figure=income]').innerText.replace(/\\s+/g, ' ').trim();", .{}));
+
+    try b.click("[data-row=Aluguel] button[aria-label='Aluguel, março']");
+    try b.fill("[data-editing] input", "1.600");
+    try b.press("[data-editing] input", "Enter", false);
+    try b.waitText(".toast:last-child .text", "Orçamento salvo");
+    try b.waitSelector("[data-editing] input[aria-label='Mercado, março']");
+    try b.click("[data-action=save]");
+    try b.waitText("[data-row=Moradia] .amount:nth-child(4)", "1.600,00");
+
+    try b.click("[data-action=clear]");
+    try b.waitText(".toast:last-child .text", "Orçamento limpo");
+    try b.waitText("[data-row=Salário] .cell:nth-child(2) button", "0,00");
 }
