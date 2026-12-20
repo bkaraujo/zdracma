@@ -45,6 +45,8 @@ pub const Line = struct {
     path: []const u8,
     name: []const u8,
     value: Money,
+    /// What the legs of the month move, for a line that changes no balance of the accounts checked.
+    gross: Money,
     planned: bool,
     /// Of the installment of the month, and of all; 0 when it is no purchase in installments.
     number: u16 = 0,
@@ -67,19 +69,28 @@ pub const StatementSpec = struct {
     search: []const u8 = "",
 };
 
-/// A purchase in installments seen from the month: the installment that counts in it, its value and what is left.
+/// A purchase in installments seen from the month: the installment that counts in it (its value and the day it is due),
+/// how far it went (hundredths of a percent), what the purchase cost, what is left and its months.
 pub const Purchase = struct {
     transaction: Id,
     name: []const u8,
     card: []const u8,
     number: u16,
     count: u16,
+    progress: u32,
     value: Money,
+    total: Money,
     remaining: Money,
+    first: date.YearMonth,
+    last: date.YearMonth,
+    due: date.Date,
 };
 
-pub const CardTotal = struct { card: []const u8, total: Money };
+/// What a card takes in the month: its installments, how many end in it, and the last day one is due.
+pub const CardTotal = struct { card: []const u8, total: Money, count: u16 = 0, ending: u16 = 0, due: date.Date };
 pub const MonthTotal = struct { month: date.YearMonth, total: Money };
+/// The sums of the purchases shown.
+pub const Sums = struct { value: Money = .zero, total: Money = .zero, remaining: Money = .zero };
 
 /// How many months the bars of Parcelamentos show, the month first.
 pub const ahead = 9;
@@ -87,10 +98,15 @@ pub const ahead = 9;
 pub const Installments = struct {
     total: Money,
     remaining: Money,
+    /// The purchases that have an installment in the month.
+    count: u16,
+    /// The month of the last installment left; none when none is left.
+    last: ?date.YearMonth,
     cards: []const CardTotal,
     months: [ahead]MonthTotal,
-    /// Those that have the search.
+    /// Those that have the search, and their sums.
     purchases: []const Purchase,
+    sums: Sums,
 };
 
 /// An account to pick, as the lists show it: its name, under its groups by `depth`.
@@ -177,6 +193,7 @@ pub const EntriesUseCase = struct {
             .path = try self.path(scratch, if (others.len > 0) others[0] else found.account),
             .name = tx.name orelse tx.shown(),
             .value = found.value(self.ledger, line),
+            .gross = grossOf(line),
             .planned = !line.realized(),
             .number = if (tx.installed()) line.legs[0].number() else 0,
             .count = if (tx.installed()) tx.installments else 0,
@@ -186,32 +203,68 @@ pub const EntriesUseCase = struct {
     /// Parcelamentos of the month: its totals, what each card takes, the months ahead and the purchases.
     pub fn installments(self: EntriesUseCase, scratch: Allocator, month: date.YearMonth, search: []const u8) Allocator.Error!Installments {
         const found = try plans.of(self.ledger, scratch, month);
-        var cards: std.AutoArrayHashMapUnmanaged(Id, Money) = .empty;
+        var cards: std.AutoArrayHashMapUnmanaged(Id, CardTotal) = .empty;
         var purchases: std.ArrayList(Purchase) = .empty;
+        var sums: Sums = .{};
+        var last: i32 = std.math.minInt(i32);
         const wanted = try texts.normalize(scratch, search);
         for (found.plans) |plan| {
-            const card = cardOf(plan);
-            const entry = try cards.getOrPutValue(scratch, card, .zero);
-            entry.value_ptr.* = entry.value_ptr.plus(plan.amount);
+            const purchase = self.purchaseOf(plan);
+            if (plan.after.cents > 0) last = @max(last, monthIndex(purchase.last));
+            const entry = try cards.getOrPutValue(scratch, cardOf(plan), .{ .card = purchase.card, .total = .zero, .due = purchase.due });
+            entry.value_ptr.total = entry.value_ptr.total.plus(plan.amount);
+            entry.value_ptr.count += 1;
+            if (plan.last()) entry.value_ptr.ending += 1;
+            entry.value_ptr.due = date.fromSerial(@max(date.serial(purchase.due), date.serial(entry.value_ptr.due)));
             if (!try has(scratch, plan.transaction.shown(), wanted)) continue;
-            try purchases.append(scratch, .{
-                .transaction = plan.transaction.id,
-                .name = plan.transaction.shown(),
-                .card = self.name(card),
-                .number = plan.number,
-                .count = plan.transaction.installments,
-                .value = plan.amount,
-                .remaining = plan.after,
-            });
+            try purchases.append(scratch, purchase);
+            sums.value = sums.value.plus(purchase.value);
+            sums.total = sums.total.plus(purchase.total);
+            sums.remaining = sums.remaining.plus(purchase.remaining);
         }
-        const totals = try scratch.alloc(CardTotal, cards.count());
-        for (totals, cards.keys(), cards.values()) |*slot, card, total| slot.* = .{ .card = self.name(card), .total = total };
         var months: [ahead]MonthTotal = undefined;
         for (&months, 0..) |*slot, index| {
             const each = date.plus(month, @intCast(index));
             slot.* = .{ .month = each, .total = if (index == 0) found.total else (try plans.of(self.ledger, scratch, each)).total };
         }
-        return .{ .total = found.total, .remaining = found.remaining, .cards = totals, .months = months, .purchases = purchases.items };
+        return .{
+            .total = found.total,
+            .remaining = found.remaining,
+            .count = @intCast(found.plans.len),
+            .last = if (last == std.math.minInt(i32)) null else monthOf(last),
+            .cards = cards.values(),
+            .months = months,
+            .purchases = purchases.items,
+            .sums = sums,
+        };
+    }
+
+    fn purchaseOf(self: EntriesUseCase, plan: plans.Plan) Purchase {
+        const tx = plan.transaction;
+        var first: i32 = std.math.maxInt(i32);
+        var last: i32 = std.math.minInt(i32);
+        var due = tx.date;
+        for (tx.legs) |leg| {
+            if (leg.kind != .purchase or leg.direction != .incoming) continue;
+            const day = tx.effective(leg);
+            first = @min(first, monthIndex(date.monthOf(day)));
+            last = @max(last, monthIndex(date.monthOf(day)));
+            if (leg.number() == plan.number) due = day;
+        }
+        return .{
+            .transaction = tx.id,
+            .name = tx.shown(),
+            .card = self.name(cardOf(plan)),
+            .number = plan.number,
+            .count = tx.installments,
+            .progress = @intCast(@as(u32, plan.number) * 10_000 / @max(tx.installments, 1)),
+            .value = plan.amount,
+            .total = tx.amount(),
+            .remaining = plan.after,
+            .first = monthOf(first),
+            .last = monthOf(last),
+            .due = due,
+        };
     }
 
     /// Every account to pick from, in the tree's order, the roots included.
@@ -256,6 +309,24 @@ pub fn launched(launch: Launch, legs: *[2]@import("domain/ledger/transaction.zig
 pub const LaunchOutcome = @import("domain/shared/refusal.zig").Outcome(@import("domain/ledger/create.zig").CreateSpec);
 
 const sides = Refusal.validation("entry.sides.required");
+
+/// Months since the year 0, to compare months.
+fn monthIndex(month: date.YearMonth) i32 {
+    return @as(i32, month.year) * 12 + month.month - 1;
+}
+
+fn monthOf(index: i32) date.YearMonth {
+    return .{ .year = @intCast(@divFloor(index, 12)), .month = @intCast(@mod(index, 12) + 1) };
+}
+
+/// What the purchase legs of the line take in.
+fn grossOf(line: statements.Line) Money {
+    var total: Money = .zero;
+    for (line.legs) |leg| {
+        if (leg.kind == .purchase and leg.direction == .incoming) total = total.plus(leg.amount);
+    }
+    return total;
+}
 
 fn groupOf(t: kinds.Type) Group {
     return switch (t) {

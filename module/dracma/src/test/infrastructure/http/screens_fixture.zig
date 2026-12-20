@@ -1,7 +1,7 @@
 //! The ledger of Casa (`MemoryBackend`) with what the screens of the entries show, written through the API as a client
 //! would: the accounts by `POST /changes`, and the transactions by Lançar (`POST /transactions`), but one, imported with
 //! its bank's own name. December 2026 has a salary, the rent, a transfer between two banks, a planned purchase at the
-//! market and the second installment of a notebook on the card.
+//! market, the second installment of a notebook on the card and the last of glasses.
 const std = @import("std");
 
 const ids = @import("domain/shared/id.zig");
@@ -72,6 +72,7 @@ pub fn seed(api: *Api, token: []const u8) !void {
         .{ .description = "Saque", .cents = 20_000, .day = day(2026, 12, 3), .realized = true, .account = nubank, .category = carteira },
         .{ .description = "Feira do mês", .note = "Planejada", .cents = 35_040, .day = day(2026, 12, 20), .account = carteira, .category = mercado },
         .{ .description = "Notebook", .cents = 300_000, .day = day(2026, 11, 10), .installments = 10, .realized = true, .account = btg, .category = mercado },
+        .{ .description = "Óculos", .cents = 90_000, .day = day(2026, 9, 15), .installments = 4, .realized = true, .account = btg, .category = mercado },
     };
     const transactions = try api.route("/ledgers/{s}/transactions", memory.casa);
     for (launches) |launch| {

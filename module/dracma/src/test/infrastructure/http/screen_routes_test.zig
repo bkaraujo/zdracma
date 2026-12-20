@@ -106,6 +106,7 @@ test "Extrato: the accounts checked, what is counted and the search change what 
     try equalText("Ativo › Carteira", transfer.path);
     try equalText("Nubank, Carteira", transfer.accounts);
     try equal(@as(i64, 0), transfer.value);
+    try equal(@as(i64, 20_000), transfer.gross);
     try expect(lineNamed(both, "Feira do mês").?.planned);
     try equal(@as(i64, 628_750 + 20_000 - 35_040), both.figures.?.closing);
 
@@ -150,36 +151,64 @@ test "Extrato: a month or accounts that are none are refused" {
     try refusedWith(&api, .unprocessable_content, accounts, api.call(.get, try casa(&api, "/statement?year=2026&month=1&accounts=x"), bruno, ""));
 }
 
+fn purchaseNamed(found: wire.Installments, name: []const u8) ?wire.Purchase {
+    for (found.purchases) |purchase| {
+        if (std.mem.eql(u8, purchase.name, name)) return purchase;
+    }
+    return null;
+}
+
 test "Parcelamentos: the totals of the month, by card, the months ahead and the purchases with the search" {
     var api: Api = undefined;
     const bruno = try seeded(&api);
     defer api.deinit();
     const path = try casa(&api, "/installments?year=2026&month=12");
     const found = try api.decoded(wire.Installments, try api.call(.get, path, bruno, ""));
-    try equal(@as(i64, 30_000), found.total);
+    try equal(@as(i64, 52_500), found.total);
     try equal(@as(i64, 240_000), found.remaining);
+    try equal(@as(u32, 2), found.count);
+    try equal(wire.Month{ .year = 2027, .month = 8 }, found.last.?);
     try equal(@as(usize, 1), found.cards.len);
     try equalText("Cartão BTG", found.cards[0].card);
-    try equal(@as(i64, 30_000), found.cards[0].total);
+    try equal(@as(i64, 52_500), found.cards[0].total);
+    try equal(@as(u32, 2), found.cards[0].count);
+    try equal(@as(u32, 1), found.cards[0].ending);
+    try equal(fixture.day(2026, 12, 15), found.cards[0].due);
     try equal(@as(usize, 9), found.months.len);
     try equal(@as(u32, 2026), found.months[0].year);
     try equal(@as(u32, 12), found.months[0].month);
+    try equal(@as(i64, 52_500), found.months[0].total);
     try equal(@as(u32, 2027), found.months[8].year);
     try equal(@as(u32, 8), found.months[8].month);
-    for (found.months) |month| try equal(@as(i64, 30_000), month.total);
-    try equal(@as(usize, 1), found.purchases.len);
-    const purchase = found.purchases[0];
-    try equalText("Notebook", purchase.name);
-    try equalText("Cartão BTG", purchase.card);
-    try equal(@as(u32, 2), purchase.number);
-    try equal(@as(u32, 10), purchase.count);
-    try equal(@as(i64, 30_000), purchase.value);
-    try equal(@as(i64, 240_000), purchase.remaining);
+    for (found.months[1..]) |month| try equal(@as(i64, 30_000), month.total);
+    try equal(@as(usize, 2), found.purchases.len);
+    const notebook = purchaseNamed(found, "Notebook").?;
+    try equalText("Cartão BTG", notebook.card);
+    try equal(@as(u32, 2), notebook.number);
+    try equal(@as(u32, 10), notebook.count);
+    try equal(@as(u32, 2000), notebook.progress);
+    try equal(@as(i64, 30_000), notebook.value);
+    try equal(@as(i64, 300_000), notebook.total);
+    try equal(@as(i64, 240_000), notebook.remaining);
+    try equal(wire.Month{ .year = 2026, .month = 11 }, notebook.first.?);
+    try equal(wire.Month{ .year = 2027, .month = 8 }, notebook.last.?);
+    try equal(fixture.day(2026, 12, 10), notebook.due);
+    const glasses = purchaseNamed(found, "Óculos").?;
+    try equal(@as(u32, 10_000), glasses.progress);
+    try equal(@as(i64, 0), glasses.remaining);
+    try equal(@as(i64, 52_500), found.sums.?.value);
+    try equal(@as(i64, 390_000), found.sums.?.total);
 
-    const searched = try std.mem.concat(api.allocator(), u8, &.{ path, "&search=geladeira" });
-    const none = try api.decoded(wire.Installments, try api.call(.get, searched, bruno, ""));
-    try equal(@as(usize, 0), none.purchases.len);
-    try equal(@as(i64, 30_000), none.total);
+    const searched = try std.mem.concat(api.allocator(), u8, &.{ path, "&search=oculos" });
+    const one = try api.decoded(wire.Installments, try api.call(.get, searched, bruno, ""));
+    try equal(@as(usize, 1), one.purchases.len);
+    try equal(@as(i64, 22_500), one.sums.?.value);
+    try equal(@as(i64, 52_500), one.total);
+
+    const before = try api.decoded(wire.Installments, try api.call(.get, try casa(&api, "/installments?year=2025&month=1"), bruno, ""));
+    try equal(@as(u32, 0), before.count);
+    try expect(before.last == null);
+    try equal(@as(usize, 0), before.purchases.len);
 }
 
 test "the accounts to pick: all of them in the tree's order, the roots by their names, each under its groups" {

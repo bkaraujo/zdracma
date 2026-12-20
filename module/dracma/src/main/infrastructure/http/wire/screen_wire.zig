@@ -45,9 +45,11 @@ pub const Line = struct {
     /// 0 when it is no purchase in installments.
     number: u32 = 0,
     count: u32 = 0,
+    /// What the legs of the month move, shown when `value` is 0.
+    gross: i64 = 0,
     pub const protobuf = .{
         .transaction = 1, .day = .{ 2, .sint }, .accounts = .{ 3, .string }, .path = .{ 4, .string }, .name = .{ 5, .string },
-        .value = .{ 6, .sint }, .planned = 7, .number = 8, .count = 9,
+        .value = .{ 6, .sint }, .planned = 7, .number = 8, .count = 9, .gross = .{ 10, .sint },
     };
 };
 
@@ -59,6 +61,17 @@ pub const Statement = struct {
     pub const protobuf = .{ .accounts = 1, .figures = 2, .lines = 3 };
 };
 
+pub const Month = struct {
+    year: u32 = 0,
+    month: u32 = 0,
+    pub const protobuf = .{ .year = 1, .month = 2 };
+
+    fn of(month: date.YearMonth) Month {
+        return .{ .year = month.year, .month = month.month };
+    }
+};
+
+/// A purchase in installments seen from a month; `progress` in hundredths of a percent (3000 is 30,00%).
 pub const Purchase = struct {
     transaction: Id = @splat(0),
     name: []const u8 = "",
@@ -67,16 +80,33 @@ pub const Purchase = struct {
     count: u32 = 0,
     value: i64 = 0,
     remaining: i64 = 0,
+    progress: u32 = 0,
+    total: i64 = 0,
+    first: ?Month = null,
+    last: ?Month = null,
+    due: i32 = 0,
     pub const protobuf = .{
         .transaction = 1, .name = .{ 2, .string }, .card = .{ 3, .string }, .number = 4, .count = 5, .value = .{ 6, .sint },
-        .remaining = .{ 7, .sint },
+        .remaining = .{ 7, .sint }, .progress = 8, .total = .{ 9, .sint }, .first = 10, .last = 11, .due = .{ 12, .sint },
     };
 };
 
+/// What a card takes in the month: how many installments, how many end in it, and the last day one is due.
 pub const CardTotal = struct {
     card: []const u8 = "",
     total: i64 = 0,
-    pub const protobuf = .{ .card = .{ 1, .string }, .total = .{ 2, .sint } };
+    count: u32 = 0,
+    ending: u32 = 0,
+    due: i32 = 0,
+    pub const protobuf = .{ .card = .{ 1, .string }, .total = .{ 2, .sint }, .count = 3, .ending = 4, .due = .{ 5, .sint } };
+};
+
+/// The sums of the purchases shown.
+pub const Sums = struct {
+    value: i64 = 0,
+    total: i64 = 0,
+    remaining: i64 = 0,
+    pub const protobuf = .{ .value = .{ 1, .sint }, .total = .{ 2, .sint }, .remaining = .{ 3, .sint } };
 };
 
 pub const MonthTotal = struct {
@@ -93,7 +123,14 @@ pub const Installments = struct {
     cards: []const CardTotal = &.{},
     months: []const MonthTotal = &.{},
     purchases: []const Purchase = &.{},
-    pub const protobuf = .{ .total = .{ 1, .sint }, .remaining = .{ 2, .sint }, .cards = 3, .months = 4, .purchases = 5 };
+    /// The purchases with an installment in the month.
+    count: u32 = 0,
+    /// The month of the last installment left; none when none is.
+    last: ?Month = null,
+    sums: ?Sums = null,
+    pub const protobuf = .{
+        .total = .{ 1, .sint }, .remaining = .{ 2, .sint }, .cards = 3, .months = 4, .purchases = 5, .count = 6, .last = 7, .sums = 8,
+    };
 };
 
 /// An account to pick, under its groups by `depth`.
@@ -159,6 +196,7 @@ pub fn statementOf(scratch: Allocator, found: entries.Statement) Allocator.Error
         .planned = line.planned,
         .number = line.number,
         .count = line.count,
+        .gross = line.gross.cents,
     };
     const figures: ?Figures = if (found.figures) |sums| .{
         .opening = sums.opening.cents,
@@ -179,7 +217,9 @@ fn groupOf(group: entries.Group) Group {
 
 pub fn installmentsOf(scratch: Allocator, found: entries.Installments) Allocator.Error!Installments {
     const cards = try scratch.alloc(CardTotal, found.cards.len);
-    for (cards, found.cards) |*slot, card| slot.* = .{ .card = card.card, .total = card.total.cents };
+    for (cards, found.cards) |*slot, card| {
+        slot.* = .{ .card = card.card, .total = card.total.cents, .count = card.count, .ending = card.ending, .due = date.serial(card.due) };
+    }
     const months = try scratch.alloc(MonthTotal, found.months.len);
     for (months, found.months) |*slot, month| slot.* = .{ .year = month.month.year, .month = month.month.month, .total = month.total.cents };
     const purchases = try scratch.alloc(Purchase, found.purchases.len);
@@ -191,8 +231,22 @@ pub fn installmentsOf(scratch: Allocator, found: entries.Installments) Allocator
         .count = purchase.count,
         .value = purchase.value.cents,
         .remaining = purchase.remaining.cents,
+        .progress = purchase.progress,
+        .total = purchase.total.cents,
+        .first = .of(purchase.first),
+        .last = .of(purchase.last),
+        .due = date.serial(purchase.due),
     };
-    return .{ .total = found.total.cents, .remaining = found.remaining.cents, .cards = cards, .months = months, .purchases = purchases };
+    return .{
+        .total = found.total.cents,
+        .remaining = found.remaining.cents,
+        .cards = cards,
+        .months = months,
+        .purchases = purchases,
+        .count = found.count,
+        .last = if (found.last) |last| .of(last) else null,
+        .sums = .{ .value = found.sums.value.cents, .total = found.sums.total.cents, .remaining = found.sums.remaining.cents },
+    };
 }
 
 pub fn choicesOf(scratch: Allocator, found: []const entries.Choice) Allocator.Error!Choices {
