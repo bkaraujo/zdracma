@@ -304,6 +304,7 @@ test "out of memory at any point of a screen or of Lançar, the request fails an
         try casa(&api, "/installments?year=2026&month=12&search=a"),
         try casa(&api, "/accounts"),
         try casa(&api, "/chart?search=a"),
+        try casa(&api, "/budget?year=2027&search=a"),
     };
     const transactions = try casa(&api, "/transactions");
     for (paths ++ [_][]const u8{transactions}, 0..) |path, index| {
@@ -501,4 +502,100 @@ test "Projetos: Novo grupo, Novo projeto, its name and group, Novo item, Arquiva
     try equalText("Lazer", list.groups[1].name);
     try equalText("Praia de verão", list.groups[1].projects[0].name);
     try equalText("Sem grupo", list.archived[1].group);
+}
+
+fn budgetOf(api: *Api, bruno: []const u8, comptime query: []const u8) !wire.Budget {
+    const answered = try api.call(.get, try casa(api, "/budget" ++ query), bruno, "");
+    try equal(Status.ok, answered.status);
+    return api.decoded(wire.Budget, answered);
+}
+
+fn budgetRow(found: wire.Budget, name: []const u8) ?wire.BudgetRow {
+    for (found.rows) |row| {
+        if (std.mem.eql(u8, row.name, name)) return row;
+    }
+    return null;
+}
+
+fn cell(api: *Api, account: ids.Id, month: u32, amount: i64, following: bool) ![]const u8 {
+    return api.encoded(wire.BudgetCell{ .account = account, .month = month, .amount = amount, .following = following });
+}
+
+test "Orçamento: the realized of the year before copied, the rows, the result and the cards, ready" {
+    var api: Api = undefined;
+    const bruno = try seeded(&api);
+    defer api.deinit();
+    const empty = try budgetOf(&api, bruno, "?year=2027");
+    try equal(@as(u32, 2027), empty.year);
+    try equal(@as(i64, 0), empty.income);
+    try equal(@as(i64, 0), empty.percent);
+    try equal(@as(usize, 6), empty.rows.len);
+    try equalText("Receitas", empty.rows[0].name);
+    try equal(wire.BudgetKind.group, empty.rows[0].kind);
+    try equal(wire.BudgetKind.leaf, empty.rows[1].kind);
+    try equal(wire.BudgetKind.title, empty.rows[2].kind);
+    try equal(@as(u32, 1), budgetRow(empty, "Moradia").?.color);
+    try equal(@as(u32, 2), budgetRow(empty, "Aluguel").?.depth);
+    try equal(@as(i64, 800_000), budgetRow(empty, "Salário").?.before);
+
+    try status(.ok, api.call(.post, try casa(&api, "/budget/2027/copy"), bruno, ""));
+    const copied = try budgetOf(&api, bruno, "?year=2027");
+    const salary = budgetRow(copied, "Salário").?;
+    try equal(@as(i64, 800_000), salary.months[11]);
+    try equal(@as(i64, 800_000), salary.total);
+    try equal(@as(i64, 150_000), budgetRow(copied, "Aluguel").?.months[11]);
+    try equal(@as(i64, 150_000), budgetRow(copied, "Moradia").?.months[11]);
+    try equal(@as(i64, 800_000), copied.income);
+    try equal(@as(i64, 66_667), copied.income_average);
+    try equal(copied.income - copied.expense, copied.total);
+    try equal(copied.before, copied.total);
+    try equal(@as(usize, 12), copied.result.len);
+    try equal(@divFloor(copied.total * 20_000 + copied.income, copied.income * 2), copied.percent);
+
+    const searched = try budgetOf(&api, bruno, "?year=2027&search=alug");
+    try equal(@as(usize, 3), searched.rows.len);
+    try equal(copied.total, searched.total);
+}
+
+test "Orçamento: a cell, the months after it, zero taking it out; what is refused is said; Limpar clears the year" {
+    var api: Api = undefined;
+    const bruno = try seeded(&api);
+    defer api.deinit();
+    const cells = try casa(&api, "/budget/2027/cells");
+    try status(.ok, api.call(.put, cells, bruno, try cell(&api, fixture.salario, 3, 900_000, true)));
+    try status(.ok, api.call(.put, cells, bruno, try cell(&api, fixture.aluguel, 1, 160_000, false)));
+    var found = try budgetOf(&api, bruno, "?year=2027");
+    try equal(@as(i64, 0), budgetRow(found, "Salário").?.months[1]);
+    try equal(@as(i64, 900_000), budgetRow(found, "Salário").?.months[2]);
+    try equal(@as(i64, 9_000_000), found.income);
+    try equal(@as(i64, 160_000), found.expense);
+    try equal(@as(i64, -160_000), found.result[0]);
+    try equal(@as(i64, 900_000), found.result[2]);
+    try equal(@as(i64, 9822), found.percent);
+
+    try status(.ok, api.call(.put, cells, bruno, try cell(&api, fixture.salario, 12, 0, false)));
+    found = try budgetOf(&api, bruno, "?year=2027");
+    try equal(@as(i64, 0), budgetRow(found, "Salário").?.months[11]);
+    try equal(@as(i64, 900_000), budgetRow(found, "Salário").?.months[10]);
+
+    try refusedWith(&api, .unprocessable_content, "budget.item.negative", api.call(.put, cells, bruno, try cell(&api, fixture.salario, 1, -1, false)));
+    try refusedWith(&api, .unprocessable_content, "budget.month.range", api.call(.put, cells, bruno, try cell(&api, fixture.salario, 13, 1, false)));
+    try refusedWith(&api, .unprocessable_content, "budget.month.range", api.call(.put, cells, bruno, try cell(&api, fixture.salario, 0, 1, false)));
+    try refusedWith(&api, .unprocessable_content, "budget.month.range", api.call(.put, cells, bruno, try cell(&api, fixture.salario, 300, 1, false)));
+    try refusedWith(&api, .unprocessable_content, "budget.item.account", api.call(.put, cells, bruno, try cell(&api, fixture.moradia, 1, 1, false)));
+    try refusedWith(&api, .unprocessable_content, "screen.year.invalid", api.call(.put, try casa(&api, "/budget/1/cells"), bruno, try cell(&api, fixture.salario, 1, 1, false)));
+    try status(.bad_request, api.call(.put, cells, bruno, "\xff"));
+    try refusedWith(&api, .unprocessable_content, "screen.year.invalid", api.call(.get, try casa(&api, "/budget?year=x"), bruno, ""));
+    try refusedWith(&api, .unprocessable_content, "screen.year.invalid", api.call(.post, try casa(&api, "/budget/x/copy"), bruno, ""));
+    try refusedWith(&api, .unprocessable_content, "screen.year.invalid", api.call(.delete, try casa(&api, "/budget/99999"), bruno, ""));
+    const today = try budgetOf(&api, bruno, "");
+    try expect(today.year >= 2026);
+
+    try status(.ok, api.call(.delete, try casa(&api, "/budget/2027"), bruno, ""));
+    try equal(@as(i64, 0), (try budgetOf(&api, bruno, "?year=2027")).income);
+
+    const ana = try token(&api, memory.ana);
+    try status(.ok, api.call(.get, try casa(&api, "/budget?year=2027"), ana, ""));
+    try status(.forbidden, api.call(.put, cells, ana, try cell(&api, fixture.salario, 1, 1, false)));
+    try status(.unauthorized, api.bypass(.get, try casa(&api, "/budget"), null, ""));
 }

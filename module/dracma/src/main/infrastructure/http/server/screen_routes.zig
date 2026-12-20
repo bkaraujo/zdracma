@@ -1,8 +1,8 @@
-// imports: 28
+// imports: 30
 //! The routes of the screens the server computes, under `/api/v1/ledgers/{ledger}`, in Protocol Buffers
-//! (`http/wire/screen_wire.zig`): what Extrato, Parcelamentos and Plano de contas show comes ready, so that a client only
-//! draws it; and what they write (Lançar, Excluir, Nova conta, its changes) goes through the use case of changes, as the
-//! desktop's. The reads take what they show in the query:
+//! (`http/wire/screen_wire.zig`): what Extrato, Parcelamentos, Plano de contas, Projetos and Orçamento show comes ready, so
+//! that a client only draws it; and what they write (Lançar, Excluir, accounts, projects, the budget) goes through the use
+//! case of changes, as the desktop's. The reads take what they show in the query:
 //! `year`, `month`, `search`, and for the Extrato `show` (`realized`, `planned`, else both) and `accounts` (the ids
 //! checked, by commas; none for those of their type). A write keeps only on the version it read (`SharedLedger.keep`):
 //! another change kept in between answers 409 (`ledger.changed`).
@@ -21,6 +21,8 @@ const ids = @import("domain/shared/id.zig");
 const Refusal = @import("domain/shared/refusal.zig").Refusal;
 const answers = @import("infrastructure/http/server/answers.zig");
 const backends = @import("infrastructure/http/server/backend.zig");
+const planning = @import("application/usecases/planning_use_case.zig");
+const budgets = @import("domain/budget/budget.zig");
 const guards = @import("infrastructure/http/server/guard.zig");
 const wire = @import("infrastructure/http/wire/screen_wire.zig");
 
@@ -51,6 +53,10 @@ pub const ScreenRoutes = struct {
             .{ .put, p ++ "/projects/{project}/archived", archiveProject },
             .{ .post, p ++ "/projects/{project}/items", createItem },
             .{ .post, p ++ "/project-groups", createGroup },
+            .{ .get, p ++ "/budget", budget },
+            .{ .put, p ++ "/budget/{year}/cells", budgetCell },
+            .{ .post, p ++ "/budget/{year}/copy", budgetCopy },
+            .{ .delete, p ++ "/budget/{year}", budgetClear },
         };
         for (table) |row| {
             const handler: @import("commons/web/route.zig").Handler = .{ .context = self, .call = row[2] };
@@ -202,11 +208,13 @@ fn chart(context: ?*anyopaque, req: *WebRequest) anyerror!Response {
 /// The day of the query, days since 1970-01-01; today of the server without one; null for one that is no day.
 fn dayOf(self: *ScreenRoutes, req: *const WebRequest) ?date.Date {
     const ledger_wire = @import("infrastructure/http/wire/ledger_wire.zig");
-    const given = req.http.parameter("day") orelse {
-        const today = @divFloor(std.Io.Clock.real.now(self.io).toSeconds(), 86_400);
-        return date.fromSerial(@intCast(today));
-    };
+    const given = req.http.parameter("day") orelse return today(self);
     return ledger_wire.day(std.fmt.parseInt(i32, given, 10) catch return null) catch null;
+}
+
+/// The server's today.
+fn today(self: *ScreenRoutes) date.Date {
+    return date.fromSerial(@intCast(@divFloor(std.Io.Clock.real.now(self.io).toSeconds(), 86_400)));
 }
 
 fn createAccount(context: ?*anyopaque, req: *WebRequest) anyerror!Response {
@@ -322,6 +330,81 @@ fn createGroup(context: ?*anyopaque, req: *WebRequest) anyerror!Response {
     return changed(self, req, wire.Done{ .id = id }, .{ .group_save = .{ id, body.name } });
 }
 
+/// Orçamento of the year of the query (that of the server's today without one).
+fn budget(context: ?*anyopaque, req: *WebRequest) anyerror!Response {
+    const self = of(context);
+    const year = if (req.http.parameter("year")) |given| yearOf(given) else today(self).year;
+    const shown = year orelse return answers.refused(req.arena, no_year, .unprocessable_content);
+    const found = switch (try opened(self, req, .read)) {
+        .answer => |answer| return answer,
+        .ledger => |value| value,
+    };
+    errdefer found.unit.finish(false);
+    var loaded = found.loaded;
+    defer loaded.replica.deinit();
+    const use_case: planning.PlanningUseCase = .{ .ledger = &loaded.replica.ledger };
+    const computed = try use_case.budget(req.arena, shown, req.http.parameter("search") orelse "");
+    return concluded(found.unit, try answers.encode(req.arena, .ok, try wire.budgetOf(req.arena, computed)), true);
+}
+
+const no_year = Refusal.validation("screen.year.invalid");
+
+/// A year an Orçamento can be of; null for one that is not.
+fn yearOf(text: []const u8) ?u16 {
+    const year = std.fmt.parseInt(u16, text, 10) catch return null;
+    return if (year >= budgets.year_min and year <= budgets.year_max) year else null;
+}
+
+fn yearParam(req: *const WebRequest) ?u16 {
+    for (req.params) |param| {
+        if (std.mem.eql(u8, param.name, "year")) return yearOf(param.value);
+    }
+    return null;
+}
+
+fn budgetCell(context: ?*anyopaque, req: *WebRequest) anyerror!Response {
+    const self = of(context);
+    const year = yearParam(req) orelse return answers.refused(req.arena, no_year, .unprocessable_content);
+    const body = answers.decode(wire.BudgetCell, req) orelse return Response.init(.bad_request, "");
+    const cell: planning.Cell = .{
+        .year = year,
+        .account = body.account,
+        .month = std.math.cast(u8, body.month) orelse 0,
+        .amount = .of(body.amount),
+        .following = body.following,
+    };
+    return changed(self, req, wire.Done{ .id = body.account }, .{ .budget = .{ .cell = cell } });
+}
+
+fn budgetCopy(context: ?*anyopaque, req: *WebRequest) anyerror!Response {
+    const self = of(context);
+    const year = yearParam(req) orelse return answers.refused(req.arena, no_year, .unprocessable_content);
+    return changed(self, req, wire.Done{}, .{ .budget = .{ .copy = year } });
+}
+
+fn budgetClear(context: ?*anyopaque, req: *WebRequest) anyerror!Response {
+    const self = of(context);
+    const year = yearParam(req) orelse return answers.refused(req.arena, no_year, .unprocessable_content);
+    return changed(self, req, wire.Done{}, .{ .budget = .{ .clear = year } });
+}
+
+/// What a write of Orçamento asks: a cell, the year before copied, the year cleared.
+const BudgetAsked = union(enum) { cell: planning.Cell, copy: u16, clear: u16 };
+
+/// The whole budget of the year as `asked` makes it, kept by the use case of changes.
+fn budgetSaved(use_case: anytype, ledger: anytype, arena: Allocator, asked: BudgetAsked) !?Refusal {
+    const computed: planning.PlanningUseCase = .{ .ledger = ledger };
+    const whole: budgets.Budget = switch (asked) {
+        .cell => |cell| switch (try computed.cell(arena, cell)) {
+            .done => |value| value,
+            .refused => |refusal| return refusal,
+        },
+        .copy => |year| try computed.copied(arena, year),
+        .clear => |year| .{ .year = year, .items = &.{} },
+    };
+    return use_case.saveBudget(arena, whole);
+}
+
 fn specOf(id: ids.Id, body: wire.AccountSpec) @import("domain/ledger/chart_edit.zig").CreateSpec {
     return .{ .id = id, .name = body.name, .type = @enumFromInt(@intFromEnum(body.type)), .parent = body.parent };
 }
@@ -338,6 +421,7 @@ const Asked = union(enum) {
     project_archive: struct { ids.Id, ?date.Date },
     group_save: struct { ids.Id, []const u8 },
     item_save: @import("domain/projects/item.zig").Spec,
+    budget: BudgetAsked,
 };
 
 /// Does what was asked on the ledger and keeps it; `done` is the answer when it was kept.
@@ -363,6 +447,7 @@ fn changed(self: *ScreenRoutes, req: *WebRequest, done: anytype, asked: Asked) !
         .project_archive => |spec| try use_case.archiveProject(req.arena, spec[0], spec[1]),
         .group_save => |spec| try use_case.saveGroup(req.arena, spec[0], spec[1]),
         .item_save => |spec| try use_case.saveItem(req.arena, spec, true),
+        .budget => |spec| try budgetSaved(use_case, &loaded.replica.ledger, req.arena, spec),
     };
     if (refused) |refusal| {
         return concluded(found.unit, try answers.refused(req.arena, refusal, answers.statusOf(refusal, .unprocessable_content)), false);

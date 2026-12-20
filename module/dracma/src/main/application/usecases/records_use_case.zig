@@ -208,7 +208,7 @@ pub const RecordsUseCase = struct {
     }
 
     /// The color of the group of Despesas the account is in, as Plano de contas numbers them; 0 for none.
-    fn colorOf(self: RecordsUseCase, id: Id) u32 {
+    pub fn colorOf(self: RecordsUseCase, id: Id) u32 {
         const tree = &self.ledger.chart;
         var account = tree.get(id);
         while (tree.parentOf(account)) |parent| {
@@ -229,7 +229,7 @@ pub const RecordsUseCase = struct {
     }
 
     /// The accounts whose name has the search, and their groups; all of them without it.
-    fn shownOf(self: RecordsUseCase, scratch: Allocator, all: []const Id, search: []const u8) Allocator.Error!std.AutoHashMapUnmanaged(Id, void) {
+    pub fn shownOf(self: RecordsUseCase, scratch: Allocator, all: []const Id, search: []const u8) Allocator.Error!std.AutoHashMapUnmanaged(Id, void) {
         const tree = &self.ledger.chart;
         const wanted = try texts.normalize(scratch, search);
         var shown: std.AutoHashMapUnmanaged(Id, void) = .empty;

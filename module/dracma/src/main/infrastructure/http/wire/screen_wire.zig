@@ -1,4 +1,5 @@
-//! The messages of the screens the server computes (Extrato, Parcelamentos and Lançar), in Protocol Buffers
+//! The messages of the screens the server computes (Extrato, Parcelamentos, Lançar, Plano de contas, Projetos and
+//! Orçamento), in Protocol Buffers
 //! (`commons/protobuf.zig`): what a screen shows comes ready from the server, and the client only draws it. Ids travel as
 //! their 16 bytes, money as cents, a day as days since 1970-01-01. Every default is the zero of its type, as the wire
 //! leaves it out.
@@ -7,6 +8,7 @@ const Allocator = std.mem.Allocator;
 
 const entries = @import("application/usecases/entries_use_case.zig");
 const records = @import("application/usecases/records_use_case.zig");
+const planning = @import("application/usecases/planning_use_case.zig");
 const statements = @import("domain/ledger/statement.zig");
 const date = @import("domain/shared/date.zig");
 
@@ -343,6 +345,54 @@ pub const Archive = struct {
     pub const protobuf = .{ .archived = 1, .day = .{ 2, .sint } };
 };
 
+/// What a row of Orçamento is: an account without subaccounts, which takes values; a group, which adds up its own; the
+/// root of Despesas, a title.
+pub const BudgetKind = enum(u32) { leaf = 0, group = 1, title = 2 };
+
+/// A row of Orçamento: the twelve months, the year's total and what was realized the year before.
+pub const BudgetRow = struct {
+    id: Id = @splat(0),
+    name: []const u8 = "",
+    depth: u32 = 0,
+    kind: BudgetKind = .leaf,
+    color: u32 = 0,
+    months: []const i64 = &.{},
+    total: i64 = 0,
+    before: i64 = 0,
+    pub const protobuf = .{
+        .id = 1, .name = .{ 2, .string }, .depth = 3, .kind = 4, .color = 5, .months = .{ 6, .sint }, .total = .{ 7, .sint },
+        .before = .{ 8, .sint },
+    };
+};
+
+/// Orçamento of a year: its rows, the result (income less expense) by month with its total and that of the year before,
+/// and the cards; `percent` is the result in hundredths of a percent of the income.
+pub const Budget = struct {
+    year: u32 = 0,
+    rows: []const BudgetRow = &.{},
+    result: []const i64 = &.{},
+    total: i64 = 0,
+    before: i64 = 0,
+    income: i64 = 0,
+    income_average: i64 = 0,
+    expense: i64 = 0,
+    expense_average: i64 = 0,
+    percent: i64 = 0,
+    pub const protobuf = .{
+        .year = 1, .rows = 2, .result = .{ 3, .sint }, .total = .{ 4, .sint }, .before = .{ 5, .sint }, .income = .{ 6, .sint },
+        .income_average = .{ 7, .sint }, .expense = .{ 8, .sint }, .expense_average = .{ 9, .sint }, .percent = .{ 10, .sint },
+    };
+};
+
+/// A month of an account of Orçamento (1 to 12); with `following`, the months after it too. Zero takes them out.
+pub const BudgetCell = struct {
+    account: Id = @splat(0),
+    month: u32 = 0,
+    amount: i64 = 0,
+    following: bool = false,
+    pub const protobuf = .{ .account = 1, .month = 2, .amount = .{ 3, .sint }, .following = 4 };
+};
+
 // To the wire.
 
 pub fn projectsOf(scratch: Allocator, found: records.Projects) Allocator.Error!Projects {
@@ -503,6 +553,38 @@ pub fn choicesOf(scratch: Allocator, found: []const entries.Choice) Allocator.Er
     const accounts = try scratch.alloc(Choice, found.len);
     for (accounts, found) |*slot, choice| slot.* = .{ .id = choice.id, .name = choice.name, .depth = choice.depth };
     return .{ .accounts = accounts };
+}
+
+pub fn budgetOf(scratch: Allocator, found: planning.Budget) Allocator.Error!Budget {
+    const rows = try scratch.alloc(BudgetRow, found.rows.len);
+    for (rows, found.rows) |*slot, row| slot.* = .{
+        .id = row.id,
+        .name = row.name,
+        .depth = row.depth,
+        .kind = @enumFromInt(@intFromEnum(row.kind)),
+        .color = row.color,
+        .months = try centsOf(scratch, &row.months),
+        .total = row.total.cents,
+        .before = row.before.cents,
+    };
+    return .{
+        .year = found.year,
+        .rows = rows,
+        .result = try centsOf(scratch, &found.result),
+        .total = found.total.cents,
+        .before = found.before.cents,
+        .income = found.income.cents,
+        .income_average = found.income_average.cents,
+        .expense = found.expense.cents,
+        .expense_average = found.expense_average.cents,
+        .percent = found.percent,
+    };
+}
+
+fn centsOf(scratch: Allocator, months: []const @import("domain/shared/money.zig").Money) Allocator.Error![]const i64 {
+    const result = try scratch.alloc(i64, months.len);
+    for (result, months) |*slot, month| slot.* = month.cents;
+    return result;
 }
 
 // From the wire.
