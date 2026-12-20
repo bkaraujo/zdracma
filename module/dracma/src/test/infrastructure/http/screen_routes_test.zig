@@ -358,9 +358,9 @@ test "Plano de contas: the tree, the balances of the accounts of money at the en
     try expect(rowNamed(found, "Moradia").?.groups);
     try equal(@as(u32, 0), rowNamed(found, "Mercado").?.color);
     try equal(bit(.expense), rowNamed(found, "Despesas").?.holds);
-    try equal(wire.Side{ .total = 648_750, .count = 4, .inactive = 1 }, found.assets.?);
+    try equal(wire.Side{ .total = 618_750, .count = 4, .inactive = 1 }, found.assets.?);
     try equal(wire.Side{ .total = -150_000, .count = 1 }, found.liabilities.?);
-    try equal(@as(i64, 498_750), found.net);
+    try equal(@as(i64, 468_750), found.net);
 
     const searched = try chartOf(&api, bruno, "?search=alug");
     try equal(@as(usize, 3), searched.rows.len);
@@ -407,4 +407,97 @@ test "Plano de contas: Nova conta, its changes, inactivating and deleting go thr
     try status(.not_found, api.call(.put, nowhere, bruno, try api.encoded(wire.AccountSpec{ .name = "Lazer" })));
     try status(.not_found, api.call(.put, try std.mem.concat(api.allocator(), u8, &.{ nowhere, "/inactive" }), bruno, try api.encoded(wire.Inactive{})));
     try status(.not_found, api.call(.delete, nowhere, bruno, ""));
+}
+
+test "Projetos: the open projects by group with how far they went, the archived ones, and one of them whole" {
+    var api: Api = undefined;
+    const bruno = try seeded(&api);
+    defer api.deinit();
+    const list = try api.decoded(wire.Projects, try api.call(.get, try casa(&api, "/projects"), bruno, ""));
+    try equal(@as(usize, 2), list.groups.len);
+    try equalText("Casa", list.groups[0].name);
+    try equalText("Reforma da cozinha", list.groups[0].projects[0].name);
+    try equal(@as(u32, 500), list.groups[0].projects[0].progress);
+    try equalText("Sem grupo", list.groups[1].name);
+    try expect(list.groups[1].id == null);
+    try equalText("Viagem", list.groups[1].projects[0].name);
+    try equal(@as(usize, 1), list.archived.len);
+    try std.testing.expectEqualDeep(wire.ArchivedProject{ .id = fixture.mudanca, .name = "Mudança", .group = "Casa", .on = fixture.day(2026, 11, 30) }, list.archived[0]);
+    try equal(@as(usize, 1), list.choices.len);
+    const searched = try api.decoded(wire.Projects, try api.call(.get, try casa(&api, "/projects?search=mudan"), bruno, ""));
+    try equal(@as(usize, 0), searched.groups.len);
+    try equal(@as(usize, 1), searched.archived.len);
+
+    const path = try std.mem.concat(api.allocator(), u8, &.{ try casa(&api, "/projects/"), try text(&api, fixture.cozinha) });
+    const one = try api.decoded(wire.Project, try api.call(.get, path, bruno, ""));
+    try equalText("Reforma da cozinha", one.name);
+    try equalText("Casa", one.group_name);
+    try expect(one.archived == null);
+    try equal(@as(i64, 600_000), one.expected);
+    try equal(@as(i64, 30_000), one.used);
+    try equal(@as(u32, 500), one.progress);
+    try equal(@as(u32, 1), one.touched);
+    try equal(@as(usize, 2), one.spends.len);
+    try std.testing.expectEqualDeep(wire.Spend{ .name = "Moradia", .color = 1, .expected = 500_000 }, one.spends[1]);
+    try std.testing.expectEqualDeep(wire.Spend{ .name = "Mercado", .expected = 100_000, .used = 30_000, .progress = 3000 }, one.spends[0]);
+    try equal(@as(usize, 2), one.items.len);
+    try equalText("Armário", one.items[0].description);
+    try equalText("Moradia · Aluguel", one.items[0].category);
+    try equal(@as(u32, 1), one.items[0].color);
+    try std.testing.expectEqualDeep(wire.ProjectItem{ .id = fixture.pintura, .description = "Pintura", .category = "Mercado", .expected = 100_000, .used = 30_000, .entries = 1 }, one.items[1]);
+
+    const trip = try std.mem.concat(api.allocator(), u8, &.{ try casa(&api, "/projects/"), try text(&api, fixture.viagem) });
+    const empty = try api.decoded(wire.Project, try api.call(.get, trip, bruno, ""));
+    try equalText("Sem grupo", empty.group_name);
+    try equal(@as(u32, 0), empty.progress);
+    const moved = try std.mem.concat(api.allocator(), u8, &.{ try casa(&api, "/projects/"), try text(&api, fixture.mudanca) });
+    try equal(fixture.day(2026, 11, 30), (try api.decoded(wire.Project, try api.call(.get, moved, bruno, ""))).archived.?);
+    const nowhere = try std.mem.concat(api.allocator(), u8, &.{ try casa(&api, "/projects/"), try text(&api, @splat(99)) });
+    try refusedWith(&api, .not_found, "project.not_found", api.call(.get, nowhere, bruno, ""));
+    try status(.not_found, api.call(.get, try casa(&api, "/projects/x"), bruno, ""));
+    try status(.unauthorized, api.bypass(.get, try casa(&api, "/projects"), null, ""));
+    try status(.unauthorized, api.bypass(.get, path, null, ""));
+}
+
+test "Projetos: Novo grupo, Novo projeto, its name and group, Novo item, Arquivar and Reabrir" {
+    var api: Api = undefined;
+    const bruno = try seeded(&api);
+    defer api.deinit();
+    const groups = try casa(&api, "/project-groups");
+    const group = try api.decoded(wire.Done, try api.call(.post, groups, bruno, try api.encoded(wire.GroupSpec{ .name = "Lazer" })));
+    try refusedWith(&api, .unprocessable_content, "project.group.name.required", api.call(.post, groups, bruno, try api.encoded(wire.GroupSpec{})));
+    try status(.bad_request, api.call(.post, groups, bruno, "\xff"));
+
+    const projects = try casa(&api, "/projects");
+    const created = try api.decoded(wire.Done, try api.call(.post, projects, bruno, try api.encoded(wire.ProjectSpec{ .name = "Praia", .group = group.id })));
+    try status(.bad_request, api.call(.post, projects, bruno, "\xff"));
+    const one = try std.mem.concat(api.allocator(), u8, &.{ projects, "/", try text(&api, created.id) });
+    try status(.ok, api.call(.put, one, bruno, try api.encoded(wire.ProjectSpec{ .name = "Praia de verão", .group = group.id })));
+    try equalText("Praia de verão", (try api.decoded(wire.Project, try api.call(.get, one, bruno, ""))).name);
+    try status(.bad_request, api.call(.put, one, bruno, "\xff"));
+    try status(.not_found, api.call(.put, try std.mem.concat(api.allocator(), u8, &.{ projects, "/x" }), bruno, try api.encoded(wire.ProjectSpec{})));
+
+    const items = try std.mem.concat(api.allocator(), u8, &.{ one, "/items" });
+    try status(.ok, api.call(.post, items, bruno, try api.encoded(wire.ItemSpec{ .description = "Hotel", .account = fixture.mercado, .expected = 200_000 })));
+    try equal(@as(i64, 200_000), (try api.decoded(wire.Project, try api.call(.get, one, bruno, ""))).expected);
+    try refusedWith(&api, .unprocessable_content, "project.item.account.invalid", api.call(.post, items, bruno, try api.encoded(wire.ItemSpec{ .description = "Hotel", .expected = 1 })));
+    try status(.bad_request, api.call(.post, items, bruno, "\xff"));
+    try status(.not_found, api.call(.post, try std.mem.concat(api.allocator(), u8, &.{ projects, "/x/items" }), bruno, try api.encoded(wire.ItemSpec{})));
+
+    const archive = try std.mem.concat(api.allocator(), u8, &.{ one, "/archived" });
+    try status(.ok, api.call(.put, archive, bruno, try api.encoded(wire.Archive{ .archived = true, .day = fixture.day(2026, 12, 20) })));
+    try equal(fixture.day(2026, 12, 20), (try api.decoded(wire.Project, try api.call(.get, one, bruno, ""))).archived.?);
+    try status(.ok, api.call(.put, archive, bruno, try api.encoded(wire.Archive{})));
+    try expect((try api.decoded(wire.Project, try api.call(.get, one, bruno, ""))).archived == null);
+    try refusedWith(&api, .unprocessable_content, "screen.day.invalid", api.call(.put, archive, bruno, try api.encoded(wire.Archive{ .archived = true, .day = 9_000_000 })));
+    try status(.bad_request, api.call(.put, archive, bruno, "\xff"));
+    try status(.not_found, api.call(.put, try std.mem.concat(api.allocator(), u8, &.{ projects, "/x/archived" }), bruno, try api.encoded(wire.Archive{})));
+
+    const trip = try std.mem.concat(api.allocator(), u8, &.{ projects, "/", try text(&api, fixture.viagem), "/archived" });
+    try status(.ok, api.call(.put, trip, bruno, try api.encoded(wire.Archive{ .archived = true, .day = fixture.day(2026, 12, 20) })));
+    const list = try api.decoded(wire.Projects, try api.call(.get, projects, bruno, ""));
+    try equal(@as(usize, 2), list.groups.len);
+    try equalText("Lazer", list.groups[1].name);
+    try equalText("Praia de verão", list.groups[1].projects[0].name);
+    try equalText("Sem grupo", list.archived[1].group);
 }

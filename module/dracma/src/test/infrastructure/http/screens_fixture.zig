@@ -1,7 +1,8 @@
 //! The ledger of Casa (`MemoryBackend`) with what the screens of the entries show, written through the API as a client
 //! would: the accounts by `POST /changes`, and the transactions by Lançar (`POST /transactions`), but one, imported with
 //! its bank's own name. December 2026 has a salary, the rent, a transfer between two banks, a planned purchase at the
-//! market, the second installment of a notebook on the card and the last of glasses.
+//! market, the second installment of a notebook on the card and the last of glasses. Casa has projects: the kitchen,
+//! with paint bought from the broker, a trip with no group, and a move archived.
 const std = @import("std");
 
 const ids = @import("domain/shared/id.zig");
@@ -28,6 +29,12 @@ pub const mercado: Id = @splat(33);
 pub const salario: Id = @splat(34);
 /// The transaction imported with its bank's name.
 pub const imported: Id = @splat(41);
+pub const casa_group: Id = @splat(51);
+pub const cozinha: Id = @splat(52);
+pub const viagem: Id = @splat(53);
+pub const mudanca: Id = @splat(54);
+pub const armario: Id = @splat(55);
+pub const pintura: Id = @splat(56);
 
 fn account(id: Id, name: []const u8, t: ledger_wire.Type, parent: Id) ledger_wire.Payload {
     return .{ .change = .{ .account_created = .{ .id = id, .name = name, .type = t, .parent = parent } } };
@@ -51,6 +58,22 @@ pub fn seed(api: *Api, token: []const u8) !void {
         account(mercado, "Mercado", .expense, expense),
         account(salario, "Salário", .income, income),
         .{ .change = .{ .account_frozen = .{ .id = antigo, .inactive = true } } },
+        .{ .change = .{ .group_saved = .{ .id = casa_group, .name = "Casa" } } },
+        .{ .change = .{ .project_saved = .{ .id = cozinha, .name = "Reforma da cozinha", .group = casa_group } } },
+        .{ .change = .{ .project_saved = .{ .id = viagem, .name = "Viagem" } } },
+        .{ .change = .{ .project_saved = .{ .id = mudanca, .name = "Mudança", .group = casa_group } } },
+        .{ .change = .{ .item_saved = .{ .id = armario, .project = cozinha, .account = aluguel, .description = "Armário", .expected = 500_000, .written = 1 } } },
+        .{ .change = .{ .item_saved = .{ .id = pintura, .project = cozinha, .account = mercado, .description = "Pintura", .expected = 100_000, .written = 2 } } },
+        .{ .change = .{ .transaction_written = .{
+            .id = @splat(57),
+            .description = "Tinta",
+            .date = day(2026, 12, 8),
+            .legs = &.{
+                .{ .id = @splat(58), .account = xp, .direction = .outgoing, .amount = 30_000 },
+                .{ .id = @splat(59), .account = mercado, .direction = .incoming, .amount = 30_000, .item = pintura },
+            },
+        } } },
+        .{ .change = .{ .project_archived = .{ .project = mudanca, .on = day(2026, 11, 30) } } },
         .{ .change = .{ .transaction_written = .{
             .id = imported,
             .name = "PIX PADARIA",

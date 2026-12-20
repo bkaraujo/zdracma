@@ -230,7 +230,162 @@ pub const Done = struct {
     pub const protobuf = .{ .id = 1 };
 };
 
+pub const ProjectCard = struct {
+    id: Id = @splat(0),
+    name: []const u8 = "",
+    /// Hundredths of a percent of what it expects (past 10000 when it spent more).
+    progress: u32 = 0,
+    pub const protobuf = .{ .id = 1, .name = .{ 2, .string }, .progress = 3 };
+};
+
+/// A group of projects; the projects of no group come last, with no id.
+pub const ProjectGroup = struct {
+    id: ?Id = null,
+    name: []const u8 = "",
+    projects: []const ProjectCard = &.{},
+    pub const protobuf = .{ .id = 1, .name = .{ 2, .string }, .projects = 3 };
+};
+
+pub const ArchivedProject = struct {
+    id: Id = @splat(0),
+    name: []const u8 = "",
+    group: []const u8 = "",
+    on: i32 = 0,
+    pub const protobuf = .{ .id = 1, .name = .{ 2, .string }, .group = .{ 3, .string }, .on = .{ 4, .sint } };
+};
+
+/// A group to pick for a project.
+pub const GroupChoice = struct {
+    id: Id = @splat(0),
+    name: []const u8 = "",
+    pub const protobuf = .{ .id = 1, .name = .{ 2, .string } };
+};
+
+pub const Projects = struct {
+    groups: []const ProjectGroup = &.{},
+    archived: []const ArchivedProject = &.{},
+    choices: []const GroupChoice = &.{},
+    pub const protobuf = .{ .groups = 1, .archived = 2, .choices = 3 };
+};
+
+pub const Spend = struct {
+    name: []const u8 = "",
+    color: u32 = 0,
+    expected: i64 = 0,
+    used: i64 = 0,
+    progress: u32 = 0,
+    pub const protobuf = .{ .name = .{ 1, .string }, .color = 2, .expected = .{ 3, .sint }, .used = .{ 4, .sint }, .progress = 5 };
+};
+
+pub const ProjectItem = struct {
+    id: Id = @splat(0),
+    description: []const u8 = "",
+    category: []const u8 = "",
+    color: u32 = 0,
+    expected: i64 = 0,
+    used: i64 = 0,
+    entries: u32 = 0,
+    pub const protobuf = .{
+        .id = 1, .description = .{ 2, .string }, .category = .{ 3, .string }, .color = 4, .expected = .{ 5, .sint }, .used = .{ 6, .sint },
+        .entries = 7,
+    };
+};
+
+/// A project: none of `archived` while it is open.
+pub const Project = struct {
+    id: Id = @splat(0),
+    name: []const u8 = "",
+    group: ?Id = null,
+    group_name: []const u8 = "",
+    archived: ?i32 = null,
+    expected: i64 = 0,
+    used: i64 = 0,
+    progress: u32 = 0,
+    touched: u32 = 0,
+    spends: []const Spend = &.{},
+    items: []const ProjectItem = &.{},
+    pub const protobuf = .{
+        .id = 1, .name = .{ 2, .string }, .group = 3, .group_name = .{ 4, .string }, .archived = .{ 5, .sint }, .expected = .{ 6, .sint },
+        .used = .{ 7, .sint }, .progress = 8, .touched = 9, .spends = 10, .items = 11,
+    };
+};
+
+/// Novo projeto, or its new name and group (none for no group).
+pub const ProjectSpec = struct {
+    name: []const u8 = "",
+    group: ?Id = null,
+    pub const protobuf = .{ .name = .{ 1, .string }, .group = 2 };
+};
+
+pub const GroupSpec = struct {
+    name: []const u8 = "",
+    pub const protobuf = .{ .name = .{ 1, .string } };
+};
+
+/// Novo item: what it is, the account of its category and what it expects.
+pub const ItemSpec = struct {
+    description: []const u8 = "",
+    account: ?Id = null,
+    expected: i64 = 0,
+    pub const protobuf = .{ .description = .{ 1, .string }, .account = 2, .expected = .{ 3, .sint } };
+};
+
+/// Arquivar on `day`, or Reabrir.
+pub const Archive = struct {
+    archived: bool = false,
+    day: i32 = 0,
+    pub const protobuf = .{ .archived = 1, .day = .{ 2, .sint } };
+};
+
 // To the wire.
+
+pub fn projectsOf(scratch: Allocator, found: records.Projects) Allocator.Error!Projects {
+    const groups = try scratch.alloc(ProjectGroup, found.groups.len);
+    for (groups, found.groups) |*slot, group| {
+        const cards = try scratch.alloc(ProjectCard, group.projects.len);
+        for (cards, group.projects) |*card, each| card.* = .{ .id = each.id, .name = each.name, .progress = each.progress };
+        slot.* = .{ .id = group.id, .name = group.name, .projects = cards };
+    }
+    const archived = try scratch.alloc(ArchivedProject, found.archived.len);
+    for (archived, found.archived) |*slot, each| slot.* = .{ .id = each.id, .name = each.name, .group = each.group, .on = date.serial(each.on) };
+    const choices = try scratch.alloc(GroupChoice, found.all_groups.len);
+    for (choices, found.all_groups) |*slot, group| slot.* = .{ .id = group.id, .name = group.name };
+    return .{ .groups = groups, .archived = archived, .choices = choices };
+}
+
+pub fn projectOf(scratch: Allocator, found: records.Project) Allocator.Error!Project {
+    const spends = try scratch.alloc(Spend, found.spends.len);
+    for (spends, found.spends) |*slot, each| slot.* = .{
+        .name = each.name,
+        .color = each.color,
+        .expected = each.expected.cents,
+        .used = each.used.cents,
+        .progress = each.progress,
+    };
+    const items = try scratch.alloc(ProjectItem, found.items.len);
+    for (items, found.items) |*slot, each| slot.* = .{
+        .id = each.id,
+        .description = each.description,
+        .category = each.category,
+        .color = each.color,
+        .expected = each.expected.cents,
+        .used = each.used.cents,
+        .entries = each.entries,
+    };
+    return .{
+        .id = found.id,
+        .name = found.name,
+        .group = found.group,
+        .group_name = found.group_name,
+        .archived = if (found.archived) |on| date.serial(on) else null,
+        .expected = found.expected.cents,
+        .used = found.used.cents,
+        .progress = found.progress,
+        .touched = found.touched,
+        .spends = spends,
+        .items = items,
+    };
+}
 
 pub fn chartOf(scratch: Allocator, found: records.Chart) Allocator.Error!Chart {
     const rows = try scratch.alloc(ChartRow, found.rows.len);

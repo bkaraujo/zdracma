@@ -1,4 +1,4 @@
-// imports: 26
+// imports: 28
 //! The routes of the screens the server computes, under `/api/v1/ledgers/{ledger}`, in Protocol Buffers
 //! (`http/wire/screen_wire.zig`): what Extrato, Parcelamentos and Plano de contas show comes ready, so that a client only
 //! draws it; and what they write (Lançar, Excluir, Nova conta, its changes) goes through the use case of changes, as the
@@ -44,6 +44,13 @@ pub const ScreenRoutes = struct {
             .{ .put, p ++ "/chart/accounts/{account}", changeAccount },
             .{ .put, p ++ "/chart/accounts/{account}/inactive", freezeAccount },
             .{ .delete, p ++ "/chart/accounts/{account}", deleteAccount },
+            .{ .get, p ++ "/projects", projectList },
+            .{ .get, p ++ "/projects/{project}", projectOne },
+            .{ .post, p ++ "/projects", createProject },
+            .{ .put, p ++ "/projects/{project}", changeProject },
+            .{ .put, p ++ "/projects/{project}/archived", archiveProject },
+            .{ .post, p ++ "/projects/{project}/items", createItem },
+            .{ .post, p ++ "/project-groups", createGroup },
         };
         for (table) |row| {
             const handler: @import("commons/web/route.zig").Handler = .{ .context = self, .call = row[2] };
@@ -234,6 +241,87 @@ fn deleteAccount(context: ?*anyopaque, req: *WebRequest) anyerror!Response {
     return changed(self, req, wire.Done{ .id = id }, .{ .account_delete = .{ .account = id, .rebase = rebase } });
 }
 
+fn projectList(context: ?*anyopaque, req: *WebRequest) anyerror!Response {
+    const self = of(context);
+    const found = switch (try opened(self, req, .read)) {
+        .answer => |answer| return answer,
+        .ledger => |value| value,
+    };
+    errdefer found.unit.finish(false);
+    var loaded = found.loaded;
+    defer loaded.replica.deinit();
+    const records = @import("application/usecases/records_use_case.zig");
+    const use_case: records.RecordsUseCase = .{ .ledger = &loaded.replica.ledger };
+    const computed = try use_case.projects(req.arena, req.http.parameter("search") orelse "");
+    return concluded(found.unit, try answers.encode(req.arena, .ok, try wire.projectsOf(req.arena, computed)), true);
+}
+
+fn projectOne(context: ?*anyopaque, req: *WebRequest) anyerror!Response {
+    const self = of(context);
+    const id = answers.idParam(req, "project") orelse return Response.init(.not_found, "");
+    const found = switch (try opened(self, req, .read)) {
+        .answer => |answer| return answer,
+        .ledger => |value| value,
+    };
+    errdefer found.unit.finish(false);
+    var loaded = found.loaded;
+    defer loaded.replica.deinit();
+    const records = @import("application/usecases/records_use_case.zig");
+    const use_case: records.RecordsUseCase = .{ .ledger = &loaded.replica.ledger };
+    const computed = try use_case.project(req.arena, id) orelse {
+        const missing = @import("domain/projects/project.zig").missing(id);
+        return concluded(found.unit, try answers.refused(req.arena, missing, .not_found), true);
+    };
+    return concluded(found.unit, try answers.encode(req.arena, .ok, try wire.projectOf(req.arena, computed)), true);
+}
+
+fn createProject(context: ?*anyopaque, req: *WebRequest) anyerror!Response {
+    const self = of(context);
+    const body = answers.decode(wire.ProjectSpec, req) orelse return Response.init(.bad_request, "");
+    const id = ids.random(self.io);
+    return changed(self, req, wire.Done{ .id = id }, .{ .project_save = .{ .id = id, .name = body.name, .group = body.group } });
+}
+
+fn changeProject(context: ?*anyopaque, req: *WebRequest) anyerror!Response {
+    const self = of(context);
+    const id = answers.idParam(req, "project") orelse return Response.init(.not_found, "");
+    const body = answers.decode(wire.ProjectSpec, req) orelse return Response.init(.bad_request, "");
+    return changed(self, req, wire.Done{ .id = id }, .{ .project_save = .{ .id = id, .name = body.name, .group = body.group } });
+}
+
+fn archiveProject(context: ?*anyopaque, req: *WebRequest) anyerror!Response {
+    const self = of(context);
+    const id = answers.idParam(req, "project") orelse return Response.init(.not_found, "");
+    const body = answers.decode(wire.Archive, req) orelse return Response.init(.bad_request, "");
+    const ledger_wire = @import("infrastructure/http/wire/ledger_wire.zig");
+    const day: ?date.Date = if (body.archived) ledger_wire.day(body.day) catch {
+        return answers.refused(req.arena, Refusal.validation("screen.day.invalid"), .unprocessable_content);
+    } else null;
+    return changed(self, req, wire.Done{ .id = id }, .{ .project_archive = .{ id, day } });
+}
+
+fn createItem(context: ?*anyopaque, req: *WebRequest) anyerror!Response {
+    const self = of(context);
+    const project = answers.idParam(req, "project") orelse return Response.init(.not_found, "");
+    const body = answers.decode(wire.ItemSpec, req) orelse return Response.init(.bad_request, "");
+    const id = ids.random(self.io);
+    const spec: @import("domain/projects/item.zig").Spec = .{
+        .id = id,
+        .project = project,
+        .account = body.account orelse @splat(0),
+        .description = body.description,
+        .expected = .of(body.expected),
+    };
+    return changed(self, req, wire.Done{ .id = id }, .{ .item_save = spec });
+}
+
+fn createGroup(context: ?*anyopaque, req: *WebRequest) anyerror!Response {
+    const self = of(context);
+    const body = answers.decode(wire.GroupSpec, req) orelse return Response.init(.bad_request, "");
+    const id = ids.random(self.io);
+    return changed(self, req, wire.Done{ .id = id }, .{ .group_save = .{ id, body.name } });
+}
+
 fn specOf(id: ids.Id, body: wire.AccountSpec) @import("domain/ledger/chart_edit.zig").CreateSpec {
     return .{ .id = id, .name = body.name, .type = @enumFromInt(@intFromEnum(body.type)), .parent = body.parent };
 }
@@ -246,6 +334,10 @@ const Asked = union(enum) {
     account_change: @import("domain/ledger/chart_edit.zig").UpdateSpec,
     account_freeze: struct { ids.Id, bool },
     account_delete: @import("domain/ledger/removal.zig").Deletion,
+    project_save: struct { id: ids.Id, name: []const u8, group: ?ids.Id },
+    project_archive: struct { ids.Id, ?date.Date },
+    group_save: struct { ids.Id, []const u8 },
+    item_save: @import("domain/projects/item.zig").Spec,
 };
 
 /// Does what was asked on the ledger and keeps it; `done` is the answer when it was kept.
@@ -267,6 +359,10 @@ fn changed(self: *ScreenRoutes, req: *WebRequest, done: anytype, asked: Asked) !
         .account_change => |spec| try use_case.changeAccount(req.arena, spec),
         .account_freeze => |spec| try use_case.freezeAccount(req.arena, spec[0], spec[1]),
         .account_delete => |spec| try use_case.deleteAccount(req.arena, spec),
+        .project_save => |spec| try use_case.saveProject(req.arena, spec.id, spec.name, spec.group),
+        .project_archive => |spec| try use_case.archiveProject(req.arena, spec[0], spec[1]),
+        .group_save => |spec| try use_case.saveGroup(req.arena, spec[0], spec[1]),
+        .item_save => |spec| try use_case.saveItem(req.arena, spec, true),
     };
     if (refused) |refusal| {
         return concluded(found.unit, try answers.refused(req.arena, refusal, answers.statusOf(refusal, .unprocessable_content)), false);

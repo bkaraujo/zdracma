@@ -668,7 +668,7 @@ test "Plano de contas: the tree with the balances of today, its sums, and the gr
     try equalText("Banco Antigo inativa|Banco|R$ 0,00|", try b.text(a, rows_script, .{"[data-row='Banco Antigo']"}));
     const figures = "return [...document.querySelectorAll('[data-figure]')].map((one) => one.children[0].textContent + ' ' + one.children[2].textContent).join('|');";
     try equalText("Ativos 4 contas, 1 inativa|Passivos 1 cartão de crédito|Patrimônio líquido ativos menos passivos", try b.text(a, figures, .{}));
-    try equalText("R$ 6.487,50", try b.text(a, "return document.querySelector('[data-figure=assets] .value').textContent;", .{}));
+    try equalText("R$ 6.187,50", try b.text(a, "return document.querySelector('[data-figure=assets] .value').textContent;", .{}));
 
     try b.wait("!document.querySelector('[data-row=Salário]')");
     try b.click("[data-row=Receitas] .toggle");
@@ -715,7 +715,7 @@ test "Plano de contas: Nova conta under a group of its type, inactivating, and d
     try b.click("[data-row=Mercado] [data-action=delete]");
     try b.waitText(".dialog .heading", "Excluir conta");
     try b.click(".dialog [data-action=confirm]");
-    try b.waitText(".dialog .said", "A conta tem 4 lançamentos: escolha para qual conta movê-los");
+    try b.waitText(".dialog .said", "A conta tem 5 lançamentos: escolha para qual conta movê-los");
     try b.fill("[data-combo=rebase] input", "alug");
     try b.press("[data-combo=rebase] input", "Enter", false);
     try b.click(".dialog [data-action=confirm]");
