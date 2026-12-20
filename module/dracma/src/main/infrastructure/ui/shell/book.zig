@@ -111,7 +111,11 @@ pub const Book = struct {
     /// What the store refused is not kept: the ledger is read again, and the notice says why.
     fn undo(self: *Book, found: Attached, err: anyerror) void {
         logger.warn(module_name, "change not kept: {t}", .{err});
-        self.notice.set(if (err == error.Denied) denied else unkept);
+        self.notice.set(switch (err) {
+            error.Denied => denied,
+            error.Changed => changed,
+            else => unkept,
+        });
         const fresh = found.store.load(found.gpa, self.replica.ledger.id) catch |failure| {
             logger.@"error"(module_name, "ledger not read again: {t}", .{failure});
             return;
@@ -144,6 +148,7 @@ pub const Attached = struct { store: stores.LedgerStore, gpa: Allocator };
 
 pub const denied = "Seu papel neste livro não permite gravar.";
 pub const unkept = "Não foi possível gravar no banco de dados.";
+pub const changed = "Outra pessoa alterou o livro; ele foi lido de novo.";
 pub const unread = "Não foi possível abrir o livro no banco de dados.";
 
 /// A clock whose next stamp comes after every event applied.

@@ -42,6 +42,8 @@ pub const Facades = struct {
     entries: ?EntryFacade = null,
     access: ?@import("infrastructure/ui/screens/facade/access_facade.zig").AccessFacade = null,
     ledgers: ?@import("application/ports/ledger_store.zig").LedgerStore = null,
+    /// The server of the client mode, as Entrar names it when it cannot be reached.
+    server: []const u8 = "",
 };
 
 // coverage: off
@@ -56,7 +58,10 @@ pub fn runWith(init: std.process.Init, facades: Facades) void {
     const gates = @import("infrastructure/ui/screens/access/gate.zig");
     var gate: ?gates.Gate = if (facades.access) |facade| .init(init.gpa, facade) else null;
     defer if (gate) |*found| found.deinit();
-    if (gate) |*found| application.gate = found;
+    if (gate) |*found| {
+        found.server = facades.server;
+        application.gate = found;
+    }
     const dark = appearance.prefersDark(init.environ_map.get("DBUS_SESSION_BUS_ADDRESS"), init.environ_map.get("XDG_RUNTIME_DIR"));
     application.shell.system = if (dark orelse false) .dark else .light;
     const folder = place(init) catch null;

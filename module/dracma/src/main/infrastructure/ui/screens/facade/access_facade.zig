@@ -11,9 +11,19 @@ const Refusal = refusals.Refusal;
 
 pub const SignedIn = refusals.Outcome(access.User);
 
+/// Whether the screens of access can go on: the database is this app's alone (standalone), and the server answers
+/// (client).
+pub const Reach = enum {
+    ready,
+    /// Another `dracma` uses the database.
+    in_use,
+    /// The server cannot be reached.
+    offline,
+};
+
 pub const AccessFacade = struct {
     context: *anyopaque,
-    claim_fn: *const fn (*anyopaque) bool,
+    claim_fn: *const fn (*anyopaque) Reach,
     sign_in_fn: *const fn (*anyopaque, []const u8, []const u8) SignedIn,
     sign_out_fn: *const fn (*anyopaque) void,
     create_user_fn: *const fn (*anyopaque, access.NewUser) ?Refusal,
@@ -24,14 +34,14 @@ pub const AccessFacade = struct {
     members_fn: *const fn (*anyopaque, Allocator, Id) anyerror![]const access.Member,
     pending_fn: *const fn (*anyopaque, Allocator, Id) anyerror![]const access.Pending,
     invite_fn: *const fn (*anyopaque, Id, []const u8, ?access.Role) ?Refusal,
-    revoke_fn: *const fn (*anyopaque, Id) ?Refusal,
+    revoke_fn: *const fn (*anyopaque, Id, Id) ?Refusal,
     remove_member_fn: *const fn (*anyopaque, Id, Id) ?Refusal,
     rename_fn: *const fn (*anyopaque, Id, []const u8) ?Refusal,
     remove_ledger_fn: *const fn (*anyopaque, Id, Removal) ?Refusal,
     import_legacy_fn: *const fn (*anyopaque) bool,
 
-    /// Takes the database for this app: false while another one uses it.
-    pub fn claim(self: AccessFacade) bool {
+    /// Takes the database for this app, or reaches the server: what stops the screens, if anything.
+    pub fn claim(self: AccessFacade) Reach {
         return self.claim_fn(self.context);
     }
 
@@ -77,8 +87,9 @@ pub const AccessFacade = struct {
         return self.invite_fn(self.context, ledger, login, role);
     }
 
-    pub fn revoke(self: AccessFacade, invitation: Id) ?Refusal {
-        return self.revoke_fn(self.context, invitation);
+    /// Cancels `invitation`, of `ledger`.
+    pub fn revoke(self: AccessFacade, ledger: Id, invitation: Id) ?Refusal {
+        return self.revoke_fn(self.context, ledger, invitation);
     }
 
     pub fn removeMember(self: AccessFacade, ledger: Id, user: Id) ?Refusal {

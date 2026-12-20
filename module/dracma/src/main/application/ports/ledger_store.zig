@@ -1,6 +1,8 @@
-//! Driven port: where the ledger chosen in the standalone mode lives (the schema `finance`, as the user of the session).
+//! Driven port: where the ledger chosen lives: the schema `finance` as the user of the session (standalone), or the server
+//! (client).
 //! `load` reads it whole; `persist` keeps, after a change was applied to the ledger in memory, what those events changed.
-//! What the storage refuses (the role of the user does not write) comes back as `error.Denied`.
+//! What the storage refuses (the role of the user does not write) comes back as `error.Denied`; a ledger that someone
+//! else changed since it was read (the client mode) as `error.Changed`: it is read again.
 const std = @import("std");
 const Allocator = std.mem.Allocator;
 

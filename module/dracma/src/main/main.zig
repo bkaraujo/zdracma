@@ -25,20 +25,29 @@ pub fn main(init: std.process.Init) !void {
         try hosted(init, argument);
     } else {
         if (try modes.parse(argument, .client) != .client) return error.ServerUnsupported;
-        client.run(init);
+        // Without a configuration to read, the book of this device.
+        const text = configuration(init) catch return client.run(init);
+        try @import("client_mode.zig").run(init, text);
     }
+}
+
+/// `application.yaml`: the one `DRACMA_CONFIG` names, or the one beside the executable.
+// coverage: off
+fn configuration(init: std.process.Init) ![]const u8 {
+    const arena = init.arena.allocator();
+
+    const messages = @import("domain/shared/messages.zig");
+    const path = init.environ_map.get("DRACMA_CONFIG") orelse try messages.beside(arena, init.io);
+    return std.Io.Dir.cwd().readFileAlloc(init.io, path, arena, .limited(1 << 20));
 }
 
 /// Where there is a server: the configuration says the mode and how to serve.
 // coverage: off
 fn hosted(init: std.process.Init, argument: ?[]const u8) !void {
     const arena = init.arena.allocator();
-
-    const messages = @import("domain/shared/messages.zig");
-    const path = init.environ_map.get("DRACMA_CONFIG") orelse try messages.beside(arena, init.io);
-    const text = try std.Io.Dir.cwd().readFileAlloc(init.io, path, arena, .limited(1 << 20));
+    const text = try configuration(init);
     const mode = try modes.parse(argument, try modes.configured(arena, text));
-    if (mode == .client) return client.run(init);
+    if (mode == .client) return @import("client_mode.zig").run(init, text);
     if (mode == .standalone) return @import("standalone.zig").run(init, text);
 
     const server = @import("infrastructure/http/server/run.zig");
