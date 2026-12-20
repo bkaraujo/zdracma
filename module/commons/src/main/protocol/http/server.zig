@@ -280,7 +280,7 @@ pub const Server = struct {
 
     fn acceptTask(task: *Task) void {
         const wait: *Wait = @fieldParentPtr("task", task);
-        const self: *Server = @fieldParentPtr("accepting", wait);
+        const self: *Server = @alignCast(@fieldParentPtr("accepting", wait));
         if (wait.outcome == .canceled or self.stopping.load(.seq_cst)) return self.leave();
         const pause = self.acceptSome();
         const handle: ?linux.fd_t = if (pause == 0) self.listen_handle else null;

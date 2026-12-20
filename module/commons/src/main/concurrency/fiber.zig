@@ -18,9 +18,13 @@ const logger = @import("logger.zig");
 
 const module_name: []const u8 = "concurrency";
 
+/// Whether fibers run on this target: Linux, on an architecture `std.Io.fiber` switches.
+pub const supported = builtin.os.tag == .linux and switching.supported;
+
 pub const Outcome = reactor_module.Outcome;
 pub const Interest = reactor_module.Interest;
 pub const ParkError = reactor_module.ParkError;
+pub const Ticket = reactor_module.Ticket;
 
 pub const Options = struct {
     /// Stack of each fiber, in KiB, above its guard page; only the pages it touches take memory.
@@ -44,7 +48,7 @@ threadlocal var running: ?*Fiber = null;
 /// What the fiber asks of the thread it switches back to.
 const Request = union(enum) {
     finish,
-    park: struct { fd: ?linux.fd_t, interest: Interest, timeout_ms: u32 },
+    park: reactor_module.Watch,
 };
 
 /// Where the first switch into a fiber lands: the top of its stack, holding the fiber.
@@ -63,6 +67,8 @@ pub const Fiber = struct {
     wait: reactor_module.Wait = .{ .task = .{ .run = step } },
     request: Request = .finish,
     failure: ?ParkError = null,
+    /// The slot `hold` took for the next `park`.
+    held: ?Ticket = null,
 
     /// Maps the stack; the fiber must not move afterwards. Run it with `run` or `start`.
     pub fn init(self: *Fiber, reactor: *Reactor, hooks: Hooks, options: Options) InitError!void {
@@ -93,9 +99,14 @@ pub const Fiber = struct {
             running = outer;
             switch (self.request) {
                 .finish => return self.hooks.finished(self),
-                .park => |parked| {
-                    // Once parked the fiber is the reactor's: it may run, finish and be freed before `parkOn` returns.
-                    self.reactor.parkOn(&self.wait, parked.fd, parked.interest, parked.timeout_ms) catch |err| {
+                .park => |watch| {
+                    // Once parked the fiber is the reactor's: it may run, finish and be freed before `arm` returns.
+                    const ticket = self.held orelse self.reactor.reserve() catch |err| {
+                        self.failure = err;
+                        continue;
+                    };
+                    self.held = null;
+                    self.reactor.arm(ticket, &self.wait, watch) catch |err| {
                         self.failure = err;
                         continue;
                     };
@@ -103,6 +114,14 @@ pub const Fiber = struct {
                 },
             }
         }
+    }
+
+    /// From the fiber's own body: takes the reactor slot of its next `park` now and returns its ticket, so that a waker
+    /// can end that park with `Reactor.cancelTicket` even before the fiber has parked. The next call must be `park`.
+    pub fn hold(self: *Fiber) ParkError!Ticket {
+        const ticket = try self.reactor.reserve();
+        self.held = ticket;
+        return ticket;
     }
 
     /// From the fiber's own body: parks it until `fd` (if any) is ready for `interest` or `timeout_ms` passes (0 is no

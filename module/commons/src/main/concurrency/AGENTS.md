@@ -10,6 +10,7 @@ Priority of the owner: stability, then speed, then memory.
 | `thread_pool.zig` | `ThreadPool`: fixed threads shared by every task; `submit` (never blocks: `Full`/`Closed`), `submitWait`, `run` |
 | `reactor.zig` | `Reactor`: one thread on `epoll`; a `Wait` parked on a descriptor and/or a deadline leaves the pool's threads free |
 | `fiber.zig` | `Fiber`: a body on its own stack that parks on the `Reactor` and resumes on any thread of the pool; `readable`, `writable` |
+| `socket.zig` | `Socket`: non-blocking TCP socket with `std.Io` `Reader`/`Writer`; a read or write that would block waits with `fiber.readable`/`writable` |
 | `periodic.zig` | `Periodic`: a job every `interval_ms`, parked on the reactor between runs |
 | `object_pool.zig` | `ObjectPool(T)` + `Factory(T)`: lends objects (connections, buffers); lock-free stacks of idle and free slots |
 | `settings.zig` | `Settings` of an `ObjectPool`, from `application.yaml` and `DRACMA_POOL_*` |
@@ -25,6 +26,9 @@ defer reactor.deinit();                                        // cancels every 
 try reactor.park(&wait, fd, 30_000);   // wait.task runs once, on the pool, with wait.outcome = .ready | .timeout | .canceled
 try reactor.parkOn(&wait, fd, .writable, 30_000);
 _ = reactor.cancel(&wait);             // false when it already ended
+const ticket = try reactor.reserve();  // a slot now, parked later: cancelTicket works before arm too
+_ = reactor.cancelTicket(ticket);      // arm then runs the task at once, with .canceled
+try reactor.arm(ticket, &wait, .{ .fd = fd, .interest = .readable, .timeout_ms = 30_000 });
 
 try job.fiber.init(&reactor, .{ .body = Job.body, .finished = Job.finished }, .{ .stack_kb = 256 });
 try job.fiber.start();                 // or job.fiber.run(): here, until it parks or ends
@@ -37,7 +41,7 @@ defer pool.deinit();                   // debug "pool main closing (N idle, M le
 var upkeep = Periodic.init(&reactor, io, settings.maintenance_interval_ms, .{ .context = &pool, .run = ObjectPool(T).lookAfter });
 try upkeep.start();
 defer upkeep.stop();
-const lease = try pool.acquire();      // error.Timeout | Closed | CreateFailed
+const lease = try pool.acquire();      // error.Timeout | Closed | CreateFailed; in a fiber, waits parked (frees the thread)
 defer pool.release(lease);             // or pool.discard(lease) when the object failed
 ```
 
@@ -50,6 +54,8 @@ defer pool.release(lease);             // or pool.discard(lease) when the object
   touching `self`; `stop` waits for it to reach zero. Otherwise the wait fires, `stop` returns and the task uses freed memory.
 - Thread stacks are at least `min_stack_kb` (1024): safe builds keep a 256 KiB signal stack in each thread's TLS, and glibc
   refuses a thread whose stack does not hold its TLS.
+- A waker that may come before the waiter parks (`ObjectPool` and its fibers) uses `fiber.hold`/`reserve` and
+  `cancelTicket`: the ticket is known before the park, so the wake is not lost. Stale tickets are only skipped.
 - A fiber's body may resume on another thread after each wait: it keeps nothing `threadlocal` across one, and holds no
   lock while it waits. A fiber is not moved after `init`; its stack (256 KiB by default, guard page below) is mapped
   lazily, so only the pages it touches take memory.

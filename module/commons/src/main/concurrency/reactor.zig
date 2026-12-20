@@ -6,10 +6,13 @@
 //! (`.canceled`). Each successful `park` runs its task exactly once; a task must not touch its `Wait` until it runs, and
 //! must tolerate being woken for nothing (a descriptor that says readable and then has nothing to read).
 //!
-//! The waits live in a table fixed at `init`. A slot's state is its generation and whether it is armed, so whoever turns
-//! an armed slot off by compare-and-swap (an event, a deadline, a cancellation) is the only one that fires it, and an
-//! event left from an older wait of the same slot is ignored. The deadlines are found by going through the table when
-//! the earliest of them is due: no heap, no lock. Linux only.
+//! A wait may also `reserve` its slot first and `arm` it later: its ticket can then be `cancelTicket`ed before it is
+//! armed, and `arm` runs the task at once, so a waker never misses a waiter that has not parked yet.
+//!
+//! The waits live in a table fixed at `init`. A slot's state is its generation and its phase (idle, armed, reserved, or
+//! reserved and canceled), so whoever turns an armed slot off by compare-and-swap (an event, a deadline, a cancellation)
+//! is the only one that fires it, and an event left from an older wait of the same slot is ignored. The deadlines are
+//! found by going through the table when the earliest of them is due: no heap, no lock. Linux only.
 const std = @import("std");
 const linux = std.os.linux;
 const Allocator = std.mem.Allocator;
@@ -28,6 +31,16 @@ pub const Outcome = enum(u8) { ready, timeout, canceled };
 
 /// What a wait on a descriptor waits for.
 pub const Interest = enum(u8) { readable, writable };
+
+/// What a wait waits for: `fd` (if any) ready for `interest`, or `timeout_ms` (0 is no limit).
+pub const Watch = struct {
+    fd: ?linux.fd_t = null,
+    interest: Interest = .readable,
+    timeout_ms: u32 = 0,
+};
+
+/// A slot and its generation, from `reserve`: the slot's index << 32 | the generation.
+pub const Ticket = u64;
 
 /// A parked task. `task` runs once the wait ends, with `outcome` saying why.
 pub const Wait = struct {
@@ -61,19 +74,26 @@ const none: i64 = std.math.maxInt(i64);
 const wake_marker: u64 = std.math.maxInt(u64);
 
 const Slot = struct {
-    /// generation << 1 | armed.
+    /// generation << 2 | phase.
     state: std.atomic.Value(u64) = .init(0),
     deadline_ns: std.atomic.Value(i64) = .init(none),
     /// Written by the parker before arming; read by whoever fires the slot.
     wait: *Wait = undefined,
 };
 
-fn armed(generation: u32) u64 {
-    return @as(u64, generation) << 1 | 1;
+/// `dropped`: reserved, then canceled before it was armed.
+const Phase = enum(u2) { idle, armed, reserved, dropped };
+
+fn stateOf(generation: u32, phase: Phase) u64 {
+    return @as(u64, generation) << 2 | @intFromEnum(phase);
 }
 
-fn disarmed(generation: u32) u64 {
-    return @as(u64, generation) << 1;
+fn phaseOf(state: u64) Phase {
+    return @enumFromInt(@as(u2, @truncate(state)));
+}
+
+fn generationOf(state: u64) u32 {
+    return @truncate(state >> 2);
 }
 
 pub const Reactor = struct {
@@ -147,15 +167,37 @@ pub const Reactor = struct {
 
     /// `park`, for `fd` ready to be read or written as `interest` says.
     pub fn parkOn(self: *Reactor, wait: *Wait, fd: ?linux.fd_t, interest: Interest, timeout_ms: u32) ParkError!void {
+        return self.arm(try self.reserve(), wait, .{ .fd = fd, .interest = interest, .timeout_ms = timeout_ms });
+    }
+
+    /// Takes a slot for a wait that `arm` parks later; its ticket can be canceled before then. Every reserved ticket
+    /// must be armed.
+    pub fn reserve(self: *Reactor) ParkError!Ticket {
         const index = self.free.pop() orelse return error.Full;
         const slot = &self.slots[index];
-        const generation: u32 = @truncate((slot.state.load(.monotonic) >> 1) +% 1);
+        const generation = generationOf(slot.state.load(.monotonic)) +% 1;
+        slot.state.store(stateOf(generation, .reserved), .seq_cst);
+        return @as(u64, index) << 32 | generation;
+    }
+
+    /// Parks `wait` on the slot of `ticket` as `watch` says. A ticket canceled since `reserve` runs the task now, with
+    /// `.canceled`. On success the task runs exactly once; on error it does not run.
+    pub fn arm(self: *Reactor, ticket: Ticket, wait: *Wait, watch: Watch) ParkError!void {
+        const index: u32 = @truncate(ticket >> 32);
+        const generation: u32 = @truncate(ticket);
+        const slot = &self.slots[index];
+        const timeout_ms = watch.timeout_ms;
         const deadline = if (timeout_ms == 0) none else self.clock() + @as(i64, timeout_ms) * std.time.ns_per_ms;
         slot.wait = wait;
         slot.deadline_ns.store(deadline, .monotonic);
-        wait.ticket.store(@as(u64, index) << 32 | generation, .monotonic);
-        slot.state.store(armed(generation), .seq_cst);
-        if (fd) |handle| watch(self.epoll, handle, interest, index, generation) catch |err| return self.withdraw(index, generation, err);
+        wait.ticket.store(ticket, .monotonic);
+        if (slot.state.cmpxchgStrong(stateOf(generation, .reserved), stateOf(generation, .armed), .seq_cst, .seq_cst) != null) {
+            slot.state.store(stateOf(generation, .idle), .seq_cst);
+            return self.end(index, wait, .canceled);
+        }
+        if (watch.fd) |fd| {
+            register(self.epoll, fd, watch.interest, index, generation) catch |err| return self.withdraw(index, generation, err);
+        }
         if (self.lower(deadline)) self.wake();
         // A closing reactor refuses; `deinit` may have gone through the table before this slot was armed.
         if (self.closed.load(.seq_cst)) return self.withdraw(index, generation, error.Closed);
@@ -163,14 +205,27 @@ pub const Reactor = struct {
 
     /// Ends the wait now, with `.canceled`, if it is still parked; false when it already ended.
     pub fn cancel(self: *Reactor, wait: *Wait) bool {
-        const ticket = wait.ticket.load(.monotonic);
-        return self.fire(@truncate(ticket >> 32), @truncate(ticket), .canceled);
+        return self.cancelTicket(wait.ticket.load(.monotonic));
+    }
+
+    /// Ends the wait of `ticket` with `.canceled`: now if it is armed, as soon as it is if it is only reserved; false
+    /// when it already ended (or the ticket is an older one of its slot).
+    pub fn cancelTicket(self: *Reactor, ticket: Ticket) bool {
+        const index: u32 = @truncate(ticket >> 32);
+        const generation: u32 = @truncate(ticket);
+        const slot = &self.slots[index];
+        var state = slot.state.load(.seq_cst);
+        while (true) {
+            if (state == stateOf(generation, .armed)) return self.fire(index, generation, .canceled);
+            if (state != stateOf(generation, .reserved)) return false;
+            state = atomics.swap(u64, &slot.state, state, stateOf(generation, .dropped), .seq_cst) orelse return true;
+        }
     }
 
     /// Waits parked now.
     pub fn parked(self: *const Reactor) usize {
         var count: usize = 0;
-        for (self.slots) |*slot| count += @intCast(slot.state.load(.monotonic) & 1);
+        for (self.slots) |*slot| count += @intFromBool(phaseOf(slot.state.load(.monotonic)) == .armed);
         return count;
     }
 
@@ -183,7 +238,7 @@ pub const Reactor = struct {
             }
         }
         const slot = &self.slots[index];
-        if (slot.state.cmpxchgStrong(armed(generation), disarmed(generation), .acq_rel, .monotonic) != null) return;
+        if (slot.state.cmpxchgStrong(stateOf(generation, .armed), stateOf(generation, .idle), .acq_rel, .monotonic) != null) return;
         _ = self.free.push(index);
         return err;
     }
@@ -191,12 +246,18 @@ pub const Reactor = struct {
     /// Turns the slot off if it is still armed with `generation`, then runs its task through the pool.
     fn fire(self: *Reactor, index: u32, generation: u32, outcome: Outcome) bool {
         const slot = &self.slots[index];
-        if (slot.state.cmpxchgStrong(armed(generation), disarmed(generation), .acq_rel, .monotonic) != null) return false;
-        const wait = slot.wait;
+        if (slot.state.cmpxchgStrong(stateOf(generation, .armed), stateOf(generation, .idle), .acq_rel, .monotonic) != null) {
+            return false;
+        }
+        self.end(index, slot.wait, outcome);
+        return true;
+    }
+
+    /// Frees the slot, turned off by the caller, and runs the task of its wait through the pool.
+    fn end(self: *Reactor, index: u32, wait: *Wait, outcome: Outcome) void {
         _ = self.free.push(index);
         wait.outcome = outcome;
         self.dispatch(&wait.task);
-        return true;
     }
 
     fn dispatch(self: *Reactor, task: *Task) void {
@@ -261,13 +322,13 @@ pub const Reactor = struct {
         self.next_deadline.store(none, .seq_cst);
         for (self.slots, 0..) |*slot, index| {
             const state = slot.state.load(.seq_cst);
-            if (state & 1 == 0) continue;
+            if (phaseOf(state) != .armed) continue;
             const deadline = slot.deadline_ns.load(.monotonic);
             if (deadline > now) {
                 _ = self.lower(deadline);
                 continue;
             }
-            _ = self.fire(@intCast(index), @truncate(state >> 1), .timeout);
+            _ = self.fire(@intCast(index), generationOf(state), .timeout);
         }
     }
 
@@ -275,7 +336,7 @@ pub const Reactor = struct {
     fn finish(self: *Reactor) void {
         for (self.slots, 0..) |*slot, index| {
             const state = slot.state.load(.seq_cst);
-            if (state & 1 == 1) _ = self.fire(@intCast(index), @truncate(state >> 1), .canceled);
+            if (phaseOf(state) == .armed) _ = self.fire(@intCast(index), generationOf(state), .canceled);
         }
         while (self.held orelse self.postponed.pop()) |task| {
             self.held = null;
@@ -336,7 +397,7 @@ fn openDescriptors() error{SystemResources}![2]linux.fd_t {
 /// Arms `fd` for one event of `interest` carrying the slot and its generation: changes the registration left by an
 /// earlier wait, or adds the descriptor the first time.
 // coverage: off
-fn watch(epoll: linux.fd_t, fd: linux.fd_t, interest: Interest, index: u32, generation: u32) error{Unwatchable}!void {
+fn register(epoll: linux.fd_t, fd: linux.fd_t, interest: Interest, index: u32, generation: u32) error{Unwatchable}!void {
     const events: u32 = switch (interest) {
         .readable => linux.EPOLL.IN | linux.EPOLL.RDHUP,
         .writable => linux.EPOLL.OUT,

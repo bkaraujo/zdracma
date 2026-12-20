@@ -956,3 +956,78 @@ test "a ledger over the server: read with its version, one change per version, a
         @import("domain/shared/id.zig").text(ledgers[1], &in),
     }));
 }
+
+/// A fiber that runs one slow query on a connection of `pool`, then gives it back.
+const SlowQuery = struct {
+    const Fiber = @import("commons/concurrency/fiber.zig").Fiber;
+
+    fiber: Fiber = undefined,
+    pool: *pg_driver.Pool,
+    seconds: []const u8,
+    ok: bool = false,
+    done: std.Io.Event = .unset,
+
+    fn body(fiber: *Fiber) void {
+        const self: *SlowQuery = @fieldParentPtr("fiber", fiber);
+        const lease = self.pool.acquire() catch return;
+        defer self.pool.release(lease);
+        lease.object.exec("select pg_sleep($1::float8)", &.{self.seconds}) catch return;
+        self.ok = true;
+    }
+
+    fn finished(fiber: *Fiber) void {
+        const self: *SlowQuery = @fieldParentPtr("fiber", fiber);
+        self.done.set(io);
+    }
+
+    /// Runs every query in its own fiber, all at once; their time in milliseconds, and how many went through.
+    fn all(queries: []SlowQuery, reactor: anytype) !struct { i64, usize } {
+        const start = std.Io.Clock.awake.now(io).toMilliseconds();
+        for (queries) |*query| {
+            try query.fiber.init(reactor, .{ .body = body, .finished = finished }, .{});
+            try query.fiber.start();
+        }
+        var ok: usize = 0;
+        for (queries) |*query| {
+            query.done.waitUncancelable(io);
+            query.fiber.deinit();
+            ok += @intFromBool(query.ok);
+        }
+        return .{ std.Io.Clock.awake.now(io).toMilliseconds() - start, ok };
+    }
+};
+
+test "slow queries in fibers leave their one thread free, and more fibers than connections wait parked" {
+    const thread_pool = @import("commons/concurrency/thread_pool.zig");
+    const Reactor = @import("commons/concurrency/reactor.zig").Reactor;
+    var arena: std.heap.ArenaAllocator = .init(gpa);
+    defer arena.deinit();
+    const server: Server = try .init(arena.allocator());
+    var threads = try thread_pool.ThreadPool.init(gpa, io, .{ .size = 1 });
+    try threads.start();
+    defer threads.deinit();
+    var reactor = try Reactor.init(gpa, io, &threads, .{ .slots = 64 });
+    try reactor.start();
+    defer reactor.deinit();
+    var source = pg_driver.Source{ .gpa = gpa, .io = io, .options = server.options };
+    var pool = try pg_driver.Pool.init(gpa, io, "fibers", pg_driver.factory(&source), .{ .max_size = 4, .acquire_timeout_ms = 10_000 });
+    defer pool.deinit();
+
+    var warm: [4]SlowQuery = @splat(.{ .pool = &pool, .seconds = "0" });
+    _, const opened = try SlowQuery.all(&warm, &reactor);
+    try std.testing.expectEqual(4, opened);
+
+    // Four queries of 0.3 s on one thread: they wait together, not one after the other.
+    var together: [4]SlowQuery = @splat(.{ .pool = &pool, .seconds = "0.3" });
+    const four_ms, const four = try SlowQuery.all(&together, &reactor);
+    try std.testing.expectEqual(4, four);
+    try std.testing.expect(four_ms < 900);
+
+    // Twelve queries of 0.2 s over four connections: three rounds, the waiting fibers parked.
+    var queued: [12]SlowQuery = @splat(.{ .pool = &pool, .seconds = "0.2" });
+    const twelve_ms, const twelve = try SlowQuery.all(&queued, &reactor);
+    try std.testing.expectEqual(12, twelve);
+    try std.testing.expect(twelve_ms >= 600 and twelve_ms < 1800);
+    try std.testing.expectEqual(4, pool.size());
+    try std.testing.expectEqual(4, pool.idleCount());
+}

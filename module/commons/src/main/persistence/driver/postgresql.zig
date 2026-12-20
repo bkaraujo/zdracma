@@ -1,12 +1,15 @@
 //! Minimal PostgreSQL client (protocol 3.0): SCRAM-SHA-256, the extended query with text parameters, rows read in place.
 //!
-//! One `Connection` per thread. Nothing is allocated per query: a `Row` points into the read buffer and lives until the
-//! next call.
+//! One `Connection` per thread or fiber at a time. Nothing is allocated per query: a `Row` points into the read buffer
+//! and lives until the next call. On Linux the socket is non-blocking: a query that waits for the server inside a
+//! `Fiber` parks it on the `Reactor`, so the thread serves other requests meanwhile, and `poll`s outside one.
 
 const std = @import("std");
 const Allocator = std.mem.Allocator;
 const net = std.Io.net;
 
+const fiber = @import("concurrency/fiber.zig");
+const Socket = @import("concurrency/socket.zig").Socket;
 const scram = @import("cripto/scram.zig");
 const logger = @import("logger.zig");
 const clock = @import("clock.zig");
@@ -32,12 +35,55 @@ pub const Error = error{ Postgres, ConnectionLost, Protocol, UnsupportedAuthenti
 
 const Message = struct { tag: u8, body: []const u8 };
 
+/// How a connection reaches the server: a non-blocking `Socket` where fibers run, a `std.Io` stream elsewhere.
+const Transport = if (fiber.supported) Native else Portable;
+
+const Native = struct {
+    socket: Socket,
+    reader: Socket.Reader = undefined,
+    writer: Socket.Writer = undefined,
+
+    fn open(io: std.Io, options: Options) !Native {
+        return .{ .socket = try Socket.connect(io, options.host, options.port, 0) };
+    }
+
+    /// Once the transport is where it stays.
+    fn attach(self: *Native, _: std.Io, read_buffer: []u8, write_buffer: []u8) void {
+        self.reader = self.socket.reader(read_buffer);
+        self.writer = self.socket.writer(write_buffer);
+    }
+
+    fn close(self: *Native, _: std.Io) void {
+        self.socket.close();
+    }
+};
+
+const Portable = struct {
+    stream: net.Stream,
+    reader: net.Stream.Reader = undefined,
+    writer: net.Stream.Writer = undefined,
+
+    // coverage: off
+    fn open(io: std.Io, options: Options) !Portable {
+        return .{ .stream = try connect(io, options.host, options.port) };
+    }
+
+    // coverage: off
+    fn attach(self: *Portable, io: std.Io, read_buffer: []u8, write_buffer: []u8) void {
+        self.reader = self.stream.reader(io, read_buffer);
+        self.writer = self.stream.writer(io, write_buffer);
+    }
+
+    // coverage: off
+    fn close(self: *Portable, io: std.Io) void {
+        self.stream.close(io);
+    }
+};
+
 pub const Connection = struct {
     gpa: Allocator,
     io: std.Io,
-    stream: net.Stream,
-    reader: net.Stream.Reader,
-    writer: net.Stream.Writer,
+    transport: Transport,
     read_buffer: [16 * 1024]u8 = undefined,
     write_buffer: [4 * 1024]u8 = undefined,
     /// The stream cannot be used anymore: open another connection.
@@ -57,11 +103,9 @@ pub const Connection = struct {
         logger.verbose(module_name, "conn opening", .{});
         const self = try gpa.create(Connection);
         errdefer gpa.destroy(self);
-        const stream = try connect(io, options.host, options.port);
-        errdefer stream.close(io);
-        self.* = .{ .gpa = gpa, .io = io, .stream = stream, .reader = undefined, .writer = undefined };
-        self.reader = stream.reader(io, &self.read_buffer);
-        self.writer = stream.writer(io, &self.write_buffer);
+        self.* = .{ .gpa = gpa, .io = io, .transport = try Transport.open(io, options) };
+        errdefer self.transport.close(io);
+        self.transport.attach(io, &self.read_buffer, &self.write_buffer);
         try self.startup(options);
         try self.authenticate(options.password);
         try self.drain();
@@ -71,7 +115,7 @@ pub const Connection = struct {
     pub fn close(self: *Connection) void {
         logger.verbose(module_name, "conn closing", .{});
         if (!self.broken) self.terminate() catch {};
-        self.stream.close(self.io);
+        self.transport.close(self.io);
         self.gpa.destroy(self);
     }
 
@@ -110,7 +154,7 @@ pub const Connection = struct {
     }
 
     fn sendScript(self: *Connection, sql: []const u8) !void {
-        const w = &self.writer.interface;
+        const w = &self.transport.writer.interface;
         try header(w, 'Q', sql.len + 1);
         try w.writeAll(sql);
         try w.writeByte(0);
@@ -135,7 +179,7 @@ pub const Connection = struct {
     }
 
     fn send(self: *Connection, sql: []const u8, params: []const Param) !void {
-        const w = &self.writer.interface;
+        const w = &self.transport.writer.interface;
         try header(w, 'P', 1 + sql.len + 1 + 2);
         try w.writeByte(0);
         try w.writeAll(sql);
@@ -156,7 +200,7 @@ pub const Connection = struct {
         try body.writeInt(u32, protocol_version, .big);
         try body.print("user\x00{s}\x00database\x00{s}\x00", .{ options.user, options.database });
         try body.print("client_encoding\x00UTF8\x00search_path\x00\"{s}\"\x00\x00", .{options.schema});
-        const w = &self.writer.interface;
+        const w = &self.transport.writer.interface;
         try w.writeInt(u32, @intCast(body.end + 4), .big);
         try w.writeAll(body.buffered());
         try w.flush();
@@ -192,7 +236,7 @@ pub const Connection = struct {
     }
 
     fn sendPassword(self: *Connection, password: []const u8) !void {
-        const w = &self.writer.interface;
+        const w = &self.transport.writer.interface;
         try header(w, 'p', password.len + 1);
         try w.writeAll(password);
         try w.writeByte(0);
@@ -200,7 +244,7 @@ pub const Connection = struct {
     }
 
     fn sendSaslInitial(self: *Connection, first: []const u8) !void {
-        const w = &self.writer.interface;
+        const w = &self.transport.writer.interface;
         try header(w, 'p', scram.mechanism.len + 1 + 4 + first.len);
         try w.writeAll(scram.mechanism ++ "\x00");
         try w.writeInt(u32, @intCast(first.len), .big);
@@ -209,7 +253,7 @@ pub const Connection = struct {
     }
 
     fn sendRaw(self: *Connection, data: []const u8) !void {
-        const w = &self.writer.interface;
+        const w = &self.transport.writer.interface;
         try header(w, 'p', data.len);
         try w.writeAll(data);
         try w.flush();
@@ -217,12 +261,12 @@ pub const Connection = struct {
 
     fn terminate(self: *Connection) !void {
         logger.verbose(module_name, "conn terminating", .{});
-        try header(&self.writer.interface, 'X', 0);
-        try self.writer.interface.flush();
+        try header(&self.transport.writer.interface, 'X', 0);
+        try self.transport.writer.interface.flush();
     }
 
     fn receive(self: *Connection) !Message {
-        const r = &self.reader.interface;
+        const r = &self.transport.reader.interface;
         const head = r.takeArray(5) catch return self.lost();
         const length = std.mem.readInt(u32, head[1..5], .big);
         const tag = head[0];
@@ -337,6 +381,7 @@ pub const Row = struct {
     }
 };
 
+// coverage: off
 fn connect(io: std.Io, host: []const u8, port: u16) !net.Stream {
     const name = if (std.mem.eql(u8, host, "localhost")) "127.0.0.1" else host;
     if (net.IpAddress.parse(name, port)) |address| {

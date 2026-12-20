@@ -37,6 +37,9 @@ const Probe = struct {
     rounds: u32 = 1,
     /// Another fiber this one runs first, on its own thread.
     inner: ?*Probe = null,
+    /// Takes the slot of its park first, and keeps the ticket here for the test to cancel.
+    holds: bool = false,
+    ticket: std.atomic.Value(u64) = .init(0),
     outcome: ?fiber_module.Outcome = null,
     failure: ?fiber_module.ParkError = null,
     inside: bool = false,
@@ -53,6 +56,7 @@ const Probe = struct {
         self.inside = fiber_module.current() == fiber;
         if (self.inner) |inner| inner.fiber.run();
         for (0..self.rounds) |_| {
+            if (self.holds) self.ticket.store(fiber.hold() catch unreachable, .release);
             self.outcome = self.wait(fiber) catch |err| {
                 self.failure = err;
                 return;
@@ -227,4 +231,33 @@ test "many fibers wait and wake again and again across the pool's threads" {
         try std.testing.expectEqual(.ready, probe.outcome);
         try std.testing.expect(probe.on_pool);
     }
+}
+
+test "a park the reactor cannot watch comes back to the fiber as its error" {
+    var fixture: Fixture = undefined;
+    try fixture.init(1, 2);
+    defer fixture.deinit();
+    const null_device = linux.open("/dev/null", .{ .CLOEXEC = true }, 0);
+    defer _ = linux.close(@intCast(null_device));
+    var probe = Probe{ .fd = @intCast(null_device), .timeout_ms = 10 };
+    try probe.init(&fixture);
+    probe.fiber.run();
+    probe.finish();
+    try std.testing.expectEqual(@as(?fiber_module.ParkError, error.Unwatchable), probe.failure);
+}
+
+test "a park held ahead ends when its ticket is canceled, before or after it parks" {
+    var fixture: Fixture = undefined;
+    try fixture.init(1, 2);
+    defer fixture.deinit();
+    var probe = Probe{ .holds = true, .rounds = 2 };
+    try probe.init(&fixture);
+    probe.fiber.run();
+    try std.testing.expect(fixture.reactor.cancelTicket(probe.ticket.load(.acquire)));
+    // The second round holds again; cancel it as soon as it is there, parked or not.
+    const first = probe.ticket.load(.acquire);
+    while (probe.ticket.load(.acquire) == first) std.Io.sleep(io, .fromMilliseconds(1), .awake) catch {};
+    _ = fixture.reactor.cancelTicket(probe.ticket.load(.acquire));
+    probe.finish();
+    try std.testing.expectEqual(.canceled, probe.outcome);
 }

@@ -2,6 +2,7 @@ const std = @import("std");
 const linux = std.os.linux;
 const io = std.testing.io;
 
+const atomics = @import("concurrency/atomics.zig");
 const reactor_module = @import("concurrency/reactor.zig");
 const Reactor = reactor_module.Reactor;
 const thread_pool = @import("concurrency/thread_pool.zig");
@@ -252,4 +253,35 @@ test "init gives back what it took when memory runs out" {
         var failing = std.testing.FailingAllocator.init(std.testing.allocator, .{ .fail_index = fail_index });
         try std.testing.expectError(error.OutOfMemory, Reactor.init(failing.allocator(), io, &pool, .{ .slots = 2 }));
     }
+}
+
+test "a reserved ticket canceled before it is armed runs its task as soon as it is armed" {
+    var fixture: Fixture = undefined;
+    try fixture.init(.{ .size = 1 }, .{ .slots = 2 }, true);
+    defer fixture.deinit();
+    const ticket = try fixture.reactor.reserve();
+    atomics.forced_failures.store(1, .monotonic);
+    try std.testing.expect(fixture.reactor.cancelTicket(ticket));
+    try std.testing.expect(!fixture.reactor.cancelTicket(ticket));
+    var probe = Probe{};
+    try fixture.reactor.arm(ticket, &probe.wait, .{ .timeout_ms = 60_000 });
+    try std.testing.expectEqual(.canceled, probe.outcome());
+    try std.testing.expectEqual(0, fixture.reactor.parked());
+}
+
+test "a reserved ticket, once armed, is canceled by its ticket; an older one changes nothing" {
+    var fixture: Fixture = undefined;
+    try fixture.init(.{ .size = 1 }, .{ .slots = 1 }, true);
+    defer fixture.deinit();
+    const ticket = try fixture.reactor.reserve();
+    var probe = Probe{};
+    try fixture.reactor.arm(ticket, &probe.wait, .{});
+    try std.testing.expectEqual(1, fixture.reactor.parked());
+    try std.testing.expect(fixture.reactor.cancelTicket(ticket));
+    try std.testing.expectEqual(.canceled, probe.outcome());
+    const next = try fixture.reactor.reserve();
+    try std.testing.expect(!fixture.reactor.cancelTicket(ticket));
+    var other = Probe{};
+    try fixture.reactor.arm(next, &other.wait, .{ .timeout_ms = 5 });
+    try std.testing.expectEqual(.timeout, other.outcome());
 }
