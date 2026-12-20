@@ -1,6 +1,6 @@
 # infrastructure/http/server
 
-Adaptador de entrada do modo `server` de `dracma` (`run.zig`): API em Protocol Buffers (`application/x-protobuf`, mensagens em `http/wire/`) sob `/api/v1`, sobre `commons/web` e `commons/protocol` (HTTP/2 h2c e HTTP/1.1). Chama os casos de uso; não importa `infrastructure/ui` (regra `layer`). A configuração (`application.yaml`) é lida por `infrastructure/config/`.
+Adaptador de entrada do modo `server` de `dracma` (`run.zig`): o cliente web embutido no binário (`web_client.zig`) e a API em Protocol Buffers (`application/x-protobuf`, mensagens em `http/wire/`) sob `/api/v1`, sobre `commons/web` e `commons/protocol` (HTTP/2 h2c e HTTP/1.1). Chama os casos de uso; não importa `infrastructure/ui` (regra `layer`). A configuração (`application.yaml`) é lida por `infrastructure/config/`.
 
 ## Isolamento entre usuários (no app, não no banco)
 
@@ -14,7 +14,8 @@ O banco não sabe quem pede: o pool é um só, compartilhado, logado como dono d
 
 | Arquivo | Papel |
 |---|---|
-| `run.zig` | Raiz de composição: pool de threads, reator, pool do banco (com a manutenção `Periodic`), sessões (com a varredura `Periodic`), backend, filtro, rotas e o servidor HTTP; termina em SIGINT/SIGTERM. `// coverage: off`. |
+| `run.zig` | Raiz de composição: pool de threads, reator, pool do banco (com a manutenção `Periodic`), sessões (com a varredura `Periodic`), backend, filtros (cliente web, depois o guarda), rotas e o servidor HTTP; termina em SIGINT/SIGTERM. `// coverage: off`. |
+| `web_client.zig` | O cliente web que o servidor entrega ao navegador (`commons/web/static_files.zig`): os arquivos de `module/dracma/src/web`, que o `build.zig` embute no binário como `web_files` (ordenados, com ETag do SHA-256), sob `/static/`; o `index.html` no endereço de qualquer tela; `/api` passa direto. Com `dracma.server.web.directory`, lê a pasta do disco a cada pedido (desenvolvimento). O cliente web fala protobuf com a mesma API, sem API JSON. |
 | `sessions.zig` | Sessões em memória: token aleatório de 256 bits em hex, só o SHA-256 guardado; expira por inatividade (`idle_timeout_ms`). Senhas erradas de um login, a partir de `max_failures` seguidas, fazem esperar 1 s dobrando até 15 min (`429`); esquecidas 15 min após a espera ou na senha certa. Um `std.Io.Mutex`, segurado só para ler ou mudar as tabelas. |
 | `backend.zig` | Porta do que as rotas pedem ao armazenamento: `begin` (uma transação por requisição, com o diretório de acesso preso ao ator; a conexão só é tomada do pool no primeiro comando), `Unit.finish` (commit ou rollback, e a conexão volta ao pool) e `roleOf` (a consulta do filtro, numa conexão emprestada só por ela). `Postgres` é o do servidor (`// coverage: off`, testado em `src/test/database.zig`); os testes usam um de memória. |
 | `guard.zig` | O filtro acima, e as funções puras `public`, `bearer`, `ledgerOf`, `needOf`. |

@@ -12,6 +12,7 @@ Zig `std` only. Counterpart of the Java `br.commons.web`.
 | `reply.zig` | `send(arena, status, value)`, `ok`, `created`: any Zig value as a JSON answer |
 | `problem.zig` | `Problem{status, detail, code}.response(arena)`: the uniform error body |
 | `dispatcher.zig` | `Dispatcher.handler()`: the `Config.handler` of `protocol/http/server.zig` |
+| `static_files.zig` | `StaticFiles.filter()`: the files of a browser client under a prefix, built in (`File` list) or read from a directory |
 
 ## 1. Resource and routes
 
@@ -44,6 +45,23 @@ try server.start(8080, &reactor);   // see concurrency/AGENTS.md
 ```
 
 Filters (auth, logging) are `protocol/http` filters and run before the router.
+
+## 2.1 Static files
+
+```zig
+var web: StaticFiles = .{ .files = &generated.files, .passthrough = &.{"/api"} };     // built in
+var dev: StaticFiles = .{ .directory = .{ .dir = dir, .io = io } };                   // read from disk on each request
+var server = http.Server.init(gpa, io, .{ .handler = dispatcher.handler(), .filters = &.{ web.filter(), auth } });
+```
+
+- `GET`/`HEAD` under `prefix` (`/static/`) answers the file of that name, else 404; other methods go on.
+- Any other `GET`/`HEAD` whose last segment has no dot (`/`, `/extrato`) answers `shell` (`index.html`): the one page of
+  the client, so a link to a screen opens it. Paths under `passthrough` go on; `shell = null` turns this off.
+- Headers: `content-type` by extension, `etag`, `cache-control: no-cache`, `x-content-type-options: nosniff`; HTML also
+  `content-security-policy` (only the server itself). `If-None-Match` with the tag (or `*`, or `W/`) answers 304, no body.
+- Built in, only names of the list exist. From the directory, `safe` refuses `..`, `\`, NUL and a leading `/`; the tag
+  is a Wyhash of the bytes; a file over `max_size` fails the request.
+- `File.etag` comes quoted. `dracma` builds its list in `build.zig` (`web_files`, SHA-256 per file).
 
 ## 3. Request body
 
@@ -105,7 +123,7 @@ personal data in `detail`.
 ## 9. Not done (Java `web` has it)
 
 `consumes` per route and `WebRequest.body` by media type (form, text, multipart), `Router.freeze`, `authenticated`
-flag on routes, OpenAPI from the routes, error pages, `StaticFiles`, preflight as a filter, `Browser` test driver
+flag on routes, OpenAPI from the routes, error pages, `@import` inlining of `StaticFiles` stylesheets, preflight as a filter, `Browser` test driver
 (tests here drive `Server.exchange` over a fixed reader).
 
 ## 10. Extension

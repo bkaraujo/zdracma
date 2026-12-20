@@ -83,6 +83,14 @@ test "the sessions of the server: idle time, sign up and wrong passwords" {
     try std.testing.expectEqual(5, found.session.max_failures);
 }
 
+test "the web client is the one built in unless a folder is named, for development" {
+    var arena: std.heap.ArenaAllocator = .init(std.testing.allocator);
+    defer arena.deinit();
+    try std.testing.expectEqualStrings("", (try parse(&arena, "dracma:\n  server:\n    http:\n      port: 5000\n")).web.directory);
+    const found = try parse(&arena, "dracma:\n  server:\n    web:\n      directory: module/dracma/src/web\n");
+    try std.testing.expectEqualStrings("module/dracma/src/web", found.web.directory);
+}
+
 test "the client reads the server it calls, as http://host:port" {
     var arena: std.heap.ArenaAllocator = .init(std.testing.allocator);
     defer arena.deinit();

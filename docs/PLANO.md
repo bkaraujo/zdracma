@@ -8,7 +8,7 @@ Etapas para levar o zdracma de POC a produto vendável. Cada etapa cabe num pedi
 - Bibliotecas do sistema só carregadas em runtime com `std.DynLib`, nunca linkadas: `libxkbcommon`, `libandroid`. O GTK sai.
 - Ordem das plataformas: Linux → Windows → Android → web. Sem app nativo para macOS e iOS.
 - Client nativo (desktop e Android): a UI gera uma lista de primitivas próprias, desenhada só na CPU (buffer `0xAARRGGBB` premultiplicado, mistura com correção de gama, redesenho só da área suja). Sem Vulkan.
-- Client web: HTML5 e jQuery sobre a API JSON do servidor; não usa o renderizador nem wasm.
+- Client web: HTML5 e jQuery sobre a mesma API em protobuf do servidor (sem API JSON); não usa o renderizador nem wasm. O binário do `server` leva os arquivos do client web e os entrega ao navegador.
 - A camada de plataforma só cuida de janela, entrada, relógio, área de transferência e apresentação.
 - Quadro desenhado só quando há evento: sem laço contínuo (bateria).
 - No client nativo, dados locais num diário próprio de eventos (sem SQLite); o servidor entra para login, sincronização e assinatura. No web, os dados ficam no servidor (sem uso offline).
@@ -318,12 +318,12 @@ Situação (2026-12-15): E2.1 a E2.6 e E2.4b implementadas em `module/dracma/src
 
 Depende da Fase 7 (servidor e login).
 
-**E11.1 API de negócio**
-- Entregável: API REST/JSON no `server` sobre o `domain` para as telas do dracma; o que o web grava vira evento e chega aos clients nativos pelo sync.
-- Pronto: uma transação criada pela API aparece num client sincronizado.
+**E11.1 Entrega do client web** ✅
+- Entregável: o `server` entrega o client web embutido no binário, como o dracma Java: os arquivos de `module/dracma/src/web` sob `/static/`, o `index.html` no endereço de qualquer tela, ETag com `no-cache` e 304, CSP só do próprio servidor; em desenvolvimento, `dracma.server.web.directory` lê do disco (`commons/web/static_files.zig`, `infrastructure/http/server/web_client.zig`).
+- Pronto: `GET /` devolve a página e `/static/jquery-3.7.1.min.js` o jQuery, sem tocar a API.
 
 **E11.2 Client HTML5/jQuery**
-- Entregável: as telas do dracma numa página só, como no client do dracma Java; arquivos estáticos servidos pelo `server` (falta em `commons/web`).
+- Entregável: as telas do dracma numa página só, como no client do dracma Java, falando protobuf com a API `/api/v1` (a mesma dos clients nativos; sem API JSON). O que o web grava vira evento e chega aos clients nativos pelo sync.
 - Pronto: app usável no navegador com login.
 
 ---
