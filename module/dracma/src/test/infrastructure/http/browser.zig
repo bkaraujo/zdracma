@@ -75,9 +75,12 @@ pub const Browser = struct {
 
     /// Waits for `condition`, a JavaScript expression, to be true; 10 seconds at most.
     pub fn wait(self: *Browser, condition: []const u8) !void {
+        var kept = std.heap.ArenaAllocator.init(self.gpa);
+        defer kept.deinit();
+        const script = try std.fmt.allocPrint(kept.allocator(), "return Boolean({s});", .{condition});
+        // Each try in its own arena: the script stays in `kept`.
         var arena = std.heap.ArenaAllocator.init(self.gpa);
         defer arena.deinit();
-        const script = try std.fmt.allocPrint(arena.allocator(), "return Boolean({s});", .{condition});
         for (0..200) |_| {
             _ = arena.reset(.retain_capacity);
             const value = self.run(arena.allocator(), script, .{}) catch |err| switch (err) {
