@@ -4,16 +4,22 @@
 //! No lock: each object lives in a slot fixed at `init`, and a slot is either on the idle stack, on the free stack (no
 //! object) or with whoever popped it, so only that thread touches its fields. Both stacks are lock-free (Treiber) with a
 //! tag in the head against ABA. A borrower with nothing to take sleeps on a futex over `epoch`, which every slot given
-//! back moves on; waking is not in order, so a newcomer may take the object first and the woken one waits again.
+//! back moves on; waking is not in order, so a newcomer may take the object first and the woken one waits again. A
+//! borrower in a `Fiber` parks on the `Reactor` instead, so its thread goes on with other work: it holds a reactor slot,
+//! queues its ticket in `sleepers`, and whoever gives a slot back cancels the first live ticket, armed or not yet.
 //!
 //! The factory is called with no lock held, so making, checking and closing objects may block. `maintain` and
 //! `checkLeases` are called from outside (`lookAfter`, run by a `Periodic`). The pool must not move once shared, and
 //! every lease must be back before `deinit`.
 const std = @import("std");
+const builtin = @import("builtin");
 const Allocator = std.mem.Allocator;
 const nanos_per_milli = std.time.ns_per_ms;
 
 const atomics = @import("concurrency/atomics.zig");
+const fiber_module = @import("concurrency/fiber.zig");
+const Reactor = @import("concurrency/reactor.zig").Reactor;
+const Ring = @import("concurrency/ring.zig").Ring;
 const settings_module = @import("concurrency/settings.zig");
 pub const Settings = settings_module.Settings;
 const logger = @import("logger.zig");
@@ -21,6 +27,16 @@ const logger = @import("logger.zig");
 const module_name: []const u8 = "concurrency";
 
 pub const Error = error{ Timeout, Closed, CreateFailed };
+
+/// Fibers waiting at once whose tickets are queued; past them, a fiber looks again every `nap_ms`.
+const sleeper_capacity = 1024;
+const nap_ms = 5;
+
+/// Tests only: the epoch moves on just before a parking fiber looks at it, as when a slot comes back meanwhile.
+pub var slip_epoch: bool = false;
+
+/// A fiber waiting for a slot: the reactor slot it holds.
+const Sleeper = struct { reactor: *Reactor, ticket: u64 };
 
 /// How the pool makes, checks and closes its objects.
 pub fn Factory(comptime T: type) type {
@@ -105,6 +121,8 @@ pub fn ObjectPool(comptime T: type) type {
         maintaining: std.atomic.Value(bool) = .init(false),
         /// Room for the idle objects `maintain` takes.
         scratch: []u32,
+        /// The fibers waiting for a slot, oldest first; some may have stopped waiting.
+        sleepers: Ring(Sleeper),
 
         pub fn init(gpa: Allocator, io: std.Io, name: []const u8, factory: Factory(T), wanted: Settings) Allocator.Error!Self {
             logger.trace(module_name, "pool {s} initializing", .{name});
@@ -114,6 +132,8 @@ pub fn ObjectPool(comptime T: type) type {
             const links = try gpa.alloc(std.atomic.Value(u32), settings.max_size);
             errdefer gpa.free(links);
             const scratch = try gpa.alloc(u32, settings.max_size);
+            errdefer gpa.free(scratch);
+            const sleepers = try Ring(Sleeper).init(gpa, sleeper_capacity);
             @memset(slots, .{});
             var self: Self = .{
                 .gpa = gpa,
@@ -124,6 +144,7 @@ pub fn ObjectPool(comptime T: type) type {
                 .slots = slots,
                 .links = links,
                 .scratch = scratch,
+                .sleepers = sleepers,
             };
             var index = settings.max_size;
             while (index > 0) : (index -= 1) self.free.push(links, index - 1);
@@ -134,6 +155,7 @@ pub fn ObjectPool(comptime T: type) type {
         pub fn deinit(self: *Self) void {
             self.close();
             self.closeIdle();
+            self.sleepers.deinit(self.gpa);
             self.gpa.free(self.scratch);
             self.gpa.free(self.links);
             self.gpa.free(self.slots);
@@ -343,16 +365,47 @@ pub fn ObjectPool(comptime T: type) type {
             return index;
         }
 
-        /// Moves `epoch` on and wakes up to `wanted` borrowers waiting for a slot.
+        /// Moves `epoch` on and wakes up to `wanted` borrowers waiting for a slot: threads and fibers.
         fn signal(self: *Self, wanted: u32) void {
             _ = self.epoch.fetchAdd(1, .seq_cst);
-            if (self.waiters.load(.seq_cst) > 0) self.io.futexWake(u32, &self.epoch.raw, wanted);
+            if (self.waiters.load(.seq_cst) == 0) return;
+            self.io.futexWake(u32, &self.epoch.raw, wanted);
+            var woken: u32 = 0;
+            while (woken < wanted) {
+                const sleeper = self.sleepers.pop() orelse return;
+                if (sleeper.reactor.cancelTicket(sleeper.ticket)) woken += 1;
+            }
         }
 
         fn sleep(self: *Self, seen: u32, left_ns: i64) void {
+            if (comptime fiber_module.supported) {
+                if (fiber_module.current()) |fiber| {
+                    if (self.park(fiber, seen, left_ns)) return;
+                }
+            }
             _ = self.waiters.fetchAdd(1, .seq_cst);
             defer _ = self.waiters.fetchSub(1, .seq_cst);
             _ = atomics.waitAtMost(self.io, &self.epoch, seen, left_ns);
+        }
+
+        /// Parks the fiber until a slot comes back or `left_ns` passes; false when the reactor will not park it.
+        fn park(self: *Self, fiber: *fiber_module.Fiber, seen: u32, left_ns: i64) bool {
+            const ticket = fiber.hold() catch return false;
+            const queued = self.sleepers.push(.{ .reactor = fiber.reactor, .ticket = ticket });
+            // With `signal`, which moves `epoch` on before it looks at `waiters`: it finds this ticket, or this finds the
+            // epoch moved and ends the park itself.
+            _ = self.waiters.fetchAdd(1, .seq_cst);
+            defer _ = self.waiters.fetchSub(1, .seq_cst);
+            if (comptime builtin.is_test) {
+                if (slip_epoch) {
+                    slip_epoch = false;
+                    _ = self.epoch.fetchAdd(1, .seq_cst);
+                }
+            }
+            if (self.epoch.load(.seq_cst) != seen) _ = fiber.reactor.cancelTicket(ticket);
+            const left_ms: u32 = @intCast(@min(@divTrunc(left_ns + nanos_per_milli - 1, nanos_per_milli), std.math.maxInt(u32)));
+            _ = fiber.park(null, .readable, if (queued) left_ms else @min(left_ms, nap_ms)) catch return false;
+            return true;
         }
 
         fn clock(self: *const Self) i64 {

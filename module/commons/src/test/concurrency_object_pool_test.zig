@@ -3,6 +3,9 @@ const io = std.testing.io;
 
 const atomics = @import("concurrency/atomics.zig");
 const object_pool = @import("concurrency/object_pool.zig");
+const fiber_module = @import("concurrency/fiber.zig");
+const reactor_module = @import("concurrency/reactor.zig");
+const thread_pool = @import("concurrency/thread_pool.zig");
 
 /// What the pool lends in these tests: a number the factory counts.
 const Item = struct { id: u32 };
@@ -324,4 +327,153 @@ test "many borrowers at once never get the same object twice" {
     for (threads) |thread| thread.join();
     for (borrowers) |borrower| try std.testing.expectEqual(0, borrower.errors.load(.monotonic));
     try std.testing.expect(p.size() <= 4);
+}
+
+/// Pools whose borrowers are fibers, on one thread and a reactor.
+const Fibers = struct {
+    threads: thread_pool.ThreadPool,
+    reactor: reactor_module.Reactor,
+
+    fn init(self: *Fibers, slots: u32) !void {
+        self.threads = try thread_pool.ThreadPool.init(std.testing.allocator, io, .{ .size = 1 });
+        self.reactor = try reactor_module.Reactor.init(std.testing.allocator, io, &self.threads, .{ .slots = slots });
+        try self.threads.start();
+        try self.reactor.start();
+    }
+
+    fn deinit(self: *Fibers) void {
+        self.reactor.deinit();
+        self.threads.deinit();
+    }
+};
+
+/// A fiber that borrows from `pool`, keeps the object until `hold` is readable (if given), and gives it back.
+const FiberBorrower = struct {
+    fiber: fiber_module.Fiber = undefined,
+    pool: *Pool,
+    hold: ?std.os.linux.fd_t = null,
+    got: bool = false,
+    failure: ?object_pool.Error = null,
+    done: std.Io.Event = .unset,
+
+    fn start(self: *FiberBorrower, fibers: *Fibers) !void {
+        try self.fiber.init(&fibers.reactor, .{ .body = body, .finished = finished }, .{ .stack_kb = 64 });
+        self.fiber.run();
+    }
+
+    fn body(fiber: *fiber_module.Fiber) void {
+        const self: *FiberBorrower = @fieldParentPtr("fiber", fiber);
+        const lease = self.pool.acquire() catch |err| {
+            self.failure = err;
+            return;
+        };
+        self.got = true;
+        if (self.hold) |fd| _ = fiber_module.readable(fd, 5000) catch {};
+        self.pool.release(lease);
+    }
+
+    fn finished(fiber: *fiber_module.Fiber) void {
+        const self: *FiberBorrower = @fieldParentPtr("fiber", fiber);
+        self.done.set(io);
+    }
+
+    fn finish(self: *FiberBorrower) void {
+        self.done.waitUncancelable(io);
+        self.fiber.deinit();
+    }
+};
+
+fn pipe() ![2]std.os.linux.fd_t {
+    var fds: [2]std.os.linux.fd_t = undefined;
+    if (std.os.linux.errno(std.os.linux.pipe2(&fds, .{ .CLOEXEC = true })) != .SUCCESS) return error.Pipe;
+    return fds;
+}
+
+fn closeBoth(fds: [2]std.os.linux.fd_t) void {
+    for (fds) |fd| _ = std.os.linux.close(fd);
+}
+
+test "a fiber waiting for an object parks, leaving its thread free, and gets the object once it comes back" {
+    var fibers: Fibers = undefined;
+    try fibers.init(8);
+    defer fibers.deinit();
+    var fake = Fake{};
+    var p = try init(&fake, .{ .max_size = 1, .acquire_timeout_ms = 5000 });
+    defer p.deinit();
+    const fds = try pipe();
+    defer closeBoth(fds);
+    var holder = FiberBorrower{ .pool = &p, .hold = fds[0] };
+    try holder.start(&fibers);
+    var waiter = FiberBorrower{ .pool = &p };
+    try waiter.start(&fibers);
+    try std.testing.expect(!waiter.got);
+    _ = std.os.linux.write(fds[1], "x", 1);
+    holder.finish();
+    waiter.finish();
+    try std.testing.expect(waiter.got);
+}
+
+test "a fiber that gave up waiting is skipped; one whose epoch moved does not park; closing wakes the rest" {
+    var fibers: Fibers = undefined;
+    try fibers.init(8);
+    defer fibers.deinit();
+    var fake = Fake{};
+    var p = try init(&fake, .{ .max_size = 1, .acquire_timeout_ms = 5000 });
+    defer p.deinit();
+    const fds = try pipe();
+    defer closeBoth(fds);
+    var holder = FiberBorrower{ .pool = &p, .hold = fds[0] };
+    try holder.start(&fibers);
+    p.settings.acquire_timeout_ms = 20;
+    var quitter = FiberBorrower{ .pool = &p };
+    try quitter.start(&fibers);
+    quitter.finish();
+    try std.testing.expectEqual(error.Timeout, quitter.failure.?);
+    p.settings.acquire_timeout_ms = 5000;
+    object_pool.slip_epoch = true;
+    var waiter = FiberBorrower{ .pool = &p };
+    try waiter.start(&fibers);
+    try std.testing.expect(!object_pool.slip_epoch);
+    var late = FiberBorrower{ .pool = &p };
+    try late.start(&fibers);
+    _ = std.os.linux.write(fds[1], "x", 1);
+    holder.finish();
+    waiter.finish();
+    try std.testing.expect(waiter.got);
+    late.finish();
+    try std.testing.expect(late.got);
+}
+
+test "a fiber waits by looking again when the queue is full, and on the futex when the reactor will not park it" {
+    var fibers: Fibers = undefined;
+    try fibers.init(2);
+    defer fibers.deinit();
+    var fake = Fake{};
+    var p = try init(&fake, .{ .max_size = 1, .acquire_timeout_ms = 20 });
+    defer p.deinit();
+    const held = try p.acquire();
+    while (p.sleepers.push(.{ .reactor = &fibers.reactor, .ticket = 0 })) {}
+    var napper = FiberBorrower{ .pool = &p };
+    try napper.start(&fibers);
+    napper.finish();
+    try std.testing.expectEqual(error.Timeout, napper.failure.?);
+    while (p.sleepers.pop()) |_| {}
+
+    fibers.reactor.closed.store(true, .seq_cst);
+    var refused = FiberBorrower{ .pool = &p };
+    try refused.start(&fibers);
+    refused.finish();
+    fibers.reactor.closed.store(false, .seq_cst);
+    try std.testing.expectEqual(error.Timeout, refused.failure.?);
+
+    const nothing = struct {
+        fn run(_: *thread_pool.Task) void {}
+    }.run;
+    var others = [_]reactor_module.Wait{ .{ .task = .{ .run = nothing } }, .{ .task = .{ .run = nothing } } };
+    for (&others) |*other| try fibers.reactor.park(other, null, 0);
+    var full = FiberBorrower{ .pool = &p };
+    try full.start(&fibers);
+    full.finish();
+    try std.testing.expectEqual(error.Timeout, full.failure.?);
+    p.release(held);
 }

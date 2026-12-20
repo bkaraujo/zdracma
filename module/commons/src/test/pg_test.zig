@@ -280,11 +280,11 @@ test "does not open without a server" {
     var server = try address.listen(io, .{});
     const port = server.socket.address.getPort();
     server.deinit(io);
-    try std.testing.expectError(error.ConnectionRefused, pg.Connection.open(gpa, io, .{ .port = port, .database = "d", .user = "u", .password = "p" }));
+    try std.testing.expectError(error.Unreachable, pg.Connection.open(gpa, io, .{ .port = port, .database = "d", .user = "u", .password = "p" }));
 }
 
 test "does not open on a host that is no name" {
-    try std.testing.expectError(error.InvalidHostName, pg.Connection.open(gpa, io, .{ .host = "not a host", .database = "d", .user = "u", .password = "p" }));
+    try std.testing.expectError(error.Unreachable, pg.Connection.open(gpa, io, .{ .host = "not a host", .database = "d", .user = "u", .password = "p" }));
 }
 
 test "opens on an address" {

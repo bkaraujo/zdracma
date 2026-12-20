@@ -37,6 +37,7 @@ test {
     _ = @import("concurrency_reactor_test.zig");
     _ = @import("concurrency_periodic_test.zig");
     _ = @import("concurrency_fiber_test.zig");
+    _ = @import("concurrency_socket_test.zig");
     _ = @import("pool_pg_test.zig");
     _ = @import("serializer_test.zig");
     _ = @import("protobuf_wire_test.zig");
