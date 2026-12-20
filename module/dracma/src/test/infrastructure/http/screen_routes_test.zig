@@ -360,6 +360,7 @@ test "Plano de contas: the tree, the balances of the accounts of money at the en
     try equal(bit(.expense), rowNamed(found, "Despesas").?.holds);
     try equal(wire.Side{ .total = 648_750, .count = 4, .inactive = 1 }, found.assets.?);
     try equal(wire.Side{ .total = -150_000, .count = 1 }, found.liabilities.?);
+    try equal(@as(i64, 498_750), found.net);
 
     const searched = try chartOf(&api, bruno, "?search=alug");
     try equal(@as(usize, 3), searched.rows.len);

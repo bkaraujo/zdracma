@@ -206,7 +206,9 @@ pub const Chart = struct {
     rows: []const ChartRow = &.{},
     assets: ?Side = null,
     liabilities: ?Side = null,
-    pub const protobuf = .{ .day = .{ 1, .sint }, .rows = 2, .assets = 3, .liabilities = 4 };
+    /// Patrimônio líquido: Ativo less Passivo.
+    net: i64 = 0,
+    pub const protobuf = .{ .day = .{ 1, .sint }, .rows = 2, .assets = 3, .liabilities = 4, .net = .{ 5, .sint } };
 };
 
 /// Nova conta, or an account changed: its name, type and group (none for a root).
@@ -244,7 +246,13 @@ pub fn chartOf(scratch: Allocator, found: records.Chart) Allocator.Error!Chart {
         .holds = row.holds,
         .color = row.color,
     };
-    return .{ .day = date.serial(found.day), .rows = rows, .assets = sideOf(found.assets), .liabilities = sideOf(found.liabilities) };
+    return .{
+        .day = date.serial(found.day),
+        .rows = rows,
+        .assets = sideOf(found.assets),
+        .liabilities = sideOf(found.liabilities),
+        .net = found.assets.total.plus(found.liabilities.total).cents,
+    };
 }
 
 fn sideOf(side: records.Side) Side {

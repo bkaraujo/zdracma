@@ -228,6 +228,22 @@ button.danger-text { color: var(--negative); }
 .progress .track { flex: 1; height: 6px; border-radius: 3px; background: var(--stripe); overflow: hidden; }
 .progress .fill { display: block; height: 6px; border-radius: 3px; background: var(--primary); }
 
+/* Plano de contas: the tree at the left, Ativos, Passivos and Patrimônio líquido at the right. */
+.chart { display: flex; flex-direction: column; gap: 16px; }
+.chart-columns { display: flex; flex-wrap: wrap; gap: 16px; align-items: flex-start; }
+.chart-columns > .lines { flex: 999 1 560px; min-width: 0; overflow-x: auto; }
+.chart-columns > .sides { flex: 1 1 280px; max-width: 360px; display: flex; flex-direction: column; gap: 12px; }
+.table.tree .head, .table.tree .line { grid-template-columns: 44% 18% 18% 20%; min-width: 760px; }
+.table.tree .line.inactive { opacity: 0.55; }
+.tree { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.tree .toggle { min-height: 22px; width: 22px; padding: 0; border: none; background: none; color: var(--muted); }
+.tree .spacer { width: 22px; flex: none; }
+.tree .dot { width: 8px; height: 8px; border-radius: 4px; flex: none; }
+.badge.quiet { background: var(--stripe); color: var(--muted); font-size: 10px; font-weight: 700; }
+.table .actions { display: inline-flex; gap: 4px; justify-content: flex-end; }
+button.ok-text { color: var(--positive); }
+.amount.neg { color: var(--negative); }
+
 @media (max-width: 900px) {
     .statement { grid-template-columns: minmax(0, 1fr); grid-template-areas: "modes" "figures" "accounts" "lines"; }
 }

@@ -651,3 +651,74 @@ test "Parcelamentos: the invoices, the months ahead and the purchases of the mon
     try setup.month(a, 2026, 8, "agosto");
     try b.waitText("[data-empty]", "Nenhuma parcela neste mês.");
 }
+
+test "Plano de contas: the tree with the balances of today, its sums, and the groups that open and close" {
+    var setup: Setup = undefined;
+    try setup.init();
+    defer setup.deinit();
+    const b = &setup.browser;
+    var arena = std.heap.ArenaAllocator.init(gpa);
+    defer arena.deinit();
+    const a = arena.allocator();
+    try setup.seed();
+    try setup.open();
+    try b.go("/plano-de-contas");
+    try b.waitSelector("[data-row=Nubank]");
+    try equalText("Nubank|Banco|R$ 6.287,50|", try b.text(a, rows_script, .{"[data-row=Nubank]"}));
+    try equalText("Banco Antigo inativa|Banco|R$ 0,00|", try b.text(a, rows_script, .{"[data-row='Banco Antigo']"}));
+    const figures = "return [...document.querySelectorAll('[data-figure]')].map((one) => one.children[0].textContent + ' ' + one.children[2].textContent).join('|');";
+    try equalText("Ativos 4 contas, 1 inativa|Passivos 1 cartão de crédito|Patrimônio líquido ativos menos passivos", try b.text(a, figures, .{}));
+    try equalText("R$ 6.487,50", try b.text(a, "return document.querySelector('[data-figure=assets] .value').textContent;", .{}));
+
+    try b.wait("!document.querySelector('[data-row=Salário]')");
+    try b.click("[data-row=Receitas] .toggle");
+    try b.waitSelector("[data-row=Salário]");
+    try b.click("[data-row=Despesas] .toggle");
+    try b.wait("!document.querySelector('[data-row=Aluguel]')");
+    try b.fill("input[name=search]", "alug");
+    try b.wait("document.querySelectorAll('.table.tree .line').length === 3");
+    const names = "return [...document.querySelectorAll('.table.tree .line')].map((one) => one.dataset.row).join('|');";
+    try equalText("Despesas|Moradia|Aluguel", try b.text(a, names, .{}));
+}
+
+test "Plano de contas: Nova conta under a group of its type, inactivating, and deleting with where its entries go" {
+    var setup: Setup = undefined;
+    try setup.init();
+    defer setup.deinit();
+    const b = &setup.browser;
+    var arena = std.heap.ArenaAllocator.init(gpa);
+    defer arena.deinit();
+    const a = arena.allocator();
+    try setup.seed();
+    try setup.open();
+    try b.go("/plano-de-contas");
+    try b.waitSelector("[data-row=Mercado]");
+
+    try b.click("[data-action=screen_action]");
+    try b.waitText(".dialog .heading", "Nova conta");
+    try b.fill(".dialog [data-field=name] input", "a");
+    try b.fill("[data-combo=parent] input", "desp");
+    const options = "return [...document.querySelectorAll('[data-combo=parent] .options:not(.hidden) .option')].map((one) => one.textContent.trim()).join('|');";
+    try equalText("Despesas", try b.text(a, options, .{}));
+    try b.press("[data-combo=parent] input", "Enter", false);
+    try b.click(".dialog [data-action=confirm]");
+    try b.waitText(".dialog .said", "Nome deve ter no mínimo 2 caracteres");
+    try b.fill(".dialog [data-field=name] input", "Lazer");
+    try b.click(".dialog [data-action=confirm]");
+    try b.waitText(".toast:last-child .text", "Conta criada");
+    try b.waitSelector("[data-row=Lazer]");
+
+    try b.click("[data-row=Mercado] [data-action=freeze]");
+    try b.waitText(".toast:last-child .text", "Conta inativada");
+    try b.waitSelector("[data-row=Mercado].inactive");
+
+    try b.click("[data-row=Mercado] [data-action=delete]");
+    try b.waitText(".dialog .heading", "Excluir conta");
+    try b.click(".dialog [data-action=confirm]");
+    try b.waitText(".dialog .said", "A conta tem 4 lançamentos: escolha para qual conta movê-los");
+    try b.fill("[data-combo=rebase] input", "alug");
+    try b.press("[data-combo=rebase] input", "Enter", false);
+    try b.click(".dialog [data-action=confirm]");
+    try b.waitText(".toast:last-child .text", "Conta excluída");
+    try b.wait("!document.querySelector('[data-row=Mercado]')");
+}
