@@ -54,6 +54,13 @@ const App = (() => {
         else element.append(child instanceof Node ? child : document.createTextNode(String(child)));
     });
 
+    /** Replaces what `element` holds with `children`, taken as `h` takes them (lists flattened, null left out). */
+    const fill = (element, ...children) => {
+        element.replaceChildren();
+        append(element, children);
+        return element;
+    };
+
     /** A value kept in sessionStorage as JSON. */
     const kept = (key) => ({
         get: () => {
@@ -216,5 +223,5 @@ const App = (() => {
     if (document.readyState === "complete") start();
     else document.addEventListener("DOMContentLoaded", start);
 
-    return Object.freeze({h, api, said, session, ledger, screen, go, render, labeled, saidLine, busy, scheme, takeNotice, Offline, Expired});
+    return Object.freeze({h, fill, api, said, session, ledger, screen, go, render, labeled, saidLine, busy, scheme, takeNotice, Offline, Expired});
 })();

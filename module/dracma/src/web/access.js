@@ -240,7 +240,7 @@
             lists = null;
         }
         const failed = lists === null ? h("div.said", App.said({key: "storage.unavailable"})) : null;
-        main.replaceChildren(h("h1.heading", "Escolha um livro"), failed,
+        App.fill(main, h("h1.heading", "Escolha um livro"), failed,
             invitations(lists?.invitations ?? [], reload), ledgers(lists?.ledgers ?? []), novel(reload));
     };
 

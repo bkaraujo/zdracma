@@ -201,7 +201,7 @@
             if (error instanceof App.Expired) return;
             failed = true;
         }
-        narrow.replaceChildren(
+        App.fill(narrow,
             h("div.row", {"data-section": "role"}, h("span.muted", "Você é"), h("span.badge", Access.roleNames[ledger.role] ?? ""), h("span.muted", says[ledger.role] ?? "")),
             failed ? h("div.said", App.said({key: "storage.unavailable"})) : null,
             naming(ledger), membersOf(ledger, members),
