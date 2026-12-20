@@ -212,8 +212,9 @@ const App = (() => {
         window.addEventListener("popstate", render);
         render();
     };
-    if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start);
-    else setTimeout(start);
+    // A deferred script runs while readyState is still "interactive", before DOMContentLoaded.
+    if (document.readyState === "complete") start();
+    else document.addEventListener("DOMContentLoaded", start);
 
     return Object.freeze({h, api, said, session, ledger, screen, go, render, labeled, saidLine, busy, scheme, takeNotice, Offline, Expired});
 })();
