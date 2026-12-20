@@ -722,3 +722,90 @@ test "Plano de contas: Nova conta under a group of its type, inactivating, and d
     try b.waitText(".toast:last-child .text", "Conta excluída");
     try b.wait("!document.querySelector('[data-row=Mercado]')");
 }
+
+test "Projetos: the projects by group, the one chosen with its figures, groups and items, and the archived ones" {
+    var setup: Setup = undefined;
+    try setup.init();
+    defer setup.deinit();
+    const b = &setup.browser;
+    var arena = std.heap.ArenaAllocator.init(gpa);
+    defer arena.deinit();
+    const a = arena.allocator();
+    try setup.seed();
+    try setup.open();
+    try b.go("/projetos");
+    try b.waitSelector("[data-chosen='Reforma da cozinha']");
+    const heads = "return [...document.querySelectorAll('[data-project-group]')].map((one) => one.textContent).join('|');";
+    try equalText("Casa1 projeto|Sem grupo1 projeto", try b.text(a, heads, .{}));
+    try equalText("Reforma da cozinha 5,00%", try b.text(a, "return document.querySelector(\"[data-project='Reforma da cozinha']\").innerText.replace(/\\s+/g, ' ').trim();", .{}));
+    const figures = "return [...document.querySelectorAll('[data-figure]')].map((one) => one.innerText.replace(/\\s+/g, ' ').trim()).join('|');";
+    try equalText("Previsto R$ 6.000,00 2 itens|Consumido R$ 300,00|Saldo R$ 5.700,00 1 item com lançamentos", try b.text(a, figures, .{}));
+    try equalText(
+        \\Mercado|R$ 1.000,00|R$ 300,00|R$ 700,00|30,00%
+        \\Moradia|R$ 5.000,00|R$ 0,00|R$ 5.000,00|0,00%
+    , try b.text(a, rows_script, .{"[data-spend]"}));
+    try equalText(
+        \\Armário|Moradia · Aluguel|R$ 5.000,00|R$ 0,00|nenhum
+        \\Pintura|Mercado|R$ 1.000,00|R$ 300,00|1 lanç.
+    , try b.text(a, rows_script, .{"[data-item]"}));
+
+    try b.click("[data-project-group='Sem grupo']");
+    try b.click("[data-project=Viagem]");
+    try b.waitSelector("[data-chosen=Viagem]");
+    try b.click("[data-archived-head]");
+    try b.waitSelector("[data-project=Mudança]");
+    try equalText("Mudança Casa · arquivado em 30/11/2026", try b.text(a, "return document.querySelector('[data-project=Mudança]').innerText.replace(/\\s+/g, ' ').trim();", .{}));
+    try b.click("[data-project=Mudança]");
+    try b.waitSelector("[data-chosen=Mudança] [data-action=reopen]");
+    try b.waitSelector("[data-chosen=Mudança] .archived-note");
+}
+
+test "Projetos: Novo grupo, Novo projeto in it, Novo item, Arquivar after asking, and Reabrir" {
+    var setup: Setup = undefined;
+    try setup.init();
+    defer setup.deinit();
+    const b = &setup.browser;
+    var arena = std.heap.ArenaAllocator.init(gpa);
+    defer arena.deinit();
+    const a = arena.allocator();
+    try setup.seed();
+    try setup.open();
+    try b.go("/projetos");
+    try b.waitSelector("[data-chosen='Reforma da cozinha']");
+
+    try b.click("[data-action=new_group]");
+    try b.waitText(".dialog .heading", "Novo grupo");
+    try b.fill(".dialog [data-field=name] input", "Lazer");
+    try b.click(".dialog [data-action=confirm]");
+    try b.waitText(".toast:last-child .text", "Grupo salvo");
+
+    try b.click("[data-action=screen_action]");
+    try b.waitText(".dialog .heading", "Novo projeto");
+    try b.fill(".dialog [data-field=name] input", "Praia");
+    try b.fill("[data-combo=group] input", "laz");
+    try b.press("[data-combo=group] input", "Enter", false);
+    try b.click(".dialog [data-action=confirm]");
+    try b.waitText(".toast:last-child .text", "Projeto salvo");
+    try b.waitSelector("[data-chosen=Praia]");
+    try equalText("Grupo Lazer", try b.text(a, "return document.querySelector('[data-chosen=Praia] .caption').textContent;", .{}));
+
+    try b.click("[data-chosen=Praia] [data-action=item]");
+    try b.waitText(".dialog .heading", "Novo item");
+    try b.fill(".dialog [data-field=description] input", "Hotel");
+    try b.fill("[data-combo=category] input", "merc");
+    try b.press("[data-combo=category] input", "Enter", false);
+    try b.fill(".dialog [data-field=expected] input", "2.000,00");
+    try b.click(".dialog [data-action=confirm]");
+    try b.waitText(".toast:last-child .text", "Item salvo");
+    try b.waitSelector("[data-item=Hotel]");
+    try equalText("Hotel|Mercado|R$ 2.000,00|R$ 0,00|nenhum", try b.text(a, rows_script, .{"[data-item=Hotel]"}));
+
+    try b.click("[data-chosen=Praia] [data-action=archive]");
+    try b.waitText(".confirm .strong", "Arquivar Praia?");
+    try b.click("[data-action=confirm_archive]");
+    try b.waitText(".toast:last-child .text", "Projeto arquivado");
+    try b.waitSelector("[data-chosen=Praia] .archived-note");
+    try b.click("[data-chosen=Praia] [data-action=reopen]");
+    try b.waitText(".toast:last-child .text", "Projeto reaberto");
+    try b.waitSelector("[data-chosen=Praia] [data-action=archive]");
+}

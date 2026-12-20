@@ -274,7 +274,11 @@ pub const Spend = struct {
     expected: i64 = 0,
     used: i64 = 0,
     progress: u32 = 0,
-    pub const protobuf = .{ .name = .{ 1, .string }, .color = 2, .expected = .{ 3, .sint }, .used = .{ 4, .sint }, .progress = 5 };
+    /// What is left: expected less used.
+    balance: i64 = 0,
+    pub const protobuf = .{
+        .name = .{ 1, .string }, .color = 2, .expected = .{ 3, .sint }, .used = .{ 4, .sint }, .progress = 5, .balance = .{ 6, .sint },
+    };
 };
 
 pub const ProjectItem = struct {
@@ -304,9 +308,11 @@ pub const Project = struct {
     touched: u32 = 0,
     spends: []const Spend = &.{},
     items: []const ProjectItem = &.{},
+    /// What is left: expected less used.
+    balance: i64 = 0,
     pub const protobuf = .{
         .id = 1, .name = .{ 2, .string }, .group = 3, .group_name = .{ 4, .string }, .archived = .{ 5, .sint }, .expected = .{ 6, .sint },
-        .used = .{ 7, .sint }, .progress = 8, .touched = 9, .spends = 10, .items = 11,
+        .used = .{ 7, .sint }, .progress = 8, .touched = 9, .spends = 10, .items = 11, .balance = .{ 12, .sint },
     };
 };
 
@@ -361,6 +367,7 @@ pub fn projectOf(scratch: Allocator, found: records.Project) Allocator.Error!Pro
         .expected = each.expected.cents,
         .used = each.used.cents,
         .progress = each.progress,
+        .balance = each.expected.minus(each.used).cents,
     };
     const items = try scratch.alloc(ProjectItem, found.items.len);
     for (items, found.items) |*slot, each| slot.* = .{
@@ -384,6 +391,7 @@ pub fn projectOf(scratch: Allocator, found: records.Project) Allocator.Error!Pro
         .touched = found.touched,
         .spends = spends,
         .items = items,
+        .balance = found.expected.minus(found.used).cents,
     };
 }
 

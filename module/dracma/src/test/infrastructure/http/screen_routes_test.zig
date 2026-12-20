@@ -437,9 +437,10 @@ test "Projetos: the open projects by group with how far they went, the archived 
     try equal(@as(i64, 30_000), one.used);
     try equal(@as(u32, 500), one.progress);
     try equal(@as(u32, 1), one.touched);
+    try equal(@as(i64, 570_000), one.balance);
     try equal(@as(usize, 2), one.spends.len);
-    try std.testing.expectEqualDeep(wire.Spend{ .name = "Moradia", .color = 1, .expected = 500_000 }, one.spends[1]);
-    try std.testing.expectEqualDeep(wire.Spend{ .name = "Mercado", .expected = 100_000, .used = 30_000, .progress = 3000 }, one.spends[0]);
+    try std.testing.expectEqualDeep(wire.Spend{ .name = "Moradia", .color = 1, .expected = 500_000, .balance = 500_000 }, one.spends[1]);
+    try std.testing.expectEqualDeep(wire.Spend{ .name = "Mercado", .expected = 100_000, .used = 30_000, .progress = 3000, .balance = 70_000 }, one.spends[0]);
     try equal(@as(usize, 2), one.items.len);
     try equalText("Armário", one.items[0].description);
     try equalText("Moradia · Aluguel", one.items[0].category);
