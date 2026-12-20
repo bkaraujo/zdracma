@@ -84,6 +84,11 @@ Todos os comandos referentes a edição de código-fonte, e scripts `build/workt
   aprovado de novo, e só então o teste acompanha.
 - Regras do dono: todo valor em dinheiro e todo percentual com 2 casas (49,50%); toda lista de escolha (dropdown) filtra ao vivo
   enquanto se digita; toda ação feita mostra um aviso (toast), com posição, tempo e quantidade configuráveis na tela Configuração.
+- Client web (`module/dracma/src/web`): segue o mesmo protótipo. Os cálculos ficam no servidor; o navegador recebe pronto e só
+  exibe (tela burra). Fala protobuf com o `wire.js` que o servidor escreve em compile time a partir de `http/wire`
+  (`web_schema.zig`), nunca uma cópia à mão. A navegação web é testada num navegador (`module/dracma/src/test/web.zig`,
+  `zig build test-web`, job `web` do CI) com as mesmas tabelas do `navigation_test.zig`, e também não muda depois do protótipo
+  aprovado.
 
 ## Alocação de memória
 

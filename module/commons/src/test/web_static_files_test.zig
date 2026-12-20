@@ -139,7 +139,7 @@ test "the type goes by the extension" {
     try equalText("application/octet-stream", static_files.contentType("README"));
 }
 
-test "in development the files come from the directory, read on each request" {
+test "in development the files come from the directory, read on each request, and the list has the rest" {
     var tmp = std.testing.tmpDir(.{});
     defer tmp.cleanup();
     const io = std.testing.io;
@@ -153,8 +153,11 @@ test "in development the files come from the directory, read on each request" {
     try tmp.dir.writeFile(io, .{ .sub_path = "app.js", .data = "changed();" });
     try expectAnswer(&served, "GET /static/app.js HTTP/1.1\r\n\r\n", &.{"changed();"}, &.{});
 
+    // Not on the disk: the list has it (the files the binary writes itself).
+    try expectAnswer(&served, "GET /static/img/coin.png HTTP/1.1\r\n\r\n", &.{ "HTTP/1.1 200 OK\r\n", "\"png1\"", "PNG" }, &.{});
+
     const missing = [_][]const u8{"HTTP/1.1 404 Not Found\r\n"};
-    try expectAnswer(&served, "GET /static/img/coin.png HTTP/1.1\r\n\r\n", &missing, &.{});
+    try expectAnswer(&served, "GET /static/img/other.png HTTP/1.1\r\n\r\n", &missing, &.{});
     try expectAnswer(&served, "GET /static/img HTTP/1.1\r\n\r\n", &missing, &.{});
     try expectAnswer(&served, "GET /static/app.js/x HTTP/1.1\r\n\r\n", &missing, &.{});
     try expectAnswer(&served, "GET /static/../app.js HTTP/1.1\r\n\r\n", &missing, &.{});

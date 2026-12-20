@@ -8,6 +8,9 @@ comptime {
     i18n.check(@embedFile("pt_BR.properties"), @embedFile("en_US.properties"));
 }
 
+/// The messages in Portuguese as the binary was built with them: what the web client shows for a refusal.
+pub const portuguese = @embedFile("pt_BR.properties");
+
 /// The configuration file, beside the binary.
 pub const configuration = "application.yaml";
 

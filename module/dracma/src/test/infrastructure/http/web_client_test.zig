@@ -51,3 +51,36 @@ test "the API is not the web client's" {
     try equalText("api", try body(arena.allocator(), "GET /api/v1/ledgers HTTP/1.1\r\n\r\n"));
     try equalText("api", try body(arena.allocator(), "POST /api/v1/sessions HTTP/1.1\r\ncontent-length: 0\r\n\r\n"));
 }
+
+test "the messages of the API go to the browser as wire.js, from the structs the server encodes" {
+    var arena = std.heap.ArenaAllocator.init(std.testing.allocator);
+    defer arena.deinit();
+    const wire = try body(arena.allocator(), "GET /static/wire.js HTTP/1.1\r\n\r\n");
+    const expected = [_][]const u8{
+        "const Wire = Object.freeze({",
+        "Credentials: {fields: [\n            [1, \"login\", \"string\", \"\", null],",
+        "Role: {values: {none: 0, owner: 1, editor: 2, reader: 3}},",
+        "[1, \"id\", \"bytes\", \"\", 16],",
+        "[3, \"role\", \"enum\", \"\", \"Role\"],",
+        "[1, \"items\", \"message\", \"repeated\", \"Ledger\"],",
+        "[4, \"sent\", \"sint32\", \"\", null],",
+        "{oneof: \"change\", optional: true, members: [",
+        "[30, \"transaction_held\", \"message\", \"\", \"Transaction\"],",
+        "[1, \"roots\", \"bytes\", \"repeated\", 16],",
+    };
+    for (expected) |needle| {
+        if (std.mem.find(u8, wire, needle) == null) {
+            std.debug.print("missing \"{s}\" in wire.js\n", .{needle});
+            return error.TestExpectedEqual;
+        }
+    }
+}
+
+test "the messages of the business go to the browser as messages.js, by key" {
+    var arena = std.heap.ArenaAllocator.init(std.testing.allocator);
+    defer arena.deinit();
+    const messages = try body(arena.allocator(), "GET /static/messages.js HTTP/1.1\r\n\r\n");
+    try expect(std.mem.startsWith(u8, messages, "\"use strict\";"));
+    try expect(std.mem.find(u8, messages, "\"access.sign_in.refused\": \"Usuário ou senha não conferem.\",") != null);
+    try expect(std.mem.find(u8, messages, "\"account.name.duplicate\": \"A categoria \\\"{name}\\\" já existe neste grupo\",") != null);
+}

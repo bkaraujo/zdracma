@@ -83,6 +83,34 @@ jobs:
         env:
           DRACMA_TEST_DB_PASSWORD: dracma_test
 
+  # The web client in a browser (`zig build test-web`): the screens against the server over memory, driven by WebDriver.
+  # The runner has Chrome and the chromedriver of its version.
+  web:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - id: zig
+        uses: actions/cache@v6
+        with:
+          path: ~/zig
+          key: zig-install-${{ runner.os }}-${{ env.ZIG_SHA256 }}
+      - name: Download Zig
+        if: steps.zig.outputs.cache-hit != 'true'
+        run: |
+          curl -fsSL --retry 5 -o "$RUNNER_TEMP/zig.tar.xz" "https://ziglang.org/download/$ZIG_VERSION/zig-x86_64-linux-$ZIG_VERSION.tar.xz"
+          echo "$ZIG_SHA256  $RUNNER_TEMP/zig.tar.xz" | sha256sum -c -
+          mkdir -p "$HOME/zig"
+          tar -xJf "$RUNNER_TEMP/zig.tar.xz" -C "$HOME/zig" --strip-components=1
+      - run: echo "$HOME/zig" >> "$GITHUB_PATH"
+      - name: Start chromedriver
+        run: |
+          "$CHROMEWEBDRIVER/chromedriver" --port=9515 > "$RUNNER_TEMP/chromedriver.log" 2>&1 &
+          for _ in $(seq 50); do curl -fs http://127.0.0.1:9515/status > /dev/null && exit 0; sleep 0.2; done
+          cat "$RUNNER_TEMP/chromedriver.log"; exit 1
+      - run: zig build test-web
+        env:
+          DRACMA_WEBDRIVER: 127.0.0.1:9515
+
   # Apart from `build`, so the client platforms compile while the tests run.
   cross:
     runs-on: ubuntu-latest
