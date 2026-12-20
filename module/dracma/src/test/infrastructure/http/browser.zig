@@ -56,8 +56,8 @@ pub const Browser = struct {
         _ = try call(&self.driver, a, .post, try self.at(a, "/url"), body);
         self.wait("document.querySelector('#content[data-screen]') !== null") catch |err| {
             const state =
-                \return [location.href, document.readyState, typeof jQuery, typeof Wire, typeof Protobuf, typeof App,
-                \    typeof Shell, String(window.lastError), document.documentElement.outerHTML.slice(0, 400)].join(" | ");
+                \\return [location.href, document.readyState, typeof jQuery, typeof Wire, typeof Protobuf, typeof App,
+                \\    typeof Shell, String(window.lastError), document.documentElement.outerHTML.slice(0, 400)].join(" | ");
             ;
             std.debug.print("page not drawn: {s}\n", .{self.text(a, state, .{}) catch "?"});
             return err;
