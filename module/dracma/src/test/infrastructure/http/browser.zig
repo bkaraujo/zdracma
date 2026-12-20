@@ -155,8 +155,13 @@ pub const Browser = struct {
 /// A command of WebDriver: the `value` of its answer, or `error.Script` with what the driver said.
 fn call(client: *http.Client, arena: Allocator, method: Method, path: []const u8, body: []const u8) !std.json.Value {
     const headers = [_]@import("commons/protocol/http/headers.zig").Entry{.{ .name = "content-type", .value = "application/json; charset=utf-8" }};
+    // A connection for each command: the driver's answers are small, and none is read after another's.
+    defer client.drop();
     const reply = try client.send(arena, .{ .method = method, .path = path, .headers = &headers, .body = body });
-    const parsed = std.json.parseFromSliceLeaky(std.json.Value, arena, reply.body, .{}) catch return error.BadAnswer;
+    const parsed = std.json.parseFromSliceLeaky(std.json.Value, arena, reply.body, .{}) catch {
+        std.debug.print("webdriver {s} {s} answered {d}, not JSON: [{s}]\n", .{ @tagName(method), path, @intFromEnum(reply.status), reply.body });
+        return error.BadAnswer;
+    };
     const value = parsed.object.get("value") orelse return error.BadAnswer;
     if (@intFromEnum(reply.status) >= 300) {
         const message = if (value == .object) value.object.get("message") else null;
