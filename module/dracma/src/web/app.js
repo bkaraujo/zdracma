@@ -1,4 +1,227 @@
-// The web client: draws the screen of the address in #content, from the server's API in protobuf (still to come).
-$(function () {
-    $("#content").attr("data-screen", window.location.pathname);
+/*
+ * The web client: one page whose <main id="content"> shows the screen of the address, drawn here from what the server
+ * answers in Protocol Buffers (protobuf.js over wire.js). The server calculates; a screen only shows what it gets and
+ * sends what is typed: what the server refuses comes back as a key of messages.js, shown on the form.
+ *
+ * A screen registers itself with App.screen({name, path, needs, draw}): `path` its address, `needs` "nothing", "session"
+ * or "ledger", and draw(content) fills the content. Links with data-link and App.go change the address without loading
+ * the page again, keeping the history. The session (its token) and the ledger open live in sessionStorage, for this tab.
+ */
+/** The last error of a script of the page, for whoever looks into a page that did not draw (the tests). */
+window.addEventListener("error", (event) => {
+    window.lastError = `${event.message} (${event.filename}:${event.lineno})`;
 });
+window.addEventListener("unhandledrejection", (event) => {
+    window.lastError = String(event.reason?.stack ?? event.reason);
+});
+
+const App = (() => {
+    "use strict";
+    const SESSION = "dracma.session";
+    const LEDGER = "dracma.ledger";
+    const screens = [];
+    /** What Entrar says once: why the session was closed. */
+    let notice = null;
+
+    /**
+     * An element: h("tag.class.other#id", {attribute: value, on: {event: handler}}, ...children). A child is a node, a jQuery
+     * object, a text, or a list of them; null, undefined and false are left out. A false or null attribute is left out too.
+     */
+    const h = (selector, attributes, ...children) => {
+        if (attributes === null || typeof attributes !== "object" || attributes.jquery || attributes instanceof Node || Array.isArray(attributes)) {
+            children.unshift(attributes);
+            attributes = {};
+        }
+        const [, tag, rest] = selector.match(/^([a-z0-9-]*)(.*)$/);
+        const element = document.createElement(tag || "div");
+        (rest.match(/[.#][^.#]+/g) || []).forEach((part) => {
+            if (part[0] === "#") element.id = part.slice(1);
+            else element.classList.add(part.slice(1));
+        });
+        Object.entries(attributes).forEach(([name, value]) => {
+            if (name === "on") Object.entries(value).forEach(([event, handler]) => element.addEventListener(event, handler));
+            else if (name === "class") String(value).split(/\s+/).filter(Boolean).forEach((one) => element.classList.add(one));
+            else if (value === true) element.setAttribute(name, "");
+            else if (value !== false && value !== null && value !== undefined) element.setAttribute(name, value);
+        });
+        append(element, children);
+        return element;
+    };
+
+    const append = (element, children) => children.flat(Infinity).forEach((child) => {
+        if (child === null || child === undefined || child === false) return;
+        if (child.jquery) child.each((_, one) => element.append(one));
+        else element.append(child instanceof Node ? child : document.createTextNode(String(child)));
+    });
+
+    /** Replaces what `element` holds with `children`, taken as `h` takes them (lists flattened, null left out). */
+    const fill = (element, ...children) => {
+        element.replaceChildren();
+        append(element, children);
+        return element;
+    };
+
+    /** A value kept in sessionStorage as JSON. */
+    const kept = (key) => ({
+        get: () => {
+            try {
+                return JSON.parse(sessionStorage.getItem(key) ?? "null");
+            } catch {
+                return null;
+            }
+        },
+        set: (value) => sessionStorage.setItem(key, JSON.stringify(value)),
+        clear: () => sessionStorage.removeItem(key),
+    });
+    const session = kept(SESSION);
+    const ledger = kept(LEDGER);
+
+    /** The server did not answer: the screen says it is out of reach. */
+    class Offline extends Error {}
+
+    /** The session ended on the server: back to Entrar, which says so. */
+    class Expired extends Error {}
+
+    /**
+     * A call of the API (/api/v1 + path): `send` the type of `body`, `as` the type of the answer, as "access.Session".
+     * Answers {status, ok, value, refused}: `value` the answer when ok, `refused` the Refused of the server otherwise.
+     */
+    const api = async (method, path, {send, body, as} = {}) => {
+        const headers = {accept: "application/x-protobuf"};
+        const signed = session.get();
+        if (signed) headers.authorization = `Bearer ${signed.token}`;
+        if (send) headers["content-type"] = "application/x-protobuf";
+        let response;
+        try {
+            response = await fetch(`/api/v1${path}`, {method, headers, body: send ? Protobuf.encode(send, body) : undefined, cache: "no-store"});
+        } catch {
+            throw new Offline();
+        }
+        const bytes = new Uint8Array(await response.arrayBuffer());
+        if (response.status === 401 && signed) {
+            expire();
+            throw new Expired();
+        }
+        if (response.ok) return {status: response.status, ok: true, value: as ? Protobuf.decode(as, bytes) : null};
+        return {status: response.status, ok: false, refused: refusalOf(bytes)};
+    };
+
+    /** The refusal in the body; a body that is none is the server failing. */
+    const refusalOf = (bytes) => {
+        if (bytes.length > 0) {
+            try {
+                return Protobuf.decode("access.Refused", bytes);
+            } catch {
+                // Not a refusal: below.
+            }
+        }
+        return {kind: "rule", key: "server.failed"};
+    };
+
+    /** The text of a refusal, in Portuguese; its key when there is none. */
+    const said = (refused) => Messages[refused.key] ?? refused.key;
+
+    /** The session is no more: Entrar, which says why. */
+    const expire = () => {
+        session.clear();
+        ledger.clear();
+        notice = said({key: "access.session.expired"});
+        go("/entrar", {replace: true});
+    };
+
+    /** What Entrar has to say, once. */
+    const takeNotice = () => {
+        const told = notice;
+        notice = null;
+        return told;
+    };
+
+    /** Registers a screen. */
+    const screen = (spec) => screens.push({needs: "nothing", ...spec});
+
+    const content = () => document.getElementById("content");
+
+    /** Goes to `path`, drawing its screen. */
+    const go = (path, {replace = false} = {}) => {
+        if (replace) history.replaceState(null, "", path);
+        else if (location.pathname !== path) history.pushState(null, "", path);
+        render();
+    };
+
+    /** Where an address leads when its screen needs what is missing. */
+    const allowed = (found) => {
+        if (found.needs !== "nothing" && !session.get()) return "/entrar";
+        if (found.needs === "ledger" && !ledger.get()) return "/livros";
+        return null;
+    };
+
+    /** Draws the screen of the address. */
+    const render = () => {
+        let path = location.pathname.replace(/\/+$/, "") || "/";
+        if (path === "/") path = session.get() ? (ledger.get() ? "/inicio" : "/livros") : "/entrar";
+        const found = screens.find((one) => one.path === path) ?? screens.find((one) => one.path === "/inicio");
+        const elsewhere = allowed(found);
+        if (elsewhere) return go(elsewhere, {replace: true});
+        if (location.pathname !== found.path) history.replaceState(null, "", found.path);
+        const main = content();
+        main.setAttribute("data-screen", found.name);
+        found.draw(main);
+    };
+
+    /** A field under its caption, with a hint under it. */
+    const labeled = ({name, caption, hint, type = "text", value = ""}) => h("label.labeled", {"data-field": name},
+        h("span.caption", caption),
+        h("input", {name, type, value, autocomplete: type === "password" ? "current-password" : "off", spellcheck: "false"}),
+        hint ? h("span.caption.hint", hint) : null);
+
+    /** The line of what was refused, under a form. */
+    const saidLine = () => h("div.said", {role: "alert"});
+
+    /** Runs `call` for a button: busy while it runs, and the server out of reach said by `offline`. */
+    const busy = async (button, call, offline) => {
+        if (button.disabled) return;
+        button.disabled = true;
+        try {
+            await call();
+        } catch (error) {
+            if (error instanceof Offline) offline?.();
+            else if (!(error instanceof Expired)) throw error;
+        } finally {
+            button.disabled = false;
+        }
+    };
+
+    /** The scheme of colors: light, dark or the system's, kept on this device. */
+    const scheme = {
+        key: "dracma.scheme",
+        get: () => localStorage.getItem("dracma.scheme") ?? "system",
+        set: (choice) => {
+            localStorage.setItem("dracma.scheme", choice);
+            scheme.apply();
+        },
+        apply: () => {
+            const choice = scheme.get();
+            const dark = choice === "dark" || (choice === "system" && matchMedia("(prefers-color-scheme: dark)").matches);
+            document.documentElement.setAttribute("data-scheme", dark ? "dark" : "light");
+        },
+    };
+
+    // Not jQuery's ready: with the scripts deferred, it can run before the last of them has registered its screens.
+    // DOMContentLoaded comes once every deferred script has run.
+    const start = () => {
+        scheme.apply();
+        matchMedia("(prefers-color-scheme: dark)").addEventListener("change", scheme.apply);
+        $(document).on("click", "a[data-link]", (event) => {
+            if (event.ctrlKey || event.metaKey || event.shiftKey || event.button !== 0) return;
+            event.preventDefault();
+            go(event.currentTarget.getAttribute("href"));
+        });
+        window.addEventListener("popstate", render);
+        render();
+    };
+    // A deferred script runs while readyState is still "interactive", before DOMContentLoaded.
+    if (document.readyState === "complete") start();
+    else document.addEventListener("DOMContentLoaded", start);
+
+    return Object.freeze({h, fill, api, said, session, ledger, screen, go, render, labeled, saidLine, busy, scheme, takeNotice, Offline, Expired});
+})();

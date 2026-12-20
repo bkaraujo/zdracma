@@ -10,7 +10,8 @@
 //!   `If-None-Match` with the same tag answers 304 with no body. The page also carries a `Content-Security-Policy` that
 //!   lets it load only from the server itself.
 //! - Built in: only the names of the list are served, so no path reaches anything else. From a directory: a name with
-//!   `..`, a backslash, a NUL or a leading slash is refused, and the tag is a hash of the bytes read.
+//!   `..`, a backslash, a NUL or a leading slash is refused, and the tag is a hash of the bytes read; a name the directory
+//!   does not have is looked for in the list.
 const std = @import("std");
 const Allocator = std.mem.Allocator;
 
@@ -72,9 +73,12 @@ pub const StaticFiles = struct {
         return self.shell;
     }
 
-    /// The file named `name`; null when there is none.
+    /// The file named `name`; null when there is none. With a directory, a name it does not have is looked for in the
+    /// list: the files the binary writes itself are on no disk.
     pub fn find(self: *const StaticFiles, arena: Allocator, name: []const u8) !?File {
-        if (self.directory) |from| return read(arena, from, name);
+        if (self.directory) |from| {
+            if (try read(arena, from, name)) |found| return found;
+        }
         for (self.files) |file| {
             if (std.mem.eql(u8, file.name, name)) return file;
         }

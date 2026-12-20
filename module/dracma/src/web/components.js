@@ -1,0 +1,203 @@
+/*
+ * What every screen shares, by the rules of the owner (AGENTS.md, "Interface: protótipo e condutores"):
+ * - Toast: every action done shows a notice, at the position, for the time and as many at once as Configuração says
+ *   (kept on this device, as the desktop keeps them: DURATION_TOAST 1 to 60 s, TOAST_POSITION 1 to 6, TOAST_LIMIT 1 to 5).
+ * - Money: every amount and every percentage with 2 places (1.234,56 and 49,50%).
+ * - Combo: every list of choice filters while something is typed.
+ * - Dialog: a window over the screen; Cancelar, Escape or a click outside closes it.
+ */
+const Toast = (() => {
+    "use strict";
+    const settings = {
+        DURATION_TOAST: {fallback: 3, range: [1, 60]},
+        TOAST_POSITION: {fallback: 6, range: [1, 6]},
+        TOAST_LIMIT: {fallback: 3, range: [1, 5]},
+    };
+
+    /** The setting in use: what this device keeps, or the default when it keeps nothing valid. */
+    const setting = (name) => {
+        const {fallback, range} = settings[name];
+        const stored = localStorage.getItem(`dracma.settings.${name}`);
+        const number = /^\s*\+?\d+\s*$/.test(stored ?? "") ? Number(stored) : NaN;
+        return number >= range[0] && number <= range[1] ? number : fallback;
+    };
+
+    /** The stack of notices, where Configuração puts it. */
+    const stack = () => {
+        let found = document.querySelector(".toasts");
+        if (!found) {
+            found = App.h("div.toasts", {"aria-live": "polite"});
+            document.body.append(found);
+        }
+        found.className = `toasts pos-${setting("TOAST_POSITION")}`;
+        return found;
+    };
+
+    /** Shows `text` as a notice: the oldest go beyond the limit; each goes after its time, or when closed. */
+    const show = (text) => {
+        const box = stack();
+        const toast = App.h("div.toast", {role: "status"}, App.h("span.text", text),
+            App.h("button.close", {type: "button", "aria-label": "Fechar", on: {click: () => toast.remove()}}, "×"));
+        box.append(toast);
+        while (box.children.length > setting("TOAST_LIMIT")) box.firstElementChild.remove();
+        setTimeout(() => toast.remove(), setting("DURATION_TOAST") * 1000);
+    };
+
+    return Object.freeze({show, setting});
+})();
+
+const Money = (() => {
+    "use strict";
+    const places = new Intl.NumberFormat("pt-BR", {minimumFractionDigits: 2, maximumFractionDigits: 2});
+
+    /** Cents (a Number or a BigInt) as 1.234,56, with its sign. */
+    const format = (cents) => {
+        const value = BigInt(cents);
+        const negative = value < 0n;
+        const whole = (negative ? -value : value) / 100n;
+        const rest = ((negative ? -value : value) % 100n).toString().padStart(2, "0");
+        const grouped = whole.toString().replace(/\B(?=(\d{3})+(?!\d))/g, ".");
+        return `${negative ? "-" : ""}${grouped},${rest}`;
+    };
+
+    /** A ratio (0.495) as 49,50%. */
+    const percent = (ratio) => `${places.format(Number(ratio) * 100)}%`;
+
+    /** An amount as the screens show it: in red when negative, in green with its + when `signed` and positive. */
+    const element = (cents, {signed = false} = {}) => {
+        const value = BigInt(cents);
+        if (value < 0n) return App.h("data.money.neg", {value: value.toString()}, format(value));
+        if (signed && value > 0n) return App.h("data.money.pos", {value: value.toString()}, `+${format(value)}`);
+        return App.h("data.money", {value: value.toString()}, format(value));
+    };
+
+    return Object.freeze({format, percent, element});
+})();
+
+const Combo = (() => {
+    "use strict";
+
+    /** A text with no accents and in lower case, to compare what is typed. */
+    const plain = (text) => text.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase();
+
+    /**
+     * A list of choice: {name, options: [{value, label}], chosen, placeholder, none, onPick}. Typing filters the options
+     * that have what was typed; arrows move, Enter picks, Escape closes. The element has `value` of what is picked.
+     */
+    const create = ({name, options, chosen = null, placeholder = "Escolha", none = "Nada com esse nome.", onPick}) => {
+        const h = App.h;
+        const input = h("input", {name, placeholder, autocomplete: "off", role: "combobox", "aria-expanded": "false", spellcheck: "false"});
+        const list = h("div.options.hidden", {role: "listbox"});
+        const root = h("div.combo", {"data-combo": name}, input, list);
+        let picked = options.find((option) => option.value === chosen) ?? null;
+        let shown = [];
+        let active = 0;
+
+        const show = (open) => {
+            list.classList.toggle("hidden", !open);
+            input.setAttribute("aria-expanded", String(open));
+        };
+
+        const fill = () => {
+            const typed = plain(input.value.trim());
+            const all = picked && input.value === picked.label;
+            shown = options.filter((option) => all || plain(option.label).includes(typed));
+            active = Math.min(active, Math.max(shown.length - 1, 0));
+            list.replaceChildren(...(shown.length === 0 ? [h("div.none", none)] : shown.map((option, index) =>
+                h("div.option", {role: "option", class: index === active ? "active" : "", "data-value": option.value,
+                    on: {mousedown: (event) => event.preventDefault(), click: () => pick(option)}}, option.label))));
+        };
+
+        const pick = (option) => {
+            picked = option;
+            input.value = option.label;
+            show(false);
+            onPick?.(option.value);
+        };
+
+        input.addEventListener("focus", () => {
+            active = 0;
+            fill();
+            show(true);
+        });
+        input.addEventListener("input", () => {
+            active = 0;
+            fill();
+            show(true);
+        });
+        input.addEventListener("blur", () => {
+            show(false);
+            input.value = picked ? picked.label : "";
+        });
+        input.addEventListener("keydown", (event) => {
+            if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+                event.preventDefault();
+                active = Math.max(0, Math.min(shown.length - 1, active + (event.key === "ArrowDown" ? 1 : -1)));
+                fill();
+                show(true);
+            } else if (event.key === "Enter") {
+                if (!list.classList.contains("hidden") && shown[active]) {
+                    event.preventDefault();
+                    pick(shown[active]);
+                }
+            } else if (event.key === "Escape") {
+                show(false);
+            }
+        });
+        if (picked) input.value = picked.label;
+        Object.defineProperty(root, "value", {get: () => picked?.value ?? null});
+        root.reset = (value) => {
+            picked = options.find((option) => option.value === value) ?? null;
+            input.value = picked ? picked.label : "";
+        };
+        return root;
+    };
+
+    return Object.freeze({create, plain});
+})();
+
+const Dialog = (() => {
+    "use strict";
+
+    /**
+     * Opens a dialog: {title, lines, field, button, danger, confirm}. `confirm(dialog)` runs on the button (and on Enter in
+     * the field); it shows a refusal with dialog.said(text) and closes it with dialog.close().
+     */
+    const open = ({title, lines = [], field = null, button, confirm}) => {
+        const h = App.h;
+        const said = App.saidLine();
+        const action = h("button.danger", {type: "button", "data-action": "confirm"}, button);
+        const cancel = h("button", {type: "button", "data-action": "cancel"}, "Cancelar");
+        const box = h("div.dialog", {role: "dialog", "aria-modal": "true"}, h("h2.heading", title),
+            lines.map(([text, kind]) => h(kind === "muted" ? "p.muted" : "p", text)), field, said, h("div.row.end", cancel, action));
+        const scrim = h("div.scrim", box);
+        const dialog = {
+            close: () => {
+                scrim.remove();
+                document.removeEventListener("keydown", escape);
+            },
+            said: (text) => {
+                said.textContent = text;
+            },
+            root: box,
+        };
+        const escape = (event) => {
+            if (event.key === "Escape") dialog.close();
+        };
+        const run = () => App.busy(action, () => confirm(dialog), () => dialog.said(App.said({key: "server.unreachable"})));
+        scrim.addEventListener("mousedown", (event) => {
+            if (event.target === scrim) dialog.close();
+        });
+        cancel.addEventListener("click", dialog.close);
+        action.addEventListener("click", run);
+        field?.querySelector("input")?.addEventListener("keydown", (event) => {
+            if (event.key === "Enter") run();
+        });
+        document.addEventListener("keydown", escape);
+        document.body.append(scrim);
+        (field?.querySelector("input") ?? action).focus();
+        return dialog;
+    };
+
+    return Object.freeze({open});
+})();
