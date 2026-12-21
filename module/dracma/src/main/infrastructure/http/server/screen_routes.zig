@@ -1,6 +1,7 @@
-// imports: 30
+// imports: 33
 //! The routes of the screens the server computes, under `/api/v1/ledgers/{ledger}`, in Protocol Buffers
-//! (`http/wire/screen_wire.zig`): what Extrato, Parcelamentos, Plano de contas, Projetos and Orçamento show comes ready, so
+//! (`http/wire/screen_wire.zig`, `report_wire.zig`): what Extrato, Parcelamentos, Plano de contas, Projetos, Orçamento,
+//! Início, Evolução and Patrimônio show comes ready, so
 //! that a client only draws it; and what they write (Lançar, Excluir, accounts, projects, the budget) goes through the use
 //! case of changes, as the desktop's. The reads take what they show in the query:
 //! `year`, `month`, `search`, and for the Extrato `show` (`realized`, `planned`, else both) and `accounts` (the ids
@@ -23,6 +24,9 @@ const answers = @import("infrastructure/http/server/answers.zig");
 const backends = @import("infrastructure/http/server/backend.zig");
 const planning = @import("application/usecases/planning_use_case.zig");
 const budgets = @import("domain/budget/budget.zig");
+const overview = @import("application/usecases/overview_use_case.zig");
+const worth = @import("application/usecases/worth_use_case.zig");
+const report_wire = @import("infrastructure/http/wire/report_wire.zig");
 const guards = @import("infrastructure/http/server/guard.zig");
 const wire = @import("infrastructure/http/wire/screen_wire.zig");
 
@@ -57,6 +61,11 @@ pub const ScreenRoutes = struct {
             .{ .put, p ++ "/budget/{year}/cells", budgetCell },
             .{ .post, p ++ "/budget/{year}/copy", budgetCopy },
             .{ .delete, p ++ "/budget/{year}", budgetClear },
+            .{ .get, p ++ "/home", home },
+            .{ .get, p ++ "/evolution", evolution },
+            .{ .get, p ++ "/evolution/detail", evolutionDetail },
+            .{ .get, p ++ "/net-worth", netWorth },
+            .{ .get, p ++ "/net-worth/memory", netWorthMemory },
         };
         for (table) |row| {
             const handler: @import("commons/web/route.zig").Handler = .{ .context = self, .call = row[2] };
@@ -403,6 +412,125 @@ fn budgetSaved(use_case: anytype, ledger: anytype, arena: Allocator, asked: Budg
         .clear => |year| .{ .year = year, .items = &.{} },
     };
     return use_case.saveBudget(arena, whole);
+}
+
+/// Início: the months up to that of the day of the query (`day`; the server's today without it), `span` of them (1, 3, 6
+/// or 12; 6 without it).
+fn home(context: ?*anyopaque, req: *WebRequest) anyerror!Response {
+    const self = of(context);
+    const span = spanOf(req) orelse return answers.refused(req.arena, Refusal.validation("screen.span.invalid"), .unprocessable_content);
+    const day = dayOf(self, req) orelse return answers.refused(req.arena, Refusal.validation("screen.day.invalid"), .unprocessable_content);
+    const found = switch (try opened(self, req, .read)) {
+        .answer => |answer| return answer,
+        .ledger => |value| value,
+    };
+    errdefer found.unit.finish(false);
+    var loaded = found.loaded;
+    defer loaded.replica.deinit();
+    const use_case: overview.OverviewUseCase = .{ .ledger = &loaded.replica.ledger };
+    const computed = try use_case.home(req.arena, day, span);
+    return concluded(found.unit, try answers.encode(req.arena, .ok, try report_wire.homeOf(req.arena, computed)), true);
+}
+
+fn spanOf(req: *const WebRequest) ?u16 {
+    const given = req.http.parameter("span") orelse return 6;
+    const span = std.fmt.parseInt(u16, given, 10) catch return null;
+    return switch (span) {
+        1, 3, 6, 12 => span,
+        else => null,
+    };
+}
+
+/// The year of the query; that of the server's today without one; null for one that is no year.
+fn reportYear(self: *ScreenRoutes, req: *const WebRequest) ?u16 {
+    return if (req.http.parameter("year")) |given| yearOf(given) else today(self).year;
+}
+
+/// The column of the query, up to `most`; null for one that is none.
+fn columnOf(req: *const WebRequest, most: u8) ?u8 {
+    const column = std.fmt.parseInt(u8, req.http.parameter("column") orelse return null, 10) catch return null;
+    return if (column <= most) column else null;
+}
+
+/// The account of the query: none without it, `error.Invalid` for one that is no id.
+fn accountOf(req: *const WebRequest) error{Invalid}!?ids.Id {
+    const given = req.http.parameter("account") orelse return null;
+    return ids.parse(given) orelse error.Invalid;
+}
+
+fn plannedOf(req: *const WebRequest) bool {
+    return std.mem.eql(u8, req.http.parameter("planned") orelse "", "true");
+}
+
+/// Evolução of the year of the query; `planned=true` counts the planned too.
+fn evolution(context: ?*anyopaque, req: *WebRequest) anyerror!Response {
+    const self = of(context);
+    const year = reportYear(self, req) orelse return answers.refused(req.arena, no_year, .unprocessable_content);
+    const found = switch (try opened(self, req, .read)) {
+        .answer => |answer| return answer,
+        .ledger => |value| value,
+    };
+    errdefer found.unit.finish(false);
+    var loaded = found.loaded;
+    defer loaded.replica.deinit();
+    const use_case: overview.OverviewUseCase = .{ .ledger = &loaded.replica.ledger };
+    const spec: overview.Spec = .{ .year = year, .today = today(self), .planned = plannedOf(req), .search = req.http.parameter("search") orelse "" };
+    const computed = try use_case.evolution(req.arena, spec);
+    return concluded(found.unit, try answers.encode(req.arena, .ok, try report_wire.evolutionOf(req.arena, computed)), true);
+}
+
+/// What a value of Evolução is: `account` (none for the result) and `column` (0 to 13).
+fn evolutionDetail(context: ?*anyopaque, req: *WebRequest) anyerror!Response {
+    const self = of(context);
+    const year = reportYear(self, req) orelse return answers.refused(req.arena, no_year, .unprocessable_content);
+    const column = columnOf(req, 13) orelse return answers.refused(req.arena, no_column, .unprocessable_content);
+    const account = accountOf(req) catch return answers.refused(req.arena, Refusal.validation("screen.accounts.invalid"), .unprocessable_content);
+    const found = switch (try opened(self, req, .read)) {
+        .answer => |answer| return answer,
+        .ledger => |value| value,
+    };
+    errdefer found.unit.finish(false);
+    var loaded = found.loaded;
+    defer loaded.replica.deinit();
+    const use_case: overview.OverviewUseCase = .{ .ledger = &loaded.replica.ledger };
+    const asked: overview.Asked = .{ .year = year, .account = account, .column = column, .planned = plannedOf(req) };
+    const computed = try use_case.detail(req.arena, asked, today(self));
+    return concluded(found.unit, try answers.encode(req.arena, .ok, try report_wire.detailOf(req.arena, computed)), true);
+}
+
+const no_column = Refusal.validation("screen.column.invalid");
+
+fn netWorth(context: ?*anyopaque, req: *WebRequest) anyerror!Response {
+    const self = of(context);
+    const year = reportYear(self, req) orelse return answers.refused(req.arena, no_year, .unprocessable_content);
+    const found = switch (try opened(self, req, .read)) {
+        .answer => |answer| return answer,
+        .ledger => |value| value,
+    };
+    errdefer found.unit.finish(false);
+    var loaded = found.loaded;
+    defer loaded.replica.deinit();
+    const use_case: worth.WorthUseCase = .{ .ledger = &loaded.replica.ledger };
+    const computed = try use_case.netWorth(req.arena, year, today(self), req.http.parameter("search") orelse "");
+    return concluded(found.unit, try answers.encode(req.arena, .ok, try report_wire.netWorthOf(req.arena, computed)), true);
+}
+
+/// The memória de cálculo of a value of Patrimônio: `account` (none for the net worth) and `column` (0 to 12).
+fn netWorthMemory(context: ?*anyopaque, req: *WebRequest) anyerror!Response {
+    const self = of(context);
+    const year = reportYear(self, req) orelse return answers.refused(req.arena, no_year, .unprocessable_content);
+    const column = columnOf(req, 12) orelse return answers.refused(req.arena, no_column, .unprocessable_content);
+    const account = accountOf(req) catch return answers.refused(req.arena, Refusal.validation("screen.accounts.invalid"), .unprocessable_content);
+    const found = switch (try opened(self, req, .read)) {
+        .answer => |answer| return answer,
+        .ledger => |value| value,
+    };
+    errdefer found.unit.finish(false);
+    var loaded = found.loaded;
+    defer loaded.replica.deinit();
+    const use_case: worth.WorthUseCase = .{ .ledger = &loaded.replica.ledger };
+    const computed = try use_case.memory(req.arena, .{ .year = year, .account = account, .column = column });
+    return concluded(found.unit, try answers.encode(req.arena, .ok, try report_wire.memoryOf(req.arena, computed)), true);
 }
 
 fn specOf(id: ids.Id, body: wire.AccountSpec) @import("domain/ledger/chart_edit.zig").CreateSpec {

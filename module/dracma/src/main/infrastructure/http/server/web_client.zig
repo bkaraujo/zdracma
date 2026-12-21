@@ -13,6 +13,7 @@ const wire_js = web_schema.script("Wire", .{
     .access = @import("infrastructure/http/wire/access_wire.zig"),
     .ledger = @import("infrastructure/http/wire/ledger_wire.zig"),
     .screen = @import("infrastructure/http/wire/screen_wire.zig"),
+    .report = @import("infrastructure/http/wire/report_wire.zig"),
 });
 const messages_js = web_schema.properties("Messages", @import("domain/shared/messages.zig").portuguese);
 
