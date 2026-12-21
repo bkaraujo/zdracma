@@ -11,17 +11,22 @@ without it): with libc, local time comes from `localtime_r` (hand-declared, with
 ```zig
 const logger = @import("logger.zig");
 
-logger.init(init.gpa); // in `main`, before the threads that log
+const module_name: []const u8 = "concurrency"; // top of the file: the directory from `src/main`, dotted
+
+logger.init(init.gpa); // only in the `main` of `dracma`, before the threads that log
 defer logger.deinit();
 
-logger.info("commons.uuid", "generated {d} ids", .{count});
-try logger.setScopeLevel("commons", .debug);
-if (logger.enabled(.trace, "commons.uuid")) { ...expensive argument... }
+logger.info(module_name, "pool initializing", .{});
+try logger.setScopeLevel("dracma", .debug);
+if (logger.enabled(.trace, module_name)) { ...expensive argument... }
 ```
 
 - Functions: `verbose trace debug info warn error fatal` (`logger.@"error"`), all `(scope, format, args)`.
 - Arguments are formatted only when the message passes the level. Messages over 2048 bytes are cut.
-- Scope is explicit (no stack walking): a dotted name, by convention the module path (`commons.uuid`).
+- Scope is explicit (no stack walking): always the file's `module_name`, never a literal. The scope, the levels, the
+  messages and what never goes in a log follow the "Logging" section of the root `AGENTS.md` (the owner's standard for
+  all the code): in `commons`, the directory with no prefix (`concurrency`, `protocol.http`); in `dracma`, `dracma.` plus
+  the directory (`dracma.infrastructure.persistence`).
 
 ## Memory and lifetime
 
@@ -55,6 +60,7 @@ alive until it is removed (tests call `logger.deinit()`, which restores the cons
 - `console_channel.console` (`console_channel.zig`): stderr. The default channel.
 - `FileChannel` (`file_channel.zig`): writes to a file, colors removed (`plain`), emptied on open; `dracma` replaces the console by `dracma.log` of the working directory (`DRACMA_LOG_FILE` names another), and keeps the console only if the file cannot be created. Close it after `removeChannel`.
 - `MemoryChannel` (`memory_channel.zig`): keeps lines (`count`, `line`, `clear`, `deinit`); for tests and log screens. Must not move while the logger holds `channel()`.
+- `RecentChannel` (`recent_channel.zig`): keeps the last 50 WARN, ERROR and FATAL lines (time, level, scope, message cut on a UTF-8 boundary) in a ring under the lock; `recent(into)` copies them out, newest first. The server and the standalone mode add it for the screen Administração.
 
 Line: `YYYY-MM-DD HH:MM:SS <colored LEVEL> scope - message`. Color is part of the line (ANSI).
 A channel must not log from `write`: the logger holds its lock while delivering.
@@ -74,11 +80,9 @@ Read by `init`. See `config.zig`.
 | `core.zig` | `Core`: mutex, filter, channels; `shared()` singleton; `render`, `emit`, `formatMoment` |
 | `filter.zig` | `LogFilter` |
 | `config.zig` | environment parsing (`parseLevel`, `scopeOf`, `entry`) |
-| `channel.zig`, `console_channel.zig`, `file_channel.zig`, `memory_channel.zig` | channels |
+| `channel.zig`, `console_channel.zig`, `file_channel.zig`, `memory_channel.zig`, `recent_channel.zig` | channels |
 | `types.zig` | `LogLevel` |
 
 ## Not done (Java `Logger` has it)
 
 Stack trace in `fatal`, caller override (`withCaller`), JUL/SLF4J bridges, MDC, thread name in the line.
-
-`recent_channel.zig`: `RecentChannel`, a channel that keeps the last 50 WARN, ERROR and FATAL lines (time, level, scope, message cut on a UTF-8 boundary) in a ring under the lock; `recent(into)` copies them out, newest first. The server and the standalone mode add it for the screen Administração.

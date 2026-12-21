@@ -15,8 +15,8 @@ UI → Facade (composição) → UseCase (orquestração) → BusinessService (i
 
 A tela só enxerga a facade; quem monta a aplicação escolhe a implementação:
 
-- `standalone`: `Local*Facade`, que chama os casos de uso direto (raiz de composição em `src/main/standalone.zig`: abre o pool, monta repositório → caso de uso → facade e a entrega a `ui/run.zig: runWith`).
-- `client`: facade que fala HTTP com a API externa (futuro `infrastructure/http/client/`, ainda inexistente; hoje o `client` roda a interface sobre o livro local).
+- `standalone`: `Local*Facade` e adaptadores locais, que chamam os casos de uso direto (raiz de composição em `src/main/standalone.zig`: pega a trava do banco, monta o diretório de acesso e o livro do banco (`FinanceLedger`) e os entrega a `ui/run.zig: runWith`).
+- `client`: as mesmas portas por HTTP (`infrastructure/http/client/`: `RemoteAccessFacade`, `RemoteLedgerStore`, `RemoteAdminFacade`), montadas em `src/main/client_mode.zig`; o caso de uso roda no servidor.
 - `server`: o endpoint HTTP (`infrastructure/http/server/`) chama os casos de uso (não importa `ui`, onde ficam as `Local*Facade`).
 
 ## Estrutura
@@ -29,7 +29,10 @@ application/
 
 Testes com adaptador em memória em `src/test/application/`.
 
-Hoje:
+Regras do dono que moram aqui: a validação de negócio fica no caso de uso ("Tela deve ser burra"); no modo `server` os cálculos são feitos aqui e o cliente recebe pronto (os `*_use_case` "no servidor" de `usecases/AGENTS.md`); o caso de uso garante que os recursos estão ancorados em um usuário só (`actor`).
+
+Hoje (resumo; a lista completa está em `usecases/AGENTS.md` e `ports/AGENTS.md`):
 
 - Configuração: `settings_facade`, `preferences_use_case`, `settings_store`.
-- Plano de contas: `chart_facade`, `ledger_use_case.zig` (`loadChart`, `chart`, `create`, `change`, `freeze`, `remove`), porta `ports/chart_repository.zig` (`load`, `save`, `remove`, `uses`). O caso de uso aplica as regras do domínio (`chart_edit`, `removal`) sobre o plano carregado e só então grava; devolve `?Refusal` para recusa e deixa o erro de armazenamento subir. Adaptador: `infrastructure/persistence/postgres_chart_repository.zig`. Detalhes e pendências (HTTP, saldos, transação) em `infrastructure/ui/screens/facade/AGENTS.md`.
+- Plano de contas: `chart_facade`, `ledger_use_case.zig` (`loadChart`, `chart`, `create`, `change`, `freeze`, `remove`), porta `ports/chart_repository.zig` (`load`, `save`, `remove`, `uses`). O caso de uso aplica as regras do domínio (`chart_edit`, `removal`) sobre o plano carregado e só então grava; devolve `?Refusal` para recusa e deixa o erro de armazenamento subir. Adaptador: `infrastructure/persistence/postgres_chart_repository.zig`, sobre o `public` do Java (observado em 21/12/2026: nenhuma raiz de composição o monta; só os testes). Detalhes em `infrastructure/ui/screens/facade/AGENTS.md`.
+- O livro escolhido (standalone e client): porta `ports/ledger_store.zig`; as mudanças das telas passam pelo `change_use_case` e as do servidor pelo `replication_use_case`.

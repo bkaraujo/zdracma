@@ -1,12 +1,12 @@
 # infrastructure/ui/screens
 
-**Papel.** As telas do app e o que elas compartilham: `screens.zig` (estado e quadro de cada tela), `context.zig` (o que toda tela recebe por quadro: livro, período, hoje, `source`/`shown` do Plano de contas), `names.zig` (palavras da UI), `account_list.zig` (lista de contas filtrável) e `chart.zig` (Plano de contas). Subpastas: `form/` (a tela que a opção do menu abre e as partes dela), `dialog/` (o que aparece por cima da tela aberta), `facade/` (portas que trazem os dados da tela) e `access/` (as telas de acesso do modo standalone).
+**Papel.** As telas do app e o que elas compartilham: `screens.zig` (estado e quadro de cada tela), `context.zig` (o que toda tela recebe por quadro: livro, período, hoje, `source`/`shown` do Plano de contas), `names.zig` (palavras da UI), `account_list.zig` (lista de contas filtrável), `chart.zig` (Plano de contas), `entry_writes.zig` (a escrita de um lançamento pelas telas: pela facade quando a tela lê a cópia dela, senão no livro) e `unavailable.zig` (o que a tela sobre as facades mostra quando a lista falhou, com Tentar de novo). Subpastas: `form/` (a tela que a opção do menu abre e as partes dela), `dialog/` (o que aparece por cima da tela aberta), `facade/` (portas que trazem os dados da tela), `access/` (as telas de acesso, standalone e client) e `admin/` (Administração).
 
-**Restrições.** Não importa `platform` nem `http/server`. Não escreve no domínio direto: usa `shell/actions.zig` (livro local) ou a facade (`facade/`). O Plano de contas só lê a cópia da facade dentro de `chart.zig`.
+**Restrições.** Não importa `platform` nem `http/server`. Tela burra (regra do dono): sem validação de negócio aqui, só mostra o que a facade ou o caso de uso devolve. Mensagem de erro nunca mexe no leiaute (`docs/LEIAUTE.md`). Não escreve no domínio direto: usa `shell/actions.zig` (livro local) ou a facade (`facade/`). O Plano de contas só lê a cópia da facade dentro de `chart.zig`.
 
 **Encaixe na arquitetura.** Camada de apresentação (adaptador de entrada). Cadeia: UI → `facade/` → `application/usecases` → `domain`. A navegação não muda sem o protótipo mudar (`navigation_test.zig`).
 
-## Acesso (`access/`, modo standalone)
+## Acesso (`access/`, modos standalone e client)
 
 | Arquivo | Papel |
 |---|---|
@@ -16,7 +16,7 @@
 | `members.zig` | Livro e membros (tela do menu, protótipo `Livro`): papel, nome do livro (dono e editor salvam), membros (dono tira; os demais saem), Convidar com papel em dropdown de filtro ao vivo, convites pendentes, Apagar livro. Rola com `widgets/scroller.zig`. |
 | `confirm.zig` | Diálogo de tirar membro, sair do livro e apagar livro (este pede o nome digitado). |
 
-Regras: toda ação mostra toast; recusas aparecem na linha do formulário, pelo catálogo (`access.*`, `storage.unavailable`). Sair do livro ou apagá-lo volta a Escolher livro. No modo cliente não há `Gate`: o app abre direto no shell. Testes: `src/test/infrastructure/ui/access_screen_test.zig` (diretório em memória, `memory_access.zig`), referências `access_*.pam`.
+Regras: toda ação mostra toast; recusas aparecem na linha do formulário, pelo catálogo (`access.*`, `storage.unavailable`). Sair do livro ou apagá-lo volta a Escolher livro. No modo client com `dracma.client.api`, a `Gate` usa a `RemoteAccessFacade` (`infrastructure/http/client/`) e o servidor fora do ar aparece em Entrar; sem `api`, não há `Gate` e o app abre direto no shell, sobre o livro do dispositivo. Testes: `src/test/infrastructure/ui/access_screen_test.zig` (diretório em memória, `memory_access.zig`), referências `access_*.pam`.
 
 ## Administração (`admin/`)
 

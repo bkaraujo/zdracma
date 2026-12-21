@@ -4,6 +4,10 @@ The REST/JSON layer: router with path parameters, JSON bodies bound to Zig types
 body. It sits on `protocol/http` (never the other way) and uses `lang/json` + `serializer`; it knows no HTML or htmx.
 Zig `std` only. Counterpart of the Java `br.commons.web`.
 
+O `dracma` usa daqui o roteador, o `Dispatcher`, o `Problem` das recusas genéricas (404/405) e os `StaticFiles`; a API dele
+fala Protocol Buffers (`application/x-protobuf`, em `dracma/infrastructure/http/server/answers.zig`), nunca o JSON de
+`reply.zig`/`WebRequest.body` (regra do dono: o cliente web usa o próprio protobuf, sem API JSON).
+
 | File | Role |
 |---|---|
 | `route.zig` | `Route` (`method`, `template`, `produces`, `handler`), `Handler`, `validate`, `capture` |

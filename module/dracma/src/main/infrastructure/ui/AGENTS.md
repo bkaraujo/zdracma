@@ -1,6 +1,6 @@
 # infrastructure/ui
 
-Adaptador de entrada do modo `client` e `standalone` de `dracma`: interface nativa (Linux, Windows, Android), desenhada só na CPU. O web (HTML5/jQuery) é à parte, sobre a API do `server`. Usa `application`, `domain` e `commons`; não importa `infrastructure/http/server`. A tela só enxerga a facade (`infrastructure/ui/screens/facade/`), que chama os casos de uso da `application`.
+Adaptador de entrada do modo `client` e `standalone` de `dracma`: interface nativa (Linux, Windows, Android), desenhada hoje só na CPU (a decisão do dono é um backend de primitivas próprio com tradução para Vulkan, e CPU onde não houver Vulkan). O web (HTML5/jQuery, `module/dracma/src/web`) é à parte, sobre a API do `server`, e segue o mesmo protótipo. Usa `application`, `domain` e `commons`; não importa `infrastructure/http/server`. A tela só enxerga a facade (`infrastructure/ui/screens/facade/`), que chama os casos de uso da `application`.
 
 `run.zig` escolhe o `main` de `platform/<so>/` por `builtin.os.tag` (Android pela ABI). `zig build cross` compila todas as plataformas.
 
@@ -12,11 +12,11 @@ Adaptador de entrada do modo `client` e `standalone` de `dracma`: interface nati
 | `gfx/` | primitivas, atlas de glifos, backend `cpu/` | `toolkit`, `widgets`, `shell`, `screens`, `platform`, `persistence`, `domain` |
 | `platform/` | janela, entrada, relógio, área de transferência, apresentação | `toolkit`, `widgets`, `shell`, `screens` |
 
-Hoje: `persistence/`, o renderizador `gfx/` (Fase 2), a janela Wayland com a entrada em `platform/linux/` (E3.1, E3.2), a janela X11 de reserva em `platform/x11/` (E3.9), o núcleo da UI em `toolkit/` e a app em `shell/` e `screens/` (E3.3), o tema claro e escuro em `toolkit/` e os widgets em `widgets/` (E3.4 a E3.6), as telas do MVP sobre o livro local em `shell/` e `screens/` (E3.7), e um `main` vazio em Windows e Android. `run` recebe o `std.process.Init` (ambiente: `XDG_RUNTIME_DIR`, `WAYLAND_DISPLAY`, `DISPLAY`), cria a app e a entrega ao `main` da plataforma.
+Hoje: `persistence/`, o renderizador `gfx/` (Fase 2), a janela Wayland com a entrada em `platform/linux/` (E3.1, E3.2), a janela X11 de reserva em `platform/x11/` (E3.9), o núcleo da UI em `toolkit/` e a app em `shell/` e `screens/` (E3.3), o tema claro e escuro em `toolkit/` e os widgets em `widgets/` (E3.4 a E3.6), as telas do MVP sobre o livro local em `shell/` e `screens/` (E3.7), as telas de acesso (`screens/access/`: Entrar, Escolher livro, Livro e membros) e a Administração (`screens/admin/`), e um `main` vazio em Windows e Android. No `standalone` as telas usam o livro de `finance` (`ports/ledger_store.zig`); no `client`, as mesmas portas por HTTP (`infrastructure/http/client/`), montadas por `runWith`; sem portas, o livro do dispositivo (`shell/book.zig`). `run` recebe o `std.process.Init` (ambiente: `XDG_RUNTIME_DIR`, `WAYLAND_DISPLAY`, `DISPLAY`), cria a app e a entrega ao `main` da plataforma.
 
 A plataforma não importa a app: recebe-a pela interface `platform/app.zig` (`App.event` diz se redesenha, `App.draw` devolve os comandos do quadro na arena do quadro; `App.wake` diz quando a app quer um quadro sem evento, como o fim de um aviso; `Host` dá copiar e colar; `Frame` traz a área, a escala, as fontes e o tempo `now`, em ms).
 
-A interface segue o protótipo aprovado e as regras do `AGENTS.md` da raiz: `src/test/infrastructure/ui/drivers_test.zig` guarda os condutores e `navigation_test.zig` (mesma pasta) a navegação, que não muda sem o protótipo mudar antes.
+A interface segue o protótipo aprovado e as regras do `AGENTS.md` da raiz (2 casas, dropdown com filtro ao vivo, toast configurável em toda ação, tela burra, erro que não mexe no leiaute de `docs/LEIAUTE.md`): `src/test/infrastructure/ui/drivers_test.zig` guarda os condutores e `navigation_test.zig` (mesma pasta) a navegação, que não muda sem o protótipo mudar antes.
 
 ## `persistence/` (ex-`store/`; `../persistence/`)
 

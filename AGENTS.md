@@ -6,6 +6,20 @@ Ao responder uma pergunta evite explicações longas. Seja conciso e sucinto.
 
 Todos os comandos referentes a edição de código-fonte, e scripts `build/worktree` devem ser executado pelo MCP da IDE
 
+## `AGENTS.md` acompanham o código
+
+- Regra do dono (21/12/2026): toda tarefa revisa o `AGENTS.md` de cada diretório onde editou (onde o diretório não tem um,
+  o mais próximo acima) e o ajusta no mesmo PR: o que mudou, o que ficou falso, o que falta. Se a mudança altera o que um
+  `AGENTS.md` de cima diz (este, `module/AGENTS.md`, o da camada), ele também é revisado.
+- Escreva só o que o dono decidiu ou o que o código mostra; o que for deduzido do código, sem decisão dele, vai marcado como
+  observado. Nada de regra inventada.
+
+## O projeto Java só é consultado
+
+- Regra do dono (21/12/2026): nada é feito no projeto Java (`bkaraujo/dracma`). Ele é fonte de consulta para o projeto Zig:
+  lê-se o código, os testes e as migrações dele, mas nenhum arquivo, branch, PR ou banco dele é alterado. O que precisar
+  mudar por causa do Java muda aqui.
+
 ## Zig puro
 
 - Nenhuma biblioteca linkada além do libc (só no build nativo; `zig build cross` sai sem ele): o que o client precisa do sistema (`libxkbcommon`, depois Vulkan e `libandroid`) é carregado em execução com `std.DynLib`; o Wayland é falado direto no socket.
@@ -28,6 +42,16 @@ Todos os comandos referentes a edição de código-fonte, e scripts `build/workt
   cada thread, e o glibc recusa a thread cuja pilha não cabe o TLS.
 - Erros com `!T`; alocação com `std.mem.Allocator` explícito.
 - Cobertura de ramos em 100% (`coverage` do `build.conf`): toda mudança fecha com `zig build test` verde.
+
+## Rede e banco
+
+- HTTPS é dado por um proxy reverso externo; a aplicação só fala HTTP (servidor e cliente). Nada de TLS no `dracma`.
+- O pool de conexões e o seu teste de stress são de absoluta importância (palavras do dono): mudança no pool
+  (`commons/persistence/pooling/`, `commons/concurrency/object_pool.zig`), no backend do servidor ou no isolamento entre
+  usuários passa pelo teste de stress de `module/dracma/src/test/database.zig` (`zig build test-database`, job `database` do CI).
+- A conexão é tomada por transação, de um pool compartilhado, para servir muitos usuários com poucas conexões. No modo
+  `server` o banco não sabe quem pede: o filtro HTTP e o caso de uso garantem que um usuário só toca o que é seu
+  (`module/dracma/src/main/infrastructure/http/server/AGENTS.md`).
 
 ## `@import` no menor escopo
 
@@ -88,11 +112,14 @@ Todos os comandos referentes a edição de código-fonte, e scripts `build/workt
   aprovado de novo, e só então o teste acompanha.
 - Regras do dono: todo valor em dinheiro e todo percentual com 2 casas (49,50%); toda lista de escolha (dropdown) filtra ao vivo
   enquanto se digita; toda ação feita mostra um aviso (toast), com posição, tempo e quantidade configuráveis na tela Configuração.
+- Tela burra (desktop e web): a validação e a regra de negócio ficam no caso de uso; a tela só mostra o que recebe e a recusa
+  que volta. Os cálculos ficam no servidor: o cliente recebe pronto, para não haver diferença entre os dois lados.
 - Client web (`module/dracma/src/web`): segue o mesmo protótipo. Os cálculos ficam no servidor; o navegador recebe pronto e só
   exibe (tela burra). Fala protobuf com o `wire.js` que o servidor escreve em compile time a partir de `http/wire`
-  (`web_schema.zig`), nunca uma cópia à mão. A navegação web é testada num navegador (`module/dracma/src/test/web.zig`,
-  `zig build test-web`, job `web` do CI) com as mesmas tabelas do `navigation_test.zig`, e também não muda depois do protótipo
-  aprovado.
+  (`web_schema.zig`), nunca uma cópia à mão; sem API JSON (regra do dono). A navegação web é testada num navegador
+  (`module/dracma/src/test/web.zig`, `zig build test-web`, job `web` do CI) com as mesmas tabelas do `navigation_test.zig`, e
+  também não muda depois do protótipo aprovado. O `AGENTS.md` do cliente web é a seção "Cliente web" de
+  `module/dracma/src/main/infrastructure/http/server/AGENTS.md`: `src/web` não tem um, porque tudo lá é embutido e servido.
 
 ## Alocação de memória
 

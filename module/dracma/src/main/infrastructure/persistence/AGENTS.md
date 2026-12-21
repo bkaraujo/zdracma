@@ -2,9 +2,9 @@
 
 Adaptadores de saída que guardam dados. Três mundos:
 
-- Diário local de eventos do app (`journal`, `record`, `snapshot`, `codec`, `settings_file`).
+- Diário local de eventos do app (`journal`, `record`, `snapshot`, `codec`, `settings_file`): o livro do dispositivo, quando o `client` roda sem `dracma.client.api`.
 - Banco PostgreSQL do dracma Java (Plano de contas e lançamentos hoje), sobre o repositório genérico de `commons/persistence/repository/` (ver o `AGENTS.md` de `commons/persistence`).
-- Banco próprio do `dracma`, multiusuário, nos esquemas `app` (usuários e personalização) e `finance` (livros e dados financeiros, isolados por livro com RLS), com migrações próprias e a trava de uso: `schema/` (ver o `AGENTS.md` de lá). No standalone, as telas leem e gravam o livro escolhido nele (`finance_*`).
+- Banco próprio do `dracma`, multiusuário, nos esquemas `app` (usuários e personalização) e `finance` (livros e dados financeiros, isolados por livro com RLS), com migrações próprias e a trava de uso: `schema/` (ver o `AGENTS.md` de lá). No standalone, as telas leem e gravam o livro escolhido nele (`finance_*`); no `server`, as rotas (`server_*`).
 
 ## Acesso no banco próprio (`app`, `finance`)
 
@@ -26,7 +26,14 @@ Adaptadores de saída que guardam dados. Três mundos:
 
 Os três últimos precisam de servidor (`// coverage: off`): o SQL e as linhas são testados em `finance_rows_test.zig`, o todo em `src/test/database.zig` (livro preenchido como as telas fazem, relido igual; leitor recusado e desfeito; importação do Java).
 
-O plano e os lançamentos abaixo leem o `public` do Java pelo pool do dono: é o caminho do `server` e do `client` com o Java, não o do standalone.
+## Saúde (tela Administração)
+
+| Arquivo | Papel |
+|---|---|
+| `health_queries.zig` | O que se mede do PostgreSQL numa conexão do dono: tempo de um `select 1`, versão do servidor, tamanho do banco e a última migração. Nunca falha: o que não responde vai como não medido. |
+| `standalone_probe.zig` | A sonda do standalone: o processo, a conexão da sessão (papel do próprio usuário), a trava do banco e o PostgreSQL medido na conexão que segura a trava. Sem pool, threads de servidor nem HTTP. |
+
+O plano e os lançamentos abaixo leem o `public` do Java pelo pool do dono. Observado em 21/12/2026: nenhuma raiz de composição monta estes adaptadores (`server`, `client` e `standalone` usam o livro de `finance`); só os testes os usam.
 
 ## Plano de contas no banco (`public.account`)
 
