@@ -1,4 +1,4 @@
-// imports: 33
+// imports: 39
 //! The routes of the screens the server computes, under `/api/v1/ledgers/{ledger}`, in Protocol Buffers
 //! (`http/wire/screen_wire.zig`, `report_wire.zig`): what Extrato, Parcelamentos, Plano de contas, Projetos, Orçamento,
 //! Início, Evolução and Patrimônio show comes ready, so
@@ -27,6 +27,8 @@ const budgets = @import("domain/budget/budget.zig");
 const overview = @import("application/usecases/overview_use_case.zig");
 const worth = @import("application/usecases/worth_use_case.zig");
 const report_wire = @import("infrastructure/http/wire/report_wire.zig");
+const reviewing = @import("application/usecases/review_use_case.zig");
+const import_wire = @import("infrastructure/http/wire/import_wire.zig");
 const guards = @import("infrastructure/http/server/guard.zig");
 const wire = @import("infrastructure/http/wire/screen_wire.zig");
 
@@ -66,6 +68,9 @@ pub const ScreenRoutes = struct {
             .{ .get, p ++ "/evolution/detail", evolutionDetail },
             .{ .get, p ++ "/net-worth", netWorth },
             .{ .get, p ++ "/net-worth/memory", netWorthMemory },
+            .{ .post, p ++ "/import/review", importReview },
+            .{ .post, p ++ "/import/confirm", importConfirm },
+            .{ .get, p ++ "/conflicts", conflicts },
         };
         for (table) |row| {
             const handler: @import("commons/web/route.zig").Handler = .{ .context = self, .call = row[2] };
@@ -533,6 +538,84 @@ fn netWorthMemory(context: ?*anyopaque, req: *WebRequest) anyerror!Response {
     return concluded(found.unit, try answers.encode(req.arena, .ok, try report_wire.memoryOf(req.arena, computed)), true);
 }
 
+/// The document of the file sent, read; or the answer that it can't be.
+const Read = union(enum) { answer: Response, document: ImportAsked };
+
+fn readFile(req: *WebRequest) !Read {
+    const file = answers.decode(import_wire.ImportFile, req) orelse return .{ .answer = Response.init(.bad_request, "") };
+    const reader = @import("infrastructure/importing/reader.zig");
+    const password: ?[]u8 = if (file.password.len == 0) null else try req.arena.dupe(u8, file.password);
+    return switch (try reader.read(req.arena, file.bytes, password)) {
+        .done => |document| .{ .document = .{ .file = file, .document = document } },
+        .refused => |refusal| .{ .answer = try answers.refused(req.arena, refusal, .unprocessable_content) },
+    };
+}
+
+/// Importação: the document of the file against the account asked (the most likely without one), with the choices made.
+fn importReview(context: ?*anyopaque, req: *WebRequest) anyerror!Response {
+    const self = of(context);
+    const sent = switch (try readFile(req)) {
+        .answer => |answer| return answer,
+        .document => |value| value,
+    };
+    const found = switch (try opened(self, req, .write)) {
+        .answer => |answer| return answer,
+        .ledger => |value| value,
+    };
+    errdefer found.unit.finish(false);
+    var loaded = found.loaded;
+    defer loaded.replica.deinit();
+    const use_case: reviewing.ReviewUseCase = .{ .ledger = &loaded.replica.ledger };
+    const choices = try import_wire.choicesFrom(req.arena, sent.file);
+    const computed = switch (try use_case.review(req.arena, sent.document, sent.file.account, choices)) {
+        .done => |value| value,
+        .refused => |refusal| return concluded(found.unit, try answers.refused(req.arena, refusal, .unprocessable_content), true),
+    };
+    return concluded(found.unit, try answers.encode(req.arena, .ok, try import_wire.reviewOf(req.arena, computed)), true);
+}
+
+/// Importar: the lines chosen of the file, all or none; the account they went into.
+fn importConfirm(context: ?*anyopaque, req: *WebRequest) anyerror!Response {
+    const self = of(context);
+    const sent = switch (try readFile(req)) {
+        .answer => |answer| return answer,
+        .document => |value| value,
+    };
+    const asked: ImportAsked = .{ .document = sent.document, .file = sent.file };
+    return changed(self, req, wire.Done{}, .{ .import_lines = asked });
+}
+
+const ImportAsked = struct { document: @import("domain/importing/document.zig").Document, file: import_wire.ImportFile };
+
+/// The lines chosen written by the use case of changes; "Linha N" in the refusal of one of them.
+fn importSaved(use_case: anytype, ledger: anytype, arena: Allocator, asked: ImportAsked, io: std.Io) !?Refusal {
+    const computed: reviewing.ReviewUseCase = .{ .ledger = ledger };
+    const choices = try import_wire.choicesFrom(arena, asked.file);
+    const found = switch (try computed.review(arena, asked.document, asked.file.account, choices)) {
+        .done => |value| value,
+        .refused => |refusal| return refusal,
+    };
+    const spec = try reviewing.specOf(arena, found, asked.file.accept_difference, .{ .random = io });
+    const refused = try use_case.importLines(arena, spec) orelse return null;
+    const index = refused.index orelse return refused.refusal;
+    return refused.refusal.with("line", .{ .plain = @intCast(index + 1) });
+}
+
+/// Conflitos: the transactions held in the queue.
+fn conflicts(context: ?*anyopaque, req: *WebRequest) anyerror!Response {
+    const self = of(context);
+    const found = switch (try opened(self, req, .read)) {
+        .answer => |answer| return answer,
+        .ledger => |value| value,
+    };
+    errdefer found.unit.finish(false);
+    var loaded = found.loaded;
+    defer loaded.replica.deinit();
+    const use_case: reviewing.ReviewUseCase = .{ .ledger = &loaded.replica.ledger };
+    const held = try use_case.held(req.arena, loaded.replica.held.all());
+    return concluded(found.unit, try answers.encode(req.arena, .ok, try import_wire.conflictsOf(req.arena, held)), true);
+}
+
 fn specOf(id: ids.Id, body: wire.AccountSpec) @import("domain/ledger/chart_edit.zig").CreateSpec {
     return .{ .id = id, .name = body.name, .type = @enumFromInt(@intFromEnum(body.type)), .parent = body.parent };
 }
@@ -550,6 +633,7 @@ const Asked = union(enum) {
     group_save: struct { ids.Id, []const u8 },
     item_save: @import("domain/projects/item.zig").Spec,
     budget: BudgetAsked,
+    import_lines: ImportAsked,
 };
 
 /// Does what was asked on the ledger and keeps it; `done` is the answer when it was kept.
@@ -576,6 +660,7 @@ fn changed(self: *ScreenRoutes, req: *WebRequest, done: anytype, asked: Asked) !
         .group_save => |spec| try use_case.saveGroup(req.arena, spec[0], spec[1]),
         .item_save => |spec| try use_case.saveItem(req.arena, spec, true),
         .budget => |spec| try budgetSaved(use_case, &loaded.replica.ledger, req.arena, spec),
+        .import_lines => |spec| try importSaved(use_case, &loaded.replica.ledger, req.arena, spec, self.io),
     };
     if (refused) |refusal| {
         return concluded(found.unit, try answers.refused(req.arena, refusal, answers.statusOf(refusal, .unprocessable_content)), false);

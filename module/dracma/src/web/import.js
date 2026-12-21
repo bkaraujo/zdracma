@@ -1,0 +1,253 @@
+/*
+ * Importação, after the prototype, in the shell: the steps Arquivo, Revisão and Importado. Arquivo takes the file of the
+ * bank (and the password of the PDF, when it asks); Revisão shows what it is, the account it goes into, whether its
+ * lines add up to the total it declares, and each line with its description, its category (suggested by a rule or by
+ * the history, or chosen) and whether it is imported; the foot says how many go, their total and why Importar can't go
+ * yet. Nothing is written before Importar. Buscar shows only the lines with what is typed, as on the desktop.
+ * The server reads the file and computes the review with every choice made (POST /import/review), and writes the lines
+ * chosen (POST /import/confirm): the screen only draws what comes and sends what is chosen.
+ */
+(() => {
+    "use strict";
+    const h = App.h;
+    const issuers = {btg: "BTG", sicoob: "Sicoob", santander: "Santander", flash: "Flash"};
+    const situations = {new: ["Nova", "ok"], duplicate: ["Já importada", "quiet"], closed: ["Mês fechado", "quiet"]};
+    const sources = {rule: "Regra", history: "Histórico", chosen: "Sua escolha"};
+
+    /** The file (name and bytes), the review the server gave, what was chosen of each line and how it ended. */
+    const state = {name: "", bytes: null, password: "", review: null, account: null, choices: new Map(), accept: false,
+        changing: new Set(), done: null, said: ""};
+    let asked = 0;
+    let shown = null;
+    let search = "";
+    /** The accounts that may be a category, as Lançar offers them, of the ledger they are of. */
+    let categories = null;
+    let ledgerOfState = null;
+
+    const ledgerId = () => App.ledger.get().id;
+
+    const failed = (error) => {
+        if (error instanceof App.Offline) Toast.show(App.said({key: "server.unreachable"}));
+        else if (!(error instanceof App.Expired)) throw error;
+    };
+
+    /** The refusal said; "Linha 3: …" when it was of one line. */
+    const saidOf = (refused) => {
+        const line = refused.params?.find((param) => param.name === "line");
+        return line ? `Linha ${line.value}: ${App.said(refused)}` : App.said(refused);
+    };
+
+    const reset = () => {
+        Object.assign(state, {name: "", bytes: null, password: "", review: null, account: null, accept: false, done: null, said: ""});
+        state.choices.clear();
+        state.changing.clear();
+        render();
+    };
+
+    /** What is sent: the file, the account, every choice made. */
+    const file = () => ({
+        bytes: state.bytes ?? new Uint8Array(0),
+        password: state.password,
+        account: state.account ? Protobuf.idBytes(state.account) : null,
+        choices: [...state.choices.entries()].map(([index, choice]) => ({index, include: choice.include,
+            category: choice.category ? Protobuf.idBytes(choice.category) : null, description: choice.description})),
+        accept_difference: state.accept,
+    });
+
+    /** The review again, with what is chosen now; an answer older than the last asked is left. */
+    const review = async () => {
+        const mine = ++asked;
+        let done;
+        try {
+            done = await App.api("POST", `/ledgers/${ledgerId()}/import/review`, {send: "import.ImportFile", body: file(), as: "import.ImportReview"});
+        } catch (error) {
+            failed(error);
+            return;
+        }
+        if (mine !== asked) return;
+        if (!done.ok) {
+            if (state.review) Toast.show(saidOf(done.refused));
+            else state.said = saidOf(done.refused);
+        } else {
+            state.review = done.value;
+            state.account = Protobuf.idText(done.value.account);
+            state.said = "";
+        }
+        render();
+    };
+
+    const choiceOf = (line) => {
+        if (!state.choices.has(line.index)) state.choices.set(line.index, {include: line.include, category: null, description: ""});
+        return state.choices.get(line.index);
+    };
+
+    const choose = (line, change) => {
+        Object.assign(choiceOf(line), change);
+        review();
+    };
+
+    const importLines = async () => {
+        const review = state.review;
+        const done = await App.api("POST", `/ledgers/${ledgerId()}/import/confirm`, {send: "import.ImportFile", body: file(), as: "screen.Done"});
+        if (!done.ok) return Toast.show(saidOf(done.refused));
+        const account = review.accounts.find((one) => Protobuf.idText(one.id) === state.account);
+        state.done = {count: review.count, account: account?.name ?? ""};
+        Toast.show(review.count === 1 ? "Lançamento salvo" : `${review.count} lançamentos importados`);
+        render();
+    };
+
+    const steps = (at) => h("ol.steps", {"data-steps": ""}, ["Arquivo", "Revisão", "Importado"].map((name, index) =>
+        h("li", {class: index === at ? "current" : (index < at ? "past" : "")}, h("span.number", index < at ? "✓" : String(index + 1)), h("span", name))));
+
+    const accepted = () => h("p.muted.caption", {"data-accepted": ""}, "Documentos aceitos: extratos do BTG, do Sicoob e do Santander " +
+        "(PDF, com senha se pedir) e o CSV da Flash. Categoria sugerida por regra (o nome começa com o texto da regra) ou pelo histórico.");
+
+    /** Arquivo: the file and its password, and Ler arquivo. */
+    const chooseFile = () => {
+        const input = h("input", {type: "file", name: "file", accept: ".pdf,.csv"});
+        const password = App.labeled({name: "password", caption: "Senha do PDF (se pedir)", type: "password"});
+        const said = App.saidLine();
+        said.textContent = state.said;
+        const read = h("button.primary", {type: "button", "data-action": "read"}, "Ler arquivo");
+        read.addEventListener("click", () => App.busy(read, async () => {
+            const picked = input.files[0];
+            state.name = picked?.name ?? "";
+            state.bytes = picked ? new Uint8Array(await picked.arrayBuffer()) : null;
+            state.password = password.querySelector("input").value;
+            state.account = null;
+            state.choices.clear();
+            await review();
+        }, () => Toast.show(App.said({key: "server.unreachable"}))));
+        return h("section.card.import-file", {"data-step": "file"}, h("h2.heading", "Arquivo"),
+            h("label.labeled", {"data-field": "file"}, h("span.caption", "Arquivo do banco"), input), password, said, h("div.row.end", read));
+    };
+
+    /** "Santander · Fatura de cartão · final 4821 · 08/11/2026 a 07/12/2026". */
+    const describe = (found) => [issuers[found.issuer], found.kind === "invoice" ? "Fatura de cartão" : "Extrato",
+        found.digits ? `final ${found.digits}` : null, `${Days.day(found.from)} a ${Days.day(found.to)}`].filter(Boolean).join(" · ");
+
+    const head = (found) => {
+        const change = h("button", {type: "button", "data-action": "change_file"}, "Trocar arquivo");
+        change.addEventListener("click", reset);
+        const kind = /\.csv$/i.test(state.name) ? "CSV" : "PDF";
+        return h("div.card.file-card", {"data-file": ""}, h("span.badge.quiet", kind),
+            h("div.names", h("span.strong", state.name), h("span.caption", {"data-describe": ""}, describe(found))), change);
+    };
+
+    const destination = (found) => h("div.card", {"data-destination": ""}, h("span.caption", "Conta de destino"),
+        h("div.row", found.accounts.map((account) => {
+            const id = Protobuf.idText(account.id);
+            const button = h(id === state.account ? "button.primary.dense" : "button.dense", {type: "button", "data-account": account.name}, account.name);
+            button.addEventListener("click", () => {
+                state.account = id;
+                review();
+            });
+            return button;
+        })));
+
+    const total = (found) => {
+        const accept = h("input", {type: "checkbox", name: "accept"});
+        accept.checked = state.accept;
+        accept.addEventListener("change", () => {
+            state.accept = accept.checked;
+        });
+        return h("div.card", {"data-total": ""},
+            h(found.matches ? "span.badge" : "span.badge.warning", found.matches ? "Total confere" : "Total não confere"),
+            h("span.caption", `Documento ${Money.real(found.declared)} · linhas ${Money.real(found.total)}`),
+            found.matches ? null : h("label.check", accept, "Importar mesmo assim"),
+            h("span.caption.muted", "Nada é gravado antes de você importar."));
+    };
+
+    /** The category of a line: the list to choose from, or what it goes into and why, with Trocar. */
+    const categoryCell = (line) => {
+        const fresh = line.status === "new";
+        if (fresh && (!line.category || state.changing.has(line.index))) {
+            const combo = Combo.create({name: `category-${line.index}`, options: categories, placeholder: "Escolha…",
+                none: "Nenhuma conta com esse nome.", chosen: line.category ? Protobuf.idText(line.category) : null, onPick: (value) => {
+                    state.changing.delete(line.index);
+                    choose(line, {category: value});
+                }});
+            combo.querySelector("input").setAttribute("aria-label", `Categoria de ${line.name}`);
+            return combo;
+        }
+        if (!line.category) return h("span.muted", "—");
+        const dot = h("span.dot");
+        dot.style.background = `#${line.color.toString(16).padStart(6, "0")}`;
+        const change = fresh ? h("button.link", {type: "button", "data-action": "change_category"}, "Trocar") : null;
+        change?.addEventListener("click", () => {
+            state.changing.add(line.index);
+            render();
+            document.querySelector(`[data-combo="category-${line.index}"] input`)?.focus();
+        });
+        return h("span.category", dot, h("span", line.category_name), sources[line.source] ? h("span.caption", sources[line.source]) : null, change);
+    };
+
+    const row = (line) => {
+        const fresh = line.status === "new";
+        const check = h("input", {type: "checkbox", "aria-label": `Importar ${line.name}`, disabled: !fresh});
+        check.checked = line.include;
+        check.addEventListener("change", () => choose(line, {include: check.checked}));
+        const description = h("input", {name: `description-${line.index}`, placeholder: "Descrição (opcional)", value: line.description,
+            disabled: !fresh, "aria-label": `Descrição de ${line.name}`});
+        description.addEventListener("change", () => choose(line, {description: description.value}));
+        const [situation, tone] = situations[line.status];
+        return h("tr", {"data-line": line.index, class: fresh ? "" : "off"},
+            h("td", check), h("td", Days.day(line.day)), h("td.name", line.name), h("td", description), h("td", categoryCell(line)),
+            h("td", h(`span.badge.${tone}`, situation)), h("td.amount", Money.element(line.amount, {signed: true})));
+    };
+
+    const table = (found) => {
+        const typed = Combo.plain(search.trim());
+        const lines = found.lines.filter((line) => typed === "" || Combo.plain(`${line.name} ${line.description}`).includes(typed));
+        return h("section.panel", h("div.scroll-x", h("table.grid.import-lines",
+            h("thead", h("tr", ["", "Data", "Lançamento no banco", "Descrição", "Categoria", "Situação", "Valor"].map((title) =>
+                h("th", {scope: "col"}, title)))),
+            h("tbody", lines.length === 0 ? h("tr", h("td.muted", {colspan: 7}, "Nenhuma linha com esse texto.")) : lines.map(row)))));
+    };
+
+    const foot = (found) => {
+        const cancel = h("button", {type: "button", "data-action": "cancel"}, "Cancelar");
+        cancel.addEventListener("click", reset);
+        const go = h("button.primary", {type: "button", "data-action": "import", disabled: found.warning !== ""}, `Importar ${found.count} linhas`);
+        go.addEventListener("click", () => App.busy(go, importLines, () => Toast.show(App.said({key: "server.unreachable"}))));
+        return h("div.import-foot", {"data-foot": ""},
+            h("div.names", h("span", {"data-count": ""}, h("strong", String(found.count)), " linhas a importar · total ",
+                h("strong", Money.real(found.chosen_total)), ` · ${found.duplicates} já no livro`),
+            found.warning ? h("span.warning-text", {"data-warning": ""}, found.warning) : null),
+            h("div.row", cancel, go));
+    };
+
+    const imported = () => {
+        const again = h("button.primary", {type: "button", "data-action": "again"}, "Importar outro arquivo");
+        again.addEventListener("click", reset);
+        return h("section.card", {"data-step": "done"}, h("h2.heading", "Importado"),
+            h("p", `Lançamentos gravados em ${state.done.account}: ${state.done.count}.`), h("div.row", again));
+    };
+
+    const render = () => {
+        if (!shown || !document.contains(shown)) return;
+        if (state.done) return App.fill(shown, h("div.importing", steps(2), imported()));
+        const found = state.review;
+        if (!found) return App.fill(shown, h("div.importing", steps(0), chooseFile(), accepted()));
+        App.fill(shown, h("div.importing", steps(1), head(found), h("div.import-setup", destination(found), total(found)),
+            table(found), foot(found), accepted()));
+    };
+
+    const draw = (body, view) => {
+        shown = body;
+        search = view.search;
+        if (ledgerOfState !== ledgerId()) {
+            ledgerOfState = ledgerId();
+            categories = null;
+            reset();
+        }
+        if (categories) return render();
+        Screens.load(body, () => App.api("GET", `/ledgers/${ledgerId()}/accounts`, {as: "screen.Choices"}), (done) => {
+            if (!done.ok) return App.fill(body, h("p.said", App.said(done.refused)));
+            categories = done.value.accounts.map((choice) => ({value: Protobuf.idText(choice.id), label: choice.name}));
+            render();
+        });
+    };
+
+    Shell.body("importing", {draw});
+})();

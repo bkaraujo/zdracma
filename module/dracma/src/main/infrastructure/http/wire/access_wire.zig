@@ -133,6 +133,18 @@ pub const Removal = struct {
     pub const protobuf = .{ .name = .{ 1, .string }, .typed = .{ 2, .string } };
 };
 
+/// A setting of the device by its name (that of the desktop, as DURATION_TOAST), and its value as typed or as kept.
+pub const Setting = struct {
+    name: []const u8 = "",
+    value: []const u8 = "",
+    pub const protobuf = .{ .name = .{ 1, .string }, .value = .{ 2, .string } };
+};
+
+pub const Settings = struct {
+    settings: []const Setting = &.{},
+    pub const protobuf = .{ .settings = 1 };
+};
+
 pub const Kind = enum(u32) {
     validation = 0,
     rule = 1,
