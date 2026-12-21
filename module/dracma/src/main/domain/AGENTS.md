@@ -1,8 +1,8 @@
 # domain
 
-Negócio do dracma em Zig puro, usado pela `application` e pela `infrastructure`. Sem GTK, web, protocolo nem persistência (regra `layer` do `build.conf`); só pode importar `commons` (não importa `application` nem `infrastructure`).
+Negócio do dracma em Zig puro, usado pela `application` e pela `infrastructure`. Sem UI, web, protocolo nem persistência (regra `layer` do `build.conf`); só pode importar `commons` (não importa `application` nem `infrastructure`).
 
-Bounded contexts em `src/main/domain/`: `shared/` (kernel: `date`, `id`, `money`, `refusal`, `messages`), `ledger/` (ex-`accounting`), `budget/`, `projects/`, `reporting/`, `importing/` (regras; a leitura de arquivo está em `infrastructure/importing/`), `replication/` (ex-`event`; o `codec` está em `infrastructure/persistence/`), `preferences/` (`settings`) e `admin/` (modo administrador: quem entra, o sudo e a espera após senhas erradas, em `admin.zig`; a saúde do processo como a tela Administração mostra, cartões, minutos e avisos, com limites de atenção e problema e os textos já formatados em pt-BR, em `health.zig`). Contextos não se importam entre si, só via `shared/`. Código da Fase 1 (`docs/fase-1.md`), concluída.
+Bounded contexts em `src/main/domain/`: `shared/` (kernel: `date`, `id`, `money`, `refusal`, `messages`), `ledger/` (ex-`accounting`), `budget/`, `projects/`, `reporting/`, `importing/` (regras; a leitura de arquivo está em `infrastructure/importing/`), `replication/` (ex-`event`; o `codec` está em `infrastructure/persistence/`), `preferences/` (`settings`), `access/` (papéis e o que as telas de acesso conferem antes do banco) e `admin/` (modo administrador: quem entra, o sudo e a espera após senhas erradas, em `admin.zig`; a saúde do processo como a tela Administração mostra, cartões, minutos e avisos, com limites de atenção e problema e os textos já formatados em pt-BR, em `health.zig`). Todo contexto pode importar `shared/`. Observado em 21/12/2026 (não é regra do dono): `budget`, `projects` e `reporting` importam `ledger`; `ledger` importa `budget`, `importing` e `projects`; `importing` importa `ledger` e `projects`; `replication` importa todos esses; `access`, `admin` e `preferences` só `shared`. O `layer` do `build.conf` não limita imports entre contextos. Código da Fase 1 (`docs/fase-1.md`), concluída.
 
 ## Regras e eventos
 
@@ -138,4 +138,5 @@ Projeto é um planejamento simples, sem a formalidade do orçamento: sem datas. 
 
 ### Configurações
 
-- `DURATION_TOAST` (3) e `DURATION_HIGHLIGHT` (5): segundos inteiros de 1 a 60; ausente ou inválido usa o padrão; nome desconhecido é recusado.
+- `DURATION_TOAST` (3) e `DURATION_HIGHLIGHT` (5): segundos inteiros de 1 a 60; `TOAST_POSITION` (6): onde os avisos aparecem, 1 a 3 no alto e 4 a 6 embaixo, da esquerda para a direita; `TOAST_LIMIT` (3): quantos avisos ao mesmo tempo, 1 a 5. Ausente ou inválido usa o padrão; nome desconhecido é recusado.
+- Regra do dono: toda ação feita mostra um aviso (toast) configurável em posição, tempo e quantidade (as três chaves acima).

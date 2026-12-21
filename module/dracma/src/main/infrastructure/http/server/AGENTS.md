@@ -26,6 +26,32 @@ O banco não sabe quem pede: o pool é um só, compartilhado, logado como dono d
 | `answers.zig` | O que as rotas dividem: ler e escrever o corpo em protobuf, recusa como `Refused` com o status, id do parâmetro do caminho. |
 | `access_routes.zig` | Rotas de acesso: `POST`/`DELETE /sessions` (Entrar, Sair), `POST /users` (Criar usuário, fechável por `dracma.server.session.signup`), `GET`/`POST /ledgers`, `GET /invitations`, `POST /invitations/{convite}`, `PATCH`/`DELETE /ledgers/{livro}`, `GET /ledgers/{livro}/members`, `DELETE /ledgers/{livro}/members/{usuário}`, `GET`/`POST /ledgers/{livro}/invitations`, `DELETE /ledgers/{livro}/invitations/{convite}`; `POST /settings` (Configuração do web: confere os avisos pela regra do desktop, `preferences_use_case`, e devolve como ficam; quem guarda é o navegador). Commit só quando nada foi recusado. Recusa vai como `Refused` (chave da mensagem): `422` formulário, `409` regra, `404` não achado, `401` Entrar; corpo que não decodifica é `400`. |
 
+## Cliente web (`module/dracma/src/web`)
+
+O `AGENTS.md` do cliente web fica aqui, não em `src/web`: todo arquivo de lá é embutido no binário e servido (`build.zig`, `addWebFiles`).
+
+O cliente web do `dracma`: uma página (`index.html`) em HTML5, jQuery (`jquery-3.7.1.min.js`) e JavaScript puro, sem outra biblioteca nem passo de build. O servidor embute estes arquivos no binário (`web_files` do `build.zig`, servidos por `infrastructure/http/server/web_client.zig` sob `/static/`) e escreve em compile time mais dois: `wire.js` (as mensagens da API, das structs de `infrastructure/http/wire/`, por `web_schema.zig`) e `messages.js` (as mensagens do negócio). Com `dracma.server.web.directory`, a pasta é lida do disco a cada pedido (desenvolvimento).
+
+| Arquivo | Papel |
+|---|---|
+| `app.js` | `App`: registro das telas (`App.screen({name, path, needs, draw})`), endereço e histórico, chamada da API (`api`), sessão e livro aberto em `sessionStorage`, `said`/`saidLine` (a linha do erro), avisos de servidor fora do ar e sessão expirada. |
+| `protobuf.js` | Protocol Buffers (proto3) sobre a tabela do `wire.js`, com as mesmas regras de `commons/protobuf.zig`, para os dois lados darem os mesmos bytes. |
+| `components.js` | O que toda tela divide: toast, dinheiro e percentual com 2 casas, dias, lista de escolha com filtro ao vivo, diálogo. |
+| `shell.js` | A casca do livro aberto, como no desktop: menu, nome da tela, ferramentas (período, busca, ação). |
+| `access.js`, `members.js`, `admin.js`, `settings.js` | Entrar e Criar usuário, Escolher livro, Livro e membros, Administração, Configuração. |
+| `home.js`, `statement.js`, `installments.js`, `chart.js`, `projects.js`, `budget.js`, `evolution.js`, `net_worth.js`, `import.js`, `conflicts.js`, `about.js`, `gallery.js` | Uma tela por arquivo. |
+| `app.css`, `favicon.png` | Estilo e ícone. |
+
+**Restrições (regras do dono).**
+- Segue o protótipo aprovado ("Protótipo Dracma desktop"), como o desktop: mesma navegação (nomes, ordem, ferramentas).
+- Tela burra: os cálculos ficam no servidor; a tela só desenha o que recebe e manda o que foi digitado. Recusa volta como chave de `messages.js` e aparece na linha do formulário.
+- Fala só protobuf com a API (`application/x-protobuf`), sem JSON; o `wire.js` nunca é copiado à mão.
+- Todo valor e todo percentual com 2 casas (49,50%); toda lista de escolha filtra ao vivo; toda ação mostra um toast com posição, tempo e quantidade da Configuração (guardados no navegador).
+- Erro nunca mexe no leiaute (`docs/LEIAUTE.md`): a linha do erro existe sempre, vazia até a recusa (`App.saidLine()`); avisos flutuam por cima.
+- Só HTTP até o proxy reverso, que dá o HTTPS.
+
+**Testes.** `module/dracma/src/test/web.zig` num navegador (`zig build test-web`, job `web` do CI, `DRACMA_WEBDRIVER`): a navegação com as mesmas tabelas do `navigation_test.zig` do desktop, que não muda depois do protótipo aprovado, e os condutores de leiaute (testes `leiaute:`). Os scripts não têm coverage de Zig.
+
 Senha: só o hash argon2id (`app.app_user.txt_password`), conferido no app sem conexão presa (Entrar lê o hash e devolve a conexão antes de conferir; Criar usuário calcula o hash antes de tomar uma); nunca logada, guardada ou enviada ao banco em claro.
 
 Teste de stress do pool em `src/test/database.zig`: 32 usuários, 16 threads, 2 conexões; nenhum usuário vê ou grava o que é de outro, toda transação termina e nenhuma conexão fica emprestada. Depois, os 32 gravam ao mesmo tempo num livro só: cada mudança recusada por versão velha é relida e reenviada, e no fim a versão e as linhas gravadas contam todas as mudanças (nenhuma se perde).

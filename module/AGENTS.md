@@ -8,19 +8,19 @@ Escolhe o modo `server`, `client` ou `standalone` (`src/main/main.zig`). O códi
 
 | Diretório | Papel | Importa |
 |---|---|---|
-| `domain/` | o negócio em Zig puro, por bounded context (`shared`, `ledger`, `budget`, `projects`, `reporting`, `importing`, `replication`, `preferences`) | `commons` |
+| `domain/` | o negócio em Zig puro, por bounded context (`shared`, `ledger`, `budget`, `projects`, `reporting`, `importing`, `replication`, `preferences`, `access`, `admin`) | `commons` |
 | `application/` | casos de uso (`usecases/`) e portas de saída (`ports/`) | `domain`, `commons` |
-| `infrastructure/` | adaptadores: `ui/` (GUI), `http/server/`, `persistence/`, `importing/` (leitores de arquivo), `config/` | `application`, `domain`, `commons` |
+| `infrastructure/` | adaptadores: `ui/` (GUI), `http/server/`, `http/client/`, `http/wire/` (mensagens protobuf), `persistence/`, `importing/` (leitores de arquivo), `health/` (saúde do processo), `config/` | `application`, `domain`, `commons` |
 
-Testes em `src/test/`, espelhando `src/main/`. Mensagens (`.properties`) em `src/resources/`. Cada camada tem o seu `AGENTS.md`.
+Testes em `src/test/`, espelhando `src/main/`. Mensagens (`.properties`) em `src/resources/`. O cliente web (HTML5/jQuery, protobuf) em `src/web/`, embutido no binário do `server`; o `AGENTS.md` dele é a seção "Cliente web" de `src/main/infrastructure/http/server/AGENTS.md` (todo arquivo de `src/web` é servido). Cada camada tem o seu `AGENTS.md`.
 
 ### Modos de operação
 
-- `server`: expõe a API HTTP; não tem interface.
-- `client`: consome uma API HTTP externa (alvo; hoje roda a interface sobre o livro local, sem HTTP: `infrastructure/http/client/` ainda não existe).
-- `standalone`: invoca direto as funções-alvo da API, sem iniciar o serviço HTTP (sem socket, sem serialização de rede).
+- `server`: expõe a API HTTP em protobuf (HTTP/2 com fallback para 1.1, só HTTP: o HTTPS é do proxy reverso) e entrega o cliente web; não tem interface nativa (`infrastructure/http/server/run.zig`).
+- `client`: a interface nativa sobre o servidor de `dracma.client.api`, pelos adaptadores de `infrastructure/http/client/` (`client_mode.zig`); sem `api`, segue com o livro do dispositivo.
+- `standalone`: invoca direto os casos de uso, sem iniciar o serviço HTTP (sem socket, sem serialização de rede), sobre o banco próprio com a trava exclusiva (`standalone.zig`).
 
-A tela só enxerga a facade; quem monta a aplicação escolhe a implementação (local ou HTTP).
+A tela só enxerga a facade e as portas; quem monta a aplicação escolhe a implementação (local ou HTTP).
 
 ## commons
 

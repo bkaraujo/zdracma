@@ -1,7 +1,7 @@
-# commons::persistence::pooling — PostgreSQL connection pool
+# commons::persistence::pooling — pool de conexões do PostgreSQL
 
-`pg_driver.zig`: `Pool = ObjectPool(pg.Connection)` (see `concurrency/AGENTS.md`) and the `Factory` that opens, closes
-and validates connections (`valid` = idle and answers `SELECT 1`).
+`pg_driver.zig`: `Pool = ObjectPool(pg.Connection)` (ver `concurrency/AGENTS.md`) e a `Factory` que abre, fecha e valida
+conexões (`valid` = ociosa e responde `SELECT 1`).
 
 ```zig
 var source = pg_driver.Source{ .gpa = gpa, .io = io, .options = .{ .database = "d", .user = "u", .password = "p" } };
@@ -12,5 +12,14 @@ defer pool.release(lease);
 const conn = lease.object;
 ```
 
-`pg_driver.create`/`valid` are `// coverage: off`: they need a live server. The server looks after the pool with a
-`Periodic` on its reactor (`module/dracma/src/main/infrastructure/http/server/run.zig`); the `standalone` mode does not.
+`pg_driver.create`/`valid` são `// coverage: off`: precisam de um servidor vivo. O servidor cuida do pool com um
+`Periodic` no seu reator (`module/dracma/src/main/infrastructure/http/server/run.zig`); o modo `standalone` não usa pool
+(observado: a sessão é a conexão do próprio usuário).
+
+## Teste de stress (regra do dono)
+
+"O uso do pool de conexão com teste de stress é de absoluta importância." Toda mudança no pool (aqui ou em
+`concurrency/object_pool.zig`) roda o teste de stress do pool em `module/dracma/src/test/database.zig` (muitos usuários,
+poucas conexões, nenhum vendo o que é de outro, nenhuma conexão esquecida emprestada; `zig build test-database`, job
+`database` do CI) além dos de `commons` (`pool_pg_test.zig`, `concurrency_object_pool_test.zig`, que também tem uma corrida
+de stress). Prioridade: estabilidade, depois desempenho, por fim memória; atômicos otimistas no lugar de locks.
