@@ -103,7 +103,12 @@ test "Importação: Importar writes the lines chosen; then they are in the book,
     const kept = try api.call(.post, changes, bruno, try api.encoded(ledger_wire.Change{ .version = api.memory.version, .payloads = &.{rule} }));
     try equal(Status.ok, kept.status);
 
-    const done = try post(&api, bruno, "/import/confirm", .{ .bytes = bytes, .account = fixture.nubank, .choices = only(0, fixture.mercado) });
+    const named = try api.allocator().dupe(wire.ImportChoice, only(0, fixture.mercado));
+    named[0].description = "Remédios";
+    const typed = try review(&api, bruno, .{ .bytes = bytes, .account = fixture.nubank, .choices = named });
+    try equalText("Remédios", typed.lines[0].description);
+    try equalText("", typed.lines[9].description);
+    const done = try post(&api, bruno, "/import/confirm", .{ .bytes = bytes, .account = fixture.nubank, .choices = named });
     try equal(Status.ok, done.status);
     const after = try review(&api, bruno, .{ .bytes = bytes, .account = fixture.nubank });
     try equal(wire.LineStatus.duplicate, after.lines[0].status);
@@ -111,6 +116,7 @@ test "Importação: Importar writes the lines chosen; then they are in the book,
     try equal(@as(u32, 1), after.duplicates);
     try equal(wire.Source.history, after.lines[9].source);
     try equalText("Despesas › Mercado", after.lines[9].category_name);
+    try equalText("Remédios", after.lines[9].description);
     try equal(wire.Source.rule, after.lines[6].source);
 
     _ = try refused(&api, .unprocessable_content, "import.lines.none", post(&api, bruno, "/import/confirm", .{ .bytes = bytes, .account = fixture.nubank, .choices = only(99, null) }));

@@ -10,12 +10,14 @@ const date = @import("domain/shared/date.zig");
 
 const Id = [16]u8;
 
-/// What was chosen of a line: imported or not, and into which category (none keeps the one suggested).
+/// What was chosen of a line: imported or not, into which category (none keeps the one suggested) and with what
+/// description (blank keeps the one suggested).
 pub const ImportChoice = struct {
     index: u32 = 0,
     include: bool = false,
     category: ?Id = null,
-    pub const protobuf = .{ .index = 1, .include = 2, .category = 3 };
+    description: []const u8 = "",
+    pub const protobuf = .{ .index = 1, .include = 2, .category = 3, .description = .{ 4, .string } };
 };
 
 /// The file of a bank, the password of the PDF when it asks, the account (none for the most likely) and the choices;
@@ -45,9 +47,10 @@ pub const ImportLine = struct {
     category_name: []const u8 = "",
     color: u32 = 0,
     source: Source = .none,
+    description: []const u8 = "",
     pub const protobuf = .{
         .index = 1, .day = .{ 2, .sint }, .name = .{ 3, .string }, .amount = .{ 4, .sint }, .status = 5, .include = 6, .category = 7,
-        .category_name = .{ 8, .string }, .color = 9, .source = 10,
+        .category_name = .{ 8, .string }, .color = 9, .source = 10, .description = .{ 11, .string },
     };
 };
 
@@ -117,6 +120,7 @@ pub fn reviewOf(scratch: Allocator, found: reviews.Review) Allocator.Error!Impor
         .category_name = line.category_name,
         .color = line.color,
         .source = @enumFromInt(@intFromEnum(line.source)),
+        .description = line.description,
     };
     const document = found.document;
     return .{
@@ -155,6 +159,8 @@ pub fn conflictsOf(scratch: Allocator, found: []const reviews.Held) Allocator.Er
 
 pub fn choicesFrom(scratch: Allocator, file: ImportFile) Allocator.Error![]const reviews.Choice {
     const result = try scratch.alloc(reviews.Choice, file.choices.len);
-    for (result, file.choices) |*slot, choice| slot.* = .{ .index = choice.index, .include = choice.include, .category = choice.category };
+    for (result, file.choices) |*slot, choice| {
+        slot.* = .{ .index = choice.index, .include = choice.include, .category = choice.category, .description = choice.description };
+    }
     return result;
 }

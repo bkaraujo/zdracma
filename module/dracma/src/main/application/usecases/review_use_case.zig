@@ -24,8 +24,9 @@ const reviews = @import("domain/importing/review.zig");
 const entries = @import("application/usecases/entries_use_case.zig");
 const records = @import("application/usecases/records_use_case.zig");
 
-/// What the client chose for a line: imported or not, and into which category (none keeps the one suggested).
-pub const Choice = struct { index: u32, include: bool, category: ?Id = null };
+/// What the client chose for a line: imported or not, into which category (none keeps the one suggested) and with what
+/// description (blank keeps the one suggested).
+pub const Choice = struct { index: u32, include: bool, category: ?Id = null, description: []const u8 = "" };
 
 /// Why a line goes where it goes: a rule, the history of its name, the client's choice, or nothing yet.
 pub const Source = enum { none, rule, history, chosen };
@@ -35,6 +36,8 @@ pub const Line = struct {
     day: date.Date,
     /// As the bank wrote it.
     name: []const u8,
+    /// What it is written with: the one typed, or the most used for the name; blank repeats the name.
+    description: []const u8,
     amount: Money,
     status: reviews.Status,
     /// Only a new line is imported.
@@ -124,10 +127,13 @@ pub const ReviewUseCase = struct {
             color = colors.colorOf(id);
         }
         const wanted = if (choice) |made| made.include else true;
+        const typed = if (choice) |made| made.description else "";
+        const suggested = line.suggestion.descriptions;
         return .{
             .index = index,
             .day = line.parsed.date,
             .name = line.parsed.name,
+            .description = if (typed.len > 0 or suggested.len == 0) typed else suggested[0],
             .amount = line.parsed.amount,
             .status = line.status,
             .include = fresh and wanted,
@@ -190,7 +196,7 @@ fn warningOf(scratch: Allocator, found: Review) Allocator.Error![]const u8 {
 pub fn specOf(scratch: Allocator, found: Review, accept_difference: bool, source: ids.Source) Allocator.Error!confirm.Spec {
     var chosen: std.ArrayList(pending.Entry) = .empty;
     for (found.lines) |line| {
-        if (line.include) try chosen.append(scratch, .{ .index = line.index, .category = line.category });
+        if (line.include) try chosen.append(scratch, .{ .index = line.index, .category = line.category, .description = line.description });
     }
     const entries_chosen = chosen.items;
     return .{
