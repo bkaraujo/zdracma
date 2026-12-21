@@ -1,0 +1,98 @@
+const std = @import("std");
+const equal = std.testing.expectEqual;
+const equalText = std.testing.expectEqualStrings;
+const expect = std.testing.expect;
+
+const Status = @import("commons/protocol/http/status.zig").Status;
+const guards = @import("infrastructure/http/server/guard.zig");
+const sessions = @import("infrastructure/http/server/sessions.zig");
+const access_wire = @import("infrastructure/http/wire/access_wire.zig");
+const wire = @import("infrastructure/http/wire/admin_wire.zig");
+const Api = @import("api.zig").Api;
+const memory = @import("../../application/memory_access.zig");
+
+const health_path = guards.admin_prefix ++ "/health";
+
+/// The token of Bruno, an administrator, signed in as Entrar does it.
+fn signIn(api: *Api) ![]const u8 {
+    const body = try api.encoded(access_wire.Credentials{ .login = "bruno", .password = "segredo123" });
+    const session = try api.decoded(access_wire.Session, try api.call(.post, guards.prefix ++ "/sessions", null, body));
+    try expect(session.admin);
+    return session.token;
+}
+
+fn refusedWith(api: *Api, expected: Status, key: []const u8, response: anytype) !void {
+    const answered = try response;
+    try equal(expected, answered.status);
+    try equalText(key, (try api.decoded(access_wire.Refused, answered)).key);
+}
+
+fn password(api: *Api, text: []const u8) ![]const u8 {
+    return api.encoded(wire.Password{ .password = text });
+}
+
+test "only an administrator reaches the mode, and the health only in the mode" {
+    var api: Api = undefined;
+    try api.init();
+    defer api.deinit();
+    const token = try signIn(&api);
+    try equal(Status.unauthorized, (try api.call(.get, health_path, null, "")).status);
+    const ana = try api.open.open(.of(memory.ana, .{ .login = "ana", .name = "Ana Souza" }, sessions.nowMs(api.open.io)));
+    try equal(Status.not_found, (try api.call(.get, guards.sudo_path, &ana, "")).status);
+    try refusedWith(&api, .forbidden, "admin.sudo.required", api.call(.get, health_path, token, ""));
+    const state = try api.decoded(wire.Sudo, try api.call(.get, guards.sudo_path, token, ""));
+    try equal(@as(u64, 0), state.remaining_ms);
+    try equal(@as(u64, 15 * 60_000), state.lasts_ms);
+}
+
+test "the password typed again enters the mode; wrong ones make the login wait; leaving ends it" {
+    var api: Api = undefined;
+    try api.init();
+    defer api.deinit();
+    const token = try signIn(&api);
+    const p = guards.sudo_path;
+    try equal(Status.bad_request, (try api.call(.post, p, token, "\xff\xff")).status);
+    try refusedWith(&api, .unprocessable_content, "admin.password.empty", api.call(.post, p, token, try password(&api, "")));
+    try refusedWith(&api, .forbidden, "admin.password.refused", api.call(.post, p, token, try password(&api, "errada")));
+    try refusedWith(&api, .forbidden, "admin.password.refused", api.call(.post, p, token, try password(&api, "errada")));
+    try refusedWith(&api, .too_many_requests, "admin.password.wait", api.call(.post, p, token, try password(&api, "segredo123")));
+    api.open.succeeded("bruno");
+
+    const entered = try api.decoded(wire.Sudo, try api.call(.post, p, token, try password(&api, "segredo123")));
+    try equal(@as(u64, 15 * 60_000), entered.remaining_ms);
+    try equalText("", entered.until);
+    const health = try api.decoded(wire.Health, try api.call(.get, health_path, token, ""));
+    try equalText("Processo", health.cards[0].title);
+    try equal(@as(usize, 5), health.minutes.len);
+    try equal(wire.NoticeLevel.failure, health.notices[0].level);
+    try expect((try api.decoded(wire.Sudo, try api.call(.get, p, token, ""))).remaining_ms > 0);
+
+    try equal(Status.no_content, (try api.call(.delete, p, token, "")).status);
+    try refusedWith(&api, .forbidden, "admin.sudo.required", api.call(.get, health_path, token, ""));
+}
+
+test "the end of the mode in local time, where the server tells it; a storage that fails is a 500" {
+    var api: Api = undefined;
+    try api.init();
+    defer api.deinit();
+    const processes = @import("infrastructure/health/process.zig");
+    const process = processes.Process.begin(std.testing.io, null);
+    api.admin.process = &process;
+    const token = try signIn(&api);
+    const entered = try api.decoded(wire.Sudo, try api.call(.post, guards.sudo_path, token, try password(&api, "segredo123")));
+    try equal(@as(usize, 5), entered.until.len);
+    api.memory.store.fails = error.NoDatabase;
+    try equal(Status.internal_server_error, (try api.call(.post, guards.sudo_path, token, try password(&api, "segredo123"))).status);
+}
+
+test "without the guard's ticket, or with a session gone, the routes answer 401" {
+    var api: Api = undefined;
+    try api.init();
+    defer api.deinit();
+    for ([_]@import("commons/protocol/http/method.zig").Method{ .get, .post, .delete }) |method| {
+        try equal(Status.unauthorized, (try api.bypass(method, guards.sudo_path, null, try password(&api, "x"))).status);
+    }
+    const session: sessions.Session = .of(memory.bruno, .{ .login = "bruno", .name = "Bruno Araújo", .admin = true }, 0);
+    const ticket: guards.Ticket = .{ .actor = .{ .user = memory.bruno }, .session = session, .token = "gone" };
+    try equal(Status.unauthorized, (try api.bypass(.post, guards.sudo_path, &ticket, try password(&api, "segredo123"))).status);
+}

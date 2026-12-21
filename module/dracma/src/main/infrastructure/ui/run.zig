@@ -1,4 +1,4 @@
-// imports: 15
+// imports: 17
 //! The client mode of `dracma`: the entry point of the platform being compiled.
 const std = @import("std");
 const builtin = @import("builtin");
@@ -44,6 +44,10 @@ pub const Facades = struct {
     ledgers: ?@import("application/ports/ledger_store.zig").LedgerStore = null,
     /// The server of the client mode, as Entrar names it when it cannot be reached.
     server: []const u8 = "",
+    /// Administração, with `access`: for an administrator of the session.
+    admin: ?@import("infrastructure/ui/screens/facade/admin_facade.zig").AdminFacade = null,
+    /// Whose health Administração shows, as its dialog names it.
+    admin_target: []const u8 = "servidor",
 };
 
 // coverage: off
@@ -61,6 +65,13 @@ pub fn runWith(init: std.process.Init, facades: Facades) void {
     if (gate) |*found| {
         found.server = facades.server;
         application.gate = found;
+    }
+    const admins = @import("infrastructure/ui/screens/admin/admin.zig");
+    var administration: ?admins.Administration = if (facades.admin) |facade| .init(init.gpa, facade) else null;
+    defer if (administration) |*found| found.deinit();
+    if (administration) |*found| {
+        found.target = facades.admin_target;
+        application.administration = found;
     }
     const dark = appearance.prefersDark(init.environ_map.get("DBUS_SESSION_BUS_ADDRESS"), init.environ_map.get("XDG_RUNTIME_DIR"));
     application.shell.system = if (dark orelse false) .dark else .light;

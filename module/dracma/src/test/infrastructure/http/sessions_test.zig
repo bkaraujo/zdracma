@@ -91,3 +91,19 @@ test "out of memory, nothing is kept" {
     try std.testing.expectError(error.OutOfMemory, open.open(session(0)));
     try expect(sessions.nowMs(io) >= 0);
 }
+
+test "the administrator mode of a session: entered until a time, left, and counted" {
+    var open: sessions.Sessions = .init(gpa, io, .{ .max_failures = 1 });
+    defer open.deinit();
+    const admin = try open.open(.of(bruno, .{ .login = "bruno", .name = "Bruno Araújo", .admin = true }, 0));
+    _ = try open.open(session(0));
+    try expect(open.find(&admin, 0).?.admin);
+    try expect(open.elevate(&admin, 5_000));
+    try equal(@as(i64, 5_000), open.find(&admin, 1).?.sudo_until_ms);
+    try expect(!open.elevate("x", 5_000));
+    try open.failed("ana", 0);
+    try equal(sessions.Sessions.Stats{ .open = 2, .waiting = 1, .sudo = 1 }, open.stats(10));
+    open.lower(&admin);
+    try equal(@as(i64, 0), open.find(&admin, 1).?.sudo_until_ms);
+    try equal(sessions.Sessions.Stats{ .open = 2, .waiting = 0, .sudo = 0 }, open.stats(5_000));
+}

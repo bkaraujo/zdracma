@@ -1,8 +1,10 @@
 //! The filter that keeps each user of the server to what is its own, before any route runs: the database does not know
 //! who asks. Apart from Entrar and Criar usuário, a request needs the token of an open session (else 401). A route under
 //! `/api/v1/ledgers/{ledger}` needs the user to be in that ledger (else 404, as a ledger that does not exist) with a
-//! role that allows what the route does (else 403). What it found goes to the route as a `Ticket`, in the context of the
-//! request; the use case checks the actor again.
+//! role that allows what the route does (else 403). A route under `/api/v1/admin` needs a user of `dracma.admin.logins`
+//! (else 404, as a route that does not exist) and, apart from entering and leaving the mode (`/admin/sudo`), the
+//! administrator mode on (else 403 `admin.sudo.required`). What it found goes to the route as a `Ticket`, in the context
+//! of the request; the use case checks the actor again.
 const std = @import("std");
 const Allocator = std.mem.Allocator;
 
@@ -16,6 +18,8 @@ const sessions = @import("infrastructure/http/server/sessions.zig");
 
 pub const prefix = "/api/v1";
 const ledgers_prefix = prefix ++ "/ledgers/";
+pub const admin_prefix = prefix ++ "/admin";
+pub const sudo_path = admin_prefix ++ "/sudo";
 
 /// What the guard found, for the route.
 pub const Ticket = struct {
@@ -44,6 +48,15 @@ pub const Guard = struct {
         if (public(request.method, request.path)) return next.run(arena, request);
         const token = bearer(request) orelse return message.Response.init(.unauthorized, "");
         const session = self.sessions.find(token, sessions.nowMs(self.sessions.io)) orelse return message.Response.init(.unauthorized, "");
+        if (administered(request.path)) {
+            if (!session.admin) return message.Response.init(.not_found, "");
+            const admin = @import("domain/admin/admin.zig");
+            const now = sessions.nowMs(self.sessions.io);
+            if (!std.mem.eql(u8, request.path, sudo_path) and !admin.active(session.sudo_until_ms, now)) {
+                const answers = @import("infrastructure/http/server/answers.zig");
+                return answers.refused(arena, admin.required, .forbidden);
+            }
+        }
         const ticket = try arena.create(Ticket);
         ticket.* = .{ .actor = .{ .user = session.user }, .session = session, .token = try arena.dupe(u8, token) };
         if (ledgerOf(request.path)) |route| {
@@ -62,6 +75,12 @@ pub fn public(method: Method, path: []const u8) bool {
     if (!std.mem.startsWith(u8, path, prefix)) return true;
     if (method != .post) return false;
     return std.mem.eql(u8, path, prefix ++ "/sessions") or std.mem.eql(u8, path, prefix ++ "/users");
+}
+
+/// A route of the administrator mode: `/api/v1/admin` or under it.
+pub fn administered(path: []const u8) bool {
+    if (!std.mem.startsWith(u8, path, admin_prefix)) return false;
+    return path.len == admin_prefix.len or path[admin_prefix.len] == '/';
 }
 
 /// The token of `Authorization: Bearer <token>`.

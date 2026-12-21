@@ -1,0 +1,304 @@
+//! Administração, after the approved prototype: in the menu of an administrator between Configuração and Sair; the
+//! password typed again (Confirme sua senha); in the mode, the warning with Sair do modo administrador, the cards, the
+//! requests by minute and the recent warnings filtered by level; the reading every 5 s and on Atualizar; the end of
+//! the mode. Over the screens of access with a directory in memory, and a facade of the mode the test drives.
+const std = @import("std");
+const gpa = std.testing.allocator;
+const Allocator = std.mem.Allocator;
+const expect = std.testing.expect;
+const equal = std.testing.expectEqual;
+const strings = std.testing.expectEqualStrings;
+
+const desks = @import("support/desk.zig");
+const Desk = desks.Desk;
+const uis = @import("infrastructure/ui/toolkit/ui.zig");
+const gates = @import("infrastructure/ui/screens/access/gate.zig");
+const locals = @import("infrastructure/ui/screens/facade/local/local_access_facade.zig");
+const facades = @import("infrastructure/ui/screens/facade/admin_facade.zig");
+const admins = @import("infrastructure/ui/screens/admin/admin.zig");
+const shells = @import("infrastructure/ui/shell/shell.zig");
+const health = @import("domain/admin/health.zig");
+const refusals = @import("domain/shared/refusal.zig");
+const memory = @import("../../application/memory_access.zig");
+const samples = @import("../../domain/admin/samples.zig");
+
+const window = uis.Id.root.child("access");
+const sign_in = window.child("column").child("sign_in");
+const choose = window.child("scroll").child("inner");
+const page = desks.content.child("screen").child("inner");
+const foot = desks.side.child("foot");
+const dialog = uis.Id.root.child("sudo").child("card");
+
+const lasts = 15 * 60_000;
+
+/// The mode as a server would keep it, in the time of the desk.
+const Fake = struct {
+    now: *const i64,
+    until: i64 = 0,
+    refuse_state: bool = false,
+    refuse_report: bool = false,
+    sample: health.Sample = samples.server,
+    reads: u32 = 0,
+    /// The mode that ends as soon as it begins.
+    instant: bool = false,
+
+    fn facade(self: *Fake) facades.AdminFacade {
+        return .{ .context = self, .state_fn = state, .enter_fn = enter, .leave_fn = leave, .report_fn = report };
+    }
+
+    fn of(context: *anyopaque) *Fake {
+        return @ptrCast(@alignCast(context));
+    }
+
+    fn sudo(self: *Fake) facades.Sudo {
+        return .{ .remaining_ms = @max(self.until - self.now.*, 0), .until = "10:57", .lasts_ms = lasts };
+    }
+
+    fn state(context: *anyopaque, _: Allocator) refusals.Outcome(facades.Sudo) {
+        const self = of(context);
+        if (self.refuse_state) return .{ .refused = refusals.Refusal.rule("storage.unavailable") };
+        return .{ .done = self.sudo() };
+    }
+
+    fn enter(context: *anyopaque, _: Allocator, password: []const u8) refusals.Outcome(facades.Sudo) {
+        const self = of(context);
+        if (!std.mem.eql(u8, password, "segredo123")) return .{ .refused = refusals.Refusal.rule("admin.password.refused") };
+        self.until = if (self.instant) self.now.* else self.now.* + lasts;
+        return .{ .done = self.sudo() };
+    }
+
+    fn leave(context: *anyopaque) void {
+        of(context).until = 0;
+    }
+
+    fn report(context: *anyopaque, scratch: Allocator) refusals.Outcome(health.Report) {
+        const self = of(context);
+        self.reads += 1;
+        if (self.refuse_report) return .{ .refused = refusals.Refusal.rule("server.failed") };
+        if (self.until <= self.now.*) return .{ .refused = refusals.Refusal.rule("admin.sudo.required") };
+        return .{ .done = health.report(scratch, self.sample) catch unreachable };
+    }
+};
+
+const Setup = struct {
+    desk: Desk,
+    store: memory.MemoryAccess = .{},
+    local: locals.LocalAccessFacade = undefined,
+    gate: gates.Gate = undefined,
+    fake: Fake = undefined,
+    administration: admins.Administration = undefined,
+
+    fn init(self: *Setup, admin: bool) !void {
+        self.* = .{ .desk = undefined };
+        try self.desk.init(true);
+        try self.desk.example(.home);
+        self.local = .{ .use_case = .{ .directory = self.store.directory() }, .admins = if (admin) &.{"bruno"} else &.{} };
+        self.gate = .init(gpa, self.local.facade());
+        self.desk.application.gate = &self.gate;
+        self.fake = .{ .now = &self.desk.now };
+        self.administration = .init(gpa, self.fake.facade());
+        self.desk.application.administration = &self.administration;
+        try self.desk.draw();
+        try self.desk.draw();
+        try self.type_(sign_in.child("login"), "bruno");
+        try self.type_(sign_in.child("password"), "segredo123");
+        try self.desk.click(sign_in.child("enter"));
+        try self.desk.click(choose.child("ledgers").at(0).at(0));
+    }
+
+    fn deinit(self: *Setup) void {
+        self.administration.deinit();
+        self.gate.deinit();
+        self.desk.deinit();
+    }
+
+    fn type_(self: *Setup, field: uis.Id, text: []const u8) !void {
+        try self.desk.click(field.child("field"));
+        try self.desk.write(text);
+    }
+
+    fn toast(self: *Setup) []const u8 {
+        const toasts = &self.desk.application.preferences.toasts;
+        return toasts.text(toasts.count - 1);
+    }
+
+    /// Administração open and the password typed again.
+    fn enter(self: *Setup) !void {
+        try self.desk.click(foot.child("admin"));
+        try self.type_(dialog.child("password"), "segredo123");
+        try self.desk.key(.enter);
+    }
+};
+
+test "the menu of an administrator: Administração between Configuração and Sair, only for an administrator" {
+    var setup: Setup = undefined;
+    try setup.init(true);
+    defer setup.deinit();
+    const desk = &setup.desk;
+    var y: i32 = 0;
+    for ([_][]const u8{ "conflicts", "ledger", "settings", "admin", "sign_out", "about", "gallery" }) |name| {
+        const where = desk.rect(foot.child(name));
+        try expect(where.w > 0 and where.y > y);
+        y = where.y;
+    }
+    try strings("Administração", shells.titles.get(.admin));
+    try desk.click(foot.child("admin"));
+    try equal(shells.Screen.admin, desk.application.shell.screen);
+    for ([_][]const u8{ "period", "find", "action" }) |part| try equal(@as(i32, 0), desk.rect(desks.tools.child(part)).w);
+
+    var other: Setup = undefined;
+    try other.init(false);
+    defer other.deinit();
+    try equal(@as(i32, 0), other.desk.rect(foot.child("admin")).w);
+    other.desk.application.shell.screen = .admin;
+    try other.desk.draw();
+    try equal(shells.Screen.home, other.desk.application.shell.screen);
+}
+
+test "opening it asks the password again; Cancelar leaves the card that asks it; the right one enters the mode" {
+    var setup: Setup = undefined;
+    try setup.init(true);
+    defer setup.deinit();
+    const desk = &setup.desk;
+    try desk.click(foot.child("admin"));
+    try equal(admins.Phase.asking, setup.administration.phase);
+    try expect(desk.rect(dialog).w > 0);
+    try desk.click(dialog.child("actions").child("cancel"));
+    try equal(admins.Phase.locked, setup.administration.phase);
+    try expect(desk.rect(page.child("locked")).w > 0);
+
+    try desk.click(page.child("locked").child("card").child("ask"));
+    try desk.click(dialog.child("actions").child("confirm"));
+    try strings("Senha incorreta.", setup.administration.said.text());
+    try setup.type_(dialog.child("password"), "errada");
+    try desk.key(.enter);
+    try strings("Senha incorreta.", setup.administration.said.text());
+    try setup.type_(dialog.child("password"), "segredo123");
+    try strings("", setup.administration.said.text());
+    try desk.click(dialog.child("actions").child("confirm"));
+    try equal(admins.Phase.on, setup.administration.phase);
+    try strings("Modo administrador ativo até 10:57", setup.toast());
+    try equal(@as(usize, 0), setup.administration.password.slice().len);
+}
+
+test "in the mode: the warning, the cards, the minutes and the warnings by level; Atualizar and every 5 s" {
+    var setup: Setup = undefined;
+    try setup.init(true);
+    defer setup.deinit();
+    const desk = &setup.desk;
+    try setup.enter();
+    try expect(desk.rect(page.child("banner")).w > 0);
+    try expect(desk.rect(page.child("minutes")).w > 0);
+    try expect(desk.rect(page.child("notices").at(0)).w > 0);
+    try expect(desk.rect(page.at(0).at(0)).w > 0);
+    try expect(desk.rect(page.at(3).at(5)).w > 0);
+    const reads = setup.fake.reads;
+
+    try desk.click(page.child("tools").child("refresh"));
+    try strings("Saúde atualizada", setup.toast());
+    try equal(reads + 1, setup.fake.reads);
+    try equal(@as(?i64, desk.now + admins.refresh_ms), setup.administration.wake(desk.now));
+    try expect(desk.application.app().wake() != null);
+    try desk.wait(admins.refresh_ms);
+    try equal(reads + 2, setup.fake.reads);
+
+    // The list is at the foot of the screen: scrolled to it.
+    setup.administration.offset = 10_000;
+    try desk.draw();
+    try desk.draw();
+    try desk.click(page.child("notices").child("level").child("list"));
+    try desk.write("Err");
+    try desk.key(.enter);
+    try equal(@as(usize, 2), setup.administration.chosen);
+    try expect(desk.rect(page.child("notices").at(0)).w > 0);
+    try equal(@as(i32, 0), desk.rect(page.child("notices").at(1)).w);
+    setup.administration.chosen = 1;
+    try desk.draw();
+    try expect(desk.rect(page.child("notices").at(1)).w > 0);
+    try expect(admins.matches(0, .failure));
+
+    setup.fake.refuse_report = true;
+    setup.administration.offset = 0;
+    try desk.draw();
+    try desk.draw();
+    try desk.click(page.child("tools").child("refresh"));
+    try strings("O servidor não conseguiu atender o pedido.", setup.administration.failed.text());
+    try expect(desk.rect(page.child("failed")).w > 0);
+}
+
+test "the end of the mode, Sair do modo administrador, and Sair of the session" {
+    var setup: Setup = undefined;
+    try setup.init(true);
+    defer setup.deinit();
+    const desk = &setup.desk;
+    try setup.enter();
+    try desk.click(page.child("banner").child("leave"));
+    try equal(admins.Phase.locked, setup.administration.phase);
+    try strings("Modo administrador encerrado", setup.toast());
+    try equal(@as(?i64, null), setup.administration.wake(desk.now));
+
+    try desk.click(page.child("locked").child("card").child("ask"));
+    try setup.type_(dialog.child("password"), "segredo123");
+    try desk.key(.enter);
+    try desk.wait(lasts);
+    try equal(admins.Phase.expired, setup.administration.phase);
+    try desk.click(page.child("locked").child("card").child("ask"));
+    try desk.key(.escape);
+    try equal(admins.Phase.expired, setup.administration.phase);
+
+    try desk.click(page.child("locked").child("card").child("ask"));
+    try setup.type_(dialog.child("password"), "segredo123");
+    try desk.key(.enter);
+    try equal(admins.Phase.on, setup.administration.phase);
+
+    try desk.click(foot.child("sign_out"));
+    try equal(admins.Phase.unknown, setup.administration.phase);
+}
+
+test "a mode already on is shown at once; a state that cannot be read is said on the dialog" {
+    var setup: Setup = undefined;
+    try setup.init(true);
+    defer setup.deinit();
+    const desk = &setup.desk;
+    setup.fake.until = desk.now + lasts;
+    try desk.click(foot.child("admin"));
+    try equal(admins.Phase.on, setup.administration.phase);
+    setup.fake.until = desk.now;
+    try desk.click(page.child("tools").child("refresh"));
+    try equal(admins.Phase.expired, setup.administration.phase);
+
+    setup.administration.reset();
+    setup.fake.refuse_state = true;
+    try desk.draw();
+    try strings("Não foi possível acessar o banco de dados", setup.administration.said.text());
+}
+
+test "standalone: no minutes nor warnings; the pool full in attention; a mode that ends as it begins stays locked" {
+    var setup: Setup = undefined;
+    try setup.init(true);
+    defer setup.deinit();
+    const desk = &setup.desk;
+    setup.fake.sample = samples.standalone;
+    try setup.enter();
+    try equal(@as(i32, 0), desk.rect(page.child("minutes")).w);
+    try expect(desk.rect(page.child("notices").child("none")).w > 0);
+
+    setup.fake.sample = samples.full;
+    try desk.click(page.child("tools").child("refresh"));
+    try expect(desk.rect(page.child("minutes")).w > 0);
+
+    try desk.click(page.child("banner").child("leave"));
+    setup.fake.instant = true;
+    try desk.click(page.child("locked").child("card").child("ask"));
+    try setup.type_(dialog.child("password"), "segredo123");
+    try desk.key(.enter);
+    try equal(admins.Phase.locked, setup.administration.phase);
+}
+
+test "the time left, as the warning says it" {
+    var arena: std.heap.ArenaAllocator = .init(gpa);
+    defer arena.deinit();
+    try strings("falta menos de 1 min", try admins.remaining(arena.allocator(), 59_999));
+    try strings("falta 1 min", try admins.remaining(arena.allocator(), 60_000));
+    try strings("faltam 15 min", try admins.remaining(arena.allocator(), lasts));
+}

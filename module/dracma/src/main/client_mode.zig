@@ -34,10 +34,11 @@ pub fn run(init: std.process.Init, text: []const u8) !void {
     defer access.deinit();
     var ledgers: @import("infrastructure/http/client/remote_ledger_store.zig").RemoteLedgerStore = .{ .remote = &remote };
     defer ledgers.deinit();
+    var admin: @import("infrastructure/http/client/remote_admin_facade.zig").RemoteAdminFacade = .{ .remote = &remote };
 
     logger.info(module_name, "client of {s}:{d}", .{ where.host, where.port });
     // As Entrar names it: the host, and the port when it is not that of http.
     const arena = init.arena.allocator();
     const server = if (where.port == 80) where.host else try std.fmt.allocPrint(arena, "{s}:{d}", .{ where.host, where.port });
-    ui.runWith(init, .{ .access = access.facade(), .ledgers = ledgers.store(), .server = server });
+    ui.runWith(init, .{ .access = access.facade(), .ledgers = ledgers.store(), .server = server, .admin = admin.facade() });
 }

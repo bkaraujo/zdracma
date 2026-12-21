@@ -1,0 +1,158 @@
+//! The messages of the API of the administrator mode (Administração), in Protocol Buffers (`commons/protobuf.zig`): the
+//! password typed again, how long the mode still lasts, and the health of the server as the screen shows it, ready
+//! (`domain/admin/health.zig`): the client only shows it.
+const std = @import("std");
+const Allocator = std.mem.Allocator;
+
+const health = @import("domain/admin/health.zig");
+
+/// The password of the user of the session, typed again.
+pub const Password = struct {
+    password: []const u8 = "",
+    pub const protobuf = .{ .password = .{ 1, .string } };
+};
+
+/// How long the mode still lasts (0 is off), when it ends (`HH:MM` in the time of the server), and how long an entry
+/// lasts (`dracma.admin.sudo_ms`).
+pub const Sudo = struct {
+    remaining_ms: u64 = 0,
+    until: []const u8 = "",
+    lasts_ms: u64 = 0,
+    pub const protobuf = .{ .remaining_ms = 1, .until = .{ 2, .string }, .lasts_ms = 3 };
+};
+
+/// A level on the wire.
+pub const Level = enum(u32) {
+    normal = 0,
+    attention = 1,
+    problem = 2,
+
+    pub fn of(given: health.Level) Level {
+        return switch (given) {
+            .normal => .normal,
+            .attention => .attention,
+            .problem => .problem,
+        };
+    }
+
+    pub fn level(self: Level) health.Level {
+        return switch (self) {
+            .normal => .normal,
+            .attention => .attention,
+            .problem => .problem,
+        };
+    }
+};
+
+pub const NoticeLevel = enum(u32) {
+    warning = 0,
+    failure = 1,
+};
+
+pub const Line = struct {
+    label: []const u8 = "",
+    value: []const u8 = "",
+    level: Level = .normal,
+    pub const protobuf = .{ .label = .{ 1, .string }, .value = .{ 2, .string }, .level = 3 };
+};
+
+pub const Card = struct {
+    title: []const u8 = "",
+    note: []const u8 = "",
+    lines: []const Line = &.{},
+    pub const protobuf = .{ .title = .{ 1, .string }, .note = .{ 2, .string }, .lines = 3 };
+};
+
+pub const Row = struct {
+    time: []const u8 = "",
+    total: []const u8 = "",
+    ok: []const u8 = "",
+    client: []const u8 = "",
+    server: []const u8 = "",
+    level: Level = .normal,
+    p50: []const u8 = "",
+    p95: []const u8 = "",
+    p99: []const u8 = "",
+    pub const protobuf = .{
+        .time = .{ 1, .string },   .total = .{ 2, .string }, .ok = .{ 3, .string }, .client = .{ 4, .string },
+        .server = .{ 5, .string }, .level = 6,               .p50 = .{ 7, .string }, .p95 = .{ 8, .string },
+        .p99 = .{ 9, .string },
+    };
+};
+
+pub const Notice = struct {
+    time: []const u8 = "",
+    level: NoticeLevel = .warning,
+    origin: []const u8 = "",
+    text: []const u8 = "",
+    pub const protobuf = .{ .time = .{ 1, .string }, .level = 2, .origin = .{ 3, .string }, .text = .{ 4, .string } };
+};
+
+pub const Health = struct {
+    source: []const u8 = "",
+    updated: []const u8 = "",
+    cards: []const Card = &.{},
+    minutes: []const Row = &.{},
+    notices: []const Notice = &.{},
+    pub const protobuf = .{ .source = .{ 1, .string }, .updated = .{ 2, .string }, .cards = 3, .minutes = 4, .notices = 5 };
+};
+
+/// The report on the wire; its lists live in `arena`, its texts are the report's.
+pub fn of(arena: Allocator, report: health.Report) Allocator.Error!Health {
+    const cards = try arena.alloc(Card, report.cards.len);
+    for (cards, report.cards) |*card, given| {
+        const lines = try arena.alloc(Line, given.lines.len);
+        for (lines, given.lines) |*line, from| line.* = .{ .label = from.label, .value = from.value, .level = .of(from.level) };
+        card.* = .{ .title = given.title, .note = given.note, .lines = lines };
+    }
+    const rows = try arena.alloc(Row, report.minutes.len);
+    for (rows, report.minutes) |*row, from| row.* = .{
+        .time = from.time,
+        .total = from.total,
+        .ok = from.ok,
+        .client = from.client,
+        .server = from.server,
+        .level = .of(from.level),
+        .p50 = from.p50,
+        .p95 = from.p95,
+        .p99 = from.p99,
+    };
+    const notices = try arena.alloc(Notice, report.notices.len);
+    for (notices, report.notices) |*notice, from| notice.* = .{
+        .time = from.time,
+        .level = if (from.level == .warning) .warning else .failure,
+        .origin = from.origin,
+        .text = from.text,
+    };
+    return .{ .source = report.source, .updated = report.updated, .cards = cards, .minutes = rows, .notices = notices };
+}
+
+/// The report the server sent; its lists live in `arena`, its texts are the message's.
+pub fn reportOf(arena: Allocator, sent: Health) Allocator.Error!health.Report {
+    const cards = try arena.alloc(health.Card, sent.cards.len);
+    for (cards, sent.cards) |*card, given| {
+        const lines = try arena.alloc(health.Line, given.lines.len);
+        for (lines, given.lines) |*line, from| line.* = .{ .label = from.label, .value = from.value, .level = from.level.level() };
+        card.* = .{ .title = given.title, .note = given.note, .lines = lines };
+    }
+    const rows = try arena.alloc(health.Row, sent.minutes.len);
+    for (rows, sent.minutes) |*row, from| row.* = .{
+        .time = from.time,
+        .total = from.total,
+        .ok = from.ok,
+        .client = from.client,
+        .server = from.server,
+        .level = from.level.level(),
+        .p50 = from.p50,
+        .p95 = from.p95,
+        .p99 = from.p99,
+    };
+    const notices = try arena.alloc(health.Notice, sent.notices.len);
+    for (notices, sent.notices) |*notice, from| notice.* = .{
+        .time = from.time,
+        .level = if (from.level == .warning) .warning else .failure,
+        .origin = from.origin,
+        .text = from.text,
+    };
+    return .{ .source = sent.source, .updated = sent.updated, .cards = cards, .minutes = rows, .notices = notices };
+}

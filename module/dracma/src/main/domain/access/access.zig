@@ -79,7 +79,8 @@ pub const Actor = struct {
 pub const invitable = [_]Role{ .editor, .reader };
 
 /// The user of the session: its login and its name.
-pub const User = struct { login: []const u8, name: []const u8 };
+/// `admin`: may enter the administrator mode (`domain/admin`), as the mode that signs in tells.
+pub const User = struct { login: []const u8, name: []const u8, admin: bool = false };
 
 /// The first word of the name, as the menu shows who is in.
 pub fn firstName(name: []const u8) []const u8 {

@@ -13,6 +13,7 @@ const ids = @import("domain/shared/id.zig");
 const AccessRoutes = @import("infrastructure/http/server/access_routes.zig").AccessRoutes;
 const LedgerRoutes = @import("infrastructure/http/server/ledger_routes.zig").LedgerRoutes;
 const ScreenRoutes = @import("infrastructure/http/server/screen_routes.zig").ScreenRoutes;
+const AdminRoutes = @import("infrastructure/http/server/admin_routes.zig").AdminRoutes;
 const guards = @import("infrastructure/http/server/guard.zig");
 const sessions = @import("infrastructure/http/server/sessions.zig");
 const MemoryBackend = @import("memory_backend.zig").MemoryBackend;
@@ -25,6 +26,8 @@ pub const Api = struct {
     routes: AccessRoutes = undefined,
     ledgers: LedgerRoutes = undefined,
     screens: ScreenRoutes = undefined,
+    /// Bruno is the administrator; the health is the server at ease of `domain/admin/samples.zig`.
+    admin: AdminRoutes = undefined,
     guard: guards.Guard = undefined,
     dispatcher: Dispatcher = undefined,
     /// Transactions begun, as `MemoryBackend` cannot count them.
@@ -33,7 +36,7 @@ pub const Api = struct {
     /// Made in place: the routes point at it.
     pub fn init(self: *Api) !void {
         self.* = .{ .arena = .init(gpa), .open = .init(gpa, std.testing.io, .{ .max_failures = 2 }), .router = .init(gpa) };
-        self.routes = .{ .sessions = &self.open, .backend = self.memory.backend() };
+        self.routes = .{ .sessions = &self.open, .backend = self.memory.backend(), .admins = &admins };
         self.ledgers = .{ .backend = self.memory.backend(), .io = std.testing.io, .device = @splat(99) };
         self.screens = .{ .backend = self.memory.backend(), .io = std.testing.io, .device = @splat(99) };
         self.guard = .{ .sessions = &self.open, .backend = self.memory.backend() };
@@ -41,6 +44,15 @@ pub const Api = struct {
         try self.routes.register(&self.router);
         try self.ledgers.register(&self.router);
         try self.screens.register(&self.router);
+        const probe: @import("application/ports/health_probe.zig").HealthProbe = .{ .context = self, .sample_fn = sample };
+        self.admin = .{ .sessions = &self.open, .backend = self.memory.backend(), .use_case = .{ .admins = &admins, .probe = probe } };
+        try self.admin.register(&self.router);
+    }
+
+    pub const admins = [_][]const u8{"bruno"};
+
+    fn sample(_: *anyopaque, _: Allocator) Allocator.Error!@import("domain/admin/health.zig").Sample {
+        return @import("../../domain/admin/samples.zig").server;
     }
 
     /// The routes and the guard over `backend` in place of memory.
@@ -48,6 +60,7 @@ pub const Api = struct {
         self.routes.backend = backend;
         self.ledgers.backend = backend;
         self.screens.backend = backend;
+        self.admin.backend = backend;
         self.guard.backend = backend;
     }
 
