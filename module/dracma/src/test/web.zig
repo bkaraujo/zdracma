@@ -30,6 +30,8 @@ const Served = struct {
         self.reactor = try reactors.Reactor.init(gpa, io, &self.pool, .{ .slots = 64 });
         try self.reactor.start();
         try self.api.init();
+        // Nobody is an administrator but where a test says so: the menu of the others stays the prototype's.
+        self.api.routes.admins = &.{};
         self.files = @import("infrastructure/http/server/web_client.zig").of(null);
         self.filters = .{ self.files.filter(), self.api.guard.filter() };
         try self.listen(0);
@@ -1170,4 +1172,44 @@ test "Sobre and Componentes: what the program is; the pieces of the screens, the
     try b.waitText(".dialog .heading", "Diálogo de exemplo");
     try b.click(".dialog [data-action=confirm]");
     try b.wait("!document.querySelector('.dialog')");
+}
+
+test "Administração: in the menu of an administrator; the password typed again, the mode with its health, and Sair do modo" {
+    var setup: Setup = undefined;
+    try setup.init();
+    defer setup.deinit();
+    const b = &setup.browser;
+    var arena = std.heap.ArenaAllocator.init(gpa);
+    defer arena.deinit();
+    const a = arena.allocator();
+    setup.served.api.routes.admins = &Api.admins;
+    try setup.open();
+    const feet = "return [...document.querySelectorAll('.foot .nav-item')].map((item) => item.textContent).join('|');";
+    try equalText("Conflitos|Livro e membros|Configuração|Administração|Sair|Sobre|Componentes", try b.text(a, feet, .{}));
+
+    try b.click(".foot [data-nav=admin]");
+    try b.waitText(".bar .title", "Administração");
+    try b.waitText(".dialog h2", "Confirme sua senha");
+    try b.fill(".dialog input[name=password]", "errada");
+    try b.click(".dialog [data-action=confirm]");
+    try b.waitText(".dialog .said", "Senha incorreta.");
+    try b.fill(".dialog input[name=password]", "segredo123");
+    try b.click(".dialog [data-action=confirm]");
+    try b.wait("document.querySelector('.toast:last-child .text')?.textContent.startsWith('Modo administrador ativo até')");
+    try b.waitSelector("[data-banner]");
+    try b.waitSelector("[data-card]");
+    const cards = "return [...document.querySelectorAll('[data-card]')].map((one) => one.dataset.card).join('|');";
+    try equalText("Processo|Pool de conexões|PostgreSQL|Threads e conexões|HTTP · últimos 5 min|Sessões", try b.text(a, cards, .{}));
+    try equalText("5", try b.text(a, "return String(document.querySelectorAll('[data-minute]').length);", .{}));
+    try equalText("2", try b.text(a, "return String(document.querySelectorAll('[data-notice]').length);", .{}));
+
+    try b.fill("[data-combo=level] input", "Err");
+    try b.press("[data-combo=level] input", "Enter", false);
+    try b.wait("document.querySelectorAll('[data-notice]').length === 1 && document.querySelector('[data-notice=failure]')");
+
+    try b.click("[data-action=refresh]");
+    try b.waitText(".toast:last-child .text", "Saúde atualizada");
+    try b.click("[data-banner] [data-action=leave]");
+    try b.waitText(".toast:last-child .text", "Modo administrador encerrado");
+    try b.waitSelector("[data-locked]");
 }

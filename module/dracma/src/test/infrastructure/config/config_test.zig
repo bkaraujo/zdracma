@@ -126,6 +126,7 @@ test "the administrators and how long their mode lasts; none and 15 minutes by d
     try std.testing.expectEqual(2, found.admin.logins.len);
     try std.testing.expectEqualStrings("ana", found.admin.logins[1]);
     try std.testing.expectEqual(60_000, found.admin.sudo_ms);
+    try std.testing.expectEqual(0, (try parse(&arena, "dracma:\n  admin:\n    logins: []\n")).admin.logins.len);
     try std.testing.expectError(error.InvalidSetting, parse(&arena, "dracma:\n  admin:\n    logins: bruno\n"));
     try std.testing.expectError(error.InvalidSetting, parse(&arena, "dracma:\n  admin:\n    logins: [1]\n"));
 }

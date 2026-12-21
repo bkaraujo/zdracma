@@ -4,6 +4,12 @@ dracma:
   i18n:
     directory: module/dracma/src/resources
   
+  admin:
+    # Who may enter the administrator mode (Administração, the health of the process), by login; empty, nobody.
+    # The password is typed again to enter it, and the mode lasts sudo_ms (ms) without renewing with use.
+    logins: []
+    sudo_ms: 900000
+
   client:
     api: http://localhost:5000
 

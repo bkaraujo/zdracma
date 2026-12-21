@@ -80,3 +80,5 @@ Read by `init`. See `config.zig`.
 ## Not done (Java `Logger` has it)
 
 Stack trace in `fatal`, caller override (`withCaller`), JUL/SLF4J bridges, MDC, thread name in the line.
+
+`recent_channel.zig`: `RecentChannel`, a channel that keeps the last 50 WARN, ERROR and FATAL lines (time, level, scope, message cut on a UTF-8 boundary) in a ring under the lock; `recent(into)` copies them out, newest first. The server and the standalone mode add it for the screen Administração.

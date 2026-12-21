@@ -65,7 +65,7 @@
                     said.textContent = App.said(answer.refused);
                     return;
                 }
-                App.session.set({token: answer.value.token, login: answer.value.login, name: answer.value.name});
+                App.session.set({token: answer.value.token, login: answer.value.login, name: answer.value.name, admin: answer.value.admin});
                 App.ledger.clear();
                 Toast.show(`Bem-vindo, ${firstName(answer.value.name)}`);
                 App.go("/livros");
