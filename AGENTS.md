@@ -14,6 +14,12 @@ Todos os comandos referentes a edição de código-fonte, e scripts `build/workt
 - Escreva só o que o dono decidiu ou o que o código mostra; o que for deduzido do código, sem decisão dele, vai marcado como
   observado. Nada de regra inventada.
 
+## O projeto Java só é consultado
+
+- Regra do dono (21/12/2026): nada é feito no projeto Java (`bkaraujo/dracma`). Ele é fonte de consulta para o projeto Zig:
+  lê-se o código, os testes e as migrações dele, mas nenhum arquivo, branch, PR ou banco dele é alterado. O que precisar
+  mudar por causa do Java muda aqui.
+
 ## Zig puro
 
 - Nenhuma biblioteca linkada além do libc (só no build nativo; `zig build cross` sai sem ele): o que o client precisa do sistema (`libxkbcommon`, depois Vulkan e `libandroid`) é carregado em execução com `std.DynLib`; o Wayland é falado direto no socket.
