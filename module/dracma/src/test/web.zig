@@ -1106,7 +1106,8 @@ test "Importação: a line already in the book can't be chosen; Trocar arquivo g
     try b.wait("document.querySelector('[data-line=\"0\"]')?.classList.contains('off')");
     try equalText("true|Já importada", try b.text(a, "const line = document.querySelector('[data-line=\"0\"]'); return line.querySelector('input[type=checkbox]').disabled + '|' + line.children[5].innerText.trim();", .{}));
     try b.waitText("[data-line=\"9\"] .category", "Despesas › MercadoHistóricoTrocar");
-    try equalText("Remédios", try b.text(a, "return document.querySelector('input[name=description-9]').value;", .{}));
+    // Imported with no description, the line was written with the name of the bank, which the history now suggests.
+    try equalText("Farmácia Modelo", try b.text(a, "return document.querySelector('input[name=description-9]').value;", .{}));
     try b.click("[data-action=change_file]");
     try b.waitSelector("[data-step=file]");
 }
