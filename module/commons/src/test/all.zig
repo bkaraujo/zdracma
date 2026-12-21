@@ -25,6 +25,8 @@ test {
     _ = @import("protocol_http_http1_client_test.zig");
     _ = @import("protocol_http_client_test.zig");
     _ = @import("protocol_http_wire_test.zig");
+    _ = @import("protocol_http_meter_test.zig");
+    _ = @import("logger_recent_test.zig");
     _ = @import("web_test.zig");
     _ = @import("web_static_files_test.zig");
     _ = @import("scram_test.zig");

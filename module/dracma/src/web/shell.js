@@ -1,6 +1,6 @@
 /*
  * The shell of an open ledger, after the prototype: the menu on the side (Relatórios, Cadastro, Lançamentos, one group open
- * at a time, then Conflitos, Livro e membros, Configuração, Sair, Sobre and Componentes), the name of the screen alone in
+ * at a time, then Conflitos, Livro e membros, Configuração, Administração for an administrator, Sair, Sobre and Componentes), the name of the screen alone in
  * the middle of the top bar, and under it the tools of the screen (period, search and action) and the screen itself.
  * Alt+Up and Alt+Down go through the screens of the menu; Alt+Left and Alt+Right move the period.
  * The names, the order and the tools are those of the desktop (navigation_test.zig), checked by the web's own test.
@@ -24,6 +24,7 @@ const Shell = (() => {
         conflicts: {title: "Conflitos", path: "/conflitos", period: "none", search: true, action: null},
         ledger: {title: "Livro e membros", path: "/livro", period: "none", search: false, action: null},
         settings: {title: "Configuração", path: "/configuracao", period: "none", search: false, action: null},
+        admin: {title: "Administração", path: "/administracao", period: "none", search: false, action: null},
         about: {title: "Sobre", path: "/sobre", period: "none", search: false, action: null},
         gallery: {title: "Componentes", path: "/componentes", period: "none", search: false, action: null},
     };
@@ -34,6 +35,8 @@ const Shell = (() => {
     ];
     const order = groups.flatMap((group) => group.screens);
     const foot = ["conflicts", "ledger", "settings", "sign_out", "about", "gallery"];
+    /** The foot of the session: Administração, after Configuração, only for an administrator. */
+    const footOf = () => App.session.get()?.admin ? foot.flatMap((name) => name === "settings" ? [name, "admin"] : [name]) : foot;
 
     const today = new Date();
     /** The period the screens show: a month, or its year. */
@@ -82,7 +85,7 @@ const Shell = (() => {
         return h("section.group", {"data-group": group.name}, head, open ? h("div.items", group.screens.map((screen) => navItem(screen, current))) : null);
     }));
 
-    const footNav = (current) => h("nav.foot", foot.map((name) => {
+    const footNav = (current) => h("nav.foot", footOf().map((name) => {
         if (name !== "sign_out") return navItem(name, current);
         const out = h("button.nav-item", {type: "button", "data-action": "sign_out"}, "Sair");
         out.addEventListener("click", () => App.busy(out, Access.signOut, Access.signOut));
@@ -148,6 +151,7 @@ const Shell = (() => {
 
     /** Draws the shell around `screen` in `content`. */
     const draw = (content, screen) => {
+        if (screen === "admin" && !App.session.get()?.admin) return App.go(screens.home.path, {replace: true});
         if (shownScreen !== screen) {
             shownScreen = screen;
             opened = groupOf(screen);

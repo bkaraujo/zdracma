@@ -97,6 +97,27 @@ pub const PostgresAccessDirectory = struct {
         return .{ .login = self.login[0..self.login_len], .name = self.name[0..self.name_len] };
     }
 
+    /// Whether `password` is the one of the role of `login`: a connection opened with them and closed at once. The
+    /// session stays as it was (the administrator mode asks the password again).
+    // coverage: off
+    pub fn verify(self: *PostgresAccessDirectory, login: []const u8, password: []const u8) !bool {
+        var options = self.options;
+        options.user = login;
+        options.password = password;
+        const opened = pg.Connection.open(self.gpa, self.io, options) catch |err| switch (err) {
+            error.AuthenticationFailed => return false,
+            else => return err,
+        };
+        opened.close();
+        return true;
+    }
+
+    /// The login of the session; empty before signing in.
+    // coverage: off
+    pub fn signedLogin(self: *const PostgresAccessDirectory) []const u8 {
+        return if (self.session == null) "" else self.login[0..self.login_len];
+    }
+
     // coverage: off
     fn signOut(context: *anyopaque) void {
         const self = of(context);

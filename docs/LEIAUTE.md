@@ -35,7 +35,7 @@ Onde a pessoa digita e grava, o erro aparece numa linha própria, logo acima dos
 - Desktop: `dialogs.said` (`widgets/dialog.zig`). Web: `App.saidLine()` (`app.js`), classe `.said.reserved`.
 
 Telas: Entrar, Criar usuário, Novo livro (Escolher livro), Livro e membros (nome, convite, exclusão), todos os diálogos
-(lançamento, conta, projeto, grupo, item, exclusões), Configuração, Importação (passo do arquivo), Orçamento (acima da
+(lançamento, conta, projeto, grupo, item, exclusões, a senha do modo administrador), Configuração, Importação (passo do arquivo), Orçamento (acima da
 grade) e o painel do lançamento no Extrato (acima dos números).
 
 | Teste | O que garante |
@@ -53,12 +53,14 @@ grade) e o painel do lançamento no Extrato (acima dos números).
 
 Quando a tela recusa algo que não vem de um formulário (inativar uma conta raiz no Plano de contas, mudar um projeto
 arquivado, um conflito que continua retido, o exemplo que não carrega, a importação recusada na revisão, um convite que
-não espera mais resposta), a recusa aparece como aviso (toast), na posição, pelo tempo e na quantidade da Configuração.
-A tela não abre espaço para ela.
+não espera mais resposta, a leitura da saúde recusada na Administração), a recusa aparece como aviso (toast), na
+posição, pelo tempo e na quantidade da Configuração. A tela não abre espaço para ela. O que se repete sozinho (a
+Administração lê a saúde a cada poucos segundos) avisa uma vez, até a recusa mudar.
 
 - Desktop: `Context.warn` (`screens/context.zig`). Web: `Toast.show`.
-- Teste: `drivers_test.zig`: "a screen keeps its layout when it refuses outside a form…"; `chart_screen_test.zig` e
-  `shell_test.zig` (o texto vai para o aviso, nenhuma linha aparece na tela).
+- Teste: `drivers_test.zig`: "a screen keeps its layout when it refuses outside a form…"; `chart_screen_test.zig`,
+  `shell_test.zig` e `admin_screen_test.zig` (o texto vai para o aviso, nenhuma linha aparece na tela; na Administração,
+  um aviso só enquanto a recusa é a mesma).
 
 ### 2.3 Aviso da tela inteira (servidor fora do ar, banco em uso)
 

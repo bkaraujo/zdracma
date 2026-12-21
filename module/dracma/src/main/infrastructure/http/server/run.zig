@@ -1,7 +1,9 @@
-// imports: 21
+// imports: 26
 //! The server mode of `dracma`. Everything runs on one shared pool of threads, timed by one reactor: the HTTP server,
 //! the upkeep of the database pool and whatever else turns asynchronous. SIGINT and SIGTERM end it in order: the
-//! server, the upkeep, the database pool, the reactor, then the threads, each logging its closing.
+//! server, the upkeep, the database pool, the reactor, then the threads, each logging its closing. The screen
+//! Administração watches it all: the requests are measured by the first filter (`meter`), the warnings and errors of
+//! the log are kept in a ring (`recent`), and the probe reads the rest when asked.
 const std = @import("std");
 
 const reactor_module = @import("commons/concurrency/reactor.zig");
@@ -39,12 +41,25 @@ pub fn run(init: std.process.Init, text: []const u8, while_running: Hook) !void 
     var reactor = try reactor_module.Reactor.init(init.gpa, init.io, &threads, .{ .slots = slots });
     defer reactor.deinit();
     try reactor.start();
-    try persist(init, settings, &reactor, while_running);
+
+    const recents = @import("commons/logger/recent_channel.zig");
+    var recent: recents.RecentChannel = .{};
+    try logger.addChannel(recent.channel());
+    defer logger.removeChannel(recent.channel());
+    const process = @import("infrastructure/health/process.zig").Process.begin(init.io, &recent);
+    try persist(init, settings, .{ .reactor = &reactor, .threads = &threads, .process = &process }, while_running);
 }
+
+/// What the parts of the server share: the reactor, the threads, and the process for the screen Administração.
+const Shared = struct {
+    reactor: *reactor_module.Reactor,
+    threads: *@import("commons/concurrency/thread_pool.zig").ThreadPool,
+    process: *const @import("infrastructure/health/process.zig").Process,
+};
 
 /// The database pool, looked after on the reactor, while the server runs.
 // coverage: off
-fn persist(init: std.process.Init, settings: config.Config, reactor: *reactor_module.Reactor, while_running: Hook) !void {
+fn persist(init: std.process.Init, settings: config.Config, shared: Shared, while_running: Hook) !void {
     const pg_driver = @import("commons/persistence/pooling/pg_driver.zig");
     var source = pg_driver.Source{
         .gpa = init.gpa,
@@ -59,15 +74,17 @@ fn persist(init: std.process.Init, settings: config.Config, reactor: *reactor_mo
     defer pool.deinit();
 
     const Periodic = @import("commons/concurrency/periodic.zig").Periodic;
-    var upkeep = Periodic.init(reactor, init.io, pool.settings.maintenance_interval_ms, .{ .context = &pool, .run = pg_driver.Pool.lookAfter });
+    const every = pool.settings.maintenance_interval_ms;
+    var upkeep = Periodic.init(shared.reactor, init.io, every, .{ .context = &pool, .run = pg_driver.Pool.lookAfter });
     try upkeep.start();
     defer upkeep.stop();
-    try guarded(init, settings, reactor, &pool, while_running);
+    try guarded(init, settings, shared, &pool, while_running);
 }
 
 /// The sessions of the users and the guard of the routes, over the pool, while the server runs.
 // coverage: off
-fn guarded(init: std.process.Init, settings: config.Config, reactor: *reactor_module.Reactor, pool: anytype, while_running: Hook) !void {
+// function_length: 120
+fn guarded(init: std.process.Init, settings: config.Config, shared: Shared, pool: anytype, while_running: Hook) !void {
     const sessions = @import("infrastructure/http/server/sessions.zig");
     var open = sessions.Sessions.init(init.gpa, init.io, .{
         .idle_timeout_ms = settings.session.idle_timeout_ms,
@@ -76,7 +93,7 @@ fn guarded(init: std.process.Init, settings: config.Config, reactor: *reactor_mo
     defer open.deinit();
 
     const Periodic = @import("commons/concurrency/periodic.zig").Periodic;
-    var sweep = Periodic.init(reactor, init.io, sweep_ms, .{ .context = &open, .run = sessions.Sessions.lookAfter });
+    var sweep = Periodic.init(shared.reactor, init.io, sweep_ms, .{ .context = &open, .run = sessions.Sessions.lookAfter });
     try sweep.start();
     defer sweep.stop();
 
@@ -85,7 +102,12 @@ fn guarded(init: std.process.Init, settings: config.Config, reactor: *reactor_mo
     const guards = @import("infrastructure/http/server/guard.zig");
     var guard: guards.Guard = .{ .sessions = &open, .backend = postgres.backend() };
     const AccessRoutes = @import("infrastructure/http/server/access_routes.zig").AccessRoutes;
-    var routes: AccessRoutes = .{ .sessions = &open, .backend = postgres.backend(), .signup = settings.session.signup };
+    var routes: AccessRoutes = .{
+        .sessions = &open,
+        .backend = postgres.backend(),
+        .signup = settings.session.signup,
+        .admins = settings.admin.logins,
+    };
     const LedgerRoutes = @import("infrastructure/http/server/ledger_routes.zig").LedgerRoutes;
     const ids = @import("domain/shared/id.zig");
     const device = ids.random(init.io);
@@ -94,8 +116,36 @@ fn guarded(init: std.process.Init, settings: config.Config, reactor: *reactor_mo
     var screens: ScreenRoutes = .{ .backend = postgres.backend(), .io = init.io, .device = device };
     var web = try webClient(init, settings.web);
     defer if (web.directory) |from| from.dir.close(init.io);
-    const api: Api = .{ .routes = &routes, .ledgers = &ledgers, .screens = &screens, .guard = &guard, .web = &web };
-    try serve(init, settings.http, reactor, api, while_running);
+
+    const meters = @import("commons/protocol/http/meter.zig");
+    var meter: meters.Meter = .{};
+    const ServerProbe = @import("infrastructure/http/server/server_probe.zig").ServerProbe;
+    var probe: ServerProbe = .{
+        .process = shared.process,
+        .pool = pool,
+        .threads = shared.threads,
+        .meter = &meter,
+        .sessions = &open,
+        .max_connections = settings.http.max_connections,
+    };
+    const AdminRoutes = @import("infrastructure/http/server/admin_routes.zig").AdminRoutes;
+    var admin: AdminRoutes = .{
+        .sessions = &open,
+        .backend = postgres.backend(),
+        .use_case = .{ .admins = settings.admin.logins, .sudo_ms = settings.admin.sudo_ms, .probe = probe.probe() },
+        .process = shared.process,
+    };
+    const api: Api = .{
+        .routes = &routes,
+        .ledgers = &ledgers,
+        .screens = &screens,
+        .admin = &admin,
+        .guard = &guard,
+        .web = &web,
+        .meter = &meter,
+        .probe = &probe,
+    };
+    try serve(init, settings.http, shared.reactor, api, while_running);
 }
 
 /// The web client: the files built into the binary or, in development, the ones of `web.directory`.
@@ -117,8 +167,11 @@ const Api = struct {
     routes: *@import("infrastructure/http/server/access_routes.zig").AccessRoutes,
     ledgers: *@import("infrastructure/http/server/ledger_routes.zig").LedgerRoutes,
     screens: *@import("infrastructure/http/server/screen_routes.zig").ScreenRoutes,
+    admin: *@import("infrastructure/http/server/admin_routes.zig").AdminRoutes,
     guard: *@import("infrastructure/http/server/guard.zig").Guard,
     web: *static_files.StaticFiles,
+    meter: *@import("commons/protocol/http/meter.zig").Meter,
+    probe: *@import("infrastructure/http/server/server_probe.zig").ServerProbe,
 };
 
 /// Runs the HTTP server until `while_running` returns, or until SIGINT or SIGTERM without it.
@@ -130,7 +183,8 @@ fn serve(init: std.process.Init, http: config.Http, reactor: *reactor_module.Rea
     try api.routes.register(&router);
     try api.ledgers.register(&router);
     try api.screens.register(&router);
-    const filters = [_]@import("commons/protocol/http/server.zig").Filter{ api.web.filter(), api.guard.filter() };
+    try api.admin.register(&router);
+    const filters = [_]@import("commons/protocol/http/server.zig").Filter{ api.meter.filter(), api.web.filter(), api.guard.filter() };
 
     const Dispatcher = @import("commons/web/dispatcher.zig").Dispatcher;
     var dispatcher = Dispatcher{ .router = &router };
@@ -145,11 +199,19 @@ fn serve(init: std.process.Init, http: config.Http, reactor: *reactor_module.Rea
         // A file of a bank to import goes up to 10 MiB (`importing/reader.zig`), in Protocol Buffers.
         .limits = .{ .max_body = 12 * 1024 * 1024 },
     });
+    api.probe.connections = .{ .context = &server, .count_fn = openCount };
     try server.start(http.port, reactor);
     defer server.stop();
     logger.info(module_name, "listening on port {d}, up to {d} connections", .{ server.port(), http.max_connections });
     if (while_running) |body| return body(init);
     logger.info(module_name, "{s} received, shutting down", .{signals.wait()});
+}
+
+// coverage: off
+fn openCount(context: *const anyopaque) usize {
+    const Server = @import("commons/protocol/http/server.zig").Server;
+    const server: *const Server = @ptrCast(@alignCast(context));
+    return server.openCount();
 }
 
 /// The configuration file `messages.load` reads too; its strings live as long as the process.

@@ -1,0 +1,109 @@
+// imports: 15
+//! The routes of the administrator mode (Administração), under `/api/v1/admin`, in Protocol Buffers
+//! (`infrastructure/http/wire/admin_wire.zig`). The guard lets in only a user of `dracma.admin.logins`, and, apart from
+//! `/admin/sudo`, only while the mode is on:
+//!
+//! - `GET /admin/sudo`: how long the mode still lasts (0 when off).
+//! - `POST /admin/sudo`: the password typed again enters the mode for `dracma.admin.sudo_ms`. It is checked as Entrar
+//!   checks it (the hash read in a short transaction, compared without a connection held), and a wrong one counts
+//!   with the wrong ones of Entrar: from `max_failures` in a row the login waits (429).
+//! - `DELETE /admin/sudo`: leaves the mode.
+//! - `GET /admin/health`: the health of the server, ready to show (`domain/admin/health.zig`).
+const std = @import("std");
+
+const Response = @import("commons/protocol/http/message.zig").Response;
+const Method = @import("commons/protocol/http/method.zig").Method;
+const WebRequest = @import("commons/web/request.zig").WebRequest;
+const Router = @import("commons/web/router.zig").Router;
+const AdminUseCase = @import("application/usecases/admin_use_case.zig").AdminUseCase;
+const admin = @import("domain/admin/admin.zig");
+const answers = @import("infrastructure/http/server/answers.zig");
+const backends = @import("infrastructure/http/server/backend.zig");
+const guards = @import("infrastructure/http/server/guard.zig");
+const sessions = @import("infrastructure/http/server/sessions.zig");
+const wire = @import("infrastructure/http/wire/admin_wire.zig");
+
+const module_name: []const u8 = "dracma.infrastructure.http.server";
+
+pub const AdminRoutes = struct {
+    sessions: *sessions.Sessions,
+    backend: backends.Backend,
+    use_case: AdminUseCase,
+    /// Tells when the mode ends, in local time; none, the client is not told.
+    process: ?*const @import("infrastructure/health/process.zig").Process = null,
+
+    /// The routes, in `router`; `self` must outlive it.
+    pub fn register(self: *AdminRoutes, router: *Router) !void {
+        const table = [_]struct { Method, []const u8, Call }{
+            .{ .get, guards.sudo_path, state },
+            .{ .post, guards.sudo_path, enter },
+            .{ .delete, guards.sudo_path, leave },
+            .{ .get, guards.admin_prefix ++ "/health", health },
+        };
+        for (table) |row| {
+            const handler: @import("commons/web/route.zig").Handler = .{ .context = self, .call = row[2] };
+            try router.register(.{ .method = row[0], .template = row[1], .produces = .application_protobuf, .handler = handler });
+        }
+    }
+};
+
+const Call = *const fn (?*anyopaque, *WebRequest) anyerror!Response;
+
+fn of(context: ?*anyopaque) *AdminRoutes {
+    return @ptrCast(@alignCast(context));
+}
+
+fn state(context: ?*anyopaque, req: *WebRequest) anyerror!Response {
+    const self = of(context);
+    const ticket = guards.ticketOf(req.http) orelse return Response.init(.unauthorized, "");
+    const now = sessions.nowMs(self.sessions.io);
+    return sudo(self, req, @max(ticket.session.sudo_until_ms - now, 0));
+}
+
+/// How long the mode still lasts, and when it ends.
+fn sudo(self: *AdminRoutes, req: *WebRequest, left_ms: i64) !Response {
+    const until = if (self.process) |process| try process.minuteAgo(req.arena, -left_ms) else "";
+    const sent: wire.Sudo = .{ .remaining_ms = @intCast(left_ms), .until = if (left_ms > 0) until else "", .lasts_ms = self.use_case.sudo_ms };
+    return answers.encode(req.arena, .ok, sent);
+}
+
+/// The password typed again: the mode on, or why not.
+fn enter(context: ?*anyopaque, req: *WebRequest) anyerror!Response {
+    const self = of(context);
+    const ticket = guards.ticketOf(req.http) orelse return Response.init(.unauthorized, "");
+    const body = answers.decode(wire.Password, req) orelse return Response.init(.bad_request, "");
+    if (admin.checkPassword(body.password)) |refusal| return answers.refused(req.arena, refusal, .unprocessable_content);
+    const login = ticket.session.login();
+    const now = sessions.nowMs(self.sessions.io);
+    if (self.sessions.waitMs(login, now) > 0) return answers.refused(req.arena, admin.wait, .too_many_requests);
+
+    const AccessUseCase = @import("application/usecases/access_use_case.zig").AccessUseCase;
+    const unit = try self.backend.begin(req.arena, null);
+    errdefer unit.finish(false);
+    const checked: AccessUseCase = .{ .directory = unit.directory };
+    const outcome = try checked.signIn(login, body.password);
+    unit.finish(false);
+    if (outcome == .refused) {
+        try self.sessions.failed(login, now);
+        return answers.refused(req.arena, admin.refused_password, .forbidden);
+    }
+    self.sessions.succeeded(login);
+    const until = self.use_case.until(now);
+    if (!self.sessions.elevate(ticket.token, until)) return Response.init(.unauthorized, "");
+    const logger = @import("commons/logger.zig");
+    logger.info(module_name, "administrator mode entered for {d} ms", .{self.use_case.sudo_ms});
+    return sudo(self, req, until - now);
+}
+
+fn leave(context: ?*anyopaque, req: *WebRequest) anyerror!Response {
+    const self = of(context);
+    const ticket = guards.ticketOf(req.http) orelse return Response.init(.unauthorized, "");
+    self.sessions.lower(ticket.token);
+    return Response.noContent();
+}
+
+fn health(context: ?*anyopaque, req: *WebRequest) anyerror!Response {
+    const self = of(context);
+    const report = try self.use_case.report(req.arena);
+    return answers.encode(req.arena, .ok, try wire.of(req.arena, report));
+}

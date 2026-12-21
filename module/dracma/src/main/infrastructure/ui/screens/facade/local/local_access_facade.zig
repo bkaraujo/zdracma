@@ -21,6 +21,8 @@ pub const Claim = struct {
 pub const LocalAccessFacade = struct {
     use_case: use_cases.AccessUseCase,
     claimer: ?Claim = null,
+    /// Who may enter the administrator mode (`dracma.admin.logins`).
+    admins: []const []const u8 = &.{},
 
     /// Valid while `self` is.
     pub fn facade(self: *LocalAccessFacade) facades.AccessFacade {
@@ -55,7 +57,10 @@ pub const LocalAccessFacade = struct {
     }
 
     fn signIn(context: *anyopaque, login: []const u8, password: []const u8) facades.SignedIn {
-        return of(context).use_case.signIn(login, password) catch |err| .{ .refused = unavailable(err) };
+        const self = of(context);
+        var signed = self.use_case.signIn(login, password) catch |err| return .{ .refused = unavailable(err) };
+        if (signed == .done) signed.done.admin = @import("domain/admin/admin.zig").allowed(self.admins, signed.done.login);
+        return signed;
     }
 
     fn signOut(context: *anyopaque) void {

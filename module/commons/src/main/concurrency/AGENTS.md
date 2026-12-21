@@ -7,12 +7,12 @@ Priority of the owner: stability, then speed, then memory.
 |---|---|
 | `atomics.zig` | `swap` (the one compare-and-swap; tests make it lose with `forced_failures`), `lower`, `waitAtMost`, `nap` |
 | `ring.zig` | `Ring(T)`: bounded MPMC queue (Vyukov), no lock, nothing allocated after `init` |
-| `thread_pool.zig` | `ThreadPool`: fixed threads shared by every task; `submit` (never blocks: `Full`/`Closed`), `submitWait`, `run` |
+| `thread_pool.zig` | `ThreadPool`: fixed threads shared by every task; `submit` (never blocks: `Full`/`Closed`), `submitWait`, `run`; `stats()` (threads, busy, queued, capacity) |
 | `reactor.zig` | `Reactor`: one thread on `epoll`; a `Wait` parked on a descriptor and/or a deadline leaves the pool's threads free |
 | `fiber.zig` | `Fiber`: a body on its own stack that parks on the `Reactor` and resumes on any thread of the pool; `readable`, `writable` |
 | `socket.zig` | `Socket`: non-blocking TCP socket with `std.Io` `Reader`/`Writer`; a read or write that would block waits with `fiber.readable`/`writable` |
 | `periodic.zig` | `Periodic`: a job every `interval_ms`, parked on the reactor between runs |
-| `object_pool.zig` | `ObjectPool(T)` + `Factory(T)`: lends objects (connections, buffers); lock-free stacks of idle and free slots |
+| `object_pool.zig` | `ObjectPool(T)` + `Factory(T)`: lends objects (connections, buffers); lock-free stacks of idle and free slots; `stats()` (max, idle, lent, waiting, timeouts of acquire, stuck past the lease) |
 | `settings.zig` | `Settings` of an `ObjectPool`, from `application.yaml` and `DRACMA_POOL_*` |
 
 ```zig

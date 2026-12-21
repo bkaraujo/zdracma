@@ -1113,3 +1113,58 @@ test "stress: slow queries hold the database, and a request that needs none stil
     try std.testing.expect(slowest < 250);
     try std.testing.expectEqual(2, pool.idleCount());
 }
+
+test "stress: the health of Administração, with the pool held by slow queries, answers at once and says the pool is full" {
+    const thread_pool = @import("commons/concurrency/thread_pool.zig");
+    const Reactor = @import("commons/concurrency/reactor.zig").Reactor;
+    const HttpServer = @import("commons/protocol/http/server.zig").Server;
+    const ServerProbe = @import("infrastructure/http/server/server_probe.zig").ServerProbe;
+    const sessions = @import("infrastructure/http/server/sessions.zig");
+    const health = @import("domain/admin/health.zig");
+    var arena: std.heap.ArenaAllocator = .init(gpa);
+    defer arena.deinit();
+    const server: Server = try .init(arena.allocator());
+    var threads = try thread_pool.ThreadPool.init(gpa, io, .{ .size = 2 });
+    try threads.start();
+    defer threads.deinit();
+    var reactor = try Reactor.init(gpa, io, &threads, .{ .slots = 256 });
+    try reactor.start();
+    defer reactor.deinit();
+    var source = pg_driver.Source{ .gpa = gpa, .io = io, .options = server.options };
+    var pool = try pg_driver.Pool.init(gpa, io, "slow", pg_driver.factory(&source), .{ .max_size = 2, .acquire_timeout_ms = 30_000 });
+    defer pool.deinit();
+    var http = HttpServer.init(gpa, io, .{ .handler = .{ .context = &pool, .call = SlowRoutes.handle } });
+    try http.start(0, &reactor);
+    defer http.stop();
+    const process = @import("infrastructure/health/process.zig").Process.begin(io, null);
+    var meter: @import("commons/protocol/http/meter.zig").Meter = .{};
+    var open = sessions.Sessions.init(gpa, io, .{});
+    defer open.deinit();
+    var probe: ServerProbe = .{ .process = &process, .pool = &pool, .threads = &threads, .meter = &meter, .sessions = &open, .max_connections = 256 };
+
+    // Free, the database is measured on a connection of the pool, given back.
+    const calm = try probe.probe().sample(arena.allocator());
+    try std.testing.expect(calm.database.round_trip_us != null);
+    try std.testing.expectEqual(2, calm.pool.?.max);
+
+    // Eight slow requests over two connections: four rounds of 0.5 s, the pool held all along, with requests waiting.
+    var slow: [8]SlowRoutes.Slow = @splat(.{ .port = http.port() });
+    for (&slow) |*request| request.thread = try std.Thread.spawn(.{}, SlowRoutes.Slow.run, .{request});
+    std.Io.sleep(io, .fromMilliseconds(150), .awake) catch {};
+    var slowest: i64 = 0;
+    var full: usize = 0;
+    for (0..5) |_| {
+        const start = std.Io.Clock.awake.now(io).toMilliseconds();
+        const sample = try probe.probe().sample(arena.allocator());
+        slowest = @max(slowest, std.Io.Clock.awake.now(io).toMilliseconds() - start);
+        if (sample.database.unmeasured == .pool_full and sample.pool.?.lent == 2 and sample.pool.?.waiting > 0) full += 1;
+        const report = try health.report(arena.allocator(), sample);
+        try std.testing.expect(report.cards.len > 0);
+        std.Io.sleep(io, .fromMilliseconds(100), .awake) catch {};
+    }
+    for (&slow) |*request| request.thread.join();
+    for (slow) |request| try std.testing.expect(request.ok);
+    try std.testing.expect(slowest < 100);
+    try std.testing.expectEqual(5, full);
+    try std.testing.expectEqual(2, pool.idleCount());
+}

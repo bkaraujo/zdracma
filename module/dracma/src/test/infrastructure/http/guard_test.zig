@@ -44,3 +44,10 @@ test "a route of a ledger names it, and what follows says what it needs" {
     try equal(.read, guards.needOf(.head, ""));
     try equal(.write, guards.needOf(.patch, ""));
 }
+
+test "the routes of the administrator mode are /api/v1/admin and under it" {
+    try expect(guards.administered("/api/v1/admin"));
+    try expect(guards.administered("/api/v1/admin/health"));
+    try expect(!guards.administered("/api/v1/administrators"));
+    try expect(!guards.administered("/api/v1/ledgers"));
+}

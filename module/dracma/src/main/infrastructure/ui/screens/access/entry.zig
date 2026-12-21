@@ -166,6 +166,7 @@ fn signing(gate: *Gate, here: Here) !void {
         .done => |user| {
             gate.login.set(user.login);
             gate.name.set(user.name);
+            gate.admin = user.admin;
             forms.forget();
             gate.choose();
             here.tell("Bem-vindo, {s}", .{access.firstName(user.name)});

@@ -1,9 +1,10 @@
-// imports: 8
+// imports: 11
 //! The standalone mode: the interface calls the use cases directly, with no HTTP service. This is the composition root:
 //! it claims the database and builds the access context (who signs in, the ledgers and who is in them), whose session
 //! logs in with the user's own role, and the store of the ledger chosen (the schema `finance`), read and written on that
 //! same session: every screen reads and writes that ledger. The password of the database comes from
-//! `DRACMA_DB_PASSWORD`, never from the file.
+//! `DRACMA_DB_PASSWORD`, never from the file. Administração, for the logins of `dracma.admin.logins`, shows the health
+//! of this process and of the database (`persistence/standalone_probe.zig`).
 const std = @import("std");
 
 const logger = @import("commons/logger.zig");
@@ -34,11 +35,62 @@ pub fn run(init: std.process.Init, text: []const u8) !void {
     var access: locals.LocalAccessFacade = .{
         .use_case = .{ .directory = directory.directory() },
         .claimer = .{ .context = &holder, .take_fn = take },
+        .admins = settings.admin.logins,
     };
     var ledgers: @import("infrastructure/persistence/finance_ledger.zig").FinanceLedger = .{ .directory = &directory };
 
+    const recents = @import("commons/logger/recent_channel.zig");
+    var recent: recents.RecentChannel = .{};
+    try logger.addChannel(recent.channel());
+    defer logger.removeChannel(recent.channel());
+    const process = Process.begin(init.io, &recent);
+    var probe: @import("infrastructure/persistence/standalone_probe.zig").StandaloneProbe = .{
+        .process = &process,
+        .holder = &holder,
+        .directory = &directory,
+    };
+    var admin: @import("infrastructure/ui/screens/facade/local/local_admin_facade.zig").LocalAdminFacade = .{
+        .use_case = .{ .admins = settings.admin.logins, .sudo_ms = settings.admin.sudo_ms, .probe = probe.probe() },
+        .verifier = .{ .context = &directory, .login_fn = signedLogin, .verify_fn = verify },
+        .clock = .{ .context = &process, .now_fn = nowOf, .text_fn = aheadOf },
+        .max_failures = settings.session.max_failures,
+    };
+
     logger.info(module_name, "standalone: the interface calls the use cases, no HTTP", .{});
-    client.runWith(init, .{ .access = access.facade(), .ledgers = ledgers.store() });
+    client.runWith(init, .{
+        .access = access.facade(),
+        .ledgers = ledgers.store(),
+        .admin = admin.facade(),
+        .admin_target = "processo deste computador",
+    });
+}
+
+const Process = @import("infrastructure/health/process.zig").Process;
+const Directory = @import("infrastructure/persistence/postgres_access_directory.zig").PostgresAccessDirectory;
+
+// coverage: off
+fn signedLogin(context: *anyopaque) []const u8 {
+    const directory: *Directory = @ptrCast(@alignCast(context));
+    return directory.signedLogin();
+}
+
+// coverage: off
+fn verify(context: *anyopaque, login: []const u8, password: []const u8) anyerror!bool {
+    const directory: *Directory = @ptrCast(@alignCast(context));
+    return directory.verify(login, password);
+}
+
+// coverage: off
+fn nowOf(context: *const anyopaque) i64 {
+    const process: *const Process = @ptrCast(@alignCast(context));
+    const processes = @import("infrastructure/health/process.zig");
+    return processes.monotonicMs(process.io);
+}
+
+// coverage: off
+fn aheadOf(context: *const anyopaque, scratch: std.mem.Allocator, ms_ahead: i64) std.mem.Allocator.Error![]const u8 {
+    const process: *const Process = @ptrCast(@alignCast(context));
+    return process.minuteAgo(scratch, -ms_ahead);
 }
 
 /// Tentar de novo: the claim, if the other `dracma` let go.

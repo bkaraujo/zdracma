@@ -116,6 +116,8 @@ pub fn ObjectPool(comptime T: type) type {
         idle_count: std.atomic.Value(u32) = .init(0),
         epoch: std.atomic.Value(u32) = .init(0),
         waiters: std.atomic.Value(u32) = .init(0),
+        /// `acquire` calls that gave up waiting, since the pool began.
+        timeouts: std.atomic.Value(u32) = .init(0),
         closed: std.atomic.Value(bool) = .init(false),
         /// `maintain` takes every idle object for a moment; this keeps a second caller out meanwhile.
         maintaining: std.atomic.Value(bool) = .init(false),
@@ -178,7 +180,10 @@ pub fn ObjectPool(comptime T: type) type {
                 const seen = self.epoch.load(.seq_cst);
                 if (try self.tryAcquire()) |lease| return lease;
                 const left = deadline - self.clock();
-                if (left <= 0) return error.Timeout;
+                if (left <= 0) {
+                    _ = self.timeouts.fetchAdd(1, .monotonic);
+                    return error.Timeout;
+                }
                 self.sleep(seen, left);
             }
         }
@@ -255,6 +260,37 @@ pub fn ObjectPool(comptime T: type) type {
         pub fn size(self: *const Self) u32 {
             const counts = self.count();
             return counts.idle + counts.lent;
+        }
+
+        /// How the pool is now, for a screen that watches it; a snapshot, not exact while others borrow and give back.
+        pub const Stats = struct {
+            max: u32,
+            idle: u32,
+            lent: u32,
+            /// Borrowers waiting for an object.
+            waiting: u32,
+            /// `acquire` calls that gave up waiting, since the pool began.
+            timeouts: u32,
+            /// Objects lent for longer than `lease_timeout_ms`.
+            stuck: u32,
+        };
+
+        pub fn stats(self: *const Self) Stats {
+            const counts = self.count();
+            const now = self.clock();
+            var stuck: u32 = 0;
+            for (self.slots) |*slot| {
+                if (slot.state.load(.acquire) != .lent) continue;
+                stuck += @intFromBool(older(now - slot.lent_since_ns.load(.monotonic), self.settings.lease_timeout_ms));
+            }
+            return .{
+                .max = self.settings.max_size,
+                .idle = counts.idle,
+                .lent = counts.lent,
+                .waiting = self.waiters.load(.monotonic),
+                .timeouts = self.timeouts.load(.monotonic),
+                .stuck = stuck,
+            };
         }
 
         const Counts = struct { idle: u32 = 0, lent: u32 = 0 };

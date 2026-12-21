@@ -31,9 +31,13 @@ pub const Session = struct {
     name_bytes: [4 * access.name_max]u8 = undefined,
     name_len: usize = 0,
     seen_ms: i64 = 0,
+    /// May enter the administrator mode (`dracma.admin.logins`).
+    admin: bool = false,
+    /// When the administrator mode ends; 0 while it was never entered.
+    sudo_until_ms: i64 = 0,
 
     pub fn of(user: Id, signed: access.User, now_ms: i64) Session {
-        var made: Session = .{ .user = user, .seen_ms = now_ms };
+        var made: Session = .{ .user = user, .seen_ms = now_ms, .admin = signed.admin };
         made.login_len = @min(signed.login.len, made.login_bytes.len);
         @memcpy(made.login_bytes[0..made.login_len], signed.login[0..made.login_len]);
         made.name_len = @min(signed.name.len, made.name_bytes.len);
@@ -135,6 +139,34 @@ pub const Sessions = struct {
         const self: *Sessions = @ptrCast(@alignCast(context));
         const ended = self.sweep(nowMs(self.io));
         if (ended > 0) logger.trace(module_name, "sessions ended idle ({d})", .{ended});
+    }
+
+    /// Enters the administrator mode in the session of `token`, until `until_ms`; false when there is no such session.
+    pub fn elevate(self: *Sessions, token: []const u8, until_ms: i64) bool {
+        self.mutex.lockUncancelable(self.io);
+        defer self.mutex.unlock(self.io);
+        const found = self.open_sessions.getPtr(keyOf(token)) orelse return false;
+        found.sudo_until_ms = until_ms;
+        return true;
+    }
+
+    /// Leaves the administrator mode in the session of `token`, if any.
+    pub fn lower(self: *Sessions, token: []const u8) void {
+        _ = self.elevate(token, 0);
+    }
+
+    /// How the sessions are at `now_ms`, for the screen Administração.
+    pub const Stats = struct { open: u32 = 0, waiting: u32 = 0, sudo: u32 = 0 };
+
+    pub fn stats(self: *Sessions, now_ms: i64) Stats {
+        self.mutex.lockUncancelable(self.io);
+        defer self.mutex.unlock(self.io);
+        var out: Stats = .{ .open = @intCast(self.open_sessions.count()) };
+        var sessions = self.open_sessions.valueIterator();
+        while (sessions.next()) |session| out.sudo += @intFromBool(session.sudo_until_ms > now_ms);
+        var waits = self.failures.valueIterator();
+        while (waits.next()) |failure| out.waiting += @intFromBool(failure.until_ms > now_ms);
+        return out;
     }
 
     pub fn count(self: *Sessions) usize {

@@ -142,6 +142,23 @@ pub const ThreadPool = struct {
         return current == self;
     }
 
+    /// How the pool is now, for a screen that watches it; a snapshot, not exact while tasks come and go.
+    pub const Stats = struct {
+        threads: u32,
+        /// Threads running a task (those not asleep waiting for one).
+        busy: u32,
+        /// Tasks waiting for a thread.
+        queued: u32,
+        queue_capacity: u32,
+    };
+
+    pub fn stats(self: *const ThreadPool) Stats {
+        const threads: u32 = @intCast(self.started);
+        const busy = threads -| self.sleepers.load(.monotonic);
+        const pending: u32 = @intCast(@min(self.pending.load(.monotonic), std.math.maxInt(u32)));
+        return .{ .threads = threads, .busy = busy, .queued = pending -| busy, .queue_capacity = @intCast(self.queue.capacity()) };
+    }
+
     /// Tasks submitted and not yet finished.
     pub fn pendingCount(self: *const ThreadPool) usize {
         return self.pending.load(.monotonic);
