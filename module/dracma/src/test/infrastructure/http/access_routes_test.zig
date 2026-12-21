@@ -209,3 +209,28 @@ test "past the guard without its ticket, nothing but Entrar and Criar usuário a
     try status(.not_found, api.bypass(.get, try api.route("/ledgers/{s}/members", casa), &ticket, ""));
     try equal(@as(u32, 1), api.memory.rollbacks);
 }
+
+test "Configuração: the settings of the device checked by the rule of the desktop and given back as kept" {
+    var api: Api = undefined;
+    try api.init();
+    defer api.deinit();
+    const opened = try api.open.open(.of(@import("../../application/memory_access.zig").bruno, .{ .login = "x", .name = "X" }, @import("infrastructure/http/server/sessions.zig").nowMs(api.open.io)));
+    const token = try api.allocator().dupe(u8, &opened);
+    const path = "/api/v1/settings";
+    const sent = [_]wire.Setting{ .{ .name = "DURATION_TOAST", .value = " +7 " }, .{ .name = "TOAST_POSITION", .value = "2" }, .{ .name = "TOAST_LIMIT", .value = "5" } };
+    const answered = try api.call(.post, path, token, try api.encoded(wire.Settings{ .settings = &sent }));
+    try std.testing.expectEqual(Status.ok, answered.status);
+    const kept = try api.decoded(wire.Settings, answered);
+    try std.testing.expectEqualStrings("7", kept.settings[0].value);
+    try std.testing.expectEqualStrings("TOAST_LIMIT", kept.settings[2].name);
+    const bad = [_]wire.Setting{.{ .name = "DURATION_TOAST", .value = "61" }};
+    const refused = try api.call(.post, path, token, try api.encoded(wire.Settings{ .settings = &bad }));
+    try std.testing.expectEqual(Status.unprocessable_content, refused.status);
+    const said = try api.decoded(wire.Refused, refused);
+    try std.testing.expectEqualStrings("settings.DURATION_TOAST.range", said.key);
+    try std.testing.expectEqualStrings("60", said.params[1].value);
+    const unknown = [_]wire.Setting{.{ .name = "COLOR", .value = "1" }};
+    try std.testing.expectEqual(Status.not_found, (try api.call(.post, path, token, try api.encoded(wire.Settings{ .settings = &unknown }))).status);
+    try std.testing.expectEqual(Status.bad_request, (try api.call(.post, path, token, "\xff")).status);
+    try std.testing.expectEqual(Status.unauthorized, (try api.call(.post, path, null, "")).status);
+}
