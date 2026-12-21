@@ -944,7 +944,7 @@ test "Evolução: Receitas, the accounts under Despesas with their share and tin
     try b.waitText(".toast:last-child .text", "Arquivo exportado");
 
     try b.click("input[name=planned]");
-    try b.waitText("tr[data-row=Mercado] td:nth-child(13)", "837,50 10,47%");
+    try b.wait("document.querySelector('tr[data-row=Mercado] td:nth-child(13)')?.innerText.replace(/\\s+/g, ' ').trim() === '837,50 10,47%'");
 }
 
 test "Evolução: a value opens what it is made of at the right, Fechar closes it; the result has no transactions" {
