@@ -898,3 +898,122 @@ test "Orçamento: a month edited in its cell, Tab and Enter move, what is refuse
     try b.waitText(".toast:last-child .text", "Orçamento limpo");
     try b.waitText("[data-row=Salário] .cell:nth-child(2) button", "0,00");
 }
+
+test "Início: the money of the accounts in the months up to today, Geral, Entradas or Saídas, the period and the eye" {
+    var setup: Setup = undefined;
+    try setup.init();
+    defer setup.deinit();
+    const b = &setup.browser;
+    try setup.seed();
+    try setup.open();
+    try b.waitText(".summary .caption", "Fluxo geral nos últimos 6 meses");
+    try b.click("[data-span='12']");
+    try b.waitText(".summary .caption", "Fluxo geral nos últimos 12 meses");
+    try b.click("[data-kind=incoming]");
+    try b.waitText(".summary .caption", "Entradas nos últimos 12 meses");
+    try b.wait("!document.querySelector('[data-legend=outgoing]') && document.querySelectorAll('.flow-bars .column').length === 12");
+    try b.click("[data-kind=outgoing]");
+    try b.waitText(".summary .caption", "Saídas nos últimos 12 meses");
+    try b.click("[data-action=eye]");
+    try b.waitText("[data-figure=flow]", "R$ ••••••");
+    try b.waitText("[data-action=eye]", "Mostrar valores");
+}
+
+test "Evolução: Receitas, the accounts under Despesas with their share and tint, the result; the planned counted or not" {
+    var setup: Setup = undefined;
+    try setup.init();
+    defer setup.deinit();
+    const b = &setup.browser;
+    var arena = std.heap.ArenaAllocator.init(gpa);
+    defer arena.deinit();
+    const a = arena.allocator();
+    try setup.seed();
+    try setup.open();
+    try b.go("/evolucao");
+    try setup.toYear(a, 2026);
+    try b.waitSelector("tr[data-row=Mercado]");
+    try equalText("Mercado|0,00|0,00|0,00|0,00|0,00|0,00|0,00|0,00|225,00|225,00|525,00|1.187,90 14,85%|2.162,90|540,73",
+        try b.text(a, rows_script, .{"tr[data-row=Mercado]"}));
+    try equalText("Receitas|0,00|0,00|0,00|0,00|0,00|0,00|0,00|0,00|0,00|0,00|0,00|8.000,00|8.000,00|2.000,00",
+        try b.text(a, rows_script, .{"tr[data-row=Receitas]"}));
+    try equalText("Resultado|0,00|0,00|0,00|0,00|0,00|0,00|0,00|0,00|-225,00|-225,00|-525,00|5.312,10|4.337,10|1.084,28",
+        try b.text(a, rows_script, .{"tr[data-row=Resultado]"}));
+    const heat = "return [...document.querySelectorAll('tr[data-row=Mercado] td')].map((cell) => cell.className.replace('chosen', '').trim() || '-').join('|');";
+    try equalText("-|-|-|-|-|-|-|-|heat-low|heat-low|-|heat-high|-|-", try b.text(a, heat, .{}));
+    try b.click("[data-action=export]");
+    try b.waitText(".toast:last-child .text", "Arquivo exportado");
+
+    try b.click("input[name=planned]");
+    try b.wait("document.querySelector('tr[data-row=Mercado] td:nth-child(13)')?.innerText.replace(/\\s+/g, ' ').trim() === '837,50 10,47%'");
+}
+
+test "Evolução: a value opens what it is made of at the right, Fechar closes it; the result has no transactions" {
+    var setup: Setup = undefined;
+    try setup.init();
+    defer setup.deinit();
+    const b = &setup.browser;
+    var arena = std.heap.ArenaAllocator.init(gpa);
+    defer arena.deinit();
+    const a = arena.allocator();
+    try setup.seed();
+    try setup.open();
+    try b.go("/evolucao");
+    try setup.toYear(a, 2026);
+    try b.click("tr[data-row=Mercado] td:nth-child(13) button");
+    try b.waitText("aside.detail h2", "Despesas › Mercado");
+    try b.waitText("aside.detail .panel-head .caption", "dez/26 · 5 lançamentos · 1.187,90");
+    try equalText("5", try b.text(a, "return String(document.querySelectorAll('aside.detail [data-entry]').length);", .{}));
+    try b.waitSelector("tr[data-row=Mercado] td.chosen");
+    try b.click("aside.detail [data-action=close]");
+    try b.wait("!document.querySelector('aside.detail')");
+    try b.click("tr[data-row=Resultado] td:nth-child(14) button");
+    try b.waitText("aside.detail h2", "Resultado");
+    try b.waitText("aside.detail .empty", "O resultado é a diferença entre receitas e despesas; não tem lançamentos próprios.");
+}
+
+test "Patrimônio: the figures, the net worth of each month, the balances with the change in the year, the make-up of the assets" {
+    var setup: Setup = undefined;
+    try setup.init();
+    defer setup.deinit();
+    const b = &setup.browser;
+    var arena = std.heap.ArenaAllocator.init(gpa);
+    defer arena.deinit();
+    const a = arena.allocator();
+    try setup.seed();
+    try setup.open();
+    try b.go("/patrimonio");
+    try setup.toYear(a, 2026);
+    try b.waitSelector("tr[data-row=Nubank]");
+    const figures = "return [...document.querySelectorAll('[data-figure]')].map((one) => one.innerText.replace(/\\s+/g, ' ').trim()).join('|');";
+    try equalText("Ativo R$ 6.187,50 +R$ 6.187,50 desde janeiro|Passivo −R$ 1.500,00 faturas em aberto|" ++
+        "Patrimônio líquido R$ 4.687,50 +R$ 5.662,50 no mês|Crescimento em 2026 +R$ 4.687,50 sem patrimônio antes do ano", try b.text(a, figures, .{}));
+    try equalText("Nubank|0,00|0,00|0,00|0,00|0,00|0,00|0,00|0,00|0,00|0,00|0,00|6.287,50|+R$ 6.287,50", try b.text(a, rows_script, .{"tr[data-row=Nubank]"}));
+    try equalText("Cartão BTG|0,00|0,00|0,00|0,00|0,00|0,00|0,00|0,00|-225,00|-450,00|-975,00|-1.500,00|−R$ 1.500,00",
+        try b.text(a, rows_script, .{"tr[data-row='Cartão BTG']"}));
+    try equalText("12", try b.text(a, "return String(document.querySelectorAll('.worth-bars .column').length);", .{}));
+    try b.waitText("aside.detail h2", "Composição do ativo em dezembro");
+    try equalText("4", try b.text(a, "return String(document.querySelectorAll('aside.detail [data-part]').length);", .{}));
+    try b.click("[data-action=export]");
+    try b.waitText(".toast:last-child .text", "Arquivo exportado");
+}
+
+test "Patrimônio: a value opens its memória de cálculo at the right, Fechar brings back the make-up of the assets" {
+    var setup: Setup = undefined;
+    try setup.init();
+    defer setup.deinit();
+    const b = &setup.browser;
+    var arena = std.heap.ArenaAllocator.init(gpa);
+    defer arena.deinit();
+    const a = arena.allocator();
+    try setup.seed();
+    try setup.open();
+    try b.go("/patrimonio");
+    try setup.toYear(a, 2026);
+    try b.click("tr[data-row=Nubank] td:nth-child(13) button");
+    try b.waitText("aside.detail h2", "Nubank · dez/26");
+    const lines = "return [...document.querySelectorAll('aside.detail .memory-line')].map((one) => one.innerText.replace(/\\s+/g, ' ').trim()).join('|');";
+    try equalText("Saldo anterior R$ 0,00|+ Acréscimos R$ 8.000,00|− Reduções R$ 1.712,50|= Saldo final R$ 6.287,50", try b.text(a, lines, .{}));
+    try equalText("4", try b.text(a, "return String(document.querySelectorAll('aside.detail [data-entry]').length);", .{}));
+    try b.click("aside.detail [data-action=close]");
+    try b.waitText("aside.detail h2", "Composição do ativo em dezembro");
+}

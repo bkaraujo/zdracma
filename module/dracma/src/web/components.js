@@ -283,5 +283,14 @@ const Screens = (() => {
     const trash = '<svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" ' +
         'stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg>';
 
-    return Object.freeze({load, trash});
+    /** Saves `text` as the file `name` (UTF-8, with the mark that spreadsheets read as such). */
+    const save = (name, text) => {
+        const link = App.h("a", {href: URL.createObjectURL(new Blob(["\ufeff", text], {type: "text/csv;charset=utf-8"})), download: name});
+        document.body.append(link);
+        link.click();
+        link.remove();
+        setTimeout(() => URL.revokeObjectURL(link.href), 1000);
+    };
+
+    return Object.freeze({load, trash, save});
 })();
