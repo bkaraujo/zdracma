@@ -76,9 +76,13 @@ Todos os comandos referentes a edição de código-fonte, e scripts `build/workt
 
 - O protótipo aprovado ("Protótipo Dracma desktop") é a fonte da verdade da interface. Mudança pedida que altere o que ele mostra
   entra primeiro no protótipo (nova versão no mesmo link) e só depois no código.
-- Os condutores arquiteturais da interface são testados em código para não mudarem sem querer:
-  `module/dracma/src/test/infrastructure/ui/drivers_test.zig` (quadro da tela, tabelas e cartões na largura da janela, diálogos que guardam a linha
-  do erro, avisos por cima de tudo, valores com 2 casas).
+- Os condutores arquiteturais da interface estão em `docs/LEIAUTE.md` e são testados em código para não mudarem sem querer:
+  `module/dracma/src/test/infrastructure/ui/drivers_test.zig` (quadro da tela, tabelas e cartões na largura da janela, diálogos e formulários que
+  guardam a linha do erro, recusas fora de formulário como aviso, avisos por cima de tudo, valores com 2 casas) e os testes `leiaute:` do
+  `web.zig`.
+- Erro nunca mexe no leiaute (`docs/LEIAUTE.md`, seção 2): em formulário, diálogo e painel, a linha do erro existe sempre, vazia
+  até a recusa (`dialogs.said` no desktop, `App.saidLine()` na web); fora de formulário, a recusa é aviso (`Context.warn`,
+  `Toast.show`); o aviso de servidor fora do ar ou banco em uso flutua no alto da janela.
 - Testes de navegação (`module/dracma/src/test/infrastructure/ui/navigation_test.zig`: menu, ordem e nome das telas, ferramentas de cada tela,
   ações e diálogos) nunca são alterados depois do protótipo aprovado. Se a navegação tiver de mudar, muda o protótipo, ele é
   aprovado de novo, e só então o teste acompanha.

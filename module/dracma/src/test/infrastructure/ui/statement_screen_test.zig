@@ -406,8 +406,11 @@ test "in a closed month a line stays as it is and Excluir says why it can't; an 
     try actions.close(book, arena.allocator(), .{ .year = 2026, .month = 12 });
     const rent = try rowOf(&desk, "Aluguel");
     try expect(desk.rect(legs.at(0).child("tools").child("delete")).w == 0);
+    const placed = desk.rect(legs.at(0));
     try desk.click(legs.at(0).child("tools").child("reverse"));
     try expect(state(&desk).drawer.said.len > 0);
+    // The line of what was refused is there before: the lines of the drawer stay where they were.
+    try equal(placed, desk.rect(legs.at(0)));
     try desk.click(head.child("edit"));
     try expect(desk.rect(legs.at(0).child("closed")).w > 0);
     try desk.click(head.child("save"));

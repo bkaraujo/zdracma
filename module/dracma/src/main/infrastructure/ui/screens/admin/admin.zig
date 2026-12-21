@@ -118,7 +118,10 @@ pub const Administration = struct {
             self.forget();
             return;
         }
-        self.failed.set(try here.said(why));
+        // A notice over the window, once until the refusal changes: the health reads again every few seconds.
+        const text = try here.said(why);
+        if (!std.mem.eql(u8, text, self.failed.text())) here.tell("{s}", .{text});
+        self.failed.set(text);
     }
 };
 
@@ -156,9 +159,6 @@ fn prepare(self: *Administration, here: Here) !void {
 fn shown(self: *Administration, here: Here) !void {
     try banner(self, here);
     try tools(self, here);
-    if (self.failed.len > 0) try texts.label(here.ui, here.theme, .{ .name = "failed" }, self.failed.text(), .{
-        .color = here.theme.palette.negative,
-    });
     const report = self.report orelse return;
     try cards(here, report.cards);
     if (report.minutes.len > 0) try minutes(here, report.minutes);
@@ -211,7 +211,7 @@ fn tools(self: *Administration, here: Here) !void {
     try ui.close();
     if (!asked) return;
     try self.read(here);
-    if (self.phase == .on) here.tell("Saúde atualizada", .{});
+    if (self.phase == .on and self.failed.len == 0) here.tell("Saúde atualizada", .{});
 }
 
 /// The cards, three to a row.

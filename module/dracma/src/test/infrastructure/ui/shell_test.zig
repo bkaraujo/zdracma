@@ -100,7 +100,9 @@ test "the example fails over a book that has its accounts; the month closed show
     try desk.click(desks.content.child("empty").child("sample"));
     try expect(desk.application.screens.said.len > 0);
     try desk.draw();
-    try expect(desk.rect(desks.content.child("empty").child("said")).w > 0);
+    try equal(@as(i32, 0), desk.rect(desks.content.child("empty").child("said")).w);
+    const toasts = &desk.application.preferences.toasts;
+    try std.testing.expectEqualStrings(desk.application.screens.said, toasts.text(toasts.count - 1));
     try desk.check("shell_closed", canvas.surface());
 }
 

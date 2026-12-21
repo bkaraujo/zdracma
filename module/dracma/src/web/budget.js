@@ -190,7 +190,7 @@
                 h("p.caption.hint", "Valores por mês em R$. Nas contas-pai, a soma das filhas. Só contas sem subcontas recebem valor: " +
                     "clique no mês para editar na própria célula. Enter confirma e desce, Tab vai ao mês seguinte, as setas andam, " +
                     "Ctrl+Enter repete nos meses seguintes e Esc desfaz."),
-                state.said ? h("p.said", {role: "alert"}, state.said) : null,
+                h("p.said.reserved", {role: "alert", title: state.said}, state.said),
                 h("div.grid-scroll", h("div.table.budget", {role: "table", "aria-label": `Orçamento de ${year}`},
                     h("div.head", h("span", "Conta"), short.map((month) => h("span.amount", month)), h("span.amount", `Total ${year}`),
                         h("span.amount", `Realizado ${year - 1}`)),

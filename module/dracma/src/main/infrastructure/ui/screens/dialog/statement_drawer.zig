@@ -186,7 +186,8 @@ pub const Drawer = struct {
         ui.shape().scroll = .{ 0, self.scroll };
         const padding: uis.Insets = .all(ui.px(theme.space.huge));
         _ = try ui.open(.{ .name = "content" }, .{ .width = .{ .grow = 1 }, .padding = padding, .gap = ui.px(theme.space.large) });
-        if (self.said.len > 0) try texts.label(ui, theme, .{ .name = "said" }, self.said.text(), .{ .color = theme.palette.negative });
+        const dialogs = @import("infrastructure/ui/widgets/dialog.zig");
+        try dialogs.said(ui, theme, self.said.text());
         try self.facts(ui, theme, context, it);
         try self.legs(ui, theme, context, it);
         try self.undoings(ui, theme, context, it.found);

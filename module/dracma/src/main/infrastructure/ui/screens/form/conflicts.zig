@@ -39,7 +39,6 @@ pub const Conflicts = struct {
         const held = context.book.replica.held.all();
         _ = try ui.open(.{ .name = "screen" }, .{ .width = .{ .grow = 1 }, .height = .{ .grow = 1 }, .gap = ui.px(theme.space.medium) });
         try texts.label(ui, theme, .{ .name = "explained" }, explained, .{ .kind = .muted, .width = .{ .grow = 1 } });
-        if (self.said.len > 0) try texts.label(ui, theme, .{ .name = "said" }, self.said.text(), .{ .color = theme.palette.negative });
         if (held.len == 0) {
             try texts.label(ui, theme, .{ .name = "none" }, "Nenhum conflito.", .{ .kind = .strong });
         } else try self.table(ui, theme, context, held);
@@ -84,7 +83,10 @@ pub const Conflicts = struct {
         try ui.close();
         if (!again) return;
         self.said = .{};
-        if (try actions.retry(context.book, context.scratch, transaction)) self.said.set(still);
+        if (try actions.retry(context.book, context.scratch, transaction)) {
+            self.said.set(still);
+            context.warn(still);
+        }
     }
 };
 

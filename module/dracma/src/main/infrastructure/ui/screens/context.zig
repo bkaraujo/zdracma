@@ -1,4 +1,4 @@
-// imports: 11
+// imports: 12
 //! What every screen gets on each frame: the book, the period of the top bar, today, the top bar's action and the
 //! search; and small helpers to show money and names.
 const std = @import("std");
@@ -13,6 +13,7 @@ const date = @import("domain/shared/date.zig");
 const ids = @import("domain/shared/id.zig");
 const money = @import("domain/shared/money.zig");
 const refusals = @import("domain/shared/refusal.zig");
+const toasts = @import("infrastructure/ui/widgets/toast.zig");
 
 pub const Context = struct {
     book: *books.Book,
@@ -35,6 +36,8 @@ pub const Context = struct {
     /// The copy of `source` that `chart` and `ledger` answer: only on the screens that read it (`through`), whose ids are
     /// the ones of the facade.
     shown: ?*const ledgers.Ledger = null,
+    /// The notices over the window: a refusal outside a form shows there, so the screen keeps its layout.
+    notices: ?*toasts.Toasts = null,
 
     pub fn chart(self: *const Context) *const charts.Chart {
         return &self.ledger().chart;
@@ -87,6 +90,12 @@ pub const Context = struct {
         var out: std.Io.Writer.Allocating = .init(self.scratch);
         try refused.render(&out.writer, catalog, .pt_BR);
         return out.written();
+    }
+
+    /// What a screen refused outside a form, as a notice over the window: the screen does not make room for it.
+    pub fn warn(self: *const Context, line: []const u8) void {
+        const found = self.notices orelse return;
+        found.push(line, self.now);
     }
 
     /// Whether `text` holds the search, ignoring case and accents ("pensao" finds "Pensão").

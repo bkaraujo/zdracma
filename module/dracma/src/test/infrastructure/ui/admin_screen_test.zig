@@ -223,7 +223,13 @@ test "in the mode: the warning, the cards, the minutes and the warnings by level
     try desk.draw();
     try desk.click(page.child("tools").child("refresh"));
     try strings("O servidor não conseguiu atender o pedido.", setup.administration.failed.text());
-    try expect(desk.rect(page.child("failed")).w > 0);
+    // A notice, not a line on the screen: the cards stay where they were.
+    try equal(@as(i32, 0), desk.rect(page.child("failed")).w);
+    const toasts = &desk.application.preferences.toasts;
+    const told = toasts.count;
+    try strings("O servidor não conseguiu atender o pedido.", toasts.text(told - 1));
+    try desk.click(page.child("tools").child("refresh"));
+    try equal(told, toasts.count);
 }
 
 test "the end of the mode, Sair do modo administrador, and Sair of the session" {

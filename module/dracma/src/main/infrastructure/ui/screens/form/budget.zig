@@ -38,8 +38,8 @@ pub const Budget = struct {
         _ = try ui.open(.{ .name = "screen" }, .{ .width = .{ .grow = 1 }, .height = .{ .grow = 1 }, .gap = ui.px(theme.space.large) });
         try figures(ui, theme, context, &plan);
 
-        const texts = @import("infrastructure/ui/widgets/text.zig");
-        if (self.said.len > 0) try texts.label(ui, theme, .{ .name = "said" }, self.said.text(), .{ .kind = .muted });
+        const dialogs = @import("infrastructure/ui/widgets/dialog.zig");
+        try dialogs.said(ui, theme, self.said.text());
         var shown: std.ArrayList(?Id) = .empty;
         const rows = try rowsOf(theme, context, &plan, &shown);
         const before = try std.fmt.allocPrint(context.scratch, "Real. {d}", .{context.period.year - 1});

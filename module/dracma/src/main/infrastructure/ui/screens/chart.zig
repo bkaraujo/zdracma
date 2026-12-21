@@ -58,7 +58,6 @@ pub const Chart = struct {
         if (context.acted) try self.form.create(&context, null);
         _ = try ui.open(.{ .name = "screen" }, .{ .axis = .row, .width = .{ .grow = 1 }, .height = .{ .grow = 1 }, .gap = ui.px(theme.space.large) });
         _ = try ui.open(.{ .name = "tree" }, .{ .width = .{ .grow = 1 }, .height = .{ .grow = 1 }, .gap = ui.px(theme.space.medium) });
-        if (self.said.len > 0) try texts.label(ui, theme, .{ .name = "said" }, self.said.text(), .{ .color = theme.palette.negative });
         if (context.source) |source| try unavailable.failure(ui, theme, source);
         try self.table(ui, theme, &context);
         try ui.close();
@@ -181,6 +180,10 @@ pub const Chart = struct {
             try mirror.freeze(id, inactive)
         else
             try actions.freezeAccount(context.book, context.scratch, id, inactive);
-        if (refused) |found| self.said.set(try context.refusal(found)) else self.said.len = 0;
+        self.said.len = 0;
+        if (refused) |found| {
+            self.said.set(try context.refusal(found));
+            context.warn(self.said.text());
+        }
     }
 };

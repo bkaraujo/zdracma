@@ -121,9 +121,8 @@ pub const Screens = struct {
         const samples = @import("infrastructure/ui/shell/sample.zig");
         if (try buttons.button(ui, theme, .{ .name = "sample" }, "Carregar dados de exemplo", .{ .kind = .primary })) {
             self.said = if (samples.fill(context.book, context.scratch, context.today)) "" else |_| "Não foi possível carregar o exemplo.";
-            if (self.said.len == 0) context.book.notice.set("Dados de exemplo carregados");
+            if (self.said.len == 0) context.book.notice.set("Dados de exemplo carregados") else context.warn(self.said);
         }
-        if (self.said.len > 0) try texts.label(ui, theme, .{ .name = "said" }, self.said, .{ .color = theme.palette.negative });
         try cards.end(ui);
     }
 };

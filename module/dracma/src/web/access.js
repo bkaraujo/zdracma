@@ -16,10 +16,10 @@
     const brand = () => h("div.brand-block", h("img", {src: "/static/favicon.png", alt: ""}),
         h("div", h("div.display", "Dracma"), h("div.muted", "Finanças pessoais")));
 
-    /** The warning while the server does not answer; Tentar de novo reaches it again. */
+    /** The warning while the server does not answer, floating at the top of the window; Tentar de novo reaches it again. */
     const offlinePanel = (onBack) => {
         const retry = h("button", {type: "button", "data-action": "retry"}, "Tentar de novo");
-        const panel = h("div.warning-panel.offline.hidden", {"data-panel": "offline"},
+        const panel = h("div.warning-panel.offline.floating.hidden", {"data-panel": "offline", role: "alert"},
             h("div.strong", "Servidor fora do ar"),
             h("div.muted", "O Dracma não conseguiu falar com o servidor"),
             h("div.muted", `${location.host}.`),
@@ -148,16 +148,16 @@
             h("span.muted", {"data-who": ""}, `${signed.name} (${signed.login})`), out);
     };
 
+    /** The invitations waiting for an answer. As in the prototype the card has no line of its own: a refusal is a notice. */
     const invitations = (list, reload) => {
         if (list.length === 0) return null;
-        const said = App.saidLine();
         return h("section.card.highlight", {"data-section": "invitations"}, h("div.strong", "Convites para você"),
             list.map((invitation) => {
                 const role = roleNames[invitation.role]?.toLowerCase() ?? "";
                 const answer = (accept) => async () => {
                     const done = await App.api("POST", `/invitations/${Protobuf.idText(invitation.id)}`, {send: "access.Answer", body: {accept}});
                     if (!done.ok) {
-                        said.textContent = App.said(done.refused);
+                        Toast.show(App.said(done.refused));
                         return;
                     }
                     Toast.show(accept ? `Convite aceito: ${invitation.ledger}` : "Convite recusado");
@@ -165,11 +165,12 @@
                 };
                 const decline = h("button", {type: "button", "data-action": "decline"}, "Recusar");
                 const accept = h("button.primary", {type: "button", "data-action": "accept"}, "Aceitar");
-                decline.addEventListener("click", () => App.busy(decline, answer(false), () => offlineSaid(said)));
-                accept.addEventListener("click", () => App.busy(accept, answer(true), () => offlineSaid(said)));
+                const offline = () => Toast.show(App.said({key: "server.unreachable"}));
+                decline.addEventListener("click", () => App.busy(decline, answer(false), offline));
+                accept.addEventListener("click", () => App.busy(accept, answer(true), offline));
                 return h("div.row", {"data-invitation": Protobuf.idText(invitation.id)},
                     h("span.grow", `${invitation.from} convidou você para o livro ${invitation.ledger}, como ${role}.`), decline, accept);
-            }), said);
+            }));
     };
 
     const offlineSaid = (said) => {

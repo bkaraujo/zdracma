@@ -23,7 +23,7 @@ const window = uis.Id.root.child("access");
 const column = window.child("column");
 const sign_in = column.child("sign_in");
 const create_user = column.child("create_user");
-const offline = column.child("offline");
+const offline = window.child("warnings").child("column").child("offline");
 
 /// Whether the server answers; the facade of the client mode says so.
 var down = true;
@@ -98,11 +98,15 @@ test "with the server down, Entrar waits with the warning; Tentar de novo goes o
     try equal(gates.Phase.sign_in, setup.gate.phase);
     try desk.click(offline.child("retry"));
     try expect(setup.gate.offline);
+    // The warning floats at the top of the window: the form is where it is without it.
+    const form = desk.rect(sign_in);
+    try expect(desk.rect(offline).y + desk.rect(offline).h <= desk.rect(column).y);
     down = false;
     try desk.click(offline.child("retry"));
     try expect(!setup.gate.offline);
     try strings("Conectado ao servidor", setup.toast());
     try equal(@as(i32, 0), desk.rect(offline).w);
+    try equal(form, desk.rect(sign_in));
     try desk.click(sign_in.child("enter"));
     try equal(gates.Phase.choose, setup.gate.phase);
 }

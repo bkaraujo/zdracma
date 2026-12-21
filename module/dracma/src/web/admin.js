@@ -40,6 +40,12 @@
         timer = null;
     };
 
+    /** A refused read is a notice, once until it changes: the health reads again by itself. */
+    const fail = (text) => {
+        if (state.failed !== text) Toast.show(text);
+        state.failed = text;
+    };
+
     const read = async ({told = false} = {}) => {
         if (Date.now() >= state.untilMs) {
             state.phase = "expired";
@@ -51,7 +57,7 @@
             done = await App.api("GET", "/admin/health", {as: "admin.Health"});
         } catch (error) {
             if (error instanceof App.Offline) {
-                state.failed = App.said({key: "server.unreachable"});
+                fail(App.said({key: "server.unreachable"}));
                 return again();
             }
             throw error;
@@ -60,7 +66,7 @@
             state.phase = "expired";
             state.report = null;
         } else if (!done.ok) {
-            state.failed = App.said(done.refused);
+            fail(App.said(done.refused));
         } else {
             state.failed = "";
             state.report = done.value;
@@ -169,7 +175,7 @@
 
     const health = () => {
         const report = state.report;
-        return h("div.admin", banner(), tools(), state.failed ? h("p.said", {"data-failed": ""}, state.failed) : null,
+        return h("div.admin", banner(), tools(),
             report ? h("div.admin-cards", report.cards.map(card)) : null,
             report && report.minutes.length > 0 ? minutes(report.minutes) : null,
             report ? notices(report.notices) : null);

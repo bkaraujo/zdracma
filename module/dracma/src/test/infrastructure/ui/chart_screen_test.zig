@@ -57,7 +57,7 @@ test "leaving the screen and coming back closes the second level again" {
     try equal(before, chart(&desk).tree.closed.count());
 }
 
-test "a root can not be inactivated: the refusal shows above the tree" {
+test "a root can not be inactivated: the refusal shows as a notice, the tree where it was" {
     var desk: Desk = undefined;
     try desk.init(true);
     defer desk.deinit();
@@ -72,10 +72,16 @@ test "a root can not be inactivated: the refusal shows above the tree" {
     context.catalog = desk.application.catalog;
 
     const samples = @import("infrastructure/ui/shell/sample.zig");
-    try chart(&desk).freeze(&context, samples.rootOf(&book.ledger().chart, .asset), true);
+    const root = samples.rootOf(&book.ledger().chart, .asset);
+    try chart(&desk).freeze(&context, root, true);
     try expect(chart(&desk).said.len > 0);
+    const toasts = &desk.application.preferences.toasts;
+    try equal(@as(u8, 0), toasts.count);
+    context.notices = toasts;
+    try chart(&desk).freeze(&context, root, true);
+    try std.testing.expectEqualStrings(chart(&desk).said.text(), toasts.text(0));
     try desk.draw();
-    try expect(desk.rect(screen.child("tree").child("said")).w > 0);
+    try equal(@as(i32, 0), desk.rect(screen.child("tree").child("said")).w);
 }
 
 test "a net worth below zero shows in red on the net worth screen" {
