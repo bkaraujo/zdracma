@@ -114,8 +114,8 @@ input {
 .scheme button { min-height: 28px; padding: 0 8px; }
 .scheme button.current { background: var(--selection); color: var(--accent); }
 .main { flex: 1; min-width: 0; display: flex; flex-direction: column; }
-.bar { min-height: var(--topbar); display: flex; justify-content: center; align-items: center; border-bottom: 1px solid var(--border); padding: 0 32px; }
-.bar .title { font-size: 18px; }
+header.bar { min-height: var(--topbar); display: flex; justify-content: center; align-items: center; border-bottom: 1px solid var(--border); padding: 0 32px; }
+header.bar .title { font-size: 18px; }
 .content { padding: 20px 32px; display: flex; flex-direction: column; gap: 16px; flex: 1; }
 .tools { display: flex; align-items: center; gap: 12px; }
 .tools .period { display: flex; align-items: center; gap: 4px; }
@@ -295,6 +295,69 @@ button.project .fill, .figure .fill { display: block; height: 4px; border-radius
 .table.budget .cell input { display: block; width: 100%; box-sizing: border-box; padding: 3px 5px; border: 2px solid var(--focus); border-radius: 4px;
     text-align: right; font-variant-numeric: tabular-nums; outline: none; }
 .table.budget .cell.refused input { border-color: var(--negative); }
+
+/* Início, Evolução and Patrimônio: a report at the left, its detail at the right. */
+.home { display: flex; flex-direction: column; gap: 16px; }
+.home-head { gap: 8px; align-items: center; }
+.summary { padding: 16px 20px; gap: 8px; }
+.summary .display { font-size: 34px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.legend { display: flex; flex-direction: column; gap: 4px; color: var(--muted); }
+.legend-item { display: flex; align-items: center; gap: 8px; }
+.dot.in, .flow-bars .bar.in { background: var(--positive); }
+.dot.out, .flow-bars .bar.out { background: var(--negative); }
+.legend .dot { width: 10px; height: 10px; border-radius: 5px; }
+.flow-bars { display: flex; align-items: flex-end; gap: 12px; height: 200px; padding-top: 16px; border-bottom: 1px solid var(--border); }
+.flow-bars .column { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 6px; min-width: 0; }
+.flow-bars .pair { display: flex; align-items: flex-end; gap: 4px; height: 170px; }
+.flow-bars .bar { width: 18px; border-radius: 4px 4px 0 0; }
+.spans { display: flex; gap: 4px; padding: 4px; background: var(--surface); border: 1px solid var(--border); border-radius: calc(var(--radius) + 2px); }
+.spans button { flex: 1; }
+label.check { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+.report { display: flex; flex-wrap: wrap; align-items: stretch; gap: 16px; }
+.report > section.panel, .report-main { flex: 999 1 560px; min-width: 0; }
+.report-main { display: flex; flex-direction: column; gap: 16px; }
+.scroll-x { overflow-x: auto; }
+table.grid { border-collapse: collapse; width: 100%; font-variant-numeric: tabular-nums; }
+table.grid th, table.grid td { padding: 6px 8px; border-bottom: 1px solid var(--border); white-space: nowrap; }
+table.grid thead th { font-size: 12px; color: var(--muted); text-transform: uppercase; background: var(--stripe); text-align: left; }
+table.grid .amount { text-align: right; }
+table.grid th[scope=row] { text-align: left; font-weight: 400; }
+table.grid .name { display: flex; align-items: center; gap: 8px; }
+table.grid .dot { width: 8px; height: 8px; border-radius: 4px; flex: none; }
+table.grid .dot.income { background: var(--positive); }
+table.grid td { text-align: right; }
+table.grid button.value { width: 100%; min-height: 0; padding: 0; border: none; background: none; display: flex; flex-direction: column; align-items: flex-end;
+    font: inherit; color: inherit; cursor: pointer; }
+table.grid .share { font-size: 11px; color: var(--muted); }
+table.grid td.heat-high { background: var(--negative-tint); }
+table.grid td.heat-low { background: var(--positive-tint); }
+table.grid td.chosen { background: var(--selection); }
+table.grid td.neg { color: var(--negative); }
+table.grid tr.income th, table.grid tr.income td { background: var(--stripe); font-weight: 700; }
+table.grid tr.income td:not(:nth-last-child(-n+2)) { color: var(--positive); }
+table.grid tr.result th, table.grid tr.result td, table.grid tr.total th, table.grid tr.total td { font-weight: 700; border-top: 1px solid var(--border); }
+table.grid tr.group th, table.grid tr.group td { background: var(--stripe); font-weight: 700; }
+table.grid.evolution, .evolution table.grid { min-width: 1320px; }
+table.grid.worth { min-width: 900px; }
+aside.detail { flex: 0 1 360px; min-width: 280px; max-height: calc(100vh - 140px); display: flex; flex-direction: column; gap: 10px; padding: 14px 16px;
+    background: var(--surface); border: 1px solid var(--border); border-radius: calc(var(--radius) + 2px); overflow: hidden; }
+aside.detail h2 { font-size: 14px; }
+aside.detail .panel-head { padding: 0; align-items: flex-start; flex-wrap: nowrap; }
+aside.detail .entries { flex: 1 1 0; min-height: 240px; display: flex; flex-direction: column; border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; }
+aside.detail .entries .head, aside.detail .entries .line { display: grid; grid-template-columns: 84px minmax(0, 1fr) 110px; gap: 8px; padding: 6px 10px; }
+aside.detail .entries .head { background: var(--stripe); font-size: 12px; color: var(--muted); }
+aside.detail .entries .scroll { overflow-y: auto; }
+aside.detail .entries .line { border-bottom: 1px solid var(--border); }
+aside.detail .amount { text-align: right; white-space: nowrap; }
+aside.detail .amount.neg { color: var(--negative); }
+aside.detail .part { display: flex; flex-direction: column; gap: 4px; }
+aside.detail .part .track { display: block; height: 4px; border-radius: 2px; background: var(--stripe); overflow: hidden; }
+aside.detail .part .fill { display: block; height: 4px; border-radius: 2px; }
+aside.detail .dot { width: 8px; height: 8px; border-radius: 4px; flex: none; }
+aside.detail .row { display: flex; align-items: center; gap: 8px; }
+aside.detail .row.total { border-top: 1px solid var(--border); padding-top: 8px; font-weight: 700; }
+aside.detail .memory-line.strong { font-weight: 700; border-top: 1px solid var(--border); padding-top: 6px; }
+.worth-bars .bar.neg { background: var(--negative); }
 
 @media (max-width: 900px) {
     .statement { grid-template-columns: minmax(0, 1fr); grid-template-areas: "modes" "figures" "accounts" "lines"; }
