@@ -1017,3 +1017,156 @@ test "Patrimônio: a value opens its memória de cálculo at the right, Fechar b
     try b.click("aside.detail [data-action=close]");
     try b.waitText("aside.detail h2", "Composição do ativo em dezembro");
 }
+
+/// Puts `name` with `text` in the file field of Importação, as if picked.
+const pick_file_script =
+    \\const input = document.querySelector("input[name=file]");
+    \\const files = new DataTransfer();
+    \\files.items.add(new File([arguments[1]], arguments[0], {type: "text/csv"}));
+    \\input.files = files.files;
+    \\return "";
+;
+
+test "Importação: the file read and reviewed as the server computes it, lines left out, a category picked from a list that filters, Importar" {
+    var setup: Setup = undefined;
+    try setup.init();
+    defer setup.deinit();
+    const b = &setup.browser;
+    var arena = std.heap.ArenaAllocator.init(gpa);
+    defer arena.deinit();
+    const a = arena.allocator();
+    try setup.seed();
+    try setup.open();
+    try b.go("/importacao");
+    try b.waitSelector("[data-step=file]");
+    try equalText("Arquivo|Revisão|Importado", try b.text(a, "return [...document.querySelectorAll('.steps li')].map((one) => one.lastChild.textContent).join('|');", .{}));
+    try b.click("[data-action=read]");
+    try b.waitText("[data-step=file] .said", "Escolha o arquivo.");
+
+    _ = try b.text(a, pick_file_script, .{ "flash-2026-10.csv", @embedFile("fixtures/flash-statement-2026-10.csv") });
+    try b.click("[data-action=read]");
+    try b.waitText("[data-describe]", "Flash · Extrato · 02/10/2026 a 27/10/2026");
+    try b.click("[data-account=Nubank]");
+    try b.wait("document.querySelector('[data-account=Nubank]').classList.contains('primary')");
+    try equalText("Total confere|Documento −R$ 769,58 · linhas −R$ 769,58", try b.text(a, "return [...document.querySelectorAll('[data-total] > span')].slice(0, 2).map((one) => one.textContent).join('|');", .{}));
+    try b.waitText("[data-count]", "14 linhas a importar · total −R$ 769,58 · 0 já no livro");
+    try b.waitText("[data-warning]", "14 linhas marcadas sem categoria: escolha a categoria para importar.");
+    try equalText("true", try b.text(a, "return String(document.querySelector('[data-action=import]').disabled);", .{}));
+    try equalText("27/10/2026|Farmácia Modelo|Nova|-111,86", try b.text(a, "const cells = document.querySelector('[data-line=\"0\"]').children; return [1, 2, 5, 6].map((at) => cells[at].innerText.trim()).join('|');", .{}));
+
+    _ = try b.text(a, "document.querySelectorAll('[data-line] input[type=checkbox]').forEach((box, at) => { if (at > 0) box.click(); }); return '';", .{});
+    try b.waitText("[data-count]", "1 linhas a importar · total −R$ 111,86 · 0 já no livro");
+    try b.waitText("[data-warning]", "1 linha marcada sem categoria: escolha a categoria para importar.");
+    try b.fill("[data-line=\"0\"] [data-combo] input", "merc");
+    try b.wait("[...document.querySelectorAll('[data-line=\"0\"] .combo .option')].map((one) => one.textContent).join('|') === 'Mercado'");
+    try b.click("[data-line=\"0\"] .combo .option");
+    try b.waitText("[data-line=\"0\"] .category", "Despesas › MercadoSua escolhaTrocar");
+    try b.wait("!document.querySelector('[data-warning]') && !document.querySelector('[data-action=import]').disabled");
+    _ = try b.text(a, "const input = document.querySelector('input[name=description-0]'); input.value = 'Remédios'; input.dispatchEvent(new Event('change')); return '';", .{});
+    try b.wait("document.querySelector('input[name=description-0]').value === 'Remédios'");
+    try b.fill("input[name=search]", "otica");
+    try b.wait("document.querySelectorAll('[data-line]').length === 3");
+    try b.click("[data-action=import]");
+    try b.waitText(".toast:last-child .text", "Lançamento salvo");
+    try b.waitText("[data-step=done] p", "Lançamentos gravados em Nubank: 1.");
+    try b.click("[data-action=again]");
+    try b.waitSelector("[data-step=file]");
+}
+
+test "Importação: a line already in the book can't be chosen; Trocar arquivo goes back to Arquivo" {
+    var setup: Setup = undefined;
+    try setup.init();
+    defer setup.deinit();
+    const b = &setup.browser;
+    var arena = std.heap.ArenaAllocator.init(gpa);
+    defer arena.deinit();
+    const a = arena.allocator();
+    try setup.seed();
+    try setup.open();
+    try b.go("/importacao");
+    try b.waitSelector("[data-step=file]");
+    _ = try b.text(a, pick_file_script, .{ "flash-2026-10.csv", @embedFile("fixtures/flash-statement-2026-10.csv") });
+    try b.click("[data-action=read]");
+    try b.waitSelector("[data-account=Nubank]");
+    try b.click("[data-account=Nubank]");
+    try b.wait("document.querySelector('[data-account=Nubank]').classList.contains('primary')");
+    _ = try b.text(a, "document.querySelectorAll('[data-line] input[type=checkbox]').forEach((box, at) => { if (at > 0) box.click(); }); return '';", .{});
+    try b.waitText("[data-count]", "1 linhas a importar · total −R$ 111,86 · 0 já no livro");
+    try b.fill("[data-line=\"0\"] [data-combo] input", "merc");
+    try b.waitSelector("[data-line=\"0\"] .combo .option");
+    try b.click("[data-line=\"0\"] .combo .option");
+    try b.wait("!document.querySelector('[data-action=import]').disabled");
+    try b.click("[data-action=import]");
+    try b.waitSelector("[data-step=done]");
+    try b.click("[data-action=again]");
+    _ = try b.text(a, pick_file_script, .{ "flash-2026-10.csv", @embedFile("fixtures/flash-statement-2026-10.csv") });
+    try b.click("[data-action=read]");
+    try b.waitSelector("[data-account=Nubank]");
+    try b.click("[data-account=Nubank]");
+    try b.wait("document.querySelector('[data-line=\"0\"]')?.classList.contains('off')");
+    try equalText("true|Já importada", try b.text(a, "const line = document.querySelector('[data-line=\"0\"]'); return line.querySelector('input[type=checkbox]').disabled + '|' + line.children[5].innerText.trim();", .{}));
+    try b.waitText("[data-line=\"9\"] .category", "Despesas › MercadoHistóricoTrocar");
+    try equalText("Remédios", try b.text(a, "return document.querySelector('input[name=description-9]').value;", .{}));
+    try b.click("[data-action=change_file]");
+    try b.waitSelector("[data-step=file]");
+}
+
+test "Conflitos: what it is for, and none in the queue" {
+    var setup: Setup = undefined;
+    try setup.init();
+    defer setup.deinit();
+    const b = &setup.browser;
+    try setup.open();
+    try b.go("/conflitos");
+    try b.waitText("[data-empty]", "Nenhum conflito.");
+    try b.waitText(".conflicts > p.muted:first-child", "Lançamentos feitos em outro aparelho que caíram em mês já fechado ou em conta apagada. Ficam fora dos saldos até você decidir.");
+}
+
+test "Configuração: the time refused by the server is said; what is saved is kept on this device and the toast follows it" {
+    var setup: Setup = undefined;
+    try setup.init();
+    defer setup.deinit();
+    const b = &setup.browser;
+    var arena = std.heap.ArenaAllocator.init(gpa);
+    defer arena.deinit();
+    const a = arena.allocator();
+    try setup.open();
+    try b.go("/configuracao");
+    try b.waitSelector("input[name=seconds]");
+    try equalText("3|6|3", try b.text(a, "return [document.querySelector('input[name=seconds]').value, ...['position', 'limit'].map((name) => document.querySelector(`[data-field=${name}] [aria-pressed=true]`).dataset.choice)].join('|');", .{}));
+    try equalText("No alto, à esquerda|No alto, ao centro|No alto, à direita|Embaixo, à esquerda|Embaixo, ao centro|Embaixo, à direita", try b.text(a, "return [...document.querySelectorAll('[data-field=position] button')].map((one) => one.textContent).join('|');", .{}));
+    try b.fill("input[name=seconds]", "61");
+    try b.click("[data-action=save]");
+    try b.waitText(".settings .said", "O tempo de exibição do aviso deve ser de 1 a 60 segundos inteiros");
+    try b.fill("input[name=seconds]", " 5 ");
+    try b.click("[data-field=position] [data-choice=\"1\"]");
+    try b.click("[data-field=limit] [data-choice=\"2\"]");
+    try b.click("[data-action=save]");
+    try b.waitText(".toast:last-child .text", "Configuração salva");
+    try equalText("5|1|2|toasts pos-1", try b.text(a, "return ['DURATION_TOAST', 'TOAST_POSITION', 'TOAST_LIMIT'].map((name) => localStorage.getItem('dracma.settings.' + name)).join('|') + '|' + document.querySelector('.toasts').className;", .{}));
+    try b.waitText(".settings .said", "");
+}
+
+test "Sobre and Componentes: what the program is; the pieces of the screens, the list that filters, a notice and a dialog" {
+    var setup: Setup = undefined;
+    try setup.init();
+    defer setup.deinit();
+    const b = &setup.browser;
+    var arena = std.heap.ArenaAllocator.init(gpa);
+    defer arena.deinit();
+    const a = arena.allocator();
+    try setup.open();
+    try b.go("/sobre");
+    try b.waitSelector("[data-about]");
+    try equalText("Programa|Dados|Fonte|Ícones|Valores", try b.text(a, "return [...document.querySelectorAll('[data-about]')].map((one) => one.dataset.about).join('|');", .{}));
+    try b.go("/componentes");
+    try b.waitSelector("[data-gallery]");
+    try b.fill("[data-combo=sample] input", "sa");
+    try b.wait("[...document.querySelectorAll('[data-combo=sample] .option')].map((one) => one.textContent).join('|') === 'Saúde'");
+    try b.click("[data-action=toast]");
+    try b.waitText(".toast:last-child .text", "Aviso de exemplo");
+    try b.click("[data-action=dialog]");
+    try b.waitText(".dialog .heading", "Diálogo de exemplo");
+    try b.click(".dialog [data-action=confirm]");
+    try b.wait("!document.querySelector('.dialog')");
+}

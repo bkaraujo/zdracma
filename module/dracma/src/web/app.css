@@ -359,6 +359,38 @@ aside.detail .row.total { border-top: 1px solid var(--border); padding-top: 8px;
 aside.detail .memory-line.strong { font-weight: 700; border-top: 1px solid var(--border); padding-top: 6px; }
 .worth-bars .bar.neg { background: var(--negative); }
 
+/* Importação: the steps, the file and where it goes, the lines, and the foot with Importar. */
+.importing, .conflicts, .gallery { display: flex; flex-direction: column; gap: 16px; }
+.steps { list-style: none; display: flex; gap: 24px; margin: 0; padding: 0; }
+.steps li { display: flex; align-items: center; gap: 8px; color: var(--muted); }
+.steps li.current { color: var(--text); font-weight: 700; }
+.steps .number {
+    display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; border-radius: 999px;
+    border: 1px solid var(--border); font-size: 12px;
+}
+.steps li.current .number { background: var(--primary); border-color: var(--primary); color: var(--on-primary); }
+.steps li.past .number { background: var(--positive-tint); border-color: var(--positive); color: var(--positive); }
+.card.import-file { max-width: 560px; }
+.card.file-card { flex-direction: row; align-items: center; padding: 16px; }
+.names { display: flex; flex-direction: column; gap: 2px; flex: 1; min-width: 0; }
+.import-setup { display: flex; flex-wrap: wrap; gap: 16px; }
+.import-setup > .card { flex: 1 1 320px; padding: 16px; gap: 8px; }
+.import-setup .row { flex-wrap: wrap; gap: 6px; }
+.badge.ok { background: var(--positive-tint); color: var(--positive); font-weight: 700; font-size: 11px; }
+table.import-lines td input:not([type=checkbox]) { width: 100%; min-width: 140px; }
+table.import-lines tr.off td { opacity: 0.55; }
+table.import-lines .combo { min-width: 200px; }
+.category { display: inline-flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.category .dot { width: 8px; height: 8px; border-radius: 999px; }
+.import-foot { display: flex; align-items: center; flex-wrap: wrap; gap: 16px; }
+.warning-text { color: var(--warning); font-size: 12px; font-weight: 700; }
+
+/* Configuração, Sobre and Componentes. */
+.card.settings, .card.about { max-width: 640px; }
+.choices { display: flex; flex-wrap: wrap; gap: 6px; }
+.choices button[aria-pressed="true"] { background: var(--selection); border-color: var(--accent); font-weight: 700; }
+.about-line { display: grid; grid-template-columns: 96px minmax(0, 1fr); gap: 12px; }
+
 @media (max-width: 900px) {
     .statement { grid-template-columns: minmax(0, 1fr); grid-template-areas: "modes" "figures" "accounts" "lines"; }
 }
