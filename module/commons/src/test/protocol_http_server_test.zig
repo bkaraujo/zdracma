@@ -255,11 +255,16 @@ test "a refused accept is tried again" {
     try server.start(0, &fixture.reactor);
     defer server.stop();
     const before = try std.posix.getrlimit(.NOFILE);
-    const stream = try connect(server.port());
-    defer stream.close(io);
+    // The limit drops before the connection exists: its socket takes the last descriptor left, so the server's accept
+    // is refused whenever it runs, and not only if it runs late.
     const probe = std.os.linux.dup(0);
     _ = std.os.linux.close(@intCast(probe));
-    try std.posix.setrlimit(.NOFILE, .{ .cur = probe, .max = before.max });
+    try std.posix.setrlimit(.NOFILE, .{ .cur = probe + 1, .max = before.max });
+    const stream = connect(server.port()) catch |err| {
+        try std.posix.setrlimit(.NOFILE, before);
+        return err;
+    };
+    defer stream.close(io);
     try send(stream, "GET / HTTP/1.1\r\nConnection: close\r\n\r\n");
     sleepMs(30);
     try std.posix.setrlimit(.NOFILE, before);
