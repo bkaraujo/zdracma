@@ -119,7 +119,8 @@ const App = (() => {
     };
 
     /** The text of a refusal, in Portuguese; its key when there is none. */
-    const said = (refused) => Messages[refused.key] ?? refused.key;
+    const said = (refused) => (Messages[refused.key] ?? refused.key)
+        .replace(/\{(\w+)\}/g, (whole, name) => refused.params?.find((param) => param.name === name)?.value ?? whole);
 
     /** The session is no more: Entrar, which says why. */
     const expire = () => {

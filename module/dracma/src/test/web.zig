@@ -100,6 +100,15 @@ const Setup = struct {
         try b.waitText(".period .shown", try std.fmt.allocPrint(a, "{s} de {d}", .{ name, year }));
     }
 
+    /// Moves the period of the screen shown, by year, to `year`, by its buttons.
+    fn toYear(self: *Setup, a: std.mem.Allocator, number: u32) !void {
+        const b = &self.browser;
+        const script = "return String(arguments[0] - Number(document.querySelector('.period .shown').textContent));";
+        const steps = try std.fmt.parseInt(i32, try b.text(a, script, .{number}), 10);
+        for (0..@abs(steps)) |_| try b.click(if (steps > 0) "[data-action=next]" else "[data-action=previous]");
+        try b.waitText(".period .shown", try std.fmt.allocPrint(a, "{d}", .{number}));
+    }
+
     /// Opens Casa: Início, in the shell.
     fn open(self: *Setup) !void {
         try self.signIn();
@@ -650,4 +659,242 @@ test "Parcelamentos: the invoices, the months ahead and the purchases of the mon
     try b.waitSelector("[data-purchase=Notebook]");
     try setup.month(a, 2026, 8, "agosto");
     try b.waitText("[data-empty]", "Nenhuma parcela neste mês.");
+}
+
+test "Plano de contas: the tree with the balances of today, its sums, and the groups that open and close" {
+    var setup: Setup = undefined;
+    try setup.init();
+    defer setup.deinit();
+    const b = &setup.browser;
+    var arena = std.heap.ArenaAllocator.init(gpa);
+    defer arena.deinit();
+    const a = arena.allocator();
+    try setup.seed();
+    try setup.open();
+    try b.go("/plano-de-contas");
+    try b.waitSelector("[data-row=Nubank]");
+    try equalText("Nubank|Banco|R$ 6.287,50|", try b.text(a, rows_script, .{"[data-row=Nubank]"}));
+    try equalText("Banco Antigo inativa|Banco|R$ 0,00|", try b.text(a, rows_script, .{"[data-row='Banco Antigo']"}));
+    const figures = "return [...document.querySelectorAll('[data-figure]')].map((one) => one.children[0].textContent + ' ' + one.children[2].textContent).join('|');";
+    try equalText("Ativos 4 contas, 1 inativa|Passivos 1 cartão de crédito|Patrimônio líquido ativos menos passivos", try b.text(a, figures, .{}));
+    try equalText("R$ 6.187,50", try b.text(a, "return document.querySelector('[data-figure=assets] .value').textContent;", .{}));
+
+    try b.wait("!document.querySelector('[data-row=Salário]')");
+    try b.click("[data-row=Receitas] .toggle");
+    try b.waitSelector("[data-row=Salário]");
+    try b.click("[data-row=Despesas] .toggle");
+    try b.wait("!document.querySelector('[data-row=Aluguel]')");
+    try b.fill("input[name=search]", "alug");
+    try b.wait("document.querySelectorAll('.table.tree .line').length === 3");
+    const names = "return [...document.querySelectorAll('.table.tree .line')].map((one) => one.dataset.row).join('|');";
+    try equalText("Despesas|Moradia|Aluguel", try b.text(a, names, .{}));
+}
+
+test "Plano de contas: Nova conta under a group of its type, inactivating, and deleting with where its entries go" {
+    var setup: Setup = undefined;
+    try setup.init();
+    defer setup.deinit();
+    const b = &setup.browser;
+    var arena = std.heap.ArenaAllocator.init(gpa);
+    defer arena.deinit();
+    const a = arena.allocator();
+    try setup.seed();
+    try setup.open();
+    try b.go("/plano-de-contas");
+    try b.waitSelector("[data-row=Mercado]");
+
+    try b.click("[data-action=screen_action]");
+    try b.waitText(".dialog .heading", "Nova conta");
+    try b.fill(".dialog [data-field=name] input", "a");
+    try b.fill("[data-combo=parent] input", "desp");
+    const options = "return [...document.querySelectorAll('[data-combo=parent] .options:not(.hidden) .option')].map((one) => one.textContent.trim()).join('|');";
+    try equalText("Despesas", try b.text(a, options, .{}));
+    try b.press("[data-combo=parent] input", "Enter", false);
+    try b.click(".dialog [data-action=confirm]");
+    try b.waitText(".dialog .said", "Nome deve ter no mínimo 2 caracteres");
+    try b.fill(".dialog [data-field=name] input", "Lazer");
+    try b.click(".dialog [data-action=confirm]");
+    try b.waitText(".toast:last-child .text", "Conta criada");
+    try b.waitSelector("[data-row=Lazer]");
+
+    try b.click("[data-row=Mercado] [data-action=freeze]");
+    try b.waitText(".toast:last-child .text", "Conta inativada");
+    try b.waitSelector("[data-row=Mercado].inactive");
+
+    try b.click("[data-row=Mercado] [data-action=delete]");
+    try b.waitText(".dialog .heading", "Excluir conta");
+    try b.click(".dialog [data-action=confirm]");
+    try b.waitText(".dialog .said", "A conta tem 5 lançamentos: escolha para qual conta movê-los");
+    try b.fill("[data-combo=rebase] input", "alug");
+    try b.press("[data-combo=rebase] input", "Enter", false);
+    try b.click(".dialog [data-action=confirm]");
+    try b.waitText(".toast:last-child .text", "Conta excluída");
+    try b.wait("!document.querySelector('[data-row=Mercado]')");
+}
+
+test "Projetos: the projects by group, the one chosen with its figures, groups and items, and the archived ones" {
+    var setup: Setup = undefined;
+    try setup.init();
+    defer setup.deinit();
+    const b = &setup.browser;
+    var arena = std.heap.ArenaAllocator.init(gpa);
+    defer arena.deinit();
+    const a = arena.allocator();
+    try setup.seed();
+    try setup.open();
+    try b.go("/projetos");
+    try b.waitSelector("[data-chosen='Reforma da cozinha']");
+    const heads = "return [...document.querySelectorAll('[data-project-group]')].map((one) => one.textContent).join('|');";
+    try equalText("Casa1 projeto|Sem grupo1 projeto", try b.text(a, heads, .{}));
+    try equalText("Reforma da cozinha 5,00%", try b.text(a, "return document.querySelector(\"[data-project='Reforma da cozinha']\").innerText.replace(/\\s+/g, ' ').trim();", .{}));
+    const figures = "return [...document.querySelectorAll('[data-figure]')].map((one) => one.innerText.replace(/\\s+/g, ' ').trim()).join('|');";
+    try equalText("Previsto R$ 6.000,00 2 itens|Consumido R$ 300,00|Saldo R$ 5.700,00 1 item com lançamentos", try b.text(a, figures, .{}));
+    try equalText(
+        \\Mercado|R$ 1.000,00|R$ 300,00|R$ 700,00|30,00%
+        \\Moradia|R$ 5.000,00|R$ 0,00|R$ 5.000,00|0,00%
+    , try b.text(a, rows_script, .{"[data-spend]"}));
+    try equalText(
+        \\Armário|Moradia · Aluguel|R$ 5.000,00|R$ 0,00|nenhum
+        \\Pintura|Mercado|R$ 1.000,00|R$ 300,00|1 lanç.
+    , try b.text(a, rows_script, .{"[data-item]"}));
+
+    try b.click("[data-project-group='Sem grupo']");
+    try b.click("[data-project=Viagem]");
+    try b.waitSelector("[data-chosen=Viagem]");
+    try b.click("[data-archived-head]");
+    try b.waitSelector("[data-project=Mudança]");
+    try equalText("Mudança Casa · arquivado em 30/11/2026", try b.text(a, "return document.querySelector('[data-project=Mudança]').innerText.replace(/\\s+/g, ' ').trim();", .{}));
+    try b.click("[data-project=Mudança]");
+    try b.waitSelector("[data-chosen=Mudança] [data-action=reopen]");
+    try b.waitSelector("[data-chosen=Mudança] .archived-note");
+}
+
+test "Projetos: Novo grupo, Novo projeto in it, Novo item, Arquivar after asking, and Reabrir" {
+    var setup: Setup = undefined;
+    try setup.init();
+    defer setup.deinit();
+    const b = &setup.browser;
+    var arena = std.heap.ArenaAllocator.init(gpa);
+    defer arena.deinit();
+    const a = arena.allocator();
+    try setup.seed();
+    try setup.open();
+    try b.go("/projetos");
+    try b.waitSelector("[data-chosen='Reforma da cozinha']");
+
+    try b.click("[data-action=new_group]");
+    try b.waitText(".dialog .heading", "Novo grupo");
+    try b.fill(".dialog [data-field=name] input", "Lazer");
+    try b.click(".dialog [data-action=confirm]");
+    try b.waitText(".toast:last-child .text", "Grupo salvo");
+
+    try b.click("[data-action=screen_action]");
+    try b.waitText(".dialog .heading", "Novo projeto");
+    try b.fill(".dialog [data-field=name] input", "Praia");
+    try b.fill("[data-combo=group] input", "laz");
+    try b.press("[data-combo=group] input", "Enter", false);
+    try b.click(".dialog [data-action=confirm]");
+    try b.waitText(".toast:last-child .text", "Projeto salvo");
+    try b.waitSelector("[data-chosen=Praia]");
+    try equalText("Grupo Lazer", try b.text(a, "return document.querySelector('[data-chosen=Praia] .caption').textContent;", .{}));
+
+    try b.click("[data-chosen=Praia] [data-action=item]");
+    try b.waitText(".dialog .heading", "Novo item");
+    try b.fill(".dialog [data-field=description] input", "Hotel");
+    try b.fill("[data-combo=category] input", "merc");
+    try b.press("[data-combo=category] input", "Enter", false);
+    try b.fill(".dialog [data-field=expected] input", "2.000,00");
+    try b.click(".dialog [data-action=confirm]");
+    try b.waitText(".toast:last-child .text", "Item salvo");
+    try b.waitSelector("[data-item=Hotel]");
+    try equalText("Hotel|Mercado|R$ 2.000,00|R$ 0,00|nenhum", try b.text(a, rows_script, .{"[data-item=Hotel]"}));
+
+    try b.click("[data-chosen=Praia] [data-action=archive]");
+    try b.waitText(".confirm .strong", "Arquivar Praia?");
+    try b.click("[data-action=confirm_archive]");
+    try b.waitText(".toast:last-child .text", "Projeto arquivado");
+    try b.waitSelector("[data-chosen=Praia] .archived-note");
+    try b.click("[data-chosen=Praia] [data-action=reopen]");
+    try b.waitText(".toast:last-child .text", "Projeto reaberto");
+    try b.waitSelector("[data-chosen=Praia] [data-action=archive]");
+}
+
+test "Orçamento: the cards, the groups adding up their accounts, the result, with the realized of the year before copied after asking" {
+    var setup: Setup = undefined;
+    try setup.init();
+    defer setup.deinit();
+    const b = &setup.browser;
+    var arena = std.heap.ArenaAllocator.init(gpa);
+    defer arena.deinit();
+    const a = arena.allocator();
+    try setup.seed();
+    try setup.open();
+    try b.go("/orcamento");
+    try setup.toYear(a, 2027);
+    try b.waitSelector("[data-row=Receitas]");
+    try b.waitText("[data-action=copy]", "Copiar realizado de 2026");
+    try b.click("[data-action=copy]");
+    try b.waitText(".dialog .heading", "Copiar realizado");
+    try b.click(".dialog [data-action=confirm]");
+    try b.waitText(".toast:last-child .text", "Realizado de 2026 copiado para 2027");
+    try b.waitText("[data-row=Salário] .cell:nth-child(13) button", "8.000,00");
+    const figures = "return [...document.querySelectorAll('[data-figure]')].map((one) => one.innerText.replace(/\\s+/g, ' ').trim()).join('|');";
+    try equalText("Receitas orçadas R$ 8.000,00 média de R$ 666,67 por mês|Despesas orçadas R$ 3.312,50 média de R$ 276,04 por mês|" ++
+        "Resultado orçado R$ 4.687,50 58,59% da receita|Resultado realizado em 2026 R$ 4.687,50 referência para o ano novo", try b.text(a, figures, .{}));
+    try equalText("Receitas|0,00|0,00|0,00|0,00|0,00|0,00|0,00|0,00|0,00|0,00|0,00|8.000,00|8.000,00|8.000,00", try b.text(a, rows_script, .{"[data-row=Receitas]"}));
+    try equalText("DESPESAS", try b.text(a, rows_script, .{"[data-row=Despesas]"}));
+    try equalText("Moradia|0,00|0,00|0,00|0,00|0,00|0,00|0,00|0,00|0,00|0,00|0,00|1.500,00|1.500,00|1.500,00", try b.text(a, rows_script, .{"[data-row=Moradia]"}));
+    try equalText("Mercado|0,00|0,00|0,00|0,00|0,00|0,00|0,00|0,00|225,00|225,00|525,00|837,50|1.812,50|1.812,50", try b.text(a, rows_script, .{"[data-row=Mercado]"}));
+    try equalText("Resultado|0,00|0,00|0,00|0,00|0,00|0,00|0,00|0,00|-225,00|-225,00|-525,00|5.662,50|4.687,50|4.687,50", try b.text(a, rows_script, .{"[data-row=Resultado]"}));
+    try b.fill("input[name=search]", "alug");
+    try b.wait("!document.querySelector('[data-row=Mercado]') && document.querySelector('[data-row=Aluguel]')");
+    try equalText("Despesas|Moradia|Aluguel", try b.text(a, "return [...document.querySelectorAll('.table.budget .line:not(.result)')].map((row) => row.dataset.row).join('|');", .{}));
+}
+
+test "Orçamento: a month edited in its cell, Tab and Enter move, what is refused is said, Escape gives up; Limpar after asking" {
+    var setup: Setup = undefined;
+    try setup.init();
+    defer setup.deinit();
+    const b = &setup.browser;
+    var arena = std.heap.ArenaAllocator.init(gpa);
+    defer arena.deinit();
+    const a = arena.allocator();
+    try setup.seed();
+    try setup.open();
+    try b.go("/orcamento");
+    try setup.toYear(a, 2027);
+    try b.click("[data-row=Salário] button[aria-label='Salário, janeiro']");
+    try b.fill("[data-editing] input[aria-label='Salário, janeiro']", "1.000,00");
+    try b.press("[data-editing] input", "Tab", false);
+    try b.waitText(".toast:last-child .text", "Orçamento salvo");
+    try b.waitSelector("[data-editing] input[aria-label='Salário, fevereiro']");
+    try b.fill("[data-editing] input", "abc");
+    try b.press("[data-editing] input", "Enter", false);
+    try b.waitText(".budget .said", "Valor inválido: use números como 1.234,56.");
+    try b.fill("[data-editing] input", "-5");
+    try b.press("[data-editing] input", "Enter", false);
+    try b.waitText(".budget .said", "O orçamento não aceita valor negativo.");
+    try b.waitSelector("[data-editing].refused input[aria-label='Salário, fevereiro']");
+    try b.press("[data-editing] input", "Escape", false);
+    try b.wait("!document.querySelector('[data-editing]') && !document.querySelector('.budget .said')");
+    try equalText("Salário|1.000,00|0,00|0,00|0,00|0,00|0,00|0,00|0,00|0,00|0,00|0,00|0,00|1.000,00|8.000,00", try b.text(a, rows_script, .{"[data-row=Salário]"}));
+    try equalText("Receitas orçadas R$ 1.000,00 média de R$ 83,33 por mês", try b.text(a, "return document.querySelector('[data-figure=income]').innerText.replace(/\\s+/g, ' ').trim();", .{}));
+
+    try b.click("[data-row=Mercado] button[aria-label='Mercado, março']");
+    try b.fill("[data-editing] input", "1.600");
+    try b.press("[data-editing] input", "Enter", false);
+    try b.waitText(".toast:last-child .text", "Orçamento salvo");
+    try b.waitSelector("[data-editing] input[aria-label='Aluguel, março']");
+    try b.click("[data-action=save]");
+    try b.waitText("[data-row=Mercado] .cell:nth-child(4) button", "1.600,00");
+
+    try b.click("[data-action=clear]");
+    try b.waitText(".dialog .heading", "Limpar orçamento");
+    try b.click(".dialog [data-action=cancel]");
+    try b.wait("!document.querySelector('.dialog')");
+    try b.waitText("[data-row=Salário] .cell:nth-child(2) button", "1.000,00");
+    try b.click("[data-action=clear]");
+    try b.click(".dialog [data-action=confirm]");
+    try b.waitText(".toast:last-child .text", "Orçamento limpo");
+    try b.waitText("[data-row=Salário] .cell:nth-child(2) button", "0,00");
 }

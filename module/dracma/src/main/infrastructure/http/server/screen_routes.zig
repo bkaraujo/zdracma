@@ -1,7 +1,8 @@
-// imports: 22
+// imports: 30
 //! The routes of the screens the server computes, under `/api/v1/ledgers/{ledger}`, in Protocol Buffers
-//! (`http/wire/screen_wire.zig`): what Extrato and Parcelamentos show comes ready, so that a client only draws it; and
-//! Lançar and Excluir go through the use case of changes, as the desktop's. The reads take what they show in the query:
+//! (`http/wire/screen_wire.zig`): what Extrato, Parcelamentos, Plano de contas, Projetos and Orçamento show comes ready, so
+//! that a client only draws it; and what they write (Lançar, Excluir, accounts, projects, the budget) goes through the use
+//! case of changes, as the desktop's. The reads take what they show in the query:
 //! `year`, `month`, `search`, and for the Extrato `show` (`realized`, `planned`, else both) and `accounts` (the ids
 //! checked, by commas; none for those of their type). A write keeps only on the version it read (`SharedLedger.keep`):
 //! another change kept in between answers 409 (`ledger.changed`).
@@ -20,6 +21,8 @@ const ids = @import("domain/shared/id.zig");
 const Refusal = @import("domain/shared/refusal.zig").Refusal;
 const answers = @import("infrastructure/http/server/answers.zig");
 const backends = @import("infrastructure/http/server/backend.zig");
+const planning = @import("application/usecases/planning_use_case.zig");
+const budgets = @import("domain/budget/budget.zig");
 const guards = @import("infrastructure/http/server/guard.zig");
 const wire = @import("infrastructure/http/wire/screen_wire.zig");
 
@@ -38,6 +41,22 @@ pub const ScreenRoutes = struct {
             .{ .get, p ++ "/accounts", accounts },
             .{ .post, p ++ "/transactions", launch },
             .{ .delete, p ++ "/transactions/{transaction}", remove },
+            .{ .get, p ++ "/chart", chart },
+            .{ .post, p ++ "/chart/accounts", createAccount },
+            .{ .put, p ++ "/chart/accounts/{account}", changeAccount },
+            .{ .put, p ++ "/chart/accounts/{account}/inactive", freezeAccount },
+            .{ .delete, p ++ "/chart/accounts/{account}", deleteAccount },
+            .{ .get, p ++ "/projects", projectList },
+            .{ .get, p ++ "/projects/{project}", projectOne },
+            .{ .post, p ++ "/projects", createProject },
+            .{ .put, p ++ "/projects/{project}", changeProject },
+            .{ .put, p ++ "/projects/{project}/archived", archiveProject },
+            .{ .post, p ++ "/projects/{project}/items", createItem },
+            .{ .post, p ++ "/project-groups", createGroup },
+            .{ .get, p ++ "/budget", budget },
+            .{ .put, p ++ "/budget/{year}/cells", budgetCell },
+            .{ .post, p ++ "/budget/{year}/copy", budgetCopy },
+            .{ .delete, p ++ "/budget/{year}", budgetClear },
         };
         for (table) |row| {
             const handler: @import("commons/web/route.zig").Handler = .{ .context = self, .call = row[2] };
@@ -169,11 +188,244 @@ fn remove(context: ?*anyopaque, req: *WebRequest) anyerror!Response {
     return changed(self, req, wire.Launched{ .transaction = id }, .{ .delete = id });
 }
 
+/// Plano de contas at the end of the day of the query (`day`, days since 1970-01-01; today of the server without it).
+fn chart(context: ?*anyopaque, req: *WebRequest) anyerror!Response {
+    const self = of(context);
+    const day = dayOf(self, req) orelse return answers.refused(req.arena, Refusal.validation("screen.day.invalid"), .unprocessable_content);
+    const found = switch (try opened(self, req, .read)) {
+        .answer => |answer| return answer,
+        .ledger => |value| value,
+    };
+    errdefer found.unit.finish(false);
+    var loaded = found.loaded;
+    defer loaded.replica.deinit();
+    const records = @import("application/usecases/records_use_case.zig");
+    const use_case: records.RecordsUseCase = .{ .ledger = &loaded.replica.ledger };
+    const computed = try use_case.chart(req.arena, day, req.http.parameter("search") orelse "");
+    return concluded(found.unit, try answers.encode(req.arena, .ok, try wire.chartOf(req.arena, computed)), true);
+}
+
+/// The day of the query, days since 1970-01-01; today of the server without one; null for one that is no day.
+fn dayOf(self: *ScreenRoutes, req: *const WebRequest) ?date.Date {
+    const ledger_wire = @import("infrastructure/http/wire/ledger_wire.zig");
+    const given = req.http.parameter("day") orelse return today(self);
+    return ledger_wire.day(std.fmt.parseInt(i32, given, 10) catch return null) catch null;
+}
+
+/// The server's today.
+fn today(self: *ScreenRoutes) date.Date {
+    return date.fromSerial(@intCast(@divFloor(std.Io.Clock.real.now(self.io).toSeconds(), 86_400)));
+}
+
+fn createAccount(context: ?*anyopaque, req: *WebRequest) anyerror!Response {
+    const self = of(context);
+    const body = answers.decode(wire.AccountSpec, req) orelse return Response.init(.bad_request, "");
+    const id = ids.random(self.io);
+    return changed(self, req, wire.Done{ .id = id }, .{ .account_create = specOf(id, body) });
+}
+
+fn changeAccount(context: ?*anyopaque, req: *WebRequest) anyerror!Response {
+    const self = of(context);
+    const id = answers.idParam(req, "account") orelse return Response.init(.not_found, "");
+    const body = answers.decode(wire.AccountSpec, req) orelse return Response.init(.bad_request, "");
+    return changed(self, req, wire.Done{ .id = id }, .{ .account_change = specOf(id, body) });
+}
+
+fn freezeAccount(context: ?*anyopaque, req: *WebRequest) anyerror!Response {
+    const self = of(context);
+    const id = answers.idParam(req, "account") orelse return Response.init(.not_found, "");
+    const body = answers.decode(wire.Inactive, req) orelse return Response.init(.bad_request, "");
+    return changed(self, req, wire.Done{ .id = id }, .{ .account_freeze = .{ id, body.inactive } });
+}
+
+/// `rebase` in the query: where its transactions go.
+fn deleteAccount(context: ?*anyopaque, req: *WebRequest) anyerror!Response {
+    const self = of(context);
+    const id = answers.idParam(req, "account") orelse return Response.init(.not_found, "");
+    const given = req.http.parameter("rebase") orelse "";
+    const rebase: ?ids.Id = if (given.len == 0) null else ids.parse(given) orelse {
+        return answers.refused(req.arena, Refusal.validation("screen.accounts.invalid"), .unprocessable_content);
+    };
+    return changed(self, req, wire.Done{ .id = id }, .{ .account_delete = .{ .account = id, .rebase = rebase } });
+}
+
+fn projectList(context: ?*anyopaque, req: *WebRequest) anyerror!Response {
+    const self = of(context);
+    const found = switch (try opened(self, req, .read)) {
+        .answer => |answer| return answer,
+        .ledger => |value| value,
+    };
+    errdefer found.unit.finish(false);
+    var loaded = found.loaded;
+    defer loaded.replica.deinit();
+    const records = @import("application/usecases/records_use_case.zig");
+    const use_case: records.RecordsUseCase = .{ .ledger = &loaded.replica.ledger };
+    const computed = try use_case.projects(req.arena, req.http.parameter("search") orelse "");
+    return concluded(found.unit, try answers.encode(req.arena, .ok, try wire.projectsOf(req.arena, computed)), true);
+}
+
+fn projectOne(context: ?*anyopaque, req: *WebRequest) anyerror!Response {
+    const self = of(context);
+    const id = answers.idParam(req, "project") orelse return Response.init(.not_found, "");
+    const found = switch (try opened(self, req, .read)) {
+        .answer => |answer| return answer,
+        .ledger => |value| value,
+    };
+    errdefer found.unit.finish(false);
+    var loaded = found.loaded;
+    defer loaded.replica.deinit();
+    const records = @import("application/usecases/records_use_case.zig");
+    const use_case: records.RecordsUseCase = .{ .ledger = &loaded.replica.ledger };
+    const computed = try use_case.project(req.arena, id) orelse {
+        const missing = @import("domain/projects/project.zig").missing(id);
+        return concluded(found.unit, try answers.refused(req.arena, missing, .not_found), true);
+    };
+    return concluded(found.unit, try answers.encode(req.arena, .ok, try wire.projectOf(req.arena, computed)), true);
+}
+
+fn createProject(context: ?*anyopaque, req: *WebRequest) anyerror!Response {
+    const self = of(context);
+    const body = answers.decode(wire.ProjectSpec, req) orelse return Response.init(.bad_request, "");
+    const id = ids.random(self.io);
+    return changed(self, req, wire.Done{ .id = id }, .{ .project_save = .{ .id = id, .name = body.name, .group = body.group } });
+}
+
+fn changeProject(context: ?*anyopaque, req: *WebRequest) anyerror!Response {
+    const self = of(context);
+    const id = answers.idParam(req, "project") orelse return Response.init(.not_found, "");
+    const body = answers.decode(wire.ProjectSpec, req) orelse return Response.init(.bad_request, "");
+    return changed(self, req, wire.Done{ .id = id }, .{ .project_save = .{ .id = id, .name = body.name, .group = body.group } });
+}
+
+fn archiveProject(context: ?*anyopaque, req: *WebRequest) anyerror!Response {
+    const self = of(context);
+    const id = answers.idParam(req, "project") orelse return Response.init(.not_found, "");
+    const body = answers.decode(wire.Archive, req) orelse return Response.init(.bad_request, "");
+    const ledger_wire = @import("infrastructure/http/wire/ledger_wire.zig");
+    const day: ?date.Date = if (body.archived) ledger_wire.day(body.day) catch {
+        return answers.refused(req.arena, Refusal.validation("screen.day.invalid"), .unprocessable_content);
+    } else null;
+    return changed(self, req, wire.Done{ .id = id }, .{ .project_archive = .{ id, day } });
+}
+
+fn createItem(context: ?*anyopaque, req: *WebRequest) anyerror!Response {
+    const self = of(context);
+    const project = answers.idParam(req, "project") orelse return Response.init(.not_found, "");
+    const body = answers.decode(wire.ItemSpec, req) orelse return Response.init(.bad_request, "");
+    const id = ids.random(self.io);
+    const spec: @import("domain/projects/item.zig").Spec = .{
+        .id = id,
+        .project = project,
+        .account = body.account orelse @splat(0),
+        .description = body.description,
+        .expected = .of(body.expected),
+    };
+    return changed(self, req, wire.Done{ .id = id }, .{ .item_save = spec });
+}
+
+fn createGroup(context: ?*anyopaque, req: *WebRequest) anyerror!Response {
+    const self = of(context);
+    const body = answers.decode(wire.GroupSpec, req) orelse return Response.init(.bad_request, "");
+    const id = ids.random(self.io);
+    return changed(self, req, wire.Done{ .id = id }, .{ .group_save = .{ id, body.name } });
+}
+
+/// Orçamento of the year of the query (that of the server's today without one).
+fn budget(context: ?*anyopaque, req: *WebRequest) anyerror!Response {
+    const self = of(context);
+    const year = if (req.http.parameter("year")) |given| yearOf(given) else today(self).year;
+    const shown = year orelse return answers.refused(req.arena, no_year, .unprocessable_content);
+    const found = switch (try opened(self, req, .read)) {
+        .answer => |answer| return answer,
+        .ledger => |value| value,
+    };
+    errdefer found.unit.finish(false);
+    var loaded = found.loaded;
+    defer loaded.replica.deinit();
+    const use_case: planning.PlanningUseCase = .{ .ledger = &loaded.replica.ledger };
+    const computed = try use_case.budget(req.arena, shown, req.http.parameter("search") orelse "");
+    return concluded(found.unit, try answers.encode(req.arena, .ok, try wire.budgetOf(req.arena, computed)), true);
+}
+
+const no_year = Refusal.validation("screen.year.invalid");
+
+/// A year an Orçamento can be of; null for one that is not.
+fn yearOf(text: []const u8) ?u16 {
+    const year = std.fmt.parseInt(u16, text, 10) catch return null;
+    return if (year >= budgets.year_min and year <= budgets.year_max) year else null;
+}
+
+fn yearParam(req: *const WebRequest) ?u16 {
+    for (req.params) |param| {
+        if (std.mem.eql(u8, param.name, "year")) return yearOf(param.value);
+    }
+    return null;
+}
+
+fn budgetCell(context: ?*anyopaque, req: *WebRequest) anyerror!Response {
+    const self = of(context);
+    const year = yearParam(req) orelse return answers.refused(req.arena, no_year, .unprocessable_content);
+    const body = answers.decode(wire.BudgetCell, req) orelse return Response.init(.bad_request, "");
+    const cell: planning.Cell = .{
+        .year = year,
+        .account = body.account,
+        .month = std.math.cast(u8, body.month) orelse 0,
+        .amount = .of(body.amount),
+        .following = body.following,
+    };
+    return changed(self, req, wire.Done{ .id = body.account }, .{ .budget = .{ .cell = cell } });
+}
+
+fn budgetCopy(context: ?*anyopaque, req: *WebRequest) anyerror!Response {
+    const self = of(context);
+    const year = yearParam(req) orelse return answers.refused(req.arena, no_year, .unprocessable_content);
+    return changed(self, req, wire.Done{}, .{ .budget = .{ .copy = year } });
+}
+
+fn budgetClear(context: ?*anyopaque, req: *WebRequest) anyerror!Response {
+    const self = of(context);
+    const year = yearParam(req) orelse return answers.refused(req.arena, no_year, .unprocessable_content);
+    return changed(self, req, wire.Done{}, .{ .budget = .{ .clear = year } });
+}
+
+/// What a write of Orçamento asks: a cell, the year before copied, the year cleared.
+const BudgetAsked = union(enum) { cell: planning.Cell, copy: u16, clear: u16 };
+
+/// The whole budget of the year as `asked` makes it, kept by the use case of changes.
+fn budgetSaved(use_case: anytype, ledger: anytype, arena: Allocator, asked: BudgetAsked) !?Refusal {
+    const computed: planning.PlanningUseCase = .{ .ledger = ledger };
+    const whole: budgets.Budget = switch (asked) {
+        .cell => |cell| switch (try computed.cell(arena, cell)) {
+            .done => |value| value,
+            .refused => |refusal| return refusal,
+        },
+        .copy => |year| try computed.copied(arena, year),
+        .clear => |year| .{ .year = year, .items = &.{} },
+    };
+    return use_case.saveBudget(arena, whole);
+}
+
+fn specOf(id: ids.Id, body: wire.AccountSpec) @import("domain/ledger/chart_edit.zig").CreateSpec {
+    return .{ .id = id, .name = body.name, .type = @enumFromInt(@intFromEnum(body.type)), .parent = body.parent };
+}
+
 /// What a write asks of the use case of changes.
-const Asked = union(enum) { create: @import("domain/ledger/create.zig").CreateSpec, delete: ids.Id };
+const Asked = union(enum) {
+    create: @import("domain/ledger/create.zig").CreateSpec,
+    delete: ids.Id,
+    account_create: @import("domain/ledger/chart_edit.zig").CreateSpec,
+    account_change: @import("domain/ledger/chart_edit.zig").UpdateSpec,
+    account_freeze: struct { ids.Id, bool },
+    account_delete: @import("domain/ledger/removal.zig").Deletion,
+    project_save: struct { id: ids.Id, name: []const u8, group: ?ids.Id },
+    project_archive: struct { ids.Id, ?date.Date },
+    group_save: struct { ids.Id, []const u8 },
+    item_save: @import("domain/projects/item.zig").Spec,
+    budget: BudgetAsked,
+};
 
 /// Does what was asked on the ledger and keeps it; `done` is the answer when it was kept.
-fn changed(self: *ScreenRoutes, req: *WebRequest, done: wire.Launched, asked: Asked) !Response {
+fn changed(self: *ScreenRoutes, req: *WebRequest, done: anytype, asked: Asked) !Response {
     const found = switch (try opened(self, req, .write)) {
         .answer => |answer| return answer,
         .ledger => |value| value,
@@ -187,6 +439,15 @@ fn changed(self: *ScreenRoutes, req: *WebRequest, done: wire.Launched, asked: As
     const refused = switch (asked) {
         .create => |spec| try use_case.createTransaction(req.arena, spec),
         .delete => |id| try use_case.deleteTransaction(req.arena, id),
+        .account_create => |spec| try use_case.createAccount(req.arena, spec),
+        .account_change => |spec| try use_case.changeAccount(req.arena, spec),
+        .account_freeze => |spec| try use_case.freezeAccount(req.arena, spec[0], spec[1]),
+        .account_delete => |spec| try use_case.deleteAccount(req.arena, spec),
+        .project_save => |spec| try use_case.saveProject(req.arena, spec.id, spec.name, spec.group),
+        .project_archive => |spec| try use_case.archiveProject(req.arena, spec[0], spec[1]),
+        .group_save => |spec| try use_case.saveGroup(req.arena, spec[0], spec[1]),
+        .item_save => |spec| try use_case.saveItem(req.arena, spec, true),
+        .budget => |spec| try budgetSaved(use_case, &loaded.replica.ledger, req.arena, spec),
     };
     if (refused) |refusal| {
         return concluded(found.unit, try answers.refused(req.arena, refusal, answers.statusOf(refusal, .unprocessable_content)), false);

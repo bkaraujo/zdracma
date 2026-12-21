@@ -228,6 +228,74 @@ button.danger-text { color: var(--negative); }
 .progress .track { flex: 1; height: 6px; border-radius: 3px; background: var(--stripe); overflow: hidden; }
 .progress .fill { display: block; height: 6px; border-radius: 3px; background: var(--primary); }
 
+/* Plano de contas: the tree at the left, Ativos, Passivos and Patrimônio líquido at the right. */
+.chart { display: flex; flex-direction: column; gap: 16px; }
+.chart-columns { display: flex; flex-wrap: wrap; gap: 16px; align-items: flex-start; }
+.chart-columns > .lines { flex: 999 1 560px; min-width: 0; overflow-x: auto; }
+.chart-columns > .sides { flex: 1 1 280px; max-width: 360px; display: flex; flex-direction: column; gap: 12px; }
+.table.tree .head, .table.tree .line { grid-template-columns: 44% 18% 18% 20%; min-width: 760px; }
+.table.tree .line.inactive { opacity: 0.55; }
+.tree { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.tree .toggle { min-height: 22px; width: 22px; padding: 0; border: none; background: none; color: var(--muted); }
+.tree .spacer { width: 22px; flex: none; }
+.tree .dot { width: 8px; height: 8px; border-radius: 4px; flex: none; }
+.badge.quiet { background: var(--stripe); color: var(--muted); font-size: 10px; font-weight: 700; }
+.table .actions { display: inline-flex; gap: 4px; justify-content: flex-end; }
+button.ok-text { color: var(--positive); }
+.amount.neg { color: var(--negative); }
+
+/* Projetos: the projects by group at the left, the one chosen at the right. */
+.projects-screen { display: flex; flex-direction: column; gap: 12px; }
+.projects-columns { display: flex; flex-wrap: wrap; gap: 16px; align-items: flex-start; }
+aside.projects { flex: 1 1 240px; max-width: 300px; display: flex; flex-direction: column; gap: 4px; padding: 8px;
+    background: var(--surface); border: 1px solid var(--border); border-radius: calc(var(--radius) + 2px); }
+aside.projects .find { margin-bottom: 4px; }
+aside.projects .group { display: flex; flex-direction: column; gap: 4px; border-bottom: 1px solid var(--border); padding-bottom: 4px; }
+aside.projects .items { display: flex; flex-direction: column; gap: 4px; padding: 0 0 4px 20px; }
+button.project { display: flex; flex-direction: column; align-items: stretch; gap: 6px; padding: 8px 10px; min-height: 0; height: auto;
+    border: 1px solid transparent; background: none; text-align: left; white-space: normal; }
+button.project.current { background: var(--selection); border-color: var(--accent); }
+button.project.archived { gap: 2px; color: var(--muted); }
+button.project .track, .figure .track, .progress .track { display: block; height: 4px; border-radius: 2px; background: var(--stripe); overflow: hidden; }
+button.project .fill, .figure .fill { display: block; height: 4px; border-radius: 2px; background: var(--primary); }
+.project-detail { flex: 999 1 560px; min-width: 0; display: flex; flex-direction: column; gap: 16px; }
+.project-detail > .row { flex-wrap: wrap; }
+.archived-note { padding: 10px 14px; border: 1px solid var(--border); border-radius: calc(var(--radius) + 2px); background: var(--stripe); color: var(--muted); }
+.archived-note strong { color: var(--text); }
+.confirm { display: flex; flex-direction: column; gap: 12px; padding: 16px; border: 1px solid var(--accent); border-radius: calc(var(--radius) + 2px); background: var(--selection); }
+.figures.three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.table.spends .head, .table.spends .line { grid-template-columns: 30% 16% 16% 16% 22%; min-width: 600px; }
+.table.items .head, .table.items .line { grid-template-columns: 28% 28% 15% 15% 14%; min-width: 600px; }
+.table .center { text-align: center; }
+.table .line.total { border-top: 1px solid var(--border); border-bottom: none; }
+
+/* Orçamento */
+.budget { display: flex; flex-direction: column; gap: 12px; }
+.budget .hint { margin: 0; }
+.grid-scroll { background: var(--surface); border: 1px solid var(--border); border-radius: calc(var(--radius) + 2px); overflow-x: auto; }
+.table.budget .head, .table.budget .line { grid-template-columns: 16% repeat(12, 5.5%) 9% 9%; min-width: 1420px; gap: 0; padding: 0; }
+.table.budget .head > span { padding: 8px 6px; }
+.table.budget .head > span:first-child { padding: 8px 12px; }
+.table.budget .line > .amount { padding: 4px 6px; font-weight: 400; }
+.table.budget .line > .amount.strong, .table.budget .line.group > .amount, .table.budget .line.result > .amount { font-weight: 700; }
+.table.budget .line > .amount.muted { color: var(--muted); font-weight: 400; }
+.table.budget .line > .amount:nth-last-child(-n+2) { padding: 4px 12px; }
+.table.budget .name { display: flex; align-items: center; gap: 8px; padding: 6px 12px; min-width: 0; }
+.table.budget .line.group { background: var(--stripe); }
+.table.budget .line.title { grid-template-columns: 1fr; }
+.table.budget .line.title .name { font-size: 12px; font-weight: 700; color: var(--muted); padding: 10px 12px 6px; }
+.table.budget .line.result { border-top: 1px solid var(--border); border-bottom: none; }
+.table.budget .line.result.pos > .amount:not(.muted) { color: var(--positive); }
+.table.budget .line.result.neg > .amount:not(.muted) { color: var(--negative); }
+.table.budget .dot { width: 8px; height: 8px; border-radius: 4px; flex: none; }
+.table.budget .dot.income { background: var(--positive); }
+.table.budget .cell { padding: 3px 4px; }
+.table.budget button.cell { display: block; width: 100%; min-height: 0; padding: 4px 6px; border: 1px solid var(--border); border-radius: 4px;
+    background: var(--background); text-align: right; cursor: text; font-variant-numeric: tabular-nums; }
+.table.budget .cell input { display: block; width: 100%; box-sizing: border-box; padding: 3px 5px; border: 2px solid var(--focus); border-radius: 4px;
+    text-align: right; font-variant-numeric: tabular-nums; outline: none; }
+.table.budget .cell.refused input { border-color: var(--negative); }
+
 @media (max-width: 900px) {
     .statement { grid-template-columns: minmax(0, 1fr); grid-template-areas: "modes" "figures" "accounts" "lines"; }
 }

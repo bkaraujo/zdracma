@@ -1,4 +1,5 @@
-//! The messages of the screens the server computes (Extrato, Parcelamentos and Lançar), in Protocol Buffers
+//! The messages of the screens the server computes (Extrato, Parcelamentos, Lançar, Plano de contas, Projetos and
+//! Orçamento), in Protocol Buffers
 //! (`commons/protobuf.zig`): what a screen shows comes ready from the server, and the client only draws it. Ids travel as
 //! their 16 bytes, money as cents, a day as days since 1970-01-01. Every default is the zero of its type, as the wire
 //! leaves it out.
@@ -6,6 +7,8 @@ const std = @import("std");
 const Allocator = std.mem.Allocator;
 
 const entries = @import("application/usecases/entries_use_case.zig");
+const records = @import("application/usecases/records_use_case.zig");
+const planning = @import("application/usecases/planning_use_case.zig");
 const statements = @import("domain/ledger/statement.zig");
 const date = @import("domain/shared/date.zig");
 
@@ -170,7 +173,304 @@ pub const Launched = struct {
     pub const protobuf = .{ .transaction = 1 };
 };
 
+/// The type of an account, in the order of the domain's: a bit of `ChartRow.holds` each.
+pub const AccountType = enum(u32) { bank = 0, cash = 1, credit = 2, broker = 3, asset = 4, liability = 5, equity = 6, expense = 7, income = 8 };
+
+/// A row of Plano de contas; `balance` only for an account of money; `holds` the types it can hold, a bit each.
+pub const ChartRow = struct {
+    id: Id = @splat(0),
+    name: []const u8 = "",
+    depth: u32 = 0,
+    type: AccountType = .bank,
+    root: bool = false,
+    inactive: bool = false,
+    groups: bool = false,
+    balance: ?i64 = null,
+    holds: u32 = 0,
+    color: u32 = 0,
+    pub const protobuf = .{
+        .id = 1, .name = .{ 2, .string }, .depth = 3, .type = 4, .root = 5, .inactive = 6, .groups = 7, .balance = .{ 8, .sint },
+        .holds = 9, .color = 10,
+    };
+};
+
+/// The accounts of money under Ativo or under Passivo: their sum, how many, how many inactive.
+pub const Side = struct {
+    total: i64 = 0,
+    count: u32 = 0,
+    inactive: u32 = 0,
+    pub const protobuf = .{ .total = .{ 1, .sint }, .count = 2, .inactive = 3 };
+};
+
+/// Plano de contas: the day of the balances, the rows, and the sums of Ativo and Passivo.
+pub const Chart = struct {
+    day: i32 = 0,
+    rows: []const ChartRow = &.{},
+    assets: ?Side = null,
+    liabilities: ?Side = null,
+    /// Patrimônio líquido: Ativo less Passivo.
+    net: i64 = 0,
+    pub const protobuf = .{ .day = .{ 1, .sint }, .rows = 2, .assets = 3, .liabilities = 4, .net = .{ 5, .sint } };
+};
+
+/// Nova conta, or an account changed: its name, type and group (none for a root).
+pub const AccountSpec = struct {
+    name: []const u8 = "",
+    type: AccountType = .bank,
+    parent: ?Id = null,
+    pub const protobuf = .{ .name = .{ 1, .string }, .type = 2, .parent = 3 };
+};
+
+pub const Inactive = struct {
+    inactive: bool = false,
+    pub const protobuf = .{ .inactive = 1 };
+};
+
+/// What was written: its id.
+pub const Done = struct {
+    id: Id = @splat(0),
+    pub const protobuf = .{ .id = 1 };
+};
+
+pub const ProjectCard = struct {
+    id: Id = @splat(0),
+    name: []const u8 = "",
+    /// Hundredths of a percent of what it expects (past 10000 when it spent more).
+    progress: u32 = 0,
+    pub const protobuf = .{ .id = 1, .name = .{ 2, .string }, .progress = 3 };
+};
+
+/// A group of projects; the projects of no group come last, with no id.
+pub const ProjectGroup = struct {
+    id: ?Id = null,
+    name: []const u8 = "",
+    projects: []const ProjectCard = &.{},
+    pub const protobuf = .{ .id = 1, .name = .{ 2, .string }, .projects = 3 };
+};
+
+pub const ArchivedProject = struct {
+    id: Id = @splat(0),
+    name: []const u8 = "",
+    group: []const u8 = "",
+    on: i32 = 0,
+    pub const protobuf = .{ .id = 1, .name = .{ 2, .string }, .group = .{ 3, .string }, .on = .{ 4, .sint } };
+};
+
+/// A group to pick for a project.
+pub const GroupChoice = struct {
+    id: Id = @splat(0),
+    name: []const u8 = "",
+    pub const protobuf = .{ .id = 1, .name = .{ 2, .string } };
+};
+
+pub const Projects = struct {
+    groups: []const ProjectGroup = &.{},
+    archived: []const ArchivedProject = &.{},
+    choices: []const GroupChoice = &.{},
+    pub const protobuf = .{ .groups = 1, .archived = 2, .choices = 3 };
+};
+
+pub const Spend = struct {
+    name: []const u8 = "",
+    color: u32 = 0,
+    expected: i64 = 0,
+    used: i64 = 0,
+    progress: u32 = 0,
+    /// What is left: expected less used.
+    balance: i64 = 0,
+    pub const protobuf = .{
+        .name = .{ 1, .string }, .color = 2, .expected = .{ 3, .sint }, .used = .{ 4, .sint }, .progress = 5, .balance = .{ 6, .sint },
+    };
+};
+
+pub const ProjectItem = struct {
+    id: Id = @splat(0),
+    description: []const u8 = "",
+    category: []const u8 = "",
+    color: u32 = 0,
+    expected: i64 = 0,
+    used: i64 = 0,
+    entries: u32 = 0,
+    pub const protobuf = .{
+        .id = 1, .description = .{ 2, .string }, .category = .{ 3, .string }, .color = 4, .expected = .{ 5, .sint }, .used = .{ 6, .sint },
+        .entries = 7,
+    };
+};
+
+/// A project: none of `archived` while it is open.
+pub const Project = struct {
+    id: Id = @splat(0),
+    name: []const u8 = "",
+    group: ?Id = null,
+    group_name: []const u8 = "",
+    archived: ?i32 = null,
+    expected: i64 = 0,
+    used: i64 = 0,
+    progress: u32 = 0,
+    touched: u32 = 0,
+    spends: []const Spend = &.{},
+    items: []const ProjectItem = &.{},
+    /// What is left: expected less used.
+    balance: i64 = 0,
+    pub const protobuf = .{
+        .id = 1, .name = .{ 2, .string }, .group = 3, .group_name = .{ 4, .string }, .archived = .{ 5, .sint }, .expected = .{ 6, .sint },
+        .used = .{ 7, .sint }, .progress = 8, .touched = 9, .spends = 10, .items = 11, .balance = .{ 12, .sint },
+    };
+};
+
+/// Novo projeto, or its new name and group (none for no group).
+pub const ProjectSpec = struct {
+    name: []const u8 = "",
+    group: ?Id = null,
+    pub const protobuf = .{ .name = .{ 1, .string }, .group = 2 };
+};
+
+pub const GroupSpec = struct {
+    name: []const u8 = "",
+    pub const protobuf = .{ .name = .{ 1, .string } };
+};
+
+/// Novo item: what it is, the account of its category and what it expects.
+pub const ItemSpec = struct {
+    description: []const u8 = "",
+    account: ?Id = null,
+    expected: i64 = 0,
+    pub const protobuf = .{ .description = .{ 1, .string }, .account = 2, .expected = .{ 3, .sint } };
+};
+
+/// Arquivar on `day`, or Reabrir.
+pub const Archive = struct {
+    archived: bool = false,
+    day: i32 = 0,
+    pub const protobuf = .{ .archived = 1, .day = .{ 2, .sint } };
+};
+
+/// What a row of Orçamento is: an account without subaccounts, which takes values; a group, which adds up its own; the
+/// root of Despesas, a title.
+pub const BudgetKind = enum(u32) { leaf = 0, group = 1, title = 2 };
+
+/// A row of Orçamento: the twelve months, the year's total and what was realized the year before.
+pub const BudgetRow = struct {
+    id: Id = @splat(0),
+    name: []const u8 = "",
+    depth: u32 = 0,
+    kind: BudgetKind = .leaf,
+    color: u32 = 0,
+    months: []const i64 = &.{},
+    total: i64 = 0,
+    before: i64 = 0,
+    pub const protobuf = .{
+        .id = 1, .name = .{ 2, .string }, .depth = 3, .kind = 4, .color = 5, .months = .{ 6, .sint }, .total = .{ 7, .sint },
+        .before = .{ 8, .sint },
+    };
+};
+
+/// Orçamento of a year: its rows, the result (income less expense) by month with its total and that of the year before,
+/// and the cards; `percent` is the result in hundredths of a percent of the income.
+pub const Budget = struct {
+    year: u32 = 0,
+    rows: []const BudgetRow = &.{},
+    result: []const i64 = &.{},
+    total: i64 = 0,
+    before: i64 = 0,
+    income: i64 = 0,
+    income_average: i64 = 0,
+    expense: i64 = 0,
+    expense_average: i64 = 0,
+    percent: i64 = 0,
+    pub const protobuf = .{
+        .year = 1, .rows = 2, .result = .{ 3, .sint }, .total = .{ 4, .sint }, .before = .{ 5, .sint }, .income = .{ 6, .sint },
+        .income_average = .{ 7, .sint }, .expense = .{ 8, .sint }, .expense_average = .{ 9, .sint }, .percent = .{ 10, .sint },
+    };
+};
+
+/// A month of an account of Orçamento (1 to 12); with `following`, the months after it too. Zero takes them out.
+pub const BudgetCell = struct {
+    account: Id = @splat(0),
+    month: u32 = 0,
+    amount: i64 = 0,
+    following: bool = false,
+    pub const protobuf = .{ .account = 1, .month = 2, .amount = .{ 3, .sint }, .following = 4 };
+};
+
 // To the wire.
+
+pub fn projectsOf(scratch: Allocator, found: records.Projects) Allocator.Error!Projects {
+    const groups = try scratch.alloc(ProjectGroup, found.groups.len);
+    for (groups, found.groups) |*slot, group| {
+        const cards = try scratch.alloc(ProjectCard, group.projects.len);
+        for (cards, group.projects) |*card, each| card.* = .{ .id = each.id, .name = each.name, .progress = each.progress };
+        slot.* = .{ .id = group.id, .name = group.name, .projects = cards };
+    }
+    const archived = try scratch.alloc(ArchivedProject, found.archived.len);
+    for (archived, found.archived) |*slot, each| slot.* = .{ .id = each.id, .name = each.name, .group = each.group, .on = date.serial(each.on) };
+    const choices = try scratch.alloc(GroupChoice, found.all_groups.len);
+    for (choices, found.all_groups) |*slot, group| slot.* = .{ .id = group.id, .name = group.name };
+    return .{ .groups = groups, .archived = archived, .choices = choices };
+}
+
+pub fn projectOf(scratch: Allocator, found: records.Project) Allocator.Error!Project {
+    const spends = try scratch.alloc(Spend, found.spends.len);
+    for (spends, found.spends) |*slot, each| slot.* = .{
+        .name = each.name,
+        .color = each.color,
+        .expected = each.expected.cents,
+        .used = each.used.cents,
+        .progress = each.progress,
+        .balance = each.expected.minus(each.used).cents,
+    };
+    const items = try scratch.alloc(ProjectItem, found.items.len);
+    for (items, found.items) |*slot, each| slot.* = .{
+        .id = each.id,
+        .description = each.description,
+        .category = each.category,
+        .color = each.color,
+        .expected = each.expected.cents,
+        .used = each.used.cents,
+        .entries = each.entries,
+    };
+    return .{
+        .id = found.id,
+        .name = found.name,
+        .group = found.group,
+        .group_name = found.group_name,
+        .archived = if (found.archived) |on| date.serial(on) else null,
+        .expected = found.expected.cents,
+        .used = found.used.cents,
+        .progress = found.progress,
+        .touched = found.touched,
+        .spends = spends,
+        .items = items,
+        .balance = found.expected.minus(found.used).cents,
+    };
+}
+
+pub fn chartOf(scratch: Allocator, found: records.Chart) Allocator.Error!Chart {
+    const rows = try scratch.alloc(ChartRow, found.rows.len);
+    for (rows, found.rows) |*slot, row| slot.* = .{
+        .id = row.id,
+        .name = row.name,
+        .depth = row.depth,
+        .type = @enumFromInt(@intFromEnum(row.type)),
+        .root = row.root,
+        .inactive = row.inactive,
+        .groups = row.groups,
+        .balance = if (row.balance) |balance| balance.cents else null,
+        .holds = row.holds,
+        .color = row.color,
+    };
+    return .{
+        .day = date.serial(found.day),
+        .rows = rows,
+        .assets = sideOf(found.assets),
+        .liabilities = sideOf(found.liabilities),
+        .net = found.assets.total.plus(found.liabilities.total).cents,
+    };
+}
+
+fn sideOf(side: records.Side) Side {
+    return .{ .total = side.total.cents, .count = side.count, .inactive = side.inactive };
+}
 
 pub fn showOf(show: Show) statements.Show {
     return switch (show) {
@@ -253,6 +553,38 @@ pub fn choicesOf(scratch: Allocator, found: []const entries.Choice) Allocator.Er
     const accounts = try scratch.alloc(Choice, found.len);
     for (accounts, found) |*slot, choice| slot.* = .{ .id = choice.id, .name = choice.name, .depth = choice.depth };
     return .{ .accounts = accounts };
+}
+
+pub fn budgetOf(scratch: Allocator, found: planning.Budget) Allocator.Error!Budget {
+    const rows = try scratch.alloc(BudgetRow, found.rows.len);
+    for (rows, found.rows) |*slot, row| slot.* = .{
+        .id = row.id,
+        .name = row.name,
+        .depth = row.depth,
+        .kind = @enumFromInt(@intFromEnum(row.kind)),
+        .color = row.color,
+        .months = try centsOf(scratch, &row.months),
+        .total = row.total.cents,
+        .before = row.before.cents,
+    };
+    return .{
+        .year = found.year,
+        .rows = rows,
+        .result = try centsOf(scratch, &found.result),
+        .total = found.total.cents,
+        .before = found.before.cents,
+        .income = found.income.cents,
+        .income_average = found.income_average.cents,
+        .expense = found.expense.cents,
+        .expense_average = found.expense_average.cents,
+        .percent = found.percent,
+    };
+}
+
+fn centsOf(scratch: Allocator, months: []const @import("domain/shared/money.zig").Money) Allocator.Error![]const i64 {
+    const result = try scratch.alloc(i64, months.len);
+    for (result, months) |*slot, month| slot.* = month.cents;
+    return result;
 }
 
 // From the wire.
