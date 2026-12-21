@@ -1,0 +1,160 @@
+//! The messages of Importação and Conflitos, in Protocol Buffers (`commons/protobuf.zig`): the file sent and what was
+//! chosen of it, the review the server computes, and the transactions held in the queue of conflicts. Ids travel as
+//! their 16 bytes, money as cents, a day as days since 1970-01-01. Every default is the zero of its type, as the wire
+//! leaves it out.
+const std = @import("std");
+const Allocator = std.mem.Allocator;
+
+const reviews = @import("application/usecases/review_use_case.zig");
+const date = @import("domain/shared/date.zig");
+
+const Id = [16]u8;
+
+/// What was chosen of a line: imported or not, and into which category (none keeps the one suggested).
+pub const ImportChoice = struct {
+    index: u32 = 0,
+    include: bool = false,
+    category: ?Id = null,
+    pub const protobuf = .{ .index = 1, .include = 2, .category = 3 };
+};
+
+/// The file of a bank, the password of the PDF when it asks, the account (none for the most likely) and the choices;
+/// `accept_difference` writes even when the lines don't add up to the total declared.
+pub const ImportFile = struct {
+    bytes: []const u8 = "",
+    password: []const u8 = "",
+    account: ?Id = null,
+    choices: []const ImportChoice = &.{},
+    accept_difference: bool = false,
+    pub const protobuf = .{ .bytes = 1, .password = .{ 2, .string }, .account = 3, .choices = 4, .accept_difference = 5 };
+};
+
+pub const Issuer = enum(u32) { btg = 0, sicoob = 1, santander = 2, flash = 3 };
+pub const DocumentKind = enum(u32) { statement = 0, invoice = 1 };
+pub const LineStatus = enum(u32) { new = 0, duplicate = 1, closed = 2 };
+pub const Source = enum(u32) { none = 0, rule = 1, history = 2, chosen = 3 };
+
+pub const ImportLine = struct {
+    index: u32 = 0,
+    day: i32 = 0,
+    name: []const u8 = "",
+    amount: i64 = 0,
+    status: LineStatus = .new,
+    include: bool = false,
+    category: ?Id = null,
+    category_name: []const u8 = "",
+    color: u32 = 0,
+    source: Source = .none,
+    pub const protobuf = .{
+        .index = 1, .day = .{ 2, .sint }, .name = .{ 3, .string }, .amount = .{ 4, .sint }, .status = 5, .include = 6, .category = 7,
+        .category_name = .{ 8, .string }, .color = 9, .source = 10,
+    };
+};
+
+pub const ImportAccount = struct {
+    id: Id = @splat(0),
+    name: []const u8 = "",
+    pub const protobuf = .{ .id = 1, .name = .{ 2, .string } };
+};
+
+/// The document read and its lines against the account; what the choices come to, and why Importar can't go yet.
+pub const ImportReview = struct {
+    issuer: Issuer = .btg,
+    kind: DocumentKind = .statement,
+    /// The last four digits of the number, when the document shows them.
+    digits: []const u8 = "",
+    from: i32 = 0,
+    to: i32 = 0,
+    declared: i64 = 0,
+    total: i64 = 0,
+    matches: bool = false,
+    accounts: []const ImportAccount = &.{},
+    account: Id = @splat(0),
+    lines: []const ImportLine = &.{},
+    count: u32 = 0,
+    chosen_total: i64 = 0,
+    missing: u32 = 0,
+    duplicates: u32 = 0,
+    warning: []const u8 = "",
+    pub const protobuf = .{
+        .issuer = 1, .kind = 2, .digits = .{ 3, .string }, .from = .{ 4, .sint }, .to = .{ 5, .sint }, .declared = .{ 6, .sint },
+        .total = .{ 7, .sint }, .matches = 8, .accounts = 9, .account = 10, .lines = 11, .count = 12, .chosen_total = .{ 13, .sint },
+        .missing = 14, .duplicates = 15, .warning = .{ 16, .string },
+    };
+};
+
+/// Why a transaction is held: an account of it was deleted, or its month is closed.
+pub const Reason = enum(u32) { month_closed = 0, account_deleted = 1 };
+
+pub const Held = struct {
+    id: Id = @splat(0),
+    day: i32 = 0,
+    description: []const u8 = "",
+    reason: Reason = .month_closed,
+    amount: i64 = 0,
+    pub const protobuf = .{ .id = 1, .day = .{ 2, .sint }, .description = .{ 3, .string }, .reason = 4, .amount = .{ 5, .sint } };
+};
+
+pub const Conflicts = struct {
+    held: []const Held = &.{},
+    pub const protobuf = .{ .held = 1 };
+};
+
+// To the wire.
+
+pub fn reviewOf(scratch: Allocator, found: reviews.Review) Allocator.Error!ImportReview {
+    const accounts = try scratch.alloc(ImportAccount, found.accounts.len);
+    for (accounts, found.accounts) |*slot, account| slot.* = .{ .id = account.id, .name = account.name };
+    const lines = try scratch.alloc(ImportLine, found.lines.len);
+    for (lines, found.lines) |*slot, line| slot.* = .{
+        .index = line.index,
+        .day = date.serial(line.day),
+        .name = line.name,
+        .amount = line.amount.cents,
+        .status = @enumFromInt(@intFromEnum(line.status)),
+        .include = line.include,
+        .category = line.category,
+        .category_name = line.category_name,
+        .color = line.color,
+        .source = @enumFromInt(@intFromEnum(line.source)),
+    };
+    const document = found.document;
+    return .{
+        .issuer = @enumFromInt(@intFromEnum(document.issuer)),
+        .kind = @enumFromInt(@intFromEnum(document.kind)),
+        .digits = if (document.account) |digits| try scratch.dupe(u8, &digits) else "",
+        .from = date.serial(document.from),
+        .to = date.serial(document.to),
+        .declared = document.declared.cents,
+        .total = found.total.cents,
+        .matches = found.matches,
+        .accounts = accounts,
+        .account = found.account,
+        .lines = lines,
+        .count = found.count,
+        .chosen_total = found.chosen_total.cents,
+        .missing = found.missing,
+        .duplicates = found.duplicates,
+        .warning = found.warning,
+    };
+}
+
+pub fn conflictsOf(scratch: Allocator, found: []const reviews.Held) Allocator.Error!Conflicts {
+    const held = try scratch.alloc(Held, found.len);
+    for (held, found) |*slot, each| slot.* = .{
+        .id = each.id,
+        .day = date.serial(each.day),
+        .description = each.description,
+        .reason = if (each.account_deleted) .account_deleted else .month_closed,
+        .amount = each.amount.cents,
+    };
+    return .{ .held = held };
+}
+
+// From the wire.
+
+pub fn choicesFrom(scratch: Allocator, file: ImportFile) Allocator.Error![]const reviews.Choice {
+    const result = try scratch.alloc(reviews.Choice, file.choices.len);
+    for (result, file.choices) |*slot, choice| slot.* = .{ .index = choice.index, .include = choice.include, .category = choice.category };
+    return result;
+}
