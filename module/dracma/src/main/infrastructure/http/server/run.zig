@@ -196,6 +196,8 @@ fn serve(init: std.process.Init, http: config.Http, reactor: *reactor_module.Rea
         .max_connections = http.max_connections,
         .keep_alive_timeout_ms = http.keep_alive_timeout_ms,
         .request_timeout_ms = http.request_timeout_ms,
+        // A file of a bank to import goes up to 10 MiB (`importing/reader.zig`), in Protocol Buffers.
+        .limits = .{ .max_body = 12 * 1024 * 1024 },
     });
     api.probe.connections = .{ .context = &server, .count_fn = openCount };
     try server.start(http.port, reactor);

@@ -1,4 +1,4 @@
-// imports: 15
+// imports: 17
 //! The routes of access, under `/api/v1`, in Protocol Buffers (`infrastructure/http/wire/access_wire.zig`): Entrar and
 //! Sair (`/sessions`), Criar usuário (`/users`), the ledgers of the user, its invitations, and the members and
 //! invitations of one ledger. Each request is one transaction (`Backend.begin`), committed only when nothing was
@@ -53,6 +53,7 @@ pub const AccessRoutes = struct {
             .{ .get, p ++ "/ledgers/{ledger}/invitations", pending },
             .{ .post, p ++ "/ledgers/{ledger}/invitations", invite },
             .{ .delete, p ++ "/ledgers/{ledger}/invitations/{invitation}", revoke },
+            .{ .post, p ++ "/settings", settings },
         };
         for (table) |row| {
             const handler: @import("commons/web/route.zig").Handler = .{ .context = self, .call = row[2] };
@@ -119,6 +120,26 @@ fn createUser(context: ?*anyopaque, req: *WebRequest) anyerror!Response {
 fn ledgers(context: ?*anyopaque, req: *WebRequest) anyerror!Response {
     return listed(context, req, wire.Ledger, wire.Ledgers, wire.ledgerOf, AccessUseCase.ledgers);
 }
+
+/// Configuração of the web: the settings of the device as typed, checked by the rule of the desktop and given back as
+/// they are kept; the browser keeps them, as the desktop keeps its own. The first one refused is said.
+fn settings(_: ?*anyopaque, req: *WebRequest) anyerror!Response {
+    const preferences = @import("application/usecases/preferences_use_case.zig");
+    const body = decode(wire.Settings, req) orelse return Response.init(.bad_request, "");
+    var use_case: preferences.PreferencesUseCase = .{ .store = .{ .context = req, .save_fn = kept } };
+    const result = try req.arena.alloc(wire.Setting, body.settings.len);
+    for (result, body.settings) |*slot, setting| {
+        const value = switch (try use_case.set(setting.name, setting.value)) {
+            .done => |value| value,
+            .refused => |refusal| return refused(req.arena, refusal, statusOf(refusal, .conflict)),
+        };
+        slot.* = .{ .name = setting.name, .value = try std.fmt.allocPrint(req.arena, "{d}", .{value}) };
+    }
+    return encode(req.arena, .ok, wire.Settings{ .settings = result });
+}
+
+/// The browser keeps the settings: here nothing is.
+fn kept(_: *anyopaque, _: *const @import("domain/preferences/settings.zig").Settings) anyerror!void {}
 
 fn invitations(context: ?*anyopaque, req: *WebRequest) anyerror!Response {
     return listed(context, req, wire.Invitation, wire.Invitations, wire.invitationOf, AccessUseCase.invitations);
