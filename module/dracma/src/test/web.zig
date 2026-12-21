@@ -1294,9 +1294,10 @@ test "leiaute: Orçamento keeps its grid where it is when a value is refused" {
     try setup.open();
     try b.go("/orcamento");
     try b.waitSelector("[data-row=Salário] button");
-    const grid = try box(b, a, ".grid-scroll");
     try b.click("[data-row=Salário] button");
     try b.waitSelector("[data-editing] input");
+    // Measured with the cell open: the field of the cell is what changes the row, not the refusal.
+    const grid = try box(b, a, ".grid-scroll");
     try b.fill("[data-editing] input", "abc");
     try b.press("[data-editing] input", "Enter", false);
     try b.waitText(".budget .said", "Valor inválido: use números como 1.234,56.");
