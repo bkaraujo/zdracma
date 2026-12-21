@@ -54,8 +54,10 @@ input {
     font: inherit; color: var(--text); background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius);
     min-height: var(--row); padding: 0 10px; width: 100%;
 }
-.said { color: var(--negative); min-height: 0; }
-.said:empty { display: none; }
+/* What was refused: in the color of an error. Under a form, the line is always there, empty until something is
+   refused, one line cut with an ellipsis (the whole text in its title), so showing it moves nothing. */
+.said { color: var(--negative); }
+.said.reserved { margin: 0; min-height: 18px; line-height: 18px; font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
 /* Cards and badges. */
 .card {
@@ -76,6 +78,11 @@ input {
 .brand-block img { width: 40px; height: 40px; }
 .warning-panel { border-radius: calc(var(--radius) + 2px); padding: 14px; display: flex; flex-direction: column; gap: 8px; }
 .warning-panel.offline { background: var(--negative-tint); border: 1px solid var(--negative); }
+/* A warning of the whole screen (the server out of reach): over the top of the window, so the form under it stays put. */
+.warning-panel.floating {
+    position: fixed; z-index: 90; top: 24px; left: 50%; transform: translateX(-50%); width: 400px; max-width: calc(100vw - 48px);
+    box-shadow: 0 8px 24px rgba(0, 0, 0, 0.15);
+}
 .chooser { min-height: 100vh; }
 .chooser > header { display: flex; align-items: center; gap: 12px; padding: 8px 24px; min-height: 56px; border-bottom: 1px solid var(--border); }
 .chooser > header img { width: 28px; height: 28px; }

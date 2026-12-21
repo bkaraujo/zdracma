@@ -59,7 +59,6 @@ pub const Projects = struct {
         if (context.acted) try self.project.create(self.opened);
         const chosen = try self.current(context);
         _ = try ui.open(.{ .name = "screen" }, .{ .width = .{ .grow = 1 }, .height = .{ .grow = 1 }, .gap = ui.px(theme.space.medium) });
-        if (self.said.len > 0) try texts.label(ui, theme, .{ .name = "said" }, self.said.text(), .{ .color = theme.palette.negative });
         _ = try ui.open(.{ .name = "body" }, .{ .axis = .row, .width = .{ .grow = 1 }, .height = .{ .grow = 1 }, .gap = ui.px(theme.space.large) });
         try self.aside(ui, theme, context);
         if (chosen) |project| {
@@ -114,7 +113,8 @@ pub const Projects = struct {
             .reopen => try self.tell(context, try actions.archiveProject(context.book, context.scratch, project.id, null)),
             .item => |item| {
                 if (context.book.ledger().projects.isArchived(project.id)) {
-                    return self.said.set(try context.refusal(project_names.archived(project.id)));
+                    self.said.set(try context.refusal(project_names.archived(project.id)));
+                    return context.warn(self.said.text());
                 }
                 try self.item.change(item);
             },
@@ -126,6 +126,7 @@ pub const Projects = struct {
     /// Why arquivar or reabrir was refused: the buttons are shown only when they can be done.
     fn tell(self: *Projects, context: *const Context, refused: anytype) !void {
         self.said.set(if (refused) |found| try context.refusal(found) else "");
+        if (self.said.len > 0) context.warn(self.said.text());
     }
 
     fn aside(self: *Projects, ui: *Ui, theme: *const Theme, context: *Context) !void {

@@ -876,7 +876,7 @@ test "Orçamento: a month edited in its cell, Tab and Enter move, what is refuse
     try b.waitText(".budget .said", "O orçamento não aceita valor negativo.");
     try b.waitSelector("[data-editing].refused input[aria-label='Salário, fevereiro']");
     try b.press("[data-editing] input", "Escape", false);
-    try b.wait("!document.querySelector('[data-editing]') && !document.querySelector('.budget .said')");
+    try b.wait("!document.querySelector('[data-editing]') && document.querySelector('.budget .said').textContent === ''");
     try equalText("Salário|1.000,00|0,00|0,00|0,00|0,00|0,00|0,00|0,00|0,00|0,00|0,00|0,00|1.000,00|8.000,00", try b.text(a, rows_script, .{"[data-row=Salário]"}));
     try equalText("Receitas orçadas R$ 1.000,00 média de R$ 83,33 por mês", try b.text(a, "return document.querySelector('[data-figure=income]').innerText.replace(/\\s+/g, ' ').trim();", .{}));
 
@@ -1170,4 +1170,135 @@ test "Sobre and Componentes: what the program is; the pieces of the screens, the
     try b.waitText(".dialog .heading", "Diálogo de exemplo");
     try b.click(".dialog [data-action=confirm]");
     try b.wait("!document.querySelector('.dialog')");
+}
+
+// Condutores de leiaute: o que foi recusado aparece sem mover nada. Testes novos, à parte da navegação acima.
+
+/// The rectangle of the first part that `selector` finds, as "x,y,w,h" in whole pixels.
+fn box(b: *Browser, a: std.mem.Allocator, selector: []const u8) ![]const u8 {
+    const script = "const r = document.querySelector(arguments[0]).getBoundingClientRect(); " ++
+        "return [r.x, r.y, r.width, r.height].map(Math.round).join(',');";
+    return b.text(a, script, .{selector});
+}
+
+test "leiaute: Entrar, Criar usuário and Novo livro keep their size when what was refused shows; a long text is cut" {
+    var setup: Setup = undefined;
+    try setup.init();
+    defer setup.deinit();
+    const b = &setup.browser;
+    var arena = std.heap.ArenaAllocator.init(gpa);
+    defer arena.deinit();
+    const a = arena.allocator();
+    try b.go("/");
+    try b.waitText("[data-form=sign_in] h1", "Entrar");
+    const form = try box(b, a, "[data-form=sign_in]");
+    const enter = try box(b, a, "[data-action=enter]");
+    try equalText("18", try b.text(a, "return String(document.querySelector('[data-form=sign_in] .said').offsetHeight);", .{}));
+    try b.fill("[data-form=sign_in] input[name=login]", "bruno");
+    try b.fill("[data-form=sign_in] input[name=password]", "errada123");
+    try b.click("[data-action=enter]");
+    try b.waitText("[data-form=sign_in] .said", "Usuário ou senha não conferem.");
+    try equalText(form, try box(b, a, "[data-form=sign_in]"));
+    try equalText(enter, try box(b, a, "[data-action=enter]"));
+
+    try b.click("[data-action=create]");
+    try b.waitText("[data-form=create_user] h1", "Criar usuário");
+    const created = try box(b, a, "[data-form=create_user]");
+    try b.fill("[data-form=create_user] input[name=login]", "Maria!");
+    try b.click("[data-form=create_user] [data-action=create]");
+    const long = "O usuário deve ter letras minúsculas, números e _, começando por letra.";
+    try b.waitText("[data-form=create_user] .said", long);
+    try equalText(created, try box(b, a, "[data-form=create_user]"));
+    try b.wait("document.querySelector('[data-form=create_user] .said').title === document.querySelector('[data-form=create_user] .said').textContent");
+
+    try setup.signIn();
+    const novel = try box(b, a, "[data-section=new]");
+    try b.click("[data-section=new] [data-action=create]");
+    try b.waitText("[data-section=new] .said", "Informe o nome do livro.");
+    try equalText(novel, try box(b, a, "[data-section=new]"));
+}
+
+test "leiaute: a dialog keeps its size and place when what was refused shows" {
+    var setup: Setup = undefined;
+    try setup.init();
+    defer setup.deinit();
+    const b = &setup.browser;
+    var arena = std.heap.ArenaAllocator.init(gpa);
+    defer arena.deinit();
+    const a = arena.allocator();
+    try setup.seed();
+    try setup.open();
+    try b.go("/plano-de-contas");
+    try b.waitSelector("[data-row=Mercado]");
+    try b.click("[data-action=screen_action]");
+    try b.waitText(".dialog .heading", "Nova conta");
+    const dialog = try box(b, a, ".dialog");
+    const confirm = try box(b, a, ".dialog [data-action=confirm]");
+    try b.click(".dialog [data-action=confirm]");
+    try b.wait("document.querySelector('.dialog .said').textContent !== ''");
+    try equalText(dialog, try box(b, a, ".dialog"));
+    try equalText(confirm, try box(b, a, ".dialog [data-action=confirm]"));
+}
+
+test "leiaute: Configuração keeps its form when the time is refused" {
+    var setup: Setup = undefined;
+    try setup.init();
+    defer setup.deinit();
+    const b = &setup.browser;
+    var arena = std.heap.ArenaAllocator.init(gpa);
+    defer arena.deinit();
+    const a = arena.allocator();
+    try setup.open();
+    try b.go("/configuracao");
+    try b.waitSelector("input[name=seconds]");
+    const save = try box(b, a, "[data-action=save]");
+    try b.fill("input[name=seconds]", "61");
+    try b.click("[data-action=save]");
+    try b.waitText(".settings .said", "O tempo de exibição do aviso deve ser de 1 a 60 segundos inteiros");
+    try equalText(save, try box(b, a, "[data-action=save]"));
+}
+
+test "leiaute: the server out of reach floats over the window; Entrar stays where it was" {
+    var setup: Setup = undefined;
+    try setup.init();
+    defer setup.deinit();
+    const b = &setup.browser;
+    var arena = std.heap.ArenaAllocator.init(gpa);
+    defer arena.deinit();
+    const a = arena.allocator();
+    try b.go("/");
+    try b.waitText("[data-form=sign_in] h1", "Entrar");
+    const form = try box(b, a, "[data-form=sign_in]");
+    const brand = try box(b, a, ".brand-block");
+    const port = setup.served.server.port();
+    setup.served.server.stop();
+    try b.fill("[data-form=sign_in] input[name=login]", "bruno");
+    try b.fill("[data-form=sign_in] input[name=password]", "segredo123");
+    try b.click("[data-action=enter]");
+    try b.wait("!document.querySelector('[data-panel=offline]').classList.contains('hidden')");
+    try equalText(form, try box(b, a, "[data-form=sign_in]"));
+    try equalText(brand, try box(b, a, ".brand-block"));
+    try equalText("fixed", try b.text(a, "return getComputedStyle(document.querySelector('[data-panel=offline]')).position;", .{}));
+    try setup.served.listen(port);
+}
+
+test "leiaute: Orçamento keeps its grid where it is when a value is refused" {
+    var setup: Setup = undefined;
+    try setup.init();
+    defer setup.deinit();
+    const b = &setup.browser;
+    var arena = std.heap.ArenaAllocator.init(gpa);
+    defer arena.deinit();
+    const a = arena.allocator();
+    try setup.seed();
+    try setup.open();
+    try b.go("/orcamento");
+    try b.waitSelector("[data-row=Salário] button");
+    const grid = try box(b, a, ".grid-scroll");
+    try b.click("[data-row=Salário] button");
+    try b.waitSelector("[data-editing] input");
+    try b.fill("[data-editing] input", "abc");
+    try b.press("[data-editing] input", "Enter", false);
+    try b.waitText(".budget .said", "Valor inválido: use números como 1.234,56.");
+    try equalText(grid, try box(b, a, ".grid-scroll"));
 }

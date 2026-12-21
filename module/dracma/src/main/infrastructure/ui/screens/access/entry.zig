@@ -1,6 +1,7 @@
 //! Entrar and Criar usuário, after the prototype: the window to themselves, a column in its middle with the logo and
-//! the name, the warning while another `dracma` uses the database or while the server cannot be reached (each with
-//! Tentar de novo), then the form. Creating a user comes back to Entrar with its login typed.
+//! the name, then the form; the warning while another `dracma` uses the database or while the server cannot be reached
+//! (each with Tentar de novo) floats at the top of the window, so the column does not move. Creating a user comes back
+//! to Entrar with its login typed.
 // imports: 11
 const std = @import("std");
 
@@ -24,9 +25,20 @@ pub fn build(gate: *Gate, here: Here) !void {
     const column: uis.Box = .{ .width = .{ .fixed = ui.px(400) }, .gap = ui.px(20) };
     _ = try ui.open(.{ .name = "column" }, column);
     try brand(ui, theme);
+    if (gate.phase == .create_user) try creating(gate, here) else try signing(gate, here);
+    try ui.close();
+    if (gate.busy or gate.offline) try warnings(gate, here);
+    try ui.close();
+}
+
+/// The warnings float at the top of the window, over it: the column of the forms stays where it was.
+fn warnings(gate: *Gate, here: Here) !void {
+    const ui = here.ui;
+    const padding: uis.Insets = .all(ui.px(24));
+    _ = try ui.open(.{ .name = "warnings" }, .{ .layer = true, .cross = .center, .padding = padding });
+    _ = try ui.open(.{ .name = "column" }, .{ .width = .{ .fixed = ui.px(400) }, .gap = ui.px(20) });
     if (gate.busy) try busy(gate, here);
     if (gate.offline) try offline(gate, here);
-    if (gate.phase == .create_user) try creating(gate, here) else try signing(gate, here);
     try ui.close();
     try ui.close();
 }

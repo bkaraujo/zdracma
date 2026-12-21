@@ -1,4 +1,4 @@
-// imports: 18
+// imports: 19
 //! Importação: the file to read, typed as its path, with the password of the PDF when it asks; then the review of the
 //! document read, into the account most likely; and, once imported, how many lines were written. Nothing is written
 //! before Importar.
@@ -59,7 +59,6 @@ pub const Importing = struct {
 
     pub fn build(self: *Importing, ui: *Ui, theme: *const Theme, context: *Context) !void {
         _ = try ui.open(.{ .name = "screen" }, .{ .width = .{ .grow = 1 }, .height = .{ .grow = 1 }, .gap = ui.px(theme.space.medium) });
-        if (self.said.len > 0) try texts.label(ui, theme, .{ .name = "said" }, self.said.text(), .{ .color = theme.palette.negative });
         if (self.done) |done| {
             try self.finished(ui, theme, context, done);
         } else if (self.read) |*found| {
@@ -86,6 +85,9 @@ pub const Importing = struct {
         try texts.label(ui, theme, .{ .name = "password_label" }, "Senha do PDF (se pedir)", .{ .kind = .tag });
         const secret: fields.Options = .{ .secret = true, .width = .{ .fixed = ui.px(320) } };
         const unlocked = try fields.field(ui, theme, .{ .name = "password" }, &self.password, secret);
+
+        const dialogs = @import("infrastructure/ui/widgets/dialog.zig");
+        try dialogs.said(ui, theme, self.said.text());
         const pressed = try buttons.button(ui, theme, .{ .name = "read" }, "Ler arquivo", .{ .kind = .primary });
         try cards.end(ui);
         return pressed or typed.submitted or unlocked.submitted;
@@ -138,6 +140,7 @@ pub const Importing = struct {
             .done => |value| return value,
             .refused => |refused| {
                 self.said.set(try context.refusal(refused));
+                context.warn(self.said.text());
                 return .{ .account = account, .lines = &.{} };
             },
         }
@@ -185,11 +188,14 @@ pub const Importing = struct {
         self.done = .{ .count = entries.items.len, .account = chosen.account };
     }
 
-    /// "Linha 3: …" when a line was refused; the refusal alone when the whole was.
+    /// "Linha 3: …" when a line was refused; the refusal alone when the whole was. The review has no line of its own:
+    /// it shows as a notice.
     fn refuse(self: *Importing, context: *Context, refused: confirm.LineRefusal) !void {
         const message = try context.refusal(refused.refusal);
-        const index = refused.index orelse return self.said.set(message);
-        self.said.set(try std.fmt.allocPrint(context.scratch, "Linha {d}: {s}", .{ index + 1, message }));
+        if (refused.index) |index| {
+            self.said.set(try std.fmt.allocPrint(context.scratch, "Linha {d}: {s}", .{ index + 1, message }));
+        } else self.said.set(message);
+        context.warn(self.said.text());
     }
 
     fn finished(self: *Importing, ui: *Ui, theme: *const Theme, context: *Context, done: Done) !void {

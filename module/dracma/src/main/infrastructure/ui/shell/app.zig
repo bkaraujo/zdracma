@@ -241,6 +241,7 @@ pub const Application = struct {
             .now = self.now,
             .catalog = self.catalog,
             .source = if (self.mirror) |*mirror| mirror else null,
+            .notices = &self.preferences.toasts,
             .acted = acted,
             .timed = self.ui.input.acted() or self.screens.opened != self.shell.screen,
             .search = search,

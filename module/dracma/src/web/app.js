@@ -175,8 +175,17 @@ const App = (() => {
         h("input", {name, type, value, autocomplete: type === "password" ? "current-password" : "off", spellcheck: "false"}),
         hint ? h("span.caption.hint", hint) : null);
 
-    /** The line of what was refused, under a form. */
-    const saidLine = () => h("div.said", {role: "alert"});
+    /**
+     * The line of what was refused, under a form: always there, empty until something is refused, so it moves nothing
+     * when it shows. One line: a longer text is cut with an ellipsis and goes whole in its title.
+     */
+    const saidLine = () => {
+        const line = h("div.said.reserved", {role: "alert"});
+        new MutationObserver(() => {
+            line.title = line.textContent;
+        }).observe(line, {childList: true, characterData: true, subtree: true});
+        return line;
+    };
 
     /** Runs `call` for a button: busy while it runs, and the server out of reach said by `offline`. */
     const busy = async (button, call, offline) => {

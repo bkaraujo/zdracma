@@ -89,8 +89,11 @@ test "the window opens on Entrar, no shell; a wrong password is said, the right 
     try equal(@as(i32, 0), desk.rect(desks.shell).w);
     try desk.check("access_sign_in", canvas.surface());
 
+    const before = desk.rect(sign_in);
     try desk.click(sign_in.child("enter"));
     try strings("Informe o usuário e a senha.", setup.gate.said.text());
+    try desk.draw();
+    try equal(before, desk.rect(sign_in));
     try setup.type_(sign_in.child("login"), "bruno");
     try setup.type_(sign_in.child("password"), "errada12");
     try desk.key(.enter);
@@ -144,13 +147,13 @@ test "while another dracma uses the database, Entrar waits; Tentar de novo takes
     try setup.type_(sign_in.child("password"), "segredo123");
     try desk.click(sign_in.child("enter"));
     try equal(gates.Phase.sign_in, setup.gate.phase);
-    try desk.click(column.child("busy").child("retry"));
+    try desk.click(window.child("warnings").child("column").child("busy").child("retry"));
     try expect(setup.gate.busy);
     setup.free = true;
-    try desk.click(column.child("busy").child("retry"));
+    try desk.click(window.child("warnings").child("column").child("busy").child("retry"));
     try expect(!setup.gate.busy);
     try strings("Banco liberado", setup.toast());
-    try equal(@as(i32, 0), desk.rect(column.child("busy")).w);
+    try equal(@as(i32, 0), desk.rect(window.child("warnings").child("column").child("busy")).w);
 }
 
 test "Escolher livro: the invitations answered, a new ledger, and a ledger that opens the shell on Início" {

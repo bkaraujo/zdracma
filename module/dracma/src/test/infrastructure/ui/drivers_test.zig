@@ -1,6 +1,7 @@
 //! Os condutores arquiteturais da interface, testados para não mudarem sem querer: o quadro da tela (menu de largura
-//! fixa, barra do título, conteúdo com o resto), tabelas e cartões que acompanham a janela, diálogos que guardam a
-//! linha do erro, avisos por cima de tudo e valores sempre com 2 casas. Mudar um deles é decisão do protótipo.
+//! fixa, barra do título, conteúdo com o resto), tabelas e cartões que acompanham a janela, diálogos e formulários que
+//! guardam a linha do erro, recusas fora de formulário como aviso (a tela não se mexe), avisos por cima de tudo e valores
+//! sempre com 2 casas. Mudar um deles é decisão do protótipo.
 const std = @import("std");
 const equal = std.testing.expectEqual;
 const expect = std.testing.expect;
@@ -64,6 +65,60 @@ test "a dialog keeps its size when what was refused shows" {
     const after = desk.rect(form);
     try equal(before.h, after.h);
     try equal(before.y, after.y);
+}
+
+test "a form keeps its size when what was refused shows: the line is there before" {
+    var desk: Desk = undefined;
+    try desk.init(true);
+    defer desk.deinit();
+    try desk.example(.importing);
+    const file = screen.child("file");
+    const card = desk.rect(file);
+    const read = desk.rect(file.child("read"));
+    try desk.application.screens.importing.path.set("nowhere.csv");
+    try desk.click(file.child("read"));
+    try expect(desk.application.screens.importing.said.len > 0);
+    try desk.draw();
+    try equal(card, desk.rect(file));
+    try equal(read, desk.rect(file.child("read")));
+}
+
+test "a screen keeps its layout when it refuses outside a form: the refusal is a notice over the window" {
+    var desk: Desk = undefined;
+    try desk.init(true);
+    defer desk.deinit();
+    try desk.example(.chart);
+    const accounts = screen.child("tree").child("accounts");
+    const before = desk.rect(accounts);
+    var arena: std.heap.ArenaAllocator = .init(std.testing.allocator);
+    defer arena.deinit();
+    const book = &desk.application.book.?;
+
+    const contexts = @import("infrastructure/ui/screens/context.zig");
+    const period = desk.application.shell.period;
+    var context: contexts.Context = .{ .book = book, .scratch = arena.allocator(), .period = period, .today = desk.application.today };
+    context.catalog = desk.application.catalog;
+    context.notices = &desk.application.preferences.toasts;
+
+    const samples = @import("infrastructure/ui/shell/sample.zig");
+    try desk.application.screens.chart.freeze(&context, samples.rootOf(&book.ledger().chart, .asset), true);
+    try desk.draw();
+    try expect(desk.rect(uis.Id.root.child("toasts").at(0)).w > 0);
+    try equal(before, desk.rect(accounts));
+}
+
+test "Orçamento keeps its grid where it is when what was refused shows: the line is there before" {
+    var desk: Desk = undefined;
+    try desk.init(true);
+    defer desk.deinit();
+    try desk.example(.budget);
+    const grid = screen.child("grid");
+    const before = desk.rect(grid);
+    try expect(desk.rect(screen.child("said")).h > 0);
+    try desk.click(grid.child("body").child("values").at(0).at(0));
+    try expect(desk.application.screens.budget.said.len > 0);
+    try desk.draw();
+    try equal(before, desk.rect(grid));
 }
 
 test "the notices show over a dialog, described after it" {
