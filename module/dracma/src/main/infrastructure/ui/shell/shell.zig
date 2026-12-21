@@ -31,6 +31,7 @@ pub const Screen = enum {
     settings,
     about,
     gallery,
+    admin,
 };
 
 pub const titles = std.enums.EnumArray(Screen, []const u8).init(.{
@@ -48,6 +49,7 @@ pub const titles = std.enums.EnumArray(Screen, []const u8).init(.{
     .settings = "Configuração",
     .about = "Sobre",
     .gallery = "Componentes",
+    .admin = "Administração",
 });
 
 /// The groups of the menu, each opened alone: reports, records and entries.
@@ -80,7 +82,7 @@ pub fn groupOf(screen: Screen) ?Group {
 pub const Choice = enum { light, dark, system };
 
 /// The rest of the screens, at the foot of the menu. With a session (the standalone mode), Livro e membros comes before
-/// Configuração, and Sair after it.
+/// Configuração, and Sair after it; for an administrator, Administração between Configuração and Sair.
 const foot = [_]Screen{ .conflicts, .settings, .about, .gallery };
 const signed_foot = [_]Screen{ .conflicts, .ledger, .settings };
 const signed_rest = [_]Screen{ .about, .gallery };
@@ -118,6 +120,8 @@ pub const Shell = struct {
     signed: ?[]const u8 = null,
     /// What the menu asked of the session on this frame, for the app to do.
     asked: ?Ask = null,
+    /// The user of the session may enter the administrator mode: Administração shows in the foot.
+    admin: bool = false,
 
     pub fn init(gpa: std.mem.Allocator) Shell {
         return .{ .search = .init(gpa) };
@@ -209,11 +213,14 @@ pub const Shell = struct {
         }
     }
 
-    /// The foot with a session: Livro e membros before Configuração, Sair after it.
+    /// The foot with a session: Livro e membros before Configuração, Administração for an administrator, Sair after.
     fn signedFoot(self: *Shell, ui: *Ui, theme: *const Theme) !void {
         _ = try ui.open(.{ .name = "foot" }, .{ .width = .{ .grow = 1 }, .gap = ui.px(2) });
         for (signed_foot) |screen| {
             if (try navs.item(ui, theme, .{ .name = @tagName(screen) }, titles.get(screen), self.screen == screen)) self.screen = screen;
+        }
+        if (self.admin) {
+            if (try navs.item(ui, theme, .{ .name = "admin" }, titles.get(.admin), self.screen == .admin)) self.screen = .admin;
         }
         if (try navs.item(ui, theme, .{ .name = "sign_out" }, "Sair", false)) self.asked = .sign_out;
         for (signed_rest) |screen| {

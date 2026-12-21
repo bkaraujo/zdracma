@@ -63,6 +63,22 @@ test "a full queue refuses, a closed pool too, and what was queued still runs" {
     try std.testing.expectEqual(0, counts[2].runs.load(.monotonic));
 }
 
+test "stats: the threads, how many run a task, and the tasks waiting for one" {
+    var pool = try ThreadPool.init(std.testing.allocator, io, .{ .size = 1, .queue = 4 });
+    try std.testing.expectEqual(ThreadPool.Stats{ .threads = 0, .busy = 0, .queued = 0, .queue_capacity = 4 }, pool.stats());
+    try pool.start();
+    var gate: std.Io.Event = .unset;
+    var slow = Count{ .gate = &gate };
+    try pool.submit(&slow.task);
+    slow.started.waitUncancelable(io);
+    var waiting = Count{};
+    try pool.submit(&waiting.task);
+    try std.testing.expectEqual(ThreadPool.Stats{ .threads = 1, .busy = 1, .queued = 1, .queue_capacity = 4 }, pool.stats());
+    gate.set(io);
+    pool.deinit();
+    try std.testing.expectEqual(1, waiting.runs.load(.monotonic));
+}
+
 test "a pool never started drops what was queued" {
     var pool = try ThreadPool.init(std.testing.allocator, io, .{ .size = 1, .queue = 2 });
     var count = Count{};

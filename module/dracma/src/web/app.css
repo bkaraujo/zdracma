@@ -402,3 +402,21 @@ table.import-lines .combo { min-width: 200px; }
     .table.four .head { display: none; }
     .table.four .line { grid-template-columns: 1fr 1fr; }
 }
+
+/* Administração: the warning of the mode, the cards of the health, the minutes and the recent warnings. */
+.admin { display: flex; flex-direction: column; gap: 16px; }
+.admin-locked { max-width: 560px; }
+.admin-banner { display: flex; align-items: center; gap: 12px; padding: 12px 16px; border-radius: calc(var(--radius) + 2px);
+    background: var(--warning-tint); border: 1px solid var(--warning); color: var(--warning); }
+.admin-banner .grow { color: var(--text); }
+.admin-tools { display: flex; align-items: center; gap: 16px; }
+.admin-cards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+.admin-card { padding: 16px; gap: 8px; }
+.admin-line { display: flex; justify-content: space-between; gap: 12px; }
+.admin-line .attention, table.grid td.attention { color: var(--warning); }
+.admin-line .problem, table.grid td.problem { color: var(--negative); }
+.admin-head { display: flex; flex-direction: column; gap: 4px; padding: 12px; }
+.admin-level { width: 200px; }
+.admin-notices td { text-align: left; }
+.admin-notices td.message { white-space: normal; }
+.badge.failure { background: var(--negative-tint); color: var(--negative); font-weight: 700; font-size: 11px; }

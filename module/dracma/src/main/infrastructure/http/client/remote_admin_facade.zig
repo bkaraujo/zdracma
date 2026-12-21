@@ -1,0 +1,71 @@
+//! The facade of the screen Administração in the client mode: each call goes to the routes of the administrator mode
+//! of the server (`infrastructure/http/server/admin_routes.zig`), where the mode is kept in the session and the health
+//! is measured. The screen shows what the server refused; a server that cannot be reached is refused as
+//! `server.unreachable`, anything else that fails as `server.failed`.
+const std = @import("std");
+const Allocator = std.mem.Allocator;
+
+const facades = @import("infrastructure/ui/screens/facade/admin_facade.zig");
+const health = @import("domain/admin/health.zig");
+const refusals = @import("domain/shared/refusal.zig");
+const Refusal = refusals.Refusal;
+const remotes = @import("infrastructure/http/client/remote.zig");
+const wire = @import("infrastructure/http/wire/admin_wire.zig");
+
+const sudo_path = "/api/v1/admin/sudo";
+
+pub const RemoteAdminFacade = struct {
+    remote: *remotes.Remote,
+
+    /// Valid while `self` is.
+    pub fn facade(self: *RemoteAdminFacade) facades.AdminFacade {
+        return .{ .context = self, .state_fn = state, .enter_fn = enter, .leave_fn = leave, .report_fn = report };
+    }
+
+    fn of(context: *anyopaque) *RemoteAdminFacade {
+        return @ptrCast(@alignCast(context));
+    }
+
+    fn state(context: *anyopaque, scratch: Allocator) refusals.Outcome(facades.Sudo) {
+        return sudoOf(of(context).remote.call(wire.Sudo, scratch, .get, sudo_path, null));
+    }
+
+    fn enter(context: *anyopaque, scratch: Allocator, password: []const u8) refusals.Outcome(facades.Sudo) {
+        return sudoOf(of(context).remote.call(wire.Sudo, scratch, .post, sudo_path, wire.Password{ .password = password }));
+    }
+
+    /// The mode ends here whatever the server says: a server that cannot be reached ends it by itself in time.
+    fn leave(context: *anyopaque) void {
+        var arena = std.heap.ArenaAllocator.init(of(context).remote.gpa);
+        defer arena.deinit();
+        _ = of(context).remote.call(void, arena.allocator(), .delete, sudo_path, null) catch {};
+    }
+
+    fn report(context: *anyopaque, scratch: Allocator) refusals.Outcome(health.Report) {
+        const outcome = of(context).remote.call(wire.Health, scratch, .get, "/api/v1/admin/health", null) catch |err|
+            return .{ .refused = refusalOf(err) };
+        return switch (outcome) {
+            .done => |sent| .{ .done = wire.reportOf(scratch, sent) catch |err| return .{ .refused = refusalOf(err) } },
+            .refused => |refused| .{ .refused = refused.refusal },
+        };
+    }
+};
+
+fn sudoOf(answered: (remotes.Error || Allocator.Error)!remotes.Outcome(wire.Sudo)) refusals.Outcome(facades.Sudo) {
+    const outcome = answered catch |err| return .{ .refused = refusalOf(err) };
+    return switch (outcome) {
+        .done => |sudo| .{ .done = .{
+            .remaining_ms = @intCast(@min(sudo.remaining_ms, std.math.maxInt(i64))),
+            .until = sudo.until,
+            .lasts_ms = sudo.lasts_ms,
+        } },
+        .refused => |refused| .{ .refused = refused.refusal },
+    };
+}
+
+fn refusalOf(err: (remotes.Error || Allocator.Error)) Refusal {
+    return switch (err) {
+        error.Unreachable => remotes.unreachable_refusal,
+        else => remotes.failed_refusal,
+    };
+}

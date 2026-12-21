@@ -1,0 +1,49 @@
+//! The administrator mode, a kind of sudo: who may enter it and for how long. Only the logins of `dracma.admin.logins`
+//! (`application.yaml`) are administrators: nothing in the app makes one. Each entry asks the password again and lasts
+//! `sudo_ms` counted from then, never renewed by use; leaving or the end of the session ends it before.
+const std = @import("std");
+
+const Refusal = @import("domain/shared/refusal.zig").Refusal;
+
+/// How long the mode lasts by default: 15 minutes.
+pub const default_sudo_ms: u64 = 15 * std.time.ms_per_min;
+
+/// Whether `login` is one of `admins`; letter case does not count.
+pub fn allowed(admins: []const []const u8, login: []const u8) bool {
+    for (admins) |admin| {
+        if (admin.len > 0 and std.ascii.eqlIgnoreCase(admin, login)) return true;
+    }
+    return false;
+}
+
+/// When the mode entered at `now_ms` ends.
+pub fn until(now_ms: i64, sudo_ms: u64) i64 {
+    return now_ms +| @as(i64, @intCast(@min(sudo_ms, std.math.maxInt(i64))));
+}
+
+/// Whether the mode that ends at `until_ms` is on at `now_ms`; 0 is never entered.
+pub fn active(until_ms: i64, now_ms: i64) bool {
+    return until_ms > now_ms;
+}
+
+/// The password asked again: empty is refused before anything checks it.
+pub fn checkPassword(password: []const u8) ?Refusal {
+    if (password.len == 0) return Refusal.validation("admin.password.empty");
+    return null;
+}
+
+/// The longest wait after wrong passwords.
+pub const max_wait_ms: i64 = 15 * std.time.ms_per_min;
+
+/// The wait after `count` wrong passwords in a row: none up to `max`, then 1 s doubling, up to `max_wait_ms`.
+pub fn waitAfter(count: u32, max: u32) i64 {
+    if (count < max) return 0;
+    const doublings = @min(count - max, 20);
+    return @min(@as(i64, std.time.ms_per_s) << @intCast(doublings), max_wait_ms);
+}
+
+/// The refusals of the mode.
+pub const refused_password = Refusal.rule("admin.password.refused");
+pub const required = Refusal.rule("admin.sudo.required");
+pub const wait = Refusal.rule("admin.password.wait");
+pub const not_admin = Refusal.notFound("admin.not_admin");

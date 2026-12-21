@@ -1,4 +1,4 @@
-// imports: 18
+// imports: 19
 //! The app the platform runs: it keeps the UI, the book and the screens' state, feeds the UI with the platform's
 //! events, describes the screen on each frame and hands the clipboard's requests to the platform.
 const std = @import("std");
@@ -22,7 +22,7 @@ const gates = @import("infrastructure/ui/screens/access/gate.zig");
 const Id = @import("domain/shared/id.zig").Id;
 
 const module_name: []const u8 = "dracma.infrastructure.ui.shell";
-// fields: 15
+// fields: 16
 pub const Application = struct {
     ui: uis.Ui,
     theme: themes.Theme = themes.light,
@@ -48,6 +48,8 @@ pub const Application = struct {
     gate: ?*gates.Gate = null,
     /// Where the ledger chosen at the gate is read and written: the book follows the gate.
     library: ?books.Library = null,
+    /// Administração, for an administrator of the session; none in the modes without one.
+    administration: ?*@import("infrastructure/ui/screens/admin/admin.zig").Administration = null,
 
     pub fn init(gpa: Allocator) Application {
         logger.trace(module_name, "application initializing", .{});
@@ -109,8 +111,28 @@ pub const Application = struct {
     fn onWake(context: *anyopaque) ?i64 {
         const self: *Application = @ptrCast(@alignCast(context));
         const notice = self.preferences.toasts.due();
-        const moving = self.screens.wake(self.shell.screen, self.now) orelse return notice;
+        const moving = self.screens.wake(self.shell.screen, self.now) orelse self.watching() orelse return notice;
         return @min(notice orelse moving, moving);
+    }
+
+    /// Administração, shown in the mode, reads the health again in time.
+    fn watching(self: *const Application) ?i64 {
+        const shown = self.administering(self.shell.screen) orelse return null;
+        return shown.administration.wake(self.now);
+    }
+
+    const Administering = struct {
+        administration: *@import("infrastructure/ui/screens/admin/admin.zig").Administration,
+        gate: *gates.Gate,
+    };
+
+    // coverage: off
+    /// Administração on the screen, with its session: administered() leaves it for Início without both.
+    fn administering(self: *const Application, screen: shells.Screen) ?Administering {
+        if (screen != .admin) return null;
+        const administration = self.administration orelse return null;
+        const gate = self.gate orelse return null;
+        return .{ .administration = administration, .gate = gate };
     }
 
     fn pass(self: *Application, scratch: Allocator, frame: platforms.Frame) !commands.List {
@@ -149,7 +171,10 @@ pub const Application = struct {
         self.shell.asked = null;
         switch (asked) {
             .choose => gate.choose(),
-            .sign_out => gate.signOut(self.here(scratch)),
+            .sign_out => {
+                gate.signOut(self.here(scratch));
+                if (self.administration) |administration| administration.reset();
+            },
         }
     }
 
@@ -178,6 +203,7 @@ pub const Application = struct {
         self.follow();
         if (try self.gated(scratch)) return;
         self.shell.signed = if (self.gate) |gate| try gate.brand(scratch) else null;
+        self.administered();
         const watch: ?clock.Stopwatch = if (self.screens.opened == self.shell.screen) null else .start();
         self.theme = themes.of(self.shell.scheme()).*;
         const screen = self.shell.screen;
@@ -193,6 +219,7 @@ pub const Application = struct {
         const theme = &self.theme;
         if (screen == .gallery) try self.gallery.overlays(&self.ui, theme) else try self.screens.overlays(&self.ui, theme, screen, pointer);
         if (screen == .ledger) try self.ledgerOverlays(scratch);
+        if (self.administering(screen)) |shown| try adminOverlays(shown, self.here(scratch));
         try self.session(scratch);
         self.tell();
         try self.preferences.toasts.describe(&self.ui, &self.theme);
@@ -202,13 +229,29 @@ pub const Application = struct {
         }
     }
 
+    /// Administração only for an administrator of the session: another one leaves it for Início.
+    fn administered(self: *Application) void {
+        const gate = self.gate orelse return;
+        self.shell.admin = self.administration != null and gate.admin;
+        if (self.shell.screen == .admin and !self.shell.admin) self.shell.screen = .home;
+    }
+
     fn ledgerOverlays(self: *Application, scratch: Allocator) !void {
         const gate = self.gate orelse return;
         const members = @import("infrastructure/ui/screens/access/members.zig");
         try members.overlays(gate, self.here(scratch));
     }
 
+    fn adminOverlays(shown: Administering, at: gates.Here) !void {
+        const admins = @import("infrastructure/ui/screens/admin/admin.zig");
+        try admins.overlays(shown.administration, at, shown.gate.login.text());
+    }
+
     fn content(self: *Application, scratch: Allocator, screen: shells.Screen, context: ?*screens.Context) !void {
+        if (self.administering(screen)) |shown| {
+            const admins = @import("infrastructure/ui/screens/admin/admin.zig");
+            return admins.build(shown.administration, self.here(scratch));
+        }
         if (screen == .ledger) {
             const gate = self.gate orelse return;
             const members = @import("infrastructure/ui/screens/access/members.zig");

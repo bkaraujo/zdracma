@@ -257,6 +257,21 @@ test "an object lent for too long is reported once" {
     p.release(unlimited);
 }
 
+test "stats: the size, what is idle and lent, the waits given up and the objects lent for too long" {
+    var fake = Fake{};
+    var p = try init(&fake, .{ .max_size = 2, .acquire_timeout_ms = 5, .lease_timeout_ms = 10 });
+    defer p.deinit();
+    try std.testing.expectEqual(Pool.Stats{ .max = 2, .idle = 0, .lent = 0, .waiting = 0, .timeouts = 0, .stuck = 0 }, p.stats());
+    const first = try p.acquire();
+    const second = try p.acquire();
+    try std.testing.expectError(error.Timeout, p.acquire());
+    p.release(second);
+    sleepMs(30);
+    const stats = p.stats();
+    try std.testing.expectEqual(Pool.Stats{ .max = 2, .idle = 1, .lent = 1, .waiting = 0, .timeouts = 1, .stuck = 1 }, stats);
+    p.release(first);
+}
+
 test "init gives back what it took when memory runs out" {
     var fake = Fake{};
     for (0..3) |fail_index| {

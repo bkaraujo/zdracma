@@ -17,3 +17,7 @@
 | `confirm.zig` | Diálogo de tirar membro, sair do livro e apagar livro (este pede o nome digitado). |
 
 Regras: toda ação mostra toast; recusas aparecem na linha do formulário, pelo catálogo (`access.*`, `storage.unavailable`). Sair do livro ou apagá-lo volta a Escolher livro. No modo cliente não há `Gate`: o app abre direto no shell. Testes: `src/test/infrastructure/ui/access_screen_test.zig` (diretório em memória, `memory_access.zig`), referências `access_*.pam`.
+
+## Administração (`admin/`)
+
+`admin.zig`: a tela do protótipo `Administração`, só para administrador, no rodapé entre Configuração e Sair. Confirme sua senha abre o modo (o servidor ou, no standalone, o processo deste computador); no modo, o aviso com Sair do modo administrador, os cartões, requisições por minuto e avisos recentes com nível em dropdown de filtro ao vivo; lê de novo a cada 5 s e no Atualizar. Facade em `facade/admin_facade.zig` (local: `facade/local/local_admin_facade.zig`, a senha conferida abrindo uma conexão com o papel; client: `http/client/remote_admin_facade.zig`). Testes: `src/test/infrastructure/ui/admin_screen_test.zig`.

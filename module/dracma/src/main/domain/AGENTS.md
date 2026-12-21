@@ -2,7 +2,7 @@
 
 Negócio do dracma em Zig puro, usado pela `application` e pela `infrastructure`. Sem GTK, web, protocolo nem persistência (regra `layer` do `build.conf`); só pode importar `commons` (não importa `application` nem `infrastructure`).
 
-Bounded contexts em `src/main/domain/`: `shared/` (kernel: `date`, `id`, `money`, `refusal`, `messages`), `ledger/` (ex-`accounting`), `budget/`, `projects/`, `reporting/`, `importing/` (regras; a leitura de arquivo está em `infrastructure/importing/`), `replication/` (ex-`event`; o `codec` está em `infrastructure/persistence/`) e `preferences/` (`settings`). Contextos não se importam entre si, só via `shared/`. Código da Fase 1 (`docs/fase-1.md`), concluída.
+Bounded contexts em `src/main/domain/`: `shared/` (kernel: `date`, `id`, `money`, `refusal`, `messages`), `ledger/` (ex-`accounting`), `budget/`, `projects/`, `reporting/`, `importing/` (regras; a leitura de arquivo está em `infrastructure/importing/`), `replication/` (ex-`event`; o `codec` está em `infrastructure/persistence/`), `preferences/` (`settings`) e `admin/` (modo administrador: quem entra, o sudo e a espera após senhas erradas, em `admin.zig`; a saúde do processo como a tela Administração mostra, cartões, minutos e avisos, com limites de atenção e problema e os textos já formatados em pt-BR, em `health.zig`). Contextos não se importam entre si, só via `shared/`. Código da Fase 1 (`docs/fase-1.md`), concluída.
 
 ## Regras e eventos
 

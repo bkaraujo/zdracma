@@ -44,7 +44,9 @@ pub const Session = struct {
     token: []const u8 = "",
     login: []const u8 = "",
     name: []const u8 = "",
-    pub const protobuf = .{ .token = .{ 1, .string }, .login = .{ 2, .string }, .name = .{ 3, .string } };
+    /// May enter the administrator mode (`dracma.admin.logins`).
+    admin: bool = false,
+    pub const protobuf = .{ .token = .{ 1, .string }, .login = .{ 2, .string }, .name = .{ 3, .string }, .admin = 4 };
 };
 
 pub const NewUser = struct {

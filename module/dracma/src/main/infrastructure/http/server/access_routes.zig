@@ -1,4 +1,4 @@
-// imports: 16
+// imports: 17
 //! The routes of access, under `/api/v1`, in Protocol Buffers (`infrastructure/http/wire/access_wire.zig`): Entrar and
 //! Sair (`/sessions`), Criar usuário (`/users`), the ledgers of the user, its invitations, and the members and
 //! invitations of one ledger. Each request is one transaction (`Backend.begin`), committed only when nothing was
@@ -32,6 +32,8 @@ pub const AccessRoutes = struct {
     backend: backends.Backend,
     /// Whether Criar usuário is open (`dracma.server.session.signup`).
     signup: bool = true,
+    /// Who may enter the administrator mode (`dracma.admin.logins`): Entrar tells the client.
+    admins: []const []const u8 = &.{},
 
     /// The routes, in `router`; `self` must outlive it.
     pub fn register(self: *AccessRoutes, router: *Router) !void {
@@ -77,7 +79,7 @@ fn signIn(context: ?*anyopaque, req: *WebRequest) anyerror!Response {
     const unit = try self.backend.begin(req.arena, null);
     errdefer unit.finish(false);
     const outcome = try useCase(unit, null).signIn(body.login, body.password);
-    const user = switch (outcome) {
+    var user = switch (outcome) {
         .done => |user| user,
         .refused => |refusal| {
             const response = try refused(req.arena, refusal, statusOf(refusal, .unauthorized));
@@ -87,9 +89,11 @@ fn signIn(context: ?*anyopaque, req: *WebRequest) anyerror!Response {
         },
     };
     const id = unit.signed() orelse return error.NotSignedIn;
+    user.admin = @import("domain/admin/admin.zig").allowed(self.admins, user.login);
     const token = try req.arena.dupe(u8, &try self.sessions.open(.of(id, user, now)));
     errdefer self.sessions.close(token);
-    const response = try encode(req.arena, .created, wire.Session{ .token = token, .login = user.login, .name = user.name });
+    const session: wire.Session = .{ .token = token, .login = user.login, .name = user.name, .admin = user.admin };
+    const response = try encode(req.arena, .created, session);
     unit.finish(true);
     self.sessions.succeeded(login);
     return response;

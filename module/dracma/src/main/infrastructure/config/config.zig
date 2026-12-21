@@ -1,7 +1,7 @@
 //! What the server reads of `application.yaml`, under `dracma.server`: `threads`, `http`, `persistence.database` and
-//! `persistence.pool`, `session`, `web`; under `dracma.standalone`, the cache of the ledger; and, under `dracma.client`, the
-//! server the client mode calls. What is absent keeps the default;
-//! unknown keys are ignored, and the ones that are no longer used are warned about.
+//! `persistence.pool`, `session`, `web`; under `dracma.standalone`, the cache of the ledger; under `dracma.client`, the
+//! server the client mode calls; and, under `dracma.admin`, who may enter the administrator mode and for how long. What
+//! is absent keeps the default; unknown keys are ignored, and the ones that are no longer used are warned about.
 const std = @import("std");
 
 const pool = @import("commons/concurrency/settings.zig");
@@ -76,6 +76,14 @@ pub const Client = struct {
     timeout_ms: u32 = 10_000,
 };
 
+/// The administrator mode, under `dracma.admin`, read by the server and the standalone mode.
+pub const Admin = struct {
+    /// The logins that may enter the administrator mode (Administração); no one by default.
+    logins: []const []const u8 = &.{},
+    /// How long the mode lasts once the password is typed again, in milliseconds; never renewed by use.
+    sudo_ms: u64 = 900_000,
+};
+
 /// Where the server is.
 pub const Endpoint = struct { host: []const u8, port: u16 };
 
@@ -97,6 +105,7 @@ fn host(text: []const u8) Error![]const u8 {
 }
 
 pub const Config = struct {
+    admin: Admin = .{},
     standalone: Standalone = .{},
     client: Client = .{},
     session: Session = .{},
@@ -117,15 +126,16 @@ pub fn parse(arena: std.mem.Allocator, text: []const u8) !Config {
     const document = try yaml.parse(arena, text) orelse return out;
     const root = document.get("dracma") orelse tree.Value.null;
     const server = root.get("server") orelse tree.Value.null;
-    try fill(Standalone, &out.standalone, root.get("standalone"));
-    try fill(Client, &out.client, root.get("client"));
+    try fill(arena, Admin, &out.admin, root.get("admin"));
+    try fill(arena, Standalone, &out.standalone, root.get("standalone"));
+    try fill(arena, Client, &out.client, root.get("client"));
     const persistence = server.get("persistence") orelse tree.Value.null;
-    try fill(Database, &out.database, persistence.get("database"));
-    try fill(pool.Settings, &out.pool, persistence.get("pool"));
-    try fill(thread_pool.Options, &out.threads, server.get("threads"));
-    try fill(Http, &out.http, server.get("http"));
-    try fill(Session, &out.session, server.get("session"));
-    try fill(Web, &out.web, server.get("web"));
+    try fill(arena, Database, &out.database, persistence.get("database"));
+    try fill(arena, pool.Settings, &out.pool, persistence.get("pool"));
+    try fill(arena, thread_pool.Options, &out.threads, server.get("threads"));
+    try fill(arena, Http, &out.http, server.get("http"));
+    try fill(arena, Session, &out.session, server.get("session"));
+    try fill(arena, Web, &out.web, server.get("web"));
     warnRetired(server.get("http"));
     return out;
 }
@@ -138,16 +148,22 @@ fn warnRetired(section: ?tree.Value) void {
     }
 }
 
-fn fill(comptime T: type, into: *T, section: ?tree.Value) Error!void {
+fn fill(arena: std.mem.Allocator, comptime T: type, into: *T, section: ?tree.Value) (Error || std.mem.Allocator.Error)!void {
     const found = section orelse return;
     const info = @typeInfo(T).@"struct";
     inline for (info.field_names, info.field_types) |name, Field| {
-        if (found.get(name)) |value| @field(into, name) = try convert(Field, value);
+        if (found.get(name)) |value| @field(into, name) = try convert(arena, Field, value);
     }
 }
 
-fn convert(comptime T: type, value: tree.Value) Error!T {
+fn convert(arena: std.mem.Allocator, comptime T: type, value: tree.Value) (Error || std.mem.Allocator.Error)!T {
     switch (T) {
+        []const []const u8 => {
+            if (value != .list) return error.InvalidSetting;
+            const texts = try arena.alloc([]const u8, value.list.len);
+            for (texts, value.list) |*text, item| text.* = if (item == .string) item.string else return error.InvalidSetting;
+            return texts;
+        },
         bool => return if (value == .boolean) value.boolean else error.InvalidSetting,
         []const u8 => return if (value == .string) value.string else error.InvalidSetting,
         else => {

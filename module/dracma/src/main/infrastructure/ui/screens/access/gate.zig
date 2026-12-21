@@ -119,6 +119,8 @@ pub const Gate = struct {
     server: []const u8 = "",
     login: Kept(access.login_max) = .{},
     name: Kept(4 * access.name_max) = .{},
+    /// The user of the session may enter the administrator mode.
+    admin: bool = false,
     ledger: ?Opened = null,
     forms: Forms,
     /// What the form on the window refused.
@@ -184,6 +186,7 @@ pub const Gate = struct {
     pub fn signOut(self: *Gate, here: Here) void {
         self.facade.signOut();
         self.phase = .sign_in;
+        self.admin = false;
         self.ledger = null;
         self.lists.stale = true;
         self.said = .{};

@@ -1,0 +1,38 @@
+//! Driving port of the screen Administração: the administrator mode (how long it still lasts, entering it with the
+//! password typed again, leaving it) and the health, ready to show. A refusal comes back as one; a storage or a server
+//! that fails, as `storage.unavailable` or the refusal of the client; the report while the mode is off, as
+//! `admin.sudo.required`.
+const std = @import("std");
+const Allocator = std.mem.Allocator;
+
+const health = @import("domain/admin/health.zig");
+const refusals = @import("domain/shared/refusal.zig");
+const Refusal = refusals.Refusal;
+
+/// The mode: how long it still lasts (0 is off), when it ends (`HH:MM`, in `scratch`), and how long an entry lasts.
+pub const Sudo = struct { remaining_ms: i64 = 0, until: []const u8 = "", lasts_ms: u64 = 0 };
+
+pub const AdminFacade = struct {
+    context: *anyopaque,
+    state_fn: *const fn (*anyopaque, Allocator) refusals.Outcome(Sudo),
+    enter_fn: *const fn (*anyopaque, Allocator, []const u8) refusals.Outcome(Sudo),
+    leave_fn: *const fn (*anyopaque) void,
+    report_fn: *const fn (*anyopaque, Allocator) refusals.Outcome(health.Report),
+
+    pub fn state(self: AdminFacade, scratch: Allocator) refusals.Outcome(Sudo) {
+        return self.state_fn(self.context, scratch);
+    }
+
+    pub fn enter(self: AdminFacade, scratch: Allocator, password: []const u8) refusals.Outcome(Sudo) {
+        return self.enter_fn(self.context, scratch, password);
+    }
+
+    pub fn leave(self: AdminFacade) void {
+        self.leave_fn(self.context);
+    }
+
+    /// The report's texts live in `scratch`.
+    pub fn report(self: AdminFacade, scratch: Allocator) refusals.Outcome(health.Report) {
+        return self.report_fn(self.context, scratch);
+    }
+};

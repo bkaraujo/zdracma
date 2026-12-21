@@ -102,7 +102,7 @@ const accept_batch = 64;
 const buffers_idle_ms = 60_000;
 /// Stack of the fiber of each connection: handlers, filters and the database driver run on it. Only the pages a request
 /// touches take memory.
-const fiber_stack_kb = 512;
+pub const fiber_stack_kb = 512;
 
 pub const Server = struct {
     gpa: Allocator,
@@ -419,7 +419,8 @@ pub const Server = struct {
         }
     }
 
-    fn openCount(self: *const Server) usize {
+    /// Connections open now, each with its fiber.
+    pub fn openCount(self: *const Server) usize {
         var count: usize = 0;
         for (self.open_connections) |*entry| count += @intFromBool(entry.load(.monotonic) != null);
         return count;
