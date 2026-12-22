@@ -193,6 +193,7 @@ fn serve(init: std.process.Init, http: config.Http, reactor: *reactor_module.Rea
     var server = Server.init(init.gpa, init.io, .{
         .handler = dispatcher.handler(),
         .filters = &filters,
+        .address = http.address,
         .max_connections = http.max_connections,
         .keep_alive_timeout_ms = http.keep_alive_timeout_ms,
         .request_timeout_ms = http.request_timeout_ms,
@@ -202,7 +203,7 @@ fn serve(init: std.process.Init, http: config.Http, reactor: *reactor_module.Rea
     api.probe.connections = .{ .context = &server, .count_fn = openCount };
     try server.start(http.port, reactor);
     defer server.stop();
-    logger.info(module_name, "listening on port {d}, up to {d} connections", .{ server.port(), http.max_connections });
+    logger.info(module_name, "listening on {s} port {d}, up to {d} connections", .{ http.address, server.port(), http.max_connections });
     if (while_running) |body| return body(init);
     logger.info(module_name, "{s} received, shutting down", .{signals.wait()});
 }

@@ -278,6 +278,79 @@ jobs:
           docker run --rm -e DISTRO -e APPIMAGE -e APPIMAGE_EXTRACT_AND_RUN=1 -v "$PWD:/work" -w /work "$IMAGE"
           sh .github/scripts/labwc.sh
 
+  # The Docker images of the server and the desktop (`zig build docker`), on x86_64 and aarch64: `docker load` reads
+  # them; the server, in the compose with its PostgreSQL, answers in HTTP/1.1 and HTTP/2 from outside the container;
+  # the desktop opens its window in labwc with no screen, through the Wayland socket of the host.
+  docker:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { cpu: x86_64, runner: ubuntu-24.04, architecture: amd64 }
+          - { cpu: aarch64, runner: ubuntu-24.04-arm, architecture: arm64 }
+    name: Docker ${{ matrix.cpu }}
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@v7
+      - id: zig
+        uses: actions/cache@v6
+        with:
+          path: ~/zig
+          key: zig-install-${{ runner.os }}-${{ matrix.cpu }}-${{ env.ZIG_VERSION }}
+      - name: Download Zig
+        if: steps.zig.outputs.cache-hit != 'true'
+        env:
+          CPU: ${{ matrix.cpu }}
+        run: |
+          sum="$ZIG_SHA256"
+          if [ "$CPU" = aarch64 ]; then sum="$ZIG_SHA256_AARCH64"; fi
+          curl -fsSL --retry 5 -o "$RUNNER_TEMP/zig.tar.xz" "https://ziglang.org/download/$ZIG_VERSION/zig-$CPU-linux-$ZIG_VERSION.tar.xz"
+          echo "$sum  $RUNNER_TEMP/zig.tar.xz" | sha256sum -c -
+          mkdir -p "$HOME/zig"
+          tar -xJf "$RUNNER_TEMP/zig.tar.xz" -C "$HOME/zig" --strip-components=1
+      - run: echo "$HOME/zig" >> "$GITHUB_PATH"
+      - uses: actions/cache@v6
+        with:
+          path: |
+            .zig-cache
+            ~/.cache/zig
+          key: zig-docker-${{ matrix.cpu }}-${{ env.ZIG_VERSION }}-${{ github.sha }}
+          restore-keys: zig-docker-${{ matrix.cpu }}-${{ env.ZIG_VERSION }}-
+      - run: zig build docker -Dimports=check -Ddocker-cpu=${{ matrix.cpu }}
+      - name: Load the images
+        env:
+          CPU: ${{ matrix.cpu }}
+          ARCHITECTURE: ${{ matrix.architecture }}
+        run: |
+          ls -l zig-out/docker
+          for image in server desktop; do
+            docker load -i "zig-out/docker/dracma-$image-$CPU.tar"
+            docker image inspect "dracma-$image:latest" --format '{{.Architecture}} {{.Config.User}} {{.Config.Entrypoint}} {{.Config.Cmd}}'
+            test "$(docker image inspect "dracma-$image:latest" --format '{{.Architecture}}')" = "$ARCHITECTURE"
+            test "$(docker image inspect "dracma-$image:latest" --format '{{.Config.User}}')" = 65532:65532
+          done
+      - name: The server in the compose
+        env:
+          DRACMA_DB_PASSWORD: ci-secret
+        run: |
+          compose="docker compose -f build/docker/compose.yaml"
+          for try in 1 2 3 4 5; do $compose pull -q postgres && break; sleep $((try * 15)); done
+          $compose up -d
+          trap '$compose logs server; $compose down -v' EXIT
+          for _ in $(seq 60); do
+            curl -fsS -o /dev/null http://localhost:5000/ && break
+            sleep 1
+          done
+          curl -fsS -o /dev/null -w 'HTTP/1.1: %{http_code}\n' http://localhost:5000/
+          test "$(curl -fsS --http2-prior-knowledge -o /dev/null -w '%{http_version}' http://localhost:5000/)" = 2
+          $compose logs server | grep -q "listening on 0.0.0.0 port 5000"
+      - name: Install labwc
+        run: |
+          sudo grep -rlZ packages.microsoft.com /etc/apt/sources.list.d | xargs -0r sudo rm -f
+          sudo apt-get update -q
+          sudo apt-get install -y -q --no-install-recommends labwc dbus-daemon
+      - run: .github/scripts/desktop.sh xfce build/docker/desktop.sh
+
   # The tests on other distributions, on the runner's own processor: x86_64 and aarch64 (ARM).
   distros:
     strategy:
@@ -382,3 +455,7 @@ jobs:
       # And from the AppImage, mounted with FUSE as on a desktop.
       - run: zig build appimage -Dimports=check -Dappimage-cpu=x86_64
       - run: .github/scripts/desktop.sh "${{ matrix.desktop }}" zig-out/appimage/dracma-x86_64.AppImage
+      # And from the Docker image of the desktop, with the socket of the compositor (or of the X server) mounted.
+      - run: zig build docker -Dimports=check -Ddocker-cpu=x86_64
+      - run: docker load -i zig-out/docker/dracma-desktop-x86_64.tar
+      - run: .github/scripts/desktop.sh "${{ matrix.desktop }}" build/docker/desktop.sh

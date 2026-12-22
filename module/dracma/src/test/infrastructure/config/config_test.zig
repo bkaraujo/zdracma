@@ -22,6 +22,7 @@ test "what the file says replaces the defaults" {
         \\    threads:
         \\      size: 4
         \\    http:
+        \\      address: 0.0.0.0
         \\      max_connections: 2
         \\      max_size: 8
         \\      unknown: 1
@@ -33,6 +34,7 @@ test "what the file says replaces the defaults" {
     try std.testing.expectEqual(4, found.threads.size);
     try std.testing.expectEqual(256, found.threads.queue);
     try std.testing.expectEqual(8080, found.http.port);
+    try std.testing.expectEqualStrings("0.0.0.0", found.http.address);
     const options = found.database.options("secret");
     try std.testing.expectEqual(6000, options.port);
     try std.testing.expectEqualStrings("secret", options.password);
@@ -45,6 +47,7 @@ test "an empty file, or one without the server section, is all defaults" {
     try std.testing.expectEqual(10, found.pool.max_size);
     const bare = try parse(&arena, "dracma:\n  mode: server");
     try std.testing.expectEqual(8080, bare.http.port);
+    try std.testing.expectEqualStrings("127.0.0.1", bare.http.address);
     const elsewhere = try parse(&arena, "other: 1");
     try std.testing.expectEqual(8080, elsewhere.http.port);
 }

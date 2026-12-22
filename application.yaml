@@ -23,6 +23,8 @@ dracma:
       queue: 256
       stack_kb: 1024
     http:
+      # The IP listened on: loopback; 0.0.0.0 (or ::) takes every interface, as in a container.
+      address: 127.0.0.1
       port: 5000
       max_connections: 256
       keep_alive_timeout_ms: 30000

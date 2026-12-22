@@ -26,6 +26,7 @@ Todos os comandos referentes a edição de código-fonte, e scripts `build/workt
 - O teclado não usa biblioteca do sistema (decisão do dono, 22/12/2026, para o binário musl estático): o mapa XKB, as teclas mortas e o Compose são lidos em Zig (`platform/xkb/`).
 - Binário musl estático (pedido do dono, 22/12/2026): `zig build musl` (`build/AGENTS.md`). Nada nele pode depender de carregar biblioteca: no musl estático `std.DynLib` não abre nenhuma. O CI confere que o binário não pede loader, roda os testes no Void musl e abre a janela dele nos desktops.
 - AppImage (pedido do dono, 22/12/2026): `zig build appimage` (`build/AGENTS.md`) empacota esse binário com o runtime oficial do projeto AppImage, fixado por versão e SHA-256 no `build.zig`; o squashfs é escrito em Zig (`build/tools/squashfs.zig`), sem `appimagetool` nem `mksquashfs`. Renderizador da CPU: os drivers Vulkan do sistema são de glibc. O CI abre a janela do AppImage com FUSE nos desktops e, extraído (`APPIMAGE_EXTRACT_AND_RUN`), no labwc de Arch, Debian, Void e Void musl, em x86_64 e aarch64.
+- Docker (pedido do dono, 22/12/2026, imagem "em Zig"): `zig build docker` (`build/docker/AGENTS.md`) escreve as imagens do server e do desktop em Zig (`build/tools/oci.zig`), sem Dockerfile nem `docker build`: o binário musl sobre nada (sem shell nem libc), usuário 65532, carregadas com `docker load`. Nada é publicado em registro. O CI sobe o server no compose com o PostgreSQL e abre a janela do desktop pelo socket do host.
 - Ponto de extensão = struct com vtable (`{ context, fn }`), como o `Channel` do logger e a `Factory` do `ObjectPool`.
 - Sincronização com `std.Io.Mutex` / `std.Io.Condition` (recebe `io`), ou trava de giro quando não há `io` (o `Lock` de `commons/logger/core.zig`).
 
@@ -49,6 +50,7 @@ Todos os comandos referentes a edição de código-fonte, e scripts `build/workt
 ## Rede e banco
 
 - HTTPS é dado por um proxy reverso externo; a aplicação só fala HTTP (servidor e cliente). Nada de TLS no `dracma`.
+- O servidor ouve em `dracma.server.http.address` (`127.0.0.1` por padrão); a imagem Docker usa `0.0.0.0`, para a porta publicada chegar a ele.
 - O pool de conexões e o seu teste de stress são de absoluta importância (palavras do dono): mudança no pool
   (`commons/persistence/pooling/`, `commons/concurrency/object_pool.zig`), no backend do servidor ou no isolamento entre
   usuários passa pelo teste de stress de `module/dracma/src/test/database.zig` (`zig build test-database`, job `database` do CI).

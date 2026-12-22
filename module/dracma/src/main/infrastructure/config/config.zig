@@ -12,6 +12,9 @@ const tree = @import("commons/serializer/tree.zig");
 const module_name: []const u8 = "dracma.infrastructure.config";
 
 pub const Http = struct {
+    /// The IP listened on, as a literal: loopback by default; `0.0.0.0` (or `::`) takes every interface, as in the
+    /// Docker image (`build/docker/`).
+    address: []const u8 = "127.0.0.1",
     port: u16 = 8080,
     /// Connections open at once; more wait in the system's queue until one closes.
     max_connections: u16 = 256,

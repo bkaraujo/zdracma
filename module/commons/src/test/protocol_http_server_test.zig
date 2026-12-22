@@ -211,6 +211,23 @@ test "it serves over a real socket, keeps the connection, takes pipelined reques
     try contains(all[0..size], "\r\n\r\nabc");
 }
 
+test "it listens on the address of the config, and refuses one that is not an IP" {
+    var fixture: Fixture = undefined;
+    try fixture.init(16);
+    defer fixture.deinit();
+    var every = Server.init(std.testing.allocator, io, .{ .handler = .{ .call = echo }, .address = "0.0.0.0" });
+    try every.start(0, &fixture.reactor);
+    defer every.stop();
+    const stream = try connect(every.port());
+    defer stream.close(io);
+    try send(stream, "GET /a HTTP/1.1\r\nConnection: close\r\n\r\n");
+    var all: [512]u8 = undefined;
+    try contains(all[0..try drain(stream, &all)], "HTTP/1.1 200 OK\r\n");
+
+    var wrong = Server.init(std.testing.allocator, io, .{ .handler = .{ .call = echo }, .address = "localhost" });
+    try std.testing.expectError(error.ParseFailed, wrong.start(0, &fixture.reactor));
+}
+
 test "a silent connection is closed after the keep-alive timeout, a stalled request after the request timeout" {
     var fixture: Fixture = undefined;
     try fixture.init(16);

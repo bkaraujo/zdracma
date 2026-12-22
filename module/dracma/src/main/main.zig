@@ -56,10 +56,12 @@ fn hosted(init: std.process.Init, argument: ?[]const u8) !void {
 }
 
 /// The log goes to a file only, created anew at each run: `dracma.log` of the working directory, or the one
-/// `DRACMA_LOG_FILE` names. Without the file (a read-only directory) the console stays. `file` stays where it is while the logger holds it.
+/// `DRACMA_LOG_FILE` names. Without the file (a read-only directory) the console stays, and `DRACMA_LOG_FILE=-` keeps
+/// it, as the Docker images do (`docker logs`). `file` stays where it is while the logger holds it.
 // coverage: off
 fn openLog(init: std.process.Init, file: *?FileChannel) void {
     const path = init.environ_map.get("DRACMA_LOG_FILE") orelse "dracma.log";
+    if (std.mem.eql(u8, path, "-")) return;
     file.* = FileChannel.open(init.io, std.Io.Dir.cwd(), path) catch return;
     if (file.*) |*opened| logger.setChannel(opened.channel());
 }

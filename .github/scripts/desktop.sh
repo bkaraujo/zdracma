@@ -2,7 +2,8 @@
 # Opens dracma's window in the Wayland compositor of a desktop, with no screen, and waits for its first frame:
 #   desktop.sh gnome|kde|xfce|xfce-x11 <dracma>
 # GNOME is mutter, KDE is kwin_wayland and XFCE is labwc, the compositor of its Wayland session. xfce-x11 is xfwm4 on
-# Xvfb, an X session with no Wayland, where dracma falls back to X11.
+# Xvfb, an X session with no Wayland, where dracma falls back to X11. <dracma> may be build/docker/desktop.sh, which
+# runs the Docker image of the desktop: its log comes on the console, kept beside the file of the binary's.
 set -euo pipefail
 desktop=$1
 dracma=$(realpath "$2")
@@ -27,9 +28,9 @@ if [ "$desktop" = xfce-x11 ]; then
   manager=$!
   trap 'kill $manager $compositor 2>/dev/null || true' EXIT
   sleep 2
-  DISPLAY=:77 DRACMA_EXIT_AFTER_FRAME=1 DRACMA_LOG_LEVEL=debug timeout 60 "$dracma" client || true
-  cat "$work/client.log"
-  grep -q "first frame presented, no error from the X server" "$work/client.log" || { echo "dracma drew no frame on X11" >&2; exit 1; }
+  DISPLAY=:77 DRACMA_EXIT_AFTER_FRAME=1 DRACMA_LOG_LEVEL=debug timeout 60 "$dracma" client >> "$work/console.log" 2>&1 || true
+  cat "$work/client.log" "$work/console.log" 2>/dev/null || true
+  grep -qs "first frame presented, no error from the X server" "$work/client.log" "$work/console.log" || { echo "dracma drew no frame on X11" >&2; exit 1; }
   exit 0
 fi
 for _ in $(seq 60); do
@@ -39,6 +40,6 @@ for _ in $(seq 60); do
 done
 [ -n "${socket:-}" ] || { echo "the $desktop compositor did not open a Wayland socket" >&2; exit 1; }
 echo "$desktop compositor on $socket"
-WAYLAND_DISPLAY=$socket DRACMA_EXIT_AFTER_FRAME=1 DRACMA_LOG_LEVEL=debug timeout 60 "$dracma" client || true
-cat "$work/client.log"
-grep -q "first frame presented, no error from the compositor" "$work/client.log" || { echo "dracma drew no frame on $desktop" >&2; exit 1; }
+WAYLAND_DISPLAY=$socket DRACMA_EXIT_AFTER_FRAME=1 DRACMA_LOG_LEVEL=debug timeout 60 "$dracma" client >> "$work/console.log" 2>&1 || true
+cat "$work/client.log" "$work/console.log" 2>/dev/null || true
+grep -qs "first frame presented, no error from the compositor" "$work/client.log" "$work/console.log" || { echo "dracma drew no frame on $desktop" >&2; exit 1; }

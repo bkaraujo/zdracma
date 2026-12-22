@@ -53,6 +53,18 @@ const appimage_runtime_url = "https://github.com/AppImage/type2-runtime/releases
 /// What the AppImage has besides `dracma`: its `.desktop`.
 const appimage_dir = "build/appimage";
 
+/// The Docker images of `zig build docker`, for each CPU of `musl_targets`: the binary of `zig build musl` under
+/// `/opt/dracma` with the messages and the `application.yaml` of the image (`build/docker/<image>.yaml`), and nothing
+/// else. Run as the user 65532 (no root), with `/tmp` writable by all as `HOME`; the log goes to the console
+/// (`DRACMA_LOG_FILE=-`), for `docker logs`.
+const DockerImage = struct { name: []const u8, mode: []const u8, port: ?u16 = null };
+const docker_images = [_]DockerImage{
+    .{ .name = "server", .mode = "server", .port = 5000 },
+    .{ .name = "desktop", .mode = "client" },
+};
+const docker_dir = "build/docker";
+const docker_prefix = "/opt/dracma";
+
 /// The messages of the business, outside the sources: `application.yaml` says where they are at run time, and
 /// `domain/shared/messages.zig` embeds them at compile time only to check that both languages have the same keys.
 const messages_dir = "module/dracma/src/resources";
@@ -120,6 +132,7 @@ pub fn build(b: *std.Build) void {
     addCross(b, checked, optimize);
     addMusl(b, checked, optimize);
     addAppImage(b, checked, optimize);
+    addDocker(b, checked, optimize);
     addBench(b, target, checked.organized);
     addBenchApp(b, target, optimize, use_llvm, checked.organized);
 }
@@ -255,6 +268,47 @@ fn addAppImage(b: *std.Build, checked: Checks, optimize: std.lang.Optimize) void
         const output = pack.addOutputFileArg(name);
         pack.addArgs(&.{ "AppRun=usr/bin/dracma", ".DirIcon=dracma.png" });
         step.dependOn(&b.addInstallFileWithDir(output, .{ .custom = "appimage" }, name).step);
+    }
+}
+
+/// `zig build docker`: `zig-out/docker/dracma-<image>-<cpu>.tar` for each of `docker_images` and each CPU of
+/// `musl_targets`, the image `dracma-<image>:latest` that `docker load -i` reads (`build/module/docker.zig`).
+/// `-Ddocker-cpu=x86_64|aarch64` makes only those of that CPU.
+fn addDocker(b: *std.Build, checked: Checks, optimize: std.lang.Optimize) void {
+    const step = b.step("docker", "Package dracma linked statically to musl as Docker images of the server and the desktop");
+    const only = b.option([]const u8, "docker-cpu", "Make only the Docker images of this CPU: x86_64 or aarch64");
+    const packer = b.createModule(.{ .root_source_file = b.path(checks_dir ++ "/docker.zig"), .target = b.graph.host });
+    addAll(packer, "", tools(b));
+    const tool = b.addExecutable(.{ .name = "docker", .root_module = packer });
+    tool.step.dependOn(checked.organized);
+    for (musl_targets) |query| {
+        const cpu = @tagName(query.cpu_arch.?);
+        if (only) |wanted| if (!std.mem.eql(u8, wanted, cpu)) continue;
+        const exe = muslExecutable(b, checked, optimize, query);
+        for (docker_images) |image| {
+            const dir = b.addWriteFiles();
+            _ = dir.addCopyFile(exe.getEmittedBin(), "dracma");
+            _ = dir.addCopyFile(b.path(b.fmt("{s}/{s}.yaml", .{ docker_dir, image.name })), "application.yaml");
+            _ = dir.addCopyDirectory(b.path(messages_dir), messages_dir, .{});
+
+            const pack = b.addRunArtifact(tool);
+            const name = b.fmt("dracma-{s}-{s}.tar", .{ image.name, cpu });
+            const output = pack.addOutputFileArg(name);
+            pack.addArgs(&.{ b.fmt("dracma-{s}:latest", .{image.name}), cpu });
+            pack.addDirectoryArg(dir.getDirectory());
+            pack.addArgs(&.{
+                docker_prefix,
+                "--entrypoint=" ++ docker_prefix ++ "/dracma",
+                b.fmt("--cmd={s}", .{image.mode}),
+                "--env=HOME=/tmp",
+                "--env=DRACMA_LOG_FILE=-",
+                "--user=65532:65532",
+                "--workdir=" ++ docker_prefix,
+                "--dir=/tmp:1777",
+            });
+            if (image.port) |port| pack.addArg(b.fmt("--port={d}", .{port}));
+            step.dependOn(&b.addInstallFileWithDir(output, .{ .custom = "docker" }, name).step);
+        }
     }
 }
 

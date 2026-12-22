@@ -2,7 +2,7 @@
 
 HTTP/2 (RFC 9113) e HPACK (RFC 7541) só com a `std`, servidos pelo mesmo `protocol/http/server.zig`: a conexão que abre
 com o prefácio do HTTP/2 (`PRI * HTTP/2.0...`) vira uma `Session`; qualquer outra segue em HTTP/1.1. Sem TLS e sem
-`Upgrade: h2c`: o servidor ouve em loopback, atrás do proxy reverso que termina o TLS e fala com ele em h2c por
+`Upgrade: h2c`: o servidor ouve em loopback (ou no `Config.address` dado, como `0.0.0.0` num container), atrás do proxy reverso que termina o TLS e fala com ele em h2c por
 conhecimento prévio (ou em 1.1).
 
 | Arquivo | Papel |

@@ -38,14 +38,14 @@ fn log(_: ?*anyopaque, arena: Allocator, req: *Request, next: Next) anyerror!Res
 
 var server = Server.init(gpa, io, .{ .handler = .{ .call = app }, .filters = &.{.{ .call = log }},
                                      .limits = .{ .max_body = 10 * 1024 * 1024 } });
-try server.start(8080, &reactor);          // loopback; 0 = free port; see concurrency/AGENTS.md
+try server.start(8080, &reactor);          // Config.address (127.0.0.1); 0 = free port; see concurrency/AGENTS.md
 // Handlers and filters run in the fiber of the connection (512 KiB of stack): a wait for the client or for the
 // database (pool and driver) parks it and frees the thread; they keep nothing threadlocal across such a wait.
 server.port();
 server.stop();                             // closes the waiting connections, waits for the ones being served
 ```
 
-`Config.max_connections` (256; beyond it new clients wait in the kernel's backlog), `max_streams` (100; streams of one
+`Config.address` ("127.0.0.1"; o IP literal ouvido, IPv4 ou IPv6: `0.0.0.0` ou `::` são todas as interfaces; um nome não é IP e `start` o recusa), `Config.max_connections` (256; beyond it new clients wait in the kernel's backlog), `max_streams` (100; streams of one
 HTTP/2 connection at once), `keep_alive_timeout_ms` (30000; 0 =
 off), `request_timeout_ms` (30000; bounds each read and write of a request in progress; 0 = off), `report_ms` (5000;
 `stop` warns this often while connections are still served). The server reads them from `dracma.server.http` in

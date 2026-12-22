@@ -1,0 +1,38 @@
+# The server of dracma with its PostgreSQL, from the image of `zig build docker` (`build/docker/AGENTS.md`):
+#   zig build docker -Ddocker-cpu=x86_64 && docker load -i zig-out/docker/dracma-server-x86_64.tar
+#   DRACMA_DB_PASSWORD=... docker compose -f build/docker/compose.yaml up
+# The server answers in http on the port 5000 of the host; the HTTPS is the reverse proxy's, in front of it.
+# The PostgreSQL comes from AWS's mirror of the official images, not from Docker Hub.
+name: dracma
+
+services:
+  postgres:
+    image: public.ecr.aws/docker/library/postgres:16
+    environment:
+      # The owner of the database is the superuser of the image, so it has the CREATEROLE the server needs.
+      POSTGRES_USER: dracma
+      POSTGRES_DB: dracma
+      POSTGRES_PASSWORD: ${DRACMA_DB_PASSWORD:?the password of the database, in DRACMA_DB_PASSWORD}
+    volumes:
+      - postgres:/var/lib/postgresql/data
+    healthcheck:
+      # By TCP: while the image creates the database, its first PostgreSQL listens on the socket only.
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "dracma", "-d", "dracma"]
+      interval: 2s
+      timeout: 5s
+      retries: 30
+
+  server:
+    image: dracma-server:latest
+    pull_policy: never
+    environment:
+      DRACMA_DB_PASSWORD: ${DRACMA_DB_PASSWORD}
+    ports:
+      - "5000:5000"
+    depends_on:
+      postgres:
+        condition: service_healthy
+    restart: unless-stopped
+
+volumes:
+  postgres:
