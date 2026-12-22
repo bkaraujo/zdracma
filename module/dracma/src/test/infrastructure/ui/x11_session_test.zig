@@ -26,18 +26,22 @@ test "the setup, the atoms, MIT-SHM, RandR and the resources come first; then th
     f.clear();
     try f.setUp();
     const asked = try f.opcodes();
-    try equal(@as(usize, 14), asked.len);
-    for (asked[0..11]) |code| try equal(op(.intern_atom), code);
-    try equalSlices(u8, &.{ op(.query_extension), op(.query_extension), op(.get_property) }, asked[11..]);
+    try equal(@as(usize, 13), asked.len);
+    for (asked[0..10]) |code| try equal(op(.intern_atom), code);
+    try equalSlices(u8, &.{ op(.query_extension), op(.query_extension), op(.get_property) }, asked[10..]);
     try f.answer();
     try equalSlices(u8, &.{
         xserver.shm_major, op(.open_font),       op(.create_glyph_cursor), op(.create_window), op(.create_gc),
         op(.change_property), op(.change_property), op(.change_property),     op(.change_property), op(.change_property),
-        op(.map_window),      op(.get_property),
+        op(.map_window),      op(.get_keyboard_mapping), op(.get_modifier_mapping),
     }, try f.opcodes());
     try equal(@as(?events.Event, .{ .configure = .{ .width = 960, .height = 540, .scale = 120, .client_decoration = false } }), f.session.pop());
     try equal(@as(u32, 1), f.keys.calls);
-    try equalStrings("br", f.keys.layoutName());
+    try equal(@as(u8, 9), f.keys.first);
+    try equal(@as(u8, 2), f.keys.per);
+    try equalSlices(u32, &.{ 0xff1b, 0, 'a', 'A' }, f.keys.keysyms[0..f.keys.count]);
+    try equal(@as(u8, 2), f.keys.per_modifier);
+    try equal(@as(u8, 66), f.keys.modifiers_given[2]);
     try expect(f.session.input.loaded);
     try expect(f.session.image.shm.usable);
     try equal(@as(u32, xserver.atomOf(.clipboard)), f.session.atom(.clipboard));
@@ -160,17 +164,25 @@ test "replies to nothing asked and events not handled are ignored; a key's layou
     var keyboard_mapping = xserver.event(.mapping_notify);
     keyboard_mapping[4] = protocol.mapping_keyboard;
     try f.feed(&keyboard_mapping);
-    try f.feed(&keyboard_mapping);
-    try equalSlices(u8, &.{ op(.get_property), op(.get_property) }, try f.opcodes());
-    f.answers.rules = "evdev\x00pc105\x00us\x00";
-    const later = f.session.pending.items[1].sequence;
-    try f.feed(try xserver.propertyReply(f.arena.allocator(), later, protocol.atom_string, 8, f.answers.rules));
+    var modifier_mapping = xserver.event(.mapping_notify);
+    modifier_mapping[4] = protocol.mapping_modifier;
+    try f.feed(&modifier_mapping);
+    const asked = try f.requests();
+    try equal(@as(usize, 4), asked.len);
+    try equal(op(.get_keyboard_mapping), asked[0].opcode);
+    // From the first key code the server has (9) to the last (10).
+    try equalSlices(u8, &.{ 9, 2 }, asked[0].bytes[4..6]);
+    try equal(op(.get_modifier_mapping), asked[3].opcode);
+    f.answers.keysyms = &.{ 0xff1b, 0, 'q', 'Q' };
+    // A reply that is not the first one waited for: the modifiers of the first pair, with no key codes.
+    try f.feed(try xserver.reply(f.arena.allocator(), f.session.pending.items[1].sequence, 2, &fields, &.{}));
     try f.answer();
-    try equalStrings("us", f.keys.layoutName());
+    try equal(@as(u32, 3), f.keys.calls);
+    try equal(@as(u32, 'q'), f.keys.keysyms[2]);
     try equal(@as(usize, 0), (try f.drain()).len);
 }
 
-test "without libxkbcommon the window is made all the same, with no keys" {
+test "without a layout the window is made all the same, with no keys" {
     var f: Fixture = undefined;
     f.init();
     defer f.deinit();

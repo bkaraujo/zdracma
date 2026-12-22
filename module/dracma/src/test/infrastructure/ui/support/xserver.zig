@@ -8,9 +8,9 @@ const compositor = @import("compositor.zig");
 const events = @import("infrastructure/ui/platform/event.zig");
 const keyboard = @import("infrastructure/ui/platform/linux/keyboard.zig");
 const inputs = @import("infrastructure/ui/platform/x11/input.zig");
-const properties = @import("infrastructure/ui/platform/x11/properties.zig");
 const protocol = @import("infrastructure/ui/platform/x11/protocol.zig");
 const sessions = @import("infrastructure/ui/platform/x11/session.zig");
+const core = @import("infrastructure/ui/platform/xkb/core.zig");
 const input = @import("input.zig");
 
 const native = @import("builtin").cpu.arch.endian();
@@ -82,6 +82,8 @@ pub fn setupAnswer(a: std.mem.Allocator, screens: Screens) ![]u8 {
     head[28] = screens.count;
     head[29] = 2;
     head[30] = screens.order;
+    head[34] = 9;
+    head[35] = 10;
     try bytes.appendSlice(a, "Fake");
     try bytes.appendSlice(a, &.{ 1, 1, 32, 0, 0, 0, 0, 0, screens.format_depth, screens.bits_per_pixel, 32, 0, 0, 0, 0, 0 });
     for (0..screens.count) |index| try appendScreen(a, &bytes, screens, @intCast(index));
@@ -156,21 +158,22 @@ pub fn failure(code: u8, sequence: u16, major: u8) [32]u8 {
 /// A request the session sent: its opcode, its detail byte and all its bytes.
 pub const Request = struct { opcode: u8, detail: u8, bytes: []const u8 };
 
-/// The layout of the system: `input.Layout`'s keys, built from names the session hands over.
+/// The layout of the system: `input.Layout`'s keys, built from the tables the session hands over.
 pub const Keys = struct {
     base: input.Layout = .{},
     accept: bool = true,
-    /// The layout name of the last call, and how many there were.
-    layout: [16]u8 = @splat(0),
+    /// What the last call was given, and how many there were.
+    first: u8 = 0,
+    per: u8 = 0,
+    keysyms: [8]u32 = @splat(0),
+    count: usize = 0,
+    per_modifier: u8 = 0,
+    modifiers_given: [16]u8 = @splat(0),
     calls: u32 = 0,
 
     pub fn of(self: *Keys) inputs.Layout {
         const keymap: keyboard.Keymap = .{ .context = self, .loadFn = load, .modifiersFn = modifiers, .keyFn = translate, .composeFn = compose };
-        return .{ .keymap = keymap, .namesFn = names };
-    }
-
-    pub fn layoutName(self: *const Keys) []const u8 {
-        return std.mem.sliceTo(&self.layout, 0);
+        return .{ .keymap = keymap, .mappingFn = mapping };
     }
 
     fn load(_: *anyopaque, _: i32, _: u32) bool {
@@ -192,11 +195,19 @@ pub const Keys = struct {
         return self.base.keymap().composeFn.?(&self.base, translated);
     }
 
-    fn names(context: *anyopaque, given: properties.Names) bool {
+    fn mapping(context: *anyopaque, given: core.Mapping) bool {
         const self: *Keys = @ptrCast(@alignCast(context));
         self.calls += 1;
-        self.layout = @splat(0);
-        @memcpy(self.layout[0..given[2].len], given[2]);
+        self.first = given.first;
+        self.per = given.per;
+        self.count = given.keysyms.len;
+        self.keysyms = @splat(0);
+        const kept = @min(given.keysyms.len, self.keysyms.len);
+        @memcpy(self.keysyms[0..kept], given.keysyms[0..kept]);
+        self.per_modifier = given.per_modifier;
+        self.modifiers_given = @splat(0);
+        const bound = @min(given.modifiers.len, self.modifiers_given.len);
+        @memcpy(self.modifiers_given[0..bound], given.modifiers[0..bound]);
         return self.accept;
     }
 };
@@ -228,7 +239,12 @@ pub const Answers = struct {
     shm: bool = true,
     shm_version: [2]u16 = .{ 1, 2 },
     resources: []const u8 = "Xft.antialias:\t1\nXft.dpi:\t96\n",
-    rules: []const u8 = "evdev\x00pc105\x00br\x00\x00\x00",
+    /// The keysyms of `GetKeyboardMapping` (`per` a key, from the first key code), and the key codes of each modifier
+    /// of `GetModifierMapping` (`per_modifier` each): Escape and `a`, Shift on code 50 and Lock on 66.
+    keysyms: []const u32 = &.{ 0xff1b, 0, 'a', 'A' },
+    per: u8 = 2,
+    modifiers: []const u8 = &.{ 50, 0, 66, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0 },
+    per_modifier: u8 = 2,
     /// RandR is there, its version, and the monitors it lists. With none, the window opens on the whole screen.
     randr: bool = false,
     randr_version: [2]u32 = .{ 1, 5 },
@@ -304,7 +320,16 @@ pub const Fixture = struct {
                 put16(&fields, 2, self.answers.shm_version[1]);
             },
             .resources => return propertyReply(a, sequence, protocol.atom_string, 8, self.answers.resources),
-            .rules => return propertyReply(a, sequence, protocol.atom_string, 8, self.answers.rules),
+            .keysyms => {
+                var data: std.ArrayList(u8) = .empty;
+                for (self.answers.keysyms) |sym| {
+                    var word: [4]u8 = undefined;
+                    put32(&word, 0, sym);
+                    try data.appendSlice(a, &word);
+                }
+                return reply(a, sequence, self.answers.per, &fields, data.items);
+            },
+            .modifier_map => return reply(a, sequence, self.answers.per_modifier, &fields, self.answers.modifiers),
             .paste => {},
             .randr => fields[0..2].* = .{ @intFromBool(self.answers.randr), randr_major },
             .randr_version => {

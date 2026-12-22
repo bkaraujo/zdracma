@@ -114,7 +114,7 @@ pub const Layout = struct {
         };
     }
 
-    /// As `xkb.zig` does with its Compose table: the dead key types nothing; the `a` after it types "ã", any other
+    /// As `xkb/layout.zig` does with its Compose table: the dead key types nothing; the `a` after it types "ã", any other
     /// key after it is as it was.
     fn compose(context: *anyopaque, given: keyboard.Translated) keyboard.Translated {
         const self: *Layout = @ptrCast(@alignCast(context));

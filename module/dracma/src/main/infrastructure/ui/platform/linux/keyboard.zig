@@ -1,4 +1,4 @@
-//! The `wl_keyboard` of the session: keys as the system's layout makes them (libxkbcommon, behind `Keymap`), the
+//! The `wl_keyboard` of the session: keys as the system's layout makes them (`platform/xkb`, behind `Keymap`), the
 //! modifiers held, the focus of the window, and the repetition of a held key. There is no clock here: the driver
 //! says the time (`tick`, in milliseconds of a clock of its own) and asks when the next repetition is due (`deadline`).
 //! The wait before the first repetition counts from the first `tick` after the press, never from an older time: the
@@ -15,7 +15,7 @@ const wire = @import("infrastructure/ui/platform/linux/wire.zig");
 /// A key in the layout, with the modifiers in effect: its keysym, what it types, and whether it repeats when held.
 pub const Translated = struct { sym: u32 = 0, text: events.Text = .{}, repeats: bool = false };
 
-/// What turns key codes into keys: `xkb.zig` in the program, a fake in the tests.
+/// What turns key codes into keys: `xkb/layout.zig` in the program, a fake in the tests.
 pub const Keymap = struct {
     context: *anyopaque,
     /// The keymap the compositor sent, `size` bytes of `fd`, which it takes (and closes). False when it cannot be read.
@@ -32,7 +32,7 @@ pub const Keymap = struct {
 pub const min_delay: u32 = 200;
 
 pub const Keyboard = struct {
-    /// Null when the system has no libxkbcommon: then the keys are not read.
+    /// Null where there is none (some tests): then the keys are not read.
     keymap: ?Keymap = null,
     /// The compositor's keymap was read.
     loaded: bool = false,

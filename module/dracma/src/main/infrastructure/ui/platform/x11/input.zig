@@ -1,27 +1,29 @@
 //! The pointer and the keyboard of the X11 window. The server draws the frame and its borders (the window manager), so
 //! all of the window is the app's: motion, buttons and the wheel (buttons 4 to 7) are events for it, in the window's
-//! pixels. Keys go through the layout of the system (libxkbcommon, from the names the server publishes), with the
-//! modifiers of each event. The server repeats a held key as a release and a press at the same time: those pairs are
-//! told apart and the press is a repetition. A repetition sooner than `keyboard.min_delay` after the press, or with other
-//! modifiers than the press had, is not told (and none after it, until the next press): a quick tap is one key.
+//! pixels. Keys go through the layout of the system (`platform/xkb`, from the server's tables of keysyms and of
+//! modifiers), with the modifiers and the group of each event. The server repeats a held key as a release and a press
+//! at the same time: those pairs are told apart and the press is a repetition. A repetition sooner than
+//! `keyboard.min_delay` after the press, or with other modifiers than the press had, is not told (and none after it,
+//! until the next press): a quick tap is one key.
 const std = @import("std");
 
 const events = @import("infrastructure/ui/platform/event.zig");
 const keyboard = @import("infrastructure/ui/platform/linux/keyboard.zig");
-const properties = @import("infrastructure/ui/platform/x11/properties.zig");
 const protocol = @import("infrastructure/ui/platform/x11/protocol.zig");
 const sessions = @import("infrastructure/ui/platform/x11/session.zig");
 const Error = sessions.Error;
 const Session = sessions.Session;
 const wire = @import("infrastructure/ui/platform/x11/wire.zig");
 
-/// The keyboard of the system: the `Keymap` of the Wayland window, made from XKB's names instead of the compositor's
-/// keymap. `loadFn` of the keymap is not used.
+/// The keyboard of the system: the `Keymap` of the Wayland window, made from the server's tables instead of the
+/// compositor's keymap. `loadFn` of the keymap is not used.
 pub const Layout = struct {
     keymap: keyboard.Keymap,
-    /// Builds the layout of `names`; false when it cannot.
-    namesFn: *const fn (context: *anyopaque, names: properties.Names) bool,
+    /// Builds the layout of the server's tables; false when it cannot.
+    mappingFn: *const fn (context: *anyopaque, mapping: core.Mapping) bool,
 };
+
+const core = @import("infrastructure/ui/platform/xkb/core.zig");
 
 /// A key released, kept until the next message says whether it is half of a repetition.
 const Released = struct { code: u8, time: u32, state: u16 };
@@ -38,8 +40,11 @@ pub const Input = struct {
     /// The pointer left while a button was held.
     outside: bool = false,
     focused: bool = false,
-    /// The layout was made from the server's names.
+    /// The layout was made from the server's tables.
     loaded: bool = false,
+    /// The keysyms of `GetKeyboardMapping`, kept until the reply of `GetModifierMapping` comes, and how many a key has.
+    keysyms: std.ArrayList(u32) = .empty,
+    per: u8 = 0,
     released: ?Released = null,
     pressed: Pressed = .{},
 };
@@ -58,10 +63,27 @@ pub fn modifiers(state: u16) events.Modifiers {
     };
 }
 
-/// The layout of the names of `_XKB_RULES_NAMES`.
-pub fn loadNames(session: *Session, value: []const u8) void {
+/// The reply of `GetKeyboardMapping`: its keysyms wait for the modifiers'.
+pub fn keysyms(session: *Session, reply: []const u8) Error!void {
+    const input = &session.input;
+    input.keysyms.clearRetainingCapacity();
+    input.per = reply[1];
+    const count = @min(@as(usize, wire.read32(reply, 4)), (reply.len - 32) / 4);
+    for (0..count) |index| try input.keysyms.append(session.gpa, wire.read32(reply, 32 + index * 4));
+}
+
+/// The reply of `GetModifierMapping`: with the keysyms, the layout is made.
+pub fn modifierMapping(session: *Session, reply: []const u8) void {
     const layout = session.system.layout orelse return;
-    session.input.loaded = layout.namesFn(layout.keymap.context, properties.rulesNames(value));
+    const per = reply[1];
+    const tables: core.Mapping = .{
+        .first = session.setup.keycodes[0],
+        .per = session.input.per,
+        .keysyms = session.input.keysyms.items,
+        .per_modifier = per,
+        .modifiers = reply[32..][0..@min(@as(usize, per) * 8, reply.len - 32)],
+    };
+    session.input.loaded = layout.mappingFn(layout.keymap.context, tables);
 }
 
 /// A key, button, motion, crossing or focus event (`bytes` is the event). The session has already told a release kept

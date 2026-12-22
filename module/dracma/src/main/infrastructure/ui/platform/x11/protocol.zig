@@ -16,6 +16,8 @@ pub const Request = enum(u8) {
     put_image = 72,
     create_glyph_cursor = 94,
     query_extension = 98,
+    get_keyboard_mapping = 101,
+    get_modifier_mapping = 119,
 };
 
 /// Minor opcodes of MIT-SHM, under the major opcode the server gives the extension.
@@ -101,8 +103,10 @@ pub const state_mod4 = 0x40;
 /// `EnterNotify`/`LeaveNotify` mode, and the `detail` of a focus change that is only the pointer's.
 pub const crossing_normal = 0;
 pub const focus_pointer = 5;
-/// `MappingNotify.request` when the keyboard changed.
+/// `MappingNotify.request`: the modifiers or the keyboard changed (the pointer's buttons are the other one).
+pub const mapping_modifier = 0;
 pub const mapping_keyboard = 1;
+pub const mapping_pointer = 2;
 
 /// The atoms the window asks the server for, by name.
 pub const Atom = enum {
@@ -115,7 +119,6 @@ pub const Atom = enum {
     text,
     text_plain,
     incr,
-    xkb_rules_names,
     paste,
 
     pub fn name(self: Atom) []const u8 {
@@ -129,7 +132,6 @@ pub const Atom = enum {
             .text => "TEXT",
             .text_plain => "text/plain;charset=utf-8",
             .incr => "INCR",
-            .xkb_rules_names => "_XKB_RULES_NAMES",
             .paste => "DRACMA_PASTE",
         };
     }

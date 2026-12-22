@@ -232,7 +232,7 @@ jobs:
           # Microsoft's package source on the runner is not needed here, and it can refuse the update.
           sudo grep -rlZ packages.microsoft.com /etc/apt/sources.list.d | xargs -0r sudo rm -f
           sudo apt-get update -q
-          sudo apt-get install -y -q --no-install-recommends $PACKAGES dbus-daemon libxkbcommon0
+          sudo apt-get install -y -q --no-install-recommends $PACKAGES dbus-daemon
           # kwin_wayland carries a file capability, which an exec with no new privileges refuses.
           if [ -x /usr/bin/kwin_wayland ]; then sudo setcap -r /usr/bin/kwin_wayland || true; fi
       - run: zig build -Dimports=check

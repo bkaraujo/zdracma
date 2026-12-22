@@ -5,7 +5,7 @@ Etapas para levar o zdracma de POC a produto vendável. Cada etapa cabe num pedi
 ## Decisões que valem para tudo
 
 - Zig 0.17.1 e só `std`: sem pacotes Zig, sem frameworks. Única exceção: jQuery no client web.
-- Bibliotecas do sistema só carregadas em runtime com `std.DynLib`, nunca linkadas: `libxkbcommon`, `libandroid`. O GTK sai.
+- Bibliotecas do sistema só carregadas em runtime com `std.DynLib`, nunca linkadas: `libandroid`. O GTK sai. O teclado (mapa XKB, Compose) é lido em Zig, sem `libxkbcommon` (22/12/2026, para o binário musl estático).
 - Ordem das plataformas: Linux → Windows → Android → web. Sem app nativo para macOS e iOS.
 - Client nativo (desktop e Android): a UI gera uma lista de primitivas próprias, desenhada só na CPU (buffer `0xAARRGGBB` premultiplicado, mistura com correção de gama, redesenho só da área suja). Sem Vulkan.
 - Client web: HTML5 e jQuery sobre a mesma API em protobuf do servidor (sem API JSON); não usa o renderizador nem wasm. O binário do `server` leva os arquivos do client web e os entrega ao navegador.
@@ -210,7 +210,7 @@ Situação (2026-12-15): E2.1 a E2.6 e E2.4b implementadas em `module/dracma/src
 **E3.2 Entrada** — ✅ concluída (falta conferir no GNOME e no KDE)
 - Entregável: ponteiro, rolagem, teclado com `libxkbcommon` via `DynLib`, área de transferência; tudo convertido para `platform/event.zig` (tipos próprios, testáveis).
 - Pronto: eventos chegam à app; FFI isolado com `coverage: off`.
-- Feito: `pointer.zig`, `keyboard.zig` (repetição de tecla com `tick`/`deadline`), `keysym.zig`, `clipboard.zig` (`wl_data_device`, texto, colar por pipe) e `xkb.zig` (`DynLib`, `coverage: off`); a sessão recebe os serviços do sistema por `System`. `zig build test` (coverage 100%) e `cross` passam; `xkb.zig` conferido com a `libxkbcommon` local (layout br). Sem `libxkbcommon` o teclado é ignorado com aviso.
+- Feito: `pointer.zig`, `keyboard.zig` (repetição de tecla com `tick`/`deadline`), `keysym.zig`, `clipboard.zig` (`wl_data_device`, texto, colar por pipe) e `xkb.zig` (`DynLib`, `coverage: off`); a sessão recebe os serviços do sistema por `System`. `zig build test` (coverage 100%) e `cross` passam; `xkb.zig` conferido com a `libxkbcommon` local (layout br). Sem `libxkbcommon` o teclado é ignorado com aviso. Em 22/12/2026 o `xkb.zig` saiu: o teclado é lido em Zig (`platform/xkb/`), também no X11.
 - Falta: abrir no GNOME e no KDE (digitar, Ctrl+C/Ctrl+V com outro programa, roda e touchpad, repetição). Arrastar e soltar, cursor próprio e método de entrada (IME) ficam fora.
 
 **E3.3 Núcleo da UI** — ✅ concluída (falta conferir no GNOME e no KDE)

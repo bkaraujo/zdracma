@@ -5,7 +5,6 @@ const equalStrings = std.testing.expectEqualStrings;
 const expect = std.testing.expect;
 const gpa = std.testing.allocator;
 
-const properties = @import("infrastructure/ui/platform/x11/properties.zig");
 const setups = @import("infrastructure/ui/platform/x11/setup.zig");
 const wire = @import("infrastructure/ui/platform/x11/wire.zig");
 const xserver = @import("support/xserver.zig");
@@ -192,22 +191,11 @@ test "ids count up in the bits of the mask, until it has no more" {
 }
 
 test "the scale comes from Xft.dpi, 96 being 100%; anything else is 100%" {
+    const properties = @import("infrastructure/ui/platform/x11/properties.zig");
     try equal(@as(u16, 120), properties.scale("Xft.dpi:\t96\n"));
     try equal(@as(u16, 180), properties.scale("Xft.antialias:\t1\nXcursor.size: 24\n Xft.dpi : 144\r\n"));
     try equal(@as(u16, 120), properties.scale("Xft.antialias: 1\nno colon\n"));
     try equal(@as(u16, 120), properties.scale("Xft.dpi: lots"));
     try equal(@as(u16, 120), properties.scale("Xft.dpi: 4"));
     try equal(@as(u16, 120), properties.scale("Xft.dpi: 4000"));
-}
-
-test "the names of the layout, the missing ones empty" {
-    const names = properties.rulesNames("evdev\x00pc105\x00br\x00abnt2\x00\x00");
-    try equalStrings("evdev", names[0]);
-    try equalStrings("br", names[2]);
-    try equalStrings("abnt2", names[3]);
-    try equalStrings("", names[4]);
-    const short = properties.rulesNames("evdev\x00pc105");
-    try equalStrings("pc105", short[1]);
-    try equalStrings("", short[2]);
-    try expect(properties.rulesNames("")[0].len == 0);
 }

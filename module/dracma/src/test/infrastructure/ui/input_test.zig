@@ -210,7 +210,7 @@ test "the keymap goes to the layout with its descriptor; one it cannot read leav
     try equal(error.MissingFd, f.server.say(&f.session, id.keyboard, 0, .{ @as(u32, 1), @as(u32, 10) }));
 }
 
-test "without libxkbcommon the keymap is closed and the keys are not read" {
+test "without a keymap the descriptor is closed and the keys are not read" {
     var f: Fixture = undefined;
     try f.init();
     defer f.deinit();
