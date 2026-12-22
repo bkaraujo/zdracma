@@ -25,6 +25,7 @@ Todos os comandos referentes a edição de código-fonte, e scripts `build/workt
 - Nenhuma biblioteca linkada além do libc (só no build nativo; `zig build cross` sai sem ele): o que o client precisa do sistema (depois Vulkan e `libandroid`) é carregado em execução com `std.DynLib`; o Wayland é falado direto no socket.
 - O teclado não usa biblioteca do sistema (decisão do dono, 22/12/2026, para o binário musl estático): o mapa XKB, as teclas mortas e o Compose são lidos em Zig (`platform/xkb/`).
 - Binário musl estático (pedido do dono, 22/12/2026): `zig build musl` (`build/AGENTS.md`). Nada nele pode depender de carregar biblioteca: no musl estático `std.DynLib` não abre nenhuma. O CI confere que o binário não pede loader, roda os testes no Void musl e abre a janela dele nos desktops.
+- AppImage (pedido do dono, 22/12/2026): `zig build appimage` (`build/AGENTS.md`) empacota esse binário com o runtime oficial do projeto AppImage, fixado por versão e SHA-256 no `build.zig`; o squashfs é escrito em Zig (`build/tools/squashfs.zig`), sem `appimagetool` nem `mksquashfs`. Renderizador da CPU: os drivers Vulkan do sistema são de glibc. O CI abre a janela do AppImage com FUSE nos desktops e, extraído (`APPIMAGE_EXTRACT_AND_RUN`), no labwc de Arch, Debian, Void e Void musl, em x86_64 e aarch64.
 - Ponto de extensão = struct com vtable (`{ context, fn }`), como o `Channel` do logger e a `Factory` do `ObjectPool`.
 - Sincronização com `std.Io.Mutex` / `std.Io.Condition` (recebe `io`), ou trava de giro quando não há `io` (o `Lock` de `commons/logger/core.zig`).
 

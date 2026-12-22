@@ -41,6 +41,18 @@ const musl_targets = [_]std.Target.Query{
     .{ .cpu_arch = .aarch64, .os_tag = .linux, .abi = .musl },
 };
 
+/// The AppImages of `zig build appimage`: the binary of `zig build musl`, so the renderer is the CPU's (the Vulkan
+/// drivers of the system are built for glibc and cannot be loaded), with the type2 runtime of the AppImage project for
+/// its CPU. The runtime is the one of release `20251108`, checked by its SHA-256: a new one is taken only by changing it here.
+const AppImage = struct { query: std.Target.Query, cpu: []const u8, runtime_sha256: []const u8 };
+const appimage_targets = [_]AppImage{
+    .{ .query = musl_targets[0], .cpu = "x86_64", .runtime_sha256 = "2fca8b443c92510f1483a883f60061ad09b46b978b2631c807cd873a47ec260d" },
+    .{ .query = musl_targets[1], .cpu = "aarch64", .runtime_sha256 = "00cbdfcf917cc6c0ff6d3347d59e0ca1f7f45a6df1a428a0d6d8a78664d87444" },
+};
+const appimage_runtime_url = "https://github.com/AppImage/type2-runtime/releases/download/20251108";
+/// What the AppImage has besides `dracma`: its `.desktop`.
+const appimage_dir = "build/appimage";
+
 /// The messages of the business, outside the sources: `application.yaml` says where they are at run time, and
 /// `domain/shared/messages.zig` embeds them at compile time only to check that both languages have the same keys.
 const messages_dir = "module/dracma/src/resources";
@@ -107,6 +119,7 @@ pub fn build(b: *std.Build) void {
     }
     addCross(b, checked, optimize);
     addMusl(b, checked, optimize);
+    addAppImage(b, checked, optimize);
     addBench(b, target, checked.organized);
     addBenchApp(b, target, optimize, use_llvm, checked.organized);
 }
@@ -179,25 +192,69 @@ fn addCross(b: *std.Build, checked: Checks, optimize: std.lang.Optimize) void {
 fn addMusl(b: *std.Build, checked: Checks, optimize: std.lang.Optimize) void {
     const step = b.step("musl", "Compile dracma linked statically to musl, for x86_64 and aarch64");
     for (musl_targets) |query| {
-        const target = b.resolveTargetQuery(query);
+        const exe = muslExecutable(b, checked, optimize, query);
         const triple = query.zigTriple(b.allocator) catch @panic("OOM");
-        var libraries: Libraries = .empty;
-        for (projects) |project| {
-            const sources = sourceModulesFrom(b, project, null, target, optimize, true);
-            addDeps(project, sources, libraries);
-            if (!project.executable) {
-                libraries.put(b.allocator, project.name, sources) catch @panic("OOM");
-                continue;
-            }
-            const exe = b.addExecutable(.{ .name = project.name, .root_module = sources.get("main.zig").?, .linkage = .static });
-            for (checked.run) |check| exe.step.dependOn(check);
-            const sub = b.fmt("musl/{s}", .{triple});
-            const dir: std.Build.InstallDir = .{ .custom = sub };
-            step.dependOn(&b.addInstallArtifact(exe, .{ .dest_dir = .{ .override = dir } }).step);
-            const messages = b.addInstallDirectory(.{ .source_dir = b.path(messages_dir), .install_dir = dir, .install_subdir = messages_dir });
-            step.dependOn(&messages.step);
-            step.dependOn(&b.addInstallFileWithDir(b.path("application.yaml"), dir, "application.yaml").step);
+        const dir: std.Build.InstallDir = .{ .custom = b.fmt("musl/{s}", .{triple}) };
+        step.dependOn(&b.addInstallArtifact(exe, .{ .dest_dir = .{ .override = dir } }).step);
+        const messages = b.addInstallDirectory(.{ .source_dir = b.path(messages_dir), .install_dir = dir, .install_subdir = messages_dir });
+        step.dependOn(&messages.step);
+        step.dependOn(&b.addInstallFileWithDir(b.path("application.yaml"), dir, "application.yaml").step);
+    }
+}
+
+/// `dracma` linked statically to musl for `query`.
+fn muslExecutable(b: *std.Build, checked: Checks, optimize: std.lang.Optimize, query: std.Target.Query) *std.Build.Step.Compile {
+    const target = b.resolveTargetQuery(query);
+    var libraries: Libraries = .empty;
+    for (projects) |project| {
+        const sources = sourceModulesFrom(b, project, null, target, optimize, true);
+        addDeps(project, sources, libraries);
+        if (!project.executable) {
+            libraries.put(b.allocator, project.name, sources) catch @panic("OOM");
+            continue;
         }
+        const exe = b.addExecutable(.{ .name = project.name, .root_module = sources.get("main.zig").?, .linkage = .static });
+        for (checked.run) |check| exe.step.dependOn(check);
+        return exe;
+    }
+    @panic("no executable project");
+}
+
+/// `zig build appimage`: `zig-out/appimage/dracma-<cpu>.AppImage` for each of `appimage_targets`, from the binary of
+/// `zig build musl` (`build/module/appimage.zig`). The AppDir: `usr/bin/` as `zig-out/bin` (`dracma`, its messages and
+/// `application.yaml`), `dracma.desktop` and `dracma.png` at the root, and `AppRun` and `.DirIcon` as links to them.
+/// The runtime is downloaded from `appimage_runtime_url`, or read from `-Dappimage-runtime=<dir>` (`runtime-<cpu>`);
+/// `-Dappimage-cpu=x86_64|aarch64` makes only that one.
+fn addAppImage(b: *std.Build, checked: Checks, optimize: std.lang.Optimize) void {
+    const step = b.step("appimage", "Package dracma linked statically to musl as an AppImage, for x86_64 and aarch64");
+    const runtimes = b.option([]const u8, "appimage-runtime", "Directory with runtime-<cpu> of the AppImage (default: download it)");
+    const only = b.option([]const u8, "appimage-cpu", "Make only the AppImage of this CPU: x86_64 or aarch64");
+    const packer = b.createModule(.{ .root_source_file = b.path(checks_dir ++ "/appimage.zig"), .target = b.graph.host });
+    addAll(packer, "", tools(b));
+    const tool = b.addExecutable(.{ .name = "appimage", .root_module = packer });
+    tool.step.dependOn(checked.organized);
+    for (appimage_targets) |appimage| {
+        if (only) |cpu| if (!std.mem.eql(u8, cpu, appimage.cpu)) continue;
+        const exe = muslExecutable(b, checked, optimize, appimage.query);
+        const dir = b.addWriteFiles();
+        _ = dir.addCopyFile(exe.getEmittedBin(), "usr/bin/dracma");
+        _ = dir.addCopyFile(b.path("application.yaml"), "usr/bin/application.yaml");
+        _ = dir.addCopyDirectory(b.path(messages_dir), "usr/bin/" ++ messages_dir, .{});
+        _ = dir.addCopyFile(b.path(appimage_dir ++ "/dracma.desktop"), "dracma.desktop");
+        _ = dir.addCopyFile(b.path(web_dir ++ "/favicon.png"), "dracma.png");
+
+        const pack = b.addRunArtifact(tool);
+        pack.addArg(appimage.runtime_sha256);
+        if (runtimes) |path| {
+            pack.addFileArg(.{ .cwd_relative = b.pathJoin(&.{ path, b.fmt("runtime-{s}", .{appimage.cpu}) }) });
+        } else {
+            pack.addArg(b.fmt("{s}/runtime-{s}", .{ appimage_runtime_url, appimage.cpu }));
+        }
+        pack.addDirectoryArg(dir.getDirectory());
+        const name = b.fmt("dracma-{s}.AppImage", .{appimage.cpu});
+        const output = pack.addOutputFileArg(name);
+        pack.addArgs(&.{ "AppRun=usr/bin/dracma", ".DirIcon=dracma.png" });
+        step.dependOn(&b.addInstallFileWithDir(output, .{ .custom = "appimage" }, name).step);
     }
 }
 

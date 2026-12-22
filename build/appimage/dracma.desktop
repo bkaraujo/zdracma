@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Dracma
+Comment=Finanças pessoais
+Exec=dracma
+Icon=dracma
+Categories=Office;Finance;
+Terminal=false
+StartupWMClass=br.comunidade.dracma
