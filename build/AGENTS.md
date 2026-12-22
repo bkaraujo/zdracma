@@ -22,6 +22,7 @@ Cada arquivo de `src/main` é um módulo Zig com o nome do seu caminho a partir 
 | `zig build cross` | compila o `dracma` (só client) para Linux, Windows e Android em `zig-out/cross/<alvo>`, sem libs do sistema nem libc |
 | `zig build musl` | compila o `dracma` inteiro (server, standalone e client) linkado estático ao musl, para x86_64 e aarch64, em `zig-out/musl/<alvo>` com as mensagens e o `application.yaml` ao lado; não carrega biblioteca nenhuma (o teclado é lido em Zig) e roda em qualquer Linux da CPU, glibc ou musl |
 | `zig build appimage` | `zig-out/appimage/dracma-<cpu>.AppImage` (x86_64 e aarch64) do binário do `zig build musl`: `usr/bin/` como o `zig-out/bin`, `dracma.desktop` (`build/appimage/`), o ícone `dracma.png` (o `favicon.png` do cliente web) e `AppRun` apontando para `usr/bin/dracma`. O runtime type2 é baixado do release fixado no `build.zig` e recusado se o SHA-256 não for o de lá (troca-se o runtime só mudando versão e hashes ali); `-Dappimage-runtime=<dir>` lê `runtime-<cpu>` de um diretório (sem rede, ou atrás de proxy que o `std.http` não atravessa), `-Dappimage-cpu=x86_64\|aarch64` faz só um. Use `-Doptimize=ReleaseSafe` para distribuir. Um `DRACMA_CONFIG` próprio precisa de `i18n.directory` absoluto: o relativo resolve a partir do arquivo dele, não do AppImage |
+| `zig build docker` | `zig-out/docker/dracma-<imagem>-<cpu>.tar` (`server` e `desktop`, x86_64 e aarch64): as imagens `dracma-server:latest` e `dracma-desktop:latest` do binário do `zig build musl`, escritas em Zig (`module/docker.zig`, `tools/oci.zig`), para `docker load -i`. `-Ddocker-cpu=x86_64\|aarch64` faz só as de uma CPU. Como rodar: `build/docker/AGENTS.md` |
 | `zig build test` | checks, testes dos projetos, testes dos próprios checks e coverage |
 | `zig build bench` | tempo de um quadro 1920×1080 do renderizador do client, sempre em ReleaseSafe; fora do `test` e do CI |
 | `zig build bench-app` | tempo da troca de tela e de tema da app inteira |
@@ -34,10 +35,11 @@ Backend: **o próprio do Zig em x86_64** (compila mais rápido), **LLVM nas outr
 
 ## Estrutura de `build/`
 
-- `module/`: programas executados durante o build: o organizador de imports (`organize_imports.zig`), os grupos de checks (`build.of_<grupo>.zig`), o coverage (`coverage.zig`, `coverage_instrument.zig`) e o empacotador do AppImage (`appimage.zig`).
+- `module/`: programas executados durante o build: o organizador de imports (`organize_imports.zig`), os grupos de checks (`build.of_<grupo>.zig`), o coverage (`coverage.zig`, `coverage_instrument.zig`) e os empacotadores do AppImage (`appimage.zig`) e das imagens Docker (`docker.zig`).
 - `rules/`: uma regra por arquivo (`cyclomatic.zig`, `layers.zig`...), sem `main`; cada grupo de `module/` lista as suas.
 - `tools/`: apoio importado pelos de `module/` e `rules/` (`conf.zig`, `source.zig`, `group.zig`, `flow.zig`, `containers.zig`, `coverage_probe.zig`).
   Cada arquivo é um módulo que importa os outros pelo caminho a partir da raiz do projeto (`@import("build/tools/source.zig")`, `@import("build/rules/layers.zig")`); `module/` importa todos eles do mesmo jeito. Não use caminhos relativos (`../tools/...`): o Zig os recusa fora da raiz do módulo.
+- `docker/`: o que as imagens Docker levam além do binário (o `application.yaml` de cada uma, `server.yaml` e `desktop.yaml`), o `compose.yaml` do server com o PostgreSQL e o `desktop.sh` que abre o desktop na tela do host (`docker/AGENTS.md`); o empacotador é `module/docker.zig`.
 - `appimage/`: o `.desktop` do AppImage; o empacotador é `module/appimage.zig` (roda o `squashfs.zig` de `tools/` sobre o AppDir e põe o runtime na frente), com os testes no próprio arquivo.
 - `debug/` e `worktree/`: scripts fora do `zig build` (ver o fim deste arquivo).
 - `keysyms/update.zig`: gera as tabelas de keysyms de `platform/xkb/keysyms/` (nome → keysym, keysym → code point) a partir dos cabeçalhos do x11proto (`zig run build/keysyms/update.zig -- /usr/include/X11 module/dracma/src/main/infrastructure/ui/platform/xkb/keysyms`); fora do `zig build`.
@@ -94,7 +96,7 @@ Em `layers`, imports sem prefixo contam como do próprio projeto (`dracma/domain
 Recusa `./x.zig`, `../x.zig` e nomes que não são arquivo a partir dessa raiz (`json.zig` dentro de `lang/`). Só esta regra também olha `build/` (`reads_build = true`; o `of_architecture` passa os diretórios do build depois de `--`); as demais olham só os `src/main`.
 
 Ferramentas de `tools/`: `conf.zig` (lê `build.conf`), `source.zig` (acha funções e os comentários `// chave: N`), `group.zig` (lê os fontes uma vez e roda as regras de um grupo; `Unit` guarda o parse e o fluxo),
-`flow.zig` (fluxo de controle: nesting e cognitive), `containers.zig` (structs: fields e public_functions), `coverage_probe.zig` (usado pelo coverage), `squashfs.zig` (imagem squashfs 4.0 do AppImage: blocos em zlib quando encolhem, sem fragmentos, metadados sem compressão, tudo de root e com a mesma data, para a mesma entrada dar a mesma imagem).
+`flow.zig` (fluxo de controle: nesting e cognitive), `containers.zig` (structs: fields e public_functions), `coverage_probe.zig` (usado pelo coverage), `directory.zig` (os arquivos de um diretório como os nós do `squashfs.zig`, lidos pelos dois empacotadores), `oci.zig` (imagem OCI de uma camada, no arquivo que o `docker load` lê: layout OCI 1.0 e o `manifest.json` do `docker save`; tar ustar sem compressão, tudo de root salvo o que a entrada diz, data 0 e ordenado, para a mesma entrada dar os mesmos digests), `squashfs.zig` (imagem squashfs 4.0 do AppImage: blocos em zlib quando encolhem, sem fragmentos, metadados sem compressão, tudo de root e com a mesma data, para a mesma entrada dar a mesma imagem).
 O `build.zig` também roda os `test` de **todo** `.zig` de `module/`, `rules/` e `tools/`.
 
 ## Testes e coverage
@@ -125,7 +127,7 @@ O logger é um singleton do processo e os testes rodam em série no mesmo binár
 (`begin()`: `logger.init(std.testing.allocator)`, canal novo, nível `info`, escopos limpos) e termina em `end()`: `logger.deinit()`, que devolve o console ao logger, antes de soltar o canal.
 
 Os próprios programas do build têm testes, rodados por `zig build test` fora do coverage: `build/module/organize_imports.zig` (ordem, import local e o que fica no topo), `build/module/coverage.zig` (contagem de ramos),
-`build/module/coverage_instrument.zig` (reescrita de `if`/`while`, `orelse` aninhado, o que fica de fora) e `build/tools/coverage_probe.zig` (valor e tipo conhecidos em compile time).
+`build/module/coverage_instrument.zig` (reescrita de `if`/`while`, `orelse` aninhado, o que fica de fora), `build/tools/coverage_probe.zig` (valor e tipo conhecidos em compile time), `build/module/appimage.zig`, `build/module/docker.zig` (opções da imagem), `build/tools/directory.zig` e `build/tools/oci.zig` (o tar relido pelo `std.tar`, os digests e os JSON do layout).
 
 Medido em `commons`: `coverage = 100` em `build.conf`, e o build falha abaixo disso.
 

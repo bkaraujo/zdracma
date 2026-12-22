@@ -1,0 +1,61 @@
+# The application.yaml of the Docker image of the server (`zig build docker`, `build/docker/AGENTS.md`). Another one
+# is taken by mounting it in its place, /opt/dracma/application.yaml, or by naming it in DRACMA_CONFIG.
+dracma:
+  mode: server # standalone, client
+
+  i18n:
+    directory: /opt/dracma/module/dracma/src/resources
+  
+  admin:
+    # Who may enter the administrator mode (Administração, the health of the process), by login; empty, nobody.
+    # The password is typed again to enter it, and the mode lasts sudo_ms (ms) without renewing with use.
+    logins: []
+    sudo_ms: 900000
+
+  client:
+    api: http://localhost:5000
+
+  standalone:
+    # How long the ledger read from the database stays in memory (ms); 0 reads it again on every call.
+    cache_ttl_ms: 600000
+
+  server:
+    threads:
+      size: 10
+      queue: 256
+      stack_kb: 1024
+    http:
+      # Every interface of the container: the port is published by Docker (or by the compose).
+      address: 0.0.0.0
+      port: 5000
+      max_connections: 256
+      keep_alive_timeout_ms: 30000
+      request_timeout_ms: 30000
+    web:
+      # Development: the folder of the web client read on each request, in place of the files built into the binary.
+      # directory: /path/to/zdracma/module/dracma/src/web
+    session:
+      # A session not used for this long ends; Criar usuário open to anyone; wrong passwords in a row before a login waits.
+      idle_timeout_ms: 1800000
+      signup: true
+      max_failures: 5
+
+    persistence:
+      # The owner of the database: runs the migrations of the schemas `app` and `finance` and creates the users, so it
+      # needs CREATEROLE. The password comes from DRACMA_DB_PASSWORD, never from this file.
+      database:
+        # The service of the compose (build/docker/compose.yaml).
+        host: postgres
+        port: 5432
+        database: dracma
+        user: dracma
+        schema: public
+      pool:
+        min_idle: 2
+        max_size: 10
+        acquire_timeout_ms: 30000
+        idle_timeout_ms: 600000
+        max_lifetime_ms: 1800000
+        validate_on_acquire: true
+        lease_timeout_ms: 60000
+        maintenance_interval_ms: 1000

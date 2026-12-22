@@ -51,6 +51,9 @@ pub const Next = struct {
 
 pub const Config = struct {
     handler: Handler,
+    /// The IP the server listens on, IPv4 or IPv6, as a literal: loopback by default; `0.0.0.0` (or `::`) takes every
+    /// interface, as in a container.
+    address: []const u8 = "127.0.0.1",
     filters: []const Filter = &.{},
     limits: parser.Limits = .{},
     /// Connections open at once; more wait in the system's queue until one closes.
@@ -127,7 +130,7 @@ pub const Server = struct {
         return .{ .gpa = gpa, .io = io, .config = config };
     }
 
-    /// Listens on loopback; `0` picks a free port (read it with `port`). Connections are served by the threads of the
+    /// Listens on `config.address`; `0` picks a free port (read it with `port`). Connections are served by the threads of the
     /// reactor's pool; the server must not move until `stop`.
     pub fn start(self: *Server, port_request: u16, reactor: *Reactor) !void {
         logger.trace(module_name, "server starting on port {d}", .{port_request});
@@ -166,7 +169,7 @@ pub const Server = struct {
     }
 
     fn listen(self: *Server, port_request: u16) !void {
-        const address: net.IpAddress = .{ .ip4 = .loopback(port_request) };
+        const address = try net.IpAddress.parse(self.config.address, port_request);
         var listener = try address.listen(self.io, .{ .reuse_address = true });
         errdefer listener.deinit(self.io);
         try nonBlocking(listener.socket.handle);
