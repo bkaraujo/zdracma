@@ -7,14 +7,14 @@ const ledgers = @import("domain/ledger/ledger.zig");
 const Ledger = ledgers.Ledger;
 const periods = @import("domain/ledger/period.zig");
 const model = @import("domain/ledger/transaction.zig");
+const evolution = @import("domain/reporting/evolution.zig");
+const sums = @import("domain/reporting/sums.zig");
 const date = @import("domain/shared/date.zig");
 const ids = @import("domain/shared/id.zig");
 const Id = ids.Id;
 const money = @import("domain/shared/money.zig");
 const Money = money.Money;
 const refusals = @import("domain/shared/refusal.zig");
-const evolution = @import("domain/reporting/evolution.zig");
-const sums = @import("domain/reporting/sums.zig");
 
 /// `raised` is what made the asset or the debt grow, `amortized` what made it shrink.
 pub const Month = struct { previous: Money, raised: Money, amortized: Money, balance: Money };

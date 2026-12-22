@@ -1,17 +1,17 @@
 //! An entry as lines (pairs of legs), and the reversals and refunds it keeps.
 const std = @import("std");
-const gpa = std.testing.allocator;
 const equal = std.testing.expectEqual;
 const expect = std.testing.expect;
+const gpa = std.testing.allocator;
 
-const lines = @import("domain/ledger/lines.zig");
-const reversal = @import("domain/ledger/reversal.zig");
 const t = @import("../book.zig");
 const Book = t.Book;
-const out = t.out;
-const in = t.in;
 const d = t.d;
+const in = t.in;
+const out = t.out;
 const fixture = @import("../fixture.zig");
+const lines = @import("domain/ledger/lines.zig");
+const reversal = @import("domain/ledger/reversal.zig");
 
 test "a split pairs by parts; the lines write their legs again, the same" {
     var book: Book = try .init(gpa);

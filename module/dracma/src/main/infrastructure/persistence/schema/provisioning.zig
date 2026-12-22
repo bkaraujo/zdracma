@@ -4,8 +4,6 @@
 const std = @import("std");
 
 const pg = @import("commons/persistence/driver/postgresql.zig");
-const scram = @import("commons/cripto/scram.zig");
-const logger = @import("commons/logger.zig");
 
 const module_name: []const u8 = "dracma.infrastructure.persistence.schema";
 
@@ -32,9 +30,12 @@ pub fn roleStatement(out: []u8, login: []const u8, verifier: []const u8) ![]cons
 
 // coverage: off
 pub fn createUser(connection: *pg.Connection, io: std.Io, login: []const u8, name: []const u8, password: []const u8) !void {
+    const logger = @import("commons/logger.zig");
     logger.trace(module_name, "user creating", .{});
     var salt: [16]u8 = undefined;
     io.random(&salt);
+
+    const scram = @import("commons/cripto/scram.zig");
     var kept: [scram.verifier_max]u8 = undefined;
     const verifier = try scram.verifier(&kept, password, salt, scram.default_rounds);
     var buffer: [256]u8 = undefined;

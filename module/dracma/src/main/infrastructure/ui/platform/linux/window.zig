@@ -4,7 +4,6 @@
 const std = @import("std");
 const Allocator = std.mem.Allocator;
 
-const clock = @import("commons/clock.zig");
 const commands = @import("infrastructure/ui/gfx/commands.zig");
 const fonts = @import("infrastructure/ui/gfx/font/font.zig");
 const glyph_cache = @import("infrastructure/ui/gfx/glyphs.zig");
@@ -39,6 +38,7 @@ pub const Window = struct {
     /// Draws `app` (physical pixels, inside `session.content()`) and shows it; nothing is shown when nothing changed,
     /// and nothing is drawn when the compositor holds both buffers (the session then sends `redraw`).
     pub fn present(self: *Window, session: *sessions.Session, scratch: Allocator, app: []const commands.Command) !void {
+        const clock = @import("commons/clock.zig");
         var watch: clock.Stopwatch = .start();
         const target = try session.acquire() orelse {
             watch.verbose(module_name, "frame skipped, the compositor holds both buffers", .{});

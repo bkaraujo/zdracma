@@ -5,9 +5,9 @@
 const std = @import("std");
 const Allocator = std.mem.Allocator;
 
+const HealthProbe = @import("application/ports/health_probe.zig").HealthProbe;
 const admin = @import("domain/admin/admin.zig");
 const health = @import("domain/admin/health.zig");
-const HealthProbe = @import("application/ports/health_probe.zig").HealthProbe;
 
 pub const AdminUseCase = struct {
     /// `dracma.admin.logins`.

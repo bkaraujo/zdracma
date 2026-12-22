@@ -3,8 +3,8 @@
 //! (with two monitors side by side, the window then opens between them).
 const placement = @import("infrastructure/ui/platform/placement.zig");
 const sessions = @import("infrastructure/ui/platform/x11/session.zig");
-const Session = sessions.Session;
 const Error = sessions.Error;
+const Session = sessions.Session;
 const wire = @import("infrastructure/ui/platform/x11/wire.zig");
 
 pub const extension_name = "RANDR";

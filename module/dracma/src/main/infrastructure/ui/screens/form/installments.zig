@@ -4,12 +4,12 @@
 //! installment counts in the month (with a bar of how far it went), its value and what is left.
 const std = @import("std");
 
-const contexts = @import("infrastructure/ui/screens/context.zig");
-const Context = contexts.Context;
 const plans = @import("domain/ledger/installment_plan.zig");
 const Plan = plans.Plan;
 const ids = @import("domain/shared/id.zig");
 const Id = ids.Id;
+const contexts = @import("infrastructure/ui/screens/context.zig");
+const Context = contexts.Context;
 const themes = @import("infrastructure/ui/toolkit/theme.zig");
 const uis = @import("infrastructure/ui/toolkit/ui.zig");
 const Ui = uis.Ui;

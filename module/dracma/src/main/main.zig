@@ -3,7 +3,6 @@
 const std = @import("std");
 const builtin = @import("builtin");
 
-const client = @import("infrastructure/ui/run.zig");
 const logger = @import("commons/logger.zig");
 const FileChannel = @import("commons/logger/file_channel.zig").FileChannel;
 const modes = @import("mode.zig");
@@ -21,6 +20,8 @@ pub fn main(init: std.process.Init) !void {
     var file: ?FileChannel = null;
     openLog(init, &file);
     defer closeLog(&file);
+
+    const client = @import("infrastructure/ui/run.zig");
     if (has_server) {
         try hosted(init, argument);
     } else {

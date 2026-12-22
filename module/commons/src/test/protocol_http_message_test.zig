@@ -5,8 +5,6 @@ const headers_mod = @import("protocol/http/headers.zig");
 const media_type_mod = @import("protocol/http/media_type.zig");
 const MediaType = media_type_mod.MediaType;
 const message = @import("protocol/http/message.zig");
-const method_mod = @import("protocol/http/method.zig");
-const Method = method_mod.Method;
 const status_mod = @import("protocol/http/status.zig");
 const Status = status_mod.Status;
 
@@ -35,6 +33,8 @@ test "only 1xx, 204 and 304 have no body" {
 }
 
 test "methods parse in upper case only" {
+    const method_mod = @import("protocol/http/method.zig");
+    const Method = method_mod.Method;
     try std.testing.expectEqual(Method.get, Method.parse("GET").?);
     try std.testing.expectEqual(Method.options, Method.parse("OPTIONS").?);
     try std.testing.expectEqual(null, Method.parse("get"));

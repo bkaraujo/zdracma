@@ -1,6 +1,6 @@
 const std = @import("std");
-const gpa = std.testing.allocator;
 const equal = std.testing.expectEqual;
+const gpa = std.testing.allocator;
 
 const atlases = @import("infrastructure/ui/gfx/atlas.zig");
 const Atlas = atlases.Atlas;

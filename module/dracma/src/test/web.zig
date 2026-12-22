@@ -5,12 +5,12 @@
 //! The navigation is the prototype's ("Protótipo Dracma desktop"), the same as the desktop's `navigation_test.zig`: these
 //! tests do not change after the prototype is approved; when the navigation has to change, the prototype changes first.
 const std = @import("std");
+const equalText = std.testing.expectEqualStrings;
 const gpa = std.testing.allocator;
 const io = std.testing.io;
-const equalText = std.testing.expectEqualStrings;
 
-const Browser = @import("infrastructure/http/browser.zig").Browser;
 const Api = @import("infrastructure/http/api.zig").Api;
+const Browser = @import("infrastructure/http/browser.zig").Browser;
 
 /// The server of the tests, listening on a port of its own, with the files of the web client built in.
 const Served = struct {

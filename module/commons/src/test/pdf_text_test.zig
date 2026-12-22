@@ -1,13 +1,13 @@
 //! The text of a page: the operators, the fonts and the cells.
 const std = @import("std");
+const Allocator = std.mem.Allocator;
 const equal = std.testing.expectEqual;
 const equalText = std.testing.expectEqualStrings;
 const refuses = std.testing.expectError;
-const Allocator = std.mem.Allocator;
 
-const builder = @import("pdf_builder.zig");
 const cells = @import("pdf/cells.zig");
 const text = @import("pdf/text.zig");
+const builder = @import("pdf_builder.zig");
 
 /// Each line as its cells, `left text`, apart by `|`.
 fn written(a: Allocator, bytes: []const u8) ![]const u8 {

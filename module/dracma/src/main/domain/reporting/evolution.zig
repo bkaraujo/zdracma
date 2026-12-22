@@ -5,13 +5,13 @@ const Allocator = std.mem.Allocator;
 const kind = @import("domain/ledger/kind.zig");
 const ledgers = @import("domain/ledger/ledger.zig");
 const Ledger = ledgers.Ledger;
+const sums = @import("domain/reporting/sums.zig");
 const date = @import("domain/shared/date.zig");
 const ids = @import("domain/shared/id.zig");
 const Id = ids.Id;
 const money = @import("domain/shared/money.zig");
 const Money = money.Money;
 const refusals = @import("domain/shared/refusal.zig");
-const sums = @import("domain/reporting/sums.zig");
 
 pub const Spec = struct { first: date.YearMonth, span: u16, planned: bool = false, today: date.Date };
 

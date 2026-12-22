@@ -6,13 +6,13 @@
 const std = @import("std");
 const Allocator = std.mem.Allocator;
 
+const directories = @import("application/ports/access_directory.zig");
+const AccessDirectory = directories.AccessDirectory;
 const access = @import("domain/access/access.zig");
 const Id = @import("domain/shared/id.zig").Id;
 const refusals = @import("domain/shared/refusal.zig");
-const Refusal = refusals.Refusal;
 const Outcome = refusals.Outcome;
-const directories = @import("application/ports/access_directory.zig");
-const AccessDirectory = directories.AccessDirectory;
+const Refusal = refusals.Refusal;
 
 /// The keys of what the directory refuses, by what was asked.
 const Keys = struct { not_found: []const u8, exists: []const u8 = "access.denied" };

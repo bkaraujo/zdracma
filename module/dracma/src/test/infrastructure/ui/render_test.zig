@@ -2,8 +2,8 @@ const std = @import("std");
 const equal = std.testing.expectEqual;
 
 const gfx = @import("infrastructure/ui/gfx/commands.zig");
-const Rect = gfx.Rect;
 const Color = gfx.Color;
+const Rect = gfx.Rect;
 const cpu = @import("infrastructure/ui/gfx/cpu/render.zig");
 const fake = @import("support/fake.zig");
 const reference = @import("support/reference.zig");

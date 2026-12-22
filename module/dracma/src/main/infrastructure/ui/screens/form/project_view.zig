@@ -4,15 +4,15 @@
 //! expense expects and spent, and each item with what it expects, what it used and how many entries it has.
 const std = @import("std");
 
-const contexts = @import("infrastructure/ui/screens/context.zig");
-const Context = contexts.Context;
+const reports = @import("domain/projects/report.zig");
+const Report = reports.Report;
+const stores = @import("domain/projects/store.zig");
 const date = @import("domain/shared/date.zig");
 const ids = @import("domain/shared/id.zig");
 const money = @import("domain/shared/money.zig");
 const Money = money.Money;
-const reports = @import("domain/projects/report.zig");
-const Report = reports.Report;
-const stores = @import("domain/projects/store.zig");
+const contexts = @import("infrastructure/ui/screens/context.zig");
+const Context = contexts.Context;
 const themes = @import("infrastructure/ui/toolkit/theme.zig");
 const Theme = themes.Theme;
 const uis = @import("infrastructure/ui/toolkit/ui.zig");

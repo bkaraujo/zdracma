@@ -3,17 +3,16 @@ const equal = std.testing.expectEqual;
 const equalText = std.testing.expectEqualStrings;
 const expect = std.testing.expect;
 
+const memory = @import("../../application/memory_access.zig");
+const Api = @import("api.zig").Api;
 const Status = @import("commons/protocol/http/status.zig").Status;
 const ids = @import("domain/shared/id.zig");
-const guards = @import("infrastructure/http/server/guard.zig");
-const sessions = @import("infrastructure/http/server/sessions.zig");
-const wire = @import("infrastructure/http/wire/screen_wire.zig");
 const refusals = @import("infrastructure/http/wire/access_wire.zig");
-const Api = @import("api.zig").Api;
+const wire = @import("infrastructure/http/wire/screen_wire.zig");
 const fixture = @import("screens_fixture.zig");
-const memory = @import("../../application/memory_access.zig");
 
 fn token(api: *Api, user: [16]u8) ![]const u8 {
+    const sessions = @import("infrastructure/http/server/sessions.zig");
     const opened = try api.open.open(.of(user, .{ .login = "x", .name = "X" }, sessions.nowMs(api.open.io)));
     return api.allocator().dupe(u8, &opened);
 }
@@ -273,6 +272,7 @@ test "a reader sees the screens and cannot write; a change kept in between is a 
     try status(.ok, api.call(.get, try casa(&api, "/accounts"), ana, ""));
     try status(.forbidden, api.call(.post, path, ana, launch));
 
+    const guards = @import("infrastructure/http/server/guard.zig");
     const outsider: guards.Ticket = .{ .actor = .{ .user = memory.ana }, .session = .of(memory.ana, .{ .login = "ana", .name = "Ana" }, 0), .token = "" };
     try status(.not_found, api.bypass(.get, try casa(&api, "/accounts"), &outsider, ""));
     try status(.unauthorized, api.bypass(.get, try casa(&api, "/accounts"), null, ""));

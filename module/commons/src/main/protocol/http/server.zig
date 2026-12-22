@@ -23,7 +23,6 @@ const logger = @import("logger.zig");
 const message = @import("protocol/http/message.zig");
 const parser = @import("protocol/http/parser.zig");
 const Socket = @import("protocol/http/socket.zig").Socket;
-const frame = @import("protocol/http2/frame.zig");
 const sessions = @import("protocol/http2/session.zig");
 
 const module_name: []const u8 = "protocol.http";
@@ -244,6 +243,8 @@ pub const Server = struct {
     /// HTTP/2 when the first bytes are its preface, and the session opened; null when the connection must close.
     fn detect(self: *Server, served: *Connection) ?@FieldType(Connection, "protocol") {
         const reader = &served.socket.reader;
+
+        const frame = @import("protocol/http2/frame.zig");
         while (true) {
             const seen = reader.buffered();
             const length = @min(seen.len, frame.preface.len);

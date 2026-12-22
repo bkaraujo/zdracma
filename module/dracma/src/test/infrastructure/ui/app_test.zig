@@ -1,13 +1,13 @@
 const std = @import("std");
-const gpa = std.testing.allocator;
 const equal = std.testing.expectEqual;
 const expect = std.testing.expect;
+const gpa = std.testing.allocator;
 
-const applications = @import("infrastructure/ui/shell/app.zig");
 const commands = @import("infrastructure/ui/gfx/commands.zig");
 const fonts = @import("infrastructure/ui/gfx/font/font.zig");
 const platforms = @import("infrastructure/ui/platform/app.zig");
 const events = @import("infrastructure/ui/platform/event.zig");
+const applications = @import("infrastructure/ui/shell/app.zig");
 const themes = @import("infrastructure/ui/toolkit/theme.zig");
 const uis = @import("infrastructure/ui/toolkit/ui.zig");
 

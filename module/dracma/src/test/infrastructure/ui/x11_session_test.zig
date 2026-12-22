@@ -1,9 +1,9 @@
 const std = @import("std");
-const gpa = std.testing.allocator;
 const equal = std.testing.expectEqual;
 const equalSlices = std.testing.expectEqualSlices;
 const equalStrings = std.testing.expectEqualStrings;
 const expect = std.testing.expect;
+const gpa = std.testing.allocator;
 
 const commands = @import("infrastructure/ui/gfx/commands.zig");
 const events = @import("infrastructure/ui/platform/event.zig");
@@ -12,10 +12,10 @@ const protocol = @import("infrastructure/ui/platform/x11/protocol.zig");
 const sessions = @import("infrastructure/ui/platform/x11/session.zig");
 const xserver = @import("support/xserver.zig");
 const Fixture = xserver.Fixture;
+const get32 = xserver.get32;
 const op = xserver.op;
 const put16 = xserver.put16;
 const put32 = xserver.put32;
-const get32 = xserver.get32;
 
 test "the setup, the atoms, MIT-SHM, RandR and the resources come first; then the window is made, named and shown" {
     var f: Fixture = undefined;

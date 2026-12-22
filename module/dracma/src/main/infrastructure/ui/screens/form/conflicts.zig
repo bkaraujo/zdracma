@@ -2,19 +2,18 @@
 //! Conflitos: the transactions written on another device that fell into a month already closed or into an account
 //! deleted. They are out of the balances until resolved: written again (once the month is reopened) or discarded,
 //! after asking.
-const actions = @import("infrastructure/ui/shell/actions.zig");
-const contexts = @import("infrastructure/ui/screens/context.zig");
-const Context = contexts.Context;
-const discards = @import("infrastructure/ui/screens/dialog/conflict_discard.zig");
 const model = @import("domain/ledger/transaction.zig");
 const Transaction = model.Transaction;
 const ids = @import("domain/shared/id.zig");
 const Id = ids.Id;
+const contexts = @import("infrastructure/ui/screens/context.zig");
+const Context = contexts.Context;
+const discards = @import("infrastructure/ui/screens/dialog/conflict_discard.zig");
+const actions = @import("infrastructure/ui/shell/actions.zig");
 const themes = @import("infrastructure/ui/toolkit/theme.zig");
 const Theme = themes.Theme;
 const uis = @import("infrastructure/ui/toolkit/ui.zig");
 const Ui = uis.Ui;
-const buttons = @import("infrastructure/ui/widgets/button.zig");
 const lists = @import("infrastructure/ui/widgets/list.zig");
 const tables = @import("infrastructure/ui/widgets/table.zig");
 const texts = @import("infrastructure/ui/widgets/text.zig");
@@ -78,6 +77,8 @@ pub const Conflicts = struct {
     fn foot(self: *Conflicts, ui: *Ui, theme: *const Theme, context: *Context, transaction: Transaction) !void {
         _ = try ui.open(.{ .name = "foot" }, .{ .axis = .row, .width = .{ .grow = 1 }, .cross = .center, .gap = ui.px(theme.space.medium) });
         try texts.label(ui, theme, .{ .name = "chosen" }, transaction.shown(), .{ .kind = .strong, .width = .{ .grow = 1 } });
+
+        const buttons = @import("infrastructure/ui/widgets/button.zig");
         if (try buttons.button(ui, theme, .{ .name = "discard" }, "Descartar", .{})) self.discard.open = true;
         const again = try buttons.button(ui, theme, .{ .name = "retry" }, "Gravar de novo", .{ .kind = .primary });
         try ui.close();

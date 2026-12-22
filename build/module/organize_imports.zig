@@ -16,10 +16,8 @@ const std = @import("std");
 const Allocator = std.mem.Allocator;
 const Ast = std.zig.Ast;
 
-const conf = @import("build/tools/conf.zig");
-const source = @import("build/tools/source.zig");
-const function_length = @import("build/rules/function_length.zig");
 const file_length = @import("build/rules/file_length.zig");
+const function_length = @import("build/rules/function_length.zig");
 
 /// The limits of `build.conf` that a move must keep.
 pub const Limits = struct { function_length: u32, line_length: u32, file_length: u32 };
@@ -40,6 +38,8 @@ pub fn main(init: std.process.Init) !void {
 fn organizeRoot(init: std.process.Init, general: []const u8, root: []const u8, check: bool) !usize {
     const arena = init.arena.allocator();
     const io = init.io;
+
+    const conf = @import("build/tools/conf.zig");
     const settings = try conf.load(io, arena, general, root);
     const limits: Limits = .{
         .function_length = settings.number("function_length"),
@@ -307,6 +307,7 @@ const File = struct {
     const Length = struct { node: Ast.Node.Index, length: u32, allowed: u32 };
 
     fn functionLengths(self: *const File, limits: Limits) ![]const Length {
+        const source = @import("build/tools/source.zig");
         const parsed = try source.parse(self.arena, self.text);
         const measured = try function_length.measure(self.arena, self.text);
         const result = try self.arena.alloc(Length, measured.len);

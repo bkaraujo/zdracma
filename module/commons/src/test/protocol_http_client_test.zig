@@ -1,16 +1,15 @@
 const std = @import("std");
-const testing = std.testing;
 const io = testing.io;
 const net = std.Io.net;
+const testing = std.testing;
 
 const reactor_module = @import("concurrency/reactor.zig");
 const thread_pool = @import("concurrency/thread_pool.zig");
-const message = @import("protocol/http/message.zig");
-const server_mod = @import("protocol/http/server.zig");
 const clients = @import("protocol/http/client.zig");
 const Client = clients.Client;
+const message = @import("protocol/http/message.zig");
+const server_mod = @import("protocol/http/server.zig");
 const frame = @import("protocol/http2/frame.zig");
-const hpack = @import("protocol/http2/hpack.zig");
 
 fn echo(_: ?*anyopaque, _: std.mem.Allocator, request: *message.Request) anyerror!message.Response {
     return message.Response.init(.ok, request.body);
@@ -167,6 +166,8 @@ fn http2Script(arena: std.mem.Allocator, frames: []const u8) ![]const u8 {
 
 fn statusFrame(arena: std.mem.Allocator, stream: u31) ![]const u8 {
     var block = std.Io.Writer.Allocating.init(arena);
+
+    const hpack = @import("protocol/http2/hpack.zig");
     try hpack.encode(&block.writer, &.{.{ .name = ":status", .value = "200" }});
     var out = std.Io.Writer.Allocating.init(arena);
     try frame.write(&out.writer, .headers, frame.flags.end_headers | frame.flags.end_stream, stream, block.written());

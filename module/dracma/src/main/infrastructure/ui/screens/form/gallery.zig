@@ -7,7 +7,6 @@ const finances = @import("infrastructure/ui/screens/form/finances.zig");
 const themes = @import("infrastructure/ui/toolkit/theme.zig");
 const uis = @import("infrastructure/ui/toolkit/ui.zig");
 const Ui = uis.Ui;
-const buttons = @import("infrastructure/ui/widgets/button.zig");
 const editors = @import("infrastructure/ui/widgets/editor.zig");
 const lists = @import("infrastructure/ui/widgets/list.zig");
 const tables = @import("infrastructure/ui/widgets/table.zig");
@@ -71,6 +70,8 @@ pub const Gallery = struct {
         const fields = @import("infrastructure/ui/widgets/field.zig");
         const typed = try fields.field(ui, theme, .{ .name = "description" }, &self.description, .{ .placeholder = "Ex.: mercado" });
         if (typed.submitted) self.said = "Enter no campo";
+
+        const buttons = @import("infrastructure/ui/widgets/button.zig");
         if (try buttons.checkbox(ui, theme, .{ .name = "reconciled" }, &self.reconciled, "Conciliado")) self.said = "caixa marcada";
         _ = try ui.open(.{ .name = "actions" }, .{ .axis = .row, .gap = ui.px(theme.space.medium) });
         if (try buttons.button(ui, theme, .{ .name = "save" }, "Salvar", .{ .kind = .primary })) self.save();

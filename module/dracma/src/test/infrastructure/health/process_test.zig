@@ -2,12 +2,13 @@ const std = @import("std");
 const equal = std.testing.expectEqual;
 const strings = std.testing.expectEqualStrings;
 
-const recents = @import("commons/logger/recent_channel.zig");
 const processes = @import("infrastructure/health/process.zig");
 
 test "the recent warnings of the log, the newest first; none without the ring" {
     var arena: std.heap.ArenaAllocator = .init(std.testing.allocator);
     defer arena.deinit();
+
+    const recents = @import("commons/logger/recent_channel.zig");
     var recent: recents.RecentChannel = .{};
     recent.channel().write("2026-12-21 10:41:57.123456 \x1b[1mWARN   \x1b[0m concurrency - pool main: lent");
     recent.channel().write("2026-12-21 10:41:58.123456 \x1b[1mERROR  \x1b[0m dracma - failed: Broken");

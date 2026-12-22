@@ -14,9 +14,9 @@
 //! is the only one that fires it, and an event left from an older wait of the same slot is ignored. The deadlines are
 //! found by going through the table when the earliest of them is due: no heap, no lock. Linux only.
 const std = @import("std");
-const linux = std.os.linux;
-const Allocator = std.mem.Allocator;
 const builtin = @import("builtin");
+const Allocator = std.mem.Allocator;
+const linux = std.os.linux;
 
 const atomics = @import("concurrency/atomics.zig");
 const Ring = @import("concurrency/ring.zig").Ring;

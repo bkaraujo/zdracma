@@ -1,18 +1,18 @@
 //! The closed month and the exclusion of an account.
 const std = @import("std");
-const gpa = std.testing.allocator;
 const equal = std.testing.expectEqual;
 const expect = std.testing.expect;
+const gpa = std.testing.allocator;
 
-const fixture = @import("../fixture.zig");
-const card = fixture.card;
-const market = fixture.market;
-const bank = fixture.bank_a;
 const t = @import("../book.zig");
 const Book = t.Book;
 const d = t.d;
-const out = t.out;
 const in = t.in;
+const out = t.out;
+const fixture = @import("../fixture.zig");
+const bank = fixture.bank_a;
+const card = fixture.card;
+const market = fixture.market;
 
 const closed = "ledger.closed";
 

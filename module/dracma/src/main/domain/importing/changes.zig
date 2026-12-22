@@ -2,13 +2,13 @@
 const std = @import("std");
 const Allocator = std.mem.Allocator;
 
+const rules = @import("domain/importing/rule.zig");
 const charts = @import("domain/ledger/chart.zig");
 const ledgers = @import("domain/ledger/ledger.zig");
 const model = @import("domain/ledger/transaction.zig");
+const stores = @import("domain/projects/store.zig");
 const ids = @import("domain/shared/id.zig");
 const Id = ids.Id;
-const rules = @import("domain/importing/rule.zig");
-const stores = @import("domain/projects/store.zig");
 
 pub const Changes = struct {
     /// The card, when the invoice told its days.

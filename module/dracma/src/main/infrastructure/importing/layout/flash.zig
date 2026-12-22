@@ -3,9 +3,9 @@
 const std = @import("std");
 const Allocator = std.mem.Allocator;
 
-const date = @import("domain/shared/date.zig");
 const documents = @import("domain/importing/document.zig");
 const Document = documents.Document;
+const date = @import("domain/shared/date.zig");
 const money = @import("domain/shared/money.zig");
 
 pub const header = "Data,Hora,Movimentação,Valor,Meio de Pagamento,Saldo";

@@ -1,9 +1,8 @@
 const std = @import("std");
-const expect = std.testing.expect;
 const equalText = std.testing.expectEqualStrings;
+const expect = std.testing.expect;
 
 const message = @import("protocol/http/message.zig");
-const server_mod = @import("protocol/http/server.zig");
 const static_files = @import("web/static_files.zig");
 const StaticFiles = static_files.StaticFiles;
 
@@ -20,6 +19,7 @@ fn rest(_: ?*anyopaque, _: std.mem.Allocator, _: *message.Request) anyerror!mess
 
 /// The whole answer (head and body) of `served` to a raw request.
 fn answer(served: *StaticFiles, text: []const u8, out: *std.Io.Writer.Allocating) !void {
+    const server_mod = @import("protocol/http/server.zig");
     const filters = [_]server_mod.Filter{served.filter()};
     var server = server_mod.Server.init(std.testing.allocator, std.testing.io, .{ .handler = .{ .call = rest }, .filters = &filters });
     var arena = std.heap.ArenaAllocator.init(std.testing.allocator);

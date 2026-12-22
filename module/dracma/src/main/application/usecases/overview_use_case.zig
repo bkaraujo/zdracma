@@ -8,19 +8,15 @@
 const std = @import("std");
 const Allocator = std.mem.Allocator;
 
+const entries = @import("application/usecases/entries_use_case.zig");
+const texts = @import("commons/text.zig");
 const ledgers = @import("domain/ledger/ledger.zig");
 const Ledger = ledgers.Ledger;
-const periods = @import("domain/ledger/period.zig");
+const evolutions = @import("domain/reporting/evolution.zig");
 const date = @import("domain/shared/date.zig");
 const ids = @import("domain/shared/id.zig");
 const Id = ids.Id;
 const Money = @import("domain/shared/money.zig").Money;
-const flows = @import("domain/reporting/cash_flow.zig");
-const evolutions = @import("domain/reporting/evolution.zig");
-const sums = @import("domain/reporting/sums.zig");
-const texts = @import("commons/text.zig");
-const entries = @import("application/usecases/entries_use_case.zig");
-const records = @import("application/usecases/records_use_case.zig");
 
 pub const Moved = struct { month: date.YearMonth, incoming: Money, outgoing: Money };
 
@@ -67,6 +63,7 @@ pub const OverviewUseCase = struct {
 
     /// Início: `span` months up to `today`'s.
     pub fn home(self: OverviewUseCase, scratch: Allocator, today: date.Date, span: u16) Allocator.Error!Home {
+        const flows = @import("domain/reporting/cash_flow.zig");
         const found = try flows.cashFlow(self.ledger, scratch, .{ .last = date.monthOf(today), .span = span });
         const months = try scratch.alloc(Moved, found.months.len);
         for (months, found.months, found.flows) |*slot, month, flow| {
@@ -103,6 +100,8 @@ pub const OverviewUseCase = struct {
         const names: entries.EntriesUseCase = .{ .ledger = self.ledger };
         const name = names.name(row.account);
         if (std.mem.indexOf(u8, try texts.normalize(scratch, name), shown.wanted) == null) return null;
+
+        const records = @import("application/usecases/records_use_case.zig");
         const colors: records.RecordsUseCase = .{ .ledger = self.ledger };
         const color = if (kind == .expense) colors.colorOf(row.account) else 0;
         const cells = cellsOf(row.values[0..12].*, kind, shown.window, shown.revenue);
@@ -123,10 +122,14 @@ pub const OverviewUseCase = struct {
         const id = account orelse return &.{};
         const first: u8 = if (column < 12) column + 1 else 1;
         const last: u8 = if (column < 12) column + 1 else 12;
+
+        const periods = @import("domain/ledger/period.zig");
         const range: periods.Range = .{
             .first = date.first(.{ .year = asked.year, .month = first }),
             .last = date.last(.{ .year = asked.year, .month = last }),
         };
+
+        const sums = @import("domain/reporting/sums.zig");
         const found = try sums.entries(self.ledger, scratch, .{ .account = id, .range = range, .planned = asked.planned });
         const result = try scratch.alloc(Entry, found.len);
         for (result, found) |*slot, entry| {

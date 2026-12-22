@@ -5,11 +5,11 @@ const Allocator = std.mem.Allocator;
 
 const cells = @import("commons/pdf/cells.zig");
 const Line = cells.Line;
-const amount = @import("infrastructure/importing/bank/amount.zig");
-const texts = @import("infrastructure/importing/bank/texts.zig");
 const documents = @import("domain/importing/document.zig");
 const Document = documents.Document;
 const Money = @import("domain/shared/money.zig").Money;
+const amount = @import("infrastructure/importing/bank/amount.zig");
+const texts = @import("infrastructure/importing/bank/texts.zig");
 
 /// Where the description and the value are.
 const description: texts.Span = .{ .from = 100, .to = 400 };

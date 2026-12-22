@@ -11,12 +11,10 @@
 //! - `GET /admin/health`: the health of the server, ready to show (`domain/admin/health.zig`).
 const std = @import("std");
 
+const AdminUseCase = @import("application/usecases/admin_use_case.zig").AdminUseCase;
 const Response = @import("commons/protocol/http/message.zig").Response;
-const Method = @import("commons/protocol/http/method.zig").Method;
 const WebRequest = @import("commons/web/request.zig").WebRequest;
 const Router = @import("commons/web/router.zig").Router;
-const AdminUseCase = @import("application/usecases/admin_use_case.zig").AdminUseCase;
-const admin = @import("domain/admin/admin.zig");
 const answers = @import("infrastructure/http/server/answers.zig");
 const backends = @import("infrastructure/http/server/backend.zig");
 const guards = @import("infrastructure/http/server/guard.zig");
@@ -34,6 +32,7 @@ pub const AdminRoutes = struct {
 
     /// The routes, in `router`; `self` must outlive it.
     pub fn register(self: *AdminRoutes, router: *Router) !void {
+        const Method = @import("commons/protocol/http/method.zig").Method;
         const table = [_]struct { Method, []const u8, Call }{
             .{ .get, guards.sudo_path, state },
             .{ .post, guards.sudo_path, enter },
@@ -72,6 +71,8 @@ fn enter(context: ?*anyopaque, req: *WebRequest) anyerror!Response {
     const self = of(context);
     const ticket = guards.ticketOf(req.http) orelse return Response.init(.unauthorized, "");
     const body = answers.decode(wire.Password, req) orelse return Response.init(.bad_request, "");
+
+    const admin = @import("domain/admin/admin.zig");
     if (admin.checkPassword(body.password)) |refusal| return answers.refused(req.arena, refusal, .unprocessable_content);
     const login = ticket.session.login();
     const now = sessions.nowMs(self.sessions.io);

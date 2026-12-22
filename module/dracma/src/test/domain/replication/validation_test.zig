@@ -1,17 +1,15 @@
 // The rules a change must keep to be applied, as the server checks what a client sends.
 const std = @import("std");
+const equalText = std.testing.expectEqualStrings;
+const expect = std.testing.expect;
 const gpa = std.testing.allocator;
 const io = std.testing.io;
-const expect = std.testing.expect;
-const equalText = std.testing.expectEqualStrings;
 
-const books = @import("infrastructure/ui/shell/book.zig");
-const samples = @import("infrastructure/ui/shell/sample.zig");
-const model = @import("domain/ledger/transaction.zig");
 const events = @import("domain/replication/event.zig");
 const replicas = @import("domain/replication/replica.zig");
 const validation = @import("domain/replication/validation.zig");
-const Money = @import("domain/shared/money.zig").Money;
+const books = @import("infrastructure/ui/shell/book.zig");
+const samples = @import("infrastructure/ui/shell/sample.zig");
 
 const today: @import("domain/shared/date.zig").Date = .{ .year = 2026, .month = 12, .day = 15 };
 
@@ -103,6 +101,9 @@ test "what breaks the rules of the domain is refused, as the screens would refus
     const bank = for (chart.accounts.values()) |account| {
         if (account.type == .bank and account.parent != null) break account.id;
     } else unreachable;
+
+    const model = @import("domain/ledger/transaction.zig");
+    const Money = @import("domain/shared/money.zig").Money;
     const outgoing: model.Leg = .{ .id = @splat(0x51), .account = bank, .direction = .outgoing, .amount = Money.of(1000) };
     const incoming: model.Leg = .{ .id = @splat(0x52), .account = expense, .direction = .incoming, .amount = Money.of(1000) };
     const fine: model.Transaction = .{ .id = @splat(0x50), .description = "Mercado", .date = today, .legs = &.{ outgoing, incoming } };

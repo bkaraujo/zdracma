@@ -1,20 +1,20 @@
 //! Creating, removing and listing transactions.
 const std = @import("std");
-const gpa = std.testing.allocator;
 const equal = std.testing.expectEqual;
-const strings = std.testing.expectEqualStrings;
 const expect = std.testing.expect;
+const gpa = std.testing.allocator;
+const strings = std.testing.expectEqualStrings;
 
-const creation = @import("domain/ledger/create.zig");
-const queries = @import("domain/ledger/queries.zig");
-const fixture = @import("../fixture.zig");
-const bank = fixture.bank_a;
-const market = fixture.market;
 const t = @import("../book.zig");
 const Book = t.Book;
 const d = t.d;
-const out = t.out;
 const in = t.in;
+const out = t.out;
+const fixture = @import("../fixture.zig");
+const bank = fixture.bank_a;
+const market = fixture.market;
+const creation = @import("domain/ledger/create.zig");
+const queries = @import("domain/ledger/queries.zig");
 
 const day = d(2026, 11, 10);
 

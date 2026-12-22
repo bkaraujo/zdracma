@@ -1,6 +1,7 @@
 //! Build rule: fails when a line is longer than the limit, counted in characters.
 //! Run by `build.of_file.zig`; its limit is `line_length` of `build.conf`.
 const std = @import("std");
+
 const group = @import("build/tools/group.zig");
 
 pub const Line = struct { number: usize, length: usize };

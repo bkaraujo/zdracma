@@ -5,9 +5,9 @@
 const std = @import("std");
 const Allocator = std.mem.Allocator;
 
+const HealthProbe = @import("application/ports/health_probe.zig").HealthProbe;
 const thread_pool = @import("commons/concurrency/thread_pool.zig");
 const meters = @import("commons/protocol/http/meter.zig");
-const HealthProbe = @import("application/ports/health_probe.zig").HealthProbe;
 const health = @import("domain/admin/health.zig");
 const Process = @import("infrastructure/health/process.zig").Process;
 const backends = @import("infrastructure/http/server/backend.zig");

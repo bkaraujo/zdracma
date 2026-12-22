@@ -2,13 +2,13 @@
 const std = @import("std");
 const Allocator = std.mem.Allocator;
 
+const keys = @import("domain/importing/name_key.zig");
 const ledgers = @import("domain/ledger/ledger.zig");
 const Ledger = ledgers.Ledger;
 const model = @import("domain/ledger/transaction.zig");
 const Transaction = model.Transaction;
 const ids = @import("domain/shared/id.zig");
 const Id = ids.Id;
-const keys = @import("domain/importing/name_key.zig");
 
 /// A name shown in a category, and how many times.
 pub const Name = struct { text: []const u8, category: Id, uses: u32 };

@@ -4,14 +4,13 @@ const std = @import("std");
 const equal = std.testing.expectEqual;
 const expect = std.testing.expect;
 
-const ids = @import("domain/shared/id.zig");
+const charts = @import("support/chart.zig");
+const chart = charts.chart;
+const rows = charts.rows;
+const screen = charts.screen;
 const desks = @import("support/desk.zig");
 const Desk = desks.Desk;
 const fake = @import("support/fake.zig");
-const charts = @import("support/chart.zig");
-const chart = charts.chart;
-const screen = charts.screen;
-const rows = charts.rows;
 
 var canvas: fake.Canvas(desks.width, desks.height, desks.width) = .{};
 
@@ -95,6 +94,8 @@ test "a net worth below zero shows in red on the net worth screen" {
     const chart_ = &book.ledger().chart;
 
     const model = @import("domain/ledger/transaction.zig");
+
+    const ids = @import("domain/shared/id.zig");
     const legs = [_]model.Leg{
         .{ .id = ids.random(book.io), .account = charts.accountNamed(chart_, "Cartão BTG"), .direction = .outgoing, .amount = .of(9_000_000) },
         .{ .id = ids.random(book.io), .account = charts.accountNamed(chart_, "Viagens"), .direction = .incoming, .amount = .of(9_000_000) },

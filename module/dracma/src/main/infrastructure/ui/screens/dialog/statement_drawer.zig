@@ -6,19 +6,18 @@
 //! (`entry_edit.zig`); Excluir asks first (`entry_removal.zig`).
 const std = @import("std");
 
-const clock = @import("commons/clock.zig");
-const writes = @import("infrastructure/ui/screens/entry_writes.zig");
-const contexts = @import("infrastructure/ui/screens/context.zig");
-const Context = contexts.Context;
-const edits = @import("infrastructure/ui/screens/dialog/entry_edit.zig");
-const widths = edits.widths;
-const removals = @import("infrastructure/ui/screens/dialog/entry_removal.zig");
 const lines = @import("domain/ledger/lines.zig");
 const reversals = @import("domain/ledger/reversal.zig");
 const model = @import("domain/ledger/transaction.zig");
 const Transaction = model.Transaction;
 const ids = @import("domain/shared/id.zig");
 const Id = ids.Id;
+const contexts = @import("infrastructure/ui/screens/context.zig");
+const Context = contexts.Context;
+const edits = @import("infrastructure/ui/screens/dialog/entry_edit.zig");
+const widths = edits.widths;
+const removals = @import("infrastructure/ui/screens/dialog/entry_removal.zig");
+const writes = @import("infrastructure/ui/screens/entry_writes.zig");
 const themes = @import("infrastructure/ui/toolkit/theme.zig");
 const uis = @import("infrastructure/ui/toolkit/ui.zig");
 const Ui = uis.Ui;
@@ -105,6 +104,8 @@ pub const Drawer = struct {
         if (self.since == null) self.since = context.now;
         const seen = self.presence(context.now);
         if (self.leaving and seen <= 0) return self.forget();
+
+        const clock = @import("commons/clock.zig");
         var watch: clock.Stopwatch = .start();
         const area = ui.bounds();
         const width = area.w - std.math.clamp(area.w - ui.px(960), 0, ui.px(320));

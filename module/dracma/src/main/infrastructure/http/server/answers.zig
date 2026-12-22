@@ -8,7 +8,6 @@ const Status = @import("commons/protocol/http/status.zig").Status;
 const WebRequest = @import("commons/web/request.zig").WebRequest;
 const ids = @import("domain/shared/id.zig");
 const Refusal = @import("domain/shared/refusal.zig").Refusal;
-const wire = @import("infrastructure/http/wire/access_wire.zig");
 
 /// The body as a `T`; null when it does not decode.
 pub fn decode(comptime T: type, req: *const WebRequest) ?T {
@@ -33,6 +32,8 @@ pub fn encode(arena: Allocator, status: Status, value: anytype) !Response {
 pub fn refused(arena: Allocator, refusal: Refusal, status: Status) !Response {
     const i18n = @import("commons/i18n.zig");
     const messages = @import("domain/shared/messages.zig");
+
+    const wire = @import("infrastructure/http/wire/access_wire.zig");
     var answer = wire.Refused.of(refusal);
     const params = try arena.alloc(wire.Param, refusal.count);
     for (params, refusal.names[0..refusal.count], refusal.params[0..refusal.count]) |*slot, name, param| {

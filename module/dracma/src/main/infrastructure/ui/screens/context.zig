@@ -4,8 +4,6 @@
 const std = @import("std");
 const Allocator = std.mem.Allocator;
 
-const mirrors = @import("infrastructure/ui/screens/facade/mirror.zig");
-const books = @import("infrastructure/ui/shell/book.zig");
 const i18n = @import("commons/i18n.zig");
 const charts = @import("domain/ledger/chart.zig");
 const ledgers = @import("domain/ledger/ledger.zig");
@@ -13,6 +11,8 @@ const date = @import("domain/shared/date.zig");
 const ids = @import("domain/shared/id.zig");
 const money = @import("domain/shared/money.zig");
 const refusals = @import("domain/shared/refusal.zig");
+const mirrors = @import("infrastructure/ui/screens/facade/mirror.zig");
+const books = @import("infrastructure/ui/shell/book.zig");
 const toasts = @import("infrastructure/ui/widgets/toast.zig");
 
 pub const Context = struct {

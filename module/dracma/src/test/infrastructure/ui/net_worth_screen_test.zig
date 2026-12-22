@@ -1,6 +1,6 @@
 const std = @import("std");
-const expect = std.testing.expect;
 const equal = std.testing.expectEqual;
+const expect = std.testing.expect;
 
 const desks = @import("support/desk.zig");
 const Desk = desks.Desk;

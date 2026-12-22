@@ -1,13 +1,12 @@
 const std = @import("std");
-const linux = std.os.linux;
 const io = std.testing.io;
+const linux = std.os.linux;
 
-const atomics = @import("concurrency/atomics.zig");
 const reactor_module = @import("concurrency/reactor.zig");
 const Reactor = reactor_module.Reactor;
 const thread_pool = @import("concurrency/thread_pool.zig");
-const ThreadPool = thread_pool.ThreadPool;
 const Task = thread_pool.Task;
+const ThreadPool = thread_pool.ThreadPool;
 
 /// A wait that records how it ended and signals it.
 const Probe = struct {
@@ -260,6 +259,8 @@ test "a reserved ticket canceled before it is armed runs its task as soon as it 
     try fixture.init(.{ .size = 1 }, .{ .slots = 2 }, true);
     defer fixture.deinit();
     const ticket = try fixture.reactor.reserve();
+
+    const atomics = @import("concurrency/atomics.zig");
     atomics.forced_failures.store(1, .monotonic);
     try std.testing.expect(fixture.reactor.cancelTicket(ticket));
     try std.testing.expect(!fixture.reactor.cancelTicket(ticket));

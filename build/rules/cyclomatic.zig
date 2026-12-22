@@ -4,9 +4,10 @@
 //! `orelse` and `switch` prong (`else` excluded). A nested function counts on its own.
 //! A `// complexity: N` line in the comments above a function raises its limit to N.
 const std = @import("std");
+const Ast = std.zig.Ast;
+
 const group = @import("build/tools/group.zig");
 const source = @import("build/tools/source.zig");
-const Ast = std.zig.Ast;
 
 pub const Function = struct { name: []const u8, line: usize, complexity: u32, allowed: ?u32 };
 

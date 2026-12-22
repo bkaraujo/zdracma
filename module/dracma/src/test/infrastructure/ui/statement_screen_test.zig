@@ -2,18 +2,15 @@ const std = @import("std");
 const equal = std.testing.expectEqual;
 const expect = std.testing.expect;
 
-const actions = @import("infrastructure/ui/shell/actions.zig");
-const statements = @import("infrastructure/ui/screens/form/statement.zig");
-const drawers = @import("infrastructure/ui/screens/dialog/statement_drawer.zig");
-const contexts = @import("infrastructure/ui/screens/context.zig");
-const lines = @import("domain/ledger/lines.zig");
-const reversals = @import("domain/ledger/reversal.zig");
 const model = @import("domain/ledger/transaction.zig");
 const ids = @import("domain/shared/id.zig");
+const contexts = @import("infrastructure/ui/screens/context.zig");
+const statements = @import("infrastructure/ui/screens/form/statement.zig");
+const actions = @import("infrastructure/ui/shell/actions.zig");
+const uis = @import("infrastructure/ui/toolkit/ui.zig");
 const desks = @import("support/desk.zig");
 const Desk = desks.Desk;
 const fake = @import("support/fake.zig");
-const uis = @import("infrastructure/ui/toolkit/ui.zig");
 
 var canvas: fake.Canvas(desks.width, desks.height, desks.width) = .{};
 
@@ -92,6 +89,8 @@ fn option(popup: uis.Id, index: usize) uis.Id {
 /// Lets the drawer come in, or go.
 fn settle(desk: *Desk) !void {
     try desk.draw();
+
+    const drawers = @import("infrastructure/ui/screens/dialog/statement_drawer.zig");
     try desk.wait(drawers.coming + 40);
     try desk.draw();
     try desk.draw();
@@ -118,6 +117,8 @@ fn rowOf(desk: *Desk, name: []const u8) !ids.Id {
 fn undoing(desk: *Desk, found: ids.Id, kind: model.LegKind, cents: ?i64) !usize {
     var arena: std.heap.ArenaAllocator = .init(std.testing.allocator);
     defer arena.deinit();
+
+    const lines = @import("domain/ledger/lines.zig");
     for (try lines.of(arena.allocator(), find(desk, found).*, .undoing), 0..) |line, index| {
         if (line.kind == kind and (cents == null or line.amount.cents == cents.?)) return index;
     }
@@ -331,6 +332,8 @@ test "Estornar a line and take back reversals and refunds; a plan's year; Exclui
     try desk.click(legs.at(0).child("memo"));
     try desk.write("Dezembro");
     try desk.click(head.child("save"));
+
+    const reversals = @import("domain/ledger/reversal.zig");
     const refunds = [_]reversals.Refund{
         .{ .item = "Dezembro", .amount = .of(10000), .day = today },
         .{ .item = "Dezembro", .amount = .of(5000), .day = today },

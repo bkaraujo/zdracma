@@ -11,8 +11,8 @@ const keyboard = @import("infrastructure/ui/platform/linux/keyboard.zig");
 const properties = @import("infrastructure/ui/platform/x11/properties.zig");
 const protocol = @import("infrastructure/ui/platform/x11/protocol.zig");
 const sessions = @import("infrastructure/ui/platform/x11/session.zig");
-const Session = sessions.Session;
 const Error = sessions.Error;
+const Session = sessions.Session;
 const wire = @import("infrastructure/ui/platform/x11/wire.zig");
 
 /// The keyboard of the system: the `Keymap` of the Wayland window, made from XKB's names instead of the compositor's

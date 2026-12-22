@@ -2,14 +2,14 @@
 const std = @import("std");
 const Allocator = std.mem.Allocator;
 
+const budgets = @import("domain/budget/budget.zig");
+const rules = @import("domain/importing/rule.zig");
 const charts = @import("domain/ledger/chart.zig");
 const store = @import("domain/ledger/store.zig");
-const budgets = @import("domain/budget/budget.zig");
+const projects = @import("domain/projects/store.zig");
 const date = @import("domain/shared/date.zig");
 const ids = @import("domain/shared/id.zig");
 const Id = ids.Id;
-const rules = @import("domain/importing/rule.zig");
-const projects = @import("domain/projects/store.zig");
 
 pub const Ledger = struct {
     id: Id,

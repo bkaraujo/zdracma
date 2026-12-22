@@ -1,7 +1,7 @@
 const std = @import("std");
 const equal = std.testing.expectEqual;
-const expect = std.testing.expect;
 const equalStrings = std.testing.expectEqualStrings;
+const expect = std.testing.expect;
 
 const protocol = @import("infrastructure/ui/platform/linux/protocol.zig");
 const first = protocol.server_ids;

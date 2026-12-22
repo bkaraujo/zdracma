@@ -1,6 +1,6 @@
 const std = @import("std");
-const linux = std.os.linux;
 const io = std.testing.io;
+const linux = std.os.linux;
 
 const fiber_module = @import("concurrency/fiber.zig");
 const Fiber = fiber_module.Fiber;

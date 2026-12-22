@@ -1,8 +1,8 @@
 //! Buttons, links and check boxes: a click, or Enter/Space while focused, acts.
 const themes = @import("infrastructure/ui/toolkit/theme.zig");
 const uis = @import("infrastructure/ui/toolkit/ui.zig");
-const Ui = uis.Ui;
 const Color = uis.Color;
+const Ui = uis.Ui;
 
 /// `danger`: what deletes, in red.
 pub const Kind = enum { primary, secondary, quiet, danger };

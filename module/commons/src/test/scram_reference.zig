@@ -1,8 +1,8 @@
 //! The server side of SCRAM-SHA-256 (RFC 5802), written out from the RFC and apart from the client under test.
 
 const std = @import("std");
-const Sha256 = std.crypto.hash.sha2.Sha256;
 const Hmac = std.crypto.auth.hmac.sha2.HmacSha256;
+const Sha256 = std.crypto.hash.sha2.Sha256;
 const base64 = std.base64.standard;
 
 pub const salt = "0123456789abcdef";

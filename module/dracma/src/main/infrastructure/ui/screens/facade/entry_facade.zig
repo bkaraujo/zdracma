@@ -4,14 +4,13 @@
 const std = @import("std");
 const Allocator = std.mem.Allocator;
 
+const use_cases = @import("application/usecases/ledger_use_case.zig");
+pub const Entries = use_cases.Entries;
 const creation = @import("domain/ledger/create.zig");
 const reversals = @import("domain/ledger/reversal.zig");
 const updates = @import("domain/ledger/update.zig");
 const Id = @import("domain/shared/id.zig").Id;
 const Refusal = @import("domain/shared/refusal.zig").Refusal;
-const use_cases = @import("application/usecases/ledger_use_case.zig");
-
-pub const Entries = use_cases.Entries;
 
 pub const EntryFacade = struct {
     context: *anyopaque,

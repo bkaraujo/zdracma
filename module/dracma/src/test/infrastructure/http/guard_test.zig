@@ -3,7 +3,6 @@ const equal = std.testing.expectEqual;
 const equalText = std.testing.expectEqualStrings;
 const expect = std.testing.expect;
 
-const message = @import("commons/protocol/http/message.zig");
 const guards = @import("infrastructure/http/server/guard.zig");
 
 test "only Entrar and Criar usuário, and what is out of the API, need no session" {
@@ -17,6 +16,8 @@ test "only Entrar and Criar usuário, and what is out of the API, need no sessio
 test "the token is the one of Authorization: Bearer" {
     var arena: std.heap.ArenaAllocator = .init(std.testing.allocator);
     defer arena.deinit();
+
+    const message = @import("commons/protocol/http/message.zig");
     var request: message.Request = .{ .method = .get, .path = "/" };
     try expect(guards.bearer(&request) == null);
     try expect(guards.ticketOf(&request) == null);

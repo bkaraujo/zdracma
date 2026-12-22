@@ -1,15 +1,15 @@
 //! The facade of the Extrato and of Lançar over the use case: each call reads the ledger again, and every write that the
 //! rules accept is kept.
 const std = @import("std");
-const gpa = std.testing.allocator;
-const io = std.testing.io;
 const equal = std.testing.expectEqual;
 const expect = std.testing.expect;
+const gpa = std.testing.allocator;
+const io = std.testing.io;
 
-const locals = @import("infrastructure/ui/screens/facade/local/local_entry_facade.zig");
-const model = @import("domain/ledger/transaction.zig");
-const ledgers = @import("domain/ledger/ledger.zig");
 const fixture = @import("../domain/fixture.zig");
+const ledgers = @import("domain/ledger/ledger.zig");
+const model = @import("domain/ledger/transaction.zig");
+const locals = @import("infrastructure/ui/screens/facade/local/local_entry_facade.zig");
 const charts = @import("memory_charts.zig");
 const transactions = @import("memory_transactions.zig");
 

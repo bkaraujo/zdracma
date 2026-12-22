@@ -6,8 +6,8 @@ const std = @import("std");
 
 const protocol = @import("infrastructure/ui/platform/x11/protocol.zig");
 const sessions = @import("infrastructure/ui/platform/x11/session.zig");
-const Session = sessions.Session;
 const Error = sessions.Error;
+const Session = sessions.Session;
 const wire = @import("infrastructure/ui/platform/x11/wire.zig");
 
 pub const Clipboard = struct {

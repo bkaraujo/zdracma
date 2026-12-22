@@ -4,18 +4,18 @@
 //! before Importar.
 const std = @import("std");
 
+const confirm = @import("domain/importing/confirm.zig");
+const documents = @import("domain/importing/document.zig");
+const Document = documents.Document;
+const reviews = @import("domain/importing/review.zig");
+const ids = @import("domain/shared/id.zig");
+const Id = ids.Id;
+const reader = @import("infrastructure/importing/reader.zig");
 const contexts = @import("infrastructure/ui/screens/context.zig");
 const Context = contexts.Context;
 const line_dialogs = @import("infrastructure/ui/screens/dialog/importing_line.zig");
 const reviewing = @import("infrastructure/ui/screens/form/importing_review.zig");
 const Chosen = reviewing.Chosen;
-const ids = @import("domain/shared/id.zig");
-const Id = ids.Id;
-const confirm = @import("domain/importing/confirm.zig");
-const documents = @import("domain/importing/document.zig");
-const Document = documents.Document;
-const reader = @import("infrastructure/importing/reader.zig");
-const reviews = @import("domain/importing/review.zig");
 const themes = @import("infrastructure/ui/toolkit/theme.zig");
 const Theme = themes.Theme;
 const uis = @import("infrastructure/ui/toolkit/ui.zig");

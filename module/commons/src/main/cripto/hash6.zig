@@ -1,8 +1,8 @@
 //! The hash of the password of revision 6 (algorithm 2.B of ISO 32000-2), for the password of the user.
 const std = @import("std");
+const Aes128 = std.crypto.core.aes.Aes128;
 const Allocator = std.mem.Allocator;
 const sha2 = std.crypto.hash.sha2;
-const Aes128 = std.crypto.core.aes.Aes128;
 
 const State = struct {
     digest: [64]u8 = undefined,

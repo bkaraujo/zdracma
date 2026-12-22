@@ -1,19 +1,19 @@
 //! The screens of access over the use case and a directory in memory: Entrar, Criar usuário and Escolher livro before
 //! the shell; the brand, Livro e membros and Sair in the menu once a ledger is open (the approved prototype).
 const std = @import("std");
-const gpa = std.testing.allocator;
-const expect = std.testing.expect;
 const equal = std.testing.expectEqual;
+const expect = std.testing.expect;
+const gpa = std.testing.allocator;
 const strings = std.testing.expectEqualStrings;
 
-const desks = @import("support/desk.zig");
-const Desk = desks.Desk;
-const fake = @import("support/fake.zig");
-const uis = @import("infrastructure/ui/toolkit/ui.zig");
+const memory = @import("../../application/memory_access.zig");
 const gates = @import("infrastructure/ui/screens/access/gate.zig");
 const locals = @import("infrastructure/ui/screens/facade/local/local_access_facade.zig");
 const shells = @import("infrastructure/ui/shell/shell.zig");
-const memory = @import("../../application/memory_access.zig");
+const uis = @import("infrastructure/ui/toolkit/ui.zig");
+const desks = @import("support/desk.zig");
+const Desk = desks.Desk;
+const fake = @import("support/fake.zig");
 
 var canvas: fake.Canvas(desks.width, desks.height, desks.width) = .{};
 

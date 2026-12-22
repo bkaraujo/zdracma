@@ -7,10 +7,10 @@ const std = @import("std");
 const Allocator = std.mem.Allocator;
 
 const texts = @import("commons/text.zig");
+const plans = @import("domain/ledger/installment_plan.zig");
 const kinds = @import("domain/ledger/kind.zig");
 const ledgers = @import("domain/ledger/ledger.zig");
 const Ledger = ledgers.Ledger;
-const plans = @import("domain/ledger/installment_plan.zig");
 const statements = @import("domain/ledger/statement.zig");
 const date = @import("domain/shared/date.zig");
 const ids = @import("domain/shared/id.zig");

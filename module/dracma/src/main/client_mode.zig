@@ -4,17 +4,17 @@
 //! the interface keeps the book of this device, as before there was a server.
 const std = @import("std");
 
-const logger = @import("commons/logger.zig");
-const config = @import("infrastructure/config/config.zig");
-const ui = @import("infrastructure/ui/run.zig");
-
 const module_name: []const u8 = "dracma.client";
 
 /// Runs the interface until it closes. A server that cannot be reached opens Entrar with its warning, until Tentar
 /// de novo reaches it.
 // coverage: off
 pub fn run(init: std.process.Init, text: []const u8) !void {
+    const config = @import("infrastructure/config/config.zig");
     const settings = try config.parse(init.arena.allocator(), text);
+
+    const logger = @import("commons/logger.zig");
+    const ui = @import("infrastructure/ui/run.zig");
     if (settings.client.api.len == 0) {
         logger.info(module_name, "no dracma.client.api: the book of this device", .{});
         return ui.run(init);

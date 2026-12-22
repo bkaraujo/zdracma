@@ -1,14 +1,13 @@
 const std = @import("std");
-const gpa = std.testing.allocator;
 const equal = std.testing.expectEqual;
 const equalText = std.testing.expectEqualStrings;
+const gpa = std.testing.allocator;
 
-const kind = @import("domain/ledger/kind.zig");
-const Account = @import("domain/ledger/chart.zig").Account;
-const assemblers = @import("infrastructure/persistence/chart_assembler.zig");
-const mapper = @import("infrastructure/persistence/account_row_mapper.zig");
-const sqls = @import("commons/persistence/repository/sql.zig");
 const fixture = @import("../../domain/fixture.zig");
+const Account = @import("domain/ledger/chart.zig").Account;
+const kind = @import("domain/ledger/kind.zig");
+const mapper = @import("infrastructure/persistence/account_row_mapper.zig");
+const assemblers = @import("infrastructure/persistence/chart_assembler.zig");
 
 const one = "00000000-0000-0000-0000-000000000001";
 const two = "00000000-0000-0000-0000-000000000002";
@@ -18,6 +17,7 @@ fn cells() mapper.Cells {
 }
 
 test "the statements are made of the names of the table" {
+    const sqls = @import("commons/persistence/repository/sql.zig");
     const sql = sqls.Sql(mapper.table);
     const columns = "id_account, cod_ledger, num_sequence, cod_parent, txt_name, txt_type, flg_opening_equity, num_closing_day, num_due_day, " ++
         "tms_created_at, tms_updated_at, flg_inactive";

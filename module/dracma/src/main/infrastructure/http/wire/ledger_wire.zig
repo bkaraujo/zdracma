@@ -7,18 +7,15 @@
 const std = @import("std");
 const Allocator = std.mem.Allocator;
 
-const charts = @import("domain/ledger/chart.zig");
-const chart_edit = @import("domain/ledger/chart_edit.zig");
-const kinds = @import("domain/ledger/kind.zig");
-const removal = @import("domain/ledger/removal.zig");
-const model = @import("domain/ledger/transaction.zig");
 const budgets = @import("domain/budget/budget.zig");
 const rules = @import("domain/importing/rule.zig");
+const charts = @import("domain/ledger/chart.zig");
+const model = @import("domain/ledger/transaction.zig");
 const projects = @import("domain/projects/store.zig");
 const events = @import("domain/replication/event.zig");
 const date = @import("domain/shared/date.zig");
-const Money = @import("domain/shared/money.zig").Money;
 const Id = @import("domain/shared/id.zig").Id;
+const Money = @import("domain/shared/money.zig").Money;
 
 pub const Error = error{Invalid} || Allocator.Error;
 
@@ -327,6 +324,9 @@ fn itemOf(item: projects.Item) Item {
 // complexity: 21
 pub fn payloadFrom(scratch: Allocator, payload: Payload) Error!events.Payload {
     const change = payload.change orelse return error.Invalid;
+
+    const chart_edit = @import("domain/ledger/chart_edit.zig");
+    const removal = @import("domain/ledger/removal.zig");
     return switch (change) {
         .ledger_created => |spec| .{ .ledger_created = .{ .roots = try rootsFrom(spec.roots) } },
         .account_created => |account| .{ .account_created = try accountFrom(account) },
@@ -356,6 +356,7 @@ fn rootsFrom(roots: []const Id) Error![5]Id {
 }
 
 fn accountFrom(account: Account) Error!charts.Account {
+    const kinds = @import("domain/ledger/kind.zig");
     return .{
         .id = account.id,
         .sequence = account.sequence,

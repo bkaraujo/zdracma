@@ -7,25 +7,24 @@
 const std = @import("std");
 const Allocator = std.mem.Allocator;
 
+const AccessUseCase = @import("application/usecases/access_use_case.zig").AccessUseCase;
 const message = @import("commons/protocol/http/message.zig");
 const Response = message.Response;
-const Method = @import("commons/protocol/http/method.zig").Method;
 const Status = @import("commons/protocol/http/status.zig").Status;
 const WebRequest = @import("commons/web/request.zig").WebRequest;
 const Router = @import("commons/web/router.zig").Router;
-const AccessUseCase = @import("application/usecases/access_use_case.zig").AccessUseCase;
 const access = @import("domain/access/access.zig");
 const Refusal = @import("domain/shared/refusal.zig").Refusal;
+const answers = @import("infrastructure/http/server/answers.zig");
+const decode = answers.decode;
+const encode = answers.encode;
+const idParam = answers.idParam;
+const refused = answers.refused;
+const statusOf = answers.statusOf;
 const backends = @import("infrastructure/http/server/backend.zig");
 const guards = @import("infrastructure/http/server/guard.zig");
 const sessions = @import("infrastructure/http/server/sessions.zig");
 const wire = @import("infrastructure/http/wire/access_wire.zig");
-const answers = @import("infrastructure/http/server/answers.zig");
-const decode = answers.decode;
-const encode = answers.encode;
-const refused = answers.refused;
-const statusOf = answers.statusOf;
-const idParam = answers.idParam;
 
 pub const AccessRoutes = struct {
     sessions: *sessions.Sessions,
@@ -38,6 +37,8 @@ pub const AccessRoutes = struct {
     /// The routes, in `router`; `self` must outlive it.
     pub fn register(self: *AccessRoutes, router: *Router) !void {
         const p = guards.prefix;
+
+        const Method = @import("commons/protocol/http/method.zig").Method;
         const table = [_]struct { Method, []const u8, Call }{
             .{ .post, p ++ "/sessions", signIn },
             .{ .delete, p ++ "/sessions", signOut },

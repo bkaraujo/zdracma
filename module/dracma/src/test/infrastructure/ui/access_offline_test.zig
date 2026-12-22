@@ -1,21 +1,21 @@
 //! Entrar of the client mode while the server cannot be reached (the approved prototype): the warning with the server and
 //! Tentar de novo, the forms that wait, and the warning that comes when the server goes away while signing in.
 const std = @import("std");
-const gpa = std.testing.allocator;
-const expect = std.testing.expect;
 const equal = std.testing.expectEqual;
+const expect = std.testing.expect;
+const gpa = std.testing.allocator;
 const strings = std.testing.expectEqualStrings;
 
-const desks = @import("support/desk.zig");
-const Desk = desks.Desk;
-const fake = @import("support/fake.zig");
-const uis = @import("infrastructure/ui/toolkit/ui.zig");
+const memory = @import("../../application/memory_access.zig");
+const access = @import("domain/access/access.zig");
+const Refusal = @import("domain/shared/refusal.zig").Refusal;
 const gates = @import("infrastructure/ui/screens/access/gate.zig");
 const facades = @import("infrastructure/ui/screens/facade/access_facade.zig");
 const locals = @import("infrastructure/ui/screens/facade/local/local_access_facade.zig");
-const access = @import("domain/access/access.zig");
-const Refusal = @import("domain/shared/refusal.zig").Refusal;
-const memory = @import("../../application/memory_access.zig");
+const uis = @import("infrastructure/ui/toolkit/ui.zig");
+const desks = @import("support/desk.zig");
+const Desk = desks.Desk;
+const fake = @import("support/fake.zig");
 
 var canvas: fake.Canvas(desks.width, desks.height, desks.width) = .{};
 

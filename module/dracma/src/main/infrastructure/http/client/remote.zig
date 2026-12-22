@@ -5,12 +5,10 @@
 const std = @import("std");
 const Allocator = std.mem.Allocator;
 
+const logger = @import("commons/logger.zig");
 const calls = @import("commons/protocol/http/call.zig");
 const Method = @import("commons/protocol/http/method.zig").Method;
-const Status = @import("commons/protocol/http/status.zig").Status;
-const logger = @import("commons/logger.zig");
 const Refusal = @import("domain/shared/refusal.zig").Refusal;
-const wire = @import("infrastructure/http/wire/access_wire.zig");
 
 const module_name: []const u8 = "dracma.infrastructure.http.client";
 
@@ -53,6 +51,7 @@ fn sendHttp(context: *anyopaque, arena: Allocator, call: calls.Call) Error!calls
 
 /// What the server answered: its status and, when it sent one, the body as a `T`; a refusal comes as `Refused`.
 pub fn Outcome(comptime T: type) type {
+    const Status = @import("commons/protocol/http/status.zig").Status;
     return union(enum) {
         done: T,
         refused: struct { status: Status, refusal: Refusal },
@@ -104,6 +103,8 @@ pub const Remote = struct {
             return .{ .done = protobuf.decode(T, arena, reply.body, .{}) catch return failed(path, code) };
         }
         if (code < 400 or code >= 500) return failed(path, code);
+
+        const wire = @import("infrastructure/http/wire/access_wire.zig");
         const refused = protobuf.decode(wire.Refused, arena, reply.body, .{}) catch return failed(path, code);
         if (refused.key.len > 0) {
             self.said.clearRetainingCapacity();

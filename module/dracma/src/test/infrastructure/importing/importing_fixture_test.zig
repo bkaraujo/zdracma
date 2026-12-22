@@ -1,11 +1,11 @@
 //! Invented documents of every bank, in the geometry of real ones, read from the file to the lines: `name.pdf` (or `.csv`)
 //! says what `name.expected` does.
 const std = @import("std");
-const gpa = std.testing.allocator;
 const Allocator = std.mem.Allocator;
+const gpa = std.testing.allocator;
 
-const date = @import("domain/shared/date.zig");
 const documents = @import("domain/importing/document.zig");
+const date = @import("domain/shared/date.zig");
 
 const months = [_][]const u8{ "2026-07", "2026-08", "2026-09", "2026-10" };
 const later = [_][]const u8{ "2026-11", "2026-12", "2027-01", "2027-02" };

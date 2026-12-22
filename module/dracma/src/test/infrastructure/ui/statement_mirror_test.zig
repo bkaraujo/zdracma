@@ -1,20 +1,19 @@
 //! The Extrato and Lançar over the facades: the statement is the one of the transactions the facade keeps, and every write
 //! of an entry goes through it.
 const std = @import("std");
-const gpa = std.testing.allocator;
 const equal = std.testing.expectEqual;
 const expect = std.testing.expect;
+const gpa = std.testing.allocator;
 
-const chart_facades = @import("infrastructure/ui/screens/facade/local/local_chart_facade.zig");
-const entry_facades = @import("infrastructure/ui/screens/facade/local/local_entry_facade.zig");
-const ledgers = @import("domain/ledger/ledger.zig");
-const model = @import("domain/ledger/transaction.zig");
-const uis = @import("infrastructure/ui/toolkit/ui.zig");
-const desks = @import("support/desk.zig");
-const Desk = desks.Desk;
 const charts = @import("../../application/memory_charts.zig");
 const transactions = @import("../../application/memory_transactions.zig");
 const fixture = @import("../../domain/fixture.zig");
+const ledgers = @import("domain/ledger/ledger.zig");
+const chart_facades = @import("infrastructure/ui/screens/facade/local/local_chart_facade.zig");
+const entry_facades = @import("infrastructure/ui/screens/facade/local/local_entry_facade.zig");
+const uis = @import("infrastructure/ui/toolkit/ui.zig");
+const desks = @import("support/desk.zig");
+const Desk = desks.Desk;
 
 const screen = desks.content.child("screen");
 const rows = screen.child("columns").child("main").child("entries").child("rows").child("rows");
@@ -156,6 +155,8 @@ test "the drawer edits, reverses and deletes through the facade" {
 
     try desk.click(legs.at(0).child("tools").child("reverse"));
     try equal(@as(u32, 2), over.kept.saved);
+
+    const model = @import("domain/ledger/transaction.zig");
     try equal(model.Status.whole, over.kept.kept.find(fixture.id(900)).?.status());
 
     try desk.click(head.child("delete"));

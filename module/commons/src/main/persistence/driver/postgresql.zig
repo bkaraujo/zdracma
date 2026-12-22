@@ -8,11 +8,11 @@ const std = @import("std");
 const Allocator = std.mem.Allocator;
 const net = std.Io.net;
 
+const clock = @import("clock.zig");
 const fiber = @import("concurrency/fiber.zig");
 const Socket = @import("concurrency/socket.zig").Socket;
 const scram = @import("cripto/scram.zig");
 const logger = @import("logger.zig");
-const clock = @import("clock.zig");
 
 const protocol_version = 196608;
 const module_name: []const u8 = "persistence.driver";

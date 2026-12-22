@@ -8,13 +8,12 @@ const std = @import("std");
 const Allocator = std.mem.Allocator;
 
 const stores = @import("application/ports/ledger_store.zig");
-const pg = @import("commons/persistence/driver/postgresql.zig");
 const logger = @import("commons/logger.zig");
+const pg = @import("commons/persistence/driver/postgresql.zig");
 const events = @import("domain/replication/event.zig");
 const replicas = @import("domain/replication/replica.zig");
 const ids = @import("domain/shared/id.zig");
 const Id = ids.Id;
-const rows = @import("infrastructure/persistence/finance_rows.zig");
 const texts = @import("infrastructure/persistence/cell_text.zig");
 const Directory = @import("infrastructure/persistence/postgres_access_directory.zig").PostgresAccessDirectory;
 
@@ -42,6 +41,8 @@ pub const FinanceLedger = struct {
         const key = ids.text(ledger, &text);
         const reading = @import("infrastructure/persistence/finance_reading.zig");
         const replica = try reading.read(gpa, arena.allocator(), conn, ledger, key);
+
+        const rows = @import("infrastructure/persistence/finance_rows.zig");
         self.writable = rows.flagOf(try reading.first(arena.allocator(), conn, rows.writes, &.{key}));
         logger.info(module_name, "ledger read ({d} transactions)", .{replica.ledger.transactions.all().len});
         return replica;

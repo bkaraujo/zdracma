@@ -3,8 +3,8 @@ const std = @import("std");
 const Allocator = std.mem.Allocator;
 
 const objects = @import("pdf/object.zig");
-const Error = objects.Error;
 const Dict = objects.Dict;
+const Error = objects.Error;
 const Parser = objects.Parser;
 
 pub const Packed = struct { stream: u32, index: u32 };

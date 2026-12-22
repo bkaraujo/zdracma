@@ -1,7 +1,7 @@
 const std = @import("std");
-const testing = std.testing;
 const linux = std.os.linux;
 const net = std.Io.net;
+const testing = std.testing;
 
 const Wire = @import("protocol/http/wire.zig").Wire;
 

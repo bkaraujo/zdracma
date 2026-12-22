@@ -5,8 +5,8 @@ const std = @import("std");
 const Allocator = std.mem.Allocator;
 
 const commands = @import("infrastructure/ui/gfx/commands.zig");
-const Rect = commands.Rect;
 const Color = commands.Color;
+const Rect = commands.Rect;
 const layouts = @import("infrastructure/ui/gfx/text/layout.zig");
 
 pub const title_height = 32;

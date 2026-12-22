@@ -9,10 +9,10 @@ const events = @import("domain/replication/event.zig");
 const replicas = @import("domain/replication/replica.zig");
 const ids = @import("domain/shared/id.zig");
 const Refusal = @import("domain/shared/refusal.zig").Refusal;
-const validation = @import("domain/replication/validation.zig");
 
 /// Applies `payloads` to `replica` as one change of `device`; null when done, else why not (nothing applied).
 pub fn change(io: std.Io, scratch: Allocator, replica: *replicas.Replica, device: ids.Id, payloads: []const events.Payload) !?Refusal {
+    const validation = @import("domain/replication/validation.zig");
     if (payloads.len == 0) return validation.not_a_change;
     const hlcs = @import("domain/replication/hlc.zig");
     var clock: hlcs.Clock = .{ .last = @bitCast(replica.last.hlc) };

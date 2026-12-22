@@ -1,22 +1,22 @@
 //! The budget: a click out of the cell being edited, and the grid scrolled to the cell. Apart from
 //! `budget_screen_test.zig` so the tests run in parallel: see `build/test_runner.zig`.
 const std = @import("std");
-const expect = std.testing.expect;
 const equal = std.testing.expectEqual;
-
-const desks = @import("support/desk.zig");
-const Desk = desks.Desk;
-const budgets = @import("support/budget.zig");
-const values = budgets.values;
-const state = budgets.state;
-const editing = budgets.editing;
-const at = budgets.at;
+const expect = std.testing.expect;
 
 test "a click elsewhere saves the cell, and a cell out of sight comes into view" {
+    const desks = @import("support/desk.zig");
+    const Desk = desks.Desk;
     var desk: Desk = undefined;
     try desk.init(true);
     defer desk.deinit();
     try desk.example(.budget);
+
+    const budgets = @import("support/budget.zig");
+    const at = budgets.at;
+    const editing = budgets.editing;
+    const state = budgets.state;
+    const values = budgets.values;
     try desk.click(values.at(3).at(0));
     try desk.write("7");
     try desk.click(values.at(6).at(1));

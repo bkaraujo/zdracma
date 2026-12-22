@@ -1,9 +1,9 @@
 const std = @import("std");
-const gpa = std.testing.allocator;
 const equal = std.testing.expectEqual;
 const equalSlices = std.testing.expectEqualSlices;
 const equalStrings = std.testing.expectEqualStrings;
 const expect = std.testing.expect;
+const gpa = std.testing.allocator;
 
 const properties = @import("infrastructure/ui/platform/x11/properties.zig");
 const setups = @import("infrastructure/ui/platform/x11/setup.zig");

@@ -1,14 +1,12 @@
 //! Excluir lançamento: what goes, of which day and value, asked before it goes with all its lines. Cancelar, Escape or
 //! a click outside keep it.
-const writes = @import("infrastructure/ui/screens/entry_writes.zig");
-const contexts = @import("infrastructure/ui/screens/context.zig");
-const Context = contexts.Context;
 const ids = @import("domain/shared/id.zig");
 const Id = ids.Id;
+const contexts = @import("infrastructure/ui/screens/context.zig");
+const Context = contexts.Context;
 const themes = @import("infrastructure/ui/toolkit/theme.zig");
 const uis = @import("infrastructure/ui/toolkit/ui.zig");
 const Ui = uis.Ui;
-const texts = @import("infrastructure/ui/widgets/text.zig");
 
 pub const Removal = struct {
     /// The entry asked to go; null when closed.
@@ -34,6 +32,8 @@ pub const Removal = struct {
         const dialogs = @import("infrastructure/ui/widgets/dialog.zig");
         if (try dialogs.begin(ui, theme, .{ .name = "removal" }, "Excluir lançamento", 460)) self.target = null;
         const first = try std.fmt.allocPrint(context.scratch, "O lançamento “{s}”,", .{found.shown()});
+
+        const texts = @import("infrastructure/ui/widgets/text.zig");
         try texts.label(ui, theme, .{ .name = "what" }, first, .{ .width = .{ .grow = 1 } });
         const day = try contexts.day(context.scratch, found.date);
         const second = try std.fmt.allocPrint(context.scratch, "de {s}, no valor de {s},", .{ day, try context.amount(found.amount()) });
@@ -48,6 +48,8 @@ pub const Removal = struct {
         try ui.close();
         try dialogs.end(ui);
         if (!confirmed) return false;
+
+        const writes = @import("infrastructure/ui/screens/entry_writes.zig");
         if (try writes.remove(context, id)) |refused| {
             self.said.set(try context.refusal(refused));
             return false;

@@ -1,7 +1,8 @@
 //! The flow control of the functions, shared by the nesting and cognitive complexity checks.
 const std = @import("std");
-const source = @import("build/tools/source.zig");
 const Ast = std.zig.Ast;
+
+const source = @import("build/tools/source.zig");
 
 /// An `if`, `while`, `for` or `switch`, or a `catch` with a block (a `handler`). What starts between the tokens
 /// `first` and `last` is nested in it. `chained` is the `if` of an `else if`, which doesn't nest again, and

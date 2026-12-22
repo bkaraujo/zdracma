@@ -6,13 +6,13 @@ const Allocator = std.mem.Allocator;
 
 const cells = @import("commons/pdf/cells.zig");
 const Line = cells.Line;
-const date = @import("domain/shared/date.zig");
-const amount = @import("infrastructure/importing/bank/amount.zig");
-const texts = @import("infrastructure/importing/bank/texts.zig");
 const documents = @import("domain/importing/document.zig");
 const Document = documents.Document;
+const date = @import("domain/shared/date.zig");
 const money = @import("domain/shared/money.zig");
 const Money = money.Money;
+const amount = @import("infrastructure/importing/bank/amount.zig");
+const texts = @import("infrastructure/importing/bank/texts.zig");
 
 /// The name of the line of the yield of the account.
 pub const yield_name = "Rendimento da conta";

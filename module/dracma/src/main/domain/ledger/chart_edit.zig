@@ -3,11 +3,11 @@
 const std = @import("std");
 const Allocator = std.mem.Allocator;
 
+const texts = @import("commons/text.zig");
 const charts = @import("domain/ledger/chart.zig");
 const Account = charts.Account;
 const Chart = charts.Chart;
 const kind = @import("domain/ledger/kind.zig");
-const texts = @import("commons/text.zig");
 const ids = @import("domain/shared/id.zig");
 const Id = ids.Id;
 const refusal = @import("domain/shared/refusal.zig");

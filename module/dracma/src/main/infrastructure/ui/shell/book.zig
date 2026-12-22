@@ -7,7 +7,7 @@ const std = @import("std");
 const Allocator = std.mem.Allocator;
 const Io = std.Io;
 
-const notices = @import("infrastructure/ui/shell/notices.zig");
+const stores = @import("application/ports/ledger_store.zig");
 const logger = @import("commons/logger.zig");
 const ledgers = @import("domain/ledger/ledger.zig");
 const events = @import("domain/replication/event.zig");
@@ -16,7 +16,7 @@ const replicas = @import("domain/replication/replica.zig");
 const ids = @import("domain/shared/id.zig");
 const Id = ids.Id;
 const journals = @import("infrastructure/persistence/journal.zig");
-const stores = @import("application/ports/ledger_store.zig");
+const notices = @import("infrastructure/ui/shell/notices.zig");
 
 const module_name: []const u8 = "dracma.infrastructure.ui.shell";
 pub const Book = struct {

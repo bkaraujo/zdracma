@@ -4,15 +4,13 @@
 //! many lines go and the button that writes them. Nothing is written before that button.
 const std = @import("std");
 
-const contexts = @import("infrastructure/ui/screens/context.zig");
-const Context = contexts.Context;
-const ids = @import("domain/shared/id.zig");
-const Id = ids.Id;
 const documents = @import("domain/importing/document.zig");
 const Document = documents.Document;
 const reviews = @import("domain/importing/review.zig");
-const money = @import("domain/shared/money.zig");
-const Money = money.Money;
+const ids = @import("domain/shared/id.zig");
+const Id = ids.Id;
+const contexts = @import("infrastructure/ui/screens/context.zig");
+const Context = contexts.Context;
 const themes = @import("infrastructure/ui/toolkit/theme.zig");
 const Theme = themes.Theme;
 const uis = @import("infrastructure/ui/toolkit/ui.zig");
@@ -186,6 +184,9 @@ pub fn situation(status: reviews.Status, include: bool) []const u8 {
 /// How many lines go and their total, how many are in the book already; Importar, true when pressed.
 fn foot(ui: *Ui, theme: *const Theme, context: *Context, chosen: Chosen) !bool {
     var count: usize = 0;
+
+    const money = @import("domain/shared/money.zig");
+    const Money = money.Money;
     var sum: Money = .zero;
     var seen: usize = 0;
     for (chosen.review.lines, chosen.choices) |line, choice| {

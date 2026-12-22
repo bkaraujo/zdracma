@@ -8,10 +8,10 @@ const Allocator = std.mem.Allocator;
 
 const access = @import("domain/access/access.zig");
 const Id = @import("domain/shared/id.zig").Id;
+const entry = @import("infrastructure/ui/screens/access/entry.zig");
 const gates = @import("infrastructure/ui/screens/access/gate.zig");
 const Gate = gates.Gate;
 const Here = gates.Here;
-const entry = @import("infrastructure/ui/screens/access/entry.zig");
 const uis = @import("infrastructure/ui/toolkit/ui.zig");
 const buttons = @import("infrastructure/ui/widgets/button.zig");
 const dropdowns = @import("infrastructure/ui/widgets/dropdown.zig");

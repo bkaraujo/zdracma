@@ -11,7 +11,6 @@
 const std = @import("std");
 const Allocator = std.mem.Allocator;
 
-const atomics = @import("concurrency/atomics.zig");
 const message = @import("protocol/http/message.zig");
 const server = @import("protocol/http/server.zig");
 
@@ -124,6 +123,8 @@ pub const Meter = struct {
 /// Makes `slot` hold `minute`, zeroing what it held: false when it already holds a later one (a request recorded late).
 fn claim(slot: *Slot, minute: i64) bool {
     var held = slot.minute.load(.acquire);
+
+    const atomics = @import("concurrency/atomics.zig");
     while (held != minute) {
         if (held > minute) return false;
         held = atomics.swap(i64, &slot.minute, held, minute, .acq_rel) orelse {

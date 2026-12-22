@@ -1,8 +1,8 @@
 const std = @import("std");
-const gpa = std.testing.allocator;
 const equal = std.testing.expectEqual;
 const equalText = std.testing.expectEqualStrings;
 const expect = std.testing.expect;
+const gpa = std.testing.allocator;
 
 const rows = @import("infrastructure/persistence/access_rows.zig");
 

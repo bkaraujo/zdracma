@@ -1,7 +1,7 @@
 //! Use cases of the preferences context (settings of the device): orchestrates the business rule of `domain/settings.zig` and the store.
+const stores = @import("application/ports/settings_store.zig");
 const domain = @import("domain/preferences/settings.zig");
 const refusals = @import("domain/shared/refusal.zig");
-const stores = @import("application/ports/settings_store.zig");
 
 pub const PreferencesUseCase = struct {
     settings: domain.Settings = .{},

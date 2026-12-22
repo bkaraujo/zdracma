@@ -2,15 +2,16 @@ const std = @import("std");
 const equal = std.testing.expectEqual;
 const strings = std.testing.expectEqualStrings;
 
-const health = @import("domain/admin/health.zig");
-const wire = @import("infrastructure/http/wire/admin_wire.zig");
-const samples = @import("../../domain/admin/samples.zig");
-
 test "the report goes on the wire and comes back the same, levels and all" {
     var arena: std.heap.ArenaAllocator = .init(std.testing.allocator);
     defer arena.deinit();
     const scratch = arena.allocator();
+
+    const samples = @import("../../domain/admin/samples.zig");
+    const health = @import("domain/admin/health.zig");
     const report = try health.report(scratch, samples.full);
+
+    const wire = @import("infrastructure/http/wire/admin_wire.zig");
     const sent = try wire.of(scratch, report);
     const bytes = try @import("api.zig").encode(scratch, sent);
     const protobuf = @import("commons/protobuf.zig");

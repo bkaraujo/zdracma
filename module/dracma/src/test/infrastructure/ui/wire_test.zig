@@ -1,8 +1,8 @@
 const std = @import("std");
-const gpa = std.testing.allocator;
 const equal = std.testing.expectEqual;
-const expect = std.testing.expect;
 const equalStrings = std.testing.expectEqualStrings;
+const expect = std.testing.expect;
+const gpa = std.testing.allocator;
 
 const wire = @import("infrastructure/ui/platform/linux/wire.zig");
 

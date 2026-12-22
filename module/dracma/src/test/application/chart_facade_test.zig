@@ -1,10 +1,9 @@
 const std = @import("std");
-const gpa = std.testing.allocator;
 const equal = std.testing.expectEqual;
+const gpa = std.testing.allocator;
 
-const locals = @import("infrastructure/ui/screens/facade/local/local_chart_facade.zig");
-const kind = @import("domain/ledger/kind.zig");
 const fixture = @import("../domain/fixture.zig");
+const locals = @import("infrastructure/ui/screens/facade/local/local_chart_facade.zig");
 const memory = @import("memory_charts.zig");
 const unused = @import("memory_transactions.zig").unused;
 
@@ -19,6 +18,8 @@ test "lists each root followed by its accounts, with the depth of each" {
     const entries = try local.facade().list(arena.allocator());
     try equal(@as(u32, 1), charts.loads);
     try equal(ledger.chart.accounts.count(), entries.len);
+
+    const kind = @import("domain/ledger/kind.zig");
     try equal(kind.Type.asset, entries[0].type);
     try equal(@as(u8, 0), entries[0].depth);
     for (entries) |entry| {

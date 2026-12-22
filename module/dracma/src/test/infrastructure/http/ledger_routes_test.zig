@@ -3,16 +3,14 @@ const equal = std.testing.expectEqual;
 const equalText = std.testing.expectEqualStrings;
 const expect = std.testing.expect;
 
-const Status = @import("commons/protocol/http/status.zig").Status;
-const guards = @import("infrastructure/http/server/guard.zig");
-const sessions = @import("infrastructure/http/server/sessions.zig");
-const wire = @import("infrastructure/http/wire/ledger_wire.zig");
-const refusals = @import("infrastructure/http/wire/access_wire.zig");
+const memory = @import("../../application/memory_access.zig");
 const apis = @import("api.zig");
 const Api = apis.Api;
-const memory = @import("../../application/memory_access.zig");
+const Status = @import("commons/protocol/http/status.zig").Status;
+const wire = @import("infrastructure/http/wire/ledger_wire.zig");
 
 fn token(api: *Api, user: [16]u8) ![]const u8 {
+    const sessions = @import("infrastructure/http/server/sessions.zig");
     const opened = try api.open.open(.of(user, .{ .login = "x", .name = "X" }, sessions.nowMs(api.open.io)));
     return api.allocator().dupe(u8, &opened);
 }
@@ -28,6 +26,8 @@ fn status(expected: Status, response: anytype) !void {
 fn refusedWith(api: *Api, expected: Status, key: []const u8, response: anytype) !void {
     const answered = try response;
     try equal(expected, answered.status);
+
+    const refusals = @import("infrastructure/http/wire/access_wire.zig");
     try equalText(key, (try api.decoded(refusals.Refused, answered)).key);
 }
 
@@ -83,6 +83,7 @@ test "a reader reads the ledger and cannot change it; no one outside it sees it"
     try status(.forbidden, api.call(.post, try api.route("/ledgers/{s}/changes", memory.casa), ana, change));
     try status(.not_found, api.call(.get, try api.route("/ledgers/{s}/state", @splat(9)), ana, ""));
 
+    const guards = @import("infrastructure/http/server/guard.zig");
     const outsider: guards.Ticket = .{ .actor = .{ .user = memory.ana }, .session = .of(memory.ana, .{ .login = "ana", .name = "Ana" }, 0), .token = "" };
     const reader: guards.Ticket = .{ .actor = .{ .user = memory.ana, .ledger = memory.casa, .role = .reader }, .session = outsider.session, .token = "" };
     try status(.not_found, api.bypass(.get, try api.route("/ledgers/{s}/state", memory.casa), &outsider, ""));

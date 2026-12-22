@@ -3,9 +3,9 @@
 //! file: `complexity` (cyclomatic), `cognitive` and `nesting`. The last two share the control flow of each file.
 //! A non-zero exit fails the build.
 const std = @import("std");
-const group = @import("build/tools/group.zig");
 
 pub fn main(init: std.process.Init) !void {
+    const group = @import("build/tools/group.zig");
     try group.run(init, &.{
         @import("build/rules/cyclomatic.zig"),
         @import("build/rules/cognitive.zig"),

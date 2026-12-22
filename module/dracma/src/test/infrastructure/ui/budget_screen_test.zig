@@ -2,19 +2,19 @@
 //! a click out of it and the scroll in `budget_scroll_test.zig`, apart so the tests run in parallel: see
 //! `build/test_runner.zig`.
 const std = @import("std");
-const expect = std.testing.expect;
 const equal = std.testing.expectEqual;
+const expect = std.testing.expect;
 
+const budgets = @import("support/budget.zig");
+const editing = budgets.editing;
+const plannedOf = budgets.plannedOf;
+const screen = budgets.screen;
+const search = budgets.search;
+const state = budgets.state;
+const values = budgets.values;
 const desks = @import("support/desk.zig");
 const Desk = desks.Desk;
 const fake = @import("support/fake.zig");
-const budgets = @import("support/budget.zig");
-const screen = budgets.screen;
-const values = budgets.values;
-const state = budgets.state;
-const editing = budgets.editing;
-const plannedOf = budgets.plannedOf;
-const search = budgets.search;
 
 var canvas: fake.Canvas(desks.width, desks.height, desks.width) = .{};
 

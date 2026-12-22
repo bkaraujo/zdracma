@@ -3,13 +3,12 @@
 const std = @import("std");
 const Allocator = std.mem.Allocator;
 
+const use_cases = @import("application/usecases/ledger_use_case.zig");
+pub const Entry = use_cases.ChartEntry;
 const chart_edit = @import("domain/ledger/chart_edit.zig");
+pub const Spec = chart_edit.CreateSpec;
 const Id = @import("domain/shared/id.zig").Id;
 const Refusal = @import("domain/shared/refusal.zig").Refusal;
-const use_cases = @import("application/usecases/ledger_use_case.zig");
-
-pub const Entry = use_cases.ChartEntry;
-pub const Spec = chart_edit.CreateSpec;
 
 pub const ChartFacade = struct {
     context: *anyopaque,

@@ -8,8 +8,8 @@ const std = @import("std");
 const events = @import("infrastructure/ui/platform/event.zig");
 const protocol = @import("infrastructure/ui/platform/linux/protocol.zig");
 const sessions = @import("infrastructure/ui/platform/linux/session.zig");
-const Session = sessions.Session;
 const Error = sessions.Error;
+const Session = sessions.Session;
 const wire = @import("infrastructure/ui/platform/linux/wire.zig");
 
 /// A key in the layout, with the modifiers in effect: its keysym, what it types, and whether it repeats when held.

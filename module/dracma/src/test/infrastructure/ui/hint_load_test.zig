@@ -1,6 +1,6 @@
 const std = @import("std");
-const gpa = std.testing.allocator;
 const equal = std.testing.expectEqual;
+const gpa = std.testing.allocator;
 
 const fonts = @import("infrastructure/ui/gfx/font/font.zig");
 const outlines = @import("infrastructure/ui/gfx/font/outline.zig");

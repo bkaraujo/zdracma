@@ -6,11 +6,9 @@ const std = @import("std");
 const Allocator = std.mem.Allocator;
 
 const repositories = @import("application/ports/transaction_repository.zig");
-const clock = @import("commons/clock.zig");
-const logger = @import("commons/logger.zig");
 const pg_driver = @import("commons/persistence/pooling/pg_driver.zig");
-const PgExecutor = @import("commons/persistence/repository/pg_executor.zig").PgExecutor;
 const executors = @import("commons/persistence/repository/executor.zig");
+const PgExecutor = @import("commons/persistence/repository/pg_executor.zig").PgExecutor;
 const Repository = @import("commons/persistence/repository/repository.zig").Repository;
 const store = @import("domain/ledger/store.zig");
 const model = @import("domain/ledger/transaction.zig");
@@ -18,10 +16,10 @@ const date = @import("domain/shared/date.zig");
 const ids = @import("domain/shared/id.zig");
 const account_table = @import("infrastructure/persistence/account_table.zig");
 const ledgers = @import("infrastructure/persistence/ledger_table.zig");
-const tables = @import("infrastructure/persistence/transaction_table.zig");
-const headers = @import("infrastructure/persistence/transaction_row_mapper.zig");
 const splits = @import("infrastructure/persistence/split_row_mapper.zig");
 const assembler = @import("infrastructure/persistence/transaction_assembler.zig");
+const headers = @import("infrastructure/persistence/transaction_row_mapper.zig");
+const tables = @import("infrastructure/persistence/transaction_table.zig");
 
 const module_name: []const u8 = "dracma.infrastructure.persistence";
 
@@ -61,7 +59,11 @@ pub const PostgresTransactionRepository = struct {
         const scratch = arena.allocator();
         const found = try (Headers{ .executor = executor.executor() }).findWhere(scratch, statements.transactions, &.{ledgers.current});
         const legs = try (Splits{ .executor = executor.executor() }).findWhere(scratch, statements.legs, &.{ledgers.current});
+
+        const logger = @import("commons/logger.zig");
         logger.trace(module_name, "transactions loaded ({d} transactions, {d} legs)", .{ found.len, legs.len });
+
+        const clock = @import("commons/clock.zig");
         const watch: clock.Stopwatch = .start();
         try assembler.assemble(scratch, into, found, legs);
         watch.trace(module_name, "transactions assembled", .{});

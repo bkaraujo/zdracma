@@ -4,13 +4,14 @@
 //! picks, Escape, Tab or a click outside closes it. In a dialog, call `dismiss` before the dialog takes Escape, and
 //! describe the list with `popup` once the dialog's card is closed, so it is drawn over the card.
 const std = @import("std");
-const uis = @import("infrastructure/ui/toolkit/ui.zig");
+
 const themes = @import("infrastructure/ui/toolkit/theme.zig");
-const lists = @import("infrastructure/ui/widgets/list.zig");
-const editors = @import("infrastructure/ui/widgets/editor.zig");
-const buttons = @import("infrastructure/ui/widgets/button.zig");
-const texts = @import("infrastructure/ui/widgets/text.zig");
+const uis = @import("infrastructure/ui/toolkit/ui.zig");
 const Ui = uis.Ui;
+const buttons = @import("infrastructure/ui/widgets/button.zig");
+const editors = @import("infrastructure/ui/widgets/editor.zig");
+const lists = @import("infrastructure/ui/widgets/list.zig");
+const texts = @import("infrastructure/ui/widgets/text.zig");
 
 /// An option: its text and how deep it sits under groups (indented; the ones at the top in bold).
 pub const Option = struct { text: []const u8, depth: usize = 0 };

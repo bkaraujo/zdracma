@@ -7,9 +7,9 @@ const equal = std.testing.expectEqual;
 const expect = std.testing.expect;
 const strings = std.testing.expectEqualStrings;
 
+const uis = @import("infrastructure/ui/toolkit/ui.zig");
 const desks = @import("support/desk.zig");
 const Desk = desks.Desk;
-const uis = @import("infrastructure/ui/toolkit/ui.zig");
 
 const screen = desks.content.child("screen");
 

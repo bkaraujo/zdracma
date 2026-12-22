@@ -3,9 +3,9 @@ const std = @import("std");
 const Allocator = std.mem.Allocator;
 
 const objects = @import("pdf/object.zig");
+const Dict = objects.Dict;
 const Error = objects.Error;
 const Value = objects.Value;
-const Dict = objects.Dict;
 
 /// Greater than this is not a document of a bank.
 const size_max = 1 << 26;

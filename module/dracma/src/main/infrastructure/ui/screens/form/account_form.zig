@@ -4,17 +4,15 @@
 //! chart's order, indented; picking a type the group does not take leaves the group to be chosen again.
 const std = @import("std");
 
-const pickers = @import("infrastructure/ui/screens/account_list.zig");
-const contexts = @import("infrastructure/ui/screens/context.zig");
-const Context = contexts.Context;
 const chart_edit = @import("domain/ledger/chart_edit.zig");
 const kind = @import("domain/ledger/kind.zig");
 const ids = @import("domain/shared/id.zig");
 const Id = ids.Id;
+const contexts = @import("infrastructure/ui/screens/context.zig");
+const Context = contexts.Context;
 const themes = @import("infrastructure/ui/toolkit/theme.zig");
 const uis = @import("infrastructure/ui/toolkit/ui.zig");
 const Ui = uis.Ui;
-const buttons = @import("infrastructure/ui/widgets/button.zig");
 const dropdowns = @import("infrastructure/ui/widgets/dropdown.zig");
 const editors = @import("infrastructure/ui/widgets/editor.zig");
 const texts = @import("infrastructure/ui/widgets/text.zig");
@@ -87,6 +85,8 @@ pub const Form = struct {
         try self.choices(ui, theme, offered);
         try dialogs.said(ui, theme, self.said.text());
         try dialogs.actions(ui, theme);
+
+        const buttons = @import("infrastructure/ui/widgets/button.zig");
         if (try buttons.button(ui, theme, .{ .name = "cancel" }, "Cancelar", .{})) self.open = false;
         const saved = try buttons.button(ui, theme, .{ .name = "save" }, "Salvar", .{ .kind = .primary });
         try ui.close();
@@ -109,6 +109,7 @@ pub const Form = struct {
         var groups: std.ArrayList(dropdowns.Option) = .empty;
         var accounts: std.ArrayList(Id) = .empty;
 
+        const pickers = @import("infrastructure/ui/screens/account_list.zig");
         for (all) |id| {
             if (!self.takes(context, id)) continue;
             try groups.append(context.scratch, .{ .text = context.name(id), .depth = pickers.depthOf(context, id) });

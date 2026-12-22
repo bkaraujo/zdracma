@@ -1,24 +1,20 @@
 const std = @import("std");
-const gpa = std.testing.allocator;
 const equal = std.testing.expectEqual;
 const equalText = std.testing.expectEqualStrings;
 const expect = std.testing.expect;
+const gpa = std.testing.allocator;
 
-const model = @import("domain/ledger/transaction.zig");
-const store = @import("domain/ledger/store.zig");
-const sqls = @import("commons/persistence/repository/sql.zig");
-const texts = @import("infrastructure/persistence/cell_text.zig");
-const headers = @import("infrastructure/persistence/transaction_row_mapper.zig");
-const splits = @import("infrastructure/persistence/split_row_mapper.zig");
-const assembler = @import("infrastructure/persistence/transaction_assembler.zig");
-const statements = @import("infrastructure/persistence/postgres_transaction_repository.zig").statements;
 const fixture = @import("../../domain/fixture.zig");
+const model = @import("domain/ledger/transaction.zig");
+const splits = @import("infrastructure/persistence/split_row_mapper.zig");
+const headers = @import("infrastructure/persistence/transaction_row_mapper.zig");
 
 const one = "00000000-0000-0000-0000-000000000001";
 const two = "00000000-0000-0000-0000-000000000002";
 const three = "00000000-0000-0000-0000-000000000003";
 
 test "the statements are made of the names of the tables" {
+    const sqls = @import("commons/persistence/repository/sql.zig");
     const header = sqls.Sql(headers.table);
     try equalText(
         "update transaction set num_installment_total = $1, dat_posted_on = $2, txt_name = $3, txt_description = $4, " ++
@@ -27,6 +23,8 @@ test "the statements are made of the names of the tables" {
     );
     const split = sqls.Sql(splits.table);
     try expect(std.mem.indexOf(u8, split.update, "cod_transaction") == null);
+
+    const statements = @import("infrastructure/persistence/postgres_transaction_repository.zig").statements;
     try equalText("delete from transaction_split where cod_transaction = $1", statements.drop_legs);
     try equalText(
         "cod_account in (select id_account from account where cod_ledger = $1) order by cod_transaction, num_split",
@@ -41,6 +39,7 @@ test "the statements are made of the names of the tables" {
 }
 
 test "days and amounts as the server writes them" {
+    const texts = @import("infrastructure/persistence/cell_text.zig");
     try equal(@as(u16, 2026), (try texts.day("2026-02-28")).year);
     for ([_][]const u8{ "2026-02-30", "2026/02/28", "2026-2-28", "20x6-02-28" }) |bad| try std.testing.expectError(error.BadRow, texts.day(bad));
     var arena: std.heap.ArenaAllocator = .init(gpa);
@@ -188,8 +187,12 @@ test "the legs hang from their transactions, which are realized when every leg i
         .{ .transaction = fixture.id(1), .position = 2, .leg = leg },
         .{ .transaction = fixture.id(2), .position = 1, .leg = planned },
     };
+
+    const store = @import("domain/ledger/store.zig");
     var into: store.Transactions = .init(gpa);
     defer into.deinit();
+
+    const assembler = @import("infrastructure/persistence/transaction_assembler.zig");
     try assembler.assemble(a, &into, &found, &rows);
     try equal(@as(usize, 2), into.find(fixture.id(1)).?.legs.len);
     try expect(into.find(fixture.id(1)).?.realized);

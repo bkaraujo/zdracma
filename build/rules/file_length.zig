@@ -2,8 +2,8 @@
 //! Run by `build.of_file.zig`; its limit is `file_length` of `build.conf`.
 //! Every line counts. A `// file_length: N` line in the comments that open a file raises its limit to N.
 const std = @import("std");
+
 const group = @import("build/tools/group.zig");
-const source = @import("build/tools/source.zig");
 
 pub const File = struct { length: u32, allowed: ?u32 };
 
@@ -19,6 +19,7 @@ pub fn check(unit: *group.Unit, limit: u32) !usize {
 }
 
 pub fn measure(text: []const u8) File {
+    const source = @import("build/tools/source.zig");
     var result: File = .{ .length = 0, .allowed = source.opening(text, "file_length") };
     var lines = std.mem.splitScalar(u8, text, '\n');
     while (lines.next()) |line| {

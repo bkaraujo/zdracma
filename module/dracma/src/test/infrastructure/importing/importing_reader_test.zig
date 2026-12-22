@@ -1,9 +1,9 @@
 //! The reader of a file: what it takes for a PDF, what for the CSV of Flash, and what it refuses.
 const std = @import("std");
-const gpa = std.testing.allocator;
+const Allocator = std.mem.Allocator;
 const equal = std.testing.expectEqual;
 const equalText = std.testing.expectEqualStrings;
-const Allocator = std.mem.Allocator;
+const gpa = std.testing.allocator;
 
 const flash = @import("infrastructure/importing/layout/flash.zig");
 const reader = @import("infrastructure/importing/reader.zig");

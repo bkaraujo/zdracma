@@ -2,6 +2,9 @@
 const std = @import("std");
 const Allocator = std.mem.Allocator;
 
+const documents = @import("domain/importing/document.zig");
+const Document = documents.Document;
+const ParsedLine = documents.ParsedLine;
 const ledgers = @import("domain/ledger/ledger.zig");
 const Ledger = ledgers.Ledger;
 const periods = @import("domain/ledger/period.zig");
@@ -10,9 +13,6 @@ const Transaction = model.Transaction;
 const date = @import("domain/shared/date.zig");
 const ids = @import("domain/shared/id.zig");
 const Id = ids.Id;
-const documents = @import("domain/importing/document.zig");
-const Document = documents.Document;
-const ParsedLine = documents.ParsedLine;
 const money = @import("domain/shared/money.zig");
 const Money = money.Money;
 

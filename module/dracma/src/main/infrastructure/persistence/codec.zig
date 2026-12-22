@@ -5,11 +5,11 @@ const std = @import("std");
 const Allocator = std.mem.Allocator;
 const Writer = std.Io.Writer;
 
-const date = @import("domain/shared/date.zig");
 const events = @import("domain/replication/event.zig");
 const Event = events.Event;
 const Payload = events.Payload;
 const hlcs = @import("domain/replication/hlc.zig");
+const date = @import("domain/shared/date.zig");
 const ids = @import("domain/shared/id.zig");
 
 pub const version = 1;

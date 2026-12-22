@@ -2,14 +2,14 @@
 const std = @import("std");
 const Allocator = std.mem.Allocator;
 
+const documents = @import("domain/importing/document.zig");
+const targets = @import("domain/importing/targets.zig");
 const ledgers = @import("domain/ledger/ledger.zig");
 const Ledger = ledgers.Ledger;
 const reversal = @import("domain/ledger/reversal.zig");
 const model = @import("domain/ledger/transaction.zig");
 const Transaction = model.Transaction;
 const ids = @import("domain/shared/id.zig");
-const documents = @import("domain/importing/document.zig");
-const targets = @import("domain/importing/targets.zig");
 const refusals = @import("domain/shared/refusal.zig");
 
 const Outcome = refusals.Outcome(Transaction);

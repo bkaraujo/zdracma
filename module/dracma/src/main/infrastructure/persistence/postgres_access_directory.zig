@@ -6,8 +6,8 @@ const std = @import("std");
 const Allocator = std.mem.Allocator;
 
 const directories = @import("application/ports/access_directory.zig");
-const pg = @import("commons/persistence/driver/postgresql.zig");
 const logger = @import("commons/logger.zig");
+const pg = @import("commons/persistence/driver/postgresql.zig");
 const access = @import("domain/access/access.zig");
 const ids = @import("domain/shared/id.zig");
 const rows = @import("infrastructure/persistence/access_rows.zig");

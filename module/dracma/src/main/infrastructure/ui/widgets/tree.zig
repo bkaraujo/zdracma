@@ -4,17 +4,16 @@
 //! itself (header, scroll bar, rows in sight) is `table.zig`; what is a parent of what is the screen's.
 const std = @import("std");
 
-const themes = @import("infrastructure/ui/toolkit/theme.zig");
 const uis = @import("infrastructure/ui/toolkit/ui.zig");
 const Ui = uis.Ui;
-const buttons = @import("infrastructure/ui/widgets/button.zig");
-const lists = @import("infrastructure/ui/widgets/list.zig");
 
 /// Side of the toggle button, logical pixels.
 pub const toggle_side = 24;
 
 /// The closed groups of a tree whose rows are known by `Key`.
 pub fn Tree(comptime Key: type) type {
+    const themes = @import("infrastructure/ui/toolkit/theme.zig");
+    const lists = @import("infrastructure/ui/widgets/list.zig");
     return struct {
         const Self = @This();
 
@@ -62,6 +61,8 @@ pub fn Tree(comptime Key: type) type {
         pub fn toggle(self: *Self, ui: *Ui, theme: *const themes.Theme, key: Key) !void {
             const shut = self.isClosed(key);
             const square: uis.Size = .{ .fixed = ui.px(toggle_side) };
+
+            const buttons = @import("infrastructure/ui/widgets/button.zig");
             if (!try buttons.button(ui, theme, .{ .name = "toggle" }, if (shut) "+" else "−", .{ .kind = .quiet, .width = square })) return;
             try self.flip(key);
         }

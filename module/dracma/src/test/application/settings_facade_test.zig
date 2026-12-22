@@ -2,9 +2,9 @@ const std = @import("std");
 const equal = std.testing.expectEqual;
 const equalText = std.testing.expectEqualStrings;
 
+const stores = @import("application/ports/settings_store.zig");
 const domain = @import("domain/preferences/settings.zig");
 const locals = @import("infrastructure/ui/screens/facade/local/local_settings_facade.zig");
-const stores = @import("application/ports/settings_store.zig");
 
 const Memory = struct {
     saved: u32 = 0,

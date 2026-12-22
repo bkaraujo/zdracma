@@ -1,9 +1,9 @@
 //! The layouts of the banks over lines of cells of invented documents.
 const std = @import("std");
-const gpa = std.testing.allocator;
 const equal = std.testing.expectEqual;
-const expect = std.testing.expect;
 const equalText = std.testing.expectEqualStrings;
+const expect = std.testing.expect;
+const gpa = std.testing.allocator;
 
 const cells = @import("commons/pdf/cells.zig");
 const Line = cells.Line;

@@ -2,8 +2,8 @@ const std = @import("std");
 const io = std.testing.io;
 
 const pool_module = @import("concurrency/thread_pool.zig");
-const ThreadPool = pool_module.ThreadPool;
 const Task = pool_module.Task;
+const ThreadPool = pool_module.ThreadPool;
 
 /// Counts its runs; when `gate` is given, waits for it first.
 const Count = struct {

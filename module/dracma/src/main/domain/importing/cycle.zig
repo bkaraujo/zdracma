@@ -1,7 +1,7 @@
 //! The days of closing and of payment an invoice shows, against those of the account of the card: it fills those the
 //! account lacks, and tells when they are not the ones it has.
-const chart = @import("domain/ledger/chart.zig");
 const documents = @import("domain/importing/document.zig");
+const chart = @import("domain/ledger/chart.zig");
 
 pub const State = enum { fill, same, differs };
 pub const Cycle = struct { closing_day: u8, due_day: u8, state: State };

@@ -2,17 +2,17 @@
 //! The tags are the format on disk: never reuse one.
 const std = @import("std");
 
+const budgets = @import("domain/budget/budget.zig");
+const rules = @import("domain/importing/rule.zig");
 const charts = @import("domain/ledger/chart.zig");
 const chart_edit = @import("domain/ledger/chart_edit.zig");
 const removal = @import("domain/ledger/removal.zig");
 const model = @import("domain/ledger/transaction.zig");
-const budgets = @import("domain/budget/budget.zig");
-const date = @import("domain/shared/date.zig");
+const projects = @import("domain/projects/store.zig");
 const hlcs = @import("domain/replication/hlc.zig");
+const date = @import("domain/shared/date.zig");
 const ids = @import("domain/shared/id.zig");
 const Id = ids.Id;
-const rules = @import("domain/importing/rule.zig");
-const projects = @import("domain/projects/store.zig");
 
 pub const Header = struct { id: Id, ledger: Id, device: Id, hlc: hlcs.Hlc };
 

@@ -3,8 +3,8 @@ const equal = std.testing.expectEqual;
 const equalSlices = std.testing.expectEqualSlices;
 
 const gfx = @import("infrastructure/ui/gfx/commands.zig");
-const Rect = gfx.Rect;
 const Color = gfx.Color;
+const Rect = gfx.Rect;
 const damage = @import("infrastructure/ui/gfx/damage.zig");
 const fake = @import("support/fake.zig");
 

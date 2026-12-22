@@ -1,17 +1,17 @@
 //! The budget: the keys that move the cell being edited, and a figure refused. Apart from `budget_screen_test.zig`
 //! so the tests run in parallel: see `build/test_runner.zig`.
 const std = @import("std");
-const expect = std.testing.expect;
 const equal = std.testing.expectEqual;
+const expect = std.testing.expect;
 
+const budgets = @import("support/budget.zig");
+const at = budgets.at;
+const editing = budgets.editing;
+const screen = budgets.screen;
+const state = budgets.state;
+const values = budgets.values;
 const desks = @import("support/desk.zig");
 const Desk = desks.Desk;
-const budgets = @import("support/budget.zig");
-const screen = budgets.screen;
-const values = budgets.values;
-const state = budgets.state;
-const editing = budgets.editing;
-const at = budgets.at;
 
 test "Tab and the arrows move the cell, past the groups, and end at the edges" {
     var desk: Desk = undefined;

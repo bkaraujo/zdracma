@@ -2,9 +2,8 @@
 const std = @import("std");
 const expect = std.testing.expect;
 
-const trees = @import("infrastructure/ui/widgets/tree.zig");
-
 test "the groups seeded close once until a reset; a search shows them all open; a flip opens or closes one" {
+    const trees = @import("infrastructure/ui/widgets/tree.zig");
     var tree: trees.Tree(u32) = .init(std.testing.allocator);
     defer tree.deinit();
     try tree.seed(&.{ 1, 2 });

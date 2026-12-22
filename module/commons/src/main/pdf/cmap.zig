@@ -3,8 +3,8 @@ const std = @import("std");
 const Allocator = std.mem.Allocator;
 
 const objects = @import("pdf/object.zig");
-const Value = objects.Value;
 const Parser = objects.Parser;
+const Value = objects.Value;
 
 pub const Map = std.array_hash_map.Auto(u32, []const u8);
 

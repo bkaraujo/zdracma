@@ -2,8 +2,8 @@
 const std = @import("std");
 const equal = std.testing.expectEqual;
 const expect = std.testing.expect;
-const strings = std.testing.expectEqualStrings;
 const failure = std.testing.expectError;
+const strings = std.testing.expectEqualStrings;
 
 const dbus = @import("infrastructure/ui/platform/linux/dbus.zig");
 

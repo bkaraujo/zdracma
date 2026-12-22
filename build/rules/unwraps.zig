@@ -3,9 +3,10 @@
 //! The ones outside any function count for the file.
 //! A `// unwraps: N` line in the comments above a function, or opening a file, raises its limit to N.
 const std = @import("std");
+const Ast = std.zig.Ast;
+
 const group = @import("build/tools/group.zig");
 const source = @import("build/tools/source.zig");
-const Ast = std.zig.Ast;
 
 /// The ones outside any function are named after the file, at line 1.
 pub const Place = struct { name: []const u8, line: usize, unwraps: u32, allowed: ?u32 };

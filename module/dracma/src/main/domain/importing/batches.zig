@@ -2,10 +2,10 @@
 const std = @import("std");
 const Allocator = std.mem.Allocator;
 
-const ids = @import("domain/shared/id.zig");
-const Id = ids.Id;
 const documents = @import("domain/importing/document.zig");
 const Document = documents.Document;
+const ids = @import("domain/shared/id.zig");
+const Id = ids.Id;
 const refusals = @import("domain/shared/refusal.zig");
 
 pub const Batches = struct {

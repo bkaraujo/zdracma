@@ -10,11 +10,15 @@
 const std = @import("std");
 const Allocator = std.mem.Allocator;
 
+const entries = @import("application/usecases/entries_use_case.zig");
+const overview = @import("application/usecases/overview_use_case.zig");
+const planning = @import("application/usecases/planning_use_case.zig");
+const reviewing = @import("application/usecases/review_use_case.zig");
+const worth = @import("application/usecases/worth_use_case.zig");
 const Response = @import("commons/protocol/http/message.zig").Response;
-const Method = @import("commons/protocol/http/method.zig").Method;
 const WebRequest = @import("commons/web/request.zig").WebRequest;
 const Router = @import("commons/web/router.zig").Router;
-const entries = @import("application/usecases/entries_use_case.zig");
+const budgets = @import("domain/budget/budget.zig");
 const events = @import("domain/replication/event.zig");
 const replicas = @import("domain/replication/replica.zig");
 const date = @import("domain/shared/date.zig");
@@ -22,14 +26,9 @@ const ids = @import("domain/shared/id.zig");
 const Refusal = @import("domain/shared/refusal.zig").Refusal;
 const answers = @import("infrastructure/http/server/answers.zig");
 const backends = @import("infrastructure/http/server/backend.zig");
-const planning = @import("application/usecases/planning_use_case.zig");
-const budgets = @import("domain/budget/budget.zig");
-const overview = @import("application/usecases/overview_use_case.zig");
-const worth = @import("application/usecases/worth_use_case.zig");
-const report_wire = @import("infrastructure/http/wire/report_wire.zig");
-const reviewing = @import("application/usecases/review_use_case.zig");
-const import_wire = @import("infrastructure/http/wire/import_wire.zig");
 const guards = @import("infrastructure/http/server/guard.zig");
+const import_wire = @import("infrastructure/http/wire/import_wire.zig");
+const report_wire = @import("infrastructure/http/wire/report_wire.zig");
 const wire = @import("infrastructure/http/wire/screen_wire.zig");
 
 pub const ScreenRoutes = struct {
@@ -41,6 +40,8 @@ pub const ScreenRoutes = struct {
     /// The routes, in `router`; `self` must outlive it.
     pub fn register(self: *ScreenRoutes, router: *Router) !void {
         const p = guards.prefix ++ "/ledgers/{ledger}";
+
+        const Method = @import("commons/protocol/http/method.zig").Method;
         const table = [_]struct { Method, []const u8, Call }{
             .{ .get, p ++ "/statement", statement },
             .{ .get, p ++ "/installments", installments },

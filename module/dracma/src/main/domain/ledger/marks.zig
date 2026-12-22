@@ -4,8 +4,8 @@ const std = @import("std");
 const Allocator = std.mem.Allocator;
 
 const model = @import("domain/ledger/transaction.zig");
-const Transaction = model.Transaction;
 const Leg = model.Leg;
+const Transaction = model.Transaction;
 const ids = @import("domain/shared/id.zig");
 
 /// `updated` as it is written over `stored`: a leg without mark keeps that of the one it replaces, unless the mark of

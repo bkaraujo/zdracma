@@ -5,7 +5,6 @@ const Allocator = std.mem.Allocator;
 const repositories = @import("application/ports/chart_repository.zig");
 const charts = @import("domain/ledger/chart.zig");
 const Id = @import("domain/shared/id.zig").Id;
-const fixture = @import("../domain/fixture.zig");
 
 pub const MemoryCharts = struct {
     loads: u32 = 0,
@@ -26,6 +25,8 @@ pub const MemoryCharts = struct {
         const self: *MemoryCharts = @ptrCast(@alignCast(context));
         self.loads += 1;
         if (self.fail) return error.NoDatabase;
+
+        const fixture = @import("../domain/fixture.zig");
         return fixture.chart(gpa);
     }
 

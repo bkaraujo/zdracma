@@ -1,6 +1,6 @@
 //! The facade of the Configuração screen that answers by calling the use case, with no HTTP.
-const facades = @import("infrastructure/ui/screens/facade/settings_facade.zig");
 const use_cases = @import("application/usecases/preferences_use_case.zig");
+const facades = @import("infrastructure/ui/screens/facade/settings_facade.zig");
 
 pub const LocalSettingsFacade = struct {
     use_case: use_cases.PreferencesUseCase,

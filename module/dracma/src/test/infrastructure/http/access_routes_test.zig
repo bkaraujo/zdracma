@@ -4,12 +4,11 @@ const equal = std.testing.expectEqual;
 const equalText = std.testing.expectEqualStrings;
 const expect = std.testing.expect;
 
+const memory = @import("../../application/memory_access.zig");
+const Api = @import("api.zig").Api;
 const Status = @import("commons/protocol/http/status.zig").Status;
-const Method = @import("commons/protocol/http/method.zig").Method;
 const guards = @import("infrastructure/http/server/guard.zig");
 const wire = @import("infrastructure/http/wire/access_wire.zig");
-const Api = @import("api.zig").Api;
-const memory = @import("../../application/memory_access.zig");
 
 const other: [16]u8 = @splat(9);
 
@@ -185,6 +184,8 @@ test "past the guard without its ticket, nothing but Entrar and Criar usuário a
     defer api.deinit();
     const casa = memory.casa;
     const id = "/00000000-0000-0000-0000-000000000003";
+
+    const Method = @import("commons/protocol/http/method.zig").Method;
     const calls = [_]struct { Method, []const u8 }{
         .{ .delete, guards.prefix ++ "/sessions" },
         .{ .get, guards.prefix ++ "/ledgers" },

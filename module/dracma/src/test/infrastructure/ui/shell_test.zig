@@ -1,11 +1,11 @@
 const std = @import("std");
-const gpa = std.testing.allocator;
 const equal = std.testing.expectEqual;
 const expect = std.testing.expect;
+const gpa = std.testing.allocator;
 const strings = std.testing.expectEqualStrings;
 
-const samples = @import("infrastructure/ui/shell/sample.zig");
 const contexts = @import("infrastructure/ui/screens/context.zig");
+const samples = @import("infrastructure/ui/shell/sample.zig");
 const shells = @import("infrastructure/ui/shell/shell.zig");
 const desks = @import("support/desk.zig");
 const Desk = desks.Desk;

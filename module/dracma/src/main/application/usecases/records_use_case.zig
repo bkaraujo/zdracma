@@ -5,20 +5,17 @@
 const std = @import("std");
 const Allocator = std.mem.Allocator;
 
+const entries = @import("application/usecases/entries_use_case.zig");
 const texts = @import("commons/text.zig");
-const chart_edit = @import("domain/ledger/chart_edit.zig");
 const kinds = @import("domain/ledger/kind.zig");
 const ledgers = @import("domain/ledger/ledger.zig");
 const Ledger = ledgers.Ledger;
-const periods = @import("domain/ledger/period.zig");
+const reports = @import("domain/projects/report.zig");
+const stores = @import("domain/projects/store.zig");
 const date = @import("domain/shared/date.zig");
 const ids = @import("domain/shared/id.zig");
 const Id = ids.Id;
 const Money = @import("domain/shared/money.zig").Money;
-const entries = @import("application/usecases/entries_use_case.zig");
-const reports = @import("domain/projects/report.zig");
-const project_rules = @import("domain/projects/project.zig");
-const stores = @import("domain/projects/store.zig");
 
 /// A row of Plano de contas: under its groups by `depth`, its type, its balance at the end of the day when it has a
 /// statement, and the types of the accounts it can hold (a bit for each `kinds.Type`, none for an account of money).
@@ -127,6 +124,8 @@ pub const RecordsUseCase = struct {
     pub fn projects(self: RecordsUseCase, scratch: Allocator, search: []const u8) Allocator.Error!Projects {
         const store = &self.ledger.projects;
         const wanted = try texts.normalize(scratch, search);
+
+        const project_rules = @import("domain/projects/project.zig");
         const groups = try project_rules.sorted(scratch, stores.Group, store.groups.values());
         const listed = try project_rules.sorted(scratch, stores.Project, store.projects.values());
         var result: std.ArrayList(ProjectGroup) = .empty;
@@ -245,6 +244,8 @@ pub const RecordsUseCase = struct {
     /// For an account of money, what the legs of it and its subaccounts realized before `day`; none for the others.
     fn balanceOf(self: RecordsUseCase, scratch: Allocator, account: anytype, day: date.Date) Allocator.Error!?Money {
         if (kinds.flags(account.type).nature != .finance) return null;
+
+        const periods = @import("domain/ledger/period.zig");
         const members = try periods.membersOf(scratch, &self.ledger.chart, &.{account.id});
         return periods.openingOf(self.ledger, &members, day).realized;
     }
@@ -287,6 +288,8 @@ fn depthOf(tree: anytype, account: anytype) u8 {
 /// A bit for each type of account `account` can hold.
 fn holdsOf(tree: anytype, account: anytype) u32 {
     var result: u32 = 0;
+
+    const chart_edit = @import("domain/ledger/chart_edit.zig");
     for (std.enums.values(kinds.Type)) |t| {
         if (chart_edit.accepts(tree, account, t)) result |= @as(u32, 1) << @intFromEnum(t);
     }

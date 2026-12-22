@@ -1,16 +1,16 @@
 //! The facade of Administração in the client mode, over the routes of the server (`api.zig`), through a transport
 //! that can also be down, fail, or answer what the test says.
 const std = @import("std");
-const gpa = std.testing.allocator;
 const equal = std.testing.expectEqual;
 const equalText = std.testing.expectEqualStrings;
 const expect = std.testing.expect;
+const gpa = std.testing.allocator;
 
+const apis = @import("api.zig");
 const calls = @import("commons/protocol/http/call.zig");
 const remotes = @import("infrastructure/http/client/remote.zig");
 const RemoteAccessFacade = @import("infrastructure/http/client/remote_access_facade.zig").RemoteAccessFacade;
 const RemoteAdminFacade = @import("infrastructure/http/client/remote_admin_facade.zig").RemoteAdminFacade;
-const apis = @import("api.zig");
 
 const Loop = struct {
     api: *apis.Api,

@@ -6,8 +6,9 @@
 //! Left as they are: test blocks, `comptime` blocks, functions returning `type` (run at compile time), and the
 //! functions, or files, with a `// coverage: off` line in the comments above them, or opening them.
 const std = @import("std");
-const source = @import("build/tools/source.zig");
 const Ast = std.zig.Ast;
+
+const source = @import("build/tools/source.zig");
 
 const call = "@import(\"coverage_probe\").";
 

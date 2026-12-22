@@ -1,7 +1,7 @@
 const std = @import("std");
 const equal = std.testing.expectEqual;
-const slices = std.testing.expectEqualSlices;
 const fails = std.testing.expectError;
+const slices = std.testing.expectEqualSlices;
 
 const state = @import("infrastructure/ui/gfx/font/hint/state.zig");
 const support = @import("support/hint.zig");

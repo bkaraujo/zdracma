@@ -1,6 +1,6 @@
 const std = @import("std");
-const gpa = std.testing.allocator;
 const equal = std.testing.expectEqual;
+const gpa = std.testing.allocator;
 
 const commands = @import("infrastructure/ui/gfx/commands.zig");
 const embedded = @import("infrastructure/ui/gfx/font/embedded.zig");

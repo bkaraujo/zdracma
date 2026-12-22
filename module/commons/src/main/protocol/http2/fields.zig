@@ -3,9 +3,9 @@
 const std = @import("std");
 const Allocator = std.mem.Allocator;
 
-const hpack = @import("protocol/http2/hpack.zig");
 const message = @import("protocol/http/message.zig");
 const parser = @import("protocol/http/parser.zig");
+const hpack = @import("protocol/http2/hpack.zig");
 
 pub const Error = error{
     /// Not a valid request of HTTP/2: the stream is reset with PROTOCOL_ERROR.

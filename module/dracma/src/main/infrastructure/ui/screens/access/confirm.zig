@@ -6,10 +6,6 @@ const std = @import("std");
 const gates = @import("infrastructure/ui/screens/access/gate.zig");
 const Gate = gates.Gate;
 const Here = gates.Here;
-const entry = @import("infrastructure/ui/screens/access/entry.zig");
-const buttons = @import("infrastructure/ui/widgets/button.zig");
-const dialogs = @import("infrastructure/ui/widgets/dialog.zig");
-const texts = @import("infrastructure/ui/widgets/text.zig");
 
 /// What the dialog says: its title, two lines and its button.
 const Words = struct { title: []const u8, first: []const u8, second: []const u8, button: []const u8 };
@@ -42,14 +38,22 @@ pub fn build(gate: *Gate, here: Here) !void {
     };
     const ui = here.ui;
     const theme = here.theme;
+
+    const dialogs = @import("infrastructure/ui/widgets/dialog.zig");
     const closing = try dialogs.begin(ui, theme, .{ .name = "confirm" }, words.title, 560);
+
+    const texts = @import("infrastructure/ui/widgets/text.zig");
     try texts.label(ui, theme, .{ .name = "first" }, words.first, .{ .width = .{ .grow = 1 } });
     try texts.label(ui, theme, .{ .name = "second" }, words.second, .{ .kind = .muted, .width = .{ .grow = 1 } });
     var typed = false;
+
+    const entry = @import("infrastructure/ui/screens/access/entry.zig");
     const asked: entry.Labeled = .{ .name = "typed", .caption = "Digite o nome do livro para confirmar" };
     if (confirm == .delete) typed = (try entry.labeled(here, &self.typed, asked)).submitted;
     try dialogs.said(ui, theme, self.said_confirm.text());
     try dialogs.actions(ui, theme);
+
+    const buttons = @import("infrastructure/ui/widgets/button.zig");
     const cancel = try buttons.button(ui, theme, .{ .name = "cancel" }, "Cancelar", .{});
     const done = try buttons.button(ui, theme, .{ .name = "confirm" }, words.button, .{ .kind = .danger });
     try ui.close();

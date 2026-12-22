@@ -1,9 +1,8 @@
 const std = @import("std");
 const io = std.testing.io;
 
-const atomics = @import("concurrency/atomics.zig");
-const object_pool = @import("concurrency/object_pool.zig");
 const fiber_module = @import("concurrency/fiber.zig");
+const object_pool = @import("concurrency/object_pool.zig");
 const reactor_module = @import("concurrency/reactor.zig");
 const thread_pool = @import("concurrency/thread_pool.zig");
 
@@ -284,6 +283,8 @@ test "the stacks retry a swap they lost" {
     var fake = Fake{};
     var p = try init(&fake, .{ .max_size = 2 });
     defer p.deinit();
+
+    const atomics = @import("concurrency/atomics.zig");
     atomics.forced_failures.store(2, .monotonic);
     const lease = try p.acquire();
     atomics.forced_failures.store(1, .monotonic);

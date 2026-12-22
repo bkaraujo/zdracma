@@ -3,17 +3,17 @@ const std = @import("std");
 const Allocator = std.mem.Allocator;
 
 const texts = @import("commons/text.zig");
+const stores = @import("domain/projects/store.zig");
+const Archiving = stores.Archiving;
+const Group = stores.Group;
+const Project = stores.Project;
+const Projects = stores.Projects;
 const date = @import("domain/shared/date.zig");
 const ids = @import("domain/shared/id.zig");
 const Id = ids.Id;
-const stores = @import("domain/projects/store.zig");
-const Projects = stores.Projects;
-const Project = stores.Project;
-const Group = stores.Group;
-const Archiving = stores.Archiving;
 const refusals = @import("domain/shared/refusal.zig");
-const Refusal = refusals.Refusal;
 const Outcome = refusals.Outcome;
+const Refusal = refusals.Refusal;
 
 pub const name_max = 60;
 
