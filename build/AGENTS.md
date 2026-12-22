@@ -21,6 +21,7 @@ Cada arquivo de `src/main` é um módulo Zig com o nome do seu caminho a partir 
 | `zig build run` | roda o `dracma` (`-- server` / `client` / `standalone`) |
 | `zig build cross` | compila o `dracma` (só client) para Linux, Windows e Android em `zig-out/cross/<alvo>`, sem libs do sistema nem libc |
 | `zig build musl` | compila o `dracma` inteiro (server, standalone e client) linkado estático ao musl, para x86_64 e aarch64, em `zig-out/musl/<alvo>` com as mensagens e o `application.yaml` ao lado; não carrega biblioteca nenhuma (o teclado é lido em Zig) e roda em qualquer Linux da CPU, glibc ou musl |
+| `zig build appimage` | `zig-out/appimage/dracma-<cpu>.AppImage` (x86_64 e aarch64) do binário do `zig build musl`: `usr/bin/` como o `zig-out/bin`, `dracma.desktop` (`build/appimage/`), o ícone `dracma.png` (o `favicon.png` do cliente web) e `AppRun` apontando para `usr/bin/dracma`. O runtime type2 é baixado do release fixado no `build.zig` e recusado se o SHA-256 não for o de lá (troca-se o runtime só mudando versão e hashes ali); `-Dappimage-runtime=<dir>` lê `runtime-<cpu>` de um diretório (sem rede, ou atrás de proxy que o `std.http` não atravessa), `-Dappimage-cpu=x86_64\|aarch64` faz só um. Use `-Doptimize=ReleaseSafe` para distribuir. Um `DRACMA_CONFIG` próprio precisa de `i18n.directory` absoluto: o relativo resolve a partir do arquivo dele, não do AppImage |
 | `zig build test` | checks, testes dos projetos, testes dos próprios checks e coverage |
 | `zig build bench` | tempo de um quadro 1920×1080 do renderizador do client, sempre em ReleaseSafe; fora do `test` e do CI |
 | `zig build bench-app` | tempo da troca de tela e de tema da app inteira |
@@ -33,10 +34,11 @@ Backend: **o próprio do Zig em x86_64** (compila mais rápido), **LLVM nas outr
 
 ## Estrutura de `build/`
 
-- `module/`: programas executados durante o build: o organizador de imports (`organize_imports.zig`), os grupos de checks (`build.of_<grupo>.zig`) e o coverage (`coverage.zig`, `coverage_instrument.zig`).
+- `module/`: programas executados durante o build: o organizador de imports (`organize_imports.zig`), os grupos de checks (`build.of_<grupo>.zig`), o coverage (`coverage.zig`, `coverage_instrument.zig`) e o empacotador do AppImage (`appimage.zig`).
 - `rules/`: uma regra por arquivo (`cyclomatic.zig`, `layers.zig`...), sem `main`; cada grupo de `module/` lista as suas.
 - `tools/`: apoio importado pelos de `module/` e `rules/` (`conf.zig`, `source.zig`, `group.zig`, `flow.zig`, `containers.zig`, `coverage_probe.zig`).
   Cada arquivo é um módulo que importa os outros pelo caminho a partir da raiz do projeto (`@import("build/tools/source.zig")`, `@import("build/rules/layers.zig")`); `module/` importa todos eles do mesmo jeito. Não use caminhos relativos (`../tools/...`): o Zig os recusa fora da raiz do módulo.
+- `appimage/`: o `.desktop` do AppImage; o empacotador é `module/appimage.zig` (roda o `squashfs.zig` de `tools/` sobre o AppDir e põe o runtime na frente), com os testes no próprio arquivo.
 - `debug/` e `worktree/`: scripts fora do `zig build` (ver o fim deste arquivo).
 - `keysyms/update.zig`: gera as tabelas de keysyms de `platform/xkb/keysyms/` (nome → keysym, keysym → code point) a partir dos cabeçalhos do x11proto (`zig run build/keysyms/update.zig -- /usr/include/X11 module/dracma/src/main/infrastructure/ui/platform/xkb/keysyms`); fora do `zig build`.
 - `fontawesome/update.zig`: gera os ícones de `commons/icons.zig` a partir do pacote npm do Font Awesome Free (`zig run build/fontawesome/update.zig -- <package> module/commons/src/main/icons`); fora do `zig build`.
@@ -92,7 +94,7 @@ Em `layers`, imports sem prefixo contam como do próprio projeto (`dracma/domain
 Recusa `./x.zig`, `../x.zig` e nomes que não são arquivo a partir dessa raiz (`json.zig` dentro de `lang/`). Só esta regra também olha `build/` (`reads_build = true`; o `of_architecture` passa os diretórios do build depois de `--`); as demais olham só os `src/main`.
 
 Ferramentas de `tools/`: `conf.zig` (lê `build.conf`), `source.zig` (acha funções e os comentários `// chave: N`), `group.zig` (lê os fontes uma vez e roda as regras de um grupo; `Unit` guarda o parse e o fluxo),
-`flow.zig` (fluxo de controle: nesting e cognitive), `containers.zig` (structs: fields e public_functions), `coverage_probe.zig` (usado pelo coverage).
+`flow.zig` (fluxo de controle: nesting e cognitive), `containers.zig` (structs: fields e public_functions), `coverage_probe.zig` (usado pelo coverage), `squashfs.zig` (imagem squashfs 4.0 do AppImage: blocos em zlib quando encolhem, sem fragmentos, metadados sem compressão, tudo de root e com a mesma data, para a mesma entrada dar a mesma imagem).
 O `build.zig` também roda os `test` de **todo** `.zig` de `module/`, `rules/` e `tools/`.
 
 ## Testes e coverage

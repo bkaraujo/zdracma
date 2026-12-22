@@ -176,6 +176,108 @@ jobs:
             if readelf -l "$binary" | grep -q INTERP; then echo "$binary asks for a loader" >&2; exit 1; fi
           done
 
+  # The AppImages of x86_64 and aarch64 in release (`zig build appimage`), with the runtime downloaded and checked by
+  # its SHA-256: the x86_64 one must extract what was packed.
+  appimage:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - id: zig
+        uses: actions/cache@v6
+        with:
+          path: ~/zig
+          key: zig-install-${{ runner.os }}-${{ env.ZIG_SHA256 }}
+      - name: Download Zig
+        if: steps.zig.outputs.cache-hit != 'true'
+        run: |
+          curl -fsSL --retry 5 -o "$RUNNER_TEMP/zig.tar.xz" "https://ziglang.org/download/$ZIG_VERSION/zig-x86_64-linux-$ZIG_VERSION.tar.xz"
+          echo "$ZIG_SHA256  $RUNNER_TEMP/zig.tar.xz" | sha256sum -c -
+          mkdir -p "$HOME/zig"
+          tar -xJf "$RUNNER_TEMP/zig.tar.xz" -C "$HOME/zig" --strip-components=1
+      - run: echo "$HOME/zig" >> "$GITHUB_PATH"
+      - uses: actions/cache@v6
+        with:
+          path: |
+            .zig-cache
+            ~/.cache/zig
+          key: zig-appimage-${{ env.ZIG_VERSION }}-${{ github.sha }}
+          restore-keys: zig-appimage-${{ env.ZIG_VERSION }}-
+      - run: zig build appimage -Dimports=check -Doptimize=ReleaseSafe
+      - name: Check what the AppImage holds
+        run: |
+          ls -l zig-out/appimage
+          cd "$RUNNER_TEMP"
+          "$GITHUB_WORKSPACE/zig-out/appimage/dracma-x86_64.AppImage" --appimage-extract > /dev/null
+          find squashfs-root | sort
+          test "$(readlink squashfs-root/AppRun)" = usr/bin/dracma
+          test -x squashfs-root/usr/bin/dracma
+          file squashfs-root/usr/bin/dracma | grep -q "statically linked"
+          cmp squashfs-root/usr/bin/application.yaml "$GITHUB_WORKSPACE/application.yaml"
+          diff -r squashfs-root/usr/bin/module/dracma/src/resources "$GITHUB_WORKSPACE/module/dracma/src/resources"
+
+  # The AppImage's window up to its first frame in each distribution, on x86_64 and aarch64: built on the runner, run
+  # in labwc with no screen (the compositor of XFCE's Wayland session) inside the distribution's image. There is no
+  # FUSE in a container, so the runtime extracts the image and runs it (`APPIMAGE_EXTRACT_AND_RUN`).
+  appimage-distros:
+    strategy:
+      fail-fast: false
+      matrix:
+        distro: [arch, debian, void, void-musl]
+        cpu: [x86_64, aarch64]
+        include:
+          - { cpu: x86_64, runner: ubuntu-24.04 }
+          - { cpu: aarch64, runner: ubuntu-24.04-arm }
+          - { distro: debian, image: "public.ecr.aws/docker/library/debian:stable" }
+          - { distro: void, image: "ghcr.io/void-linux/void-glibc:latest" }
+          - { distro: void-musl, image: "ghcr.io/void-linux/void-musl:latest" }
+          - { distro: arch, cpu: x86_64, image: "public.ecr.aws/docker/library/archlinux:latest" }
+          - { distro: arch, cpu: aarch64, image: "ghcr.io/menci/archlinuxarm:latest" }
+    name: AppImage ${{ matrix.distro }} ${{ matrix.cpu }}
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@v7
+      - id: zig
+        uses: actions/cache@v6
+        with:
+          path: ~/zig
+          key: zig-install-${{ runner.os }}-${{ matrix.cpu }}-${{ env.ZIG_VERSION }}
+      - name: Download Zig
+        if: steps.zig.outputs.cache-hit != 'true'
+        env:
+          CPU: ${{ matrix.cpu }}
+        run: |
+          sum="$ZIG_SHA256"
+          if [ "$CPU" = aarch64 ]; then sum="$ZIG_SHA256_AARCH64"; fi
+          curl -fsSL --retry 5 -o "$RUNNER_TEMP/zig.tar.xz" "https://ziglang.org/download/$ZIG_VERSION/zig-$CPU-linux-$ZIG_VERSION.tar.xz"
+          echo "$sum  $RUNNER_TEMP/zig.tar.xz" | sha256sum -c -
+          mkdir -p "$HOME/zig"
+          tar -xJf "$RUNNER_TEMP/zig.tar.xz" -C "$HOME/zig" --strip-components=1
+      - uses: actions/cache@v6
+        with:
+          path: |
+            .zig-cache
+            ~/.cache/zig
+          key: zig-appimage-${{ matrix.cpu }}-${{ env.ZIG_VERSION }}-${{ github.sha }}
+          restore-keys: zig-appimage-${{ matrix.cpu }}-${{ env.ZIG_VERSION }}-
+      - run: ~/zig/zig build appimage -Dimports=check -Dappimage-cpu=${{ matrix.cpu }}
+      - name: Pull ${{ matrix.image }}
+        env:
+          IMAGE: ${{ matrix.image }}
+        run: |
+          for try in 1 2 3 4 5; do
+            docker pull -q "$IMAGE" && exit 0
+            sleep $((try * 15))
+          done
+          exit 1
+      - name: First frame in labwc in ${{ matrix.image }}
+        env:
+          IMAGE: ${{ matrix.image }}
+          DISTRO: ${{ matrix.distro }}
+          APPIMAGE: zig-out/appimage/dracma-${{ matrix.cpu }}.AppImage
+        run: >-
+          docker run --rm -e DISTRO -e APPIMAGE -e APPIMAGE_EXTRACT_AND_RUN=1 -v "$PWD:/work" -w /work "$IMAGE"
+          sh .github/scripts/labwc.sh
+
   # The tests on other distributions, on the runner's own processor: x86_64 and aarch64 (ARM).
   distros:
     strategy:
@@ -269,7 +371,7 @@ jobs:
           # Microsoft's package source on the runner is not needed here, and it can refuse the update.
           sudo grep -rlZ packages.microsoft.com /etc/apt/sources.list.d | xargs -0r sudo rm -f
           sudo apt-get update -q
-          sudo apt-get install -y -q --no-install-recommends $PACKAGES dbus-daemon
+          sudo apt-get install -y -q --no-install-recommends $PACKAGES dbus-daemon fuse3
           # kwin_wayland carries a file capability, which an exec with no new privileges refuses.
           if [ -x /usr/bin/kwin_wayland ]; then sudo setcap -r /usr/bin/kwin_wayland || true; fi
       - run: zig build -Dimports=check
@@ -277,3 +379,6 @@ jobs:
       # The same window from the binary linked statically to musl.
       - run: zig build -Dimports=check -Dtarget=x86_64-linux-musl --prefix zig-out/musl-native
       - run: .github/scripts/desktop.sh "${{ matrix.desktop }}" zig-out/musl-native/bin/dracma
+      # And from the AppImage, mounted with FUSE as on a desktop.
+      - run: zig build appimage -Dimports=check -Dappimage-cpu=x86_64
+      - run: .github/scripts/desktop.sh "${{ matrix.desktop }}" zig-out/appimage/dracma-x86_64.AppImage
