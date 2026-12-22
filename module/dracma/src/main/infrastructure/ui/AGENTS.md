@@ -107,36 +107,49 @@ Seguem o protótipo aprovado (barra lateral, barra superior com período, busca 
 
 ## `platform/linux/` (E3.1, E3.2)
 
-Wayland direto no socket (`std.os.linux`, sem libwayland), protocolos declarados à mão. Tudo é função pura sobre bytes, menos `system.zig`, `xkb.zig` e `main.zig` (`// coverage: off`). O que vem do sistema (descritores, layout do teclado) entra na sessão por `session.System`, com versões de mentira nos testes.
+Wayland direto no socket (`std.os.linux`, sem libwayland), protocolos declarados à mão. Tudo é função pura sobre bytes, menos `system.zig` e `main.zig` (`// coverage: off`). O que vem do sistema (descritores, layout do teclado) entra na sessão por `session.System`, com versões de mentira nos testes.
 
 - `wire.zig`: formato dos fios. `Outbox.send(objeto, opcode, tupla)` escreve o pedido (`u32`, `i32`, `[]const u8` = string, `Array`, `Fd`); `Inbox` corta os bytes em mensagens e guarda os descritores recebidos; `Args` lê os argumentos (`fd()` tira o próximo descritor).
 - `protocol.zig`: interfaces e opcodes usados (wl_display/registry/compositor/shm/seat/pointer/keyboard, wl_data_device_manager v3, xdg-shell, xdg-decoration, wp-viewporter, wp-fractional-scale). `objects.zig`: ids criados e o que cada um é (`adopt` para os do compositor, ≥ 0xFF000000).
 - `session.zig`: a conversa, sem socket: `feed(bytes, fds)` entra, `out` sai, `pop()` dá `platform/event.zig`. Faz o registro, a janela, responde ao ping, segue tamanho, estado e escala (fractional-scale em 1/120; sem ele, `preferred_buffer_scale` inteiro; sem os dois, 1),. `tick(agora)`/`deadline()` para a repetição de tecla; `copy`, `paste`, `pasting`, `pasteData`, `pasteDone` para a área de transferência.
 - `pointer.zig`: sobre a área do app dá `pointer_motion`, `button` e `scroll` em px físicos (com os modificadores do teclado); sobre a decoração, o clique move, redimensiona, maximiza, minimiza ou fecha. Botão segurado mantém o ponteiro do app. A rolagem de um `frame` vira um evento (`dx`/`dy` em 1/64 px, `steps_*` dos entalhes); seat < 5 dá na hora.
-- `keyboard.zig`: `keymap` vai para o `Keymap` (o `xkb.zig`); `key` dá `key` (+ `text` se digita algo, sem Ctrl/Alt); foco por `focus`; repetição pelo `repeat_info`. `keysym.zig`: keysym → `event.Key` e code point.
+- `keyboard.zig`: `keymap` vai para o `Keymap` (o `../xkb/layout.zig`); `key` dá `key` (+ `text` se digita algo, sem Ctrl/Alt); foco por `focus`; repetição pelo `repeat_info`. `keysym.zig`: keysym → `event.Key` e code point.
 - `clipboard.zig`: copiar oferece o texto em três tipos e escreve para quem pede; colar pede o melhor tipo de texto por um pipe que o `main` lê. Ofertas de arrastar são descartadas.
-- `xkb.zig`: `libxkbcommon.so.0` por `std.DynLib` (keymap por `mmap`, modificadores, keysym e UTF-8).
+- `../xkb/`: o teclado em Zig, sem biblioteca (abaixo).
 - `decoration.zig`: barra de título desenhada pelo cliente (GNOME não desenha); pede `server_side` ao compositor e só desenha se ele responder `client_side` ou não tiver o protocolo. Layout e acerto em px lógicos, desenho em físicos.
 - `buffers.zig`: dois buffers num pool; `release` os libera; copia o quadro na tela para o buffer novo para valer só a área suja. `window.zig`: monta decoração + comandos do app, `damage.diff`, `cpu.render`, `commit` com `damage_buffer`; nada é mostrado se nada mudou.
 - `system.zig`: socket (`sendmsg`/`recvmsg` com `SCM_RIGHTS`), `poll` do socket e do pipe de colar, relógio, `memfd_create` + `mmap`, pipes. `main.zig`: laço que só desenha após evento; passa os eventos à app (com `Host` sobre a sessão) e desenha o quadro dela na área do cliente.
 
 - `cursor.zig`: a forma do ponteiro sobre a decoração (redimensionar nas bordas e cantos): `wp_cursor_shape_v1` quando o compositor tem; senão a imagem do tema Xcursor (`xcursor.zig`: `XCURSOR_THEME`/`XCURSOR_SIZE`, `Inherits`, Yaru, Adwaita, breeze) numa superfície própria.
 
-Limites: `wl_output` só dá o tamanho inicial da janela (`output.zig`, `../placement.zig`; com vários monitores, o primeiro anunciado) e a escala vem só de fractional-scale ou `preferred_buffer_scale`; sem arrastar e soltar, sem IME; escrever o que foi copiado bloqueia até o outro programa ler; sem `libxkbcommon` o teclado é ignorado.
+Limites: `wl_output` só dá o tamanho inicial da janela (`output.zig`, `../placement.zig`; com vários monitores, o primeiro anunciado) e a escala vem só de fractional-scale ou `preferred_buffer_scale`; sem arrastar e soltar, sem IME; escrever o que foi copiado bloqueia até o outro programa ler.
 
 ## `platform/x11/` (E3.9)
 
-Reserva para onde não há Wayland: `platform/linux/backend.zig` escolhe Wayland se houver `WAYLAND_DISPLAY`, senão X11 se houver `DISPLAY` (o `main` do Linux chama `x11.run`). Protocolo X11 direto no socket, sem libX11/xcb, mesmo contrato da janela Wayland (`platform/app.zig`). Tudo é função pura sobre bytes, menos `system.zig` e `main.zig` (`// coverage: off`); o teclado usa o mesmo `platform/linux/xkb.zig`.
+Reserva para onde não há Wayland: `platform/linux/backend.zig` escolhe Wayland se houver `WAYLAND_DISPLAY`, senão X11 se houver `DISPLAY` (o `main` do Linux chama `x11.run`). Protocolo X11 direto no socket, sem libX11/xcb, mesmo contrato da janela Wayland (`platform/app.zig`). Tudo é função pura sobre bytes, menos `system.zig` e `main.zig` (`// coverage: off`); o teclado usa o mesmo `platform/xkb/`, com o mapa das tabelas do servidor.
 
 - `wire.zig`: pedidos (`Request` com tamanho em palavras) e leitura de respostas, eventos e erros de 32 bytes. `protocol.zig`: opcodes, eventos, máscaras e átomos usados.
 - `setup.zig`: abertura (`MIT-MAGIC-COOKIE-1`), tela, visual de 24/32 bits e ordem dos bytes; recusa o que não for TrueColor.
-- `session.zig`: a conversa, sem socket: `feed(bytes)` entra, `out` sai, `pop()` dá `platform/event.zig`. Pede os átomos, `MIT-SHM` (1.2, `AttachFd`), `Xft.dpi` (escala) e `_XKB_RULES_NAMES` (layout), cria a janela com `WM_DELETE_WINDOW`, segue `ConfigureNotify`, `Expose`, foco e `MappingNotify`; casa respostas pelo número de sequência.
-- `properties.zig`: leitura de propriedades e dos recursos (`Xft.dpi`). `input.zig`: botões 1–3, roda 4–7 (um entalhe = 10 px lógicos, `steps_*` = 1), teclas pelo keycode − 8 no `xkb` (layout pelos nomes RMLVO), repetição do servidor sem `key_up` falso, modificadores, entrada e saída do ponteiro.
+- `session.zig`: a conversa, sem socket: `feed(bytes)` entra, `out` sai, `pop()` dá `platform/event.zig`. Pede os átomos, `MIT-SHM` (1.2, `AttachFd`) e `Xft.dpi` (escala), cria a janela, pede as tabelas do teclado (`GetKeyboardMapping` e `GetModifierMapping`, de novo a cada `MappingNotify` do teclado ou dos modificadores) com `WM_DELETE_WINDOW`, segue `ConfigureNotify`, `Expose`, foco e `MappingNotify`; casa respostas pelo número de sequência.
+- `properties.zig`: leitura de propriedades e dos recursos (`Xft.dpi`). `input.zig`: botões 1–3, roda 4–7 (um entalhe = 10 px lógicos, `steps_*` = 1), teclas pelo keycode − 8 no `xkb` (layout pelas tabelas do servidor), repetição do servidor sem `key_up` falso, modificadores, entrada e saída do ponteiro.
 - `clipboard.zig`: `CLIPBOARD` com `UTF8_STRING`/`STRING`/`TARGETS`; copiar toma a posse e responde `SelectionRequest`; colar pede `UTF8_STRING` numa propriedade da janela e lê em `SelectionNotify`.
 - `image.zig`: o quadro em memória `memfd`; com `MIT-SHM`, `ShmPutImage` e espera o `ShmCompletion`; sem ele, `PutImage` em faixas que cabem no maior pedido. `window.zig`: comandos do app, `damage.diff`, `cpu.render` e só envia a área suja.
 - `system.zig`: socket abstrato e depois `/tmp/.X11-unix/X<n>`, cookie de `XAUTHORITY` ou `~/.Xauthority`. `main.zig`: laço com `poll`, desenha só após evento.
 
-Limites: a moldura, o redimensionar e o cursor de redimensionar vêm do gerenciador de janelas (sem decoração própria); sem `INCR` (textos grandes na área de transferência ficam de fora, acima do maior pedido); sem compose de teclas mortas (como no Wayland); só socket Unix (sem `DISPLAY` por TCP); sem `libxkbcommon` o teclado é ignorado.
+Limites: a moldura, o redimensionar e o cursor de redimensionar vêm do gerenciador de janelas (sem decoração própria); sem `INCR` (textos grandes na área de transferência ficam de fora, acima do maior pedido); só socket Unix (sem `DISPLAY` por TCP); do mapa do servidor saem só os dois primeiros grupos e os quatro primeiros níveis, e os tipos são os automáticos (Shift faz `Sys_Req` do Print, que o XKB dá ao Alt).
+
+## `platform/xkb/` (teclado sem biblioteca)
+
+Decisão do dono (22/12/2026): o teclado não usa a `libxkbcommon`, para o binário musl estático. O que ela fazia para o client é feito em Zig, conferido contra ela (1.6) em 22 layouts (br, us, us intl, de, fr, pt, es, ru, gr, us+ru...) e nas 5.130 sequências do Compose do pt_BR (observado).
+
+- `keysym.zig`: nome → keysym (`keysyms/names.txt`, x11proto e vendedores), keysym → code point (`keysyms/unicode.txt`), caixa alta e baixa por blocos e pares de letras (latim, grego, cirílico, armênio). As tabelas saem de `build/keysyms/update.zig`.
+- `lexer.zig` + `text.zig` + `compile.zig`: o mapa em texto do compositor (`xkb_v1`) vira `keymap.zig`: tipos, `interpret`s (modificador virtual e repetição de cada tecla), símbolos, `modifier_map`; tecla sem `type` ganha o automático da libxkbcommon. Ações, indicadores e geometria são pulados: o compositor guarda o estado.
+- `core.zig`: o mapa do servidor X11 pelas tabelas do núcleo (dois grupos, quatro níveis; AltGr pelo modificador de `ISO_Level3_Shift`, teclado numérico pelo de `Num_Lock`).
+- `keymap.zig`: o nível pelos modificadores, a caixa alta do Lock não consumido e os caracteres de controle do Control (`translate`).
+- `compose.zig`: teclas mortas e Compose dos arquivos do X (`include`, `%L`, `%H`, `%S`); a sequência mais longa vence a que é começo dela, a última escrita vence a repetida.
+- `layout.zig`: o `keyboard.Keymap` (Wayland) e o `x11/input.Layout`; o Compose vem de `XCOMPOSEFILE` ou `~/.XCompose`, senão do arquivo do locale (`LC_ALL`, `LC_CTYPE`, `LANG`, depois `pt_BR.UTF-8` e `en_US.UTF-8`) em `XLOCALEDIR` ou `/usr/share/X11/locale`. Só `loadFd` (`mmap`) e `environmentSettings` ficam fora do coverage.
+
+Diferenças da libxkbcommon aceitas (observado): Control com tecla não ASCII não busca o caractere em outro grupo (o app descarta o texto com Control); a caixa alta de um keysym antigo (cirílico, grego) é o keysym Unicode do mesmo caractere; `µ` com Lock e AltGr continua `µ` (a 1.6 dá um keysym sem texto).
 
 ## Testes
 

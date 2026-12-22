@@ -33,11 +33,11 @@ pub const Options = struct {
 pub const Error = error{ ProtocolError, OutOfIds, TooLong, ShmFailed } || setups.Error || Allocator.Error;
 
 /// What the session asks of the system: the memory drawn in (a file in memory, which MIT-SHM hands to the server),
-/// closing a descriptor, and the keyboard's layout (null when the system has no libxkbcommon).
+/// closing a descriptor, and the keyboard's layout (null when there is none, as in some tests).
 pub const System = struct { memory: buffers.ShmSource, files: files.Files, layout: ?inputs.Layout = null };
 
 /// What a reply answers.
-pub const Kind = union(enum) { atom: Atom, shm, shm_version, resources, rules, paste, randr, randr_version, monitors };
+pub const Kind = union(enum) { atom: Atom, shm, shm_version, resources, keysyms, modifier_map, paste, randr, randr_version, monitors };
 const Pending = struct { sequence: u16, kind: Kind };
 
 /// The value of a `GetProperty` reply: its bytes, as many as it says (and the reply has).
@@ -82,6 +82,7 @@ pub const Session = struct {
     pub fn deinit(self: *Session) void {
         images.deinit(self);
         clipboards.deinit(self);
+        self.input.keysyms.deinit(self.gpa);
         self.pending.deinit(self.gpa);
         self.queue.deinit(self.gpa);
         self.inbox.deinit();
@@ -178,9 +179,13 @@ pub const Session = struct {
         try self.finish(sequence, then);
     }
 
-    /// The names of the keyboard's layout.
-    fn rules(self: *Session) Error!void {
-        try self.getProperty(self.atom(.xkb_rules_names), protocol.atom_string, .rules);
+    /// The keyboard's tables: the keysyms of every key code, then the key codes of each modifier.
+    fn keyboardMapping(self: *Session) Error!void {
+        const codes = self.setup.keycodes;
+        const sequence = try self.request(.get_keyboard_mapping, 0, &.{});
+        try self.out.data(&.{ codes[0], codes[1] -| codes[0] +| 1, 0, 0 });
+        try self.finish(sequence, .keysyms);
+        try self.finish(try self.request(.get_modifier_mapping, 0, &.{}), .modifier_map);
     }
 
     fn dispatch(self: *Session, message: []const u8) Error!void {
@@ -208,7 +213,7 @@ pub const Session = struct {
             .selection_request => try clipboards.requested(self, bytes),
             .selection_notify => try clipboards.notified(self, bytes),
             .client_message => try self.clientMessage(bytes),
-            .mapping_notify => if (bytes[4] == protocol.mapping_keyboard) try self.rules(),
+            .mapping_notify => if (bytes[4] != protocol.mapping_pointer) try self.keyboardMapping(),
             _ => {},
         }
     }
@@ -266,7 +271,8 @@ pub const Session = struct {
             .shm => try self.onShm(reply),
             .shm_version => self.image.shm.usable = wire.read16(reply, 8) > 1 or wire.read16(reply, 10) >= 2,
             .resources => self.scale = properties.scale(propertyValue(reply)),
-            .rules => inputs.loadNames(self, propertyValue(reply)),
+            .keysyms => try inputs.keysyms(self, reply),
+            .modifier_map => inputs.modifierMapping(self, reply),
             .paste => return clipboards.read(self, reply),
             .randr, .randr_version, .monitors => try randrs.onReply(self, kind, reply),
         }
@@ -312,7 +318,7 @@ pub const Session = struct {
         try clipboards.change(self, what, 32, std.mem.sliceAsBytes(&hints));
         _ = try self.request(.map_window, 0, &.{self.window});
         try self.out.end(self.setup.max_request);
-        try self.rules();
+        try self.keyboardMapping();
         try self.queue.append(self.gpa, .{ .configure = self.configure() });
     }
 

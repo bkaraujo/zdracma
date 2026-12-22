@@ -41,12 +41,12 @@ fn run(init: std.process.Init, app: apps.App) !void {
     const buffers = @import("infrastructure/ui/platform/linux/buffers.zig");
     const source: buffers.ShmSource = .{ .context = &shm_context, .createFn = system.createShm, .destroyFn = system.destroyShm };
 
-    const xkb = @import("infrastructure/ui/platform/linux/xkb.zig");
-    var layout = xkb.Xkb.open();
-    defer if (layout) |*opened| opened.close();
-    if (layout == null) logger.warn(module_name, "libxkbcommon not found: the keyboard is not read", .{});
-    var services: sessions.System = .{ .files = system.files };
-    if (layout) |*opened| services.keymap = opened.keymap();
+    const layouts = @import("infrastructure/ui/platform/xkb/layout.zig");
+    var locales: [5][]const u8 = undefined;
+    var layout: layouts.Layout = try .init(init.gpa, system.reader, layouts.environmentSettings(init.environ_map, &locales));
+    defer layout.deinit();
+    logger.debug(module_name, "compose table read ({d} sequences)", .{layout.compose.table.sequences.len});
+    var services: sessions.System = .{ .files = system.files, .keymap = layout.keymap() };
     var themes: xcursor.Themes = .init(init.gpa, cursorSettings(init.environ_map), system.reader);
     defer themes.deinit();
     services.cursors = themes.source();

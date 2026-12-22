@@ -85,6 +85,12 @@ test {
     _ = @import("infrastructure/ui/cursor_test.zig");
     _ = @import("infrastructure/ui/xcursor_test.zig");
     _ = @import("infrastructure/ui/x11_wire_test.zig");
+    _ = @import("infrastructure/ui/xkb_keysym_test.zig");
+    _ = @import("infrastructure/ui/xkb_keymap_test.zig");
+    _ = @import("infrastructure/ui/xkb_text_test.zig");
+    _ = @import("infrastructure/ui/xkb_core_test.zig");
+    _ = @import("infrastructure/ui/xkb_compose_test.zig");
+    _ = @import("infrastructure/ui/xkb_layout_test.zig");
     _ = @import("infrastructure/ui/x11_session_test.zig");
     _ = @import("infrastructure/ui/x11_randr_test.zig");
     _ = @import("infrastructure/ui/x11_input_test.zig");

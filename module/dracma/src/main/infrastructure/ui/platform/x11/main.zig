@@ -24,15 +24,16 @@ pub fn run(init: std.process.Init, app: apps.App) !void {
     const connection = try x_system.connect(address.number);
     defer connection.close();
 
-    const xkb = @import("infrastructure/ui/platform/linux/xkb.zig");
-    var layout = xkb.Xkb.open();
-    defer if (layout) |*opened| opened.close();
-    if (layout == null) logger.warn(module_name, "libxkbcommon not found: the keyboard is not read", .{});
-    var services: sessions.System = .{
+    const layouts = @import("infrastructure/ui/platform/xkb/layout.zig");
+    var locales: [5][]const u8 = undefined;
+    var layout: layouts.Layout = try .init(init.gpa, system.reader, layouts.environmentSettings(init.environ_map, &locales));
+    defer layout.deinit();
+    logger.debug(module_name, "compose table read ({d} sequences)", .{layout.compose.table.sequences.len});
+    const services: sessions.System = .{
         .memory = .{ .context = &shm_context, .createFn = system.createShm, .destroyFn = system.destroyShm },
         .files = system.files,
+        .layout = layout.x11(),
     };
-    if (layout) |*opened| services.layout = opened.layout();
     const options: sessions.Options = .{
         .title = "dracma",
         .app_id = "br.comunidade.dracma",

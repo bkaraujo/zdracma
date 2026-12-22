@@ -98,12 +98,15 @@ pub const Setup = struct {
     /// The screen's size in pixels and in millimetres.
     pixels: [2]u16,
     millimetres: [2]u16,
+    /// The first and the last key code the server has.
+    keycodes: [2]u8 = .{ 8, 255 },
 };
 
 pub const Error = error{ SetupFailed, SetupTruncated, UnsupportedVisual, NoScreen };
 
 /// Byte offsets in the answer of a successful setup.
 const vendor_len_at = 24;
+const keycodes_at = 34;
 const max_request_at = 26;
 const screens_at = 28;
 const formats_at = 29;
@@ -129,6 +132,7 @@ pub fn parse(answer: []const u8, screen: u32) Error!Setup {
     setup.id_base = wire.read32(answer, 12);
     setup.id_mask = wire.read32(answer, 16);
     setup.max_request = wire.read16(answer, max_request_at);
+    setup.keycodes = .{ answer[keycodes_at], answer[keycodes_at + 1] };
     return setup;
 }
 
