@@ -53,16 +53,37 @@ Todos os comandos referentes a edição de código-fonte, e scripts `build/workt
   `server` o banco não sabe quem pede: o filtro HTTP e o caso de uso garantem que um usuário só toca o que é seu
   (`module/dracma/src/main/infrastructure/http/server/AGENTS.md`).
 
-## `@import` no menor escopo
+## Imports
 
-- Um `@import` usado só dentro de uma função (ou de um bloco `test`) é declarado dentro dela, na linha antes do comando que o
-  usa primeiro, separado do comando anterior por uma linha em branco (como em `infrastructure/http/server/run.zig`).
+O `zig build` aplica as duas regras abaixo sozinho, antes dos checks e da compilação (`build/module/organize_imports.zig`,
+`build/AGENTS.md`): não organize imports à mão, rode `zig build` (ou só `zig build imports`) e commite o que ele reescreveu.
+No CI (`-Dimports=check`) ele não reescreve: falha se algum arquivo não estiver organizado.
+
+### Ordem (a do CLion, como no commit "Organização imports")
+
+- Os imports que abrem o arquivo formam dois grupos separados por uma linha em branco, e uma linha em branco os separa do resto:
+  1. `std`, `builtin` e, por nome, os apelidos tirados deles (`const Allocator = std.mem.Allocator;`);
+  2. os imports do projeto em ordem alfabética do caminho (`app/book.zig` antes de `domain/date.zig`), cada um seguido dos
+     seus apelidos por nome (`const Book = books.Book;`). Com o mesmo caminho, o import puro vem antes do que tem campo
+     (`@import("x.zig").X`).
+- O comentário acima de um import anda com ele. `pub` reexporta e fica no grupo, na sua ordem.
+- Só os imports que abrem o arquivo entram; os declarados depois de outra declaração ficam onde estão.
+
+### `@import` no menor escopo
+
+- Um `@import` do projeto usado só dentro de uma função (ou de um bloco `test`) é declarado dentro dela, com os seus
+  apelidos, na linha antes do comando que o usa primeiro (antes dos comentários desse comando), separado do comando
+  anterior por uma linha em branco (como em `infrastructure/http/server/run.zig`). Função aninhada: vai para a mais interna.
 - Fica no topo do arquivo quando:
   - é `std` ou `builtin`;
-  - é `pub` (reexporta algo);
+  - é `pub` (reexporta algo) ou tem apelido `pub`;
   - é usado em mais de uma função ou teste, num tipo, campo ou outra declaração do topo, ou na assinatura de uma função
     (parâmetro ou retorno);
-  - levá-lo para dentro faria a função passar do `function_length` do `build.conf` (não subir o limite por isso).
+  - levá-lo para dentro faria a função passar do `function_length`, uma linha passar do `line_length` ou o arquivo passar
+    do `file_length` do `build.conf` (não subir o limite por isso);
+  - tem comentário `///`, ou a função abre e fecha o corpo na mesma linha.
+- Na dúvida fica: o mesmo nome em qualquer outro lugar (outra função, parâmetro, variável) conta como uso.
+- O organizador não sobe para o topo um import que está dentro de uma função: se passar a ser usado em outra, suba à mão.
 - Não muda desempenho: o `@import` é resolvido na compilação. Medido no `dracma`: em ReleaseFast, as mesmas 7.928 funções com
   os mesmos tamanhos; em Debug, `.text` idêntico byte a byte. Só a informação de depuração muda (números de linha).
 - O check `imports` conta também os `@import` de dentro das funções.

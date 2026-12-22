@@ -39,7 +39,9 @@ jobs:
           restore-keys: zig-${{ env.ZIG_VERSION }}-
       # One process of the tests per CPU of the runner, each with its share of the files (build/test_runner.zig); the
       # same is the default, said here so the CI does not depend on it.
-      - run: zig build test -Dtest-shards=$(nproc)
+      # `-Dimports=check`: the CI only checks that the imports are organized (`build/module/organize_imports.zig`), so it
+      # never compiles a code other than the commit's.
+      - run: zig build test -Dimports=check -Dtest-shards=$(nproc)
 
   # The schemas against a live PostgreSQL (`zig build test-database`): the migrations, the claim on the database and the
   # wall between the ledgers, tried as the users themselves. The image comes from AWS's mirror, not Docker Hub.
@@ -79,7 +81,7 @@ jobs:
         run: |
           psql -h localhost -U postgres -v ON_ERROR_STOP=1 -c "create role dracma_test login createrole password 'dracma_test'"
           psql -h localhost -U postgres -v ON_ERROR_STOP=1 -c "create database dracma_test owner dracma_test"
-      - run: zig build test-database
+      - run: zig build test-database -Dimports=check
         env:
           DRACMA_TEST_DB_PASSWORD: dracma_test
 
@@ -107,7 +109,7 @@ jobs:
           "$CHROMEWEBDRIVER/chromedriver" --port=9515 > "$RUNNER_TEMP/chromedriver.log" 2>&1 &
           for _ in $(seq 50); do curl -fs http://127.0.0.1:9515/status > /dev/null && exit 0; sleep 0.2; done
           cat "$RUNNER_TEMP/chromedriver.log"; exit 1
-      - run: zig build test-web
+      - run: zig build test-web -Dimports=check
         env:
           DRACMA_WEBDRIVER: 127.0.0.1:9515
 
@@ -137,7 +139,7 @@ jobs:
             ~/.cache/zig
           key: zig-cross-${{ env.ZIG_VERSION }}-${{ github.sha }}
           restore-keys: zig-cross-${{ env.ZIG_VERSION }}-
-      - run: zig build cross
+      - run: zig build cross -Dimports=check
 
   # The tests on other distributions, on the runner's own processor: x86_64 and aarch64 (ARM).
   distros:
@@ -192,7 +194,7 @@ jobs:
           IMAGE: ${{ matrix.image }}
         run: >-
           docker run --rm --user "$(id -u):$(id -g)" -e HOME=/tmp -v "$HOME/zig:/opt/zig:ro"
-          -v "$PWD:/work" -w /work "$IMAGE" /opt/zig/zig build test -Dtest-shards=$(nproc)
+          -v "$PWD:/work" -w /work "$IMAGE" /opt/zig/zig build test -Dimports=check -Dtest-shards=$(nproc)
 
   # The window of the client in the compositor of each desktop, with no screen, up to its first frame (Wayland, and X11
   # where there is none).
@@ -233,5 +235,5 @@ jobs:
           sudo apt-get install -y -q --no-install-recommends $PACKAGES dbus-daemon libxkbcommon0
           # kwin_wayland carries a file capability, which an exec with no new privileges refuses.
           if [ -x /usr/bin/kwin_wayland ]; then sudo setcap -r /usr/bin/kwin_wayland || true; fi
-      - run: zig build
+      - run: zig build -Dimports=check
       - run: .github/scripts/desktop.sh "${{ matrix.desktop }}" zig-out/bin/dracma
