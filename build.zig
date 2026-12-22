@@ -34,6 +34,13 @@ const cross_targets = [_]std.Target.Query{
     .{ .cpu_arch = .aarch64, .os_tag = .linux, .abi = .android },
 };
 
+/// The targets of `zig build musl`: `dracma` whole (server, standalone and client), linked statically to musl, so
+/// that it runs on any Linux of its CPU (glibc or musl), needing nothing of the system.
+const musl_targets = [_]std.Target.Query{
+    .{ .cpu_arch = .x86_64, .os_tag = .linux, .abi = .musl },
+    .{ .cpu_arch = .aarch64, .os_tag = .linux, .abi = .musl },
+};
+
 /// The messages of the business, outside the sources: `application.yaml` says where they are at run time, and
 /// `domain/shared/messages.zig` embeds them at compile time only to check that both languages have the same keys.
 const messages_dir = "module/dracma/src/resources";
@@ -99,6 +106,7 @@ pub fn build(b: *std.Build) void {
         });
     }
     addCross(b, checked, optimize);
+    addMusl(b, checked, optimize);
     addBench(b, target, checked.organized);
     addBenchApp(b, target, optimize, use_llvm, checked.organized);
 }
@@ -161,6 +169,34 @@ fn addCross(b: *std.Build, checked: Checks, optimize: std.lang.Optimize) void {
             for (checked.run) |check| exe.step.dependOn(check);
             const dir: std.Build.InstallDir = .{ .custom = b.fmt("cross/{s}", .{triple}) };
             step.dependOn(&b.addInstallArtifact(exe, .{ .dest_dir = .{ .override = dir } }).step);
+        }
+    }
+}
+
+/// `zig build musl`: `dracma` for each of `musl_targets` in `zig-out/musl/<target>`, with the messages and the
+/// `application.yaml` beside it as in `zig-out/bin`. musl is linked statically: the binary loads no library (the
+/// keyboard is read in Zig, `platform/xkb/`), so a dynamic loader is never needed.
+fn addMusl(b: *std.Build, checked: Checks, optimize: std.lang.Optimize) void {
+    const step = b.step("musl", "Compile dracma linked statically to musl, for x86_64 and aarch64");
+    for (musl_targets) |query| {
+        const target = b.resolveTargetQuery(query);
+        const triple = query.zigTriple(b.allocator) catch @panic("OOM");
+        var libraries: Libraries = .empty;
+        for (projects) |project| {
+            const sources = sourceModulesFrom(b, project, null, target, optimize, true);
+            addDeps(project, sources, libraries);
+            if (!project.executable) {
+                libraries.put(b.allocator, project.name, sources) catch @panic("OOM");
+                continue;
+            }
+            const exe = b.addExecutable(.{ .name = project.name, .root_module = sources.get("main.zig").?, .linkage = .static });
+            for (checked.run) |check| exe.step.dependOn(check);
+            const sub = b.fmt("musl/{s}", .{triple});
+            const dir: std.Build.InstallDir = .{ .custom = sub };
+            step.dependOn(&b.addInstallArtifact(exe, .{ .dest_dir = .{ .override = dir } }).step);
+            const messages = b.addInstallDirectory(.{ .source_dir = b.path(messages_dir), .install_dir = dir, .install_subdir = messages_dir });
+            step.dependOn(&messages.step);
+            step.dependOn(&b.addInstallFileWithDir(b.path("application.yaml"), dir, "application.yaml").step);
         }
     }
 }

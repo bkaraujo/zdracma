@@ -20,6 +20,7 @@ Cada arquivo de `src/main` é um módulo Zig com o nome do seu caminho a partir 
 | `zig build -Doptimize=ReleaseSafe` | idem, em release |
 | `zig build run` | roda o `dracma` (`-- server` / `client` / `standalone`) |
 | `zig build cross` | compila o `dracma` (só client) para Linux, Windows e Android em `zig-out/cross/<alvo>`, sem libs do sistema nem libc |
+| `zig build musl` | compila o `dracma` inteiro (server, standalone e client) linkado estático ao musl, para x86_64 e aarch64, em `zig-out/musl/<alvo>` com as mensagens e o `application.yaml` ao lado; não carrega biblioteca nenhuma (o teclado é lido em Zig) e roda em qualquer Linux da CPU, glibc ou musl |
 | `zig build test` | checks, testes dos projetos, testes dos próprios checks e coverage |
 | `zig build bench` | tempo de um quadro 1920×1080 do renderizador do client, sempre em ReleaseSafe; fora do `test` e do CI |
 | `zig build bench-app` | tempo da troca de tela e de tema da app inteira |
