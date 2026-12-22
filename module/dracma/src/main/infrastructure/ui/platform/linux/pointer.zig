@@ -9,8 +9,8 @@ const cursors = @import("infrastructure/ui/platform/linux/cursor.zig");
 const decoration = @import("infrastructure/ui/platform/linux/decoration.zig");
 const protocol = @import("infrastructure/ui/platform/linux/protocol.zig");
 const sessions = @import("infrastructure/ui/platform/linux/session.zig");
-const Session = sessions.Session;
 const Error = sessions.Error;
+const Session = sessions.Session;
 const wire = @import("infrastructure/ui/platform/linux/wire.zig");
 
 /// Two presses on the title bar at most this far apart, in time and in logical pixels, are a double click.

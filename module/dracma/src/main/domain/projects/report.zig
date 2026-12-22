@@ -7,15 +7,15 @@ const Ledger = ledgers.Ledger;
 const periods = @import("domain/ledger/period.zig");
 const queries = @import("domain/ledger/queries.zig");
 const model = @import("domain/ledger/transaction.zig");
-const Transaction = model.Transaction;
 const Leg = model.Leg;
+const Transaction = model.Transaction;
+const stores = @import("domain/projects/store.zig");
+const Item = stores.Item;
 const date = @import("domain/shared/date.zig");
 const ids = @import("domain/shared/id.zig");
 const Id = ids.Id;
 const money = @import("domain/shared/money.zig");
 const Money = money.Money;
-const stores = @import("domain/projects/store.zig");
-const Item = stores.Item;
 
 /// `entries` counts the transactions on the item; `used` only the realized legs in expense.
 pub const Line = struct { item: Item, entries: u32, used: Money };

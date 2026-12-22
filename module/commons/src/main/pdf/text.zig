@@ -4,8 +4,8 @@ const Allocator = std.mem.Allocator;
 
 const cells = @import("pdf/cells.zig");
 const files = @import("pdf/file.zig");
-const File = files.File;
 pub const Error = files.Error;
+const File = files.File;
 const objects = @import("pdf/object.zig");
 const Dict = objects.Dict;
 const Value = objects.Value;

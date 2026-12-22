@@ -3,9 +3,9 @@
 //! as `<files>: <forbidden modules>`, names separated by spaces and paths from the directory.
 //! A name ending in `/` is a whole directory. There is no comment that allows an exception.
 const std = @import("std");
+
 const conf = @import("build/tools/conf.zig");
 const group = @import("build/tools/group.zig");
-const source = @import("build/tools/source.zig");
 
 pub const Rule = struct { files: []const u8, forbidden: []const u8 };
 
@@ -29,6 +29,8 @@ pub fn check(unit: *group.Unit, rules: []const Rule) !usize {
     const arena = unit.arena;
     const tree = (try unit.parsed()).tree;
     if (tree.errors.len != 0) return 0;
+
+    const source = @import("build/tools/source.zig");
     const imports = try source.imports(arena, &tree);
     var failures: usize = 0;
     const project = projectOf(unit.root);

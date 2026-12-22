@@ -6,12 +6,10 @@ const Allocator = std.mem.Allocator;
 
 const logger = @import("commons/logger.zig");
 const apps = @import("infrastructure/ui/platform/app.zig");
-const buffers = @import("infrastructure/ui/platform/linux/buffers.zig");
 const sessions = @import("infrastructure/ui/platform/linux/session.zig");
 const system = @import("infrastructure/ui/platform/linux/system.zig");
 const windows = @import("infrastructure/ui/platform/linux/window.zig");
 const xcursor = @import("infrastructure/ui/platform/linux/xcursor.zig");
-const xkb = @import("infrastructure/ui/platform/linux/xkb.zig");
 
 const module_name: []const u8 = "dracma.infrastructure.ui.platform.linux";
 pub fn main(init: std.process.Init, app: apps.App) void {
@@ -39,7 +37,11 @@ fn run(init: std.process.Init, app: apps.App) !void {
         logger.debug(module_name, "wayland socket closed", .{});
     }
     logger.debug(module_name, "wayland socket open", .{});
+
+    const buffers = @import("infrastructure/ui/platform/linux/buffers.zig");
     const source: buffers.ShmSource = .{ .context = &shm_context, .createFn = system.createShm, .destroyFn = system.destroyShm };
+
+    const xkb = @import("infrastructure/ui/platform/linux/xkb.zig");
     var layout = xkb.Xkb.open();
     defer if (layout) |*opened| opened.close();
     if (layout == null) logger.warn(module_name, "libxkbcommon not found: the keyboard is not read", .{});

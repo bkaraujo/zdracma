@@ -4,14 +4,13 @@
 const std = @import("std");
 const Allocator = std.mem.Allocator;
 
-const access = @import("domain/access/access.zig");
-const Id = @import("domain/shared/id.zig").Id;
-const backends = @import("infrastructure/http/server/backend.zig");
 const memory = @import("../../application/memory_access.zig");
 const shared = @import("application/ports/shared_ledger.zig");
+const access = @import("domain/access/access.zig");
 const events = @import("domain/replication/event.zig");
 const replicas = @import("domain/replication/replica.zig");
-const snapshot = @import("domain/replication/snapshot.zig");
+const Id = @import("domain/shared/id.zig").Id;
+const backends = @import("infrastructure/http/server/backend.zig");
 
 pub const MemoryBackend = struct {
     store: memory.MemoryAccess = .{},
@@ -93,5 +92,7 @@ fn keep(context: *anyopaque, _: Allocator, replica: *const replicas.Replica, _: 
 fn copy(gpa: Allocator, replica: *const replicas.Replica) !replicas.Replica {
     var arena: std.heap.ArenaAllocator = .init(std.testing.allocator);
     defer arena.deinit();
+
+    const snapshot = @import("domain/replication/snapshot.zig");
     return snapshot.restore(gpa, replica.ledger.id, try snapshot.state(arena.allocator(), replica));
 }

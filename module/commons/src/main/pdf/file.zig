@@ -5,10 +5,10 @@ const Allocator = std.mem.Allocator;
 const crypt = @import("pdf/crypt.zig");
 pub const Error = crypt.Error;
 const objects = @import("pdf/object.zig");
-const Value = objects.Value;
 const Dict = objects.Dict;
-const Ref = objects.Ref;
 const Parser = objects.Parser;
+const Ref = objects.Ref;
+const Value = objects.Value;
 const xref = @import("pdf/xref.zig");
 
 const module_name: []const u8 = "pdf";

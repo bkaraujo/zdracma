@@ -8,21 +8,18 @@
 const std = @import("std");
 const Allocator = std.mem.Allocator;
 
+const confirm = @import("domain/importing/confirm.zig");
+const documents = @import("domain/importing/document.zig");
+const Document = documents.Document;
+const reviews = @import("domain/importing/review.zig");
 const ledgers = @import("domain/ledger/ledger.zig");
 const Ledger = ledgers.Ledger;
+const Transaction = @import("domain/ledger/transaction.zig").Transaction;
 const date = @import("domain/shared/date.zig");
 const ids = @import("domain/shared/id.zig");
 const Id = ids.Id;
 const Money = @import("domain/shared/money.zig").Money;
 const refusals = @import("domain/shared/refusal.zig");
-const confirm = @import("domain/importing/confirm.zig");
-const documents = @import("domain/importing/document.zig");
-const Document = documents.Document;
-const Transaction = @import("domain/ledger/transaction.zig").Transaction;
-const pending = @import("domain/importing/pending.zig");
-const reviews = @import("domain/importing/review.zig");
-const entries = @import("application/usecases/entries_use_case.zig");
-const records = @import("application/usecases/records_use_case.zig");
 
 /// What the client chose for a line: imported or not, into which category (none keeps the one suggested) and with what
 /// description (blank keeps the one suggested).
@@ -121,6 +118,8 @@ pub const ReviewUseCase = struct {
         const shown: ?Id = if (category) |id| (if (self.ledger.chart.find(id) != null) id else null) else null;
         var category_name: []const u8 = "";
         var color: u32 = 0;
+
+        const records = @import("application/usecases/records_use_case.zig");
         if (shown) |id| {
             const colors: records.RecordsUseCase = .{ .ledger = self.ledger };
             category_name = try self.categoryName(scratch, id);
@@ -163,6 +162,7 @@ pub const ReviewUseCase = struct {
     }
 
     fn categoryName(self: ReviewUseCase, scratch: Allocator, id: Id) Allocator.Error![]const u8 {
+        const entries = @import("application/usecases/entries_use_case.zig");
         const names: entries.EntriesUseCase = .{ .ledger = self.ledger };
         return names.path(scratch, id);
     }
@@ -194,6 +194,7 @@ fn warningOf(scratch: Allocator, found: Review) Allocator.Error![]const u8 {
 
 /// The spec of writing what was chosen of `found`: the lines chosen, each into its category, all or none.
 pub fn specOf(scratch: Allocator, found: Review, accept_difference: bool, source: ids.Source) Allocator.Error!confirm.Spec {
+    const pending = @import("domain/importing/pending.zig");
     var chosen: std.ArrayList(pending.Entry) = .empty;
     for (found.lines) |line| {
         if (line.include) try chosen.append(scratch, .{ .index = line.index, .category = line.category, .description = line.description });

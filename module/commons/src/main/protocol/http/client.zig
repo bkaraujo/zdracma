@@ -10,11 +10,11 @@ const Allocator = std.mem.Allocator;
 const Io = std.Io;
 const net = Io.net;
 
+const logger = @import("logger.zig");
 const calls = @import("protocol/http/call.zig");
 const Call = calls.Call;
 const Reply = calls.Reply;
 const http1 = @import("protocol/http/http1_client.zig");
-const logger = @import("logger.zig");
 const parser = @import("protocol/http/parser.zig");
 const Wire = @import("protocol/http/wire.zig").Wire;
 const http2 = @import("protocol/http2/client.zig");

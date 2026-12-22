@@ -1,18 +1,18 @@
 const std = @import("std");
-const gpa = std.testing.allocator;
 const equal = std.testing.expectEqual;
 const expect = std.testing.expect;
+const gpa = std.testing.allocator;
 
+const book = @import("../book.zig");
+const Book = book.Book;
+const d = book.d;
+const in = book.in;
+const out = book.out;
+const fixture = @import("../fixture.zig");
 const installment_plan = @import("domain/ledger/installment_plan.zig");
 const periods = @import("domain/ledger/period.zig");
 const statements = @import("domain/ledger/statement.zig");
 const Statement = statements.Statement;
-const book = @import("../book.zig");
-const Book = book.Book;
-const out = book.out;
-const in = book.in;
-const d = book.d;
-const fixture = @import("../fixture.zig");
 
 fn month(b: *Book, account: book.Id, year: u16, m: u8) !Statement {
     return (try statements.month(&b.ledger, b.scratch(), account, .{ .year = year, .month = m })).done;

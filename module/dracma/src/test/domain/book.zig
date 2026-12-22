@@ -9,10 +9,10 @@ const model = @import("domain/ledger/transaction.zig");
 pub const Leg = model.Leg;
 const edition = @import("domain/ledger/update.zig");
 const date = @import("domain/shared/date.zig");
-const fixture = @import("fixture.zig");
 const ids = @import("domain/shared/id.zig");
 pub const Id = ids.Id;
 const refusal = @import("domain/shared/refusal.zig");
+const fixture = @import("fixture.zig");
 
 pub const Book = struct {
     ledger: ledgers.Ledger,

@@ -8,20 +8,18 @@
 //! in sight. The panel closes with Fechar.
 const std = @import("std");
 
-const clock = @import("commons/clock.zig");
-const contexts = @import("infrastructure/ui/screens/context.zig");
-const Context = contexts.Context;
-const memories = @import("infrastructure/ui/screens/form/memory.zig");
+const evolutions = @import("domain/reporting/evolution.zig");
+const Report = evolutions.Evolution;
 const date = @import("domain/shared/date.zig");
 const ids = @import("domain/shared/id.zig");
 const money = @import("domain/shared/money.zig");
-const evolutions = @import("domain/reporting/evolution.zig");
-const Report = evolutions.Evolution;
+const contexts = @import("infrastructure/ui/screens/context.zig");
+const Context = contexts.Context;
+const memories = @import("infrastructure/ui/screens/form/memory.zig");
 const themes = @import("infrastructure/ui/toolkit/theme.zig");
 const uis = @import("infrastructure/ui/toolkit/ui.zig");
 const Ui = uis.Ui;
 const grids = @import("infrastructure/ui/widgets/grid.zig");
-const texts = @import("infrastructure/ui/widgets/text.zig");
 const lists = @import("infrastructure/ui/widgets/list.zig");
 
 const module_name: []const u8 = "dracma.infrastructure.ui.evolution";
@@ -56,6 +54,7 @@ pub const Evolution = struct {
     }
 
     pub fn build(self: *Evolution, ui: *Ui, theme: *const themes.Theme, context: *Context) !void {
+        const clock = @import("commons/clock.zig");
         var watch: clock.Stopwatch = .start();
         const found = try self.compute(context);
         const reported = watch.lap();
@@ -118,6 +117,8 @@ pub const Evolution = struct {
         const entries = try memories.entriesOf(context, row.account, first, @intCast(@max(span.end -| span.first, 1)));
         if (try memories.begin(ui, theme, .{ .name = "detail" }, try pathOf(context, row.account), true)) self.memory = null;
         const caption = try captionOf(context, row, window, asked.column, entries.len);
+
+        const texts = @import("infrastructure/ui/widgets/text.zig");
         try texts.label(ui, theme, .{ .name = "caption" }, caption, .{ .kind = .muted, .width = .{ .grow = 1 } });
         try memories.entries(ui, theme, context, entries, &self.lines);
         try memories.end(ui);

@@ -6,15 +6,10 @@
 const std = @import("std");
 const Allocator = std.mem.Allocator;
 
+const rules = @import("domain/importing/rule.zig");
 const charts = @import("domain/ledger/chart.zig");
 const chart_edit = @import("domain/ledger/chart_edit.zig");
-const legs_check = @import("domain/ledger/check.zig");
-const closing = @import("domain/ledger/closing.zig");
-const creation = @import("domain/ledger/create.zig");
-const removal = @import("domain/ledger/removal.zig");
 const model = @import("domain/ledger/transaction.zig");
-const budgets = @import("domain/budget/budget.zig");
-const rules = @import("domain/importing/rule.zig");
 const items = @import("domain/projects/item.zig");
 const projects = @import("domain/projects/project.zig");
 const events = @import("domain/replication/event.zig");
@@ -30,6 +25,10 @@ pub fn check(replica: *const replicas.Replica, scratch: Allocator, payload: even
     const ledger = &replica.ledger;
     const chart = &ledger.chart;
     const store = &ledger.projects;
+
+    const budgets = @import("domain/budget/budget.zig");
+    const creation = @import("domain/ledger/create.zig");
+    const removal = @import("domain/ledger/removal.zig");
     return switch (payload) {
         .ledger_created, .transaction_held => not_a_change,
         .account_created => |account| if (chart.find(account.id) != null) Refusal.rule("account.exists") else refusalOf(
@@ -105,6 +104,8 @@ fn itemRefusal(replica: *const replicas.Replica, scratch: Allocator, item: @impo
 fn written(replica: *const replicas.Replica, scratch: Allocator, transaction: model.Transaction) Allocator.Error!?Refusal {
     const ledger = &replica.ledger;
     if (transaction.shown().len == 0) return Refusal.validation("transaction.description.required");
+
+    const legs_check = @import("domain/ledger/check.zig");
     if (legs_check.lengths(transaction.description, transaction.name, transaction.note)) |refused| return refused;
     if (transaction.legs.len < 2) return Refusal.rule("transaction.splits.min");
     for (transaction.legs) |leg| {
@@ -118,6 +119,8 @@ fn written(replica: *const replicas.Replica, scratch: Allocator, transaction: mo
         if (legs_check.balance(&ledger.chart, try legs_check.numbered(scratch, transaction.legs, leg.number()))) |refused| return refused;
     }
     if (ledger.projects.touchesArchived(transaction)) return Refusal.rule("project.archived");
+
+    const closing = @import("domain/ledger/closing.zig");
     const stored = ledger.transactions.find(transaction.id) orelse return closing.allowCreate(ledger, transaction);
     if (ledger.projects.touchesArchived(stored.*)) return Refusal.rule("project.archived");
     return closing.allowUpdate(ledger, scratch, stored.*, transaction);

@@ -4,22 +4,22 @@
 const std = @import("std");
 const Allocator = std.mem.Allocator;
 
-const books = @import("infrastructure/ui/shell/book.zig");
-const galleries = @import("infrastructure/ui/screens/form/gallery.zig");
-const preferences = @import("infrastructure/ui/screens/form/preferences.zig");
-const screens = @import("infrastructure/ui/screens/screens.zig");
-const shells = @import("infrastructure/ui/shell/shell.zig");
+const clock = @import("commons/clock.zig");
 const i18n = @import("commons/i18n.zig");
 const logger = @import("commons/logger.zig");
 const date = @import("domain/shared/date.zig");
+const Id = @import("domain/shared/id.zig").Id;
 const commands = @import("infrastructure/ui/gfx/commands.zig");
 const platforms = @import("infrastructure/ui/platform/app.zig");
 const events = @import("infrastructure/ui/platform/event.zig");
-const themes = @import("infrastructure/ui/toolkit/theme.zig");
-const clock = @import("commons/clock.zig");
-const uis = @import("infrastructure/ui/toolkit/ui.zig");
 const gates = @import("infrastructure/ui/screens/access/gate.zig");
-const Id = @import("domain/shared/id.zig").Id;
+const galleries = @import("infrastructure/ui/screens/form/gallery.zig");
+const preferences = @import("infrastructure/ui/screens/form/preferences.zig");
+const screens = @import("infrastructure/ui/screens/screens.zig");
+const books = @import("infrastructure/ui/shell/book.zig");
+const shells = @import("infrastructure/ui/shell/shell.zig");
+const themes = @import("infrastructure/ui/toolkit/theme.zig");
+const uis = @import("infrastructure/ui/toolkit/ui.zig");
 
 const module_name: []const u8 = "dracma.infrastructure.ui.shell";
 // fields: 16

@@ -12,6 +12,10 @@ const tools_dir = "build/tools";
 /// Runs the tests of a binary in parallel processes, each with its share of the files: `--shard=<k>/<n>`.
 const test_runner = "build/test_runner.zig";
 const conf_file = "build.conf";
+/// Organizes the `@import`s of the sources before the checks and the compilation: `organize_imports.zig` in `checks_dir`.
+const organizer_file = "organize_imports.zig";
+/// `-Dimports=check` (the CI) only checks that the imports are organized, without rewriting them.
+const ImportsMode = enum { organize, check };
 /// Overrides `conf_file` for one project: `module/<name>/src/<own_conf_dir>/<conf_file>`.
 const own_conf_dir = "build";
 
@@ -58,7 +62,8 @@ pub fn build(b: *std.Build) void {
     const shards = b.option(u32, "test-shards", "Processes that run the tests of a project at once (default: the CPUs)") orelse
         @as(u32, @intCast(std.Thread.getCpuCount() catch 4));
 
-    const checked = checks(b);
+    const imports = b.option(ImportsMode, "imports", "organize (default) rewrites the imports of the sources; check only fails when one is not organized") orelse .organize;
+    const checked = checks(b, imports);
     const test_step = b.step("test", "Run the tests");
     for (checked.tests) |check| test_step.dependOn(check);
 
@@ -87,15 +92,25 @@ pub fn build(b: *std.Build) void {
             run.setEnvironmentVariable("DRACMA_CONFIG", "application.yaml");
             b.step("run", "Run dracma (`-- server|client|standalone`)").dependOn(&run.step);
         }
-        addTests(b, project, sources, libraries, checked, test_step, target, optimize, .{ .use_llvm = use_llvm, .shards = @max(shards, 1) });
+        addTests(b, project, sources, libraries, checked, test_step, target, optimize, .{
+            .use_llvm = use_llvm,
+            .shards = @max(shards, 1),
+            .organized = checked.organized,
+        });
     }
     addCross(b, checked, optimize);
-    addBench(b, target);
-    addBenchApp(b, target, optimize, use_llvm);
+    addBench(b, target, checked.organized);
+    addBenchApp(b, target, optimize, use_llvm, checked.organized);
 }
 
 /// `zig build bench-app`: the time of the app's frames (screens, theme), in the optimization asked; out of `test` and the CI.
-fn addBenchApp(b: *std.Build, target: std.Build.ResolvedTarget, optimize: std.lang.Optimize, use_llvm: bool) void {
+fn addBenchApp(
+    b: *std.Build,
+    target: std.Build.ResolvedTarget,
+    optimize: std.lang.Optimize,
+    use_llvm: bool,
+    organized: *std.Build.Step,
+) void {
     var libraries: Libraries = .empty;
     for (projects[0..1]) |project| {
         const sources = sourceModules(b, project, target, optimize);
@@ -109,19 +124,21 @@ fn addBenchApp(b: *std.Build, target: std.Build.ResolvedTarget, optimize: std.la
     addAll(root, "", sources);
     addDepsTo(root, client, libraries);
     const exe = b.addExecutable(.{ .name = "bench-app", .root_module = root, .use_llvm = use_llvm });
+    exe.step.dependOn(organized);
     const run = b.addRunArtifact(exe);
     run.setCwd(b.path("."));
     b.step("bench-app", "Time the app's frames: each screen and each theme").dependOn(&run.step);
 }
 
 /// `zig build bench`: the time of a frame of the client's renderer, always in ReleaseSafe; out of `test` and the CI.
-fn addBench(b: *std.Build, target: std.Build.ResolvedTarget) void {
+fn addBench(b: *std.Build, target: std.Build.ResolvedTarget, organized: *std.Build.Step) void {
     // Only the files of the renderer are compiled: no library nor system one is needed.
     const client: Project = .{ .name = "dracma" };
     const sources = sourceModules(b, client, target, .ReleaseSafe);
     const root = moduleAt(b, b.path("module/dracma/src/bench/frame.zig"), target, .ReleaseSafe, true);
     addAll(root, "", sources);
     const exe = b.addExecutable(.{ .name = "bench", .root_module = root });
+    exe.step.dependOn(organized);
     b.step("bench", "Time a whole frame of the client's renderer").dependOn(&b.addRunArtifact(exe).step);
 }
 
@@ -149,7 +166,8 @@ fn addCross(b: *std.Build, checked: Checks, optimize: std.lang.Optimize) void {
 }
 
 /// How the tests are built and run.
-const TestOptions = struct { use_llvm: bool, shards: u32 };
+/// `organized`: the step that organizes the imports, which every compilation of the sources waits for.
+const TestOptions = struct { use_llvm: bool, shards: u32, organized: *std.Build.Step };
 
 /// Tests of `module/<name>/src/test/all.zig`, if it exists; they import the project as `<name>`.
 /// One binary, run by `options.shards` processes at once, each with its share of the files.
@@ -187,9 +205,9 @@ fn addTests(
         run.setCwd(b.path("."));
         test_step.dependOn(&run.step);
     }
-    addSamples(b, project, sources, libraries, test_step, target, optimize, options.use_llvm);
-    addDatabase(b, project, sources, libraries, target, optimize, options.use_llvm);
-    addWeb(b, project, sources, libraries, target, optimize, options.use_llvm);
+    addSamples(b, project, sources, libraries, test_step, target, optimize, options);
+    addDatabase(b, project, sources, libraries, target, optimize, options);
+    addWeb(b, project, sources, libraries, target, optimize, options);
 
     const coverage = coverageRun(b, project, libraries, target, optimize, options);
     b.step(b.fmt("coverage-{s}", .{project.name}), b.fmt("Measure the branches the tests of {s} take", .{project.name})).dependOn(&coverage.step);
@@ -206,7 +224,7 @@ fn addSamples(
     test_step: *std.Build.Step,
     target: std.Build.ResolvedTarget,
     optimize: std.lang.Optimize,
-    use_llvm: bool,
+    options: TestOptions,
 ) void {
     const root = b.fmt("module/{s}/src/test/samples.zig", .{project.name});
     for ([_][]const u8{ root, "docs/sensivel" }) |needed| {
@@ -218,7 +236,8 @@ fn addSamples(
     const module = moduleAt(b, b.path(root), target, optimize, true);
     addAll(module, "", sources);
     addDepsTo(module, project, libraries);
-    const tests = b.addTest(.{ .name = b.fmt("{s}_samples", .{project.name}), .root_module = module, .use_llvm = use_llvm });
+    const tests = b.addTest(.{ .name = b.fmt("{s}_samples", .{project.name}), .root_module = module, .use_llvm = options.use_llvm });
+    tests.step.dependOn(options.organized);
     const run = b.addRunArtifact(tests);
     // Run again when a document or the passwords change; the cache sees only a digest of the passwords.
     addInputs(run, treeFiles(b, "docs/sensivel"));
@@ -239,7 +258,7 @@ fn addDatabase(
     libraries: Libraries,
     target: std.Build.ResolvedTarget,
     optimize: std.lang.Optimize,
-    use_llvm: bool,
+    options: TestOptions,
 ) void {
     const root = b.fmt("module/{s}/src/test/database.zig", .{project.name});
     b.root.access(b.graph.io, root, .{}) catch |err| switch (err) {
@@ -252,9 +271,10 @@ fn addDatabase(
     const tests = b.addTest(.{
         .name = b.fmt("{s}_database", .{project.name}),
         .root_module = module,
-        .use_llvm = use_llvm,
+        .use_llvm = options.use_llvm,
         .test_runner = .{ .path = b.path(test_runner), .mode = .server },
     });
+    tests.step.dependOn(options.organized);
     const run = b.addRunArtifact(tests);
     run.has_side_effects = true;
     b.step("test-database", "Run the tests against a live PostgreSQL (DRACMA_TEST_DB_*)").dependOn(&run.step);
@@ -269,7 +289,7 @@ fn addWeb(
     libraries: Libraries,
     target: std.Build.ResolvedTarget,
     optimize: std.lang.Optimize,
-    use_llvm: bool,
+    options: TestOptions,
 ) void {
     const root = b.fmt("module/{s}/src/test/web.zig", .{project.name});
     b.root.access(b.graph.io, root, .{}) catch |err| switch (err) {
@@ -282,9 +302,10 @@ fn addWeb(
     const tests = b.addTest(.{
         .name = b.fmt("{s}_web", .{project.name}),
         .root_module = module,
-        .use_llvm = use_llvm,
+        .use_llvm = options.use_llvm,
         .test_runner = .{ .path = b.path(test_runner), .mode = .server },
     });
+    tests.step.dependOn(options.organized);
     const run = b.addRunArtifact(tests);
     run.has_side_effects = true;
     b.step("test-web", "Run the web client in a browser (DRACMA_WEBDRIVER, host:port of chromedriver)").dependOn(&run.step);
@@ -337,6 +358,7 @@ fn coverageRun(
     }) });
     addAll(instrumenter.root_module, "", tools(b));
     const instrument = b.addRunArtifact(instrumenter);
+    instrument.step.dependOn(options.organized);
     instrument.addDirectoryArg(b.path(source_dir));
     // A directory argument is cached by its path, not by what is in it.
     addInputs(instrument, treeFiles(b, source_dir));
@@ -478,7 +500,8 @@ fn addDepsTo(into: *std.Build.Module, project: Project, libraries: Libraries) vo
     for (project.deps) |dep| addAll(into, into.owner.fmt("{s}/", .{dep}), libraries.get(dep).?);
 }
 
-const Checks = struct { run: []const *std.Build.Step, tests: []const *std.Build.Step };
+/// `organized`: the organizer of the imports, which the checks, their tests and every compilation of the sources wait for.
+const Checks = struct { run: []const *std.Build.Step, tests: []const *std.Build.Step, organized: *std.Build.Step };
 
 /// The files of `tools_dir`, as modules for the machine that compiles, named by their path and each importing the others.
 /// libc for `coverage_probe.zig`, which writes with it.
@@ -519,7 +542,7 @@ fn directoryModules(b: *std.Build, dir_path: []const u8, base: Modules) Modules 
 /// it runs the rules of `build/rules` it lists over each file, once, and a non-zero exit fails the build.
 /// `zig build <name>` runs it alone. The other files of `build/module`, the rules and the tools are only built for
 /// their tests, or run by the coverage check.
-fn checks(b: *std.Build) Checks {
+fn checks(b: *std.Build, imports: ImportsMode) Checks {
     const io = b.graph.io;
     const shared = tools(b);
     const ruleset = rules(b, shared);
@@ -542,6 +565,7 @@ fn checks(b: *std.Build) Checks {
             tests.append(b.allocator, &b.addRunArtifact(b.addTest(.{ .root_module = module })).step) catch @panic("OOM");
         }
     }
+    var organizer: ?*std.Build.Module = null;
     var items = dir.iterate();
     while (items.next(io) catch |err| std.debug.panic("{s}: {t}", .{ checks_dir, err })) |item| {
         if (!std.mem.endsWith(u8, item.name, ".zig")) continue;
@@ -551,6 +575,7 @@ fn checks(b: *std.Build) Checks {
         addAll(checker, "", shared);
         addAll(checker, "", ruleset);
         tests.append(b.allocator, &b.addRunArtifact(b.addTest(.{ .root_module = checker })).step) catch @panic("OOM");
+        if (std.mem.eql(u8, item.name, organizer_file)) organizer = checker;
         if (!std.mem.startsWith(u8, item.name, "build.")) continue;
         const name = b.dupe(item.name["build.".len .. item.name.len - ".zig".len]);
         const check = b.addRunArtifact(b.addExecutable(.{ .name = name, .root_module = checker }));
@@ -572,7 +597,42 @@ fn checks(b: *std.Build) Checks {
         b.step(name, b.fmt("Run the {s} check", .{name})).dependOn(&check.step);
         run.append(b.allocator, &check.step) catch @panic("OOM");
     }
-    return .{ .run = run.items, .tests = tests.items };
+    const organized = organizeImports(b, organizer orelse std.debug.panic("{s}/{s} not found", .{ checks_dir, organizer_file }), imports);
+    // The checks and the tests of the build read the sources the organizer may rewrite: they wait for it.
+    for (run.items) |step| step.dependOn(organized);
+    for (tests.items) |step| step.dependOn(organized);
+    return .{ .run = run.items, .tests = tests.items, .organized = organized };
+}
+
+/// `build/module/organize_imports.zig` over the sources of every project (`src/main`, `src/test`, `src/bench`) and of
+/// the build (`build/module`, `build/rules`, `build/tools`): it puts the opening imports in order and moves into a
+/// function an import only it uses (`AGENTS.md`). It rewrites the files; with `-Dimports=check` it only fails.
+/// `zig build imports` runs it alone.
+fn organizeImports(b: *std.Build, module: *std.Build.Module, imports: ImportsMode) *std.Build.Step {
+    const io = b.graph.io;
+    const run = b.addRunArtifact(b.addExecutable(.{ .name = "organize_imports", .root_module = module }));
+    if (imports == .check) run.addArg("--check");
+    run.addFileArg(b.path(conf_file));
+    var dirs: std.ArrayList([]const u8) = .empty;
+    for (projects) |project| {
+        for ([_][]const u8{ "main", "test", "bench" }) |kind| {
+            const dir = b.fmt("module/{s}/src/{s}", .{ project.name, kind });
+            b.root.access(io, dir, .{}) catch |err| switch (err) {
+                error.FileNotFound => continue,
+                else => std.debug.panic("{s}: {t}", .{ dir, err }),
+            };
+            dirs.append(b.allocator, dir) catch @panic("OOM");
+        }
+        addOwnConf(b, run, project);
+    }
+    dirs.appendSlice(b.allocator, &.{ checks_dir, rules_dir, tools_dir }) catch @panic("OOM");
+    for (dirs.items) |dir| {
+        run.addDirectoryArg(b.path(dir));
+        // A directory argument is cached by its path, not by what is in it.
+        addInputs(run, treeFiles(b, dir));
+    }
+    b.step("imports", "Organize the imports of the sources").dependOn(&run.step);
+    return &run.step;
 }
 
 /// One module per file of `module/<name>/src/main`, named by its path from there, each importing all the others:

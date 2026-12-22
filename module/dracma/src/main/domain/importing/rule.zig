@@ -2,14 +2,14 @@
 const std = @import("std");
 const Allocator = std.mem.Allocator;
 
+const texts = @import("commons/text.zig");
 const charts = @import("domain/ledger/chart.zig");
 const Chart = charts.Chart;
-const texts = @import("commons/text.zig");
 const ids = @import("domain/shared/id.zig");
 const Id = ids.Id;
 const refusals = @import("domain/shared/refusal.zig");
-const Refusal = refusals.Refusal;
 const Outcome = refusals.Outcome;
+const Refusal = refusals.Refusal;
 
 pub const prefix_min = 3;
 pub const prefix_max = 80;

@@ -3,13 +3,13 @@ const equal = std.testing.expectEqual;
 const equalText = std.testing.expectEqualStrings;
 const expect = std.testing.expect;
 
+const memory = @import("../../application/memory_access.zig");
+const Api = @import("api.zig").Api;
 const Status = @import("commons/protocol/http/status.zig").Status;
 const guards = @import("infrastructure/http/server/guard.zig");
 const sessions = @import("infrastructure/http/server/sessions.zig");
 const access_wire = @import("infrastructure/http/wire/access_wire.zig");
 const wire = @import("infrastructure/http/wire/admin_wire.zig");
-const Api = @import("api.zig").Api;
-const memory = @import("../../application/memory_access.zig");
 
 const health_path = guards.admin_prefix ++ "/health";
 

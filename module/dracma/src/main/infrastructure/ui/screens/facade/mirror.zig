@@ -5,9 +5,7 @@
 const std = @import("std");
 const Allocator = std.mem.Allocator;
 
-const clock = @import("commons/clock.zig");
 const creation = @import("domain/ledger/create.zig");
-const kind = @import("domain/ledger/kind.zig");
 const ledgers = @import("domain/ledger/ledger.zig");
 const reversals = @import("domain/ledger/reversal.zig");
 const updates = @import("domain/ledger/update.zig");
@@ -55,6 +53,8 @@ pub const Mirror = struct {
 
     fn load(self: *Mirror, scratch: Allocator, transactions: bool) !void {
         const entries = try self.facade.list(scratch);
+
+        const kind = @import("domain/ledger/kind.zig");
         var roots: [kind.roots.len]?Id = @splat(null);
         for (entries) |entry| {
             if (entry.parent != null) continue;
@@ -70,6 +70,8 @@ pub const Mirror = struct {
             try fresh.chart.put(.{ .id = entry.id, .parent = entry.parent, .name = entry.name, .type = entry.type, .inactive = entry.inactive });
         }
         const listing = if (transactions) self.entries else null;
+
+        const clock = @import("commons/clock.zig");
         if (listing) |facade| {
             const listed = try facade.list(scratch);
             const watch: clock.Stopwatch = .start();

@@ -5,13 +5,13 @@ const std = @import("std");
 const gpa = std.testing.allocator;
 
 const compositor = @import("compositor.zig");
-const input = @import("input.zig");
 const events = @import("infrastructure/ui/platform/event.zig");
 const keyboard = @import("infrastructure/ui/platform/linux/keyboard.zig");
 const inputs = @import("infrastructure/ui/platform/x11/input.zig");
 const properties = @import("infrastructure/ui/platform/x11/properties.zig");
 const protocol = @import("infrastructure/ui/platform/x11/protocol.zig");
 const sessions = @import("infrastructure/ui/platform/x11/session.zig");
+const input = @import("input.zig");
 
 const native = @import("builtin").cpu.arch.endian();
 

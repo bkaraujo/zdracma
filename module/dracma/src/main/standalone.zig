@@ -8,10 +8,7 @@
 const std = @import("std");
 
 const logger = @import("commons/logger.zig");
-const config = @import("infrastructure/config/config.zig");
-const locals = @import("infrastructure/ui/screens/facade/local/local_access_facade.zig");
 const startup = @import("infrastructure/persistence/schema/startup.zig");
-const client = @import("infrastructure/ui/run.zig");
 
 const module_name: []const u8 = "dracma.standalone";
 
@@ -19,6 +16,7 @@ const module_name: []const u8 = "dracma.standalone";
 /// stops it here; one that another `dracma` uses opens Entrar with its warning, until Tentar de novo takes it.
 // coverage: off
 pub fn run(init: std.process.Init, text: []const u8) !void {
+    const config = @import("infrastructure/config/config.zig");
     const settings = try config.parse(init.arena.allocator(), text);
     const options = settings.database.options(init.environ_map.get("DRACMA_DB_PASSWORD") orelse "");
     // While this runs, no other `dracma` uses the database; the schemas are brought up to date before any screen reads.
@@ -32,6 +30,8 @@ pub fn run(init: std.process.Init, text: []const u8) !void {
         .options = options,
     };
     defer directory.deinit();
+
+    const locals = @import("infrastructure/ui/screens/facade/local/local_access_facade.zig");
     var access: locals.LocalAccessFacade = .{
         .use_case = .{ .directory = directory.directory() },
         .claimer = .{ .context = &holder, .take_fn = take },
@@ -57,6 +57,8 @@ pub fn run(init: std.process.Init, text: []const u8) !void {
     };
 
     logger.info(module_name, "standalone: the interface calls the use cases, no HTTP", .{});
+
+    const client = @import("infrastructure/ui/run.zig");
     client.runWith(init, .{
         .access = access.facade(),
         .ledgers = ledgers.store(),

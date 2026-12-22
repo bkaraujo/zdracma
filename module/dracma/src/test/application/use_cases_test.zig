@@ -1,19 +1,18 @@
 const std = @import("std");
-const gpa = std.testing.allocator;
 const equal = std.testing.expectEqual;
 const equalText = std.testing.expectEqualStrings;
+const gpa = std.testing.allocator;
 
-const budgets = @import("application/usecases/budget_use_case.zig");
-const ledgers = @import("application/usecases/ledger_use_case.zig");
-const reports = @import("application/usecases/reporting_use_case.zig");
-const date = @import("domain/shared/date.zig");
 const fixture = @import("../domain/fixture.zig");
-const memory = @import("memory_charts.zig");
 
 test "closing moves the limit of the ledger and null reopens it" {
     var ledger = try fixture.ledger(gpa);
     defer ledger.deinit();
+
+    const memory = @import("memory_charts.zig");
     var charts: memory.MemoryCharts = .{};
+
+    const ledgers = @import("application/usecases/ledger_use_case.zig");
     const use_case: ledgers.LedgerUseCase = .{ .ledger = &ledger, .charts = charts.repository(), .transactions = @import("memory_transactions.zig").unused() };
 
     use_case.close(.{ .year = 2026, .month = 9 });
@@ -25,6 +24,8 @@ test "closing moves the limit of the ledger and null reopens it" {
 test "the budget keeps what the rule accepts and nothing else" {
     var ledger = try fixture.ledger(gpa);
     defer ledger.deinit();
+
+    const budgets = @import("application/usecases/budget_use_case.zig");
     const use_case: budgets.BudgetUseCase = .{ .ledger = &ledger };
     const rent: @import("domain/budget/budget.zig").Item = .{ .account = fixture.rent, .month = 5, .amount = .of(100) };
 
@@ -40,7 +41,11 @@ test "the reports read the ledger and refuse a span without months" {
     defer ledger.deinit();
     var arena: std.heap.ArenaAllocator = .init(gpa);
     defer arena.deinit();
+
+    const reports = @import("application/usecases/reporting_use_case.zig");
     const use_case: reports.ReportingUseCase = .{ .ledger = &ledger };
+
+    const date = @import("domain/shared/date.zig");
     const first: date.YearMonth = .{ .year = 2026, .month = 1 };
 
     const evolution = try use_case.evolution(arena.allocator(), .{ .first = first, .span = 3, .today = .{ .year = 2026, .month = 2, .day = 1 } });

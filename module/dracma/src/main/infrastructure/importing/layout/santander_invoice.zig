@@ -6,13 +6,13 @@ const Allocator = std.mem.Allocator;
 
 const cells = @import("commons/pdf/cells.zig");
 const Line = cells.Line;
+const documents = @import("domain/importing/document.zig");
 const date = @import("domain/shared/date.zig");
+const money = @import("domain/shared/money.zig");
+const Money = money.Money;
 const amount = @import("infrastructure/importing/bank/amount.zig");
 const invoices = @import("infrastructure/importing/bank/invoice.zig");
 const texts = @import("infrastructure/importing/bank/texts.zig");
-const documents = @import("domain/importing/document.zig");
-const money = @import("domain/shared/money.zig");
-const Money = money.Money;
 
 /// Where the right column starts.
 const right_column = 300;

@@ -4,19 +4,18 @@ const equal = std.testing.expectEqual;
 const equalText = std.testing.expectEqualStrings;
 const expect = std.testing.expect;
 
+const memory = @import("../../application/memory_access.zig");
+const Api = @import("api.zig").Api;
 const Status = @import("commons/protocol/http/status.zig").Status;
 const ids = @import("domain/shared/id.zig");
-const guards = @import("infrastructure/http/server/guard.zig");
-const sessions = @import("infrastructure/http/server/sessions.zig");
 const wire = @import("infrastructure/http/wire/report_wire.zig");
-const refusals = @import("infrastructure/http/wire/access_wire.zig");
-const Api = @import("api.zig").Api;
 const fixture = @import("screens_fixture.zig");
-const memory = @import("../../application/memory_access.zig");
 
 /// Casa with what the fixture writes, and Bruno's token.
 fn seeded(api: *Api) ![]const u8 {
     try api.init();
+
+    const sessions = @import("infrastructure/http/server/sessions.zig");
     const opened = try api.open.open(.of(memory.bruno, .{ .login = "x", .name = "X" }, sessions.nowMs(api.open.io)));
     const bruno = try api.allocator().dupe(u8, &opened);
     try fixture.seed(api, bruno);
@@ -25,6 +24,7 @@ fn seeded(api: *Api) ![]const u8 {
 
 /// `/api/v1/ledgers/{casa}` and `rest` with `args`.
 fn pathOf(api: *Api, comptime rest: []const u8, args: anytype) ![]const u8 {
+    const guards = @import("infrastructure/http/server/guard.zig");
     return std.fmt.allocPrint(api.allocator(), guards.prefix ++ "/ledgers/{s}" ++ rest, .{try text(api, memory.casa)} ++ args);
 }
 
@@ -38,6 +38,8 @@ fn read(api: *Api, comptime T: type, bruno: []const u8, comptime rest: []const u
 fn refused(api: *Api, bruno: []const u8, comptime rest: []const u8, key: []const u8) !void {
     const answered = try api.call(.get, try pathOf(api, rest, .{}), bruno, "");
     try equal(Status.unprocessable_content, answered.status);
+
+    const refusals = @import("infrastructure/http/wire/access_wire.zig");
     try equalText(key, (try api.decoded(refusals.Refused, answered)).key);
 }
 

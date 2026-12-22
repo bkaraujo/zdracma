@@ -1,16 +1,16 @@
 //! The invoices of cards over lines of cells of invented documents.
 const std = @import("std");
-const gpa = std.testing.allocator;
 const equal = std.testing.expectEqual;
-const expect = std.testing.expect;
 const equalText = std.testing.expectEqualStrings;
+const expect = std.testing.expect;
+const gpa = std.testing.allocator;
 
-const date = @import("domain/shared/date.zig");
 const documents = @import("domain/importing/document.zig");
-const btg = @import("infrastructure/importing/layout/btg_invoice.zig");
-const santander = @import("infrastructure/importing/layout/santander_invoice.zig");
+const date = @import("domain/shared/date.zig");
 const layouts = @import("importing_layout_test.zig");
 const page = layouts.page;
+const btg = @import("infrastructure/importing/layout/btg_invoice.zig");
+const santander = @import("infrastructure/importing/layout/santander_invoice.zig");
 
 fn expectLine(line: documents.ParsedLine, day: date.Date, name: []const u8, amount: i64) !void {
     try equal(day, line.date);

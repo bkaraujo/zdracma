@@ -1,12 +1,13 @@
 //! What a screen over the facades shows when they could not list: why, and the button that lists again.
+const mirrors = @import("infrastructure/ui/screens/facade/mirror.zig");
 const themes = @import("infrastructure/ui/toolkit/theme.zig");
 const Ui = @import("infrastructure/ui/toolkit/ui.zig").Ui;
-const mirrors = @import("infrastructure/ui/screens/facade/mirror.zig");
-const texts = @import("infrastructure/ui/widgets/text.zig");
 
 /// Why the last listing failed, with "Tentar de novo"; nothing when it did not.
 pub fn failure(ui: *Ui, theme: *const themes.Theme, source: *mirrors.Mirror) !void {
     const why = source.failure orelse return;
+
+    const texts = @import("infrastructure/ui/widgets/text.zig");
     try texts.label(ui, theme, .{ .name = "failure" }, @errorName(why), .{ .color = theme.palette.negative });
 
     const buttons = @import("infrastructure/ui/widgets/button.zig");

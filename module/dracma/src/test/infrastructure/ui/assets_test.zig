@@ -1,8 +1,8 @@
 //! What the app draws of its own: the icons of the theme's choice (Font Awesome Free) and the logo.
 const std = @import("std");
-const gpa = std.testing.allocator;
 const equal = std.testing.expectEqual;
 const expect = std.testing.expect;
+const gpa = std.testing.allocator;
 
 const images = @import("infrastructure/ui/gfx/images.zig");
 

@@ -2,8 +2,8 @@
 //! rounding, cut-ins, deltas, and what the interpreter tells of itself.
 const fixed = @import("infrastructure/ui/gfx/font/hint/fixed.zig");
 const machine = @import("infrastructure/ui/gfx/font/hint/interpreter.zig");
-const Exec = machine.Exec;
 const Error = machine.Error;
+const Exec = machine.Exec;
 const rounding = @import("infrastructure/ui/gfx/font/hint/round.zig");
 const state = @import("infrastructure/ui/gfx/font/hint/state.zig");
 

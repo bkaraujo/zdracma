@@ -1,7 +1,7 @@
 const std = @import("std");
-const net = std.Io.net;
-const io = std.testing.io;
 const gpa = std.testing.allocator;
+const io = std.testing.io;
+const net = std.Io.net;
 
 const pg = @import("persistence/driver/postgresql.zig");
 const Reference = @import("scram_reference.zig").Reference;

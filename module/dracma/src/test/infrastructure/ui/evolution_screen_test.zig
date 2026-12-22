@@ -1,9 +1,9 @@
 const std = @import("std");
-const expect = std.testing.expect;
 const equal = std.testing.expectEqual;
+const expect = std.testing.expect;
 
-const evolutions = @import("infrastructure/ui/screens/form/evolution.zig");
 const money = @import("domain/shared/money.zig");
+const evolutions = @import("infrastructure/ui/screens/form/evolution.zig");
 const desks = @import("support/desk.zig");
 const Desk = desks.Desk;
 const fake = @import("support/fake.zig");

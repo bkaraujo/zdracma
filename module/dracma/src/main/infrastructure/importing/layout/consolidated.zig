@@ -6,15 +6,15 @@ const std = @import("std");
 const Allocator = std.mem.Allocator;
 
 const cells = @import("commons/pdf/cells.zig");
-const Line = cells.Line;
 const Cell = cells.Cell;
-const date = @import("domain/shared/date.zig");
-const amount = @import("infrastructure/importing/bank/amount.zig");
-const texts = @import("infrastructure/importing/bank/texts.zig");
+const Line = cells.Line;
 const documents = @import("domain/importing/document.zig");
 const Document = documents.Document;
+const date = @import("domain/shared/date.zig");
 const money = @import("domain/shared/money.zig");
 const Money = money.Money;
+const amount = @import("infrastructure/importing/bank/amount.zig");
+const texts = @import("infrastructure/importing/bank/texts.zig");
 
 const header = "Nº Documento";
 /// Where a movement, the lines under it, the values and the balances start; past `other`, no column of it.

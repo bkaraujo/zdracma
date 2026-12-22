@@ -9,14 +9,10 @@ const pg = @import("commons/persistence/driver/postgresql.zig");
 const events = @import("domain/replication/event.zig");
 const replicas = @import("domain/replication/replica.zig");
 const Replica = replicas.Replica;
-const date = @import("domain/shared/date.zig");
 const ids = @import("domain/shared/id.zig");
 const Id = ids.Id;
-const accounts = @import("infrastructure/persistence/account_row_mapper.zig");
-const headers = @import("infrastructure/persistence/transaction_row_mapper.zig");
-const splits = @import("infrastructure/persistence/split_row_mapper.zig");
-const rows = @import("infrastructure/persistence/finance_rows.zig");
 const texts = @import("infrastructure/persistence/cell_text.zig");
+const rows = @import("infrastructure/persistence/finance_rows.zig");
 
 /// What every write needs: the connection, the ledger in memory and its id in text, and a scratch arena.
 const At = struct { scratch: Allocator, conn: *pg.Connection, replica: *const Replica, key: []const u8 };
@@ -65,6 +61,8 @@ fn removed(at: At, comptime sql: []const u8, id: Id) !void {
 // coverage: off
 fn accountOf(at: At, id: Id) !void {
     const account = at.replica.ledger.chart.find(id) orelse return;
+
+    const accounts = @import("infrastructure/persistence/account_row_mapper.zig");
     var params = try accounts.values(at.scratch, account.*);
     params[1] = at.key;
     try at.conn.exec(rows.upsert_account, &params);
@@ -78,6 +76,8 @@ fn transactionOf(at: At, id: Id) !void {
         if (at.replica.held.find(id) == null) try removed(at, rows.delete_transaction, id);
         return;
     };
+
+    const headers = @import("infrastructure/persistence/transaction_row_mapper.zig");
     const header = try headers.values(at.scratch, found.*);
     var first: [7]pg.Param = undefined;
     first[0] = at.key;
@@ -86,6 +86,8 @@ fn transactionOf(at: At, id: Id) !void {
     const key = try text(at, id);
     try conn.exec(rows.clear_splits, &.{ at.key, key });
     const assembler = @import("infrastructure/persistence/transaction_assembler.zig");
+
+    const splits = @import("infrastructure/persistence/split_row_mapper.zig");
     for (try assembler.splitsOf(at.scratch, found.*)) |split| {
         const values = try splits.values(at.scratch, split);
         var params: [12]pg.Param = undefined;
@@ -98,6 +100,8 @@ fn transactionOf(at: At, id: Id) !void {
 // coverage: off
 fn closing(at: At) !void {
     const month = at.replica.ledger.closed;
+
+    const date = @import("domain/shared/date.zig");
     const day = if (month) |found| try texts.dayText(at.scratch, date.last(found)) else null;
     try at.conn.exec(rows.close, &.{ at.key, day });
 }

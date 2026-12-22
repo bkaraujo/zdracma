@@ -3,7 +3,6 @@ const std = @import("std");
 
 const executors = @import("commons/persistence/repository/executor.zig");
 const ids = @import("domain/shared/id.zig");
-const account_table = @import("infrastructure/persistence/account_table.zig");
 
 /// The sum over `account_table.uses`.
 // coverage: off
@@ -11,6 +10,8 @@ pub fn count(executor: executors.Executor, id: ids.Id) !u64 {
     var buffer: [36]u8 = undefined;
     const key = ids.text(id, &buffer);
     var total: u64 = 0;
+
+    const account_table = @import("infrastructure/persistence/account_table.zig");
     inline for (account_table.uses) |use| total += try one(executor, "select count(*) from " ++ use.table ++ " where " ++ use.column ++ " = $1", key);
     return total;
 }

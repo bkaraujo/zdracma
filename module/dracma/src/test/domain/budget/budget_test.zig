@@ -1,10 +1,10 @@
 const std = @import("std");
-const gpa = std.testing.allocator;
 const equal = std.testing.expectEqual;
+const gpa = std.testing.allocator;
 
+const fixture = @import("../fixture.zig");
 const budgets = @import("domain/budget/budget.zig");
 const Item = budgets.Item;
-const fixture = @import("../fixture.zig");
 const money = @import("domain/shared/money.zig");
 
 fn item(account: [16]u8, month: u8, amount: i64) Item {

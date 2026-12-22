@@ -1,16 +1,15 @@
 //! The local facades with a shared cache (standalone): the chart is read alone, the transactions when first asked for,
 //! each once until its ttl passes, and a write that fails drops both.
 const std = @import("std");
-const gpa = std.testing.allocator;
-const io = std.testing.io;
 const equal = std.testing.expectEqual;
 const expect = std.testing.expect;
+const gpa = std.testing.allocator;
+const io = std.testing.io;
 
+const fixture = @import("../domain/fixture.zig");
+const ledgers = @import("domain/ledger/ledger.zig");
 const chart_locals = @import("infrastructure/ui/screens/facade/local/local_chart_facade.zig");
 const entry_locals = @import("infrastructure/ui/screens/facade/local/local_entry_facade.zig");
-const ledgers = @import("domain/ledger/ledger.zig");
-const model = @import("domain/ledger/transaction.zig");
-const fixture = @import("../domain/fixture.zig");
 const charts = @import("memory_charts.zig");
 const transactions = @import("memory_transactions.zig");
 
@@ -45,6 +44,7 @@ const Fixture = struct {
     }
 
     fn market(self: *Fixture, id: u32) !?@import("domain/shared/refusal.zig").Refusal {
+        const model = @import("domain/ledger/transaction.zig");
         const legs = [_]model.Leg{
             .{ .id = fixture.id(id + 1), .account = fixture.bank_a, .direction = .outgoing, .amount = .of(5000) },
             .{ .id = fixture.id(id + 2), .account = fixture.market, .direction = .incoming, .amount = .of(5000) },

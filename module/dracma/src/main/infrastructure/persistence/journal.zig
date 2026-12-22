@@ -1,8 +1,8 @@
 //! The journal of a ledger: a header and records of events, only appended.
 const std = @import("std");
+const builtin = @import("builtin");
 const Allocator = std.mem.Allocator;
 const Io = std.Io;
-const builtin = @import("builtin");
 
 const logger = @import("commons/logger.zig");
 const events = @import("domain/replication/event.zig");

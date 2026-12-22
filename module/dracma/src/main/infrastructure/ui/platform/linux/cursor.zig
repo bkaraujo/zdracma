@@ -8,8 +8,8 @@ const std = @import("std");
 const decoration = @import("infrastructure/ui/platform/linux/decoration.zig");
 const protocol = @import("infrastructure/ui/platform/linux/protocol.zig");
 const sessions = @import("infrastructure/ui/platform/linux/session.zig");
-const Session = sessions.Session;
 const Error = sessions.Error;
+const Session = sessions.Session;
 
 /// The shapes of `wp_cursor_shape_device_v1`, by their numbers there.
 pub const Shape = enum(u32) {

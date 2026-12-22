@@ -3,24 +3,23 @@
 //! requests by minute and the recent warnings filtered by level; the reading every 5 s and on Atualizar; the end of
 //! the mode. Over the screens of access with a directory in memory, and a facade of the mode the test drives.
 const std = @import("std");
-const gpa = std.testing.allocator;
 const Allocator = std.mem.Allocator;
-const expect = std.testing.expect;
 const equal = std.testing.expectEqual;
+const expect = std.testing.expect;
+const gpa = std.testing.allocator;
 const strings = std.testing.expectEqualStrings;
 
-const desks = @import("support/desk.zig");
-const Desk = desks.Desk;
-const uis = @import("infrastructure/ui/toolkit/ui.zig");
-const gates = @import("infrastructure/ui/screens/access/gate.zig");
-const locals = @import("infrastructure/ui/screens/facade/local/local_access_facade.zig");
-const facades = @import("infrastructure/ui/screens/facade/admin_facade.zig");
-const admins = @import("infrastructure/ui/screens/admin/admin.zig");
-const shells = @import("infrastructure/ui/shell/shell.zig");
-const health = @import("domain/admin/health.zig");
-const refusals = @import("domain/shared/refusal.zig");
 const memory = @import("../../application/memory_access.zig");
 const samples = @import("../../domain/admin/samples.zig");
+const health = @import("domain/admin/health.zig");
+const refusals = @import("domain/shared/refusal.zig");
+const gates = @import("infrastructure/ui/screens/access/gate.zig");
+const admins = @import("infrastructure/ui/screens/admin/admin.zig");
+const facades = @import("infrastructure/ui/screens/facade/admin_facade.zig");
+const locals = @import("infrastructure/ui/screens/facade/local/local_access_facade.zig");
+const uis = @import("infrastructure/ui/toolkit/ui.zig");
+const desks = @import("support/desk.zig");
+const Desk = desks.Desk;
 
 const window = uis.Id.root.child("access");
 const sign_in = window.child("column").child("sign_in");
@@ -141,6 +140,8 @@ test "the menu of an administrator: Administração between Configuração and S
         try expect(where.w > 0 and where.y > y);
         y = where.y;
     }
+
+    const shells = @import("infrastructure/ui/shell/shell.zig");
     try strings("Administração", shells.titles.get(.admin));
     try desk.click(foot.child("admin"));
     try equal(shells.Screen.admin, desk.application.shell.screen);

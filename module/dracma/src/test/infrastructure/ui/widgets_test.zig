@@ -1,18 +1,18 @@
 const std = @import("std");
-const gpa = std.testing.allocator;
 const equal = std.testing.expectEqual;
 const expect = std.testing.expect;
+const gpa = std.testing.allocator;
 const same = std.testing.expectEqualStrings;
 
 const commands = @import("infrastructure/ui/gfx/commands.zig");
-const fake = @import("support/fake.zig");
-const screens = @import("support/screen.zig");
-const Screen = screens.Screen;
 const uis = @import("infrastructure/ui/toolkit/ui.zig");
 const buttons = @import("infrastructure/ui/widgets/button.zig");
 const editors = @import("infrastructure/ui/widgets/editor.zig");
 const fields = @import("infrastructure/ui/widgets/field.zig");
 const texts = @import("infrastructure/ui/widgets/text.zig");
+const fake = @import("support/fake.zig");
+const screens = @import("support/screen.zig");
+const Screen = screens.Screen;
 
 // imports: 9
 

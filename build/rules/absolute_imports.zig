@@ -7,9 +7,9 @@
 //! neither does a name that is not a file there, such as `json.zig` imported from `lang/xml.zig`.
 //! There is no comment that allows an exception.
 const std = @import("std");
+
 const conf = @import("build/tools/conf.zig");
 const group = @import("build/tools/group.zig");
-const source = @import("build/tools/source.zig");
 
 /// The build directories are checked only by this rule.
 pub const reads_build = true;
@@ -25,6 +25,8 @@ pub fn check(unit: *group.Unit, _: void) !usize {
 fn report(arena: std.mem.Allocator, file: *group.Unit, io: std.Io) !usize {
     const tree = (try file.parsed()).tree;
     if (tree.errors.len != 0) return 0;
+
+    const source = @import("build/tools/source.zig");
     const imports = try source.imports(arena, &tree);
     var failures: usize = 0;
     for (imports.keys(), imports.values()) |name, line| {

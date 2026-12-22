@@ -6,16 +6,16 @@
 //! memória de cálculo (the balance before, what raised and lowered it, and the transactions).
 const std = @import("std");
 
-const contexts = @import("infrastructure/ui/screens/context.zig");
-const Context = contexts.Context;
-const memories = @import("infrastructure/ui/screens/form/memory.zig");
-const statements = @import("infrastructure/ui/screens/form/statement.zig");
+const worths = @import("domain/reporting/net_worth.zig");
+const Report = worths.NetWorth;
 const date = @import("domain/shared/date.zig");
 const ids = @import("domain/shared/id.zig");
 const money = @import("domain/shared/money.zig");
 const Money = money.Money;
-const worths = @import("domain/reporting/net_worth.zig");
-const Report = worths.NetWorth;
+const contexts = @import("infrastructure/ui/screens/context.zig");
+const Context = contexts.Context;
+const memories = @import("infrastructure/ui/screens/form/memory.zig");
+const statements = @import("infrastructure/ui/screens/form/statement.zig");
 const themes = @import("infrastructure/ui/toolkit/theme.zig");
 const uis = @import("infrastructure/ui/toolkit/ui.zig");
 const Ui = uis.Ui;

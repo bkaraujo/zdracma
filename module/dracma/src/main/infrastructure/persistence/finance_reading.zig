@@ -7,14 +7,7 @@ const Allocator = std.mem.Allocator;
 
 const pg = @import("commons/persistence/driver/postgresql.zig");
 const replicas = @import("domain/replication/replica.zig");
-const charts = @import("domain/ledger/chart.zig");
-const model = @import("domain/ledger/transaction.zig");
-const date = @import("domain/shared/date.zig");
-const projects = @import("domain/projects/store.zig");
 const Id = @import("domain/shared/id.zig").Id;
-const accounts = @import("infrastructure/persistence/account_row_mapper.zig");
-const headers = @import("infrastructure/persistence/transaction_row_mapper.zig");
-const splits = @import("infrastructure/persistence/split_row_mapper.zig");
 const rows = @import("infrastructure/persistence/finance_rows.zig");
 
 /// The cells of the first `width` columns of `row`.
@@ -56,6 +49,8 @@ pub fn first(scratch: Allocator, conn: *pg.Connection, sql: []const u8, params: 
 
 // coverage: off
 pub fn read(gpa: Allocator, scratch: Allocator, conn: *pg.Connection, ledger: Id, key: []const u8) !replicas.Replica {
+    const charts = @import("domain/ledger/chart.zig");
+    const accounts = @import("infrastructure/persistence/account_row_mapper.zig");
     const chart_rows = try all(scratch, conn, key, Read(charts.Account, accounts.columns.len, accounts.map, rows.read_accounts));
     const assembler = @import("infrastructure/persistence/chart_assembler.zig");
     var replica = try replicas.Replica.init(gpa, ledger, try assembler.rootsOf(chart_rows));
@@ -63,16 +58,24 @@ pub fn read(gpa: Allocator, scratch: Allocator, conn: *pg.Connection, ledger: Id
     const kept = &replica.ledger;
     for (chart_rows) |account| try kept.chart.put(account);
 
+    const model = @import("domain/ledger/transaction.zig");
+    const headers = @import("infrastructure/persistence/transaction_row_mapper.zig");
     const found = try all(scratch, conn, key, Read(model.Transaction, headers.columns.len, headers.map, rows.read_transactions));
+
+    const splits = @import("infrastructure/persistence/split_row_mapper.zig");
     const legs = try all(scratch, conn, key, Read(splits.Split, splits.columns.len, splits.map, rows.read_splits));
     const transactions = @import("infrastructure/persistence/transaction_assembler.zig");
     try transactions.assemble(scratch, &kept.transactions, found, legs);
+
+    const date = @import("domain/shared/date.zig");
     if (try first(scratch, conn, rows.closed, &.{key})) |day| {
         const texts = @import("infrastructure/persistence/cell_text.zig");
         kept.closed = date.monthOf(try texts.day(day));
     }
     const planned = try all(scratch, conn, key, Read(rows.Planned, 4, plannedOf, rows.read_budgets));
     for (try rows.budgetsOf(scratch, planned)) |budget| try kept.budgets.put(budget);
+
+    const projects = @import("domain/projects/store.zig");
     for (try all(scratch, conn, key, Read(projects.Group, 2, rows.group, rows.read_groups))) |group| try kept.projects.putGroup(group);
     for (try all(scratch, conn, key, Read(rows.Kept, 4, rows.project, rows.read_projects))) |project| {
         try kept.projects.putProject(project.project);

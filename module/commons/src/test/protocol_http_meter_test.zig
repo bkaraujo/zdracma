@@ -1,10 +1,9 @@
 const std = @import("std");
 const equal = std.testing.expectEqual;
 
+const message = @import("protocol/http/message.zig");
 const meters = @import("protocol/http/meter.zig");
 const Meter = meters.Meter;
-const message = @import("protocol/http/message.zig");
-const server = @import("protocol/http/server.zig");
 
 const minute = 60_000;
 
@@ -88,6 +87,8 @@ fn fail(_: ?*anyopaque, _: std.mem.Allocator, _: *message.Request) anyerror!mess
 test "the filter measures what comes after it, and counts a failure as a 500" {
     var meter: Meter = .{ .clock = fakeClock };
     now_us = 5 * minute * 1000;
+
+    const server = @import("protocol/http/server.zig");
     const filters = [_]server.Filter{meter.filter()};
     var request: message.Request = .{ .method = .get, .path = "/" };
     const next: server.Next = .{ .filters = &filters, .handler = .{ .call = answer } };

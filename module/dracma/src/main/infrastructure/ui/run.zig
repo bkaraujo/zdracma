@@ -3,12 +3,12 @@
 const std = @import("std");
 const builtin = @import("builtin");
 
-const books = @import("infrastructure/ui/shell/book.zig");
+const messages = @import("domain/shared/messages.zig");
 const ChartFacade = @import("infrastructure/ui/screens/facade/chart_facade.zig").ChartFacade;
 const EntryFacade = @import("infrastructure/ui/screens/facade/entry_facade.zig").EntryFacade;
-const homes = @import("infrastructure/ui/shell/home.zig");
 const preferences = @import("infrastructure/ui/screens/form/preferences.zig");
-const messages = @import("domain/shared/messages.zig");
+const books = @import("infrastructure/ui/shell/book.zig");
+const homes = @import("infrastructure/ui/shell/home.zig");
 
 const platform = switch (builtin.os.tag) {
     .linux => if (builtin.abi.isAndroid())

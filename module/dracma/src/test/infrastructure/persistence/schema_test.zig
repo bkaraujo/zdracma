@@ -4,7 +4,6 @@ const std = @import("std");
 
 const migrations = @import("infrastructure/persistence/schema/migrations.zig");
 const plan = @import("infrastructure/persistence/schema/plan.zig");
-const claim = @import("infrastructure/persistence/schema/claim.zig");
 const provisioning = @import("infrastructure/persistence/schema/provisioning.zig");
 
 test "the migrations go up one by one, from 1, each with its script" {
@@ -82,6 +81,7 @@ test "refuses a database of a newer dracma, or one whose migrations changed" {
 }
 
 test "the claim is taken alone by standalone and shared by the servers" {
+    const claim = @import("infrastructure/persistence/schema/claim.zig");
     try std.testing.expect(std.mem.indexOf(u8, claim.statement(.exclusive), "_shared") == null);
     try std.testing.expect(std.mem.indexOf(u8, claim.statement(.shared), "_shared") != null);
     try claim.granted("t");

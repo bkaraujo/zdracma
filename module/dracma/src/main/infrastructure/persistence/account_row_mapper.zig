@@ -3,13 +3,12 @@
 const std = @import("std");
 const Allocator = std.mem.Allocator;
 
-const sqls = @import("commons/persistence/repository/sql.zig");
 const executors = @import("commons/persistence/repository/executor.zig");
-const kind = @import("domain/ledger/kind.zig");
+const sqls = @import("commons/persistence/repository/sql.zig");
 const Account = @import("domain/ledger/chart.zig").Account;
+const kind = @import("domain/ledger/kind.zig");
 const ids = @import("domain/shared/id.zig");
 const account_table = @import("infrastructure/persistence/account_table.zig");
-const ledgers = @import("infrastructure/persistence/ledger_table.zig");
 
 pub const columns = [_][]const u8{
     account_table.id,
@@ -58,6 +57,8 @@ pub fn map(arena: Allocator, cells: Cells) Error!Account {
 pub fn values(arena: Allocator, account: Account) Allocator.Error!Params {
     var written: Params = undefined;
     written[0] = try identifier(arena, account.id);
+
+    const ledgers = @import("infrastructure/persistence/ledger_table.zig");
     written[1] = ledgers.current;
     written[2] = try std.fmt.allocPrint(arena, "{d}", .{account.sequence});
     written[3] = if (account.parent) |parent| try identifier(arena, parent) else null;

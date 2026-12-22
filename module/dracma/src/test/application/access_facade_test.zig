@@ -1,10 +1,7 @@
 const std = @import("std");
-const gpa = std.testing.allocator;
 const expect = std.testing.expect;
+const gpa = std.testing.allocator;
 const strings = std.testing.expectEqualStrings;
-
-const locals = @import("infrastructure/ui/screens/facade/local/local_access_facade.zig");
-const memory = @import("memory_access.zig");
 
 fn key(refused: anytype) []const u8 {
     return if (refused) |found| found.key else "";
@@ -14,7 +11,11 @@ test "the local facade answers by the use case, and says a storage that fails as
     var arena: std.heap.ArenaAllocator = .init(gpa);
     defer arena.deinit();
     const scratch = arena.allocator();
+
+    const memory = @import("memory_access.zig");
     var store: memory.MemoryAccess = .{};
+
+    const locals = @import("infrastructure/ui/screens/facade/local/local_access_facade.zig");
     var local: locals.LocalAccessFacade = .{ .use_case = .{ .directory = store.directory() } };
     const facade = local.facade();
 

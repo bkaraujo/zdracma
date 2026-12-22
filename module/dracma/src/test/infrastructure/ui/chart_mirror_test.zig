@@ -1,22 +1,21 @@
 //! The Plano de contas over the facade: the tree is the chart the facade keeps, and every write goes through it.
 const std = @import("std");
-const gpa = std.testing.allocator;
 const equal = std.testing.expectEqual;
 const expect = std.testing.expect;
+const gpa = std.testing.allocator;
 
-const locals = @import("infrastructure/ui/screens/facade/local/local_chart_facade.zig");
-const ledgers = @import("domain/ledger/ledger.zig");
-const facades = @import("infrastructure/ui/screens/facade/chart_facade.zig");
-const mirrors = @import("infrastructure/ui/screens/facade/mirror.zig");
-const kind = @import("domain/ledger/kind.zig");
-const Id = @import("domain/shared/id.zig").Id;
-const Refusal = @import("domain/shared/refusal.zig").Refusal;
-const uis = @import("infrastructure/ui/toolkit/ui.zig");
-const desks = @import("support/desk.zig");
-const Desk = desks.Desk;
 const memory = @import("../../application/memory_charts.zig");
 const unused = @import("../../application/memory_transactions.zig").unused;
 const fixture = @import("../../domain/fixture.zig");
+const kind = @import("domain/ledger/kind.zig");
+const ledgers = @import("domain/ledger/ledger.zig");
+const Id = @import("domain/shared/id.zig").Id;
+const Refusal = @import("domain/shared/refusal.zig").Refusal;
+const facades = @import("infrastructure/ui/screens/facade/chart_facade.zig");
+const locals = @import("infrastructure/ui/screens/facade/local/local_chart_facade.zig");
+const uis = @import("infrastructure/ui/toolkit/ui.zig");
+const desks = @import("support/desk.zig");
+const Desk = desks.Desk;
 
 const screen = desks.content.child("screen");
 const rows = screen.child("tree").child("accounts").child("rows").child("rows");
@@ -175,6 +174,8 @@ test "a list without the five roots, or with one that is not a root, is no chart
     defer arena.deinit();
     const four = [_]facades.Entry{ root(1, .asset), root(2, .liability), root(3, .equity), root(4, .income) };
     var stub: Stub = .{ .entries = &four };
+
+    const mirrors = @import("infrastructure/ui/screens/facade/mirror.zig");
     var mirror: mirrors.Mirror = .{ .gpa = gpa, .facade = stub.facade() };
     defer mirror.deinit();
     mirror.sync(arena.allocator(), false);

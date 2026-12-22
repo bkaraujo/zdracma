@@ -5,18 +5,15 @@ const equal = std.testing.expectEqual;
 const equalText = std.testing.expectEqualStrings;
 const expect = std.testing.expect;
 
+const memory = @import("../../application/memory_access.zig");
+const Api = @import("api.zig").Api;
 const Status = @import("commons/protocol/http/status.zig").Status;
 const ids = @import("domain/shared/id.zig");
-const model = @import("domain/ledger/transaction.zig");
 const guards = @import("infrastructure/http/server/guard.zig");
 const sessions = @import("infrastructure/http/server/sessions.zig");
-const wire = @import("infrastructure/http/wire/import_wire.zig");
-const ledger_wire = @import("infrastructure/http/wire/ledger_wire.zig");
 const refusals = @import("infrastructure/http/wire/access_wire.zig");
-const reviewing = @import("application/usecases/review_use_case.zig");
-const Api = @import("api.zig").Api;
+const wire = @import("infrastructure/http/wire/import_wire.zig");
 const fixture = @import("screens_fixture.zig");
-const memory = @import("../../application/memory_access.zig");
 
 const flash = "module/dracma/src/test/fixtures/flash-statement-2026-10.csv";
 
@@ -98,6 +95,8 @@ test "Importação: Importar writes the lines chosen; then they are in the book,
     const bruno = try seeded(&api);
     defer api.deinit();
     const bytes = try bytesOf(&api);
+
+    const ledger_wire = @import("infrastructure/http/wire/ledger_wire.zig");
     const rule = ledger_wire.Payload{ .change = .{ .rule_saved = .{ .id = @splat(61), .prefix = "POSTO", .category = fixture.mercado } } };
     const changes = try api.route("/ledgers/{s}/changes", memory.casa);
     const kept = try api.call(.post, changes, bruno, try api.encoded(ledger_wire.Change{ .version = api.memory.version, .payloads = &.{rule} }));
@@ -156,7 +155,11 @@ test "Conflitos: the queue of the server, empty; a transaction held is shown wit
     defer arena.deinit();
     const a = arena.allocator();
     const kept = if (api.memory.kept) |*replica| replica else return error.NotLoaded;
+
+    const reviewing = @import("application/usecases/review_use_case.zig");
     const use_case: reviewing.ReviewUseCase = .{ .ledger = &kept.ledger };
+
+    const model = @import("domain/ledger/transaction.zig");
     const legs = [_]model.Leg{
         .{ .id = @splat(71), .account = fixture.nubank, .direction = .outgoing, .amount = .of(500) },
         .{ .id = @splat(72), .account = @splat(99), .direction = .incoming, .amount = .of(500) },

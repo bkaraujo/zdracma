@@ -5,11 +5,11 @@ const std = @import("std");
 const Allocator = std.mem.Allocator;
 const Io = std.Io;
 
-const codec = @import("infrastructure/persistence/codec.zig");
 const events = @import("domain/replication/event.zig");
 const replicas = @import("domain/replication/replica.zig");
 const states = @import("domain/replication/snapshot.zig");
 const ids = @import("domain/shared/id.zig");
+const codec = @import("infrastructure/persistence/codec.zig");
 const journals = @import("infrastructure/persistence/journal.zig");
 const record = @import("infrastructure/persistence/record.zig");
 

@@ -4,7 +4,6 @@ const equalText = std.testing.expectEqualStrings;
 const expect = std.testing.expect;
 
 const access = @import("domain/access/access.zig");
-const Kind = @import("domain/shared/refusal.zig").Kind;
 
 fn key(refused: anytype) []const u8 {
     return if (refused) |found| found.key else "";
@@ -84,6 +83,8 @@ test "an actor does in its ledger only what its role allows" {
     try equalText("access.denied", key((access.Actor{ .user = user }).check(casa, .read)));
     try equalText("access.denied", key((access.Actor{ .user = user, .ledger = casa }).check(casa, .read)));
     const reader: access.Actor = .{ .user = user, .ledger = casa, .role = .reader };
+
+    const Kind = @import("domain/shared/refusal.zig").Kind;
     try equal(Kind.not_found, reader.check(outro, .read).?.kind);
     try expect(reader.check(casa, .read) == null);
     const refused = reader.check(casa, .write).?;

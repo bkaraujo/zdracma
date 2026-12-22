@@ -8,7 +8,6 @@ const std = @import("std");
 const Allocator = std.mem.Allocator;
 
 const Response = @import("commons/protocol/http/message.zig").Response;
-const Method = @import("commons/protocol/http/method.zig").Method;
 const WebRequest = @import("commons/web/request.zig").WebRequest;
 const Router = @import("commons/web/router.zig").Router;
 const events = @import("domain/replication/event.zig");
@@ -28,6 +27,8 @@ pub const LedgerRoutes = struct {
     /// The routes, in `router`; `self` must outlive it.
     pub fn register(self: *LedgerRoutes, router: *Router) !void {
         const p = guards.prefix;
+
+        const Method = @import("commons/protocol/http/method.zig").Method;
         const table = [_]struct { Method, []const u8, Call }{
             .{ .get, p ++ "/ledgers/{ledger}/state", state },
             .{ .post, p ++ "/ledgers/{ledger}/changes", change },

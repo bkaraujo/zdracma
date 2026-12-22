@@ -5,16 +5,14 @@
 //! whole entry at once; what the ledger refuses shows in the drawer.
 const std = @import("std");
 
-const writes = @import("infrastructure/ui/screens/entry_writes.zig");
-const contexts = @import("infrastructure/ui/screens/context.zig");
-const Context = contexts.Context;
 const lines = @import("domain/ledger/lines.zig");
 const model = @import("domain/ledger/transaction.zig");
 const Transaction = model.Transaction;
 const date = @import("domain/shared/date.zig");
 const ids = @import("domain/shared/id.zig");
 const Id = ids.Id;
-const money = @import("domain/shared/money.zig");
+const contexts = @import("infrastructure/ui/screens/context.zig");
+const Context = contexts.Context;
 const themes = @import("infrastructure/ui/toolkit/theme.zig");
 const uis = @import("infrastructure/ui/toolkit/ui.zig");
 const Ui = uis.Ui;
@@ -214,6 +212,8 @@ pub const Edit = struct {
     /// Writes the entry `id`, the one edited; the refusal in words, or null when written.
     pub fn save(self: *Edit, context: *Context, id: Id) !?[]const u8 {
         var sent: std.ArrayList(lines.Line) = .empty;
+
+        const money = @import("domain/shared/money.zig");
         for (self.rows.items) |*row| {
             if (row.locked) {
                 try sent.append(context.scratch, row.line);
@@ -234,6 +234,8 @@ pub const Edit = struct {
         }
         const source: ids.Source = .{ .random = context.book.io };
         const note = std.mem.trim(u8, self.note.slice(), " ");
+
+        const writes = @import("infrastructure/ui/screens/entry_writes.zig");
         const refused = try writes.change(context, .{
             .id = id,
             .description = std.mem.trim(u8, self.title.slice(), " "),

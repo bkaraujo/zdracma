@@ -7,12 +7,12 @@ const ledgers = @import("domain/ledger/ledger.zig");
 const Ledger = ledgers.Ledger;
 const model = @import("domain/ledger/transaction.zig");
 const Transaction = model.Transaction;
+const sums = @import("domain/reporting/sums.zig");
 const date = @import("domain/shared/date.zig");
 const ids = @import("domain/shared/id.zig");
 const Id = ids.Id;
 const money = @import("domain/shared/money.zig");
 const Money = money.Money;
-const sums = @import("domain/reporting/sums.zig");
 
 /// The months up to `last`, `span` of them.
 pub const Spec = struct { last: date.YearMonth, span: u16 };

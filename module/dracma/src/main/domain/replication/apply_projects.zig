@@ -2,12 +2,12 @@
 const std = @import("std");
 const Allocator = std.mem.Allocator;
 
+const items = @import("domain/projects/item.zig");
+const stores = @import("domain/projects/store.zig");
 const events = @import("domain/replication/event.zig");
 const replicas = @import("domain/replication/replica.zig");
 const Replica = replicas.Replica;
 const ids = @import("domain/shared/id.zig");
-const items = @import("domain/projects/item.zig");
-const stores = @import("domain/projects/store.zig");
 
 /// An event of a project, group or item.
 pub fn apply(replica: *Replica, scratch: Allocator, payload: events.Payload) Allocator.Error!void {

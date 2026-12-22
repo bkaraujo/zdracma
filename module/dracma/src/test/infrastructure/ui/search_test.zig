@@ -3,9 +3,8 @@
 const std = @import("std");
 const expect = std.testing.expect;
 
-const contexts = @import("infrastructure/ui/screens/context.zig");
-
 fn finds(search: []const u8, text: []const u8) bool {
+    const contexts = @import("infrastructure/ui/screens/context.zig");
     const context: contexts.Context = .{
         .book = undefined,
         .scratch = std.testing.allocator,

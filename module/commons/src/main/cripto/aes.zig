@@ -1,8 +1,8 @@
 //! AES in CBC, as the documents use it.
 const std = @import("std");
-const Allocator = std.mem.Allocator;
 const Aes128 = std.crypto.core.aes.Aes128;
 const Aes256 = std.crypto.core.aes.Aes256;
+const Allocator = std.mem.Allocator;
 
 pub const Error = error{Unreadable} || Allocator.Error;
 

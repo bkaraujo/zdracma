@@ -1,7 +1,7 @@
 //! Instructions that change where the code runs: tests, jumps, functions and calls.
 const machine = @import("infrastructure/ui/gfx/font/hint/interpreter.zig");
-const Exec = machine.Exec;
 const Error = machine.Error;
+const Exec = machine.Exec;
 
 pub const entries = [_]machine.Entry{
     .{ .first = 0x58, .last = 0x58, .run = test_ },

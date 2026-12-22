@@ -1,8 +1,8 @@
 const std = @import("std");
 const testing = std.testing;
 
-const http1 = @import("protocol/http/http1_client.zig");
 const calls = @import("protocol/http/call.zig");
+const http1 = @import("protocol/http/http1_client.zig");
 
 const limits: @import("protocol/http/parser.zig").Limits = .{};
 

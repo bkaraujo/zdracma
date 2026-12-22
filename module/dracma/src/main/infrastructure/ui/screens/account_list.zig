@@ -3,9 +3,9 @@
 //! Over it a field filters it as it is typed: only the accounts whose name has the text stay, and Enter takes the first.
 const std = @import("std");
 
-const Context = @import("infrastructure/ui/screens/context.zig").Context;
 const ids = @import("domain/shared/id.zig");
 const Id = ids.Id;
+const Context = @import("infrastructure/ui/screens/context.zig").Context;
 const themes = @import("infrastructure/ui/toolkit/theme.zig");
 const uis = @import("infrastructure/ui/toolkit/ui.zig");
 const Ui = uis.Ui;

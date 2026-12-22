@@ -1,13 +1,13 @@
 const std = @import("std");
-const uis = @import("infrastructure/ui/toolkit/ui.zig");
-const dropdowns = @import("infrastructure/ui/widgets/dropdown.zig");
-const fake = @import("support/fake.zig");
-const screens = @import("support/screen.zig");
-
 const equal = std.testing.expectEqual;
 const expect = std.testing.expect;
-const Screen = screens.Screen;
+
+const uis = @import("infrastructure/ui/toolkit/ui.zig");
+const dropdowns = @import("infrastructure/ui/widgets/dropdown.zig");
 const Dropdown = dropdowns.Dropdown;
+const fake = @import("support/fake.zig");
+const screens = @import("support/screen.zig");
+const Screen = screens.Screen;
 
 const options = [_]dropdowns.Option{
     .{ .text = "Despesas" },         .{ .text = "Moradia", .depth = 1 }, .{ .text = "Aluguel", .depth = 2 },

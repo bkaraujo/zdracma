@@ -5,8 +5,8 @@ const std = @import("std");
 
 const protocol = @import("infrastructure/ui/platform/linux/protocol.zig");
 const sessions = @import("infrastructure/ui/platform/linux/session.zig");
-const Session = sessions.Session;
 const Error = sessions.Error;
+const Session = sessions.Session;
 const wire = @import("infrastructure/ui/platform/linux/wire.zig");
 
 /// The descriptors the clipboard opens, writes and closes: `system.zig` in the program, a fake in the tests.

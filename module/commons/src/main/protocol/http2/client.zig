@@ -11,7 +11,6 @@ const Writer = std.Io.Writer;
 const calls = @import("protocol/http/call.zig");
 const Call = calls.Call;
 const Reply = calls.Reply;
-const headers_mod = @import("protocol/http/headers.zig");
 const parser = @import("protocol/http/parser.zig");
 const frame = @import("protocol/http2/frame.zig");
 const hpack = @import("protocol/http2/hpack.zig");
@@ -277,6 +276,8 @@ fn onReset(header: frame.Header, payload: []const u8, stream: *const Stream) Err
 /// The fields of a call: the pseudo-fields first, then the caller's in lower case, and `content-length` when sized.
 fn fieldsOf(arena: Allocator, authority: []const u8, call: Call) Error![]const hpack.Field {
     if (call.path.len == 0 or call.path[0] != '/' or std.mem.findAny(u8, call.path, " \t\r\n\x00") != null) return error.InvalidCall;
+
+    const headers_mod = @import("protocol/http/headers.zig");
     if (!headers_mod.valid("host", authority)) return error.InvalidCall;
     var list: std.ArrayList(hpack.Field) = .empty;
     try list.appendSlice(arena, &.{

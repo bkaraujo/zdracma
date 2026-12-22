@@ -7,14 +7,13 @@
 //! wait. `readable` and `writable` park when called from a fiber and `poll` otherwise, so the same code runs in fibers
 //! and in plain threads (standalone, migrations, tests). The switch is `std.Io.fiber`'s; Linux only.
 const std = @import("std");
+const builtin = @import("builtin");
 const linux = std.os.linux;
 const switching = std.Io.fiber;
-const builtin = @import("builtin");
 
 const reactor_module = @import("concurrency/reactor.zig");
 const Reactor = reactor_module.Reactor;
 const thread_pool = @import("concurrency/thread_pool.zig");
-const logger = @import("logger.zig");
 
 const module_name: []const u8 = "concurrency";
 
@@ -236,6 +235,8 @@ fn begin(landing: *Start, contexts: *const switching.Switch) callconv(.withStack
 fn mapStack(bytes: usize) InitError![]align(page) u8 {
     const flags: linux.MAP = .{ .TYPE = .PRIVATE, .ANONYMOUS = true, .NORESERVE = true };
     const address = linux.mmap(null, bytes, .{ .READ = true, .WRITE = true }, flags, -1, 0);
+
+    const logger = @import("logger.zig");
     if (linux.errno(address) != .SUCCESS) {
         logger.warn(module_name, "fiber stack of {d} bytes could not be mapped", .{bytes});
         return error.SystemResources;

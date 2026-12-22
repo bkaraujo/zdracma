@@ -14,9 +14,9 @@ const Allocator = std.mem.Allocator;
 const executors = @import("persistence/repository/executor.zig");
 const Executor = executors.Executor;
 const Param = executors.Param;
-const sqls = @import("persistence/repository/sql.zig");
 
 pub fn Repository(comptime T: type, comptime Mapping: type) type {
+    const sqls = @import("persistence/repository/sql.zig");
     const table: sqls.Table = Mapping.table;
     const sql = sqls.Sql(table);
     const columns = table.columns.len;

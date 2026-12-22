@@ -10,8 +10,8 @@ const commands = @import("infrastructure/ui/gfx/commands.zig");
 const surfaces = @import("infrastructure/ui/gfx/cpu/surface.zig");
 const protocol = @import("infrastructure/ui/platform/x11/protocol.zig");
 const sessions = @import("infrastructure/ui/platform/x11/session.zig");
-const Session = sessions.Session;
 const Error = sessions.Error;
+const Session = sessions.Session;
 
 /// MIT-SHM as the server has it: its major opcode and first event (0 when it has none), and whether it is used.
 pub const Shm = struct { major: u8 = 0, event: u8 = 0, usable: bool = false };

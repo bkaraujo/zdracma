@@ -8,7 +8,6 @@ const Writer = std.Io.Writer;
 const calls = @import("protocol/http/call.zig");
 const Call = calls.Call;
 const Reply = calls.Reply;
-const headers_mod = @import("protocol/http/headers.zig");
 const parser = @import("protocol/http/parser.zig");
 const Status = @import("protocol/http/status.zig").Status;
 
@@ -42,6 +41,8 @@ pub fn exchange(arena: Allocator, reader: *Reader, out: *Writer, host: []const u
 /// The request line, `host`, the caller's fields, `content-length` when the call is sized, and the body.
 pub fn writeCall(out: *Writer, host: []const u8, call: Call) Error!void {
     if (call.path.len == 0 or call.path[0] != '/' or std.mem.findAny(u8, call.path, " \t\r\n\x00") != null) return error.InvalidCall;
+
+    const headers_mod = @import("protocol/http/headers.zig");
     if (!headers_mod.valid("host", host)) return error.InvalidCall;
     for (call.headers) |field| {
         if (!headers_mod.valid(field.name, field.value)) return error.InvalidCall;

@@ -5,17 +5,16 @@
 //! eye hides the values.
 const std = @import("std");
 
-const contexts = @import("infrastructure/ui/screens/context.zig");
-const Context = contexts.Context;
-const money = @import("domain/shared/money.zig");
 const flows = @import("domain/reporting/cash_flow.zig");
 const Report = flows.CashFlow;
 const sums = @import("domain/reporting/sums.zig");
+const money = @import("domain/shared/money.zig");
+const contexts = @import("infrastructure/ui/screens/context.zig");
+const Context = contexts.Context;
 const themes = @import("infrastructure/ui/toolkit/theme.zig");
 const uis = @import("infrastructure/ui/toolkit/ui.zig");
 const Ui = uis.Ui;
 const buttons = @import("infrastructure/ui/widgets/button.zig");
-const cards = @import("infrastructure/ui/widgets/card.zig");
 const charts = @import("infrastructure/ui/widgets/chart.zig");
 const texts = @import("infrastructure/ui/widgets/text.zig");
 
@@ -61,6 +60,7 @@ pub const Start = struct {
 
     /// The figure of the period, what came in and went out, and the bars.
     fn summary(self: *Start, ui: *Ui, theme: *const themes.Theme, context: *Context, found: *const Report) !void {
+        const cards = @import("infrastructure/ui/widgets/card.zig");
         try cards.begin(ui, theme, .{ .name = "summary" }, .{ .height = .{ .grow = 1 } });
         const caption = try captionOf(context.scratch, self.kind, self.span);
         try texts.label(ui, theme, .{ .name = "caption" }, caption, .{ .kind = .muted, .width = .{ .grow = 1 } });

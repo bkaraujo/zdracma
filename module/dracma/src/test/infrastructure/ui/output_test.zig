@@ -2,7 +2,6 @@ const std = @import("std");
 const equal = std.testing.expectEqual;
 
 const protocol = @import("infrastructure/ui/platform/linux/protocol.zig");
-const wire = @import("infrastructure/ui/platform/linux/wire.zig");
 const compositor = @import("support/compositor.zig");
 const id = compositor.id;
 const fixtures = @import("support/fixture.zig");
@@ -102,6 +101,8 @@ test "with two monitors, the first one announced is the one bound" {
     _ = try f.requests();
     try f.server.say(&f.session, id.callback, 0, .{@as(u32, 0)});
     const sent = try f.requests();
+
+    const wire = @import("infrastructure/ui/platform/linux/wire.zig");
     var args: wire.Args = .{ .data = sent[8].body };
     try equal(@as(u32, 9), try args.uint());
     try std.testing.expectEqualStrings("wl_output", try args.string());

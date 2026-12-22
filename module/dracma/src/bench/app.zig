@@ -4,13 +4,13 @@
 //! of the tests and the CI.
 const std = @import("std");
 
-const applications = @import("infrastructure/ui/shell/app.zig");
 const commands = @import("infrastructure/ui/gfx/commands.zig");
 const surfaces = @import("infrastructure/ui/gfx/cpu/surface.zig");
 const fonts = @import("infrastructure/ui/gfx/font/font.zig");
 const glyph_cache = @import("infrastructure/ui/gfx/glyphs.zig");
 const sources = @import("infrastructure/ui/gfx/sources.zig");
 const platforms = @import("infrastructure/ui/platform/app.zig");
+const applications = @import("infrastructure/ui/shell/app.zig");
 
 const width = 1920;
 const height = 1080;

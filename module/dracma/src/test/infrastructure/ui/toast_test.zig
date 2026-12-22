@@ -1,18 +1,18 @@
 const std = @import("std");
 const equal = std.testing.expectEqual;
 const expect = std.testing.expect;
-const strings = std.testing.expectEqualStrings;
 const gpa = std.testing.allocator;
 const io = std.testing.io;
+const strings = std.testing.expectEqualStrings;
 
 const events = @import("domain/replication/event.zig");
-const platforms = @import("infrastructure/ui/platform/app.zig");
 const stores = @import("infrastructure/persistence/settings_file.zig");
+const platforms = @import("infrastructure/ui/platform/app.zig");
+const uis = @import("infrastructure/ui/toolkit/ui.zig");
+const toasts = @import("infrastructure/ui/widgets/toast.zig");
 const desks = @import("support/desk.zig");
 const Desk = desks.Desk;
 const fake = @import("support/fake.zig");
-const uis = @import("infrastructure/ui/toolkit/ui.zig");
-const toasts = @import("infrastructure/ui/widgets/toast.zig");
 
 var canvas: fake.Canvas(desks.width, desks.height, desks.width) = .{};
 

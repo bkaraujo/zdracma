@@ -1,9 +1,9 @@
 //! What the tests of the chart of accounts share: the ids of its screen and dialogs and the accounts by row or name.
 const std = @import("std");
 
-const ids = @import("domain/shared/id.zig");
 const desks = @import("desk.zig");
 const Desk = desks.Desk;
+const ids = @import("domain/shared/id.zig");
 const uis = @import("infrastructure/ui/toolkit/ui.zig");
 
 pub const screen = desks.content.child("screen");

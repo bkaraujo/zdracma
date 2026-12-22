@@ -4,17 +4,14 @@
 //! default) name an owner of the database that can create roles, on `localhost:5432`. The users it makes are dropped at the
 //! end; the schemas stay.
 const std = @import("std");
+const expectError = std.testing.expectError;
 const gpa = std.testing.allocator;
 const io = std.testing.io;
-const expectError = std.testing.expectError;
 
-const pg = @import("commons/persistence/driver/postgresql.zig");
-const claim = @import("infrastructure/persistence/schema/claim.zig");
-const migrations = @import("infrastructure/persistence/schema/migrations.zig");
-const migrator = @import("infrastructure/persistence/schema/migrator.zig");
-const provisioning = @import("infrastructure/persistence/schema/provisioning.zig");
-const PostgresAccessDirectory = @import("infrastructure/persistence/postgres_access_directory.zig").PostgresAccessDirectory;
 const AccessUseCase = @import("application/usecases/access_use_case.zig").AccessUseCase;
+const pg = @import("commons/persistence/driver/postgresql.zig");
+const PostgresAccessDirectory = @import("infrastructure/persistence/postgres_access_directory.zig").PostgresAccessDirectory;
+const migrator = @import("infrastructure/persistence/schema/migrator.zig");
 
 const Server = struct {
     options: pg.Options,
@@ -74,6 +71,8 @@ test "migrates what is missing once; again, there is nothing to do" {
     defer connection.close();
     _ = try migrator.migrate(gpa, connection);
     try std.testing.expectEqual(0, try migrator.migrate(gpa, connection));
+
+    const migrations = @import("infrastructure/persistence/schema/migrations.zig");
     try std.testing.expectEqual(@as(i64, migrations.all.len), try count(connection, "select count(*) from app.migration", &.{}));
 }
 
@@ -82,6 +81,8 @@ test "standalone holds the database alone; servers share it" {
     defer arena.deinit();
     const server: Server = try .init(arena.allocator());
     const first = try server.owner();
+
+    const claim = @import("infrastructure/persistence/schema/claim.zig");
     try claim.take(first, .exclusive);
     const second = try server.owner();
     defer second.close();
@@ -148,6 +149,8 @@ test "a user sees and writes only the ledgers it is in, as its role says" {
     _ = try migrator.migrate(gpa, owner);
     const people: People = try .init();
     defer people.drop(owner);
+
+    const provisioning = @import("infrastructure/persistence/schema/provisioning.zig");
     for (0..3) |at| try provisioning.createUser(owner, io, people.login(at), "Someone", "pencil");
 
     const alice = try server.as(people.login(0), "pencil");

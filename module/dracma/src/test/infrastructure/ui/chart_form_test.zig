@@ -4,15 +4,9 @@ const std = @import("std");
 const equal = std.testing.expectEqual;
 const expect = std.testing.expect;
 
-const kind = @import("domain/ledger/kind.zig");
-const ids = @import("domain/shared/id.zig");
 const desks = @import("support/desk.zig");
 const Desk = desks.Desk;
 const fake = @import("support/fake.zig");
-const charts = @import("support/chart.zig");
-const chart = charts.chart;
-const rows = charts.rows;
-const form = charts.form;
 
 var canvas: fake.Canvas(desks.width, desks.height, desks.width) = .{};
 
@@ -24,6 +18,11 @@ test "a new account: refused, then saved; a change; inactivate and back" {
     try desk.expand();
     const before = desk.application.book.?.ledger().chart.accounts.count();
     try desk.click(desks.tools.child("action"));
+
+    const charts = @import("support/chart.zig");
+    const chart = charts.chart;
+    const form = charts.form;
+    const rows = charts.rows;
     try expect(chart(&desk).form.open);
     try desk.click(form.child("name"));
     try desk.write("X");
@@ -41,6 +40,8 @@ test "a new account: refused, then saved; a change; inactivate and back" {
     try desk.click(charts.type_field);
     try desk.write("bancária");
     try desk.key(.enter);
+
+    const kind = @import("domain/ledger/kind.zig");
     try equal(kind.Type.bank, chart(&desk).form.type);
     try expect(chart(&desk).form.parent == null);
     try desk.click(charts.type_field);
@@ -70,6 +71,8 @@ test "a new account: refused, then saved; a change; inactivate and back" {
     try desk.click(form.child("actions").child("save"));
     try expect(!chart(&desk).form.open);
     const renamed = charts.accountNamed(&desk.application.book.?.ledger().chart, "sContas bancárias");
+
+    const ids = @import("domain/shared/id.zig");
     try expect(!std.mem.eql(u8, &renamed, &@as(ids.Id, @splat(0))));
     try desk.click(rows.at(1).at(2).child("freeze"));
     try expect(desk.application.book.?.ledger().chart.get(charts.rowAccount(&desk, 1).?).inactive);

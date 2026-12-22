@@ -5,16 +5,15 @@
 //! and `end`.
 const std = @import("std");
 
-const contexts = @import("infrastructure/ui/screens/context.zig");
-const Context = contexts.Context;
 const model = @import("domain/ledger/transaction.zig");
+const sums = @import("domain/reporting/sums.zig");
 const date = @import("domain/shared/date.zig");
 const ids = @import("domain/shared/id.zig");
-const sums = @import("domain/reporting/sums.zig");
+const contexts = @import("infrastructure/ui/screens/context.zig");
+const Context = contexts.Context;
 const themes = @import("infrastructure/ui/toolkit/theme.zig");
 const uis = @import("infrastructure/ui/toolkit/ui.zig");
 const Ui = uis.Ui;
-const buttons = @import("infrastructure/ui/widgets/button.zig");
 const lists = @import("infrastructure/ui/widgets/list.zig");
 const tables = @import("infrastructure/ui/widgets/table.zig");
 const texts = @import("infrastructure/ui/widgets/text.zig");
@@ -47,6 +46,8 @@ pub fn begin(ui: *Ui, theme: *const themes.Theme, key: uis.Key, title: []const u
     try ui.paint(.{ .border = .{ .color = theme.palette.border, .radius = radius } });
     _ = try ui.open(.{ .name = "head" }, .{ .axis = .row, .width = .{ .grow = 1 }, .cross = .center, .gap = ui.px(theme.space.medium) });
     try texts.label(ui, theme, .{ .name = "title" }, title, .{ .kind = .strong, .width = .{ .grow = 1 } });
+
+    const buttons = @import("infrastructure/ui/widgets/button.zig");
     const closed = closable and try buttons.button(ui, theme, .{ .name = "close" }, "Fechar", .{ .kind = .quiet, .dense = true });
     try ui.close();
     return closed;

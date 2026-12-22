@@ -4,8 +4,8 @@
 const std = @import("std");
 const Allocator = std.mem.Allocator;
 
-const pg = @import("commons/persistence/driver/postgresql.zig");
 const logger = @import("commons/logger.zig");
+const pg = @import("commons/persistence/driver/postgresql.zig");
 const migrations = @import("infrastructure/persistence/schema/migrations.zig");
 const plan = @import("infrastructure/persistence/schema/plan.zig");
 

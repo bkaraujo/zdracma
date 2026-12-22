@@ -1,9 +1,9 @@
 const std = @import("std");
-const gpa = std.testing.allocator;
 const equal = std.testing.expectEqual;
-const strings = std.testing.expectEqualStrings;
 const expect = std.testing.expect;
 const failing = std.testing.expectError;
+const gpa = std.testing.allocator;
+const strings = std.testing.expectEqualStrings;
 
 const rows = @import("infrastructure/persistence/finance_rows.zig");
 

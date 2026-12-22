@@ -6,23 +6,21 @@
 //! read only until reopened.
 const std = @import("std");
 
-const actions = @import("infrastructure/ui/shell/actions.zig");
+const project_names = @import("domain/projects/project.zig");
+const stores = @import("domain/projects/store.zig");
+const Project = stores.Project;
+const ids = @import("domain/shared/id.zig");
+const Id = ids.Id;
 const contexts = @import("infrastructure/ui/screens/context.zig");
 const Context = contexts.Context;
 const archives = @import("infrastructure/ui/screens/dialog/project_archive.zig");
 const forms = @import("infrastructure/ui/screens/dialog/project_form.zig");
 const views = @import("infrastructure/ui/screens/form/project_view.zig");
-const ids = @import("domain/shared/id.zig");
-const Id = ids.Id;
-const project_names = @import("domain/projects/project.zig");
-const reports = @import("domain/projects/report.zig");
-const stores = @import("domain/projects/store.zig");
-const Project = stores.Project;
+const actions = @import("infrastructure/ui/shell/actions.zig");
 const themes = @import("infrastructure/ui/toolkit/theme.zig");
 const Theme = themes.Theme;
 const uis = @import("infrastructure/ui/toolkit/ui.zig");
 const Ui = uis.Ui;
-const buttons = @import("infrastructure/ui/widgets/button.zig");
 const editors = @import("infrastructure/ui/widgets/editor.zig");
 const texts = @import("infrastructure/ui/widgets/text.zig");
 
@@ -137,6 +135,8 @@ pub const Projects = struct {
         try cards.begin(ui, theme, .{ .name = "aside" }, .{ .width = .{ .fixed = ui.px(300) } });
         _ = try ui.open(.{ .name = "head" }, .{ .axis = .row, .width = .{ .grow = 1 }, .cross = .center });
         try texts.label(ui, theme, .{ .name = "title" }, "Grupos", .{ .kind = .strong, .width = .{ .grow = 1 } });
+
+        const buttons = @import("infrastructure/ui/widgets/button.zig");
         if (try buttons.button(ui, theme, .{ .name = "new_group" }, "Novo grupo", .{ .dense = true })) try self.group.create();
         try ui.close();
 
@@ -227,6 +227,7 @@ fn toggle(ui: *Ui, theme: *const Theme, context: *Context, name: []const u8, cou
 // parameters: 6
 /// A project of the main list: its name, what it spent of what it expects and a bar of it.
 fn entry(ui: *Ui, theme: *const Theme, context: *Context, index: usize, project: Project, on: bool) !bool {
+    const reports = @import("domain/projects/report.zig");
     const figures = views.summary(try reports.report(context.book.ledger(), context.scratch, project.id));
     const state = try place(ui, theme, index, on);
     _ = try ui.open(.{ .name = "line" }, .{ .axis = .row, .width = .{ .grow = 1 }, .gap = ui.px(theme.space.medium) });

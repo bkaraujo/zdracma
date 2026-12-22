@@ -4,7 +4,6 @@
 const std = @import("std");
 
 const pg = @import("commons/persistence/driver/postgresql.zig");
-const logger = @import("commons/logger.zig");
 const claim = @import("infrastructure/persistence/schema/claim.zig");
 
 const module_name: []const u8 = "dracma.infrastructure.persistence.schema";
@@ -12,6 +11,7 @@ const module_name: []const u8 = "dracma.infrastructure.persistence.schema";
 /// The connection that holds the claim: close it when the mode ends, which lets the claim go.
 // coverage: off
 pub fn prepare(gpa: std.mem.Allocator, io: std.Io, options: pg.Options, kind: claim.Kind) !*pg.Connection {
+    const logger = @import("commons/logger.zig");
     logger.trace(module_name, "database preparing ({t})", .{kind});
     const connection = try pg.Connection.open(gpa, io, options);
     errdefer connection.close();

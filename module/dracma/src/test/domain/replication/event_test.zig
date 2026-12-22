@@ -1,12 +1,14 @@
 //! The clock, the binary of events and the reduction of them.
 const std = @import("std");
-const gpa = std.testing.allocator;
 const equal = std.testing.expectEqual;
 const expect = std.testing.expect;
+const gpa = std.testing.allocator;
 
+const fixture = @import("../fixture.zig");
+const bank = fixture.bank_a;
+const market = fixture.market;
 const charts = @import("domain/ledger/chart.zig");
 const model = @import("domain/ledger/transaction.zig");
-const codec = @import("infrastructure/persistence/codec.zig");
 const events = @import("domain/replication/event.zig");
 const Event = events.Event;
 const Payload = events.Payload;
@@ -14,10 +16,8 @@ const hlcs = @import("domain/replication/hlc.zig");
 const reduce = @import("domain/replication/reduce.zig");
 const replicas = @import("domain/replication/replica.zig");
 const snapshot = @import("domain/replication/snapshot.zig");
-const fixture = @import("../fixture.zig");
-const bank = fixture.bank_a;
-const market = fixture.market;
 const Id = @import("domain/shared/id.zig").Id;
+const codec = @import("infrastructure/persistence/codec.zig");
 
 const ledger_id = fixture.id(1000);
 const desktop = fixture.id(2001);

@@ -8,11 +8,11 @@ const events = @import("infrastructure/ui/platform/event.zig");
 const protocol = @import("infrastructure/ui/platform/x11/protocol.zig");
 const xserver = @import("support/xserver.zig");
 const Fixture = xserver.Fixture;
+const get32 = xserver.get32;
 const key = xserver.key;
 const op = xserver.op;
 const put16 = xserver.put16;
 const put32 = xserver.put32;
-const get32 = xserver.get32;
 
 fn ready(f: *Fixture) !void {
     f.init();

@@ -4,21 +4,19 @@
 const std = @import("std");
 const Allocator = std.mem.Allocator;
 
+const repositories = @import("application/ports/chart_repository.zig");
+const transaction_repositories = @import("application/ports/transaction_repository.zig");
 const charts = @import("domain/ledger/chart.zig");
 const chart_edit = @import("domain/ledger/chart_edit.zig");
 const creation = @import("domain/ledger/create.zig");
 const kind = @import("domain/ledger/kind.zig");
 const ledgers = @import("domain/ledger/ledger.zig");
 const reversals = @import("domain/ledger/reversal.zig");
-const store = @import("domain/ledger/store.zig");
 const model = @import("domain/ledger/transaction.zig");
 const updates = @import("domain/ledger/update.zig");
-const refusals = @import("domain/shared/refusal.zig");
-const removals = @import("domain/ledger/removal.zig");
 const date = @import("domain/shared/date.zig");
 const Id = @import("domain/shared/id.zig").Id;
-const repositories = @import("application/ports/chart_repository.zig");
-const transaction_repositories = @import("application/ports/transaction_repository.zig");
+const refusals = @import("domain/shared/refusal.zig");
 
 /// An account of the chart as the screen lists it: `depth` is 0 for a root.
 pub const ChartEntry = struct { id: Id, parent: ?Id, name: []const u8, type: kind.Type, depth: u8, inactive: bool };
@@ -46,6 +44,8 @@ pub const LedgerUseCase = struct {
     /// Replaces the chart, the transactions and the month closed with what the repositories keep.
     pub fn loadLedger(self: LedgerUseCase, gpa: Allocator) !void {
         try self.loadChart(gpa);
+
+        const store = @import("domain/ledger/store.zig");
         var fresh: store.Transactions = .init(gpa);
         errdefer fresh.deinit();
         try self.transactions.load(&fresh);
@@ -123,6 +123,7 @@ pub const LedgerUseCase = struct {
 
     /// Excludes the account with its subaccounts, from the deepest up; an account that anything points at stays.
     pub fn remove(self: LedgerUseCase, scratch: Allocator, id: Id) !?refusals.Refusal {
+        const removals = @import("domain/ledger/removal.zig");
         switch (removals.delete(self.ledger, .{ .account = id })) {
             .refused => |refused| return refused,
             .done => {},

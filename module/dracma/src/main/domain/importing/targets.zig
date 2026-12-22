@@ -2,16 +2,16 @@
 const std = @import("std");
 const Allocator = std.mem.Allocator;
 
+const documents = @import("domain/importing/document.zig");
+const ParsedLine = documents.ParsedLine;
 const ledgers = @import("domain/ledger/ledger.zig");
 const Ledger = ledgers.Ledger;
 const model = @import("domain/ledger/transaction.zig");
-const Transaction = model.Transaction;
 const Leg = model.Leg;
+const Transaction = model.Transaction;
 const date = @import("domain/shared/date.zig");
 const ids = @import("domain/shared/id.zig");
 const Id = ids.Id;
-const documents = @import("domain/importing/document.zig");
-const ParsedLine = documents.ParsedLine;
 const money = @import("domain/shared/money.zig");
 
 /// An installment whole (`item` null) or an item of it.

@@ -1,7 +1,7 @@
 const std = @import("std");
-const gpa = std.testing.allocator;
 const equal = std.testing.expectEqual;
 const expect = std.testing.expect;
+const gpa = std.testing.allocator;
 
 const Event = @import("infrastructure/ui/platform/event.zig").Event;
 const sessions = @import("infrastructure/ui/platform/linux/session.zig");
@@ -10,11 +10,11 @@ const compositor = @import("support/compositor.zig");
 const id = compositor.id;
 const fixtures = @import("support/fixture.zig");
 const Fixture = fixtures.Fixture;
-const fixed = fixtures.fixed;
-const withPointer = fixtures.withPointer;
-const motion = fixtures.motion;
 const click = fixtures.click;
 const clickAt = fixtures.clickAt;
+const fixed = fixtures.fixed;
+const motion = fixtures.motion;
+const withPointer = fixtures.withPointer;
 
 test "the client asks for the registry and a sync, then makes the window with everything the compositor has" {
     var f: Fixture = undefined;

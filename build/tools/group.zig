@@ -4,6 +4,7 @@
 //! `check` prints its errors and returns how many; any of them fails the group. A rule that also looks at the
 //! directories of the build itself says `pub const reads_build = true;`.
 const std = @import("std");
+
 const conf = @import("build/tools/conf.zig");
 const flow = @import("build/tools/flow.zig");
 const source = @import("build/tools/source.zig");

@@ -1,9 +1,9 @@
 const std = @import("std");
 const testing = std.testing;
 
+const message = @import("protocol/http/message.zig");
 const translate = @import("protocol/http2/fields.zig");
 const hpack = @import("protocol/http2/hpack.zig");
-const message = @import("protocol/http/message.zig");
 
 const base = [_]hpack.Field{ .{ .name = ":method", .value = "POST" }, .{ .name = ":scheme", .value = "https" }, .{ .name = ":path", .value = "/a/?q=1" } };
 

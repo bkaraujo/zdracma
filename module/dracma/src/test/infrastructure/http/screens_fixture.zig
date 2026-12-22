@@ -5,13 +5,10 @@
 //! with paint bought from the broker, a trip with no group, and a move archived.
 const std = @import("std");
 
+const Api = @import("api.zig").Api;
 const ids = @import("domain/shared/id.zig");
 const Id = ids.Id;
-const date = @import("domain/shared/date.zig");
 const ledger_wire = @import("infrastructure/http/wire/ledger_wire.zig");
-const screen_wire = @import("infrastructure/http/wire/screen_wire.zig");
-const Api = @import("api.zig").Api;
-const memory = @import("../../application/memory_access.zig");
 
 pub const asset: Id = @splat(11);
 pub const liability: Id = @splat(12);
@@ -42,6 +39,7 @@ fn account(id: Id, name: []const u8, t: ledger_wire.Type, parent: Id) ledger_wir
 
 /// Days since 1970-01-01 of a day of `year`.
 pub fn day(year: u16, month: u8, of: u8) i32 {
+    const date = @import("domain/shared/date.zig");
     return date.serial(.{ .year = year, .month = month, .day = of });
 }
 
@@ -85,10 +83,13 @@ pub fn seed(api: *Api, token: []const u8) !void {
             },
         } } },
     };
+
+    const memory = @import("../../application/memory_access.zig");
     const changes = try api.route("/ledgers/{s}/changes", memory.casa);
     const kept = try api.call(.post, changes, token, try api.encoded(ledger_wire.Change{ .version = api.memory.version, .payloads = &accounts }));
     if (kept.status != .ok) return error.NotSeeded;
 
+    const screen_wire = @import("infrastructure/http/wire/screen_wire.zig");
     const launches = [_]screen_wire.Launch{
         .{ .income = true, .description = "Salário de dezembro", .cents = 800_000, .day = day(2026, 12, 1), .realized = true, .account = nubank, .category = salario },
         .{ .description = "Aluguel", .cents = 150_000, .day = day(2026, 12, 5), .realized = true, .account = nubank, .category = aluguel },

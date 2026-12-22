@@ -4,15 +4,12 @@
 //! installment makes a plan.
 const std = @import("std");
 
-const writes = @import("infrastructure/ui/screens/entry_writes.zig");
-const lists = @import("infrastructure/ui/screens/account_list.zig");
-const contexts = @import("infrastructure/ui/screens/context.zig");
-const Context = contexts.Context;
-const model = @import("domain/ledger/transaction.zig");
 const date = @import("domain/shared/date.zig");
 const ids = @import("domain/shared/id.zig");
 const Id = ids.Id;
-const money = @import("domain/shared/money.zig");
+const lists = @import("infrastructure/ui/screens/account_list.zig");
+const contexts = @import("infrastructure/ui/screens/context.zig");
+const Context = contexts.Context;
 const themes = @import("infrastructure/ui/toolkit/theme.zig");
 const uis = @import("infrastructure/ui/toolkit/ui.zig");
 const Ui = uis.Ui;
@@ -153,12 +150,18 @@ pub const Entry = struct {
     /// or null when written.
     fn write(self: *const Entry, context: *Context, ends: [2]Id, total: u16) !?[]const u8 {
         const io = context.book.io;
+
+        const money = @import("domain/shared/money.zig");
         const amount: money.Money = .of(@intCast(@abs(self.cents)));
+
+        const model = @import("domain/ledger/transaction.zig");
         const legs = [2]model.Leg{
             .{ .id = ids.random(io), .account = ends[0], .direction = .outgoing, .amount = amount },
             .{ .id = ids.random(io), .account = ends[1], .direction = .incoming, .amount = amount },
         };
         const description, const note = .{ trimmed(&self.description), trimmed(&self.note) };
+
+        const writes = @import("infrastructure/ui/screens/entry_writes.zig");
         const refused = try writes.create(context, .{
             .id = ids.random(io),
             .description = description,

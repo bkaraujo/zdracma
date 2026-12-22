@@ -4,18 +4,16 @@
 //! (a root has only this one), a pencil changes it, a padlock inactivates or reactivates it, a red trash can deletes it.
 const std = @import("std");
 
-const forms = @import("infrastructure/ui/screens/form/account_form.zig");
-const removals = @import("infrastructure/ui/screens/dialog/account_removal.zig");
-const unavailable = @import("infrastructure/ui/screens/unavailable.zig");
-const contexts = @import("infrastructure/ui/screens/context.zig");
-const Context = contexts.Context;
 const ids = @import("domain/shared/id.zig");
 const Id = ids.Id;
+const contexts = @import("infrastructure/ui/screens/context.zig");
+const Context = contexts.Context;
+const removals = @import("infrastructure/ui/screens/dialog/account_removal.zig");
+const forms = @import("infrastructure/ui/screens/form/account_form.zig");
 const themes = @import("infrastructure/ui/toolkit/theme.zig");
 const uis = @import("infrastructure/ui/toolkit/ui.zig");
 const Ui = uis.Ui;
 const tables = @import("infrastructure/ui/widgets/table.zig");
-const texts = @import("infrastructure/ui/widgets/text.zig");
 const trees = @import("infrastructure/ui/widgets/tree.zig");
 
 const columns = [_]tables.Column{
@@ -50,6 +48,8 @@ pub const Chart = struct {
     pub fn build(self: *Chart, ui: *Ui, theme: *const themes.Theme, outer: *Context) !void {
         if (outer.source) |source| source.sync(outer.scratch, false);
         var context = outer.through();
+
+        const unavailable = @import("infrastructure/ui/screens/unavailable.zig");
         if (context.source) |source| {
             if (context.shown == null) return unavailable.screen(ui, theme, source);
         }
@@ -153,6 +153,8 @@ pub const Chart = struct {
         const padding: uis.Insets = .{ .left = ui.px(depth * 20) };
         _ = try ui.open(.{ .index = 0 }, .{ .axis = .row, .width = .{ .grow = 1 }, .padding = padding, .cross = .center, .gap = ui.px(6) });
         if (chart.hasChildren(id) and !self.tree.searching) try self.tree.toggle(ui, theme, id) else try trees.Tree(Id).spacer(ui);
+
+        const texts = @import("infrastructure/ui/widgets/text.zig");
         const kind_: texts.Kind = if (chart.parentOf(account) == null) .strong else .body;
         const color = if (account.inactive) theme.palette.muted else null;
         try texts.label(ui, theme, .{ .name = "name" }, context.name(id), .{ .kind = kind_, .color = color });

@@ -25,13 +25,12 @@ const std = @import("std");
 const Allocator = std.mem.Allocator;
 
 const decoding = @import("protobuf/decode.zig");
-const encoding = @import("protobuf/encode.zig");
-const schema = @import("protobuf/schema.zig");
-
-pub const Encoding = schema.Encoding;
-pub const Limits = decoding.Limits;
-pub const EncodeError = encoding.Error;
 pub const DecodeError = decoding.Error;
+pub const Limits = decoding.Limits;
+const encoding = @import("protobuf/encode.zig");
+pub const EncodeError = encoding.Error;
+const schema = @import("protobuf/schema.zig");
+pub const Encoding = schema.Encoding;
 
 /// Writes `message`, a struct with a `protobuf` declaration.
 pub fn encode(w: *std.Io.Writer, message: anytype) EncodeError!void {

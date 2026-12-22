@@ -2,19 +2,19 @@
 const std = @import("std");
 const Allocator = std.mem.Allocator;
 
+const texts = @import("commons/text.zig");
 const ledgers = @import("domain/ledger/ledger.zig");
 const Ledger = ledgers.Ledger;
 const model = @import("domain/ledger/transaction.zig");
-const texts = @import("commons/text.zig");
-const ids = @import("domain/shared/id.zig");
-const Id = ids.Id;
-const money = @import("domain/shared/money.zig");
 const projects = @import("domain/projects/project.zig");
 const stores = @import("domain/projects/store.zig");
 const Item = stores.Item;
+const ids = @import("domain/shared/id.zig");
+const Id = ids.Id;
+const money = @import("domain/shared/money.zig");
 const refusals = @import("domain/shared/refusal.zig");
-const Refusal = refusals.Refusal;
 const Outcome = refusals.Outcome;
+const Refusal = refusals.Refusal;
 
 pub const description_min = 2;
 pub const description_max = 80;

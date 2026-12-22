@@ -3,13 +3,13 @@
 //! category of expense and the value expected).
 const std = @import("std");
 
-const actions = @import("infrastructure/ui/shell/actions.zig");
+const stores = @import("domain/projects/store.zig");
+const ids = @import("domain/shared/id.zig");
+const Id = ids.Id;
 const pickers = @import("infrastructure/ui/screens/account_list.zig");
 const contexts = @import("infrastructure/ui/screens/context.zig");
 const Context = contexts.Context;
-const ids = @import("domain/shared/id.zig");
-const Id = ids.Id;
-const stores = @import("domain/projects/store.zig");
+const actions = @import("infrastructure/ui/shell/actions.zig");
 const themes = @import("infrastructure/ui/toolkit/theme.zig");
 const Theme = themes.Theme;
 const uis = @import("infrastructure/ui/toolkit/ui.zig");

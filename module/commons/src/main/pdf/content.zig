@@ -3,14 +3,14 @@ const std = @import("std");
 const Allocator = std.mem.Allocator;
 
 const files = @import("pdf/file.zig");
-const File = files.File;
 const Error = files.Error;
+const File = files.File;
 const matrices = @import("pdf/matrix.zig");
 const Matrix = matrices.Matrix;
 const objects = @import("pdf/object.zig");
-const Value = objects.Value;
 const Dict = objects.Dict;
 const Parser = objects.Parser;
+const Value = objects.Value;
 const show = @import("pdf/show.zig");
 
 /// Forms inside forms deeper than this are a loop.

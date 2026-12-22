@@ -5,14 +5,13 @@ const equal = std.testing.expectEqual;
 const expect = std.testing.expect;
 const strings = std.testing.expectEqualStrings;
 
-const ids = @import("domain/shared/id.zig");
-const desks = @import("support/desk.zig");
-const Desk = desks.Desk;
 const charts = @import("support/chart.zig");
 const chart = charts.chart;
-const rows = charts.rows;
 const form = charts.form;
 const removal = charts.removal;
+const rows = charts.rows;
+const desks = @import("support/desk.zig");
+const Desk = desks.Desk;
 
 test "delete: one with entries asks where they go; cancel; one without entries goes" {
     var desk: Desk = undefined;
@@ -65,5 +64,7 @@ test "the list of where the entries go is filtered as it is typed; Enter takes t
     try desk.write("zzz");
     try expect(desk.rect(rebase.child("none")).w > 0);
     try desk.key(.enter);
+
+    const ids = @import("domain/shared/id.zig");
     try expect(ids.eql(first, chart(&desk).removal.rebase.?));
 }

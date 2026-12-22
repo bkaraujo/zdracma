@@ -12,7 +12,6 @@ const events = @import("domain/replication/event.zig");
 const replicas = @import("domain/replication/replica.zig");
 const ids = @import("domain/shared/id.zig");
 const Link = @import("infrastructure/persistence/server_access_directory.zig").Link;
-const Param = @import("commons/persistence/driver/postgresql.zig").Param;
 
 const module_name: []const u8 = "dracma.infrastructure.persistence";
 
@@ -49,6 +48,8 @@ pub const ServerLedger = struct {
         var text: [36]u8 = undefined;
         var was: [20]u8 = undefined;
         const reading = @import("infrastructure/persistence/finance_reading.zig");
+
+        const Param = @import("commons/persistence/driver/postgresql.zig").Param;
         const params = [_]Param{ ids.text(replica.ledger.id, &text), try std.fmt.bufPrint(&was, "{d}", .{version}) };
         const moved = try reading.first(scratch, conn, sql.advance, &params) orelse return error.Conflict;
         const writing = @import("infrastructure/persistence/finance_writing.zig");

@@ -14,7 +14,9 @@ Cada arquivo de `src/main` é um módulo Zig com o nome do seu caminho a partir 
 
 | Comando | O que faz |
 |---|---|
-| `zig build` | checks, compila e instala `dracma` em `zig-out/bin` |
+| `zig build` | organiza os imports, roda os checks, compila e instala `dracma` em `zig-out/bin` |
+| `zig build imports` | só organiza os imports (`module/organize_imports.zig`, abaixo) |
+| `-Dimports=check` | em qualquer comando: só confere os imports, sem reescrever, e falha se algum não estiver organizado (o CI usa) |
 | `zig build -Doptimize=ReleaseSafe` | idem, em release |
 | `zig build run` | roda o `dracma` (`-- server` / `client` / `standalone`) |
 | `zig build cross` | compila o `dracma` (só client) para Linux, Windows e Android em `zig-out/cross/<alvo>`, sem libs do sistema nem libc |
@@ -30,12 +32,26 @@ Backend: **o próprio do Zig em x86_64** (compila mais rápido), **LLVM nas outr
 
 ## Estrutura de `build/`
 
-- `module/`: programas executados durante o build: os grupos de checks (`build.of_<grupo>.zig`) e o coverage (`coverage.zig`, `coverage_instrument.zig`).
+- `module/`: programas executados durante o build: o organizador de imports (`organize_imports.zig`), os grupos de checks (`build.of_<grupo>.zig`) e o coverage (`coverage.zig`, `coverage_instrument.zig`).
 - `rules/`: uma regra por arquivo (`cyclomatic.zig`, `layers.zig`...), sem `main`; cada grupo de `module/` lista as suas.
 - `tools/`: apoio importado pelos de `module/` e `rules/` (`conf.zig`, `source.zig`, `group.zig`, `flow.zig`, `containers.zig`, `coverage_probe.zig`).
   Cada arquivo é um módulo que importa os outros pelo caminho a partir da raiz do projeto (`@import("build/tools/source.zig")`, `@import("build/rules/layers.zig")`); `module/` importa todos eles do mesmo jeito. Não use caminhos relativos (`../tools/...`): o Zig os recusa fora da raiz do módulo.
 - `debug/` e `worktree/`: scripts fora do `zig build` (ver o fim deste arquivo).
 - `fontawesome/update.zig`: gera os ícones de `commons/icons.zig` a partir do pacote npm do Font Awesome Free (`zig run build/fontawesome/update.zig -- <package> module/commons/src/main/icons`); fora do `zig build`.
+
+## Organizador de imports (`build/module/organize_imports.zig`)
+
+Roda antes de tudo que lê os fontes (checks, testes do build, compilações, coverage, bench), como
+`organize_imports [--check] build.conf <diretório>...`, sobre `src/main`, `src/test` e `src/bench` de cada projeto e sobre
+`build/module`, `build/rules` e `build/tools`. Aplica as regras de "Imports" do `AGENTS.md` da raiz: ordena os imports que
+abrem o arquivo e leva para dentro da função o `@import` do projeto usado só nela. Reescreve no disco os arquivos que mudam;
+com `-Dimports=check` (`--check`) só lista e falha, para o CI nunca compilar um código diferente do commit.
+- Usa o `std.zig.Ast`: arquivo que não compila, ou cujos imports de abertura dividem a linha com outro código, fica como está.
+- Respeita `function_length`, `line_length` e `file_length` do `build.conf` (e do projeto, e os comentários `// <chave>: N`):
+  o import que passaria de um limite fica no topo.
+- Conservador: qualquer outro uso do mesmo nome (outra função, parâmetro, campo, variável) segura o import no topo. Não sobe
+  imports de dentro das funções, nem mexe nos declarados depois de outra declaração do topo.
+- É idempotente: a segunda execução não muda nada. Os testes ficam no próprio arquivo (`zig build test`).
 
 ## Checks (`build/module/build.of_<grupo>.zig` + `build/rules/<regra>.zig`)
 
@@ -104,7 +120,7 @@ Testes de `commons` (`module/commons/src/test/`), um prefixo por pasta de `src/m
 O logger é um singleton do processo e os testes rodam em série no mesmo binário: cada teste de `logger_test.zig` recomeça do mesmo estado
 (`begin()`: `logger.init(std.testing.allocator)`, canal novo, nível `info`, escopos limpos) e termina em `end()`: `logger.deinit()`, que devolve o console ao logger, antes de soltar o canal.
 
-Os próprios programas do build têm testes, rodados por `zig build test` fora do coverage: `build/module/coverage.zig` (contagem de ramos),
+Os próprios programas do build têm testes, rodados por `zig build test` fora do coverage: `build/module/organize_imports.zig` (ordem, import local e o que fica no topo), `build/module/coverage.zig` (contagem de ramos),
 `build/module/coverage_instrument.zig` (reescrita de `if`/`while`, `orelse` aninhado, o que fica de fora) e `build/tools/coverage_probe.zig` (valor e tipo conhecidos em compile time).
 
 Medido em `commons`: `coverage = 100` em `build.conf`, e o build falha abaixo disso.

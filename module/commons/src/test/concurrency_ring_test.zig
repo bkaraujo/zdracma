@@ -1,6 +1,5 @@
 const std = @import("std");
 
-const atomics = @import("concurrency/atomics.zig");
 const Ring = @import("concurrency/ring.zig").Ring;
 
 test "keeps the order and refuses past its capacity" {
@@ -27,6 +26,8 @@ test "goes round many laps" {
 test "retries a swap it lost" {
     var ring = try Ring(u8).init(std.testing.allocator, 2);
     defer ring.deinit(std.testing.allocator);
+
+    const atomics = @import("concurrency/atomics.zig");
     atomics.forced_failures.store(1, .monotonic);
     try std.testing.expect(ring.push(7));
     atomics.forced_failures.store(1, .monotonic);

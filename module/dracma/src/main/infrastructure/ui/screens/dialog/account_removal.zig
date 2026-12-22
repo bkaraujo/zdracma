@@ -1,11 +1,11 @@
 //! The dialog that deletes an account: an account with entries asks where they go.
 const std = @import("std");
 
+const ids = @import("domain/shared/id.zig");
+const Id = ids.Id;
 const pickers = @import("infrastructure/ui/screens/account_list.zig");
 const contexts = @import("infrastructure/ui/screens/context.zig");
 const Context = contexts.Context;
-const ids = @import("domain/shared/id.zig");
-const Id = ids.Id;
 const themes = @import("infrastructure/ui/toolkit/theme.zig");
 const uis = @import("infrastructure/ui/toolkit/ui.zig");
 const Ui = uis.Ui;

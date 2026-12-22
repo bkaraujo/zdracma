@@ -6,13 +6,13 @@ const Allocator = std.mem.Allocator;
 
 const cells = @import("commons/pdf/cells.zig");
 const Line = cells.Line;
-const date = @import("domain/shared/date.zig");
-const texts = @import("infrastructure/importing/bank/texts.zig");
 const documents = @import("domain/importing/document.zig");
 const Document = documents.Document;
+const date = @import("domain/shared/date.zig");
+const Money = @import("domain/shared/money.zig").Money;
+const texts = @import("infrastructure/importing/bank/texts.zig");
 const sicoob_entries = @import("infrastructure/importing/layout/sicoob_entries.zig");
 const Entry = sicoob_entries.Entry;
-const Money = @import("domain/shared/money.zig").Money;
 
 pub fn accepts(a: Allocator, lines: []const Line) Allocator.Error!bool {
     return try texts.has(a, lines, "SICOOB") and try texts.has(a, lines, "EXTRATO CONTA CORRENTE");

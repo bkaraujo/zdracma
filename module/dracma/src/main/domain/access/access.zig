@@ -3,9 +3,9 @@
 //! what need not go there.
 const std = @import("std");
 
+const date = @import("domain/shared/date.zig");
 const ids = @import("domain/shared/id.zig");
 const Id = ids.Id;
-const date = @import("domain/shared/date.zig");
 const Refusal = @import("domain/shared/refusal.zig").Refusal;
 
 /// What a member may do in a ledger: the owner also invites, takes members out and removes the ledger; the editor

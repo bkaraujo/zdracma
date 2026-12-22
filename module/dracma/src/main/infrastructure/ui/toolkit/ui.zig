@@ -7,8 +7,8 @@ const std = @import("std");
 const Allocator = std.mem.Allocator;
 
 const commands = @import("infrastructure/ui/gfx/commands.zig");
-const Rect = commands.Rect;
 pub const Color = commands.Color;
+const Rect = commands.Rect;
 const fonts = @import("infrastructure/ui/gfx/font/font.zig");
 const icons = @import("infrastructure/ui/gfx/icons.zig");
 const texts = @import("infrastructure/ui/gfx/text/layout.zig");
@@ -18,12 +18,12 @@ const ids = @import("infrastructure/ui/toolkit/id.zig");
 pub const Id = ids.Id;
 const inputs = @import("infrastructure/ui/toolkit/input.zig");
 const layouts = @import("infrastructure/ui/toolkit/layout.zig");
-const none = layouts.none;
-pub const Box = layouts.Box;
 pub const Axis = layouts.Axis;
+pub const Box = layouts.Box;
 pub const Insets = layouts.Insets;
-pub const Size = layouts.Size;
 pub const Justify = layouts.Justify;
+pub const Size = layouts.Size;
+const none = layouts.none;
 
 /// No part: the root takes no input.
 pub const nobody: Id = .root;

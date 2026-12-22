@@ -1,12 +1,10 @@
 const std = @import("std");
 const equal = std.testing.expectEqual;
 
-const fake = @import("support/fake.zig");
-const screens = @import("support/screen.zig");
-const Screen = screens.Screen;
 const uis = @import("infrastructure/ui/toolkit/ui.zig");
 const budgets = @import("infrastructure/ui/widgets/budget.zig");
 const charts = @import("infrastructure/ui/widgets/chart.zig");
+const fake = @import("support/fake.zig");
 
 test "a chart's scale holds zero and is never empty" {
     const empty: charts.Scale = .of(&.{});
@@ -37,6 +35,8 @@ var canvas: fake.Canvas(480, 620, 480) = .{};
 const months = [_][]const u8{ "Jul", "Ago", "Set", "Out" };
 
 test "the money widgets: an amount, a date, budgets, bars and lines" {
+    const screens = @import("support/screen.zig");
+    const Screen = screens.Screen;
     var screen: Screen = undefined;
     try screen.init(480, 620);
     defer screen.deinit();

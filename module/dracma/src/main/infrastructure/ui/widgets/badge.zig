@@ -2,8 +2,8 @@
 //! colored dot (a category).
 const themes = @import("infrastructure/ui/toolkit/theme.zig");
 const uis = @import("infrastructure/ui/toolkit/ui.zig");
-const Ui = uis.Ui;
 const Color = uis.Color;
+const Ui = uis.Ui;
 const texts = @import("infrastructure/ui/widgets/text.zig");
 
 pub const Tone = enum { neutral, accent, positive, negative, warning };

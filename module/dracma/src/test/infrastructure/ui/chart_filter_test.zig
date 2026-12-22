@@ -5,14 +5,9 @@ const equal = std.testing.expectEqual;
 const expect = std.testing.expect;
 const strings = std.testing.expectEqualStrings;
 
-const ids = @import("domain/shared/id.zig");
 const desks = @import("support/desk.zig");
 const Desk = desks.Desk;
 const fake = @import("support/fake.zig");
-const charts = @import("support/chart.zig");
-const chart = charts.chart;
-const parent_field = charts.parent_field;
-const parent_rows = charts.parent_rows;
 
 var canvas: fake.Canvas(desks.width, desks.height, desks.width) = .{};
 
@@ -23,6 +18,11 @@ test "the lists of a dialog are filtered as it is typed, ignoring case; Enter ta
     try desk.example(.chart);
     try desk.expand();
     try desk.click(desks.tools.child("action"));
+
+    const charts = @import("support/chart.zig");
+    const chart = charts.chart;
+    const parent_field = charts.parent_field;
+    const parent_rows = charts.parent_rows;
     try desk.click(parent_field);
     try desk.write("sAúde");
     try expect(desk.rect(parent_rows.at(1)).w > 0);
@@ -40,6 +40,8 @@ test "the lists of a dialog are filtered as it is typed, ignoring case; Enter ta
     try desk.write("zzz");
     try expect(desk.rect(parent_rows.child("none")).w > 0);
     try desk.key(.enter);
+
+    const ids = @import("domain/shared/id.zig");
     try expect(ids.eql(first, chart(&desk).form.parent.?));
     try desk.key(.escape);
     try expect(!chart(&desk).form.parents.open);

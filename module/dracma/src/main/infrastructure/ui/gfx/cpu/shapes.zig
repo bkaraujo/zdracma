@@ -4,8 +4,8 @@
 const std = @import("std");
 
 const commands = @import("infrastructure/ui/gfx/commands.zig");
-const Rect = commands.Rect;
 const Color = commands.Color;
+const Rect = commands.Rect;
 const surfaces = @import("infrastructure/ui/gfx/cpu/surface.zig");
 const Surface = surfaces.Surface;
 

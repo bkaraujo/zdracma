@@ -8,18 +8,16 @@
 const std = @import("std");
 const Allocator = std.mem.Allocator;
 
+const entries = @import("application/usecases/entries_use_case.zig");
+const overview = @import("application/usecases/overview_use_case.zig");
 const ledgers = @import("domain/ledger/ledger.zig");
 const Ledger = ledgers.Ledger;
 const periods = @import("domain/ledger/period.zig");
+const worths = @import("domain/reporting/net_worth.zig");
 const date = @import("domain/shared/date.zig");
 const ids = @import("domain/shared/id.zig");
 const Id = ids.Id;
 const Money = @import("domain/shared/money.zig").Money;
-const worths = @import("domain/reporting/net_worth.zig");
-const sums = @import("domain/reporting/sums.zig");
-const entries = @import("application/usecases/entries_use_case.zig");
-const records = @import("application/usecases/records_use_case.zig");
-const overview = @import("application/usecases/overview_use_case.zig");
 
 /// A root (Ativo or Passivo), an account under one, or the net worth.
 pub const Kind = enum { group, account, total };
@@ -76,6 +74,8 @@ pub const WorthUseCase = struct {
         const last: u8 = @intCast(std.math.clamp(date.until(.{ .year = year, .month = 1 }, date.monthOf(today)), 0, 11));
         const accounts = try scratch.alloc(Id, found.rows.len);
         for (accounts, found.rows) |*slot, row| slot.* = row.account;
+
+        const records = @import("application/usecases/records_use_case.zig");
         const colors: records.RecordsUseCase = .{ .ledger = self.ledger };
         const shown = try colors.shownOf(scratch, accounts, search);
         var result: NetWorth = .{
@@ -225,6 +225,7 @@ fn shareOf(part: Money, whole: Money) i64 {
 }
 
 fn entriesOf(ledger: *const Ledger, scratch: Allocator, account: Id, range: periods.Range) Allocator.Error![]const overview.Entry {
+    const sums = @import("domain/reporting/sums.zig");
     const found = try sums.entries(ledger, scratch, .{ .account = account, .range = range });
     const result = try scratch.alloc(overview.Entry, found.len);
     for (result, found) |*slot, entry| {

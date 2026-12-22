@@ -3,9 +3,9 @@
 //! the connection after that long. The waits are those of `concurrency/socket.zig`: in a fiber they park it and free the
 //! thread. Writes never raise SIGPIPE. Must not move once initialized.
 const std = @import("std");
-const linux = std.os.linux;
 const Reader = std.Io.Reader;
 const Writer = std.Io.Writer;
+const linux = std.os.linux;
 
 const Link = @import("concurrency/socket.zig").Socket;
 

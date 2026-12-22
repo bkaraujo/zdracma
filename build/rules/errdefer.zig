@@ -6,10 +6,11 @@
 //! not by branch.
 //! A `// errdefer: N` line in the comments above a function raises its limit to N.
 const std = @import("std");
+const Ast = std.zig.Ast;
+
 const conf = @import("build/tools/conf.zig");
 const group = @import("build/tools/group.zig");
 const source = @import("build/tools/source.zig");
-const Ast = std.zig.Ast;
 
 pub const Function = struct { name: []const u8, line: usize, unprotected: u32, allowed: ?u32 };
 

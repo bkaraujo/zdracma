@@ -6,8 +6,8 @@ const randr = @import("infrastructure/ui/platform/x11/randr.zig");
 const xserver = @import("support/xserver.zig");
 const Fixture = xserver.Fixture;
 const Monitor = xserver.Monitor;
-const op = xserver.op;
 const get16 = xserver.get16;
+const op = xserver.op;
 
 /// Where `CreateWindow` put the window and how big: x, y, width, height.
 fn created(f: *Fixture) ![4]u16 {

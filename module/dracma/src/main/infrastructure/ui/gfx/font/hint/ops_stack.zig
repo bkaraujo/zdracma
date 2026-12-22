@@ -2,8 +2,8 @@
 const std = @import("std");
 
 const machine = @import("infrastructure/ui/gfx/font/hint/interpreter.zig");
-const Exec = machine.Exec;
 const Error = machine.Error;
+const Exec = machine.Exec;
 
 pub const entries = [_]machine.Entry{
     .{ .first = 0x40, .last = 0x41, .run = pushMany },

@@ -1,13 +1,13 @@
 //! Finding the objects of a document: tables and streams of the cross reference, object streams and what is broken.
 const std = @import("std");
+const Allocator = std.mem.Allocator;
 const equal = std.testing.expectEqual;
 const equalText = std.testing.expectEqualStrings;
 const refuses = std.testing.expectError;
-const Allocator = std.mem.Allocator;
 
-const builder = @import("pdf_builder.zig");
 const files = @import("pdf/file.zig");
 const text = @import("pdf/text.zig");
+const builder = @import("pdf_builder.zig");
 
 fn textOf(a: Allocator, bytes: []const u8) ![]const u8 {
     const lines = try text.read(a, bytes, "");

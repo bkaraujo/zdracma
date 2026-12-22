@@ -5,22 +5,22 @@ const std = @import("std");
 const Allocator = std.mem.Allocator;
 const Io = std.Io;
 
-const books = @import("infrastructure/ui/shell/book.zig");
-const Book = books.Book;
 const ChangeUseCase = @import("application/usecases/change_use_case.zig").ChangeUseCase;
+const budgets = @import("domain/budget/budget.zig");
+const confirm = @import("domain/importing/confirm.zig");
 const chart_edit = @import("domain/ledger/chart_edit.zig");
 const creation = @import("domain/ledger/create.zig");
 const removal = @import("domain/ledger/removal.zig");
 const reversals = @import("domain/ledger/reversal.zig");
 const model = @import("domain/ledger/transaction.zig");
 const updates = @import("domain/ledger/update.zig");
-const budgets = @import("domain/budget/budget.zig");
-const date = @import("domain/shared/date.zig");
-const ids = @import("domain/shared/id.zig");
-const confirm = @import("domain/importing/confirm.zig");
 const entries = @import("domain/projects/entry.zig");
 const items = @import("domain/projects/item.zig");
+const date = @import("domain/shared/date.zig");
+const ids = @import("domain/shared/id.zig");
 const Refusal = @import("domain/shared/refusal.zig").Refusal;
+const books = @import("infrastructure/ui/shell/book.zig");
+const Book = books.Book;
 
 fn changes(book: *Book) ChangeUseCase {
     return .{ .book = book.port() };

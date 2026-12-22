@@ -1,10 +1,8 @@
 //! Instructions that move one point from a reference or to a control value, and that measure points.
 const fixed = @import("infrastructure/ui/gfx/font/hint/fixed.zig");
 const machine = @import("infrastructure/ui/gfx/font/hint/interpreter.zig");
-const Exec = machine.Exec;
 const Error = machine.Error;
-const state = @import("infrastructure/ui/gfx/font/hint/state.zig");
-const Zone = state.Zone;
+const Exec = machine.Exec;
 
 pub const entries = [_]machine.Entry{
     .{ .first = 0x2E, .last = 0x2F, .run = moveDirect },
@@ -182,6 +180,9 @@ fn alignPoints(ex: *Exec) Error!void {
 /// middle of the four when the lines are nearly parallel.
 fn intersect(ex: *Exec) Error!void {
     const a = ex.args();
+
+    const state = @import("infrastructure/ui/gfx/font/hint/state.zig");
+    const Zone = state.Zone;
     const lines = [2]*Zone{ ex.zone(1), ex.zone(0) };
     const ends = [4][2]i32{
         lines[0].cur[try lines[0].point(a[1])], lines[0].cur[try lines[0].point(a[2])],

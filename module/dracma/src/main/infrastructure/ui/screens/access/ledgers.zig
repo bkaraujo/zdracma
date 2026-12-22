@@ -3,10 +3,10 @@
 const std = @import("std");
 
 const access = @import("domain/access/access.zig");
+const entry = @import("infrastructure/ui/screens/access/entry.zig");
 const gates = @import("infrastructure/ui/screens/access/gate.zig");
 const Gate = gates.Gate;
 const Here = gates.Here;
-const entry = @import("infrastructure/ui/screens/access/entry.zig");
 const uis = @import("infrastructure/ui/toolkit/ui.zig");
 const buttons = @import("infrastructure/ui/widgets/button.zig");
 const texts = @import("infrastructure/ui/widgets/text.zig");

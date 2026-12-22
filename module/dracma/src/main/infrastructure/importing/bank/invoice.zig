@@ -5,8 +5,8 @@ const Allocator = std.mem.Allocator;
 
 const cells = @import("commons/pdf/cells.zig");
 const Line = cells.Line;
-const date = @import("domain/shared/date.zig");
 const documents = @import("domain/importing/document.zig");
+const date = @import("domain/shared/date.zig");
 const money = @import("domain/shared/money.zig");
 
 /// Where the right column starts, and how far it is from the left one.

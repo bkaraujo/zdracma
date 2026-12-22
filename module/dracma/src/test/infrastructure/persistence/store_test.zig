@@ -1,8 +1,8 @@
 const std = @import("std");
-const gpa = std.testing.allocator;
-const io = std.testing.io;
 const equal = std.testing.expectEqual;
 const expect = std.testing.expect;
+const gpa = std.testing.allocator;
+const io = std.testing.io;
 
 const events = @import("domain/replication/event.zig");
 const journals = @import("infrastructure/persistence/journal.zig");

@@ -2,8 +2,8 @@
 //! references, and change their flags.
 const fixed = @import("infrastructure/ui/gfx/font/hint/fixed.zig");
 const machine = @import("infrastructure/ui/gfx/font/hint/interpreter.zig");
-const Exec = machine.Exec;
 const Error = machine.Error;
+const Exec = machine.Exec;
 const state = @import("infrastructure/ui/gfx/font/hint/state.zig");
 const Zone = state.Zone;
 

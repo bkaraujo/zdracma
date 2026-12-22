@@ -3,11 +3,12 @@
 //! Tab and the arrows confirm and say where to go; Control+Enter confirms for the cells after it; Escape gives up; a
 //! click anywhere else confirms where it is.
 const std = @import("std");
-const uis = @import("infrastructure/ui/toolkit/ui.zig");
-const themes = @import("infrastructure/ui/toolkit/theme.zig");
-const moneys = @import("infrastructure/ui/widgets/money.zig");
+
 const inputs = @import("infrastructure/ui/toolkit/input.zig");
+const themes = @import("infrastructure/ui/toolkit/theme.zig");
+const uis = @import("infrastructure/ui/toolkit/ui.zig");
 const Ui = uis.Ui;
+const moneys = @import("infrastructure/ui/widgets/money.zig");
 
 /// What the person did with the cell: still typing, confirmed (staying, moving, or for the cells after it), or gave up.
 pub const Move = enum { none, stay, up, down, left, right, following, cancel };

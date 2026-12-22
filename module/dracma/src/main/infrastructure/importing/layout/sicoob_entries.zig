@@ -7,9 +7,9 @@ const Allocator = std.mem.Allocator;
 const cells = @import("commons/pdf/cells.zig");
 const Line = cells.Line;
 const date = @import("domain/shared/date.zig");
+const money = @import("domain/shared/money.zig");
 const amounts = @import("infrastructure/importing/bank/amount.zig");
 const texts = @import("infrastructure/importing/bank/texts.zig");
-const money = @import("domain/shared/money.zig");
 
 /// Where the history and the value start.
 const history_column: texts.Span = .{ .from = 145, .to = 400 };

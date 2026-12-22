@@ -2,8 +2,8 @@ const std = @import("std");
 const equal = std.testing.expectEqual;
 const expect = std.testing.expect;
 
-const converts = @import("infrastructure/ui/shell/input.zig");
 const events = @import("infrastructure/ui/platform/event.zig");
+const converts = @import("infrastructure/ui/shell/input.zig");
 const inputs = @import("infrastructure/ui/toolkit/input.zig");
 
 fn convert(event: events.Event) ?inputs.Event {

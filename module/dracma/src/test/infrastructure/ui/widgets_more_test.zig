@@ -2,12 +2,12 @@ const std = @import("std");
 const equal = std.testing.expectEqual;
 const expect = std.testing.expect;
 
-const fake = @import("support/fake.zig");
-const screens = @import("support/screen.zig");
-const Screen = screens.Screen;
 const uis = @import("infrastructure/ui/toolkit/ui.zig");
 const lists = @import("infrastructure/ui/widgets/list.zig");
 const tables = @import("infrastructure/ui/widgets/table.zig");
+const fake = @import("support/fake.zig");
+const screens = @import("support/screen.zig");
+const Screen = screens.Screen;
 
 fn listFrame(screen: *Screen, scroll: *lists.Scroll, count: usize) !lists.Range {
     try screen.begin();

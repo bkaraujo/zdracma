@@ -6,17 +6,13 @@ const std = @import("std");
 const Allocator = std.mem.Allocator;
 
 const repositories = @import("application/ports/chart_repository.zig");
-const logger = @import("commons/logger.zig");
 const pg_driver = @import("commons/persistence/pooling/pg_driver.zig");
 const PgExecutor = @import("commons/persistence/repository/pg_executor.zig").PgExecutor;
 const Repository = @import("commons/persistence/repository/repository.zig").Repository;
 const charts = @import("domain/ledger/chart.zig");
-const account_table = @import("infrastructure/persistence/account_table.zig");
-const assemblers = @import("infrastructure/persistence/chart_assembler.zig");
-const ledgers = @import("infrastructure/persistence/ledger_table.zig");
-const mapper = @import("infrastructure/persistence/account_row_mapper.zig");
-const usage = @import("infrastructure/persistence/account_usage.zig");
 const ids = @import("domain/shared/id.zig");
+const mapper = @import("infrastructure/persistence/account_row_mapper.zig");
+const account_table = @import("infrastructure/persistence/account_table.zig");
 
 const module_name: []const u8 = "dracma.infrastructure.persistence";
 
@@ -45,8 +41,14 @@ pub const PostgresChartRepository = struct {
 
         var arena: std.heap.ArenaAllocator = .init(gpa);
         defer arena.deinit();
+
+        const ledgers = @import("infrastructure/persistence/ledger_table.zig");
         const found = try accounts.findWhere(arena.allocator(), of_ledger, &.{ledgers.current});
+
+        const logger = @import("commons/logger.zig");
         logger.trace(module_name, "chart loaded ({d} accounts)", .{found.len});
+
+        const assemblers = @import("infrastructure/persistence/chart_assembler.zig");
         return assemblers.assemble(gpa, found);
     }
 
@@ -79,6 +81,8 @@ pub const PostgresChartRepository = struct {
         const lease = try self.pool.acquire();
         defer self.pool.release(lease);
         var executor: PgExecutor = .{ .connection = lease.object };
+
+        const usage = @import("infrastructure/persistence/account_usage.zig");
         return usage.count(executor.executor(), id);
     }
 };

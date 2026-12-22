@@ -2,15 +2,15 @@
 const std = @import("std");
 const Allocator = std.mem.Allocator;
 
+const budgets = @import("domain/budget/budget.zig");
+const rules = @import("domain/importing/rule.zig");
 const charts = @import("domain/ledger/chart.zig");
 const Account = charts.Account;
 const chart_edit = @import("domain/ledger/chart_edit.zig");
 const removal = @import("domain/ledger/removal.zig");
-const budgets = @import("domain/budget/budget.zig");
 const replicas = @import("domain/replication/replica.zig");
 const Replica = replicas.Replica;
 const ids = @import("domain/shared/id.zig");
-const rules = @import("domain/importing/rule.zig");
 
 pub fn created(replica: *Replica, account: Account) Allocator.Error!void {
     if (replica.deleted.contains(account.id)) return;

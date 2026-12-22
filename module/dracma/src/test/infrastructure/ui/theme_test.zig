@@ -1,12 +1,10 @@
 const std = @import("std");
-const gpa = std.testing.allocator;
 const equal = std.testing.expectEqual;
+const gpa = std.testing.allocator;
 
-const fake = @import("support/fake.zig");
-const screens = @import("support/screen.zig");
-const Screen = screens.Screen;
 const themes = @import("infrastructure/ui/toolkit/theme.zig");
 const uis = @import("infrastructure/ui/toolkit/ui.zig");
+const fake = @import("support/fake.zig");
 
 test "each scheme has its theme; the two share spaces, sizes and the screen's frame" {
     try equal(&themes.light, themes.of(.light));
@@ -18,6 +16,8 @@ test "each scheme has its theme; the two share spaces, sizes and the screen's fr
 var canvas: fake.Canvas(360, 440, 360) = .{};
 
 test "the dark theme: a field, a box, buttons, a budget and bars" {
+    const screens = @import("support/screen.zig");
+    const Screen = screens.Screen;
     var screen: Screen = undefined;
     try screen.init(360, 440);
     defer screen.deinit();

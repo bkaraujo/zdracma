@@ -3,13 +3,13 @@ const equal = std.testing.expectEqual;
 const expect = std.testing.expect;
 const same = std.testing.expectEqualStrings;
 
-const fake = @import("support/fake.zig");
-const screens = @import("support/screen.zig");
-const Screen = screens.Screen;
 const uis = @import("infrastructure/ui/toolkit/ui.zig");
 const dates = @import("infrastructure/ui/widgets/date.zig");
 const Date = dates.Date;
 const pickers = @import("infrastructure/ui/widgets/picker.zig");
+const fake = @import("support/fake.zig");
+const screens = @import("support/screen.zig");
+const Screen = screens.Screen;
 
 fn date(year: i32, month: u8, day: u8) Date {
     return .{ .year = year, .month = month, .day = day };

@@ -1,9 +1,8 @@
 const std = @import("std");
-const expect = std.testing.expect;
 const equalText = std.testing.expectEqualStrings;
+const expect = std.testing.expect;
 
 const message = @import("commons/protocol/http/message.zig");
-const server_mod = @import("commons/protocol/http/server.zig");
 const web_client = @import("infrastructure/http/server/web_client.zig");
 
 fn api(_: ?*anyopaque, _: std.mem.Allocator, _: *message.Request) anyerror!message.Response {
@@ -13,6 +12,8 @@ fn api(_: ?*anyopaque, _: std.mem.Allocator, _: *message.Request) anyerror!messa
 /// The body of the answer to a raw request, through the web client and then a stand-in for the API.
 fn body(arena: std.mem.Allocator, text: []const u8) ![]const u8 {
     var served = web_client.of(null);
+
+    const server_mod = @import("commons/protocol/http/server.zig");
     const filters = [_]server_mod.Filter{served.filter()};
     var server = server_mod.Server.init(std.testing.allocator, std.testing.io, .{ .handler = .{ .call = api }, .filters = &filters });
     var out = std.Io.Writer.Allocating.init(arena);

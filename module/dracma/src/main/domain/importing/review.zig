@@ -2,11 +2,7 @@
 const std = @import("std");
 const Allocator = std.mem.Allocator;
 
-const ledgers = @import("domain/ledger/ledger.zig");
-const Ledger = ledgers.Ledger;
 const texts = @import("commons/text.zig");
-const ids = @import("domain/shared/id.zig");
-const Id = ids.Id;
 const cycles = @import("domain/importing/cycle.zig");
 const documents = @import("domain/importing/document.zig");
 const Document = documents.Document;
@@ -14,6 +10,10 @@ const ParsedLine = documents.ParsedLine;
 const duplicates = @import("domain/importing/duplicates.zig");
 const history = @import("domain/importing/history.zig");
 const targets = @import("domain/importing/targets.zig");
+const ledgers = @import("domain/ledger/ledger.zig");
+const Ledger = ledgers.Ledger;
+const ids = @import("domain/shared/id.zig");
+const Id = ids.Id;
 const refusals = @import("domain/shared/refusal.zig");
 
 pub const Status = enum { new, duplicate, closed };

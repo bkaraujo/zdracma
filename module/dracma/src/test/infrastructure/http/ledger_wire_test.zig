@@ -1,7 +1,7 @@
 const std = @import("std");
+const deep = std.testing.expectEqualDeep;
 const expect = std.testing.expect;
 const expectError = std.testing.expectError;
-const deep = std.testing.expectEqualDeep;
 
 const events = @import("domain/replication/event.zig");
 const Money = @import("domain/shared/money.zig").Money;

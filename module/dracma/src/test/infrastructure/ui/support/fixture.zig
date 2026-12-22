@@ -4,8 +4,8 @@ const gpa = std.testing.allocator;
 
 const compositor = @import("compositor.zig");
 const id = compositor.id;
-const input = @import("input.zig");
 const sessions = @import("infrastructure/ui/platform/linux/session.zig");
+const input = @import("input.zig");
 
 pub const Fixture = struct {
     memory: compositor.Memory,

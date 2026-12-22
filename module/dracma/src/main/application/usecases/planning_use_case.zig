@@ -8,9 +8,9 @@ const std = @import("std");
 const Allocator = std.mem.Allocator;
 
 const budgets = @import("domain/budget/budget.zig");
+const kinds = @import("domain/ledger/kind.zig");
 const ledgers = @import("domain/ledger/ledger.zig");
 const Ledger = ledgers.Ledger;
-const kinds = @import("domain/ledger/kind.zig");
 const evolutions = @import("domain/reporting/evolution.zig");
 const ids = @import("domain/shared/id.zig");
 const Id = ids.Id;
@@ -18,8 +18,6 @@ const money = @import("domain/shared/money.zig");
 const Money = money.Money;
 const refusals = @import("domain/shared/refusal.zig");
 const Refusal = refusals.Refusal;
-const entries = @import("application/usecases/entries_use_case.zig");
-const records = @import("application/usecases/records_use_case.zig");
 
 /// A row of an account without subaccounts, which takes values; of a group, which adds up its own; the root of Despesas,
 /// a title over its groups.
@@ -64,7 +62,11 @@ pub const PlanningUseCase = struct {
         const tree = &self.ledger.chart;
         const accounts = try evolutions.accountsUnder(self.ledger, scratch, planned);
         const before = try realizedOf(self.ledger, scratch, year -| 1);
+
+        const records = @import("application/usecases/records_use_case.zig");
         const records_case: records.RecordsUseCase = .{ .ledger = self.ledger };
+
+        const entries = @import("application/usecases/entries_use_case.zig");
         const names: entries.EntriesUseCase = .{ .ledger = self.ledger };
         const shown = try records_case.shownOf(scratch, accounts, search);
         var rows: std.ArrayList(Row) = .empty;

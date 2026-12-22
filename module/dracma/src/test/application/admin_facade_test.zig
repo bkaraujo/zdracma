@@ -6,9 +6,8 @@ const equal = std.testing.expectEqual;
 const expect = std.testing.expect;
 const strings = std.testing.expectEqualStrings;
 
-const locals = @import("infrastructure/ui/screens/facade/local/local_admin_facade.zig");
 const health = @import("domain/admin/health.zig");
-const samples = @import("../domain/admin/samples.zig");
+const locals = @import("infrastructure/ui/screens/facade/local/local_admin_facade.zig");
 
 pub const Fakes = struct {
     now: i64 = 1_000,
@@ -54,6 +53,8 @@ pub const Fakes = struct {
     fn sample(context: *anyopaque, scratch: Allocator) Allocator.Error!health.Sample {
         if (!of(context).measured) return error.OutOfMemory;
         _ = scratch;
+
+        const samples = @import("../domain/admin/samples.zig");
         return samples.standalone;
     }
 };

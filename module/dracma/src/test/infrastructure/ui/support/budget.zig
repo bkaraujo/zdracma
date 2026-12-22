@@ -1,12 +1,12 @@
 //! What the tests of the budget share: the ids of its screen and the cell being edited.
 const std = @import("std");
-const expect = std.testing.expect;
 const equal = std.testing.expectEqual;
+const expect = std.testing.expect;
 
-const budgets = @import("infrastructure/ui/screens/form/budget.zig");
-const ids = @import("domain/shared/id.zig");
 const desks = @import("desk.zig");
 const Desk = desks.Desk;
+const ids = @import("domain/shared/id.zig");
+const budgets = @import("infrastructure/ui/screens/form/budget.zig");
 const uis = @import("infrastructure/ui/toolkit/ui.zig");
 
 pub const screen = desks.content.child("screen");

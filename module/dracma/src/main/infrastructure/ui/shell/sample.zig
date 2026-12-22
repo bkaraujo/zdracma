@@ -4,16 +4,16 @@
 const std = @import("std");
 const Allocator = std.mem.Allocator;
 
-const actions = @import("infrastructure/ui/shell/actions.zig");
-const books = @import("infrastructure/ui/shell/book.zig");
-const Book = books.Book;
 const charts = @import("domain/ledger/chart.zig");
 const kind = @import("domain/ledger/kind.zig");
 const model = @import("domain/ledger/transaction.zig");
+const links = @import("domain/projects/link.zig");
 const date = @import("domain/shared/date.zig");
 const ids = @import("domain/shared/id.zig");
 const Id = ids.Id;
-const links = @import("domain/projects/link.zig");
+const actions = @import("infrastructure/ui/shell/actions.zig");
+const books = @import("infrastructure/ui/shell/book.zig");
+const Book = books.Book;
 
 pub const Error = error{Refused};
 

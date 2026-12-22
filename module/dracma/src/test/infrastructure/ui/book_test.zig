@@ -1,15 +1,15 @@
 const std = @import("std");
-const gpa = std.testing.allocator;
-const io = std.testing.io;
 const equal = std.testing.expectEqual;
 const expect = std.testing.expect;
+const gpa = std.testing.allocator;
+const io = std.testing.io;
 
+const statements = @import("domain/ledger/statement.zig");
+const ids = @import("domain/shared/id.zig");
 const actions = @import("infrastructure/ui/shell/actions.zig");
 const books = @import("infrastructure/ui/shell/book.zig");
 const homes = @import("infrastructure/ui/shell/home.zig");
 const samples = @import("infrastructure/ui/shell/sample.zig");
-const statements = @import("domain/ledger/statement.zig");
-const ids = @import("domain/shared/id.zig");
 
 test "the home is in XDG_DATA_HOME, else under HOME" {
     var arena: std.heap.ArenaAllocator = .init(gpa);

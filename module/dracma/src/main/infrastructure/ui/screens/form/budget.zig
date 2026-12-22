@@ -6,14 +6,14 @@
 //! saves it for the months after it too, Escape gives up, a click elsewhere saves it.
 const std = @import("std");
 
-const contexts = @import("infrastructure/ui/screens/context.zig");
-const Context = contexts.Context;
 const kind = @import("domain/ledger/kind.zig");
+const evolutions = @import("domain/reporting/evolution.zig");
 const ids = @import("domain/shared/id.zig");
 const Id = ids.Id;
 const money = @import("domain/shared/money.zig");
 const Money = money.Money;
-const evolutions = @import("domain/reporting/evolution.zig");
+const contexts = @import("infrastructure/ui/screens/context.zig");
+const Context = contexts.Context;
 const themes = @import("infrastructure/ui/toolkit/theme.zig");
 const uis = @import("infrastructure/ui/toolkit/ui.zig");
 const Ui = uis.Ui;

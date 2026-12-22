@@ -9,7 +9,6 @@ const stores = @import("application/ports/ledger_store.zig");
 const events = @import("domain/replication/event.zig");
 const replicas = @import("domain/replication/replica.zig");
 const Id = @import("domain/shared/id.zig").Id;
-const logger = @import("commons/logger.zig");
 const remotes = @import("infrastructure/http/client/remote.zig");
 const wire = @import("infrastructure/http/wire/ledger_wire.zig");
 
@@ -78,6 +77,7 @@ pub const RemoteLedgerStore = struct {
 
 /// What a refusal of the server means for the book.
 fn refusedAs(code: u16, key: []const u8) Error {
+    const logger = @import("commons/logger.zig");
     logger.info(module_name, "ledger refused ({d}): {s}", .{ code, key });
     return switch (code) {
         409 => error.Changed,
