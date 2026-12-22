@@ -60,6 +60,9 @@ const Drain = struct {
     }
 
     fn run(self: *Drain) void {
+        // Late, so the writer always fills the socket and waits for the room this reading makes; reading at once, a
+        // fast machine can keep up with it and the wait is never taken.
+        std.Io.sleep(io, .fromMilliseconds(20), .awake) catch {};
         var chunk: [4096]u8 = undefined;
         while (self.got < self.count) {
             const result = linux.read(self.fd, &chunk, chunk.len);

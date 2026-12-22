@@ -141,12 +141,47 @@ jobs:
           restore-keys: zig-cross-${{ env.ZIG_VERSION }}-
       - run: zig build cross -Dimports=check
 
+  # `dracma` linked statically to musl, for x86_64 and aarch64 (`zig build musl`): it must load no library.
+  musl:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - id: zig
+        uses: actions/cache@v6
+        with:
+          path: ~/zig
+          key: zig-install-${{ runner.os }}-${{ env.ZIG_SHA256 }}
+      - name: Download Zig
+        if: steps.zig.outputs.cache-hit != 'true'
+        run: |
+          curl -fsSL --retry 5 -o "$RUNNER_TEMP/zig.tar.xz" "https://ziglang.org/download/$ZIG_VERSION/zig-x86_64-linux-$ZIG_VERSION.tar.xz"
+          echo "$ZIG_SHA256  $RUNNER_TEMP/zig.tar.xz" | sha256sum -c -
+          mkdir -p "$HOME/zig"
+          tar -xJf "$RUNNER_TEMP/zig.tar.xz" -C "$HOME/zig" --strip-components=1
+      - run: echo "$HOME/zig" >> "$GITHUB_PATH"
+      - uses: actions/cache@v6
+        with:
+          path: |
+            .zig-cache
+            ~/.cache/zig
+          key: zig-musl-${{ env.ZIG_VERSION }}-${{ github.sha }}
+          restore-keys: zig-musl-${{ env.ZIG_VERSION }}-
+      - run: zig build musl -Dimports=check
+      # Static, with no interpreter: no loader and no library of the system.
+      - name: Check that the binaries are static
+        run: |
+          for binary in zig-out/musl/*/dracma; do
+            file "$binary"
+            file "$binary" | grep -q "statically linked"
+            if readelf -l "$binary" | grep -q INTERP; then echo "$binary asks for a loader" >&2; exit 1; fi
+          done
+
   # The tests on other distributions, on the runner's own processor: x86_64 and aarch64 (ARM).
   distros:
     strategy:
       fail-fast: false
       matrix:
-        distro: [arch, debian, void]
+        distro: [arch, debian, void, void-musl]
         cpu: [x86_64, aarch64]
         include:
           - { cpu: x86_64, runner: ubuntu-24.04 }
@@ -155,6 +190,8 @@ jobs:
           # The official Docker images are mirrored on AWS's public registry, the others are on GitHub's.
           - { distro: debian, image: "public.ecr.aws/docker/library/debian:stable" }
           - { distro: void, image: "ghcr.io/void-linux/void-glibc:latest" }
+          # The tests on musl: there the native target links musl.
+          - { distro: void-musl, image: "ghcr.io/void-linux/void-musl:latest" }
           # Arch Linux publishes its image for x86_64 only; Arch Linux ARM has none of its own.
           - { distro: arch, cpu: x86_64, image: "public.ecr.aws/docker/library/archlinux:latest" }
           - { distro: arch, cpu: aarch64, image: "ghcr.io/menci/archlinuxarm:latest" }
@@ -237,3 +274,6 @@ jobs:
           if [ -x /usr/bin/kwin_wayland ]; then sudo setcap -r /usr/bin/kwin_wayland || true; fi
       - run: zig build -Dimports=check
       - run: .github/scripts/desktop.sh "${{ matrix.desktop }}" zig-out/bin/dracma
+      # The same window from the binary linked statically to musl.
+      - run: zig build -Dimports=check -Dtarget=x86_64-linux-musl --prefix zig-out/musl-native
+      - run: .github/scripts/desktop.sh "${{ matrix.desktop }}" zig-out/musl-native/bin/dracma
