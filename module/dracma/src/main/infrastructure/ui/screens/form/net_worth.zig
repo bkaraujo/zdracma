@@ -1,4 +1,4 @@
-// imports: 15
+// imports: 17
 //! Patrimônio: what is owned and owed in the year of the top bar, only the realized. Ativo, passivo, patrimônio
 //! líquido and how much it grew, at the end of the last month gone by; the net worth of each month in bars as wide as
 //! the table under them; and the balance of every account month by month, with how much it changed in the year. At
@@ -14,8 +14,8 @@ const money = @import("domain/shared/money.zig");
 const Money = money.Money;
 const contexts = @import("infrastructure/ui/screens/context.zig");
 const Context = contexts.Context;
+const kepts = @import("infrastructure/ui/screens/form/kept.zig");
 const memories = @import("infrastructure/ui/screens/form/memory.zig");
-const statements = @import("infrastructure/ui/screens/form/statement.zig");
 const themes = @import("infrastructure/ui/toolkit/theme.zig");
 const uis = @import("infrastructure/ui/toolkit/ui.zig");
 const Ui = uis.Ui;
@@ -26,30 +26,52 @@ const texts = @import("infrastructure/ui/widgets/text.zig");
 
 const titles = contexts.months ++ [_][]const u8{"Variação"};
 
+const module_name: []const u8 = "dracma.infrastructure.ui.net_worth";
+
 pub const NetWorth = struct {
     /// Scrolled to the end at first: the last months and the change.
     scroll: grids.Scroll = .{ .left = 1 << 30 },
     /// The value whose memory is in the panel; none shows the make-up of the assets.
     memory: ?Asked = null,
     lines: lists.Scroll = .{},
+    /// The report of the year, kept until the ledger, the year or the day changes.
+    computed: kepts.Kept(Report),
+
+    pub fn init(gpa: std.mem.Allocator) NetWorth {
+        return .{ .computed = .init(gpa) };
+    }
+
+    pub fn deinit(self: *NetWorth) void {
+        self.computed.deinit();
+    }
 
     pub fn build(self: *NetWorth, ui: *Ui, theme: *const themes.Theme, context: *Context) !void {
-        const found = try reportOf(context);
+        const clock = @import("commons/clock.zig");
+        var watch: clock.Stopwatch = .start();
+        const found = try self.computed.get(context, reportOf);
+        const reported = watch.lap();
         const last = lastOf(context);
         const gap = ui.px(theme.space.large);
         _ = try ui.open(.{ .name = "screen" }, .{ .axis = .row, .width = .{ .grow = 1 }, .height = .{ .grow = 1 }, .gap = gap });
         _ = try ui.open(.{ .name = "main" }, .{ .width = .{ .grow = 1 }, .height = .{ .grow = 1 }, .gap = gap });
-        try figures(ui, theme, context, &found, last);
-        try worth(ui, theme, context, &found);
+        try figures(ui, theme, context, found, last);
+        try worth(ui, theme, context, found);
+        const charted = watch.lap();
         var accounts: std.ArrayList(ids.Id) = .empty;
         const spec: grids.Spec = .{ .head = "Conta", .titles = &titles };
-        if (try grids.grid(ui, theme, .{ .name = "grid" }, &self.scroll, spec, try rowsOf(context, &found, &accounts))) |pick| {
+        const rows = try rowsOf(context, found, &accounts);
+        const listed = watch.lap();
+        if (try grids.grid(ui, theme, .{ .name = "grid" }, &self.scroll, spec, rows)) |pick| {
             self.memory = .{ .account = accounts.items[pick.row], .column = pick.column };
             self.lines = .{};
         }
+        const drawn = watch.lap();
         try ui.close();
-        try self.detail(ui, theme, context, &found, last);
+        try self.detail(ui, theme, context, found, last);
         try ui.close();
+        const shown = .{ reported, charted, rows.len, listed, drawn };
+        const said = "net worth: report in {d} us, figures in {d} us, {d} rows in {d} us, grid in {d} us, detail";
+        if (context.timed) watch.trace(module_name, said, shown);
     }
 
     // parameters: 6
@@ -161,9 +183,6 @@ fn composition(ui: *Ui, theme: *const themes.Theme, context: *Context, found: *c
         if (row.liability or context.depth(row.account) != 1) continue;
         const balance = row.months[last].balance;
         _ = try ui.open(.{ .index = index }, .{ .axis = .row, .width = .{ .grow = 1 }, .cross = .center, .gap = ui.px(theme.space.medium) });
-        const dot: uis.Size = .{ .fixed = ui.px(8) };
-        _ = try ui.leaf(.{ .name = "dot" }, .{ .width = dot, .height = dot });
-        try ui.paint(.{ .fill = .{ .color = statements.colorOf(context, row.account), .radius = 4 } });
         try texts.label(ui, theme, .{ .name = "name" }, context.name(row.account), .{ .width = .{ .grow = 1 } });
         try texts.label(ui, theme, .{ .name = "share" }, try contexts.percent(context.scratch, balance.cents, whole.cents), .{ .kind = .muted });
         try texts.label(ui, theme, .{ .name = "value" }, try context.amount(balance), .{ .kind = .strong });
@@ -184,8 +203,7 @@ fn rowsOf(context: *Context, found: *const Report, accounts: *std.ArrayList(ids.
         const cells = try context.scratch.alloc(grids.Cell, titles.len);
         for (row.months, 0..) |month, index| cells[index] = .{ .text = try context.amount(month.balance) };
         cells[12] = .{ .text = try context.amount(row.variation) };
-        const dot = if (depth == 1) statements.colorOf(context, row.account) else null;
-        try rows.append(context.scratch, .{ .name = name, .depth = depth, .strong = depth == 0, .dot = dot, .cells = cells });
+        try rows.append(context.scratch, .{ .name = name, .depth = depth, .strong = depth == 0, .cells = cells });
     }
     return rows.items;
 }

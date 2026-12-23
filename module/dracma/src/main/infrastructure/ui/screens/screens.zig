@@ -44,10 +44,10 @@ pub const Screens = struct {
     opened: ?Screen = null,
     chart: charts.Chart,
     statement: statements.Statement,
-    installments: installments.Installments = .{},
+    installments: installments.Installments,
     evolution: evolutions.Evolution,
-    net_worth: worths.NetWorth = .{},
-    budget: budgets.Budget = .{},
+    net_worth: worths.NetWorth,
+    budget: budgets.Budget,
     projects: projects.Projects,
     importing: importings.Importing,
     conflicts: conflicts.Conflicts = .{},
@@ -57,7 +57,10 @@ pub const Screens = struct {
         return .{
             .chart = .init(gpa),
             .statement = .init(gpa),
+            .installments = .init(gpa),
             .evolution = .init(gpa),
+            .net_worth = .init(gpa),
+            .budget = .init(gpa),
             .projects = .init(gpa),
             .importing = .init(gpa),
         };
@@ -66,7 +69,10 @@ pub const Screens = struct {
     pub fn deinit(self: *Screens) void {
         self.chart.deinit();
         self.statement.deinit();
+        self.installments.deinit();
         self.evolution.deinit();
+        self.net_worth.deinit();
+        self.budget.deinit();
         self.projects.deinit();
         self.importing.deinit();
     }
@@ -98,6 +104,7 @@ pub const Screens = struct {
         switch (screen) {
             .chart => try self.chart.overlays(ui, theme, book),
             .statement => try self.statement.overlays(ui, theme, book),
+            .installments => try self.installments.overlays(ui, theme, book),
             .projects => try self.projects.overlays(ui, theme, book),
             .importing => try self.importing.overlays(ui, theme, book),
             .conflicts => try self.conflicts.overlays(ui, theme, book),
@@ -107,7 +114,11 @@ pub const Screens = struct {
 
     /// When `screen` wants its next frame while something on it moves; null when nothing does.
     pub fn wake(self: *const Screens, screen: Screen, now: i64) ?i64 {
-        return if (screen == .statement) self.statement.wake(now) else null;
+        return switch (screen) {
+            .statement => self.statement.wake(now),
+            .installments => self.installments.wake(now),
+            else => null,
+        };
     }
 
     fn empty(self: *Screens, ui: *Ui, theme: *const themes.Theme, context: *Context) !void {

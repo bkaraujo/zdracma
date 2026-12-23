@@ -504,17 +504,3 @@ test "with no account with a statement, the statement says how to start" {
     try expect(state(&desk).entry.open);
     try equal(@as(?ids.Id, null), state(&desk).entry.account);
 }
-
-test "the color of a category is its group's" {
-    var desk: Desk = undefined;
-    try desk.init(true);
-    defer desk.deinit();
-    try desk.example(.statement);
-    var arena: std.heap.ArenaAllocator = .init(std.testing.allocator);
-    defer arena.deinit();
-    const context = contextOf(&desk, arena.allocator());
-    try equal(statements.colorOf(&context, named(&desk, "Supermercado")), statements.colorOf(&context, named(&desk, "Alimentação")));
-    const chart = &desk.application.book.?.ledger().chart;
-    const root = @import("infrastructure/ui/shell/sample.zig").rootOf(chart, .expense);
-    _ = statements.colorOf(&context, root);
-}

@@ -7,6 +7,8 @@
 const std = @import("std");
 
 const project_names = @import("domain/projects/project.zig");
+const reports = @import("domain/projects/report.zig");
+const Report = reports.Report;
 const stores = @import("domain/projects/store.zig");
 const Project = stores.Project;
 const ids = @import("domain/shared/id.zig");
@@ -27,6 +29,33 @@ const texts = @import("infrastructure/ui/widgets/text.zig");
 /// A group of the side and its open projects.
 const Folder = struct { group: stores.Group, inside: []const Project };
 
+/// A project of the main list: what it spent of what it expects, and whether it is the one chosen.
+const Listed = struct { project: Project, figures: views.Summary, on: bool };
+
+/// The reports of the projects, which read the whole ledger: each event (a move of the pointer) draws a frame, so
+/// each is kept until the book changes.
+const Reports = struct {
+    arena: std.heap.ArenaAllocator,
+    /// The ledger read and its version; no ledger is at address 0.
+    key: [2]u64 = .{ 0, 0 },
+    found: std.AutoArrayHashMapUnmanaged(Id, Report) = .empty,
+
+    /// The report of `project`, as kept or computed now.
+    fn of(self: *Reports, context: *const Context, project: Id) !Report {
+        const ledger = context.book.ledger();
+        const key: [2]u64 = .{ @intFromPtr(ledger), context.book.version };
+        if (!std.mem.eql(u64, &self.key, &key)) {
+            _ = self.arena.reset(.retain_capacity);
+            self.found = .empty;
+            self.key = key;
+        }
+        if (self.found.get(project)) |kept| return kept;
+        const found = try reports.report(ledger, self.arena.allocator(), project);
+        try self.found.put(self.arena.allocator(), project, found);
+        return found;
+    }
+};
+
 pub const Projects = struct {
     chosen: ?Id = null,
     /// The group shown open: only one at a time.
@@ -41,12 +70,20 @@ pub const Projects = struct {
     item: forms.ItemForm,
     /// The search of the side: the projects whose name has it.
     filter: editors.Editor,
+    reports: Reports,
 
     pub fn init(gpa: std.mem.Allocator) Projects {
-        return .{ .project = .init(gpa), .group = .init(gpa), .item = .init(gpa), .filter = .init(gpa) };
+        return .{
+            .project = .init(gpa),
+            .group = .init(gpa),
+            .item = .init(gpa),
+            .filter = .init(gpa),
+            .reports = .{ .arena = .init(gpa) },
+        };
     }
 
     pub fn deinit(self: *Projects) void {
+        self.reports.arena.deinit();
         self.filter.deinit();
         self.project.deinit();
         self.group.deinit();
@@ -55,12 +92,15 @@ pub const Projects = struct {
 
     pub fn build(self: *Projects, ui: *Ui, theme: *const Theme, context: *Context) !void {
         if (context.acted) try self.project.create(self.opened);
-        const chosen = try self.current(context);
+        const store = &context.book.ledger().projects;
+        const all = try project_names.sorted(context.scratch, Project, store.projects.values());
+        const chosen = self.current(context, all);
         _ = try ui.open(.{ .name = "screen" }, .{ .width = .{ .grow = 1 }, .height = .{ .grow = 1 }, .gap = ui.px(theme.space.medium) });
         _ = try ui.open(.{ .name = "body" }, .{ .axis = .row, .width = .{ .grow = 1 }, .height = .{ .grow = 1 }, .gap = ui.px(theme.space.large) });
-        try self.aside(ui, theme, context);
+        try self.aside(ui, theme, context, all);
         if (chosen) |project| {
-            try self.act(context, project, try self.view.build(ui, theme, context, project));
+            const found = try self.reports.of(context, project.id);
+            try self.act(context, project, try self.view.build(ui, theme, context, .{ .project = project, .report = found }));
         } else {
             const text = "Nenhum projeto aberto. Crie um em Novo projeto.";
             try texts.label(ui, theme, .{ .name = "none" }, text, .{ .kind = .muted, .width = .{ .grow = 1 } });
@@ -81,14 +121,14 @@ pub const Projects = struct {
         self.shelf = true;
     }
 
-    /// The project chosen; the first open one when none (or a deleted one) was.
-    fn current(self: *Projects, context: *const Context) !?Project {
+    /// The project chosen; the first open one of `all` (sorted) when none (or a deleted one) was.
+    fn current(self: *Projects, context: *const Context, all: []const Project) ?Project {
         const store = &context.book.ledger().projects;
         if (self.chosen) |id| {
             if (store.projects.get(id)) |found| return found;
         }
         self.chosen = null;
-        for (try project_names.sorted(context.scratch, Project, store.projects.values())) |found| {
+        for (all) |found| {
             if (store.isArchived(found.id)) continue;
             self.chosen = found.id;
             self.reveal(found.group);
@@ -127,9 +167,8 @@ pub const Projects = struct {
         if (self.said.len > 0) context.warn(self.said.text());
     }
 
-    fn aside(self: *Projects, ui: *Ui, theme: *const Theme, context: *Context) !void {
+    fn aside(self: *Projects, ui: *Ui, theme: *const Theme, context: *Context, all: []const Project) !void {
         const store = &context.book.ledger().projects;
-        const all = try project_names.sorted(context.scratch, Project, store.projects.values());
 
         const cards = @import("infrastructure/ui/widgets/card.zig");
         try cards.begin(ui, theme, .{ .name = "aside" }, .{ .width = .{ .fixed = ui.px(300) } });
@@ -168,7 +207,9 @@ pub const Projects = struct {
     fn entries(self: *Projects, ui: *Ui, theme: *const Theme, context: *Context, key: uis.Key, inside: []const Project) !void {
         _ = try ui.open(key, .{ .width = .{ .grow = 1 }, .gap = ui.px(theme.space.small) });
         for (inside, 0..) |project, index| {
-            if (try entry(ui, theme, context, index, project, forms.same(self.chosen, project.id))) self.chosen = project.id;
+            const figures = views.summary(try self.reports.of(context, project.id));
+            const listed: Listed = .{ .project = project, .figures = figures, .on = forms.same(self.chosen, project.id) };
+            if (try entry(ui, theme, context, index, listed)) self.chosen = project.id;
         }
         try ui.close();
     }
@@ -224,14 +265,12 @@ fn toggle(ui: *Ui, theme: *const Theme, context: *Context, name: []const u8, cou
     return state.clicked;
 }
 
-// parameters: 6
 /// A project of the main list: its name, what it spent of what it expects and a bar of it.
-fn entry(ui: *Ui, theme: *const Theme, context: *Context, index: usize, project: Project, on: bool) !bool {
-    const reports = @import("domain/projects/report.zig");
-    const figures = views.summary(try reports.report(context.book.ledger(), context.scratch, project.id));
-    const state = try place(ui, theme, index, on);
+fn entry(ui: *Ui, theme: *const Theme, context: *Context, index: usize, listed: Listed) !bool {
+    const figures = listed.figures;
+    const state = try place(ui, theme, index, listed.on);
     _ = try ui.open(.{ .name = "line" }, .{ .axis = .row, .width = .{ .grow = 1 }, .gap = ui.px(theme.space.medium) });
-    try texts.label(ui, theme, .{ .name = "name" }, project.name, .{ .width = .{ .grow = 1 } });
+    try texts.label(ui, theme, .{ .name = "name" }, listed.project.name, .{ .width = .{ .grow = 1 } });
     const share = try contexts.percent(context.scratch, figures.spent.cents, figures.expected.cents);
     try texts.label(ui, theme, .{ .name = "share" }, share, .{ .kind = .caption });
     try ui.close();

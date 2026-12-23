@@ -19,7 +19,6 @@ pub const Row = struct {
     /// Steps of indent.
     depth: u8 = 0,
     strong: bool = false,
-    dot: ?uis.Color = null,
     cells: []const Cell,
 };
 
@@ -53,7 +52,7 @@ pub fn grid(ui: *Ui, theme: *const themes.Theme, key: uis.Key, scroll: *Scroll, 
     scroll.left = std.math.clamp(scroll.left +| wheel[0], 0, @max(content[0] - seen[0], 0));
     scroll.top = std.math.clamp(scroll.top +| wheel[1], 0, @max(content[1] - seen[1], 0));
     try header(ui, theme, scroll.left, spec);
-    const picked = try body(ui, theme, scroll.*, spec, rows);
+    const picked = try body(ui, theme, scroll.*, spec, visibleOf(ui, theme, scroll.top, seen[1], rows));
     if (content[0] > seen[0]) try track(ui, theme, scroll, content[0], seen[0]);
     try ui.close();
     return picked;
@@ -78,6 +77,19 @@ fn seenOf(ui: *const Ui, id: uis.Id) [2]i32 {
     return .{ rect.w, rect.h };
 }
 
+/// The rows in sight, from the one at the top, and `first`, the place of the top one among all.
+const Visible = struct { rows: []const Row, first: usize };
+
+/// The rows `top` pixels down that fit in `seen`, one more for the part cut at the bottom; all of them before the
+/// grid has a size (its first frame). The rows out of sight are not built: a frame of a long grid built them all.
+fn visibleOf(ui: *const Ui, theme: *const themes.Theme, top: i32, seen: i32, rows: []const Row) Visible {
+    if (seen <= 0) return .{ .rows = rows, .first = 0 };
+    const height = ui.px(theme.row);
+    const first = @min(@as(usize, @intCast(@divFloor(top, height))), rows.len);
+    const end = @min(@as(usize, @intCast(@divFloor(top + seen, height) + 1)), rows.len);
+    return .{ .rows = rows[first..end], .first = first };
+}
+
 fn header(ui: *Ui, theme: *const themes.Theme, left: i32, spec: Spec) !void {
     const height: uis.Size = .{ .fixed = ui.px(theme.row) };
     _ = try ui.open(.{ .name = "head" }, .{ .axis = .row, .width = .{ .grow = 1 }, .height = height, .cross = .center });
@@ -98,18 +110,22 @@ fn header(ui: *Ui, theme: *const themes.Theme, left: i32, spec: Spec) !void {
 }
 
 // parameters: 5
-fn body(ui: *Ui, theme: *const themes.Theme, scroll: Scroll, spec: Spec, rows: []const Row) !?Pick {
+fn body(ui: *Ui, theme: *const themes.Theme, scroll: Scroll, spec: Spec, visible: Visible) !?Pick {
+    // The rows above the first in sight, as room, so the ones in sight stay where they would be.
+    const above: uis.Size = .{ .fixed = @as(i32, @intCast(visible.first)) * ui.px(theme.row) };
     _ = try ui.open(.{ .name = "body" }, .{ .axis = .row, .width = .{ .grow = 1 }, .height = .{ .grow = 1 } });
     _ = try ui.open(.{ .name = "names" }, .{ .width = .{ .fixed = ui.px(spec.name_width) }, .height = .{ .grow = 1 } });
     ui.clip();
     ui.shape().scroll = .{ 0, scroll.top };
-    for (rows, 0..) |row, index| try name(ui, theme, row, index);
+    _ = try ui.leaf(.{ .name = "above" }, .{ .width = .{ .grow = 1 }, .height = above });
+    for (visible.rows, visible.first..) |row, index| try name(ui, theme, row, index);
     try ui.close();
     _ = try ui.open(.{ .name = "values" }, .{ .width = .{ .grow = 1 }, .height = .{ .grow = 1 } });
     ui.clip();
     ui.shape().scroll = .{ scroll.left, scroll.top };
+    _ = try ui.leaf(.{ .name = "above" }, .{ .width = .{ .grow = 1 }, .height = above });
     var picked: ?Pick = null;
-    for (rows, 0..) |row, index| {
+    for (visible.rows, visible.first..) |row, index| {
         if (try line(ui, theme, spec, row, index)) |column| picked = .{ .row = index, .column = column };
     }
     try ui.close();
@@ -129,9 +145,6 @@ fn name(ui: *Ui, theme: *const themes.Theme, row: Row, index: usize) !void {
     const box: uis.Box = .{ .axis = .row, .width = .{ .grow = 1 }, .height = height, .padding = padding, .cross = .center, .gap = gap };
     _ = try ui.open(.{ .index = index }, box);
     try ui.paint(.{ .fill = .{ .color = fillOf(theme, index) } });
-
-    const badges = @import("infrastructure/ui/widgets/badge.zig");
-    if (row.dot) |color| try badges.dot(ui, .{ .name = "dot" }, color);
     try texts.label(ui, theme, .{ .name = "name" }, row.name, .{ .kind = if (row.strong) .strong else .body, .width = .{ .grow = 1 } });
     try ui.close();
 }
