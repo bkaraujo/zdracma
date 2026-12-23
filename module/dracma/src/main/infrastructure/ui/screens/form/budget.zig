@@ -246,14 +246,12 @@ fn figures(ui: *Ui, theme: *const themes.Theme, context: *Context, plan: *const 
 fn rowsOf(theme: *const themes.Theme, context: *Context, plan: *const Plan, shown: *std.ArrayList(?Id)) ![]const grids.Row {
     var rows: std.ArrayList(grids.Row) = .empty;
 
-    const statements = @import("infrastructure/ui/screens/form/statement.zig");
     for (plan.accounts, plan.months, plan.before) |id, months, before| {
         const name = context.name(id);
         if (!context.matches(name)) continue;
         const depth = context.depth(id);
-        const dot = if (depth == 1) statements.colorOf(context, id) else null;
         const cells = try cellsOf(context, months, before, null);
-        try rows.append(context.scratch, .{ .name = name, .depth = depth, .strong = depth == 0, .dot = dot, .cells = cells });
+        try rows.append(context.scratch, .{ .name = name, .depth = depth, .strong = depth == 0, .cells = cells });
         try shown.append(context.scratch, id);
     }
     try rows.append(context.scratch, try resultRow(theme, context, plan));

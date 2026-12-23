@@ -1,4 +1,4 @@
-// imports: 15
+// imports: 14
 //! Patrimônio: what is owned and owed in the year of the top bar, only the realized. Ativo, passivo, patrimônio
 //! líquido and how much it grew, at the end of the last month gone by; the net worth of each month in bars as wide as
 //! the table under them; and the balance of every account month by month, with how much it changed in the year. At
@@ -15,7 +15,6 @@ const Money = money.Money;
 const contexts = @import("infrastructure/ui/screens/context.zig");
 const Context = contexts.Context;
 const memories = @import("infrastructure/ui/screens/form/memory.zig");
-const statements = @import("infrastructure/ui/screens/form/statement.zig");
 const themes = @import("infrastructure/ui/toolkit/theme.zig");
 const uis = @import("infrastructure/ui/toolkit/ui.zig");
 const Ui = uis.Ui;
@@ -161,9 +160,6 @@ fn composition(ui: *Ui, theme: *const themes.Theme, context: *Context, found: *c
         if (row.liability or context.depth(row.account) != 1) continue;
         const balance = row.months[last].balance;
         _ = try ui.open(.{ .index = index }, .{ .axis = .row, .width = .{ .grow = 1 }, .cross = .center, .gap = ui.px(theme.space.medium) });
-        const dot: uis.Size = .{ .fixed = ui.px(8) };
-        _ = try ui.leaf(.{ .name = "dot" }, .{ .width = dot, .height = dot });
-        try ui.paint(.{ .fill = .{ .color = statements.colorOf(context, row.account), .radius = 4 } });
         try texts.label(ui, theme, .{ .name = "name" }, context.name(row.account), .{ .width = .{ .grow = 1 } });
         try texts.label(ui, theme, .{ .name = "share" }, try contexts.percent(context.scratch, balance.cents, whole.cents), .{ .kind = .muted });
         try texts.label(ui, theme, .{ .name = "value" }, try context.amount(balance), .{ .kind = .strong });
@@ -184,8 +180,7 @@ fn rowsOf(context: *Context, found: *const Report, accounts: *std.ArrayList(ids.
         const cells = try context.scratch.alloc(grids.Cell, titles.len);
         for (row.months, 0..) |month, index| cells[index] = .{ .text = try context.amount(month.balance) };
         cells[12] = .{ .text = try context.amount(row.variation) };
-        const dot = if (depth == 1) statements.colorOf(context, row.account) else null;
-        try rows.append(context.scratch, .{ .name = name, .depth = depth, .strong = depth == 0, .dot = dot, .cells = cells });
+        try rows.append(context.scratch, .{ .name = name, .depth = depth, .strong = depth == 0, .cells = cells });
     }
     return rows.items;
 }

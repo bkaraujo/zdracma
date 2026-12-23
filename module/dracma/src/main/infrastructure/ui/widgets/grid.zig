@@ -19,7 +19,6 @@ pub const Row = struct {
     /// Steps of indent.
     depth: u8 = 0,
     strong: bool = false,
-    dot: ?uis.Color = null,
     cells: []const Cell,
 };
 
@@ -129,9 +128,6 @@ fn name(ui: *Ui, theme: *const themes.Theme, row: Row, index: usize) !void {
     const box: uis.Box = .{ .axis = .row, .width = .{ .grow = 1 }, .height = height, .padding = padding, .cross = .center, .gap = gap };
     _ = try ui.open(.{ .index = index }, box);
     try ui.paint(.{ .fill = .{ .color = fillOf(theme, index) } });
-
-    const badges = @import("infrastructure/ui/widgets/badge.zig");
-    if (row.dot) |color| try badges.dot(ui, .{ .name = "dot" }, color);
     try texts.label(ui, theme, .{ .name = "name" }, row.name, .{ .kind = if (row.strong) .strong else .body, .width = .{ .grow = 1 } });
     try ui.close();
 }

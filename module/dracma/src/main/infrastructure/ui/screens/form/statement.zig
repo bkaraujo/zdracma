@@ -410,20 +410,3 @@ fn none(ui: *Ui, theme: *const themes.Theme) !void {
     try cards.end(ui);
     try ui.close();
 }
-
-/// The color of the group (under a root) the account is in, by the group's place among the groups.
-pub fn colorOf(context: *const Context, id: Id) uis.Color {
-    const chart = context.chart();
-    var account = chart.get(id);
-    while (chart.parentOf(account)) |parent| {
-        if (chart.parentOf(parent) == null) break;
-        account = parent;
-    }
-    var index: usize = 0;
-    for (chart.accounts.values()) |*each| {
-        if (ids.eql(each.id, account.id)) break;
-        const parent = chart.parentOf(each) orelse continue;
-        if (chart.parentOf(parent) == null) index += 1;
-    }
-    return themes.series[index % themes.series.len];
-}
