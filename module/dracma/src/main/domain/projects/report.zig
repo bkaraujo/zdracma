@@ -35,30 +35,67 @@ pub fn report(ledger: *const Ledger, a: Allocator, project: Id) Allocator.Error!
     var expected: Money = .zero;
     for (ledger.projects.items.values()) |item| {
         if (!ids.eql(item.project, project)) continue;
-        try lines.append(a, lineOf(ledger, item));
+        try lines.append(a, .{ .item = item, .entries = 0, .used = .zero });
         expected = expected.plus(item.expected);
     }
     std.mem.sort(Line, lines.items, {}, older);
-    const groups = try spending(ledger, a, project, null);
-    return .{ .lines = lines.items, .groups = groups, .expected = expected, .transactions = count(ledger, project) };
+    var nets: std.ArrayList(Net) = .empty;
+    const transactions = try walk(ledger, a, .{ .project = project, .month = null, .lines = lines.items }, &nets);
+    const groups = try groupsOf(ledger, a, project, nets.items);
+    return .{ .lines = lines.items, .groups = groups, .expected = expected, .transactions = transactions };
 }
 
 fn older(_: void, a: Line, b: Line) bool {
     return a.item.written < b.item.written;
 }
 
-fn lineOf(ledger: *const Ledger, item: Item) Line {
-    var result: Line = .{ .item = item, .entries = 0, .used = .zero };
-    for (ledger.transactions.all()) |transaction| {
-        var found = false;
+/// What an account moved: incoming less outgoing of the realized legs of the project on it.
+const Net = struct { account: Id, value: Money };
+
+/// What one pass over the transactions looks at: the project, the month (none: all time) and the lines to fill.
+const Walk = struct { project: Id, month: ?date.YearMonth, lines: []Line };
+
+/// One pass over the transactions: fills the lines (entries and use), adds to `nets` what each group moved and says
+/// how many transactions touch the project. Before, each line, each group and the count read every transaction.
+fn walk(ledger: *const Ledger, a: Allocator, asked: Walk, nets: *std.ArrayList(Net)) Allocator.Error!u32 {
+    // The transaction a line counted last, so that two legs on one item count one entry.
+    const last = try a.alloc(usize, asked.lines.len);
+    @memset(last, std.math.maxInt(usize));
+    var result: u32 = 0;
+    for (ledger.transactions.all(), 0..) |transaction, index| {
+        var touched = false;
         for (transaction.legs) |leg| {
-            if (!on(leg, item.id)) continue;
-            found = true;
-            if (periods.isRealized(transaction, leg)) result.used = result.used.plus(spentBy(ledger, leg));
+            if (!ofProject(ledger, leg, asked.project)) continue;
+            touched = true;
+            if (lineOf(asked.lines, leg)) |at| {
+                asked.lines[at].entries += @intFromBool(last[at] != index);
+                last[at] = index;
+                if (periods.isRealized(transaction, leg)) asked.lines[at].used = asked.lines[at].used.plus(spentBy(ledger, leg));
+            }
+            if (counts(transaction, leg, asked.month)) try add(a, nets, leg);
         }
-        result.entries += @intFromBool(found);
+        result += @intFromBool(touched);
     }
     return result;
+}
+
+/// The line of the item the leg is on, if it is listed.
+fn lineOf(lines: []const Line, leg: Leg) ?usize {
+    for (lines, 0..) |line, index| {
+        if (on(leg, line.item.id)) return index;
+    }
+    return null;
+}
+
+/// Adds the leg to what its account moved.
+fn add(a: Allocator, nets: *std.ArrayList(Net), leg: Leg) Allocator.Error!void {
+    const value = if (leg.direction == .incoming) leg.amount else leg.amount.negated();
+    for (nets.items) |*net| {
+        if (!ids.eql(net.account, leg.account)) continue;
+        net.value = net.value.plus(value);
+        return;
+    }
+    try nets.append(a, .{ .account = leg.account, .value = value });
 }
 
 fn on(leg: Leg, item: Id) bool {
@@ -79,27 +116,22 @@ fn ofProject(ledger: *const Ledger, leg: Leg, project: Id) bool {
     return ids.eql(item.project, project);
 }
 
-fn count(ledger: *const Ledger, project: Id) u32 {
-    var result: u32 = 0;
-    for (ledger.transactions.all()) |transaction| {
-        for (transaction.legs) |leg| {
-            if (!ofProject(ledger, leg, project)) continue;
-            result += 1;
-            break;
-        }
-    }
-    return result;
-}
-
 /// The groups of expense of the project, of one month or of all time.
 pub fn spending(ledger: *const Ledger, a: Allocator, project: Id, month: ?date.YearMonth) Allocator.Error![]const Group {
+    var nets: std.ArrayList(Net) = .empty;
+    _ = try walk(ledger, a, .{ .project = project, .month = month, .lines = &.{} }, &nets);
+    return groupsOf(ledger, a, project, nets.items);
+}
+
+/// The groups with something expected or spent, in the order of the chart.
+fn groupsOf(ledger: *const Ledger, a: Allocator, project: Id, nets: []const Net) Allocator.Error![]const Group {
     var result: std.ArrayList(Group) = .empty;
     for (try ledger.chart.expenses(a)) |account| {
         if (!isGroup(ledger, account)) continue;
         const group: Group = .{
             .account = account,
             .expected = expectedOf(ledger, project, account),
-            .spent = periods.effect(ledger, account, netOf(ledger, project, account, month)),
+            .spent = periods.effect(ledger, account, netOf(ledger, nets, account)),
         };
         if (!group.expected.isZero() or !group.spent.isZero()) try result.append(a, group);
     }
@@ -114,21 +146,13 @@ fn expectedOf(ledger: *const Ledger, project: Id, group: Id) Money {
     return total;
 }
 
-/// Incoming less outgoing of the realized legs of the project under the group.
-fn netOf(ledger: *const Ledger, project: Id, group: Id, month: ?date.YearMonth) Money {
+/// What the accounts under the group moved.
+fn netOf(ledger: *const Ledger, nets: []const Net, group: Id) Money {
     var total: Money = .zero;
-    for (ledger.transactions.all()) |transaction| {
-        for (transaction.legs) |leg| {
-            if (!counts(transaction, leg, month) or !ofProject(ledger, leg, project)) continue;
-            total = total.plus(within(ledger, leg, group));
-        }
+    for (nets) |net| {
+        if (ledger.chart.within(net.account, group)) total = total.plus(net.value);
     }
     return total;
-}
-
-fn within(ledger: *const Ledger, leg: Leg, group: Id) Money {
-    if (!ledger.chart.within(leg.account, group)) return .zero;
-    return if (leg.direction == .incoming) leg.amount else leg.amount.negated();
 }
 
 fn counts(transaction: Transaction, leg: Leg, month: ?date.YearMonth) bool {

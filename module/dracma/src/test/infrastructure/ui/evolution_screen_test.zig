@@ -174,7 +174,7 @@ test "the report is kept while nothing changes, and computed again when the book
     try desk.init(true);
     defer desk.deinit();
     try desk.example(.evolution);
-    const report = &state(&desk).computed.report;
+    const report = &state(&desk).computed.value;
     try equal(@as(u16, 12), report.elapsed);
     // No report of these says 0 months gone by: a 0 still there was not computed again.
     report.elapsed = 0;

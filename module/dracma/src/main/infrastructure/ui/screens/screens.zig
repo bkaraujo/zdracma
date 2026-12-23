@@ -46,8 +46,8 @@ pub const Screens = struct {
     statement: statements.Statement,
     installments: installments.Installments = .{},
     evolution: evolutions.Evolution,
-    net_worth: worths.NetWorth = .{},
-    budget: budgets.Budget = .{},
+    net_worth: worths.NetWorth,
+    budget: budgets.Budget,
     projects: projects.Projects,
     importing: importings.Importing,
     conflicts: conflicts.Conflicts = .{},
@@ -58,6 +58,8 @@ pub const Screens = struct {
             .chart = .init(gpa),
             .statement = .init(gpa),
             .evolution = .init(gpa),
+            .net_worth = .init(gpa),
+            .budget = .init(gpa),
             .projects = .init(gpa),
             .importing = .init(gpa),
         };
@@ -67,6 +69,8 @@ pub const Screens = struct {
         self.chart.deinit();
         self.statement.deinit();
         self.evolution.deinit();
+        self.net_worth.deinit();
+        self.budget.deinit();
         self.projects.deinit();
         self.importing.deinit();
     }

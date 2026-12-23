@@ -4,4 +4,6 @@
 
 **Restrições.** Puro; as regras só decidem e quem chama escreve no `store.zig`.
 
+O relatório (`report.zig`) passa uma vez só pelas transações e preenche itens, grupos e contagem juntos. Antes, cada item, cada grupo e a contagem liam todas as transações. Quem desenha a cada quadro guarda o resultado (pedido do dono de desempenho, 23/12/2026).
+
 **Encaixe na arquitetura.** Contexto próprio do `domain`; hoje consumido pela UI de Projetos por `infrastructure/ui/shell/actions.zig` (`application/usecases/projects_use_case.zig` ainda vazio).
