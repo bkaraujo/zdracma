@@ -1,4 +1,4 @@
-// imports: 14
+// imports: 16
 //! Orçamento: what each income and expense account plans month by month in the year of the top bar, the groups adding
 //! up their accounts, with the year's total and what was realized the year before; the result (income less expense)
 //! at the foot. Previsto and realizado in cards. A month of an account without subaccounts is edited in its own cell,
@@ -14,6 +14,7 @@ const money = @import("domain/shared/money.zig");
 const Money = money.Money;
 const contexts = @import("infrastructure/ui/screens/context.zig");
 const Context = contexts.Context;
+const kepts = @import("infrastructure/ui/screens/form/kept.zig");
 const themes = @import("infrastructure/ui/toolkit/theme.zig");
 const uis = @import("infrastructure/ui/toolkit/ui.zig");
 const Ui = uis.Ui;
@@ -27,29 +28,48 @@ const Plan = struct { accounts: []const Id, months: []const [12]Money, before: [
 /// The month of an account being edited, in the year it was opened in.
 const Edit = struct { account: Id, year: u16, cell: cell.Editing };
 
+const module_name: []const u8 = "dracma.infrastructure.ui.budget";
+
 pub const Budget = struct {
     scroll: grids.Scroll = .{},
     editing: ?Edit = null,
     /// Why a click or an edit set nothing.
     said: contexts.Note = .{},
+    /// The plan of the year and what was realized, kept until the ledger, the year or the day changes.
+    computed: kepts.Kept(Plan),
+
+    pub fn init(gpa: std.mem.Allocator) Budget {
+        return .{ .computed = .init(gpa) };
+    }
+
+    pub fn deinit(self: *Budget) void {
+        self.computed.deinit();
+    }
 
     pub fn build(self: *Budget, ui: *Ui, theme: *const themes.Theme, context: *Context) !void {
-        const plan = try planOf(context);
+        const clock = @import("commons/clock.zig");
+        var watch: clock.Stopwatch = .start();
+        const plan = try self.computed.get(context, planOf);
+        const planned_in = watch.lap();
         _ = try ui.open(.{ .name = "screen" }, .{ .width = .{ .grow = 1 }, .height = .{ .grow = 1 }, .gap = ui.px(theme.space.large) });
-        try figures(ui, theme, context, &plan);
+        try figures(ui, theme, context, plan);
 
         const dialogs = @import("infrastructure/ui/widgets/dialog.zig");
         try dialogs.said(ui, theme, self.said.text());
         var shown: std.ArrayList(?Id) = .empty;
-        const rows = try rowsOf(theme, context, &plan, &shown);
+        const rows = try rowsOf(theme, context, plan, &shown);
+        const listed = watch.lap();
         const before = try std.fmt.allocPrint(context.scratch, "Real. {d}", .{context.period.year - 1});
         var titles: [14][]const u8 = contexts.months ++ [_][]const u8{ "Total", "" };
         titles[13] = before;
         const spec: grids.Spec = .{ .head = "Conta", .titles = &titles, .edit = self.place(context, shown.items) };
         const picked = try grids.grid(ui, theme, .{ .name = "grid" }, &self.scroll, spec, rows);
+        const drawn = watch.lap();
         try self.settle(context, shown.items);
         if (picked) |at| if (self.editing == null) self.pick(context, shown.items, at);
         try ui.close();
+        const timed = .{ planned_in, rows.len, listed, drawn };
+        if (context.timed) watch.trace(module_name, "budget: plan in {d} us, {d} rows in {d} us, grid in {d} us, saved", timed);
     }
 
     /// The cell being edited, on the row its account is shown on; none when the year changed or the search hid it.

@@ -1,4 +1,4 @@
-// imports: 13
+// imports: 14
 //! Evolução: income and expense month by month in the year of the top bar, only the table: every account in a grid
 //! (the months share the width and scroll sideways when they don't fit) with its total and average, an expense month
 //! well above its average tinted as bad and well below as good. The average is of the months gone by since the first
@@ -10,11 +10,11 @@ const std = @import("std");
 
 const evolutions = @import("domain/reporting/evolution.zig");
 const Report = evolutions.Evolution;
-const date = @import("domain/shared/date.zig");
 const ids = @import("domain/shared/id.zig");
 const money = @import("domain/shared/money.zig");
 const contexts = @import("infrastructure/ui/screens/context.zig");
 const Context = contexts.Context;
+const kepts = @import("infrastructure/ui/screens/form/kept.zig");
 const memories = @import("infrastructure/ui/screens/form/memory.zig");
 const themes = @import("infrastructure/ui/toolkit/theme.zig");
 const uis = @import("infrastructure/ui/toolkit/ui.zig");
@@ -26,37 +26,27 @@ const module_name: []const u8 = "dracma.infrastructure.ui.evolution";
 
 const titles = contexts.months ++ [_][]const u8{ "Total", "Média" };
 
-/// The report of the year, which reads the whole ledger: each event (a move of the pointer) draws a frame, so it is
-/// kept until what it depends on changes.
-const Computed = struct {
-    arena: std.heap.ArenaAllocator,
-    key: ?Key = null,
-    report: Report = undefined,
-};
-
-/// What `Computed` depends on: the ledger read and its version, the year and the day (the months gone by).
-const Key = struct { ledger: usize, book: u64, year: u16, today: date.Date };
-
 pub const Evolution = struct {
     /// Scrolled to the end at first: the last months, the total and the average.
     scroll: grids.Scroll = .{ .left = 1 << 30 },
     /// The value whose memory is open.
     memory: ?Asked = null,
     lines: lists.Scroll = .{},
-    computed: Computed,
+    /// The report of the year, kept until the ledger, the year or the day changes.
+    computed: kepts.Kept(Report),
 
     pub fn init(gpa: std.mem.Allocator) Evolution {
-        return .{ .computed = .{ .arena = .init(gpa) } };
+        return .{ .computed = .init(gpa) };
     }
 
     pub fn deinit(self: *Evolution) void {
-        self.computed.arena.deinit();
+        self.computed.deinit();
     }
 
     pub fn build(self: *Evolution, ui: *Ui, theme: *const themes.Theme, context: *Context) !void {
         const clock = @import("commons/clock.zig");
         var watch: clock.Stopwatch = .start();
-        const found = try self.compute(context);
+        const found = try self.computed.get(context, reportOf);
         const reported = watch.lap();
         const gap = ui.px(theme.space.large);
         const screen = try ui.open(.{ .name = "screen" }, .{ .axis = .row, .width = .{ .grow = 1 }, .height = .{ .grow = 1 }, .gap = gap });
@@ -77,27 +67,6 @@ pub const Evolution = struct {
         if (context.timed) watch.trace(module_name, "evolution: report in {d} us, {d} rows in {d} us, grid in {d} us, detail", shown);
     }
 
-    /// The report as kept, or computed again when the ledger, the year or the day changed.
-    fn compute(self: *Evolution, context: *const Context) !*const Report {
-        const key: Key = .{
-            .ledger = @intFromPtr(context.book.ledger()),
-            .book = context.book.version,
-            .year = context.period.year,
-            .today = context.today,
-        };
-        const kept = &self.computed;
-        if (kept.key) |old| {
-            if (std.meta.eql(old, key)) return &kept.report;
-        }
-        kept.key = null;
-        _ = kept.arena.reset(.retain_capacity);
-        var lasting = context.*;
-        lasting.scratch = kept.arena.allocator();
-        kept.report = try reportOf(&lasting);
-        kept.key = key;
-        return &kept.report;
-    }
-
     // coverage: off
     /// The panel takes `cut` pixels off the grid's right: scrolls the least so the value just clicked (under the
     /// pointer, `cell` logical pixels wide at most) stays in sight. The grid was there, and so was the pointer.
@@ -113,6 +82,8 @@ pub const Evolution = struct {
         const asked = self.memory orelse return;
         const row = rowOf(found, asked.account);
         const span = spanOf(window, asked.column);
+
+        const date = @import("domain/shared/date.zig");
         const first: date.YearMonth = .{ .year = context.period.year, .month = @as(u8, @intCast(span.first + 1)) };
         const entries = try memories.entriesOf(context, row.account, first, @intCast(@max(span.end -| span.first, 1)));
         if (try memories.begin(ui, theme, .{ .name = "detail" }, try pathOf(context, row.account), true)) self.memory = null;

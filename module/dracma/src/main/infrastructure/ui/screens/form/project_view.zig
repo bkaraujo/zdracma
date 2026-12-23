@@ -25,6 +25,9 @@ const texts = @import("infrastructure/ui/widgets/text.zig");
 /// What was pressed on the project.
 pub const Pressed = union(enum) { none, archive, reopen, edit, add, item: stores.Item };
 
+/// The project shown and its report.
+pub const Shown = struct { project: stores.Project, report: Report };
+
 const group_columns = [_]tables.Column{
     .{ .title = "Grupo" },
     .{ .title = "Previsto", .width = .{ .fixed = 140 }, .alignment = .right },
@@ -71,8 +74,9 @@ pub const View = struct {
     groups: lists.Scroll = .{},
     items: lists.Scroll = .{},
 
-    pub fn build(self: *View, ui: *Ui, theme: *const Theme, context: *Context, project: stores.Project) !Pressed {
-        const found = try reports.report(context.book.ledger(), context.scratch, project.id);
+    pub fn build(self: *View, ui: *Ui, theme: *const Theme, context: *Context, shown: Shown) !Pressed {
+        const project = shown.project;
+        const found = shown.report;
         const archived = context.book.ledger().projects.archived.get(project.id);
         _ = try ui.open(.{ .name = "detail" }, .{ .width = .{ .grow = 1 }, .height = .{ .grow = 1 }, .gap = ui.px(theme.space.large) });
         var pressed = try head(ui, theme, context, project, archived);
