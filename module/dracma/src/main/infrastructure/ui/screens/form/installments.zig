@@ -1,7 +1,7 @@
-// imports: 13
+// imports: 15
 //! Parcelamentos: the purchases in installments seen from the month of the top bar. Total do mês, what is left to pay
-//! after it and what each card takes; the totals of the months ahead in bars; and each purchase, its card, which
-//! installment counts in the month (with a bar of how far it went), its value and what is left.
+//! after it; the totals of the months ahead in bars; and each purchase, its card, which installment counts in the month
+//! (with a bar of how far it went), its value and what is left. A click on the row opens the drawer of the entry.
 const std = @import("std");
 
 const plans = @import("domain/ledger/installment_plan.zig");
@@ -10,6 +10,8 @@ const ids = @import("domain/shared/id.zig");
 const Id = ids.Id;
 const contexts = @import("infrastructure/ui/screens/context.zig");
 const Context = contexts.Context;
+const removals = @import("infrastructure/ui/screens/dialog/entry_removal.zig");
+const drawers = @import("infrastructure/ui/screens/dialog/statement_drawer.zig");
 const themes = @import("infrastructure/ui/toolkit/theme.zig");
 const uis = @import("infrastructure/ui/toolkit/ui.zig");
 const Ui = uis.Ui;
@@ -31,6 +33,21 @@ pub const ahead = 9;
 
 pub const Installments = struct {
     scroll: lists.Scroll = .{},
+    drawer: drawers.Drawer,
+    removal: removals.Removal = .{},
+
+    pub fn init(gpa: std.mem.Allocator) Installments {
+        return .{ .drawer = .init(gpa) };
+    }
+
+    pub fn deinit(self: *Installments) void {
+        self.drawer.deinit();
+    }
+
+    /// When the drawer wants its next frame while it moves.
+    pub fn wake(self: *const Installments, now: i64) ?i64 {
+        return self.drawer.wake(now);
+    }
 
     pub fn build(self: *Installments, ui: *Ui, theme: *const themes.Theme, context: *Context) !void {
         const month = try plans.of(context.book.ledger(), context.scratch, context.period);
@@ -38,11 +55,18 @@ pub const Installments = struct {
         _ = try ui.open(.{ .name = "figures" }, .{ .axis = .row, .width = .{ .grow = 1 }, .cross = .stretch, .gap = ui.px(theme.space.large) });
         try cards.stat(ui, theme, .{ .name = "total" }, .{ .label = "Total do mês", .value = try context.amount(month.total) });
         try cards.stat(ui, theme, .{ .name = "after" }, .{ .label = "A pagar depois", .value = try context.amount(month.remaining) });
-        try byCard(ui, theme, context, month.plans);
         try ui.close();
         try months(ui, theme, context);
         try self.table(ui, theme, context, month.plans);
         try ui.close();
+    }
+
+    pub fn overlays(self: *Installments, ui: *Ui, theme: *const themes.Theme, context: *Context) !void {
+        try self.drawer.build(ui, theme, context, &self.removal);
+        if (try self.removal.build(ui, theme, context)) {
+            self.drawer.close();
+            context.book.say("Lançamento excluído");
+        }
     }
 
     // parameters: 5
@@ -56,10 +80,12 @@ pub const Installments = struct {
             return texts.label(ui, theme, .{ .name = "none" }, text, .{ .kind = .muted });
         }
         const range = try tables.begin(ui, theme, .{ .name = "plans" }, &columns, &self.scroll, shown.items.len);
-        for (shown.items[range.first..range.end], range.first..) |plan, index| {
-            _ = try tables.row(ui, theme, index, false);
-            try row(ui, theme, context, plan);
+        for (shown.items[range.first..range.end], range.first..) |*plan, index| {
+            const open = if (self.drawer.shown) |id| ids.eql(id, plan.transaction.id) else false;
+            const state = try tables.row(ui, theme, index, open);
+            try row(ui, theme, context, plan.*);
             try tables.endRow(ui);
+            if (state.clicked) try self.drawer.show(context, &plan.transaction, false);
         }
         try tables.end(ui);
     }
@@ -94,26 +120,6 @@ fn cardOf(plan: Plan) Id {
         if (leg.kind == .purchase and leg.direction == .outgoing and leg.number() == plan.number) return leg.account;
     }
     return @splat(0);
-}
-
-/// What the installments of the month take from each card.
-fn byCard(ui: *Ui, theme: *const themes.Theme, context: *Context, found: []const Plan) !void {
-    const money = @import("domain/shared/money.zig");
-    var totals: std.AutoArrayHashMapUnmanaged(Id, money.Money) = .empty;
-    for (found) |plan| {
-        const entry = try totals.getOrPutValue(context.scratch, cardOf(plan), .zero);
-        entry.value_ptr.* = entry.value_ptr.plus(plan.amount);
-    }
-    try cards.begin(ui, theme, .{ .name = "cards" }, .{});
-    try texts.label(ui, theme, .{ .name = "label" }, "Por cartão", .{ .kind = .caption, .width = .{ .grow = 1 } });
-    for (totals.keys(), totals.values(), 0..) |id, total, index| {
-        _ = try ui.open(.{ .index = index }, .{ .axis = .row, .width = .{ .grow = 1 }, .gap = ui.px(theme.space.medium) });
-        try texts.label(ui, theme, .{ .name = "name" }, context.name(id), .{ .width = .{ .grow = 1 } });
-        try texts.label(ui, theme, .{ .name = "value" }, try context.amount(total), .{ .kind = .strong });
-        try ui.close();
-    }
-    if (totals.count() == 0) try texts.label(ui, theme, .{ .name = "none" }, "Nenhum cartão", .{ .kind = .muted });
-    try cards.end(ui);
 }
 
 /// The totals of the months ahead, in bars.
