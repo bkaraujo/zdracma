@@ -3,7 +3,7 @@
 //! it claims the database and builds the access context (who signs in, the ledgers and who is in them), whose session
 //! logs in with the user's own role, and the store of the ledger chosen (the schema `finance`), read and written on that
 //! same session: every screen reads and writes that ledger. The password of the database comes from
-//! `DRACMA_DB_PASSWORD`, never from the file. Administração, for the logins of `dracma.admin.logins`, shows the health
+//! `DRACMA_DB_PASSWORD`, never from the file. Administração, for the logins of `dracma.admin.cpfs`, shows the health
 //! of this process and of the database (`persistence/standalone_probe.zig`).
 const std = @import("std");
 
@@ -35,7 +35,7 @@ pub fn run(init: std.process.Init, text: []const u8) !void {
     var access: locals.LocalAccessFacade = .{
         .use_case = .{ .directory = directory.directory() },
         .claimer = .{ .context = &holder, .take_fn = take },
-        .admins = settings.admin.logins,
+        .admins = settings.admin.cpfs,
     };
     var ledgers: @import("infrastructure/persistence/finance_ledger.zig").FinanceLedger = .{ .directory = &directory };
 
@@ -50,7 +50,7 @@ pub fn run(init: std.process.Init, text: []const u8) !void {
         .directory = &directory,
     };
     var admin: @import("infrastructure/ui/screens/facade/local/local_admin_facade.zig").LocalAdminFacade = .{
-        .use_case = .{ .admins = settings.admin.logins, .sudo_ms = settings.admin.sudo_ms, .probe = probe.probe() },
+        .use_case = .{ .admins = settings.admin.cpfs, .sudo_ms = settings.admin.sudo_ms, .probe = probe.probe() },
         .verifier = .{ .context = &directory, .login_fn = signedLogin, .verify_fn = verify },
         .clock = .{ .context = &process, .now_fn = nowOf, .text_fn = aheadOf },
         .max_failures = settings.session.max_failures,

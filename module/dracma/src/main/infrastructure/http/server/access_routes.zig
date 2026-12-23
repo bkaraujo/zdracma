@@ -31,7 +31,7 @@ pub const AccessRoutes = struct {
     backend: backends.Backend,
     /// Whether Criar usuário is open (`dracma.server.session.signup`).
     signup: bool = true,
-    /// Who may enter the administrator mode (`dracma.admin.logins`): Entrar tells the client.
+    /// Who may enter the administrator mode (`dracma.admin.cpfs`): Entrar tells the client.
     admins: []const []const u8 = &.{},
 
     /// The routes, in `router`; `self` must outlive it.
@@ -69,12 +69,14 @@ fn of(context: ?*anyopaque) *AccessRoutes {
     return @ptrCast(@alignCast(context));
 }
 
-/// Entrar: the session, or why not. A login with too many wrong passwords waits (429).
+/// Entrar: the session, or why not. A CPF with too many wrong passwords waits (429); the waits are kept by its digits,
+/// with its dots and dash or without them.
 fn signIn(context: ?*anyopaque, req: *WebRequest) anyerror!Response {
     const self = of(context);
     const body = decode(wire.Credentials, req) orelse return Response.init(.bad_request, "");
-    var lower: [access.login_max]u8 = undefined;
-    const login = std.ascii.lowerString(&lower, access.trimmed(body.login)[0..@min(access.trimmed(body.login).len, lower.len)]);
+    var digits: [access.cpf_len]u8 = undefined;
+    const typed = access.trimmed(body.login);
+    const login = access.cpfDigits(&digits, typed) orelse typed[0..@min(typed.len, access.cpf_len)];
     const now = sessions.nowMs(self.sessions.io);
     if (self.sessions.waitMs(login, now) > 0) return refused(req.arena, Refusal.rule("access.sign_in.wait"), .too_many_requests);
     const unit = try self.backend.begin(req.arena, null);
@@ -93,7 +95,7 @@ fn signIn(context: ?*anyopaque, req: *WebRequest) anyerror!Response {
     user.admin = @import("domain/admin/admin.zig").allowed(self.admins, user.login);
     const token = try req.arena.dupe(u8, &try self.sessions.open(.of(id, user, now)));
     errdefer self.sessions.close(token);
-    const session: wire.Session = .{ .token = token, .login = user.login, .name = user.name, .admin = user.admin };
+    const session: wire.Session = .{ .token = token, .login = user.shown.text(), .name = user.name, .admin = user.admin };
     const response = try encode(req.arena, .created, session);
     unit.finish(true);
     self.sessions.succeeded(login);

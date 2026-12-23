@@ -15,7 +15,7 @@ const health_path = guards.admin_prefix ++ "/health";
 
 /// The token of Bruno, an administrator, signed in as Entrar does it.
 fn signIn(api: *Api) ![]const u8 {
-    const body = try api.encoded(access_wire.Credentials{ .login = "bruno", .password = "segredo123" });
+    const body = try api.encoded(access_wire.Credentials{ .login = "529.982.247-25", .password = "segredo123" });
     const session = try api.decoded(access_wire.Session, try api.call(.post, guards.prefix ++ "/sessions", null, body));
     try expect(session.admin);
     return session.token;
@@ -45,7 +45,7 @@ test "only an administrator reaches the mode, and the health only in the mode" {
     try equal(@as(u64, 15 * 60_000), state.lasts_ms);
 }
 
-test "the password typed again enters the mode; wrong ones make the login wait; leaving ends it" {
+test "the password typed again enters the mode; wrong ones make the CPF wait; leaving ends it" {
     var api: Api = undefined;
     try api.init();
     defer api.deinit();
@@ -56,7 +56,7 @@ test "the password typed again enters the mode; wrong ones make the login wait; 
     try refusedWith(&api, .forbidden, "admin.password.refused", api.call(.post, p, token, try password(&api, "errada")));
     try refusedWith(&api, .forbidden, "admin.password.refused", api.call(.post, p, token, try password(&api, "errada")));
     try refusedWith(&api, .too_many_requests, "admin.password.wait", api.call(.post, p, token, try password(&api, "segredo123")));
-    api.open.succeeded("bruno");
+    api.open.succeeded("52998224725");
 
     const entered = try api.decoded(wire.Sudo, try api.call(.post, p, token, try password(&api, "segredo123")));
     try equal(@as(u64, 15 * 60_000), entered.remaining_ms);
@@ -92,7 +92,7 @@ test "without the guard's ticket, or with a session gone, the routes answer 401"
     for ([_]@import("commons/protocol/http/method.zig").Method{ .get, .post, .delete }) |method| {
         try equal(Status.unauthorized, (try api.bypass(method, guards.sudo_path, null, try password(&api, "x"))).status);
     }
-    const session: sessions.Session = .of(memory.bruno, .{ .login = "bruno", .name = "Bruno Araújo", .admin = true }, 0);
+    const session: sessions.Session = .of(memory.bruno, .{ .login = "52998224725", .name = "Bruno Araújo", .admin = true }, 0);
     const ticket: guards.Ticket = .{ .actor = .{ .user = memory.bruno }, .session = session, .token = "gone" };
     try equal(Status.unauthorized, (try api.bypass(.post, guards.sudo_path, &ticket, try password(&api, "segredo123"))).status);
 }

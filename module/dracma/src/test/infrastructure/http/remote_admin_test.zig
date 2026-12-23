@@ -63,13 +63,13 @@ test "the mode and the health go to the server, with the session of Entrar" {
     try setup.init();
     defer setup.deinit();
     const scratch = setup.api.allocator();
-    try expect(setup.access.facade().signIn("bruno", "segredo123").done.admin);
+    try expect(setup.access.facade().signIn("529.982.247-25", "segredo123").done.admin);
     const facade = setup.admin.facade();
 
     try equal(@as(i64, 0), facade.state(scratch).done.remaining_ms);
     try equalText("admin.sudo.required", facade.report(scratch).refused.key);
     try equalText("admin.password.refused", facade.enter(scratch, "errada").refused.key);
-    setup.api.open.succeeded("bruno");
+    setup.api.open.succeeded("52998224725");
     const entered = facade.enter(scratch, "segredo123").done;
     try equal(@as(i64, 15 * 60_000), entered.remaining_ms);
     try equal(@as(u64, 15 * 60_000), entered.lasts_ms);

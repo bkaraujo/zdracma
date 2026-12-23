@@ -176,6 +176,25 @@ const App = (() => {
         hint ? h("span.caption.hint", hint) : null);
 
     /**
+     * What is typed in a field of CPF, as the field shows it while it is typed or pasted: its digits, up to 11, with the
+     * dots and the dash where they go (`access.typedCpf` of the desktop). Only how it looks: the server checks the CPF.
+     */
+    const typedCpf = (text) => (text.match(/\d/g) ?? []).slice(0, 11)
+        .map((digit, at) => (at === 3 || at === 6 ? "." : at === 9 ? "-" : "") + digit).join("");
+
+    /** A field of CPF: numeric keyboard, and what is typed or pasted shown with its dots and dash. */
+    const cpfField = ({name, caption, hint, value = ""}) => {
+        const field = labeled({name, caption, hint, value});
+        const input = field.querySelector("input");
+        input.setAttribute("inputmode", "numeric");
+        input.addEventListener("input", () => {
+            const typed = typedCpf(input.value);
+            if (typed !== input.value) input.value = typed;
+        });
+        return field;
+    };
+
+    /**
      * The line of what was refused, under a form: always there, empty until something is refused, so it moves nothing
      * when it shows. One line: a longer text is cut with an ellipsis and goes whole in its title.
      */
@@ -233,5 +252,5 @@ const App = (() => {
     if (document.readyState === "complete") start();
     else document.addEventListener("DOMContentLoaded", start);
 
-    return Object.freeze({h, fill, api, said, session, ledger, screen, go, render, labeled, saidLine, busy, scheme, takeNotice, Offline, Expired});
+    return Object.freeze({h, fill, api, said, session, ledger, screen, go, render, labeled, cpfField, saidLine, busy, scheme, takeNotice, Offline, Expired});
 })();

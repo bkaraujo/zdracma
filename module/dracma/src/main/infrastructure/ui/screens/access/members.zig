@@ -1,6 +1,6 @@
 // imports: 14
 //! Livro e membros, after the prototype: the role of the user in the ledger open; its name (an owner or an editor
-//! saves it); its members (the owner takes one out, any other member leaves); and, for the owner, Convidar (a login and
+//! saves it); its members (the owner takes one out, any other member leaves); and, for the owner, Convidar (a CPF and
 //! a role, from a list with a live filter), the invitations not answered yet (Cancelar convite) and Apagar livro, which
 //! asks the name typed again. Taking out, leaving and removing are confirmed in a dialog.
 const std = @import("std");
@@ -149,7 +149,7 @@ fn membersOf(gate: *Gate, ledger: gates.Opened, here: Here) !void {
     const self = &gate.membership;
     const owner = ledger.role == .owner;
     try section(here, "members", "Membros", "Dono convida e tira membros. Editor lê e grava. Leitor só lê.");
-    try head(here, &.{ "Nome", "Usuário", "Papel", "Ações" });
+    try head(here, &.{ "Nome", "CPF", "Papel", "Ações" });
     for (gate.lists.members, 0..) |member, index| {
         try row(here, index);
         const name = if (member.me) try std.fmt.allocPrint(here.scratch, "{s} (você)", .{member.name}) else member.name;
@@ -199,7 +199,7 @@ fn cell(here: Here, name: []const u8, text: []const u8) !void {
     try texts.label(here.ui, here.theme, .{ .name = name }, text, .{ .width = .{ .grow = 1 } });
 }
 
-/// Convidar: a login and a role; then the invitations that wait for an answer.
+/// Convidar: a CPF and a role; then the invitations that wait for an answer.
 fn inviting(gate: *Gate, ledger: Id, here: Here) !void {
     const ui = here.ui;
     const theme = here.theme;
@@ -207,7 +207,8 @@ fn inviting(gate: *Gate, ledger: Id, here: Here) !void {
     const why = "O convite aparece para a pessoa na próxima vez que ela entrar. Ela só passa a ver o livro depois de aceitar.";
     try section(here, "invite", "Convidar", why);
     _ = try ui.open(.{ .name = "form" }, .{ .axis = .row, .width = .{ .grow = 1 }, .cross = .end, .gap = ui.px(12) });
-    const typed = try entry.labeled(here, &self.login, .{ .name = "login", .caption = "Usuário de quem você convida" });
+    const typed = try entry.labeled(here, &self.login, .{ .name = "login", .caption = "CPF de quem você convida" });
+    if (typed.changed) try entry.typedCpf(&self.login);
     _ = try ui.open(.{ .name = "role" }, .{ .width = .{ .fixed = ui.px(180) }, .gap = ui.px(6) });
     try texts.label(ui, theme, .{ .name = "caption" }, "Papel", .{ .kind = .caption });
     const chosen = std.mem.indexOfScalar(access.Role, &access.invitable, self.role);
@@ -222,7 +223,8 @@ fn inviting(gate: *Gate, ledger: Id, here: Here) !void {
     if (!(send or typed.submitted)) return;
     const login = access.trimmed(self.login.slice());
     if (gate.facade.invite(ledger, login, self.role)) |refused| return self.said_invite.set(try here.said(refused));
-    here.tell("Convite enviado para {s}", .{login});
+    const masked = access.maskedCpf(login);
+    here.tell("Convite enviado para {s}", .{masked.text()});
     self.login.clear();
     self.role = .reader;
     gate.lists.stale = true;
@@ -235,7 +237,7 @@ fn pendingOf(gate: *Gate, ledger: Id, here: Here) !void {
     _ = try ui.open(.{ .name = "pending" }, .{ .width = .{ .grow = 1 }, .gap = ui.px(8) });
     try texts.label(ui, here.theme, .{ .name = "title" }, "Convites pendentes", .{ .kind = .strong });
     if (list.len == 0) try texts.label(ui, here.theme, .{ .name = "none" }, "Nenhum convite esperando resposta.", .{ .kind = .muted });
-    if (list.len > 0) try head(here, &.{ "Usuário", "Papel", "Enviado em", "Ações" });
+    if (list.len > 0) try head(here, &.{ "CPF", "Papel", "Enviado em", "Ações" });
     var revoked: ?access.Pending = null;
     for (list, 0..) |pending, index| {
         try row(here, index);

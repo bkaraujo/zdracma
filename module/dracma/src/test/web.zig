@@ -73,7 +73,7 @@ const Setup = struct {
     fn signIn(self: *Setup) !void {
         const b = &self.browser;
         try b.go("/");
-        try b.fill("[data-form=sign_in] input[name=login]", "bruno");
+        try b.fill("[data-form=sign_in] input[name=login]", "52998224725");
         try b.fill("[data-form=sign_in] input[name=password]", "segredo123");
         try b.click("[data-action=enter]");
         try b.wait("document.querySelector('#content').dataset.screen === 'choose' && document.querySelector('[data-ledger]')");
@@ -172,17 +172,17 @@ test "Entrar: a wrong password is said on the form; the right one opens Escolher
     defer arena.deinit();
     try b.go("/extrato");
     try b.waitText("[data-form=sign_in] h1", "Entrar");
-    try b.fill("[data-form=sign_in] input[name=login]", "bruno");
+    try b.fill("[data-form=sign_in] input[name=login]", "52998224725");
     try b.fill("[data-form=sign_in] input[name=password]", "errada123");
     try b.click("[data-action=enter]");
-    try b.waitText("[data-form=sign_in] .said", "Usuário ou senha não conferem.");
+    try b.waitText("[data-form=sign_in] .said", "CPF ou senha não conferem.");
     try b.fill("[data-form=sign_in] input[name=password]", "segredo123");
     try b.waitText("[data-form=sign_in] .said", "");
     try b.click("[data-action=enter]");
     try b.waitText(".chooser h1", "Escolha um livro");
     try b.waitText(".toast .text", "Bem-vindo, Bruno");
     try equalText("/livros", try b.text(arena.allocator(), "return location.pathname;", .{}));
-    try equalText("Bruno Araújo (bruno)", try b.text(arena.allocator(), "return document.querySelector('[data-who]').textContent;", .{}));
+    try equalText("Bruno Araújo (529.982.247-25)", try b.text(arena.allocator(), "return document.querySelector('[data-who]').textContent;", .{}));
 }
 
 test "Criar usuário: what the server refuses is said on the form; Voltar goes back to Entrar" {
@@ -193,9 +193,10 @@ test "Criar usuário: what the server refuses is said on the form; Voltar goes b
     try b.go("/");
     try b.click("[data-action=create]");
     try b.waitText("[data-form=create_user] h1", "Criar usuário");
-    try b.fill("[data-form=create_user] input[name=login]", "Maria!");
+    try b.fill("[data-form=create_user] input[name=login]", "Maria!529.982.247-2");
+    try b.wait("document.querySelector('[data-form=create_user] input[name=login]').value === '529.982.247-2'");
     try b.click("[data-form=create_user] [data-action=create]");
-    try b.waitText("[data-form=create_user] .said", "O usuário deve ter letras minúsculas, números e _, começando por letra.");
+    try b.waitText("[data-form=create_user] .said", "Informe um CPF válido.");
     try b.click("[data-action=back]");
     try b.waitText("[data-form=sign_in] h1", "Entrar");
 }
@@ -355,10 +356,10 @@ test "Livro e membros: the members, the role picked from a list that filters whi
     try setup.open();
     try b.click(".foot [data-nav=ledger]");
     try b.waitText(".bar .title", "Livro e membros");
-    try b.waitSelector("[data-member=ana]");
+    try b.waitSelector("[data-member=\"***.444.777-**\"]");
     const members = "return [...document.querySelectorAll('[data-section=members] .line')].map((line) => line.innerText.replace(/\\s+/g, ' ').trim()).join('|');";
-    try equalText("Bruno Araújo (você) bruno Dono|Ana Souza ana Editor Tirar do livro", try b.text(a, members, .{}));
-    try b.waitText("[data-pending=ana] span:nth-child(3)", "19/12/2026");
+    try equalText("Bruno Araújo (você) 529.982.247-25 Dono|Ana Souza ***.444.777-** Editor Tirar do livro", try b.text(a, members, .{}));
+    try b.waitText("[data-pending=\"***.444.777-**\"] span:nth-child(3)", "19/12/2026");
 
     try b.fill("[data-combo=role] input", "lei");
     const options = "return [...document.querySelectorAll('[data-combo=role] .options:not(.hidden) > *')].map((one) => one.textContent).join('|');";
@@ -369,9 +370,9 @@ test "Livro e membros: the members, the role picked from a list that filters whi
     try b.press("[data-combo=role] input", "Enter", false);
     try equalText("Editor", try b.text(a, "return document.querySelector('[data-combo=role] input').value;", .{}));
 
-    try b.fill("[data-section=invite] input[name=login]", "carla");
+    try b.fill("[data-section=invite] input[name=login]", "39053344705");
     try b.click("[data-action=send]");
-    try b.waitText(".toast:last-child .text", "Convite enviado para carla");
+    try b.waitText(".toast:last-child .text", "Convite enviado para ***.533.447-**");
     try std.testing.expectEqual(.editor, setup.served.api.memory.store.last_role.?);
 }
 
@@ -403,7 +404,7 @@ test "Sair closes the session: Entrar again, with its toast" {
     try setup.open();
     try b.click(".foot [data-action=sign_out]");
     try b.waitText("[data-form=sign_in] h1", "Entrar");
-    try b.waitText(".toast:last-child .text", "Sessão de bruno encerrada");
+    try b.waitText(".toast:last-child .text", "Sessão de 529.982.247-25 encerrada");
 }
 
 test "the server out of reach: Entrar says so, and Tentar de novo finds it again" {
@@ -414,7 +415,7 @@ test "the server out of reach: Entrar says so, and Tentar de novo finds it again
     try b.go("/");
     const port = setup.served.server.port();
     setup.served.server.stop();
-    try b.fill("[data-form=sign_in] input[name=login]", "bruno");
+    try b.fill("[data-form=sign_in] input[name=login]", "52998224725");
     try b.fill("[data-form=sign_in] input[name=password]", "segredo123");
     try b.click("[data-action=enter]");
     try b.wait("!document.querySelector('[data-panel=offline]').classList.contains('hidden')");
@@ -1236,10 +1237,10 @@ test "leiaute: Entrar, Criar usuário and Novo livro keep their size when what w
     const form = try box(b, a, "[data-form=sign_in]");
     const enter = try box(b, a, "[data-action=enter]");
     try equalText("18", try b.text(a, "return String(document.querySelector('[data-form=sign_in] .said').offsetHeight);", .{}));
-    try b.fill("[data-form=sign_in] input[name=login]", "bruno");
+    try b.fill("[data-form=sign_in] input[name=login]", "52998224725");
     try b.fill("[data-form=sign_in] input[name=password]", "errada123");
     try b.click("[data-action=enter]");
-    try b.waitText("[data-form=sign_in] .said", "Usuário ou senha não conferem.");
+    try b.waitText("[data-form=sign_in] .said", "CPF ou senha não conferem.");
     try equalText(form, try box(b, a, "[data-form=sign_in]"));
     try equalText(enter, try box(b, a, "[data-action=enter]"));
 
@@ -1248,8 +1249,7 @@ test "leiaute: Entrar, Criar usuário and Novo livro keep their size when what w
     const created = try box(b, a, "[data-form=create_user]");
     try b.fill("[data-form=create_user] input[name=login]", "Maria!");
     try b.click("[data-form=create_user] [data-action=create]");
-    const long = "O usuário deve ter letras minúsculas, números e _, começando por letra.";
-    try b.waitText("[data-form=create_user] .said", long);
+    try b.waitText("[data-form=create_user] .said", "Informe um CPF válido.");
     try equalText(created, try box(b, a, "[data-form=create_user]"));
     try b.wait("document.querySelector('[data-form=create_user] .said').title === document.querySelector('[data-form=create_user] .said').textContent");
 
@@ -1314,7 +1314,7 @@ test "leiaute: the server out of reach floats over the window; Entrar stays wher
     const brand = try box(b, a, ".brand-block");
     const port = setup.served.server.port();
     setup.served.server.stop();
-    try b.fill("[data-form=sign_in] input[name=login]", "bruno");
+    try b.fill("[data-form=sign_in] input[name=login]", "52998224725");
     try b.fill("[data-form=sign_in] input[name=password]", "segredo123");
     try b.click("[data-action=enter]");
     try b.wait("!document.querySelector('[data-panel=offline]').classList.contains('hidden')");

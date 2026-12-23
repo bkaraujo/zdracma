@@ -10,8 +10,8 @@
 
 | Arquivo | Papel |
 |---|---|
-| `gate.zig` | `Gate`: a sessão (login, nome, livro aberto e papel), as fases `sign_in` → `create_user` → `choose` → `open`, os formulários (`Forms`, senha esquecida após o envio), as listas lidas de novo só quando `stale` (arena própria) e `Here` (o que a tela recebe no quadro: ui, tema, scratch, catálogo, toasts). `busy`: outro Dracma usa o banco (trava), Tentar de novo chama `facade.claim()`. |
-| `entry.zig` | Entrar e Criar usuário, janela inteira, coluna de 400 no meio (protótipo `Entrada`). `labeled` (campo com legenda e dica) e `refusal` (linha do erro) são usados pelas outras telas de acesso. |
+| `gate.zig` | `Gate`: a sessão (o CPF formatado, nome, livro aberto e papel), as fases `sign_in` → `create_user` → `choose` → `open`, os formulários (`Forms`, senha esquecida após o envio), as listas lidas de novo só quando `stale` (arena própria) e `Here` (o que a tela recebe no quadro: ui, tema, scratch, catálogo, toasts). `busy`: outro Dracma usa o banco (trava), Tentar de novo chama `facade.claim()`. |
+| `entry.zig` | Entrar e Criar usuário, janela inteira, coluna de 400 no meio (protótipo `Entrada`). `labeled` (campo com legenda e dica), `typedCpf` (o campo de CPF formata o que se digita ou cola, `access.typedCpf`) e `refusal` (linha do erro) são usados pelas outras telas de acesso. |
 | `ledgers.zig` | Escolher livro (protótipo `Livros`): cabeçalho com quem entrou e Sair, convites (Recusar/Aceitar), cartões dos livros (clique abre), Novo livro. |
 | `members.zig` | Livro e membros (tela do menu, protótipo `Livro`): papel, nome do livro (dono e editor salvam), membros (dono tira; os demais saem), Convidar com papel em dropdown de filtro ao vivo, convites pendentes, Apagar livro. Rola com `widgets/scroller.zig`. |
 | `confirm.zig` | Diálogo de tirar membro, sair do livro e apagar livro (este pede o nome digitado). |

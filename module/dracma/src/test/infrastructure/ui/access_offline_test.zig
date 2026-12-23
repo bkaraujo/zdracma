@@ -90,7 +90,7 @@ test "with the server down, Entrar waits with the warning; Tentar de novo goes o
     const desk = &setup.desk;
     try expect(setup.gate.offline);
     try desk.check("access_offline", canvas.surface());
-    try setup.type_(sign_in.child("login"), "bruno");
+    try setup.type_(sign_in.child("login"), "52998224725");
     try setup.type_(sign_in.child("password"), "segredo123");
     try desk.click(sign_in.child("enter"));
     try equal(gates.Phase.sign_in, setup.gate.phase);
@@ -118,7 +118,7 @@ test "a server that goes away while signing in or creating a user shows the warn
     const desk = &setup.desk;
     try expect(!setup.gate.offline);
     try desk.click(sign_in.child("other").child("create"));
-    try setup.type_(create_user.child("login"), "ana");
+    try setup.type_(create_user.child("login"), "11144477735");
     try setup.type_(create_user.child("name"), "Ana Souza");
     try setup.type_(create_user.child("password"), "segredo123");
     try setup.type_(create_user.child("repeat"), "segredo123");
@@ -131,7 +131,7 @@ test "a server that goes away while signing in or creating a user shows the warn
     down = false;
     try desk.click(offline.child("retry"));
     try desk.click(create_user.child("actions").child("back"));
-    try setup.type_(sign_in.child("login"), "bruno");
+    try setup.type_(sign_in.child("login"), "52998224725");
     try setup.type_(sign_in.child("password"), "segredo123");
     down = true;
     try desk.click(sign_in.child("enter"));

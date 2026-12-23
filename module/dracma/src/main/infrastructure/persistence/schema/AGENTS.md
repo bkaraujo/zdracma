@@ -4,24 +4,25 @@
 
 | Arquivo | Papel |
 |---|---|
-| `V001__app.sql` | Esquema `app`: usuário (`app_user`, um papel do PostgreSQL que faz login, membro de `dracma_user`) e personalização (`user_preference`). Nunca dado financeiro. |
+| `V001__app.sql` | Esquema `app`: usuário (`app_user`, um papel do PostgreSQL que faz login, membro de `dracma_user`; desde a V007 o papel e a linha são o CPF) e personalização (`user_preference`). Nunca dado financeiro. |
 | `V002__finance.sql` | Esquema `finance`: livro (`ledger`), membros (`ledger_member`, papéis `OWNER`/`EDITOR`/`READER`), convites (`ledger_invite`) e os dados do livro (contas, lançamentos, pernas, projetos, orçamento, regras), com RLS e as funções `create_ledger`, `invite`, `answer_invite`, `revoke_invite`, `remove_member`, `remove_ledger`. |
 | `V003__access.sql` | O que as telas de acesso leem através da parede, só o que o usuário da sessão pode saber: `finance.my_invitations()`, `finance.ledger_members(livro)` e `finance.ledger_invites(livro)` (este só para o dono). |
 | `V004__legacy.sql` | `finance.import_legacy(nome)`: na primeira entrada de alguém, uma vez só (`app.legacy_import` guarda que foi feito e por quem), os dados do `public` do Java viram um livro desse usuário, que é o dono. Sem tabelas ou sem contas do Java, marca feito sem livro. O `public` não muda. Corrige `remove_ledger` para livro com pernas (as pernas saem antes). |
 | `V005__server.sql` | `app.app_user.txt_password`: o hash argon2id da senha de um usuário do modo `server`, onde o banco não sabe quem pede (nulo para os usuários do standalone, que entram com o próprio papel do PostgreSQL). |
 | `V006__version.sql` | `finance.ledger.num_version`: a versão do livro para o modo `server` (lock otimista; ver `server_ledger.zig`). |
+| `V007__cpf.sql` | O login é o CPF (decisão do dono, 23/12/2026): `app.app_user.txt_login` vira `txt_cpf`, `varchar(11)` só com os dígitos (`ck_app_user_cpf`), e as funções que liam o login (`app.current_user_id`, `app.find_user`, `finance.invite`, `finance.ledger_members`, `finance.ledger_invites`) são refeitas com ele. Não converte nada: não havia usuários antes (palavras do dono: "Não existem usuários antigos"). |
 | `migrations.zig` | A lista das migrações (scripts embutidos no binário) e o checksum SHA-256 de cada uma. |
 | `plan.zig` | Quais rodam: as que faltam depois da última que rodou; recusa banco de `dracma` mais novo (`MigrationUnknown`) ou migração alterada depois de rodar (`MigrationChanged`). |
 | `migrator.zig` | Roda o plano, cada migração numa transação com a sua linha em `app.migration`; trava consultiva própria para dois processos não migrarem juntos. `// coverage: off`. |
 | `claim.zig` | A trava de uso: `standalone` pega exclusiva (`pg_try_advisory_lock`), `server` compartilhada; uma recusa a outra (`DatabaseInUse`). Fica na conexão que a pegou, aberta enquanto o modo roda; o PostgreSQL a solta se o processo morrer. |
-| `provisioning.zig` | Novo usuário: `create role ... login password '<verificador SCRAM>' in role dracma_user` e a linha em `app.app_user`, numa transação. A senha nunca vai ao servidor. |
+| `provisioning.zig` | Novo usuário: `create role "<CPF, 11 dígitos>" login password '<verificador SCRAM>' in role dracma_user` e a linha em `app.app_user`, numa transação. A senha nunca vai ao servidor. |
 | `startup.zig` | O que `standalone` e `server` fazem antes de tudo: abre a conexão da trava, pega a trava e migra (`prepare`). `Holder` guarda a trava pega agora ou depois: o standalone abre em Entrar mesmo com outro `dracma` no banco, e Tentar de novo chama `take` (false enquanto o outro a tem). |
 
 ## Regras
 
 - Migração que já rodou nunca muda: mudança é uma migração nova no fim da lista (o checksum recusa a alterada).
 - No `standalone`, o isolamento é do próprio banco: toda tabela de `finance` tem `cod_ledger`, as chaves estrangeiras levam `cod_ledger` (uma perna só aponta para conta do mesmo livro) e as políticas mostram a linha só a quem é membro do livro (`finance.readable_ledgers()`), e deixam gravar só `OWNER` e `EDITOR` (`writable_ledgers()`). Quem entra num livro só entra pelas funções (convite aceito); `ledger_member` e `ledger_invite` não têm escrita direta.
-- No `standalone`, o usuário é o papel da sessão (`session_user`): o desktop fala direto com o banco, então quem tem só a senha do próprio papel não lê outro livro, mesmo trocando qualquer variável de sessão.
+- No `standalone`, o usuário é o papel da sessão (`session_user`), que se chama pelos 11 dígitos do CPF (`txt_cpf = session_user`): o desktop fala direto com o banco, então quem tem só a senha do próprio papel não lê outro livro, mesmo trocando qualquer variável de sessão.
 - O dono do banco (o `user` do `application.yaml`, senha em `DRACMA_DB_PASSWORD`) roda as migrações e cria usuários: precisa de `CREATEROLE`. No PostgreSQL 16+, se `dracma_user` já existir (outro banco do mesmo cluster), precisa também de `grant dracma_user to <dono> with admin option`. Exige PostgreSQL 15+ (`on delete set null (cod_item)`).
 - No `server`, o pool é do dono do banco e a RLS não segura: o isolamento é do app (filtro HTTP, caso de uso e o `$me` de todo SQL; ver `infrastructure/http/server/AGENTS.md`).
 - Funções `security definer` com `search_path` fixo, `revoke ... from public` e `grant` só a `dracma_user`.

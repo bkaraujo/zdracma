@@ -1,6 +1,6 @@
 // imports: 15
 //! The routes of the administrator mode (Administração), under `/api/v1/admin`, in Protocol Buffers
-//! (`infrastructure/http/wire/admin_wire.zig`). The guard lets in only a user of `dracma.admin.logins`, and, apart from
+//! (`infrastructure/http/wire/admin_wire.zig`). The guard lets in only a user of `dracma.admin.cpfs`, and, apart from
 //! `/admin/sudo`, only while the mode is on:
 //!
 //! - `GET /admin/sudo`: how long the mode still lasts (0 when off).

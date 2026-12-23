@@ -82,6 +82,6 @@ test "the messages of the business go to the browser as messages.js, by key" {
     defer arena.deinit();
     const messages = try body(arena.allocator(), "GET /static/messages.js HTTP/1.1\r\n\r\n");
     try expect(std.mem.startsWith(u8, messages, "\"use strict\";"));
-    try expect(std.mem.find(u8, messages, "\"access.sign_in.refused\": \"Usuário ou senha não conferem.\",") != null);
+    try expect(std.mem.find(u8, messages, "\"access.sign_in.refused\": \"CPF ou senha não conferem.\",") != null);
     try expect(std.mem.find(u8, messages, "\"account.name.duplicate\": \"A categoria \\\"{name}\\\" já existe neste grupo\",") != null);
 }

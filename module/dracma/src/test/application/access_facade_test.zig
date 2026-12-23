@@ -20,21 +20,21 @@ test "the local facade answers by the use case, and says a storage that fails as
     const facade = local.facade();
 
     try expect(facade.claim() == .ready);
-    try strings("bruno", facade.signIn("bruno", "segredo123").done.login);
+    try strings(memory.bruno_cpf, facade.signIn("529.982.247-25", "segredo123").done.login);
     try strings("Casa", (try facade.ledgers(scratch))[0].name);
     try strings("Ana", (try facade.invitations(scratch))[0].from);
-    try strings("ana", (try facade.members(scratch, memory.casa))[1].login);
-    try strings("ana", (try facade.pending(scratch, memory.casa))[0].login);
+    try strings("***.444.777-**", (try facade.members(scratch, memory.casa))[1].login);
+    try strings("***.444.777-**", (try facade.pending(scratch, memory.casa))[0].login);
     facade.signOut();
     try expect(!store.signed);
 
     store.fails = error.NoDatabase;
     const unavailable = "storage.unavailable";
-    try strings(unavailable, facade.signIn("bruno", "segredo123").refused.key);
-    try strings(unavailable, key(facade.createUser(.{ .login = "ana", .name = "Ana", .password = "segredo123", .repeat = "segredo123" })));
+    try strings(unavailable, facade.signIn(memory.bruno_cpf, "segredo123").refused.key);
+    try strings(unavailable, key(facade.createUser(.{ .login = memory.ana_cpf, .name = "Ana", .password = "segredo123", .repeat = "segredo123" })));
     try strings(unavailable, key(facade.createLedger(scratch, "Viagem")));
     try strings(unavailable, key(facade.answer(memory.casa, true)));
-    try strings(unavailable, key(facade.invite(memory.casa, "ana", .reader)));
+    try strings(unavailable, key(facade.invite(memory.casa, memory.ana_cpf, .reader)));
     try strings(unavailable, key(facade.revoke(memory.casa, memory.casa)));
     try strings(unavailable, key(facade.removeMember(memory.casa, memory.ana)));
     try strings(unavailable, key(facade.rename(memory.casa, "Lar")));

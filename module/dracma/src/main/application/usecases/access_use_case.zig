@@ -33,14 +33,15 @@ pub const AccessUseCase = struct {
         if (self.anchored(ledger, need) != null) return error.NotFound;
     }
 
-    /// The session of the user, if the login (in any case) and the password match.
+    /// The session of the user, if the CPF (with its dots and dash or without them) and the password match; the user
+    /// comes with its CPF as the screens show it.
     pub fn signIn(self: AccessUseCase, login: []const u8, password: []const u8) !Outcome(access.User) {
         if (access.checkSignIn(login, password)) |refused| return .{ .refused = refused };
-        const clean = access.trimmed(login);
-        if (clean.len > access.login_max) return .{ .refused = Refusal.rule("access.sign_in.refused") };
-        var lower: [access.login_max]u8 = undefined;
-        const credentials: directories.Credentials = .{ .login = std.ascii.lowerString(&lower, clean), .password = password };
-        const user = try self.directory.signIn(credentials) orelse return .{ .refused = Refusal.rule("access.sign_in.refused") };
+        var digits: [access.cpf_len]u8 = undefined;
+        const cpf = access.validCpfText(&digits, login) orelse return .{ .refused = Refusal.rule("access.sign_in.refused") };
+        const credentials: directories.Credentials = .{ .login = cpf, .password = password };
+        var user = try self.directory.signIn(credentials) orelse return .{ .refused = Refusal.rule("access.sign_in.refused") };
+        user.shown = access.shownCpf(user.login);
         return .{ .done = user };
     }
 
@@ -49,8 +50,10 @@ pub const AccessUseCase = struct {
     }
 
     pub fn createUser(self: AccessUseCase, user: access.NewUser) !?Refusal {
+        var digits: [access.cpf_len]u8 = undefined;
+        const cpf = access.validCpfText(&digits, user.login) orelse return Refusal.validation("access.login.invalid");
         if (access.checkNewUser(user)) |refused| return refused;
-        const spec: directories.NewUser = .{ .login = user.login, .name = access.trimmed(user.name), .password = user.password };
+        const spec: directories.NewUser = .{ .login = cpf, .name = access.trimmed(user.name), .password = user.password };
         return settled(self.directory.createUser(spec), .{ .not_found = "access.denied", .exists = "access.user.exists" });
     }
 
@@ -76,21 +79,37 @@ pub const AccessUseCase = struct {
         return settled(self.directory.answer(invitation, accept), .{ .not_found = "access.invitation.gone", .exists = "access.invitation.gone" });
     }
 
+    /// The members, each CPF as the screens show it: whole for the user of the session, masked for the others.
     pub fn members(self: AccessUseCase, scratch: Allocator, ledger: Id) ![]const access.Member {
         try self.readable(ledger, .read);
-        return self.directory.members(scratch, ledger);
+        const found = try self.directory.members(scratch, ledger);
+        const shown = try scratch.dupe(access.Member, found);
+        for (shown) |*member| {
+            const cpf = if (member.me) access.shownCpf(member.login) else access.maskedCpf(member.login);
+            member.login = try scratch.dupe(u8, cpf.text());
+        }
+        return shown;
     }
 
+    /// The invitations not answered yet, each CPF masked.
     pub fn pending(self: AccessUseCase, scratch: Allocator, ledger: Id) ![]const access.Pending {
         try self.readable(ledger, .manage);
-        return self.directory.pending(scratch, ledger);
+        const found = try self.directory.pending(scratch, ledger);
+        const shown = try scratch.dupe(access.Pending, found);
+        for (shown) |*invitation| {
+            const cpf = access.maskedCpf(invitation.login);
+            invitation.login = try scratch.dupe(u8, cpf.text());
+        }
+        return shown;
     }
 
     pub fn invite(self: AccessUseCase, ledger: Id, login: []const u8, role: ?access.Role) !?Refusal {
         if (self.anchored(ledger, .manage)) |refused| return refused;
         const chosen = role orelse return Refusal.validation("access.invite.role");
         if (access.checkInvite(login, chosen)) |refused| return refused;
-        const spec: directories.Invite = .{ .ledger = ledger, .login = access.trimmed(login), .role = chosen };
+        var digits: [access.cpf_len]u8 = undefined;
+        const cpf = access.validCpfText(&digits, login) orelse return Refusal.validation("access.login.invalid");
+        const spec: directories.Invite = .{ .ledger = ledger, .login = cpf, .role = chosen };
         return settled(self.directory.invite(spec), .{ .not_found = "access.invite.no_user", .exists = "access.invite.exists" });
     }
 

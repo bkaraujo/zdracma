@@ -81,8 +81,9 @@ pub const Client = struct {
 
 /// The administrator mode, under `dracma.admin`, read by the server and the standalone mode.
 pub const Admin = struct {
-    /// The logins that may enter the administrator mode (Administração); no one by default.
-    logins: []const []const u8 = &.{},
+    /// The CPFs (with their dots and dash or without them) that may enter the administrator mode (Administração); no one
+    /// by default.
+    cpfs: []const []const u8 = &.{},
     /// How long the mode lasts once the password is typed again, in milliseconds; never renewed by use.
     sudo_ms: u64 = 900_000,
 };

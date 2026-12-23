@@ -1,5 +1,5 @@
 /*
- * Administração, after the prototype: only for an administrator of the session (dracma.admin.logins), in the menu between
+ * Administração, after the prototype: only for an administrator of the session (dracma.admin.cpfs), in the menu between
  * Configuração and Sair. The password is typed again (Confirme sua senha) to enter the administrator mode, which lasts
  * its minutes and does not renew with use. In the mode: the warning with Sair do modo administrador, the cards of the
  * health, the requests by minute and the recent warnings filtered by level, read again every 5 s and on Atualizar.

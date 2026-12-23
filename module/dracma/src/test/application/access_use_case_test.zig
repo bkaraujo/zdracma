@@ -16,23 +16,30 @@ test "signing in checks the form, then asks the directory" {
     const use_case: AccessUseCase = .{ .directory = store.directory() };
 
     try equalText("access.sign_in.empty", (try use_case.signIn("", "x")).refused.key);
-    try equalText("access.sign_in.refused", (try use_case.signIn("bruno", "errada")).refused.key);
-    try equalText("access.sign_in.refused", (try use_case.signIn("bruno_with_a_login_far_longer_than_any_role_of_postgresql_may_have", "x")).refused.key);
-    try equalText("Bruno Araújo", (try use_case.signIn(" Bruno ", "segredo123")).done.name);
+    try equalText("access.sign_in.refused", (try use_case.signIn("529.982.247-25", "errada")).refused.key);
+    try equalText("access.sign_in.refused", (try use_case.signIn("bruno", "segredo123")).refused.key);
+    try equalText("access.sign_in.refused", (try use_case.signIn("529.982.247-26", "segredo123")).refused.key);
+    const signed = (try use_case.signIn(" 529.982.247-25 ", "segredo123")).done;
+    try equalText("Bruno Araújo", signed.name);
+    try equalText(memory.bruno_cpf, signed.login);
+    try equalText("529.982.247-25", signed.shown.text());
     try expect(store.signed);
     use_case.signOut();
     try expect(!store.signed);
     store.fails = error.NoDatabase;
-    try std.testing.expectError(error.NoDatabase, use_case.signIn("bruno", "segredo123"));
+    try std.testing.expectError(error.NoDatabase, use_case.signIn(memory.bruno_cpf, "segredo123"));
 }
 
 test "creating a user maps what the directory refuses" {
     var store: memory.MemoryAccess = .{};
     const use_case: AccessUseCase = .{ .directory = store.directory() };
-    const user: @import("domain/access/access.zig").NewUser = .{ .login = "ana", .name = "Ana", .password = "segredo123", .repeat = "segredo123" };
+    const user: @import("domain/access/access.zig").NewUser = .{ .login = "111.444.777-35", .name = "Ana", .password = "segredo123", .repeat = "segredo123" };
 
     try equalText("access.login.invalid", key(try use_case.createUser(.{ .login = "", .name = "", .password = "", .repeat = "" })));
+    try equalText("access.login.invalid", key(try use_case.createUser(.{ .login = "111.444.777-36", .name = "Ana", .password = "", .repeat = "" })));
+    try equalText("access.name.required", key(try use_case.createUser(.{ .login = memory.ana_cpf, .name = "", .password = "", .repeat = "" })));
     try expect(try use_case.createUser(user) == null);
+    try equalText(memory.ana_cpf, &store.last_login);
     store.fails = error.AlreadyExists;
     try equalText("access.user.exists", key(try use_case.createUser(user)));
     store.fails = error.Denied;
@@ -57,7 +64,7 @@ test "a new ledger is named as none of the others of the user" {
     try equal(@as(u32, 1), store.writes);
 }
 
-test "the lists come from the directory as they are" {
+test "the lists come from the directory with each CPF as the screens show it" {
     var arena: std.heap.ArenaAllocator = .init(gpa);
     defer arena.deinit();
     var store: memory.MemoryAccess = .{};
@@ -66,22 +73,27 @@ test "the lists come from the directory as they are" {
 
     try equalText("Casa", (try use_case.ledgers(scratch))[0].name);
     try equalText("Viagem", (try use_case.invitations(scratch))[0].ledger);
-    try expect((try use_case.members(scratch, memory.casa))[0].me);
-    try equalText("ana", (try use_case.pending(scratch, memory.casa))[0].login);
+    const members = try use_case.members(scratch, memory.casa);
+    try expect(members[0].me);
+    try equalText("529.982.247-25", members[0].login);
+    try equalText("***.444.777-**", members[1].login);
+    try equalText("***.444.777-**", (try use_case.pending(scratch, memory.casa))[0].login);
 }
 
 test "invitations ask a role an invitation may give" {
     var store: memory.MemoryAccess = .{};
     const use_case: AccessUseCase = .{ .directory = store.directory() };
 
-    try equalText("access.invite.role", key(try use_case.invite(memory.casa, "ana", null)));
-    try equalText("access.invite.role", key(try use_case.invite(memory.casa, "ana", .owner)));
-    try expect(try use_case.invite(memory.casa, " ana ", .reader) == null);
+    try equalText("access.invite.role", key(try use_case.invite(memory.casa, memory.ana_cpf, null)));
+    try equalText("access.invite.role", key(try use_case.invite(memory.casa, memory.ana_cpf, .owner)));
+    try equalText("access.login.invalid", key(try use_case.invite(memory.casa, "ana", .reader)));
+    try expect(try use_case.invite(memory.casa, " 111.444.777-35 ", .reader) == null);
+    try equalText(memory.ana_cpf, &store.last_login);
     try equal(@import("domain/access/access.zig").Role.reader, store.last_role.?);
     store.fails = error.NotFound;
-    try equalText("access.invite.no_user", key(try use_case.invite(memory.casa, "ana", .editor)));
+    try equalText("access.invite.no_user", key(try use_case.invite(memory.casa, memory.ana_cpf, .editor)));
     store.fails = error.AlreadyExists;
-    try equalText("access.invite.exists", key(try use_case.invite(memory.casa, "ana", .editor)));
+    try equalText("access.invite.exists", key(try use_case.invite(memory.casa, memory.ana_cpf, .editor)));
 }
 
 test "answering, revoking and taking out say when the thing is gone" {
@@ -124,7 +136,7 @@ test "in the server, what touches a ledger stays in the ledger and the role of t
     try expect((try reader.members(scratch, memory.casa)).len == 2);
     try std.testing.expectError(error.NotFound, reader.members(scratch, other));
     try std.testing.expectError(error.NotFound, reader.pending(scratch, memory.casa));
-    try equalText("access.denied", key(try reader.invite(memory.casa, "ana", .reader)));
+    try equalText("access.denied", key(try reader.invite(memory.casa, memory.ana_cpf, .reader)));
     try equalText("access.denied", key(try reader.revoke(@splat(5))));
     try equalText("access.denied", key(try reader.rename(memory.casa, "Lar")));
     try equalText("access.denied", key(try reader.removeLedger(memory.casa, "Casa", "Casa")));
@@ -136,5 +148,5 @@ test "in the server, what touches a ledger stays in the ledger and the role of t
     try equalText("access.denied", key(try outside.revoke(@splat(5))));
     const owner: AccessUseCase = .{ .directory = store.directory(), .actor = .{ .user = memory.bruno, .ledger = memory.casa, .role = .owner } };
     try expect(try owner.revoke(@splat(5)) == null);
-    try equalText("ana", (try owner.pending(scratch, memory.casa))[0].login);
+    try equalText("***.444.777-**", (try owner.pending(scratch, memory.casa))[0].login);
 }

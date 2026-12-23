@@ -12,7 +12,7 @@
 
 `wire/admin_wire.zig`: senha do sudo, `Sudo` (quanto falta, até quando, quanto dura) e `Health` (fonte, hora, cartões com linhas e nível, minutos, avisos), tudo em texto pronto.
 
-`wire/access_wire.zig`: credenciais, sessão (com `admin`: pode entrar no modo administrador), novo usuário, livros, convites, membros, convites pendentes (data em dias desde 1970-01-01), nome, resposta, convite, remoção e `Refused`. Ids vão como os 16 bytes; papel `0` é nenhum (proto3).
+`wire/access_wire.zig`: credenciais (o CPF como foi digitado), sessão (o CPF formatado para a tela, e `admin`: pode entrar no modo administrador), novo usuário, livros, convites, membros, convites pendentes (data em dias desde 1970-01-01), nome, resposta, convite, remoção e `Refused`. Ids vão como os 16 bytes; papel `0` é nenhum (proto3).
 
 `wire/screen_wire.zig`: as telas que o servidor calcula (Extrato, Parcelamentos, Lançar, Plano de contas, Projetos e Orçamento), prontas para o cliente só desenhar.
 

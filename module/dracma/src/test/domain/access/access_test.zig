@@ -24,25 +24,50 @@ test "the menu shows the first name" {
     try equalText("Ana", access.firstName("Ana"));
 }
 
-test "a login is the name of a role written as it is" {
-    try expect(access.validLogin("bruno_2"));
-    try expect(access.validLogin("_x"));
-    for ([_][]const u8{ "", "Bruno", "2bruno", "bru-no", "pg_x", "dracma_user", "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa" }) |login| {
+test "a login is a CPF, its digits only, with both check digits right" {
+    for ([_][]const u8{ "52998224725", "11144477735", "39053344705", "98765432100", "12345678909" }) |cpf| {
+        try expect(access.validLogin(cpf));
+    }
+    for ([_][]const u8{ "", "bruno", "5299822472", "529982247250", "52998224715", "52998224726", "11111111111", "5299822472x" }) |login| {
         try expect(!access.validLogin(login));
     }
 }
 
+test "a CPF is typed or pasted with its dots and dash or without them" {
+    var out: [access.cpf_len]u8 = undefined;
+    try equalText("52998224725", access.cpfDigits(&out, " 529.982.247-25 ").?);
+    try equalText("52998224725", access.cpfDigits(&out, "52998224725").?);
+    try expect(access.cpfDigits(&out, "529 982 247 25") == null);
+    try expect(access.cpfDigits(&out, "5299822472") == null);
+    try expect(access.cpfDigits(&out, "529982247251") == null);
+    try equalText("52998224725", access.validCpfText(&out, "529.982.247-25").?);
+    try expect(access.validCpfText(&out, "529.982.247-26") == null);
+    try expect(access.validCpfText(&out, "bruno") == null);
+}
+
+test "the screens show a CPF formatted, the others masked, and format it while it is typed" {
+    const shown = access.shownCpf("52998224725");
+    try equalText("529.982.247-25", shown.text());
+    const masked = access.maskedCpf("529.982.247-25");
+    try equalText("***.982.247-**", masked.text());
+    const short = access.maskedCpf("5299");
+    try equalText("529.9", short.text());
+    for ([_][2][]const u8{ .{ "", "" }, .{ "529", "529" }, .{ "5299", "529.9" }, .{ "5299822", "529.982.2" }, .{ "5299822472", "529.982.247-2" }, .{ "529.982.247-251", "529.982.247-25" }, .{ "a5b2", "52" } }) |case| {
+        const typed = access.typedCpf(case[0]);
+        try equalText(case[1], typed.text());
+    }
+    const kept: access.Shown = .of("529.982.247-25 and more");
+    try equalText("529.982.247-25", kept.text());
+}
+
 test "the forms of access refuse what need not go to the database" {
     try equalText("access.sign_in.empty", key(access.checkSignIn("  ", "x")));
-    try equalText("access.sign_in.empty", key(access.checkSignIn("bruno", "")));
-    try expect(access.checkSignIn("bruno", "x") == null);
+    try equalText("access.sign_in.empty", key(access.checkSignIn("52998224725", "")));
+    try expect(access.checkSignIn("52998224725", "x") == null);
 
-    const good: access.NewUser = .{ .login = "bruno", .name = " Bruno ", .password = "segredo123", .repeat = "segredo123" };
+    const good: access.NewUser = .{ .login = "52998224725", .name = " Bruno ", .password = "segredo123", .repeat = "segredo123" };
     try expect(access.checkNewUser(good) == null);
     var user = good;
-    user.login = "Bruno";
-    try equalText("access.login.invalid", key(access.checkNewUser(user)));
-    user = good;
     user.name = " ";
     try equalText("access.name.required", key(access.checkNewUser(user)));
     user.name = "nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn";
@@ -62,10 +87,10 @@ test "a ledger name is filled, short and not one of the others" {
     try expect(access.checkLedgerName("Viagem", &.{"Casa"}) == null);
 }
 
-test "an invitation names a login and never gives the owner, and removal asks the name again" {
+test "an invitation names a CPF and never gives the owner, and removal asks the name again" {
     try equalText("access.invite.login", key(access.checkInvite(" ", .editor)));
-    try equalText("access.invite.role", key(access.checkInvite("ana", .owner)));
-    try expect(access.checkInvite("ana", .reader) == null);
+    try equalText("access.invite.role", key(access.checkInvite("11144477735", .owner)));
+    try expect(access.checkInvite("11144477735", .reader) == null);
     try equalText("access.ledger.confirm", key(access.checkRemoval("Casa", "casa")));
     try expect(access.checkRemoval("Casa", " Casa ") == null);
 }

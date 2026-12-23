@@ -86,14 +86,15 @@ test "Entrar, the lists and Sair go to the server, with the token of the session
     const scratch = setup.api.allocator();
 
     try equal(.ready, facade.claim());
-    try equalText("access.sign_in.refused", facade.signIn("bruno", "errada12").refused.key);
-    const user = facade.signIn(" Bruno ", "segredo123").done;
+    try equalText("access.sign_in.refused", facade.signIn("529.982.247-25", "errada12").refused.key);
+    const user = facade.signIn(" 52998224725 ", "segredo123").done;
     try equalText("Bruno Araújo", user.name);
+    try equalText("529.982.247-25", user.shown.text());
     try expect(setup.remote.token.items.len > 0);
     try equalText("Casa", (try facade.ledgers(scratch))[0].name);
     try equalText("Ana", (try facade.invitations(scratch))[0].from);
-    try equalText("ana", (try facade.members(scratch, memory.casa))[1].login);
-    try equalText("ana", (try facade.pending(scratch, memory.casa))[0].login);
+    try equalText("***.444.777-**", (try facade.members(scratch, memory.casa))[1].login);
+    try equalText("***.444.777-**", (try facade.pending(scratch, memory.casa))[0].login);
     try expect(!facade.importLegacy());
 
     facade.signOut();
@@ -108,14 +109,14 @@ test "the writes of access go to their routes, and what the server refuses is sa
     defer setup.deinit();
     const facade = setup.access.facade();
     const scratch = setup.api.allocator();
-    _ = facade.signIn("bruno", "segredo123").done;
+    _ = facade.signIn("529.982.247-25", "segredo123").done;
 
-    try expect(facade.createUser(.{ .login = "ana2", .name = "Ana", .password = "segredo123", .repeat = "segredo123" }) == null);
-    try equalText("access.password.short", key(facade.createUser(.{ .login = "ana2", .name = "Ana", .password = "1", .repeat = "1" })));
+    try expect(facade.createUser(.{ .login = "390.533.447-05", .name = "Ana", .password = "segredo123", .repeat = "segredo123" }) == null);
+    try equalText("access.password.short", key(facade.createUser(.{ .login = "390.533.447-05", .name = "Ana", .password = "1", .repeat = "1" })));
     try expect(facade.createLedger(scratch, "Viagem") == null);
     try expect(facade.answer(memory.casa, true) == null);
-    try expect(facade.invite(memory.casa, "ana", .reader) == null);
-    try expect(facade.invite(memory.casa, "ana", null) != null);
+    try expect(facade.invite(memory.casa, "111.444.777-35", .reader) == null);
+    try expect(facade.invite(memory.casa, "111.444.777-35", null) != null);
     try expect(facade.revoke(memory.casa, @splat(5)) == null);
     try expect(std.mem.find(u8, setup.loop.seen, "/ledgers/") != null and std.mem.find(u8, setup.loop.seen, "/invitations/") != null);
     try expect(facade.removeMember(memory.casa, memory.ana) == null);
@@ -136,7 +137,7 @@ test "a server that cannot be reached or fails is said so, and Entrar knows it i
 
     setup.loop.down = true;
     try equal(.offline, facade.claim());
-    try equalText("server.unreachable", facade.signIn("bruno", "segredo123").refused.key);
+    try equalText("server.unreachable", facade.signIn("529.982.247-25", "segredo123").refused.key);
     try equalText("server.unreachable", key(facade.createLedger(scratch, "Viagem")));
     try std.testing.expectError(error.Unreachable, facade.ledgers(scratch));
     facade.signOut();
@@ -167,7 +168,7 @@ test "without memory to keep the session, Entrar says the server failed" {
     defer setup.deinit();
     var failing = std.testing.FailingAllocator.init(gpa, .{ .fail_index = 2 });
     setup.remote.gpa = failing.allocator();
-    try equalText("server.failed", setup.access.facade().signIn("bruno", "segredo123").refused.key);
+    try equalText("server.failed", setup.access.facade().signIn("529.982.247-25", "segredo123").refused.key);
     setup.remote.gpa = gpa;
     var tight = std.testing.FailingAllocator.init(gpa, .{ .fail_index = 0 });
     setup.remote.gpa = tight.allocator();
@@ -181,7 +182,7 @@ test "the ledger is read with its version, a change keeps on it, and one made on
     var setup: Setup = undefined;
     try setup.init();
     defer setup.deinit();
-    _ = setup.access.facade().signIn("bruno", "segredo123").done;
+    _ = setup.access.facade().signIn("529.982.247-25", "segredo123").done;
     const store = setup.store.store();
 
     var replica = try store.load(gpa, memory.casa);
@@ -231,7 +232,7 @@ test "the book reads the ledger again when someone else changed it, and says so"
     var setup: Setup = undefined;
     try setup.init();
     defer setup.deinit();
-    _ = setup.access.facade().signIn("bruno", "segredo123").done;
+    _ = setup.access.facade().signIn("529.982.247-25", "segredo123").done;
     const books = @import("infrastructure/ui/shell/book.zig");
     var book = try books.Book.attach(gpa, std.testing.io, setup.store.store(), memory.casa);
     defer book.close();

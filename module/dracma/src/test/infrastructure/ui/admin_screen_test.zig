@@ -91,7 +91,7 @@ const Setup = struct {
         self.* = .{ .desk = undefined };
         try self.desk.init(true);
         try self.desk.example(.home);
-        self.local = .{ .use_case = .{ .directory = self.store.directory() }, .admins = if (admin) &.{"bruno"} else &.{} };
+        self.local = .{ .use_case = .{ .directory = self.store.directory() }, .admins = if (admin) &.{"529.982.247-25"} else &.{} };
         self.gate = .init(gpa, self.local.facade());
         self.desk.application.gate = &self.gate;
         self.fake = .{ .now = &self.desk.now };
@@ -99,7 +99,7 @@ const Setup = struct {
         self.desk.application.administration = &self.administration;
         try self.desk.draw();
         try self.desk.draw();
-        try self.type_(sign_in.child("login"), "bruno");
+        try self.type_(sign_in.child("login"), "52998224725");
         try self.type_(sign_in.child("password"), "segredo123");
         try self.desk.click(sign_in.child("enter"));
         try self.desk.click(choose.child("ledgers").at(0).at(0));

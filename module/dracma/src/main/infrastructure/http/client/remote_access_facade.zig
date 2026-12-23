@@ -79,7 +79,8 @@ pub const RemoteAccessFacade = struct {
             .refused => |refused| return .{ .refused = refused.refusal },
         };
         self.keep(session) catch |err| return .{ .refused = refusalOf(err) };
-        return .{ .done = .{ .login = self.login.items, .name = self.name.items, .admin = session.admin } };
+        const shown: access.Shown = .of(self.login.items);
+        return .{ .done = .{ .login = self.login.items, .name = self.name.items, .admin = session.admin, .shown = shown } };
     }
 
     fn keep(self: *RemoteAccessFacade, session: wire.Session) Allocator.Error!void {

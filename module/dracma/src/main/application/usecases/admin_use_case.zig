@@ -10,7 +10,7 @@ const admin = @import("domain/admin/admin.zig");
 const health = @import("domain/admin/health.zig");
 
 pub const AdminUseCase = struct {
-    /// `dracma.admin.logins`.
+    /// `dracma.admin.cpfs`.
     admins: []const []const u8,
     /// `dracma.admin.sudo_ms`.
     sudo_ms: u64 = admin.default_sudo_ms,

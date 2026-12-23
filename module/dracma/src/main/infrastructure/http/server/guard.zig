@@ -1,7 +1,7 @@
 //! The filter that keeps each user of the server to what is its own, before any route runs: the database does not know
 //! who asks. Apart from Entrar and Criar usuário, a request needs the token of an open session (else 401). A route under
 //! `/api/v1/ledgers/{ledger}` needs the user to be in that ledger (else 404, as a ledger that does not exist) with a
-//! role that allows what the route does (else 403). A route under `/api/v1/admin` needs a user of `dracma.admin.logins`
+//! role that allows what the route does (else 403). A route under `/api/v1/admin` needs a user of `dracma.admin.cpfs`
 //! (else 404, as a route that does not exist) and, apart from entering and leaving the mode (`/admin/sudo`), the
 //! administrator mode on (else 403 `admin.sudo.required`). What it found goes to the route as a `Ticket`, in the context
 //! of the request; the use case checks the actor again.

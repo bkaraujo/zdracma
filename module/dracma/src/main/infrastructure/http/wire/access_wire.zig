@@ -42,9 +42,10 @@ pub const Credentials = struct {
 /// The session the server opened: the token goes in `Authorization: Bearer` from then on.
 pub const Session = struct {
     token: []const u8 = "",
+    /// The CPF of who signed in, as the screens show it.
     login: []const u8 = "",
     name: []const u8 = "",
-    /// May enter the administrator mode (`dracma.admin.logins`).
+    /// May enter the administrator mode (`dracma.admin.cpfs`).
     admin: bool = false,
     pub const protobuf = .{ .token = .{ 1, .string }, .login = .{ 2, .string }, .name = .{ 3, .string }, .admin = 4 };
 };
