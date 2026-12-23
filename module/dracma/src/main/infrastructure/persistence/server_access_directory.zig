@@ -323,8 +323,8 @@ fn settled(conn: *pg.Connection, err: anyerror) anyerror {
 
 /// The SQL of the server: `$me` is always the user of the session, never something the client sends.
 pub const sql = struct {
-    pub const find_user = "select id_user, txt_name, txt_password from app.app_user where txt_login = $1";
-    pub const create_user = "insert into app.app_user (txt_login, txt_name, txt_password) values ($1, $2, $3)";
+    pub const find_user = "select id_user, txt_name, txt_password from app.app_user where txt_cpf = $1";
+    pub const create_user = "insert into app.app_user (txt_cpf, txt_name, txt_password) values ($1, $2, $3)";
     pub const ledgers =
         \\select l.id_ledger, l.txt_name, m.txt_role,
         \\    (select count(*) from finance.ledger_member o where o.cod_ledger = l.id_ledger)
@@ -341,7 +341,7 @@ pub const sql = struct {
         \\order by i.tms_created_at
     ;
     pub const members =
-        \\select u.id_user, u.txt_login, u.txt_name, m.txt_role, u.id_user = $2
+        \\select u.id_user, u.txt_cpf, u.txt_name, m.txt_role, u.id_user = $2
         \\from finance.ledger_member m
         \\join app.app_user u on u.id_user = m.cod_user
         \\where m.cod_ledger = $1
@@ -349,7 +349,7 @@ pub const sql = struct {
         \\order by case m.txt_role when 'OWNER' then 0 when 'EDITOR' then 1 else 2 end, u.txt_name
     ;
     pub const pending =
-        \\select i.id_invite, u.txt_login, i.txt_role, i.tms_created_at::date
+        \\select i.id_invite, u.txt_cpf, i.txt_role, i.tms_created_at::date
         \\from finance.ledger_invite i
         \\join app.app_user u on u.id_user = i.cod_user
         \\where i.cod_ledger = $1 and i.txt_status = 'PENDING' and exists (select from finance.ledger_member me
@@ -374,7 +374,7 @@ pub const sql = struct {
         \\insert into finance.ledger_member (cod_ledger, cod_user, txt_role)
         \\select cod_ledger, cod_user, txt_role from finance.ledger_invite where id_invite = $1 and cod_ledger = $2
     ;
-    pub const find_guest = "select id_user from app.app_user where txt_login = $1";
+    pub const find_guest = "select id_user from app.app_user where txt_cpf = $1";
     pub const is_member = "select cod_user from finance.ledger_member where cod_ledger = $1 and cod_user = $2";
     /// Only an owner of the ledger invites: no row otherwise.
     pub const invite =

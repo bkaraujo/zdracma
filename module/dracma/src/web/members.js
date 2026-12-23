@@ -22,6 +22,12 @@
 
     const two = (number) => String(number).padStart(2, "0");
 
+    /** The CPF just invited, as the invitations show it: only the middle six digits (`access.maskedCpf` of the desktop). */
+    const masked = (text) => {
+        const digits = (text.match(/\d/g) ?? []).join("");
+        return digits.length === 11 ? `***.${digits.slice(3, 6)}.${digits.slice(6, 9)}-**` : text;
+    };
+
     /** The day of `serial` (days since 1970-01-01) as 19/12/2026. */
     const day = (serial) => {
         const date = new Date(serial * 86_400_000);
@@ -63,7 +69,7 @@
     const membersOf = (ledger, list) => {
         const owner = ledger.role === "owner";
         return section("members", "Membros", "Dono convida e tira membros. Editor lê e grava. Leitor só lê.",
-            table(["Nome", "Usuário", "Papel", "Ações"], list.map((member) => {
+            table(["Nome", "CPF", "Papel", "Ações"], list.map((member) => {
                 const role = member.me ? ledger.role : member.role;
                 let action = null;
                 if (owner && !member.me && role !== "owner") {
@@ -126,7 +132,7 @@
 
     const inviting = (ledger, pending) => {
         const said = App.saidLine();
-        const field = App.labeled({name: "login", caption: "Usuário de quem você convida"});
+        const field = App.cpfField({name: "login", caption: "CPF de quem você convida"});
         const roles = Combo.create({
             name: "role",
             options: invitable.map((role) => ({value: role, label: Access.roleNames[role]})),
@@ -152,7 +158,7 @@
                     said.textContent = App.said(done.refused);
                     return;
                 }
-                Toast.show(`Convite enviado para ${login}`);
+                Toast.show(`Convite enviado para ${masked(login)}`);
                 Shell.redraw();
             }, offline(said));
         });
@@ -162,7 +168,7 @@
 
     const pendingOf = (ledger, list, said) => h("div", {"data-section": "pending"}, h("div.strong", "Convites pendentes"),
         list.length === 0 ? h("div.muted", "Nenhum convite esperando resposta.") :
-            table(["Usuário", "Papel", "Enviado em", "Ações"], list.map((pending) => {
+            table(["CPF", "Papel", "Enviado em", "Ações"], list.map((pending) => {
                 const revoke = h("button.dense", {type: "button", "data-action": "revoke"}, "Cancelar convite");
                 revoke.addEventListener("click", () => App.busy(revoke, async () => {
                     const done = await App.api("DELETE", `/ledgers/${ledger.id}/invitations/${Protobuf.idText(pending.id)}`);

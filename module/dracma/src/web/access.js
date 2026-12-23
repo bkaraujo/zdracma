@@ -1,6 +1,6 @@
 /*
  * Entrar, Criar usuário and Escolher livro, after the prototype: the window to themselves. Entrar shows "Servidor fora do
- * ar" while the server does not answer, with Tentar de novo; creating a user comes back to Entrar with its login typed.
+ * ar" while the server does not answer, with Tentar de novo; creating a user comes back to Entrar with its CPF typed.
  * Escolher livro has the invitations to the user, its ledgers (a card each, that opens it) and Novo livro.
  */
 (() => {
@@ -43,7 +43,7 @@
         const create = h("button.link", {type: "button", "data-action": "create"}, "Criar usuário");
         const form = h("form.card", {"data-form": "sign_in", novalidate: true},
             h("h1.heading", "Entrar"),
-            App.labeled({name: "login", caption: "Usuário", value: column.dataset.login ?? ""}),
+            App.cpfField({name: "login", caption: "CPF", value: column.dataset.login ?? ""}),
             App.labeled({name: "password", caption: "Senha", type: "password"}),
             said, enter, h("div.row", {class: "end"}, h("div.grow"), create, h("div.grow")));
         const told = App.takeNotice();
@@ -80,7 +80,7 @@
         const back = h("button.link", {type: "button", "data-action": "back"}, "Voltar");
         const form = h("form.card", {"data-form": "create_user", novalidate: true},
             h("div", h("h1.heading", "Criar usuário"), h("div.muted", "Cada usuário só vê os livros de que é membro.")),
-            App.labeled({name: "login", caption: "Usuário", hint: "Letras minúsculas, números e _, começando por letra."}),
+            App.cpfField({name: "login", caption: "CPF", hint: "Com ou sem pontos e traço."}),
             App.labeled({name: "name", caption: "Nome"}),
             App.labeled({name: "password", caption: "Senha", hint: "Pelo menos 8 caracteres.", type: "password"}),
             App.labeled({name: "repeat", caption: "Repita a senha", type: "password"}),
@@ -99,7 +99,7 @@
                     said.textContent = App.said(answer.refused);
                     return;
                 }
-                Toast.show(`Usuário ${trimmed(user.login)} criado`);
+                Toast.show(`Usuário ${trimmed(user.name)} criado`);
                 column.dataset.login = trimmed(user.login);
                 draw(column, "sign_in");
             }, () => offline.classList.remove("hidden"));

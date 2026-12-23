@@ -63,7 +63,7 @@ const Setup = struct {
 
     /// Signed in, on Escolher livro.
     fn signIn(self: *Setup) !void {
-        try self.type_(sign_in.child("login"), "Bruno");
+        try self.type_(sign_in.child("login"), "52998224725");
         try self.type_(sign_in.child("password"), "segredo123");
         try self.desk.click(sign_in.child("enter"));
     }
@@ -91,13 +91,14 @@ test "the window opens on Entrar, no shell; a wrong password is said, the right 
 
     const before = desk.rect(sign_in);
     try desk.click(sign_in.child("enter"));
-    try strings("Informe o usuário e a senha.", setup.gate.said.text());
+    try strings("Informe o CPF e a senha.", setup.gate.said.text());
     try desk.draw();
     try equal(before, desk.rect(sign_in));
-    try setup.type_(sign_in.child("login"), "bruno");
+    try setup.type_(sign_in.child("login"), "529982x24725");
+    try strings("529.982.247-25", setup.gate.forms.login.slice());
     try setup.type_(sign_in.child("password"), "errada12");
     try desk.key(.enter);
-    try strings("Usuário ou senha não conferem.", setup.gate.said.text());
+    try strings("CPF ou senha não conferem.", setup.gate.said.text());
     try setup.type_(sign_in.child("login"), "");
     setup.gate.forms.password.clear();
     try setup.type_(sign_in.child("password"), "segredo123");
@@ -106,9 +107,10 @@ test "the window opens on Entrar, no shell; a wrong password is said, the right 
     try strings("Bem-vindo, Bruno", setup.toast());
     try equal(@as(usize, 0), setup.gate.forms.password.slice().len);
     try strings("Bruno Araújo", setup.gate.name.text());
+    try strings("529.982.247-25", setup.gate.login.text());
 }
 
-test "Criar usuário checks its form, creates the user and comes back to Entrar with its login" {
+test "Criar usuário checks its form, creates the user and comes back to Entrar with its CPF" {
     var setup: Setup = undefined;
     try setup.init(true);
     defer setup.deinit();
@@ -116,8 +118,8 @@ test "Criar usuário checks its form, creates the user and comes back to Entrar 
     try desk.click(sign_in.child("other").child("create"));
     try equal(gates.Phase.create_user, setup.gate.phase);
     try desk.click(create_user.child("actions").child("create"));
-    try strings("O usuário deve ter letras minúsculas, números e _, começando por letra.", setup.gate.said.text());
-    try setup.type_(create_user.child("login"), "ana");
+    try strings("Informe um CPF válido.", setup.gate.said.text());
+    try setup.type_(create_user.child("login"), "11144477735");
     try setup.type_(create_user.child("name"), "Ana Souza");
     try setup.type_(create_user.child("password"), "segredo123");
     try setup.type_(create_user.child("repeat"), "segredo124");
@@ -128,8 +130,8 @@ test "Criar usuário checks its form, creates the user and comes back to Entrar 
     try setup.type_(create_user.child("repeat"), "segredo123");
     try desk.key(.enter);
     try equal(gates.Phase.sign_in, setup.gate.phase);
-    try strings("ana", setup.gate.forms.login.slice());
-    try strings("Usuário ana criado", setup.toast());
+    try strings("111.444.777-35", setup.gate.forms.login.slice());
+    try strings("Usuário Ana Souza criado", setup.toast());
 
     try desk.click(sign_in.child("other").child("create"));
     try desk.click(create_user.child("actions").child("back"));
@@ -143,7 +145,7 @@ test "while another dracma uses the database, Entrar waits; Tentar de novo takes
     const desk = &setup.desk;
     try expect(setup.gate.busy);
     try desk.check("access_busy", canvas.surface());
-    try setup.type_(sign_in.child("login"), "bruno");
+    try setup.type_(sign_in.child("login"), "52998224725");
     try setup.type_(sign_in.child("password"), "segredo123");
     try desk.click(sign_in.child("enter"));
     try equal(gates.Phase.sign_in, setup.gate.phase);
@@ -223,7 +225,7 @@ test "the menu of a session: the brand goes to Escolher livro, Livro e membros b
     try desk.click(foot.child("sign_out"));
     try equal(gates.Phase.sign_in, setup.gate.phase);
     try expect(!setup.store.signed);
-    try strings("Sessão de bruno encerrada", setup.toast());
+    try strings("Sessão de 529.982.247-25 encerrada", setup.toast());
 }
 
 test "Livro e membros, as its owner: the name saved, an invitation sent and taken back, a member out, the ledger removed" {
@@ -254,16 +256,16 @@ test "Livro e membros, as its owner: the name saved, an invitation sent and take
     try strings("Lar", setup.gate.ledger.?.name.text());
 
     try desk.click(page.child("invite").child("form").child("send"));
-    try strings("Informe o usuário de quem você convida.", setup.gate.membership.said_invite.text());
-    try setup.type_(page.child("invite").child("form").child("login"), "carlos");
+    try strings("Informe o CPF de quem você convida.", setup.gate.membership.said_invite.text());
+    try setup.type_(page.child("invite").child("form").child("login"), "390.533.447-05");
     try desk.click(page.child("invite").child("form").child("role").child("list"));
     try desk.write("edi");
     try desk.key(.enter);
     try equal(@as(?@import("domain/access/access.zig").Role, .editor), setup.gate.membership.role);
     try desk.click(page.child("invite").child("form").child("send"));
-    try strings("Convite enviado para carlos", setup.toast());
+    try strings("Convite enviado para ***.533.447-**", setup.toast());
     try desk.click(page.child("invite").child("pending").at(0).child("actions").child("revoke"));
-    try strings("Convite para ana cancelado", setup.toast());
+    try strings("Convite para ***.444.777-** cancelado", setup.toast());
 
     try desk.click(page.child("members").at(1).child("actions").child("remove"));
     const asked = uis.Id.root.child("confirm").child("card");

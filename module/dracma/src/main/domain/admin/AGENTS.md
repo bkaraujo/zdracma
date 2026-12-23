@@ -1,6 +1,6 @@
 # domain/admin
 
-**Papel.** O modo administrador, uma espécie de sudo (`admin.zig`): quem pode entrar (só os logins de `dracma.admin.logins`; nada no app torna alguém administrador), por quanto tempo (`sudo_ms` a partir da entrada, sem renovar com o uso; sair ou o fim da sessão encerram antes) e a espera após senhas erradas seguidas. E a saúde do processo como a tela Administração mostra (`health.zig`): o que foi medido (`Sample`) vira cartões de linhas, requisições por minuto e avisos recentes (`Report`), com os níveis `attention` e `problem` e os textos já formatados em pt-BR.
+**Papel.** O modo administrador, uma espécie de sudo (`admin.zig`): quem pode entrar (só os CPFs de `dracma.admin.cpfs`, com ou sem pontos e traço, comparados pelos dígitos; nada no app torna alguém administrador), por quanto tempo (`sudo_ms` a partir da entrada, sem renovar com o uso; sair ou o fim da sessão encerram antes) e a espera após senhas erradas seguidas. E a saúde do processo como a tela Administração mostra (`health.zig`): o que foi medido (`Sample`) vira cartões de linhas, requisições por minuto e avisos recentes (`Report`), com os níveis `attention` e `problem` e os textos já formatados em pt-BR.
 
 **Restrições.** Puro: não mede nada (quem mede são as sondas de `infrastructure/`, pela porta `application/ports/health_probe.zig`). Valores com 2 casas, percentuais também (49,50%), contagens inteiras. Importa só `domain/shared` (e a `std`).
 

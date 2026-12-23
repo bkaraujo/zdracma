@@ -124,6 +124,12 @@ pub fn labeled(here: Here, editor: *editors.Editor, how: Labeled) !@import("infr
     return result;
 }
 
+/// A field of CPF shows what was typed or pasted with the dots and the dash where they go (`access.typedCpf`).
+pub fn typedCpf(editor: *editors.Editor) !void {
+    const typed = access.typedCpf(editor.slice());
+    if (!std.mem.eql(u8, typed.text(), editor.slice())) try editor.set(typed.text());
+}
+
 /// The line of what was refused, in the color of an error.
 pub fn refusal(here: Here, text: []const u8) !void {
     const dialogs = @import("infrastructure/ui/widgets/dialog.zig");
@@ -146,7 +152,8 @@ fn signing(gate: *Gate, here: Here) !void {
     const forms = &gate.forms;
     try begin(here, "sign_in");
     try texts.label(ui, theme, .{ .name = "title" }, "Entrar", .{ .kind = .heading });
-    const login = try labeled(here, &forms.login, .{ .name = "login", .caption = "Usuário" });
+    const login = try labeled(here, &forms.login, .{ .name = "login", .caption = "CPF" });
+    if (login.changed) try typedCpf(&forms.login);
     const password = try labeled(here, &forms.password, .{ .name = "password", .caption = "Senha", .secret = true });
     try refusal(here, gate.said.text());
     const enter = try buttons.button(ui, theme, .{ .name = "enter" }, "Entrar", .{ .kind = .primary, .width = .{ .grow = 1 } });
@@ -164,7 +171,7 @@ fn signing(gate: *Gate, here: Here) !void {
     switch (gate.facade.signIn(forms.login.slice(), forms.password.slice())) {
         .refused => |why| try refused(gate, here, why),
         .done => |user| {
-            gate.login.set(user.login);
+            gate.login.set(user.shown.text());
             gate.name.set(user.name);
             gate.admin = user.admin;
             forms.forget();
@@ -184,8 +191,8 @@ fn creating(gate: *Gate, here: Here) !void {
     try texts.label(ui, theme, .{ .name = "title" }, "Criar usuário", .{ .kind = .heading });
     try texts.label(ui, theme, .{ .name = "text" }, "Cada usuário só vê os livros de que é membro.", .{ .kind = .muted, .width = .{ .grow = 1 } });
     try ui.close();
-    const hint = "Letras minúsculas, números e _, começando por letra.";
-    var changed = (try labeled(here, &forms.new_login, .{ .name = "login", .caption = "Usuário", .hint = hint })).changed;
+    var changed = (try labeled(here, &forms.new_login, .{ .name = "login", .caption = "CPF", .hint = "Com ou sem pontos e traço." })).changed;
+    if (changed) try typedCpf(&forms.new_login);
     changed = (try labeled(here, &forms.new_name, .{ .name = "name", .caption = "Nome" })).changed or changed;
     const password: Labeled = .{ .name = "password", .caption = "Senha", .hint = "Pelo menos 8 caracteres.", .secret = true };
     changed = (try labeled(here, &forms.new_password, password)).changed or changed;
@@ -206,7 +213,7 @@ fn creating(gate: *Gate, here: Here) !void {
     try made(gate, here);
 }
 
-/// Creates the user; Entrar then has its login.
+/// Creates the user; Entrar then has its CPF.
 fn made(gate: *Gate, here: Here) !void {
     const forms = &gate.forms;
     const user: access.NewUser = .{
@@ -216,8 +223,9 @@ fn made(gate: *Gate, here: Here) !void {
         .repeat = forms.repeat.slice(),
     };
     if (gate.facade.createUser(user)) |why| return refused(gate, here, why);
-    try forms.login.set(user.login);
-    here.tell("Usuário {s} criado", .{user.login});
+    const typed = access.typedCpf(user.login);
+    try forms.login.set(typed.text());
+    here.tell("Usuário {s} criado", .{access.trimmed(user.name)});
     inline for (.{ "new_login", "new_name" }) |name| @field(forms, name).clear();
     forms.forget();
     forms.password.clear();

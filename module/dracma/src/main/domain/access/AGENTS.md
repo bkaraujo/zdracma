@@ -1,7 +1,11 @@
 # domain/access
 
-**Papel.** Quem usa o app e em que livro: papéis (`Dono`, `Editor`, `Leitor`), o que as telas Entrar, Escolher livro e Livro e membros mostram (livros, membros, convites) e o que um formulário confere antes de ir ao banco (login, senha, nome do livro, papel do convite).
+**Papel.** Quem usa o app e em que livro: papéis (`Dono`, `Editor`, `Leitor`), o que as telas Entrar, Escolher livro e Livro e membros mostram (livros, membros, convites) e o que um formulário confere antes de ir ao banco (CPF, senha, nome do livro, papel do convite).
 
-**Restrições.** Puro, como todo o `domain/`: não fala com banco. Quem vê e grava o quê é decidido no PostgreSQL (RLS e funções de `finance`, ver `infrastructure/persistence/schema/`); aqui só se recusa o que nem precisa ir ao banco. No modo `server`, onde o banco não sabe quem pede, `Actor` (usuário, livro e papel que o filtro achou) e `Need` (ler, gravar, gerir) dizem o que o caso de uso deixa fazer.
+**Login por CPF** (decisão do dono, 23/12/2026: "Faça o usuário de acesso ser por CPF e não por nome"; não havia usuários antes). O login é o CPF, guardado só com os 11 dígitos (`cpf_len`; `app.app_user.txt_cpf`); no standalone, também o nome do papel do PostgreSQL. Palavras do dono: "O texto pode ser colado com ou sem formatação. A tela exibe sempre formatado. No banco fica sem formatação".
+- `cpfDigits` tira os pontos e o traço (e espaços em volta) e recusa outro caractere; `validCpf` confere os dois dígitos verificadores e recusa os 11 iguais; `validCpfText` faz os dois. Quem chama é o caso de uso (a tela é burra).
+- Para a tela: `shownCpf` (`000.000.000-00`), `maskedCpf` (`***.000.000-**`, o CPF dos outros membros e dos convites, escolha do dono em 23/12/2026) e `typedCpf` (o campo formata enquanto se digita ou cola: `123.4`, como no protótipo). `Shown` guarda o texto por valor; `User.shown` é o CPF da sessão formatado.
+
+**Restrições.** Puro, como todo o `domain/`: não fala com banco. Quem vê e grava o quê é decidido no PostgreSQL (RLS e funções de `finance`, ver `infrastructure/persistence/schema/`); aqui só se recusa o que nem precisa ir ao banco. `checkNewUser` e `checkInvite` não olham o CPF: o caso de uso confere com `validCpfText` (`access.login.invalid`). No modo `server`, onde o banco não sabe quem pede, `Actor` (usuário, livro e papel que o filtro achou) e `Need` (ler, gravar, gerir) dizem o que o caso de uso deixa fazer.
 
 **Encaixe na arquitetura.** Usado por `application/usecases/access_use_case.zig` e pelas telas de acesso.

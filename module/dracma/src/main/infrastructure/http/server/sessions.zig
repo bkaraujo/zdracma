@@ -31,7 +31,7 @@ pub const Session = struct {
     name_bytes: [4 * access.name_max]u8 = undefined,
     name_len: usize = 0,
     seen_ms: i64 = 0,
-    /// May enter the administrator mode (`dracma.admin.logins`).
+    /// May enter the administrator mode (`dracma.admin.cpfs`).
     admin: bool = false,
     /// When the administrator mode ends; 0 while it was never entered.
     sudo_until_ms: i64 = 0,

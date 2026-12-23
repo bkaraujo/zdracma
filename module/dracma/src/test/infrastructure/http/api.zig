@@ -49,7 +49,7 @@ pub const Api = struct {
         try self.admin.register(&self.router);
     }
 
-    pub const admins = [_][]const u8{"bruno"};
+    pub const admins = [_][]const u8{"529.982.247-25"};
 
     fn sample(_: *anyopaque, _: Allocator) Allocator.Error!@import("domain/admin/health.zig").Sample {
         return @import("../../domain/admin/samples.zig").server;

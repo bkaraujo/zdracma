@@ -106,7 +106,7 @@ fn guarded(init: std.process.Init, settings: config.Config, shared: Shared, pool
         .sessions = &open,
         .backend = postgres.backend(),
         .signup = settings.session.signup,
-        .admins = settings.admin.logins,
+        .admins = settings.admin.cpfs,
     };
     const LedgerRoutes = @import("infrastructure/http/server/ledger_routes.zig").LedgerRoutes;
     const ids = @import("domain/shared/id.zig");
@@ -132,7 +132,7 @@ fn guarded(init: std.process.Init, settings: config.Config, shared: Shared, pool
     var admin: AdminRoutes = .{
         .sessions = &open,
         .backend = postgres.backend(),
-        .use_case = .{ .admins = settings.admin.logins, .sudo_ms = settings.admin.sudo_ms, .probe = probe.probe() },
+        .use_case = .{ .admins = settings.admin.cpfs, .sudo_ms = settings.admin.sudo_ms, .probe = probe.probe() },
         .process = shared.process,
     };
     const api: Api = .{

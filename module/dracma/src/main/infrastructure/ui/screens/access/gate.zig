@@ -117,7 +117,8 @@ pub const Gate = struct {
     offline: bool = false,
     /// The server of the client mode, as Entrar names it when it cannot be reached.
     server: []const u8 = "",
-    login: Kept(access.login_max) = .{},
+    /// The CPF of the user of the session, as the screens show it.
+    login: Kept(access.cpf_shown_len) = .{},
     name: Kept(4 * access.name_max) = .{},
     /// The user of the session may enter the administrator mode.
     admin: bool = false,

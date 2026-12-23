@@ -9,6 +9,9 @@ const Id = @import("domain/shared/id.zig").Id;
 
 pub const casa: Id = @splat(1);
 pub const bruno: Id = @splat(2);
+/// The CPFs of Bruno and of Ana, as the login is kept: 529.982.247-25 and 111.444.777-35.
+pub const bruno_cpf = "52998224725";
+pub const ana_cpf = "11144477735";
 pub const ana: Id = @splat(6);
 
 pub const MemoryAccess = struct {
@@ -18,6 +21,8 @@ pub const MemoryAccess = struct {
     /// How many writes were done.
     writes: u32 = 0,
     last_role: ?access.Role = null,
+    /// The CPF of the last user made or invited.
+    last_login: [access.cpf_len]u8 = @splat(0),
     /// The lists cannot be read.
     fail_lists: bool = false,
     /// There are data of the Java not imported yet.
@@ -57,16 +62,21 @@ pub const MemoryAccess = struct {
     fn signIn(context: *anyopaque, credentials: directories.Credentials) anyerror!?access.User {
         const self = of(context);
         if (self.fails) |err| return err;
-        self.signed = std.mem.eql(u8, credentials.login, "bruno") and std.mem.eql(u8, credentials.password, "segredo123");
-        return if (self.signed) .{ .login = "bruno", .name = "Bruno Araújo" } else null;
+        self.signed = std.mem.eql(u8, credentials.login, bruno_cpf) and std.mem.eql(u8, credentials.password, "segredo123");
+        return if (self.signed) .{ .login = bruno_cpf, .name = "Bruno Araújo" } else null;
     }
 
     fn signOut(context: *anyopaque) void {
         of(context).signed = false;
     }
 
-    fn createUser(context: *anyopaque, _: directories.NewUser) anyerror!void {
-        return write(context);
+    fn createUser(context: *anyopaque, user: directories.NewUser) anyerror!void {
+        try write(context);
+        keep(of(context), user.login);
+    }
+
+    fn keep(self: *MemoryAccess, login: []const u8) void {
+        @memcpy(self.last_login[0..login.len], login);
     }
 
     fn ledgers(context: *anyopaque, scratch: Allocator) anyerror![]const access.Ledger {
@@ -93,18 +103,19 @@ pub const MemoryAccess = struct {
     fn members(context: *anyopaque, scratch: Allocator, _: Id) anyerror![]const access.Member {
         if (of(context).fail_lists) return error.NoDatabase;
         return scratch.dupe(access.Member, &.{
-            .{ .user = bruno, .login = "bruno", .name = "Bruno Araújo", .role = .owner, .me = true },
-            .{ .user = ana, .login = "ana", .name = "Ana Souza", .role = .editor, .me = false },
+            .{ .user = bruno, .login = bruno_cpf, .name = "Bruno Araújo", .role = .owner, .me = true },
+            .{ .user = ana, .login = ana_cpf, .name = "Ana Souza", .role = .editor, .me = false },
         });
     }
 
     fn pending(_: *anyopaque, scratch: Allocator, _: Id) anyerror![]const access.Pending {
-        return scratch.dupe(access.Pending, &.{.{ .id = @splat(5), .login = "ana", .role = .reader, .sent = .{ .year = 2026, .month = 12, .day = 19 } }});
+        return scratch.dupe(access.Pending, &.{.{ .id = @splat(5), .login = ana_cpf, .role = .reader, .sent = .{ .year = 2026, .month = 12, .day = 19 } }});
     }
 
     fn invite(context: *anyopaque, spec: directories.Invite) anyerror!void {
         try write(context);
         of(context).last_role = spec.role;
+        keep(of(context), spec.login);
     }
 
     fn revoke(context: *anyopaque, _: Id) anyerror!void {

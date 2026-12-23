@@ -8,14 +8,14 @@ const pg = @import("commons/persistence/driver/postgresql.zig");
 const module_name: []const u8 = "dracma.infrastructure.persistence.schema";
 
 pub const Error = error{
-    /// Not a login `dracma` makes: lowercase letters, digits and `_`, a letter or `_` first, up to 63, and none of the
-    /// names PostgreSQL or `dracma` keep.
+    /// Not a login `dracma` makes: the 11 digits of a CPF.
     BadLogin,
 };
 
-pub const insert_statement = "insert into app.app_user (txt_login, txt_name) values ($1, $2)";
+pub const insert_statement = "insert into app.app_user (txt_cpf, txt_name) values ($1, $2)";
 
-/// Whether `login` can be the name of a role written as it is, with nothing to escape (the rule of `domain/access`).
+/// Whether `login` is a CPF, its digits only: the name of a role written as it is, with nothing to escape (the rule of
+/// `domain/access`).
 pub fn validLogin(login: []const u8) bool {
     const access = @import("domain/access/access.zig");
     return access.validLogin(login);

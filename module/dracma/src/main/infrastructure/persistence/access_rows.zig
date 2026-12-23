@@ -10,7 +10,7 @@ const cell_text = @import("infrastructure/persistence/cell_text.zig");
 pub const Error = error{BadRow} || Allocator.Error;
 
 /// The name of the user of the session; a role that logs in but has no row in `app.app_user` is no user of `dracma`.
-pub const who = "select txt_name from app.app_user where txt_login = session_user";
+pub const who = "select txt_name from app.app_user where txt_cpf = session_user";
 
 /// The ledgers of the user: id, name, its role, how many members.
 pub const ledgers =
@@ -21,8 +21,8 @@ pub const ledgers =
     \\order by l.txt_name, l.id_ledger
 ;
 pub const invitations = "select id_invite, txt_ledger, txt_from, txt_role from finance.my_invitations()";
-pub const members = "select id_user, txt_login, txt_name, txt_role, id_user = app.current_user_id() from finance.ledger_members($1)";
-pub const pending = "select id_invite, txt_login, txt_role, dat_sent from finance.ledger_invites($1)";
+pub const members = "select id_user, txt_cpf, txt_name, txt_role, id_user = app.current_user_id() from finance.ledger_members($1)";
+pub const pending = "select id_invite, txt_cpf, txt_role, dat_sent from finance.ledger_invites($1)";
 pub const create_ledger = "select finance.create_ledger($1)";
 pub const answer = "select finance.answer_invite($1, $2)";
 pub const invite = "select finance.invite($1, $2, $3)";

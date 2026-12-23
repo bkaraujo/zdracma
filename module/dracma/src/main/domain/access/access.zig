@@ -78,9 +78,10 @@ pub const Actor = struct {
 /// The roles an invitation may give: never owner.
 pub const invitable = [_]Role{ .editor, .reader };
 
-/// The user of the session: its login and its name.
+/// The user of the session: its login (the CPF, only the digits) and its name.
 /// `admin`: may enter the administrator mode (`domain/admin`), as the mode that signs in tells.
-pub const User = struct { login: []const u8, name: []const u8, admin: bool = false };
+/// `shown`: the CPF as the screens show it (`000.000.000-00`), worked out by the use case that signs in.
+pub const User = struct { login: []const u8, name: []const u8, admin: bool = false, shown: Shown = .{} };
 
 /// The first word of the name, as the menu shows who is in.
 pub fn firstName(name: []const u8) []const u8 {
@@ -91,33 +92,134 @@ pub fn firstName(name: []const u8) []const u8 {
 /// A ledger of the user, as Escolher livro lists it.
 pub const Ledger = struct { id: Id, name: []const u8, role: Role, members: u32 };
 
-/// A member of a ledger; `me` is the user of the session.
+/// A member of a ledger; `me` is the user of the session. `login`: the CPF as the screens show it, whole for the user
+/// of the session and masked (`maskedCpf`) for the others.
 pub const Member = struct { user: Id, login: []const u8, name: []const u8, role: Role, me: bool };
 
 /// An invitation to the user of the session.
 pub const Invitation = struct { id: Id, ledger: []const u8, from: []const u8, role: Role };
 
-/// An invitation of a ledger not answered yet, as its owners see it.
+/// An invitation of a ledger not answered yet, as its owners see it; `login`: the CPF of who is invited, masked.
 pub const Pending = struct { id: Id, login: []const u8, role: Role, sent: date.Date };
 
 /// The name of the ledger the data of the Java dracma become.
 pub const legacy_ledger = "Dracma Java";
 
 pub const password_min = 8;
-pub const login_max = 63;
+/// The digits of a CPF, as the login is kept (`app.app_user.txt_cpf`) and, in the standalone mode, as the role of
+/// PostgreSQL is named.
+pub const cpf_len = 11;
+/// A CPF as the screens show it: `000.000.000-00`.
+pub const cpf_shown_len = 14;
+/// The longest login kept: the digits of a CPF.
+pub const login_max = cpf_len;
 pub const name_max = 80;
 pub const ledger_name_max = 60;
 
-/// A login is the name of a role of PostgreSQL written as it is: lowercase letters, digits and `_`, a letter or `_`
-/// first, up to 63, none of the names PostgreSQL or `dracma` keep.
-pub fn validLogin(login: []const u8) bool {
-    if (login.len == 0 or login.len > login_max) return false;
-    if (std.mem.startsWith(u8, login, "pg_") or std.mem.startsWith(u8, login, "dracma_")) return false;
-    if (std.ascii.isDigit(login[0])) return false;
-    for (login) |byte| {
-        if (!std.ascii.isLower(byte) and !std.ascii.isDigit(byte) and byte != '_') return false;
+/// A CPF written for the screens, kept by value.
+pub const Shown = struct {
+    bytes: [cpf_shown_len]u8 = undefined,
+    len: u8 = 0,
+
+    /// `kept` as it is, up to 14: a CPF the server already wrote for the screens.
+    pub fn of(kept: []const u8) Shown {
+        var out: Shown = .{ .len = @intCast(@min(kept.len, cpf_shown_len)) };
+        @memcpy(out.bytes[0..out.len], kept[0..out.len]);
+        return out;
     }
-    return true;
+
+    pub fn text(self: *const Shown) []const u8 {
+        return self.bytes[0..self.len];
+    }
+
+    fn push(self: *Shown, byte: u8) void {
+        self.bytes[self.len] = byte;
+        self.len += 1;
+    }
+};
+
+/// The digits of a CPF typed or pasted with its dots and dash or without them (spaces around aside), into `out`; null
+/// when it holds any other character or not 11 digits. The check digits are not looked at (`validCpf`).
+pub fn cpfDigits(out: *[cpf_len]u8, text: []const u8) ?[]const u8 {
+    var len: usize = 0;
+    for (trimmed(text)) |byte| {
+        if (byte == '.' or byte == '-') continue;
+        if (!std.ascii.isDigit(byte) or len == cpf_len) return null;
+        out[len] = byte;
+        len += 1;
+    }
+    return if (len == cpf_len) out[0..len] else null;
+}
+
+/// Whether `digits` are a CPF: 11 digits, not all the same, and the two check digits right.
+pub fn validCpf(digits: []const u8) bool {
+    if (digits.len != cpf_len) return false;
+    for (digits) |byte| if (!std.ascii.isDigit(byte)) return false;
+    if (std.mem.allEqual(u8, digits, digits[0])) return false;
+    return checkDigit(digits[0..9]) == digits[9] and checkDigit(digits[0..10]) == digits[10];
+}
+
+/// The check digit after `digits`: the sum of each digit times its weight (from `digits.len + 1` down to 2), times 10,
+/// modulo 11, where 10 is 0.
+fn checkDigit(digits: []const u8) u8 {
+    var sum: usize = 0;
+    for (digits, 0..) |byte, at| sum += (byte - '0') * (digits.len + 1 - at);
+    return @intCast('0' + (sum * 10 % 11) % 10);
+}
+
+/// The text typed as a CPF, if it is one: its digits, into `out`.
+pub fn validCpfText(out: *[cpf_len]u8, text: []const u8) ?[]const u8 {
+    const digits = cpfDigits(out, text) orelse return null;
+    return if (validCpf(digits)) digits else null;
+}
+
+/// `digits` as the screens show a CPF, `000.000.000-00`.
+pub fn shownCpf(digits: []const u8) Shown {
+    return typedCpf(digits);
+}
+
+/// The CPF of someone else, as the members and the invitations of a ledger show it: `***.000.000-**`; its digits
+/// typed with the dots and the dash or without them. Short of 11 digits, as `typedCpf`.
+pub fn maskedCpf(text: []const u8) Shown {
+    var digits: [cpf_len]u8 = undefined;
+    const found = digitsOf(&digits, text);
+    return written(found, found.len == cpf_len);
+}
+
+/// What is typed in a field of CPF, as the field shows it while it is typed or pasted: its digits, up to 11, with the
+/// dots and the dash where they go, as far as the digits reach (`123.4`). Anything else typed is left out.
+pub fn typedCpf(text: []const u8) Shown {
+    var digits: [cpf_len]u8 = undefined;
+    return written(digitsOf(&digits, text), false);
+}
+
+/// The first 11 digits of `text`, the rest left out.
+fn digitsOf(out: *[cpf_len]u8, text: []const u8) []const u8 {
+    var len: usize = 0;
+    for (text) |byte| {
+        if (!std.ascii.isDigit(byte)) continue;
+        if (len == cpf_len) break;
+        out[len] = byte;
+        len += 1;
+    }
+    return out[0..len];
+}
+
+/// Up to 11 digits with the dots and the dash before the digits that follow them; masked: only the middle six shown.
+fn written(digits: []const u8, masked: bool) Shown {
+    var out: Shown = .{};
+    for (digits, 0..) |digit, at| {
+        if (at == 3 or at == 6) out.push('.');
+        if (at == 9) out.push('-');
+        out.push(if (masked and (at < 3 or at > 8)) '*' else digit);
+    }
+    return out;
+}
+
+/// A login is a CPF, only its digits: so, in the standalone mode, also the name of a role of PostgreSQL with nothing
+/// to escape.
+pub fn validLogin(login: []const u8) bool {
+    return validCpf(login);
 }
 
 /// The form of Entrar: both filled.
@@ -128,9 +230,8 @@ pub fn checkSignIn(login: []const u8, password: []const u8) ?Refusal {
 
 pub const NewUser = struct { login: []const u8, name: []const u8, password: []const u8, repeat: []const u8 };
 
-/// The form of Criar usuário.
+/// The form of Criar usuário, its CPF aside (`validCpfText`).
 pub fn checkNewUser(user: NewUser) ?Refusal {
-    if (!validLogin(user.login)) return Refusal.validation("access.login.invalid");
     const name = trimmed(user.name);
     if (name.len == 0) return Refusal.validation("access.name.required");
     if (name.len > name_max) return Refusal.validation("access.name.long");
@@ -150,7 +251,7 @@ pub fn checkLedgerName(name: []const u8, taken: []const []const u8) ?Refusal {
     return null;
 }
 
-/// An invitation: a login, and a role an invitation may give.
+/// An invitation: a CPF typed (`validCpfText` tells whether it is one), and a role an invitation may give.
 pub fn checkInvite(login: []const u8, role: Role) ?Refusal {
     if (trimmed(login).len == 0) return Refusal.validation("access.invite.login");
     if (role == .owner) return Refusal.validation("access.invite.role");

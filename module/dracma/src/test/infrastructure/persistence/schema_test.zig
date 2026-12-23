@@ -91,22 +91,19 @@ test "the claim is taken alone by standalone and shared by the servers" {
     try std.testing.expectError(claim.Error.BadRow, claim.granted("x"));
 }
 
-test "a login is a name of role that needs no escape" {
-    try std.testing.expect(provisioning.validLogin("bruno"));
-    try std.testing.expect(provisioning.validLogin("_ana_2"));
+test "a login is the digits of a CPF: a name of role that needs no escape" {
+    try std.testing.expect(provisioning.validLogin("52998224725"));
     try std.testing.expect(!provisioning.validLogin(""));
-    try std.testing.expect(!provisioning.validLogin("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"));
-    try std.testing.expect(!provisioning.validLogin("pg_signal"));
-    try std.testing.expect(!provisioning.validLogin("dracma_user"));
-    try std.testing.expect(!provisioning.validLogin("2bruno"));
-    try std.testing.expect(!provisioning.validLogin("Bruno"));
-    try std.testing.expect(!provisioning.validLogin("bru\"no"));
+    try std.testing.expect(!provisioning.validLogin("529.982.247-25"));
+    try std.testing.expect(!provisioning.validLogin("52998224726"));
+    try std.testing.expect(!provisioning.validLogin("bruno"));
+    try std.testing.expect(!provisioning.validLogin("5299822472\""));
 }
 
 test "the role keeps the verifier, never the password" {
     var out: [256]u8 = undefined;
-    const statement = try provisioning.roleStatement(&out, "bruno", "SCRAM-SHA-256$4096:c2FsdA==$a:b");
-    try std.testing.expectEqualStrings("create role \"bruno\" login password 'SCRAM-SHA-256$4096:c2FsdA==$a:b' in role dracma_user", statement);
+    const statement = try provisioning.roleStatement(&out, "52998224725", "SCRAM-SHA-256$4096:c2FsdA==$a:b");
+    try std.testing.expectEqualStrings("create role \"52998224725\" login password 'SCRAM-SHA-256$4096:c2FsdA==$a:b' in role dracma_user", statement);
     try std.testing.expectError(provisioning.Error.BadLogin, provisioning.roleStatement(&out, "x;drop", "v"));
-    try std.testing.expectError(provisioning.Error.BadLogin, provisioning.roleStatement(&out, "bruno", "v'; drop"));
+    try std.testing.expectError(provisioning.Error.BadLogin, provisioning.roleStatement(&out, "52998224725", "v'; drop"));
 }

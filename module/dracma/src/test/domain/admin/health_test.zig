@@ -92,7 +92,7 @@ test "the standalone mode: the connection and the claim in place of the pool and
     try strings("Saúde deste computador: modo standalone, sem servidor HTTP.", report.source);
     try equal(@as(usize, 3), report.cards.len);
     try strings("Conexão e trava", report.cards[1].title);
-    try strings("Aberta, papel bruno", try valueOf(report, "Conexão e trava", "Conexão da sessão"));
+    try strings("Aberta, papel 52998224725", try valueOf(report, "Conexão e trava", "Conexão da sessão"));
     try strings("Exclusiva", try valueOf(report, "Conexão e trava", "Trava do banco"));
     try strings("menos de 1 min", try valueOf(report, "Processo", "No ar há"));
     try equal(@as(usize, 0), report.minutes.len);

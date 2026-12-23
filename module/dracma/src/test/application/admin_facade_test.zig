@@ -11,7 +11,7 @@ const locals = @import("infrastructure/ui/screens/facade/local/local_admin_facad
 
 pub const Fakes = struct {
     now: i64 = 1_000,
-    login: []const u8 = "bruno",
+    login: []const u8 = "52998224725",
     password: []const u8 = "segredo123",
     broken: bool = false,
     measured: bool = true,
@@ -59,7 +59,7 @@ pub const Fakes = struct {
     }
 };
 
-pub const admins = [_][]const u8{"bruno"};
+pub const admins = [_][]const u8{"529.982.247-25"};
 
 fn facadeOf(fakes: *Fakes, local: *locals.LocalAdminFacade) @import("infrastructure/ui/screens/facade/admin_facade.zig").AdminFacade {
     local.* = .{
@@ -115,7 +115,7 @@ test "wrong passwords make it wait; a login not listed and a database that fails
     try equal(@as(u32, 0), local.failures);
     fakes.broken = true;
     try strings("storage.unavailable", facade.enter(scratch, "segredo123").refused.key);
-    fakes.login = "ana";
+    fakes.login = "11144477735";
     try strings("admin.not_admin", facade.enter(scratch, "segredo123").refused.key);
 }
 

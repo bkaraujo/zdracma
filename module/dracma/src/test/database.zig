@@ -105,17 +105,18 @@ test "standalone holds the database alone; servers share it" {
     try expectError(claim.Error.DatabaseInUse, claim.take(fourth, .exclusive));
 }
 
-/// Three users of a run, `t<hex>_<name>`, dropped at the end.
+/// Three users of a run, each a CPF made of random digits (alice, bob and carol), dropped at the end.
 const People = struct {
-    names: [3][32]u8 = undefined,
-    lengths: [3]usize = undefined,
+    names: [3][11]u8 = undefined,
+    lengths: [3]usize = @splat(11),
 
     fn init() !People {
-        var tag: [4]u8 = undefined;
-        io.random(&tag);
         var people: People = .{};
-        for (&people.names, &people.lengths, [_][]const u8{ "alice", "bob", "carol" }) |*name, *length, who| {
-            length.* = (try std.fmt.bufPrint(name, "t{s}_{s}", .{ &std.fmt.bytesToHex(tag, .lower), who })).len;
+        for (&people.names) |*name| {
+            var random: [9]u8 = undefined;
+            io.random(&random);
+            for (&random) |*digit| digit.* = '0' + digit.* % 10;
+            name.* = cpfOf(random);
         }
         return people;
     }
@@ -127,15 +128,27 @@ const People = struct {
     fn drop(self: *const People, owner: *pg.Connection) void {
         for (0..3) |at| {
             const theirs = "(select cod_ledger from finance.ledger_member m join app.app_user u on u.id_user = m.cod_user " ++
-                "where u.txt_login = $1)";
+                "where u.txt_cpf = $1)";
             owner.exec("delete from finance.transaction_split where cod_ledger in " ++ theirs, &.{self.login(at)}) catch {};
             owner.exec("delete from finance.ledger where id_ledger in " ++ theirs, &.{self.login(at)}) catch {};
-            owner.exec("delete from app.app_user where txt_login = $1", &.{self.login(at)}) catch {};
+            owner.exec("delete from app.app_user where txt_cpf = $1", &.{self.login(at)}) catch {};
             var sql: [96]u8 = undefined;
             owner.exec(std.fmt.bufPrint(&sql, "drop role if exists \"{s}\"", .{self.login(at)}) catch continue, &.{}) catch {};
         }
     }
 };
+
+/// The CPF of the nine digits `first`: they and their two check digits.
+fn cpfOf(first: [9]u8) [11]u8 {
+    var cpf: [11]u8 = undefined;
+    @memcpy(cpf[0..9], &first);
+    for (9..11) |len| {
+        var sum: usize = 0;
+        for (cpf[0..len], 0..) |digit, at| sum += (digit - '0') * (len + 1 - at);
+        cpf[len] = @intCast('0' + (sum * 10 % 11) % 10);
+    }
+    return cpf;
+}
 
 const insert_transaction = "insert into finance.transaction (cod_ledger, id_transaction, num_installment_total, dat_posted_on, " ++
     "txt_name) values ($1, gen_random_uuid(), 1, current_date, 'x')";
@@ -229,10 +242,11 @@ test "the screens of access, through the use case and the directory, as the user
     try std.testing.expectEqualStrings("access.ledger.name.taken", key(try alice.createLedger(scratch, "casa")));
     const ledger = (try alice.ledgers(scratch))[0];
     try std.testing.expectEqual(@as(u32, 1), ledger.members);
-    try std.testing.expectEqualStrings("access.invite.no_user", key(try alice.invite(ledger.id, "t_nobody", .editor)));
+    try std.testing.expectEqualStrings("access.invite.no_user", key(try alice.invite(ledger.id, "00000000191", .editor)));
     try std.testing.expect(try alice.invite(ledger.id, people.login(1), .editor) == null);
     try std.testing.expectEqualStrings("access.invite.exists", key(try alice.invite(ledger.id, people.login(1), .reader)));
-    try std.testing.expectEqualStrings(people.login(1), (try alice.pending(scratch, ledger.id))[0].login);
+    const masked = @import("domain/access/access.zig").maskedCpf(people.login(1));
+    try std.testing.expectEqualStrings(masked.text(), (try alice.pending(scratch, ledger.id))[0].login);
     try std.testing.expectEqual(@as(usize, 0), (try bob.ledgers(scratch)).len);
     try std.testing.expectEqualStrings("access.denied", key(try bob.rename(ledger.id, "Minha")));
 
@@ -571,7 +585,7 @@ test "the server keeps each user to its own ledgers, over one shared pool logged
         try answered(.created, api.call(.post, p ++ "/users", null, try api.encoded(user)));
     }
     var stored: [hash_text]u8 = undefined;
-    const hash = try single(owner, "select txt_password from app.app_user where txt_login = $1", &.{people.login(0)}, &stored);
+    const hash = try single(owner, "select txt_password from app.app_user where txt_cpf = $1", &.{people.login(0)}, &stored);
     try std.testing.expect(std.mem.startsWith(u8, hash, "$argon2id$") and std.mem.find(u8, hash, "pencil12") == null);
     const wrong = try api.encoded(wire.Credentials{ .login = people.login(0), .password = "wrong123" });
     try answered(.unauthorized, api.call(.post, p ++ "/sessions", null, wrong));
@@ -778,7 +792,8 @@ const Stress = struct {
             return self.breach();
         }
         const members = try decode(wire.Members, arena, try self.call(arena, .get, try path(arena, "/members", me.ledger), &me.token, null));
-        if (members.items.len != 1 or !members.items[0].me or !std.mem.eql(u8, members.items[0].login, me.login)) return self.breach();
+        const shown = @import("domain/access/access.zig").shownCpf(me.login);
+        if (members.items.len != 1 or !members.items[0].me or !std.mem.eql(u8, members.items[0].login, shown.text())) return self.breach();
         const theirs = try self.call(arena, .get, try path(arena, "/members", other.ledger), &me.token, null);
         if (theirs.status != .not_found) return self.breach();
         const renamed = try self.call(arena, .patch, try path(arena, "", other.ledger), &me.token, wire.Name{ .name = me.login });
@@ -822,19 +837,24 @@ test "stress: many users at once over a pool of few connections, none seeing wha
     const users = 32;
     const threads = 16;
     const connections = 2;
-    var tag: [4]u8 = undefined;
-    io.random(&tag);
-    const prefix = try std.fmt.allocPrint(scratch, "s{s}u", .{&std.fmt.bytesToHex(tag, .lower)});
-    const like = try std.fmt.allocPrint(scratch, "{s}%", .{prefix});
+    // The CPFs of the run share their first six digits, random; the next three count the users.
+    var prefix: [6]u8 = undefined;
+    io.random(&prefix);
+    for (&prefix) |*digit| digit.* = '0' + digit.* % 10;
+    const like = try std.fmt.allocPrint(scratch, "{s}%", .{&prefix});
     defer {
         const theirs = "(select cod_ledger from finance.ledger_member m join app.app_user u on u.id_user = m.cod_user " ++
-            "where u.txt_login like $1)";
+            "where u.txt_cpf like $1)";
         owner.exec("delete from finance.transaction_split where cod_ledger in " ++ theirs, &.{like}) catch {};
         owner.exec("delete from finance.ledger where id_ledger in " ++ theirs, &.{like}) catch {};
-        owner.exec("delete from app.app_user where txt_login like $1", &.{like}) catch {};
+        owner.exec("delete from app.app_user where txt_cpf like $1", &.{like}) catch {};
     }
     const tenants = try scratch.alloc(Tenant, users);
-    for (tenants, 0..) |*tenant, at| tenant.* = .{ .login = try std.fmt.allocPrint(scratch, "{s}{d}", .{ prefix, at }) };
+    for (tenants, 0..) |*tenant, at| {
+        var first: [9]u8 = undefined;
+        _ = try std.fmt.bufPrint(&first, "{s}{d:0>3}", .{ &prefix, at });
+        tenant.* = .{ .login = try scratch.dupe(u8, &cpfOf(first)) };
+    }
 
     var source = pg_driver.Source{ .gpa = gpa, .io = io, .options = server.options };
     var pool = try pg_driver.Pool.init(gpa, io, "stress", pg_driver.factory(&source), .{ .max_size = connections, .acquire_timeout_ms = 120_000 });
@@ -853,7 +873,7 @@ test "stress: many users at once over a pool of few connections, none seeing wha
     var first: [36]u8 = undefined;
     const shared = @import("domain/shared/id.zig").text(tenants[0].ledger, &first);
     try owner.exec("insert into finance.ledger_member (cod_ledger, cod_user, txt_role) select $1, id_user, 'EDITOR' " ++
-        "from app.app_user where txt_login like $2 and txt_login <> $3", &.{ shared, like, tenants[0].login });
+        "from app.app_user where txt_cpf like $2 and txt_cpf <> $3", &.{ shared, like, tenants[0].login });
     times[4] = try stress.run(.writers);
 
     const requests = stress.requests.load(.monotonic);
@@ -882,10 +902,10 @@ test "stress: many users at once over a pool of few connections, none seeing wha
     try std.testing.expect(pool.size() <= connections and metered.max_lent.load(.monotonic) <= connections);
     try std.testing.expectEqual(pool.size(), pool.idleCount());
     const kept = "select count(*) from finance.ledger l join finance.ledger_member m on m.cod_ledger = l.id_ledger " ++
-        "join app.app_user u on u.id_user = m.cod_user where u.txt_login like $1 and l.txt_name = u.txt_login";
+        "join app.app_user u on u.id_user = m.cod_user where u.txt_cpf like $1 and l.txt_name = u.txt_cpf";
     try std.testing.expectEqual(@as(i64, users), try count(owner, kept, &.{like}));
     try std.testing.expectEqual(@as(i64, 2 * users - 1), try count(owner, "select count(*) from finance.ledger_member m " ++
-        "join app.app_user u on u.id_user = m.cod_user where u.txt_login like $1", &.{like}));
+        "join app.app_user u on u.id_user = m.cod_user where u.txt_cpf like $1", &.{like}));
     // No change was lost: every one kept is there, and the version counts them.
     const changes: i64 = @intCast(users * stress.writes);
     try std.testing.expectEqual(changes, @as(i64, stress.kept.load(.monotonic)));

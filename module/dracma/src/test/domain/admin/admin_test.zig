@@ -4,12 +4,13 @@ const expect = std.testing.expect;
 
 const admin = @import("domain/admin/admin.zig");
 
-test "only the logins listed are administrators, whatever the case; an empty one is no one" {
-    const admins = [_][]const u8{ "", "Bruno" };
-    try expect(admin.allowed(&admins, "bruno"));
-    try expect(!admin.allowed(&admins, "ana"));
+test "only the CPFs listed are administrators, with their dots and dash or without them; one that is no CPF is no one" {
+    const admins = [_][]const u8{ "", "bruno", "529.982.247-25", "11144477735" };
+    try expect(admin.allowed(&admins, "52998224725"));
+    try expect(admin.allowed(&admins, "11144477735"));
+    try expect(!admin.allowed(&admins, "39053344705"));
     try expect(!admin.allowed(&admins, ""));
-    try expect(!admin.allowed(&.{}, "bruno"));
+    try expect(!admin.allowed(&.{}, "52998224725"));
 }
 
 test "the mode lasts its time from when it was entered, never past it" {

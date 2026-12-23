@@ -52,5 +52,5 @@ pub const standalone: health.Sample = .{
     .started = "21/12/2026 10:41",
     .uptime_ms = 30_000,
     .database = .{ .round_trip_us = 610, .version = "16.4" },
-    .link = .{ .open = true, .login = "bruno", .exclusive = true },
+    .link = .{ .open = true, .login = "52998224725", .exclusive = true },
 };

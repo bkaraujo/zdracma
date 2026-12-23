@@ -21,7 +21,7 @@ pub const Claim = struct {
 pub const LocalAccessFacade = struct {
     use_case: use_cases.AccessUseCase,
     claimer: ?Claim = null,
-    /// Who may enter the administrator mode (`dracma.admin.logins`).
+    /// Who may enter the administrator mode (`dracma.admin.cpfs`).
     admins: []const []const u8 = &.{},
 
     /// Valid while `self` is.

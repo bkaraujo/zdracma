@@ -14,7 +14,7 @@ const other: [16]u8 = @splat(9);
 
 /// The token of Bruno.
 fn signIn(api: *Api) ![]const u8 {
-    const body = try api.encoded(wire.Credentials{ .login = " Bruno ", .password = "segredo123" });
+    const body = try api.encoded(wire.Credentials{ .login = " 529.982.247-25 ", .password = "segredo123" });
     const response = try api.call(.post, guards.prefix ++ "/sessions", null, body);
     try equal(Status.created, response.status);
     const session = try api.decoded(wire.Session, response);
@@ -39,7 +39,7 @@ fn refusedWith(api: *Api, expected: Status, key: []const u8, response: anytype) 
     try equalText(key, (try api.decoded(wire.Refused, answered)).key);
 }
 
-test "Entrar opens a session that Sair ends; wrong passwords make the login wait" {
+test "Entrar opens a session that Sair ends; wrong passwords make the CPF wait" {
     var api: Api = undefined;
     try api.init();
     defer api.deinit();
@@ -53,14 +53,14 @@ test "Entrar opens a session that Sair ends; wrong passwords make the login wait
     try status(.bad_request, api.call(.post, p, null, "\xff\xff"));
     const empty = try api.encoded(wire.Credentials{ .login = "", .password = "" });
     try refusedWith(&api, .unprocessable_content, "access.sign_in.empty", api.call(.post, p, null, empty));
-    const wrong = try api.encoded(wire.Credentials{ .login = "bruno", .password = "errada" });
+    const wrong = try api.encoded(wire.Credentials{ .login = "52998224725", .password = "errada" });
     try refusedWith(&api, .unauthorized, "access.sign_in.refused", api.call(.post, p, null, wrong));
     try refusedWith(&api, .unauthorized, "access.sign_in.refused", api.call(.post, p, null, wrong));
     try refusedWith(&api, .too_many_requests, "access.sign_in.wait", api.call(.post, p, null, wrong));
 
-    api.open.succeeded("bruno");
+    api.open.succeeded("52998224725");
     api.memory.anonymous = true;
-    const right = try api.encoded(wire.Credentials{ .login = "bruno", .password = "segredo123" });
+    const right = try api.encoded(wire.Credentials{ .login = "529.982.247-25", .password = "segredo123" });
     try status(.internal_server_error, api.call(.post, p, null, right));
     try equal(@as(u32, 2), api.memory.commits);
     try equal(@as(u32, 4), api.memory.rollbacks);
@@ -71,7 +71,7 @@ test "Criar usuário is open unless the server closed it" {
     try api.init();
     defer api.deinit();
     const p = guards.prefix ++ "/users";
-    const user = try api.encoded(wire.NewUser{ .login = "ana", .name = "Ana", .password = "segredo123", .repeat = "segredo123" });
+    const user = try api.encoded(wire.NewUser{ .login = "111.444.777-35", .name = "Ana", .password = "segredo123", .repeat = "segredo123" });
 
     try status(.created, api.call(.post, p, null, user));
     try status(.bad_request, api.call(.post, p, null, "\xff"));
@@ -99,7 +99,7 @@ test "the lists of the user and its ledgers" {
     const members = try api.decoded(wire.Members, try api.call(.get, try api.route("/ledgers/{s}/members", memory.casa), token, ""));
     try expect(members.items[0].me);
     const pendings = try api.decoded(wire.Pendings, try api.call(.get, try api.route("/ledgers/{s}/invitations", memory.casa), token, ""));
-    try equalText("ana", pendings.items[0].login);
+    try equalText("***.444.777-**", pendings.items[0].login);
 
     api.memory.store.fail_lists = true;
     try status(.internal_server_error, api.call(.get, p ++ "/ledgers", token, ""));
@@ -119,7 +119,7 @@ test "the ledgers: create, answer, rename, invite, revoke, take out and remove" 
     try status(.no_content, api.call(.post, try api.route("/invitations/{s}", @splat(3)), token, try api.encoded(wire.Answer{ .accept = true })));
     try status(.no_content, api.call(.patch, try api.route("/ledgers/{s}", casa), token, try api.encoded(wire.Name{ .name = "Lar" })));
     try refusedWith(&api, .unprocessable_content, "access.ledger.name.required", api.call(.patch, try api.route("/ledgers/{s}", casa), token, ""));
-    const invite = try api.encoded(wire.Invite{ .login = "ana", .role = .reader });
+    const invite = try api.encoded(wire.Invite{ .login = "111.444.777-35", .role = .reader });
     try status(.created, api.call(.post, try api.route("/ledgers/{s}/invitations", casa), token, invite));
     try refusedWith(&api, .unprocessable_content, "access.invite.role", api.call(.post, try api.route("/ledgers/{s}/invitations", casa), token, ""));
     const revoke = try std.fmt.allocPrint(api.allocator(), "{s}/00000000-0000-0000-0000-000000000005", .{try api.route("/ledgers/{s}/invitations", casa)});
