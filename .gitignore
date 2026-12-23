@@ -8,3 +8,4 @@ zig-out/
 docs/sensivel
 build/worktree/*/
 *.log
+.run/

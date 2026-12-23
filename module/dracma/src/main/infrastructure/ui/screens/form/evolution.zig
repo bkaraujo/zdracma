@@ -196,15 +196,13 @@ fn rowsOf(
 ) ![]const grids.Row {
     var rows: std.ArrayList(grids.Row) = .empty;
 
-    const statements = @import("infrastructure/ui/screens/form/statement.zig");
     for (found.rows) |row| {
         const name = context.name(row.account);
         if (!context.matches(name)) continue;
         try accounts.append(context.scratch, row.account);
         const depth = context.depth(row.account);
-        const dot = if (depth == 1) statements.colorOf(context, row.account) else null;
         const cells = try cellsOf(theme, context, row, window, chosenOf(asked, row.account));
-        try rows.append(context.scratch, .{ .name = name, .depth = depth, .strong = depth == 0, .dot = dot, .cells = cells });
+        try rows.append(context.scratch, .{ .name = name, .depth = depth, .strong = depth == 0, .cells = cells });
     }
     return rows.items;
 }
