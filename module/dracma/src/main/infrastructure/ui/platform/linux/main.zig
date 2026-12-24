@@ -31,7 +31,8 @@ fn run(init: std.process.Init, app: apps.App) !void {
     const runtime = init.environ_map.get("XDG_RUNTIME_DIR") orelse return error.NoRuntimeDir;
     const display = init.environ_map.get("WAYLAND_DISPLAY") orelse "wayland-0";
     logger.debug(module_name, "connecting to {s}/{s}", .{ runtime, display });
-    const connection = try system.Connection.open(runtime, display);
+    var connection = try system.Connection.open(runtime, display);
+    connection.woken = app.woken;
     defer {
         connection.close();
         logger.debug(module_name, "wayland socket closed", .{});
@@ -128,6 +129,8 @@ fn step(round: Round) !bool {
         return false;
     }
     if (ready.other) try readPaste(session);
+    // An answer arrived: the frame takes it, and goes out before the next wait.
+    if (ready.woken and round.presented.*) try present(round);
     if (ready.socket) try read(connection, session);
     return true;
 }

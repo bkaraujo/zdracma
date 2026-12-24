@@ -1,4 +1,4 @@
-// imports: 14
+// imports: 15
 //! Livro e membros, after the prototype: the role of the user in the ledger open; its name (an owner or an editor
 //! saves it); its members (the owner takes one out, any other member leaves); and, for the owner, Convidar (a CPF and
 //! a role, from a list with a live filter), the invitations not answered yet (Cancelar convite) and Apagar livro, which
@@ -8,6 +8,7 @@ const Allocator = std.mem.Allocator;
 
 const access = @import("domain/access/access.zig");
 const Id = @import("domain/shared/id.zig").Id;
+const Refusal = @import("domain/shared/refusal.zig").Refusal;
 const entry = @import("infrastructure/ui/screens/access/entry.zig");
 const gates = @import("infrastructure/ui/screens/access/gate.zig");
 const Gate = gates.Gate;
@@ -72,7 +73,8 @@ const wide = 880;
 /// The screen, in the shell's content.
 pub fn build(gate: *Gate, here: Here) !void {
     const ledger = if (gate.ledger) |*found| found else return;
-    gate.refresh();
+    try gate.settle(here);
+    try gate.refresh();
     const self = &gate.membership;
     if (!self.named) {
         try self.name.set(ledger.name.text());
@@ -138,8 +140,13 @@ fn naming(gate: *Gate, ledger: *gates.Opened, here: Here) !void {
     }
     if (!(save or typed.submitted)) return;
     const name = access.trimmed(self.name.slice());
-    if (gate.facade.rename(ledger.id, name)) |refused| return gate.refuse(here, &self.said_name, refused);
-    ledger.name.set(name);
+    try gate.ask(here, .{ .rename = .{ .ledger = ledger.id, .name = name } });
+}
+
+/// What saving the name answered.
+pub fn renamed(gate: *Gate, here: Here, id: Id, name: []const u8, why: ?Refusal) !void {
+    if (why) |found| return gate.refuse(here, &gate.membership.said_name, found);
+    if (gate.ledger) |*ledger| if (std.mem.eql(u8, &ledger.id, &id)) ledger.name.set(name);
     here.tell("Nome do livro salvo", .{});
 }
 
@@ -223,7 +230,13 @@ fn inviting(gate: *Gate, ledger: Id, here: Here) !void {
     if (typed.changed) self.said_invite = .{};
     if (!(send or typed.submitted)) return;
     const login = access.trimmed(self.login.slice());
-    if (gate.facade.invite(ledger, login, self.role)) |refused| return gate.refuse(here, &self.said_invite, refused);
+    try gate.ask(here, .{ .invite = .{ .ledger = ledger, .login = login, .role = self.role } });
+}
+
+/// What Convidar answered.
+pub fn invited(gate: *Gate, here: Here, login: []const u8, why: ?Refusal) !void {
+    const self = &gate.membership;
+    if (why) |found| return gate.refuse(here, &self.said_invite, found);
     const masked = access.maskedCpf(login);
     here.tell("Convite enviado para {s}", .{masked.text()});
     self.login.clear();
@@ -239,7 +252,7 @@ fn pendingOf(gate: *Gate, ledger: Id, here: Here) !void {
     try texts.label(ui, here.theme, .{ .name = "title" }, "Convites pendentes", .{ .kind = .strong });
     if (list.len == 0) try texts.label(ui, here.theme, .{ .name = "none" }, "Nenhum convite esperando resposta.", .{ .kind = .muted });
     if (list.len > 0) try head(here, &.{ "CPF", "Papel", "Enviado em", "Ações" });
-    var revoked: ?access.Pending = null;
+    var taking: ?access.Pending = null;
     for (list, 0..) |pending, index| {
         try row(here, index);
         try cell(here, "login", pending.login);
@@ -247,14 +260,19 @@ fn pendingOf(gate: *Gate, ledger: Id, here: Here) !void {
         const sent = pending.sent;
         try cell(here, "sent", try std.fmt.allocPrint(here.scratch, "{d:0>2}/{d:0>2}/{d}", .{ sent.day, sent.month, sent.year }));
         _ = try ui.open(.{ .name = "actions" }, .{ .axis = .row, .width = .{ .grow = 1 }, .justify = .end });
-        if (try buttons.button(ui, here.theme, .{ .name = "revoke" }, "Cancelar convite", .{ .dense = true })) revoked = pending;
+        if (try buttons.button(ui, here.theme, .{ .name = "revoke" }, "Cancelar convite", .{ .dense = true })) taking = pending;
         try ui.close();
         try ui.close();
     }
     try ui.close();
-    const taken = revoked orelse return;
-    if (gate.facade.revoke(ledger, taken.id)) |refused| return gate.refuse(here, &gate.membership.said_invite, refused);
-    here.tell("Convite para {s} cancelado", .{taken.login});
+    const taken = taking orelse return;
+    try gate.ask(here, .{ .revoke = .{ .ledger = ledger, .invitation = taken.id, .login = taken.login } });
+}
+
+/// What taking an invitation back answered.
+pub fn revoked(gate: *Gate, here: Here, login: []const u8, why: ?Refusal) !void {
+    if (why) |found| return gate.refuse(here, &gate.membership.said_invite, found);
+    here.tell("Convite para {s} cancelado", .{login});
     gate.lists.stale = true;
 }
 

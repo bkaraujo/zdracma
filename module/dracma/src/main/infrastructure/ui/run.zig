@@ -1,4 +1,4 @@
-// imports: 18
+// imports: 19
 //! The client mode of `dracma`: the entry point of the platform being compiled.
 const std = @import("std");
 const builtin = @import("builtin");
@@ -88,7 +88,23 @@ pub fn runWith(init: std.process.Init, facades: Facades) void {
     if (facades.ledgers == null) application.adopt(if (placed) |found| open(init, found) else |err| err);
     application.preferences.load(folder, init.arena.allocator()) catch {};
     application.catalog = messages.load(init.arena.allocator(), init.io, init.environ_map.get("DRACMA_CONFIG")) catch null;
-    platform.main(init, application.app());
+
+    const backgrounds = @import("infrastructure/ui/shell/background.zig");
+    // What waits on the network or the database runs off the thread of the window, so that it never freezes.
+    var background: backgrounds.Background = .{};
+    defer background.stop();
+    if (facades.access != null or facades.ledgers != null) deferTo(background.start(init), &application);
+    var app = application.app();
+    app.woken = background.event;
+    platform.main(init, app);
+}
+
+/// The app, the gate and Administração ask what waits on `runner`, where there is one.
+// coverage: off
+fn deferTo(runner: anytype, application: anytype) void {
+    application.runner = runner;
+    if (application.gate) |gate| gate.runner = runner;
+    if (application.administration) |administration| administration.runner = runner;
 }
 
 /// The folder of data of this device (made the first time).

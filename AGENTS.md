@@ -36,7 +36,7 @@ Todos os comandos referentes a edição de código-fonte, e scripts `build/workt
 - Prefira atômicos otimistas a locks. Todo compare-and-swap passa por `atomics.swap`, para o teste forçar a corrida perdida
   com `atomics.forced_failures`; esperas com prazo usam `atomics.waitAtMost`.
 - Nada cria thread própria: trabalho assíncrono vai para o `ThreadPool` compartilhado e o que espera IO ou tempo sai da thread
-  e fica no `Reactor` (`park`), para o pool seguir aceitando tarefas. Tarefa repetida é `Periodic`; objeto reaproveitável
+  e fica no `Reactor` (`park`), para o pool seguir aceitando tarefas. Exceção (decisão do dono, 24/12/2026): o desktop faz as chamadas de rede e banco num pool próprio de uma thread (`ui/shell/AGENTS.md`). Tarefa repetida é `Periodic`; objeto reaproveitável
   (conexão, buffer) é `ObjectPool(T)`.
 - Nunca estacionar nem esperar segurando lock. Toda espera tolera acordar espúrio: relê o valor e volta a esperar.
 - Quem estaciona de novo dentro da própria tarefa segura uma referência (contador, como `holds` do `Periodic` e `live` do

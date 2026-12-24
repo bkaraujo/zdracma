@@ -1,4 +1,4 @@
-// imports: 17
+// imports: 18
 //! The dialogs of the projects screen: a project (name and group), a group (name) and an item (description,
 //! category of expense and the value expected).
 const std = @import("std");
@@ -9,6 +9,7 @@ const Id = ids.Id;
 const pickers = @import("infrastructure/ui/screens/account_list.zig");
 const contexts = @import("infrastructure/ui/screens/context.zig");
 const Context = contexts.Context;
+const waits = @import("infrastructure/ui/screens/wait.zig");
 const actions = @import("infrastructure/ui/shell/actions.zig");
 const themes = @import("infrastructure/ui/toolkit/theme.zig");
 const Theme = themes.Theme;
@@ -55,11 +56,14 @@ fn settle(context: *const Context, refused: anytype, said: *contexts.Note, open:
 }
 
 pub const ProjectForm = struct {
+    /// The project on its way to be kept.
+    asked: Id = @splat(0),
     open: bool = false,
     /// The project changed; null for a new one.
     editing: ?Id = null,
     name: editors.Editor,
     group: ?Id = null,
+    wait: waits.Wait = .{},
     said: contexts.Note = .{},
 
     pub fn init(gpa: std.mem.Allocator) ProjectForm {
@@ -91,9 +95,12 @@ pub const ProjectForm = struct {
         try texts.label(ui, theme, .{ .name = "group_label" }, "Grupo", .{ .kind = .tag });
         try self.groups(ui, theme, context);
         const saved = try foot(ui, theme, &self.said, &self.open);
+        if (self.wait.take(context)) |answer| return if (try settle(context, answer.refusal, &self.said, &self.open)) self.asked else null;
         if (!saved and !typed.submitted) return null;
         const id = self.editing orelse ids.random(context.book.io);
         const refused = try actions.saveProject(context.book, context.scratch, id, self.name.slice(), self.group);
+        self.asked = id;
+        if (self.wait.hold(context, refused)) return null;
         return if (try settle(context, refused, &self.said, &self.open)) id else null;
     }
 
@@ -115,6 +122,7 @@ pub const ProjectForm = struct {
 pub const GroupForm = struct {
     open: bool = false,
     name: editors.Editor,
+    wait: waits.Wait = .{},
     said: contexts.Note = .{},
 
     pub fn init(gpa: std.mem.Allocator) GroupForm {
@@ -136,8 +144,10 @@ pub const GroupForm = struct {
         try texts.label(ui, theme, .{ .name = "name_label" }, "Nome", .{ .kind = .tag });
         const typed = try fields.field(ui, theme, .{ .name = "name" }, &self.name, .{ .placeholder = "Ex.: Casa" });
         const saved = try foot(ui, theme, &self.said, &self.open);
+        if (self.wait.take(context)) |answer| return settle(context, answer.refusal, &self.said, &self.open);
         if (!saved and !typed.submitted) return false;
         const refused = try actions.saveGroup(context.book, context.scratch, ids.random(context.book.io), self.name.slice());
+        if (self.wait.hold(context, refused)) return false;
         return settle(context, refused, &self.said, &self.open);
     }
 };
@@ -151,6 +161,7 @@ pub const ItemForm = struct {
     account: ?Id = null,
     cents: i64 = 0,
     list: pickers.List,
+    wait: waits.Wait = .{},
     said: contexts.Note = .{},
 
     pub fn init(gpa: std.mem.Allocator) ItemForm {
@@ -190,6 +201,7 @@ pub const ItemForm = struct {
         const moneys = @import("infrastructure/ui/widgets/money.zig");
         const valued = try moneys.money(ui, theme, .{ .name = "value" }, &self.cents, .{});
         const saved = try foot(ui, theme, &self.said, &self.open);
+        if (self.wait.take(context)) |answer| return settle(context, answer.refusal, &self.said, &self.open);
         if (!saved and !typed.submitted and !valued.submitted) return false;
 
         const items = @import("domain/projects/item.zig");
@@ -201,6 +213,7 @@ pub const ItemForm = struct {
             .expected = .of(self.cents),
         };
         const refused = try actions.saveItem(context.book, context.scratch, spec, self.editing == null);
+        if (self.wait.hold(context, refused)) return false;
         return settle(context, refused, &self.said, &self.open);
     }
 

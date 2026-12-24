@@ -18,6 +18,7 @@ const edits = @import("infrastructure/ui/screens/dialog/entry_edit.zig");
 const widths = edits.widths;
 const removals = @import("infrastructure/ui/screens/dialog/entry_removal.zig");
 const writes = @import("infrastructure/ui/screens/entry_writes.zig");
+const waits = @import("infrastructure/ui/screens/wait.zig");
 const themes = @import("infrastructure/ui/toolkit/theme.zig");
 const uis = @import("infrastructure/ui/toolkit/ui.zig");
 const Ui = uis.Ui;
@@ -45,6 +46,9 @@ pub const Drawer = struct {
     /// How far its body is scrolled, physical pixels.
     scroll: i32 = 0,
     said: contexts.Note = .{},
+    wait: waits.Wait = .{},
+    /// The notice of the change on its way, and whether it is the edit's.
+    asked: struct { notice: []const u8 = "", edit: bool = false } = .{},
     edit: edits.Edit,
 
     pub fn init(gpa: std.mem.Allocator) Drawer {
@@ -99,6 +103,9 @@ pub const Drawer = struct {
 
     /// Over the shell, at the root; Excluir hands the entry to `removal`.
     pub fn build(self: *Drawer, ui: *Ui, theme: *const themes.Theme, context: *Context, removal: *removals.Removal) !void {
+        if (self.wait.take(context)) |ended| {
+            if (ended.refusal) |found| self.said.set(try context.refusal(found)) else self.done(context);
+        }
         const id = self.shown orelse return;
         const found = context.ledger().transactions.find(id) orelse return self.forget();
         if (self.since == null) self.since = context.now;
@@ -165,9 +172,16 @@ pub const Drawer = struct {
 
     fn save(self: *Drawer, context: *Context, id: Id) !void {
         if (try self.edit.save(context, id)) |refused| return self.said.set(refused);
+        self.asked = .{ .notice = "Lançamento salvo", .edit = true };
+        if (self.wait.hold(context, null)) return;
+        self.done(context);
+    }
+
+    /// The change asked was kept.
+    fn done(self: *Drawer, context: *Context) void {
         self.said.len = 0;
-        self.edit.clear();
-        context.book.say("Lançamento salvo");
+        if (self.asked.edit) self.edit.clear();
+        context.book.say(self.asked.notice);
     }
 
     fn discard(self: *Drawer, context: *Context) void {
@@ -322,10 +336,11 @@ pub const Drawer = struct {
         try self.answer(context, try writes.reverse(context, spec), "Estorno lançado");
     }
 
-    fn answer(self: *Drawer, context: *Context, refused: anytype, done: []const u8) !void {
+    fn answer(self: *Drawer, context: *Context, refused: anytype, notice: []const u8) !void {
         if (refused) |found| return self.said.set(try context.refusal(found));
-        self.said.len = 0;
-        context.book.say(done);
+        self.asked = .{ .notice = notice };
+        if (self.wait.hold(context, null)) return;
+        self.done(context);
     }
 
     /// The reversals and refunds, each with what takes it back.

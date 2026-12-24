@@ -1,5 +1,5 @@
-// imports: 15
-// file_length: 420
+// imports: 18
+// file_length: 460
 //! Administração, after the prototype: the health of the server (or of this computer, in the standalone mode), for an
 //! administrator in the administrator mode, a kind of sudo. Opening it asks the password again (Confirme sua senha);
 //! the mode then lasts its time, never renewed by use, with a warning at the top and Sair do modo administrador. The
@@ -13,8 +13,10 @@ const health = @import("domain/admin/health.zig");
 const Refusal = @import("domain/shared/refusal.zig").Refusal;
 const gates = @import("infrastructure/ui/screens/access/gate.zig");
 const Here = gates.Here;
+const requests = @import("infrastructure/ui/screens/admin/requests.zig");
 const facades = @import("infrastructure/ui/screens/facade/admin_facade.zig");
 const lines = @import("infrastructure/ui/screens/form/preferences.zig");
+const runners = @import("infrastructure/ui/shell/runner.zig");
 const uis = @import("infrastructure/ui/toolkit/ui.zig");
 const buttons = @import("infrastructure/ui/widgets/button.zig");
 const dropdowns = @import("infrastructure/ui/widgets/dropdown.zig");
@@ -30,8 +32,16 @@ pub const Phase = enum { unknown, locked, asking, on, expired };
 /// The levels of the list of Avisos recentes.
 const levels = [_]dropdowns.Option{ .{ .text = "Todos" }, .{ .text = "Aviso" }, .{ .text = "Erro" } };
 
+// fields: 23
 pub const Administration = struct {
     facade: facades.AdminFacade,
+    /// Where the facade is asked; none, and it is asked at once.
+    runner: ?*runners.Runner = null,
+    /// The one thing asked for at a time, and the mode being left.
+    asking: requests.Asking,
+    leaving: requests.Asking,
+    /// The code of Criar usuário being made, apart from `asking`: the health reads on while it is.
+    coding: requests.Asking,
     phase: Phase = .unknown,
     /// Where Cancelar of the dialog goes back to.
     back: Phase = .locked,
@@ -62,10 +72,22 @@ pub const Administration = struct {
     signup: @import("infrastructure/ui/screens/admin/signup.zig").Signup,
 
     pub fn init(gpa: Allocator, facade: facades.AdminFacade) Administration {
-        return .{ .facade = facade, .password = .init(gpa), .arena = .init(gpa), .level = .init(gpa), .signup = .init(gpa) };
+        return .{
+            .facade = facade,
+            .asking = .init(gpa),
+            .leaving = .init(gpa),
+            .coding = .init(gpa),
+            .password = .init(gpa),
+            .arena = .init(gpa),
+            .level = .init(gpa),
+            .signup = .init(gpa),
+        };
     }
 
     pub fn deinit(self: *Administration) void {
+        self.asking.deinit();
+        self.leaving.deinit();
+        self.coding.deinit();
         self.level.deinit();
         self.signup.deinit();
         self.arena.deinit();
@@ -73,11 +95,11 @@ pub const Administration = struct {
     }
 
     /// The session ended, and the mode with it, where it is kept too: the next session asks the password again.
-    pub fn reset(self: *Administration) void {
+    pub fn reset(self: *Administration) !void {
         self.expired = false;
         self.asked = false;
         if (self.phase == .unknown) return;
-        self.facade.leave();
+        try self.leave();
         self.phase = .unknown;
         self.until_ms = 0;
         self.password.clear();
@@ -111,16 +133,55 @@ pub const Administration = struct {
         self.read_ms = now - refresh_ms;
     }
 
-    /// Reads the health; out of the mode, the screen says it ended.
-    fn read(self: *Administration, here: Here) !void {
-        self.forget();
-        self.read_ms = here.now;
-        switch (self.facade.report(self.arena.allocator())) {
-            .done => |found| {
-                self.report = found;
-                self.failed = .{};
+    /// Leaves the mode where it is kept; what was being asked no longer matters.
+    fn leave(self: *Administration) !void {
+        self.asking.drop();
+        self.coding.drop();
+        self.leaving.drop();
+        try self.leaving.ask(self.runner, self.facade, .{ .request = .leave });
+    }
+
+    /// Asks the facade, and acts on the answer: at once, or when it lands. Nothing while another is on its way.
+    pub fn ask(self: *Administration, here: Here, request: requests.Request) !void {
+        if (self.asking.waiting) return;
+        try self.asking.ask(self.runner, self.facade, .{ .request = request });
+        try self.settle(here);
+    }
+
+    /// Acts on the answer that landed, if one did.
+    // unwraps: 1
+    pub fn settle(self: *Administration, here: Here) !void {
+        const answer = self.asking.take() orelse return;
+
+        const copies = @import("infrastructure/ui/shell/copy.zig");
+        switch (answer.args.request) {
+            .state => switch (answer.result.sudo) {
+                .done => |sudo| self.kept(sudo, here.now),
+                .refused => |why| if (!self.ended(why)) self.said.set(try here.said(why)),
             },
-            .refused => |why| try self.refused(here, why),
+            .enter => switch (answer.result.sudo) {
+                .refused => |why| if (!self.ended(why)) self.said.set(try here.said(why)),
+                .done => |sudo| {
+                    self.said = .{};
+                    self.phase = .locked;
+                    self.kept(sudo, here.now);
+                    if (self.phase == .on) here.tell("Modo administrador ativo até {s}", .{self.until.text()});
+                },
+            },
+            // The health; out of the mode, the screen says it ended.
+            .report => |sent| {
+                self.forget();
+                switch (answer.result.report) {
+                    .done => |found| {
+                        self.report = try copies.deep(self.arena.allocator(), found);
+                        self.failed = .{};
+                        if (sent.asked) here.tell("Saúde atualizada", .{});
+                    },
+                    .refused => |why| try self.refused(here, why),
+                }
+            },
+            // Asked by `leaving`, whose answer is not taken; the code, by `coding`.
+            .leave, .code => unreachable,
         }
     }
 
@@ -160,13 +221,11 @@ pub fn build(self: *Administration, here: Here) !void {
 
 /// The state of the mode before the frame: asked on the first visit, ended when its time is up, read again when due (failed or not).
 fn prepare(self: *Administration, here: Here) !void {
+    try self.settle(here);
     if (self.phase == .unknown) {
         self.phase = .asking;
         self.back = .locked;
-        switch (self.facade.state(here.scratch)) {
-            .done => |sudo| self.kept(sudo, here.now),
-            .refused => |why| if (!self.ended(why)) self.said.set(try here.said(why)),
-        }
+        try self.ask(here, .state);
     }
     if (self.phase == .on and here.now >= self.until_ms) {
         self.phase = .expired;
@@ -175,15 +234,15 @@ fn prepare(self: *Administration, here: Here) !void {
     const asked = self.asked;
     self.asked = false;
     if (self.phase != .on or !(asked or here.now - self.read_ms >= refresh_ms)) return;
-    try self.read(here);
-    if (asked and self.phase == .on and self.failed.len == 0) here.tell("Saúde atualizada", .{});
+    self.read_ms = here.now;
+    try self.ask(here, .{ .report = .{ .asked = asked } });
 }
 
 /// In the mode: the warning, the tools, the cards, the requests and the warnings of the log.
 fn shown(self: *Administration, here: Here) !void {
     try banner(self, here);
     try tools(self, here);
-    if (self.facade.code_fn) |issue| try @import("infrastructure/ui/screens/admin/signup.zig").build(self, here, issue);
+    if (self.facade.code_fn != null) try @import("infrastructure/ui/screens/admin/signup.zig").build(self, here);
     const report = self.report orelse return;
     try cards(here, report.cards);
     if (report.minutes.len > 0) try minutes(here, report.minutes);
@@ -207,7 +266,7 @@ fn banner(self: *Administration, here: Here) !void {
     const leave = try buttons.button(ui, theme, .{ .name = "leave" }, "Sair do modo administrador", .{});
     try ui.close();
     if (!leave) return;
-    self.facade.leave();
+    try self.leave();
     self.phase = .locked;
     self.forget();
     here.tell("Modo administrador encerrado", .{});

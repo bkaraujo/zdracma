@@ -6,6 +6,7 @@ const Id = ids.Id;
 const pickers = @import("infrastructure/ui/screens/account_list.zig");
 const contexts = @import("infrastructure/ui/screens/context.zig");
 const Context = contexts.Context;
+const waits = @import("infrastructure/ui/screens/wait.zig");
 const themes = @import("infrastructure/ui/toolkit/theme.zig");
 const uis = @import("infrastructure/ui/toolkit/ui.zig");
 const Ui = uis.Ui;
@@ -15,6 +16,7 @@ pub const Removal = struct {
     /// Where its entries go.
     rebase: ?Id = null,
     list: pickers.List,
+    wait: waits.Wait = .{},
     said: contexts.Note = .{},
 
     pub fn init(gpa: std.mem.Allocator) Removal {
@@ -50,6 +52,7 @@ pub const Removal = struct {
         const confirmed = try buttons.button(ui, theme, .{ .name = "delete" }, "Excluir", .{ .kind = .primary });
         try ui.close();
         try dialogs.end(ui);
+        if (self.wait.take(context)) |answer| return self.answered(context, answer.refusal);
         if (confirmed) try self.delete(context, id);
     }
 
@@ -59,6 +62,11 @@ pub const Removal = struct {
             try mirror.remove(context.scratch, id)
         else
             try actions.deleteAccount(context.book, context.scratch, .{ .account = id, .rebase = self.rebase });
+        if (self.wait.hold(context, answer)) return;
+        try self.answered(context, answer);
+    }
+
+    fn answered(self: *Removal, context: *Context, answer: anytype) !void {
         const refused = answer orelse {
             self.account = null;
             return;

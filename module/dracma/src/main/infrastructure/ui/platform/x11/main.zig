@@ -21,7 +21,8 @@ pub fn run(init: std.process.Init, app: apps.App) !void {
     logger.debug(module_name, "connecting to the X server {s}", .{display});
 
     const x_system = @import("infrastructure/ui/platform/x11/system.zig");
-    const connection = try x_system.connect(address.number);
+    var connection = try x_system.connect(address.number);
+    connection.woken = app.woken;
     defer connection.close();
 
     const layouts = @import("infrastructure/ui/platform/xkb/layout.zig");
@@ -109,6 +110,8 @@ fn step(round: Round) !bool {
         logger.debug(module_name, "SIGINT or SIGTERM, leaving the event loop", .{});
         return false;
     }
+    // An answer arrived: the frame takes it, and goes out before the next wait.
+    if (ready.woken and round.presented.* and session.window != 0) try present(round);
     if (ready.socket) try read(round.connection, session);
     return true;
 }

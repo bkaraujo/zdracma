@@ -1,4 +1,4 @@
-// imports: 15
+// imports: 16
 //! The dialog of an account: new or changed. Name, then its type and the group it goes under, each a dropdown with a
 //! filter. The groups offered are the accounting accounts whose root takes the type (`chart_edit.takes`), in the
 //! chart's order, indented; picking a type the group does not take leaves the group to be chosen again.
@@ -10,6 +10,7 @@ const ids = @import("domain/shared/id.zig");
 const Id = ids.Id;
 const contexts = @import("infrastructure/ui/screens/context.zig");
 const Context = contexts.Context;
+const waits = @import("infrastructure/ui/screens/wait.zig");
 const themes = @import("infrastructure/ui/toolkit/theme.zig");
 const uis = @import("infrastructure/ui/toolkit/ui.zig");
 const Ui = uis.Ui;
@@ -29,6 +30,7 @@ pub const Form = struct {
     parent: ?Id = null,
     kinds: dropdowns.Dropdown,
     parents: dropdowns.Dropdown,
+    wait: waits.Wait = .{},
     said: contexts.Note = .{},
 
     pub fn init(gpa: std.mem.Allocator) Form {
@@ -94,6 +96,7 @@ pub const Form = struct {
         try dialogs.above(ui);
         try self.popups(ui, theme, context, offered);
         try dialogs.close(ui);
+        if (self.wait.take(context)) |answer| return self.answered(context, answer.refusal);
         if (!saved and !typed.submitted) return false;
         return self.save(context);
     }
@@ -170,6 +173,11 @@ pub const Form = struct {
         const refused = if (context.facade()) |mirror|
             (if (self.editing == null) try mirror.create(scratch, spec) else try mirror.change(scratch, spec))
         else if (self.editing == null) try actions.createAccount(book, scratch, spec) else try actions.changeAccount(book, scratch, spec);
+        if (self.wait.hold(context, refused)) return false;
+        return self.answered(context, refused);
+    }
+
+    fn answered(self: *Form, context: *Context, refused: anytype) !bool {
         if (refused) |found| {
             self.said.set(try context.refusal(found));
             return false;

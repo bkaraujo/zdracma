@@ -279,7 +279,7 @@ test "a mode already on is shown at once; a state that cannot be read is said on
     try desk.click(page.child("tools").child("refresh"));
     try equal(admins.Phase.expired, setup.administration.phase);
 
-    setup.administration.reset();
+    try setup.administration.reset();
     setup.fake.refuse_state = true;
     try desk.draw();
     try strings("Não foi possível acessar o banco de dados", setup.administration.said.text());
@@ -400,6 +400,51 @@ test "a session that ended is known by the answers of the mode too, and goes bac
         try expect(!setup.administration.expired);
         setup.fake.over = false;
     }
+}
+
+test "on the runner, the mode is entered when the answer lands, and nothing more is asked meanwhile" {
+    const runners = @import("infrastructure/ui/shell/runner.zig");
+    var runner: runners.Runner = .{ .gpa = gpa, .io = std.testing.io };
+    var setup: Setup = undefined;
+    try setup.init(true);
+    defer setup.deinit();
+    defer runner.deinit();
+    const desk = &setup.desk;
+    setup.administration.runner = &runner;
+    desk.application.runner = &runner;
+    try desk.click(foot.child("admin"));
+    while (runner.step()) {}
+    try desk.draw();
+    try desk.draw();
+    try setup.type_(dialog.child("password"), "segredo123");
+    try desk.key(.enter);
+    try equal(admins.Phase.asking, setup.administration.phase);
+    const here: gates.Here = .{
+        .ui = &desk.application.ui,
+        .theme = &desk.application.theme,
+        .scratch = desk.keep.allocator(),
+        .catalog = null,
+        .toasts = &desk.application.preferences.toasts,
+        .now = desk.now,
+    };
+    try setup.administration.ask(here, .state);
+    while (runner.step()) {}
+    try desk.draw();
+    try equal(admins.Phase.on, setup.administration.phase);
+
+    // The code of Criar usuário is asked apart: the card waits for it.
+    setup.administration.facade.code_fn = Codes.issue;
+    Codes.refuse = "";
+    try desk.draw();
+    try desk.draw();
+    const form = page.child("signup").child("form");
+    try setup.type_(form.child("cpf").child("login"), "11144477735");
+    try desk.click(form.child("generate"));
+    try strings("", setup.administration.signup.code.text());
+    while (runner.step()) {}
+    try desk.draw();
+    try desk.draw();
+    try strings("K7QM-4XPD", setup.administration.signup.code.text());
 }
 
 /// The code of the client mode: what is refused, and one made.

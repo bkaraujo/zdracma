@@ -1,4 +1,4 @@
-// imports: 19
+// imports: 20
 //! Importação: the file to read, typed as its path, with the password of the PDF when it asks; then the review of the
 //! document read, into the account most likely; and, once imported, how many lines were written. Nothing is written
 //! before Importar.
@@ -16,6 +16,7 @@ const Context = contexts.Context;
 const line_dialogs = @import("infrastructure/ui/screens/dialog/importing_line.zig");
 const reviewing = @import("infrastructure/ui/screens/form/importing_review.zig");
 const Chosen = reviewing.Chosen;
+const waits = @import("infrastructure/ui/screens/wait.zig");
 const themes = @import("infrastructure/ui/toolkit/theme.zig");
 const Theme = themes.Theme;
 const uis = @import("infrastructure/ui/toolkit/ui.zig");
@@ -43,6 +44,9 @@ pub const Importing = struct {
     read: ?Read = null,
     accept: bool = false,
     done: ?Done = null,
+    wait: waits.Wait = .{},
+    /// What is on its way to be written.
+    sent: Done = .{ .count = 0, .account = @splat(0) },
     scroll: lists.Scroll = .{},
     line: line_dialogs.LineDialog,
 
@@ -59,6 +63,9 @@ pub const Importing = struct {
 
     pub fn build(self: *Importing, ui: *Ui, theme: *const Theme, context: *Context) !void {
         _ = try ui.open(.{ .name = "screen" }, .{ .width = .{ .grow = 1 }, .height = .{ .grow = 1 }, .gap = ui.px(theme.space.medium) });
+        if (self.wait.take(context)) |answer| {
+            if (answer.refusal) |found| try self.refuse(context, .{ .refusal = found, .index = null }) else self.written();
+        }
         if (self.done) |done| {
             try self.finished(ui, theme, context, done);
         } else if (self.read) |*found| {
@@ -184,8 +191,14 @@ pub const Importing = struct {
 
         const actions = @import("infrastructure/ui/shell/actions.zig");
         if (try actions.importLines(context.book, context.scratch, spec)) |refused| return self.refuse(context, refused);
+        self.sent = .{ .count = entries.items.len, .account = chosen.account };
+        if (self.wait.hold(context, null)) return;
+        self.written();
+    }
+
+    fn written(self: *Importing) void {
         self.forget();
-        self.done = .{ .count = entries.items.len, .account = chosen.account };
+        self.done = self.sent;
     }
 
     /// "Linha 3: …" when a line was refused; the refusal alone when the whole was. The review has no line of its own:

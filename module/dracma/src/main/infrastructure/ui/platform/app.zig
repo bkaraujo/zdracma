@@ -35,6 +35,8 @@ pub const App = struct {
     drawFn: *const fn (context: *anyopaque, scratch: std.mem.Allocator, frame: Frame) anyerror![]const commands.Command,
     /// When the app wants a frame with no event (a notice to take off), in the time of `Frame.now`; null for never.
     wakeFn: ?*const fn (context: *anyopaque) ?i64 = null,
+    /// Readable when an answer the app waits for arrived, so that a frame is drawn; -1 for none.
+    woken: i32 = -1,
 
     pub fn event(self: App, value: events.Event, host: Host) !bool {
         return self.eventFn(self.context, value, host);

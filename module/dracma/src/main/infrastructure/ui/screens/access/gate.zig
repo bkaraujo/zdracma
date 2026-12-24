@@ -1,4 +1,4 @@
-// imports: 13
+// imports: 17
 //! The gate of the standalone mode, after the prototype: before the menu, the window shows Entrar (or Criar usuário),
 //! then Escolher livro; once a ledger is chosen, the shell opens on it. The user of the session and the ledger open
 //! are kept here, and so are the lists of the screens of access, read again only when something changed.
@@ -10,8 +10,10 @@ const access = @import("domain/access/access.zig");
 const Id = @import("domain/shared/id.zig").Id;
 const Refusal = @import("domain/shared/refusal.zig").Refusal;
 const members = @import("infrastructure/ui/screens/access/members.zig");
+const requests = @import("infrastructure/ui/screens/access/requests.zig");
 const facades = @import("infrastructure/ui/screens/facade/access_facade.zig");
 const lines = @import("infrastructure/ui/screens/form/preferences.zig");
+const runners = @import("infrastructure/ui/shell/runner.zig");
 const themes = @import("infrastructure/ui/toolkit/theme.zig");
 const uis = @import("infrastructure/ui/toolkit/ui.zig");
 const editors = @import("infrastructure/ui/widgets/editor.zig");
@@ -120,6 +122,12 @@ pub const expired_key = "access.session.expired";
 
 pub const Gate = struct {
     facade: facades.AccessFacade,
+    /// Where the facade is asked; none, and it is asked at once.
+    runner: ?*runners.Runner = null,
+    /// The one thing asked for at a time, the lists being read, and the session being closed.
+    asking: requests.Asking,
+    reading: requests.Reading,
+    leaving: requests.Asking,
     phase: Phase = .sign_in,
     /// Another `dracma` uses the database: nothing can be done until it lets go.
     busy: bool = false,
@@ -146,6 +154,9 @@ pub const Gate = struct {
         const found = facade.claim();
         return .{
             .facade = facade,
+            .asking = .init(gpa),
+            .reading = .init(gpa),
+            .leaving = .init(gpa),
             .busy = found == .in_use,
             .offline = found == .offline,
             .forms = .init(gpa),
@@ -154,12 +165,44 @@ pub const Gate = struct {
         };
     }
 
-    /// Asks again whether the screens can go on; true when they can.
-    pub fn reach(self: *Gate) bool {
-        const found = self.facade.claim();
+    /// Whether the screens can go on, as the facade last said.
+    fn reached(self: *Gate, found: facades.Reach) bool {
         self.busy = found == .in_use;
         self.offline = found == .offline;
         return found == .ready;
+    }
+
+    /// Asks the facade for `request`, and acts on the answer: at once, or when it lands. One at a time: another asked
+    /// for meanwhile is refused with a notice.
+    pub fn ask(self: *Gate, here: Here, request: requests.Request) !void {
+        if (self.asking.waiting) return here.toasts.push(try here.said(.rule("ledger.write.busy")), here.now);
+        try self.asking.ask(self.runner, self.facade, .{ .request = request });
+        try self.settle(here);
+    }
+
+    /// Acts on the answer that landed, if one did.
+    // unwraps: 1
+    pub fn settle(self: *Gate, here: Here) anyerror!void {
+        const answer = self.asking.take() orelse return;
+        const entry = @import("infrastructure/ui/screens/access/entry.zig");
+        const ledgers = @import("infrastructure/ui/screens/access/ledgers.zig");
+        const confirm = @import("infrastructure/ui/screens/access/confirm.zig");
+        switch (answer.args.request) {
+            .reach => |sent| if (self.reached(answer.result.reach)) here.tell("{s}", .{sent.notice}),
+            .sign_in => try entry.signed(self, here, answer.result.signed),
+            .create_user => |user| try entry.created(self, here, user.login, user.name, answer.result.written),
+            .import_legacy => if (answer.result.imported) here.tell("Dados do Dracma Java importados no livro {s}", .{access.legacy_ledger}),
+            // Asked by `leaving`, whose answer is not taken.
+            .sign_out => unreachable,
+            .answer => |sent| try ledgers.answered(self, here, sent.ledger, sent.accept, answer.result.written),
+            .create_ledger => |sent| try ledgers.created(self, here, sent.name, answer.result.written),
+            .rename => |sent| try members.renamed(self, here, sent.ledger, sent.name, answer.result.written),
+            .invite => |sent| try members.invited(self, here, sent.login, answer.result.written),
+            .revoke => |sent| try members.revoked(self, here, sent.login, answer.result.written),
+            .remove_member => try confirm.removed(self, here, answer.result.written),
+            .leave_ledger => try confirm.left(self, here, answer.result.written),
+            .remove_ledger => try confirm.deleted(self, here, answer.result.written),
+        }
     }
 
     /// Nothing is sent while the database is another's or the server cannot be reached.
@@ -169,6 +212,9 @@ pub const Gate = struct {
 
     pub fn deinit(self: *Gate) void {
         if (self.signed()) self.facade.signOut();
+        self.asking.deinit();
+        self.reading.deinit();
+        self.leaving.deinit();
         self.membership.deinit();
         self.lists.arena.deinit();
         self.forms.deinit();
@@ -194,6 +240,8 @@ pub const Gate = struct {
     pub fn choose(self: *Gate) void {
         self.phase = .choose;
         self.ledger = null;
+        self.lists.ledgers = &.{};
+        self.lists.invitations = &.{};
         self.lists.stale = true;
         self.said = .{};
     }
@@ -205,20 +253,23 @@ pub const Gate = struct {
     }
 
     /// Closes the session: Entrar again, with nothing of who left.
-    pub fn signOut(self: *Gate, here: Here) void {
-        self.leave();
+    pub fn signOut(self: *Gate, here: Here) !void {
+        try self.leave();
         self.forms.empty();
         here.tell("Sessão de {s} encerrada", .{self.login.text()});
     }
 
     /// The session ended on the server: Entrar again, which says so.
     pub fn expire(self: *Gate, here: Here) !void {
-        self.leave();
+        try self.leave();
         self.said.set(try here.said(.rule(expired_key)));
     }
 
-    fn leave(self: *Gate) void {
-        self.facade.signOut();
+    fn leave(self: *Gate) !void {
+        self.asking.drop();
+        self.reading.drop();
+        self.leaving.drop();
+        try self.leaving.ask(self.runner, self.facade, .{ .request = .sign_out });
         self.phase = .sign_in;
         self.admin = false;
         self.ledger = null;
@@ -231,33 +282,29 @@ pub const Gate = struct {
         self.membership.reset();
     }
 
-    /// Reads the lists again, when something changed.
-    pub fn refresh(self: *Gate) void {
-        if (!self.lists.stale) return;
+    /// Reads the lists again, when something changed. Those read before stay until the new ones land.
+    pub fn refresh(self: *Gate) !void {
         const lists = &self.lists;
-        lists.stale = false;
-        lists.failed = false;
+        if (lists.stale) {
+            lists.stale = false;
+            self.reading.drop();
+            const wanted: requests.Wanted = .{ .ledger = if (self.ledger) |ledger| .{ .id = ledger.id, .owner = ledger.role == .owner } else null };
+            try self.reading.ask(self.runner, self.facade, wanted);
+        }
+        const answer = self.reading.take() orelse return;
         _ = lists.arena.reset(.retain_capacity);
-        const scratch = lists.arena.allocator();
-        lists.ledgers = &.{};
-        lists.invitations = &.{};
-        lists.members = &.{};
-        lists.pending = &.{};
-        self.load(scratch) catch |err| {
+        lists.failed = false;
+        const found = answer.result catch |err| blk: {
             lists.failed = true;
             lists.expired = err == error.Expired;
+            break :blk requests.Lists{};
         };
-    }
-
-    fn load(self: *Gate, scratch: Allocator) !void {
-        const lists = &self.lists;
-        if (self.ledger) |ledger| {
-            lists.members = try self.facade.members(scratch, ledger.id);
-            if (ledger.role == .owner) lists.pending = try self.facade.pending(scratch, ledger.id);
-            return;
-        }
-        lists.ledgers = try self.facade.ledgers(scratch);
-        lists.invitations = try self.facade.invitations(scratch);
+        const copies = @import("infrastructure/ui/shell/copy.zig");
+        const kept = try copies.deep(lists.arena.allocator(), found);
+        lists.ledgers = kept.ledgers;
+        lists.invitations = kept.invitations;
+        lists.members = kept.members;
+        lists.pending = kept.pending;
     }
 
     /// Opens `ledger`: the shell shows it.
@@ -266,15 +313,21 @@ pub const Gate = struct {
         chosen.name.set(ledger.name);
         self.ledger = chosen;
         self.phase = .open;
+        self.lists.members = &.{};
+        self.lists.pending = &.{};
         self.lists.stale = true;
         self.membership.reset();
+        // Read on the runner, the ledger is told as open when it is.
+        if (self.runner != null) return;
         here.tell("Livro {s} aberto", .{ledger.name});
     }
 
     /// The window of the gate, until a ledger is open: Entrar or Criar usuário, or Escolher livro.
     pub fn build(self: *Gate, here: Here) !void {
-        if (self.phase == .choose) {
-            self.refresh();
+        try self.settle(here);
+        // A ledger chosen that is still being read keeps Escolher livro on the window.
+        if (self.phase == .choose or self.phase == .open) {
+            try self.refresh();
             const choosing = @import("infrastructure/ui/screens/access/ledgers.zig");
             return choosing.build(self, here);
         }

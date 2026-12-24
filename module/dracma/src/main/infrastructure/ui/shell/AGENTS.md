@@ -1,6 +1,6 @@
 # infrastructure/ui/shell
 
-**Papel.** Liga tudo: `app.zig` (a `Application`: UI, livro, estado das telas, espelho da facade, eventos → quadro), `book.zig` (o livro: local em disco, snapshot + diário; ou o escolhido, sobre `ports/ledger_store.zig` no banco ou no servidor), `actions.zig` (mudanças que as telas pedem, entregues ao `ChangeUseCase` de `application/usecases/`, que decide e grava pelo `Book.port()`; a tela só mostra a recusa), `shell.zig` (menu lateral e moldura), `calendar.zig` (o dia do aparelho, no seu fuso), `home.zig`, `input.zig`, `notices.zig`, `sample.zig`.
+**Papel.** Liga tudo: `app.zig` (a `Application`: UI, livro, estado das telas, espelho da facade, eventos → quadro), `book.zig` (o livro: local em disco, snapshot + diário; ou o escolhido, sobre `ports/ledger_store.zig` no banco ou no servidor), `actions.zig` (mudanças que as telas pedem, entregues ao `ChangeUseCase` de `application/usecases/`, que decide e grava pelo `Book.port()`; a tela só mostra a recusa), `shell.zig` (menu lateral e moldura), `calendar.zig` (o dia do aparelho, no seu fuso), `home.zig`, `input.zig`, `notices.zig`, `sample.zig`, `runner.zig`, `background.zig`, `copy.zig`.
 
 Numa janela baixa, as telas do menu rolam (`nav.begin`/`end`) entre a marca e o tema, que ficam à vista.
 
@@ -13,3 +13,22 @@ Numa janela baixa, as telas do menu rolam (`nav.begin`/`end`) entre a marca e o 
 **Encaixe na arquitetura.** Cola do adaptador de entrada: `ui/run.zig` cria a `Application` e a entrega à plataforma.
 
 **Sessão (standalone e client com servidor).** Com `Application.gate`, a janela é da `Gate` até um livro abrir (sem shell); aberto, o shell começa em Início, a marca mostra `Livro <nome> · <primeiro nome>` e leva a Escolher livro, e o pé do menu ganha Livro e membros antes de Configuração e Sair depois dela (`Shell.signed`, `Shell.asked`). Sem `gate` o menu é o de sempre.
+
+**Chamadas que esperam (rede e banco).** Decisão do dono (24/12/2026): no `client` e no `standalone` elas saem da thread
+da janela, para ela não travar. `runner.zig` é uma fila em ordem sobre um `ThreadPool` de **uma** thread: um job faz a
+chamada em `work` (outra thread) e entrega a resposta em `land` (thread da janela, no `drain` do início do quadro);
+`background.zig` cria a thread e o `eventfd` que acorda o laço (`App.woken`). Uma fila só, porque o cliente HTTP, o
+`Remote`, o diretório do standalone e as sessões não aceitam duas chamadas ao mesmo tempo. Essa thread fica parada
+enquanto espera (exceção aceita à regra de esperar IO no `Reactor`).
+
+- Sem runner (livro do aparelho, testes antigos, plataforma sem `eventfd`) tudo é feito na hora, como antes.
+- `Ask` (no `runner.zig`) é uma pergunta a uma facade e a sua resposta; o pedido é copiado (`copy.zig`) e a senha é
+  zerada no fim. Nada do job aponta para a arena do quadro.
+- `Book.write` com runner: a mudança é feita numa cópia da réplica, que só toma o lugar quando o armazenamento guarda; até
+  lá a tela mostra o que está guardado, outra mudança é recusada (`ledger.write.busy`) e o aviso de feito só sai depois.
+  Quem tem diálogo espera a resposta com `screens/wait.zig`; recusa que ninguém espera vira aviso.
+- Muitas mudanças de uma vez (o exemplo) vão num rascunho (`Book.draft`) e seguem como uma só.
+- O livro não é fechado com mudança a caminho; o livro escolhido é lido pelo runner e a janela fica em Escolher livro.
+- Teste com runner sem pool: `step` faz o próximo job (`src/test/infrastructure/ui/deferred_test.zig`).
+- Fora do runner ficam (observado): a primeira `claim` do `Gate`, antes de a janela existir; o `signOut` ao fechar; e o
+  disco do livro do aparelho.

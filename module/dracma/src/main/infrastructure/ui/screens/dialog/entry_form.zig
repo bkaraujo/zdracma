@@ -10,6 +10,7 @@ const Id = ids.Id;
 const lists = @import("infrastructure/ui/screens/account_list.zig");
 const contexts = @import("infrastructure/ui/screens/context.zig");
 const Context = contexts.Context;
+const waits = @import("infrastructure/ui/screens/wait.zig");
 const themes = @import("infrastructure/ui/toolkit/theme.zig");
 const uis = @import("infrastructure/ui/toolkit/ui.zig");
 const Ui = uis.Ui;
@@ -37,6 +38,7 @@ pub const Entry = struct {
     account: ?Id = null,
     other: ?Id = null,
     lists: [2]lists.List,
+    wait: waits.Wait = .{},
     said: contexts.Note = .{},
 
     pub fn init(gpa: std.mem.Allocator) Entry {
@@ -94,6 +96,7 @@ pub const Entry = struct {
         try ui.close();
         try dialogs.end(ui);
         _ = try pickers.calendar(ui, theme, .{ .name = "calendar" }, &self.day, &self.picker);
+        if (self.wait.take(context)) |answer| return self.written(context, if (answer.refusal) |found| try context.refusal(found) else null);
         if (!saved and !typed.submitted) return false;
         return self.save(context);
     }
@@ -135,7 +138,13 @@ pub const Entry = struct {
         const other = self.other orelse return self.refuse(missing);
         const total = self.count() orelse return self.refuse("Parcelas: um número de 1 a 360.");
         const refused = try self.write(context, if (self.kind == 0) .{ account, other } else .{ other, account }, total);
+        return self.written(context, refused);
+    }
+
+    /// What the ledger answered: the dialog closes when the entry was kept, and stays while it is on its way.
+    fn written(self: *Entry, context: *Context, refused: ?[]const u8) bool {
         if (refused) |text| return self.refuse(text);
+        if (self.wait.hold(context, null)) return false;
         self.open = false;
         return true;
     }

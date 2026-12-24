@@ -34,10 +34,7 @@ pub const Signup = struct {
     }
 };
 
-/// How a code is made (`AdminFacade.code_fn`).
-const Issue = *const fn (*anyopaque, Allocator, []const u8) refusals.Outcome(facades.Code);
-
-pub fn build(self: *Administration, here: Here, issue: Issue) !void {
+pub fn build(self: *Administration, here: Here) !void {
     const ui = here.ui;
     const theme = here.theme;
     const signup = &self.signup;
@@ -67,12 +64,15 @@ pub fn build(self: *Administration, here: Here, issue: Issue) !void {
     try texts.label(ui, theme, .{ .name = "note" }, signup.note.text(), .{ .kind = .caption, .width = .{ .grow = 1 } });
     try ui.close();
     try card_widgets.end(ui);
-    if (generate or field.submitted) try generated(self, here, issue);
+    if (generate or field.submitted) try self.coding.ask(self.runner, self.facade, .{ .request = .{ .code = .{ .login = signup.login.slice() } } });
+    try settle(self, here);
 }
 
-fn generated(self: *Administration, here: Here, issue: Issue) !void {
+/// Acts on the code that landed, if one did.
+pub fn settle(self: *Administration, here: Here) !void {
+    const answer = self.coding.take() orelse return;
     const signup = &self.signup;
-    switch (issue(self.facade.context, here.scratch, signup.login.slice())) {
+    switch (answer.result.code) {
         .done => |made| {
             signup.code.set(made.code);
             const note = "Para o CPF {s}, vale até amanhã às {s}. Copie agora: não aparece de novo.";
