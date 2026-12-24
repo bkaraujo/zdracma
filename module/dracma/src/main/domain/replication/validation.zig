@@ -66,7 +66,7 @@ fn decide(replica: *const replicas.Replica, scratch: Allocator, payload: events.
         .account_changed => |account| decided(.account_changed, try chart_edit.update(chart, scratch, specOf(account))),
         .account_frozen => |spec| decided(.account_frozen, chart_edit.inactivate(chart, spec.id, spec.inactive)),
         .account_deleted => |spec| decided(.account_deleted, removal.delete(ledger, spec)),
-        .transaction_written => |transaction| try written(replica, scratch, try cleaned(ledger, scratch, transaction)),
+        .transaction_written => |transaction| try written(replica, scratch, transaction),
         .transaction_deleted => |spec| kept(payload, refusalOf(creation.delete(ledger, spec.id))),
         .conflict_discarded => |spec| kept(payload, if (replica.held.find(spec.id) != null) null else creation.missing(spec.id)),
         .ledger_closed => |spec| kept(payload, closing.periodRefusal(spec.period)),
@@ -178,8 +178,16 @@ fn memoOf(stored: model.Transaction, sent: ?[]const u8) ?[]const u8 {
 }
 
 /// A transaction as it would be written: its texts, its legs on accounts and items that exist, with values, each
-/// installment balanced, and nothing it moves, or moved, in the month closed or in an archived project.
-fn written(replica: *const replicas.Replica, scratch: Allocator, transaction: model.Transaction) Allocator.Error!Outcome {
+/// installment balanced, and nothing it moves, or moved, in the month closed or in an archived project. How many legs and
+/// installments first: what comes after works on each one.
+fn written(replica: *const replicas.Replica, scratch: Allocator, sent: model.Transaction) Allocator.Error!Outcome {
+    if (legs_check.count(sent.legs)) |refused| return .{ .refused = refused };
+
+    const installments = @import("domain/ledger/installments.zig");
+    if (sent.installments > installments.max) {
+        return .{ .refused = Refusal.validation("transaction.installments.range").with("max", .{ .plain = installments.max }) };
+    }
+    const transaction = try cleaned(&replica.ledger, scratch, sent);
     return kept(.{ .transaction_written = transaction }, try writtenRefusal(replica, scratch, transaction));
 }
 
@@ -189,16 +197,14 @@ const refund_over = Refusal.rule("transaction.refund.over");
 fn installmentRefusal(chart: *const charts.Chart, scratch: Allocator, transaction: model.Transaction) Allocator.Error!?Refusal {
     for (transaction.legs) |leg| {
         if (leg.number() > @max(transaction.installments, 1)) return Refusal.rule("transaction.installments.splits");
-        if (legs_check.balance(chart, try legs_check.numbered(scratch, transaction.legs, leg.number()))) |refused| return refused;
     }
-    return null;
+    return legs_check.balances(chart, scratch, transaction.legs);
 }
 
 fn writtenRefusal(replica: *const replicas.Replica, scratch: Allocator, transaction: model.Transaction) Allocator.Error!?Refusal {
     const ledger = &replica.ledger;
     if (transaction.shown().len == 0) return Refusal.validation("transaction.description.required");
     if (legs_check.lengths(transaction.description, transaction.name, transaction.note)) |refused| return refused;
-    if (transaction.legs.len < 2) return Refusal.rule("transaction.splits.min");
     for (transaction.legs) |leg| {
         if (ledger.chart.find(leg.account) == null) return Refusal.notFound("account.not_found").with("id", .{ .id = leg.account });
         if (legs_check.value(leg.amount)) |refused| return refused;

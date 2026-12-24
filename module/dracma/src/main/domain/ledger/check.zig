@@ -16,6 +16,8 @@ pub const description_max = 80;
 pub const note_max = 500;
 pub const memo_min = 2;
 pub const memo_max = 80;
+/// More than any purchase needs: 999 installments split among accounts, each one reversed, and the refunds.
+pub const legs_max = 10_000;
 
 /// A typed text composed and without spaces at the ends.
 pub fn clean(scratch: Allocator, typed: []const u8) Allocator.Error![]const u8 {
@@ -60,9 +62,15 @@ pub fn legsOf(chart: *const Chart, legs: []const Leg) ?Refusal {
     }
     if (values(legs)) |refused| return refused;
     if (memos(legs)) |refused| return refused;
-    if (legs.len < 2) return Refusal.rule("transaction.splits.min");
+    if (count(legs)) |refused| return refused;
     if (opposed(legs)) return Refusal.rule("transaction.account.repeated");
     return balance(chart, legs);
+}
+
+/// Two legs or more, and no more than `legs_max`.
+pub fn count(legs: []const Leg) ?Refusal {
+    if (legs.len > legs_max) return Refusal.rule("transaction.splits.max").with("max", .{ .plain = legs_max });
+    return if (legs.len < 2) Refusal.rule("transaction.splits.min") else null;
 }
 
 pub fn value(amount: money.Money) ?Refusal {
@@ -117,27 +125,55 @@ pub fn balance(chart: *const Chart, legs: []const Leg) ?Refusal {
 /// Each installment balances, has one due day and, on a card, the accounts of the others.
 pub fn uneven(chart: *const Chart, scratch: Allocator, purchase: []const Leg, legs: []const Leg) Allocator.Error!?Refusal {
     const splits = Refusal.rule("transaction.installments.splits");
-    for (legs) |leg| {
-        const same = try numbered(scratch, legs, leg.number());
+    const sorted = try byInstallment(scratch, legs);
+    var each: Installments = .{ .sorted = sorted };
+    while (each.next()) |same| {
         if (balance(chart, same) != null or !oneDue(same)) return splits;
     }
 
     const installments = @import("domain/ledger/installments.zig");
     if (!installments.onCredit(chart, purchase)) return null;
-    for (legs) |leg| {
-        const same = try numbered(scratch, legs, leg.number());
-        const first = try numbered(scratch, legs, legs[0].number());
+    var others: Installments = .{ .sorted = sorted };
+    var known: ?[]const Leg = null;
+    while (others.next()) |same| {
+        const first = known orelse same;
+        known = first;
         if (!covers(same, first) or !covers(first, same)) return Refusal.rule("transaction.installments.accounts");
     }
     return null;
 }
 
-pub fn numbered(scratch: Allocator, legs: []const Leg, number: u16) Allocator.Error![]const Leg {
-    var result: std.ArrayList(Leg) = .empty;
-    for (legs) |leg| {
-        if (leg.number() == number) try result.append(scratch, leg);
+/// The first refusal of `balance`, installment by installment.
+pub fn balances(chart: *const Chart, scratch: Allocator, legs: []const Leg) Allocator.Error!?Refusal {
+    var each: Installments = .{ .sorted = try byInstallment(scratch, legs) };
+    while (each.next()) |same| {
+        if (balance(chart, same)) |refused| return refused;
     }
-    return result.items;
+    return null;
+}
+
+/// The legs of each installment, one after another, of legs in the order of `byInstallment`: one copy of the legs
+/// serves them all.
+const Installments = struct {
+    sorted: []const Leg,
+
+    fn next(self: *Installments) ?[]const Leg {
+        if (self.sorted.len == 0) return null;
+        var end: usize = 1;
+        while (end < self.sorted.len and self.sorted[end].number() == self.sorted[0].number()) end += 1;
+        defer self.sorted = self.sorted[end..];
+        return self.sorted[0..end];
+    }
+};
+
+fn byInstallment(scratch: Allocator, legs: []const Leg) Allocator.Error![]const Leg {
+    const result = try scratch.dupe(Leg, legs);
+    std.mem.sort(Leg, result, {}, earlier);
+    return result;
+}
+
+fn earlier(_: void, a: Leg, b: Leg) bool {
+    return a.number() < b.number();
 }
 
 fn oneDue(legs: []const Leg) bool {

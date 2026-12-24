@@ -6,6 +6,8 @@
 
 **Profundidade e sequência (observado).** `chart_edit` recusa (`account.depth.max`) criar ou mover conta para mais de `chart.depth_max` (32) níveis abaixo da raiz; o que já foi gravado mais fundo é lido, renomeado e trazido para cima. Por isso o plano é percorrido sem recursão (`Chart.ordered`): a pilha de uma fibra do servidor tem 512 KiB. A sequência da conta nova é a maior mais um, ou a primeira livre quando a última (`u32`) já foi usada.
 
+**Pernas (observado).** Um lançamento tem de 2 a `check.legs_max` (10.000) pernas (`transaction.splits.min`/`max`): cabem 999 parcelas divididas em contas, os estornos e as devoluções. As regras por parcela (`check.balances`, `check.uneven`) trabalham sobre uma única cópia ordenada das pernas, nunca uma cópia por perna.
+
 **Cartão (observado).** `chart_edit.update` mantém o dia de fechamento e o de vencimento gravados quando a edição não os traz (o formulário de conta não os pergunta).
 
 **Edição e estorno (observado).** Perna mandada sem item fica sem projeto; só a que volta com o mesmo id da gravada mantém o item (`marks.resolve`), e os estornos e devoluções acompanham a perna que desfazem. Editar, reenviar parcela, estornar ou excluir lançamento que toca projeto arquivado é recusado (`project.archived`), como excluir conta que tem item dele. Parcelas estornadas e devoluções somadas não passam do valor da compra (`transaction.refund.over`).
