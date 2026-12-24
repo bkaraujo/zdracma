@@ -126,6 +126,11 @@
         const read = h("button.primary", {type: "button", "data-action": "read"}, "Ler arquivo");
         read.addEventListener("click", () => App.busy(read, async () => {
             const picked = input.files[0];
+            // Refused here: past what the server takes, it closes the connection and the refusal is lost.
+            if (picked && picked.size > 10 * 1024 * 1024) {
+                said.textContent = state.said = App.said({key: "import.file.too_large"});
+                return;
+            }
             state.name = picked?.name ?? "";
             state.bytes = picked ? new Uint8Array(await picked.arrayBuffer()) : null;
             state.password = password.querySelector("input").value;
