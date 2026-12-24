@@ -47,5 +47,7 @@ fn key(press: events.KeyPress) inputs.KeyPress {
     const modifiers: inputs.Modifiers = .{ .shift = press.modifiers.shift, .control = press.modifiers.control, .alt = press.modifiers.alt };
     const space = press.key == .character and press.codepoint == ' ';
     const which: inputs.Key = if (space) .space else std.meta.stringToEnum(inputs.Key, @tagName(press.key)) orelse .other;
-    return .{ .key = which, .codepoint = press.codepoint, .modifiers = modifiers };
+    // Caps Lock gives the capital: a shortcut is the same key with it on.
+    const locked = modifiers.control and !modifiers.shift and press.codepoint >= 'A' and press.codepoint <= 'Z';
+    return .{ .key = which, .codepoint = if (locked) press.codepoint + ('a' - 'A') else press.codepoint, .modifiers = modifiers };
 }
