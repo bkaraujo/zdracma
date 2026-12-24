@@ -20,6 +20,7 @@ pub const Discard = struct {
 
         const texts = @import("infrastructure/ui/widgets/text.zig");
         try texts.label(ui, theme, .{ .name = "question" }, question, .{ .width = .{ .grow = 1 } });
+        try dialogs.foot(ui);
         try dialogs.actions(ui, theme);
 
         const buttons = @import("infrastructure/ui/widgets/button.zig");

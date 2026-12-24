@@ -52,6 +52,7 @@ pub fn calendar(ui: *Ui, theme: *const themes.Theme, key: uis.Key, value: *Date,
     if (try dialogs.begin(ui, theme, key, title, cell * 7 + theme.space.huge * 2)) picker.open = false;
     try header(ui, theme, picker);
     var picked = try grid(ui, theme, value.*, picker);
+    try dialogs.foot(ui);
     try dialogs.actions(ui, theme);
     if (try buttons.button(ui, theme, .{ .name = "cancel" }, "Cancelar", .{})) picker.open = false;
     try ui.close();

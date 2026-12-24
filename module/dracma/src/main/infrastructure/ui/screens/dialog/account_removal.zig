@@ -41,6 +41,7 @@ pub const Removal = struct {
         const texts = @import("infrastructure/ui/widgets/text.zig");
         try texts.label(ui, theme, .{ .name = "question" }, question, .{ .width = .{ .grow = 1 } });
         if (try pickers.list(ui, theme, .{ .name = "rebase" }, context, &self.list, self.rebase)) |chosen| self.rebase = chosen;
+        try dialogs.foot(ui);
         try dialogs.said(ui, theme, self.said.text());
         try dialogs.actions(ui, theme);
 

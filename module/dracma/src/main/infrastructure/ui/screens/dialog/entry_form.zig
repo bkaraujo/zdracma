@@ -86,6 +86,7 @@ pub const Entry = struct {
 
         const buttons = @import("infrastructure/ui/widgets/button.zig");
         _ = try buttons.checkbox(ui, theme, .{ .name = "realized" }, &self.realized, "Realizado");
+        try dialogs.foot(ui);
         try dialogs.said(ui, theme, self.said.text());
         try dialogs.actions(ui, theme);
         if (try buttons.button(ui, theme, .{ .name = "cancel" }, "Cancelar", .{})) self.open = false;

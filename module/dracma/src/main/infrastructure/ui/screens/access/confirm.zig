@@ -51,6 +51,7 @@ pub fn build(gate: *Gate, here: Here) !void {
     const entry = @import("infrastructure/ui/screens/access/entry.zig");
     const asked: entry.Labeled = .{ .name = "typed", .caption = "Digite o nome do livro para confirmar" };
     if (confirm == .delete) typed = (try entry.labeled(here, &self.typed, asked)).submitted;
+    try dialogs.foot(ui);
     try dialogs.said(ui, theme, self.said_confirm.text());
     try dialogs.actions(ui, theme);
 
