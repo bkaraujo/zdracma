@@ -70,23 +70,28 @@ fn of(context: ?*anyopaque) *AccessRoutes {
 }
 
 /// Entrar: the session, or why not. A CPF with too many wrong passwords waits (429); the waits are kept by its digits,
-/// with its dots and dash or without them.
+/// with its dots and dash or without them. What is no CPF has no password to check: it is refused and never counted.
 fn signIn(context: ?*anyopaque, req: *WebRequest) anyerror!Response {
     const self = of(context);
     const body = decode(wire.Credentials, req) orelse return Response.init(.bad_request, "");
     var digits: [access.cpf_len]u8 = undefined;
-    const typed = access.trimmed(body.login);
-    const login = access.cpfDigits(&digits, typed) orelse typed[0..@min(typed.len, access.cpf_len)];
+    const login = switch (AccessUseCase.signingIn(&digits, body.login, body.password)) {
+        .done => |cpf| cpf,
+        .refused => |refusal| return refused(req.arena, refusal, statusOf(refusal, .unauthorized)),
+    };
     const now = sessions.nowMs(self.sessions.io);
-    if (self.sessions.waitMs(login, now) > 0) return refused(req.arena, Refusal.rule("access.sign_in.wait"), .too_many_requests);
+    if (!try self.sessions.attempt(login, now)) return refused(req.arena, Refusal.rule("access.sign_in.wait"), .too_many_requests);
+    // Until the password is told wrong, whatever fails takes the attempt back.
+    var wrong = false;
+    errdefer if (!wrong) self.sessions.forgive(login);
     const unit = try self.backend.begin(req.arena, null);
     errdefer unit.abandon();
     const outcome = try useCase(unit, null).signIn(body.login, body.password);
     var user = switch (outcome) {
         .done => |user| user,
         .refused => |refusal| {
+            wrong = true;
             const response = try refused(req.arena, refusal, statusOf(refusal, .unauthorized));
-            if (refusal.kind != .validation) try self.sessions.failed(login, now);
             try unit.finish(false);
             return response;
         },

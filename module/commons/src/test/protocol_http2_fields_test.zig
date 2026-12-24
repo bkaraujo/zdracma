@@ -52,6 +52,8 @@ test "malformed requests" {
         &.{.{ .name = "bad name", .value = "1" }},
         &.{.{ .name = "content-length", .value = "x" }},
         &.{.{ .name = "content-length", .value = "3" }},
+        &.{.{ .name = "content-length", .value = "+0" }},
+        &.{ .{ .name = "content-length", .value = "0" }, .{ .name = "content-length", .value = "0" } },
     };
     for (malformed) |extra| try testing.expectError(error.Malformed, build(a, extra, ""));
     try testing.expectError(error.Malformed, translate.request(a, &.{ base[1], base[2] }, "", .{}));

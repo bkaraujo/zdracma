@@ -463,3 +463,18 @@ test "a session that ended on the server goes back to Entrar, which says so" {
     try equal(gates.Phase.sign_in, setup.gate.phase);
     try strings("A sessão terminou. Entre de novo.", setup.gate.said.text());
 }
+
+test "a session that ended while the ledgers are chosen goes back to Entrar too" {
+    var store: @import("../../application/memory_ledgers.zig").MemoryLedgers = .{};
+    var setup: Setup = undefined;
+    try librarian(&setup, &store);
+    defer setup.deinit();
+    setup.store.fail_lists = true;
+    setup.store.list_error = error.Expired;
+    setup.gate.choose();
+    try setup.desk.draw();
+    try setup.desk.draw();
+    try equal(gates.Phase.sign_in, setup.gate.phase);
+    try strings("A sessão terminou. Entre de novo.", setup.gate.said.text());
+    try expect(!setup.gate.lists.expired);
+}

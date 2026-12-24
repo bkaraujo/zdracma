@@ -1,5 +1,6 @@
 //! What a reader takes out of a file of a bank.
 const std = @import("std");
+const Allocator = std.mem.Allocator;
 
 const date = @import("domain/shared/date.zig");
 const money = @import("domain/shared/money.zig");
@@ -9,6 +10,15 @@ pub const Kind = enum { statement, invoice };
 
 /// Negative is what leaves.
 pub const ParsedLine = struct { date: date.Date, name: []const u8, amount: money.Money };
+
+/// The line with the name a transaction takes: composed, without spaces at the ends, and cut where it is too long.
+pub fn clean(a: Allocator, line: ParsedLine) Allocator.Error!ParsedLine {
+    const texts = @import("commons/text.zig");
+    const checks = @import("domain/ledger/check.zig");
+    var result = line;
+    result.name = texts.strip(texts.cut(texts.strip(try texts.compose(a, line.name)), checks.description_max));
+    return result;
+}
 
 pub const Document = struct {
     issuer: Issuer,

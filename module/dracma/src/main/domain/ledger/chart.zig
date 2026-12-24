@@ -41,12 +41,33 @@ pub const Chart = struct {
         self.arena.deinit();
     }
 
-    /// Writes an account, new or not; the sequence of a new one is the next.
+    /// Writes an account, new or not; the sequence of a new one is the next. One written once under itself, straight or
+    /// through others, would keep the walks up the tree from ever ending: it hangs from its root instead.
     pub fn put(self: *Chart, account: Account) Allocator.Error!void {
         var written = account;
         written.name = try self.arena.allocator().dupe(u8, account.name);
+        if (self.loops(account)) written.parent = self.rootFor(account.type);
         written.sequence = if (self.find(account.id)) |stored| stored.sequence else self.given(account.sequence);
         try self.accounts.put(self.arena.allocator(), account.id, written);
+    }
+
+    /// Whether the parents of `account` come back to it. What is in the chart never does.
+    fn loops(self: *const Chart, account: Account) bool {
+        var above = account.parent;
+        while (above) |id| {
+            if (ids.eql(id, account.id)) return true;
+            above = (self.find(id) orelse return false).parent;
+        }
+        return false;
+    }
+
+    /// The root of an accounting type; of an account of money, that of the cards or of what is held.
+    fn rootFor(self: *const Chart, t: kind.Type) ?Id {
+        const wanted: kind.Type = if (kind.flags(t).nature == .accounting) t else if (t == .credit) .liability else .asset;
+        for (self.accounts.values()) |account| {
+            if (account.parent == null and account.type == wanted) return account.id;
+        }
+        return null;
     }
 
     pub fn remove(self: *Chart, id: Id) void {

@@ -2,27 +2,32 @@
 //! Whether an event can be applied to a ledger as it is: the rules of the domain on the state each payload leaves,
 //! whoever made it. The screens decide a change through the use cases, which already keep these rules; this is for what
 //! comes from outside, as a change a client sends to the server: it is checked here before it is applied, one payload
-//! after another, so that one may lean on what the ones before it made. Null when the payload can be applied.
+//! after another, so that one may lean on what the ones before it made. What comes back is the payload as the rules write
+//! it (its texts clean, what an edit never changes as stored), not as it was sent.
 const std = @import("std");
 const Allocator = std.mem.Allocator;
 
 const rules = @import("domain/importing/rule.zig");
 const charts = @import("domain/ledger/chart.zig");
 const chart_edit = @import("domain/ledger/chart_edit.zig");
+const legs_check = @import("domain/ledger/check.zig");
 const closing = @import("domain/ledger/closing.zig");
 const model = @import("domain/ledger/transaction.zig");
 const items = @import("domain/projects/item.zig");
 const projects = @import("domain/projects/project.zig");
 const events = @import("domain/replication/event.zig");
 const replicas = @import("domain/replication/replica.zig");
-const Refusal = @import("domain/shared/refusal.zig").Refusal;
+const refusals = @import("domain/shared/refusal.zig");
+const Refusal = refusals.Refusal;
+
+const Outcome = refusals.Outcome(events.Payload);
 
 /// What only a new ledger or a snapshot carries, never a change.
 pub const not_a_change = Refusal.validation("ledger.change.invalid");
 
 /// One prong for each kind of event.
 // complexity: 23
-pub fn check(replica: *const replicas.Replica, scratch: Allocator, payload: events.Payload) Allocator.Error!?Refusal {
+pub fn check(replica: *const replicas.Replica, scratch: Allocator, payload: events.Payload) Allocator.Error!Outcome {
     const ledger = &replica.ledger;
     const chart = &ledger.chart;
     const store = &ledger.projects;
@@ -31,36 +36,42 @@ pub fn check(replica: *const replicas.Replica, scratch: Allocator, payload: even
     const creation = @import("domain/ledger/create.zig");
     const removal = @import("domain/ledger/removal.zig");
     return switch (payload) {
-        .ledger_created, .transaction_held => not_a_change,
-        .account_created => |account| if (chart.find(account.id) != null) Refusal.rule("account.exists") else refusalOf(
+        .ledger_created, .transaction_held => .{ .refused = not_a_change },
+        .account_created => |account| if (chart.find(account.id) != null) .{ .refused = .rule("account.exists") } else decided(
+            .account_created,
             try chart_edit.create(chart, scratch, specOf(account)),
         ),
-        .account_changed => |account| refusalOf(try chart_edit.update(chart, scratch, specOf(account))),
-        .account_frozen => |spec| refusalOf(chart_edit.inactivate(chart, spec.id, spec.inactive)),
-        .account_deleted => |spec| refusalOf(removal.delete(ledger, spec)),
-        .transaction_written => |transaction| try written(replica, scratch, transaction),
-        .transaction_deleted => |spec| refusalOf(creation.delete(ledger, spec.id)),
-        .conflict_discarded => |spec| if (replica.held.find(spec.id) != null) null else creation.missing(spec.id),
-        .ledger_closed => |spec| closing.periodRefusal(spec.period),
-        .budget_saved => |budget| refusalOf(budgets.save(chart, budget)),
-        .project_saved => |project| try projectRefusal(store, scratch, project),
-        .project_deleted => |spec| refusalOf(projects.delete(store, spec.id)),
-        .project_archived => |spec| archivedRefusal(store, spec),
-        .group_saved => |group| refusalOf(try projects.saveGroup(store, scratch, group.id, group.name)),
-        .group_deleted => |spec| refusalOf(projects.deleteGroup(store, spec.id)),
-        .item_saved => |item| try itemRefusal(replica, scratch, item),
-        .item_deleted => |spec| refusalOf(items.delete(ledger, spec.id)),
-        .rule_saved => |rule| refusalOf(try rules.save(&ledger.rules, chart, scratch, ruleSpec(rule))),
-        .rule_deleted => |spec| refusalOf(rules.delete(&ledger.rules, spec.id)),
+        .account_changed => |account| decided(.account_changed, try chart_edit.update(chart, scratch, specOf(account))),
+        .account_frozen => |spec| decided(.account_frozen, chart_edit.inactivate(chart, spec.id, spec.inactive)),
+        .account_deleted => |spec| decided(.account_deleted, removal.delete(ledger, spec)),
+        .transaction_written => |transaction| try written(replica, scratch, try cleaned(ledger, scratch, transaction)),
+        .transaction_deleted => |spec| kept(payload, refusalOf(creation.delete(ledger, spec.id))),
+        .conflict_discarded => |spec| kept(payload, if (replica.held.find(spec.id) != null) null else creation.missing(spec.id)),
+        .ledger_closed => |spec| kept(payload, closing.periodRefusal(spec.period)),
+        .budget_saved => |budget| decided(.budget_saved, budgets.save(chart, ledger.budgets.get(budget.year).items, budget)),
+        .project_saved => |project| try projectOf(store, scratch, project),
+        .project_deleted => |spec| kept(payload, refusalOf(projects.delete(store, spec.id))),
+        .project_archived => |spec| kept(payload, archivedRefusal(store, spec)),
+        .group_saved => |group| decided(.group_saved, try projects.saveGroup(store, scratch, group.id, group.name)),
+        .group_deleted => |spec| kept(payload, refusalOf(projects.deleteGroup(store, spec.id))),
+        .item_saved => |item| try itemOf(replica, scratch, item),
+        .item_deleted => |spec| kept(payload, refusalOf(items.delete(ledger, spec.id))),
+        .rule_saved => |rule| try ruleOf(ledger, scratch, rule),
+        .rule_deleted => |spec| kept(payload, refusalOf(rules.delete(&ledger.rules, spec.id))),
     };
 }
 
-fn archivedRefusal(store: anytype, spec: @import("domain/projects/store.zig").Archiving) ?Refusal {
-    return refusalOf(if (spec.on) |on| projects.archive(store, spec.project, on) else projects.reopen(store, spec.project));
+/// What a rule of the domain decided, as the payload of `tag`.
+fn decided(comptime tag: std.meta.Tag(events.Payload), outcome: anytype) Outcome {
+    return switch (outcome) {
+        .done => |value| .{ .done = @unionInit(events.Payload, @tagName(tag), value) },
+        .refused => |refused| .{ .refused = refused },
+    };
 }
 
-fn ruleSpec(rule: rules.Rule) rules.Spec {
-    return .{ .id = rule.id, .prefix = rule.prefix, .category = rule.category };
+/// The payload as it was sent, when it is not refused.
+fn kept(payload: events.Payload, refused: ?Refusal) Outcome {
+    return if (refused) |found| .{ .refused = found } else .{ .done = payload };
 }
 
 fn refusalOf(outcome: anytype) ?Refusal {
@@ -68,6 +79,18 @@ fn refusalOf(outcome: anytype) ?Refusal {
         .done => null,
         .refused => |refused| refused,
     };
+}
+
+fn archivedRefusal(store: anytype, spec: @import("domain/projects/store.zig").Archiving) ?Refusal {
+    return refusalOf(if (spec.on) |on| projects.archive(store, spec.project, on) else projects.reopen(store, spec.project));
+}
+
+/// The uses are those sent: an import counts them there.
+fn ruleOf(ledger: anytype, scratch: Allocator, sent: rules.Rule) Allocator.Error!Outcome {
+    const spec: rules.Spec = .{ .id = sent.id, .prefix = sent.prefix, .category = sent.category };
+    var outcome = try rules.save(&ledger.rules, &ledger.chart, scratch, spec);
+    if (outcome == .done) outcome.done.uses = sent.uses;
+    return decided(.rule_saved, outcome);
 }
 
 fn specOf(account: charts.Account) chart_edit.CreateSpec {
@@ -81,33 +104,66 @@ fn specOf(account: charts.Account) chart_edit.CreateSpec {
     };
 }
 
-fn projectRefusal(store: anytype, scratch: Allocator, project: @import("domain/projects/store.zig").Project) Allocator.Error!?Refusal {
-    if (refusalOf(try projects.save(store, scratch, project.id, project.name))) |refused| return refused;
-    const group = project.group orelse return null;
-    return if (store.groups.contains(group)) null else projects.missingGroup(group);
+fn projectOf(store: anytype, scratch: Allocator, sent: @import("domain/projects/store.zig").Project) Allocator.Error!Outcome {
+    var outcome = try projects.save(store, scratch, sent.id, sent.name);
+    if (outcome == .done) {
+        outcome.done.group = sent.group;
+        if (sent.group) |group| if (!store.groups.contains(group)) return .{ .refused = projects.missingGroup(group) };
+    }
+    return decided(.project_saved, outcome);
 }
 
-fn itemRefusal(replica: *const replicas.Replica, scratch: Allocator, item: @import("domain/projects/store.zig").Item) Allocator.Error!?Refusal {
+fn itemOf(replica: *const replicas.Replica, scratch: Allocator, sent: @import("domain/projects/store.zig").Item) Allocator.Error!Outcome {
     const spec: items.Spec = .{
-        .id = item.id,
-        .project = item.project,
-        .account = item.account,
-        .description = item.description,
-        .expected = item.expected,
+        .id = sent.id,
+        .project = sent.project,
+        .account = sent.account,
+        .description = sent.description,
+        .expected = sent.expected,
     };
     const ledger = &replica.ledger;
-    const stored = ledger.projects.items.get(item.id) orelse return refusalOf(try items.create(ledger, scratch, spec));
-    if (!std.mem.eql(u8, &stored.project, &item.project)) return Refusal.rule("project.item.project.fixed");
-    return refusalOf(try items.update(ledger, scratch, spec));
+    const stored = ledger.projects.items.get(sent.id) orelse return decided(.item_saved, try items.create(ledger, scratch, spec));
+    if (!std.mem.eql(u8, &stored.project, &sent.project)) return .{ .refused = .rule("project.item.project.fixed") };
+    return decided(.item_saved, try items.update(ledger, scratch, spec));
+}
+
+/// The transaction with its texts as the use cases write them. A text that is already stored stays as it is: one written
+/// before, by the Java, is no change when it is only sent back.
+fn cleaned(ledger: anytype, scratch: Allocator, sent: model.Transaction) Allocator.Error!model.Transaction {
+    const nothing: model.Transaction = .{ .id = sent.id, .date = sent.date, .legs = &.{} };
+    const stored = if (ledger.transactions.find(sent.id)) |found| found.* else nothing;
+    var result = sent;
+    result.name = try cleanText(scratch, stored.name, sent.name);
+    result.description = try cleanText(scratch, stored.description, sent.description);
+    result.note = try cleanText(scratch, stored.note, sent.note);
+    const legs = try scratch.dupe(model.Leg, sent.legs);
+    for (legs) |*leg| leg.memo = try cleanText(scratch, memoOf(stored, leg.memo), leg.memo);
+    result.legs = legs;
+    return result;
+}
+
+fn cleanText(scratch: Allocator, stored: ?[]const u8, sent: ?[]const u8) Allocator.Error!?[]const u8 {
+    if (std.mem.eql(u8, stored orelse "", sent orelse return null)) return sent;
+    return legs_check.optional(scratch, sent);
+}
+
+/// The memo of a stored leg that is the one sent.
+fn memoOf(stored: model.Transaction, sent: ?[]const u8) ?[]const u8 {
+    for (stored.legs) |leg| {
+        if (std.mem.eql(u8, leg.memo orelse continue, sent orelse return null)) return leg.memo;
+    }
+    return null;
 }
 
 /// A transaction as it would be written: its texts, its legs on accounts and items that exist, with values, each
 /// installment balanced, and nothing it moves, or moved, in the month closed or in an archived project.
-fn written(replica: *const replicas.Replica, scratch: Allocator, transaction: model.Transaction) Allocator.Error!?Refusal {
+fn written(replica: *const replicas.Replica, scratch: Allocator, transaction: model.Transaction) Allocator.Error!Outcome {
+    return kept(.{ .transaction_written = transaction }, try writtenRefusal(replica, scratch, transaction));
+}
+
+fn writtenRefusal(replica: *const replicas.Replica, scratch: Allocator, transaction: model.Transaction) Allocator.Error!?Refusal {
     const ledger = &replica.ledger;
     if (transaction.shown().len == 0) return Refusal.validation("transaction.description.required");
-
-    const legs_check = @import("domain/ledger/check.zig");
     if (legs_check.lengths(transaction.description, transaction.name, transaction.note)) |refused| return refused;
     if (transaction.legs.len < 2) return Refusal.rule("transaction.splits.min");
     for (transaction.legs) |leg| {

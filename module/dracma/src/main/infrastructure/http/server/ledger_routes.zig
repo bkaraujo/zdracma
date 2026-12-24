@@ -55,14 +55,14 @@ fn state(context: ?*anyopaque, req: *WebRequest) anyerror!Response {
     errdefer unit.abandon();
     var loaded = try unit.ledger.load(req.arena, ledger);
     defer loaded.replica.deinit();
+    // The connection goes back before the ledger is put in writing.
+    try unit.finish(true);
 
     const snapshot = @import("domain/replication/snapshot.zig");
     const payloads = try snapshot.state(req.arena, &loaded.replica);
     const sent = try req.arena.alloc(wire.Payload, payloads.len);
     for (sent, payloads) |*slot, payload| slot.* = try wire.payloadOf(req.arena, payload);
-    const response = try answers.encode(req.arena, .ok, wire.State{ .version = loaded.version, .payloads = sent });
-    try unit.finish(true);
-    return response;
+    return answers.encode(req.arena, .ok, wire.State{ .version = loaded.version, .payloads = sent });
 }
 
 fn change(context: ?*anyopaque, req: *WebRequest) anyerror!Response {

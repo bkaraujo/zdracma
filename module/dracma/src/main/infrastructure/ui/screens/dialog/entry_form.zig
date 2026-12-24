@@ -67,6 +67,7 @@ pub const Entry = struct {
     /// The dialog and its calendar, over the screen; true when the book changed.
     pub fn build(self: *Entry, ui: *Ui, theme: *const themes.Theme, context: *Context) !bool {
         if (!self.open) return false;
+        _ = pickers.dismiss(ui, &self.picker);
 
         const dialogs = @import("infrastructure/ui/widgets/dialog.zig");
         if (try dialogs.begin(ui, theme, .{ .name = "entry" }, "Lançar", 760)) self.open = false;

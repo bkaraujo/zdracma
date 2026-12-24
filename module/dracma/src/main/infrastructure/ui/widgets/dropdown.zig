@@ -106,6 +106,7 @@ pub const Offer = struct { options: []const Option, none: []const u8 };
 /// The list, while open, over the screen at the closed field: the index in `options` of the option picked.
 pub fn popup(ui: *Ui, theme: *const themes.Theme, key: uis.Key, state: *Dropdown, offer: Offer) !?usize {
     if (!state.open) return null;
+    ui.holding.now = true;
     const at = place(ui, theme, state);
     _ = try ui.open(key, .{ .layer = true, .padding = at.padding });
     const outside = try ui.interact(.{});

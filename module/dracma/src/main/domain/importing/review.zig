@@ -2,7 +2,6 @@
 const std = @import("std");
 const Allocator = std.mem.Allocator;
 
-const texts = @import("commons/text.zig");
 const cycles = @import("domain/importing/cycle.zig");
 const documents = @import("domain/importing/document.zig");
 const Document = documents.Document;
@@ -55,6 +54,8 @@ pub fn likely(ledger: *const Ledger, a: Allocator, document: Document) Allocator
     }
     const list = fitting.items;
     if (list.len == 0) return .{ .refused = .validation("import.account.invalid") };
+
+    const texts = @import("commons/text.zig");
     const wanted = try texts.normalize(a, @tagName(document.issuer));
     for (list) |id| {
         const name = try texts.normalize(a, ledger.chart.get(id).name);
@@ -68,11 +69,11 @@ pub fn review(ledger: *const Ledger, a: Allocator, document: Document, account: 
         return .{ .refused = .validation("import.account.invalid") };
     }
     var seen = try duplicates.seen(ledger, a, account, document);
+    const index: history.Index = try .init(ledger, a);
     const lines = try a.alloc(Line, document.lines.len);
     for (lines, document.lines) |*line, sent| {
-        var parsed = sent;
-        parsed.name = texts.strip(try texts.compose(a, sent.name));
-        line.* = try lineOf(ledger, a, account, parsed);
+        const parsed = try documents.clean(a, sent);
+        line.* = try lineOf(&index, a, account, parsed);
         line.status = statusOf(ledger, &seen, parsed);
         if (line.status == .new) line.targets = try targetsOf(ledger, a, account, parsed);
     }
@@ -86,12 +87,12 @@ fn statusOf(ledger: *const Ledger, seen: *duplicates.Seen, line: ParsedLine) Sta
 }
 
 /// The category of the rule of the name, or else of the history.
-fn lineOf(ledger: *const Ledger, a: Allocator, account: Id, parsed: ParsedLine) Allocator.Error!Line {
-    const suggestion = try history.suggest(ledger, a, account, parsed.name);
+fn lineOf(index: *const history.Index, a: Allocator, account: Id, parsed: ParsedLine) Allocator.Error!Line {
+    const suggestion = try index.suggest(a, account, parsed.name);
     const category = suggestion.category;
     var result: Line = .{ .parsed = parsed, .status = .new, .category = category, .source = .none, .suggestion = suggestion, .targets = &.{} };
     if (suggestion.category != null) result.source = .history;
-    if (try ledger.rules.of(a, parsed.name)) |rule| {
+    if (try index.ledger.rules.of(a, parsed.name)) |rule| {
         result.category = rule.category;
         result.source = .rule;
     }

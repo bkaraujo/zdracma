@@ -42,6 +42,17 @@ pub const Headers = struct {
         return null;
     }
 
+    /// The value of `name`, null without it; an error when the field came more than once.
+    pub fn only(self: *const Headers, name: []const u8) error{BadRequest}!?[]const u8 {
+        var found: ?[]const u8 = null;
+        for (self.entries.items) |existing| {
+            if (!std.ascii.eqlIgnoreCase(existing.name, name)) continue;
+            if (found != null) return error.BadRequest;
+            found = existing.value;
+        }
+        return found;
+    }
+
     pub fn count(self: *const Headers) usize {
         return self.entries.items.len;
     }

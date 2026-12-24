@@ -5,8 +5,8 @@
 //! role that allows what the route does (else 403). A route under `/api/v1/admin` needs a user of `dracma.admin.cpfs`
 //! (else 404, as a route that does not exist) and, apart from entering and leaving the mode (`/admin/sudo`), the
 //! administrator mode on (else 403 `admin.sudo.required`). While the server is without its claim on the database, what
-//! writes there answers 423 `storage.unclaimed`. What it found goes to the route as a `Ticket`, in the context
-//! of the request; the use case checks the actor again.
+//! writes there answers 423 `storage.unclaimed`; when the database cannot say the role, 503. What it
+//! found goes to the route as a `Ticket`, in the context of the request; the use case checks the actor again.
 const std = @import("std");
 const Allocator = std.mem.Allocator;
 
@@ -23,6 +23,8 @@ const sessions = @import("infrastructure/http/server/sessions.zig");
 pub const prefix = "/api/v1";
 const ledgers_prefix = prefix ++ "/ledgers/";
 pub const admin_prefix = prefix ++ "/admin";
+/// The `on_failure` of the server.
+pub const failure = answers.failure;
 pub const sudo_path = admin_prefix ++ "/sudo";
 
 /// What the guard found, for the route.
@@ -69,7 +71,8 @@ pub const Guard = struct {
         const ticket = try arena.create(Ticket);
         ticket.* = .{ .actor = .{ .user = session.user }, .session = session, .token = try arena.dupe(u8, token) };
         if (ledgerOf(request.path)) |route| {
-            const role = try self.backend.roleOf(session.user, route.ledger) orelse return message.Response.init(.not_found, "");
+            const found = self.backend.roleOf(session.user, route.ledger) catch |err| return answers.unavailable(err);
+            const role = found orelse return message.Response.init(.not_found, "");
             if (!role.allows(needOf(request.method, route.tail))) return message.Response.init(.forbidden, "");
             ticket.actor.ledger = route.ledger;
             ticket.actor.role = role;

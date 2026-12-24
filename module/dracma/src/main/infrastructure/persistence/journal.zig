@@ -85,7 +85,7 @@ pub const Opened = struct {
     journal: Journal,
     /// The events, encoded, borrowing from `scratch`.
     payloads: []const []const u8,
-    /// Bytes of a tail cut short, taken out of the file.
+    /// Bytes from the first record cut short or damaged on, taken out of the file; what the file was is kept beside it.
     discarded: u64,
 };
 
@@ -99,12 +99,47 @@ pub fn open(io: Io, dir: Io.Dir, scratch: Allocator, ledger: ids.Id) !Opened {
     const generation = try headerOf(bytes, ledger);
     const found = try record.scan(scratch, bytes[header_size..]);
     const end = header_size + found.end;
+    if (end < bytes.len) try setAside(io, dir, bytes);
     const file = try dir.openFile(io, file_name, .{ .mode = .read_write });
     errdefer file.close(io);
     try file.setLength(io, end);
     try sync(io, file);
     const journal: Journal = .{ .io = io, .file = file, .ledger = ledger, .generation = generation, .end = end };
     return .{ .journal = journal, .payloads = found.payloads, .discarded = bytes.len - end };
+}
+
+/// Copies beside the journal of files that were damaged, at most: no more are cut after so many.
+const max_copies = 1000;
+
+/// Keeps a copy of a damaged journal before it is cut: what comes after the damage may be whole, and is the user's.
+fn setAside(io: Io, dir: Io.Dir, bytes: []const u8) !void {
+    var buffer: [40]u8 = undefined;
+    for (1..max_copies) |at| {
+        const name = try std.fmt.bufPrint(&buffer, "journal.damaged.{d}.bin", .{at});
+        const file = try fresh(io, dir, name) orelse continue;
+        defer file.close(io);
+        errdefer discard(io, dir, name);
+        try file.writePositionalAll(io, bytes, 0);
+        try sync(io, file);
+        syncDirectory(dir);
+        logger.warn(module_name, "journal damaged: cut, a copy kept as {s}", .{name});
+        return;
+    }
+    return error.Corrupt;
+}
+
+// coverage: off
+fn discard(io: Io, dir: Io.Dir, name: []const u8) void {
+    dir.deleteFile(io, name) catch |err| logger.warn(module_name, "copy cut short not removed: {t}", .{err});
+}
+
+/// A new file `name`; null when there is one already.
+// coverage: off
+fn fresh(io: Io, dir: Io.Dir, name: []const u8) !?Io.File {
+    return dir.createFile(io, name, .{ .exclusive = true }) catch |err| switch (err) {
+        error.PathAlreadyExists => null,
+        else => err,
+    };
 }
 
 /// The generation, after checking the rest of the header.

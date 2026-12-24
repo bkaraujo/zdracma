@@ -13,11 +13,14 @@
 | `connect_ms` | 5000 | conectar (por endereço), cada resposta até a sessão abrir, e o `ping` |
 | `statement_ms` | 30000 | o `statement_timeout` da sessão: o servidor cancela o comando (SQLSTATE `57014`), espera por trava incluída, e a conexão segue |
 | `response_ms` | 40000 | o silêncio do servidor enquanto deve uma resposta; passou, a conexão está perdida (`ConnectionLost`) |
+| `idle_transaction_ms` | 60000 | o `idle_in_transaction_session_timeout` da sessão: transação aberta e parada é encerrada pelo servidor, que solta as travas dela |
 
 - `response_ms` fica acima de `statement_ms`: um servidor vivo responde o cancelamento antes de a conexão ser dada por perdida.
 - Conexão `broken` falha toda chamada seguinte na hora: o `rollback` depois de um prazo estourado não espera outro prazo.
 - `setTimeouts` troca os prazos de uma conexão aberta; `Timeouts.unlimited()` é para o que demora o que demorar (migração).
 - O sistema vigia o socket (`concurrency/socket.zig`, keepalive e `TCP_USER_TIMEOUT`): servidor que sumiu sem fechar a conexão é notado em cerca de 1 min, mesmo com ela ociosa ou sem prazo.
+- O servidor vigia do mesmo jeito (`tcp_keepalives_*` e `tcp_user_timeout` da sessão, na abertura): cliente que sumiu perde a sessão, e a trava do banco, em cerca de 1 min, e não nas 2 h do sistema.
+- SCRAM começado tem de ir até a prova do servidor (`Proof`): `AuthenticationOk` ou pedido de senha em claro no meio é `AuthenticationFailed`.
 - Fora do Linux (`Portable`), o stream de `std.Io` ainda não tem prazo: vale só o `statement_timeout` do servidor.
 
 Pool sobre o PostgreSQL: `pooling/pg_driver.zig` dá a `Factory` que abre, fecha e valida uma `pg.Connection`.

@@ -12,21 +12,17 @@ const claim = @import("infrastructure/persistence/schema/claim.zig");
 
 const module_name: []const u8 = "dracma.infrastructure.persistence.schema";
 
-/// The connection that holds the claim: close it when the mode ends, which lets the claim go.
+/// The connection that holds the claim: close it when the mode ends, which lets the claim go. It keeps to the limits of
+/// `options`, but while a migration runs (`migrator`).
 // coverage: off
 pub fn prepare(gpa: std.mem.Allocator, io: std.Io, options: pg.Options, kind: claim.Kind) !*pg.Connection {
     logger.trace(module_name, "database preparing ({t})", .{kind});
-    // A migration, or the turn of another process that runs them, takes as long as it takes; a server that vanishes is
-    // still noticed by the keepalive of the socket.
-    var unhurried = options;
-    unhurried.timeouts = options.timeouts.unlimited();
-    const connection = try pg.Connection.open(gpa, io, unhurried);
+    const connection = try pg.Connection.open(gpa, io, options);
     errdefer connection.close();
     try claim.take(connection, kind);
 
     const migrator = @import("infrastructure/persistence/schema/migrator.zig");
     _ = try migrator.migrate(gpa, connection);
-    try connection.setTimeouts(options.timeouts);
     return connection;
 }
 

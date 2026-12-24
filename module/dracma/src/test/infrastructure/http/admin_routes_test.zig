@@ -98,6 +98,14 @@ test "the end of the mode in local time, where the server tells it; a storage th
     const token = try signIn(&api);
     const entered = try api.decoded(wire.Sudo, try api.call(.post, guards.sudo_path, token, try password(&api, "segredo123")));
     try equal(@as(usize, 5), entered.until.len);
+    api.memory.store.fails = error.ConnectionLost;
+    try equal(Status.service_unavailable, (try api.call(.post, guards.sudo_path, token, try password(&api, "segredo123"))).status);
+    api.memory.store.fails = null;
+    api.memory.rollback_fails = error.NoDatabase;
+    try equal(Status.internal_server_error, (try api.call(.post, guards.sudo_path, token, try password(&api, "errada"))).status);
+    // It counts, though the answer did not say so.
+    try equal(@as(u32, 1), api.open.failures.count());
+    api.memory.rollback_fails = null;
     api.memory.store.fails = error.NoDatabase;
     try equal(Status.internal_server_error, (try api.call(.post, guards.sudo_path, token, try password(&api, "segredo123"))).status);
 }

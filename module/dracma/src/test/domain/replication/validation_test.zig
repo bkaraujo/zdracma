@@ -13,8 +13,11 @@ const samples = @import("infrastructure/ui/shell/sample.zig");
 
 const today: @import("domain/shared/date.zig").Date = .{ .year = 2026, .month = 12, .day = 15 };
 
-fn key(refused: ?@import("domain/shared/refusal.zig").Refusal) []const u8 {
-    return if (refused) |found| found.key else "";
+fn key(outcome: @import("domain/shared/refusal.zig").Outcome(events.Payload)) []const u8 {
+    return switch (outcome) {
+        .done => "",
+        .refused => |found| found.key,
+    };
 }
 
 /// The example ledger, in a book of `dir`.
@@ -52,8 +55,9 @@ test "every thing of the example ledger keeps the rules when the ledger is made 
     try ordered.appendSlice(scratch, later.items);
     const reduce = @import("domain/replication/reduce.zig");
     for (ordered.items, 1..) |payload, at| {
-        if (try validation.check(&again, scratch, payload)) |refused| {
-            std.debug.print("{t} refused: {s}\n", .{ payload, refused.key });
+        const refused = key(try validation.check(&again, scratch, payload));
+        if (refused.len > 0) {
+            std.debug.print("{t} refused: {s}\n", .{ payload, refused });
             return error.TestUnexpectedResult;
         }
         const header: events.Header = .{ .id = @splat(@intCast(at % 256)), .ledger = again.ledger.id, .device = @splat(3), .hlc = @bitCast(@as(u64, at) << 16) };
@@ -197,7 +201,7 @@ test "a transaction held in the queue of conflicts may be discarded" {
     var replica: replicas.Replica = try .init(gpa, @splat(1), .{ @splat(2), @splat(3), @splat(4), @splat(5), @splat(6) });
     defer replica.deinit();
     try replica.held.put(.{ .id = @splat(9), .date = today, .legs = &.{} });
-    try expect(try validation.check(&replica, gpa, .{ .conflict_discarded = .{ .id = @splat(9) } }) == null);
+    try equalText("", key(try validation.check(&replica, gpa, .{ .conflict_discarded = .{ .id = @splat(9) } })));
     try equalText("transaction.not_found", key(try validation.check(&replica, gpa, .{ .conflict_discarded = .{ .id = @splat(8) } })));
     try equalText("transaction.not_found", key(try validation.check(&replica, gpa, .{ .transaction_deleted = .{ .id = @splat(9) } })));
 }
@@ -221,4 +225,59 @@ test "the server takes the reversal of a purchase paid at once in the month clos
     var moved = reversed;
     moved.date = kits.d(2026, 11, 1);
     try equalText("ledger.closed", key(try validation.check(&replica, book.scratch(), .{ .transaction_written = moved })));
+}
+
+test "what is sent is written as the rules clean it, and what is stored may be sent back as it is" {
+    const fixture = @import("../fixture.zig");
+    const kits = @import("../book.zig");
+    var book: kits.Book = try .init(gpa);
+    defer book.deinit();
+    const scratch = book.scratch();
+    const old: kits.Id = fixture.id(700);
+    var stored_legs = [_]kits.Leg{
+        kits.out(fixture.bank_a, 5), kits.item(kits.in(fixture.market, 3), "Cabo"), kits.item(kits.in(fixture.rent, 2), "Fone "),
+    };
+    for (&stored_legs) |*leg| leg.realized = true;
+    try book.ledger.transactions.put(.{ .id = old, .date = today, .name = "ANTIGA ", .legs = &stored_legs });
+    try book.ledger.projects.putGroup(.{ .id = fixture.id(701), .name = "Casa" });
+
+    var replica: replicas.Replica = try .init(gpa, fixture.id(1), @splat(@splat(9)));
+    defer replica.deinit();
+    std.mem.swap(@TypeOf(replica.ledger), &replica.ledger, &book.ledger);
+    defer std.mem.swap(@TypeOf(replica.ledger), &replica.ledger, &book.ledger);
+
+    const use_case = @import("application/usecases/replication_use_case.zig");
+    const legs = [_]kits.Leg{ kits.out(fixture.bank_a, 5), kits.item(kits.in(fixture.market, 5), " Cabo ") };
+    const refused = try use_case.change(io, scratch, &replica, @splat(3), &.{
+        .{ .account_created = .{ .id = fixture.id(710), .parent = fixture.expense, .name = " Pets ", .type = .expense, .inactive = true } },
+        .{ .project_saved = .{ .id = fixture.id(711), .name = " Obra ", .group = fixture.id(701) } },
+        .{ .group_saved = .{ .id = fixture.id(712), .name = " Viagens " } },
+        .{ .item_saved = .{ .id = fixture.id(713), .project = fixture.id(711), .account = fixture.market, .description = " Tinta ", .expected = .of(9) } },
+        .{ .rule_saved = .{ .id = fixture.id(714), .prefix = " ifood ", .category = fixture.market, .uses = 3 } },
+        .{ .transaction_written = .{ .id = fixture.id(715), .description = " Compra ", .note = "  ", .date = today, .legs = &legs } },
+        .{ .transaction_written = book_old: {
+            var sent = replica.ledger.transactions.find(old).?.*;
+            sent.description = " Nova ";
+            break :book_old sent;
+        } },
+    });
+    try expect(refused == null);
+    const ledger = &replica.ledger;
+    try equalText("Pets", ledger.chart.get(fixture.id(710)).name);
+    try expect(!ledger.chart.get(fixture.id(710)).inactive);
+    try equalText("Obra", ledger.projects.projects.get(fixture.id(711)).?.name);
+    try std.testing.expectEqual(fixture.id(701), ledger.projects.projects.get(fixture.id(711)).?.group.?);
+    try equalText("Viagens", ledger.projects.groups.get(fixture.id(712)).?.name);
+    try equalText("Tinta", ledger.projects.items.get(fixture.id(713)).?.description);
+    const rule = ledger.rules.map.get(fixture.id(714)).?;
+    try equalText("IFOOD", rule.prefix);
+    try std.testing.expectEqual(@as(u32, 3), rule.uses);
+    const made = ledger.transactions.find(fixture.id(715)).?;
+    try equalText("Compra", made.description.?);
+    try expect(made.note == null);
+    try equalText("Cabo", made.legs[1].memo.?);
+    const again = ledger.transactions.find(old).?;
+    try equalText("ANTIGA ", again.name.?);
+    try equalText("Nova", again.description.?);
+    try equalText("Fone ", again.legs[2].memo.?);
 }

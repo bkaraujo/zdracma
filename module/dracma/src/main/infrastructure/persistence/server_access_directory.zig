@@ -11,6 +11,7 @@ const std = @import("std");
 const Allocator = std.mem.Allocator;
 
 const directories = @import("application/ports/access_directory.zig");
+pub const Gate = @import("commons/concurrency/gate.zig").Gate;
 const logger = @import("commons/logger.zig");
 const pg = @import("commons/persistence/driver/postgresql.zig");
 const access = @import("domain/access/access.zig");
@@ -22,6 +23,10 @@ const module_name: []const u8 = "dracma.infrastructure.persistence";
 
 /// The cost of the hash: OWASP's for argon2id (19 MiB, two passes).
 pub const hash_params = std.crypto.pwhash.argon2.Params.owasp_2id;
+/// The hash of no password, of the same cost: what is checked for a CPF with none, so that the time of the answer does
+/// not tell which ones are registered.
+pub const no_hash = "$argon2id$v=19$m=19456,t=2,p=1$ztmjyQHrUspBeqHvGgtN9RXryurSslGsMaP9cFi9Trc$" ++
+    "22VfWV/vZAXmyZlxLdrBpGq+nM1PYbnyPN4Ia537Pss";
 /// The longest PHC string of an argon2id hash.
 pub const hash_max = 128;
 
@@ -45,6 +50,8 @@ pub const ServerAccessDirectory = struct {
     gpa: Allocator,
     io: std.Io,
     link: Link,
+    /// How many work a hash out at once: each takes a thread and 19 MiB. None, all that come.
+    gate: ?*Gate = null,
     /// The user of the session; null before it signs in (Entrar, Criar usuário).
     me: ?Id = null,
     /// The ledger of the route, for what has none of its own (revoke an invitation).
@@ -92,18 +99,33 @@ pub const ServerAccessDirectory = struct {
     fn signIn(context: *anyopaque, credentials: directories.Credentials) anyerror!?access.User {
         const self = of(context);
         var hash: [hash_max]u8 = undefined;
-        const found = try self.stored(credentials.login, &hash) orelse return refusedSignIn();
+        const kept = try self.stored(credentials.login, &hash);
         const argon2 = std.crypto.pwhash.argon2;
 
-        argon2.strVerify(found.hash, credentials.password, .{ .allocator = self.gpa }, self.io) catch |err| switch (err) {
+        const pass = try self.enter();
+        defer self.leave(pass);
+        argon2.strVerify(if (kept) |one| one.hash else no_hash, credentials.password, .{ .allocator = self.gpa }, self.io) catch |err| switch (err) {
             error.PasswordVerificationFailed => return refusedSignIn(),
             else => return err,
         };
+        const found = kept orelse return refusedSignIn();
         self.me = found.user;
         self.login_len = @min(credentials.login.len, self.login.len);
         @memcpy(self.login[0..self.login_len], credentials.login[0..self.login_len]);
         logger.info(module_name, "signed in", .{});
         return .{ .login = self.login[0..self.login_len], .name = self.name[0..self.name_len] };
+    }
+
+    // coverage: off
+    fn enter(self: *ServerAccessDirectory) !?Gate.Pass {
+        const gate = self.gate orelse return null;
+        return try gate.enter();
+    }
+
+    // coverage: off
+    fn leave(self: *ServerAccessDirectory, pass: ?Gate.Pass) void {
+        const gate = self.gate orelse return;
+        if (pass) |taken| gate.leave(taken);
     }
 
     const Stored = struct { user: Id, hash: []const u8 };
@@ -134,7 +156,11 @@ pub const ServerAccessDirectory = struct {
         var out: [hash_max]u8 = undefined;
         const argon2 = std.crypto.pwhash.argon2;
 
-        const hash = try argon2.strHash(spec.password, .{ .allocator = self.gpa, .params = hash_params }, &out, self.io);
+        const hash = hashed: {
+            const pass = try self.enter();
+            defer self.leave(pass);
+            break :hashed try argon2.strHash(spec.password, .{ .allocator = self.gpa, .params = hash_params }, &out, self.io);
+        };
         try self.call(sql.create_user, &.{ spec.login, spec.name, hash });
         logger.info(module_name, "user created", .{});
     }

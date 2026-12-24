@@ -6,4 +6,6 @@
 
 **Entrada em ordem.** Um quadro pode trazer vários eventos (digitação rápida, quadro lento). `input.Queue` os guarda na ordem em que vieram e entrega a cada passagem só um trecho em que a ordem não importa: o que se digita, ou uma tecla que faz algo (Tab, Enter, seta, Backspace, atalho), ou um clique. Assim o que vem depois de uma tecla que move o foco cai onde ela o deixou. O `Frame` não guarda ordem entre tecla e texto: não alimente a `Ui` com eventos da plataforma sem passar pela fila.
 
+**O que está por cima fica com a entrada (observado).** A roda do mouse só rola a parte que está à vista sob o ponteiro (`takeScroll`): o que um diálogo, a gaveta ou uma lista aberta cobre não rola. O que abre por cima da tela segura o teclado (`Ui.holding.now`; `trapFocus` já o faz) e os atalhos do shell (Alt+setas), que vêm antes, esperam (`holding.before`).
+
 **Encaixe na arquitetura.** Base de `widgets/` e `screens/`; a saída (`gfx/commands`) é desenhada pelo backend.

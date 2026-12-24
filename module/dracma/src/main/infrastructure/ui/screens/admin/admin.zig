@@ -66,8 +66,10 @@ pub const Administration = struct {
         self.password.deinit();
     }
 
-    /// As before the session: the mode is asked again on the next visit.
+    /// The session ended, and the mode with it, where it is kept too: the next session asks the password again.
     pub fn reset(self: *Administration) void {
+        if (self.phase == .unknown) return;
+        self.facade.leave();
         self.phase = .unknown;
         self.until_ms = 0;
         self.password.clear();
@@ -96,7 +98,7 @@ pub const Administration = struct {
         self.phase = .on;
         self.until_ms = now + sudo.remaining_ms;
         self.until.set(sudo.until);
-        self.read_ms = 0;
+        self.read_ms = now - refresh_ms;
     }
 
     /// Reads the health; out of the mode, the screen says it ended.
@@ -138,7 +140,7 @@ pub fn build(self: *Administration, here: Here) !void {
     try scrollers.end(ui);
 }
 
-/// The state of the mode before the frame: asked on the first visit, ended when its time is up, read again when due.
+/// The state of the mode before the frame: asked on the first visit, ended when its time is up, read again when due (failed or not).
 fn prepare(self: *Administration, here: Here) !void {
     if (self.phase == .unknown) {
         self.phase = .asking;
@@ -152,7 +154,7 @@ fn prepare(self: *Administration, here: Here) !void {
         self.phase = .expired;
         self.forget();
     }
-    if (self.phase == .on and (self.report == null or here.now - self.read_ms >= refresh_ms)) try self.read(here);
+    if (self.phase == .on and here.now - self.read_ms >= refresh_ms) try self.read(here);
 }
 
 /// In the mode: the warning, the tools, the cards, the requests and the warnings of the log.

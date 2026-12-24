@@ -12,7 +12,7 @@ fn item(account: [16]u8, month: u8, amount: i64) Item {
 }
 
 fn refuses(chart: *const @import("domain/ledger/chart.zig").Chart, year: u16, items: []const Item, key: []const u8) !void {
-    try std.testing.expectEqualStrings(key, budgets.save(chart, .{ .year = year, .items = items }).refused.key);
+    try std.testing.expectEqualStrings(key, budgets.save(chart, &.{}, .{ .year = year, .items = items }).refused.key);
 }
 
 test "plans positive values once a month for accounts without subaccounts" {
@@ -27,7 +27,7 @@ test "plans positive values once a month for accounts without subaccounts" {
     for ([_][16]u8{ fixture.id(999), fixture.bank_a, fixture.housing }) |account| {
         try refuses(&chart, 2027, &.{item(account, 5, 1)}, "budget.item.account");
     }
-    const saved = budgets.save(&chart, .{ .year = 2027, .items = &.{ rent, item(fixture.salary, 5, 9), item(fixture.rent, 6, 1) } });
+    const saved = budgets.save(&chart, &.{}, .{ .year = 2027, .items = &.{ rent, item(fixture.salary, 5, 9), item(fixture.rent, 6, 1) } });
     try equal(@as(usize, 3), saved.done.items.len);
 }
 
@@ -73,4 +73,15 @@ test "moves what was planned for an excluded account" {
     try removal.apply(&ledger, a, .{ .account = fixture.games, .rebase = fixture.bank_a });
     try equal(@as(usize, 3), ledger.budgets.get(2027).items.len);
     try equal(@as(usize, 0), ledger.budgets.get(2028).items.len);
+}
+
+test "keeps what an account planned before it got subaccounts, without changing it" {
+    var chart = try fixture.chart(gpa);
+    defer chart.deinit();
+    const stored = [_]Item{ item(fixture.rent, 5, 100), item(fixture.rent, 6, 100) };
+    try chart.put(.{ .id = fixture.id(60), .parent = fixture.rent, .name = "Condomínio", .type = .expense });
+    const sent = [_]Item{ stored[0], stored[1], item(fixture.salary, 5, 9) };
+    try equal(@as(usize, 3), budgets.save(&chart, &stored, .{ .year = 2027, .items = &sent }).done.items.len);
+    const changed = [_]Item{item(fixture.rent, 5, 101)};
+    try std.testing.expectEqualStrings("budget.item.account", budgets.save(&chart, &stored, .{ .year = 2027, .items = &changed }).refused.key);
 }

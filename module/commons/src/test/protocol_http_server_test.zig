@@ -465,3 +465,36 @@ test "an HTTP/2 client that says GOAWAY has its connection closed" {
     // The server's SETTINGS, then its GOAWAY.
     try std.testing.expectEqual(@as(usize, 9 + 24 + 9 + 8), size);
 }
+
+test "a connection with much in a row gives the thread to the others and goes on, in HTTP/1.1 and in HTTP/2" {
+    const frame = @import("protocol/http2/frame.zig");
+
+    var fixture: Fixture = undefined;
+    try fixture.init(16);
+    defer fixture.deinit();
+    var server = Server.init(std.testing.allocator, io, .{ .handler = .{ .call = echo } });
+    try server.start(0, &fixture.reactor);
+    defer server.stop();
+    const many = 200;
+    var text: [8000]u8 = undefined;
+    var all: [64 * 1024]u8 = undefined;
+    {
+        const stream = try connect(server.port());
+        defer stream.close(io);
+        var out = std.Io.Writer.fixed(&text);
+        for (0..many) |_| try out.writeAll("GET / HTTP/1.1\r\n\r\n");
+        try out.writeAll("GET / HTTP/1.1\r\nConnection: close\r\n\r\n");
+        try send(stream, out.buffered());
+        const size = try drain(stream, &all);
+        try std.testing.expectEqual(many + 1, std.mem.count(u8, all[0..size], "HTTP/1.1 200 OK"));
+    }
+    const stream = try connect(server.port());
+    defer stream.close(io);
+    var out = std.Io.Writer.fixed(&text);
+    try out.writeAll(frame.preface);
+    for (0..many) |_| try frame.write(&out, .ping, 0, 0, "12345678");
+    try frame.writeGoaway(&out, 0, .no_error);
+    try send(stream, out.buffered());
+    const size = try drain(stream, &all);
+    try std.testing.expectEqual(many, std.mem.count(u8, all[0..size], "12345678"));
+}

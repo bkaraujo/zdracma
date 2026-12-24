@@ -215,6 +215,10 @@ const Combo = (() => {
 const Dialog = (() => {
     "use strict";
 
+    /** The dialogs open: another screen closes them. */
+    const opened = new Set();
+    App.on("screen", () => opened.forEach((dialog) => dialog.close()));
+
     /**
      * Opens a dialog: {title, lines, field, button, danger, confirm}. `confirm(dialog)` runs on the button (and on Enter in
      * the field); it shows a refusal with dialog.said(text) and closes it with dialog.close(). The button is red unless
@@ -230,6 +234,7 @@ const Dialog = (() => {
         const scrim = h("div.scrim", box);
         const dialog = {
             close: () => {
+                opened.delete(dialog);
                 scrim.remove();
                 document.removeEventListener("keydown", escape);
             },
@@ -251,6 +256,7 @@ const Dialog = (() => {
             if (event.key === "Enter") run();
         }));
         document.addEventListener("keydown", escape);
+        opened.add(dialog);
         document.body.append(scrim);
         (field?.querySelector("input") ?? action).focus();
         return dialog;
@@ -283,14 +289,26 @@ const Screens = (() => {
     const trash = '<svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" ' +
         'stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg>';
 
-    /** Saves `text` as the file `name` (UTF-8, with the mark that spreadsheets read as such). */
-    const save = (name, text) => {
-        const link = App.h("a", {href: URL.createObjectURL(new Blob(["\ufeff", text], {type: "text/csv;charset=utf-8"})), download: name});
+    /**
+     * A field of a CSV: quoted when it has what divides fields or lines. A spreadsheet runs a text that starts as a formula;
+     * an apostrophe makes it a text again. An amount ("-1.234,56") is no formula.
+     */
+    const field = (value) => {
+        const text = String(value);
+        const safe = /^[=+\-@\t\r]/.test(text) && !/^-[\d.]+,\d\d$/.test(text) ? `'${text}` : text;
+        return /[";\r\n]/.test(safe) ? `"${safe.replaceAll('"', '""')}"` : safe;
+    };
+
+    const csv = (rows) => rows.map((row) => row.map(field).join(";")).join("\n");
+
+    /** Saves `rows` as the file `name`, a CSV (UTF-8, with the mark that spreadsheets read as such). */
+    const save = (name, rows) => {
+        const link = App.h("a", {href: URL.createObjectURL(new Blob(["\ufeff", csv(rows)], {type: "text/csv;charset=utf-8"})), download: name});
         document.body.append(link);
         link.click();
         link.remove();
         setTimeout(() => URL.revokeObjectURL(link.href), 1000);
     };
 
-    return Object.freeze({load, trash, save});
+    return Object.freeze({load, trash, csv, save});
 })();

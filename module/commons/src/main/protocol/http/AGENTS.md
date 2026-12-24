@@ -15,6 +15,7 @@ Reference: https://developer.mozilla.org/en-US/docs/Web/HTTP
 | `cookie.zig` | `Cookie`: `session`, `expired`, `render`; `find` reads a request `Cookie` header |
 | `message.zig` | `Request`, `Response`, `Body` (bytes or stream), `Chunked` |
 | `parser.zig` | `readRequest(arena, reader, Limits)`; `statusOf(err)` |
+| `pace.zig` | `Pace`: how long the bytes of one request may take as a whole (a grace, plus 1 ms for every 8 bytes that came), for `socket.zig` and the streams of HTTP/2 |
 | `writer.zig` | `writeResponse(w, response, keep_alive, head_only)` |
 | `meter.zig` | `Meter`: requests by minute in 6 slots of atomic counters (5 minutes shown), by status class and by latency range (bounds 0.5 ms to 10 s); `filter()` measures the rest of the chain, an error counted as 500; `report(now_ms)` gives the minutes, the whole and p50/p95/p99 as range bounds |
 | `server.zig` | `Server`, `Config`, `Handler`, `Filter`, `Next`; detects HTTP/2 by the first bytes; answers in the `Fiber` of each connection |
@@ -47,7 +48,8 @@ server.stop();                             // closes the waiting connections, wa
 
 `Config.address` ("127.0.0.1"; o IP literal ouvido, IPv4 ou IPv6: `0.0.0.0` ou `::` são todas as interfaces; um nome não é IP e `start` o recusa), `Config.max_connections` (256; beyond it new clients wait in the kernel's backlog), `max_streams` (100; streams of one
 HTTP/2 connection at once), `keep_alive_timeout_ms` (30000; 0 =
-off), `request_timeout_ms` (30000; bounds each read and write of a request in progress; 0 = off), `report_ms` (5000;
+off), `request_timeout_ms` (30000; bounds each read and write of a request in progress; 0 = off), `arrival_timeout_ms` (60000;
+bounds the arrival of the request as a whole, `pace.zig`; 0 = off), `report_ms` (5000;
 `stop` warns this often while connections are still served). The server reads them from `dracma.server.http` in
 `application.yaml`; its threads are `dracma.server.threads`.
 
@@ -86,9 +88,10 @@ Response.stream(writeEvents, ctx);                    // chunked: chunks.write(b
 4. Write: `content-length` for bytes (absent for 1xx/204/304), `transfer-encoding: chunked` for streams, `connection` by
    the request's `Connection` field (keep-alive by default). HEAD sends fields without the body.
 5. No thread of its own. The listener and every connection are `Wait`s parked on the reactor; a thread of the shared pool
-   takes one only when it has bytes to serve (accepts up to 64 at once; serves every pipelined request buffered), then
-   parks it again. A connection ends when a request asks to close, the peer goes away, a read or write fails or takes
-   longer than `request_timeout_ms`, or it is silent for `keep_alive_timeout_ms` (trace "closing a connection idle for
+   takes one only when it has bytes to serve (accepts up to 64 at once; serves the pipelined requests, or the frames of
+   HTTP/2, that are buffered, at most 64 in a row: with more it parks for 1 ms, so that one connection never keeps a
+   thread from the others), then parks it again. A connection ends when a request asks to close, the peer goes away, a read or write fails or takes
+   longer than `request_timeout_ms`, a request does not arrive within `arrival_timeout_ms`, or it is silent for `keep_alive_timeout_ms` (trace "closing a connection idle for
    N ms"). Connection buffers (12 KiB each) come from an `ObjectPool` named `http`; with all of them lent, accepting
    pauses (warning once) until one comes back. A refused accept (e.g. `EMFILE`) is warned and tried again after 10 ms.
    Linux only.
@@ -96,8 +99,9 @@ Response.stream(writeEvents, ctx);                    // chunked: chunks.write(b
 ## 6. Parser details
 
 - Line ends: `\n` or `\r\n`. Version must be `HTTP/1.x`. Fields: `name: value`, value trimmed.
-- `Content-Length` and `Transfer-Encoding` together → 400 (smuggling). Only `chunked` is accepted; extensions ignored,
-  trailers read and dropped.
+- `Content-Length` and `Transfer-Encoding` together, or either of them twice → 400 (smuggling). Lengths and chunk sizes
+  are digits only (`number`): `parseInt` alone takes `+5` and `1_0`. Only `chunked` is accepted; extensions ignored,
+  trailers read and dropped, 16 KiB of both at most in a request (→ 431).
 - `readLine` answers a slice of the reader's buffer: the next read may overwrite it, so what outlives the line (the target,
   the fields) is copied to the arena first (observed).
 - The reader's buffer bounds the longest line (`StreamTooLong` → 431). The server uses 8 KiB.
@@ -115,6 +119,8 @@ reply.status; reply.header("x-request-id"); reply.body;   // everything in `aren
 ```
 
 - Plain HTTP only: the TLS is the reverse proxy's, in front of the server.
+- HTTP/1.1: a reply without `Content-Length` nor chunks has its body read to the end of the connection, up to `max_body`,
+  and the connection is not reused.
 - `Protocol.auto` (default): the first connection opens with the preface of HTTP/2. A server that does not answer with
   its SETTINGS (an HTTP/1.1 server answers 400, or closes) gets a new connection in HTTP/1.1, and `client.spoken` stays
   `.http1` from then on. `Protocol.http1` never tries HTTP/2.

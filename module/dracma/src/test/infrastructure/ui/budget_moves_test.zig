@@ -112,3 +112,18 @@ test "what is typed between two frames goes where each key left the keyboard" {
     try std.testing.expectEqualStrings("fatura.pdf", importing.path.slice());
     try std.testing.expectEqualStrings("segredo", importing.password.slice());
 }
+
+test "Alt and an arrow leave the year alone while a cell is edited" {
+    var desk: Desk = undefined;
+    try desk.init(true);
+    defer desk.deinit();
+    try desk.example(.budget);
+    const year = desk.application.shell.period.year;
+    try desk.click(values.at(2).at(0));
+    try desk.press(.right, .{ .alt = true });
+    try equal(year, desk.application.shell.period.year);
+    try expect(editing(&desk) != null);
+    try desk.key(.escape);
+    try desk.press(.right, .{ .alt = true });
+    try equal(year + 1, desk.application.shell.period.year);
+}

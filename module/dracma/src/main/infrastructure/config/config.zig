@@ -22,6 +22,8 @@ pub const Http = struct {
     keep_alive_timeout_ms: u32 = 30_000,
     /// Longest wait for the rest of a request, or for the client to take the response; 0 is no limit.
     request_timeout_ms: u32 = 30_000,
+    /// Longest a request may take to arrive as a whole, plus 1 ms for every 8 bytes of it; 0 is no limit.
+    arrival_timeout_ms: u32 = 60_000,
 };
 
 /// The keys of `http` from when it had threads of its own; the shared ones are under `threads`.

@@ -19,6 +19,11 @@
     /** The rows last drawn: the accounts without subaccounts in order, and the months of each, to move and to compare. */
     let leaves = [];
     let pending = null;
+    App.on("owner", () => {
+        asked += 1;
+        Object.assign(state, {editing: null, typed: null, said: ""});
+        leaves = [];
+    });
 
     const ledgerId = () => App.ledger.get().id;
     const idText = (id) => Protobuf.idText(id);

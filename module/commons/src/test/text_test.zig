@@ -29,3 +29,9 @@ test "normalizes, capitalizes and composes" {
         try strings(bad, try spaces.upper(scratch, bad));
     }
 }
+
+test "cuts by letters, and what is not UTF-8 by bytes" {
+    try strings("áé", spaces.cut("áéí", 2));
+    try strings("áé", spaces.cut("áé", 9));
+    try strings("\xff\xfe", spaces.cut("\xff\xfe\xfd", 2));
+}

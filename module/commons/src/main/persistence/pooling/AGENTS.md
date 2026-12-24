@@ -3,6 +3,10 @@
 `pg_driver.zig`: `Pool = ObjectPool(pg.Connection)` (ver `concurrency/AGENTS.md`) e a `Factory` que abre, fecha e valida
 conexões (`valid` = ociosa e responde o `ping`, um `select 1` que espera no máximo o prazo de conexão, `connect_ms`).
 
+`sound`, conferido a cada `release` sem falar com o servidor: conexão quebrada ou ainda em transação é fechada, nunca
+devolvida, mesmo com `validate_on_acquire` desligado. Banco fora: um `warn` com o erro na primeira conexão que não abre e um
+`info` quando volta a abrir (`Source.failing`), não um por tentativa.
+
 ```zig
 var source = pg_driver.Source{ .gpa = gpa, .io = io, .options = .{ .database = "d", .user = "u", .password = "p" } };
 var pool = try pg_driver.Pool.init(gpa, io, "main", pg_driver.factory(&source), Settings.fromEnvironment("main"));

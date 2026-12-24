@@ -66,7 +66,8 @@ test "a reply has its status, its fields and its body, sized or chunked" {
     const closing = try read(arena.allocator(), "HTTP/1.1 200 OK\r\nConnection: close\r\nContent-Length: 1\r\n\r\nx", false);
     try testing.expect(!closing.keep);
     // Without a length the body runs to the end of the connection: not reused.
-    const unframed = try read(arena.allocator(), "HTTP/1.1 200 OK\r\n\r\n", false);
+    const unframed = try read(arena.allocator(), "HTTP/1.1 200 OK\r\n\r\nto the end", false);
+    try testing.expectEqualStrings("to the end", unframed.reply.body);
     try testing.expect(!unframed.keep);
     const empty = try read(arena.allocator(), "HTTP/1.1 204 No Content\r\n\r\n", false);
     try testing.expectEqualStrings("", empty.reply.body);
@@ -96,6 +97,29 @@ test "what is not a reply of HTTP/1.1, or does not fit the limits, is refused" {
     try testing.expectError(error.HeadTooLarge, http1.readReply(a, &long, .{ .max_head = 20 }, false));
     var failing = std.Io.Reader.failing;
     try testing.expectError(error.ReadFailed, http1.readReply(a, &failing, limits, false));
+}
+
+/// A stream that fails once `reader` has given what it holds.
+const Cut = struct {
+    held: [64]u8 = undefined,
+
+    fn reader(self: *Cut, text: []const u8) std.Io.Reader {
+        @memcpy(self.held[0..text.len], text);
+        return .{ .vtable = std.Io.Reader.failing.vtable, .buffer = &self.held, .seek = 0, .end = text.len };
+    }
+};
+
+test "a body that runs to the end of the connection keeps to the limit, and is not taken for whole when it is cut" {
+    var arena = std.heap.ArenaAllocator.init(testing.allocator);
+    defer arena.deinit();
+    const text = "HTTP/1.1 200 OK\r\n\r\nabc";
+    var long = std.Io.Reader.fixed(text);
+    try testing.expectError(error.BodyTooLarge, http1.readReply(arena.allocator(), &long, .{ .max_body = 2 }, false));
+    var held: Cut = .{};
+    var cut = held.reader(text);
+    try testing.expectError(error.ReadFailed, http1.readReply(arena.allocator(), &cut, limits, false));
+    var whole = std.Io.Reader.fixed(text);
+    try testing.expectError(error.OutOfMemory, http1.readReply(testing.failing_allocator, &whole, limits, false));
 }
 
 test "without memory the reply is not read" {

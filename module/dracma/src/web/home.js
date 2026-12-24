@@ -16,6 +16,11 @@
 
     const state = {kind: "all", span: 6, hidden: false};
     let asked = 0;
+    // The values hidden stay hidden: whoever looks over the shoulder is the same.
+    App.on("owner", () => {
+        asked += 1;
+        Object.assign(state, {kind: "all", span: 6});
+    });
 
     const ledgerId = () => App.ledger.get().id;
 

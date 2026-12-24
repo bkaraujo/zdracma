@@ -127,5 +127,9 @@ fn importLegacy(context: *anyopaque) bool {
 /// An error of the storage, as the screens say it.
 fn unavailable(err: anyerror) Refusal {
     logger.warn(module_name, "access failed: {t}", .{err});
-    return Refusal.rule(if (err == error.Unclaimed) "storage.unclaimed" else "storage.unavailable");
+    return Refusal.rule(switch (err) {
+        error.Unclaimed => "storage.unclaimed",
+        error.Expired => "access.session.expired",
+        else => "storage.unavailable",
+    });
 }

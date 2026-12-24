@@ -3,25 +3,44 @@
 const std = @import("std");
 const Allocator = std.mem.Allocator;
 
+const logger = @import("commons/logger.zig");
 const Response = @import("commons/protocol/http/message.zig").Response;
 const Status = @import("commons/protocol/http/status.zig").Status;
 const WebRequest = @import("commons/web/request.zig").WebRequest;
 const ids = @import("domain/shared/id.zig");
 const Refusal = @import("domain/shared/refusal.zig").Refusal;
 
+const module_name: []const u8 = "dracma.infrastructure.http.server";
+
 pub const Call = *const fn (?*anyopaque, *WebRequest) anyerror!Response;
 
 /// `call`, with a change that lost to another one (`error.Conflict`) answered 409 `ledger.changed`: the client reads
-/// again and says so. The transaction was rolled back on the way out.
+/// again and says so. The transaction was rolled back on the way out. Without the database, 503 (`unavailable`).
 pub fn contested(comptime call: Call) Call {
     return struct {
         fn run(context: ?*anyopaque, req: *WebRequest) anyerror!Response {
             return call(context, req) catch |err| switch (err) {
                 error.Conflict => refused(req.arena, Refusal.rule("ledger.changed"), .conflict),
-                else => err,
+                else => unavailable(err),
             };
         }
     }.run;
+}
+
+/// 503 when `err` says the database cannot be reached now, or has no connection free in time; else `err` again.
+pub fn unavailable(err: anyerror) anyerror!Response {
+    switch (err) {
+        error.CreateFailed, error.Timeout, error.Closed, error.ConnectionLost => {},
+        else => return err,
+    }
+    logger.warn(module_name, "a request went without the database: {t}", .{err});
+    return Response.init(.service_unavailable, "");
+}
+
+/// The `on_failure` of the server: what failed before the routes, which log and answer their own errors.
+pub fn failure(err: anyerror) Response {
+    logger.@"error"(module_name, "a request failed before its route: {t}", .{err});
+    return Response.init(.internal_server_error, "");
 }
 
 /// The body as a `T`; null when it does not decode.

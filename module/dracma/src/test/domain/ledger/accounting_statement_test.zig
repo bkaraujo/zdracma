@@ -166,3 +166,26 @@ test "several accounts at once: a move between two of them nets zero, a parent a
     try expect(try statements.scoped(&b.ledger, b.scratch(), &.{}, m) == .refused);
     try expect(try statements.scoped(&b.ledger, b.scratch(), &.{ fixture.bank_a, fixture.market }, m) == .refused);
 }
+
+test "adds up a split installment, and those paid in the same month" {
+    var b: Book = try .init(gpa);
+    defer b.deinit();
+    const first = d(2027, 3, 5);
+    const legs = [_]book.Leg{
+        book.numbered(out(fixture.bank_a, 100), 1, first),
+        book.numbered(in(fixture.market, 60), 1, first),
+        book.numbered(in(fixture.rent, 40), 1, first),
+        book.numbered(out(fixture.bank_a, 90), 2, d(2027, 4, 5)),
+        book.numbered(in(fixture.market, 90), 2, d(2027, 4, 5)),
+        book.numbered(out(fixture.bank_a, 80), 3, first),
+        book.numbered(in(fixture.market, 80), 3, first),
+    };
+    const spec = try b.draft(first, &legs);
+    try book.expectDone(try b.create(spec));
+    const march = try installment_plan.of(&b.ledger, b.scratch(), .{ .year = 2027, .month = 3 });
+    try equal(@as(i64, 180), march.total.cents);
+    try equal(@as(i64, 90), march.remaining.cents);
+    try equal(@as(u16, 3), march.plans[0].number);
+    try book.expectDone(try b.reverse(spec.id, &.{.{ .installment = 3, .day = first }}, &.{}));
+    try equal(@as(i64, 100), (try installment_plan.of(&b.ledger, b.scratch(), .{ .year = 2027, .month = 3 })).total.cents);
+}

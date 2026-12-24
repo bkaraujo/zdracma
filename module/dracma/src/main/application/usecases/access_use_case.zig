@@ -33,12 +33,22 @@ pub const AccessUseCase = struct {
         if (self.anchored(ledger, need) != null) return error.NotFound;
     }
 
+    /// The CPF, by its digits (in `out`), whose password Entrar has to check; or the refusal that needs no password: a form
+    /// not filled, or what is no CPF.
+    pub fn signingIn(out: *[access.cpf_len]u8, login: []const u8, password: []const u8) Outcome([]const u8) {
+        if (access.checkSignIn(login, password)) |refused| return .{ .refused = refused };
+        const cpf = access.validCpfText(out, login) orelse return .{ .refused = Refusal.rule("access.sign_in.refused") };
+        return .{ .done = cpf };
+    }
+
     /// The session of the user, if the CPF (with its dots and dash or without them) and the password match; the user
     /// comes with its CPF as the screens show it.
     pub fn signIn(self: AccessUseCase, login: []const u8, password: []const u8) !Outcome(access.User) {
-        if (access.checkSignIn(login, password)) |refused| return .{ .refused = refused };
         var digits: [access.cpf_len]u8 = undefined;
-        const cpf = access.validCpfText(&digits, login) orelse return .{ .refused = Refusal.rule("access.sign_in.refused") };
+        const cpf = switch (signingIn(&digits, login, password)) {
+            .done => |cpf| cpf,
+            .refused => |refused| return .{ .refused = refused },
+        };
         const credentials: directories.Credentials = .{ .login = cpf, .password = password };
         var user = try self.directory.signIn(credentials) orelse return .{ .refused = Refusal.rule("access.sign_in.refused") };
         user.shown = access.shownCpf(user.login);

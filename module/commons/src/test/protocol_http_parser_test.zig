@@ -186,3 +186,30 @@ test "query and escapes decode on their own" {
     try std.testing.expectEqualStrings("~", query[1].value);
     try std.testing.expectEqualStrings("a+b", try parser.decode(arena.allocator(), "a+b", false));
 }
+
+test "a length with a sign, an underline or another beside it is refused: a proxy may read it otherwise" {
+    const post = "POST / HTTP/1.1\r\n";
+    try fails(error.BadRequest, post ++ "Content-Length: +2\r\n\r\nab", .{});
+    try fails(error.BadRequest, post ++ "Content-Length: 1_0\r\n\r\n0123456789", .{});
+    try fails(error.BadRequest, post ++ "Content-Length: -0\r\n\r\n", .{});
+    try fails(error.BadRequest, post ++ "Content-Length: 2\r\nContent-Length: 2\r\n\r\nab", .{});
+    try fails(error.BadRequest, post ++ "Transfer-Encoding: chunked\r\nTransfer-Encoding: chunked\r\n\r\n0\r\n\r\n", .{});
+    try fails(error.BadRequest, post ++ "Transfer-Encoding: chunked\r\n\r\n+2\r\nab\r\n0\r\n\r\n", .{});
+    try fails(error.BadRequest, "GET /%+4 HTTP/1.1\r\n\r\n", .{});
+}
+
+test "the extensions of the chunks and the trailers are limited together" {
+    const head = "POST / HTTP/1.1\r\nTransfer-Encoding: chunked\r\n\r\n";
+    const text = try std.testing.allocator.alloc(u8, 60_000);
+    defer std.testing.allocator.free(text);
+    for ([_][]const u8{ "1;abcdefgh\r\nx\r\n", "000000000000000000000000001\r\nx\r\n" }) |chunk| {
+        var out = std.Io.Writer.fixed(text);
+        try out.writeAll(head);
+        while (out.end + chunk.len < text.len) try out.writeAll(chunk);
+        try fails(error.HeadTooLarge, out.buffered(), .{});
+    }
+    var out = std.Io.Writer.fixed(text);
+    try out.writeAll(head ++ "0\r\n");
+    while (out.end + 6 < text.len) try out.writeAll("a: b\r\n");
+    try fails(error.HeadTooLarge, out.buffered(), .{});
+}

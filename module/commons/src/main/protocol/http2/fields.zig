@@ -105,8 +105,8 @@ fn headerOf(arena: Allocator, made: *message.Request, name: []const u8, value: [
 
 /// A `content-length` must say the size of the body that came.
 fn checkLength(made: *const message.Request) Error!void {
-    const text = made.header("content-length") orelse return;
-    const length = std.fmt.parseInt(usize, text, 10) catch return error.Malformed;
+    const text = (made.headers.only("content-length") catch return error.Malformed) orelse return;
+    const length = parser.number(text, 10) catch return error.Malformed;
     if (length != made.body.len) return error.Malformed;
 }
 

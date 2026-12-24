@@ -39,6 +39,9 @@ pub const Row = struct {
     from: ?Id,
     to: ?Id,
     day: dates.Date,
+    /// The year it shows in while the drawer edits: that of its day when it began, so that a line does not leave the
+    /// panel as its day goes to another year.
+    year: u16,
     cents: i64,
     installment: editors.Editor,
     memo: editors.Editor,
@@ -52,6 +55,7 @@ pub const Row = struct {
             .from = line.from,
             .to = line.to,
             .day = shown(day),
+            .year = day.year,
             .cents = line.amount.cents,
             .installment = .init(gpa),
             .memo = .init(gpa),
@@ -295,7 +299,8 @@ fn accountsOf(context: *const Context) !Choices {
 }
 
 // coverage: off
-/// None, then the items of the projects: "Projeto · Item" (an item's project is always there).
+/// None, then the items of the open projects: "Projeto · Item" (an item's project is always there). An archived one takes
+/// no entry.
 fn itemsOf(context: *const Context) !Choices {
     const projects = &context.ledger().projects;
     var options: std.ArrayList(dropdowns.Option) = .empty;
@@ -304,6 +309,7 @@ fn itemsOf(context: *const Context) !Choices {
     try found.append(context.scratch, null);
     for (projects.items.values()) |item| {
         const project = projects.projects.get(item.project) orelse continue;
+        if (projects.isArchived(project.id)) continue;
         const text = try std.fmt.allocPrint(context.scratch, "{s} · {s}", .{ project.name, item.description });
         try options.append(context.scratch, .{ .text = text, .depth = 1 });
         try found.append(context.scratch, item.id);

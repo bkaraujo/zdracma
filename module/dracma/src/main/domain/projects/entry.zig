@@ -8,7 +8,6 @@ const Ledger = ledgers.Ledger;
 const edition = @import("domain/ledger/update.zig");
 const links = @import("domain/projects/link.zig");
 const refusals = @import("domain/shared/refusal.zig");
-const Refusal = refusals.Refusal;
 
 const Outcome = refusals.Outcome(links.Linked);
 pub const Change = union(enum) { create: creation.CreateSpec, update: edition.UpdateSpec };
@@ -31,7 +30,6 @@ pub fn entry(ledger: *const Ledger, a: Allocator, spec: Spec) Allocator.Error!Ou
 
     const closing = @import("domain/ledger/closing.zig");
     if (ledger.transactions.find(transaction.id)) |stored| {
-        if (ledger.projects.touchesArchived(stored.*)) return .{ .refused = Refusal.rule("project.archived") };
         if (try closing.itemsRefusal(ledger, a, stored.*, linked.transaction)) |refused| return .{ .refused = refused };
     }
     return .{ .done = linked };

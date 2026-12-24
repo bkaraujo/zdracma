@@ -197,6 +197,8 @@ pub const Application = struct {
     fn gated(self: *Application, scratch: Allocator) !bool {
         const gate = self.gate orelse return false;
         if (gate.opened()) return false;
+        // Whichever way the session ended: Sair of the menu, of Escolher livro, or the server.
+        if (!gate.signed()) if (self.administration) |administration| administration.reset();
         self.theme = themes.of(self.shell.scheme()).*;
         try gate.build(self.here(scratch));
         try self.preferences.toasts.describe(&self.ui, &self.theme);
@@ -212,10 +214,7 @@ pub const Application = struct {
         self.shell.asked = null;
         switch (asked) {
             .choose => gate.choose(),
-            .sign_out => {
-                gate.signOut(self.here(scratch));
-                if (self.administration) |administration| administration.reset();
-            },
+            .sign_out => gate.signOut(self.here(scratch)),
         }
     }
 
@@ -225,7 +224,8 @@ pub const Application = struct {
     fn follow(self: *Application, scratch: Allocator) !void {
         const gate = self.gate orelse return;
         const library = self.library orelse return;
-        if (self.book) |*book| if (book.expired) try self.expire(scratch, gate);
+        const ended = gate.lists.expired or (if (self.book) |*book| book.expired else false);
+        if (ended) try gate.expire(self.here(scratch));
         const wanted: ?Id = if (gate.ledger) |ledger| ledger.id else null;
         const held: ?Id = if (self.book) |*book| book.ledger().id else null;
         if (same(wanted, held)) return;
@@ -235,18 +235,13 @@ pub const Application = struct {
         const id = wanted orelse return;
         const book = library.open(id) catch |err| {
             logger.warn(module_name, "ledger not opened: {t}", .{err});
-            if (err == error.Expired) return self.expire(scratch, gate);
+            if (err == error.Expired) return gate.expire(self.here(scratch));
             gate.choose();
             self.preferences.toasts.push(books.unread, self.now);
             return;
         };
         self.told = book.version;
         self.book = book;
-    }
-
-    fn expire(self: *Application, scratch: Allocator, gate: *gates.Gate) !void {
-        try gate.expire(self.here(scratch));
-        if (self.administration) |administration| administration.reset();
     }
 
     fn describe(self: *Application, scratch: Allocator) !void {

@@ -33,6 +33,8 @@ dracma:
       max_connections: 256
       keep_alive_timeout_ms: 30000
       request_timeout_ms: 30000
+      # A request as a whole: this long to arrive, plus 1 ms for every 8 bytes of it.
+      arrival_timeout_ms: 60000
     web:
       # Development: the folder of the web client read on each request, in place of the files built into the binary.
       # directory: /path/to/zdracma/module/dracma/src/web

@@ -8,6 +8,10 @@
 //! borrower in a `Fiber` parks on the `Reactor` instead, so its thread goes on with other work: it holds a reactor slot,
 //! queues its ticket in `sleepers`, and whoever gives a slot back cancels the first live ticket, armed or not yet.
 //!
+//! `maintain` never empties the idle stack: it takes an object it has to close where it lies (`hold`, a swap of the
+//! state of its slot) and leaves the slot there `hollow`, for whoever pops it to pass on to the free stack. A borrower
+//! that pops a slot `maintain` holds goes on as if it were not there, and `maintain` puts it back itself (`settle`).
+//!
 //! The factory is called with no lock held, so making, checking and closing objects may block. `maintain` and
 //! `checkLeases` are called from outside (`lookAfter`, run by a `Periodic`). The pool must not move once shared, and
 //! every lease must be back before `deinit`.
@@ -35,6 +39,9 @@ const nap_ms = 5;
 /// Tests only: the epoch moves on just before a parking fiber looks at it, as when a slot comes back meanwhile.
 pub var slip_epoch: bool = false;
 
+/// Tests only: runs between the look at an idle object that expired and its hold, as another thread may.
+pub var before_hold: ?struct { context: *anyopaque, call: *const fn (*anyopaque) void } = null;
+
 /// A fiber waiting for a slot: the reactor slot it holds.
 const Sleeper = struct { reactor: *Reactor, ticket: u64 };
 
@@ -47,12 +54,33 @@ pub fn Factory(comptime T: type) type {
         destroy: *const fn (context: *anyopaque, object: *T) void,
         /// Whether an idle object still works.
         valid: *const fn (context: *anyopaque, object: *T) bool,
+        /// Whether an object given back may be kept, as far as what it knows of itself: called at each `release`, so it
+        /// must not wait. One that may not is closed, whatever `validate_on_acquire` says.
+        sound: *const fn (context: *anyopaque, object: *T) bool = always,
         /// What the objects are called in the log.
         noun: []const u8 = "object",
+
+        // coverage: off
+        fn always(_: *anyopaque, _: *T) bool {
+            return true;
+        }
     };
 }
 
-const State = enum(u8) { empty, idle, lent };
+const State = enum(u8) {
+    /// No object: on the free stack, or with who popped it.
+    empty,
+    /// On the idle stack, with its object.
+    idle,
+    /// Popped from the idle stack, by who looks whether its object still serves; or while `maintain` held it, which then
+    /// puts the slot back.
+    taken,
+    lent,
+    /// On the idle stack, but its object is with `maintain`.
+    held,
+    /// On the idle stack without an object: `maintain` closed it.
+    hollow,
+};
 
 /// Why an object is closed, as the log says it.
 const Reason = enum { idle, expired, discarded, unusable };
@@ -95,12 +123,14 @@ pub fn ObjectPool(comptime T: type) type {
 
         const Slot = struct {
             object: *T = undefined,
-            created_ns: i64 = 0,
-            idle_since_ns: i64 = 0,
+            /// Read by `maintain` to find what to close, and again once it holds the slot.
+            created_ns: std.atomic.Value(i64) = .init(0),
+            idle_since_ns: std.atomic.Value(i64) = .init(0),
             /// Read by `checkLeases` while the borrower holds it.
             lent_since_ns: std.atomic.Value(i64) = .init(0),
             reported: std.atomic.Value(bool) = .init(false),
-            /// Read by `counts` and `checkLeases`; the rest belongs to whoever holds the slot.
+            /// Read by `count` and `checkLeases`, swapped by `popIdle`, `hold` and `settle`; the rest belongs to whoever has
+            /// the slot.
             state: std.atomic.Value(State) = .init(.empty),
         };
 
@@ -119,10 +149,8 @@ pub fn ObjectPool(comptime T: type) type {
         /// `acquire` calls that gave up waiting, since the pool began.
         timeouts: std.atomic.Value(u32) = .init(0),
         closed: std.atomic.Value(bool) = .init(false),
-        /// `maintain` takes every idle object for a moment; this keeps a second caller out meanwhile.
+        /// Keeps a second caller out of `maintain`.
         maintaining: std.atomic.Value(bool) = .init(false),
-        /// Room for the idle objects `maintain` takes.
-        scratch: []u32,
         /// The fibers waiting for a slot, oldest first; some may have stopped waiting.
         sleepers: Ring(Sleeper),
 
@@ -133,8 +161,6 @@ pub fn ObjectPool(comptime T: type) type {
             errdefer gpa.free(slots);
             const links = try gpa.alloc(std.atomic.Value(u32), settings.max_size);
             errdefer gpa.free(links);
-            const scratch = try gpa.alloc(u32, settings.max_size);
-            errdefer gpa.free(scratch);
             const sleepers = try Ring(Sleeper).init(gpa, sleeper_capacity);
             @memset(slots, .{});
             var self: Self = .{
@@ -145,7 +171,6 @@ pub fn ObjectPool(comptime T: type) type {
                 .settings = settings,
                 .slots = slots,
                 .links = links,
-                .scratch = scratch,
                 .sleepers = sleepers,
             };
             var index = settings.max_size;
@@ -158,7 +183,6 @@ pub fn ObjectPool(comptime T: type) type {
             self.close();
             self.closeIdle();
             self.sleepers.deinit(self.gpa);
-            self.gpa.free(self.scratch);
             self.gpa.free(self.links);
             self.gpa.free(self.slots);
             logger.debug(module_name, "pool {s} closed", .{self.name});
@@ -203,12 +227,11 @@ pub fn ObjectPool(comptime T: type) type {
             }
         }
 
-        /// Gives a healthy object back; a closed pool closes it instead.
+        /// Gives an object back; one that is not sound, or whose pool is closed, is closed instead.
         pub fn release(self: *Self, lease: Lease) void {
-            const slot = &self.slots[lease.index];
-            slot.idle_since_ns = self.clock();
-            slot.state.store(.idle, .monotonic);
-            self.pushIdle(lease.index);
+            if (!self.factory.sound(self.factory.context, lease.object)) return self.retire(lease.index, .unusable);
+            self.slots[lease.index].idle_since_ns.store(self.clock(), .monotonic);
+            self.putIdle(lease.index);
             self.signal(1);
             // `close` may have emptied the idle stack just before the push.
             if (self.closed.load(.seq_cst)) self.closeIdle();
@@ -299,7 +322,7 @@ pub fn ObjectPool(comptime T: type) type {
         fn count(self: *const Self) Counts {
             var counts: Counts = .{};
             for (self.slots) |*slot| switch (slot.state.load(.monotonic)) {
-                .empty => {},
+                .empty, .taken, .held, .hollow => {},
                 .idle => counts.idle += 1,
                 .lent => counts.lent += 1,
             };
@@ -307,16 +330,24 @@ pub fn ObjectPool(comptime T: type) type {
         }
 
         fn create(self: *Self, index: u32) Error!void {
+            if (self.fill(index)) return;
+            self.free.push(self.links, index);
+            self.signal(1);
+            return error.CreateFailed;
+        }
+
+        /// Makes the object of a slot of the caller; false when it cannot be made.
+        fn fill(self: *Self, index: u32) bool {
             const object = self.factory.create(self.factory.context) orelse {
                 logger.trace(module_name, "pool {s}: cannot create {s}", .{ self.name, self.factory.noun });
-                self.free.push(self.links, index);
-                self.signal(1);
-                return error.CreateFailed;
+                return false;
             };
             const slot = &self.slots[index];
+            const now = self.clock();
             slot.object = object;
-            slot.created_ns = self.clock();
-            slot.idle_since_ns = slot.created_ns;
+            slot.created_ns.store(now, .monotonic);
+            slot.idle_since_ns.store(now, .monotonic);
+            return true;
         }
 
         fn lend(self: *Self, index: u32) Lease {
@@ -336,69 +367,147 @@ pub fn ObjectPool(comptime T: type) type {
         /// Past its lifetime, or idle past the timeout while other idle objects keep `min_idle` (`spare`): the last
         /// `min_idle` stay open however long they wait, instead of being closed and opened again.
         fn expired(self: *const Self, slot: *const Slot, now: i64, spare: bool) bool {
-            return older(now - slot.created_ns, self.settings.max_lifetime_ms) or
-                (spare and older(now - slot.idle_since_ns, self.settings.idle_timeout_ms));
+            return older(now - slot.created_ns.load(.monotonic), self.settings.max_lifetime_ms) or
+                (spare and older(now - slot.idle_since_ns.load(.monotonic), self.settings.idle_timeout_ms));
         }
 
         /// Closes the object of a slot held by the caller and frees the slot for a new one.
         fn retire(self: *Self, index: u32, reason: Reason) void {
-            logger.trace(module_name, "pool {s}: closing {t} {s}", .{ self.name, reason, self.factory.noun });
-            const slot = &self.slots[index];
-            self.factory.destroy(self.factory.context, slot.object);
-            slot.state.store(.empty, .monotonic);
+            self.empty(index, reason);
+            self.slots[index].state.store(.empty, .monotonic);
             self.free.push(self.links, index);
             self.signal(1);
+        }
+
+        /// Closes the object of a slot of the caller.
+        fn empty(self: *Self, index: u32, reason: Reason) void {
+            logger.trace(module_name, "pool {s}: closing {t} {s}", .{ self.name, reason, self.factory.noun });
+            self.factory.destroy(self.factory.context, self.slots[index].object);
         }
 
         fn closeIdle(self: *Self) void {
             while (self.popIdle()) |index| self.retire(index, .idle);
         }
 
-        /// Takes every idle object, closes the expired ones, the oldest first, and gives the rest back in the order they
-        /// were.
+        /// Closes the idle objects that expired, the one idle for longest first, each taken from where it lies: the others
+        /// can be borrowed all along.
         fn expire(self: *Self) u32 {
-            var taken: usize = 0;
-            while (self.popIdle()) |index| : (taken += 1) self.scratch[taken] = index;
             const now = self.clock();
             var closed: u32 = 0;
-            var left = taken;
-            while (taken > 0) {
-                taken -= 1;
-                const index = self.scratch[taken];
-                if (!self.expired(&self.slots[index], now, left > self.settings.min_idle)) {
-                    self.pushIdle(index);
-                    self.signal(1);
+            // At most one turn a slot: one that was borrowed and came back meanwhile is not looked for again.
+            for (0..self.slots.len) |_| {
+                const spare = self.idleCount() > self.settings.min_idle;
+                const index = self.stalest(now, spare) orelse break;
+                if (comptime builtin.is_test) {
+                    if (before_hold) |hook| hook.call(hook.context);
+                }
+                if (!self.hold(index, .idle)) continue;
+                _ = self.idle_count.fetchSub(1, .monotonic);
+                // It may have been borrowed, or replaced, between the look and the hold.
+                if (!self.expired(&self.slots[index], now, spare)) {
+                    self.settle(index, .idle);
                     continue;
                 }
-                self.retire(index, .expired);
+                self.empty(index, .expired);
+                self.settle(index, .hollow);
                 closed += 1;
-                left -= 1;
             }
-            // `close` may have found the idle stack empty while they were taken.
-            if (self.closed.load(.seq_cst)) self.closeIdle();
             return closed;
         }
 
-        /// Makes objects until `min_idle` are idle, while there is room.
+        /// The idle slot past a timeout that is idle for longest, if any.
+        fn stalest(self: *const Self, now: i64, spare: bool) ?u32 {
+            var found: ?u32 = null;
+            var since: i64 = std.math.maxInt(i64);
+            for (self.slots, 0..) |*slot, index| {
+                if (slot.state.load(.acquire) != .idle or !self.expired(slot, now, spare)) continue;
+                const idle_since = slot.idle_since_ns.load(.monotonic);
+                if (idle_since >= since) continue;
+                since = idle_since;
+                found = @intCast(index);
+            }
+            return found;
+        }
+
+        /// Makes objects until `min_idle` are idle, while there is room: in a free slot, or in one left hollow.
         fn refill(self: *Self) u32 {
             var opened: u32 = 0;
             while (!self.closed.load(.seq_cst) and self.idleCount() < self.settings.min_idle) : (opened += 1) {
-                const index = self.free.pop(self.links) orelse break;
-                self.create(index) catch break;
-                self.release(.{ .index = index, .object = self.slots[index].object });
+                if (self.free.pop(self.links)) |index| {
+                    self.create(index) catch break;
+                    self.putIdle(index);
+                    self.signal(1);
+                    continue;
+                }
+                const index = self.hollow() orelse break;
+                if (!self.fill(index)) {
+                    self.settle(index, .hollow);
+                    break;
+                }
+                self.settle(index, .idle);
             }
+            // `close` may have emptied the idle stack just before the last one was put there.
+            if (self.closed.load(.seq_cst)) self.closeIdle();
             return opened;
         }
 
-        fn pushIdle(self: *Self, index: u32) void {
+        /// A hollow slot, now held.
+        fn hollow(self: *Self) ?u32 {
+            for (0..self.slots.len) |index| {
+                if (self.hold(@intCast(index), .hollow)) return @intCast(index);
+            }
+            return null;
+        }
+
+        /// Takes the slot from where it lies in the idle stack, if it is still `from`.
+        fn hold(self: *Self, index: u32, from: State) bool {
+            return self.turn(index, from, .held);
+        }
+
+        /// Ends a `hold`, the slot now `into`: `idle` with an object, `hollow` without. It stays where it was in the idle
+        /// stack, or goes back to a stack when it was popped meanwhile.
+        fn settle(self: *Self, index: u32, into: State) void {
+            if (into == .idle) _ = self.idle_count.fetchAdd(1, .monotonic);
+            if (!self.turn(index, .held, into)) {
+                self.slots[index].state.store(if (into == .idle) .idle else .empty, .release);
+                (if (into == .idle) &self.idle else &self.free).push(self.links, index);
+            }
+            self.signal(1);
+        }
+
+        /// Moves the state of a slot from `from` to `to`; false when it is another.
+        fn turn(self: *Self, index: u32, from: State, to: State) bool {
+            const state = &self.slots[index].state;
+            var seen = state.load(.seq_cst);
+            while (seen == from) seen = atomics.swap(State, state, from, to, .seq_cst) orelse return true;
+            return false;
+        }
+
+        fn putIdle(self: *Self, index: u32) void {
             _ = self.idle_count.fetchAdd(1, .monotonic);
+            self.slots[index].state.store(.idle, .release);
             self.idle.push(self.links, index);
         }
 
+        /// An idle object, now of the caller. A hollow slot on the way goes to the free stack; one that is held is left to
+        /// `maintain`.
         fn popIdle(self: *Self) ?u32 {
-            const index = self.idle.pop(self.links) orelse return null;
-            _ = self.idle_count.fetchSub(1, .monotonic);
-            return index;
+            while (self.idle.pop(self.links)) |index| {
+                switch (self.slots[index].state.swap(.taken, .seq_cst)) {
+                    .idle => {
+                        _ = self.idle_count.fetchSub(1, .monotonic);
+                        return index;
+                    },
+                    .hollow => {
+                        self.slots[index].state.store(.empty, .monotonic);
+                        self.free.push(self.links, index);
+                        self.signal(1);
+                    },
+                    // Held: `settle` finds it taken.
+                    else => {},
+                }
+            }
+            return null;
         }
 
         /// Moves `epoch` on and wakes up to `wanted` borrowers waiting for a slot: threads and fibers.

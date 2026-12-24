@@ -17,6 +17,10 @@
     const state = {show: "both", checked: null};
     /** Each draw asks the server; only the answer of the last one is drawn. */
     let asked = 0;
+    App.on("owner", () => {
+        asked += 1;
+        Object.assign(state, {show: "both", checked: null});
+    });
 
     const ledgerId = () => App.ledger.get().id;
 
@@ -136,7 +140,9 @@
     };
 
     const launch = async () => {
+        const here = App.still();
         const done = await App.api("GET", `/ledgers/${ledgerId()}/accounts`, {as: "screen.Choices"});
+        if (!here()) return;
         if (!done.ok) return Toast.show(App.said(done.refused));
         const options = done.value.accounts.map((choice) => ({value: Protobuf.idText(choice.id),
             label: `${"  ".repeat(choice.depth)}${choice.name}`.replace(/^ +/, (spaces) => "\u00a0".repeat(spaces.length))}));

@@ -40,14 +40,14 @@ pub const AdminRoutes = struct {
             .{ .delete, guards.sudo_path, leave },
             .{ .get, guards.admin_prefix ++ "/health", health },
         };
-        for (table) |row| {
-            const handler: @import("commons/web/route.zig").Handler = .{ .context = self, .call = row[2] };
+        inline for (table) |row| {
+            const handler: @import("commons/web/route.zig").Handler = .{ .context = self, .call = comptime answers.contested(row[2]) };
             try router.register(.{ .method = row[0], .template = row[1], .produces = .application_protobuf, .handler = handler });
         }
     }
 };
 
-const Call = *const fn (?*anyopaque, *WebRequest) anyerror!Response;
+const Call = answers.Call;
 
 fn of(context: ?*anyopaque) *AdminRoutes {
     return @ptrCast(@alignCast(context));
@@ -77,18 +77,19 @@ fn enter(context: ?*anyopaque, req: *WebRequest) anyerror!Response {
     if (admin.checkPassword(body.password)) |refusal| return answers.refused(req.arena, refusal, .unprocessable_content);
     const login = ticket.session.login();
     const now = sessions.nowMs(self.sessions.io);
-    if (self.sessions.waitMs(login, now) > 0) return answers.refused(req.arena, admin.wait, .too_many_requests);
+    if (!try self.sessions.attempt(login, now)) return answers.refused(req.arena, admin.wait, .too_many_requests);
+    // Until the password is told wrong, whatever fails takes the attempt back.
+    var wrong = false;
+    errdefer if (!wrong) self.sessions.forgive(login);
 
     const AccessUseCase = @import("application/usecases/access_use_case.zig").AccessUseCase;
     const unit = try self.backend.begin(req.arena, null);
     errdefer unit.abandon();
     const checked: AccessUseCase = .{ .directory = unit.directory };
     const outcome = try checked.signIn(login, body.password);
+    wrong = outcome == .refused;
     try unit.finish(false);
-    if (outcome == .refused) {
-        try self.sessions.failed(login, now);
-        return answers.refused(req.arena, admin.refused_password, .forbidden);
-    }
+    if (wrong) return answers.refused(req.arena, admin.refused_password, .forbidden);
     self.sessions.succeeded(login);
     const until = self.use_case.until(now);
     if (!self.sessions.elevate(ticket.token, until)) return Response.init(.unauthorized, "");

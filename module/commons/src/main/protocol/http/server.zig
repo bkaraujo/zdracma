@@ -1,4 +1,4 @@
-// imports: 13
+// imports: 14
 //! The HTTP/1.1 server, with no thread of its own: the listener and every connection waiting for its next request are
 //! parked in the `Reactor`, and a thread of the shared `ThreadPool` is taken only to accept, and to read and answer a
 //! request that has started to arrive. Each request goes through a chain of filters and then the handler, in the
@@ -21,6 +21,7 @@ const Task = reactor_module.Task;
 const Wait = reactor_module.Wait;
 const logger = @import("logger.zig");
 const message = @import("protocol/http/message.zig");
+const Pace = @import("protocol/http/pace.zig").Pace;
 const parser = @import("protocol/http/parser.zig");
 const Socket = @import("protocol/http/socket.zig").Socket;
 const sessions = @import("protocol/http2/session.zig");
@@ -63,6 +64,9 @@ pub const Config = struct {
     /// Longest wait for the next bytes of a request that has started, or for the client to take the response;
     /// 0 is no limit.
     request_timeout_ms: u32 = 30_000,
+    /// How long a request may take to arrive as a whole, however little is waited for each piece; a body gives it more time
+    /// as it comes (`pace.zig`). 0 is no limit.
+    arrival_timeout_ms: u32 = 60_000,
     /// Streams of one HTTP/2 connection open at once.
     max_streams: u32 = 100,
     /// How often `stop` warns while connections are still being served.
@@ -92,6 +96,8 @@ const Connection = struct {
     fiber: Fiber,
     /// Whether the connection stays open once the fiber has answered what had arrived.
     alive: bool,
+    /// It left requests or frames in its buffer to give the thread to others: it goes on in `turn_ms`.
+    unfinished: bool,
 };
 
 const Connections = object_pool.ObjectPool(Connection);
@@ -100,6 +106,10 @@ const Connections = object_pool.ObjectPool(Connection);
 const retry_ms = 10;
 /// Connections accepted in a row before the listener waits its turn again.
 const accept_batch = 64;
+/// Requests, or frames of HTTP/2, a connection may have served in a row before the other connections take the thread.
+const turn = 64;
+/// How long a connection that used its turn waits for the next one.
+const turn_ms = 1;
 /// Buffers left unused this long are freed.
 const buffers_idle_ms = 60_000;
 /// Stack of the fiber of each connection: handlers, filters and the database driver run on it. Only the pages a request
@@ -236,16 +246,20 @@ pub const Server = struct {
     /// Answers the requests already arriving; false when the connection must close.
     fn serveSome(self: *Server, served: *Connection) bool {
         if (served.protocol == .unknown) served.protocol = self.detect(served) orelse return false;
-        if (served.session) |session| return serveFrames(session, served);
-        while (true) {
+        if (served.session) |session| return self.serveFrames(session, served);
+        for (0..turn) |_| {
+            served.socket.pace = .start(self.config.arrival_timeout_ms);
             if (!self.answer(&served.socket.reader, &served.socket.writer)) return false;
             if (served.socket.reader.bufferedLen() == 0) return true;
         }
+        served.unfinished = true;
+        return true;
     }
 
     /// HTTP/2 when the first bytes are its preface, and the session opened; null when the connection must close.
     fn detect(self: *Server, served: *Connection) ?@FieldType(Connection, "protocol") {
         const reader = &served.socket.reader;
+        served.socket.pace = .start(self.config.arrival_timeout_ms);
 
         const frame = @import("protocol/http2/frame.zig");
         while (true) {
@@ -264,10 +278,12 @@ pub const Server = struct {
     fn openSession(self: *Server, served: *Connection) ?@FieldType(Connection, "protocol") {
         const out = &served.socket.writer;
         const session = self.gpa.create(sessions.Session) catch return null;
-        session.* = .init(self.gpa, .{ .limits = self.config.limits, .max_concurrent_streams = self.config.max_streams }, .{
-            .context = self,
-            .call = respondStream,
-        });
+        const config: sessions.Config = .{
+            .limits = self.config.limits,
+            .max_concurrent_streams = self.config.max_streams,
+            .arrival_ms = self.config.arrival_timeout_ms,
+        };
+        session.* = .init(self.gpa, config, .{ .context = self, .call = respondStream });
         session.open(out) catch {
             session.deinit();
             self.gpa.destroy(session);
@@ -277,11 +293,14 @@ pub const Server = struct {
         return .http2;
     }
 
-    fn serveFrames(session: *sessions.Session, served: *Connection) bool {
-        while (true) {
+    fn serveFrames(self: *Server, session: *sessions.Session, served: *Connection) bool {
+        for (0..turn) |_| {
+            served.socket.pace = .start(self.config.arrival_timeout_ms);
             if (!session.step(&served.socket.reader, &served.socket.writer)) return false;
             if (served.socket.reader.bufferedLen() == 0) return true;
         }
+        served.unfinished = true;
+        return true;
     }
 
     /// One exchange in its own arena; false when the connection must close.
@@ -340,6 +359,7 @@ pub const Server = struct {
         accepted.wait = .{ .task = .{ .run = serveTask } };
         accepted.protocol = .unknown;
         accepted.session = null;
+        accepted.unfinished = false;
         accepted.socket.init(handle, self.config.request_timeout_ms, &accepted.in, &accepted.out);
         self.enter();
         self.open_connections[lease.index].store(accepted, .release);
@@ -350,8 +370,14 @@ pub const Server = struct {
         const wait: *Wait = @fieldParentPtr("task", task);
         const open_connection: *Connection = @fieldParentPtr("wait", wait);
         const self = open_connection.server;
-        if (wait.outcome == .timeout) logger.trace(module_name, "closing a connection idle for {d} ms", .{self.config.keep_alive_timeout_ms});
-        if (wait.outcome != .ready or self.stopping.load(.seq_cst)) {
+        const resumed = open_connection.unfinished and wait.outcome == .timeout;
+        open_connection.unfinished = false;
+        if (wait.outcome == .timeout and !resumed) {
+            logger.trace(module_name, "closing a connection idle for {d} ms", .{self.config.keep_alive_timeout_ms});
+        }
+        if ((wait.outcome != .ready and !resumed) or self.stopping.load(.seq_cst)) {
+            // Outside its fiber a wait would hold the thread: a client that takes nothing more is not told.
+            open_connection.socket.link.patient = false;
             if (open_connection.session) |session| session.goAway(&open_connection.socket.writer);
             return self.hangUp(open_connection);
         }
@@ -375,8 +401,10 @@ pub const Server = struct {
 
     /// Leaves the connection in the reactor until its next request starts to arrive.
     fn park(self: *Server, open_connection: *Connection) void {
-        const timeout_ms = self.config.keep_alive_timeout_ms;
-        self.repark(&open_connection.wait, open_connection.handle, timeout_ms) catch self.hangUp(open_connection);
+        const more = open_connection.unfinished;
+        const handle: ?linux.fd_t = if (more) null else open_connection.handle;
+        const timeout_ms = if (more) turn_ms else self.config.keep_alive_timeout_ms;
+        self.repark(&open_connection.wait, handle, timeout_ms) catch self.hangUp(open_connection);
     }
 
     /// Parks `wait` again. Once parked, it may fire and everything end, `stop` included, before this thread is done

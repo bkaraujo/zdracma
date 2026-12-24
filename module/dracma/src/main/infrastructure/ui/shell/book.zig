@@ -52,7 +52,16 @@ pub const Book = struct {
         var loaded = try snapshots.load(gpa, io, dir, id);
         if (loaded.replica) |replica| {
             const clock = clockAfter(replica);
-            return .{ .io = io, .journal = loaded.journal, .replica = replica, .device = device, .clock = clock, .reading = ids.random(io) };
+            var book: Book = .{
+                .io = io,
+                .journal = loaded.journal,
+                .replica = replica,
+                .device = device,
+                .clock = clock,
+                .reading = ids.random(io),
+            };
+            if (loaded.discarded > 0) book.say(damaged);
+            return book;
         }
         errdefer loaded.journal.close();
         var roots: [5]Id = undefined;
@@ -204,6 +213,9 @@ pub const Book = struct {
         self.notice.set(text);
     }
 };
+
+/// The journal was damaged from some change on: the book goes on without what came after.
+pub const damaged = "Parte do livro estava danificada; há uma cópia na pasta de dados";
 
 /// Where the ledgers of the standalone mode are: opens the one chosen as a book.
 pub const Library = struct {

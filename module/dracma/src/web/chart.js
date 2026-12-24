@@ -30,6 +30,12 @@
     let asked = 0;
     /** The rows last drawn, for the lists of the dialog. */
     let rows = [];
+    App.on("owner", () => {
+        asked += 1;
+        closed.clear();
+        seeded = false;
+        rows = [];
+    });
 
     const ledgerId = () => App.ledger.get().id;
     const idOf = (row) => Protobuf.idText(row.id);

@@ -150,18 +150,20 @@ fn contains(list: []const Id, id: Id) bool {
     return false;
 }
 
-/// Reversals and refunds are on the item of the leg of the purchase they undo.
+/// Reversals and refunds are on the item of the leg of the purchase they undo; one whose leg is not there any more, as
+/// when its memo changed, stays where it is.
 pub fn follow(legs: []Leg) void {
     for (legs) |*leg| {
         if (leg.kind == .purchase) continue;
-        leg.item = undone(legs, leg.*);
+        const leg_undone = undone(legs, leg.*) orelse continue;
+        leg.item = leg_undone.item;
     }
 }
 
-fn undone(legs: []const Leg, leg: Leg) ?Id {
+fn undone(legs: []const Leg, leg: Leg) ?Leg {
     for (legs) |other| {
         if (other.kind != .purchase or !ids.eql(other.account, leg.account) or !sameMemo(other.memo, leg.memo)) continue;
-        if (leg.installment == null or leg.installment == other.installment) return other.item;
+        if (leg.installment == null or leg.installment == other.installment) return other;
     }
     return null;
 }

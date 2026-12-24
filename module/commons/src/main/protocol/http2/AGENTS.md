@@ -32,8 +32,13 @@ conhecimento prévio (ou em 1.1).
   ainda não aceitou. Acima dele o corpo é respondido com 503 e fluxo novo → REFUSED_STREAM; os outros fluxos seguem. O corpo
   cresce no `gpa` (a arena guardaria cada tamanho anterior), e a resposta que espera janela vai sozinha para uma arena nova
   (`settle`), sem o resto da requisição.
+- Requisição que demora demais para chegar inteira (`Config.arrival_ms`, o `arrival_timeout_ms` do servidor) → RST_STREAM
+  CANCEL; no meio do bloco de campos, que trava os outros fluxos → GOAWAY ENHANCE_YOUR_CALM.
+- Quadro que não traz nada (PING, SETTINGS, PRIORITY, RST_STREAM, DATA vazio...) conta em `max_idle_frames` (1000 seguidos
+  em 10 s) → GOAWAY ENHANCE_YOUR_CALM; corpo que chega, requisição respondida ou resposta que anda zera a conta.
 - Erro de conexão → GOAWAY com o código e a conexão fecha. Conexão ociosa além do keep-alive, ou servidor parando →
-  GOAWAY NO_ERROR.
+  GOAWAY NO_ERROR, escrito só se o cliente o aceitar na hora (`Socket.patient`): ali não há fibra, e esperar prenderia a
+  thread do pool.
 - Sem server push, sem prioridade (PRIORITY é lido e ignorado), sem `CONNECT`. O encoder não usa a tabela dinâmica: o
   cliente não guarda estado nosso.
 

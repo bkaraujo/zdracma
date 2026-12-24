@@ -35,6 +35,7 @@ pub const Editing = struct {
 
 pub fn editor(ui: *Ui, theme: *const themes.Theme, key: uis.Key, editing: *Editing) !void {
     const id = try ui.open(key, .{ .axis = .row, .width = .{ .grow = 1 }, .height = .{ .grow = 1 }, .cross = .center, .justify = .end });
+    ui.holding.now = true;
     if (editing.claim) ui.focus = id;
     editing.claim = false;
     const state = try ui.interact(.{ .focusable = true });

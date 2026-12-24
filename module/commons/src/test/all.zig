@@ -38,6 +38,7 @@ test {
     _ = @import("concurrency_thread_pool_test.zig");
     _ = @import("concurrency_settings_test.zig");
     _ = @import("concurrency_object_pool_test.zig");
+    _ = @import("concurrency_gate_test.zig");
     _ = @import("concurrency_reactor_test.zig");
     _ = @import("concurrency_periodic_test.zig");
     _ = @import("concurrency_fiber_test.zig");

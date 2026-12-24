@@ -325,3 +325,40 @@ test "a session that ended on the server takes the administrator mode with it" {
     try expect(application.book == null);
     try equal(admins.Phase.unknown, setup.administration.phase);
 }
+
+test "Sair ends the mode where it is kept, also from Escolher livro" {
+    var setup: Setup = undefined;
+    try setup.init(true);
+    defer setup.deinit();
+    const desk = &setup.desk;
+    try setup.enter();
+    try desk.click(foot.child("sign_out"));
+    try equal(@as(i64, 0), setup.fake.until);
+
+    try setup.type_(sign_in.child("login"), "52998224725");
+    try setup.type_(sign_in.child("password"), "segredo123");
+    try desk.click(sign_in.child("enter"));
+    try desk.click(choose.child("ledgers").at(0).at(0));
+    try setup.enter();
+    try expect(setup.fake.until > 0);
+    try desk.click(desks.side.child("brand"));
+    try equal(admins.Phase.on, setup.administration.phase);
+    try desk.click(window.child("header").child("sign_out"));
+    try equal(@as(i64, 0), setup.fake.until);
+    try equal(admins.Phase.unknown, setup.administration.phase);
+}
+
+test "a reading that fails waits its time to be tried again" {
+    var setup: Setup = undefined;
+    try setup.init(true);
+    defer setup.deinit();
+    const desk = &setup.desk;
+    try setup.enter();
+    setup.fake.refuse_report = true;
+    try desk.wait(admins.refresh_ms);
+    const reads = setup.fake.reads;
+    for (0..5) |_| try desk.draw();
+    try equal(reads, setup.fake.reads);
+    try desk.wait(admins.refresh_ms);
+    try equal(reads + 1, setup.fake.reads);
+}

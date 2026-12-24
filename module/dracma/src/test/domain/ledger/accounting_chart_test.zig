@@ -272,3 +272,22 @@ fn fails(allocator: Allocator) !void {
 test "survives the lack of memory" {
     try std.testing.checkAllAllocationFailures(gpa, fails, .{});
 }
+
+test "an account written under itself hangs from its root" {
+    var chart = try book.chart(gpa);
+    defer chart.deinit();
+    // As they are read from the bank: each one under the other, in any order.
+    const one = book.id(80);
+    const two = book.id(81);
+    try chart.put(.{ .id = one, .parent = two, .name = "Um", .type = .expense });
+    try chart.put(.{ .id = two, .parent = one, .name = "Dois", .type = .expense });
+    try std.testing.expectEqual(book.expense, chart.get(two).parent.?);
+    try std.testing.expectEqual(two, chart.get(one).parent.?);
+    try chart.put(.{ .id = one, .parent = one, .name = "Um", .type = .credit });
+    try std.testing.expectEqual(book.liability, chart.get(one).parent.?);
+    try chart.put(.{ .id = one, .parent = one, .name = "Um", .type = .bank });
+    try std.testing.expectEqual(book.asset, chart.get(one).parent.?);
+    chart.remove(book.asset);
+    try chart.put(.{ .id = one, .parent = one, .name = "Um", .type = .bank });
+    try std.testing.expect(chart.get(one).parent == null);
+}

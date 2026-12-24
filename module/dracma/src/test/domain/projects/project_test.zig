@@ -325,3 +325,79 @@ test "an archived project is read only, out of reach of items and entries, until
     try expect(!store.isArchived(works));
     try book.expectDone(try write(&b, update, &.{}));
 }
+
+test "an edit takes a leg out of its item, keeps the one sent as stored, and the reversals follow" {
+    var b = try worksBook();
+    defer b.deinit();
+    const spec = try b.draft(d(2027, 1, 5), &.{ out(fixture.bank_a, 100), in(fixture.market, 100) });
+    try book.expectDone(try b.create(spec));
+    const id = spec.id;
+    try book.expectDone(try b.reverse(id, &.{.{ .installment = 0, .day = d(2027, 2, 1) }}, &.{}));
+    var legs = [_]book.Leg{ out(fixture.bank_a, 100), in(fixture.market, 100) };
+    legs[1].item = paint;
+    try book.expectDone(try b.update(id, &legs));
+    try equal(paint, b.get(id).legs[1].item.?);
+    try equal(paint, b.get(id).legs[3].item.?);
+    // The same leg, sent by one who doesn't know of items.
+    legs[1].item = null;
+    legs[1].id = b.get(id).legs[1].id;
+    try book.expectDone(try b.update(id, &legs));
+    try equal(paint, b.get(id).legs[1].item.?);
+    // A new leg in its place, on none.
+    legs[1].id = fixture.id(3400);
+    try book.expectDone(try b.update(id, &legs));
+    try expect(b.get(id).legs[1].item == null and b.get(id).legs[3].item == null);
+}
+
+test "a refund stays on its item when the memo it had is gone" {
+    var b = try worksBook();
+    defer b.deinit();
+    var legs = [_]book.Leg{ out(fixture.bank_a, 100), book.item(in(fixture.market, 100), "Lata") };
+    legs[1].item = paint;
+    const spec = try b.draft(d(2027, 1, 5), &legs);
+    try book.expectDone(try b.create(spec));
+    try book.expectDone(try b.reverse(spec.id, &.{}, &.{.{ .item = "Lata", .amount = .of(10), .day = d(2027, 2, 1) }}));
+    legs[1].memo = "Balde";
+    try book.expectDone(try b.update(spec.id, &legs));
+    try equal(paint, b.get(spec.id).legs[2].item.?);
+}
+
+test "the purchase sent as a whole keeps the items of its installments, or takes the one sent" {
+    var b = try worksBook();
+    defer b.deinit();
+    const id = try b.buy(300, .{ .total = 3 }, d(2027, 1, 5));
+    var whole = [_]book.Leg{ out(fixture.card, 300), in(fixture.market, 300) };
+    whole[1].item = paint;
+    try book.expectDone(try b.update(id, &whole));
+    for (b.get(id).legs) |leg| try expect((leg.item != null) == (leg.direction == .incoming));
+    whole[1].item = null;
+    try book.expectDone(try b.update(id, &whole));
+    try equal(paint, b.get(id).legs[5].item.?);
+    whole[1].account = fixture.rent;
+    try book.expectDone(try b.update(id, &whole));
+    try expect(b.get(id).legs[5].item == null);
+}
+
+test "an archived project refuses what changes the entries on it, or takes its items" {
+    var b = try worksBook();
+    defer b.deinit();
+    const id = try b.buy(300, .{ .total = 3 }, d(2027, 1, 5));
+    const other = try b.pay(50, d(2027, 1, 6));
+    var whole = [_]book.Leg{ out(fixture.card, 300), in(fixture.market, 300) };
+    whole[1].item = paint;
+    try book.expectDone(try b.update(id, &whole));
+    const store = &b.ledger.projects;
+    try store.putItem((try items.create(&b.ledger, b.scratch(), .{ .id = gone, .project = party, .account = fixture.rent, .description = "Bolo", .expected = .of(5) })).done);
+    try store.archive(projects.archive(store, works, d(2027, 2, 1)).done);
+    try book.expectKey("project.archived", try b.update(id, &whole));
+    try book.expectKey("project.archived", try b.resend(id, 1, 50));
+    try book.expectKey("project.archived", try b.reverse(id, &.{.{ .installment = 1, .day = d(2027, 2, 1) }}, &.{}));
+    var legs = [_]book.Leg{ out(fixture.bank_a, 50), in(fixture.market, 50) };
+    legs[1].item = paint;
+    try book.expectKey("project.archived", try b.update(other, &legs));
+
+    const removal = @import("domain/ledger/removal.zig");
+    try equalText("project.archived", removal.delete(&b.ledger, .{ .account = fixture.housing, .rebase = fixture.games }).refused.key);
+    try store.archive(projects.reopen(store, works).done);
+    try expect(removal.delete(&b.ledger, .{ .account = fixture.housing, .rebase = fixture.games }) == .done);
+}

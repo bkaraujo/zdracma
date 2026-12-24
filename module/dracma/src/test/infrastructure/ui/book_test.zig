@@ -235,3 +235,36 @@ test "the window that finds the book open in another one says so" {
     second.adopt(error.Corrupt);
     try std.testing.expectEqualStrings(screens.unopened, second.screens.missing);
 }
+
+test "a damaged journal opens up to the damage, and the window says so" {
+    const applications = @import("infrastructure/ui/shell/app.zig");
+    var tmp = std.testing.tmpDir(.{});
+    defer tmp.cleanup();
+    var arena: std.heap.ArenaAllocator = .init(gpa);
+    defer arena.deinit();
+    var book = try books.Book.open(gpa, io, tmp.dir, arena.allocator(), ledger, device);
+    const end = book.journal.?.end;
+    try book.journal.?.file.writePositionalAll(io, "torn", end);
+    book.close();
+    var application: applications.Application = .init(gpa);
+    defer application.deinit();
+    application.adopt(books.Book.open(gpa, io, tmp.dir, arena.allocator(), ledger, device));
+    try std.testing.expectEqualStrings(books.damaged, application.book.?.notice.text());
+    try expect(application.book.?.version != application.told);
+}
+
+test "the example keeps the budget the year already has" {
+    var tmp = std.testing.tmpDir(.{});
+    defer tmp.cleanup();
+    var arena: std.heap.ArenaAllocator = .init(gpa);
+    defer arena.deinit();
+    const a = arena.allocator();
+    var book: books.Book = try .open(gpa, io, tmp.dir, a, ledger, device);
+    defer book.close();
+    const pets = @import("domain/shared/id.zig").random(io);
+    const expense = samples.rootOf(&book.ledger().chart, .expense);
+    try expect(try actions.createAccount(&book, a, .{ .id = pets, .name = "Pets", .type = .expense, .parent = expense }) == null);
+    try expect(try actions.saveBudget(&book, a, .{ .year = 2026, .items = &.{.{ .account = pets, .month = 5, .amount = .of(900) }} }) == null);
+    try samples.fill(&book, a, .{ .year = 2026, .month = 12, .day = 15 });
+    try std.testing.expectEqual(@as(usize, 1), book.ledger().budgets.get(2026).items.len);
+}

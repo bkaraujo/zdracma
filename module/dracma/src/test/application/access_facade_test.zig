@@ -43,6 +43,8 @@ test "the local facade answers by the use case, and says a storage that fails as
     // The database is another's now.
     store.fails = error.Unclaimed;
     try strings("storage.unclaimed", key(facade.rename(memory.casa, "Lar")));
+    store.fails = error.Expired;
+    try strings("access.session.expired", key(facade.rename(memory.casa, "Lar")));
     store.fails = null;
     store.legacy = true;
     try expect(facade.importLegacy());

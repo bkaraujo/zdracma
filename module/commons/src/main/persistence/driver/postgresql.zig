@@ -39,12 +39,20 @@ pub const Timeouts = struct {
     /// For the server to say something while it owes an answer; past it, the connection is lost. Above `statement_ms`, so
     /// that a server that is alive answers first.
     response_ms: u32 = 40_000,
+    /// The `idle_in_transaction_session_timeout` of the session: the server closes one that keeps a transaction open and
+    /// asks nothing for this long, so what died in the middle of it lets go of its locks.
+    idle_transaction_ms: u32 = 60_000,
 
     /// The same with no limit once connected, for what takes as long as it takes (a migration).
     pub fn unlimited(self: Timeouts) Timeouts {
-        return .{ .connect_ms = self.connect_ms, .statement_ms = 0, .response_ms = 0 };
+        return .{ .connect_ms = self.connect_ms, .statement_ms = 0, .response_ms = 0, .idle_transaction_ms = 0 };
     }
 };
+
+/// The server watches the connection as `Socket.connect` does on this side: a client that vanished (the machine off, the
+/// network cut) loses its session in about a minute, and with it its locks and the claim on the database, instead of the
+/// two hours of the system. A connection of a Unix socket ignores them.
+const watched = "tcp_keepalives_idle\x0030\x00tcp_keepalives_interval\x0010\x00tcp_keepalives_count\x003\x00tcp_user_timeout\x0060000\x00";
 
 /// A text parameter; null is SQL `NULL`.
 pub const Param = ?[]const u8;
@@ -108,6 +116,26 @@ const Portable = struct {
     }
 };
 
+/// How far SCRAM went. Once it begins the server has to prove it knows the password too: one that skips a step, or asks
+/// for the password in clear, is refused.
+const Proof = enum {
+    none,
+    first,
+    final,
+    proven,
+
+    /// After `step`, the code of an authentication message; null when it is out of its turn.
+    fn after(self: Proof, step: u32) ?Proof {
+        return switch (step) {
+            0 => if (self == .none or self == .proven) self else null,
+            10 => if (self == .none) .first else null,
+            11 => if (self == .first) .final else null,
+            12 => if (self == .final) .proven else null,
+            else => if (self == .none) self else null,
+        };
+    }
+};
+
 pub const Connection = struct {
     gpa: Allocator,
     io: std.Io,
@@ -144,9 +172,11 @@ pub const Connection = struct {
 
     /// Other limits from now on (`connect_ms` is the one of the next `ping`).
     pub fn setTimeouts(self: *Connection, timeouts: Timeouts) !void {
-        var text: [10]u8 = undefined;
-        const statement = try std.fmt.bufPrint(&text, "{d}", .{timeouts.statement_ms});
-        try self.exec("select set_config('statement_timeout', $1, false)", &.{statement});
+        var text: [2][10]u8 = undefined;
+        const statement = try std.fmt.bufPrint(&text[0], "{d}", .{timeouts.statement_ms});
+        const idle = try std.fmt.bufPrint(&text[1], "{d}", .{timeouts.idle_transaction_ms});
+        const sql = "select set_config('statement_timeout', $1, false), set_config('idle_in_transaction_session_timeout', $2, false)";
+        try self.exec(sql, &.{ statement, idle });
         self.timeouts = timeouts;
         self.transport.patience(timeouts.response_ms);
     }
@@ -245,12 +275,14 @@ pub const Connection = struct {
 
     fn startup(self: *Connection, options: Options) !void {
         logger.verbose(module_name, "conn starting", .{});
-        var buffer: [512]u8 = undefined;
+        var buffer: [1024]u8 = undefined;
         var body = std.Io.Writer.fixed(&buffer);
         try body.writeInt(u32, protocol_version, .big);
         try body.print("user\x00{s}\x00database\x00{s}\x00", .{ options.user, options.database });
         try body.print("client_encoding\x00UTF8\x00search_path\x00\"{s}\"\x00", .{options.schema});
-        try body.print("statement_timeout\x00{d}\x00\x00", .{options.timeouts.statement_ms});
+        try body.print("statement_timeout\x00{d}\x00", .{options.timeouts.statement_ms});
+        try body.print("idle_in_transaction_session_timeout\x00{d}\x00", .{options.timeouts.idle_transaction_ms});
+        try body.writeAll(watched ++ "\x00");
         const w = &self.transport.writer.interface;
         try w.writeInt(u32, @intCast(body.end + 4), .big);
         try w.writeAll(body.buffered());
@@ -262,12 +294,15 @@ pub const Connection = struct {
         var random: [18]u8 = undefined;
         self.io.random(&random);
         var client = scram.Client.init(random);
+        var proof: Proof = .none;
         while (true) {
             const message = try self.receive();
             if (message.tag == 'E') return self.unauthorized(message.body);
             if (message.tag != 'R' or message.body.len < 4) return Error.Protocol;
             const data = message.body[4..];
-            switch (std.mem.readInt(u32, message.body[0..4], .big)) {
+            const step = std.mem.readInt(u32, message.body[0..4], .big);
+            proof = proof.after(step) orelse return Error.AuthenticationFailed;
+            switch (step) {
                 0 => return,
                 3 => try self.sendPassword(password),
                 10 => try self.sendSaslInitial(client.first()),

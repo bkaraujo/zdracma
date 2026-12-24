@@ -147,7 +147,7 @@ const things = std.enums.EnumArray(Shelf, Thing).init(.{
 
 const Shelves = struct { projects: [project_plans.len]Id, items: std.enums.EnumArray(Shelf, Id) };
 
-/// Fills `book`, a ledger with only its roots.
+/// Fills `book`, a ledger without transactions. A year already planned keeps its budget.
 pub fn fill(book: *Book, scratch: Allocator, today: date.Date) !void {
     var found: std.enums.EnumArray(Key, Id) = .initUndefined();
 
@@ -169,7 +169,7 @@ pub fn fill(book: *Book, scratch: Allocator, today: date.Date) !void {
     for (purchases) |purchase| try buy(book, scratch, today, .{ .found = &found, .shelves = &shelves }, purchase);
     const last = shelves.projects[project_plans.len - 1];
     try expectDone(try actions.archiveProject(book, scratch, last, .{ .year = today.year, .month = today.month, .day = 1 }));
-    try plan(book, scratch, today.year, &found);
+    if (book.ledger().budgets.get(today.year).items.len == 0) try plan(book, scratch, today.year, &found);
 }
 
 /// The groups, projects and items of the example.

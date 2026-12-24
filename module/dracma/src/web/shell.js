@@ -141,13 +141,20 @@ const Shell = (() => {
         if (spec.action !== null) {
             const ready = bodies[screen]?.action;
             const action = h("button.primary", {type: "button", "data-action": "screen_action", disabled: !ready}, spec.action);
-            if (ready) action.addEventListener("click", () => ready());
+            if (ready) action.addEventListener("click", () => App.busy(action, ready, () => Toast.show(App.said({key: "server.unreachable"}))));
             row.append(action);
         }
         return row;
     };
 
     let drawn = null;
+
+    /** Another ledger, or user: the search starts empty. */
+    App.on("owner", () => {
+        clearTimeout(typing);
+        shownScreen = null;
+        query = "";
+    });
 
     /** Draws the shell around `screen` in `content`. */
     const draw = (content, screen) => {

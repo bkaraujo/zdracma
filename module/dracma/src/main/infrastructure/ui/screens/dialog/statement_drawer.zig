@@ -292,7 +292,7 @@ pub const Drawer = struct {
         var index: usize = 0;
         while (index < self.edit.rows.items.len) : (index += 1) {
             const row = &self.edit.rows.items[index];
-            if (row.day.year != it.year) continue;
+            if (row.year != it.year) continue;
             _ = try ui.open(.{ .index = index }, rowBox(ui, theme));
             if (row.locked) {
                 try lineCells(ui, theme, context, row.kept(), edits.stored(row.day));

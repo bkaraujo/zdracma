@@ -819,3 +819,55 @@ test "no memory while a header block is decoded ends the connection" {
         try testing.expect(!kept);
     }
 }
+
+test "frames that carry nothing end the connection past their limit; requests, bodies and answers start the count again" {
+    const kinds = [_]frame.Type{ .ping, .data, .settings, .priority };
+    const payloads = [_][]const u8{ "12345678", "", "", &.{ 0, 0, 0, 0, 1 } };
+    for (kinds, payloads) |kind, payload| {
+        var client = Client.init();
+        defer client.deinit();
+        try client.request(1, "POST", "/e", 0);
+        for (0..8) |_| try client.raw(kind, 0, if (kind == .data or kind == .priority) 1 else 0, payload);
+        var server = Server.init(.{ .max_idle_frames = 8 });
+        defer server.deinit();
+        try testing.expect(!server.feed(client.bytes()));
+        try testing.expectEqual(frame.ErrorCode.enhance_your_calm, (try server.goaway()).?);
+    }
+    var client = Client.init();
+    defer client.deinit();
+    try client.request(1, "POST", "/e", 0);
+    for (0..20) |_| {
+        for (0..6) |_| try client.raw(.ping, 0, 0, "12345678");
+        try client.raw(.data, 0, 1, "x");
+    }
+    var server = Server.init(.{ .max_idle_frames = 8 });
+    defer server.deinit();
+    try testing.expect(server.feed(client.bytes()));
+}
+
+test "a request that takes too long to arrive has its stream reset; in the middle of its fields, the connection ends" {
+    var client = Client.init();
+    defer client.deinit();
+    try client.request(1, "POST", "/e", 0);
+    var server = Server.init(.{ .arrival_ms = 60_000 });
+    defer server.deinit();
+    try testing.expect(server.feed(client.bytes()));
+    server.session.streams.items[0].pace.began_ms -= 60_001;
+    var ping = Client.init();
+    defer ping.deinit();
+    try ping.raw(.ping, 0, 0, "12345678");
+    try testing.expect(server.feed(ping.bytes()));
+    try testing.expectEqual(frame.ErrorCode.cancel, (try server.resetOf(1)).?);
+    try testing.expectEqual(@as(usize, 0), server.session.streams.items.len);
+
+    var partial = Client.init();
+    defer partial.deinit();
+    try partial.raw(.headers, 0, 3, "");
+    try testing.expect(server.feed(partial.bytes()));
+    server.session.streams.items[0].pace.began_ms -= 60_001;
+    var more = Client.init();
+    defer more.deinit();
+    try more.raw(.continuation, 0, 3, "");
+    try testing.expect(!server.feed(more.bytes()));
+    try testing.expectEqual(frame.ErrorCode.enhance_your_calm, (try server.goaway()).?);
+}
