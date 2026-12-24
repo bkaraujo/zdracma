@@ -62,6 +62,8 @@ pub const Frame = struct {
     /// The part that asked for the clipboard's text: what comes when the keyboard is elsewhere is not for it.
     asker: ?Id = null,
     focused: bool = true,
+    /// Tab moved the keyboard at the end of the frame before: what scrolls shows the part it went to.
+    tabbed: bool = false,
 
     pub fn deinit(self: *Frame, gpa: std.mem.Allocator) void {
         self.keys.deinit(gpa);

@@ -1,5 +1,5 @@
 //! The administrator mode, a kind of sudo: who may enter it and for how long. Only the CPFs of `dracma.admin.cpfs`
-//! (`application.yaml`) are administrators: nothing in the app makes one. Each entry asks the password again and lasts
+//! (`application.yaml`) and the initial administrator are administrators: nothing in the app makes one. Each entry asks the password again and lasts
 //! `sudo_ms` counted from then, never renewed by use; leaving or the end of the session ends it before.
 const std = @import("std");
 
@@ -8,9 +8,11 @@ const Refusal = @import("domain/shared/refusal.zig").Refusal;
 /// How long the mode lasts by default: 15 minutes.
 pub const default_sudo_ms: u64 = 15 * std.time.ms_per_min;
 
-/// Whether `login`, the digits of a CPF, is one of `admins`, each written with its dots and dash or without them.
+/// Whether `login`, the digits of a CPF, is the initial administrator or one of `admins`, each written with its dots and
+/// dash or without them.
 pub fn allowed(admins: []const []const u8, login: []const u8) bool {
     const access = @import("domain/access/access.zig");
+    if (std.mem.eql(u8, login, access.initial_admin_cpf)) return true;
     for (admins) |admin| {
         var digits: [access.cpf_len]u8 = undefined;
         const cpf = access.cpfDigits(&digits, admin) orelse continue;

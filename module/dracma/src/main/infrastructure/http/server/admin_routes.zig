@@ -39,6 +39,7 @@ pub const AdminRoutes = struct {
             .{ .post, guards.sudo_path, enter },
             .{ .delete, guards.sudo_path, leave },
             .{ .get, guards.admin_prefix ++ "/health", health },
+            .{ .post, guards.admin_prefix ++ "/signup-codes", signupCode },
         };
         inline for (table) |row| {
             const handler: @import("commons/web/route.zig").Handler = .{ .context = self, .call = comptime answers.contested(row[2]) };
@@ -103,6 +104,33 @@ fn leave(context: ?*anyopaque, req: *WebRequest) anyerror!Response {
     const ticket = guards.ticketOf(req.http) orelse return Response.init(.unauthorized, "");
     self.sessions.lower(ticket.token);
     return Response.noContent();
+}
+
+/// A new code of Criar usuário for the CPF asked, shown only here.
+fn signupCode(context: ?*anyopaque, req: *WebRequest) anyerror!Response {
+    const self = of(context);
+    const ticket = guards.ticketOf(req.http) orelse return Response.init(.unauthorized, "");
+    if (try guards.unfit(req.arena, &ticket.session, sessions.nowMs(self.sessions.io))) |refused| return refused;
+    const body = answers.decode(wire.CodeRequest, req) orelse return Response.init(.bad_request, "");
+
+    const AccessUseCase = @import("application/usecases/access_use_case.zig").AccessUseCase;
+    const unit = try self.backend.begin(req.arena, null);
+    errdefer unit.abandon();
+    const use_case: AccessUseCase = .{ .directory = unit.directory };
+    const issued = switch (try use_case.issueCode(self.sessions.io, body.login)) {
+        .done => |issued| issued,
+        .refused => |why| {
+            try unit.finish(false);
+            return answers.refused(req.arena, why, .unprocessable_content);
+        },
+    };
+    const lasts: i64 = @intCast(issued.lasts_ms);
+    const until = if (self.process) |process| try process.minuteAgo(req.arena, -lasts) else "";
+    const sent: wire.Code = .{ .code = &issued.code, .login = issued.login.text(), .until = until };
+    const response = try answers.encode(req.arena, .created, sent);
+    try unit.finish(true);
+    @import("commons/logger.zig").info(module_name, "signup code generated", .{});
+    return response;
 }
 
 fn health(context: ?*anyopaque, req: *WebRequest) anyerror!Response {

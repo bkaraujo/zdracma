@@ -12,12 +12,17 @@ const Refusal = refusals.Refusal;
 /// The mode: how long it still lasts (0 is off), when it ends (`HH:MM`, in `scratch`), and how long an entry lasts.
 pub const Sudo = struct { remaining_ms: i64 = 0, until: []const u8 = "", lasts_ms: u64 = 0 };
 
+/// A code of Criar usuário just generated; its texts live in `scratch`.
+pub const Code = struct { code: []const u8, login: []const u8, until: []const u8 };
+
 pub const AdminFacade = struct {
     context: *anyopaque,
     state_fn: *const fn (*anyopaque, Allocator) refusals.Outcome(Sudo),
     enter_fn: *const fn (*anyopaque, Allocator, []const u8) refusals.Outcome(Sudo),
     leave_fn: *const fn (*anyopaque) void,
     report_fn: *const fn (*anyopaque, Allocator) refusals.Outcome(health.Report),
+    /// Only where Criar usuário asks for a code (client mode).
+    code_fn: ?*const fn (*anyopaque, Allocator, []const u8) refusals.Outcome(Code) = null,
 
     pub fn state(self: AdminFacade, scratch: Allocator) refusals.Outcome(Sudo) {
         return self.state_fn(self.context, scratch);

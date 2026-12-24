@@ -14,7 +14,8 @@
     const tones = {normal: "", attention: "attention", problem: "problem"};
 
     /** The mode: unknown until asked; locked, on or expired. */
-    const state = {token: null, phase: "unknown", untilMs: 0, until: "", lastsMs: 900_000, report: null, failed: "", level: "all"};
+    const state = {token: null, phase: "unknown", untilMs: 0, until: "", lastsMs: 900_000, report: null, failed: "", level: "all",
+        asked: "", code: null, codeSaid: ""};
     let timer = null;
     let drawn = null;
 
@@ -174,9 +175,49 @@
             h("label.labeled.admin-level", h("span.caption", "Nível"), combo), body);
     };
 
+    /** The code of the last CPF asked: kept while the mode lasts, as the screen is drawn again every few seconds. */
+    const signupCard = () => {
+        const field = App.cpfField({name: "code-login", caption: "CPF de quem vai se cadastrar", value: state.asked});
+        const button = h("button.primary", {type: "submit", "data-action": "generate"}, "Gerar código");
+        const said = App.saidLine();
+        said.textContent = state.codeSaid;
+        const input = field.querySelector("input");
+        input.addEventListener("input", () => {
+            state.asked = input.value;
+            state.codeSaid = said.textContent = "";
+        });
+        const form = h("form.admin-signup-form", {novalidate: true}, field, button);
+        form.addEventListener("submit", (event) => {
+            event.preventDefault();
+            App.busy(button, async () => {
+                const done = await App.api("POST", "/admin/signup-codes",
+                    {send: "admin.CodeRequest", body: {login: input.value}, as: "admin.Code"});
+                if (!done.ok && done.refused.key === "admin.sudo.required") {
+                    state.phase = "expired";
+                } else if (!done.ok) {
+                    state.codeSaid = App.said(done.refused);
+                    state.code = null;
+                } else {
+                    state.code = done.value;
+                    state.asked = state.codeSaid = "";
+                    Toast.show("Código de cadastro gerado");
+                }
+                again();
+            }, () => Toast.show(App.said({key: "server.unreachable"})));
+        });
+        const made = state.code;
+        return h("section.card.admin-signup", {"data-signup": ""},
+            h("div", h("strong", "Código de cadastro"), h("div.caption",
+                "Sem o código ninguém cria usuário. Vale 24 horas, uma vez só, para o CPF informado. Gerar outro invalida o anterior.")),
+            form, said,
+            h("div.admin-code", {"aria-live": "polite"}, h("strong", {"data-code": ""}, made?.code ?? ""),
+                h("span.caption", made ? `Para o CPF ${made.login}, vale até amanhã às ${made.until}. Copie agora: não aparece de novo.` : "")));
+    };
+
     const health = () => {
+
         const report = state.report;
-        return h("div.admin", banner(), tools(),
+        return h("div.admin", banner(), tools(), signupCard(),
             report ? h("div.admin-cards", report.cards.map(card)) : null,
             report && report.minutes.length > 0 ? minutes(report.minutes) : null,
             report ? notices(report.notices) : null);
@@ -208,13 +249,15 @@
         drawn = body;
         // Another session (Sair, then Entrar) starts from the state of the server again.
         const token = App.session.get()?.token ?? null;
-        if (state.token !== token) Object.assign(state, {token, phase: "unknown", report: null, failed: "", level: "all"});
+        if (state.token !== token) Object.assign(state, {token, phase: "unknown", report: null, failed: "", level: "all", asked: "", code: null, codeSaid: ""});
         watch();
         if (state.phase === "unknown") return start(body);
         if (state.phase === "on" && Date.now() >= state.untilMs) {
             state.phase = "expired";
             state.report = null;
         }
+        // The code leaves the screen with the mode.
+        if (state.phase !== "on") Object.assign(state, {asked: "", code: null, codeSaid: ""});
         App.fill(body, state.phase === "on" ? health() : locked());
     };
 

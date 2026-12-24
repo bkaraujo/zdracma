@@ -32,6 +32,7 @@ pub const RemoteAccessFacade = struct {
     pub fn facade(self: *RemoteAccessFacade) facades.AccessFacade {
         return .{
             .context = self,
+            .code_required = true,
             .claim_fn = claim,
             .sign_in_fn = signIn,
             .sign_out_fn = signOut,
@@ -104,7 +105,7 @@ pub const RemoteAccessFacade = struct {
     }
 
     fn createUser(context: *anyopaque, user: access.NewUser) ?Refusal {
-        const body: wire.NewUser = .{ .login = user.login, .name = user.name, .password = user.password, .repeat = user.repeat };
+        const body: wire.NewUser = .{ .login = user.login, .name = user.name, .password = user.password, .repeat = user.repeat, .code = user.code };
         return of(context).write(.post, "/api/v1/users", body);
     }
 

@@ -9,6 +9,7 @@ const Allocator = std.mem.Allocator;
 const directories = @import("application/ports/access_directory.zig");
 const AccessDirectory = directories.AccessDirectory;
 const access = @import("domain/access/access.zig");
+const signup_code = @import("domain/access/signup_code.zig");
 const Id = @import("domain/shared/id.zig").Id;
 const refusals = @import("domain/shared/refusal.zig");
 const Outcome = refusals.Outcome;
@@ -17,10 +18,15 @@ const Refusal = refusals.Refusal;
 /// The keys of what the directory refuses, by what was asked.
 const Keys = struct { not_found: []const u8, exists: []const u8 = "access.denied" };
 
+/// A code just generated: as it is shown, for whom and how long it is good.
+pub const IssuedCode = struct { code: [signup_code.len + 1]u8, login: access.Shown, lasts_ms: u64 };
+
 pub const AccessUseCase = struct {
     directory: AccessDirectory,
     /// Who asks, in the server; null where the database knows the user (standalone).
     actor: ?access.Actor = null,
+    /// Criar usuário asks for the one-use code of the CPF (server).
+    code_required: bool = false,
 
     /// Null when the actor (if any) may do `need` in `ledger`.
     fn anchored(self: AccessUseCase, ledger: Id, need: access.Need) ?Refusal {
@@ -37,7 +43,7 @@ pub const AccessUseCase = struct {
     /// not filled, or what is no CPF.
     pub fn signingIn(out: *[access.cpf_len]u8, login: []const u8, password: []const u8) Outcome([]const u8) {
         if (access.checkSignIn(login, password)) |refused| return .{ .refused = refused };
-        const cpf = access.validCpfText(out, login) orelse return .{ .refused = Refusal.rule("access.sign_in.refused") };
+        const cpf = access.signInText(out, login) orelse return .{ .refused = Refusal.rule("access.sign_in.refused") };
         return .{ .done = cpf };
     }
 
@@ -63,8 +69,27 @@ pub const AccessUseCase = struct {
         var digits: [access.cpf_len]u8 = undefined;
         const cpf = access.validCpfText(&digits, user.login) orelse return Refusal.validation("access.login.invalid");
         if (access.checkNewUser(user)) |refused| return refused;
-        const spec: directories.NewUser = .{ .login = cpf, .name = access.trimmed(user.name), .password = user.password };
+        var spec: directories.NewUser = .{ .login = cpf, .name = access.trimmed(user.name), .password = user.password };
+        var hash: signup_code.Hash = undefined;
+        if (self.code_required) {
+            if (access.trimmed(user.code).len == 0) return Refusal.validation("access.code.required");
+            const code = signup_code.typed(user.code) orelse return Refusal.validation("access.code.invalid");
+            hash = signup_code.hash(code);
+            spec.code = &hash;
+        }
         return settled(self.directory.createUser(spec), .{ .not_found = "access.denied", .exists = "access.user.exists" });
+    }
+
+    /// A new code for the CPF typed, in place of the one it had: drawn from the secure source of `io`, kept by its hash
+    /// and shown only now. For an administrator, whom the caller has checked.
+    pub fn issueCode(self: AccessUseCase, io: std.Io, login: []const u8) !Outcome(IssuedCode) {
+        var digits: [access.cpf_len]u8 = undefined;
+        const cpf = access.validCpfText(&digits, login) orelse return .{ .refused = Refusal.validation("access.login.invalid") };
+        var source: std.Random.IoSource = .{ .io = io };
+        const code = signup_code.made(source.interface());
+        const hash = signup_code.hash(code);
+        try self.directory.keepCode(.{ .login = cpf, .hash = &hash, .lasts_ms = signup_code.lasts_ms });
+        return .{ .done = .{ .code = signup_code.shown(code), .login = access.shownCpf(cpf), .lasts_ms = signup_code.lasts_ms } };
     }
 
     pub fn ledgers(self: AccessUseCase, scratch: Allocator) ![]const access.Ledger {
@@ -177,6 +202,7 @@ fn refusal(err: anyerror, keys: Keys) !?Refusal {
         error.NotFound => Refusal.notFound(keys.not_found),
         error.AlreadyExists => Refusal.rule(keys.exists),
         error.Denied => Refusal.rule("access.denied"),
+        error.BadCode => Refusal.rule("access.code.invalid"),
         else => err,
     };
 }

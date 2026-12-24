@@ -15,10 +15,15 @@ pub const Refused = error{
     AlreadyExists,
     /// The role of the user of the session in that ledger does not allow it.
     Denied,
+    /// The code of Criar usuário is not the one of that CPF, was used already or its time is over.
+    BadCode,
 };
 
 pub const Credentials = struct { login: []const u8, password: []const u8 };
-pub const NewUser = struct { login: []const u8, name: []const u8, password: []const u8 };
+/// `code` is the hash of the one-use code typed, where the directory asks for one.
+pub const NewUser = struct { login: []const u8, name: []const u8, password: []const u8, code: []const u8 = "" };
+/// A code of Criar usuário: the CPF it is for, its hash and how long it is good for.
+pub const Code = struct { login: []const u8, hash: []const u8, lasts_ms: u64 };
 pub const Invite = struct { ledger: Id, login: []const u8, role: access.Role };
 
 pub const AccessDirectory = struct {
@@ -38,6 +43,8 @@ pub const AccessDirectory = struct {
     rename_fn: *const fn (*anyopaque, Id, []const u8) anyerror!void,
     remove_ledger_fn: *const fn (*anyopaque, Id) anyerror!void,
     import_legacy_fn: *const fn (*anyopaque, []const u8) anyerror!bool,
+    /// Only where Criar usuário asks for a code (the server).
+    keep_code_fn: ?*const fn (*anyopaque, Code) anyerror!void = null,
 
     /// Opens the session of the user; null when the login and the password do not match a user. The user is valid
     /// until the session closes.
@@ -52,6 +59,12 @@ pub const AccessDirectory = struct {
     /// A user that can sign in from now on.
     pub fn createUser(self: AccessDirectory, user: NewUser) !void {
         return self.create_user_fn(self.context, user);
+    }
+
+    /// The code of a CPF, in place of the one it had.
+    pub fn keepCode(self: AccessDirectory, code: Code) !void {
+        const keep = self.keep_code_fn orelse return error.Denied;
+        return keep(self.context, code);
     }
 
     /// The ledgers of the user of the session, with its role in each.

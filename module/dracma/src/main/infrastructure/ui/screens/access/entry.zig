@@ -206,6 +206,10 @@ fn creating(gate: *Gate, here: Here) !void {
     try ui.close();
     var changed = (try labeled(here, &forms.new_login, .{ .name = "login", .caption = "CPF", .hint = "Com ou sem pontos e traço." })).changed;
     if (changed) try typedCpf(&forms.new_login);
+    if (gate.facade.code_required) {
+        const code: Labeled = .{ .name = "code", .caption = "Código de cadastro", .hint = "Peça ao administrador. Vale 24 horas e uma vez só." };
+        changed = (try labeled(here, &forms.new_code, code)).changed or changed;
+    }
     changed = (try labeled(here, &forms.new_name, .{ .name = "name", .caption = "Nome" })).changed or changed;
     const password: Labeled = .{ .name = "password", .caption = "Senha", .hint = "Pelo menos 8 caracteres.", .secret = true };
     changed = (try labeled(here, &forms.new_password, password)).changed or changed;
@@ -234,6 +238,7 @@ fn made(gate: *Gate, here: Here) !void {
         .name = forms.new_name.slice(),
         .password = forms.new_password.slice(),
         .repeat = forms.repeat.slice(),
+        .code = forms.new_code.slice(),
     } });
 }
 
@@ -244,7 +249,7 @@ pub fn created(gate: *Gate, here: Here, login: []const u8, name: []const u8, why
     const typed = access.typedCpf(login);
     try forms.login.set(typed.text());
     here.tell("Usuário {s} criado", .{access.trimmed(name)});
-    inline for (.{ "new_login", "new_name" }) |field| @field(forms, field).clear();
+    inline for (.{ "new_login", "new_code", "new_name" }) |field| @field(forms, field).clear();
     forms.forget();
     forms.password.clear();
     gate.phase = .sign_in;

@@ -427,3 +427,8 @@ table.import-lines .combo { min-width: 200px; }
 .admin-notices td { text-align: left; }
 .admin-notices td.message { white-space: normal; }
 .badge.failure { background: var(--negative-tint); color: var(--negative); font-weight: 700; font-size: 11px; }
+
+.admin-signup { display: flex; flex-direction: column; gap: 10px; }
+.admin-signup-form { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px; }
+.admin-code { display: flex; flex-direction: column; gap: 2px; min-height: 44px; }
+.admin-code strong { font-family: monospace; font-size: 20px; letter-spacing: 2px; }

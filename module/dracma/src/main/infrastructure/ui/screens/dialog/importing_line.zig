@@ -52,6 +52,7 @@ pub const LineDialog = struct {
         _ = try buttons.checkbox(ui, theme, .{ .name = "include" }, &choice.include, "Importar esta linha");
         try texts.label(ui, theme, .{ .name = "category_label" }, "Categoria", .{ .kind = .tag });
         try self.categories(ui, theme, context, &choice.category);
+        try dialogs.foot(ui);
         try dialogs.actions(ui, theme);
         if (try buttons.button(ui, theme, .{ .name = "done" }, "Pronto", .{ .kind = .primary })) self.editing = null;
         try ui.close();

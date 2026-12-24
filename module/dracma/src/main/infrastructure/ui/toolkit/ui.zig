@@ -23,13 +23,14 @@ pub const Box = layouts.Box;
 pub const Insets = layouts.Insets;
 pub const Justify = layouts.Justify;
 pub const Size = layouts.Size;
-const none = layouts.none;
+pub const none = layouts.none;
 
 /// No part: the root takes no input.
 pub const nobody: Id = .root;
 
-/// How a part is named among its siblings.
-pub const Key = union(enum) { name: []const u8, index: usize };
+/// How a part is named among its siblings. What is opened in a part `within` is named as its sibling, as if the part were
+/// not there (the content of a dialog that scrolls).
+pub const Key = union(enum) { name: []const u8, index: usize, within: []const u8 };
 
 pub const Fill = struct { color: Color, radius: u16 = 0 };
 pub const Border = struct { color: Color, width: u16 = 1, radius: u16 = 0 };
@@ -91,6 +92,8 @@ pub const Error = error{ DuplicateId, UnknownFont, NotOpen, StillOpen } || comma
 /// What a node is besides its box: its id and its paints.
 const Mark = struct {
     id: Id,
+    /// What its children are named after.
+    names: Id,
     /// What its clipping ancestors let be seen (and be pointed at).
     visible: Rect = .empty,
     first: u32 = none,
@@ -225,12 +228,14 @@ pub const Ui = struct {
 
     fn child(self: *Ui, key: Key, box: Box) Error!u32 {
         const parent = self.current();
-        const owner = self.marks.items[parent].id;
+        const owner = self.marks.items[parent].names;
         const id = switch (key) {
-            .name => |name| owner.child(name),
+            .name, .within => |name| owner.child(name),
             .index => |index| owner.at(index),
         };
-        return self.addNode(parent, id, box);
+        const made = try self.addNode(parent, id, box);
+        if (key == .within) self.marks.items[made].names = owner;
+        return made;
     }
 
     fn addNode(self: *Ui, parent: u32, id: Id, box: Box) Error!u32 {
@@ -238,7 +243,7 @@ pub const Ui = struct {
         if (entry.found_existing) return error.DuplicateId;
         const index = try layouts.add(&self.nodes, self.gpa, parent, box);
         entry.value_ptr.* = index;
-        try self.marks.append(self.gpa, .{ .id = id });
+        try self.marks.append(self.gpa, .{ .id = id, .names = id });
         return index;
     }
 
@@ -431,12 +436,14 @@ pub const Ui = struct {
     /// Tab and Shift+Tab not taken by a part move the focus; a focus whose part is gone is dropped.
     fn traverse(self: *Ui) void {
         const parts = self.focusables.items;
+        self.input.tabbed = false;
         const at = std.mem.indexOfScalar(Id, parts, self.focus);
         if (at == null) self.focus = nobody;
         if (parts.len == 0) return;
         const forward = self.input.take(.tab, .{});
         const backward = self.input.take(.tab, .{ .shift = true });
         if (forward == backward) return;
+        self.input.tabbed = true;
         const index = at orelse if (forward) parts.len - 1 else 0;
         self.focus = parts[if (forward) (index + 1) % parts.len else (index + parts.len - 1) % parts.len];
     }

@@ -81,6 +81,7 @@ pub const ServerAccessDirectory = struct {
             .rename_fn = rename,
             .remove_ledger_fn = removeLedger,
             .import_legacy_fn = importLegacy,
+            .keep_code_fn = keepCode,
         };
     }
 
@@ -161,8 +162,18 @@ pub const ServerAccessDirectory = struct {
             defer self.leave(pass);
             break :hashed try argon2.strHash(spec.password, .{ .allocator = self.gpa, .params = hash_params }, &out, self.io);
         };
+        // In the transaction of the user: a user that is not made leaves the code good.
+        var used: [36]u8 = undefined;
+        if (try self.single(sql.use_code, &.{ spec.login, spec.code }, &used) == null) return error.BadCode;
         try self.call(sql.create_user, &.{ spec.login, spec.name, hash });
         logger.info(module_name, "user created", .{});
+    }
+
+    // coverage: off
+    fn keepCode(context: *anyopaque, code: directories.Code) anyerror!void {
+        var seconds: [20]u8 = undefined;
+        const lasts = try std.fmt.bufPrint(&seconds, "{d}", .{code.lasts_ms / std.time.ms_per_s});
+        try of(context).call(sql.keep_code, &.{ code.login, code.hash, lasts });
     }
 
     // coverage: off
@@ -349,9 +360,37 @@ fn settled(conn: *pg.Connection, err: anyerror) anyerror {
     };
 }
 
+/// The initial administrator of the server, as the configuration says it when the server starts: with a password, it
+/// signs in with it (the row is made the first time); with none, it has no hash and nobody signs in as it.
+// coverage: off
+pub fn keepInitialAdmin(gpa: Allocator, io: std.Io, conn: *pg.Connection, password: []const u8) !void {
+    if (password.len == 0) {
+        try conn.exec(sql.block_user, &.{access.initial_admin_cpf});
+        return logger.info(module_name, "initial administrator blocked: no password configured", .{});
+    }
+    var out: [hash_max]u8 = undefined;
+    const argon2 = std.crypto.pwhash.argon2;
+    const hash = try argon2.strHash(password, .{ .allocator = gpa, .params = hash_params }, &out, io);
+    try conn.exec(sql.keep_admin, &.{ access.initial_admin_cpf, hash });
+    logger.info(module_name, "initial administrator ready", .{});
+}
+
 /// The SQL of the server: `$me` is always the user of the session, never something the client sends.
 pub const sql = struct {
     pub const find_user = "select id_user, txt_name, txt_password from app.app_user where txt_cpf = $1";
+    pub const block_user = "update app.app_user set txt_password = null where txt_cpf = $1";
+    pub const keep_admin =
+        \\insert into app.app_user (txt_cpf, txt_name, txt_password) values ($1, 'Administrador', $2)
+        \\on conflict (txt_cpf) do update set txt_password = excluded.txt_password
+    ;
+    pub const keep_code =
+        \\insert into app.signup_code (txt_cpf, txt_hash, tms_expires)
+        \\values ($1, $2, now() + make_interval(secs => $3::integer))
+        \\on conflict (txt_cpf) do update set txt_hash = excluded.txt_hash, tms_expires = excluded.tms_expires
+    ;
+    pub const use_code =
+        \\delete from app.signup_code where txt_cpf = $1 and txt_hash = $2 and tms_expires > now() returning txt_cpf
+    ;
     pub const create_user = "insert into app.app_user (txt_cpf, txt_name, txt_password) values ($1, $2, $3)";
     pub const ledgers =
         \\select l.id_ledger, l.txt_name, m.txt_role,

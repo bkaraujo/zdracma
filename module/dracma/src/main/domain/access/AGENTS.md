@@ -11,3 +11,5 @@
 **Encaixe na arquitetura.** Usado por `application/usecases/access_use_case.zig` e pelas telas de acesso.
 
 **Nomes.** Os limites (`name_max`, `ledger_name_max`) contam caracteres, como as colunas do banco. Criar e renomear recusam o nome de outro livro do usuário; apagar compara o que foi digitado com o nome que o diretório tem agora, não com um que o cliente mande.
+
+**Código de cadastro** (`signup_code.zig`; achado da análise estática, protótipo aprovado pelo dono em 24/12/2026). No modo `server`, Criar usuário pede um código de uso único que um administrador gera para aquele CPF: 8 caracteres sem `0 O 1 I L`, mostrados `XXXX-XXXX`, digitados com ou sem traço, em qualquer caixa; vale 24 h; só o SHA-256 é guardado. No standalone não há código: quem cria usuário ali já tem a senha do dono do banco.

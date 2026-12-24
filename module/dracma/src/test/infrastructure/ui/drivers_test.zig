@@ -67,6 +67,175 @@ test "a dialog keeps its size when what was refused shows" {
     try equal(before.y, after.y);
 }
 
+/// What is described last in the dialog of a new entry.
+const entry = uis.Id.root.child("entry").child("card");
+
+/// The card in the window, and its title and foot in the card.
+fn expectWhole(desk: *const Desk, card: uis.Id) !void {
+    const rect = desk.rect(card);
+    try expect(rect.y >= 0 and rect.y + rect.h <= desk.size[1]);
+    for ([_][]const u8{ "title", "said", "actions" }) |name| {
+        const part = desk.rect(card.child(name));
+        try expect(part.h > 0 and part.y >= rect.y and part.y + part.h <= rect.y + rect.h);
+    }
+    try expect(desk.rect(card.child("body")).y >= desk.rect(card.child("title")).bottom());
+    try expect(desk.rect(card.child("body")).bottom() <= desk.rect(card.child("said")).y);
+}
+
+/// The wheel, `by` pixels, with the pointer at the middle of `part`.
+fn wheel(desk: *Desk, part: uis.Id, by: i32) !void {
+    const rect = desk.rect(part);
+    try desk.event(.{ .pointer_motion = .{ .x = rect.x + @divFloor(rect.w, 2), .y = rect.y + @divFloor(rect.h, 2) } });
+    try desk.event(.{ .scroll = .{ .dy = by * 64 } });
+    try desk.draw();
+}
+
+fn within(desk: *const Desk, part: uis.Id, body: uis.Id) bool {
+    const rect = desk.rect(part);
+    return rect.y >= desk.rect(body).y and rect.bottom() <= desk.rect(body).bottom();
+}
+
+test "a dialog taller than the window fits it: its middle scrolls, the title, the refusal and the buttons stay" {
+    var desk: Desk = undefined;
+    try desk.init(true);
+    defer desk.deinit();
+    try desk.example(.statement);
+    try desk.click(desks.tools.child("action"));
+    const whole = desk.rect(entry);
+    try expect(whole.h > 720);
+    for ([_][2]i32{ .{ 1280, 720 }, .{ 960, 540 }, .{ 960, 300 } }) |size| {
+        desk.size = size;
+        try desk.draw();
+        try desk.draw();
+        try expectWhole(&desk, entry);
+    }
+    desk.size = .{ 960, 540 };
+    try desk.draw();
+    const body = entry.child("body");
+    try expect(!within(&desk, entry.child("realized"), body));
+    try wheel(&desk, entry.child("description"), 5000);
+    try expect(within(&desk, entry.child("realized"), body));
+    // A list in it takes the wheel over it.
+    const list = entry.child("sides").at(0).child("list");
+    const before = desk.rect(list);
+    try wheel(&desk, list, 40);
+    try expect(desk.application.screens.statement.entry.lists[0].scroll.offset > 0);
+    try equal(before, desk.rect(list));
+    // The buttons work, and what they refuse moves nothing.
+    try desk.click(entry.child("actions").child("save"));
+    try expect(desk.application.screens.statement.entry.said.len > 0);
+    try equal(before, desk.rect(list));
+    // With room again, it is as it was.
+    desk.size = .{ desks.width, desks.height };
+    try desk.draw();
+    try equal(whole, desk.rect(entry));
+}
+
+test "Tab brings the part it goes to into sight, down and up; the calendar opens over the dialog scrolled" {
+    var desk: Desk = undefined;
+    try desk.init(true);
+    defer desk.deinit();
+    try desk.example(.statement);
+    desk.size = .{ 960, 540 };
+    try desk.draw();
+    try desk.click(desks.tools.child("action"));
+    const body = entry.child("body");
+    try desk.click(entry.child("description"));
+    const ui = &desk.application.ui;
+    while (ui.focus != entry.child("realized")) {
+        try desk.key(.tab);
+        try expect(within(&desk, ui.focus, body));
+    }
+    try expect(!within(&desk, entry.child("description"), body));
+    // The foot is out of what scrolls.
+    const still = desk.rect(entry.child("realized"));
+    try desk.key(.tab);
+    try equal(entry.child("actions").child("cancel"), ui.focus);
+    try equal(still, desk.rect(entry.child("realized")));
+    const day = entry.child("figures").child("day_column").child("day");
+    while (ui.focus != day) {
+        try desk.press(.tab, .{ .shift = true });
+    }
+    try expect(within(&desk, day, body));
+    try desk.key(.enter);
+    const calendar = uis.Id.root.child("calendar").child("card");
+    try expect(desk.rect(calendar).h > 0 and desk.rect(calendar).bottom() <= 540);
+    try desk.key(.escape);
+    try equal(@as(i32, 0), desk.rect(calendar).h);
+    try expect(desk.rect(entry).h > 0);
+}
+
+test "the list of a dropdown opens at its field in a dialog that scrolled" {
+    var desk: Desk = undefined;
+    try desk.init(true);
+    defer desk.deinit();
+    try desk.example(.chart);
+    desk.size = .{ 960, 260 };
+    try desk.draw();
+    try desk.click(desks.tools.child("action"));
+    const form = uis.Id.root.child("account").child("card");
+    try expectWhole(&desk, form);
+    try wheel(&desk, form.child("name"), 5000);
+    const field = form.child("choices").child("type").child("field");
+    try expect(within(&desk, field, form.child("body")));
+    try desk.click(field);
+    const box = uis.Id.root.child("account").child("type_list").child("box");
+    try equal(desk.rect(field).x, desk.rect(box).x);
+    try expect(desk.application.screens.chart.form.kinds.open);
+    try desk.key(.escape);
+    try expect(!desk.application.screens.chart.form.kinds.open and desk.application.screens.chart.form.open);
+}
+
+test "in a low window the menu scrolls between the brand and the theme, which stay in sight" {
+    var desk: Desk = undefined;
+    try desk.init(true);
+    defer desk.deinit();
+    try desk.example(.statement);
+    const footer = desks.side.child("footer");
+    const last = desks.side.child("foot").child("gallery");
+    const gap = desk.rect(footer).y - desk.rect(last).bottom();
+    desk.size = .{ 960, 384 };
+    try desk.draw();
+    try desk.draw();
+    const body = desks.side.child("body");
+    try expect(desk.rect(footer).bottom() <= 384 and desk.rect(footer).y >= desk.rect(body).bottom());
+    try expect(desk.rect(body).y >= desk.rect(desks.side.child("brand")).bottom());
+    try expect(!within(&desk, last, body));
+    try wheel(&desk, desks.side.child("menu").child("reports"), 5000);
+    try expect(within(&desk, last, body));
+    try desk.click(last);
+    try equal(.gallery, desk.application.shell.screen);
+    // With room, the foot of the menu is at the bottom again.
+    desk.size = .{ desks.width, desks.height };
+    try desk.draw();
+    try equal(gap, desk.rect(footer).y - desk.rect(last).bottom());
+}
+
+test "in a low window the groups of Projetos scroll under the search, which stays in sight" {
+    var desk: Desk = undefined;
+    try desk.init(true);
+    defer desk.deinit();
+    try desk.example(.projects);
+    const aside = screen.child("body").child("aside");
+    const shelf = aside.child("shelf").child("toggle");
+    const whole = desk.rect(aside);
+    desk.size = .{ 960, 320 };
+    try desk.draw();
+    try desk.draw();
+    try expect(desk.rect(aside).bottom() <= 320);
+    const body = aside.child("body");
+    try expect(!within(&desk, shelf, body));
+    try wheel(&desk, aside.child("groups").at(0).child("toggle"), 5000);
+    try expect(within(&desk, shelf, body));
+    try expect(desk.rect(aside.child("search")).bottom() <= desk.rect(body).y);
+    try desk.click(shelf);
+    try expect(desk.application.screens.projects.shelf);
+    try desk.click(shelf);
+    desk.size = .{ desks.width, desks.height };
+    try desk.draw();
+    try equal(whole, desk.rect(aside));
+}
+
 test "a form keeps its size when what was refused shows: the line is there before" {
     var desk: Desk = undefined;
     try desk.init(true);

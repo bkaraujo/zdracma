@@ -82,8 +82,9 @@ test "Criar usuário is open unless the server closed it" {
     var api: Api = undefined;
     try api.init();
     defer api.deinit();
+    api.codeFor("11144477735");
     const p = guards.prefix ++ "/users";
-    const user = try api.encoded(wire.NewUser{ .login = "111.444.777-35", .name = "Ana", .password = "segredo123", .repeat = "segredo123" });
+    const user = try api.encoded(wire.NewUser{ .login = "111.444.777-35", .name = "Ana", .password = "segredo123", .repeat = "segredo123", .code = Api.code });
 
     try status(.created, api.call(.post, p, null, user));
     try status(.bad_request, api.call(.post, p, null, "\xff"));
@@ -101,9 +102,10 @@ test "a commit that fails is never answered as kept, and a change that lost to a
     try api.init();
     defer api.deinit();
     const token = try signIn(&api);
+    api.codeFor("11144477735");
     const users = guards.prefix ++ "/users";
     const ledgers = guards.prefix ++ "/ledgers";
-    const user = try api.encoded(wire.NewUser{ .login = "111.444.777-35", .name = "Ana", .password = "segredo123", .repeat = "segredo123" });
+    const user = try api.encoded(wire.NewUser{ .login = "111.444.777-35", .name = "Ana", .password = "segredo123", .repeat = "segredo123", .code = Api.code });
     const name = try api.encoded(wire.Name{ .name = "Praia" });
     const commits = api.memory.commits;
 
@@ -300,7 +302,7 @@ test "without the claim on the database nothing is written; who reads, enters an
     const commits = api.memory.commits;
 
     held = false;
-    const user = try api.encoded(wire.NewUser{ .login = "111.444.777-35", .name = "Ana", .password = "segredo123", .repeat = "segredo123" });
+    const user = try api.encoded(wire.NewUser{ .login = "111.444.777-35", .name = "Ana", .password = "segredo123", .repeat = "segredo123", .code = Api.code });
     try refusedWith(&api, .locked, "storage.unclaimed", api.call(.post, ledgers, token, name));
     try refusedWith(&api, .locked, "storage.unclaimed", api.call(.post, guards.prefix ++ "/users", null, user));
     try equal(commits, api.memory.commits);
@@ -322,4 +324,28 @@ test "without the database a request is answered 503, from the guard on; what fa
     }
     const answers = @import("infrastructure/http/server/answers.zig");
     try equal(Status.internal_server_error, answers.failure(error.Boom).status);
+}
+
+test "Criar usuário asks for the code of the CPF, and wrong codes in a row make the CPF wait" {
+    var api: Api = undefined;
+    try api.init();
+    defer api.deinit();
+    const p = guards.prefix ++ "/users";
+    var user: wire.NewUser = .{ .login = "111.444.777-35", .name = "Ana", .password = "segredo123", .repeat = "segredo123" };
+
+    try refusedWith(&api, .unprocessable_content, "access.code.required", api.call(.post, p, null, try api.encoded(user)));
+    // What is no CPF is refused and never counted.
+    const none = try api.encoded(wire.NewUser{ .login = "x", .name = "Ana", .password = "segredo123", .repeat = "segredo123" });
+    try refusedWith(&api, .unprocessable_content, "access.login.invalid", api.call(.post, p, null, none));
+    user.code = "K7QM";
+    try refusedWith(&api, .unprocessable_content, "access.code.invalid", api.call(.post, p, null, try api.encoded(user)));
+    api.codeFor("11144477735");
+    user.code = "AAAA-AAAA";
+    // A wrong one (`max_failures` is 2 here), and the CPF waits, even with the right one.
+    try refusedWith(&api, .conflict, "access.code.invalid", api.call(.post, p, null, try api.encoded(user)));
+    user.code = Api.code;
+    try refusedWith(&api, .too_many_requests, "access.sign_in.wait", api.call(.post, p, null, try api.encoded(user)));
+    api.open.succeeded("11144477735");
+    try status(.created, api.call(.post, p, null, try api.encoded(user)));
+    try equal(@as(u32, 1), api.memory.commits);
 }

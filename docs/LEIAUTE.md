@@ -11,10 +11,11 @@ Medidas em pixels lógicos. As do desktop estão em `module/dracma/src/main/infr
 
 | Condutor | Regra | Teste |
 |---|---|---|
-| Menu lateral | Largura fixa (`layout.sidebar`), altura da janela. | `drivers_test.zig`: "the frame…" |
+| Menu lateral | Largura fixa (`layout.sidebar`), altura da janela. No desktop, com janela baixa, as telas rolam entre a marca e o tema. | `drivers_test.zig`: "the frame…", "in a low window the menu…" |
 | Barra do título | Altura fixa (`layout.topbar`) no alto do conteúdo. | `drivers_test.zig`: "the frame…" |
 | Conteúdo | Ocupa o resto da janela, até a borda direita e a de baixo. | `drivers_test.zig`: "the frame…" |
 | Tabelas e cartões de números | Acompanham a largura da janela; os cartões de uma linha têm o mesmo tamanho. | `drivers_test.zig`: "tables and the cards…" |
+| Diálogos (desktop) | Nunca mais altos que a janela: o miolo rola; o título, a linha do erro e os botões ficam sempre à vista. Com espaço, o diálogo tem a altura do conteúdo. | `drivers_test.zig`: "a dialog taller than the window…", "Tab brings…" |
 | Valores | Dinheiro e percentuais sempre com 2 casas (`1.234,56`, `49,50%`). | `drivers_test.zig`: "money and percents…"; `web.zig`: "values and percentages…" |
 
 ## 2. Mensagens de erro

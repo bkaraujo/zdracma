@@ -57,6 +57,16 @@ pub const Api = struct {
 
     pub const admins = [_][]const u8{"529.982.247-25"};
 
+    /// The code of Criar usuário that `codeFor` keeps.
+    pub const code = "K7QM-4XPD";
+
+    /// Keeps `code` as the one of the CPF, as an administrator would.
+    pub fn codeFor(self: *Api, cpf: []const u8) void {
+        const signup_code = @import("domain/access/signup_code.zig");
+        self.memory.store.code_hash = signup_code.hash(signup_code.typed(code).?);
+        @memcpy(&self.memory.store.code_login, cpf);
+    }
+
     fn sample(_: *anyopaque, _: Allocator) Allocator.Error!@import("domain/admin/health.zig").Sample {
         return @import("../../domain/admin/samples.zig").server;
     }

@@ -105,6 +105,28 @@ test "a change that is no change, or comes broken, is refused before it touches 
     try equal(@as(u64, 0), api.memory.version);
 }
 
+test "a change of too many payloads, or of too many names, is refused before the ledger is read" {
+    var api: Api = undefined;
+    try api.init();
+    defer api.deinit();
+    const bruno = try token(&api, memory.bruno);
+    const path = try api.route("/ledgers/{s}/changes", memory.casa);
+
+    const routes = @import("infrastructure/http/server/ledger_routes.zig");
+    const many = try api.allocator().alloc(wire.Payload, routes.payloads_max + 1);
+    @memset(many, .{ .change = .{ .transaction_deleted = .{ .id = @splat(7) } } });
+    try refusedWith(&api, .unprocessable_content, "ledger.change.too_many", api.call(.post, path, bruno, try api.encoded(wire.Change{ .payloads = many })));
+    // As many as an import may bring: what refuses it is the transaction that is not there.
+    const most = try api.encoded(wire.Change{ .payloads = many[1..] });
+    try refusedWith(&api, .unprocessable_content, "transaction.not_found", api.call(.post, path, bruno, most));
+
+    const named = many[0 .. routes.names_max + 1];
+    @memset(named, group("Casa"));
+    try refusedWith(&api, .unprocessable_content, "ledger.change.too_many", api.call(.post, path, bruno, try api.encoded(wire.Change{ .payloads = named })));
+    try equal(@as(u64, 0), api.memory.version);
+    try status(.ok, api.call(.post, path, bruno, try api.encoded(wire.Change{ .payloads = named[1..] })));
+}
+
 test "a reader reads the ledger and cannot change it; no one outside it sees it" {
     var api: Api = undefined;
     try api.init();

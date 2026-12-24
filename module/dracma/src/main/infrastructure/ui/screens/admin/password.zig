@@ -22,6 +22,7 @@ pub fn build(self: *Administration, here: Here, login: []const u8) !void {
     try texts.label(ui, theme, .{ .name = "second" }, minutes_text, .{ .kind = .muted, .width = .{ .grow = 1 } });
     const caption = try std.fmt.allocPrint(here.scratch, "Senha de {s}", .{login});
     const typed = try entry.labeled(here, &self.password, .{ .name = "password", .caption = caption, .secret = true });
+    try dialogs.foot(ui);
     try dialogs.said(ui, theme, self.said.text());
     try dialogs.actions(ui, theme);
     const cancel = try buttons.button(ui, theme, .{ .name = "cancel" }, "Cancelar", .{});

@@ -1,4 +1,4 @@
-// imports: 17
+// imports: 18
 // file_length: 460
 //! Administração, after the prototype: the health of the server (or of this computer, in the standalone mode), for an
 //! administrator in the administrator mode, a kind of sudo. Opening it asks the password again (Confirme sua senha);
@@ -32,7 +32,7 @@ pub const Phase = enum { unknown, locked, asking, on, expired };
 /// The levels of the list of Avisos recentes.
 const levels = [_]dropdowns.Option{ .{ .text = "Todos" }, .{ .text = "Aviso" }, .{ .text = "Erro" } };
 
-// fields: 21
+// fields: 23
 pub const Administration = struct {
     facade: facades.AdminFacade,
     /// Where the facade is asked; none, and it is asked at once.
@@ -40,6 +40,8 @@ pub const Administration = struct {
     /// The one thing asked for at a time, and the mode being left.
     asking: requests.Asking,
     leaving: requests.Asking,
+    /// The code of Criar usuário being made, apart from `asking`: the health reads on while it is.
+    coding: requests.Asking,
     phase: Phase = .unknown,
     /// Where Cancelar of the dialog goes back to.
     back: Phase = .locked,
@@ -67,22 +69,27 @@ pub const Administration = struct {
     /// The level shown: an index of `levels`.
     chosen: usize = 0,
     offset: i32 = 0,
+    signup: @import("infrastructure/ui/screens/admin/signup.zig").Signup,
 
     pub fn init(gpa: Allocator, facade: facades.AdminFacade) Administration {
         return .{
             .facade = facade,
             .asking = .init(gpa),
             .leaving = .init(gpa),
+            .coding = .init(gpa),
             .password = .init(gpa),
             .arena = .init(gpa),
             .level = .init(gpa),
+            .signup = .init(gpa),
         };
     }
 
     pub fn deinit(self: *Administration) void {
         self.asking.deinit();
         self.leaving.deinit();
+        self.coding.deinit();
         self.level.deinit();
+        self.signup.deinit();
         self.arena.deinit();
         self.password.deinit();
     }
@@ -96,6 +103,7 @@ pub const Administration = struct {
         self.phase = .unknown;
         self.until_ms = 0;
         self.password.clear();
+        self.signup.clear();
         self.said = .{};
         self.failed = .{};
         self.forget();
@@ -110,6 +118,7 @@ pub const Administration = struct {
     }
 
     fn forget(self: *Administration) void {
+        if (self.phase != .on) self.signup.clear();
         self.report = null;
         _ = self.arena.reset(.retain_capacity);
     }
@@ -127,6 +136,7 @@ pub const Administration = struct {
     /// Leaves the mode where it is kept; what was being asked no longer matters.
     fn leave(self: *Administration) !void {
         self.asking.drop();
+        self.coding.drop();
         self.leaving.drop();
         try self.leaving.ask(self.runner, self.facade, .{ .request = .leave });
     }
@@ -170,8 +180,8 @@ pub const Administration = struct {
                     .refused => |why| try self.refused(here, why),
                 }
             },
-            // Asked by `leaving`, whose answer is not taken.
-            .leave => unreachable,
+            // Asked by `leaving`, whose answer is not taken; the code, by `coding`.
+            .leave, .code => unreachable,
         }
     }
 
@@ -232,6 +242,7 @@ fn prepare(self: *Administration, here: Here) !void {
 fn shown(self: *Administration, here: Here) !void {
     try banner(self, here);
     try tools(self, here);
+    if (self.facade.code_fn != null) try @import("infrastructure/ui/screens/admin/signup.zig").build(self, here);
     const report = self.report orelse return;
     try cards(here, report.cards);
     if (report.minutes.len > 0) try minutes(here, report.minutes);

@@ -21,6 +21,20 @@ pub const Sudo = struct {
     pub const protobuf = .{ .remaining_ms = 1, .until = .{ 2, .string }, .lasts_ms = 3 };
 };
 
+/// The CPF an administrator asks a code of Criar usuário for.
+pub const CodeRequest = struct {
+    login: []const u8 = "",
+    pub const protobuf = .{ .login = .{ 1, .string } };
+};
+
+/// The code, shown once: the CPF as the screens show it and when the code ends (`HH:MM` of tomorrow).
+pub const Code = struct {
+    code: []const u8 = "",
+    login: []const u8 = "",
+    until: []const u8 = "",
+    pub const protobuf = .{ .code = .{ 1, .string }, .login = .{ 2, .string }, .until = .{ 3, .string } };
+};
+
 /// A level on the wire.
 pub const Level = enum(u32) {
     normal = 0,

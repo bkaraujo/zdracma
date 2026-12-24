@@ -145,6 +145,8 @@ test "a month against the average: bad above 25%, good below 15%" {
     const theme = themes.light;
     try equal(theme.palette.negative_tint, evolutions.tintOf(&theme, .of(130), .of(100)).?);
     try equal(theme.palette.positive_tint, evolutions.tintOf(&theme, .of(80), .of(100)).?);
+    const most = std.math.maxInt(i64);
+    try equal(theme.palette.negative_tint, evolutions.tintOf(&theme, .of(most), .of(most / 2)).?);
     try equal(@as(?@import("infrastructure/ui/toolkit/ui.zig").Color, null), evolutions.tintOf(&theme, .of(100), .of(100)));
     try equal(@as(?@import("infrastructure/ui/toolkit/ui.zig").Color, null), evolutions.tintOf(&theme, .of(100), money.Money.zero));
     try equal(@as(?@import("infrastructure/ui/toolkit/ui.zig").Color, null), evolutions.tintOf(&theme, money.Money.zero, .of(100)));

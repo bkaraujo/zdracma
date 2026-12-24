@@ -14,6 +14,7 @@
 | `V008__split.sql` | `finance.transaction_split.num_split` vira `integer`: uma compra de 999 parcelas tem duas pernas ou mais por parcela, e `numeric(3)` não as contava. |
 | `V009__order.sql` | O standalone também sobe `finance.ledger.num_version` (o `grant` da coluna), e `finance.remove_ledger` trava a linha do livro antes das pernas, a ordem de toda mudança (no servidor, `sql.owned`): na ordem contrária, apagar e gravar ao mesmo tempo acabava em deadlock. |
 | `V010__installment.sql` | Cai o índice único das pernas parceladas (`uq_transaction_split_installment`): duas linhas da mesma parcela podem ser iguais em conta, anotação e item, e as regras as aceitam; a posição (`uq_transaction_split`) as distingue. |
+| `V011__signup_code.sql` | `app.signup_code`: o código de cadastro do modo `server`, um por CPF (hash e validade). Nenhum papel de usuário tem acesso; o `server` consome o código na transação que cria o usuário. |
 | `migrations.zig` | A lista das migrações (scripts embutidos no binário) e o checksum SHA-256 de cada uma. |
 | `plan.zig` | Quais rodam: as que faltam depois da última que rodou; recusa banco de `dracma` mais novo (`MigrationUnknown`) ou migração alterada depois de rodar (`MigrationChanged`). |
 | `migrator.zig` | Roda o plano, cada migração numa transação com a sua linha em `app.migration`; trava consultiva própria para dois processos não migrarem juntos. Sem nada a rodar, só lê `app.migration`, sem a trava e nos prazos da conexão. `// coverage: off`. |

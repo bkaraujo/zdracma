@@ -111,7 +111,10 @@ test "the writes of access go to their routes, and what the server refuses is sa
     const scratch = setup.api.allocator();
     _ = facade.signIn("529.982.247-25", "segredo123").done;
 
-    try expect(facade.createUser(.{ .login = "390.533.447-05", .name = "Ana", .password = "segredo123", .repeat = "segredo123" }) == null);
+    try expect(facade.code_required);
+    setup.api.codeFor("39053344705");
+    const Api = @import("api.zig").Api;
+    try expect(facade.createUser(.{ .login = "390.533.447-05", .name = "Ana", .password = "segredo123", .repeat = "segredo123", .code = Api.code }) == null);
     try equalText("access.password.short", key(facade.createUser(.{ .login = "390.533.447-05", .name = "Ana", .password = "1", .repeat = "1" })));
     try expect(facade.createLedger(scratch, "Viagem") == null);
     try expect(facade.answer(memory.casa, true) == null);

@@ -41,6 +41,7 @@ pub const Removal = struct {
         const second = try std.fmt.allocPrint(context.scratch, "de {s}, no valor de {s},", .{ day, try context.amount(found.amount()) });
         try texts.label(ui, theme, .{ .name = "when" }, second, .{ .width = .{ .grow = 1 } });
         try texts.label(ui, theme, .{ .name = "then" }, "será excluído com todas as suas linhas.", .{ .width = .{ .grow = 1 } });
+        try dialogs.foot(ui);
         try dialogs.said(ui, theme, self.said.text());
         try dialogs.actions(ui, theme);
 

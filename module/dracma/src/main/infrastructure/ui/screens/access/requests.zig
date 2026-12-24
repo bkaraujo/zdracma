@@ -13,7 +13,7 @@ pub const Request = union(enum) {
     /// Whether the screens can go on, with what to tell when they can.
     reach: struct { notice: []const u8 },
     sign_in: struct { login: []const u8, password: []const u8 },
-    create_user: struct { login: []const u8, name: []const u8, password: []const u8, repeat: []const u8 },
+    create_user: struct { login: []const u8, name: []const u8, password: []const u8, repeat: []const u8, code: []const u8 },
     import_legacy,
     sign_out,
     answer: struct { invitation: Id, ledger: []const u8, accept: bool },
@@ -47,6 +47,7 @@ fn perform(facade: Facade, scratch: Allocator, args: Args) Reply {
             .name = found.name,
             .password = found.password,
             .repeat = found.repeat,
+            .code = found.code,
         }) },
         .import_legacy => .{ .imported = facade.importLegacy() },
         .sign_out => blk: {

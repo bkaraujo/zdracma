@@ -233,7 +233,8 @@ fn cellsOf(theme: *const themes.Theme, context: *Context, row: evolutions.Row, w
 /// More than 25% above the average is bad, more than 15% below is good; a month with nothing is neither.
 pub fn tintOf(theme: *const themes.Theme, value: money.Money, average: money.Money) ?uis.Color {
     if (average.cents <= 0 or value.cents == 0) return null;
-    if (value.cents * 100 > average.cents * 125) return theme.palette.negative_tint;
-    if (value.cents * 100 < average.cents * 85) return theme.palette.positive_tint;
+    const month = @as(i128, value.cents) * 100;
+    if (month > @as(i128, average.cents) * 125) return theme.palette.negative_tint;
+    if (month < @as(i128, average.cents) * 85) return theme.palette.positive_tint;
     return null;
 }
