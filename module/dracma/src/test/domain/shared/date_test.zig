@@ -29,6 +29,9 @@ test "handles months" {
     const november: date.YearMonth = .{ .year = 2026, .month = 11 };
     try equal(@as(i32, 2), date.until(november, .{ .year = 2027, .month = 1 }));
     try equal(date.YearMonth{ .year = 2027, .month = 1 }, date.plus(november, 2));
+    try equal(date.YearMonth{ .year = 0, .month = 1 }, date.plus(.{ .year = 1, .month = 1 }, -20));
+    try equal(date.YearMonth{ .year = 65535, .month = 12 }, date.plus(november, std.math.maxInt(i32)));
+    try std.testing.expect(!date.valid(date.addMonths(d(1, 1, 31), -13)));
     try equal(d(2026, 11, 1), date.first(november));
     try equal(d(2026, 2, 28), date.last(.{ .year = 2026, .month = 2 }));
     try equal(d(2024, 2, 29), date.last(.{ .year = 2024, .month = 2 }));

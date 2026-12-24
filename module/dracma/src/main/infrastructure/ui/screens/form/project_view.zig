@@ -140,15 +140,15 @@ fn total(ui: *Ui, theme: *const Theme, context: *Context, found: Report) !void {
     for (found.lines) |line| used = used.plus(line.used);
     const padding: uis.Insets = .symmetric(ui.px(theme.space.medium), 0);
     _ = try ui.open(.{ .name = "total" }, .{ .axis = .row, .width = .{ .grow = 1 }, .padding = padding });
-    const strong: texts.Options = .{ .kind = .strong, .width = item_columns[0].width };
+    const strong: texts.Options = .{ .kind = .strong, .width = item_columns[0].size(ui) };
     try texts.label(ui, theme, .{ .index = 0 }, "Total", strong);
-    try texts.label(ui, theme, .{ .index = 1 }, "", .{ .width = item_columns[1].width });
+    try texts.label(ui, theme, .{ .index = 1 }, "", .{ .width = item_columns[1].size(ui) });
     for ([_]Money{ found.expected, used }, 2..) |value, index| {
-        const options: texts.Options = .{ .kind = .strong, .width = item_columns[index].width, .alignment = .right };
+        const options: texts.Options = .{ .kind = .strong, .width = item_columns[index].size(ui), .alignment = .right };
         try texts.label(ui, theme, .{ .index = index }, try context.amount(value), options);
     }
     const count = try std.fmt.allocPrint(context.scratch, "{d}", .{found.transactions});
-    try texts.label(ui, theme, .{ .index = 4 }, count, .{ .kind = .strong, .width = item_columns[4].width, .alignment = .right });
+    try texts.label(ui, theme, .{ .index = 4 }, count, .{ .kind = .strong, .width = item_columns[4].size(ui), .alignment = .right });
     try ui.close();
 }
 

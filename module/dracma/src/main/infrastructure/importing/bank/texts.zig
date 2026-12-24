@@ -97,10 +97,15 @@ pub fn shaped(text: []const u8, shape: []const u8) bool {
     return true;
 }
 
+/// No bank wrote a day before it: a year such as 0001 is no year of a document.
+const first_year = 1900;
+
 /// `31/12/2026` at the start of `text`.
 pub fn day(text: []const u8) ?date.Date {
     if (text.len < 10 or !shaped(text[0..10], "00/00/0000")) return null;
-    return checked(.{ .year = number(u16, text[6..10]), .month = number(u8, text[3..5]), .day = number(u8, text[0..2]) });
+    const year = number(u16, text[6..10]);
+    if (year < first_year) return null;
+    return checked(.{ .year = year, .month = number(u8, text[3..5]), .day = number(u8, text[0..2]) });
 }
 
 /// `31/12`, of the year of `last`, the last day of the document; after it, of the year before. `29/02` is of the last

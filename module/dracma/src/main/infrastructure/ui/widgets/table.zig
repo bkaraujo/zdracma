@@ -10,8 +10,17 @@ const texts = @import("infrastructure/ui/widgets/text.zig");
 
 pub const Column = struct {
     title: []const u8,
+    /// A fixed one is in logical pixels, as the columns are constants: `size` is what the layout takes.
     width: uis.Size = .{ .grow = 1 },
     alignment: uis.TextAlign = .left,
+
+    /// The width in physical pixels, for the header, the cells and what a screen puts in the place of one.
+    pub fn size(self: Column, ui: *const Ui) uis.Size {
+        return switch (self.width) {
+            .fixed => |logical| .{ .fixed = ui.px(logical) },
+            else => self.width,
+        };
+    }
 };
 
 // parameters: 6
@@ -32,7 +41,7 @@ pub fn tall(ui: *Ui, theme: *const themes.Theme, key: uis.Key, columns: []const 
     _ = try ui.open(.{ .name = "header" }, header);
     try ui.paint(.{ .fill = .{ .color = theme.palette.stripe } });
     for (columns, 0..) |column, index| {
-        const options: texts.Options = .{ .kind = .caption, .width = column.width, .alignment = column.alignment };
+        const options: texts.Options = .{ .kind = .caption, .width = column.size(ui), .alignment = column.alignment };
         try texts.label(ui, theme, .{ .index = index }, column.title, options);
     }
     try ui.close();
@@ -62,14 +71,14 @@ pub fn rowOf(ui: *Ui, theme: *const themes.Theme, index: usize, chosen: bool, he
 
 pub fn cell(ui: *Ui, theme: *const themes.Theme, columns: []const Column, index: usize, text: []const u8) !void {
     const column = columns[index];
-    try texts.label(ui, theme, .{ .index = index }, text, .{ .width = column.width, .alignment = column.alignment });
+    try texts.label(ui, theme, .{ .index = index }, text, .{ .width = column.size(ui), .alignment = column.alignment });
 }
 
 /// A cell in a color of its own (amounts in and out).
 // parameters: 6
 pub fn coloredCell(ui: *Ui, theme: *const themes.Theme, columns: []const Column, index: usize, text: []const u8, color: uis.Color) !void {
     const column = columns[index];
-    try texts.label(ui, theme, .{ .index = index }, text, .{ .width = column.width, .alignment = column.alignment, .color = color });
+    try texts.label(ui, theme, .{ .index = index }, text, .{ .width = column.size(ui), .alignment = column.alignment, .color = color });
 }
 
 pub fn endRow(ui: *Ui) !void {

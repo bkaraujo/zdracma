@@ -102,7 +102,7 @@ fn row(ui: *Ui, theme: *const themes.Theme, context: *Context, plan: Plan) !void
 /// "3/10" and a bar of how far the purchase went.
 fn progress(ui: *Ui, theme: *const themes.Theme, context: *Context, plan: Plan) !void {
     const count = plan.transaction.installments;
-    _ = try ui.open(.{ .index = 2 }, .{ .axis = .row, .width = columns[2].width, .cross = .center, .gap = ui.px(theme.space.medium) });
+    _ = try ui.open(.{ .index = 2 }, .{ .axis = .row, .width = columns[2].size(ui), .cross = .center, .gap = ui.px(theme.space.medium) });
     const text = try std.fmt.allocPrint(context.scratch, "{d}/{d}", .{ plan.number, count });
     try texts.label(ui, theme, .{ .name = "count" }, text, .{ .width = .{ .fixed = ui.px(56) } });
     const height = @max(ui.px(6), 1);

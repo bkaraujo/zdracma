@@ -59,6 +59,8 @@ test "reads days and spaces" {
     try equalText("a b c", try texts.plain(a, " a\u{2009}\t b\u{3000}c\u{202f}"));
     try equalText("é…", try texts.plain(a, "é…"));
     try expect(texts.day("31/02/2026") == null and texts.day("1/2/2026") == null and texts.day("aa/02/2026") == null);
+    try expect(texts.day("09/01/0001") == null and texts.day("31/12/1899") == null);
+    try equal(@as(u16, 1900), texts.day("01/01/1900").?.year);
     const last: @import("domain/shared/date.zig").Date = .{ .year = 2027, .month = 1, .day = 10 };
     try equal(@as(u16, 2026), texts.dayOfYear("31/12", last).?.year);
     try equal(@as(u16, 2027), texts.dayOfYear("01/01", last).?.year);

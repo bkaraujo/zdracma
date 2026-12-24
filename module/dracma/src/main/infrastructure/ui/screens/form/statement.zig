@@ -311,7 +311,7 @@ pub const Statement = struct {
         const magnitude = if (value.cents < 0) value.negated() else value;
         const shown = try std.fmt.allocPrint(context.scratch, "{s}{s}", .{ sign, try context.amount(magnitude) });
         try tables.coloredCell(ui, theme, &columns, 3, shown, color);
-        const box: uis.Box = .{ .axis = .row, .width = columns[4].width, .justify = .end, .gap = ui.px(theme.space.small) };
+        const box: uis.Box = .{ .axis = .row, .width = columns[4].size(ui), .justify = .end, .gap = ui.px(theme.space.small) };
         _ = try ui.open(.{ .index = 4 }, box);
         if (try icons.button(ui, theme, .{ .name = "edit" }, .edit)) try self.drawer.show(context, tx, true);
         if (try icons.button(ui, theme, .{ .name = "delete" }, .delete)) self.removal.ask(tx.id);
@@ -321,7 +321,7 @@ pub const Statement = struct {
     /// The category's path, with Planejado and the installment beside it, and the bank's name under it.
     fn description(self: *Statement, ui: *Ui, theme: *const themes.Theme, context: *Context, it: Row) !void {
         const tx = it.line.tx;
-        _ = try ui.open(.{ .index = 2 }, .{ .width = columns[2].width, .gap = ui.px(2) });
+        _ = try ui.open(.{ .index = 2 }, .{ .width = columns[2].size(ui), .gap = ui.px(2) });
         _ = try ui.open(.{ .name = "top" }, .{ .axis = .row, .width = .{ .grow = 1 }, .cross = .center, .gap = ui.px(theme.space.small) });
         try texts.label(ui, theme, .{ .name = "path" }, try pathOf(context, it), .{ .kind = .strong });
         if (!it.line.realized()) try badges.badge(ui, theme, .{ .name = "planned" }, "Planejado", .warning);
