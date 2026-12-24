@@ -1435,7 +1435,15 @@ test "stress: a server with room for fewer connections than the pool wants serve
 const SlowRoutes = struct {
     const message = @import("commons/protocol/http/message.zig");
 
-    fn handle(context: ?*anyopaque, _: std.mem.Allocator, request: *message.Request) anyerror!message.Response {
+    /// Of `/big`: more than the buffers of the system hold, so that a client that does not read holds the answer.
+    const big = 8 * 1024 * 1024;
+
+    fn handle(context: ?*anyopaque, arena: std.mem.Allocator, request: *message.Request) anyerror!message.Response {
+        if (std.mem.eql(u8, request.path, "/big")) {
+            const body = try arena.alloc(u8, big);
+            @memset(body, 'x');
+            return message.Response.init(.ok, body);
+        }
         if (!std.mem.eql(u8, request.path, "/slow")) return message.Response.init(.ok, "fast");
         const pool: *pg_driver.Pool = @ptrCast(@alignCast(context));
         const lease = try pool.acquire();
@@ -1566,6 +1574,112 @@ test "stress: the health of Administração, with the pool held by slow queries,
     // One of the looks may fall on the instant between two rounds, when a connection changes hands.
     try std.testing.expect(full >= 4);
     try std.testing.expectEqual(2, pool.idleCount());
+}
+
+/// A client that sends `text` and then nothing: it neither finishes its request nor reads the answer.
+fn stalled(port: u16, text: []const u8) !std.Io.net.Stream {
+    const address = try std.Io.net.IpAddress.parse("127.0.0.1", port);
+    const stream = try address.connect(io, .{ .mode = .stream });
+    errdefer stream.close(io);
+    var out: [256]u8 = undefined;
+    var writer = stream.writer(io, &out);
+    try writer.interface.writeAll(text);
+    try writer.interface.flush();
+    return stream;
+}
+
+test "stress: slow clients and a pool held by slow queries leave the server answering, and are let go in time" {
+    const thread_pool = @import("commons/concurrency/thread_pool.zig");
+    const Reactor = @import("commons/concurrency/reactor.zig").Reactor;
+    const HttpServer = @import("commons/protocol/http/server.zig").Server;
+    var arena: std.heap.ArenaAllocator = .init(gpa);
+    defer arena.deinit();
+    const server: Server = try .init(arena.allocator());
+    var threads = try thread_pool.ThreadPool.init(gpa, io, .{ .size = 2 });
+    try threads.start();
+    defer threads.deinit();
+    var reactor = try Reactor.init(gpa, io, &threads, .{ .slots = 512 });
+    try reactor.start();
+    defer reactor.deinit();
+    var source = pg_driver.Source{ .gpa = gpa, .io = io, .options = server.options };
+    var pool = try pg_driver.Pool.init(gpa, io, "slow", pg_driver.factory(&source), .{ .max_size = 2, .acquire_timeout_ms = 30_000 });
+    defer pool.deinit();
+    var http = HttpServer.init(gpa, io, .{
+        .handler = .{ .context = &pool, .call = SlowRoutes.handle },
+        .request_timeout_ms = 1500,
+        .arrival_timeout_ms = 2000,
+    });
+    try http.start(0, &reactor);
+    defer http.stop();
+
+    // Half never finish their request, and some never read a large answer.
+    var clients: [128]std.Io.net.Stream = undefined;
+    var opened: usize = 0;
+    defer for (clients[0..opened]) |client| client.close(io);
+    for (&clients, 0..) |*client, at| {
+        const request = if (at % 16 == 0) "GET /big HTTP/1.1\r\nhost: test\r\n\r\n" else "GET /slow HTTP/1.1\r\nhost: te";
+        client.* = try stalled(http.port(), request);
+        opened += 1;
+    }
+
+    // With all of them there, eight requests of the database over two connections, and others that need none.
+    var slow: [8]SlowRoutes.Slow = @splat(.{ .port = http.port() });
+    for (&slow) |*request| request.thread = try std.Thread.spawn(.{}, SlowRoutes.Slow.run, .{request});
+    std.Io.sleep(io, .fromMilliseconds(150), .awake) catch {};
+    var slowest: i64 = 0;
+    for (0..5) |_| {
+        const ok, const ms = SlowRoutes.get(http.port(), "/fast");
+        try std.testing.expect(ok);
+        slowest = @max(slowest, ms);
+    }
+    const crowded = http.openCount();
+    for (&slow) |*request| request.thread.join();
+    for (slow) |request| try std.testing.expect(request.ok);
+
+    // The server lets go of every one of them by itself, within its limits, and no connection of the database stays lent.
+    for (0..1000) |_| {
+        if (http.openCount() == 0) break;
+        std.Io.sleep(io, .fromMilliseconds(10), .awake) catch {};
+    }
+    std.debug.print("\nslow clients: {d} open while the others were served, the slowest of them in {d} ms\n", .{ crowded, slowest });
+    try std.testing.expect(crowded >= clients.len);
+    try std.testing.expect(slowest < 250);
+    try std.testing.expectEqual(0, http.openCount());
+    try std.testing.expectEqual(2, pool.idleCount());
+}
+
+test "stress: a pool with no room in time refuses the requests over it, and serves again afterwards" {
+    const thread_pool = @import("commons/concurrency/thread_pool.zig");
+    const Reactor = @import("commons/concurrency/reactor.zig").Reactor;
+    const HttpServer = @import("commons/protocol/http/server.zig").Server;
+    var arena: std.heap.ArenaAllocator = .init(gpa);
+    defer arena.deinit();
+    const server: Server = try .init(arena.allocator());
+    var threads = try thread_pool.ThreadPool.init(gpa, io, .{ .size = 2 });
+    try threads.start();
+    defer threads.deinit();
+    var reactor = try Reactor.init(gpa, io, &threads, .{ .slots = 256 });
+    try reactor.start();
+    defer reactor.deinit();
+    var source = pg_driver.Source{ .gpa = gpa, .io = io, .options = server.options };
+    var pool = try pg_driver.Pool.init(gpa, io, "short", pg_driver.factory(&source), .{ .max_size = 2, .acquire_timeout_ms = 100 });
+    defer pool.deinit();
+    var http = HttpServer.init(gpa, io, .{ .handler = .{ .context = &pool, .call = SlowRoutes.handle } });
+    try http.start(0, &reactor);
+    defer http.stop();
+
+    for (0..3) |_| {
+        var slow: [16]SlowRoutes.Slow = @splat(.{ .port = http.port() });
+        for (&slow) |*request| request.thread = try std.Thread.spawn(.{}, SlowRoutes.Slow.run, .{request});
+        for (&slow) |*request| request.thread.join();
+        var served: usize = 0;
+        for (slow) |request| served += @intFromBool(request.ok);
+        // Two connections, each held 500 ms: only the first two get one within 100 ms.
+        try std.testing.expect(served >= 2 and served < slow.len);
+        const ok, _ = SlowRoutes.get(http.port(), "/slow");
+        try std.testing.expect(ok);
+        try std.testing.expectEqual(2, pool.idleCount());
+    }
 }
 
 const startup = @import("infrastructure/persistence/schema/startup.zig");
