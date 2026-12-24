@@ -49,6 +49,8 @@ pub const Book = struct {
     doubt: ?Doubt = null,
     /// Where the changes of a ledger kept in the database go and come back from; none, and they are made at once.
     runner: ?*Runner = null,
+    /// Where the work of this device that goes with the book (a file to import) is done; none, as a change.
+    local: ?*Runner = null,
     /// The number of the change on its way, while there is one.
     flight: ?u32 = null,
     /// The last number given to a change sent.
@@ -95,8 +97,12 @@ pub const Book = struct {
 
     /// The ledger `id` of `store`, as it is kept there.
     pub fn attach(gpa: Allocator, io: Io, store: stores.LedgerStore, id: Id) !Book {
-        logger.trace(module_name, "book attaching", .{});
-        const replica = try store.load(gpa, id);
+        const library: Library = .{ .gpa = gpa, .io = io, .store = store };
+        return library.open(id);
+    }
+
+    /// The ledger read, whose changes go to `store`.
+    fn fromStore(gpa: Allocator, io: Io, store: stores.LedgerStore, replica: replicas.Replica) Book {
         const attached: Attached = .{ .store = store, .gpa = gpa };
         return .{
             .io = io,
@@ -460,9 +466,14 @@ pub const Library = struct {
     gpa: Allocator,
     io: Io,
     store: stores.LedgerStore,
+    /// The same ledgers over a connection that only reads, where there is one: a ledger is opened through it, so that
+    /// opening never waits for a change.
+    reads: ?stores.LedgerStore = null,
 
     pub fn open(self: Library, id: Id) !Book {
-        return Book.attach(self.gpa, self.io, self.store, id);
+        logger.trace(module_name, "book attaching", .{});
+        const replica = try (self.reads orelse self.store).load(self.gpa, id);
+        return Book.fromStore(self.gpa, self.io, self.store, replica);
     }
 };
 

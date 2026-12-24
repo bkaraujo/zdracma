@@ -35,8 +35,7 @@ const levels = [_]dropdowns.Option{ .{ .text = "Todos" }, .{ .text = "Aviso" }, 
 // fields: 23
 pub const Administration = struct {
     facade: facades.AdminFacade,
-    /// Where the facade is asked; none, and it is asked at once.
-    runner: ?*runners.Runner = null,
+    lanes: requests.Lanes = .{},
     /// The one thing asked for at a time, and the mode being left.
     asking: requests.Asking,
     leaving: requests.Asking,
@@ -138,13 +137,14 @@ pub const Administration = struct {
         self.asking.drop();
         self.coding.drop();
         self.leaving.drop();
-        try self.leaving.ask(self.runner, self.facade, .{ .request = .leave });
+        try self.leaving.ask(self.lanes.write, self.facade, .{ .request = .leave });
     }
 
     /// Asks the facade, and acts on the answer: at once, or when it lands. Nothing while another is on its way.
     pub fn ask(self: *Administration, here: Here, request: requests.Request) !void {
         if (self.asking.waiting) return;
-        try self.asking.ask(self.runner, self.facade, .{ .request = request });
+        const side = self.lanes.of(request, self.facade);
+        try self.asking.ask(side.runner, side.facade, .{ .request = request });
         try self.settle(here);
     }
 

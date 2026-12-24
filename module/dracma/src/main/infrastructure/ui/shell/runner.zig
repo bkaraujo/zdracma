@@ -24,6 +24,11 @@ const Job = struct {
     end_fn: *const fn (job: *Job, land: bool) void,
 };
 
+/// The queues of the app, each with a thread of its own, so that what waits in one never holds another: the changes, in
+/// the order asked; the reads, on connections of their own; and the work of this device (a file being read). One that is
+/// missing has its calls made as a change is.
+pub const Queues = struct { write: ?*Runner = null, read: ?*Runner = null, local: ?*Runner = null };
+
 /// Jobs in order, linked through themselves.
 const Line = struct {
     first: ?*Job = null,
@@ -132,6 +137,8 @@ pub fn Ask(comptime Facade: type, comptime Args: type, comptime Result: type, co
         pub const Answer = struct { args: Args, result: Result };
         /// The answer could not be kept: there was no memory for it.
         pub const Failed = Allocator.Error;
+        /// The last number given to a question of this kind: none repeats, even in one made again in the same place.
+        var turns: std.atomic.Value(u32) = .init(0);
 
         gpa: Allocator,
         /// Which question this is: the answer of one dropped is not taken.
@@ -180,7 +187,7 @@ pub fn Ask(comptime Facade: type, comptime Args: type, comptime Result: type, co
 
         /// Forgets the question and its answer: whoever asked is gone.
         pub fn drop(self: *Self) void {
-            self.turn +%= 1;
+            self.turn = turns.fetchAdd(1, .monotonic) +% 1;
             self.waiting = false;
             self.answer = null;
             if (self.arena) |*arena| arena.deinit();

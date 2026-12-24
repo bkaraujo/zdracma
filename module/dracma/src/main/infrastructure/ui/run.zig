@@ -48,6 +48,16 @@ pub const Facades = struct {
     admin: ?@import("infrastructure/ui/screens/facade/admin_facade.zig").AdminFacade = null,
     /// Whose health Administração shows, as its dialog names it.
     admin_target: []const u8 = "servidor",
+    /// With `access` and `ledgers`: the same over a connection that only reads, so that no read waits for a change.
+    reading: ?Reading = null,
+};
+
+/// What is only read, over a connection of its own.
+pub const Reading = struct {
+    access: @import("infrastructure/ui/screens/facade/access_facade.zig").AccessFacade,
+    ledgers: @import("application/ports/ledger_store.zig").LedgerStore,
+    /// The health of Administração, where reading it apart is safe.
+    admin: ?@import("infrastructure/ui/screens/facade/admin_facade.zig").AdminFacade = null,
 };
 
 // coverage: off
@@ -84,6 +94,7 @@ pub fn runWith(init: std.process.Init, facades: Facades) void {
     const placed = place(init);
     const folder: ?preferences.Folder = placed catch null;
     if (facades.ledgers) |store| application.library = .{ .gpa = init.gpa, .io = init.io, .store = store };
+    readApart(facades.reading, &application);
     // The standalone mode reads the ledger chosen; the others, the book of this device.
     if (facades.ledgers == null) application.adopt(if (placed) |found| open(init, found) else |err| err);
     application.preferences.load(folder, init.arena.allocator()) catch {};
@@ -93,7 +104,7 @@ pub fn runWith(init: std.process.Init, facades: Facades) void {
     // What waits on the network or the database runs off the thread of the window, so that it never freezes.
     var background: backgrounds.Background = .{};
     defer background.stop();
-    deferTo(background.start(init), &application);
+    deferTo(background.start(init, facades.reading != null), &application);
     // Asked once the gate is where it stays, and off the thread of the window where there is one.
     if (application.gate) |found| found.probe() catch {};
     var app = application.app();
@@ -101,14 +112,32 @@ pub fn runWith(init: std.process.Init, facades: Facades) void {
     platform.main(init, app);
 }
 
-/// The app, the gate and Administração ask what waits on `runner`, where there is one.
+/// The app, the gate and Administração ask what waits on the queues there are.
 // coverage: off
-fn deferTo(runner: anytype, application: anytype) void {
-    application.runner = runner;
-    if (application.gate) |gate| gate.runner = runner;
-    if (application.administration) |administration| administration.runner = runner;
+fn deferTo(queues: anytype, application: anytype) void {
+    application.queues = queues;
+    if (application.gate) |gate| {
+        gate.runner = queues.write;
+        gate.reads = queues.read;
+    }
+    if (application.administration) |administration| {
+        administration.lanes.write = queues.write;
+        administration.lanes.reads = queues.read;
+    }
     // The book of this device writes its journal there too; one of the database gets it when it is opened.
-    if (application.book) |*book| book.runner = runner;
+    if (application.book) |*book| {
+        book.runner = queues.write;
+        book.local = queues.local;
+    }
+}
+
+/// Gives the gate, Administração and the library what only reads.
+// coverage: off
+fn readApart(found: ?Reading, application: anytype) void {
+    const reading = found orelse return;
+    if (application.gate) |gate| gate.reader = reading.access;
+    if (application.administration) |administration| administration.lanes.reader = reading.admin;
+    if (application.library) |*library| library.reads = reading.ledgers;
 }
 
 /// The folder of data of this device (made the first time).

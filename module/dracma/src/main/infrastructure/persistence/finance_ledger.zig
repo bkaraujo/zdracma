@@ -23,6 +23,9 @@ const module_name: []const u8 = "dracma.infrastructure.persistence";
 
 pub const FinanceLedger = struct {
     directory: *Directory,
+    /// The store of the changes, when this one reads over the twin directory: what is read is noted there. The two never
+    /// run on the same ledger at once: the app opens one only when no change is on its way.
+    of: ?*FinanceLedger = null,
     /// Whether the user of the session writes in the ledger read last.
     writable: bool = false,
     /// Which claim of the database (`Holder.taken`) the ledger was read last under.
@@ -38,6 +41,9 @@ pub const FinanceLedger = struct {
     // coverage: off
     fn load(context: *anyopaque, gpa: Allocator, ledger: Id) anyerror!replicas.Replica {
         const self: *FinanceLedger = @ptrCast(@alignCast(context));
+        const guard = &self.directory.guard;
+        guard.lockUncancelable(self.directory.io);
+        defer guard.unlock(self.directory.io);
         const conn = try self.directory.connection();
         return self.read(conn, gpa, ledger) catch |err| if (conn.broken) error.Expired else err;
     }
@@ -56,8 +62,9 @@ pub const FinanceLedger = struct {
         errdefer replica.deinit();
 
         const rows = @import("infrastructure/persistence/finance_rows.zig");
-        self.writable = rows.flagOf(try reading.first(arena.allocator(), conn, rows.writes, &.{key}));
-        self.claimed = claimed;
+        const noted = self.of orelse self;
+        noted.writable = rows.flagOf(try reading.first(arena.allocator(), conn, rows.writes, &.{key}));
+        noted.claimed = claimed;
         logger.info(module_name, "ledger read ({d} transactions)", .{replica.ledger.transactions.all().len});
         return replica;
     }

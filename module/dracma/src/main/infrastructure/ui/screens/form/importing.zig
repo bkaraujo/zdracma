@@ -117,7 +117,7 @@ pub const Importing = struct {
         if (self.reading.waiting) return;
         self.forget();
         const request: Request = .{ .path = self.path.slice(), .password = self.password.slice() };
-        try self.reading.ask(context.book.runner, .{ .io = context.book.io }, request);
+        try self.reading.ask(context.book.local orelse context.book.runner, .{ .io = context.book.io }, request);
         std.crypto.secureZero(u8, self.password.text.items);
         try self.password.set("");
         try self.arrived(context);

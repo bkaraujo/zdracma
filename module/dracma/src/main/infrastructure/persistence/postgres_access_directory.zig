@@ -24,6 +24,11 @@ pub const PostgresAccessDirectory = struct {
     holder: ?*Holder = null,
     /// The connection of the user of the session; null before signing in.
     session: ?*pg.Connection = null,
+    /// The directory that only reads: its session is opened and closed with this one, so that the lists and the opening
+    /// of a ledger never wait for a change. It signs in and writes nothing itself.
+    twin: ?*PostgresAccessDirectory = null,
+    /// Held by whoever uses the session of this directory when it is a twin: it is closed from another thread.
+    guard: std.Io.Mutex = .init,
     /// The login and the name of the user of the session.
     login: [access.login_max]u8 = undefined,
     login_len: usize = 0,
@@ -107,6 +112,10 @@ pub const PostgresAccessDirectory = struct {
             opened.close();
             return null;
         };
+        self.pair(options) catch |err| {
+            opened.close();
+            return err;
+        };
         self.session = opened;
         self.login_len = @min(credentials.login.len, self.login.len);
         @memcpy(self.login[0..self.login_len], credentials.login[0..self.login_len]);
@@ -114,6 +123,16 @@ pub const PostgresAccessDirectory = struct {
         @memcpy(self.name[0..name.len], name);
         logger.info(module_name, "signed in", .{});
         return .{ .login = self.login[0..self.login_len], .name = self.name[0..self.name_len] };
+    }
+
+    /// Opens the session of the twin, with what signed in here.
+    // coverage: off
+    fn pair(self: *PostgresAccessDirectory, options: pg.Options) !void {
+        const twin = self.twin orelse return;
+        const opened = try pg.Connection.open(self.gpa, self.io, options);
+        twin.guard.lockUncancelable(twin.io);
+        defer twin.guard.unlock(twin.io);
+        twin.session = opened;
     }
 
     /// Whether `password` is the one of the role of `login`: a connection opened with them and closed at once. The
@@ -140,6 +159,12 @@ pub const PostgresAccessDirectory = struct {
     // coverage: off
     fn signOut(context: *anyopaque) void {
         const self = of(context);
+        if (self.twin) |twin| {
+            // Waits for the read on its way.
+            twin.guard.lockUncancelable(twin.io);
+            defer twin.guard.unlock(twin.io);
+            signOut(twin);
+        }
         if (self.session) |open| {
             open.close();
             self.session = null;
@@ -313,6 +338,8 @@ fn Listing(comptime T: type, comptime width: usize, comptime map: fn (Allocator,
 /// Every row of the query `Q`, mapped.
 // coverage: off
 fn list(self: *PostgresAccessDirectory, scratch: Allocator, comptime Q: type, params: []const pg.Param) ![]const Q.Item {
+    self.guard.lockUncancelable(self.io);
+    defer self.guard.unlock(self.io);
     const conn = try self.connection();
     var found: std.ArrayList(Q.Item) = .empty;
     var answered = conn.query(Q.text, params) catch |err| return ended(conn, err);

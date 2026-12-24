@@ -124,6 +124,9 @@ pub const Gate = struct {
     facade: facades.AccessFacade,
     /// Where the facade is asked; none, and it is asked at once.
     runner: ?*runners.Runner = null,
+    /// Where the lists are read, over a connection that only reads; none, and they are read as the rest is asked.
+    reads: ?*runners.Runner = null,
+    reader: ?facades.AccessFacade = null,
     /// The one thing asked for at a time, the lists being read, and the session being closed.
     asking: requests.Asking,
     reading: requests.Reading,
@@ -299,7 +302,7 @@ pub const Gate = struct {
             lists.stale = false;
             self.reading.drop();
             const wanted: requests.Wanted = .{ .ledger = if (self.ledger) |ledger| .{ .id = ledger.id, .owner = ledger.role == .owner } else null };
-            try self.reading.ask(self.runner, self.facade, wanted);
+            try self.reading.ask(self.reads orelse self.runner, self.reader orelse self.facade, wanted);
         }
         const answer = self.reading.take() orelse return;
         _ = lists.arena.reset(.retain_capacity);

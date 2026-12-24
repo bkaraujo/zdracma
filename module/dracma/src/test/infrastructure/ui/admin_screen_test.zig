@@ -410,8 +410,8 @@ test "on the runner, the mode is entered when the answer lands, and nothing more
     defer setup.deinit();
     defer runner.deinit();
     const desk = &setup.desk;
-    setup.administration.runner = &runner;
-    desk.application.runner = &runner;
+    setup.administration.lanes.write = &runner;
+    desk.application.queues.write = &runner;
     try desk.click(foot.child("admin"));
     while (runner.step()) {}
     try desk.draw();

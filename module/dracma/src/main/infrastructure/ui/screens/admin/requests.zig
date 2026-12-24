@@ -6,7 +6,22 @@ const health = @import("domain/admin/health.zig");
 const refusals = @import("domain/shared/refusal.zig");
 const facades = @import("infrastructure/ui/screens/facade/admin_facade.zig");
 const Facade = facades.AdminFacade;
-const Ask = @import("infrastructure/ui/shell/runner.zig").Ask;
+const runners = @import("infrastructure/ui/shell/runner.zig");
+const Ask = runners.Ask;
+
+/// Where Administração asks: each question on the queue of the changes, but the health on the one of the reads, over its
+/// own connection, where there is one. With no queue at all, it is asked at once.
+pub const Lanes = struct {
+    write: ?*runners.Runner = null,
+    reads: ?*runners.Runner = null,
+    reader: ?Facade = null,
+
+    pub fn of(self: Lanes, request: Request, facade: Facade) struct { runner: ?*runners.Runner, facade: Facade } {
+        const apart = request == .report and self.reads != null;
+        if (!apart) return .{ .runner = self.write, .facade = facade };
+        return .{ .runner = self.reads, .facade = self.reader orelse facade };
+    }
+};
 
 pub const Request = union(enum) {
     state,

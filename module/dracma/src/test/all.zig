@@ -138,6 +138,7 @@ test {
     _ = @import("infrastructure/ui/conflicts_screen_test.zig");
     _ = @import("infrastructure/ui/start_screen_test.zig");
     _ = @import("infrastructure/ui/local_runner_test.zig");
+    _ = @import("infrastructure/ui/queues_test.zig");
     _ = @import("infrastructure/ui/unanswered_write_test.zig");
     _ = @import("infrastructure/config/config_test.zig");
     _ = @import("application/settings_facade_test.zig");
