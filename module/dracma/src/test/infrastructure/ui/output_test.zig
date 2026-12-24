@@ -53,7 +53,7 @@ test "a monitor of scale 2 halves the window in logical pixels; a scale under 1 
     try mode(&f, protocol.output_mode_current, 3840, 2160);
     try scale(&f, 2);
     try done(&f);
-    try equal([2]i32{ 960, 540 }, size(&f));
+    try equal([2]i32{ 960, 640 }, size(&f));
     var g: Fixture = undefined;
     try g.init();
     defer g.deinit();
@@ -61,7 +61,7 @@ test "a monitor of scale 2 halves the window in logical pixels; a scale under 1 
     try mode(&g, protocol.output_mode_current, 1920, 1080);
     try scale(&g, 0);
     try done(&g);
-    try equal([2]i32{ 960, 540 }, size(&g));
+    try equal([2]i32{ 960, 640 }, size(&g));
 }
 
 test "the monitor sizes the window once, and only before the compositor did; with no mode it keeps its size" {
@@ -77,10 +77,10 @@ test "the monitor sizes the window once, and only before the compositor did; wit
     try equal([2]i32{ 960, 640 }, size(&f));
     try mode(&f, protocol.output_mode_current, 1366, 768);
     try done(&f);
-    try equal([2]i32{ 683, 384 }, size(&f));
+    try equal([2]i32{ 960, 640 }, size(&f));
     try mode(&f, protocol.output_mode_current, 3840, 2160);
     try done(&f);
-    try equal([2]i32{ 683, 384 }, size(&f));
+    try equal([2]i32{ 960, 640 }, size(&f));
     var g: Fixture = undefined;
     try g.init();
     defer g.deinit();

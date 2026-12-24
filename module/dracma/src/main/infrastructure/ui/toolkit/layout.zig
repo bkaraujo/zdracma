@@ -53,9 +53,11 @@ pub const Box = struct {
     content: [2]i32 = .{ 0, 0 },
     /// How far its children are moved up and left (the part scrolled out of sight).
     scroll: [2]i32 = .{ 0, 0 },
-    /// Of a column in a column: gives up height when its siblings and it do not fit in the parent, and its children scroll
-    /// (`scroll` goes no further than the last of them).
+    /// Of a column: gives up height when it, with its siblings, does not fit in the parent, and its children scroll (`scroll`
+    /// goes no further than the last of them).
     shrinks: bool = false,
+    /// When it grows, it still needs what its children do, not only `min`.
+    whole: bool = false,
     /// Out of its parent's flow: it covers the parent's whole rectangle (a dialog over the screen), and its parent
     /// neither makes room for it nor measures it.
     layer: bool = false,
@@ -117,7 +119,7 @@ fn measure(nodes: []Node, index: u32) void {
         const fixed = switch (sizeOf(node.box, dimension)) {
             .fixed => |value| value,
             .fit => wanted[dimension],
-            .grow => node.box.min[dimension],
+            .grow => if (node.box.whole) wanted[dimension] else node.box.min[dimension],
         };
         node.need[dimension] = clampTo(node.box, dimension, fixed);
     }
@@ -243,7 +245,8 @@ fn crossOf(node: Node, alignment: Align, main: usize, inner: Rect) [2]i32 {
     const length = if (cross == 0) inner.w else inner.h;
     const own = sizeOf(node.box, cross);
     const fills = own == .grow or (alignment == .stretch and own != .fixed);
-    const size = if (fills) clampTo(node.box, cross, @max(length, node.need[cross])) else node.need[cross];
+    const need = if (node.box.shrinks and cross == 1) @min(node.need[cross], length) else node.need[cross];
+    const size = if (fills) clampTo(node.box, cross, @max(length, need)) else need;
     const free = length -| size;
     return switch (alignment) {
         .start, .stretch => .{ start, size },

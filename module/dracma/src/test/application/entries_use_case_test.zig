@@ -70,3 +70,23 @@ test "Importação: a line of a month closed is not one already in the ledger" {
     try equal(@as(u32, 1), found.duplicates);
     try equal(@as(u32, 0), found.count);
 }
+
+test "Evolução: a month of the greatest values is tinted against the average without passing the limit of the numbers" {
+    var book: kits.Book = try .init(std.testing.allocator);
+    defer book.deinit();
+    const most = std.math.maxInt(i64) / 20;
+    for ([_]u8{ 1, 2 }, [_]i64{ most, 3 * most }) |month, total| {
+        const legs = [_]kits.Leg{ kits.out(fixture.bank_a, total), kits.in(fixture.market, total) };
+        try book.ledger.transactions.put(.{ .id = fixture.id(800 + @as(u32, month)), .date = kits.d(2026, month, 5), .legs = &legs });
+    }
+
+    const overviews = @import("application/usecases/overview_use_case.zig");
+    const use_case: overviews.OverviewUseCase = .{ .ledger = &book.ledger };
+    const shown = try use_case.evolution(book.scratch(), .{ .year = 2026, .planned = true, .today = kits.d(2026, 3, 15) });
+    for (shown.rows) |row| {
+        if (!std.meta.eql(row.id, @as(?kits.Id, fixture.housing))) continue;
+        try equal(.low, row.cells[0].heat);
+        return equal(.high, row.cells[1].heat);
+    }
+    return error.NoRow;
+}

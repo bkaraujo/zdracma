@@ -220,8 +220,10 @@ fn shareOf(value: Money, income: Money) ?i64 {
 /// More than 25% above the average is high, more than 15% below is low; a month with nothing is neither.
 fn heatOf(value: Money, average: Money) Heat {
     if (average.cents <= 0 or value.cents == 0) return .none;
-    if (value.cents * 100 > average.cents * 125) return .high;
-    if (value.cents * 100 < average.cents * 85) return .low;
+    // Wider than the cents: the greatest values, times 100, do not fit in them.
+    const month = @as(i128, value.cents) * 100;
+    if (month > @as(i128, average.cents) * 125) return .high;
+    if (month < @as(i128, average.cents) * 85) return .low;
     return .none;
 }
 

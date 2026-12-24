@@ -24,7 +24,7 @@ pub fn begin(ui: *Ui, theme: *const themes.Theme, key: uis.Key, title: []const u
     try ui.paint(.{ .border = .{ .color = theme.palette.border, .radius = theme.radius *| 2 } });
     _ = try ui.interact(.{});
     try texts.label(ui, theme, .{ .name = "title" }, title, .{ .kind = .title, .width = .{ .grow = 1 } });
-    try scrollers.shrinking(ui, gap);
+    try scrollers.shrinking(ui, gap, .fit);
     return outside.clicked or ui.input.take(.escape, .{});
 }
 
