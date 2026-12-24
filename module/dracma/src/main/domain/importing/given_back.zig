@@ -17,7 +17,6 @@ const Outcome = refusals.Outcome(Transaction);
 pub const Credit = struct { target: targets.Target, line: documents.ParsedLine };
 
 /// `current` is the purchase as it is now.
-// unwraps: 1
 pub fn givenBack(ledger: *const Ledger, a: Allocator, current: Transaction, credit: Credit, source: ids.Source) Allocator.Error!Outcome {
     var days: std.ArrayList(reversal.Day) = .empty;
     var refunds: std.ArrayList(reversal.Refund) = .empty;
@@ -27,8 +26,8 @@ pub fn givenBack(ledger: *const Ledger, a: Allocator, current: Transaction, cred
         switch (leg.kind) {
             .purchase => {},
             .reversal => try addDay(a, &days, .{ .installment = leg.number(), .day = day }),
-            // The leg that leaves the item carries its memo.
-            .refund => try refunds.append(a, .{ .item = leg.memo.?, .amount = leg.amount, .day = day }),
+            // The leg that leaves the item carries its memo; one without it is refused as the refund of no item.
+            .refund => try refunds.append(a, .{ .item = leg.memo orelse "", .amount = leg.amount, .day = day }),
         }
     }
     const target = credit.target;

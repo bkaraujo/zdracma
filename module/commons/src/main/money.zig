@@ -89,6 +89,14 @@ pub const Money = struct {
         return of(quotient + std.math.sign(self.cents));
     }
 
+    /// What this is of `whole` in hundredths of a percent (4950 is 49,50%), half up; 0 when `whole` is not above zero.
+    /// The only rounding of a percentage: every screen shows the same.
+    pub fn shareOf(self: Money, whole: Money) i64 {
+        if (whole.cents <= 0) return 0;
+        const twice = @as(i128, whole.cents) * 2;
+        return std.math.lossyCast(i64, @divFloor(@as(i128, self.cents) * 20_000 + whole.cents, twice));
+    }
+
     pub fn write(self: Money, w: *std.Io.Writer, file: []const u8) std.Io.Writer.Error!void {
         try i18n.format.money(w, file, self);
     }

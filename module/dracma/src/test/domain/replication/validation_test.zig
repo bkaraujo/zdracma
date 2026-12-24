@@ -306,13 +306,26 @@ test "the server refuses what gives back more than was paid, and an installment 
     defer std.mem.swap(@TypeOf(replica.ledger), &replica.ledger, &book.ledger);
     const scratch = book.scratch();
     var sent = replica.ledger.transactions.find(id).?.*;
-    var legs = [_]kits.Leg{ sent.legs[0], sent.legs[1], undefined, undefined };
-    for (legs[2..], sent.legs, 0..) |*leg, bought, at| leg.* = bought.refundOf(fixture.id(@intCast(800 + at)), .of(101), today);
+    var legs = [_]kits.Leg{ sent.legs[0], kits.item(sent.legs[1], "Fone"), undefined, undefined };
+    for (legs[2..], legs[0..2], 0..) |*leg, bought, at| leg.* = bought.refundOf(fixture.id(@intCast(800 + at)), .of(101), today);
     sent.legs = &legs;
     try equalText("transaction.refund.over", key(try validation.check(&replica, scratch, .{ .transaction_written = sent })));
     var new = sent;
     new.id = fixture.id(810);
     try equalText("transaction.refund.over", key(try validation.check(&replica, scratch, .{ .transaction_written = new })));
+    // One that does not say the item it gives back is refused too.
+    var nameless = legs;
+    for (nameless[2..]) |*leg| leg.amount = .of(1);
+    for (&nameless) |*leg| leg.memo = null;
+    new.legs = &nameless;
+    try equalText("transaction.refund.item", key(try validation.check(&replica, scratch, .{ .transaction_written = new })));
+    const stored = replica.ledger.transactions.find(id).?.*;
+    var old = stored;
+    old.legs = &nameless;
+    try replica.ledger.transactions.put(old);
+    old.note = "Conferir";
+    try equalText("", key(try validation.check(&replica, scratch, .{ .transaction_written = old })));
+
     // One written so before may still change.
     try replica.ledger.transactions.put(sent);
     sent.note = "Conferir";

@@ -1612,3 +1612,51 @@ test "Conflitos: an answer that comes after the one of the last search is left" 
     try b.wait("window.settled");
     try b.waitSelector(".conflicts [data-empty]");
 }
+
+test "Importação: Cancelar with a review on its way stays in Arquivo when its answer comes" {
+    var setup: Setup = undefined;
+    try setup.init();
+    defer setup.deinit();
+    const b = &setup.browser;
+    var arena = std.heap.ArenaAllocator.init(gpa);
+    defer arena.deinit();
+    const a = arena.allocator();
+    try setup.seed();
+    try setup.open();
+    try b.go("/importacao");
+    try b.waitSelector("[data-step=file]");
+    _ = try b.text(a, pick_file_script, .{ "flash-2026-10.csv", @embedFile("fixtures/flash-statement-2026-10.csv") });
+    try b.click("[data-action=read]");
+    try b.waitSelector("[data-account=Nubank]");
+    _ = try b.text(a, hold_script, .{ "POST", "/import/review", 0 });
+    try b.click("[data-account=Nubank]");
+    try b.wait("window.held");
+    try b.click("[data-action=cancel]");
+    try b.waitSelector("[data-step=file]");
+    _ = try b.text(a, release_script, .{});
+    _ = try b.text(a, "setTimeout(() => { window.settled = true; }, 500); return '';", .{});
+    try b.wait("window.settled");
+    try b.waitSelector("[data-step=file]");
+}
+
+test "Plano de contas: with a search, the lists of the dialogs have the accounts as they are now" {
+    var setup: Setup = undefined;
+    try setup.init();
+    defer setup.deinit();
+    const b = &setup.browser;
+    try setup.seed();
+    try setup.open();
+    try b.go("/plano-de-contas");
+    try b.waitSelector("[data-row=Mercado]");
+    try b.fill("input[name=search]", "alug");
+    try b.wait("document.querySelectorAll('.table.tree .line').length === 3");
+    try b.click("[data-action=screen_action]");
+    try b.fill(".dialog [data-field=name] input", "Aluguel de carro");
+    try b.fill("[data-combo=parent] input", "desp");
+    try b.press("[data-combo=parent] input", "Enter", false);
+    try b.click(".dialog [data-action=confirm]");
+    try b.waitSelector("[data-row='Aluguel de carro']");
+    try b.click("[data-action=screen_action]");
+    try b.fill("[data-combo=parent] input", "de carro");
+    try b.wait("[...document.querySelectorAll('[data-combo=parent] .options:not(.hidden) .option')].map((one) => one.textContent.trim()).join('|') === 'Aluguel de carro'");
+}

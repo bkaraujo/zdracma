@@ -192,6 +192,7 @@ fn written(replica: *const replicas.Replica, scratch: Allocator, sent: model.Tra
 }
 
 const refund_over = Refusal.rule("transaction.refund.over");
+const refund_nameless = Refusal.rule("transaction.refund.item").with("item", .{ .text = "—" });
 
 /// No installment past the last one, and each one balanced.
 fn installmentRefusal(chart: *const charts.Chart, scratch: Allocator, transaction: model.Transaction) Allocator.Error!?Refusal {
@@ -217,10 +218,17 @@ fn writtenRefusal(replica: *const replicas.Replica, scratch: Allocator, transact
     if (ledger.projects.touchesArchived(transaction)) return Refusal.rule("project.archived");
 
     const stored = ledger.transactions.find(transaction.id) orelse {
-        return if (transaction.overBack()) refund_over else closing.allowCreate(ledger, transaction);
+        return refundRefusal(transaction, null) orelse closing.allowCreate(ledger, transaction);
     };
-    // One already written so may still change.
-    if (transaction.overBack() and !stored.overBack()) return refund_over;
+    if (refundRefusal(transaction, stored)) |refused| return refused;
     if (ledger.projects.touchesArchived(stored.*)) return Refusal.rule("project.archived");
     return closing.allowSent(ledger, scratch, stored.*, transaction);
+}
+
+/// What is given back says its item and is no more than was paid; one already written so may still change.
+fn refundRefusal(transaction: model.Transaction, stored: ?*const model.Transaction) ?Refusal {
+    const over = if (stored) |found| found.overBack() else false;
+    const nameless = if (stored) |found| found.namelessRefund() else false;
+    if (transaction.overBack() and !over) return refund_over;
+    return if (transaction.namelessRefund() and !nameless) refund_nameless else null;
 }

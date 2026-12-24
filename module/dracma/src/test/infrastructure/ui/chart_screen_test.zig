@@ -133,6 +133,10 @@ test "the search keeps the accounts whose name has it and the groups above them,
     try desk.write("alimentacao");
     try expect(desk.rect(rows.at(1)).w > 0);
     try equal(@as(i32, 0), desk.rect(rows.at(2)).w);
+    // A root by the name it shows, not by the one stored.
+    for ("alimentacao") |_| try desk.key(.backspace);
+    try desk.write("patrimonio liq");
+    try expect(desk.rect(rows.at(0)).w > 0);
 }
 
 test "Escape in the search field clears it and ends the search" {

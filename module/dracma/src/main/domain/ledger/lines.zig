@@ -113,7 +113,8 @@ fn paired(a: Allocator, result: *std.ArrayList(Line), legs: []const Leg, slot: S
     }
 }
 
-/// The memo, the item and the mark of the incoming leg (the category's), else of the outgoing.
+/// The memo, the item and the mark of the incoming leg (the category's), else of the outgoing. What undoes goes the other
+/// way: there the category's memo, which names the item given back, is that of the outgoing leg.
 fn lineOf(out: Leg, in: Leg, cents: i64) Line {
     return .{
         .installment = out.installment,
@@ -121,7 +122,7 @@ fn lineOf(out: Leg, in: Leg, cents: i64) Line {
         .from = out.account,
         .to = in.account,
         .amount = .of(cents),
-        .memo = in.memo orelse out.memo,
+        .memo = if (out.kind == .purchase) in.memo orelse out.memo else out.memo orelse in.memo,
         .item = in.item orelse out.item,
         .kind = out.kind,
         .realized = in.realized orelse out.realized,

@@ -95,7 +95,7 @@ pub const PlanningUseCase = struct {
         result.total = result.income.minus(result.expense);
         result.income_average = result.income.halfUp(12);
         result.expense_average = result.expense.halfUp(12);
-        result.percent = percentOf(result.total, result.income);
+        result.percent = result.total.shareOf(result.income);
         return result;
     }
 
@@ -184,11 +184,4 @@ fn sum(months: [12]Money) Money {
     var total: Money = .zero;
     for (months) |value| total = total.plus(value);
     return total;
-}
-
-/// `part` of `whole` in hundredths of a percent, half up; 0 when `whole` is not above zero.
-fn percentOf(part: Money, whole: Money) i64 {
-    if (whole.cents <= 0) return 0;
-    const scaled = @as(i128, part.cents) * 20_000 + whole.cents;
-    return @intCast(@divFloor(scaled, @as(i128, whole.cents) * 2));
 }

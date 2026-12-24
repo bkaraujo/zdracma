@@ -107,7 +107,7 @@ pub const WorthUseCase = struct {
                 .variation = balances[11].minus(balances[0]),
             });
         }
-        for (parts.items) |*part| part.share = shareOf(part.balance, result.assets);
+        for (parts.items) |*part| part.share = part.balance.shareOf(result.assets);
         const variation = result.worth[11].minus(result.worth[0]);
         const total_row: Row = .{
             .id = null, .name = "Patrimônio líquido", .depth = 0, .kind = .total, .color = 0, .balances = result.worth, .variation = variation,
@@ -116,7 +116,7 @@ pub const WorthUseCase = struct {
         const before = if (last == 0) found.previous else result.worth[last - 1];
         result.month_change = result.worth[last].minus(before);
         result.grown = result.worth[last].minus(found.previous);
-        result.growth = if (found.previous.cents == 0) null else shareOf(result.grown, .of(@intCast(@abs(found.previous.cents))));
+        result.growth = if (found.previous.cents == 0) null else result.grown.shareOf(.of(@intCast(@abs(found.previous.cents))));
         result.rows = rows.items;
         result.parts = parts.items;
         return result;
@@ -216,12 +216,6 @@ fn balancesOf(row: worths.Row) [12]Money {
     var result: [12]Money = undefined;
     for (&result, row.months[0..12]) |*slot, month| slot.* = signed(row, month.balance);
     return result;
-}
-
-/// `part` of `whole` in hundredths of a percent, half up; 0 when `whole` is not above zero.
-fn shareOf(part: Money, whole: Money) i64 {
-    if (whole.cents <= 0) return 0;
-    return @intCast(@divFloor(@as(i128, part.cents) * 20_000 + whole.cents, @as(i128, whole.cents) * 2));
 }
 
 fn entriesOf(ledger: *const Ledger, scratch: Allocator, account: Id, range: periods.Range) Allocator.Error![]const overview.Entry {

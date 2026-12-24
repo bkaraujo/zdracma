@@ -173,9 +173,9 @@ pub fn short(scratch: Allocator, month: date.YearMonth) ![]const u8 {
     return std.fmt.allocPrint(scratch, "{s}/{d:0>2}", .{ months[month.month - 1], month.year % 100 });
 }
 
-/// "49,50%" of `part` in `whole`; 0,00% when `whole` is zero.
+/// "49,50%" of `part` in `whole`; 0,00% when `whole` is not above zero. The rounding is the server's (`Money.shareOf`).
 pub fn percent(scratch: Allocator, part: i64, whole: i64) ![]const u8 {
-    const hundredths: i64 = if (whole == 0) 0 else @divTrunc(part * 10_000, whole);
+    const hundredths: i64 = money.Money.of(part).shareOf(.of(whole));
     const sign: []const u8 = if (hundredths < 0) "-" else "";
     const size = @abs(hundredths);
     return std.fmt.allocPrint(scratch, "{s}{d},{d:0>2}%", .{ sign, size / 100, size % 100 });

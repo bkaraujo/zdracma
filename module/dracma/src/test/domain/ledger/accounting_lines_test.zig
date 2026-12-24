@@ -95,5 +95,18 @@ test "legs of nothing and legs of one side only make no line" {
     paid[1].kind = .refund;
     paid[1].direction = .outgoing;
     const odd: @import("domain/ledger/transaction.zig").Transaction = .{ .id = fixture.id(3), .date = d(2026, 1, 1), .legs = &paid };
-    try equal(@as(usize, 1), (try reversal.kept(book.scratch(), odd)).refunds.len);
+    const kept = try reversal.kept(book.scratch(), odd);
+    // One without the memo is kept, as the refund of no item.
+    try equal(@as(usize, 2), kept.refunds.len);
+    try std.testing.expectEqualStrings("", kept.refunds[1].item);
+}
+
+test "the line of a refund has the memo of the item given back, not of the leg that paid" {
+    var book: Book = try .init(gpa);
+    defer book.deinit();
+    const spec = try book.draft(d(2026, 12, 10), &.{ t.item(out(fixture.card, 5000), "Cartão"), t.item(in(fixture.market, 5000), "Fone") });
+    try t.expectDone(try book.create(spec));
+    try t.expectDone(try book.reverse(spec.id, &.{}, &.{.{ .item = "Fone", .amount = .of(100), .day = d(2026, 12, 20) }}));
+    const undoing = try lines.of(book.scratch(), book.get(spec.id), .undoing);
+    try std.testing.expectEqualStrings("Fone", undoing[0].memo.?);
 }

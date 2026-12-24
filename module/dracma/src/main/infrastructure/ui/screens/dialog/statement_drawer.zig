@@ -349,7 +349,6 @@ pub const Drawer = struct {
     }
 
     /// Takes back the reversal or refund of `line`, keeping the others.
-    // unwraps: 1
     fn undo(self: *Drawer, context: *Context, found: *const Transaction, line: lines.Line) !void {
         const kept = try reversals.kept(context.scratch, found.*);
         var days: std.ArrayList(reversals.Day) = .empty;
@@ -359,8 +358,7 @@ pub const Drawer = struct {
         var refunds: std.ArrayList(reversals.Refund) = .empty;
         var gone = line.kind != .refund;
         for (kept.refunds) |refund| {
-            // Only a refund's line is looked at, and it has the memo of its item.
-            if (!gone and std.mem.eql(u8, refund.item, line.memo.?) and refund.amount.eql(line.amount)) {
+            if (!gone and sameRefund(found.*, line, refund)) {
                 gone = true;
             } else try refunds.append(context.scratch, refund);
         }
@@ -389,6 +387,12 @@ pub const Drawer = struct {
         if (self.edit.editing()) try self.edit.popups(ui, theme, context);
     }
 };
+
+/// Whether `refund` is that of `line`: the same item (none in one written without its memo), value and day.
+fn sameRefund(found: Transaction, line: lines.Line, refund: reversals.Refund) bool {
+    const same = std.mem.eql(u8, refund.item, line.memo orelse "") and refund.amount.eql(line.amount);
+    return same and std.meta.eql(refund.day, lines.day(found, line));
+}
 
 /// The screen darkened by how much of the drawer is in sight, only the `width` pixels at its left: the panel, opaque,
 /// covers the rest, and blending is what costs most in a frame.

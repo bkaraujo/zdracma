@@ -28,7 +28,7 @@
     const closed = new Set();
     let seeded = false;
     let asked = 0;
-    /** The rows last drawn, for the lists of the dialog. */
+    /** Every row as last read, for the lists of the dialogs: the search leaves some out of the screen, never out of them. */
     let rows = [];
     App.on("owner", () => {
         asked += 1;
@@ -102,18 +102,21 @@
 
     const draw = (body, ctx) => {
         const mine = ++asked;
-        const params = new URLSearchParams({day: String(Days.today())});
-        if (ctx.search.trim() !== "") params.set("search", ctx.search.trim());
-        Screens.load(body, () => App.api("GET", `/ledgers/${ledgerId()}/chart?${params}`, {as: "screen.Chart"}), (done) => {
+        const search = ctx.search.trim();
+        const read = (params) => App.api("GET", `/ledgers/${ledgerId()}/chart?${new URLSearchParams({...params, day: String(Days.today())})}`,
+            {as: "screen.Chart"});
+        const readAll = () => Promise.all(search === "" ? [read({})] : [read({search}), read({})]);
+        Screens.load(body, readAll, (answers) => {
             if (mine !== asked) return;
-            if (!done.ok) return App.fill(body, h("p.said", App.said(done.refused)));
-            const found = done.value;
-            if (!ctx.search.trim()) rows = found.rows;
+            const failed = answers.find((done) => !done.ok);
+            if (failed) return App.fill(body, h("p.said", App.said(failed.refused)));
+            const found = answers[0].value;
+            rows = answers.at(-1).value.rows;
             if (!seeded) {
                 seeded = true;
                 found.rows.filter((row) => row.root && (row.type === "equity" || row.type === "income")).forEach((row) => closed.add(idOf(row)));
             }
-            const searching = ctx.search.trim() !== "";
+            const searching = search !== "";
             const assets = found.assets ?? {total: 0, count: 0, inactive: 0};
             const liabilities = found.liabilities ?? {total: 0, count: 0, inactive: 0};
             App.fill(body, h("div.chart",

@@ -37,13 +37,14 @@
     };
 
     const reset = () => {
+        // The answer of a review still on its way is of the file left.
+        asked += 1;
         Object.assign(state, {name: "", bytes: null, password: "", review: null, account: null, accept: false, done: null, said: ""});
         state.choices.clear();
         state.changing.clear();
         render();
     };
     App.on("owner", () => {
-        asked += 1;
         categories = null;
         reset();
     });
