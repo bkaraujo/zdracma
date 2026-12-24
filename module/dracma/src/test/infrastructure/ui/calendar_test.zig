@@ -53,6 +53,9 @@ test "the day turns with the app open, which wakes for it, and Lançar opens on 
     clock = night;
     application.calendar = try calendarOf(&vtable, "<-03>3");
     application.start(application.calendar.?.today());
+    // Before the first frame nothing asks for one: a frame before the window is configured is a protocol error.
+    application.turns = 0;
+    try equal(@as(?i64, null), application.app().wake());
     try desk.example(.statement);
     try equal(@as(u8, 24), application.today.day);
     try equal(@as(?i64, desk.now + 1800 * 1000), application.app().wake());
