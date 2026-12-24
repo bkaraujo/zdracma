@@ -559,6 +559,9 @@ fn netWorthMemory(context: ?*anyopaque, req: *WebRequest) anyerror!Response {
 }
 
 /// The document of the file sent, read only for who may write in the ledger; or the answer that it can't be.
+/// An ordinary request on a thread of the shared pool: only the reading of the file holds it, with no connection of the
+/// database (measured on 24/12/2026: 1.5 s for a CSV of 10 MiB), so it has no limit of threads of its own
+/// (`docs/features/importacao.md`).
 const Read = union(enum) { answer: Response, document: struct { may: May, asked: ImportAsked } };
 
 fn readFile(req: *WebRequest) !Read {

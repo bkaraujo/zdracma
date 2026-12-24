@@ -6,6 +6,28 @@ Ao responder uma pergunta evite explicações longas. Seja conciso e sucinto.
 
 Todos os comandos referentes a edição de código-fonte, e scripts `build/worktree` devem ser executado pelo MCP da IDE
 
+## Índice de features
+
+Um arquivo por feature em `docs/features/` (pedido do dono, 24/12/2026). Mudou a feature, o arquivo dela muda junto.
+
+- [acesso](docs/features/acesso.md): Entrar e Criar usuário
+- [livros-e-membros](docs/features/livros-e-membros.md): Livros, papéis e convites
+- [inicio](docs/features/inicio.md): Fluxo de caixa
+- [evolucao](docs/features/evolucao.md): Receitas e despesas por mês
+- [patrimonio](docs/features/patrimonio.md): Ativo, passivo e patrimônio líquido
+- [extrato-e-lancamentos](docs/features/extrato-e-lancamentos.md): Partidas dobradas, estorno, mês fechado
+- [parcelamentos](docs/features/parcelamentos.md): Compras parceladas
+- [plano-de-contas](docs/features/plano-de-contas.md): Contas em árvore
+- [orcamento](docs/features/orcamento.md): Previsto e realizado
+- [projetos](docs/features/projetos.md): Projetos, grupos e itens
+- [importacao](docs/features/importacao.md): Extratos e faturas, e onde o arquivo é lido
+- [conflitos](docs/features/conflitos.md): Fila do que não foi aplicado
+- [configuracao-e-avisos](docs/features/configuracao-e-avisos.md): Avisos
+- [administracao](docs/features/administracao.md): Saúde do processo
+- [modos](docs/features/modos.md): Standalone, server e client
+- [desktop-sem-travar](docs/features/desktop-sem-travar.md): Filas do desktop
+- [servidor-sob-carga](docs/features/servidor-sob-carga.md): Pool, prazos e testes de estresse
+
 ## `AGENTS.md` acompanham o código
 
 - Regra do dono (21/12/2026): toda tarefa revisa o `AGENTS.md` de cada diretório onde editou (onde o diretório não tem um,

@@ -59,3 +59,5 @@ Senha: só o hash argon2id (`app.app_user.txt_password`), conferido no app sem c
 Teste de stress do pool em `src/test/database.zig`: 32 usuários, 16 threads, 2 conexões; nenhum usuário vê ou grava o que é de outro, toda transação termina e nenhuma conexão fica emprestada. Depois, os 32 gravam ao mesmo tempo num livro só: cada mudança recusada por versão velha é relida e reenviada, e no fim a versão e as linhas gravadas contam todas as mudanças (nenhuma se perde).
 
 Teste de stress da saúde em `src/test/database.zig`: com o pool de 2 conexões preso por consultas lentas e pedidos esperando, a saúde responde em menos de 100 ms e diz que o pool está cheio, sem esperar por ele.
+
+Testes de stress de carga no mesmo arquivo: 128 clientes lentos (pedido que não termina, resposta que não é lida) junto com consultas lentas, com o servidor respondendo e soltando todos nos prazos; e pool sem vaga no prazo, que recusa o excesso e volta a atender. A importação não tem limite próprio de threads (`docs/features/importacao.md`).
