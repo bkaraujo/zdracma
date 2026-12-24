@@ -73,12 +73,14 @@ pub fn readRequest(arena: Allocator, reader: *Reader, limits: Limits) Error!mess
     return request;
 }
 
-/// A line without its end, in the reader's buffer: the next read may overwrite it.
+/// A line without its CRLF, in the reader's buffer: the next read may overwrite it. A line that ends in LF alone is
+/// refused: a proxy in front that does not take it as the end of a line would see another request (smuggling).
 pub fn readLine(reader: *Reader, budget: *usize) Error![]const u8 {
     const raw = reader.takeDelimiterInclusive('\n') catch |err| return mapRead(err);
     if (raw.len > budget.*) return error.HeadTooLarge;
     budget.* -= raw.len;
-    return std.mem.trimEnd(u8, raw[0 .. raw.len - 1], "\r");
+    if (raw.len < 2 or raw[raw.len - 2] != '\r') return error.BadRequest;
+    return raw[0 .. raw.len - 2];
 }
 
 pub fn mapRead(err: Reader.DelimiterError) Error {

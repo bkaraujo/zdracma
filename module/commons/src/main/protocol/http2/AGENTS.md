@@ -35,6 +35,12 @@ conhecimento prévio (ou em 1.1).
   ainda não aceitou. Acima dele o corpo é respondido com 503 e fluxo novo → REFUSED_STREAM; os outros fluxos seguem. O corpo
   cresce no `gpa` (a arena guardaria cada tamanho anterior), e a resposta que espera janela vai sozinha para uma arena nova
   (`settle`), sem o resto da requisição.
+- Memória de todas as conexões juntas: `Config.total` (contador atômico do servidor) até `Config.max_total_memory`
+  (256 MiB, `Config.max_stream_memory` do servidor), com a mesma recusa. É um teto aproximado: fluxos já aceitos ainda
+  terminam, e corpos do HTTP/1.1 não entram na conta.
+- Resposta que o cliente demora demais a aceitar (`Config.drain_ms`, o mesmo `arrival_timeout_ms` do servidor: a folga e
+  mais 1 ms a cada 8 bytes aceitos) → RST_STREAM CANCEL. Como o prazo de chegada, é olhado quando um quadro chega; cliente
+  calado cai pelo keep-alive.
 - Requisição que demora demais para chegar inteira (`Config.arrival_ms`, o `arrival_timeout_ms` do servidor) → RST_STREAM
   CANCEL; no meio do bloco de campos, que trava os outros fluxos → GOAWAY ENHANCE_YOUR_CALM.
 - Quadro que não traz nada (PING, SETTINGS, PRIORITY, RST_STREAM, DATA vazio...) conta em `max_idle_frames` (1000 seguidos

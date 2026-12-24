@@ -69,6 +69,8 @@ pub const Config = struct {
     arrival_timeout_ms: u32 = 60_000,
     /// Streams of one HTTP/2 connection open at once.
     max_streams: u32 = 100,
+    /// Bytes the HTTP/2 streams of every connection may hold together (`sessions.Config.max_total_memory`).
+    max_stream_memory: usize = 256 * 1024 * 1024,
     /// How often `stop` warns while connections are still being served.
     report_ms: u32 = 5000,
     /// Answer for a handler or filter that failed; the default is 500 without a body (never leak the error).
@@ -133,6 +135,8 @@ pub const Server = struct {
     live: std.atomic.Value(u32) = .init(0),
     stopping: std.atomic.Value(bool) = .init(false),
     saturated: std.atomic.Value(bool) = .init(false),
+    /// What the HTTP/2 streams of all connections hold.
+    stream_bytes: std.atomic.Value(usize) = .init(0),
     /// The system refused the last connection: said in the log once, not at each try. Only the accept loop touches it.
     refusing: bool = false,
     port_number: u16 = 0,
@@ -284,6 +288,9 @@ pub const Server = struct {
             .limits = self.config.limits,
             .max_concurrent_streams = self.config.max_streams,
             .arrival_ms = self.config.arrival_timeout_ms,
+            .drain_ms = self.config.arrival_timeout_ms,
+            .total = &self.stream_bytes,
+            .max_total_memory = self.config.max_stream_memory,
         };
         session.* = .init(self.gpa, config, .{ .context = self, .call = respondStream });
         session.open(out) catch {
