@@ -223,6 +223,9 @@ test "the forms of projects and accounts, the removal of one, the import and a c
     const importing = &app.importing;
     try importing.path.set("module/dracma/src/test/fixtures/flash-statement-2026-10.csv");
     try desk.click(screen.child("file").child("read"));
+    // Read off the thread of the window: nothing to review until it lands.
+    try expect(importing.read == null);
+    try setup.land();
     for (importing.read.?.chosen.?.choices) |*choice| choice.category = setup.named("Supermercado");
     try desk.draw();
     setup.store.fails = error.Denied;

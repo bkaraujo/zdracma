@@ -1,4 +1,4 @@
-// imports: 20
+// imports: 23
 //! Importação: the file to read, typed as its path, with the password of the PDF when it asks; then the review of the
 //! document read, into the account most likely; and, once imported, how many lines were written. Nothing is written
 //! before Importar.
@@ -10,13 +10,14 @@ const Document = documents.Document;
 const reviews = @import("domain/importing/review.zig");
 const ids = @import("domain/shared/id.zig");
 const Id = ids.Id;
-const reader = @import("infrastructure/importing/reader.zig");
+const Refusal = @import("domain/shared/refusal.zig").Refusal;
 const contexts = @import("infrastructure/ui/screens/context.zig");
 const Context = contexts.Context;
 const line_dialogs = @import("infrastructure/ui/screens/dialog/importing_line.zig");
 const reviewing = @import("infrastructure/ui/screens/form/importing_review.zig");
 const Chosen = reviewing.Chosen;
 const waits = @import("infrastructure/ui/screens/wait.zig");
+const runners = @import("infrastructure/ui/shell/runner.zig");
 const themes = @import("infrastructure/ui/toolkit/theme.zig");
 const Theme = themes.Theme;
 const uis = @import("infrastructure/ui/toolkit/ui.zig");
@@ -33,6 +34,12 @@ const Read = struct { document: Document, file: []const u8, chosen: ?Chosen = nu
 /// The lines written and where.
 const Done = struct { count: usize, account: Id };
 
+/// What reading a file needs, what is asked and what comes of it.
+const Source = struct { io: std.Io };
+const Request = struct { path: []const u8, password: []const u8 };
+const Loaded = union(enum) { unreadable, failed, refused: Refusal, done: Document };
+const Reading = runners.Ask(Source, Request, Loaded, readFile);
+
 const accepted = "Extratos do BTG, do Sicoob e do Santander e faturas do Santander em PDF; extratos do Flash em CSV.";
 
 pub const Importing = struct {
@@ -45,13 +52,15 @@ pub const Importing = struct {
     accept: bool = false,
     done: ?Done = null,
     wait: waits.Wait = .{},
+    /// The file being read, off the thread of the window where there is one.
+    reading: Reading,
     /// What is on its way to be written.
     sent: Done = .{ .count = 0, .account = @splat(0) },
     scroll: lists.Scroll = .{},
     line: line_dialogs.LineDialog,
 
     pub fn init(gpa: std.mem.Allocator) Importing {
-        return .{ .arena = .init(gpa), .path = .init(gpa), .password = .init(gpa), .line = .init(gpa) };
+        return .{ .arena = .init(gpa), .path = .init(gpa), .password = .init(gpa), .line = .init(gpa), .reading = .init(gpa) };
     }
 
     pub fn deinit(self: *Importing) void {
@@ -59,6 +68,7 @@ pub const Importing = struct {
         self.path.deinit();
         self.password.deinit();
         self.line.deinit();
+        self.reading.deinit();
     }
 
     pub fn build(self: *Importing, ui: *Ui, theme: *const Theme, context: *Context) !void {
@@ -66,6 +76,7 @@ pub const Importing = struct {
         if (self.wait.take(context)) |answer| {
             if (answer.refusal) |found| try self.refuse(context, .{ .refusal = found, .index = null }) else self.written();
         }
+        try self.arrived(context);
         if (self.done) |done| {
             try self.finished(ui, theme, context, done);
         } else if (self.read) |*found| {
@@ -100,23 +111,33 @@ pub const Importing = struct {
         return pressed or typed.submitted or unlocked.submitted;
     }
 
-    /// Reads the file of the path; the password goes once to the reader, which wipes it, and leaves the field.
+    /// Asks for the file of the path to be read; the password goes once to the reader, which wipes it, and leaves the
+    /// field.
     fn load(self: *Importing, context: *Context) !void {
+        if (self.reading.waiting) return;
         self.forget();
-        _ = self.arena.reset(.retain_capacity);
-        const a = self.arena.allocator();
-        const path = try a.dupe(u8, self.path.slice());
-        const password = try context.scratch.dupe(u8, self.password.slice());
+        const request: Request = .{ .path = self.path.slice(), .password = self.password.slice() };
+        try self.reading.ask(context.book.runner, .{ .io = context.book.io }, request);
         std.crypto.secureZero(u8, self.password.text.items);
         try self.password.set("");
-        const bytes = if (path.len == 0) "" else contents(context, a, path) orelse {
-            std.crypto.secureZero(u8, password);
-            return self.said.set("Não foi possível ler o arquivo.");
-        };
-        switch (try reader.read(a, bytes, password)) {
-            .refused => |refused| self.said.set(try context.refusal(refused)),
+        try self.arrived(context);
+    }
+
+    /// Takes the file read, when it landed.
+    fn arrived(self: *Importing, context: *Context) !void {
+        const answer = self.reading.take() orelse return;
+        defer self.reading.drop();
+        _ = self.arena.reset(.retain_capacity);
+        const a = self.arena.allocator();
+
+        const copies = @import("infrastructure/ui/shell/copy.zig");
+        switch (answer.result) {
+            .unreadable => self.said.set("Não foi possível ler o arquivo."),
+            .failed => return error.OutOfMemory,
+            .refused => |refused| self.said.set(try context.refusal(try copies.deep(a, refused))),
             .done => |document| {
-                var found: Read = .{ .document = document, .file = std.fs.path.basename(path) };
+                const path = try a.dupe(u8, answer.args.path);
+                var found: Read = .{ .document = try copies.deep(a, document), .file = std.fs.path.basename(path) };
                 try self.guess(context, &found);
                 self.read = found;
             },
@@ -164,7 +185,7 @@ pub const Importing = struct {
     }
 
     /// Back to the file; what was read stays in the arena until the next file.
-    fn forget(self: *Importing) void {
+    pub fn forget(self: *Importing) void {
         self.read = null;
         self.accept = false;
         self.said = .{};
@@ -221,7 +242,19 @@ pub const Importing = struct {
     }
 };
 
-/// The bytes of the file, up to one past the most the reader takes; null when it can't be read.
-fn contents(context: *Context, a: std.mem.Allocator, path: []const u8) ?[]u8 {
-    return std.Io.Dir.cwd().readFileAlloc(context.book.io, path, a, .limited(reader.size_max + 1)) catch null;
+/// Reads the file of `request`: its bytes, up to one past the most the reader takes, and what they say.
+fn readFile(source: Source, a: std.mem.Allocator, request: Request) Loaded {
+    const password = @constCast(request.password);
+
+    const reader = @import("infrastructure/importing/reader.zig");
+    const limit: std.Io.Limit = .limited(reader.size_max + 1);
+    const bytes = if (request.path.len == 0) "" else std.Io.Dir.cwd().readFileAlloc(source.io, request.path, a, limit) catch {
+        std.crypto.secureZero(u8, password);
+        return .unreadable;
+    };
+    const found = reader.read(a, bytes, password) catch return .failed;
+    return switch (found) {
+        .refused => |refused| .{ .refused = refused },
+        .done => |document| .{ .done = document },
+    };
 }

@@ -66,7 +66,7 @@ pub fn runWith(init: std.process.Init, facades: Facades) void {
     application.start(calendar.today());
     if (facades.chart) |facade| application.mirror = .{ .gpa = init.gpa, .facade = facade, .entries = facades.entries };
     const gates = @import("infrastructure/ui/screens/access/gate.zig");
-    var gate: ?gates.Gate = if (facades.access) |facade| .init(init.gpa, facade) else null;
+    var gate: ?gates.Gate = if (facades.access) |facade| .unasked(init.gpa, facade) else null;
     defer if (gate) |*found| found.deinit();
     if (gate) |*found| {
         found.server = facades.server;
@@ -93,7 +93,9 @@ pub fn runWith(init: std.process.Init, facades: Facades) void {
     // What waits on the network or the database runs off the thread of the window, so that it never freezes.
     var background: backgrounds.Background = .{};
     defer background.stop();
-    if (facades.access != null or facades.ledgers != null) deferTo(background.start(init), &application);
+    deferTo(background.start(init), &application);
+    // Asked once the gate is where it stays, and off the thread of the window where there is one.
+    if (application.gate) |found| found.probe() catch {};
     var app = application.app();
     app.woken = background.event;
     platform.main(init, app);
@@ -105,6 +107,8 @@ fn deferTo(runner: anytype, application: anytype) void {
     application.runner = runner;
     if (application.gate) |gate| gate.runner = runner;
     if (application.administration) |administration| administration.runner = runner;
+    // The book of this device writes its journal there too; one of the database gets it when it is opened.
+    if (application.book) |*book| book.runner = runner;
 }
 
 /// The folder of data of this device (made the first time).

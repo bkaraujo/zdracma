@@ -175,11 +175,22 @@ fn pipe(_: *anyopaque) error{PipeFailed}![2]i32 {
     return ends;
 }
 
-/// A reader that went away ends the writing (Zig's start code ignores `SIGPIPE`).
+/// How long a program that asked for the clipboard may leave its pipe full before the rest is given up.
+const paste_ms = 1_000;
+
+/// A reader that went away ends the writing (Zig's start code ignores `SIGPIPE`). The window is drawn by this thread,
+/// so a reader that does not read is waited for at most `paste_ms` at a time.
 fn writeAll(_: *anyopaque, fd: i32, bytes: []const u8) void {
     defer _ = linux.close(fd);
+    var flags: linux.O = @bitCast(@as(u32, @intCast(linux.fcntl(fd, linux.F.GETFL, 0))));
+    flags.NONBLOCK = true;
+    _ = linux.fcntl(fd, linux.F.SETFL, @as(u32, @bitCast(flags)));
     var done: usize = 0;
-    while (done < bytes.len) done += again(linux.write, .{ fd, bytes[done..].ptr, bytes.len - done }) catch return;
+    while (done < bytes.len) {
+        var ready = [_]linux.pollfd{.{ .fd = fd, .events = linux.POLL.OUT, .revents = 0 }};
+        if ((again(linux.poll, .{ &ready, ready.len, paste_ms }) catch return) == 0) return;
+        done += again(linux.write, .{ fd, bytes[done..].ptr, bytes.len - done }) catch return;
+    }
 }
 
 /// A file in memory, mapped to be drawn in, and the view of it. The descriptor goes to the compositor.
