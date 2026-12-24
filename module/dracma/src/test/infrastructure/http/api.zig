@@ -101,9 +101,19 @@ pub const Api = struct {
         const filters = [_]server.Filter{self.guard.filter()};
         var request: message.Request = .{ .method = method, .path = path, .body = body };
         try target(arena, &request);
+        try request.headers.add(arena, "content-type", "application/x-protobuf");
         if (token) |given| try request.headers.add(arena, "authorization", try std.fmt.allocPrint(arena, "Bearer {s}", .{given}));
         const next: server.Next = .{ .filters = &filters, .handler = self.dispatcher.handler() };
         return next.run(arena, &request);
+    }
+
+    /// `call` without a token, its body said to be `content_type` (none: no `Content-Type`).
+    pub fn callAs(self: *Api, path: []const u8, content_type: ?[]const u8, body: []const u8) !message.Response {
+        const filters = [_]server.Filter{self.guard.filter()};
+        var request: message.Request = .{ .method = .post, .path = path, .body = body };
+        if (content_type) |value| try request.headers.add(self.allocator(), "content-type", value);
+        const next: server.Next = .{ .filters = &filters, .handler = self.dispatcher.handler() };
+        return next.run(self.allocator(), &request);
     }
 
     /// The answer of the routes alone, with `ticket` as if the guard had left it.

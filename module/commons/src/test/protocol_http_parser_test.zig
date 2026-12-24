@@ -64,6 +64,24 @@ test "a chunked body, with extensions and trailers" {
     try std.testing.expectEqualStrings("abcde", request.body);
 }
 
+test "an extension of a chunk with its quotes closed is taken, open quotes and controls are not" {
+    var arena = std.heap.ArenaAllocator.init(std.testing.allocator);
+    defer arena.deinit();
+    const head = "POST / HTTP/1.1\r\nTransfer-Encoding: chunked\r\n\r\n";
+    const request = try parse(&arena, head ++ "1;a=\"b\\\"c\";d=\"\t\"\r\nx\r\n0;e=\"\"\r\n\r\n", .{});
+    try std.testing.expectEqualStrings("x", request.body);
+    for ([_][]const u8{ "1;a=\"\r\nx\r\n0\r\n\r\n", "1;a=\"\\\"\r\nx\r\n0\r\n\r\n", "1;a=\x00\r\nx\r\n0\r\n\r\n" }) |chunk| {
+        var text: [128]u8 = undefined;
+        try fails(error.BadRequest, try std.fmt.bufPrint(&text, "{s}{s}", .{ head, chunk }), .{});
+    }
+}
+
+test "a CR before the end of a line is refused" {
+    try fails(error.BadRequest, "GET /a\rb HTTP/1.1\r\n\r\n", .{});
+    try fails(error.BadRequest, "POST / HTTP/1.1\r\nTransfer-Encoding: chunked\r\n\r\n1;a=\rz\r\nx\r\n0\r\n\r\n", .{});
+    try fails(error.BadRequest, "POST / HTTP/1.1\r\nTransfer-Encoding: chunked\r\n\r\n0\r\nT: a\rb\r\n\r\n", .{});
+}
+
 test "nothing to answer when the peer closes" {
     try fails(error.ConnectionClosed, "", .{});
     try fails(error.ConnectionClosed, "GET / HTTP/1.1\r\nHost: h", .{});

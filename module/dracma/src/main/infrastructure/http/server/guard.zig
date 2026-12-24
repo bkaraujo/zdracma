@@ -59,7 +59,10 @@ pub const Guard = struct {
     fn run(context: ?*anyopaque, arena: Allocator, request: *message.Request, next: server.Next) anyerror!message.Response {
         const self: *Guard = @ptrCast(@alignCast(context));
         if (!known(request.path)) return message.Response.init(.not_found, "");
-        if (public(request.method, request.path)) return self.pass(arena, request, next);
+        if (public(request.method, request.path)) {
+            if (!protobuf(request)) return message.Response.init(.unsupported_media_type, "");
+            return self.pass(arena, request, next);
+        }
         const token = bearer(request) orelse return message.Response.init(.unauthorized, "");
         const session = self.sessions.find(token, sessions.nowMs(self.sessions.io)) orelse return message.Response.init(.unauthorized, "");
         if (administered(request.path)) {
@@ -119,6 +122,12 @@ pub fn known(path: []const u8) bool {
 pub fn public(method: Method, path: []const u8) bool {
     if (method != .post) return false;
     return std.mem.eql(u8, path, prefix ++ "/sessions") or std.mem.eql(u8, path, prefix ++ "/users");
+}
+
+/// Whether the body says it is Protocol Buffers. The public routes ask for it: a page of another site can only send it
+/// after a preflight, which the server does not grant.
+pub fn protobuf(request: *const message.Request) bool {
+    return request.mediaType() == .application_protobuf;
 }
 
 /// A route of the administrator mode: `/api/v1/admin` or under it.
