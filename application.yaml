@@ -9,6 +9,9 @@ dracma:
     # ("529.982.247-25" or "52998224725"); empty, nobody.
     # The password is typed again to enter it, and the mode lasts sudo_ms (ms) without renewing with use.
     cpfs: []
+    # Password of the initial administrator of the server mode (login 000.000.000-00), quoted; empty or absent, it
+    # is blocked.
+    password: ""
     sudo_ms: 900000
 
   client:

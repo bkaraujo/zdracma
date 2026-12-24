@@ -81,6 +81,7 @@
         const form = h("form.card", {"data-form": "create_user", novalidate: true},
             h("div", h("h1.heading", "Criar usuário"), h("div.muted", "Cada usuário só vê os livros de que é membro.")),
             App.cpfField({name: "login", caption: "CPF", hint: "Com ou sem pontos e traço."}),
+            App.labeled({name: "code", caption: "Código de cadastro", hint: "Peça ao administrador. Vale 24 horas e uma vez só."}),
             App.labeled({name: "name", caption: "Nome"}),
             App.labeled({name: "password", caption: "Senha", hint: "Pelo menos 8 caracteres.", type: "password"}),
             App.labeled({name: "repeat", caption: "Repita a senha", type: "password"}),
@@ -93,7 +94,7 @@
             event.preventDefault();
             if (!offline.classList.contains("hidden")) return;
             App.busy(create, async () => {
-                const user = {login: valueOf(form, "login"), name: valueOf(form, "name"), password: valueOf(form, "password"), repeat: valueOf(form, "repeat")};
+                const user = {login: valueOf(form, "login"), code: valueOf(form, "code"), name: valueOf(form, "name"), password: valueOf(form, "password"), repeat: valueOf(form, "repeat")};
                 const answer = await App.api("POST", "/users", {send: "access.NewUser", body: user});
                 if (!answer.ok) {
                     said.textContent = App.said(answer.refused);

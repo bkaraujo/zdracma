@@ -197,6 +197,17 @@ test "Criar usuário: what the server refuses is said on the form; Voltar goes b
     try b.wait("document.querySelector('[data-form=create_user] input[name=login]').value === '529.982.247-2'");
     try b.click("[data-form=create_user] [data-action=create]");
     try b.waitText("[data-form=create_user] .said", "Informe um CPF válido.");
+    try b.fill("[data-form=create_user] input[name=login]", "11144477735");
+    try b.fill("[data-form=create_user] input[name=name]", "Ana");
+    try b.fill("[data-form=create_user] input[name=password]", "segredo123");
+    try b.fill("[data-form=create_user] input[name=repeat]", "segredo123");
+    try b.click("[data-form=create_user] [data-action=create]");
+    try b.waitText("[data-form=create_user] .said", "Informe o código de cadastro.");
+    setup.served.api.codeFor("11144477735");
+    try b.fill("[data-form=create_user] input[name=code]", Api.code);
+    try b.click("[data-form=create_user] [data-action=create]");
+    try b.waitText("[data-form=sign_in] h1", "Entrar");
+    try b.click("[data-action=create]");
     try b.click("[data-action=back]");
     try b.waitText("[data-form=sign_in] h1", "Entrar");
 }
@@ -1235,6 +1246,13 @@ test "Administração: in the menu of an administrator; the password typed again
     try b.fill("[data-combo=level] input", "Err");
     try b.press("[data-combo=level] input", "Enter", false);
     try b.wait("document.querySelectorAll('[data-notice]').length === 1 && document.querySelector('[data-notice=failure]')");
+
+    try b.click("[data-signup] [data-action=generate]");
+    try b.waitText("[data-signup] .said", "Informe um CPF válido.");
+    try b.fill("[data-signup] input[name=code-login]", "11144477735");
+    try b.click("[data-signup] [data-action=generate]");
+    try b.waitText(".toast:last-child .text", "Código de cadastro gerado");
+    try b.wait("/^[A-Z0-9]{4}-[A-Z0-9]{4}$/.test(document.querySelector('[data-code]').textContent)");
 
     try b.click("[data-action=refresh]");
     try b.waitText(".toast:last-child .text", "Saúde atualizada");

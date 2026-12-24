@@ -86,6 +86,7 @@ pub const Forms = struct {
     login: editors.Editor,
     password: editors.Editor,
     new_login: editors.Editor,
+    new_code: editors.Editor,
     new_name: editors.Editor,
     new_password: editors.Editor,
     repeat: editors.Editor,

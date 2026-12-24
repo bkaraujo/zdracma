@@ -169,6 +169,16 @@ fn checkDigit(digits: []const u8) u8 {
     return @intCast('0' + (sum * 10 % 11) % 10);
 }
 
+/// The login of the initial administrator, whose password is `dracma.admin.password`: no CPF (all its digits are the
+/// same), so nobody can register it.
+pub const initial_admin_cpf = "00000000000";
+
+/// The login that Entrar takes: a CPF, or the one of the initial administrator, by its digits, into `out`.
+pub fn signInText(out: *[cpf_len]u8, text: []const u8) ?[]const u8 {
+    const digits = cpfDigits(out, text) orelse return null;
+    return if (validCpf(digits) or std.mem.eql(u8, digits, initial_admin_cpf)) digits else null;
+}
+
 /// The text typed as a CPF, if it is one: its digits, into `out`.
 pub fn validCpfText(out: *[cpf_len]u8, text: []const u8) ?[]const u8 {
     const digits = cpfDigits(out, text) orelse return null;
@@ -230,7 +240,14 @@ pub fn checkSignIn(login: []const u8, password: []const u8) ?Refusal {
     return null;
 }
 
-pub const NewUser = struct { login: []const u8, name: []const u8, password: []const u8, repeat: []const u8 };
+pub const NewUser = struct {
+    login: []const u8,
+    name: []const u8,
+    password: []const u8,
+    repeat: []const u8,
+    /// The one-use code of the server mode (`signup_code`).
+    code: []const u8 = "",
+};
 
 /// The form of Criar usuário, its CPF aside (`validCpfText`).
 pub fn checkNewUser(user: NewUser) ?Refusal {

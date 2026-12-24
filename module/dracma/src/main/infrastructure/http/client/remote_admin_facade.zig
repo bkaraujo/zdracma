@@ -19,7 +19,7 @@ pub const RemoteAdminFacade = struct {
 
     /// Valid while `self` is.
     pub fn facade(self: *RemoteAdminFacade) facades.AdminFacade {
-        return .{ .context = self, .state_fn = state, .enter_fn = enter, .leave_fn = leave, .report_fn = report };
+        return .{ .context = self, .state_fn = state, .enter_fn = enter, .leave_fn = leave, .report_fn = report, .code_fn = signupCode };
     }
 
     fn of(context: *anyopaque) *RemoteAdminFacade {
@@ -41,6 +41,16 @@ pub const RemoteAdminFacade = struct {
         var arena = std.heap.ArenaAllocator.init(of(context).remote.gpa);
         defer arena.deinit();
         _ = of(context).remote.call(void, arena.allocator(), .delete, sudo_path, null) catch {};
+    }
+
+    fn signupCode(context: *anyopaque, scratch: Allocator, login: []const u8) refusals.Outcome(facades.Code) {
+        const asked: wire.CodeRequest = .{ .login = login };
+        const outcome = of(context).remote.call(wire.Code, scratch, .post, "/api/v1/admin/signup-codes", asked) catch |err|
+            return .{ .refused = refusalOf(err) };
+        return switch (outcome) {
+            .done => |sent| .{ .done = .{ .code = sent.code, .login = sent.login, .until = sent.until } },
+            .refused => |refused| .{ .refused = refused.refusal },
+        };
     }
 
     fn report(context: *anyopaque, scratch: Allocator) refusals.Outcome(health.Report) {

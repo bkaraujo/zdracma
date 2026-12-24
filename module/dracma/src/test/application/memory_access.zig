@@ -31,6 +31,9 @@ pub const MemoryAccess = struct {
     list_error: anyerror = error.NoDatabase,
     /// There are data of the Java not imported yet.
     legacy: bool = false,
+    /// The hash and the CPF of the last code of Criar usuário kept; a user of the routes must give it.
+    code_hash: [64]u8 = @splat(0),
+    code_login: [access.cpf_len]u8 = @splat(0),
 
     pub fn directory(self: *MemoryAccess) directories.AccessDirectory {
         return .{
@@ -50,6 +53,7 @@ pub const MemoryAccess = struct {
             .rename_fn = rename,
             .remove_ledger_fn = removeLedger,
             .import_legacy_fn = importLegacy,
+            .keep_code_fn = keepCode,
         };
     }
 
@@ -75,8 +79,18 @@ pub const MemoryAccess = struct {
     }
 
     fn createUser(context: *anyopaque, user: directories.NewUser) anyerror!void {
+        const self = of(context);
+        if (user.code.len > 0 and !(std.mem.eql(u8, user.code, &self.code_hash) and std.mem.eql(u8, user.login, &self.code_login)))
+            return error.BadCode;
         try write(context);
-        keep(of(context), user.login);
+        keep(self, user.login);
+    }
+
+    fn keepCode(context: *anyopaque, code: directories.Code) anyerror!void {
+        try write(context);
+        const self = of(context);
+        @memcpy(&self.code_hash, code.hash);
+        @memcpy(&self.code_login, code.login);
     }
 
     fn keep(self: *MemoryAccess, login: []const u8) void {

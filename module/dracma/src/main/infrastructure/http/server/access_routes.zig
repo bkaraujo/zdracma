@@ -119,10 +119,29 @@ fn createUser(context: ?*anyopaque, req: *WebRequest) anyerror!Response {
     const self = of(context);
     if (!self.signup) return refused(req.arena, Refusal.rule("access.signup.closed"), .forbidden);
     const body = decode(wire.NewUser, req) orelse return Response.init(.bad_request, "");
+    const spec: access.NewUser = .{
+        .login = body.login,
+        .name = body.name,
+        .password = body.password,
+        .repeat = body.repeat,
+        .code = body.code,
+    };
+    // Codes tried in a row for a CPF wait as wrong passwords do.
+    var digits: [access.cpf_len]u8 = undefined;
+    const cpf = access.validCpfText(&digits, body.login);
+    const now = sessions.nowMs(self.sessions.io);
+    if (cpf) |one| if (!try self.sessions.attempt(one, now)) {
+        return refused(req.arena, Refusal.rule("access.sign_in.wait"), .too_many_requests);
+    };
+    var wrong = false;
+    defer if (cpf) |one| if (!wrong) self.sessions.forgive(one);
     const unit = try self.backend.begin(req.arena, null);
     errdefer unit.abandon();
-    const spec: access.NewUser = .{ .login = body.login, .name = body.name, .password = body.password, .repeat = body.repeat };
-    return conclude(req.arena, unit, try useCase(unit, null).createUser(spec), .created);
+    var use_case = useCase(unit, null);
+    use_case.code_required = true;
+    const refusal = try use_case.createUser(spec);
+    if (refusal) |why| wrong = std.mem.eql(u8, why.key, "access.code.invalid");
+    return conclude(req.arena, unit, refusal, .created);
 }
 
 fn ledgers(context: ?*anyopaque, req: *WebRequest) anyerror!Response {

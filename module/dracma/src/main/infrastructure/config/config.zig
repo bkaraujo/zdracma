@@ -100,6 +100,9 @@ pub const Admin = struct {
     /// The CPFs (with their dots and dash or without them) that may enter the administrator mode (Administração); no one
     /// by default.
     cpfs: []const []const u8 = &.{},
+    /// The password of the initial administrator (login 000.000.000-00) of the server mode; empty or absent, it is
+    /// blocked.
+    password: []const u8 = "",
     /// How long the mode lasts once the password is typed again, in milliseconds; never renewed by use.
     sudo_ms: u64 = 900_000,
 };

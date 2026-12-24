@@ -55,7 +55,15 @@ pub const NewUser = struct {
     name: []const u8 = "",
     password: []const u8 = "",
     repeat: []const u8 = "",
-    pub const protobuf = .{ .login = .{ 1, .string }, .name = .{ 2, .string }, .password = .{ 3, .string }, .repeat = .{ 4, .string } };
+    /// The one-use code an administrator gave for this CPF.
+    code: []const u8 = "",
+    pub const protobuf = .{
+        .login = .{ 1, .string },
+        .name = .{ 2, .string },
+        .password = .{ 3, .string },
+        .repeat = .{ 4, .string },
+        .code = .{ 5, .string },
+    };
 };
 
 pub const Ledger = struct {

@@ -121,3 +121,43 @@ test "without the guard's ticket, or with a session gone, the routes answer 401"
     const ticket: guards.Ticket = .{ .actor = .{ .user = memory.bruno }, .session = session, .token = "gone" };
     try equal(Status.unauthorized, (try api.bypass(.post, guards.sudo_path, &ticket, try password(&api, "segredo123"))).status);
 }
+
+test "an administrator in the mode generates the code of a CPF, shown once, which Criar usuário takes" {
+    var api: Api = undefined;
+    try api.init();
+    defer api.deinit();
+    const token = try signIn(&api);
+    const path = guards.admin_prefix ++ "/signup-codes";
+    const asked = try api.encoded(wire.CodeRequest{ .login = "111.444.777-35" });
+
+    try refusedWith(&api, .forbidden, "admin.sudo.required", api.call(.post, path, token, asked));
+    try equal(Status.unauthorized, (try api.bypass(.post, path, null, asked)).status);
+    var session: sessions.Session = .of(memory.ana, .{ .login = "ana", .name = "Ana Souza" }, 0);
+    session.admin = true;
+    const outside: guards.Ticket = .{ .actor = .{ .user = memory.ana }, .session = session, .token = "x" };
+    try equal(Status.forbidden, (try api.bypass(.post, path, &outside, asked)).status);
+
+    _ = try api.call(.post, guards.sudo_path, token, try password(&api, "segredo123"));
+    try equal(Status.bad_request, (try api.call(.post, path, token, "\xff")).status);
+    const wrong = try api.encoded(wire.CodeRequest{ .login = "111.444.777-36" });
+    try refusedWith(&api, .unprocessable_content, "access.login.invalid", api.call(.post, path, token, wrong));
+    const made = try api.decoded(wire.Code, try api.call(.post, path, token, asked));
+    try equal(@as(usize, 9), made.code.len);
+    try equalText("111.444.777-35", made.login);
+    try equalText("", made.until);
+    // With the clock of the process, when it ends.
+    var recent: @import("commons/logger/recent_channel.zig").RecentChannel = .{};
+    const process = @import("infrastructure/health/process.zig").Process.begin(std.testing.io, &recent);
+    api.admin.process = &process;
+    const again = try api.decoded(wire.Code, try api.call(.post, path, token, asked));
+    try equal(@as(usize, 5), again.until.len);
+
+    const user: access_wire.NewUser = .{
+        .login = "11144477735",
+        .name = "Ana",
+        .password = "segredo123",
+        .repeat = "segredo123",
+        .code = again.code,
+    };
+    try equal(Status.created, (try api.call(.post, guards.prefix ++ "/users", null, try api.encoded(user))).status);
+}

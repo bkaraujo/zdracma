@@ -23,6 +23,8 @@ pub const Reach = enum {
 
 pub const AccessFacade = struct {
     context: *anyopaque,
+    /// Criar usuário asks for the one-use code of the CPF (client mode).
+    code_required: bool = false,
     claim_fn: *const fn (*anyopaque) Reach,
     sign_in_fn: *const fn (*anyopaque, []const u8, []const u8) SignedIn,
     sign_out_fn: *const fn (*anyopaque) void,
