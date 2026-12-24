@@ -157,3 +157,20 @@ test "in the server, what touches a ledger stays in the ledger and the role of t
     try expect(try owner.revoke(@splat(5)) == null);
     try equalText("***.444.777-**", (try owner.pending(scratch, memory.casa))[0].login);
 }
+
+test "where the code is asked, it is the one of that CPF, and only where one can be kept is one issued" {
+    var store: memory.MemoryAccess = .{};
+    var use_case: AccessUseCase = .{ .directory = store.directory(), .code_required = true };
+    var user: @import("domain/access/access.zig").NewUser = .{ .login = memory.ana_cpf, .name = "Ana", .password = "segredo123", .repeat = "segredo123" };
+    try equalText("access.code.required", key(try use_case.createUser(user)));
+    const issued = (try use_case.issueCode(std.testing.io, "111.444.777-35")).done;
+    try equalText("111.444.777-35", issued.login.text());
+    try equalText("access.login.invalid", (try use_case.issueCode(std.testing.io, "x")).refused.key);
+    user.code = "AAAA-AAAA";
+    try equalText("access.code.invalid", key(try use_case.createUser(user)));
+    user.code = &issued.code;
+    try expect(try use_case.createUser(user) == null);
+
+    use_case.directory.keep_code_fn = null;
+    try std.testing.expectError(error.Denied, use_case.issueCode(std.testing.io, memory.ana_cpf));
+}

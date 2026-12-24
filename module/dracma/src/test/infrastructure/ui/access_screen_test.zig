@@ -555,3 +555,22 @@ test "a session that ended is known by what the forms are answered, and goes bac
     try equal(gates.Phase.sign_in, setup.gate.phase);
     try strings(over, setup.gate.said.text());
 }
+
+test "in the client mode, Criar usuário asks for the code and sends it" {
+    var setup: Setup = undefined;
+    try setup.init(true);
+    defer setup.deinit();
+    const desk = &setup.desk;
+    setup.gate.phase = .create_user;
+    setup.gate.facade.code_required = true;
+    try desk.draw();
+    try setup.type_(create_user.child("login"), "11144477735");
+    try setup.type_(create_user.child("code"), "K7QM-4XPD");
+    try setup.type_(create_user.child("name"), "Ana Souza");
+    try setup.type_(create_user.child("password"), "segredo123");
+    try setup.type_(create_user.child("repeat"), "segredo123");
+    try desk.click(create_user.child("actions").child("create"));
+    try strings("", setup.gate.said.text());
+    try equal(gates.Phase.sign_in, setup.gate.phase);
+    try equal(@as(usize, 0), setup.gate.forms.new_code.slice().len);
+}

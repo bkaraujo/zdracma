@@ -616,9 +616,21 @@ test "the server keeps each user to its own ledgers, over one shared pool logged
     const p = guards.prefix;
 
     for (0..2) |at| {
-        const user = wire.NewUser{ .login = people.login(at), .name = "Someone", .password = "pencil12", .repeat = "pencil12" };
+        const code = try codeFor(owner, people.login(at));
+        const user = wire.NewUser{ .login = people.login(at), .name = "Someone", .password = "pencil12", .repeat = "pencil12", .code = code };
         try answered(.created, api.call(.post, p ++ "/users", null, try api.encoded(user)));
     }
+    // A code is good for its CPF, until its time, once: a user that is not made leaves it good.
+    var third: wire.NewUser = .{ .login = people.login(2), .name = "Carol", .password = "pencil12", .repeat = "pencil12" };
+    third.code = "AAAA-AAAA";
+    try answered(.conflict, api.call(.post, p ++ "/users", null, try api.encoded(third)));
+    third.code = try codeFor(owner, people.login(2));
+    try owner.exec("update app.signup_code set tms_expires = now() - interval '1 second' where txt_cpf = $1", &.{people.login(2)});
+    try answered(.conflict, api.call(.post, p ++ "/users", null, try api.encoded(third)));
+    _ = try codeFor(owner, people.login(0));
+    third.login = people.login(0);
+    try answered(.conflict, api.call(.post, p ++ "/users", null, try api.encoded(third)));
+    try std.testing.expectEqual(@as(i64, 1), try count(owner, "select count(*) from app.signup_code where txt_cpf = $1", &.{people.login(0)}));
     var stored: [hash_text]u8 = undefined;
     const hash = try single(owner, "select txt_password from app.app_user where txt_cpf = $1", &.{people.login(0)}, &stored);
     try std.testing.expect(std.mem.startsWith(u8, hash, "$argon2id$") and std.mem.find(u8, hash, "pencil12") == null);
@@ -676,6 +688,15 @@ test "the server keeps each user to its own ledgers, over one shared pool logged
     try std.testing.expectEqual(@as(usize, 0), (try api.decoded(wire.Ledgers, try api.call(.get, p ++ "/ledgers", alice, ""))).items.len);
     try answered(.no_content, api.call(.delete, p ++ "/sessions", alice, ""));
     try answered(.unauthorized, api.call(.get, p ++ "/ledgers", alice, ""));
+}
+
+/// Keeps the code of the CPF, as an administrator would, and gives what Criar usuário types.
+fn codeFor(owner: *pg.Connection, login: []const u8) ![]const u8 {
+    const signup_code = @import("domain/access/signup_code.zig");
+    const directory = @import("infrastructure/persistence/server_access_directory.zig");
+    const hash = signup_code.hash("K7QM4XPD".*);
+    try owner.exec(directory.sql.keep_code, &.{ login, &hash, "3600" });
+    return "K7QM-4XPD";
 }
 
 /// Room for an argon2id hash in text.
@@ -793,7 +814,7 @@ const Stress = struct {
         const p = guards.prefix;
         switch (self.phase) {
             .sign_up => {
-                const user = wire.NewUser{ .login = me.login, .name = me.login, .password = "pencil12", .repeat = "pencil12" };
+                const user = wire.NewUser{ .login = me.login, .name = me.login, .password = "pencil12", .repeat = "pencil12", .code = "K7QM-4XPD" };
                 try self.expect(.created, try self.call(arena, .post, p ++ "/users", null, user));
             },
             .sign_in => {
@@ -922,6 +943,7 @@ test "stress: many users at once over a pool of few connections, none seeing wha
 
     var stress: Stress = .{ .api = &api, .tenants = tenants, .threads = threads, .rounds = 20 };
     var times: [5]i64 = undefined;
+    for (tenants) |tenant| _ = try codeFor(owner, tenant.login);
     for ([_]Phase{ .sign_up, .sign_in, .ledger, .rounds }, times[0..4]) |phase, *time| time.* = try stress.run(phase);
     // Everyone writes in the ledger of the first one, as editor.
     var first: [36]u8 = undefined;
@@ -991,7 +1013,8 @@ test "a ledger over the server: read with its version, one change per version, a
     var ledgers: [2]Id = undefined;
     var tokens: [2][]const u8 = undefined;
     for (&ledgers, &tokens, 0..) |*ledger, *token, at| {
-        const user = wire.NewUser{ .login = people.login(at), .name = "Someone", .password = "pencil12", .repeat = "pencil12" };
+        const code = try codeFor(owner, people.login(at));
+        const user = wire.NewUser{ .login = people.login(at), .name = "Someone", .password = "pencil12", .repeat = "pencil12", .code = code };
         try answered(.created, api.call(.post, p ++ "/users", null, try api.encoded(user)));
         token.* = try session(&api, people.login(at));
         try answered(.created, api.call(.post, p ++ "/ledgers", token.*, try api.encoded(wire.Name{ .name = "Casa" })));

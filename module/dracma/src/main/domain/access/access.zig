@@ -240,7 +240,14 @@ pub fn checkSignIn(login: []const u8, password: []const u8) ?Refusal {
     return null;
 }
 
-pub const NewUser = struct { login: []const u8, name: []const u8, password: []const u8, repeat: []const u8 };
+pub const NewUser = struct {
+    login: []const u8,
+    name: []const u8,
+    password: []const u8,
+    repeat: []const u8,
+    /// The one-use code of the server mode (`signup_code`).
+    code: []const u8 = "",
+};
 
 /// The form of Criar usuário, its CPF aside (`validCpfText`).
 pub fn checkNewUser(user: NewUser) ?Refusal {

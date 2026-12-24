@@ -81,6 +81,7 @@ pub const ServerAccessDirectory = struct {
             .rename_fn = rename,
             .remove_ledger_fn = removeLedger,
             .import_legacy_fn = importLegacy,
+            .keep_code_fn = keepCode,
         };
     }
 
@@ -161,8 +162,18 @@ pub const ServerAccessDirectory = struct {
             defer self.leave(pass);
             break :hashed try argon2.strHash(spec.password, .{ .allocator = self.gpa, .params = hash_params }, &out, self.io);
         };
+        // In the transaction of the user: a user that is not made leaves the code good.
+        var used: [36]u8 = undefined;
+        if (try self.single(sql.use_code, &.{ spec.login, spec.code }, &used) == null) return error.BadCode;
         try self.call(sql.create_user, &.{ spec.login, spec.name, hash });
         logger.info(module_name, "user created", .{});
+    }
+
+    // coverage: off
+    fn keepCode(context: *anyopaque, code: directories.Code) anyerror!void {
+        var seconds: [20]u8 = undefined;
+        const lasts = try std.fmt.bufPrint(&seconds, "{d}", .{code.lasts_ms / std.time.ms_per_s});
+        try of(context).call(sql.keep_code, &.{ code.login, code.hash, lasts });
     }
 
     // coverage: off
@@ -371,6 +382,14 @@ pub const sql = struct {
     pub const keep_admin =
         \\insert into app.app_user (txt_cpf, txt_name, txt_password) values ($1, 'Administrador', $2)
         \\on conflict (txt_cpf) do update set txt_password = excluded.txt_password
+    ;
+    pub const keep_code =
+        \\insert into app.signup_code (txt_cpf, txt_hash, tms_expires)
+        \\values ($1, $2, now() + make_interval(secs => $3::integer))
+        \\on conflict (txt_cpf) do update set txt_hash = excluded.txt_hash, tms_expires = excluded.tms_expires
+    ;
+    pub const use_code =
+        \\delete from app.signup_code where txt_cpf = $1 and txt_hash = $2 and tms_expires > now() returning txt_cpf
     ;
     pub const create_user = "insert into app.app_user (txt_cpf, txt_name, txt_password) values ($1, $2, $3)";
     pub const ledgers =

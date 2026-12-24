@@ -59,13 +59,15 @@ pub const Administration = struct {
     /// The level shown: an index of `levels`.
     chosen: usize = 0,
     offset: i32 = 0,
+    signup: @import("infrastructure/ui/screens/admin/signup.zig").Signup,
 
     pub fn init(gpa: Allocator, facade: facades.AdminFacade) Administration {
-        return .{ .facade = facade, .password = .init(gpa), .arena = .init(gpa), .level = .init(gpa) };
+        return .{ .facade = facade, .password = .init(gpa), .arena = .init(gpa), .level = .init(gpa), .signup = .init(gpa) };
     }
 
     pub fn deinit(self: *Administration) void {
         self.level.deinit();
+        self.signup.deinit();
         self.arena.deinit();
         self.password.deinit();
     }
@@ -79,6 +81,7 @@ pub const Administration = struct {
         self.phase = .unknown;
         self.until_ms = 0;
         self.password.clear();
+        self.signup.clear();
         self.said = .{};
         self.failed = .{};
         self.forget();
@@ -93,6 +96,7 @@ pub const Administration = struct {
     }
 
     fn forget(self: *Administration) void {
+        if (self.phase != .on) self.signup.clear();
         self.report = null;
         _ = self.arena.reset(.retain_capacity);
     }
@@ -179,6 +183,7 @@ fn prepare(self: *Administration, here: Here) !void {
 fn shown(self: *Administration, here: Here) !void {
     try banner(self, here);
     try tools(self, here);
+    if (self.facade.code_fn) |issue| try @import("infrastructure/ui/screens/admin/signup.zig").build(self, here, issue);
     const report = self.report orelse return;
     try cards(here, report.cards);
     if (report.minutes.len > 0) try minutes(here, report.minutes);

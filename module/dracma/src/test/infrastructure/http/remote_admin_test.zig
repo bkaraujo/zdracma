@@ -114,3 +114,21 @@ test "a report that cannot be kept for lack of memory is refused as failed" {
     var failing: std.testing.FailingAllocator = .init(scratch, .{ .fail_index = counting.alloc_index - 1 });
     try equalText("server.failed", facade.report(failing.allocator()).refused.key);
 }
+
+test "the code of a CPF is generated on the server; refused or out of reach, it is said" {
+    var setup: Setup = undefined;
+    try setup.init();
+    defer setup.deinit();
+    const scratch = setup.api.allocator();
+    _ = setup.access.facade().signIn("529.982.247-25", "segredo123").done;
+    const facade = setup.admin.facade();
+    const issue = facade.code_fn.?;
+
+    try equalText("admin.sudo.required", issue(facade.context, scratch, "111.444.777-35").refused.key);
+    _ = facade.enter(scratch, "segredo123").done;
+    const made = issue(facade.context, scratch, "11144477735").done;
+    try equalText("111.444.777-35", made.login);
+    try equal(@as(usize, 9), made.code.len);
+    setup.loop.down = true;
+    try equalText("server.unreachable", issue(facade.context, scratch, "11144477735").refused.key);
+}
