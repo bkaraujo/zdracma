@@ -151,6 +151,8 @@ pub const Application = struct {
     /// When the day of the device turns: now, when it already did (the clock of the frames stops while it sleeps).
     fn turn(self: *const Application) ?i64 {
         const calendar = self.calendar orelse return null;
+        // Nothing drawn yet: the window may not be ready for a frame, and the first one comes with its size.
+        if (self.turns == 0) return null;
         return if (std.meta.eql(calendar.today(), self.today)) self.turns else self.now;
     }
 
