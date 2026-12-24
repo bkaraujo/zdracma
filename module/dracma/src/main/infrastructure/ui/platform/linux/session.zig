@@ -301,6 +301,7 @@ pub const Session = struct {
     /// The `configure` of the window's surface: the state of the last `toplevel.configure` is final.
     fn onConfigure(self: *Session, serial: u32) Error!void {
         self.output.applied = true;
+        self.output.acked = true;
         try self.out.send(self.ids.get(.xdg_surface), protocol.xdg_surface_ack_configure, .{serial});
         try self.queue.append(self.gpa, .{ .configure = self.configured() });
     }
@@ -358,7 +359,7 @@ pub const Session = struct {
     /// when the compositor holds both, and then a `redraw` comes as soon as it lets one go; null too before the first
     /// configure, when a buffer is an error of the protocol (the configure asks for the frame).
     pub fn acquire(self: *Session) Error!?buffers.Target {
-        if (!self.output.applied) return null;
+        if (!self.output.acked) return null;
         const size = self.geometry.physical();
         if (size[0] != self.buffers.width or size[1] != self.buffers.height) {
             try self.buffers.resize(.{ .objects = &self.objects, .out = &self.out, .shm = self.ids.get(.shm) }, size[0], size[1]);

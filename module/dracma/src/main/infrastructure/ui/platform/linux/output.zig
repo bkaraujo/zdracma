@@ -5,9 +5,10 @@ const sessions = @import("infrastructure/ui/platform/linux/session.zig");
 const Session = sessions.Session;
 const wire = @import("infrastructure/ui/platform/linux/wire.zig");
 
-/// What the compositor said of the monitor: the pixels of the mode in use and its integer scale; `applied` once the
+/// What the compositor said of the monitor: the pixels of the mode in use and its integer scale; `acked` once the window
+/// got its first configure (a buffer attached before it is a protocol error); `applied` once the
 /// window's size can no longer come from it (taken, or the compositor sized the window first).
-pub const Output = struct { pixels: [2]u32 = .{ 0, 0 }, scale: u32 = 1, applied: bool = false };
+pub const Output = struct { pixels: [2]u32 = .{ 0, 0 }, scale: u32 = 1, applied: bool = false, acked: bool = false };
 
 pub fn on(session: *Session, opcode: u16, args: *wire.Args) sessions.Error!void {
     const output = &session.output;

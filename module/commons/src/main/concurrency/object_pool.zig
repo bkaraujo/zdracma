@@ -226,6 +226,8 @@ pub fn ObjectPool(comptime T: type) type {
                 const left = deadline - self.clock();
                 if (left <= 0) {
                     _ = self.timeouts.fetchAdd(1, .monotonic);
+                    // A slot the maker refused to fill came back without waking anyone: another borrower looks again.
+                    self.signal(1);
                     return error.Timeout;
                 }
                 self.sleep(seen, if (crowded) @min(left, crowded_ms * nanos_per_milli) else left);
