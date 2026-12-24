@@ -31,6 +31,8 @@ pub const Config = struct {
     port: u16,
     /// Longest wait to connect, and for each read and write of a call; 0 is no limit.
     timeout_ms: u32 = 10_000,
+    /// Longest wait to connect; null, the same as `timeout_ms`. 0 is no limit.
+    connect_timeout_ms: ?u32 = null,
     protocol: Protocol = .auto,
     limits: parser.Limits = .{ .max_body = 64 * 1024 * 1024 },
 };
@@ -170,8 +172,9 @@ pub const Client = struct {
         };
         race.concurrent(.connected, net.HostName.connect, .{ host, self.io, self.config.port, .{ .mode = .stream } }) catch
             return error.Unreachable;
-        if (self.config.timeout_ms > 0) {
-            const wait: Io.Timeout = .{ .duration = .{ .raw = .fromMilliseconds(self.config.timeout_ms), .clock = .awake } };
+        const limit = self.config.connect_timeout_ms orelse self.config.timeout_ms;
+        if (limit > 0) {
+            const wait: Io.Timeout = .{ .duration = .{ .raw = .fromMilliseconds(limit), .clock = .awake } };
             race.concurrent(.expired, Io.Timeout.sleep, .{ wait, self.io }) catch return error.Unreachable;
         }
         const first = race.await() catch return error.Unreachable;

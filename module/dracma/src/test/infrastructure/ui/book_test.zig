@@ -140,7 +140,8 @@ test "a book of the database keeps each change in the store; one refused is undo
 test "a change refused with the ledger out of reach is put back, and no other is taken until it is read" {
     const strings = std.testing.expectEqualStrings;
     const memory = @import("../../application/memory_ledgers.zig");
-    var ledgers: memory.MemoryLedgers = .{};
+    var ledgers: memory.MemoryLedgers = .{ .keeps = true };
+    defer ledgers.deinit();
     const library: books.Library = .{ .gpa = gpa, .io = io, .store = ledgers.store() };
     var book = try library.open(@splat(9));
     defer book.close();

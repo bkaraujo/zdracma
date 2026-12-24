@@ -129,7 +129,7 @@ reply.status; reply.header("x-request-id"); reply.body;   // everything in `aren
 - One call at a time, on one connection kept between calls (HTTP/1.1: unless the server says `connection: close`;
   HTTP/2: until GOAWAY). A call that fails on a connection already used (the server closed it while idle) is sent again (a call that writes only when the server left without answering it; a timeout never resends a `POST`),
   once, on a new connection.
-- `timeout_ms` (10000; 0 = none) bounds connecting and each read and write; writes go in pieces of 16 KiB so that one
+- `timeout_ms` (10000; 0 = none) bounds each read and write, and connecting unless `connect_timeout_ms` says otherwise; writes go in pieces of 16 KiB so that one
   write cannot outlast it.
 - Errors: `Unreachable` (refused, no route, timed out, closed midway: the server cannot be reached now),
   `BadResponse` (not HTTP), `InvalidCall`, `HeadTooLarge`, `BodyTooLarge` (`Config.limits`; body 64 MiB), `OutOfMemory`.

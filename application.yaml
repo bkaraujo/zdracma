@@ -61,7 +61,7 @@ dracma:
       pool:
         min_idle: 2
         max_size: 10
-        acquire_timeout_ms: 30000
+        acquire_timeout_ms: 10000
         idle_timeout_ms: 600000
         max_lifetime_ms: 1800000
         validate_on_acquire: true
