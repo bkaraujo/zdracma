@@ -3,7 +3,7 @@
 //! On Linux the file is open to append: a second program started in the same directory empties it and goes on in it with
 //! the first, each line whole, instead of the two writing over each other.
 //!
-//! The logger delivers one line at a time under its lock, so the channel keeps the end of the file and writes there.
+//! The lines go by plain `write`, never positional: the `pwrite` of musl asks the kernel to ignore the append flag.
 //! Must not move while the logger holds `channel()`; close it after `logger.removeChannel`.
 
 const std = @import("std");
@@ -14,15 +14,13 @@ const log_channel = @import("logger/channel.zig");
 pub const FileChannel = struct {
     io: std.Io,
     file: std.Io.File,
-    /// Where the next line goes: the end of the file.
-    end: u64,
 
     /// Creates `path` in `dir`, or empties it when it exists: each run starts a log of its own.
     pub fn open(io: std.Io, dir: std.Io.Dir, path: []const u8) !FileChannel {
         const file = try dir.createFile(io, path, .{});
         errdefer file.close(io);
         appending(file);
-        return .{ .io = io, .file = file, .end = try file.length(io) };
+        return .{ .io = io, .file = file };
     }
 
     pub fn close(self: *FileChannel) void {
@@ -53,8 +51,7 @@ fn write(context: ?*anyopaque, line: []const u8) void {
     const self: *FileChannel = @ptrCast(@alignCast(context));
     var buffer: [capacity]u8 = undefined;
     const text = plain(&buffer, line);
-    self.file.writePositionalAll(self.io, text, self.end) catch return;
-    self.end += text.len;
+    self.file.writeStreamingAll(self.io, text) catch return;
 }
 
 /// `line` without its color sequences (`ESC [ ... m`), and a line feed; what does not fit in `buffer` is cut.
