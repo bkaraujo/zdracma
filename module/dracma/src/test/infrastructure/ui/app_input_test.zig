@@ -33,6 +33,14 @@ test "key presses only, the space as its own key, the rest by name or other" {
     try equal(inputs.Key.other, convert(.{ .key = .{ .key = .f1, .pressed = true } }).?.key.key);
 }
 
+test "a shortcut is the same with Caps Lock on; with Shift the capital stays" {
+    for ([_]struct { bool, u21 }{ .{ false, 'v' }, .{ true, 'V' } }) |case| {
+        const modifiers: events.Modifiers = .{ .control = true, .shift = case[0] };
+        const sent = convert(.{ .key = .{ .key = .character, .codepoint = 'V', .pressed = true, .modifiers = modifiers } }).?;
+        try equal(case[1], sent.key.codepoint);
+    }
+}
+
 test "text, paste and focus pass; the window's own events do not" {
     var text: events.Text = .{};
     @memcpy(text.bytes[0..2], "ab");

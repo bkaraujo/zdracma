@@ -15,6 +15,7 @@ pub const all = [_]Migration{
     .{ .version = 7, .name = "cpf", .script = @embedFile("V007__cpf.sql") },
     .{ .version = 8, .name = "split", .script = @embedFile("V008__split.sql") },
     .{ .version = 9, .name = "order", .script = @embedFile("V009__order.sql") },
+    .{ .version = 10, .name = "installment", .script = @embedFile("V010__installment.sql") },
 };
 
 /// The SHA-256 of the script, in hexadecimal: what tells a script changed after it ran.
