@@ -241,6 +241,8 @@ test "no buffer before the first configure" {
     try f.init();
     defer f.deinit();
     try f.boot();
+    // The monitor may say its size, and the app ask for a frame, before the window is configured.
+    f.session.output.applied = true;
     try expect(try f.session.acquire() == null);
     try equal(@as(usize, 0), (try f.requests()).len);
     try f.configure(400, 300, &.{4});
