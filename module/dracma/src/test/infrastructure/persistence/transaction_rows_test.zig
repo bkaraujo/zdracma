@@ -215,4 +215,10 @@ test "the legs hang from their transactions, which are realized when every leg i
     const back = try assembler.splitsOf(a, into.find(fixture.id(1)).?.*);
     try equal(@as(u16, 2), back[1].position);
     try equal(fixture.id(1), back[1].transaction);
+
+    var crowded = into.find(fixture.id(1)).?.*;
+    const many = try a.alloc(@TypeOf(leg), 65_536);
+    @memset(many, leg);
+    crowded.legs = many;
+    try std.testing.expectError(error.TooManyLegs, assembler.splitsOf(a, crowded));
 }

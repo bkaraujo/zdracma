@@ -28,11 +28,12 @@ pub fn assemble(scratch: Allocator, into: *store.Transactions, headers: []const 
     }
 }
 
-/// The rows of the legs of `transaction`, in their places.
-pub fn splitsOf(scratch: Allocator, transaction: model.Transaction) Allocator.Error![]const Split {
+/// The rows of the legs of `transaction`, in their places; the rules refuse one with more legs than there are places.
+pub fn splitsOf(scratch: Allocator, transaction: model.Transaction) (Allocator.Error || error{TooManyLegs})![]const Split {
     const result = try scratch.alloc(Split, transaction.legs.len);
     for (result, transaction.legs, 0..) |*split, leg, position| {
-        split.* = .{ .transaction = transaction.id, .position = @intCast(position + 1), .leg = leg };
+        const place = std.math.cast(u16, position + 1) orelse return error.TooManyLegs;
+        split.* = .{ .transaction = transaction.id, .position = place, .leg = leg };
     }
     return result;
 }

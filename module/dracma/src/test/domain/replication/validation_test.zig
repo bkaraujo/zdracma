@@ -322,3 +322,38 @@ test "the server refuses what gives back more than was paid, and an installment 
     new.legs = &parcels;
     try equalText("transaction.installments.splits", key(try validation.check(&replica, scratch, .{ .transaction_written = new })));
 }
+
+test "the server takes a purchase as long as one may be, and refuses more legs or installments than that" {
+    const fixture = @import("../fixture.zig");
+    const kits = @import("../book.zig");
+    var book: kits.Book = try .init(gpa);
+    defer book.deinit();
+    const id = try book.buy(99_900, .{ .total = 999 }, today);
+    var replica: replicas.Replica = try .init(gpa, fixture.id(1), @splat(@splat(9)));
+    defer replica.deinit();
+    std.mem.swap(@TypeOf(replica.ledger), &replica.ledger, &book.ledger);
+    defer std.mem.swap(@TypeOf(replica.ledger), &replica.ledger, &book.ledger);
+
+    // Every installment reversed, in memory of the size of the legs and not of its square.
+    const scratch = book.scratch();
+    var sent = replica.ledger.transactions.find(id).?.*;
+    const legs = try scratch.alloc(kits.Leg, 2 * sent.legs.len);
+    @memcpy(legs[0..sent.legs.len], sent.legs);
+    for (legs[sent.legs.len..], sent.legs, 0..) |*leg, bought, at| {
+        leg.* = bought.reversedOn(fixture.id(@intCast(10_000 + at)), sent.effective(bought));
+    }
+    sent.legs = legs;
+    const room = try gpa.alloc(u8, 8 * legs.len * @sizeOf(kits.Leg));
+    defer gpa.free(room);
+    var fixed: std.heap.FixedBufferAllocator = .init(room);
+    try equalText("", key(try validation.check(&replica, fixed.allocator(), .{ .transaction_written = sent })));
+
+    const checks = @import("domain/ledger/check.zig");
+    var crowded = sent;
+    const many = try scratch.alloc(kits.Leg, checks.legs_max + 1);
+    @memset(many, legs[0]);
+    crowded.legs = many;
+    try equalText("transaction.splits.max", key(try validation.check(&replica, scratch, .{ .transaction_written = crowded })));
+    sent.installments = 1000;
+    try equalText("transaction.installments.range", key(try validation.check(&replica, scratch, .{ .transaction_written = sent })));
+}
