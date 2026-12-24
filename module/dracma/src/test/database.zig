@@ -177,6 +177,11 @@ test "a user sees and writes only the ledgers it is in, as its role says" {
     var ledger_buffer: [36]u8 = undefined;
     const ledger = try single(alice, "select finance.create_ledger('Casa')", &.{}, &ledger_buffer);
     try alice.exec(insert_transaction, &.{ledger});
+    // Two legs of an installment alike in account and memo, as a purchase split in two categories pays them.
+    try alice.exec("insert into finance.transaction_split (cod_ledger, id_split, cod_transaction, cod_account, num_split, " ++
+        "dec_amount, num_installment, dat_installment_due, txt_memo) select t.cod_ledger, gen_random_uuid(), t.id_transaction, " ++
+        "(select id_account from finance.account a where a.cod_ledger = t.cod_ledger limit 1), n, 1, 1, current_date, 'Tinta' " ++
+        "from finance.transaction t, generate_series(1, 2) n", &.{});
     try alice.exec("insert into app.user_preference (cod_user, txt_name, txt_value) values (app.current_user_id(), 'theme', 'dark')", &.{});
     try std.testing.expectEqual(5, try count(alice, "select count(*) from finance.account", &.{}));
 
