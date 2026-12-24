@@ -119,7 +119,7 @@ reply.status; reply.header("x-request-id"); reply.body;   // everything in `aren
   its SETTINGS (an HTTP/1.1 server answers 400, or closes) gets a new connection in HTTP/1.1, and `client.spoken` stays
   `.http1` from then on. `Protocol.http1` never tries HTTP/2.
 - One call at a time, on one connection kept between calls (HTTP/1.1: unless the server says `connection: close`;
-  HTTP/2: until GOAWAY). A call that fails on a connection already used (the server closed it while idle) is sent again,
+  HTTP/2: until GOAWAY). A call that fails on a connection already used (the server closed it while idle) is sent again (a call that writes only when the server left without answering it; a timeout never resends a `POST`),
   once, on a new connection.
 - `timeout_ms` (10000; 0 = none) bounds connecting and each read and write; writes go in pieces of 16 KiB so that one
   write cannot outlast it.
