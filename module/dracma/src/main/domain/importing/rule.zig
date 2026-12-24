@@ -55,7 +55,7 @@ pub const Rules = struct {
 
     /// The rule that serves the name: that of the longest prefix.
     pub fn of(self: *const Rules, a: Allocator, name: []const u8) Allocator.Error!?Rule {
-        const capitals = try texts.upper(a, texts.strip(name));
+        const capitals = try texts.upper(a, try texts.compose(a, texts.strip(name)));
         var result: ?Rule = null;
         for (self.map.values()) |rule| {
             if (!std.mem.startsWith(u8, capitals, rule.prefix)) continue;
@@ -87,7 +87,7 @@ pub const Spec = struct { id: Id, prefix: []const u8, category: Id };
 
 /// A new rule, or the new prefix and category of the one of `id`, which keeps its uses.
 pub fn save(rules: *const Rules, chart: *const Chart, a: Allocator, spec: Spec) Allocator.Error!Outcome(Rule) {
-    const prefix = try texts.upper(a, texts.strip(spec.prefix));
+    const prefix = try texts.upper(a, try texts.compose(a, texts.strip(spec.prefix)));
     if (prefixRefusal(prefix)) |refused| return .{ .refused = refused };
     for (rules.map.values()) |other| {
         if (ids.eql(other.id, spec.id) or !std.mem.eql(u8, other.prefix, prefix)) continue;

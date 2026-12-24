@@ -14,22 +14,42 @@ pub const file_name = "journal.bin";
 pub const version = 1;
 const magic = "DRJ1";
 pub const header_size = 32;
+/// Where the generation is in the header.
+const generation_at = 24;
 /// Locked by the one that has the ledger open; empty, and never replaced as the journal is.
 pub const lock_name = "journal.lock";
 
 /// Calls of `sync` that fail, in the tests.
 pub var forced_failures: u32 = 0;
+/// Calls of `sync` that go through before those fail, in the tests.
+pub var failures_after: u32 = 0;
+
+/// The next `claim` finds a file system without locks, in the tests.
+pub var forced_unlocked: bool = false;
 
 /// `Corrupt` is told by `store.corrupt`, `Version` by `store.version`.
 pub const Error = error{ Corrupt, Version, OtherLedger };
 
 /// The lock of the ledger of `dir`, let go when the file closes (also when the process dies). It does not wait: while
-/// another window has it, `error.LedgerInUse`.
+/// another window has it, `error.LedgerInUse`. Where the file system has no locks (some of the network) the ledger opens
+/// all the same, warned in the log: nothing keeps a second window out there.
 pub fn claim(io: Io, dir: Io.Dir) !Io.File {
-    return dir.createFile(io, lock_name, .{ .truncate = false, .lock = .exclusive, .lock_nonblocking = true }) catch |err| switch (err) {
+    return locked(io, dir) catch |err| switch (err) {
         error.WouldBlock => error.LedgerInUse,
+        error.FileLocksUnsupported => {
+            logger.warn(module_name, "no file locks here: another window may open the same ledger", .{});
+            return dir.createFile(io, lock_name, .{ .truncate = false });
+        },
         else => err,
     };
+}
+
+fn locked(io: Io, dir: Io.Dir) !Io.File {
+    if (builtin.is_test and forced_unlocked) {
+        forced_unlocked = false;
+        return error.FileLocksUnsupported;
+    }
+    return dir.createFile(io, lock_name, .{ .truncate = false, .lock = .exclusive, .lock_nonblocking = true });
 }
 
 pub const Journal = struct {
@@ -42,6 +62,9 @@ pub const Journal = struct {
     lock: ?Io.File = null,
     /// A refused write may still be in the file, after `end`: it is cut out before the next one.
     torn: bool = false,
+    /// The generation of a snapshot that already has all that this journal holds: it starts again, empty, under that one
+    /// before anything else is written, since a journal older than the snapshot is not read.
+    behind: ?u64 = null,
 
     pub fn close(self: *Journal) void {
         logger.trace(module_name, "journal closing", .{});
@@ -60,6 +83,7 @@ pub const Journal = struct {
             try codec.encode(&one.writer, event);
             try record.frame(&out.writer, one.written());
         }
+        try self.renew();
         if (self.torn) try self.cut();
         self.keep(out.written()) catch |err| {
             self.torn = true;
@@ -67,6 +91,21 @@ pub const Journal = struct {
             return err;
         };
         self.end += out.written().len;
+    }
+
+    /// Starts the journal again under the generation of `behind`, if any. In place: a failure halfway leaves one that the
+    /// snapshot still has whole, and `behind` as it was, for the next try.
+    pub fn renew(self: *Journal) !void {
+        const generation = self.behind orelse return;
+        logger.trace(module_name, "journal starting again (generation {d})", .{generation});
+        self.end = header_size;
+        try self.cut();
+        var bytes: [8]u8 = undefined;
+        std.mem.writeInt(u64, &bytes, generation, .little);
+        try self.file.writePositionalAll(self.io, &bytes, generation_at);
+        try sync(self.io, self.file);
+        self.generation = generation;
+        self.behind = null;
     }
 
     fn keep(self: *Journal, bytes: []const u8) !void {
@@ -183,6 +222,10 @@ pub fn replace(io: Io, dir: Io.Dir, comptime name: []const u8, parts: []const []
 fn sync(io: Io, file: Io.File) !void {
     if (builtin.is_test) {
         if (forced_failures == 0) return;
+        if (failures_after > 0) {
+            failures_after -= 1;
+            return;
+        }
         forced_failures -= 1;
         return error.InputOutput;
     }

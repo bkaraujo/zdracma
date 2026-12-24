@@ -44,6 +44,12 @@ pub fn Ring(comptime T: type) type {
             return self.cells.len;
         }
 
+        /// Whether the next value is there to take; another thread may take it first.
+        pub fn ready(self: *const Self) bool {
+            const position = self.tail.load(.monotonic);
+            return distance(self.cells[position & self.mask].sequence.load(.acquire), position + 1) == 0;
+        }
+
         /// Adds `value` at the end; false when the ring is full.
         pub fn push(self: *Self, value: T) bool {
             var position = self.head.load(.monotonic);

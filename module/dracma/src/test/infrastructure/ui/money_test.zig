@@ -32,6 +32,12 @@ test "amounts written by a person are read; anything else is not" {
     try equal(@as(?i64, null), moneys.parse("abc"));
     try equal(@as(?i64, null), moneys.parse("1,2,3"));
     try equal(@as(?i64, null), moneys.parse("1,234"));
+    // A dot alone starts the cents when it cannot part thousands.
+    try equal(@as(?i64, 123_456), moneys.parse("1234.56"));
+    try equal(@as(?i64, 150), moneys.parse("R$ 1.5 "));
+    try equal(@as(?i64, 123_400), moneys.parse("1.234"));
+    try equal(@as(?i64, 123_456_700), moneys.parse("1.234.567"));
+    try equal(@as(?i64, null), moneys.parse("1,234.56"));
     try equal(@as(?i64, null), moneys.parse("10.000.000.000,00"));
     try equal(@as(?i64, null), moneys.parse("99999999999999999999999999"));
 }

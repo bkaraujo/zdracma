@@ -132,13 +132,6 @@
         }});
     };
 
-    /** "1.234,56" as cents; null when it is no amount. */
-    const centsOf = (text) => {
-        const found = /^\s*(\d{1,3}(?:\.?\d{3})*)(?:,(\d{1,2}))?\s*$/.exec(text);
-        if (!found) return null;
-        return BigInt(found[1].replaceAll(".", "")) * 100n + BigInt((found[2] ?? "0").padEnd(2, "0"));
-    };
-
     const launch = async () => {
         const here = App.still();
         const done = await App.api("GET", `/ledgers/${ledgerId()}/accounts`, {as: "screen.Choices"});
@@ -157,7 +150,9 @@
         const form = h("div.form-grid", h("div.pair", day, amount), description, h("div.pair", side("Sai de", from), side("Entra em", to)));
         Dialog.open({title: "Novo lançamento", field: form, button: "Salvar", danger: false, confirm: async (dialog) => {
             const serial = Days.parse(day.querySelector("input").value);
-            const cents = centsOf(amount.querySelector("input").value) ?? 0n;
+            const typed = Money.parse(amount.querySelector("input").value) ?? 0n;
+            // The two accounts say which way it goes: an amount with a sign is none, which the server refuses.
+            const cents = typed < 0n ? 0n : typed;
             const body = {
                 description: description.querySelector("input").value,
                 cents,

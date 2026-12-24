@@ -17,10 +17,20 @@ pub const Source = struct {
     options: pg.Options,
     /// The last connection asked for could not be opened: said in the log once, not at each try.
     failing: std.atomic.Value(bool) = .init(false),
+    /// The last one asked for was refused because the server takes no more: the pool then waits for one of its own.
+    crowded: std.atomic.Value(bool) = .init(false),
 };
 
 pub fn factory(source: *Source) object_pool.Factory(pg.Connection) {
-    return .{ .context = source, .create = &create, .destroy = &destroy, .valid = &valid, .sound = &sound, .noun = "connection" };
+    return .{
+        .context = source,
+        .create = &create,
+        .destroy = &destroy,
+        .valid = &valid,
+        .sound = &sound,
+        .crowded = &crowded,
+        .noun = "connection",
+    };
 }
 
 /// Opens a connection; null when the server cannot be reached (the success path needs a live server).
@@ -30,11 +40,17 @@ pub fn create(context: *anyopaque) ?*pg.Connection {
 
     const logger = @import("logger.zig");
     const opened = pg.Connection.open(source.gpa, source.io, source.options) catch |err| {
+        source.crowded.store(err == error.TooManyConnections, .monotonic);
         if (!source.failing.swap(true, .monotonic)) logger.warn(module_name, "connections cannot be opened: {t}", .{err});
         return null;
     };
     if (source.failing.load(.monotonic) and source.failing.swap(false, .monotonic)) logger.info(module_name, "connections open again", .{});
     return opened;
+}
+
+pub fn crowded(context: *anyopaque) bool {
+    const source: *Source = @ptrCast(@alignCast(context));
+    return source.crowded.load(.monotonic);
 }
 
 pub fn destroy(_: *anyopaque, conn: *pg.Connection) void {

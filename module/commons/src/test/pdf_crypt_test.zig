@@ -89,6 +89,7 @@ test "refuses data that AES cannot have written" {
 
     const aes = @import("cripto/aes.zig");
     try refuses(error.Unreadable, aes.decrypt(a, &key, "short"));
+    try equalText("", try aes.decrypt(a, &key, ""));
     const odd: [20]u8 = @splat(1);
     try refuses(error.Unreadable, aes.decrypt(a, &key, &odd));
     const vector: [16]u8 = @splat(1);

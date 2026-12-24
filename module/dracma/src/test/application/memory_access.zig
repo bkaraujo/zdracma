@@ -20,6 +20,9 @@ pub const MemoryAccess = struct {
     signed: bool = false,
     /// How many writes were done.
     writes: u32 = 0,
+    /// The name of Casa, as `rename` left it.
+    name: [access.ledger_name_max * 4]u8 = "Casa".* ++ @as([access.ledger_name_max * 4 - 4]u8, @splat(0)),
+    name_len: usize = 4,
     last_role: ?access.Role = null,
     /// The CPF of the last user made or invited.
     last_login: [access.cpf_len]u8 = @splat(0),
@@ -83,7 +86,7 @@ pub const MemoryAccess = struct {
     fn ledgers(context: *anyopaque, scratch: Allocator) anyerror![]const access.Ledger {
         if (of(context).fail_lists) return of(context).list_error;
         return scratch.dupe(access.Ledger, &.{
-            .{ .id = casa, .name = "Casa", .role = .owner, .members = 2 },
+            .{ .id = casa, .name = of(context).name[0..of(context).name_len], .role = .owner, .members = 2 },
             .{ .id = @splat(7), .name = "Reforma", .role = .editor, .members = 1 },
         });
     }
@@ -127,8 +130,12 @@ pub const MemoryAccess = struct {
         return write(context);
     }
 
-    fn rename(context: *anyopaque, _: Id, _: []const u8) anyerror!void {
-        return write(context);
+    fn rename(context: *anyopaque, ledger: Id, name: []const u8) anyerror!void {
+        try write(context);
+        if (!std.mem.eql(u8, &ledger, &casa)) return;
+        const self = of(context);
+        @memcpy(self.name[0..name.len], name);
+        self.name_len = name.len;
     }
 
     fn removeLedger(context: *anyopaque, _: Id) anyerror!void {

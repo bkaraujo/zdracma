@@ -181,3 +181,17 @@ test "many threads submitting at once lose nothing" {
     pool.deinit();
     for (counts) |count| try std.testing.expectEqual(1, count.runs.load(.monotonic));
 }
+
+test "one wake-up for two tasks still runs both at once" {
+    var pool = try ThreadPool.init(std.testing.allocator, io, .{ .size = 2 });
+    try pool.start();
+    defer pool.deinit();
+    while (pool.sleepers.load(.seq_cst) < 2) std.Io.sleep(io, .fromMilliseconds(1), .awake) catch {};
+    var second = Count{};
+    var first = Count{ .gate = &second.started };
+    // Pushed with no wake-up of its own, as when the thread woken for it found it behind one half pushed.
+    _ = pool.pending.fetchAdd(1, .seq_cst);
+    try std.testing.expect(pool.queue.push(&first.task));
+    try pool.submit(&second.task);
+    second.started.waitUncancelable(io);
+}

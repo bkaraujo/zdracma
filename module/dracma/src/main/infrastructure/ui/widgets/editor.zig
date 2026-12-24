@@ -9,8 +9,8 @@ pub const Editor = struct {
     /// Byte offsets, always at the start of a character; the selection is between them.
     cursor: usize = 0,
     anchor: usize = 0,
-    /// Bytes at most (0: no limit).
-    limit: usize = 0,
+    /// Bytes at most (0: no limit). By default more than any field takes: a long text pasted by mistake is cut.
+    limit: usize = 4096,
     /// Pixels scrolled left so the caret shows (kept by the field).
     offset: i32 = 0,
 

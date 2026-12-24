@@ -220,13 +220,6 @@
         }});
     };
 
-    /** "1.234,56" as cents; 0 when it is no amount. */
-    const centsOf = (text) => {
-        const found = /^\s*(\d{1,3}(?:\.?\d{3})*)(?:,(\d{1,2}))?\s*$/.exec(text);
-        if (!found) return 0n;
-        return BigInt(found[1].replaceAll(".", "")) * 100n + BigInt((found[2] ?? "0").padEnd(2, "0"));
-    };
-
     const itemForm = async (project) => {
         const here = App.still();
         let accounts;
@@ -248,7 +241,7 @@
         const fields = h("div.form-grid", description, h("div.pair", h("div.labeled", {"data-field": "category"}, h("span.caption", "Categoria"), combo), expected));
         Dialog.open({title: "Novo item", field: fields, button: "Salvar", danger: false, confirm: async (dialog) => {
             const body = {description: description.querySelector("input").value, account: account ? Protobuf.idBytes(account) : null,
-                expected: centsOf(expected.querySelector("input").value)};
+                expected: Money.parse(expected.querySelector("input").value) ?? 0n};
             if (await send(dialog, "POST", `/projects/${idText(project.id)}/items`, "screen.ItemSpec", body, "Item salvo")) Shell.refresh();
         }});
     };

@@ -62,6 +62,9 @@ test "reads days and spaces" {
     const last: @import("domain/shared/date.zig").Date = .{ .year = 2027, .month = 1, .day = 10 };
     try equal(@as(u16, 2026), texts.dayOfYear("31/12", last).?.year);
     try equal(@as(u16, 2027), texts.dayOfYear("01/01", last).?.year);
+    // The 29th of February is of the last leap year.
+    try equal(@as(u16, 2024), texts.dayOfYear("29/02", .{ .year = 2026, .month = 3, .day = 10 }).?.year);
+    try equal(@as(u16, 1896), texts.dayOfYear("29/02", .{ .year = 1904, .month = 1, .day = 10 }).?.year);
     try expect(texts.dayOfYear("31/02", last) == null and texts.dayOfYear("3112", last) == null);
     try expect(try texts.accountEnd(a, "12-3 x", "-") == null);
     try equalText("", try texts.column(a, null, .{ .from = 0 }));

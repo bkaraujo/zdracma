@@ -24,6 +24,7 @@ pub fn delete(ledger: *const Ledger, spec: Deletion) refusal.Outcome(Deletion) {
     const into = spec.rebase orelse return .{ .refused = Refusal.rule("account.rebase.required").with("count", .{ .plain = count }) };
     if (destinationRefusal(ledger, spec.account, into)) |refused| return .{ .refused = refused };
     if (closedRefusal(ledger, spec.account)) |refused| return .{ .refused = refused };
+    if (opposes(ledger, spec.account, into)) return .{ .refused = Refusal.rule("account.rebase.repeated") };
     return .{ .done = spec };
 }
 
@@ -84,6 +85,22 @@ fn destinationRefusal(ledger: *const Ledger, account: Id, into: Id) ?Refusal {
 fn holdsArchived(ledger: *const Ledger, account: Id) bool {
     for (ledger.projects.items.values()) |item| {
         if (ledger.projects.isArchived(item.project) and ledger.chart.within(item.account, account)) return true;
+    }
+    return false;
+}
+
+/// Whether a purchase would leave and enter `into`: an account is never on both sides of a transaction.
+fn opposes(ledger: *const Ledger, account: Id, into: Id) bool {
+    for (ledger.transactions.all()) |transaction| {
+        var moved = false;
+        var sides: [2]bool = @splat(false);
+        for (transaction.legs) |leg| {
+            const goes = ledger.chart.within(leg.account, account);
+            if (leg.kind != .purchase or !(goes or ids.eql(leg.account, into))) continue;
+            moved = moved or goes;
+            sides[@intFromEnum(leg.direction)] = true;
+        }
+        if (moved and sides[0] and sides[1]) return true;
     }
     return false;
 }

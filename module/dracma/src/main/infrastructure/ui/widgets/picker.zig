@@ -67,19 +67,24 @@ pub fn calendar(ui: *Ui, theme: *const themes.Theme, key: uis.Key, value: *Date,
 fn steer(ui: *Ui, picker: *Picker) void {
     const input = &ui.input;
     const cursor = picker.cursor;
-    if (input.take(.left, .{})) picker.cursor = cursor.addDays(-1);
-    if (input.take(.right, .{})) picker.cursor = cursor.addDays(1);
-    if (input.take(.up, .{})) picker.cursor = cursor.addDays(-7);
-    if (input.take(.down, .{})) picker.cursor = cursor.addDays(7);
-    if (input.take(.page_up, .{})) picker.cursor = cursor.addMonths(-1);
-    if (input.take(.page_down, .{})) picker.cursor = cursor.addMonths(1);
+    if (input.take(.left, .{})) go(picker, cursor.addDays(-1));
+    if (input.take(.right, .{})) go(picker, cursor.addDays(1));
+    if (input.take(.up, .{})) go(picker, cursor.addDays(-7));
+    if (input.take(.down, .{})) go(picker, cursor.addDays(7));
+    if (input.take(.page_up, .{})) go(picker, cursor.addMonths(-1));
+    if (input.take(.page_down, .{})) go(picker, cursor.addMonths(1));
+}
+
+/// To `day`, when it is of the years 1 to 9999, the ones a ledger keeps.
+fn go(picker: *Picker, day: Date) void {
+    if (day.year >= 1 and day.year <= 9999) picker.cursor = day;
 }
 
 /// The month buttons and the weekdays' initials.
 fn header(ui: *Ui, theme: *const themes.Theme, picker: *Picker) !void {
     _ = try ui.open(.{ .name = "months" }, .{ .axis = .row, .width = .{ .grow = 1 }, .justify = .between });
-    if (try buttons.button(ui, theme, .{ .name = "previous" }, "<", .{ .kind = .quiet })) picker.cursor = picker.cursor.addMonths(-1);
-    if (try buttons.button(ui, theme, .{ .name = "next" }, ">", .{ .kind = .quiet })) picker.cursor = picker.cursor.addMonths(1);
+    if (try buttons.button(ui, theme, .{ .name = "previous" }, "<", .{ .kind = .quiet })) go(picker, picker.cursor.addMonths(-1));
+    if (try buttons.button(ui, theme, .{ .name = "next" }, ">", .{ .kind = .quiet })) go(picker, picker.cursor.addMonths(1));
     try ui.close();
     _ = try ui.open(.{ .name = "weekdays" }, .{ .axis = .row });
 

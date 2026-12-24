@@ -282,6 +282,26 @@ pub fn encode(w: *Writer, fields: []const Field) Writer.Error!void {
     }
 }
 
+/// Makes the header blocks of a connection.
+pub const Encoder = struct {
+    /// The peer was told that its table holds nothing of ours.
+    dropped: bool = false,
+
+    /// `fields` as one block, in `arena`. `shrunk`: the peer asked for a table smaller than the default, so the first
+    /// block after it opens with a size update, to 0, since no field of ours goes there; without it the peer refuses it.
+    // unwraps: 2
+    pub fn block(self: *Encoder, arena: Allocator, fields: []const Field, shrunk: bool) Allocator.Error![]const u8 {
+        const drop = shrunk and !self.dropped;
+        const bytes = try arena.alloc(u8, encodedLength(fields) + @intFromBool(drop));
+        var into = Writer.fixed(bytes);
+        // Sized for both: they fit.
+        if (drop) writeInteger(&into, 5, 0x20, 0) catch unreachable;
+        encode(&into, fields) catch unreachable;
+        self.dropped = self.dropped or drop;
+        return bytes;
+    }
+};
+
 /// The bytes `encode` writes for `fields`.
 pub fn encodedLength(fields: []const Field) usize {
     var total: usize = 0;

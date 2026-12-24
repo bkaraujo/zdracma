@@ -6,7 +6,7 @@
 
 **Encaixe na arquitetura.** Adaptador de entrada do modo `server`; no modo `client`, adaptador de saída das portas das telas.
 
-`client/` (montado em `src/main/client_mode.zig`): `remote.zig` (o servidor por um `Transport`: o cliente HTTP do `commons`, ou as próprias rotas nos testes; token da sessão em `Authorization: Bearer`), `remote_access_facade.zig` (telas de acesso; servidor inalcançável = `server.unreachable`, "Servidor fora do ar" em Entrar), `remote_ledger_store.zig` (o livro escolhido, com a versão: `409` relê e a tela diz; `401` é `error.Expired` e a janela volta a Entrar) e `remote_admin_facade.zig` (Administração pelas rotas `/admin`).
+`client/` (montado em `src/main/client_mode.zig`): `remote.zig` (o servidor por um `Transport`: o cliente HTTP do `commons`, ou as próprias rotas nos testes; token da sessão em `Authorization: Bearer`; recusa sem corpo do guarda: 401 sessão terminada, 403 `access.denied`, 404 `access.ledger.gone`), `remote_access_facade.zig` (telas de acesso; servidor inalcançável = `server.unreachable`, "Servidor fora do ar" em Entrar), `remote_ledger_store.zig` (o livro escolhido, com a versão: `409` relê e a tela diz; `401` é `error.Expired` e a janela volta a Entrar) e `remote_admin_facade.zig` (Administração pelas rotas `/admin`).
 
 `wire/ledger_wire.zig`: uma mensagem para cada coisa do livro (conta, lançamento e pernas, orçamento, projeto, grupo, item, regra, fechamento) e o `Payload` dos eventos, com os números do oneof iguais às tags de `domain/replication/event.zig`; `State` (versão e payloads), `Change` (versão lida e payloads), `Kept` (versão nova). Dinheiro em centavos, data em dias desde 1970-01-01; o que vem do fio fora de faixa (número, dia, mês fechado fora dos anos 1 a 9999) é `error.Invalid`.
 

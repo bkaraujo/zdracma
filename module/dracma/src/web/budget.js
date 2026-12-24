@@ -21,7 +21,7 @@
     let pending = null;
     App.on("owner", () => {
         asked += 1;
-        Object.assign(state, {editing: null, typed: null, said: ""});
+        leave();
         leaves = [];
     });
 
@@ -33,15 +33,11 @@
         else if (!(error instanceof App.Expired)) throw error;
     };
 
-    /** "1.234,56" (R$ and dots allowed) as cents, with its sign; empty is zero; null when it is no amount. */
-    const centsOf = (text) => {
-        const plain = String(text).replace(/R\$|\s|\./g, "");
-        if (plain === "") return 0n;
-        const found = /^(-?)(\d+)(?:,(\d{1,2}))?$/.exec(plain);
-        if (!found) return null;
-        const cents = BigInt(found[2]) * 100n + BigInt((found[3] ?? "0").padEnd(2, "0"));
-        return found[1] ? -cents : cents;
-    };
+    /** What is typed in a cell as cents: empty is zero; null when it is no amount. */
+    const centsOf = (text) => String(text).trim() === "" ? 0n : Money.parse(text);
+
+    /** No cell is being edited, nor waits with what was refused in it. */
+    const leave = () => Object.assign(state, {editing: null, typed: null, said: ""});
 
     const cellAt = (account, month) => leaves.find((leaf) => leaf.id === account)?.months[month] ?? 0n;
 
@@ -71,7 +67,7 @@
         if (!input && state.typed === null) return {ok: true, changed: false};
         const typed = input ? input.value : state.typed;
         const cents = centsOf(typed);
-        if (cents === null) return refuse(typed, "Valor inválido: use números como 1.234,56.");
+        if (cents === null) return refuse(editing, typed, "Valor inválido: use números como 1.234,56.");
         const last = move === "repeat" ? 11 : editing.month;
         let changed = false;
         for (let month = editing.month; month <= last; month += 1) changed ||= cellAt(editing.account, month) !== cents;
@@ -79,31 +75,30 @@
             try {
                 const body = {account: Protobuf.idBytes(editing.account), month: editing.month + 1, amount: cents, following: move === "repeat"};
                 const done = await App.api("PUT", `/ledgers/${ledgerId()}/budget/${editing.year}/cells`, {send: "screen.BudgetCell", body, as: "screen.Done"});
-                if (!done.ok) return refuse(typed, App.said(done.refused));
+                if (!done.ok) return refuse(editing, typed, App.said(done.refused));
             } catch (error) {
                 failed(error);
-                return refuse(typed, App.said({key: "server.unreachable"}));
+                if (error instanceof App.Expired) return {ok: false, changed: false};
+                return refuse(editing, typed, App.said({key: "server.unreachable"}));
             }
             Toast.show("Orçamento salvo");
         }
-        state.editing = nextOf(editing, move);
-        state.typed = null;
-        state.said = "";
+        // Another cell, or none, since it was sent (Escape, another year): it stays as it is.
+        if (state.editing === editing) Object.assign(state, {editing: nextOf(editing, move), typed: null, said: ""});
         Shell.refresh();
         return {ok: true, changed};
     };
 
-    const refuse = (typed, said) => {
-        state.typed = typed;
-        state.said = said;
+    /** The cell stays with what was typed and why it was refused; left since it was sent, only a notice says it. */
+    const refuse = (editing, typed, said) => {
+        if (state.editing === editing) Object.assign(state, {typed, said});
+        else Toast.show(said);
         Shell.refresh();
         return {ok: false, changed: false};
     };
 
     const cancel = () => {
-        state.editing = null;
-        state.typed = null;
-        state.said = "";
+        leave();
         Shell.refresh();
     };
 
@@ -174,7 +169,7 @@
     const draw = (body, ctx) => {
         const mine = ++asked;
         const year = ctx.period.year;
-        if (state.editing && state.editing.year !== year) state.editing = null;
+        if (state.editing && state.editing.year !== year) leave();
         const params = new URLSearchParams({year: String(year)});
         if (ctx.search.trim() !== "") params.set("search", ctx.search.trim());
         Screens.load(body, () => App.api("GET", `/ledgers/${ledgerId()}/budget?${params}`, {as: "screen.Budget"}), (done) => {
@@ -223,7 +218,7 @@
                 const done = await App.api(method, `/ledgers/${ledgerId()}/budget/${year}${path}`, {as: "screen.Done"});
                 if (!done.ok) return dialog.said(App.said(done.refused));
                 dialog.close();
-                state.editing = null;
+                leave();
                 Toast.show(said);
                 Shell.refresh();
             }});

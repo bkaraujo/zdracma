@@ -75,7 +75,7 @@ pub const Index = struct {
         // Latest first, so that stable sorts keep the latest before on a tie.
         for (places.items) |at| {
             const category = categoryOf(self.ledger, self.latest[at], account) orelse continue;
-            try found.add(self.latest[at], category);
+            try found.add(self.latest[at], category, !self.ledger.chart.frozen(category));
         }
         std.mem.sort(Name, found.names.items, {}, moreUsed);
         std.mem.sort(Counted, found.descriptions.items, {}, countedMore);
@@ -91,10 +91,13 @@ const Found = struct {
     names: std.ArrayList(Name) = .empty,
     descriptions: std.ArrayList(Counted) = .empty,
 
-    fn add(self: *Found, transaction: Transaction, category: Id) Allocator.Error!void {
-        const slot = try self.categories.getOrPutValue(self.a, category, 0);
-        slot.value_ptr.* += 1;
-        try self.addName(transaction.name orelse transaction.shown(), category);
+    /// An inactive category takes no new line: only the description of what went there is of use.
+    fn add(self: *Found, transaction: Transaction, category: Id, active: bool) Allocator.Error!void {
+        if (active) {
+            const slot = try self.categories.getOrPutValue(self.a, category, 0);
+            slot.value_ptr.* += 1;
+            try self.addName(transaction.name orelse transaction.shown(), category);
+        }
         if (transaction.description) |description| try self.addDescription(description);
     }
 

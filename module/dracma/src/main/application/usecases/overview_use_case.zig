@@ -103,7 +103,7 @@ pub const OverviewUseCase = struct {
 
         const records = @import("application/usecases/records_use_case.zig");
         const colors: records.RecordsUseCase = .{ .ledger = self.ledger };
-        const color = if (kind == .expense) colors.colorOf(row.account) else 0;
+        const color = if (kind == .expense) try colors.colorOf(scratch, row.account) else 0;
         const cells = cellsOf(row.values[0..12].*, kind, shown.window, shown.revenue);
         return .{ .id = row.account, .name = name, .kind = kind, .color = color, .cells = cells };
     }

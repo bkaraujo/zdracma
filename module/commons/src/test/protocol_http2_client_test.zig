@@ -422,3 +422,21 @@ test "without memory the call fails cleanly" {
         break;
     }
 }
+
+test "a server that asks for a smaller table is told so in the first call" {
+    var connection = try opened(std.testing.allocator, .{});
+    defer connection.deinit();
+    connection.peer.table_shrunk = true;
+    var arena = std.heap.ArenaAllocator.init(std.testing.allocator);
+    defer arena.deinit();
+    for ([_]u31{ 1, 3 }) |stream| {
+        var script = Script.init();
+        defer script.deinit();
+        try script.status(stream, frame.flags.end_stream, "204");
+        var sent = Writer.Allocating.init(std.testing.allocator);
+        defer sent.deinit();
+        _ = try run(&connection, arena.allocator(), &script, .{ .method = .get, .path = "/" }, &sent);
+        // The first byte of the block, after the 9 of the frame.
+        try std.testing.expectEqual(stream == 1, sent.written()[9] == 0x20);
+    }
+}

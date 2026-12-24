@@ -64,6 +64,8 @@ pub const ThreadPool = struct {
     closed: std.atomic.Value(bool) = .init(false),
     /// Tasks submitted and not yet finished; the threads end once the pool is closed and this is 0.
     pending: std.atomic.Value(usize) = .init(0),
+    /// Moves on when the last task of a closed pool finishes, for `drain`: on `epoch` it would take the wake of a thread.
+    ended: std.atomic.Value(u32) = .init(0),
 
     pub fn init(gpa: Allocator, io: std.Io, requested: Options) Allocator.Error!ThreadPool {
         logger.trace(module_name, "thread pool initializing", .{});
@@ -175,17 +177,20 @@ pub const ThreadPool = struct {
     fn drain(self: *ThreadPool) void {
         const every: i96 = @as(i96, self.options.report_ms) * std.time.ns_per_ms;
         while (true) {
-            const seen = self.epoch.load(.seq_cst);
+            const seen = self.ended.load(.seq_cst);
             const left = self.pending.load(.seq_cst);
             if (left == 0 or self.started == 0) return;
-            if (atomics.waitAtMost(self.io, &self.epoch, seen, every)) {
+            if (atomics.waitAtMost(self.io, &self.ended, seen, every)) {
                 logger.warn(module_name, "thread pool still waiting for {d} task(s)", .{left});
             }
         }
     }
 
     fn finished(self: *ThreadPool) void {
-        if (self.pending.fetchSub(1, .seq_cst) == 1 and self.closed.load(.seq_cst)) self.wakeAll();
+        if (self.pending.fetchSub(1, .seq_cst) != 1 or !self.closed.load(.seq_cst)) return;
+        self.wakeAll();
+        _ = self.ended.fetchAdd(1, .seq_cst);
+        self.io.futexWake(u32, &self.ended.raw, std.math.maxInt(u32));
     }
 
     fn wakeAll(self: *ThreadPool) void {
@@ -207,10 +212,19 @@ pub const ThreadPool = struct {
         while (true) {
             // Read before looking at the queue: a task pushed after the look moved it on, so `sleep` returns at once.
             const seen = self.epoch.load(.seq_cst);
-            if (self.queue.pop()) |task| return task;
+            if (self.queue.pop()) |task| {
+                self.passOn();
+                return task;
+            }
             if (self.closed.load(.seq_cst) and self.pending.load(.seq_cst) == 0) return null;
             self.sleep(seen);
         }
+    }
+
+    /// Wakes another thread when a task is left: the ring holds back the tasks behind one still being pushed, so the
+    /// thread their submission woke may have found nothing, and one wake-up is then all there is for both.
+    fn passOn(self: *ThreadPool) void {
+        if (self.sleepers.load(.seq_cst) > 0 and self.queue.ready()) self.io.futexWake(u32, &self.epoch.raw, 1);
     }
 
     /// Sleeps until `epoch` moves past `seen`, or a spurious wake-up.

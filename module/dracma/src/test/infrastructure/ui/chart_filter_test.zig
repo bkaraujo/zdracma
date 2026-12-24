@@ -32,7 +32,7 @@ test "the lists of a dialog are filtered as it is typed, ignoring case; Enter ta
     try desk.click(parent_rows.at(1));
     try strings("Plano de saúde", ledger.chart.get(chart(&desk).form.parent.?).name);
     try desk.click(parent_field);
-    try desk.write("saúde");
+    try desk.write("saude");
     try desk.key(.enter);
     const first = chart(&desk).form.parent.?;
     try strings("Saúde", ledger.chart.get(first).name);

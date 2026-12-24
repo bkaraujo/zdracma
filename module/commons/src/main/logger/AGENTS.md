@@ -1,7 +1,8 @@
 # commons::logger — logging in plain Zig
 
 Facade in `logger.zig` (one level up); implementation here. `Core` (`core.zig`) is one shared instance per process: a
-spin `Lock` (no libc, no `Io`), the filter and the channels. No GLib, and libc is optional (`zig build cross` builds
+`Lock` (spins a little, then a futex; no libc, no `Io` to give) for the filter and the list of channels, another for the
+lines on their way to the channels, so a slow disk holds only who is writing a line, and the filter and the channels. No GLib, and libc is optional (`zig build cross` builds
 without it): with libc, local time comes from `localtime_r` (hand-declared, with its `Tm` layout checked by a test) and
 `init` reads `std.c.environ`; without it the line carries UTC and the environment comes from
 `logger.useEnvironment(init.environ_map)`.
@@ -58,12 +59,12 @@ Add it with `logger.addChannel` (up to `core.max_channels`, else `error.TooManyC
 alive until it is removed (tests call `logger.deinit()`, which restores the console, before freeing a `MemoryChannel`).
 
 - `console_channel.console` (`console_channel.zig`): stderr. The default channel.
-- `FileChannel` (`file_channel.zig`): writes to a file, colors removed (`plain`), emptied on open; `dracma` replaces the console by `dracma.log` of the working directory (`DRACMA_LOG_FILE` names another), and keeps the console if the file cannot be created or `DRACMA_LOG_FILE` is `-` (the Docker images). Close it after `removeChannel`.
+- `FileChannel` (`file_channel.zig`): writes to a file, colors removed (`plain`), emptied on open and, on Linux, open to append (two programs in one directory do not write over each other); `dracma` replaces the console by `dracma.log` of the working directory (`DRACMA_LOG_FILE` names another), and keeps the console if the file cannot be created or `DRACMA_LOG_FILE` is `-` (the Docker images). Close it after `removeChannel`.
 - `MemoryChannel` (`memory_channel.zig`): keeps lines (`count`, `line`, `clear`, `deinit`); for tests and log screens. Must not move while the logger holds `channel()`.
 - `RecentChannel` (`recent_channel.zig`): keeps the last 50 WARN, ERROR and FATAL lines (time, level, scope, message cut on a UTF-8 boundary) in a ring under the lock; `recent(into)` copies them out, newest first. The server and the standalone mode add it for the screen Administração.
 
 Line: `YYYY-MM-DD HH:MM:SS <colored LEVEL> scope - message`. Color is part of the line (ANSI).
-A channel must not log from `write`: the logger holds its lock while delivering.
+A channel must not log from `write`: the logger holds the lock of the delivery.
 
 ## Environment
 

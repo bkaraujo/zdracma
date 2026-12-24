@@ -90,11 +90,23 @@ const Reading = struct {
     }
 };
 
-/// An amount written by a person: `R$`, spaces and dots are skipped, a comma starts the cents. Null when there are no
-/// digits, more than two cents digits, a second comma, any other character, or more than `limit`.
+/// Where the cents start in an amount written with dots alone (`1234.56`): at the only one, when what follows it is no
+/// group of thousands (`1.234`).
+fn point(text: []const u8) ?usize {
+    const written = std.mem.trimEnd(u8, text, " ");
+    const at = std.mem.indexOfScalar(u8, written, '.') orelse return null;
+    if (std.mem.indexOfScalar(u8, written, ',') != null or std.mem.lastIndexOfScalar(u8, written, '.') != at) return null;
+    const places = written.len - at - 1;
+    return if (places == 1 or places == 2) at else null;
+}
+
+/// An amount written by a person: `R$`, spaces and dots are skipped, a comma starts the cents, and so does the only dot
+/// of `1234.56`. Null when there are no digits, more than two cents digits, a second comma, any other character, or more
+/// than `limit`.
 pub fn parse(text: []const u8) ?i64 {
     var reading: Reading = .{};
-    for (text) |char| if (!reading.step(char)) return null;
+    const cents_at = point(text);
+    for (text, 0..) |char, at| if (!reading.step(if (at == cents_at) ',' else char)) return null;
     if (reading.digits == 0) return null;
     const cents = if (reading.places == @as(?u8, 1)) reading.cents * 10 else reading.cents;
     const total = reading.whole *| 100 +| cents;
@@ -137,8 +149,7 @@ pub fn edit(ui: *Ui, cents: *i64, options: Options, result: *Result) !void {
     }
     for (input.text.items) |char| result.changed = typed(cents, char, options) or result.changed;
     input.text.clearRetainingCapacity();
-    if (input.pasted) result.changed = pasted(cents, input.paste.items, options) or result.changed;
-    input.pasted = false;
+    if (input.takePaste(ui.focus)) |text| result.changed = pasted(cents, text, options) or result.changed;
 }
 
 /// Pasted text replaces the amount when it reads as one.

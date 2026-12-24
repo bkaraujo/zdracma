@@ -138,8 +138,8 @@ fn modifiers(context: *anyopaque, mask: [4]u32) events.Modifiers {
 fn key(context: *anyopaque, code: u32) keyboard.Translated {
     const self: *Layout = @ptrCast(@alignCast(context));
     const map = self.map orelse return .{};
-    const translated = map.translate(code + evdev_offset, self.state);
-    return .{ .sym = translated.sym, .text = translated.text, .repeats = map.repeats(code + evdev_offset) };
+    const translated = map.translate(code +| evdev_offset, self.state);
+    return .{ .sym = translated.sym, .text = translated.text, .repeats = map.repeats(code +| evdev_offset) };
 }
 
 /// A key pressed, through the Compose table: a dead key or part of a sequence types nothing yet, the end of one

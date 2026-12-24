@@ -2,7 +2,7 @@
 
 | Dir | Papel |
 |---|---|
-| `driver/postgresql.zig` | Cliente PostgreSQL mínimo (protocolo 3.0, SCRAM-SHA-256). Uma `Connection` por thread ou fibra de cada vez. No Linux o socket não bloqueia (`concurrency/socket.zig`): esperar o servidor estaciona no `Reactor` a fibra que consulta e libera a thread dela, e faz `poll` fora de uma fibra; nos outros sistemas é um stream de `std.Io`. Um endereço IP conecta sem bloquear; um nome de host é procurado pelo `std.Io`, que bloqueia a thread (com o prazo do `resolv.conf`), e os endereços dele são tentados um a um. Ver "Prazos" abaixo. Servidor inalcançável falha o `open` com `Unreachable`. `query`/`exec` usam a consulta estendida (um comando, parâmetros em texto); `script`, a simples (vários comandos, sem parâmetros: migrações). `lastCode` é o SQLSTATE do último erro; usuário ou senha que o servidor não aceita (`28P01`, `28000`) falha o `open` com `AuthenticationFailed`. |
+| `driver/postgresql.zig` | Cliente PostgreSQL mínimo (protocolo 3.0, SCRAM-SHA-256). Uma `Connection` por thread ou fibra de cada vez. No Linux o socket não bloqueia (`concurrency/socket.zig`): esperar o servidor estaciona no `Reactor` a fibra que consulta e libera a thread dela, e faz `poll` fora de uma fibra; nos outros sistemas é um stream de `std.Io`. Um endereço IP conecta sem bloquear; um nome de host é procurado pelo `std.Io`, que bloqueia a thread (com o prazo do `resolv.conf`), e os endereços dele são tentados um a um. Ver "Prazos" abaixo. Servidor inalcançável falha o `open` com `Unreachable`. `query`/`exec` usam a consulta estendida (um comando, parâmetros em texto); `script`, a simples (vários comandos, sem parâmetros: migrações). `lastCode` é o SQLSTATE do último erro; usuário ou senha que o servidor não aceita (`28P01`, `28000`) falha o `open` com `AuthenticationFailed`; servidor sem vaga (`53300`), com `TooManyConnections`. Senha em claro só vai para esta máquina (loopback): não há TLS. O log de tempo mostra o começo do SQL até a primeira aspa (`labelOf`): depois dela pode vir o CPF de um papel ou uma senha. A sessão pede `DateStyle=ISO`. |
 | `pooling/` | `pg_driver.zig`: o pool de conexões, um `ObjectPool(pg.Connection)` de `concurrency/`, configurável por `DRACMA_POOL_*`. Ver `pooling/AGENTS.md` (inclui o teste de stress obrigatório). |
 | `repository/` | Repositório genérico de uma tabela (o `JDBCRepository` do Java). Ver abaixo. |
 
@@ -21,6 +21,8 @@
 - O sistema vigia o socket (`concurrency/socket.zig`, keepalive e `TCP_USER_TIMEOUT`): servidor que sumiu sem fechar a conexão é notado em cerca de 1 min, mesmo com ela ociosa ou sem prazo.
 - O servidor vigia do mesmo jeito (`tcp_keepalives_*` e `tcp_user_timeout` da sessão, na abertura): cliente que sumiu perde a sessão, e a trava do banco, em cerca de 1 min, e não nas 2 h do sistema.
 - SCRAM começado tem de ir até a prova do servidor (`Proof`): `AuthenticationOk` ou pedido de senha em claro no meio é `AuthenticationFailed`.
+- `Rows.end` descarta o resto e responde o erro que vier nele (restrição conferida no fim do comando): use-o depois de ler o que interessa de um comando que grava. `Rows.finish` engole esse erro: serve ao `defer`.
+- O servidor não escolhe quanto trabalho a prova custa: mais de `scram.max_rounds` (1 milhão) rodadas são recusadas.
 - Fora do Linux (`Portable`), o stream de `std.Io` ainda não tem prazo: vale só o `statement_timeout` do servidor.
 
 Pool sobre o PostgreSQL: `pooling/pg_driver.zig` dá a `Factory` que abre, fecha e valida uma `pg.Connection`.

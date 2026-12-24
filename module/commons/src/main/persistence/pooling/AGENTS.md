@@ -7,6 +7,10 @@ conexões (`valid` = ociosa e responde o `ping`, um `select 1` que espera no má
 devolvida, mesmo com `validate_on_acquire` desligado. Banco fora: um `warn` com o erro na primeira conexão que não abre e um
 `info` quando volta a abrir (`Source.failing`), não um por tentativa.
 
+Servidor sem vaga para mais uma conexão (SQLSTATE `53300`: do servidor, do banco ou do papel): `Source.crowded` diz isso ao
+pool, e quem pediu espera uma das conexões do próprio pool voltar (tentando abrir de novo a cada 250 ms), até
+`acquire_timeout_ms`, em vez de falhar. Sem nenhuma aberta no pool, falha na hora.
+
 ```zig
 var source = pg_driver.Source{ .gpa = gpa, .io = io, .options = .{ .database = "d", .user = "u", .password = "p" } };
 var pool = try pg_driver.Pool.init(gpa, io, "main", pg_driver.factory(&source), Settings.fromEnvironment("main"));

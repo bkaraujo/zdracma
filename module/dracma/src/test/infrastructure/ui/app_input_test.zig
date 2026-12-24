@@ -7,7 +7,8 @@ const converts = @import("infrastructure/ui/shell/input.zig");
 const inputs = @import("infrastructure/ui/toolkit/input.zig");
 
 fn convert(event: events.Event) ?inputs.Event {
-    return converts.convert(&event);
+    var carry: converts.Carry = .{};
+    return converts.convert(&event, &carry);
 }
 
 test "the pointer, the main button and the wheel in the UI's terms" {
@@ -37,10 +38,28 @@ test "text, paste and focus pass; the window's own events do not" {
     @memcpy(text.bytes[0..2], "ab");
     text.len = 2;
     const event: events.Event = .{ .text = text };
-    try std.testing.expectEqualStrings("ab", converts.convert(&event).?.text);
+    var carry: converts.Carry = .{};
+    try std.testing.expectEqualStrings("ab", converts.convert(&event, &carry).?.text);
     try std.testing.expectEqualStrings("xy", convert(.{ .paste = "xy" }).?.paste);
     try equal(inputs.Event{ .focus = false }, convert(.{ .focus = false }).?);
     try expect(convert(.close) == null);
     try expect(convert(.redraw) == null);
     try expect(convert(.{ .configure = .{ .width = 1, .height = 1, .scale = 120, .client_decoration = true } }) == null);
+}
+
+test "a slow swipe adds up to whole pixels, and back" {
+    var carry: converts.Carry = .{};
+    const up: events.Event = .{ .scroll = .{ .dx = -20, .dy = 40 } };
+    try expect(converts.convert(&up, &carry) == null);
+    try equal(inputs.Event{ .scroll = .{ 0, 1 } }, converts.convert(&up, &carry).?);
+    try expect(converts.convert(&up, &carry) == null);
+    try equal(inputs.Event{ .scroll = .{ -1, 1 } }, converts.convert(&up, &carry).?);
+    const down: events.Event = .{ .scroll = .{ .dy = -96 } };
+    try equal(inputs.Event{ .scroll = .{ 0, -1 } }, converts.convert(&down, &carry).?);
+}
+
+test "a modifier pressed by itself asks for no pass" {
+    for ([_]events.Key{ .shift, .control, .alt, .super, .caps_lock }) |which| {
+        try expect(convert(.{ .key = .{ .key = which, .pressed = true } }) == null);
+    }
 }

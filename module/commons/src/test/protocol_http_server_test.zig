@@ -271,6 +271,13 @@ test "a refused accept is tried again" {
     var server = Server.init(std.testing.allocator, io, .{ .handler = .{ .call = echo } });
     try server.start(0, &fixture.reactor);
     defer server.stop();
+
+    const logger = @import("logger.zig");
+    const memory_channel = @import("logger/memory_channel.zig");
+    var sink = memory_channel.MemoryChannel.init(std.testing.allocator);
+    defer sink.deinit();
+    logger.setChannel(sink.channel());
+    defer logger.deinit();
     const before = try std.posix.getrlimit(.NOFILE);
     // The limit drops before the connection exists: its socket takes the last descriptor left, so the server's accept
     // is refused whenever it runs, and not only if it runs late.
@@ -283,10 +290,13 @@ test "a refused accept is tried again" {
     };
     defer stream.close(io);
     try send(stream, "GET / HTTP/1.1\r\nConnection: close\r\n\r\n");
-    sleepMs(30);
+    sleepMs(50);
     try std.posix.setrlimit(.NOFILE, before);
     var all: [256]u8 = undefined;
     try contains(all[0..try drain(stream, &all)], "HTTP/1.1 200 OK\r\n");
+    // Several tries, one line.
+    try std.testing.expectEqual(1, sink.count());
+    try contains(sink.line(0), "cannot accept connections");
 }
 
 /// A handler that takes every slot left in the reactor, so the connection cannot be parked again, nor the listener.

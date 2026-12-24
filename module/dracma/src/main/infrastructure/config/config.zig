@@ -107,16 +107,28 @@ pub const Admin = struct {
 /// Where the server is.
 pub const Endpoint = struct { host: []const u8, port: u16 };
 
-/// The host and the port of `api` (`http://host[:port][/]`; 80 without a port); `InvalidSetting` for any other.
+/// The host and the port of `api` (`http://host[:port][/]`; 80 without a port); `InvalidSetting` for any other. An IPv6
+/// address goes between brackets (`http://[::1]:5000`), which the host answered does not have.
 pub fn endpoint(api: []const u8) Error!Endpoint {
     const scheme = "http://";
     if (!std.ascii.startsWithIgnoreCase(api, scheme)) return error.InvalidSetting;
     const rest = std.mem.trimEnd(u8, api[scheme.len..], "/");
     if (std.mem.findScalar(u8, rest, '/') != null) return error.InvalidSetting;
-    const colon = std.mem.findScalarLast(u8, rest, ':') orelse return .{ .host = try host(rest), .port = 80 };
-    const port = std.fmt.parseInt(u16, rest[colon + 1 ..], 10) catch return error.InvalidSetting;
-    if (port == 0) return error.InvalidSetting;
-    return .{ .host = try host(rest[0..colon]), .port = port };
+    if (std.mem.startsWith(u8, rest, "[")) {
+        const close = std.mem.findScalar(u8, rest, ']') orelse return error.InvalidSetting;
+        _ = std.Io.net.Ip6Address.parse(rest[1..close], 0) catch return error.InvalidSetting;
+        const after = rest[close + 1 ..];
+        if (after.len == 0) return .{ .host = rest[1..close], .port = 80 };
+        if (after[0] != ':') return error.InvalidSetting;
+        return .{ .host = rest[1..close], .port = try portOf(after[1..]) };
+    }
+    const colon = std.mem.findScalar(u8, rest, ':') orelse return .{ .host = try host(rest), .port = 80 };
+    return .{ .host = try host(rest[0..colon]), .port = try portOf(rest[colon + 1 ..]) };
+}
+
+fn portOf(text: []const u8) Error!u16 {
+    const port = std.fmt.parseInt(u16, text, 10) catch return error.InvalidSetting;
+    return if (port == 0) error.InvalidSetting else port;
 }
 
 fn host(text: []const u8) Error![]const u8 {

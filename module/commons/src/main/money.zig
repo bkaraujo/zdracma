@@ -2,6 +2,7 @@
 const std = @import("std");
 
 const i18n = @import("i18n.zig");
+const texts = @import("text.zig");
 
 pub const Money = struct {
     cents: i64,
@@ -23,8 +24,9 @@ pub const Money = struct {
         return of(self.cents - other.cents);
     }
 
+    /// The smallest amount there is, which has no opposite, becomes the largest.
     pub fn negated(self: Money) Money {
-        return of(-self.cents);
+        return of(0 -| self.cents);
     }
 
     /// For amounts from outside: overflow is an error.
@@ -70,8 +72,9 @@ pub const Money = struct {
         return if (self.isNegative()) self.negated() else self;
     }
 
-    /// In `count` parts, truncated to the cent; what is left goes in the first one.
+    /// In `count` parts, truncated to the cent; what is left goes in the first one. In zero parts nothing is written.
     pub fn split(self: Money, count: u16, out: []Money) void {
+        if (count == 0) return;
         const base = @divTrunc(self.cents, count);
         @memset(out, of(base));
         out[0] = of(self.cents - base * (count - 1));
@@ -90,12 +93,14 @@ pub const Money = struct {
         try i18n.format.money(w, file, self);
     }
 
-    /// A typed amount, with the separators of the language of `file`; the currency symbol is optional.
+    /// A typed amount, with the separators of the language of `file`; the currency symbol is optional,
+    /// before or after the sign (`-R$ 10,00`, as `write` does, or `R$ -10,00`).
     pub fn parse(source: []const u8, file: []const u8) ParseError!Money {
         var buffer: [64]u8 = undefined;
         const typed = withoutSymbol(&buffer, source, i18n.term(file, "format.currency.symbol")) orelse return error.Invalid;
         const negative = std.mem.startsWith(u8, typed, "-");
-        const parts = partsOf(typed[@intFromBool(negative)..], .{
+        const unsigned = texts.strip(typed[@intFromBool(negative)..]);
+        const parts = partsOf(unsigned, .{
             .decimal = i18n.term(file, "format.number.decimal")[0],
             .grouping = i18n.term(file, "format.number.thousands")[0],
         }) orelse return error.Invalid;
@@ -118,7 +123,6 @@ fn withoutSymbol(buffer: []u8, source: []const u8, symbol: []const u8) ?[]const 
     if (size > buffer.len) return null;
     _ = std.mem.replace(u8, source, symbol, "", buffer);
 
-    const texts = @import("text.zig");
     return texts.strip(buffer[0..size]);
 }
 

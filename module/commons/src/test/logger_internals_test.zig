@@ -112,3 +112,27 @@ test "the variables of an environment map set the levels" {
     try std.testing.expectEqual(.trace, logger.scopeLevel("maptest.deep"));
     try std.testing.expectEqual(1, sink.count());
 }
+
+/// A channel that asks the logger for a level while it writes, from another thread, as any message does.
+const Slow = struct {
+    logger: *core.Core,
+    asked: bool = false,
+
+    fn write(context: ?*anyopaque, _: []const u8) void {
+        const self: *Slow = @ptrCast(@alignCast(context.?));
+        const thread = std.Thread.spawn(.{}, ask, .{self}) catch return;
+        thread.join();
+    }
+
+    fn ask(self: *Slow) void {
+        self.asked = self.logger.enabled(.@"error", "other");
+    }
+};
+
+test "a channel still writing does not hold who asks for a level" {
+    var logger: core.Core = .{};
+    var slow: Slow = .{ .logger = &logger };
+    logger.setChannel(.{ .context = &slow, .write_fn = &Slow.write });
+    logger.emit(.info, "test", "line");
+    try std.testing.expect(slow.asked);
+}

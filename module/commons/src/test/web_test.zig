@@ -139,6 +139,24 @@ test "a handler error is a 500 problem that leaks nothing" {
     try std.testing.expect(std.mem.find(u8, out.written(), "Boom") == null);
 }
 
+test "a handler error is logged with the template of its route, never the path" {
+    var router = Router.init(std.testing.allocator);
+    defer router.deinit();
+    try router.register(.{ .method = .get, .template = "/people/{id}", .handler = .{ .call = broken } });
+
+    const logger = @import("logger.zig");
+    const memory_channel = @import("logger/memory_channel.zig");
+    var sink = memory_channel.MemoryChannel.init(std.testing.allocator);
+    defer sink.deinit();
+    logger.setChannel(sink.channel());
+    defer logger.deinit();
+    var out = std.Io.Writer.Allocating.init(std.testing.allocator);
+    defer out.deinit();
+    try answer(&router, "GET /people/52998224725%0Aforged HTTP/1.1\r\n\r\n", &out);
+    try std.testing.expectEqual(1, sink.count());
+    try std.testing.expect(std.mem.endsWith(u8, sink.line(0), "get /people/{id}: Boom"));
+}
+
 test "a handler that misses its parameter fails like any error" {
     var router = try newRouter();
     defer router.deinit();

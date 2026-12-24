@@ -1450,3 +1450,165 @@ test "the CSV quotes what divides fields and lines, and leaves no formula; an am
     const script = "return Screens.csv([['Casa; \"nova\"', '-1.234,56'], ['=1+1', '-x'], ['Aluguel', '0,00']]);";
     try equalText("\"Casa; \"\"nova\"\"\";-1.234,56\n'=1+1;'-x\nAluguel;0,00", try b.text(arena.allocator(), script, .{}));
 }
+
+/// Holds the next call of `method` to an address with `part`, until `release_script` lets it go; `status` other than 0
+/// answers it with that status and no body, or, when 409, with `ledger.changed`, instead of asking the server.
+const hold_script =
+    \\const [method, part, status] = arguments;
+    \\const real = window.fetch;
+    \\window.held = false;
+    \\window.fetch = (address, options) => {
+    \\    if (window.held || options.method !== method || !address.includes(part)) return real(address, options);
+    \\    window.held = true;
+    \\    return new Promise((resolve) => { window.release = resolve; }).then(() => {
+    \\        window.fetch = real;
+    \\        if (status === 0) return real(address, options);
+    \\        const refused = {kind: "rule", key: "ledger.changed"};
+    \\        return new Response(status === 409 ? Protobuf.encode("access.Refused", refused) : null, {status});
+    \\    });
+    \\};
+    \\return "";
+;
+const release_script = "window.release(); return '';";
+
+test "an amount typed: a dot alone starts the cents before one or two digits, and what is past the wire never wraps around" {
+    var setup: Setup = undefined;
+    try setup.init();
+    defer setup.deinit();
+    const b = &setup.browser;
+    var arena = std.heap.ArenaAllocator.init(gpa);
+    defer arena.deinit();
+    try b.go("/");
+    const script =
+        \\return ["1.234,56", "1234.56", "1.50", "1.234", "R$ -1.234,5", "99999999999999999999", "", "abc", "1.23.4"]
+        \\    .map((text) => String(Money.parse(text))).join(" ");
+    ;
+    const expected = "123456 123456 150 123400 -123450 9223372036854775807 null null null";
+    try equalText(expected, try b.text(arena.allocator(), script, .{}));
+}
+
+test "a 401 that comes late, of a session already closed, leaves the session opened since" {
+    var setup: Setup = undefined;
+    try setup.init();
+    defer setup.deinit();
+    const b = &setup.browser;
+    var arena = std.heap.ArenaAllocator.init(gpa);
+    defer arena.deinit();
+    const a = arena.allocator();
+    try setup.open();
+    _ = try b.text(a, hold_script, .{ "GET", "/late", 401 });
+    const ask = "App.api('GET', '/late').catch((error) => { window.late = error instanceof App.Expired; }); return '';";
+    _ = try b.text(a, ask, .{});
+    try b.wait("window.held");
+    _ = try b.text(a, "App.session.set({...App.session.get(), token: 'another'}); return '';", .{});
+    _ = try b.text(a, release_script, .{});
+    try b.wait("window.late === true");
+    try equalText("another", try b.text(a, "return App.session.get()?.token ?? 'none';", .{}));
+}
+
+test "Escape in a list open in a dialog closes the list alone; the next one closes the dialog" {
+    var setup: Setup = undefined;
+    try setup.init();
+    defer setup.deinit();
+    const b = &setup.browser;
+    try setup.seed();
+    try setup.open();
+    try b.go("/plano-de-contas");
+    try b.waitSelector("[data-row=Mercado]");
+    try b.click("[data-action=screen_action]");
+    try b.fill("[data-combo=type] input", "rec");
+    try b.waitSelector("[data-combo=type] .options:not(.hidden)");
+    try b.press("[data-combo=type] input", "Escape", false);
+    try b.waitSelector(".dialog [data-combo=type] .options.hidden");
+    try b.press("[data-combo=type] input", "Escape", false);
+    try b.wait("!document.querySelector('.dialog')");
+}
+
+test "a dialog closed while it sends: what the server refuses is said in a notice" {
+    var setup: Setup = undefined;
+    try setup.init();
+    defer setup.deinit();
+    const b = &setup.browser;
+    var arena = std.heap.ArenaAllocator.init(gpa);
+    defer arena.deinit();
+    const a = arena.allocator();
+    try setup.seed();
+    try setup.open();
+    try b.go("/extrato");
+    try b.waitSelector("[data-show=both].current");
+    try b.click("[data-action=screen_action]");
+    try b.waitText(".dialog .heading", "Novo lançamento");
+    _ = try b.text(a, hold_script, .{ "POST", "/transactions", 0 });
+    try b.click(".dialog [data-action=confirm]");
+    try b.wait("window.held");
+    try b.click(".dialog [data-action=cancel]");
+    try b.wait("!document.querySelector('.dialog')");
+    _ = try b.text(a, release_script, .{});
+    try b.waitText(".toast:last-child .text", "Escolha as duas contas na lista.");
+}
+
+test "a change made on what another person changed reads the screen again" {
+    var setup: Setup = undefined;
+    try setup.init();
+    defer setup.deinit();
+    const b = &setup.browser;
+    var arena = std.heap.ArenaAllocator.init(gpa);
+    defer arena.deinit();
+    const a = arena.allocator();
+    try setup.seed();
+    try setup.open();
+    try b.go("/plano-de-contas");
+    try b.waitSelector("[data-row=Mercado]");
+    _ = try b.text(a, "document.querySelector('[data-row=Mercado]').dataset.old = ''; return '';", .{});
+    try b.click("[data-action=screen_action]");
+    _ = try b.text(a, hold_script, .{ "POST", "/chart/accounts", 409 });
+    try b.click(".dialog [data-action=confirm]");
+    try b.wait("window.held");
+    _ = try b.text(a, release_script, .{});
+    try b.waitText(".dialog .said", "Outra pessoa alterou o livro; ele foi lido de novo.");
+    try b.waitSelector("[data-row=Mercado]:not([data-old])");
+}
+
+test "Orçamento: a dot alone starts the cents, an amount past the limit is refused, and another year takes the refusal away" {
+    var setup: Setup = undefined;
+    try setup.init();
+    defer setup.deinit();
+    const b = &setup.browser;
+    var arena = std.heap.ArenaAllocator.init(gpa);
+    defer arena.deinit();
+    try setup.seed();
+    try setup.open();
+    try b.go("/orcamento");
+    try setup.toYear(arena.allocator(), 2027);
+    try b.click("[data-row=Salário] button[aria-label='Salário, janeiro']");
+    try b.fill("[data-editing] input", "1.50");
+    try b.press("[data-editing] input", "Tab", false);
+    try b.waitText("[data-row=Salário] .cell:nth-child(2) button", "1,50");
+    try b.waitSelector("[data-editing] input[aria-label='Salário, fevereiro']");
+    try b.fill("[data-editing] input", "184467440737095516,17");
+    try b.press("[data-editing] input", "Enter", false);
+    try b.wait("document.querySelector('.budget .said')?.textContent.startsWith('Nenhum valor do orçamento deve passar de')");
+    try b.click("[data-action=next]");
+    try b.waitText(".period .shown", "2028");
+    try b.wait("document.querySelector('.budget .said')?.textContent === '' && !document.querySelector('[data-editing]')");
+}
+
+test "Conflitos: an answer that comes after the one of the last search is left" {
+    var setup: Setup = undefined;
+    try setup.init();
+    defer setup.deinit();
+    const b = &setup.browser;
+    var arena = std.heap.ArenaAllocator.init(gpa);
+    defer arena.deinit();
+    const a = arena.allocator();
+    try setup.open();
+    _ = try b.text(a, hold_script, .{ "GET", "/conflicts", 403 });
+    _ = try b.text(a, "App.go('/conflitos'); return '';", .{});
+    try b.wait("window.held");
+    _ = try b.text(a, "Shell.refresh(); return '';", .{});
+    try b.waitSelector(".conflicts [data-empty]");
+    _ = try b.text(a, release_script, .{});
+    _ = try b.text(a, "setTimeout(() => { window.settled = true; }, 200); return '';", .{});
+    try b.wait("window.settled");
+    try b.waitSelector(".conflicts [data-empty]");
+}

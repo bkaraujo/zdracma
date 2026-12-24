@@ -93,3 +93,14 @@ test "running out of memory is reported" {
     try std.testing.expectError(error.OutOfMemory, json.write(std.testing.failing_allocator, .{ .a = 1 }, true));
     try std.testing.expectError(error.OutOfMemory, json.parse(std.testing.failing_allocator, "\"a\\n\""));
 }
+
+test "maps and lists go only so deep" {
+    const depth = @import("serializer/processor.zig").max_depth;
+    const nested = @import("nested_text.zig").nested;
+    var arena = std.heap.ArenaAllocator.init(std.testing.allocator);
+    defer arena.deinit();
+    const a = arena.allocator();
+    try std.testing.expect(try parse(&arena, try nested(a, depth, "[", "1", "]")) != null);
+    try invalid(try nested(a, depth + 1, "[", "1", "]"));
+    try invalid(try nested(a, depth + 1, "{\"a\":", "1", "}"));
+}

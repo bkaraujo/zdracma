@@ -72,6 +72,9 @@ test "the forms of access refuse what need not go to the database" {
     try equalText("access.name.required", key(access.checkNewUser(user)));
     user.name = "nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn";
     try equalText("access.name.long", key(access.checkNewUser(user)));
+    // In characters, not in bytes.
+    user.name = "ã" ++ "ççççççççççççççççççççççççççççççççççççççççççççççççççççççççççççççççççççççççççççççç";
+    try expect(access.checkNewUser(user) == null);
     user = good;
     user.password = "curta";
     try equalText("access.password.short", key(access.checkNewUser(user)));
@@ -83,6 +86,7 @@ test "the forms of access refuse what need not go to the database" {
 test "a ledger name is filled, short and not one of the others" {
     try equalText("access.ledger.name.required", key(access.checkLedgerName(" ", &.{})));
     try equalText("access.ledger.name.long", key(access.checkLedgerName("nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn", &.{})));
+    try expect(access.checkLedgerName("çççççççççççççççççççççççççççççççççççççççççççççççççççççççççççç", &.{}) == null);
     try equalText("access.ledger.name.taken", key(access.checkLedgerName(" casa", &.{"Casa"})));
     try expect(access.checkLedgerName("Viagem", &.{"Casa"}) == null);
 }

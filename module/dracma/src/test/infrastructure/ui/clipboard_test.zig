@@ -196,3 +196,55 @@ test "descriptors that came with no message to take them are closed with the ses
         .app_id = "a",
     });
 }
+
+test "a paste nobody answers is given up, and the next one is asked" {
+    const boards = @import("infrastructure/ui/platform/linux/clipboard.zig");
+    var f: Fixture = undefined;
+    try ready(&f);
+    defer f.deinit();
+    try offered(&f, first, &.{"text/plain"});
+    try selection(&f, first);
+    try equal(@as(?i64, null), f.session.deadline());
+    try f.session.tick(500);
+    try f.session.paste();
+    try equal(@as(?i64, 500), f.session.deadline());
+    try f.session.tick(1_000);
+    try equal(@as(?i64, 1_000 + boards.patience_ms), f.session.deadline());
+    try f.session.pasteData("meio ");
+    try f.session.tick(2_000);
+    try f.session.tick(1_000 + boards.patience_ms);
+    try equal(@as(?i32, 300), f.session.pasting());
+    try f.session.tick(2_000 + boards.patience_ms);
+    try equal(@as(?i32, null), f.session.pasting());
+    try equalStrings("", f.session.pop().?.paste);
+    try f.session.paste();
+    try equal(@as(?i32, 302), f.session.pasting());
+    // The key held is due first.
+    f.session.keyboard.repeating = .{ .sym = 'a' };
+    f.session.keyboard.next = 5;
+    try equal(@as(?i64, 5), f.session.deadline());
+}
+
+test "a text too long is pasted up to the most, with no half character" {
+    const boards = @import("infrastructure/ui/platform/linux/clipboard.zig");
+    var f: Fixture = undefined;
+    try ready(&f);
+    defer f.deinit();
+    try offered(&f, first, &.{"text/plain"});
+    try selection(&f, first);
+    try f.session.paste();
+    const gpa = std.testing.allocator;
+    const long = try gpa.alloc(u8, boards.most + 1);
+    defer gpa.free(long);
+    for (long, 0..) |*byte, at| byte.* = if (at == 0) 'x' else "ã"[(at - 1) % 2];
+    try f.session.pasteData(long[0..10]);
+    try f.session.pasteData(long[10..]);
+    try equal(@as(?i32, null), f.session.pasting());
+    try equal(@as(usize, boards.most - 1), f.session.pop().?.paste.len);
+
+    try equalStrings("a", boards.whole("a\xe2\x82"));
+    try equalStrings("€", boards.whole("€"));
+    try equalStrings("", boards.whole(""));
+    try equalStrings("a\xff", boards.whole("a\xff"));
+    try equalStrings("\x80\x80", boards.whole("\x80\x80"));
+}

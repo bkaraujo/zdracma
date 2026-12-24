@@ -148,9 +148,14 @@ pub const SettingId = enum(u16) {
 
 pub const Setting = struct { id: SettingId, value: u32 };
 
+/// The HPACK table both sides begin with.
+pub const default_table_size = 4096;
+
 /// The settings of one side, as its SETTINGS frames left them.
 pub const Settings = struct {
-    header_table_size: u32 = 4096,
+    header_table_size: u32 = default_table_size,
+    /// It asked at least once for an HPACK table below the default: the encoder has to say it obeys (RFC 7541, 4.2).
+    table_shrunk: bool = false,
     enable_push: bool = true,
     max_concurrent_streams: u32 = std.math.maxInt(u32),
     initial_window_size: u32 = default_window,
@@ -170,7 +175,10 @@ pub const Settings = struct {
 
     fn set(self: *Settings, id: SettingId, value: u32) ConnectionError!void {
         switch (id) {
-            .header_table_size => self.header_table_size = value,
+            .header_table_size => {
+                self.header_table_size = value;
+                self.table_shrunk = self.table_shrunk or value < default_table_size;
+            },
             .enable_push => {
                 if (value > 1) return error.ProtocolError;
                 self.enable_push = value == 1;

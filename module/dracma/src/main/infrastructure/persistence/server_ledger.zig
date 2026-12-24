@@ -20,6 +20,8 @@ const module_name: []const u8 = "dracma.infrastructure.persistence";
 
 pub const ServerLedger = struct {
     link: Link,
+    /// The user of the session; none, nothing is kept.
+    me: ?ids.Id = null,
 
     /// Valid while `self` is.
     pub fn port(self: *ServerLedger) shared.SharedLedger {
@@ -53,16 +55,26 @@ pub const ServerLedger = struct {
     fn keep(context: *anyopaque, scratch: Allocator, replica: *const replicas.Replica, payloads: []const events.Payload, version: u64) anyerror!u64 {
         const self: *ServerLedger = @ptrCast(@alignCast(context));
         const conn = try self.link.acquire();
-        return write(conn, scratch, replica, payloads, version) catch |err| return settled(conn, err);
+        return write(conn, self.me orelse return error.Denied, scratch, replica, payloads, version) catch |err| return settled(conn, err);
     }
 
     // coverage: off
-    fn write(conn: *pg.Connection, scratch: Allocator, replica: *const replicas.Replica, payloads: []const events.Payload, version: u64) !u64 {
+    // parameters: 6
+    fn write(
+        conn: *pg.Connection,
+        me: ids.Id,
+        scratch: Allocator,
+        replica: *const replicas.Replica,
+        payloads: []const events.Payload,
+        version: u64,
+    ) !u64 {
         var text: [36]u8 = undefined;
         var was: [20]u8 = undefined;
+        var who: [36]u8 = undefined;
         const reading = @import("infrastructure/persistence/finance_reading.zig");
 
-        const params = [_]pg.Param{ ids.text(replica.ledger.id, &text), try std.fmt.bufPrint(&was, "{d}", .{version}) };
+        const from = try std.fmt.bufPrint(&was, "{d}", .{version});
+        const params = [_]pg.Param{ ids.text(replica.ledger.id, &text), from, ids.text(me, &who) };
         const moved = try reading.first(scratch, conn, sql.advance, &params) orelse return error.Conflict;
         const writing = @import("infrastructure/persistence/finance_writing.zig");
         try writing.write(scratch, conn, replica, payloads);
@@ -81,7 +93,9 @@ fn settled(conn: *pg.Connection, err: anyerror) anyerror {
 
 pub const sql = struct {
     pub const version = "select num_version from finance.ledger where id_ledger = $1";
-    /// One up, only from the version the change was made on; no row when someone moved it first.
+    /// One up, only from the version the change was made on and by a member who writes; no row when someone moved it first
+    /// or the user no longer writes there: read again, the guard then says which.
     pub const advance = "update finance.ledger set num_version = num_version + 1, tms_updated_at = now() " ++
-        "where id_ledger = $1 and num_version = $2 returning num_version";
+        "where id_ledger = $1 and num_version = $2 and exists (select from finance.ledger_member " ++
+        "where cod_ledger = $1 and cod_user = $3 and txt_role in ('OWNER', 'EDITOR')) returning num_version";
 };

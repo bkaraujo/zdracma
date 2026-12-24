@@ -133,6 +133,8 @@ pub const Server = struct {
     live: std.atomic.Value(u32) = .init(0),
     stopping: std.atomic.Value(bool) = .init(false),
     saturated: std.atomic.Value(bool) = .init(false),
+    /// The system refused the last connection: said in the log once, not at each try. Only the accept loop touches it.
+    refusing: bool = false,
     port_number: u16 = 0,
 
     pub fn init(gpa: Allocator, io: std.Io, config: Config) Server {
@@ -328,14 +330,18 @@ pub const Server = struct {
             const lease = self.lend() orelse return self.saturate();
             const result = linux.accept4(self.listen_handle, null, null, linux.SOCK.CLOEXEC);
             switch (linux.errno(result)) {
-                .SUCCESS => self.open(lease, @intCast(result)),
+                .SUCCESS => {
+                    self.refusing = false;
+                    self.open(lease, @intCast(result));
+                },
                 .AGAIN => {
                     self.connections.release(lease);
                     return 0;
                 },
                 else => |err| {
                     self.connections.release(lease);
-                    logger.warn(module_name, "cannot accept a connection: {t}", .{err});
+                    if (!self.refusing) logger.warn(module_name, "cannot accept connections: {t}", .{err});
+                    self.refusing = true;
                     return retry_ms;
                 },
             }
@@ -352,6 +358,7 @@ pub const Server = struct {
 
     fn open(self: *Server, lease: Connections.Lease, handle: linux.fd_t) void {
         if (self.saturated.load(.monotonic)) self.saturated.store(false, .monotonic);
+        undelayed(handle);
         const accepted = lease.object;
         accepted.server = self;
         accepted.index = lease.index;
@@ -493,6 +500,14 @@ pub const Server = struct {
 fn keepAlive(request: *const message.Request) bool {
     const value = request.header("connection") orelse return true;
     return !std.ascii.eqlIgnoreCase(value, "close");
+}
+
+/// Nagle off: an answer in more than one write (frames of HTTP/2, a body past the buffer) would wait for the client's
+/// delayed acknowledgement. One the system does not take it from goes on as it was.
+// coverage: off
+fn undelayed(handle: linux.fd_t) void {
+    const on: u32 = 1;
+    _ = linux.setsockopt(handle, linux.IPPROTO.TCP, linux.TCP.NODELAY, std.mem.asBytes(&on), @sizeOf(u32));
 }
 
 /// Accepting then answers `AGAIN` when no connection waits, instead of holding a thread.

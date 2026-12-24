@@ -187,7 +187,7 @@ fn paste(context: *anyopaque) anyerror!void {
     return session.paste();
 }
 
-/// Until the next repetition of a key or the time the app asked for, forever when neither.
+/// Until the next repetition of a key, the end of the wait of a paste or the time the app asked for, forever when none.
 fn timeout(session: *const sessions.Session, app: apps.App) i32 {
     const key = session.deadline();
     const asked = app.wake();

@@ -47,6 +47,9 @@ test "a ledger is read whole with its version, and a change keeps only on the ve
     const kept = try api.decoded(wire.Kept, try api.call(.post, changes, bruno, change));
     try equal(@as(u64, 1), kept.version);
     try refusedWith(&api, .conflict, "ledger.changed", api.call(.post, changes, bruno, change));
+    // Also when the rules would refuse it on the ledger as it is now.
+    const stale = try api.encoded(wire.Change{ .version = 0, .payloads = &.{group(" ")} });
+    try refusedWith(&api, .conflict, "ledger.changed", api.call(.post, changes, bruno, stale));
 
     const second = try api.decoded(wire.State, try api.call(.get, state_path, bruno, ""));
     try equal(@as(u64, 1), second.version);

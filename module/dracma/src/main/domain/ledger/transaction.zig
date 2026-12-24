@@ -99,6 +99,20 @@ pub const Transaction = struct {
         return total;
     }
 
+    /// What the reversals and refunds give back: what leaves the accounts the purchase went into.
+    pub fn givenBack(self: Transaction) i128 {
+        var total: i128 = 0;
+        for (self.legs) |leg| {
+            if (leg.kind != .purchase and leg.direction == .outgoing) total += leg.amount.cents;
+        }
+        return total;
+    }
+
+    /// Whether more is given back than was paid.
+    pub fn overBack(self: Transaction) bool {
+        return self.givenBack() > self.amount().cents;
+    }
+
     /// Whether the installment (zero for what is paid at once) is reversed whole.
     pub fn reversed(self: Transaction, number: u16) bool {
         for (self.legs) |leg| {

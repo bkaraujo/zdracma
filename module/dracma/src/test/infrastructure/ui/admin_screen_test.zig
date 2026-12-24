@@ -36,6 +36,8 @@ const Fake = struct {
     until: i64 = 0,
     refuse_state: bool = false,
     refuse_report: bool = false,
+    /// The session ended on the server.
+    over: bool = false,
     sample: health.Sample = samples.server,
     reads: u32 = 0,
     /// The mode that ends as soon as it begins.
@@ -55,12 +57,14 @@ const Fake = struct {
 
     fn state(context: *anyopaque, _: Allocator) refusals.Outcome(facades.Sudo) {
         const self = of(context);
+        if (self.over) return .{ .refused = refusals.Refusal.rule("access.session.expired") };
         if (self.refuse_state) return .{ .refused = refusals.Refusal.rule("storage.unavailable") };
         return .{ .done = self.sudo() };
     }
 
     fn enter(context: *anyopaque, _: Allocator, password: []const u8) refusals.Outcome(facades.Sudo) {
         const self = of(context);
+        if (self.over) return .{ .refused = refusals.Refusal.rule("access.session.expired") };
         if (!std.mem.eql(u8, password, "segredo123")) return .{ .refused = refusals.Refusal.rule("admin.password.refused") };
         self.until = if (self.instant) self.now.* else self.now.* + lasts;
         return .{ .done = self.sudo() };
@@ -73,6 +77,7 @@ const Fake = struct {
     fn report(context: *anyopaque, scratch: Allocator) refusals.Outcome(health.Report) {
         const self = of(context);
         self.reads += 1;
+        if (self.over) return .{ .refused = refusals.Refusal.rule("access.session.expired") };
         if (self.refuse_report) return .{ .refused = refusals.Refusal.rule("server.failed") };
         if (self.until <= self.now.*) return .{ .refused = refusals.Refusal.rule("admin.sudo.required") };
         return .{ .done = health.report(scratch, self.sample) catch unreachable };
@@ -361,4 +366,38 @@ test "a reading that fails waits its time to be tried again" {
     try equal(reads, setup.fake.reads);
     try desk.wait(admins.refresh_ms);
     try equal(reads + 1, setup.fake.reads);
+}
+
+test "a session that ended is known by the answers of the mode too, and goes back to Entrar" {
+    var store: @import("../../application/memory_ledgers.zig").MemoryLedgers = .{};
+    var setup: Setup = undefined;
+    try setup.init(true);
+    defer setup.deinit();
+    const desk = &setup.desk;
+    desk.application.library = .{ .gpa = gpa, .io = std.testing.io, .store = store.store() };
+    for (0..3) |at| {
+        if (at > 0) {
+            try setup.type_(sign_in.child("password"), "segredo123");
+            try desk.click(sign_in.child("enter"));
+            try desk.click(choose.child("ledgers").at(0).at(0));
+        }
+        setup.fake.over = at == 0;
+        // The state that is asked on the way in, the password, then the health read.
+        try desk.click(foot.child("admin"));
+        if (at == 1) setup.fake.over = true;
+        if (at > 0) {
+            try setup.type_(dialog.child("password"), "segredo123");
+            try desk.key(.enter);
+        }
+        if (at == 2) {
+            setup.fake.over = true;
+            try desk.wait(admins.refresh_ms);
+            try desk.draw();
+        }
+        try desk.draw();
+        try equal(gates.Phase.sign_in, setup.gate.phase);
+        try strings("A sessão terminou. Entre de novo.", setup.gate.said.text());
+        try expect(!setup.administration.expired);
+        setup.fake.over = false;
+    }
 }

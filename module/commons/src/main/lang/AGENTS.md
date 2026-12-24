@@ -20,6 +20,8 @@ const page = try b.document(.html5, b.html(.{ b.body(.{ b.p(.{ b.text(user_data)
 ```
 
 - `parse`/`write` recebem um arena (o texto e a árvore vivem nele). `error.Syntax` com `position` no emitter.
+- Profundidade: `processor.max_depth` (64) mapas, listas ou elementos um dentro do outro; além disso, `error.Syntax` (a leitura
+  é recursiva, e um documento de fora não pode esgotar a pilha).
 - Formatos não se enxergam; só usam `serializer/`.
 - Erros do `Builder` são guardados (o primeiro) e saem em `render`/`document`: `error.InvalidName` (tag/atributo/`script` com `</script`).
 - Fora desta versão (existem no Java): formulários e validação (`Field`, `Validation`), `HtmxScript`, binding para tipos.

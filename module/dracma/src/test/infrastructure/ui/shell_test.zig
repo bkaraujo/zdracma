@@ -157,3 +157,25 @@ test "the context names accounts, and a dash for one no longer there; the search
     const refused = @import("domain/shared/refusal.zig").Refusal.rule("account.root.not_inactivable");
     try strings("account.root.not_inactivable", try context.refusal(refused));
 }
+
+test "the period stays in the years 1 to 9999, where every screen is drawn" {
+    const date = @import("domain/shared/date.zig");
+    var desk: Desk = undefined;
+    try desk.init(true);
+    defer desk.deinit();
+    try desk.example(.statement);
+    const shell = &desk.application.shell;
+    const ends = [_]struct { date.YearMonth, []const u8 }{
+        .{ .{ .year = 1, .month = 1 }, "previous" }, .{ .{ .year = 9999, .month = 12 }, "next" },
+    };
+    for (ends) |end| {
+        for ([_]shells.Screen{ .statement, .installments, .budget, .evolution, .net_worth }) |each| {
+            shell.period = end[0];
+            shell.screen = each;
+            try desk.draw();
+            try desk.draw();
+            try desk.click(desks.tools.child("period").child(end[1]));
+            try equal(end[0], shell.period);
+        }
+    }
+}

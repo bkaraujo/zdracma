@@ -161,7 +161,7 @@ pub const RecordsUseCase = struct {
         const spends = try scratch.alloc(Spend, report.groups.len);
         for (spends, report.groups) |*slot, group| slot.* = .{
             .name = self.names().name(group.account),
-            .color = self.colorOf(group.account),
+            .color = try self.colorOf(scratch, group.account),
             .expected = group.expected,
             .used = group.spent,
             .progress = progressOf(group.spent, group.expected),
@@ -174,7 +174,7 @@ pub const RecordsUseCase = struct {
                 .id = line.item.id,
                 .description = line.item.description,
                 .category = try self.categoryOf(scratch, line.item.account),
-                .color = self.colorOf(line.item.account),
+                .color = try self.colorOf(scratch, line.item.account),
                 .expected = line.item.expected,
                 .used = line.used,
                 .entries = line.entries,
@@ -207,18 +207,14 @@ pub const RecordsUseCase = struct {
     }
 
     /// The color of the group of Despesas the account is in, as Plano de contas numbers them; 0 for none.
-    pub fn colorOf(self: RecordsUseCase, id: Id) u32 {
+    pub fn colorOf(self: RecordsUseCase, scratch: Allocator, id: Id) Allocator.Error!u32 {
         const tree = &self.ledger.chart;
         var account = tree.get(id);
-        while (tree.parentOf(account)) |parent| {
-            if (colorful(tree, account)) break;
-            account = parent;
-        }
-        if (!colorful(tree, account)) return 0;
+        while (!colorful(tree, account)) account = tree.parentOf(account) orelse return 0;
         var index: u32 = 0;
-        for (tree.accounts.values()) |*each| {
-            index += @intFromBool(colorful(tree, each));
-            if (ids.eql(each.id, account.id)) break;
+        for (try tree.children(scratch, tree.rootOf(account).id)) |each| {
+            index += @intFromBool(colorful(tree, tree.get(each)));
+            if (ids.eql(each, account.id)) break;
         }
         return index;
     }

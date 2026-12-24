@@ -59,7 +59,7 @@ Levantadas do dracma Java (`br.comunidade.dracma._0_context`, `_1_application` e
 - Criar: nome com 2+ caracteres, pai obrigatório, nome único entre irmãs (ignora acento e caixa).
 - Editar: raiz continua sem pai; sem ciclo; conta com filhas não vira financeira.
 - Inativar: raiz não. Inativa (ela ou um ancestral) está **congelada**: não recebe transação nova nem é trazida para uma; as que já a usam continuam editáveis, estornáveis e removíveis.
-- Excluir: raiz não; leva as subcontas. Se há transações, exige conta de destino: fora da subárvore, ACCOUNTING, sem filhas, não congelada. Recusado se alguma delas for até o mês fechado.
+- Excluir: raiz não; leva as subcontas. Se há transações, exige conta de destino: fora da subárvore, ACCOUNTING, sem filhas, não congelada. Recusado se alguma delas for até o mês fechado, ou se um lançamento ficaria com o destino de um lado e do outro (`account.rebase.repeated`).
 
 ### Transações em partidas dobradas (`ledger`)
 
@@ -77,12 +77,13 @@ Levantadas do dracma Java (`br.comunidade.dracma._0_context`, `_1_application` e
 - Vista a partir da parcela k: grava só k..N; data da compra = data vista − (k − 1) meses.
 - Editar mantém nome, data e parcelas. Com as duas pernas da compra: mesmo total mantém o valor de cada parcela; total novo redistribui. Ou perna a perna: cada parcela zera e tem um só vencimento.
 - Parcelas novas só depois da última, em sequência, e nunca em compra no cartão (origem CREDIT). No cartão, todas as parcelas usam as mesmas contas.
-- Reenviar uma parcela com outro valor muda só o par dela.
+- Reenviar uma parcela com outro valor muda só o par dela; a dividida em várias contas é recusada.
+- Compra à vista não ganha número de parcela na edição.
 
 ### Estorno e reembolso
 
 - **Estorno** de parcela inteira: pernas espelhadas (direção oposta) na data do crédito. Parcela estornada não pode mudar de valor.
-- **Reembolso** de item: valor qualquer, na data do crédito, sem parcela; sai da conta do item (mesmo memo) e volta para a conta que pagou. Soma das parcelas estornadas e dos reembolsos ≤ valor da compra.
+- **Reembolso** de item: valor qualquer, na data do crédito, sem parcela; sai da conta do item (mesmo memo) e volta para a conta que pagou. Soma das parcelas estornadas e dos reembolsos ≤ valor da compra (`Transaction.overBack`), também na edição e no que vem de fora.
 - Situação: nenhum, parcial (inclui só reembolso) ou total. O valor da transação não diminui com estorno.
 
 ### Fechamento
@@ -110,7 +111,7 @@ Levantadas do dracma Java (`br.comunidade.dracma._0_context`, `_1_application` e
 
 Projeto é um planejamento simples, sem a formalidade do orçamento: sem datas. O vínculo é por perna porque uma mesma compra (mercado, por exemplo) pode levar coisas para mais de um projeto.
 
-- Projeto e grupo de projetos: nome obrigatório e único (ignora caixa). Projeto em no máximo um grupo; excluir o grupo não exclui projetos.
+- Projeto e grupo de projetos: nome obrigatório, gravado composto (NFC) e único (ignora caixa). Projeto em no máximo um grupo; excluir o grupo não exclui projetos.
 - Item: descrição 2–80, conta de despesa (abaixo da raiz), valor esperado > 0.
 - O vínculo é por **perna**: cada perna em no máximo um item; uma transação pode tocar vários projetos. Estorno e reembolso seguem o item da perna original.
 - "Novo item" a partir de uma linha: nome = memo, senão descrição, senão nome; conta = a despesa de maior valor; esperado = o gasto em despesas; recusado se não houver despesa.
@@ -130,11 +131,11 @@ Projeto é um planejamento simples, sem a formalidade do orçamento: sem datas. 
 - Linha: data, nome do banco, valor (negativo = saída).
 - Conta alvo: com extrato e não congelada; sugerida a que tem o emissor no nome.
 - Situação: **fechada** (mês fechado), **duplicada** (já há na conta tantas linhas de mesma data, valor e nome; ou crédito já lançado como estorno de mesma data e valor) ou **nova**.
-- Categoria proposta: regra, senão histórico, senão nenhuma.
+- Categoria proposta: regra, senão histórico, senão nenhuma; conta inativa (ou sob uma inativa) nunca é proposta.
 - Chave do nome no histórico: sem acento, maiúsculas, só palavras de 2+ letras, sem o prefixo da maquininha (IFD, PAG, PG, EC, MP).
-- Regra: prefixo de 3–80, maiúsculo, único; categoria ativa abaixo de uma raiz; vence o maior prefixo; conta os usos.
+- Regra: prefixo de 3–80, composto (NFC), maiúsculo, único; categoria ativa abaixo de uma raiz; vence o maior prefixo; conta os usos.
 - Confirmação: tudo ou nada; só linhas novas; gera transação de 2 pernas com o nome do banco, cortado em 80 caracteres (sem descrição, repete o nome).
-- Crédito pode estornar compra paga pela conta nos 12 meses anteriores: parcela inteira se os itens somam o crédito; senão reembolso de item com memo e valor ≥ crédito. Inteiras primeiro, depois as mais recentes.
+- Crédito pode estornar compra paga pela conta nos 12 meses anteriores: parcela inteira se os itens somam o crédito; senão reembolso de item com memo e valor ≥ crédito. Inteiras primeiro, depois as mais recentes. Compra de projeto arquivado, ou cujo crédito passaria do valor pago com o já devolvido, não é oferecida.
 
 ### Configurações
 

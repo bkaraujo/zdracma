@@ -12,6 +12,7 @@ const entry = @import("infrastructure/ui/screens/access/entry.zig");
 const gates = @import("infrastructure/ui/screens/access/gate.zig");
 const Gate = gates.Gate;
 const Here = gates.Here;
+const lines = @import("infrastructure/ui/screens/form/preferences.zig");
 const uis = @import("infrastructure/ui/toolkit/ui.zig");
 const buttons = @import("infrastructure/ui/widgets/button.zig");
 const dropdowns = @import("infrastructure/ui/widgets/dropdown.zig");
@@ -36,9 +37,9 @@ pub const Membership = struct {
     confirm: ?Confirm = null,
     /// How far the screen is scrolled.
     offset: i32 = 0,
-    said_name: @import("infrastructure/ui/screens/form/preferences.zig").Line = .{},
-    said_invite: @import("infrastructure/ui/screens/form/preferences.zig").Line = .{},
-    said_confirm: @import("infrastructure/ui/screens/form/preferences.zig").Line = .{},
+    said_name: lines.Line = .{},
+    said_invite: lines.Line = .{},
+    said_confirm: lines.Line = .{},
 
     pub fn init(gpa: Allocator) Membership {
         return .{ .name = .init(gpa), .login = .init(gpa), .list = .init(gpa), .typed = .init(gpa) };
@@ -137,7 +138,7 @@ fn naming(gate: *Gate, ledger: *gates.Opened, here: Here) !void {
     }
     if (!(save or typed.submitted)) return;
     const name = access.trimmed(self.name.slice());
-    if (gate.facade.rename(ledger.id, name)) |refused| return self.said_name.set(try here.said(refused));
+    if (gate.facade.rename(ledger.id, name)) |refused| return gate.refuse(here, &self.said_name, refused);
     ledger.name.set(name);
     here.tell("Nome do livro salvo", .{});
 }
@@ -222,7 +223,7 @@ fn inviting(gate: *Gate, ledger: Id, here: Here) !void {
     if (typed.changed) self.said_invite = .{};
     if (!(send or typed.submitted)) return;
     const login = access.trimmed(self.login.slice());
-    if (gate.facade.invite(ledger, login, self.role)) |refused| return self.said_invite.set(try here.said(refused));
+    if (gate.facade.invite(ledger, login, self.role)) |refused| return gate.refuse(here, &self.said_invite, refused);
     const masked = access.maskedCpf(login);
     here.tell("Convite enviado para {s}", .{masked.text()});
     self.login.clear();
@@ -252,7 +253,7 @@ fn pendingOf(gate: *Gate, ledger: Id, here: Here) !void {
     }
     try ui.close();
     const taken = revoked orelse return;
-    if (gate.facade.revoke(ledger, taken.id)) |refused| return gate.membership.said_invite.set(try here.said(refused));
+    if (gate.facade.revoke(ledger, taken.id)) |refused| return gate.refuse(here, &gate.membership.said_invite, refused);
     here.tell("Convite para {s} cancelado", .{taken.login});
     gate.lists.stale = true;
 }

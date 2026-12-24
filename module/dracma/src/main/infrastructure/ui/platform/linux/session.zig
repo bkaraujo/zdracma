@@ -124,14 +124,17 @@ pub const Session = struct {
         while (try self.inbox.next()) |message| try self.dispatch(message);
     }
 
-    /// The time is `now`, in milliseconds of the driver's clock: a key held repeats when it is due.
+    /// The time is `now`, in milliseconds of the driver's clock: a key held repeats when it is due, and a paste nobody
+    /// answers is given up.
     pub fn tick(self: *Session, now: i64) Error!void {
         try keyboards.tick(self, now);
+        try clipboards.tick(self, now);
     }
 
     /// When `tick` has something to do, null when nothing.
     pub fn deadline(self: *const Session) ?i64 {
-        return keyboards.deadline(&self.keyboard);
+        const key = keyboards.deadline(&self.keyboard) orelse return clipboards.deadline(&self.clipboard);
+        return @min(key, clipboards.deadline(&self.clipboard) orelse key);
     }
 
     /// `text` becomes the clipboard's; false when the compositor has no clipboard.
@@ -322,12 +325,17 @@ pub const Session = struct {
         return .{ .x = 0, .y = top, .w = @intCast(size[0]), .h = @as(i32, @intCast(size[1])) - top };
     }
 
-    /// A pointer and a keyboard, once each, when the seat has them.
+    /// A pointer and a keyboard, once each, while the seat has them: one taken off is let go, so that the next one, or
+    /// the same put back, is asked for again.
     fn onSeat(self: *Session, opcode: u16, args: *wire.Args) Error!void {
         if (opcode != protocol.seat_capabilities) return;
         const capabilities = try args.uint();
-        if (capabilities & protocol.seat_pointer != 0) try self.device(.pointer, protocol.seat_get_pointer);
-        if (capabilities & protocol.seat_keyboard != 0) try self.device(.keyboard, protocol.seat_get_keyboard);
+        if (capabilities & protocol.seat_pointer != 0) {
+            try self.device(.pointer, protocol.seat_get_pointer);
+        } else if (try self.unplugged(.pointer, protocol.pointer_release)) try pointers.gone(self);
+        if (capabilities & protocol.seat_keyboard != 0) {
+            try self.device(.keyboard, protocol.seat_get_keyboard);
+        } else if (try self.unplugged(.keyboard, protocol.keyboard_release)) keyboards.gone(&self.keyboard);
     }
 
     fn device(self: *Session, interface: Interface, request: u16) Error!void {
@@ -336,9 +344,21 @@ pub const Session = struct {
         if (interface == .pointer) try cursors.attach(self, id);
     }
 
+    /// Lets the device go, when there is one: true then. What still comes from it is read until the compositor says its
+    /// id is free, as its descriptors must be.
+    fn unplugged(self: *Session, interface: Interface, request: u16) Error!bool {
+        const id = self.ids.get(interface);
+        if (id == 0) return false;
+        self.ids.set(interface, 0);
+        if (seatVersion(self) >= protocol.seat_release) try self.out.send(id, request, .{});
+        return true;
+    }
+
     /// A buffer of the size of the window to draw in, the buffers made again when the size or the scale changed; null
-    /// when the compositor holds both, and then a `redraw` comes as soon as it lets one go.
+    /// when the compositor holds both, and then a `redraw` comes as soon as it lets one go; null too before the first
+    /// configure, when a buffer is an error of the protocol (the configure asks for the frame).
     pub fn acquire(self: *Session) Error!?buffers.Target {
+        if (!self.output.applied) return null;
         const size = self.geometry.physical();
         if (size[0] != self.buffers.width or size[1] != self.buffers.height) {
             try self.buffers.resize(.{ .objects = &self.objects, .out = &self.out, .shm = self.ids.get(.shm) }, size[0], size[1]);

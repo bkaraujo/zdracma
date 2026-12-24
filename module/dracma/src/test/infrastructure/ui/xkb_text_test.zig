@@ -209,6 +209,9 @@ test "what is not XKB's text" {
         "xkb_types { /* never closed",
         "\x00xkb_keycodes { <A = 9; };",
         "xkb_types { type \"T",
+        "xkb_keycodes { <A> = 0xffffffff; };",
+        "xkb_geometry { ) ] ",
+        "xkb_symbols { key <A> { overlay1= ) ] ",
     };
     for (bad) |source| {
         std.testing.expectError(error.Syntax, text.parse(arena.allocator(), source)) catch |err| {
@@ -244,4 +247,14 @@ test "what is skipped, and an unfinished statement at the end of the text" {
     const empty = try text.parse(a, "");
     try equal(@as(usize, 1), empty.keys.len);
     _ = try text.parse(a, "xkb_keymap \"named\" { }");
+}
+
+test "more types than an index holds are refused" {
+    var arena: std.heap.ArenaAllocator = .init(gpa);
+    defer arena.deinit();
+    var many: std.ArrayList(u8) = .empty;
+    try many.appendSlice(arena.allocator(), "xkb_types {");
+    for (0..0x10000) |_| try many.appendSlice(arena.allocator(), "type \"T\"{};");
+    try many.appendSlice(arena.allocator(), "};");
+    try std.testing.expectError(error.Syntax, text.parse(arena.allocator(), many.items));
 }

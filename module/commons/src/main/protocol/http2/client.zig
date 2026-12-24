@@ -48,6 +48,7 @@ const Stream = struct {
 pub const Connection = struct {
     limits: parser.Limits,
     decoder: hpack.Decoder,
+    encoder: hpack.Encoder = .{},
     /// The settings of the server.
     peer: frame.Settings = .{},
     /// What the server lets this side send on the connection.
@@ -121,14 +122,9 @@ pub const Connection = struct {
 
     /// The fields of `call` in a HEADERS frame and as many CONTINUATION frames as the server's frame size asks.
     // parameters: 6
-    // unwraps: 1
-    fn writeHeaders(self: *const Connection, arena: Allocator, out: *Writer, id: u31, authority: []const u8, call: Call) Error!void {
+    fn writeHeaders(self: *Connection, arena: Allocator, out: *Writer, id: u31, authority: []const u8, call: Call) Error!void {
         const list = try fieldsOf(arena, authority, call);
-        const block = try arena.alloc(u8, hpack.encodedLength(list));
-        var into = Writer.fixed(block);
-        // Sized by `encodedLength`: it fits.
-        hpack.encode(&into, list) catch unreachable;
-        var rest: []const u8 = block;
+        var rest = try self.encoder.block(arena, list, self.peer.table_shrunk);
         var kind: frame.Type = .headers;
         var first_flags: u8 = if (call.body.len == 0) frame.flags.end_stream else 0;
         while (true) {

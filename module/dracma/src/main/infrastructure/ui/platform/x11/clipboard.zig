@@ -4,6 +4,7 @@
 //! Not done: the incremental transfer (`INCR`) of texts too big for one request; they are refused, or pasted empty.
 const std = @import("std");
 
+const shared = @import("infrastructure/ui/platform/linux/clipboard.zig");
 const protocol = @import("infrastructure/ui/platform/x11/protocol.zig");
 const sessions = @import("infrastructure/ui/platform/x11/session.zig");
 const Error = sessions.Error;
@@ -18,7 +19,29 @@ pub const Clipboard = struct {
     asking: bool = false,
     /// The text of the last paste: the app reads it until it asks again.
     pasted: std.ArrayList(u8) = .empty,
+    /// When the paste asked is given up: null until the first `tick` after.
+    until: ?i64 = null,
+    /// The time the driver last said.
+    now: i64 = 0,
 };
+
+/// The time is `now`: a paste the owner does not answer ends with nothing, and the next one may be asked.
+pub fn tick(session: *Session, now: i64) Error!void {
+    const clipboard = &session.clipboard;
+    clipboard.now = now;
+    if (!clipboard.asking) return;
+    const until = clipboard.until orelse {
+        clipboard.until = now + shared.patience_ms;
+        return;
+    };
+    if (now >= until) try pasted(session, "");
+}
+
+/// When `tick` gives up the paste asked, null when none is; right away when the wait is still to start.
+pub fn deadline(clipboard: *const Clipboard) ?i64 {
+    if (!clipboard.asking) return null;
+    return clipboard.until orelse clipboard.now;
+}
 
 pub fn deinit(session: *Session) void {
     session.clipboard.own.deinit(session.gpa);
@@ -41,6 +64,7 @@ pub fn copy(session: *Session, text: []const u8) Error!bool {
 pub fn paste(session: *Session) Error!void {
     if (session.clipboard.asking) return;
     session.clipboard.asking = true;
+    session.clipboard.until = null;
     _ = try session.out.begin(@intFromEnum(protocol.Request.convert_selection), 0);
     const fields = [_]u32{ session.window, session.atom(.clipboard), session.atom(.utf8_string), session.atom(.paste), session.time };
     for (fields) |value| try session.out.card32(value);
@@ -65,14 +89,16 @@ pub fn notified(session: *Session, bytes: []const u8) Error!void {
     try session.expect(sequence, .paste);
 }
 
-/// The longest text asked of a property, in words.
-const max_words = 1 << 22;
+/// The longest text asked of a property, in words: the rest is left.
+const max_words = shared.most / 4;
 
 /// The reply of the property: its text, or empty when it came incrementally.
 pub fn read(session: *Session, reply: []const u8) Error!void {
     const value = sessions.propertyValue(reply);
+    // Given up while the reply came.
+    if (!session.clipboard.asking) return;
     if (wire.read32(reply, 8) == session.atom(.incr)) return pasted(session, "");
-    try pasted(session, value);
+    try pasted(session, shared.whole(value));
 }
 
 fn pasted(session: *Session, text: []const u8) Error!void {

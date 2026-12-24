@@ -93,6 +93,8 @@ fn lineOf(index: *const history.Index, a: Allocator, account: Id, parsed: Parsed
     var result: Line = .{ .parsed = parsed, .status = .new, .category = category, .source = .none, .suggestion = suggestion, .targets = &.{} };
     if (suggestion.category != null) result.source = .history;
     if (try index.ledger.rules.of(a, parsed.name)) |rule| {
+        // The category may have been made inactive after the rule.
+        if (index.ledger.chart.frozen(rule.category)) return result;
         result.category = rule.category;
         result.source = .rule;
     }

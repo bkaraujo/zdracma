@@ -383,3 +383,54 @@ test "cuts the name of the bank that is too long, and knows its line again" {
     try equalText(long[0 .. 24 + 2 * 56], b.ledger.transactions.all()[0].name.?);
     try equal(review.Status.duplicate, (try reviewed(&b, sent, fixture.bank_a)).lines[0].status);
 }
+
+test "suggests no inactive category, of a rule or of the history" {
+    var b: Book = try .init(gpa);
+    defer b.deinit();
+    for ([_]Id{ fixture.games, fixture.games, fixture.rent }) |category| {
+        var spec = try b.draft(d(2026, 9, 5), &.{ out(fixture.bank_a, 100), in(category, 100) });
+        spec.name = "LOJA FICTICIA";
+        try book.expectDone(try b.create(spec));
+    }
+    try saveRule(&b, food, "PADARIA", fixture.games);
+    var games = b.ledger.chart.get(fixture.games).*;
+    games.inactive = true;
+    try b.ledger.chart.put(games);
+    const sent = document(&.{ line(1, "LOJA FICTICIA", -5), line(2, "PADARIA UM", -5) });
+    const result = try reviewed(&b, sent, fixture.bank_a);
+    try equal(fixture.rent, result.lines[0].category.?);
+    try equalText("Compra", result.lines[0].suggestion.descriptions[0]);
+    try expect(result.lines[1].category == null);
+    try equal(review.Source.none, result.lines[1].source);
+}
+
+test "a prefix typed in parts serves the name composed, and the other way round" {
+    var b: Book = try .init(gpa);
+    defer b.deinit();
+    try saveRule(&b, food, "Pa\u{303}o", fixture.market);
+    try equalText("PÃO", b.ledger.rules.map.get(food).?.prefix);
+    try expect(try b.ledger.rules.of(b.scratch(), "pa\u{303}o quente") != null);
+}
+
+test "offers nothing to give back of an archived project, nor past what was paid" {
+    var b: Book = try .init(gpa);
+    defer b.deinit();
+    const bought = try gadgets(&b);
+    try book.expectDone(try b.reverse(bought, &.{}, &.{.{ .item = "Fone", .amount = .of(100), .day = d(2026, 9, 1) }}));
+    const whole = document(&.{line(3, "ESTORNO", 5000)});
+    try equal(@as(usize, 0), (try reviewed(&b, whole, fixture.card)).lines[0].targets.len);
+    const part = document(&.{line(3, "ESTORNO", 1000)});
+    try equal(@as(usize, 2), (try reviewed(&b, part, fixture.card)).lines[0].targets.len);
+
+    const works = fixture.id(3001);
+    const store = &b.ledger.projects;
+    try store.putProject(.{ .id = works, .name = "Obras" });
+    try store.putItem(.{ .id = gone, .project = works, .account = fixture.games, .description = "Fone", .expected = .of(1) });
+    var stored = b.get(bought);
+    const legs = try b.scratch().dupe(book.Leg, stored.legs);
+    legs[1].item = gone;
+    stored.legs = legs;
+    try b.ledger.transactions.put(stored);
+    try store.archive(.{ .project = works, .on = d(2026, 9, 30) });
+    try equal(@as(usize, 0), (try reviewed(&b, part, fixture.card)).lines[0].targets.len);
+}

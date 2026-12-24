@@ -14,6 +14,24 @@ pub const Error = error{
     OutOfOrder,
 };
 
+/// Maps and lists a source may have one inside the other: the emitters are recursive, and a document from outside must not
+/// take the stack of who reads it. Past it the document is `error.Syntax`.
+pub const max_depth = 64;
+
+/// How deep an emitter is, for `max_depth`.
+pub const Depth = struct {
+    open: usize = 0,
+
+    pub fn enter(self: *Depth) error{Syntax}!void {
+        if (self.open == max_depth) return error.Syntax;
+        self.open += 1;
+    }
+
+    pub fn leave(self: *Depth) void {
+        self.open -= 1;
+    }
+};
+
 pub const Scalar = union(enum) {
     null,
     boolean: bool,

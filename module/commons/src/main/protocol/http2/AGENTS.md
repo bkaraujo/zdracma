@@ -8,7 +8,7 @@ conhecimento prévio (ou em 1.1).
 | Arquivo | Papel |
 |---|---|
 | `huffman.zig` | código de Huffman do HPACK: canônico, montado em compile time a partir dos comprimentos; `encode`, `encodedLength`, `decode` |
-| `hpack.zig` | `Decoder` (tabela dinâmica que o encoder do cliente enche), `encode`/`encodedLength` sem estado (só a tabela estática), `writeInteger` |
+| `hpack.zig` | `Decoder` (tabela dinâmica que o encoder do cliente enche), `encode`/`encodedLength` sem estado (só a tabela estática), `Encoder` (os blocos de uma conexão), `writeInteger` |
 | `frame.zig` | cabeçalho de 9 bytes, tipos, flags, `ErrorCode`, `ConnectionError`/`codeOf`, `Settings.apply`, escrita dos quadros de controle |
 | `fields.zig` | campos do HTTP/2 ↔ `Request`/`Response` de `protocol/http`: pseudo-campos, campos de conexão proibidos, cookies juntados, `content-length` |
 | `session.zig` | lado servidor de uma conexão: `open` (SETTINGS), `step` (lê e trata um quadro), `goAway` |
@@ -24,6 +24,9 @@ conhecimento prévio (ou em 1.1).
 - Corpos inteiros na memória nos dois sentidos: `Response.stream` é juntado antes de sair (sem SSE em HTTP/2).
 - Limites de `parser.Limits`: corpo acima de `max_body` (ou do que `body_of` dá à rota) → 413 (e o resto do fluxo é resetado); campos demais → 431; método
   fora de `Method` → 405; caminho inválido → 400; requisição malformada → RST_STREAM PROTOCOL_ERROR.
+- Trailers são lidos (o HPACK não pode perder o passo) e descartados, também os que chegam depois de uma resposta antecipada:
+  com a resposta ainda à espera de janela, ou com o fluxo já resetado (`Session.cut` lembra os últimos 128 resetados antes
+  do fim). Trailers de fluxo que o cliente já tinha encerrado são erro de conexão.
 - Cabeçalho: `max_head` é o anunciado em `SETTINGS_MAX_HEADER_LIST_SIZE`; os campos decodificados acima dele → 431; o bloco,
   ou os campos decodificados, acima do dobro → GOAWAY ENHANCE_YOUR_CALM. `Decoder.decode` recebe esse teto e para no campo
   que o passa, porque um byte do bloco pode valer uma entrada inteira da tabela (observado). No cliente → `HeadTooLarge`.
@@ -40,7 +43,8 @@ conhecimento prévio (ou em 1.1).
   GOAWAY NO_ERROR, escrito só se o cliente o aceitar na hora (`Socket.patient`): ali não há fibra, e esperar prenderia a
   thread do pool.
 - Sem server push, sem prioridade (PRIORITY é lido e ignorado), sem `CONNECT`. O encoder não usa a tabela dinâmica: o
-  cliente não guarda estado nosso.
+  cliente não guarda estado nosso. Quando o par pede uma tabela menor que os 4096 iniciais, o primeiro bloco seguinte abre
+  com a atualização de tamanho (para 0) que o RFC 7541 exige (`hpack.Encoder`, nos dois lados).
 
 ## Cliente
 

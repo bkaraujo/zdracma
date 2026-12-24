@@ -102,6 +102,10 @@ pub const Forms = struct {
         inline for (@typeInfo(Forms).@"struct".field_names) |name| @field(self, name).deinit();
     }
 
+    fn empty(self: *Forms) void {
+        inline for (@typeInfo(Forms).@"struct".field_names) |name| @field(self, name).clear();
+    }
+
     /// No password stays in memory once it was sent.
     pub fn forget(self: *Forms) void {
         self.password.clear();
@@ -109,6 +113,9 @@ pub const Forms = struct {
         self.repeat.clear();
     }
 };
+
+/// The session ended on the server.
+pub const expired_key = "access.session.expired";
 
 pub const Gate = struct {
     facade: facades.AccessFacade,
@@ -190,16 +197,23 @@ pub const Gate = struct {
         self.said = .{};
     }
 
-    /// Closes the session: Entrar again.
+    /// What was refused, on the `line` of its form. The end of the session on the server is of no form: the window goes
+    /// back to Entrar, on the next pass.
+    pub fn refuse(self: *Gate, here: Here, line: *lines.Line, refused: Refusal) !void {
+        if (std.mem.eql(u8, refused.key, expired_key)) self.lists.expired = true else line.set(try here.said(refused));
+    }
+
+    /// Closes the session: Entrar again, with nothing of who left.
     pub fn signOut(self: *Gate, here: Here) void {
         self.leave();
+        self.forms.empty();
         here.tell("Sessão de {s} encerrada", .{self.login.text()});
     }
 
     /// The session ended on the server: Entrar again, which says so.
     pub fn expire(self: *Gate, here: Here) !void {
         self.leave();
-        self.said.set(try here.said(.rule("access.session.expired")));
+        self.said.set(try here.said(.rule(expired_key)));
     }
 
     fn leave(self: *Gate) void {
@@ -210,7 +224,10 @@ pub const Gate = struct {
         self.lists.stale = true;
         self.lists.expired = false;
         self.said = .{};
+        self.offset = 0;
         self.forms.forget();
+        self.forms.ledger.clear();
+        self.membership.reset();
     }
 
     /// Reads the lists again, when something changed.

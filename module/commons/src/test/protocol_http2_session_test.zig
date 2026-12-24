@@ -666,7 +666,68 @@ test "connection errors end with GOAWAY and their code" {
     try connectionError(errors.windowIdle, .protocol_error);
 }
 
-test "trailers on an answered stream are a protocol error" {
+test "trailers after an early answer are read and dropped, the answer sent or not, and the connection goes on" {
+    const block = try headerBlock(&.{.{ .name = "x-sum", .value = "1" }});
+    defer testing.allocator.free(block);
+    const last = frame.flags.end_stream | frame.flags.end_headers;
+    var client = Client.init();
+    defer client.deinit();
+    // A 413 already sent, and the stream reset; its trailers put a field in the table that the next request uses.
+    try client.request(1, "POST", "/e", 0);
+    try client.raw(.data, 0, 1, "12345");
+    try client.raw(.headers, frame.flags.end_stream, 1, "\x40\x05x-sum\x011");
+    try client.raw(.continuation, frame.flags.end_headers, 1, "");
+    try client.raw(.headers, last, 3, "\x82\x86\x84\xbe");
+    var server = Server.init(.{ .limits = .{ .max_body = 4 } });
+    defer server.deinit();
+    try testing.expect(server.feed(client.bytes()));
+    try testing.expectEqualStrings("413", try server.status(1));
+    try testing.expectEqualStrings("200", try server.status(3));
+    // The trailers of a stream come once.
+    var again = Client.init();
+    defer again.deinit();
+    try again.raw(.headers, last, 1, block);
+    try testing.expect(!server.feed(again.bytes()));
+    try testing.expectEqual(frame.ErrorCode.stream_closed, (try server.goaway()).?);
+}
+
+test "trailers of a stream whose early answer waits for a window are dropped, and the answer goes on" {
+    const block = try headerBlock(&.{.{ .name = "x-sum", .value = "1" }});
+    defer testing.allocator.free(block);
+    var client = Client.init();
+    defer client.deinit();
+    try client.request(1, "POST", "/e", 0);
+    var server = Server.init(.{});
+    defer server.deinit();
+    try testing.expect(server.feed(client.bytes()));
+    // As an answer given before the request ended would be left.
+    const stream = server.session.streams.items[0];
+    stream.state = .answering;
+    stream.pending = "ok";
+    var rest = Client.init();
+    defer rest.deinit();
+    try rest.raw(.headers, frame.flags.end_stream | frame.flags.end_headers, 1, block);
+    try rest.window(1, 1);
+    try testing.expect(server.feed(rest.bytes()));
+    try testing.expectEqualStrings("ok", try server.body(1));
+    try testing.expectEqual(null, try server.resetOf(1));
+}
+
+test "a client that asks for a smaller table is told once that nothing goes there" {
+    var client = Client.init();
+    defer client.deinit();
+    try client.settings(&.{ .{ .id = .header_table_size, .value = 0 }, .{ .id = .header_table_size, .value = 8192 } });
+    try client.get(1, "/none");
+    try client.get(3, "/none");
+    var server = Server.init(.{});
+    defer server.deinit();
+    try testing.expect(server.feed(client.bytes()));
+    try testing.expectEqual(0x20, (try server.first(.headers, 1)).?.payload[0]);
+    try testing.expectEqualStrings("204", try server.status(1));
+    try testing.expect((try server.first(.headers, 3)).?.payload[0] != 0x20);
+}
+
+test "trailers on a stream the client had ended are a protocol error" {
     const block = try headerBlock(&get_root);
     defer testing.allocator.free(block);
     var client = Client.init();

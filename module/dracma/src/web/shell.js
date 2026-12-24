@@ -156,6 +156,9 @@ const Shell = (() => {
         query = "";
     });
 
+    /** What the screen shows is of before the change of another person: read again. */
+    App.on("changed", () => refresh());
+
     /** Draws the shell around `screen` in `content`. */
     const draw = (content, screen) => {
         if (screen === "admin" && !App.session.get()?.admin) return App.go(screens.home.path, {replace: true});

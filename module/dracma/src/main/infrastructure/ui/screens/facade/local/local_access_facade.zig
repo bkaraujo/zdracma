@@ -108,11 +108,15 @@ pub const LocalAccessFacade = struct {
     }
 
     fn rename(context: *anyopaque, ledger: Id, name: []const u8) ?Refusal {
-        return of(context).use_case.rename(ledger, name) catch |err| unavailable(err);
+        var arena: std.heap.ArenaAllocator = .init(std.heap.page_allocator);
+        defer arena.deinit();
+        return of(context).use_case.rename(arena.allocator(), ledger, name) catch |err| unavailable(err);
     }
 
     fn removeLedger(context: *anyopaque, ledger: Id, removal: facades.Removal) ?Refusal {
-        return of(context).use_case.removeLedger(ledger, removal.name, removal.typed) catch |err| unavailable(err);
+        var arena: std.heap.ArenaAllocator = .init(std.heap.page_allocator);
+        defer arena.deinit();
+        return of(context).use_case.removeLedger(arena.allocator(), ledger, removal.typed) catch |err| unavailable(err);
     }
 };
 

@@ -295,6 +295,8 @@ fn single(self: *PostgresAccessDirectory, sql: []const u8, params: []const pg.Pa
     const value = row.text(0);
     const size = @min(value.len, out.len);
     @memcpy(out[0..size], value[0..size]);
+    // What was written may still be refused after its row.
+    answered.end() catch |err| return ended(conn, err);
     return out[0..size];
 }
 

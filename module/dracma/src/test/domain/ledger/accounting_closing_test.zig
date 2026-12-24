@@ -253,3 +253,17 @@ test "what comes from outside may only reverse a purchase of the month closed" {
     try t.expectKey(closed, try sent(&book, untouched, reversed));
     try t.expectDone(try sent(&book, reversed, reversed));
 }
+
+test "does not exclude an account when a transaction would leave and enter the destination" {
+    var book: Book = try .init(gpa);
+    defer book.deinit();
+    const legs = [_]t.Leg{ t.out(fixture.bank_a, 60), t.out(fixture.games, 40), t.in(fixture.market, 100) };
+    const spec = try book.draft(t.d(2026, 10, 5), &legs);
+    try t.expectDone(try book.create(spec));
+    try t.expectKey("account.rebase.repeated", try delete(&book, fixture.games, fixture.market));
+    try t.expectDone(try delete(&book, fixture.games, fixture.rent));
+    // On the same side of the destination they are two legs of it.
+    const shared = try book.draft(t.d(2026, 10, 6), &.{ t.out(fixture.bank_a, 100), t.in(fixture.market, 60), t.in(fixture.leisure, 40) });
+    try t.expectDone(try book.create(shared));
+    try t.expectDone(try delete(&book, fixture.leisure, fixture.market));
+}

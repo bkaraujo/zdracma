@@ -140,7 +140,7 @@ fn skip(p: *Parser) void {
         _ = p.lexer.next();
         if (depth == 0 and token.is(";")) return;
         if (token.is("{") or token.is("[") or token.is("(")) depth += 1;
-        if (token.is("}") or token.is("]") or token.is(")")) depth -= 1;
+        if (token.is("}") or token.is("]") or token.is(")")) depth -|= 1;
     }
 }
 
@@ -153,7 +153,7 @@ fn skipValue(p: *Parser) void {
         if (depth == 0 and (token.is("}") or token.is(","))) return;
         _ = p.lexer.next();
         if (token.is("{") or token.is("[") or token.is("(")) depth += 1;
-        if (token.is("}") or token.is("]") or token.is(")")) depth -= 1;
+        if (token.is("}") or token.is("]") or token.is(")")) depth -|= 1;
     }
 }
 
@@ -173,6 +173,11 @@ fn keyName(p: *Parser) Error![]const u8 {
     return token.text;
 }
 
+/// No keyboard has a key code past it; the table of the keys goes up to the greatest one.
+const max_code = 0xffff;
+/// An index of a type fits in the keys (`keymap.Group`).
+const max_types = 0xffff;
+
 /// `<NAME> = 38;` and `alias <A> = <B>;`; the rest (`minimum`, `indicator`) is skipped.
 fn keycode(p: *Parser) Error!void {
     const token = p.lexer.peek();
@@ -180,6 +185,7 @@ fn keycode(p: *Parser) Error!void {
         const name = try keyName(p);
         try expect(p, "=");
         const code = std.fmt.parseInt(u32, try word(p), 0) catch return error.Syntax;
+        if (code > max_code) return error.Syntax;
         try p.codes.put(p.arena, name, code);
         return expect(p, ";");
     }
@@ -260,7 +266,7 @@ fn typeStatement(p: *Parser) Error!void {
     if (!token.isWord("type")) return skip(p);
     _ = p.lexer.next();
     const name = p.lexer.next();
-    if (name.kind != .string) return error.Syntax;
+    if (name.kind != .string or p.types.items.len >= max_types) return error.Syntax;
     try expect(p, "{");
     var kind: TypeDef = .{ .name = name.text };
     while (!closing(p)) try typeField(p, &kind);

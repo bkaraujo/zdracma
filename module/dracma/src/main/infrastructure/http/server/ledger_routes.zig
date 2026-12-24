@@ -79,6 +79,8 @@ fn change(context: ?*anyopaque, req: *WebRequest) anyerror!Response {
     errdefer unit.abandon();
     var loaded = try unit.ledger.load(req.arena, ledger);
     defer loaded.replica.deinit();
+    // Before the rules: what no longer fits a ledger that moved on is no fault of the change.
+    if (body.version != loaded.version) return error.Conflict;
 
     const replication = @import("application/usecases/replication_use_case.zig");
     if (try replication.change(self.io, req.arena, &loaded.replica, self.device, payloads)) |refusal| {

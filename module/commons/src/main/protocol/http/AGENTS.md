@@ -93,7 +93,8 @@ Response.stream(writeEvents, ctx);                    // chunked: chunks.write(b
    thread from the others), then parks it again. A connection ends when a request asks to close, the peer goes away, a read or write fails or takes
    longer than `request_timeout_ms`, a request does not arrive within `arrival_timeout_ms`, or it is silent for `keep_alive_timeout_ms` (trace "closing a connection idle for
    N ms"). Connection buffers (12 KiB each) come from an `ObjectPool` named `http`; with all of them lent, accepting
-   pauses (warning once) until one comes back. A refused accept (e.g. `EMFILE`) is warned and tried again after 10 ms.
+   pauses (warning once) until one comes back. A refused accept (e.g. `EMFILE`) is warned once, until one goes through, and tried again
+   every 10 ms. Connections have Nagle off (`TCP_NODELAY`).
    Linux only.
 
 ## 6. Parser details

@@ -401,3 +401,15 @@ test "an archived project refuses what changes the entries on it, or takes its i
     try store.archive(projects.reopen(store, works).done);
     try expect(removal.delete(&b.ledger, .{ .account = fixture.housing, .rebase = fixture.games }) == .done);
 }
+
+test "a name typed in parts is written composed, and is the same as the composed one" {
+    var b = try worksBook();
+    defer b.deinit();
+    const a = b.scratch();
+    const store = &b.ledger.projects;
+    try store.putGroup((try projects.saveGroup(store, a, events, "Cafe\u{301}")).done);
+    try equalText("Café", store.groups.get(events).?.name);
+    try store.putProject((try projects.save(store, a, gone, "Ac\u{327}a\u{303}o")).done);
+    try equalText("Ação", store.projects.get(gone).?.name);
+    try equalText("project.name.repeated", (try projects.save(store, a, works, "Ação")).refused.key);
+}

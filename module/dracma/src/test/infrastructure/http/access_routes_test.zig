@@ -168,7 +168,7 @@ test "the ledgers: create, answer, rename, invite, revoke, take out and remove" 
     api.memory.store.fails = error.NotFound;
     try refusedWith(&api, .not_found, "access.member.gone", api.call(.delete, member, token, ""));
     api.memory.store.fails = null;
-    try status(.no_content, api.call(.delete, try api.route("/ledgers/{s}", casa), token, try api.encoded(wire.Removal{ .name = "Casa", .typed = "Casa" })));
+    try status(.no_content, api.call(.delete, try api.route("/ledgers/{s}", casa), token, try api.encoded(wire.Removal{ .name = "Casa", .typed = "Lar" })));
     try equal(@as(u32, 7), api.memory.store.writes);
 }
 

@@ -375,3 +375,27 @@ test "nothing to paste, a text that comes in parts or a property that cannot be 
     try equalStrings("", f.session.pop().?.paste);
     try equal(@as(?[2]u8, null), f.session.failure);
 }
+
+test "a paste the owner does not answer is given up, and the next one is asked" {
+    const patience = @import("infrastructure/ui/platform/linux/clipboard.zig").patience_ms;
+    var f: Fixture = undefined;
+    try ready(&f);
+    defer f.deinit();
+    try f.session.tick(500);
+    try equal(@as(?i64, null), f.session.deadline());
+    try f.session.paste();
+    try equal(@as(?i64, 500), f.session.deadline());
+    try f.session.tick(1_000);
+    try notify(&f, xserver.atomOf(.paste));
+    const sequence = f.session.pending.items[0].sequence;
+    try f.session.tick(1_001);
+    try equal(@as(?i64, 1_000 + patience), f.session.deadline());
+    try f.session.tick(1_000 + patience);
+    try equalStrings("", f.session.pop().?.paste);
+    // Its answer, too late, is no paste.
+    try f.feed(try xserver.propertyReply(f.arena.allocator(), sequence, xserver.atomOf(.utf8_string), 8, "tarde"));
+    try expect(f.session.pop() == null);
+    _ = try f.requests();
+    try f.session.paste();
+    try equal(@as(usize, 1), (try f.requests()).len);
+}

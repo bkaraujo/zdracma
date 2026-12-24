@@ -478,3 +478,80 @@ test "a session that ended while the ledgers are chosen goes back to Entrar too"
     try strings("A sessão terminou. Entre de novo.", setup.gate.said.text());
     try expect(!setup.gate.lists.expired);
 }
+
+test "a CPF corrected in the middle keeps the caret where it was" {
+    var setup: Setup = undefined;
+    try setup.init(true);
+    defer setup.deinit();
+    const login = &setup.gate.forms.login;
+    try setup.type_(sign_in.child("login"), "52998224725");
+    login.moveTo(5, false);
+    try setup.desk.key(.backspace);
+    try strings("529.822.472-5", login.slice());
+    try equal(@as(usize, 3), login.cursor);
+    try setup.desk.write("9");
+    try strings("529.982.247-25", login.slice());
+    try equal(@as(usize, 5), login.cursor);
+}
+
+test "Sair leaves nothing of who left: the search, the period and what was typed" {
+    var store: @import("../../application/memory_ledgers.zig").MemoryLedgers = .{};
+    var setup: Setup = undefined;
+    try librarian(&setup, &store);
+    defer setup.deinit();
+    const desk = &setup.desk;
+    const shell = &desk.application.shell;
+    try shell.search.set("farmácia");
+    shell.period = .{ .year = 2020, .month = 2 };
+    try setup.gate.forms.new_name.set("Bruno");
+    try setup.gate.forms.ledger.set("Viagem");
+    try setup.gate.membership.login.set("111");
+    try desk.click(desks.side.child("foot").child("sign_out"));
+    try equal(@as(usize, 0), shell.search.slice().len);
+    try equal(desk.application.today.year, shell.period.year);
+    const forms = &setup.gate.forms;
+    for ([_][]const u8{ forms.login.slice(), forms.new_name.slice(), forms.ledger.slice(), setup.gate.membership.login.slice() }) |kept| {
+        try equal(@as(usize, 0), kept.len);
+    }
+}
+
+test "a session that ended is known by what the forms are answered, and goes back to Entrar" {
+    var store: @import("../../application/memory_ledgers.zig").MemoryLedgers = .{};
+    var setup: Setup = undefined;
+    try librarian(&setup, &store);
+    defer setup.deinit();
+    const desk = &setup.desk;
+    const over = "A sessão terminou. Entre de novo.";
+    const card = uis.Id.root.child("confirm").child("card");
+    try desk.visit(.ledger);
+    setup.store.fails = error.Expired;
+    try desk.click(page.child("ledger").child("form").child("save"));
+    try equal(gates.Phase.sign_in, setup.gate.phase);
+    try strings(over, setup.gate.said.text());
+
+    setup.store.fails = null;
+    try setup.type_(sign_in.child("password"), "segredo123");
+    try desk.click(sign_in.child("enter"));
+    try desk.click(main.child("ledgers").at(0).at(0));
+    try desk.visit(.ledger);
+    try desk.click(page.child("members").at(1).child("actions").child("remove"));
+    setup.store.fails = error.Expired;
+    try desk.click(card.child("actions").child("confirm"));
+    try equal(gates.Phase.sign_in, setup.gate.phase);
+
+    setup.store.fails = null;
+    try setup.type_(sign_in.child("password"), "segredo123");
+    try desk.click(sign_in.child("enter"));
+    setup.store.fails = error.Expired;
+    try setup.type_(main.child("new").child("form").child("name"), "Viagem");
+    try desk.click(main.child("new").child("form").child("create"));
+    try equal(gates.Phase.sign_in, setup.gate.phase);
+
+    setup.store.fails = null;
+    try setup.type_(sign_in.child("password"), "segredo123");
+    try desk.click(sign_in.child("enter"));
+    setup.store.fails = error.Expired;
+    try desk.click(main.child("invitations").at(0).child("accept"));
+    try equal(gates.Phase.sign_in, setup.gate.phase);
+    try strings(over, setup.gate.said.text());
+}

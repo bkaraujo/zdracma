@@ -23,6 +23,8 @@ const kinds = [_][]const u8{ "Saída", "Entrada" };
 
 pub const Entry = struct {
     open: bool = false,
+    /// Of the entry being written, made as the dialog opens: sent again after an answer that was lost, it is the same.
+    id: Id = @splat(0),
     /// 0 a saída, 1 an entrada.
     kind: usize = 0,
     description: editors.Editor,
@@ -57,6 +59,7 @@ pub const Entry = struct {
     /// A new entry on `account`, today.
     pub fn create(self: *Entry, context: *const Context, account: ?Id) !void {
         self.reopen();
+        self.id = ids.random(context.book.io);
         self.account = account;
         self.day = shown(context.today);
         try self.description.set("");
@@ -164,7 +167,7 @@ pub const Entry = struct {
 
         const writes = @import("infrastructure/ui/screens/entry_writes.zig");
         const refused = try writes.create(context, .{
-            .id = ids.random(io),
+            .id = self.id,
             .description = description,
             .note = note,
             .date = stored(self.day),

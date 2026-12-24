@@ -131,6 +131,20 @@ pub const Shell = struct {
         self.search.deinit();
     }
 
+    /// The tools as when the app opens: nothing searched, the month `month`.
+    pub fn renew(self: *Shell, month: date.YearMonth) void {
+        self.search.clear();
+        self.period = month;
+    }
+
+    /// The period `months` away; it stays where that would leave the years 1 to 9999.
+    fn step(self: *Shell, months: i32) void {
+        const last: date.YearMonth = date.monthOf(date.greatest);
+        const left = date.until(self.period, last);
+        const gone = date.until(.{ .year = 1, .month = 1 }, self.period);
+        if (months <= left and -months <= gone) self.period = date.plus(self.period, months);
+    }
+
     /// The scheme of the theme chosen.
     pub fn scheme(self: *const Shell) themes.Scheme {
         return switch (self.choice) {
@@ -307,22 +321,22 @@ pub const Shell = struct {
         if (ui.holding.before) return;
         const inputs = @import("infrastructure/ui/toolkit/input.zig");
         const alt: inputs.Modifiers = .{ .alt = true };
-        const step = stepOf(period);
-        if (ui.input.take(.left, alt) and period != .none) self.period = date.plus(self.period, -step);
-        if (ui.input.take(.right, alt) and period != .none) self.period = date.plus(self.period, step);
+        const months = stepOf(period);
+        if (ui.input.take(.left, alt) and period != .none) self.step(-months);
+        if (ui.input.take(.right, alt) and period != .none) self.step(months);
         const at = std.mem.indexOfScalar(Screen, order, self.screen) orelse return;
         if (ui.input.take(.up, alt) and at > 0) self.screen = order[at - 1];
         if (ui.input.take(.down, alt) and at + 1 < order.len) self.screen = order[at + 1];
     }
 
     fn periods(self: *Shell, ui: *Ui, theme: *const Theme, period: Period) !void {
-        const step = stepOf(period);
+        const months = stepOf(period);
         _ = try ui.open(.{ .name = "period" }, .{ .axis = .row, .cross = .center, .gap = ui.px(theme.space.small) });
         const square: uis.Size = .{ .fixed = ui.px(theme.row) };
-        if (try buttons.button(ui, theme, .{ .name = "previous" }, "<", .{ .width = square })) self.period = date.plus(self.period, -step);
+        if (try buttons.button(ui, theme, .{ .name = "previous" }, "<", .{ .width = square })) self.step(-months);
         const text = try periodText(ui.scratch, self.period, period);
         try texts.label(ui, theme, .{ .name = "shown" }, text, .{ .width = .{ .fixed = ui.px(140) }, .alignment = .center });
-        if (try buttons.button(ui, theme, .{ .name = "next" }, ">", .{ .width = square })) self.period = date.plus(self.period, step);
+        if (try buttons.button(ui, theme, .{ .name = "next" }, ">", .{ .width = square })) self.step(months);
         try ui.close();
     }
 };

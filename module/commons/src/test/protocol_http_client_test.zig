@@ -312,3 +312,10 @@ test "without memory a call fails cleanly, and the next one works" {
         }
     }
 }
+
+test "the authority of an IPv6 address has brackets" {
+    var arena = std.heap.ArenaAllocator.init(std.testing.allocator);
+    defer arena.deinit();
+    try std.testing.expectEqualStrings("api.local:5000", try clients.authorityOf(arena.allocator(), "api.local", 5000));
+    try std.testing.expectEqualStrings("[::1]:5000", try clients.authorityOf(arena.allocator(), "::1", 5000));
+}

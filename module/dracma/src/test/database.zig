@@ -248,7 +248,7 @@ test "the screens of access, through the use case and the directory, as the user
     const masked = @import("domain/access/access.zig").maskedCpf(people.login(1));
     try std.testing.expectEqualStrings(masked.text(), (try alice.pending(scratch, ledger.id))[0].login);
     try std.testing.expectEqual(@as(usize, 0), (try bob.ledgers(scratch)).len);
-    try std.testing.expectEqualStrings("access.denied", key(try bob.rename(ledger.id, "Minha")));
+    try std.testing.expectEqualStrings("access.denied", key(try bob.rename(scratch, ledger.id, "Minha")));
 
     const invitation = (try bob.invitations(scratch))[0];
     try std.testing.expectEqualStrings("Casa", invitation.ledger);
@@ -259,13 +259,13 @@ test "the screens of access, through the use case and the directory, as the user
     try std.testing.expectEqual(@as(usize, 2), seen.len);
     try std.testing.expect(!seen[0].me and seen[1].me);
     try std.testing.expectEqualStrings("access.denied", key(try bob.removeMember(ledger.id, seen[0].user)));
-    try std.testing.expectEqualStrings("access.denied", key(try bob.removeLedger(ledger.id, "Casa", "Casa")));
+    try std.testing.expectEqualStrings("access.denied", key(try bob.removeLedger(scratch, ledger.id, "Casa")));
 
-    try std.testing.expect(try alice.rename(ledger.id, "Lar") == null);
+    try std.testing.expect(try alice.rename(scratch, ledger.id, "Lar") == null);
     try std.testing.expectEqualStrings("Lar", (try bob.ledgers(scratch))[0].name);
     try std.testing.expect(try alice.removeMember(ledger.id, seen[1].user) == null);
     try std.testing.expectEqual(@as(usize, 0), (try bob.ledgers(scratch)).len);
-    try std.testing.expect(try alice.removeLedger(ledger.id, "Lar", "Lar") == null);
+    try std.testing.expect(try alice.removeLedger(scratch, ledger.id, "Lar") == null);
     try std.testing.expectEqual(@as(usize, 0), (try alice.ledgers(scratch)).len);
     alice.signOut();
     try expectError(error.NotSignedIn, alice.ledgers(scratch));
@@ -449,8 +449,11 @@ test "the ledger chosen is read from and kept in the database, as its user; a re
     seen.renew();
     try std.testing.expectEqualDeep(kept, Print.of(&seen));
 
+    // Each change moved the version up, so that a client of the server that read it before reads it again.
+    try std.testing.expect(try count(owner, "select num_version from finance.ledger where id_ledger = $1", &.{ids.text(ledger.id, &text)}) > 50);
+
     // A ledger with all that in it goes whole when its owner removes it.
-    try std.testing.expect(try alice.removeLedger(ledger.id, "Casa", "Casa") == null);
+    try std.testing.expect(try alice.removeLedger(scratch, ledger.id, "Casa") == null);
     try std.testing.expectEqual(0, try count(owner, "select count(*) from finance.account where cod_ledger = $1", &.{ids.text(ledger.id, &text)}));
 }
 
@@ -1099,7 +1102,84 @@ test "a request reads the ledger at one instant, and loses to a change kept sinc
     try second.finish(true);
     try expectError(error.Conflict, first.directory.rename(ledger, "Sítio"));
     first.abandon();
+
+    // Out of the ledger, or only reading it, no change is kept, whatever the guard had found before.
+    try owner.exec("update finance.ledger_member set txt_role = 'READER' where cod_user = $1", &.{ids.text(user, &text)});
+    const late = try backend.begin(scratch, actor);
+    var last = try late.ledger.load(gpa, ledger);
+    defer last.replica.deinit();
+    try expectError(error.Conflict, late.ledger.keep(scratch, &last.replica, &.{}, last.version));
+    late.abandon();
     try std.testing.expectEqual(2, pool.idleCount());
+}
+
+/// Removes the ledger `key` from another thread: as the server does, or as the user of the standalone.
+const Removal = struct {
+    unit: ?backends.Unit = null,
+    alice: ?*pg.Connection = null,
+    ledger: @import("domain/shared/id.zig").Id,
+    failed: ?anyerror = null,
+
+    fn run(self: *Removal) void {
+        self.remove() catch |err| {
+            self.failed = err;
+        };
+    }
+
+    fn remove(self: *Removal) !void {
+        if (self.unit) |unit| return unit.directory.removeLedger(self.ledger);
+        var text: [36]u8 = undefined;
+        try self.alice.?.exec("select finance.remove_ledger($1)", &.{@import("domain/shared/id.zig").text(self.ledger, &text)});
+    }
+};
+
+test "removing a ledger waits for a change on its way, with no deadlock" {
+    var arena: std.heap.ArenaAllocator = .init(gpa);
+    defer arena.deinit();
+    const scratch = arena.allocator();
+    const server: Server = try .init(scratch);
+    const owner = try server.owner();
+    defer owner.close();
+    _ = try migrator.migrate(gpa, owner);
+    const people: People = try .init();
+    defer people.drop(owner);
+
+    const provisioning = @import("infrastructure/persistence/schema/provisioning.zig");
+    try provisioning.createUser(owner, io, people.login(0), "Someone", "pencil");
+    const alice = try server.as(people.login(0), "pencil");
+    defer alice.close();
+    const ids = @import("domain/shared/id.zig");
+    var key_buffer: [36]u8 = undefined;
+    const key_text = try single(alice, "select finance.create_ledger('Casa')", &.{}, &key_buffer);
+    const ledger = ids.parse(key_text).?;
+    try alice.exec(insert_transaction, &.{key_text});
+    try alice.exec("insert into finance.transaction_split (cod_ledger, id_split, cod_transaction, cod_account, num_split, dec_amount) " ++
+        "select $1, gen_random_uuid(), t.id_transaction, a.id_account, 1, 1 " ++
+        "from finance.transaction t, finance.account a where t.cod_ledger = $1 and a.cod_ledger = $1 and a.num_sequence = 1", &.{key_text});
+    var user_buffer: [36]u8 = undefined;
+    const user = ids.parse(try single(alice, "select app.current_user_id()", &.{}, &user_buffer)).?;
+
+    var source = pg_driver.Source{ .gpa = gpa, .io = io, .options = server.options };
+    var pool = try pg_driver.Pool.init(gpa, io, "test", pg_driver.factory(&source), .{ .max_size = 1 });
+    defer pool.deinit();
+    var postgres: backends.Postgres = .{ .gpa = gpa, .io = io, .pool = &pool };
+    const unit = try postgres.backend().begin(scratch, .{ .user = user, .ledger = ledger, .role = .owner });
+
+    // The server, whose transaction sees one instant, is told to read again; the standalone goes on after the change.
+    var removals = [_]Removal{ .{ .ledger = ledger, .unit = unit }, .{ .ledger = ledger, .alice = alice } };
+    for (&removals) |*removal| {
+        try owner.exec("begin", &.{});
+        try owner.exec("update finance.ledger set num_version = num_version + 1 where id_ledger = $1", &.{key_text});
+        const thread = try std.Thread.spawn(.{}, Removal.run, .{removal});
+        @import("commons/concurrency/atomics.zig").nap(io, 200);
+        try owner.exec("update finance.transaction_split set txt_memo = 'x' where cod_ledger = $1", &.{key_text});
+        try owner.exec("commit", &.{});
+        thread.join();
+        if (removal.unit) |begun| begun.abandon();
+    }
+    try std.testing.expectEqual(error.Conflict, removals[0].failed.?);
+    try std.testing.expectEqual(null, removals[1].failed);
+    try std.testing.expectEqual(0, try count(owner, "select count(*) from finance.ledger where id_ledger = $1", &.{key_text}));
 }
 
 test "the server cancels a statement past its limit and the connection goes on; a migration has none" {
@@ -1232,6 +1312,47 @@ test "slow queries in fibers leave their one thread free, and more fibers than c
     try std.testing.expect(twelve_ms >= 600 and twelve_ms < 1800);
     try std.testing.expectEqual(4, pool.size());
     try std.testing.expectEqual(4, pool.idleCount());
+}
+
+test "stress: a server with room for fewer connections than the pool wants serves everyone with those it gives" {
+    const thread_pool = @import("commons/concurrency/thread_pool.zig");
+    const Reactor = @import("commons/concurrency/reactor.zig").Reactor;
+    var arena: std.heap.ArenaAllocator = .init(gpa);
+    defer arena.deinit();
+    const server: Server = try .init(arena.allocator());
+    const owner = try server.owner();
+    defer owner.close();
+    _ = try migrator.migrate(gpa, owner);
+    const people: People = try .init();
+    defer people.drop(owner);
+
+    const provisioning = @import("infrastructure/persistence/schema/provisioning.zig");
+    try provisioning.createUser(owner, io, people.login(0), "Someone", "pencil");
+    var sql: [96]u8 = undefined;
+    try owner.exec(try std.fmt.bufPrint(&sql, "alter role \"{s}\" connection limit 2", .{people.login(0)}), &.{});
+
+    var threads = try thread_pool.ThreadPool.init(gpa, io, .{ .size = 2 });
+    try threads.start();
+    defer threads.deinit();
+    var reactor = try Reactor.init(gpa, io, &threads, .{ .slots = 64 });
+    try reactor.start();
+    defer reactor.deinit();
+    var options = server.options;
+    options.user = people.login(0);
+    options.password = "pencil";
+    var source = pg_driver.Source{ .gpa = gpa, .io = io, .options = options };
+    var pool = try pg_driver.Pool.init(gpa, io, "crowded", pg_driver.factory(&source), .{ .max_size = 6, .acquire_timeout_ms = 20_000 });
+    defer pool.deinit();
+    // The first one is open before the others ask: with none of its own to wait for, a pool fails.
+    pool.release(try pool.acquire());
+
+    for (0..3) |_| {
+        var queued: [12]SlowQuery = @splat(.{ .pool = &pool, .seconds = "0.05" });
+        _, const answered_all = try SlowQuery.all(&queued, &reactor);
+        try std.testing.expectEqual(12, answered_all);
+        try std.testing.expect(pool.size() <= 2);
+        try std.testing.expectEqual(pool.size(), pool.idleCount());
+    }
 }
 
 /// The server of the stress of slow queries: `/slow` holds a connection for `pg_sleep(0.5)`, any other path answers at

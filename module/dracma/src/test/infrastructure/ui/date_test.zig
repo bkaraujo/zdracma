@@ -136,3 +136,18 @@ test "in the calendar the keys move the day, Enter picks, Escape and Cancel clos
     try expect(!try pickerFrame(&screen, &value, &picker));
     try expect(!picker.open);
 }
+
+test "the calendar stays in the years 1 to 9999" {
+    var screen: Screen = undefined;
+    try screen.init(400, 460);
+    defer screen.deinit();
+    var value = date(1, 1, 15);
+    var picker: pickers.Picker = .{ .open = true, .cursor = value };
+    try screen.key(.page_up, .{});
+    _ = try pickerFrame(&screen, &value, &picker);
+    try equal(date(1, 1, 15), picker.cursor);
+    picker.cursor = date(9999, 12, 31);
+    try screen.key(.right, .{});
+    _ = try pickerFrame(&screen, &value, &picker);
+    try equal(date(9999, 12, 31), picker.cursor);
+}

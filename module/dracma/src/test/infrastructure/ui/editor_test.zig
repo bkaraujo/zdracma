@@ -92,3 +92,14 @@ test "character boundaries" {
     try equal(@as(usize, 2), editors.following("é", 0));
     try equal(@as(usize, 0), editors.following("", 0));
 }
+
+test "a text far longer than a field takes is cut" {
+    var editor: editors.Editor = .init(gpa);
+    defer editor.deinit();
+    const long: [10_000]u8 = @splat('x');
+    try expect(try editor.insert(&long));
+    try equal(@as(usize, 4096), editor.slice().len);
+    editor.limit = 0;
+    try expect(try editor.insert(&long));
+    try equal(@as(usize, 14_096), editor.slice().len);
+}

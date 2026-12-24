@@ -91,3 +91,11 @@ test "the Compose table: the user's file first, the locale's when it has none" {
     // The system's directory by default, which these files do not have.
     try equal(@as(usize, 0), (try layouts.composeTable(a, reader, .{})).sequences.len);
 }
+
+test "a key code past any keyboard gives nothing" {
+    var reading: Files = .{ .entries = &files };
+    var layout: layouts.Layout = try .init(gpa, reading.reader(), .{});
+    defer layout.deinit();
+    try expect(layout.loadText(keymap_text));
+    try equal(@as(u32, 0), translated(layout.keymap(), std.math.maxInt(u32)).sym);
+}

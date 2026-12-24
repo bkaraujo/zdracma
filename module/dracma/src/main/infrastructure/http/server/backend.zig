@@ -112,6 +112,7 @@ pub const Postgres = struct {
         open.ledger.link = open.link();
         if (actor) |who| {
             open.directory.me = who.user;
+            open.ledger.me = who.user;
             open.directory.ledger = who.ledger;
         }
         return .{

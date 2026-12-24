@@ -105,9 +105,12 @@ pub const seat_pointer: u32 = 1;
 pub const seat_keyboard: u32 = 2;
 /// From this version of the seat, the pointer groups its events in frames.
 pub const seat_frames: u32 = 5;
+/// From this version of the seat, its devices are let go by a request.
+pub const seat_release: u32 = 3;
 
 pub const Pointer = enum(u16) { enter, leave, motion, button, axis, frame, axis_source, axis_stop, axis_discrete, _ };
 pub const pointer_set_cursor: u16 = 0;
+pub const pointer_release: u16 = 1;
 pub const button_pressed: u32 = 1;
 /// `BTN_LEFT`, `BTN_RIGHT` and `BTN_MIDDLE` of the Linux input codes.
 pub const button_left: u32 = 0x110;
@@ -117,6 +120,7 @@ pub const button_middle: u32 = 0x112;
 pub const axis_horizontal: u32 = 1;
 
 pub const Keyboard = enum(u16) { keymap, enter, leave, key, modifiers, repeat_info, _ };
+pub const keyboard_release: u16 = 0;
 pub const keymap_xkb_v1: u32 = 1;
 pub const key_pressed: u32 = 1;
 
@@ -188,4 +192,5 @@ pub const Output = enum(u16) { geometry, mode, done, scale, _ };
 pub const output_mode_current: u32 = 1;
 
 pub const cursor_shape_manager_get_pointer: u16 = 1;
+pub const cursor_shape_device_destroy: u16 = 0;
 pub const cursor_shape_device_set_shape: u16 = 1;

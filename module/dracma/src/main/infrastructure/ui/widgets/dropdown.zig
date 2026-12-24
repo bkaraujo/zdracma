@@ -1,6 +1,6 @@
 //! A dropdown: a closed field that shows the option chosen (or a placeholder, muted) and opens its list on a click,
 //! Enter, Space or the down arrow. The list floats over the screen at the field, a field over it filtering the options
-//! as it is typed (only those whose text has it stay, ignoring case). The arrows move among them, Enter or a click
+//! as it is typed (only those whose text has it stay, ignoring case and accents). The arrows move among them, Enter or a click
 //! picks, Escape, Tab or a click outside closes it. In a dialog, call `dismiss` before the dialog takes Escape, and
 //! describe the list with `popup` once the dialog's card is closed, so it is drawn over the card.
 const std = @import("std");
@@ -159,12 +159,13 @@ fn steer(ui: *Ui, state: *Dropdown, rows: lists.Rows) void {
     lists.reveal(&state.scroll, state.cursor, rows, rows.height * rows_seen);
 }
 
-/// The indexes of `options` whose text has `text`, ignoring case (ASCII); all when it is empty.
+/// The indexes of `options` whose text has `text`, ignoring case and accents; all when it is empty.
 pub fn filtered(scratch: std.mem.Allocator, options: []const Option, text: []const u8) ![]const usize {
-    const wanted = std.mem.trim(u8, text, " ");
+    const words = @import("commons/text.zig");
+    const wanted = try words.normalize(scratch, text);
     var found: std.ArrayList(usize) = .empty;
     for (options, 0..) |option, index| {
-        if (wanted.len == 0 or std.ascii.findIgnoreCase(option.text, wanted) != null) try found.append(scratch, index);
+        if (wanted.len == 0 or std.mem.indexOf(u8, try words.normalize(scratch, option.text), wanted) != null) try found.append(scratch, index);
     }
     return found.items;
 }

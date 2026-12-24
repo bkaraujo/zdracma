@@ -53,6 +53,7 @@ pub fn update(ledger: *const Ledger, scratch: Allocator, spec: UpdateSpec) Alloc
         .done => |result| updated.legs = result,
     }
     updated.installments = total(found, updated.legs);
+    if (updated.overBack() and !found.overBack()) return .{ .refused = Refusal.rule("transaction.refund.over") };
     if (closing.daysRefusal(updated)) |refused| return .{ .refused = refused };
     if (try closing.allowUpdate(ledger, scratch, found, updated)) |refused| return .{ .refused = refused };
     if (ledger.projects.touchesArchived(updated)) return .{ .refused = Refusal.rule("project.archived") };
@@ -63,14 +64,16 @@ pub fn updateInstallment(ledger: *const Ledger, scratch: Allocator, spec: Instal
     if (check.value(spec.amount)) |refused| return .{ .refused = refused };
     const stored = (ledger.transactions.find(spec.id) orelse return .{ .refused = creation.missing(spec.id) }).*;
     const legs = try scratch.dupe(Leg, stored.legs);
-    var found = false;
+    var found: usize = 0;
     for (legs) |*leg| {
         if (leg.kind != .purchase or leg.installment != spec.installment) continue;
         leg.amount = spec.amount;
-        found = true;
+        found += 1;
         if (closing.openDay(ledger, stored.effective(leg.*))) |refused| return .{ .refused = refused };
     }
-    if (!found) return .{ .refused = Refusal.notFound("transaction.installment.not_found").with("number", .{ .plain = spec.installment }) };
+    if (found == 0) return .{ .refused = Refusal.notFound("transaction.installment.not_found").with("number", .{ .plain = spec.installment }) };
+    // One value says nothing of how an installment split among accounts shares it.
+    if (found > 2) return .{ .refused = Refusal.rule("transaction.installments.splits") };
     if (ledger.projects.touchesArchived(stored)) return .{ .refused = Refusal.rule("project.archived") };
     if (stored.reversed(spec.installment)) return .{ .refused = Refusal.rule("transaction.reversal.changed") };
     var updated = stored;
@@ -97,7 +100,7 @@ fn rewritten(ledger: *const Ledger, scratch: Allocator, stored: Transaction, sen
             .refused => |refused| return .{ .refused = refused },
             .done => |result| legs = result,
         }
-    }
+    } else if (!numberedAs(stored, legs)) return .{ .refused = Refusal.rule("transaction.installments.splits") };
     legs = try revision.billed(scratch, purchase, legs);
     if (!mirrors(stored, legs)) return .{ .refused = Refusal.rule("transaction.reversal.changed") };
     var result: std.ArrayList(Leg) = .empty;
@@ -106,6 +109,17 @@ fn rewritten(ledger: *const Ledger, scratch: Allocator, stored: Transaction, sen
         if (leg.kind != .purchase) try result.append(scratch, leg);
     }
     return .{ .done = result.items };
+}
+
+/// Whether what is paid at once has no installment it did not have.
+fn numberedAs(stored: Transaction, legs: []const Leg) bool {
+    for (legs) |leg| {
+        if (leg.installment == null) continue;
+        for (stored.legs) |old| {
+            if (old.installment == leg.installment) break;
+        } else return false;
+    }
+    return true;
 }
 
 /// Whether each reversed installment of `legs` moves what its reversals undo.

@@ -84,7 +84,7 @@ test "a dropdown filters as it is typed; Enter takes the first shown, or nothing
     defer screen.deinit();
     defer state.deinit();
     _ = try click(&screen, &state, field);
-    try screen.feed(.{ .text = "sAúde" });
+    try screen.feed(.{ .text = " sAude" });
     _ = try frame(&screen, &state, null);
     try expect(screen.rect(rows.at(1)).w > 0);
     try equal(@as(i32, 0), screen.rect(rows.at(2)).w);

@@ -2,10 +2,10 @@
  * What every screen shares, by the rules of the owner (AGENTS.md, "Interface: protótipo e condutores"):
  * - Toast: every action done shows a notice, at the position, for the time and as many at once as Configuração says
  *   (kept on this device, as the desktop keeps them: DURATION_TOAST 1 to 60 s, TOAST_POSITION 1 to 6, TOAST_LIMIT 1 to 5).
- * - Money: every amount and every percentage with 2 places (1.234,56, R$ 1.234,56 and 49,50%).
+ * - Money: every amount and every percentage with 2 places (1.234,56, R$ 1.234,56 and 49,50%), and an amount typed.
  * - Days: the days and months the server sends (days since 1970-01-01), as the screens write them.
  * - Combo: every list of choice filters while something is typed.
- * - Dialog: a window over the screen; Cancelar, Escape or a click outside closes it.
+ * - Dialog: a window over the screen; Cancelar, Escape (which closes first the list open in it) or a click outside closes it.
  */
 const Toast = (() => {
     "use strict";
@@ -82,7 +82,23 @@ const Money = (() => {
         return App.h("data.money", {value: value.toString()}, format(value));
     };
 
-    return Object.freeze({format, percent, hundredths, real, element});
+    /** The most that goes on the wire (an int64): more goes as it, for the server to refuse, and never wraps around. */
+    const most = 2n ** 63n - 1n;
+
+    /**
+     * What is typed ("1.234,56", "R$ -1234,5", "1234.56") as cents; null when it is no amount. As on the desktop, a dot
+     * alone followed by one or two digits starts the cents; any other divides the thousands.
+     */
+    const parse = (text) => {
+        const plain = String(text).replace(/R\$|\s/g, "");
+        const found = /^(-?)(\d{1,3}(?:\.\d{3})+|\d+)(?:,(\d{1,2}))?$/.exec(plain) ?? /^(-?)(\d+)\.(\d{1,2})$/.exec(plain);
+        if (!found) return null;
+        const cents = BigInt(found[2].replaceAll(".", "")) * 100n + BigInt((found[3] ?? "0").padEnd(2, "0"));
+        const kept = cents > most ? most : cents;
+        return found[1] ? -kept : kept;
+    };
+
+    return Object.freeze({format, percent, hundredths, real, element, parse});
 })();
 
 const Days = (() => {
@@ -196,7 +212,9 @@ const Combo = (() => {
                     event.preventDefault();
                     pick(shown[active]);
                 }
-            } else if (event.key === "Escape") {
+            } else if (event.key === "Escape" && !list.classList.contains("hidden")) {
+                // The list alone: the dialog it is in takes the next one.
+                event.stopPropagation();
                 show(false);
             }
         });
@@ -222,7 +240,7 @@ const Dialog = (() => {
     /**
      * Opens a dialog: {title, lines, field, button, danger, confirm}. `confirm(dialog)` runs on the button (and on Enter in
      * the field); it shows a refusal with dialog.said(text) and closes it with dialog.close(). The button is red unless
-     * `danger` is false.
+     * `danger` is false. Closed while it sends, the dialog has no line to say it in: the refusal is a notice.
      */
     const open = ({title, lines = [], field = null, button, danger = true, confirm}) => {
         const h = App.h;
@@ -239,7 +257,8 @@ const Dialog = (() => {
                 document.removeEventListener("keydown", escape);
             },
             said: (text) => {
-                said.textContent = text;
+                if (opened.has(dialog)) said.textContent = text;
+                else Toast.show(text);
             },
             root: box,
         };

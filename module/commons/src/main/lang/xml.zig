@@ -22,9 +22,11 @@ pub const Emitter = struct {
     source: []const u8,
     position: usize = 0,
     a: Allocator,
+    depth: events.Depth = .{},
 
     pub fn emit(self: *Emitter, p: Processor) Error!void {
         self.position = 0;
+        self.depth = .{};
         try self.skipMisc();
         if (self.position >= self.source.len) return;
         const root = try self.element();
@@ -56,6 +58,8 @@ pub const Emitter = struct {
 
     /// One element, from its `<` to the end of its closing tag.
     fn element(self: *Emitter) Error!Element {
+        try self.depth.enter();
+        defer self.depth.leave();
         try self.expect('<');
         const raw = try self.name();
         var attributes: std.ArrayList(Attribute) = .empty;

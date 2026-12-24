@@ -147,8 +147,11 @@ const things = std.enums.EnumArray(Shelf, Thing).init(.{
 
 const Shelves = struct { projects: [project_plans.len]Id, items: std.enums.EnumArray(Shelf, Id) };
 
-/// Fills `book`, a ledger without transactions. A year already planned keeps its budget.
+/// Fills `book`, a ledger without transactions. A year already planned keeps its budget, and what has a name of the
+/// example stays as it is: the one of the example takes another. Nothing is written over a month closed.
 pub fn fill(book: *Book, scratch: Allocator, today: date.Date) !void {
+    if (book.ledger().transactions.all().len > 0) return error.Refused;
+    if (book.ledger().isClosed(date.first(date.plus(date.monthOf(today), -5)))) return error.Refused;
     var found: std.enums.EnumArray(Key, Id) = .initUndefined();
 
     const chart_edit = @import("domain/ledger/chart_edit.zig");
@@ -161,7 +164,8 @@ pub fn fill(book: *Book, scratch: Allocator, today: date.Date) !void {
         var spec: chart_edit.CreateSpec = .{ .id = id, .name = entry.name, .type = entry.type, .parent = parent };
         spec.closing_day = entry.closing;
         spec.due_day = entry.due;
-        try expectDone(try actions.createAccount(book, scratch, spec));
+        var turn: u32 = 0;
+        while (try taken(try actions.createAccount(book, scratch, spec))) : (turn += 1) spec.name = try another(scratch, entry.name, turn);
         found.set(entry.key, id);
     }
     try months(book, scratch, today, &found);
@@ -177,12 +181,17 @@ fn shelve(book: *Book, scratch: Allocator, found: *const std.enums.EnumArray(Key
     var groups: [group_names.len]Id = undefined;
     for (&groups, group_names) |*id, name| {
         id.* = ids.random(book.io);
-        try expectDone(try actions.saveGroup(book, scratch, id.*, name));
+        var turn: u32 = 0;
+        var free = name;
+        while (try taken(try actions.saveGroup(book, scratch, id.*, free))) : (turn += 1) free = try another(scratch, name, turn);
     }
     var result: Shelves = .{ .projects = undefined, .items = .initUndefined() };
     for (&result.projects, project_plans) |*id, each| {
         id.* = ids.random(book.io);
-        try expectDone(try actions.saveProject(book, scratch, id.*, each.name, groups[each.group]));
+        var turn: u32 = 0;
+        var free = each.name;
+        const group = groups[each.group];
+        while (try taken(try actions.saveProject(book, scratch, id.*, free, group))) : (turn += 1) free = try another(scratch, each.name, turn);
     }
 
     const Item = @import("domain/projects/item.zig").Spec;
@@ -279,6 +288,21 @@ pub fn rootOf(chart: *const charts.Chart, wanted: kind.Type) Id {
         if (account.parent == null and account.type == wanted) return account.id;
     }
     return @splat(0);
+}
+
+/// Whether what was refused is only its name, which is of another.
+fn taken(refused: anytype) Error!bool {
+    const found = refused orelse return false;
+    for ([_][]const u8{ "account.name.duplicate", "project.name.repeated", "project.group.name.repeated" }) |key| {
+        if (std.mem.eql(u8, found.key, key)) return true;
+    }
+    return error.Refused;
+}
+
+/// "Moradia (exemplo)", then "Moradia (exemplo 2)".
+fn another(scratch: Allocator, name: []const u8, turn: u32) Allocator.Error![]const u8 {
+    if (turn == 0) return std.fmt.allocPrint(scratch, "{s} (exemplo)", .{name});
+    return std.fmt.allocPrint(scratch, "{s} (exemplo {d})", .{ name, turn + 1 });
 }
 
 fn expectDone(refused: anytype) Error!void {

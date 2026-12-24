@@ -35,6 +35,8 @@ pub const Error = error{ Timeout, Closed, CreateFailed };
 /// Fibers waiting at once whose tickets are queued; past them, a fiber looks again every `nap_ms`.
 const sleeper_capacity = 1024;
 const nap_ms = 5;
+/// How often a borrower that waits for want of room at the maker tries to make an object again.
+const crowded_ms = 250;
 
 /// Tests only: the epoch moves on just before a parking fiber looks at it, as when a slot comes back meanwhile.
 pub var slip_epoch: bool = false;
@@ -57,6 +59,9 @@ pub fn Factory(comptime T: type) type {
         /// Whether an object given back may be kept, as far as what it knows of itself: called at each `release`, so it
         /// must not wait. One that may not is closed, whatever `validate_on_acquire` says.
         sound: *const fn (context: *anyopaque, object: *T) bool = always,
+        /// Whether the last object could not be made for want of room where they are made (the server takes no more
+        /// connections), and not because it cannot be reached: `acquire` then waits for one that is lent.
+        crowded: *const fn (context: *anyopaque) bool = never,
         /// What the objects are called in the log.
         noun: []const u8 = "object",
 
@@ -64,12 +69,18 @@ pub fn Factory(comptime T: type) type {
         fn always(_: *anyopaque, _: *T) bool {
             return true;
         }
+
+        fn never(_: *anyopaque) bool {
+            return false;
+        }
     };
 }
 
 const State = enum(u8) {
     /// No object: on the free stack, or with who popped it.
     empty,
+    /// Popped from the free stack, its object being made.
+    making,
     /// On the idle stack, with its object.
     idle,
     /// Popped from the idle stack, by who looks whether its object still serves; or while `maintain` held it, which then
@@ -197,34 +208,57 @@ pub fn ObjectPool(comptime T: type) type {
             self.signal(std.math.maxInt(u32));
         }
 
-        /// An idle object, a new one while there is room, else waits up to `acquire_timeout_ms`.
+        /// An idle object, a new one while there is room, else waits up to `acquire_timeout_ms`. With no room where the
+        /// objects are made (`Factory.crowded`) and some lent, it waits for those too.
         pub fn acquire(self: *Self) Error!Lease {
             const deadline = self.clock() + @as(i64, self.settings.acquire_timeout_ms) * nanos_per_milli;
             while (true) {
-                const seen = self.epoch.load(.seq_cst);
-                if (try self.tryAcquire()) |lease| return lease;
+                var crowded = false;
+                var seen = self.epoch.load(.seq_cst);
+                const made = self.tryAcquire() catch |err| failed: {
+                    if (err != error.CreateFailed or !self.isCrowded()) return err;
+                    crowded = true;
+                    // What came back while the maker refused is taken; what comes from now on moves the epoch.
+                    seen = self.epoch.load(.seq_cst);
+                    break :failed self.takeIdle();
+                };
+                if (made) |lease| return lease;
                 const left = deadline - self.clock();
                 if (left <= 0) {
                     _ = self.timeouts.fetchAdd(1, .monotonic);
                     return error.Timeout;
                 }
-                self.sleep(seen, left);
+                self.sleep(seen, if (crowded) @min(left, crowded_ms * nanos_per_milli) else left);
             }
+        }
+
+        /// No room for one more object where they are made, and one of this pool to wait for: lent, idle, being looked at
+        /// or being made by another borrower.
+        fn isCrowded(self: *const Self) bool {
+            if (!self.factory.crowded(self.factory.context)) return false;
+            for (self.slots) |*slot| switch (slot.state.load(.acquire)) {
+                .empty, .hollow => {},
+                .making, .idle, .taken, .lent, .held => return true,
+            };
+            return false;
         }
 
         /// `acquire` that does not wait: null when every object is lent.
         pub fn tryAcquire(self: *Self) Error!?Lease {
-            while (true) {
-                if (self.closed.load(.seq_cst)) return error.Closed;
-                if (self.popIdle()) |index| {
-                    if (self.usable(index)) return self.lend(index);
-                    self.retire(index, .unusable);
-                    continue;
-                }
-                const index = self.free.pop(self.links) orelse return null;
-                try self.create(index);
-                return self.lend(index);
+            if (self.closed.load(.seq_cst)) return error.Closed;
+            if (self.takeIdle()) |lease| return lease;
+            const index = self.free.pop(self.links) orelse return null;
+            try self.create(index);
+            return self.lend(index);
+        }
+
+        /// An idle object that still serves, lent; the others on the way are closed.
+        fn takeIdle(self: *Self) ?Lease {
+            while (self.popIdle()) |index| {
+                if (self.usable(index)) return self.lend(index);
+                self.retire(index, .unusable);
             }
+            return null;
         }
 
         /// Gives an object back; one that is not sound, or whose pool is closed, is closed instead.
@@ -322,7 +356,7 @@ pub fn ObjectPool(comptime T: type) type {
         fn count(self: *const Self) Counts {
             var counts: Counts = .{};
             for (self.slots) |*slot| switch (slot.state.load(.monotonic)) {
-                .empty, .taken, .held, .hollow => {},
+                .empty, .making, .taken, .held, .hollow => {},
                 .idle => counts.idle += 1,
                 .lent => counts.lent += 1,
             };
@@ -330,9 +364,14 @@ pub fn ObjectPool(comptime T: type) type {
         }
 
         fn create(self: *Self, index: u32) Error!void {
+            const state = &self.slots[index].state;
+            state.store(.making, .release);
             if (self.fill(index)) return;
+            state.store(.empty, .release);
             self.free.push(self.links, index);
-            self.signal(1);
+            // With no room at the maker the place serves nobody else either: waking the next borrower would only have it
+            // refused in turn. Each tries again by itself, and what is lent wakes them as it comes back.
+            if (!self.isCrowded()) self.signal(1);
             return error.CreateFailed;
         }
 

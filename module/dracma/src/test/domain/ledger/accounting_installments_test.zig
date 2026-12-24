@@ -184,3 +184,19 @@ fn fails(allocator: std.mem.Allocator) !void {
 test "survives the lack of memory" {
     try std.testing.checkAllAllocationFailures(gpa, fails, .{});
 }
+
+test "an installment split among accounts keeps its whole value, and takes no other one alone" {
+    var book: Book = try .init(gpa);
+    defer book.deinit();
+    const legs = [_]t.Leg{
+        t.numbered(t.out(card, 100), 1, null), t.numbered(t.in(fixture.market, 60), 1, null), t.numbered(t.in(fixture.games, 40), 1, null),
+        t.numbered(t.out(card, 100), 2, null), t.numbered(t.in(fixture.market, 60), 2, null), t.numbered(t.in(fixture.games, 40), 2, null),
+    };
+    const spec = try book.draft(t.d(2026, 10, 5), &legs);
+    try t.expectDone(try book.create(spec));
+    try t.expectKey("transaction.installments.splits", try book.resend(spec.id, 2, 90));
+    try t.expectDone(try book.update(spec.id, &.{ t.out(card, 200), t.in(fixture.market, 200) }));
+    const stored = book.get(spec.id);
+    try std.testing.expectEqual(@as(i64, 200), stored.amount().cents);
+    for (stored.legs) |leg| try std.testing.expectEqual(@as(i64, 100), leg.amount.cents);
+}

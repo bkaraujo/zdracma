@@ -138,9 +138,14 @@ pub const AccessUseCase = struct {
         return settled(self.directory.removeMember(ledger, user), .{ .not_found = "access.member.gone" });
     }
 
-    pub fn rename(self: AccessUseCase, ledger: Id, name: []const u8) !?Refusal {
+    /// Another name for the ledger, which none of the others of the user has.
+    pub fn rename(self: AccessUseCase, scratch: Allocator, ledger: Id, name: []const u8) !?Refusal {
         if (self.anchored(ledger, .write)) |refused| return refused;
-        if (access.checkLedgerName(name, &.{})) |refused| return refused;
+        var taken: std.ArrayList([]const u8) = .empty;
+        for (try self.directory.ledgers(scratch)) |each| {
+            if (!std.mem.eql(u8, &each.id, &ledger)) try taken.append(scratch, each.name);
+        }
+        if (access.checkLedgerName(name, taken.items)) |refused| return refused;
         return settled(self.directory.rename(ledger, access.trimmed(name)), .{ .not_found = "access.denied" });
     }
 
@@ -150,9 +155,12 @@ pub const AccessUseCase = struct {
         return self.directory.importLegacy(access.legacy_ledger);
     }
 
-    /// Removes the ledger once its name is typed again.
-    pub fn removeLedger(self: AccessUseCase, ledger: Id, name: []const u8, typed: []const u8) !?Refusal {
+    /// Removes the ledger once its name, as the directory has it now, is typed again.
+    pub fn removeLedger(self: AccessUseCase, scratch: Allocator, ledger: Id, typed: []const u8) !?Refusal {
         if (self.anchored(ledger, .manage)) |refused| return refused;
+        const name = for (try self.directory.ledgers(scratch)) |each| {
+            if (std.mem.eql(u8, &each.id, &ledger)) break each.name;
+        } else return Refusal.notFound("access.denied");
         if (access.checkRemoval(name, typed)) |refused| return refused;
         return settled(self.directory.removeLedger(ledger), .{ .not_found = "access.denied" });
     }

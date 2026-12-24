@@ -37,6 +37,8 @@ test "does the arithmetic" {
     try std.testing.expectError(error.Overflow, max.add(one));
     try std.testing.expectError(error.Overflow, min.sub(one));
     try std.testing.expectError(error.Overflow, min.negate());
+    try equal(max, min.negated());
+    try equal(max, min.magnitude());
     try std.testing.expectError(error.Overflow, Money.sum(&.{ max, one }));
 }
 
@@ -55,6 +57,7 @@ test "shares an amount, the cents left over in the first part" {
     for (out) |part| try equal(Money.of(12000), part);
     Money.of(2).split(3, out[0..3]);
     try expectParts(&.{ 2, 0, 0 }, out[0..3]);
+    Money.of(2).split(0, out[0..0]);
 }
 
 test "rounds the average half up" {
@@ -70,6 +73,7 @@ test "reads what is typed in pt-BR" {
         .{ "1.234,56", 123456 },     .{ "1234,56", 123456 },          .{ "1234.5", 123450 },
         .{ "1.234", 123400 },        .{ "-10,00", -1000 },            .{ "R$ 2,50", 250 },
         .{ "R$\u{00A0}2,50", 250 },  .{ "0.500", 50 },                .{ "1.234.567,89", 123456789 },
+        .{ "-R$ 10,00", -1000 },     .{ "R$ -10,00", -1000 },         .{ "-R$\u{00A0}10,00", -1000 },
         .{ "1,500", 150 },           .{ "999999999999999", 99999999999999900 },
     };
     for (accepted) |case| try equal(Money.of(case[1]), try Money.parse(case[0], pt_br));
