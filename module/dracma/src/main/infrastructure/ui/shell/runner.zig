@@ -188,7 +188,7 @@ pub fn Ask(comptime Facade: type, comptime Args: type, comptime Result: type, co
         }
 
         fn hold(self: *Self, arena: std.heap.ArenaAllocator, answer: Answer) void {
-            if (self.arena) |*old| old.deinit();
+            // Nothing held: `ask` dropped what was before.
             self.arena = arena;
             self.answer = answer;
         }

@@ -33,22 +33,21 @@ const Load = struct {
     app: *Application,
     library: books.Library,
     id: Id,
-    found: ?(anyerror!books.Book) = null,
+    found: anyerror!books.Book = error.NotRead,
 
     pub fn work(self: *Load) void {
         self.found = self.library.open(self.id);
     }
 
     pub fn land(self: *Load) void {
-        const found = self.found orelse return;
         self.app.forgetLoaded();
-        self.app.loaded = .{ .id = self.id, .book = found };
-        self.found = null;
+        self.app.loaded = .{ .id = self.id, .book = self.found };
+        // The app's from now on.
+        self.found = error.NotRead;
     }
 
     pub fn deinit(self: *Load) void {
-        const found = self.found orelse return;
-        var book = found catch return;
+        var book = self.found catch return;
         book.close();
     }
 };
@@ -258,13 +257,16 @@ pub const Application = struct {
     }
 
     /// Whether the book of the ledger chosen is there for the shell.
+    // unwraps: 1
     fn ready(self: *const Application, gate: *const gates.Gate) bool {
         if (self.library == null) return true;
-        const ledger = gate.ledger orelse return false;
+        // The gate is open on a ledger.
+        const ledger = gate.ledger.?;
         const book = if (self.book) |*found| found else return false;
         return same(ledger.id, book.ledger().id);
     }
 
+    // unwraps: 1
     /// The book is the ledger open at the gate: another one opened reads it, none closes it.
     /// None of what the screens keep passes from one ledger, or from one user, to the next. A session that ended on the
     /// server leaves for Entrar. A change on its way is waited for before its book is closed.
@@ -288,8 +290,8 @@ pub const Application = struct {
         book.runner = self.runner;
         self.told = book.version;
         self.book = book;
-        if (self.runner == null) return;
-        if (gate.ledger) |*opened| self.here(scratch).tell("Livro {s} aberto", .{opened.name.text()});
+        // Read on the runner, the ledger is told as open now that it is. There is one: `wanted` is its id.
+        if (self.runner != null) self.here(scratch).tell("Livro {s} aberto", .{gate.ledger.?.name.text()});
     }
 
     fn unopened(self: *Application, gate: *gates.Gate, scratch: Allocator, err: anyerror) !void {

@@ -203,7 +203,7 @@ pub const Book = struct {
     /// Sends the change to the runner: it is made on a copy of the ledger, which takes the place of this one when the
     /// store keeps it. Until then the screens show the ledger as it is.
     fn send(self: *Book, runner: *Runner, found: Attached, scratch: Allocator, payloads: []const events.Payload) !?Refusal {
-        var change: Change = .{ .book = self, .found = found, .arena = .init(found.gpa), .payloads = &.{}, .next = null };
+        var change: Change = .{ .ticket = self.sent +% 1, .book = self, .found = found, .arena = .init(found.gpa), .payloads = &.{}, .next = null };
         errdefer change.arena.deinit();
 
         change.payloads = try copies.deep(change.arena.allocator(), payloads);
@@ -221,8 +221,8 @@ pub const Book = struct {
         }
         errdefer if (change.next) |*next| next.deinit();
         try runner.submit(Change, change);
-        self.sent +%= 1;
-        self.flight = self.sent;
+        self.sent = change.ticket;
+        self.flight = change.ticket;
         self.answer = null;
         return null;
     }
@@ -241,8 +241,7 @@ pub const Book = struct {
     }
 
     /// Ends the change on its way with `refusal`, or with none when the store kept it.
-    fn answered(self: *Book, refusal: ?Refusal) void {
-        const ticket = self.flight orelse return;
+    fn answered(self: *Book, ticket: u32, refusal: ?Refusal) void {
         self.answer = .{ .ticket = ticket, .refusal = refusal };
         self.flight = null;
     }
@@ -304,6 +303,7 @@ pub const Answer = struct { ticket: u32, refusal: ?Refusal };
 
 /// A change on its way to the store. `next` is the ledger with it; none when the ledger has to be read first.
 const Change = struct {
+    ticket: u32,
     book: *Book,
     found: Attached,
     arena: std.heap.ArenaAllocator,
@@ -338,18 +338,18 @@ const Change = struct {
             self.next = null;
             book.notice = self.notice;
             book.version +%= 1;
-            return book.answered(null);
+            return book.answered(self.ticket, null);
         }
         book.unread = self.unread != null;
         if (self.read) |fresh| {
             book.pending = fresh;
             self.read = null;
         }
-        const failed = self.failed orelse return book.answered(if (self.unread) |err| book.refused(err) else again);
+        const failed = self.failed orelse return book.answered(self.ticket, if (self.unread) |err| book.refused(err) else again);
         const why = if (self.unread) |err| book.refused(err) else null;
         // `ledger.changed` says the ledger was read again: when it was not, why not is said.
-        if (failed == error.Changed) if (why) |found| return book.answered(found);
-        book.answered(book.refused(failed));
+        if (failed == error.Changed) if (why) |found| return book.answered(self.ticket, found);
+        book.answered(self.ticket, book.refused(failed));
     }
 
     pub fn deinit(self: *Change) void {

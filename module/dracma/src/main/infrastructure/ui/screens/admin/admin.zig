@@ -139,6 +139,7 @@ pub const Administration = struct {
     }
 
     /// Acts on the answer that landed, if one did.
+    // unwraps: 1
     pub fn settle(self: *Administration, here: Here) !void {
         const answer = self.asking.take() orelse return;
 
@@ -169,7 +170,8 @@ pub const Administration = struct {
                     .refused => |why| try self.refused(here, why),
                 }
             },
-            .leave => {},
+            // Asked by `leaving`, whose answer is not taken.
+            .leave => unreachable,
         }
     }
 

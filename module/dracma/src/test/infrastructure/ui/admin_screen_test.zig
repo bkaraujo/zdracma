@@ -401,3 +401,34 @@ test "a session that ended is known by the answers of the mode too, and goes bac
         setup.fake.over = false;
     }
 }
+
+test "on the runner, the mode is entered when the answer lands, and nothing more is asked meanwhile" {
+    const runners = @import("infrastructure/ui/shell/runner.zig");
+    var runner: runners.Runner = .{ .gpa = gpa, .io = std.testing.io };
+    var setup: Setup = undefined;
+    try setup.init(true);
+    defer setup.deinit();
+    defer runner.deinit();
+    const desk = &setup.desk;
+    setup.administration.runner = &runner;
+    desk.application.runner = &runner;
+    try desk.click(foot.child("admin"));
+    while (runner.step()) {}
+    try desk.draw();
+    try desk.draw();
+    try setup.type_(dialog.child("password"), "segredo123");
+    try desk.key(.enter);
+    try equal(admins.Phase.asking, setup.administration.phase);
+    const here: gates.Here = .{
+        .ui = &desk.application.ui,
+        .theme = &desk.application.theme,
+        .scratch = desk.keep.allocator(),
+        .catalog = null,
+        .toasts = &desk.application.preferences.toasts,
+        .now = desk.now,
+    };
+    try setup.administration.ask(here, .state);
+    while (runner.step()) {}
+    try desk.draw();
+    try equal(admins.Phase.on, setup.administration.phase);
+}

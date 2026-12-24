@@ -180,6 +180,7 @@ pub const Gate = struct {
     }
 
     /// Acts on the answer that landed, if one did.
+    // unwraps: 1
     pub fn settle(self: *Gate, here: Here) anyerror!void {
         const answer = self.asking.take() orelse return;
         const entry = @import("infrastructure/ui/screens/access/entry.zig");
@@ -190,7 +191,8 @@ pub const Gate = struct {
             .sign_in => try entry.signed(self, here, answer.result.signed),
             .create_user => |user| try entry.created(self, here, user.login, user.name, answer.result.written),
             .import_legacy => if (answer.result.imported) here.tell("Dados do Dracma Java importados no livro {s}", .{access.legacy_ledger}),
-            .sign_out => {},
+            // Asked by `leaving`, whose answer is not taken.
+            .sign_out => unreachable,
             .answer => |sent| try ledgers.answered(self, here, sent.ledger, sent.accept, answer.result.written),
             .create_ledger => |sent| try ledgers.created(self, here, sent.name, answer.result.written),
             .rename => |sent| try members.renamed(self, here, sent.ledger, sent.name, answer.result.written),
