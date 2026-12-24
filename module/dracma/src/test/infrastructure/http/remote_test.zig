@@ -173,9 +173,17 @@ test "without memory to keep the session, Entrar says the server failed" {
     var setup: Setup = undefined;
     try setup.init();
     defer setup.deinit();
-    var failing = std.testing.FailingAllocator.init(gpa, .{ .fail_index = 2 });
-    setup.remote.gpa = failing.allocator();
-    try equalText("server.failed", setup.access.facade().signIn("529.982.247-25", "segredo123").refused.key);
+    // Each allocation in turn, so the one that keeps the session is among them whatever the call allocates before it.
+    var fail: usize = 0;
+    while (true) : (fail += 1) {
+        var failing = std.testing.FailingAllocator.init(gpa, .{ .fail_index = fail });
+        setup.remote.gpa = failing.allocator();
+        switch (setup.access.facade().signIn("529.982.247-25", "segredo123")) {
+            .done => break,
+            .refused => |refused| try equalText("server.failed", refused.key),
+        }
+    }
+    try expect(fail > 0);
     setup.remote.gpa = gpa;
     var tight = std.testing.FailingAllocator.init(gpa, .{ .fail_index = 0 });
     setup.remote.gpa = tight.allocator();

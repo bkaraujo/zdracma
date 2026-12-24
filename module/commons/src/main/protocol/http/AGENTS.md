@@ -14,7 +14,7 @@ Reference: https://developer.mozilla.org/en-US/docs/Web/HTTP
 | `headers.zig` | `Headers`: lower-case names, `add`/`set`/`get`; CR, LF, NUL and non-token names → `error.InvalidHeader` |
 | `cookie.zig` | `Cookie`: `session`, `expired`, `render`; `find` reads a request `Cookie` header |
 | `message.zig` | `Request`, `Response`, `Body` (bytes or stream), `Chunked` |
-| `parser.zig` | `readRequest(arena, reader, Limits)`; `statusOf(err)` |
+| `parser.zig` | `readRequest(arena, reader, Limits)`; `statusOf(err)`. Recusa (400) LF solto, CR antes do fim de uma linha e, na extensão de um chunk, aspas abertas ou caracteres de controle fora o tab (smuggling atrás de um proxy) |
 | `pace.zig` | `Pace`: how long the bytes of one request may take as a whole (a grace, plus 1 ms for every 8 bytes that came), for `socket.zig` and the streams of HTTP/2 |
 | `writer.zig` | `writeResponse(w, response, keep_alive, head_only)` |
 | `meter.zig` | `Meter`: requests by minute in 6 slots of atomic counters (5 minutes shown), by status class and by latency range (bounds 0.5 ms to 10 s); `filter()` measures the rest of the chain, an error counted as 500; `report(now_ms)` gives the minutes, the whole and p50/p95/p99 as range bounds |

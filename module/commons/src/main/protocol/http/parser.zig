@@ -73,14 +73,17 @@ pub fn readRequest(arena: Allocator, reader: *Reader, limits: Limits) Error!mess
     return request;
 }
 
-/// A line without its CRLF, in the reader's buffer: the next read may overwrite it. A line that ends in LF alone is
-/// refused: a proxy in front that does not take it as the end of a line would see another request (smuggling).
+/// A line without its CRLF, in the reader's buffer: the next read may overwrite it. A line that ends in LF alone, or
+/// has a CR before its end, is refused: a proxy in front that takes either otherwise would see another request
+/// (smuggling).
 pub fn readLine(reader: *Reader, budget: *usize) Error![]const u8 {
     const raw = reader.takeDelimiterInclusive('\n') catch |err| return mapRead(err);
     if (raw.len > budget.*) return error.HeadTooLarge;
     budget.* -= raw.len;
     if (raw.len < 2 or raw[raw.len - 2] != '\r') return error.BadRequest;
-    return raw[0 .. raw.len - 2];
+    const line = raw[0 .. raw.len - 2];
+    if (std.mem.findScalar(u8, line, '\r') != null) return error.BadRequest;
+    return line;
 }
 
 pub fn mapRead(err: Reader.DelimiterError) Error {
@@ -200,6 +203,24 @@ const max_extra = 16 * 1024;
 /// The digits of a size; zeros before them are extra.
 const max_digits = 16;
 
+/// Refuses a quoted string left open at the end of the line, and controls other than a tab: a proxy in front that
+/// takes the CRLF inside the quotes as part of the string would end the chunk elsewhere (smuggling).
+fn checkExtensions(text: []const u8) Error!void {
+    var quoted = false;
+    var escaped = false;
+    for (text) |char| {
+        if (std.ascii.isControl(char) and char != '\t') return error.BadRequest;
+        if (escaped) {
+            escaped = false;
+        } else if (quoted and char == '\\') {
+            escaped = true;
+        } else if (char == '"') {
+            quoted = !quoted;
+        }
+    }
+    if (quoted) return error.BadRequest;
+}
+
 /// The sizes of the chunks count in what `max` allows of the body: `max_extra` is for the rest.
 fn readChunked(arena: Allocator, reader: *Reader, max: usize) Error![]const u8 {
     var body: std.ArrayList(u8) = .empty;
@@ -210,6 +231,7 @@ fn readChunked(arena: Allocator, reader: *Reader, max: usize) Error![]const u8 {
         const semicolon = std.mem.findScalar(u8, line, ';') orelse line.len;
         const digits = std.mem.trim(u8, line[0..semicolon], " \t");
         const size = try number(digits, 16);
+        try checkExtensions(line[semicolon..]);
         const extra = line.len - @min(digits.len, max_digits);
         if (extra > budget) return error.HeadTooLarge;
         budget -= extra;

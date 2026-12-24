@@ -231,6 +231,22 @@ test "only the routes that carry a file, or its lines, take a large body" {
     try std.testing.expectEqual(null, guards.bodyOf("POST", guards.prefix ++ "/sessions"));
 }
 
+test "Entrar and Criar usuário take only a body said to be Protocol Buffers, as no other site can send" {
+    var api: Api = undefined;
+    try api.init();
+    defer api.deinit();
+    const credentials = try api.encoded(wire.Credentials{ .login = "529.982.247-25", .password = "segredo123" });
+    const open = api.open.stats(0).open;
+    for ([_][]const u8{ "/sessions", "/users" }) |route| {
+        const path = try std.mem.concat(api.allocator(), u8, &.{ guards.prefix, route });
+        for ([_]?[]const u8{ null, "text/plain", "application/x-www-form-urlencoded", "multipart/form-data; boundary=x" }) |said| {
+            try status(.unsupported_media_type, api.callAs(path, said, credentials));
+        }
+    }
+    try equal(open, api.open.stats(0).open);
+    try status(.created, api.callAs(guards.prefix ++ "/sessions", "Application/X-Protobuf; x=y", credentials));
+}
+
 test "past the guard without its ticket, nothing but Entrar and Criar usuário answers" {
     var api: Api = undefined;
     try api.init();
