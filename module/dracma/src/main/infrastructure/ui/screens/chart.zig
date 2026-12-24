@@ -138,7 +138,7 @@ pub const Chart = struct {
         const names = @import("infrastructure/ui/screens/names.zig");
         try tables.cell(ui, theme, &columns, 1, if (root) "" else names.types.get(account.type));
         const gap = ui.px(theme.space.small);
-        _ = try ui.open(.{ .index = 2 }, .{ .axis = .row, .width = columns[2].width, .justify = .end, .cross = .center, .gap = gap });
+        _ = try ui.open(.{ .index = 2 }, .{ .axis = .row, .width = columns[2].size(ui), .justify = .end, .cross = .center, .gap = gap });
         try self.tools(context, ui, theme, id, root);
         try ui.close();
     }

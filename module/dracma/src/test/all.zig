@@ -51,6 +51,7 @@ test {
     _ = @import("infrastructure/ui/dbus_test.zig");
     _ = @import("infrastructure/ui/commands_test.zig");
     _ = @import("infrastructure/ui/surface_test.zig");
+    _ = @import("infrastructure/ui/table_scale_test.zig");
     _ = @import("infrastructure/ui/render_test.zig");
     _ = @import("infrastructure/ui/damage_test.zig");
     _ = @import("infrastructure/ui/raster_test.zig");

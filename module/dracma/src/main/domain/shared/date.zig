@@ -70,8 +70,10 @@ pub fn last(m: YearMonth) Date {
     return .{ .year = m.year, .month = m.month, .day = daysIn(m) };
 }
 
+/// Out of what a year holds it stays in the first or the last month there is: neither is of the years 1 to 9999, so
+/// `valid` refuses it.
 pub fn plus(m: YearMonth, months: i32) YearMonth {
-    const total = index(m) + months;
+    const total = std.math.clamp(index(m) +| months, 0, @as(i32, std.math.maxInt(u16)) * 12 + 11);
     return .{ .year = @intCast(@divFloor(total, 12)), .month = @intCast(@mod(total, 12) + 1) };
 }
 

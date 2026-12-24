@@ -6,6 +6,8 @@
 
 A grade (`grid.zig`) monta só as linhas que estão à vista, mais uma, e põe um espaço no lugar das linhas de cima. No primeiro quadro, quando ainda não tem tamanho, monta todas (pedido do dono de desempenho, 23/12/2026).
 
+As colunas da tabela (`table.zig`) têm largura fixa em pixels lógicos; o leiaute recebe `Column.size(ui)`, já na escala da janela, também onde a tela desenha a própria célula.
+
 O texto do campo (`field.zig`) é copiado para o quadro ao ser pintado: o leiaute só acontece no fim, e a tela pode ter liberado o `Editor` até lá.
 
 **Encaixe na arquitetura.** Vocabulário visual de `screens/`. Aparecem na tela Componentes (`screens/form/gallery.zig`).
