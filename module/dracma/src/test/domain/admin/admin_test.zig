@@ -11,6 +11,8 @@ test "only the CPFs listed are administrators, with their dots and dash or witho
     try expect(!admin.allowed(&admins, "39053344705"));
     try expect(!admin.allowed(&admins, ""));
     try expect(!admin.allowed(&.{}, "52998224725"));
+    // The initial administrator needs no list.
+    try expect(admin.allowed(&.{}, "00000000000"));
 }
 
 test "the mode lasts its time from when it was entered, never past it" {

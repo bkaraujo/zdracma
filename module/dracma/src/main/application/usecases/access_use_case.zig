@@ -37,7 +37,7 @@ pub const AccessUseCase = struct {
     /// not filled, or what is no CPF.
     pub fn signingIn(out: *[access.cpf_len]u8, login: []const u8, password: []const u8) Outcome([]const u8) {
         if (access.checkSignIn(login, password)) |refused| return .{ .refused = refused };
-        const cpf = access.validCpfText(out, login) orelse return .{ .refused = Refusal.rule("access.sign_in.refused") };
+        const cpf = access.signInText(out, login) orelse return .{ .refused = Refusal.rule("access.sign_in.refused") };
         return .{ .done = cpf };
     }
 

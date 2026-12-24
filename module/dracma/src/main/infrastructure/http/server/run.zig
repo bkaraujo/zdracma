@@ -76,6 +76,7 @@ fn persist(init: std.process.Init, settings: config.Config, shared: Shared, whil
         logger.@"error"(module_name, "database in use by a standalone dracma", .{});
         return error.DatabaseInUse;
     }
+    try holder.keepInitialAdmin(settings.admin.password);
     var pool = try pg_driver.Pool.init(init.gpa, init.io, "main", pg_driver.factory(&source), settings.pool.overridden("main"));
     defer pool.deinit();
 

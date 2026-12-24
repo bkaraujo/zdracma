@@ -130,6 +130,9 @@ test "the administrators and how long their mode lasts; none and 15 minutes by d
     defer arena.deinit();
     const none = try parse(&arena, "dracma:\n  mode: server\n");
     try std.testing.expectEqual(0, none.admin.cpfs.len);
+    try std.testing.expectEqualStrings("", none.admin.password);
+    const initial = try parse(&arena, "dracma:\n  admin:\n    password: \"segredo 123\"\n");
+    try std.testing.expectEqualStrings("segredo 123", initial.admin.password);
     try std.testing.expectEqual(900_000, none.admin.sudo_ms);
     const found = try parse(&arena,
         \\dracma:

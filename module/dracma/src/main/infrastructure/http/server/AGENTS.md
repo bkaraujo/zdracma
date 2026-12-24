@@ -52,6 +52,8 @@ O cliente web do `dracma`: uma página (`index.html`) em HTML5, jQuery (`jquery-
 
 **Testes.** `module/dracma/src/test/web.zig` num navegador (`zig build test-web`, job `web` do CI, `DRACMA_WEBDRIVER`): a navegação com as mesmas tabelas do `navigation_test.zig` do desktop, que não muda depois do protótipo aprovado, e os condutores de leiaute (testes `leiaute:`). Os scripts não têm coverage de Zig.
 
+Administrador inicial (pedido do dono, 24/12/2026): o login `00000000000`, que não é CPF e por isso ninguém cadastra, é administrador sem estar em `dracma.admin.cpfs`. Ao subir, o servidor grava o hash de `dracma.admin.password` nele (`Holder.keepInitialAdmin`); vazia ou ausente, apaga o hash e ninguém entra. Só no modo `server`. Com vários servidores no mesmo banco, vale o último que subiu (observado).
+
 Senha: só o hash argon2id (`app.app_user.txt_password`), conferido no app sem conexão presa (Entrar lê o hash e devolve a conexão antes de conferir; Criar usuário calcula o hash antes de tomar uma); nunca logada, guardada ou enviada ao banco em claro.
 
 Teste de stress do pool em `src/test/database.zig`: 32 usuários, 16 threads, 2 conexões; nenhum usuário vê ou grava o que é de outro, toda transação termina e nenhuma conexão fica emprestada. Depois, os 32 gravam ao mesmo tempo num livro só: cada mudança recusada por versão velha é relida e reenviada, e no fim a versão e as linhas gravadas contam todas as mudanças (nenhuma se perde).

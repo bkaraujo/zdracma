@@ -622,6 +622,22 @@ test "the server keeps each user to its own ledgers, over one shared pool logged
     const alice = try session(&api, people.login(0));
     const bob = try session(&api, people.login(1));
 
+    // The initial administrator: the password of the configuration when the server starts; none, it is blocked.
+    const directory = @import("infrastructure/persistence/server_access_directory.zig");
+    const admin_login = @import("domain/access/access.zig").initial_admin_cpf;
+    const first = try api.encoded(wire.Credentials{ .login = "000.000.000-00", .password = "first-secret" });
+    defer owner.exec("delete from app.app_user where txt_cpf = $1", &.{admin_login}) catch {};
+    try directory.keepInitialAdmin(gpa, io, owner, "");
+    try answered(.unauthorized, api.call(.post, p ++ "/sessions", null, first));
+    try directory.keepInitialAdmin(gpa, io, owner, "first-secret");
+    const opened = try api.call(.post, p ++ "/sessions", null, first);
+    try std.testing.expect((try api.decoded(wire.Session, opened)).admin);
+    try directory.keepInitialAdmin(gpa, io, owner, "second-secret");
+    try answered(.unauthorized, api.call(.post, p ++ "/sessions", null, first));
+    try directory.keepInitialAdmin(gpa, io, owner, "");
+    const second = try api.encoded(wire.Credentials{ .login = admin_login, .password = "second-secret" });
+    try answered(.unauthorized, api.call(.post, p ++ "/sessions", null, second));
+
     try answered(.created, api.call(.post, p ++ "/ledgers", alice, try api.encoded(wire.Name{ .name = "Casa" })));
     const ledger = (try api.decoded(wire.Ledgers, try api.call(.get, p ++ "/ledgers", alice, ""))).items[0];
     try std.testing.expectEqual(wire.Role.owner, ledger.role);

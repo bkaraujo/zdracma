@@ -24,6 +24,14 @@ test "the menu shows the first name" {
     try equalText("Ana", access.firstName("Ana"));
 }
 
+test "Entrar takes a CPF or the login of the initial administrator, which nobody can register" {
+    var out: [access.cpf_len]u8 = undefined;
+    try equalText("52998224725", access.signInText(&out, "529.982.247-25").?);
+    try equalText(access.initial_admin_cpf, access.signInText(&out, "000.000.000-00").?);
+    for ([_][]const u8{ "", "admin", "11111111111", "52998224726" }) |text| try expect(access.signInText(&out, text) == null);
+    try expect(!access.validCpf(access.initial_admin_cpf));
+}
+
 test "a login is a CPF, its digits only, with both check digits right" {
     for ([_][]const u8{ "52998224725", "11144477735", "39053344705", "98765432100", "12345678909" }) |cpf| {
         try expect(access.validLogin(cpf));

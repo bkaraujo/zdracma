@@ -61,6 +61,17 @@ pub const Holder = struct {
         return true;
     }
 
+    /// The initial administrator as the configuration says it (`server_access_directory.keepInitialAdmin`), on the
+    /// connection of the claim.
+    // coverage: off
+    pub fn keepInitialAdmin(self: *Holder, password: []const u8) !void {
+        const directory = @import("infrastructure/persistence/server_access_directory.zig");
+        self.enter();
+        defer self.leave();
+        const conn = self.connection orelse return error.DatabaseInUse;
+        try directory.keepInitialAdmin(self.gpa, self.io, conn, password);
+    }
+
     /// `take` before a write: false, and nothing may be written, when the claim could not be had.
     // coverage: off
     pub fn confirm(self: *Holder) bool {
