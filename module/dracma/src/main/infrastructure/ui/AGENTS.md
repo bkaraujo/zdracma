@@ -123,7 +123,7 @@ Wayland direto no socket (`std.os.linux`, sem libwayland), protocolos declarados
 
 - `cursor.zig`: a forma do ponteiro sobre a decoração (redimensionar nas bordas e cantos): `wp_cursor_shape_v1` quando o compositor tem; senão a imagem do tema Xcursor (`xcursor.zig`: `XCURSOR_THEME`/`XCURSOR_SIZE`, `Inherits`, Yaru, Adwaita, breeze) numa superfície própria.
 
-Limites: `wl_output` só dá o tamanho inicial da janela (`output.zig`, `../placement.zig`; com vários monitores, o primeiro anunciado) e a escala vem só de fractional-scale ou `preferred_buffer_scale`; sem arrastar e soltar, sem IME; escrever o que foi copiado bloqueia até o outro programa ler.
+Limites: `wl_output` só dá o tamanho inicial da janela (`output.zig`, `../placement.zig`; com vários monitores, o primeiro anunciado) e a escala vem só de fractional-scale ou `preferred_buffer_scale`; sem arrastar e soltar, sem IME; escrever o que foi copiado espera no máximo 1 s por vez o outro programa ler, e desiste do resto.
 
 ## `platform/x11/` (E3.9)
 

@@ -152,10 +152,7 @@ pub const Book = struct {
 
     /// Writes the events of one change and applies them; why, when the store did not keep them. `scratch` is an arena.
     pub fn write(self: *Book, scratch: Allocator, payloads: []const events.Payload) !?Refusal {
-        const found = self.attached orelse {
-            self.apply(scratch, payloads) catch |err| return if (err == error.NotKept) .rule("ledger.write.disk") else err;
-            return null;
-        };
+        const found = self.attached orelse return self.writeHere(scratch, payloads);
         // Decided on a ledger about to be replaced.
         if (self.pending != null) return again;
         if (self.flight != null) return busy;
@@ -188,6 +185,14 @@ pub const Book = struct {
         return null;
     }
 
+    /// `write` for the book of this device, whose journal takes it: on the runner where there is one.
+    fn writeHere(self: *Book, scratch: Allocator, payloads: []const events.Payload) !?Refusal {
+        if (self.flight != null) return busy;
+        if (self.journal != null) if (self.runner) |runner| return self.send(runner, null, scratch, payloads);
+        self.apply(scratch, payloads) catch |err| return if (err == error.NotKept) .rule("ledger.write.disk") else err;
+        return null;
+    }
+
     /// Whether the change that failed with `err` is in the ledger read again after it, when one was.
     fn kept(self: *const Book, gpa: Allocator, scratch: Allocator, err: anyerror, payloads: []const events.Payload) !bool {
         if (self.unread or !unknown(err)) return false;
@@ -213,7 +218,7 @@ pub const Book = struct {
 
     /// Whether a change takes a trip to the runner before it is kept.
     pub fn deferred(self: *const Book) bool {
-        return self.runner != null and self.attached != null;
+        return self.runner != null and (self.attached != null or self.journal != null);
     }
 
     /// A copy of the ledger in memory alone, which keeps in `record` what is written to it: many changes made on it are
@@ -226,6 +231,7 @@ pub const Book = struct {
         copy.journal = null;
         copy.attached = null;
         copy.runner = null;
+        copy.flight = null;
         copy.pending = null;
         copy.doubt = null;
         copy.record = record;
@@ -233,20 +239,23 @@ pub const Book = struct {
     }
 
     /// Sends the change to the runner: it is made on a copy of the ledger, which takes the place of this one when the
-    /// store keeps it. Until then the screens show the ledger as it is.
-    fn send(self: *Book, runner: *Runner, found: Attached, scratch: Allocator, payloads: []const events.Payload) !?Refusal {
-        var change: Change = .{ .ticket = self.sent +% 1, .book = self, .found = found, .arena = .init(found.gpa), .payloads = &.{}, .next = null };
+    /// store keeps it, or the journal of this device (`found` null) has it on disk. Until then the screens show the ledger as it is.
+    fn send(self: *Book, runner: *Runner, found: ?Attached, scratch: Allocator, payloads: []const events.Payload) !?Refusal {
+        const gpa = self.replica.arena.child_allocator;
+        var change: Change = .{ .ticket = self.sent +% 1, .book = self, .found = found, .arena = .init(gpa), .payloads = &.{}, .next = null };
         errdefer change.arena.deinit();
 
         change.payloads = try copies.deep(change.arena.allocator(), payloads);
         if (!self.unread) {
             const snapshot = @import("domain/replication/snapshot.zig");
             const state = try snapshot.state(scratch, &self.replica);
-            var next = try snapshot.restore(found.gpa, self.replica.ledger.id, state);
+            var next = try snapshot.restore(gpa, self.replica.ledger.id, state);
             errdefer next.deinit();
             var applied = self.*;
             applied.replica = next;
-            try applied.apply(scratch, payloads);
+            const stamped = try applied.headed(change.arena.allocator(), change.payloads);
+            if (found == null) change.events = stamped;
+            try applied.keep(scratch, stamped, payloads);
             self.clock = applied.clock;
             change.notice = applied.notice;
             change.next = applied.replica;
@@ -281,6 +290,16 @@ pub const Book = struct {
     /// The events in the journal, where there is one, and then in the ledger; `error.NotKept` when the journal is not
     /// written, and then nothing changed.
     fn apply(self: *Book, scratch: Allocator, payloads: []const events.Payload) !void {
+        const list = try self.headed(scratch, payloads);
+        if (self.journal) |*journal| journal.append(scratch, list) catch |err| {
+            logger.warn(module_name, "change not written to the journal: {t}", .{err});
+            return error.NotKept;
+        };
+        try self.keep(scratch, list, payloads);
+    }
+
+    /// `payloads` as events of this device, made now.
+    fn headed(self: *Book, scratch: Allocator, payloads: []const events.Payload) ![]const events.Event {
         const list = try scratch.alloc(events.Event, payloads.len);
         const now: u64 = @intCast(@max(Io.Clock.real.now(self.io).toMilliseconds(), 0));
         for (list, payloads) |*event, payload| {
@@ -288,11 +307,11 @@ pub const Book = struct {
             const header: events.Header = .{ .id = ids.random(self.io), .ledger = self.replica.ledger.id, .device = self.device, .hlc = stamped };
             event.* = .{ .header = header, .payload = payload };
         }
-        if (self.journal) |*journal| journal.append(scratch, list) catch |err| {
-            logger.warn(module_name, "change not written to the journal: {t}", .{err});
-            return error.NotKept;
-        };
+        return list;
+    }
 
+    /// Applies the events of a change to the ledger in memory.
+    fn keep(self: *Book, scratch: Allocator, list: []const events.Event, payloads: []const events.Payload) !void {
         const reduce = @import("domain/replication/reduce.zig");
         for (list) |event| _ = try reduce.receive(&self.replica, scratch, event);
         self.version +%= 1;
@@ -358,9 +377,11 @@ fn unknown(err: anyerror) bool {
 const Change = struct {
     ticket: u32,
     book: *Book,
-    found: Attached,
+    /// The store of the database; null for the journal of this device, which `events` go to.
+    found: ?Attached,
     arena: std.heap.ArenaAllocator,
     payloads: []const events.Payload,
+    events: []const events.Event = &.{},
     next: ?replicas.Replica,
     notice: notices.Notice = .{},
     /// Why the store did not keep it.
@@ -369,15 +390,23 @@ const Change = struct {
     read: ?replicas.Replica = null,
     unread: ?anyerror = null,
 
+    // unwraps: 2
     pub fn work(self: *Change) void {
+        const found = self.found orelse {
+            self.book.journal.?.append(self.arena.allocator(), self.events) catch |err| {
+                logger.warn(module_name, "change not written to the journal: {t}", .{err});
+                self.failed = err;
+            };
+            return;
+        };
         if (self.next) |*next| {
-            self.found.store.persist(self.arena.allocator(), next, self.payloads) catch |err| {
+            found.store.persist(self.arena.allocator(), next, self.payloads) catch |err| {
                 logger.warn(module_name, "change not kept: {t}", .{err});
                 self.failed = err;
             };
             if (self.failed == null) return;
         }
-        self.read = self.found.store.load(self.found.gpa, self.book.replica.ledger.id) catch |err| blk: {
+        self.read = found.store.load(found.gpa, self.book.replica.ledger.id) catch |err| blk: {
             logger.@"error"(module_name, "ledger not read again: {t}", .{err});
             self.unread = err;
             break :blk null;
@@ -393,20 +422,21 @@ const Change = struct {
             book.version +%= 1;
             return book.answered(self.ticket, null);
         }
+        const found = self.found orelse return book.answered(self.ticket, .rule("ledger.write.disk"));
         book.unread = self.unread != null;
         if (self.read) |fresh| {
             book.pending = fresh;
             self.read = null;
         }
         const failed = self.failed orelse return book.answered(self.ticket, if (self.unread) |err| book.refused(err) else self.settled());
-        if (self.unread != null and unknown(failed)) book.doubt = Doubt.of(self.found.gpa, self.payloads) catch null;
-        if (book.kept(self.found.gpa, self.arena.allocator(), failed, self.payloads) catch false) {
+        if (self.unread != null and unknown(failed)) book.doubt = Doubt.of(found.gpa, self.payloads) catch null;
+        if (book.kept(found.gpa, self.arena.allocator(), failed, self.payloads) catch false) {
             book.notice = self.notice;
             return book.answered(self.ticket, null);
         }
         const why = if (self.unread) |err| book.refused(err) else null;
         // `ledger.changed` says the ledger was read again: when it was not, why not is said.
-        if (failed == error.Changed) if (why) |found| return book.answered(self.ticket, found);
+        if (failed == error.Changed) if (why) |known| return book.answered(self.ticket, known);
         book.answered(self.ticket, book.refused(failed));
     }
 

@@ -21,7 +21,10 @@ chamada em `work` (outra thread) e entrega a resposta em `land` (thread da janel
 `Remote`, o diretório do standalone e as sessões não aceitam duas chamadas ao mesmo tempo. Essa thread fica parada
 enquanto espera (exceção aceita à regra de esperar IO no `Reactor`).
 
-- Sem runner (livro do aparelho, testes antigos, plataforma sem `eventfd`) tudo é feito na hora, como antes.
+- Sem runner (testes antigos, plataforma sem `eventfd`) tudo é feito na hora, como antes.
+- Desde a fase 3, vão pelo runner também: o diário do livro do aparelho (a mudança só aparece quando está no disco; recusada
+  pelo disco, `ledger.write.disk`), a leitura do arquivo a importar (com a senha do PDF zerada) e a primeira `claim` do
+  `Gate` (`Gate.unasked` + `probe`), para a janela abrir sem esperar o servidor.
 - `Ask` (no `runner.zig`) é uma pergunta a uma facade e a sua resposta; o pedido é copiado (`copy.zig`) e a senha é
   zerada no fim. Nada do job aponta para a arena do quadro.
 - `Book.write` com runner: a mudança é feita numa cópia da réplica, que só toma o lugar quando o armazenamento guarda; até
@@ -30,5 +33,5 @@ enquanto espera (exceção aceita à regra de esperar IO no `Reactor`).
 - Muitas mudanças de uma vez (o exemplo) vão num rascunho (`Book.draft`) e seguem como uma só.
 - O livro não é fechado com mudança a caminho; o livro escolhido é lido pelo runner e a janela fica em Escolher livro.
 - Teste com runner sem pool: `step` faz o próximo job (`src/test/infrastructure/ui/deferred_test.zig`).
-- Fora do runner ficam (observado): a primeira `claim` do `Gate`, antes de a janela existir; o `signOut` ao fechar; e o
-  disco do livro do aparelho.
+- Fora do runner ficam (observado): o `signOut` ao fechar; a trava do banco que o `standalone` pega e migra antes de abrir
+  a interface; e a leitura do livro do aparelho ao abrir.

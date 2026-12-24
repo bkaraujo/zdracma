@@ -151,18 +151,28 @@ pub const Gate = struct {
     offset: i32 = 0,
 
     pub fn init(gpa: Allocator, facade: facades.AccessFacade) Gate {
-        const found = facade.claim();
+        var gate = unasked(gpa, facade);
+        _ = gate.reached(facade.claim());
+        return gate;
+    }
+
+    /// `init` that asks nothing of the facade: `probe` does, once the gate is where it stays, so that the window opens
+    /// without waiting for the server.
+    pub fn unasked(gpa: Allocator, facade: facades.AccessFacade) Gate {
         return .{
             .facade = facade,
             .asking = .init(gpa),
             .reading = .init(gpa),
             .leaving = .init(gpa),
-            .busy = found == .in_use,
-            .offline = found == .offline,
             .forms = .init(gpa),
             .lists = .{ .arena = .init(gpa) },
             .membership = .init(gpa),
         };
+    }
+
+    /// Asks whether the screens can go on; nothing is said when they can.
+    pub fn probe(self: *Gate) !void {
+        try self.asking.ask(self.runner, self.facade, .{ .request = .{ .reach = .{ .notice = "" } } });
     }
 
     /// Whether the screens can go on, as the facade last said.
@@ -188,7 +198,7 @@ pub const Gate = struct {
         const ledgers = @import("infrastructure/ui/screens/access/ledgers.zig");
         const confirm = @import("infrastructure/ui/screens/access/confirm.zig");
         switch (answer.args.request) {
-            .reach => |sent| if (self.reached(answer.result.reach)) here.tell("{s}", .{sent.notice}),
+            .reach => |sent| if (self.reached(answer.result.reach) and sent.notice.len > 0) here.tell("{s}", .{sent.notice}),
             .sign_in => try entry.signed(self, here, answer.result.signed),
             .create_user => |user| try entry.created(self, here, user.login, user.name, answer.result.written),
             .import_legacy => if (answer.result.imported) here.tell("Dados do Dracma Java importados no livro {s}", .{access.legacy_ledger}),
