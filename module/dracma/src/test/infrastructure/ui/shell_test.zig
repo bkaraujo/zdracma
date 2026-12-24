@@ -24,6 +24,7 @@ test "the period's text, the month closed's, money, days and percents" {
     try strings("49,50%", try contexts.percent(a, 495, 1000));
     try strings("-12,00%", try contexts.percent(a, -12, 100));
     try strings("0,00%", try contexts.percent(a, 5, 0));
+    try strings("66,67%", try contexts.percent(a, 2, 3));
 }
 
 test "each screen's top bar" {

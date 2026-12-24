@@ -31,18 +31,28 @@ pub fn split(a: Allocator, source: []const u8, position: *usize) Error![]Line {
 /// The text of a line without its comment (a `#` at the start or after a space, outside quotes) and trailing space.
 pub fn content(text: []const u8) []const u8 {
     var quote: u8 = 0;
-    for (text, 0..) |c, at| {
-        if (quote == 0 and c == '#' and (at == 0 or text[at - 1] == ' ')) return std.mem.trimEnd(u8, text[0..at], " ");
-        quote = nextQuote(text, at, quote);
+    var at: usize = 0;
+    while (at < text.len) {
+        if (quote != 0) {
+            const size = inside(text, at, quote);
+            if (size == 0) quote = 0;
+            at += @max(size, 1);
+            continue;
+        }
+        const c = text[at];
+        if (c == '#' and (at == 0 or text[at - 1] == ' ')) return std.mem.trimEnd(u8, text[0..at], " ");
+        if ((c == '"' or c == '\'') and opensQuote(text, at)) quote = c;
+        at += 1;
     }
     return std.mem.trimEnd(u8, text, " ");
 }
 
-/// The quote that is open after `text[at]`: 0 for none.
-fn nextQuote(text: []const u8, at: usize, quote: u8) u8 {
-    const c = text[at];
-    if (quote != 0) return if (c == quote) 0 else quote;
-    return if ((c == '"' or c == '\'') and opensQuote(text, at)) c else 0;
+/// The bytes of what is at `text[at]`, within `quote`: 2 for an escape (`\"` in double quotes, `''` in single ones), 0
+/// for the quote that closes it.
+fn inside(text: []const u8, at: usize, quote: u8) usize {
+    if (quote == '"' and text[at] == '\\') return 2;
+    if (text[at] != quote) return 1;
+    return if (quote == '\'' and at + 1 < text.len and text[at + 1] == quote) 2 else 0;
 }
 
 /// A quote opens a quoted scalar at the start of a token, not inside a word (`it's`).
@@ -68,10 +78,11 @@ pub fn colon(text: []const u8) ?usize {
 
 /// The index just past the closing quote of the quoted key at the start of `text` (0 if it does not close).
 fn closing(text: []const u8) usize {
-    const quote = text[0];
     var at: usize = 1;
-    while (at < text.len) : (at += 1) {
-        if (quote == '"' and text[at] == '\\') at += 1 else if (text[at] == quote) return at + 1;
+    while (at < text.len) {
+        const size = inside(text, at, text[0]);
+        if (size == 0) return at + 1;
+        at += size;
     }
     return 0;
 }

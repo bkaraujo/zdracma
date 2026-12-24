@@ -31,6 +31,21 @@ test "empty documents" {
     try std.testing.expectEqual(null, try yaml.parse(arena.allocator(), "---\n# only a comment\n\n"));
 }
 
+test "an escaped quote does not end the quotes: what comes after a # inside them is text" {
+    var arena = std.heap.ArenaAllocator.init(std.testing.allocator);
+    defer arena.deinit();
+    const doc = try parse(&arena,
+        \\double: "a \" # b" # comment
+        \\single: 'a '' # b' # comment
+        \\'it''s: a': 1 # comment
+        \\end: "a \\" # comment
+    );
+    try std.testing.expectEqualStrings("a \" # b", doc.get("double").?.string);
+    try std.testing.expectEqualStrings("a ' # b", doc.get("single").?.string);
+    try std.testing.expectEqual(1, doc.get("it's: a").?.int);
+    try std.testing.expectEqualStrings("a \\", doc.get("end").?.string);
+}
+
 test "mappings and nesting" {
     var arena = std.heap.ArenaAllocator.init(std.testing.allocator);
     defer arena.deinit();

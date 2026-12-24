@@ -253,10 +253,9 @@ fn usedOf(lines: []const reports.Line) Money {
     return total;
 }
 
-/// `used` of `expected` in hundredths of a percent; 0 when nothing is expected.
+/// `used` of `expected` in hundredths of a percent; 0 when nothing is expected or used.
 fn progressOf(used: Money, expected: Money) u32 {
-    if (expected.cents <= 0 or used.cents <= 0) return 0;
-    return @intCast(@min(@divFloor(@as(i128, used.cents) * 10_000, expected.cents), std.math.maxInt(u32)));
+    return @intCast(std.math.clamp(used.shareOf(expected), 0, std.math.maxInt(u32)));
 }
 
 /// Where the group of `group` is among `groups`; past them for none.

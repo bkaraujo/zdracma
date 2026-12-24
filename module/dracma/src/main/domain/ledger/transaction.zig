@@ -113,6 +113,14 @@ pub const Transaction = struct {
         return self.givenBack() > self.amount().cents;
     }
 
+    /// Whether a refund doesn't say the item it gives back, the memo of the leg that leaves the item's account.
+    pub fn namelessRefund(self: Transaction) bool {
+        for (self.legs) |leg| {
+            if (leg.kind == .refund and leg.direction == .outgoing and leg.memo == null) return true;
+        }
+        return false;
+    }
+
     /// Whether the installment (zero for what is paid at once) is reversed whole.
     pub fn reversed(self: Transaction, number: u16) bool {
         for (self.legs) |leg| {

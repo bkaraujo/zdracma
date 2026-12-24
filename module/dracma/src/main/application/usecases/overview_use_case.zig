@@ -214,7 +214,7 @@ fn cellsOf(values: [12]Money, kind: Kind, window: Window, revenue: []const Money
 
 fn shareOf(value: Money, income: Money) ?i64 {
     if (income.cents <= 0) return null;
-    return @intCast(@divFloor(@as(i128, value.cents) * 20_000 + income.cents, @as(i128, income.cents) * 2));
+    return value.shareOf(income);
 }
 
 /// More than 25% above the average is high, more than 15% below is low; a month with nothing is neither.

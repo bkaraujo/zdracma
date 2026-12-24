@@ -35,9 +35,11 @@ pub fn kept(scratch: Allocator, stored: Transaction) Allocator.Error!Kept {
             .reversal => if (!dayOf(days.items, leg.number())) {
                 try days.append(scratch, .{ .installment = leg.number(), .day = stored.effective(leg) });
             },
-            // The item's leg, which went in and now goes out, has the memo the refund names.
+            // The item's leg, which went in and now goes out, has the memo the refund names. One without it, written
+            // before that was refused, names no item: it is kept so, and refused, never dropped in silence.
             .refund => if (leg.direction == .outgoing) {
-                if (leg.memo) |memo| try refunds.append(scratch, .{ .item = memo, .amount = leg.amount, .day = stored.effective(leg) });
+                const item = leg.memo orelse "";
+                try refunds.append(scratch, .{ .item = item, .amount = leg.amount, .day = stored.effective(leg) });
             },
         }
     }

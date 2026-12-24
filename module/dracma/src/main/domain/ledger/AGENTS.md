@@ -10,7 +10,7 @@
 
 **Cartão (observado).** `chart_edit.update` mantém o dia de fechamento e o de vencimento gravados quando a edição não os traz (o formulário de conta não os pergunta).
 
-**Edição e estorno (observado).** Perna mandada sem item fica sem projeto; só a que volta com o mesmo id da gravada mantém o item (`marks.resolve`), e os estornos e devoluções acompanham a perna que desfazem. Editar, reenviar parcela, estornar ou excluir lançamento que toca projeto arquivado é recusado (`project.archived`), como excluir conta que tem item dele. Parcelas estornadas e devoluções somadas não passam do valor da compra (`transaction.refund.over`).
+**Edição e estorno (observado).** Perna mandada sem item fica sem projeto; só a que volta com o mesmo id da gravada mantém o item (`marks.resolve`), e os estornos e devoluções acompanham a perna que desfazem. Editar, reenviar parcela, estornar ou excluir lançamento que toca projeto arquivado é recusado (`project.archived`), como excluir conta que tem item dele. Parcelas estornadas e devoluções somadas não passam do valor da compra (`transaction.refund.over`). A perna da devolução que sai da conta do item traz no memo o item devolvido; a gravada sem memo é lida como devolução de item nenhum (`""`): é recusada (`transaction.refund.item`) ao refazer as devoluções, nunca descartada em silêncio, e pode ser desfeita na gaveta.
 
 **Parcelamentos (observado).** `installment_plan` soma todas as pernas das parcelas que caem no mês: parcela dividida em contas e duas parcelas no mesmo mês contam inteiras; o número mostrado é o da última.
 

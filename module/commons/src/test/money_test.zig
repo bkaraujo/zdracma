@@ -93,3 +93,14 @@ test "reads what is typed in en-US and writes it back" {
     try std.testing.expectEqualStrings("R$1,234.56", w.buffered());
     try equal(Money.of(123456), try Money.parse(w.buffered(), en_us));
 }
+
+test "a share is in hundredths of a percent, half up, and never past what they hold" {
+    try equal(@as(i64, 4950), Money.of(495).shareOf(.of(1000)));
+    try equal(@as(i64, 6667), Money.of(2).shareOf(.of(3)));
+    try equal(@as(i64, 3333), Money.of(1).shareOf(.of(3)));
+    try equal(@as(i64, 1), Money.of(1).shareOf(.of(20_000)));
+    try equal(@as(i64, -6667), Money.of(-2).shareOf(.of(3)));
+    try equal(@as(i64, 0), Money.of(5).shareOf(.zero));
+    try equal(@as(i64, 0), Money.of(5).shareOf(.of(-10)));
+    try equal(@as(i64, std.math.maxInt(i64)), Money.of(std.math.maxInt(i64)).shareOf(.of(1)));
+}

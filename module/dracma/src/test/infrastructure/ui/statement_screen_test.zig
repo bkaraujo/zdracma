@@ -314,6 +314,50 @@ test "the lines while editing: one added, one taken out, what is missing; a day,
     drawer.edit.reveal(3, .from);
 }
 
+test "of refunds alike but for the day the one taken back is the one clicked; one that names no item doesn't stop the app" {
+    var desk: Desk = undefined;
+    try desk.init(true);
+    defer desk.deinit();
+    try desk.example(.statement);
+    var arena: std.heap.ArenaAllocator = .init(std.testing.allocator);
+    defer arena.deinit();
+    const a = arena.allocator();
+    const book = &desk.application.book.?;
+    const today = desk.application.today;
+    const rent = try rowOf(&desk, "Aluguel");
+    try desk.click(head.child("edit"));
+    try desk.click(legs.at(0).child("memo"));
+    try desk.write("Dezembro");
+    try desk.click(head.child("save"));
+
+    const reversals = @import("domain/ledger/reversal.zig");
+    var later = today;
+    later.day += 1;
+    const refunds = [_]reversals.Refund{
+        .{ .item = "Dezembro", .amount = .of(5000), .day = today },
+        .{ .item = "Dezembro", .amount = .of(5000), .day = later },
+    };
+    const spec: reversals.ReverseSpec = .{ .id = rent, .refunds = &refunds, .source = .{ .random = book.io } };
+    try expect(try actions.reverseTransaction(book, a, spec) == null);
+    try desk.draw();
+    try desk.click(body.child("reversals").at(1).child("tools").child("delete"));
+    var kept = try reversals.kept(a, find(&desk, rent).*);
+    try equal(@as(usize, 1), kept.refunds.len);
+    try equal(today, kept.refunds[0].day);
+
+    var old = find(&desk, rent).*;
+    const written = try a.dupe(model.Leg, old.legs);
+    for (written) |*leg| {
+        if (leg.kind == .refund) leg.memo = null;
+    }
+    old.legs = written;
+    try book.replica.ledger.transactions.put(old);
+    try desk.draw();
+    try desk.click(body.child("reversals").at(0).child("tools").child("delete"));
+    kept = try reversals.kept(a, find(&desk, rent).*);
+    try equal(@as(usize, 0), kept.refunds.len);
+}
+
 test "Estornar a line and take back reversals and refunds; a plan's year; Excluir asks first" {
     var desk: Desk = undefined;
     try desk.init(true);

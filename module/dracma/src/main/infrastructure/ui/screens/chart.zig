@@ -109,8 +109,9 @@ pub const Chart = struct {
         // Searching: the matches show even under closed groups, and so do their parents.
         var wanted: std.AutoHashMapUnmanaged(Id, void) = .empty;
         for (ordered) |id| {
+            // The name on the screen: a root has one of its own.
+            if (!context.matches(context.name(id))) continue;
             var account = chart.get(id);
-            if (!context.matches(account.name)) continue;
             try wanted.put(context.scratch, id, {});
             while (chart.parentOf(account)) |parent| : (account = parent) try wanted.put(context.scratch, parent.id, {});
         }

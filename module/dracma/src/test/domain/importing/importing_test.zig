@@ -247,6 +247,24 @@ test "gives back items of a purchase, more than once" {
     try equal(@as(usize, 9), b.get(bought).legs.len);
 }
 
+test "a credit over a purchase with a refund that names no item is refused, and nothing is lost" {
+    var b: Book = try .init(gpa);
+    defer b.deinit();
+    const bought = try gadgets(&b);
+    try book.expectDone(try b.reverse(bought, &.{}, &.{.{ .item = "Fone", .amount = .of(100), .day = d(2026, 9, 1) }}));
+    var old = b.get(bought);
+    const legs = try b.scratch().dupe(book.Leg, old.legs);
+    for (legs) |*leg| {
+        if (leg.kind == .refund) leg.memo = null;
+    }
+    old.legs = legs;
+    try b.ledger.transactions.put(old);
+    const sent = document(&.{line(3, "ESTORNO", 1000)});
+    const offered = (try reviewed(&b, sent, fixture.card)).lines[0].targets;
+    try book.expectKey("transaction.refund.item", try send(&b, sent, fixture.card, &.{.{ .index = 0, .target = offered[0] }}));
+    try equal(@as(usize, 5), b.get(bought).legs.len);
+}
+
 test "gives back an installment not reversed yet" {
     var b: Book = try .init(gpa);
     defer b.deinit();
