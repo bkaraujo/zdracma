@@ -324,6 +324,8 @@ const Print = struct {
 const Counting = struct {
     inner: stores.LedgerStore,
     failures: u32 = 0,
+    /// Each change kept is answered as if the server's reply never came.
+    lose: bool = false,
 
     fn store(self: *Counting) stores.LedgerStore {
         return .{ .context = self, .load_fn = load, .persist_fn = persist };
@@ -341,6 +343,7 @@ const Counting = struct {
             std.debug.print("not kept ({t}): {t}\n", .{ err, payloads[0] });
             return err;
         };
+        if (self.lose) return error.Unreachable;
     }
 };
 
@@ -397,14 +400,22 @@ test "the ledger chosen is read from and kept in the database, as its user; a re
     try @import("infrastructure/ui/shell/sample.zig").fill(&book, scratch, today);
 
     const ids = @import("domain/shared/id.zig");
-    _ = try book.write(scratch, &.{.{ .rule_saved = .{ .id = ids.random(io), .prefix = "POSTO", .category = try accountNamed(&book, "Combustível") } }});
+    // From here each change is kept and its answer lost: the ledger read again from the database shows it, and none
+    // fails.
+    counting.lose = true;
+    try std.testing.expect(try book.write(scratch, &.{.{ .rule_saved = .{ .id = ids.random(io), .prefix = "POSTO", .category = try accountNamed(&book, "Combustível") } }}) == null);
+    book.renew();
     try std.testing.expect(try actions.deleteTransaction(&book, scratch, try transactionNamed(&book, "Corridas")) == null);
+    book.renew();
     const restaurants = try accountNamed(&book, "Restaurantes");
     try std.testing.expect(try actions.deleteAccount(&book, scratch, .{ .account = restaurants, .rebase = try accountNamed(&book, "Supermercado") }) == null);
+    book.renew();
     const appliances = try accountNamed(&book, "Eletrodomésticos");
     try std.testing.expectEqualStrings("project.archived", (try actions.deleteAccount(&book, scratch, .{ .account = appliances, .rebase = try accountNamed(&book, "Cursos") })).?.key);
     const date = @import("domain/shared/date.zig");
     try std.testing.expect(try actions.close(&book, scratch, date.plus(date.monthOf(today), -6)) == null);
+    book.renew();
+    counting.lose = false;
     try std.testing.expectEqual(0, counting.failures);
 
     const kept: Print = .of(&book);
@@ -412,6 +423,10 @@ test "the ledger chosen is read from and kept in the database, as its user; a re
     var again = try books.Book.attach(gpa, io, alice_ledger.store(), ledger.id);
     defer again.close();
     try std.testing.expectEqualDeep(kept, Print.of(&again));
+    // What the database gives back is what was written: writing all of it once more would change nothing.
+    const confirm = @import("infrastructure/ui/shell/confirm.zig");
+    const snapshot = @import("domain/replication/snapshot.zig");
+    try std.testing.expect(try confirm.holds(gpa, scratch, &again.replica, try snapshot.state(scratch, &book.replica)));
 
     // The change of a transaction of the month closed is held; discarded, the transaction stays, there and in the database.
     const stored = for (book.ledger().transactions.all()) |each| {

@@ -25,7 +25,12 @@ pub fn run(init: std.process.Init, text: []const u8) !void {
     };
 
     const Client = @import("commons/protocol/http/client.zig").Client;
-    var http = Client.init(init.gpa, init.io, .{ .host = where.host, .port = where.port, .timeout_ms = settings.client.timeout_ms });
+    var http = Client.init(init.gpa, init.io, .{
+        .host = where.host,
+        .port = where.port,
+        .timeout_ms = settings.client.timeout_ms,
+        .connect_timeout_ms = settings.client.connect_timeout_ms,
+    });
     defer http.deinit();
     const remotes = @import("infrastructure/http/client/remote.zig");
     var remote: remotes.Remote = .{ .gpa = init.gpa, .transport = remotes.transportOf(&http) };

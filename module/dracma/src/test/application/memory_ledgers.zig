@@ -13,6 +13,8 @@ pub const roots: [5]Id = .{ @splat(11), @splat(12), @splat(13), @splat(14), @spl
 
 pub const MemoryLedgers = struct {
     fails: ?anyerror = null,
+    /// What `persist` answers after it kept the change: the answer that did not come.
+    lost: ?anyerror = null,
     unreadable: ?anyerror = null,
     keeps: bool = false,
     saved: ?replicas.Replica = null,
@@ -45,6 +47,7 @@ pub const MemoryLedgers = struct {
         const fresh = try copy(std.testing.allocator, replica);
         self.deinit();
         self.saved = fresh;
+        if (self.lost) |err| return err;
     }
 
     fn copy(gpa: Allocator, replica: *const replicas.Replica) !replicas.Replica {

@@ -1,4 +1,4 @@
-// imports: 16
+// imports: 17
 //! The ledger of this device on disk: loaded from the snapshot and the journal; each change is a list of events,
 //! written to the journal (one `sync`) and only then applied. A new ledger starts with its five roots. In the
 //! standalone mode the ledger is the one chosen, in the database (`attach`): each change is applied, then kept by the
@@ -45,6 +45,8 @@ pub const Book = struct {
     unread: bool = false,
     /// The session ended on the server: the window goes back to Entrar.
     expired: bool = false,
+    /// A change the store may or may not have kept, until the ledger is read again.
+    doubt: ?Doubt = null,
     /// Where the changes of a ledger kept in the database go and come back from; none, and they are made at once.
     runner: ?*Runner = null,
     /// The number of the change on its way, while there is one.
@@ -111,6 +113,7 @@ pub const Book = struct {
         logger.trace(module_name, "book closing", .{});
         if (self.journal) |*journal| journal.close();
         if (self.pending) |*fresh| fresh.deinit();
+        if (self.doubt) |*doubt| doubt.arena.deinit();
         self.replica.deinit();
     }
 
@@ -159,7 +162,7 @@ pub const Book = struct {
         if (self.runner) |runner| return self.send(runner, found, scratch, payloads);
         if (self.unread) {
             self.read(found) catch |err| return self.refused(err);
-            return again;
+            return try self.settle(scratch);
         }
         const snapshot = @import("domain/replication/snapshot.zig");
         const before = try snapshot.state(scratch, &self.replica);
@@ -172,12 +175,40 @@ pub const Book = struct {
                 self.unread = true;
                 self.pending = try snapshot.restore(found.gpa, self.replica.ledger.id, before);
                 const why = self.refused(failure);
+                if (unknown(err)) self.doubt = try .of(found.gpa, payloads);
                 // It says the ledger was read again.
                 if (err == error.Changed) return why;
             };
+            if (try self.kept(found.gpa, scratch, err, payloads)) {
+                self.notice = try .of(payloads);
+                return null;
+            }
             return self.refused(err);
         };
         return null;
+    }
+
+    /// Whether the change that failed with `err` is in the ledger read again after it, when one was.
+    fn kept(self: *const Book, gpa: Allocator, scratch: Allocator, err: anyerror, payloads: []const events.Payload) !bool {
+        if (self.unread or !unknown(err)) return false;
+        return self.holds(gpa, scratch, payloads);
+    }
+
+    /// What is said of the change asked while the ledger had to be read first, now that it was: that the one in doubt
+    /// was kept, so that it is not made twice, or that this one is to be asked again.
+    fn settle(self: *Book, scratch: Allocator) !Refusal {
+        var doubt = self.doubt orelse return again;
+        self.doubt = null;
+        defer doubt.arena.deinit();
+        return if (try self.holds(doubt.arena.child_allocator, scratch, doubt.payloads)) saved else again;
+    }
+
+    /// Whether the ledger read again, waiting for the next frame, has what `payloads` do.
+    // unwraps: 1
+    fn holds(self: *const Book, gpa: Allocator, scratch: Allocator, payloads: []const events.Payload) !bool {
+        const confirm = @import("infrastructure/ui/shell/confirm.zig");
+        // Asked only once the ledger was read.
+        return confirm.holds(gpa, scratch, &self.pending.?, payloads);
     }
 
     /// Whether a change takes a trip to the runner before it is kept.
@@ -196,6 +227,7 @@ pub const Book = struct {
         copy.attached = null;
         copy.runner = null;
         copy.pending = null;
+        copy.doubt = null;
         copy.record = record;
         return copy;
     }
@@ -301,6 +333,27 @@ pub const Record = struct { arena: Allocator, list: *std.ArrayList(events.Payloa
 /// How a change sent ended.
 pub const Answer = struct { ticket: u32, refusal: ?Refusal };
 
+/// The payloads of a change the store may or may not have kept, in an arena of its own.
+const Doubt = struct {
+    arena: std.heap.ArenaAllocator,
+    payloads: []const events.Payload,
+
+    fn of(gpa: Allocator, payloads: []const events.Payload) Allocator.Error!Doubt {
+        var arena: std.heap.ArenaAllocator = .init(gpa);
+        errdefer arena.deinit();
+        const copy = try copies.deep(arena.allocator(), payloads);
+        return .{ .arena = arena, .payloads = copy };
+    }
+};
+
+/// Whether after `err` the change may have been kept: not when the store said who may not write.
+fn unknown(err: anyerror) bool {
+    return switch (err) {
+        error.Denied, error.Expired, error.Unclaimed => false,
+        else => true,
+    };
+}
+
 /// A change on its way to the store. `next` is the ledger with it; none when the ledger has to be read first.
 const Change = struct {
     ticket: u32,
@@ -345,11 +398,21 @@ const Change = struct {
             book.pending = fresh;
             self.read = null;
         }
-        const failed = self.failed orelse return book.answered(self.ticket, if (self.unread) |err| book.refused(err) else again);
+        const failed = self.failed orelse return book.answered(self.ticket, if (self.unread) |err| book.refused(err) else self.settled());
+        if (self.unread != null and unknown(failed)) book.doubt = Doubt.of(self.found.gpa, self.payloads) catch null;
+        if (book.kept(self.found.gpa, self.arena.allocator(), failed, self.payloads) catch false) {
+            book.notice = self.notice;
+            return book.answered(self.ticket, null);
+        }
         const why = if (self.unread) |err| book.refused(err) else null;
         // `ledger.changed` says the ledger was read again: when it was not, why not is said.
         if (failed == error.Changed) if (why) |found| return book.answered(self.ticket, found);
         book.answered(self.ticket, book.refused(failed));
+    }
+
+    /// `Book.settle`; the change is asked again when there is no memory to compare.
+    fn settled(self: *Change) Refusal {
+        return self.book.settle(self.arena.allocator()) catch again;
     }
 
     pub fn deinit(self: *Change) void {
@@ -381,6 +444,8 @@ pub const Stamp = struct { reading: Id, version: u64 };
 
 /// The change was decided on a ledger that is no longer the one kept.
 const again: Refusal = .rule("ledger.write.again");
+/// The change before, which seemed to fail, was kept.
+const saved: Refusal = .rule("ledger.write.saved");
 /// Another change is still on its way.
 const busy: Refusal = .rule("ledger.write.busy");
 pub const unread = "Não foi possível abrir o livro no banco de dados.";

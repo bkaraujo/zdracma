@@ -91,8 +91,11 @@ pub const Client = struct {
     /// The server, as `http://host:port`; empty, the client keeps the book of this device. Only http: the TLS, where
     /// there is one, is the reverse proxy's in front of the server.
     api: []const u8 = "",
-    /// Longest wait to connect to the server, and for each read and write of a call; 0 is no limit.
-    timeout_ms: u32 = 10_000,
+    /// Longest wait for each read and write of a call; 0 is no limit. Above what the server may take to answer (its
+    /// `response_timeout_ms`), so that the client does not give up on a change the server is still making.
+    timeout_ms: u32 = 45_000,
+    /// Longest wait to connect to the server; 0 is no limit.
+    connect_timeout_ms: u32 = 10_000,
 };
 
 /// The administrator mode, under `dracma.admin`, read by the server and the standalone mode.
@@ -145,7 +148,7 @@ pub const Config = struct {
     client: Client = .{},
     session: Session = .{},
     database: Database = .{},
-    pool: pool.Settings = .{},
+    pool: pool.Settings = .{ .acquire_timeout_ms = 10_000 },
     threads: thread_pool.Options = .{},
     http: Http = .{},
     web: Web = .{},
