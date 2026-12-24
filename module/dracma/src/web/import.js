@@ -15,6 +15,7 @@
     const sources = {rule: "Regra", history: "Histórico", chosen: "Sua escolha"};
 
     /** The file (name and bytes), the review the server gave, what was chosen of each line and how it ended. */
+    const colors = ["#3B82F6", "#22C55E", "#F97316", "#A855F7", "#14B8A6", "#EC4899", "#EAB308", "#EF4444"];
     const state = {name: "", bytes: null, password: "", review: null, account: null, choices: new Map(), accept: false,
         changing: new Set(), done: null, said: ""};
     let asked = 0;
@@ -93,6 +94,8 @@
 
     const importLines = async () => {
         const sent = state.review;
+        const bytes = state.bytes;
+        const account_id = state.account;
         const done = await App.api("POST", `/ledgers/${ledgerId()}/import/confirm`, {send: "import.ImportFile", body: file(), as: "screen.Done"});
         if (!done.ok) {
             Toast.show(saidOf(done.refused));
@@ -102,8 +105,8 @@
         }
         Toast.show(sent.count === 1 ? "Lançamento salvo" : `${sent.count} lançamentos importados`);
         // Left meanwhile, for another file or another ledger: the lines are written, and there is nothing to show here.
-        if (state.review === null) return;
-        const account = sent.accounts.find((one) => Protobuf.idText(one.id) === state.account);
+        if (state.review === null || state.bytes !== bytes) return;
+        const account = sent.accounts.find((one) => Protobuf.idText(one.id) === account_id);
         state.done = {count: sent.count, account: account?.name ?? ""};
         render();
     };
@@ -184,7 +187,8 @@
         }
         if (!line.category) return h("span.muted", "—");
         const dot = h("span.dot");
-        dot.style.background = `#${line.color.toString(16).padStart(6, "0")}`;
+        // The number of the group of the category, zero for none: the colors are the screens'.
+        if (line.color > 0) dot.style.background = colors[(line.color - 1) % colors.length];
         const change = fresh ? h("button.link", {type: "button", "data-action": "change_category"}, "Trocar") : null;
         change?.addEventListener("click", () => {
             state.changing.add(line.index);
