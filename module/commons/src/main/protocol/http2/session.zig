@@ -10,6 +10,7 @@ const Writer = std.Io.Writer;
 
 const logger = @import("logger.zig");
 const message = @import("protocol/http/message.zig");
+const Pace = @import("protocol/http/pace.zig").Pace;
 const parser = @import("protocol/http/parser.zig");
 const translate = @import("protocol/http2/fields.zig");
 const frame = @import("protocol/http2/frame.zig");
@@ -32,7 +33,15 @@ pub const Config = struct {
     /// Bytes the streams of the connection may hold together: the bodies still arriving and the answers the client does
     /// not take yet. Past it a body is answered 503 and a new stream refused, whoever opened the others.
     max_memory: usize = 64 * 1024 * 1024,
+    /// How long a request may take to arrive as a whole (`Pace.grace_ms`); past it its stream is reset. 0 is no limit.
+    arrival_ms: u32 = 0,
+    /// Frames in a row, within `idle_window_ms`, that ask for work and carry nothing (PING, SETTINGS, RST_STREAM, empty
+    /// DATA...); past them the client is flooding, and the connection ends with ENHANCE_YOUR_CALM.
+    max_idle_frames: u32 = 1000,
 };
+
+/// `max_idle_frames` counts again after this long, so the PINGs of a connection open for days never add up to a flood.
+const idle_window_ms = 10_000;
 
 const Stream = struct {
     id: u31,
@@ -42,6 +51,8 @@ const Stream = struct {
     refused: bool = false,
     /// The client ended its side (END_STREAM).
     ended: bool = false,
+    /// Of its request, until `ended`.
+    pace: Pace,
     /// The most its body may have (`Limits.bodyOf`).
     max_body: usize = 0,
     block: std.ArrayList(u8) = .empty,
@@ -74,6 +85,9 @@ pub const Session = struct {
     window: i64 = frame.default_window,
     /// The stream whose header block goes on in CONTINUATION frames.
     continuing: ?*Stream = null,
+    /// The frames that carried nothing since the last one that did, and when they began to be counted.
+    idle_frames: u32 = 0,
+    idle_since_ms: i64 = 0,
     payload: [frame.min_frame_size]u8 = undefined,
 
     pub fn init(gpa: Allocator, config: Config, respond: Respond) Session {
@@ -140,6 +154,8 @@ pub const Session = struct {
         if (self.continuing) |stream| {
             if (header.kind != .continuation or header.stream != stream.id) return error.ProtocolError;
         }
+        try self.expire(out);
+        try self.countIdle();
         switch (header.kind) {
             .data => try self.onData(out, header, payload),
             .headers => try self.onHeaders(out, header, payload),
@@ -153,6 +169,39 @@ pub const Session = struct {
             .continuation => try self.onContinuation(out, header, payload),
             _ => {},
         }
+    }
+
+    /// Resets the streams whose request takes too long to arrive; one in the middle of its header block ends the
+    /// connection, since the other streams wait for it.
+    fn expire(self: *Session, out: *Writer) Error!void {
+        var index: usize = 0;
+        while (index < self.streams.items.len) {
+            const stream = self.streams.items[index];
+            if (stream.ended or !stream.pace.late()) {
+                index += 1;
+                continue;
+            }
+            if (self.continuing != null) return error.EnhanceYourCalm;
+            logger.debug(module_name, "a request took too long to arrive", .{});
+            try self.reset(out, stream, .cancel);
+        }
+    }
+
+    /// Counts a frame as one that carries nothing, until `busy` says otherwise.
+    fn countIdle(self: *Session) error{EnhanceYourCalm}!void {
+        const clock = @import("clock.zig");
+        const now = clock.millis();
+        if (now - self.idle_since_ms > idle_window_ms) {
+            self.idle_since_ms = now;
+            self.idle_frames = 0;
+        }
+        if (self.idle_frames >= self.config.max_idle_frames) return error.EnhanceYourCalm;
+        self.idle_frames += 1;
+    }
+
+    /// The connection does what it is for: a request or an answer goes on.
+    fn busy(self: *Session) void {
+        self.idle_frames = 0;
     }
 
     fn onHeaders(self: *Session, out: *Writer, header: frame.Header, payload: []const u8) Error!void {
@@ -189,6 +238,7 @@ pub const Session = struct {
             .id = id,
             .arena = .init(self.gpa),
             .window = self.peer.initial_window_size,
+            .pace = .start(self.config.arrival_ms),
             .refused = self.streams.items.len >= self.config.max_concurrent_streams or self.held >= self.config.max_memory,
         };
         self.streams.append(self.gpa, stream) catch |err| {
@@ -244,6 +294,8 @@ pub const Session = struct {
             logger.debug(module_name, "streams holding {d} bytes, a body refused", .{self.held});
             return self.send(out, stream, &message.Response.init(.service_unavailable, ""), false);
         }
+        if (data.len > 0) self.busy();
+        stream.pace.received += data.len;
         try stream.body.appendSlice(self.gpa, data);
         self.count(stream);
         if (stream.ended) return self.answer(out, stream);
@@ -252,6 +304,7 @@ pub const Session = struct {
 
     /// Runs the request through `respond` and starts writing the answer.
     fn answer(self: *Session, out: *Writer, stream: *Stream) Error!void {
+        self.busy();
         const arena = stream.arena.allocator();
         var request = translate.request(arena, stream.fields, stream.body.items, self.config.limits) catch |err| {
             const statuses = @import("protocol/http/status.zig");
@@ -340,6 +393,7 @@ pub const Session = struct {
             const length = @min(@as(usize, @intCast(room)), stream.pending.len);
             const last = length == stream.pending.len;
             try frame.write(out, .data, if (last) frame.flags.end_stream else 0, stream.id, stream.pending[0..length]);
+            self.busy();
             self.window -= @intCast(length);
             stream.window -= @intCast(length);
             stream.pending = stream.pending[length..];

@@ -397,7 +397,7 @@ test "the ledger chosen is read from and kept in the database, as its user; a re
     const restaurants = try accountNamed(&book, "Restaurantes");
     try std.testing.expect(try actions.deleteAccount(&book, scratch, .{ .account = restaurants, .rebase = try accountNamed(&book, "Supermercado") }) == null);
     const appliances = try accountNamed(&book, "Eletrodomésticos");
-    try std.testing.expect(try actions.deleteAccount(&book, scratch, .{ .account = appliances, .rebase = try accountNamed(&book, "Cursos") }) == null);
+    try std.testing.expectEqualStrings("project.archived", (try actions.deleteAccount(&book, scratch, .{ .account = appliances, .rebase = try accountNamed(&book, "Cursos") })).?.key);
     const date = @import("domain/shared/date.zig");
     try std.testing.expect(try actions.close(&book, scratch, date.plus(date.monthOf(today), -6)) == null);
     try std.testing.expectEqual(0, counting.failures);
@@ -887,7 +887,9 @@ test "stress: many users at once over a pool of few connections, none seeing wha
     var source = pg_driver.Source{ .gpa = gpa, .io = io, .options = server.options };
     var pool = try pg_driver.Pool.init(gpa, io, "stress", pg_driver.factory(&source), .{ .max_size = connections, .acquire_timeout_ms = 120_000 });
     defer pool.deinit();
-    var postgres: backends.Postgres = .{ .gpa = gpa, .io = io, .pool = &pool };
+    var gate = try backends.Postgres.gateFor(gpa, io, 8);
+    defer gate.deinit();
+    var postgres: backends.Postgres = .{ .gpa = gpa, .io = io, .pool = &pool, .gate = &gate };
     var metered: Metered = .{ .inner = postgres.backend(), .pool = &pool };
     var api: Api = undefined;
     try api.init();
@@ -1117,6 +1119,44 @@ test "the server cancels a statement past its limit and the connection goes on; 
     const claimed = try startup.prepare(gpa, io, server.options, .shared);
     defer claimed.close();
     try expectError(error.Postgres, claimed.exec("select pg_sleep(5)", &.{}));
+    // The server notices a `dracma` that vanished, and lets the claim go, in about a minute.
+    var out: [32]u8 = undefined;
+    const watched = "select current_setting('tcp_user_timeout') || ' ' || current_setting('tcp_keepalives_idle')";
+    try std.testing.expectEqualStrings("60000 30", try single(claimed, watched, &.{}, &out));
+}
+
+test "a transaction left open and idle ends on the server, and its connection is not kept" {
+    var arena: std.heap.ArenaAllocator = .init(gpa);
+    defer arena.deinit();
+    const server: Server = try .init(arena.allocator());
+    var source = pg_driver.Source{ .gpa = gpa, .io = io, .options = server.options };
+    source.options.timeouts.idle_transaction_ms = 100;
+    var pool = try pg_driver.Pool.init(gpa, io, "test", pg_driver.factory(&source), .{ .max_size = 1, .validate_on_acquire = false });
+    defer pool.deinit();
+    const lease = try pool.acquire();
+    try lease.object.exec("begin", &.{});
+    @import("commons/concurrency/atomics.zig").nap(io, 400);
+    try std.testing.expect(std.meta.isError(lease.object.exec("select 1", &.{})));
+    pool.release(lease);
+    try std.testing.expectEqual(0, pool.size());
+    // Given back in a transaction: closed too.
+    const open = try pool.acquire();
+    try open.object.exec("begin", &.{});
+    pool.release(open);
+    try std.testing.expectEqual(0, pool.size());
+}
+
+test "the legs of a transaction go past 999" {
+    var arena: std.heap.ArenaAllocator = .init(gpa);
+    defer arena.deinit();
+    const server: Server = try .init(arena.allocator());
+    const owner = try server.owner();
+    defer owner.close();
+    _ = try migrator.migrate(gpa, owner);
+    var out: [32]u8 = undefined;
+    const kind = "select data_type from information_schema.columns " ++
+        "where table_schema = 'finance' and table_name = 'transaction_split' and column_name = 'num_split'";
+    try std.testing.expectEqualStrings("integer", try single(owner, kind, &.{}, &out));
 }
 
 /// A fiber that runs one slow query on a connection of `pool`, then gives it back.
@@ -1436,4 +1476,45 @@ test "the standalone without its claim writes nothing, and reads the ledger agai
     book.renew();
     try std.testing.expect(!book.ledger().projects.groups.contains(@splat(40)));
     try std.testing.expect(try book.write(scratch, &.{group}) == null);
+}
+
+test "the standalone whose session falls goes back to Entrar, and goes on after it" {
+    var arena: std.heap.ArenaAllocator = .init(gpa);
+    defer arena.deinit();
+    const scratch = arena.allocator();
+    const server: Server = try .init(scratch);
+    const owner = try server.owner();
+    defer owner.close();
+    _ = try migrator.migrate(gpa, owner);
+    const people: People = try .init();
+    defer people.drop(owner);
+    var directory: PostgresAccessDirectory = .{ .gpa = gpa, .io = io, .options = server.options };
+    defer directory.deinit();
+    const alice: AccessUseCase = .{ .directory = directory.directory() };
+    _ = try alice.createUser(.{ .login = people.login(0), .name = "Alice", .password = "pencil12", .repeat = "pencil12" });
+    _ = try alice.signIn(people.login(0), "pencil12");
+    try std.testing.expect(try alice.createLedger(scratch, "Casa") == null);
+    const casa = (try alice.ledgers(scratch))[0].id;
+    var finance: FinanceLedger = .{ .directory = &directory };
+    var book = try books.Book.attach(gpa, io, finance.store(), casa);
+    defer book.close();
+    const group: @import("domain/replication/event.zig").Payload = .{ .group_saved = .{ .id = @splat(40), .name = "Casa" } };
+
+    // Cut by the user itself, from another connection.
+    const cut = "select pg_terminate_backend(pid, 5000) from pg_stat_activity where usename = session_user and pid <> pg_backend_pid()";
+    const killer = try server.as(people.login(0), "pencil12");
+    defer killer.close();
+    try killer.exec(cut, &.{});
+    try std.testing.expectEqualStrings("access.session.expired", (try book.write(scratch, &.{group})).?.key);
+    try std.testing.expect(book.expired);
+    try expectError(error.Expired, alice.ledgers(scratch));
+    try expectError(error.Expired, alice.createLedger(scratch, "Praia"));
+    try expectError(error.Expired, finance.store().load(gpa, casa));
+
+    alice.signOut();
+    _ = try alice.signIn(people.login(0), "pencil12");
+    try std.testing.expectEqual(1, (try alice.ledgers(scratch)).len);
+    // Found out by a list, not by a write: the same.
+    try killer.exec(cut, &.{});
+    try expectError(error.Expired, alice.ledgers(scratch));
 }

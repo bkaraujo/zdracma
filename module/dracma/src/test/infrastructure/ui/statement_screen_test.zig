@@ -327,7 +327,7 @@ test "Estornar a line and take back reversals and refunds; a plan's year; Exclui
     try desk.click(body.child("reversals").at(0).child("tools").child("delete"));
     try equal(model.Status.none, find(&desk, rent).status());
 
-    // A reversal and two refunds of the item "Dezembro"; the first refund goes, then the reversal.
+    // Two refunds of the item "Dezembro"; the first goes. What is left of them refuses the reversal of the whole.
     try desk.click(head.child("edit"));
     try desk.click(legs.at(0).child("memo"));
     try desk.write("Dezembro");
@@ -338,14 +338,14 @@ test "Estornar a line and take back reversals and refunds; a plan's year; Exclui
         .{ .item = "Dezembro", .amount = .of(10000), .day = today },
         .{ .item = "Dezembro", .amount = .of(5000), .day = today },
     };
-    const spec: reversals.ReverseSpec = .{ .id = rent, .days = &.{.{ .installment = 0, .day = today }}, .refunds = &refunds, .source = .{ .random = book.io } };
+    const spec: reversals.ReverseSpec = .{ .id = rent, .refunds = &refunds, .source = .{ .random = book.io } };
     try expect(try actions.reverseTransaction(book, arena.allocator(), spec) == null);
     try desk.draw();
     try desk.click(body.child("reversals").at(try undoing(&desk, rent, .refund, 10000)).child("tools").child("delete"));
     var kept = try reversals.kept(arena.allocator(), find(&desk, rent).*);
-    try equal(@as(usize, 1), kept.days.len);
     try equal(@as(usize, 1), kept.refunds.len);
-    try desk.click(body.child("reversals").at(try undoing(&desk, rent, .reversal, null)).child("tools").child("delete"));
+    try desk.click(legs.at(0).child("tools").child("reverse"));
+    try expect(state(&desk).drawer.said.text().len > 0);
     kept = try reversals.kept(arena.allocator(), find(&desk, rent).*);
     try equal(@as(usize, 0), kept.days.len);
     try equal(@as(usize, 1), kept.refunds.len);
@@ -503,4 +503,61 @@ test "with no account with a statement, the statement says how to start" {
     try desk.click(desks.tools.child("action"));
     try expect(state(&desk).entry.open);
     try equal(@as(?ids.Id, null), state(&desk).entry.account);
+}
+
+/// The wheel goes down over the middle of `part`.
+fn wheel(desk: *Desk, part: uis.Id) !void {
+    const where = desk.rect(part);
+    const x = where.x + @divFloor(where.w, 2);
+    const y = where.y + @divFloor(where.h, 2);
+    try desk.event(.{ .pointer_motion = .{ .x = x, .y = y } });
+    try desk.event(.{ .scroll = .{ .dx = 0, .dy = 30 * 64, .x = x, .y = y, .modifiers = .{} } });
+    try desk.draw();
+}
+
+test "behind a dialog the statement does not scroll, nor does its period move" {
+    var desk: Desk = undefined;
+    try desk.init(true);
+    defer desk.deinit();
+    try desk.example(.statement);
+    const entries = main.child("entries");
+    try wheel(&desk, entries);
+    const scrolled = state(&desk).scroll.offset;
+    try expect(scrolled > 0);
+
+    try desk.click(desks.tools.child("action"));
+    try wheel(&desk, entries);
+    try equal(scrolled, state(&desk).scroll.offset);
+    const month = desk.application.shell.period;
+    try desk.press(.right, .{ .alt = true });
+    try desk.press(.down, .{ .alt = true });
+    try equal(month, desk.application.shell.period);
+    try equal(.statement, desk.application.shell.screen);
+
+    // Escape closes the calendar first, then Lançar.
+    const form = &state(&desk).entry;
+    try desk.click(entry.child("figures").child("day_column").child("day"));
+    try expect(form.picker.open);
+    try desk.key(.escape);
+    try expect(!form.picker.open and form.open);
+    try desk.key(.escape);
+    try expect(!form.open);
+    try desk.press(.right, .{ .alt = true });
+    try equal(@as(u8, 1), desk.application.shell.period.month);
+}
+
+test "a line whose day goes to another year stays in the panel while it is edited" {
+    var desk: Desk = undefined;
+    try desk.init(true);
+    defer desk.deinit();
+    try desk.example(.statement);
+    _ = try rowOf(&desk, "Aluguel");
+    try desk.click(head.child("edit"));
+    const drawer = &state(&desk).drawer;
+    drawer.edit.rows.items[0].day = .{ .year = 2027, .month = 1, .day = 8 };
+    try desk.draw();
+    try expect(desk.rect(legs.at(0).child("memo")).w > 0);
+    try desk.click(head.child("save"));
+    try expect(!drawer.edit.editing());
+    try expect(desk.rect(legs.at(0)).w > 0);
 }

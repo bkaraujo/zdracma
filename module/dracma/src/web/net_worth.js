@@ -14,7 +14,13 @@
     /** The value whose memory is open: {year, row, column, account}. */
     const state = {chosen: null};
     let asked = 0;
+    /** What the table shows ({year, worth, rows}); none while it is read, so Exportar never saves another year, or another ledger. */
     let shown = null;
+    App.on("owner", () => {
+        asked += 1;
+        state.chosen = null;
+        shown = null;
+    });
 
     const ledgerId = () => App.ledger.get().id;
     const keyOf = (row) => row.id ? Protobuf.idText(row.id) : "total";
@@ -112,6 +118,7 @@
 
     const draw = (body, ctx) => {
         const mine = ++asked;
+        shown = null;
         const year = ctx.period.year;
         if (state.chosen && state.chosen.year !== year) state.chosen = null;
         const params = new URLSearchParams({year: String(year), day: String(Days.today())});
@@ -119,32 +126,34 @@
         Screens.load(body, () => App.api("GET", `/ledgers/${ledgerId()}/net-worth?${params}`, {as: "report.NetWorth"}), (done) => {
             if (mine !== asked) return;
             if (!done.ok) return App.fill(body, h("p.said", App.said(done.refused)));
-            shown = done.value;
-            const months = shown.worth.map((_, index) => h("th.amount", {scope: "col"}, Days.month({year, month: index + 1})));
+            const found = done.value;
+            shown = {year, worth: found.worth, rows: found.rows};
+            const months = found.worth.map((_, index) => h("th.amount", {scope: "col"}, Days.month({year, month: index + 1})));
             App.fill(body, h("div.report",
                 h("div.report-main",
-                    figures(shown, year),
-                    bars(shown, year),
+                    figures(found, year),
+                    bars(found, year),
                     h("section.panel", h("div.scroll-x", h("table.grid.worth",
                         h("thead", h("tr", h("th", {scope: "col"}, "Conta"), months, h("th.amount", {scope: "col"}, "Variação no ano"))),
-                        h("tbody", shown.rows.map((row) => rowOf(year, row)))))),
+                        h("tbody", found.rows.map((row) => rowOf(year, row)))))),
                     h("p.caption", "Saldos no último dia de cada mês. Só contas de ativo e passivo entram no patrimônio. " +
                         "Clique num valor para ver a memória de cálculo.")),
-                state.chosen ? memory(year) : composition(shown)));
+                state.chosen ? memory(year) : composition(found)));
         });
     };
 
-    const exported = (year) => {
-        if (!shown) return;
-        const head = ["Conta", ...shown.worth.map((_, index) => Days.month({year, month: index + 1})), "Variação no ano"].join(";");
-        const lines = shown.rows.map((row) => [row.name, ...row.balances.map((value) => Money.format(value)), Money.format(row.variation)].join(";"));
-        Screens.save(`patrimonio-${year}.csv`, [head, ...lines].join("\n"));
+    const exported = () => {
+        if (!shown) return Toast.show("Nada a exportar: a tela ainda não carregou.");
+        const year = shown.year;
+        const head = ["Conta", ...shown.worth.map((_, index) => Days.month({year, month: index + 1})), "Variação no ano"];
+        const lines = shown.rows.map((row) => [row.name, ...row.balances.map((value) => Money.format(value)), Money.format(row.variation)]);
+        Screens.save(`patrimonio-${year}.csv`, [head, ...lines]);
         Toast.show("Arquivo exportado");
     };
 
-    const tools = ({period}) => {
+    const tools = () => {
         const exporting = h("button", {type: "button", "data-action": "export"}, "Exportar");
-        exporting.addEventListener("click", () => exported(period.year));
+        exporting.addEventListener("click", exported);
         return [exporting];
     };
 

@@ -146,22 +146,30 @@ pub fn decode(arena: Allocator, text: []const u8, plus: bool) Error![]const u8 {
 /// The byte of the `%XX` at `index`.
 fn escape(text: []const u8, index: usize) Error!u8 {
     if (index + 3 > text.len) return error.BadRequest;
-    return std.fmt.parseInt(u8, text[index + 1 .. index + 3], 16) catch error.BadRequest;
+    return @intCast(try number(text[index + 1 .. index + 3], 16));
 }
 
 pub fn readBody(arena: Allocator, reader: *Reader, headers: *const headers_mod.Headers, max: usize) Error![]const u8 {
-    const encoding = headers.get("transfer-encoding");
-    const length = headers.get("content-length");
+    const encoding = try headers.only("transfer-encoding");
+    const length = try headers.only("content-length");
     if (encoding != null and length != null) return error.BadRequest;
     if (encoding) |value| {
         if (!std.ascii.eqlIgnoreCase(std.mem.trim(u8, value, " \t"), "chunked")) return error.BadRequest;
         return readChunked(arena, reader, max);
     }
-    const size = std.fmt.parseInt(usize, length orelse return "", 10) catch return error.BadRequest;
+    const size = try number(length orelse return "", 10);
     if (size > max) return error.BodyTooLarge;
     var body: std.ArrayList(u8) = .empty;
     try readInto(arena, reader, &body, size);
     return body.items;
+}
+
+/// The digits of `text` and nothing else: no sign nor `_`, which `parseInt` takes and a proxy in front reads otherwise.
+pub fn number(text: []const u8, base: u8) error{BadRequest}!usize {
+    for (text) |char| {
+        if (!std.ascii.isAlphanumeric(char)) return error.BadRequest;
+    }
+    return std.fmt.parseInt(usize, text, base) catch error.BadRequest;
 }
 
 /// What a body takes before any byte of it arrives.
@@ -185,17 +193,28 @@ pub fn mapBody(err: Reader.Error) Error {
     };
 }
 
+/// The most the extensions of the chunks and the trailers may have together.
+const max_extra = 16 * 1024;
+/// The digits of a size; zeros before them are extra.
+const max_digits = 16;
+
+/// The sizes of the chunks count in what `max` allows of the body: `max_extra` is for the rest.
 fn readChunked(arena: Allocator, reader: *Reader, max: usize) Error![]const u8 {
     var body: std.ArrayList(u8) = .empty;
-    var budget: usize = std.math.maxInt(usize);
+    var budget: usize = max_extra;
     while (true) {
-        const line = try readLine(reader, &budget);
+        var whole: usize = std.math.maxInt(usize);
+        const line = try readLine(reader, &whole);
         const semicolon = std.mem.findScalar(u8, line, ';') orelse line.len;
-        const size = std.fmt.parseInt(usize, std.mem.trim(u8, line[0..semicolon], " \t"), 16) catch return error.BadRequest;
+        const digits = std.mem.trim(u8, line[0..semicolon], " \t");
+        const size = try number(digits, 16);
+        const extra = line.len - @min(digits.len, max_digits);
+        if (extra > budget) return error.HeadTooLarge;
+        budget -= extra;
         if (size == 0) break;
         if (size > max - body.items.len) return error.BodyTooLarge;
         try readInto(arena, reader, &body, size);
-        if ((try readLine(reader, &budget)).len != 0) return error.BadRequest;
+        if ((try readLine(reader, &whole)).len != 0) return error.BadRequest;
     }
     while ((try readLine(reader, &budget)).len != 0) {}
     return body.items;

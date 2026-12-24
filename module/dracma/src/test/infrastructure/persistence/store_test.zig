@@ -89,10 +89,46 @@ test "recovers a journal cut in the middle of a write" {
     try expect(again.replica.?.ledger.chart.find(@splat(13)) == null);
     try append(&again, &.{account(14, "Três")});
     again.deinit();
+    // What it was is beside it, whole.
+    const copy = try tmp.dir.statFile(io, "journal.damaged.1.bin", .{});
+    try equal(whole + again.discarded, copy.size);
     var last = try snapshots.load(gpa, io, tmp.dir, ledger);
     defer last.deinit();
     try equal(@as(u64, 0), last.discarded);
     try expect(last.replica.?.ledger.chart.find(@splat(14)) != null);
+}
+
+test "a journal damaged in the middle is kept whole beside what goes on, once for each damage" {
+    var tmp = std.testing.tmpDir(.{});
+    defer tmp.cleanup();
+    for (1..3) |time| {
+        var loaded = try snapshots.load(gpa, io, tmp.dir, ledger);
+        if (loaded.replica == null) try append(&loaded, &.{created});
+        const at = loaded.journal.end;
+        try append(&loaded, &.{account(@intCast(20 + time), "Um")});
+        try append(&loaded, &.{account(@intCast(30 + time), "Dois")});
+        // One byte of the first record; the second is whole after it.
+        try loaded.journal.file.writePositionalAll(io, "\xff\xff", at + 10);
+        const size = loaded.journal.end;
+        loaded.deinit();
+        var again = try snapshots.load(gpa, io, tmp.dir, ledger);
+        defer again.deinit();
+        try equal(at, again.journal.end);
+        try equal(size - at, again.discarded);
+        var name: [40]u8 = undefined;
+        const copy = try tmp.dir.statFile(io, try std.fmt.bufPrint(&name, "journal.damaged.{d}.bin", .{time}), .{});
+        try equal(size, copy.size);
+    }
+    // Where no copy can be kept nothing is cut.
+    var loaded = try snapshots.load(gpa, io, tmp.dir, ledger);
+    try append(&loaded, &.{account(40, "Um")});
+    const size = loaded.journal.end;
+    try loaded.journal.file.setLength(io, size - 1);
+    loaded.deinit();
+    journals.forced_failures = 1;
+    try std.testing.expectError(error.InputOutput, snapshots.load(gpa, io, tmp.dir, ledger));
+    try equal(size - 1, (try tmp.dir.statFile(io, journals.file_name, .{})).size);
+    try std.testing.expectError(error.FileNotFound, tmp.dir.statFile(io, "journal.damaged.3.bin", .{}));
 }
 
 test "compacts without changing the state" {

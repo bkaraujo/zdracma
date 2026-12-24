@@ -67,7 +67,8 @@ pub const ChangeUseCase = struct {
 
     /// The whole budget of a year, in place of the one before.
     pub fn saveBudget(self: ChangeUseCase, scratch: Allocator, budget: budgets.Budget) !?Refusal {
-        return written(self.book, scratch, .budget_saved, budgets.save(&self.book.ledger().chart, budget));
+        const ledger = self.book.ledger();
+        return written(self.book, scratch, .budget_saved, budgets.save(&ledger.chart, ledger.budgets.get(budget.year).items, budget));
     }
 
     /// A new project, or the new name of one; `group` is where it goes (none for no group).

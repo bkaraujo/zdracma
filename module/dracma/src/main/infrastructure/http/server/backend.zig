@@ -61,7 +61,10 @@ pub const Postgres = struct {
     gpa: Allocator,
     io: std.Io,
     pool: *Pool,
+    /// How many passwords are worked out at once (`gateFor`).
+    gate: ?*Gate = null,
 
+    const Gate = @import("infrastructure/persistence/server_access_directory.zig").Gate;
     const pg_driver = @import("commons/persistence/pooling/pg_driver.zig");
     const pg = @import("commons/persistence/driver/postgresql.zig");
     const Directory = @import("infrastructure/persistence/server_access_directory.zig").ServerAccessDirectory;
@@ -69,6 +72,15 @@ pub const Postgres = struct {
     pub const Pool = pg_driver.Pool;
 
     const begin_statement = "begin isolation level repeatable read";
+
+    /// How long a password waits for its turn.
+    const patience_ms = 10_000;
+
+    /// A gate for a server of `threads` threads: passwords take half of them at most, and the others go on answering.
+    // coverage: off
+    pub fn gateFor(gpa: Allocator, io: std.Io, threads: u32) Allocator.Error!Gate {
+        return Gate.init(gpa, io, "passwords", @max(threads / 2, 1), patience_ms);
+    }
 
     const Open = struct {
         owner: *Postgres,
@@ -94,7 +106,8 @@ pub const Postgres = struct {
     fn begin(context: *anyopaque, arena: Allocator, actor: ?access.Actor) anyerror!Unit {
         const self: *Postgres = @ptrCast(@alignCast(context));
         const open = try arena.create(Open);
-        open.* = .{ .owner = self, .directory = .{ .gpa = self.gpa, .io = self.io, .link = undefined }, .ledger = .{ .link = undefined } };
+        const directory: Directory = .{ .gpa = self.gpa, .io = self.io, .link = undefined, .gate = self.gate };
+        open.* = .{ .owner = self, .directory = directory, .ledger = .{ .link = undefined } };
         open.directory.link = open.link();
         open.ledger.link = open.link();
         if (actor) |who| {

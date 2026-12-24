@@ -64,8 +64,10 @@ pub const PostgresAccessDirectory = struct {
     }
 
     // coverage: off
-    fn connection(self: *PostgresAccessDirectory) !*pg.Connection {
-        return self.session orelse error.NotSignedIn;
+    pub fn connection(self: *PostgresAccessDirectory) !*pg.Connection {
+        const session = self.session orelse return error.NotSignedIn;
+        // A connection that fell does not come back, and the password was not kept: Entrar again.
+        return if (session.broken) error.Expired else session;
     }
 
     /// The connection of the session for a write, with the database still of this mode.
@@ -270,20 +272,26 @@ fn settled(conn: *pg.Connection, err: anyerror) anyerror {
     };
 }
 
+/// `settled`, on the connection of the session: once it fell, the session is over.
+// coverage: off
+fn ended(conn: *pg.Connection, err: anyerror) anyerror {
+    return if (conn.broken) error.Expired else settled(conn, err);
+}
+
 /// Writes with `sql`, dropping what it answers.
 // coverage: off
 fn call(self: *PostgresAccessDirectory, sql: []const u8, params: []const pg.Param) !void {
     const conn = try self.writing();
-    conn.exec(sql, params) catch |err| return settled(conn, err);
+    conn.exec(sql, params) catch |err| return ended(conn, err);
 }
 
 /// Writes with `sql`: the first column of the first row, copied to `out`; null when there is no row.
 // coverage: off
 fn single(self: *PostgresAccessDirectory, sql: []const u8, params: []const pg.Param, out: *[36]u8) !?[]const u8 {
     const conn = try self.writing();
-    var answered = conn.query(sql, params) catch |err| return settled(conn, err);
+    var answered = conn.query(sql, params) catch |err| return ended(conn, err);
     defer answered.finish();
-    const row = (answered.next() catch |err| return settled(conn, err)) orelse return null;
+    const row = (answered.next() catch |err| return ended(conn, err)) orelse return null;
     const value = row.text(0);
     const size = @min(value.len, out.len);
     @memcpy(out[0..size], value[0..size]);
@@ -305,9 +313,9 @@ fn Listing(comptime T: type, comptime width: usize, comptime map: fn (Allocator,
 fn list(self: *PostgresAccessDirectory, scratch: Allocator, comptime Q: type, params: []const pg.Param) ![]const Q.Item {
     const conn = try self.connection();
     var found: std.ArrayList(Q.Item) = .empty;
-    var answered = conn.query(Q.text, params) catch |err| return settled(conn, err);
+    var answered = conn.query(Q.text, params) catch |err| return ended(conn, err);
     defer answered.finish();
-    while (answered.next() catch |err| return settled(conn, err)) |row| {
+    while (answered.next() catch |err| return ended(conn, err)) |row| {
         var cells: [Q.size][]const u8 = undefined;
         for (&cells, 0..) |*cell, at| cell.* = row.text(at);
         try found.append(scratch, try Q.mapped(scratch, cells));

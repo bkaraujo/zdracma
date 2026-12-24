@@ -20,9 +20,8 @@
     let asked = 0;
     let shown = null;
     let search = "";
-    /** The accounts that may be a category, as Lançar offers them, of the ledger they are of. */
+    /** The accounts that may be a category, as Lançar offers them. */
     let categories = null;
-    let ledgerOfState = null;
 
     const ledgerId = () => App.ledger.get().id;
 
@@ -43,6 +42,11 @@
         state.changing.clear();
         render();
     };
+    App.on("owner", () => {
+        asked += 1;
+        categories = null;
+        reset();
+    });
 
     /** What is sent: the file, the account, every choice made. */
     const file = () => ({
@@ -90,9 +94,11 @@
         const review = state.review;
         const done = await App.api("POST", `/ledgers/${ledgerId()}/import/confirm`, {send: "import.ImportFile", body: file(), as: "screen.Done"});
         if (!done.ok) return Toast.show(saidOf(done.refused));
+        Toast.show(review.count === 1 ? "Lançamento salvo" : `${review.count} lançamentos importados`);
+        // Left meanwhile, for another file or another ledger: the lines are written, and there is nothing to show here.
+        if (state.review === null) return;
         const account = review.accounts.find((one) => Protobuf.idText(one.id) === state.account);
         state.done = {count: review.count, account: account?.name ?? ""};
-        Toast.show(review.count === 1 ? "Lançamento salvo" : `${review.count} lançamentos importados`);
         render();
     };
 
@@ -236,13 +242,10 @@
     const draw = (body, view) => {
         shown = body;
         search = view.search;
-        if (ledgerOfState !== ledgerId()) {
-            ledgerOfState = ledgerId();
-            categories = null;
-            reset();
-        }
         if (categories) return render();
+        const here = App.still();
         Screens.load(body, () => App.api("GET", `/ledgers/${ledgerId()}/accounts`, {as: "screen.Choices"}), (done) => {
+            if (!here()) return;
             if (!done.ok) return App.fill(body, h("p.said", App.said(done.refused)));
             categories = done.value.accounts.map((choice) => ({value: Protobuf.idText(choice.id), label: choice.name}));
             render();

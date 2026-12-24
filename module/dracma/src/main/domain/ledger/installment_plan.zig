@@ -14,8 +14,9 @@ const Money = money.Money;
 
 pub const Plan = struct {
     transaction: Transaction,
+    /// The last installment of the month: more than one may count in it, as when some are paid ahead.
     number: u16,
-    /// Zero when the installment is reversed.
+    /// What the installments of the month move, each with all its legs, without the reversed ones.
     amount: Money,
     /// Of the installments after the month, without the reversed ones.
     after: Money,
@@ -80,15 +81,16 @@ pub fn of(ledger: *const Ledger, a: Allocator, month: date.YearMonth) Allocator.
 /// Null when no installment counts in the month.
 fn planOf(transaction: Transaction, month: date.YearMonth) ?Plan {
     var after: Money = .zero;
+    var amount: Money = .zero;
     var current: ?model.Leg = null;
     for (transaction.legs) |leg| {
         if (!enters(leg)) continue;
         const months = date.until(month, date.monthOf(transaction.effective(leg)));
         if (months == 0) current = leg;
-        if (months > 0 and !transaction.reversed(leg.number())) after = after.plus(leg.amount);
+        if (months < 0 or transaction.reversed(leg.number())) continue;
+        if (months == 0) amount = amount.plus(leg.amount) else after = after.plus(leg.amount);
     }
     const found = current orelse return null;
-    const amount = if (transaction.reversed(found.number())) Money.zero else found.amount;
     return .{ .transaction = transaction, .number = found.number(), .amount = amount, .after = after };
 }
 

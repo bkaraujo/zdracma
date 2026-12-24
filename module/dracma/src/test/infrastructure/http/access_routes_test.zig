@@ -63,7 +63,19 @@ test "Entrar opens a session that Sair ends; wrong passwords make the CPF wait" 
     const right = try api.encoded(wire.Credentials{ .login = "529.982.247-25", .password = "segredo123" });
     try status(.internal_server_error, api.call(.post, p, null, right));
     try equal(@as(u32, 2), api.memory.commits);
-    try equal(@as(u32, 4), api.memory.rollbacks);
+    try equal(@as(u32, 3), api.memory.rollbacks);
+
+    // What is no CPF has no password to check: refused every time, and kept nowhere.
+    const nobody = try api.encoded(wire.Credentials{ .login = "bruno", .password = "errada" });
+    for (0..4) |_| try refusedWith(&api, .unauthorized, "access.sign_in.refused", api.call(.post, p, null, nobody));
+    try equal(@as(u32, 0), api.open.failures.count());
+    // A password that could not be checked does not count; a wrong one does, even when what comes after it fails.
+    api.memory.store.fails = error.NoDatabase;
+    for (0..4) |_| try status(.internal_server_error, api.call(.post, p, null, right));
+    api.memory.store.fails = null;
+    api.memory.rollback_fails = error.NoDatabase;
+    for (0..2) |_| try status(.internal_server_error, api.call(.post, p, null, wrong));
+    try refusedWith(&api, .too_many_requests, "access.sign_in.wait", api.call(.post, p, null, right));
 }
 
 test "Criar usuário is open unless the server closed it" {
@@ -96,12 +108,12 @@ test "a commit that fails is never answered as kept, and a change that lost to a
     const commits = api.memory.commits;
 
     api.memory.commit_fails = error.ConnectionLost;
-    try status(.internal_server_error, api.call(.post, users, null, user));
-    try status(.internal_server_error, api.call(.post, ledgers, token, name));
-    try status(.internal_server_error, api.call(.get, ledgers, token, ""));
+    try status(.service_unavailable, api.call(.post, users, null, user));
+    try status(.service_unavailable, api.call(.post, ledgers, token, name));
+    try status(.service_unavailable, api.call(.get, ledgers, token, ""));
     const credentials = try api.encoded(wire.Credentials{ .login = "529.982.247-25", .password = "segredo123" });
     const open = api.open.stats(0).open;
-    try status(.internal_server_error, api.call(.post, guards.prefix ++ "/sessions", null, credentials));
+    try status(.service_unavailable, api.call(.post, guards.prefix ++ "/sessions", null, credentials));
     try equal(open, api.open.stats(0).open);
     api.memory.commit_fails = error.Conflict;
     try refusedWith(&api, .conflict, "ledger.changed", api.call(.post, ledgers, token, name));
@@ -296,4 +308,18 @@ test "without the claim on the database nothing is written; who reads, enters an
     _ = try signIn(&api);
     held = true;
     try status(.created, api.call(.post, ledgers, token, name));
+}
+
+test "without the database a request is answered 503, from the guard on; what fails otherwise is a 500" {
+    var api: Api = undefined;
+    try api.init();
+    defer api.deinit();
+    const token = try signIn(&api);
+    const members = guards.prefix ++ "/ledgers/02020202-0202-0202-0202-020202020202/members";
+    for ([_]anyerror{ error.CreateFailed, error.Timeout, error.Closed, error.ConnectionLost }) |lost| {
+        api.memory.role_fails = lost;
+        try status(.service_unavailable, api.call(.get, members, token, ""));
+    }
+    const answers = @import("infrastructure/http/server/answers.zig");
+    try equal(Status.internal_server_error, answers.failure(error.Boom).status);
 }

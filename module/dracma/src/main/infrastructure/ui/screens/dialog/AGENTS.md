@@ -4,4 +4,6 @@
 
 **Restrições.** Descritos por último, na raiz do quadro (`overlays`), sobre a tela; nunca guardam ponteiros do quadro anterior nem do livro (ele pode ser relido com o diálogo aberto): guardam o `Id`, buscado de novo a cada quadro, ou cópia própria (a anotação de uma perna fica no `memo` da `Row`). Os que editam o livro gravam por `actions`/facade e devolvem se algo mudou; as confirmações só devolvem a escolha, e a tela grava. A chave de `ui.open` não muda ao mover um diálogo (as imagens de referência dependem dela).
 
+Esc fecha primeiro o que está mais em cima: antes de `dialog.begin`, chame `dismiss` do dropdown e do calendário que o diálogo abre. Na edição, uma linha fica no ano em que começou (`Row.year`), mesmo que o dia dela mude de ano.
+
 **Encaixe na arquitetura.** Parte de `screens/`; cada diálogo pertence a uma tela de `../form/` (ou a `../chart.zig`) e é aberto por ela.

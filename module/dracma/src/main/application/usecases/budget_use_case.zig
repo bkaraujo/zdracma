@@ -13,7 +13,7 @@ pub const BudgetUseCase = struct {
 
     /// Replaces the whole year when the rule accepts it; a refusal keeps nothing.
     pub fn save(self: BudgetUseCase, budget: budgets.Budget) !refusals.Outcome(budgets.Budget) {
-        const outcome = budgets.save(&self.ledger.chart, budget);
+        const outcome = budgets.save(&self.ledger.chart, self.get(budget.year).items, budget);
         switch (outcome) {
             .done => |accepted| try self.ledger.budgets.put(accepted),
             .refused => {},

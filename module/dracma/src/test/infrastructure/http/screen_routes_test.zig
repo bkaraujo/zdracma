@@ -289,7 +289,7 @@ test "a reader sees the screens and cannot write; a change kept in between is a 
     try status(.internal_server_error, api.call(.post, path, bruno, launch));
     api.memory.keep_fails = null;
     api.memory.commit_fails = error.ConnectionLost;
-    try status(.internal_server_error, api.call(.post, path, bruno, launch));
+    try status(.service_unavailable, api.call(.post, path, bruno, launch));
     api.memory.commit_fails = null;
     api.memory.load_fails = error.NoDatabase;
     try status(.internal_server_error, api.call(.get, try casa(&api, "/accounts"), bruno, ""));

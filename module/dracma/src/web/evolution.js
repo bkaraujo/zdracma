@@ -15,7 +15,13 @@
     /** The value open at the right ({year, row, column}), and whether the planned count. */
     const state = {chosen: null, planned: true};
     let asked = 0;
+    /** What the table shows ({year, rows}); none while it is read, so Exportar never saves another year, or another ledger. */
     let shown = null;
+    App.on("owner", () => {
+        asked += 1;
+        Object.assign(state, {chosen: null, planned: true});
+        shown = null;
+    });
 
     const ledgerId = () => App.ledger.get().id;
     const keyOf = (row) => row.id ? Protobuf.idText(row.id) : "result";
@@ -77,6 +83,7 @@
 
     const draw = (body, ctx) => {
         const mine = ++asked;
+        shown = null;
         const year = ctx.period.year;
         if (state.chosen && state.chosen.year !== year) state.chosen = null;
         const params = new URLSearchParams({year: String(year), planned: String(state.planned), day: String(Days.today())});
@@ -84,7 +91,7 @@
         Screens.load(body, () => App.api("GET", `/ledgers/${ledgerId()}/evolution?${params}`, {as: "report.Evolution"}), (done) => {
             if (mine !== asked) return;
             if (!done.ok) return App.fill(body, h("p.said", App.said(done.refused)));
-            shown = done.value;
+            shown = {year, rows: done.value.rows};
             const months = short.map((month) => h("th.amount", {scope: "col"}, month));
             App.fill(body, h("div.report",
                 h("section.panel.evolution",
@@ -99,15 +106,14 @@
     };
 
     /** The table as a file: one line per row, the values with 2 places. */
-    const exported = (year) => {
-        if (!shown) return;
-        const head = ["Grupo", ...short, "Total", "Média"].join(";");
-        const lines = shown.rows.map((row) => [row.name, ...row.cells.map((cell) => Money.format(cell.value))].join(";"));
-        Screens.save(`evolucao-${year}.csv`, [head, ...lines].join("\n"));
+    const exported = () => {
+        if (!shown) return Toast.show("Nada a exportar: a tela ainda não carregou.");
+        const lines = shown.rows.map((row) => [row.name, ...row.cells.map((cell) => Money.format(cell.value))]);
+        Screens.save(`evolucao-${shown.year}.csv`, [["Grupo", ...short, "Total", "Média"], ...lines]);
         Toast.show("Arquivo exportado");
     };
 
-    const tools = ({period}) => {
+    const tools = () => {
         const box = h("input", {type: "checkbox", name: "planned", checked: state.planned});
         box.checked = state.planned;
         box.addEventListener("change", () => {
@@ -116,7 +122,7 @@
             Shell.refresh();
         });
         const exporting = h("button", {type: "button", "data-action": "export"}, "Exportar");
-        exporting.addEventListener("click", () => exported(period.year));
+        exporting.addEventListener("click", exported);
         return [h("label.check", box, "Considerar planejados"), exporting];
     };
 

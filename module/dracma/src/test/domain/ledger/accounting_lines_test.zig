@@ -58,9 +58,12 @@ test "installments are lines of their own, each on its day; reversals and refund
     try equal(d(2026, 12, 20), kept.days[0].day);
     try equal(@as(usize, 0), kept.refunds.len);
 
-    const spec = try book.draft(d(2026, 12, 10), &.{ out(fixture.card, 5000), t.item(in(fixture.market, 5000), "Fone") });
+    const spec = try book.draft(d(2026, 12, 10), &.{
+        t.numbered(out(fixture.card, 2500), 1, null), t.numbered(t.item(in(fixture.market, 2500), "Fone"), 1, null),
+        t.numbered(out(fixture.card, 2500), 2, null), t.numbered(t.item(in(fixture.market, 2500), "Fone"), 2, null),
+    });
     try t.expectDone(try book.create(spec));
-    try t.expectDone(try book.reverse(spec.id, &.{.{ .installment = 0, .day = d(2026, 12, 11) }}, &.{.{ .item = "Fone", .amount = .of(1000), .day = d(2026, 12, 12) }}));
+    try t.expectDone(try book.reverse(spec.id, &.{.{ .installment = 1, .day = d(2026, 12, 11) }}, &.{.{ .item = "Fone", .amount = .of(1000), .day = d(2026, 12, 12) }}));
     const both = try reversal.kept(book.scratch(), book.get(spec.id));
     try equal(@as(usize, 1), both.days.len);
     try equal(@as(usize, 1), both.refunds.len);

@@ -1,5 +1,6 @@
 //! A date field and its calendar. The field shows the date and opens the calendar on a click, Enter or Space; the
-//! calendar is a dialog, so describe it last, at the root. In it, the arrows move a day or a week, Page Up/Down a month,
+//! calendar is a dialog, so describe it last, at the root; over another dialog, call `dismiss` before that one takes
+//! Escape. In it, the arrows move a day or a week, Page Up/Down a month,
 //! Enter or a click picks, Escape closes.
 const std = @import("std");
 
@@ -31,6 +32,13 @@ pub fn field(ui: *Ui, theme: *const themes.Theme, key: uis.Key, value: Date, pic
     try ui.paint(.{ .text = .{ .text = text, .style = style, .color = theme.palette.text, .alignment = .center } });
     if (!buttons.activated(ui, state)) return false;
     picker.* = .{ .open = true, .cursor = value };
+    return true;
+}
+
+/// Escape closes the calendar, when open, before the dialog under it takes it. True when it did.
+pub fn dismiss(ui: *Ui, picker: *Picker) bool {
+    if (!picker.open or !ui.input.take(.escape, .{})) return false;
+    picker.open = false;
     return true;
 }
 

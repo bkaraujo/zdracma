@@ -34,8 +34,10 @@ pub const RemoteAdminFacade = struct {
         return sudoOf(of(context).remote.call(wire.Sudo, scratch, .post, sudo_path, wire.Password{ .password = password }));
     }
 
-    /// The mode ends here whatever the server says: a server that cannot be reached ends it by itself in time.
+    /// The mode ends here whatever the server says: a server that cannot be reached ends it by itself in time, and one
+    /// where the session was closed has already ended it.
     fn leave(context: *anyopaque) void {
+        if (of(context).remote.token.items.len == 0) return;
         var arena = std.heap.ArenaAllocator.init(of(context).remote.gpa);
         defer arena.deinit();
         _ = of(context).remote.call(void, arena.allocator(), .delete, sudo_path, null) catch {};

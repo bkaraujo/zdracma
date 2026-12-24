@@ -142,3 +142,16 @@ fn fails(allocator: std.mem.Allocator) !void {
 test "survives the lack of memory" {
     try std.testing.checkAllAllocationFailures(gpa, fails, .{});
 }
+
+test "gives back no more than was paid, with refunds and reversals together" {
+    var book: Book = try .init(gpa);
+    defer book.deinit();
+    const spec = try book.draft(bought, &.{ out(card, 5000), t.item(in(market, 5000), "Fone") });
+    try t.expectDone(try book.create(spec));
+    const refund: reversal.Refund = .{ .item = "Fone", .amount = .of(1000), .day = credited };
+    const whole: reversal.Day = .{ .installment = 0, .day = credited };
+    try t.expectDone(try book.reverse(spec.id, &.{}, &.{refund}));
+    try t.expectKey("transaction.refund.over", try book.reverse(spec.id, &.{whole}, &.{refund}));
+    try t.expectDone(try book.reverse(spec.id, &.{whole}, &.{}));
+    try equal(.whole, book.get(spec.id).status());
+}

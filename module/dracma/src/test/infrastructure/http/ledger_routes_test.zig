@@ -140,13 +140,13 @@ test "what the storage fails goes up, and nothing is kept" {
     try equal(api.memory.rollbacks, 3);
     api.memory.keep_fails = null;
     api.memory.commit_fails = error.ConnectionLost;
-    try status(.internal_server_error, api.call(.get, try api.route("/ledgers/{s}/state", memory.casa), bruno, ""));
-    try status(.internal_server_error, api.call(.post, try api.route("/ledgers/{s}/changes", memory.casa), bruno, change));
+    try status(.service_unavailable, api.call(.get, try api.route("/ledgers/{s}/state", memory.casa), bruno, ""));
+    try status(.service_unavailable, api.call(.post, try api.route("/ledgers/{s}/changes", memory.casa), bruno, change));
     try equal(api.memory.commits, 0);
     try equal(api.memory.rollbacks, 5);
     // The connection gone, the rollback fails too: the answer is the same.
     api.memory.rollback_fails = error.ConnectionLost;
-    try status(.internal_server_error, api.call(.get, try api.route("/ledgers/{s}/state", memory.casa), bruno, ""));
+    try status(.service_unavailable, api.call(.get, try api.route("/ledgers/{s}/state", memory.casa), bruno, ""));
 }
 
 test "out of memory at any point of a change, the request fails and nothing is kept" {

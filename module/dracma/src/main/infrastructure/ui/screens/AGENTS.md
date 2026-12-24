@@ -4,7 +4,7 @@
 
 **Restrições.** Não importa `platform` nem `http/server`. Tela burra (regra do dono): sem validação de negócio aqui, só mostra o que a facade ou o caso de uso devolve. Mensagem de erro nunca mexe no leiaute (`docs/LEIAUTE.md`). Não escreve no domínio direto: usa `shell/actions.zig` (livro local) ou a facade (`facade/`). O Plano de contas só lê a cópia da facade dentro de `chart.zig`.
 
-**Livro sem lançamentos.** O cartão "Seu livro está vazio" (com o exemplo) só aparece nas telas que só leem (Início, Parcelamentos, Evolução, Patrimônio); Extrato, Projetos e Orçamento se constroem sempre, senão Lançar e Novo projeto não teriam quem os atendesse e o livro não poderia começar por elas.
+**Livro sem lançamentos.** O cartão "Seu livro está vazio" (com o exemplo) só aparece nas telas que só leem (Início, Parcelamentos, Evolução, Patrimônio); Extrato, Projetos e Orçamento se constroem sempre, senão Lançar e Novo projeto não teriam quem os atendesse e o livro não poderia começar por elas. O exemplo não troca o orçamento que o ano já tem.
 
 **Encaixe na arquitetura.** Camada de apresentação (adaptador de entrada). Cadeia: UI → `facade/` → `application/usecases` → `domain`. A navegação não muda sem o protótipo mudar (`navigation_test.zig`).
 
@@ -22,4 +22,4 @@ Regras: toda ação mostra toast; recusas aparecem na linha do formulário, pelo
 
 ## Administração (`admin/`)
 
-`admin.zig`: a tela do protótipo `Administração`, só para administrador, no rodapé entre Configuração e Sair. Confirme sua senha abre o modo (o servidor ou, no standalone, o processo deste computador); no modo, o aviso com Sair do modo administrador, os cartões, requisições por minuto e avisos recentes com nível em dropdown de filtro ao vivo; lê de novo a cada 5 s e no Atualizar. Facade em `facade/admin_facade.zig` (local: `facade/local/local_admin_facade.zig`, a senha conferida abrindo uma conexão com o papel; client: `http/client/remote_admin_facade.zig`). Testes: `src/test/infrastructure/ui/admin_screen_test.zig`.
+`admin.zig`: a tela do protótipo `Administração`, só para administrador, no rodapé entre Configuração e Sair. Confirme sua senha abre o modo (o servidor ou, no standalone, o processo deste computador); no modo, o aviso com Sair do modo administrador, os cartões, requisições por minuto e avisos recentes com nível em dropdown de filtro ao vivo; lê de novo a cada 5 s (também quando a leitura falha) e no Atualizar; quando a sessão acaba, por qualquer Sair ou pelo servidor, `Application.gated` encerra o modo também onde ele é guardado (`Administration.reset`). Facade em `facade/admin_facade.zig` (local: `facade/local/local_admin_facade.zig`, a senha conferida abrindo uma conexão com o papel; client: `http/client/remote_admin_facade.zig`). Testes: `src/test/infrastructure/ui/admin_screen_test.zig`.

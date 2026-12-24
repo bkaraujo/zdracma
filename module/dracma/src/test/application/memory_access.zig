@@ -25,6 +25,7 @@ pub const MemoryAccess = struct {
     last_login: [access.cpf_len]u8 = @splat(0),
     /// The lists cannot be read.
     fail_lists: bool = false,
+    list_error: anyerror = error.NoDatabase,
     /// There are data of the Java not imported yet.
     legacy: bool = false,
 
@@ -80,7 +81,7 @@ pub const MemoryAccess = struct {
     }
 
     fn ledgers(context: *anyopaque, scratch: Allocator) anyerror![]const access.Ledger {
-        if (of(context).fail_lists) return error.NoDatabase;
+        if (of(context).fail_lists) return of(context).list_error;
         return scratch.dupe(access.Ledger, &.{
             .{ .id = casa, .name = "Casa", .role = .owner, .members = 2 },
             .{ .id = @splat(7), .name = "Reforma", .role = .editor, .members = 1 },
@@ -101,7 +102,7 @@ pub const MemoryAccess = struct {
     }
 
     fn members(context: *anyopaque, scratch: Allocator, _: Id) anyerror![]const access.Member {
-        if (of(context).fail_lists) return error.NoDatabase;
+        if (of(context).fail_lists) return of(context).list_error;
         return scratch.dupe(access.Member, &.{
             .{ .user = bruno, .login = bruno_cpf, .name = "Bruno Araújo", .role = .owner, .me = true },
             .{ .user = ana, .login = ana_cpf, .name = "Ana Souza", .role = .editor, .me = false },

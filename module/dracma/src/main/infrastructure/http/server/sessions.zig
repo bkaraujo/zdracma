@@ -2,7 +2,9 @@
 //! the client sends in `Authorization: Bearer` from then on, and keeps only its SHA-256, so the memory of the server does
 //! not hold what opens a session. A session not used for `idle_timeout_ms` ends (`find` and `sweep`); Sair ends it.
 //! Wrong passwords for a login, `max_failures` in a row, make that login wait, the wait doubling at each one more, up
-//! to 15 minutes; they are forgotten 15 minutes after the wait ends, or at the right password. All under one lock,
+//! to 15 minutes; they are forgotten 15 minutes after the wait ends, or at the right password. A password counts as wrong
+//! from before it is checked (`attempt`), so many sent at once do not go past the wait; the right one takes it all back
+//! (`succeeded`), and one that could not be checked, itself (`forgive`). At most `max_tracked` logins are kept. All under one lock,
 //! held only to read or change the tables, never while waiting.
 const std = @import("std");
 const Allocator = std.mem.Allocator;
@@ -21,6 +23,8 @@ pub const max_wait_ms: i64 = 15 * std.time.ms_per_min;
 pub const Settings = struct {
     idle_timeout_ms: u64 = 1_800_000,
     max_failures: u32 = 5,
+    /// Logins whose wrong passwords are kept at once: past them the one with the fewest gives its place.
+    max_tracked: u32 = 10_000,
 };
 
 /// Who a session is of, copied out of the table.
@@ -175,18 +179,13 @@ pub const Sessions = struct {
         return self.open_sessions.count();
     }
 
-    /// How long `login` must still wait before another password; 0 when it may try now.
-    pub fn waitMs(self: *Sessions, login: []const u8, now_ms: i64) i64 {
+    /// Whether a password of `login` may be checked now; then it already counts as a wrong one.
+    pub fn attempt(self: *Sessions, login: []const u8, now_ms: i64) Allocator.Error!bool {
         self.mutex.lockUncancelable(self.io);
         defer self.mutex.unlock(self.io);
-        const failure = self.failures.get(login) orelse return 0;
-        return @max(failure.until_ms - now_ms, 0);
-    }
-
-    /// A wrong password for `login`.
-    pub fn failed(self: *Sessions, login: []const u8, now_ms: i64) Allocator.Error!void {
-        self.mutex.lockUncancelable(self.io);
-        defer self.mutex.unlock(self.io);
+        if (self.failures.get(login)) |failure| {
+            if (failure.until_ms > now_ms) return false;
+        } else if (self.failures.count() >= self.settings.max_tracked) self.giveUp();
         const entry = try self.failures.getOrPut(self.gpa, login);
         if (!entry.found_existing) {
             entry.key_ptr.* = self.gpa.dupe(u8, login) catch |err| {
@@ -198,12 +197,43 @@ pub const Sessions = struct {
         entry.value_ptr.count += 1;
         entry.value_ptr.until_ms = now_ms + waitAfter(entry.value_ptr.count, self.settings.max_failures);
         entry.value_ptr.forget_ms = entry.value_ptr.until_ms + max_wait_ms;
+        return true;
+    }
+
+    /// Forgets the login with the fewest wrong passwords, the one forgotten soonest among those: not one under attack.
+    /// With the lock.
+    fn giveUp(self: *Sessions) void {
+        var least: ?*const []const u8 = null;
+        var lowest: Failure = .{ .count = std.math.maxInt(u32), .until_ms = 0, .forget_ms = std.math.maxInt(i64) };
+        var kept = self.failures.iterator();
+        while (kept.next()) |entry| {
+            const failure = entry.value_ptr.*;
+            if (failure.count > lowest.count) continue;
+            if (failure.count == lowest.count and failure.forget_ms >= lowest.forget_ms) continue;
+            lowest = failure;
+            least = entry.key_ptr;
+        }
+        if (least) |key| self.drop(key.*);
+    }
+
+    /// Takes back the last `attempt` of `login`: its password could not be checked.
+    pub fn forgive(self: *Sessions, login: []const u8) void {
+        self.mutex.lockUncancelable(self.io);
+        defer self.mutex.unlock(self.io);
+        const failure = self.failures.getPtr(login) orelse return;
+        failure.count -= 1;
+        failure.until_ms = 0;
+        if (failure.count == 0) self.drop(login);
     }
 
     /// The right password for `login`: its wrong ones are forgotten.
     pub fn succeeded(self: *Sessions, login: []const u8) void {
         self.mutex.lockUncancelable(self.io);
         defer self.mutex.unlock(self.io);
+        self.drop(login);
+    }
+
+    fn drop(self: *Sessions, login: []const u8) void {
         const removed = self.failures.fetchRemove(login) orelse return;
         self.gpa.free(removed.key);
     }

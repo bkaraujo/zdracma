@@ -1373,3 +1373,80 @@ test "leiaute: Orçamento keeps its grid where it is when a value is refused" {
     try b.waitText(".budget .said", "Valor inválido: use números como 1.234,56.");
     try equalText(grid, try box(b, a, ".grid-scroll"));
 }
+
+// Fora da navegação: o que não passa de um livro, de um usuário ou de uma tela para outra.
+
+test "nothing a screen keeps passes to the ledger opened next: the accounts checked, the file being imported, the search" {
+    var setup: Setup = undefined;
+    try setup.init();
+    defer setup.deinit();
+    const b = &setup.browser;
+    var arena = std.heap.ArenaAllocator.init(gpa);
+    defer arena.deinit();
+    const a = arena.allocator();
+    try setup.seed();
+    try setup.open();
+    const visit = "history.pushState(null, '', arguments[0]); window.dispatchEvent(new PopStateEvent('popstate')); return '';";
+    _ = try b.text(a, visit, .{"/extrato"});
+    try b.click("[data-show=planned]");
+    try b.waitSelector("[data-show=planned].current");
+    _ = try b.text(a, visit, .{"/importacao"});
+    try b.waitSelector("[data-step=file]");
+    _ = try b.text(a, pick_file_script, .{ "flash-2026-10.csv", @embedFile("fixtures/flash-statement-2026-10.csv") });
+    try b.click("[data-action=read]");
+    try b.waitSelector("[data-describe]");
+
+    try b.click("[data-action=choose]");
+    try b.click("[data-ledger=Casa]");
+    try b.waitText(".bar .title", "Início");
+    _ = try b.text(a, visit, .{"/importacao"});
+    try b.waitSelector("[data-step=file]");
+    _ = try b.text(a, visit, .{"/extrato"});
+    try b.waitSelector("[data-show=both].current");
+}
+
+test "a dialog closes when another screen is shown" {
+    var setup: Setup = undefined;
+    try setup.init();
+    defer setup.deinit();
+    const b = &setup.browser;
+    var arena = std.heap.ArenaAllocator.init(gpa);
+    defer arena.deinit();
+    try setup.seed();
+    try setup.open();
+    try b.go("/plano-de-contas");
+    try b.waitSelector("[data-row=Mercado]");
+    try b.click("[data-action=screen_action]");
+    try b.waitSelector(".dialog");
+    _ = try b.text(arena.allocator(), "App.go('/extrato'); return '';", .{});
+    try b.waitText(".bar .title", "Extrato");
+    try b.wait("!document.querySelector('.dialog')");
+}
+
+test "Lançar with the server out of reach says so" {
+    var setup: Setup = undefined;
+    try setup.init();
+    defer setup.deinit();
+    const b = &setup.browser;
+    try setup.seed();
+    try setup.open();
+    try b.go("/extrato");
+    try b.waitSelector("[data-show=both].current");
+    const port = setup.served.server.port();
+    setup.served.server.stop();
+    try b.click("[data-action=screen_action]");
+    try b.waitText(".toast:last-child .text", "Não foi possível falar com o servidor.");
+    try setup.served.listen(port);
+}
+
+test "the CSV quotes what divides fields and lines, and leaves no formula; an amount stays one" {
+    var setup: Setup = undefined;
+    try setup.init();
+    defer setup.deinit();
+    const b = &setup.browser;
+    var arena = std.heap.ArenaAllocator.init(gpa);
+    defer arena.deinit();
+    try b.go("/");
+    const script = "return Screens.csv([['Casa; \"nova\"', '-1.234,56'], ['=1+1', '-x'], ['Aluguel', '0,00']]);";
+    try equalText("\"Casa; \"\"nova\"\"\";-1.234,56\n'=1+1;'-x\nAluguel;0,00", try b.text(arena.allocator(), script, .{}));
+}

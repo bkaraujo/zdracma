@@ -92,7 +92,8 @@ fn of(context: ?*anyopaque) *ScreenRoutes {
 /// The ledger of the route, read in a transaction of its own, for an actor that may `need` it; or the answer that it
 /// may not.
 const Opened = union(enum) { answer: Response, ledger: Begun };
-const Begun = struct { unit: backends.Unit, loaded: @import("application/ports/shared_ledger.zig").Loaded };
+const Loaded = @import("application/ports/shared_ledger.zig").Loaded;
+const Begun = struct { unit: backends.Unit, loaded: Loaded };
 
 fn opened(self: *ScreenRoutes, req: *WebRequest, need: Need) !Opened {
     return switch (try allowed(req, need)) {
@@ -105,6 +106,27 @@ fn begun(self: *ScreenRoutes, req: *WebRequest, may: May) !Begun {
     const unit = try self.backend.begin(req.arena, may.actor);
     errdefer unit.abandon();
     return .{ .unit = unit, .loaded = try unit.ledger.load(req.arena, may.ledger) };
+}
+
+/// The ledger of the route, for one that only reads it: the transaction is over and its connection back in the pool
+/// before anything is worked out.
+const Viewed = union(enum) { answer: Response, ledger: Loaded };
+
+fn viewed(self: *ScreenRoutes, req: *WebRequest) !Viewed {
+    return switch (try opened(self, req, .read)) {
+        .answer => |answer| .{ .answer = answer },
+        .ledger => |found| .{ .ledger = try finished(found) },
+    };
+}
+
+fn finished(found: Begun) !Loaded {
+    errdefer {
+        var loaded = found.loaded;
+        loaded.replica.deinit();
+        found.unit.abandon();
+    }
+    try found.unit.finish(true);
+    return found.loaded;
 }
 
 /// The ledger of the route and the actor that may `need` it, with nothing read; or the answer that it may not.
@@ -153,12 +175,10 @@ fn statement(context: ?*anyopaque, req: *WebRequest) anyerror!Response {
         error.Invalid => return answers.refused(req.arena, Refusal.validation("screen.accounts.invalid"), .unprocessable_content),
         else => return err,
     };
-    const found = switch (try opened(self, req, .read)) {
+    var loaded = switch (try viewed(self, req)) {
         .answer => |answer| return answer,
         .ledger => |value| value,
     };
-    errdefer found.unit.abandon();
-    var loaded = found.loaded;
     defer loaded.replica.deinit();
     const spec: entries.StatementSpec = .{
         .month = month,
@@ -168,35 +188,31 @@ fn statement(context: ?*anyopaque, req: *WebRequest) anyerror!Response {
     };
     const use_case: entries.EntriesUseCase = .{ .ledger = &loaded.replica.ledger };
     const shown = try wire.statementOf(req.arena, try use_case.statement(req.arena, spec));
-    return concluded(found.unit, try answers.encode(req.arena, .ok, shown), true);
+    return try answers.encode(req.arena, .ok, shown);
 }
 
 fn installments(context: ?*anyopaque, req: *WebRequest) anyerror!Response {
     const self = of(context);
     const month = monthOf(req) orelse return answers.refused(req.arena, no_month, .unprocessable_content);
-    const found = switch (try opened(self, req, .read)) {
+    var loaded = switch (try viewed(self, req)) {
         .answer => |answer| return answer,
         .ledger => |value| value,
     };
-    errdefer found.unit.abandon();
-    var loaded = found.loaded;
     defer loaded.replica.deinit();
     const use_case: entries.EntriesUseCase = .{ .ledger = &loaded.replica.ledger };
     const computed = try use_case.installments(req.arena, month, req.http.parameter("search") orelse "");
-    return concluded(found.unit, try answers.encode(req.arena, .ok, try wire.installmentsOf(req.arena, computed)), true);
+    return try answers.encode(req.arena, .ok, try wire.installmentsOf(req.arena, computed));
 }
 
 fn accounts(context: ?*anyopaque, req: *WebRequest) anyerror!Response {
     const self = of(context);
-    const found = switch (try opened(self, req, .read)) {
+    var loaded = switch (try viewed(self, req)) {
         .answer => |answer| return answer,
         .ledger => |value| value,
     };
-    errdefer found.unit.abandon();
-    var loaded = found.loaded;
     defer loaded.replica.deinit();
     const use_case: entries.EntriesUseCase = .{ .ledger = &loaded.replica.ledger };
-    return concluded(found.unit, try answers.encode(req.arena, .ok, try wire.choicesOf(req.arena, try use_case.choices(req.arena))), true);
+    return try answers.encode(req.arena, .ok, try wire.choicesOf(req.arena, try use_case.choices(req.arena)));
 }
 
 fn launch(context: ?*anyopaque, req: *WebRequest) anyerror!Response {
@@ -223,17 +239,15 @@ fn remove(context: ?*anyopaque, req: *WebRequest) anyerror!Response {
 fn chart(context: ?*anyopaque, req: *WebRequest) anyerror!Response {
     const self = of(context);
     const day = dayOf(self, req) orelse return answers.refused(req.arena, no_day, .unprocessable_content);
-    const found = switch (try opened(self, req, .read)) {
+    var loaded = switch (try viewed(self, req)) {
         .answer => |answer| return answer,
         .ledger => |value| value,
     };
-    errdefer found.unit.abandon();
-    var loaded = found.loaded;
     defer loaded.replica.deinit();
     const records = @import("application/usecases/records_use_case.zig");
     const use_case: records.RecordsUseCase = .{ .ledger = &loaded.replica.ledger };
     const computed = try use_case.chart(req.arena, day, req.http.parameter("search") orelse "");
-    return concluded(found.unit, try answers.encode(req.arena, .ok, try wire.chartOf(req.arena, computed)), true);
+    return try answers.encode(req.arena, .ok, try wire.chartOf(req.arena, computed));
 }
 
 /// The day of the query, days since 1970-01-01; today of the server without one; null for one that is no day.
@@ -282,36 +296,32 @@ fn deleteAccount(context: ?*anyopaque, req: *WebRequest) anyerror!Response {
 
 fn projectList(context: ?*anyopaque, req: *WebRequest) anyerror!Response {
     const self = of(context);
-    const found = switch (try opened(self, req, .read)) {
+    var loaded = switch (try viewed(self, req)) {
         .answer => |answer| return answer,
         .ledger => |value| value,
     };
-    errdefer found.unit.abandon();
-    var loaded = found.loaded;
     defer loaded.replica.deinit();
     const records = @import("application/usecases/records_use_case.zig");
     const use_case: records.RecordsUseCase = .{ .ledger = &loaded.replica.ledger };
     const computed = try use_case.projects(req.arena, req.http.parameter("search") orelse "");
-    return concluded(found.unit, try answers.encode(req.arena, .ok, try wire.projectsOf(req.arena, computed)), true);
+    return try answers.encode(req.arena, .ok, try wire.projectsOf(req.arena, computed));
 }
 
 fn projectOne(context: ?*anyopaque, req: *WebRequest) anyerror!Response {
     const self = of(context);
     const id = answers.idParam(req, "project") orelse return Response.init(.not_found, "");
-    const found = switch (try opened(self, req, .read)) {
+    var loaded = switch (try viewed(self, req)) {
         .answer => |answer| return answer,
         .ledger => |value| value,
     };
-    errdefer found.unit.abandon();
-    var loaded = found.loaded;
     defer loaded.replica.deinit();
     const records = @import("application/usecases/records_use_case.zig");
     const use_case: records.RecordsUseCase = .{ .ledger = &loaded.replica.ledger };
     const computed = try use_case.project(req.arena, id) orelse {
         const missing = @import("domain/projects/project.zig").missing(id);
-        return concluded(found.unit, try answers.refused(req.arena, missing, .not_found), true);
+        return try answers.refused(req.arena, missing, .not_found);
     };
-    return concluded(found.unit, try answers.encode(req.arena, .ok, try wire.projectOf(req.arena, computed)), true);
+    return try answers.encode(req.arena, .ok, try wire.projectOf(req.arena, computed));
 }
 
 fn createProject(context: ?*anyopaque, req: *WebRequest) anyerror!Response {
@@ -366,16 +376,14 @@ fn budget(context: ?*anyopaque, req: *WebRequest) anyerror!Response {
     const self = of(context);
     const day = dayOf(self, req) orelse return answers.refused(req.arena, no_day, .unprocessable_content);
     const shown = reportYear(req, day) orelse return answers.refused(req.arena, no_year, .unprocessable_content);
-    const found = switch (try opened(self, req, .read)) {
+    var loaded = switch (try viewed(self, req)) {
         .answer => |answer| return answer,
         .ledger => |value| value,
     };
-    errdefer found.unit.abandon();
-    var loaded = found.loaded;
     defer loaded.replica.deinit();
     const use_case: planning.PlanningUseCase = .{ .ledger = &loaded.replica.ledger };
     const computed = try use_case.budget(req.arena, shown, req.http.parameter("search") orelse "");
-    return concluded(found.unit, try answers.encode(req.arena, .ok, try wire.budgetOf(req.arena, computed)), true);
+    return try answers.encode(req.arena, .ok, try wire.budgetOf(req.arena, computed));
 }
 
 const no_year = Refusal.validation("screen.year.invalid");
@@ -443,16 +451,14 @@ fn home(context: ?*anyopaque, req: *WebRequest) anyerror!Response {
     const self = of(context);
     const span = spanOf(req) orelse return answers.refused(req.arena, Refusal.validation("screen.span.invalid"), .unprocessable_content);
     const day = dayOf(self, req) orelse return answers.refused(req.arena, no_day, .unprocessable_content);
-    const found = switch (try opened(self, req, .read)) {
+    var loaded = switch (try viewed(self, req)) {
         .answer => |answer| return answer,
         .ledger => |value| value,
     };
-    errdefer found.unit.abandon();
-    var loaded = found.loaded;
     defer loaded.replica.deinit();
     const use_case: overview.OverviewUseCase = .{ .ledger = &loaded.replica.ledger };
     const computed = try use_case.home(req.arena, day, span);
-    return concluded(found.unit, try answers.encode(req.arena, .ok, try report_wire.homeOf(req.arena, computed)), true);
+    return try answers.encode(req.arena, .ok, try report_wire.homeOf(req.arena, computed));
 }
 
 fn spanOf(req: *const WebRequest) ?u16 {
@@ -490,17 +496,15 @@ fn evolution(context: ?*anyopaque, req: *WebRequest) anyerror!Response {
     const self = of(context);
     const day = dayOf(self, req) orelse return answers.refused(req.arena, no_day, .unprocessable_content);
     const year = reportYear(req, day) orelse return answers.refused(req.arena, no_year, .unprocessable_content);
-    const found = switch (try opened(self, req, .read)) {
+    var loaded = switch (try viewed(self, req)) {
         .answer => |answer| return answer,
         .ledger => |value| value,
     };
-    errdefer found.unit.abandon();
-    var loaded = found.loaded;
     defer loaded.replica.deinit();
     const use_case: overview.OverviewUseCase = .{ .ledger = &loaded.replica.ledger };
     const spec: overview.Spec = .{ .year = year, .today = day, .planned = plannedOf(req), .search = req.http.parameter("search") orelse "" };
     const computed = try use_case.evolution(req.arena, spec);
-    return concluded(found.unit, try answers.encode(req.arena, .ok, try report_wire.evolutionOf(req.arena, computed)), true);
+    return try answers.encode(req.arena, .ok, try report_wire.evolutionOf(req.arena, computed));
 }
 
 /// What a value of Evolução is: `account` (none for the result) and `column` (0 to 13).
@@ -510,17 +514,15 @@ fn evolutionDetail(context: ?*anyopaque, req: *WebRequest) anyerror!Response {
     const year = reportYear(req, day) orelse return answers.refused(req.arena, no_year, .unprocessable_content);
     const column = columnOf(req, 13) orelse return answers.refused(req.arena, no_column, .unprocessable_content);
     const account = accountOf(req) catch return answers.refused(req.arena, Refusal.validation("screen.accounts.invalid"), .unprocessable_content);
-    const found = switch (try opened(self, req, .read)) {
+    var loaded = switch (try viewed(self, req)) {
         .answer => |answer| return answer,
         .ledger => |value| value,
     };
-    errdefer found.unit.abandon();
-    var loaded = found.loaded;
     defer loaded.replica.deinit();
     const use_case: overview.OverviewUseCase = .{ .ledger = &loaded.replica.ledger };
     const asked: overview.Asked = .{ .year = year, .account = account, .column = column, .planned = plannedOf(req) };
     const computed = try use_case.detail(req.arena, asked, day);
-    return concluded(found.unit, try answers.encode(req.arena, .ok, try report_wire.detailOf(req.arena, computed)), true);
+    return try answers.encode(req.arena, .ok, try report_wire.detailOf(req.arena, computed));
 }
 
 const no_column = Refusal.validation("screen.column.invalid");
@@ -529,16 +531,14 @@ fn netWorth(context: ?*anyopaque, req: *WebRequest) anyerror!Response {
     const self = of(context);
     const day = dayOf(self, req) orelse return answers.refused(req.arena, no_day, .unprocessable_content);
     const year = reportYear(req, day) orelse return answers.refused(req.arena, no_year, .unprocessable_content);
-    const found = switch (try opened(self, req, .read)) {
+    var loaded = switch (try viewed(self, req)) {
         .answer => |answer| return answer,
         .ledger => |value| value,
     };
-    errdefer found.unit.abandon();
-    var loaded = found.loaded;
     defer loaded.replica.deinit();
     const use_case: worth.WorthUseCase = .{ .ledger = &loaded.replica.ledger };
     const computed = try use_case.netWorth(req.arena, year, day, req.http.parameter("search") orelse "");
-    return concluded(found.unit, try answers.encode(req.arena, .ok, try report_wire.netWorthOf(req.arena, computed)), true);
+    return try answers.encode(req.arena, .ok, try report_wire.netWorthOf(req.arena, computed));
 }
 
 /// The memória de cálculo of a value of Patrimônio: `account` (none for the net worth) and `column` (0 to 12).
@@ -548,16 +548,14 @@ fn netWorthMemory(context: ?*anyopaque, req: *WebRequest) anyerror!Response {
     const year = reportYear(req, day) orelse return answers.refused(req.arena, no_year, .unprocessable_content);
     const column = columnOf(req, 12) orelse return answers.refused(req.arena, no_column, .unprocessable_content);
     const account = accountOf(req) catch return answers.refused(req.arena, Refusal.validation("screen.accounts.invalid"), .unprocessable_content);
-    const found = switch (try opened(self, req, .read)) {
+    var loaded = switch (try viewed(self, req)) {
         .answer => |answer| return answer,
         .ledger => |value| value,
     };
-    errdefer found.unit.abandon();
-    var loaded = found.loaded;
     defer loaded.replica.deinit();
     const use_case: worth.WorthUseCase = .{ .ledger = &loaded.replica.ledger };
     const computed = try use_case.memory(req.arena, .{ .year = year, .account = account, .column = column });
-    return concluded(found.unit, try answers.encode(req.arena, .ok, try report_wire.memoryOf(req.arena, computed)), true);
+    return try answers.encode(req.arena, .ok, try report_wire.memoryOf(req.arena, computed));
 }
 
 /// The document of the file sent, read only for who may write in the ledger; or the answer that it can't be.
@@ -585,17 +583,15 @@ fn importReview(context: ?*anyopaque, req: *WebRequest) anyerror!Response {
         .document => |value| value,
     };
     const sent = read.asked;
-    const found = try begun(self, req, read.may);
-    errdefer found.unit.abandon();
-    var loaded = found.loaded;
+    var loaded = try finished(try begun(self, req, read.may));
     defer loaded.replica.deinit();
     const use_case: reviewing.ReviewUseCase = .{ .ledger = &loaded.replica.ledger };
     const choices = try import_wire.choicesFrom(req.arena, sent.file);
     const computed = switch (try use_case.review(req.arena, sent.document, sent.file.account, choices)) {
         .done => |value| value,
-        .refused => |refusal| return concluded(found.unit, try answers.refused(req.arena, refusal, .unprocessable_content), true),
+        .refused => |refusal| return try answers.refused(req.arena, refusal, .unprocessable_content),
     };
-    return concluded(found.unit, try answers.encode(req.arena, .ok, try import_wire.reviewOf(req.arena, computed)), true);
+    return try answers.encode(req.arena, .ok, try import_wire.reviewOf(req.arena, computed));
 }
 
 /// Importar: the lines chosen of the file, all or none; the account they went into.
@@ -627,16 +623,14 @@ fn importSaved(use_case: anytype, ledger: anytype, arena: Allocator, asked: Impo
 /// Conflitos: the transactions held in the queue.
 fn conflicts(context: ?*anyopaque, req: *WebRequest) anyerror!Response {
     const self = of(context);
-    const found = switch (try opened(self, req, .read)) {
+    var loaded = switch (try viewed(self, req)) {
         .answer => |answer| return answer,
         .ledger => |value| value,
     };
-    errdefer found.unit.abandon();
-    var loaded = found.loaded;
     defer loaded.replica.deinit();
     const use_case: reviewing.ReviewUseCase = .{ .ledger = &loaded.replica.ledger };
     const held = try use_case.held(req.arena, loaded.replica.held.all());
-    return concluded(found.unit, try answers.encode(req.arena, .ok, try import_wire.conflictsOf(req.arena, held)), true);
+    return try answers.encode(req.arena, .ok, try import_wire.conflictsOf(req.arena, held));
 }
 
 fn specOf(id: ids.Id, body: wire.AccountSpec) @import("domain/ledger/chart_edit.zig").CreateSpec {

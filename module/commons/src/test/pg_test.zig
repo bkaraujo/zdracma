@@ -198,6 +198,28 @@ test "a server that does not know the password is refused" {
     try expectOpenFails(scramBadSignature, error.AuthenticationFailed);
 }
 
+/// Begins SCRAM and then says `next`, a step of the authentication out of its turn.
+fn outOfTurn(comptime next: u32) Script {
+    return struct {
+        fn run(peer: *Peer) !void {
+            try peer.startup();
+            try peer.authentication(10);
+            _ = try peer.read();
+            try peer.authentication(next);
+        }
+    }.run;
+}
+
+fn proofFirst(peer: *Peer) !void {
+    try peer.startup();
+    try peer.authentication(11);
+}
+
+test "a server that begins SCRAM and skips the proof that it knows the password is refused" {
+    inline for (.{ 0, 3, 10, 12 }) |next| try expectOpenFails(outOfTurn(next), error.AuthenticationFailed);
+    try expectOpenFails(proofFirst, error.AuthenticationFailed);
+}
+
 fn rejected(peer: *Peer) !void {
     try peer.startup();
     try peer.fail("password authentication failed");
@@ -423,7 +445,7 @@ test "an idle connection proves it works within the time to connect, not the tim
 fn limits(peer: *Peer) !void {
     const r = &peer.reader.interface;
     const length = try r.takeInt(u32, .big);
-    if (std.mem.find(u8, try r.take(length - 4), "statement_timeout\x00700\x00\x00") == null) return error.NoLimit;
+    if (std.mem.find(u8, try r.take(length - 4), "statement_timeout\x00700\x00idle_in_transaction_session_timeout\x0060000\x00tcp_keepalives_idle\x0030\x00") == null) return error.NoLimit;
     try peer.authentication(0);
     try peer.ready();
     var bound = false;
@@ -443,7 +465,7 @@ test "the limit of a statement goes with the session, and changes with it" {
     const connection = try impatient(fake, .{ .statement_ms = 700 });
     defer connection.close();
     try connection.setTimeouts(connection.timeouts.unlimited());
-    try std.testing.expectEqual(pg.Timeouts{ .statement_ms = 0, .response_ms = 0 }, connection.timeouts);
+    try std.testing.expectEqual(pg.Timeouts{ .statement_ms = 0, .response_ms = 0, .idle_transaction_ms = 0 }, connection.timeouts);
     try std.testing.expectEqual(0, connection.transport.socket.timeout_ms);
 }
 

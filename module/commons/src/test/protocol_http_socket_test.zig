@@ -102,3 +102,35 @@ test "a drain skips empty pieces, and sends nothing for a last piece repeated no
     var got: [8]u8 = undefined;
     try std.testing.expectEqualStrings("abc", got[0..ends.take(&got)]);
 }
+
+test "a request that takes too long as a whole fails, however soon each piece comes" {
+    const clock = @import("clock.zig");
+
+    var ends = Ends{ .fds = undefined };
+    try ends.open(0);
+    defer ends.close();
+    ends.socket.pace = .start(60_000);
+    ends.put("a");
+    try std.testing.expectEqual('a', try ends.socket.reader.takeByte());
+    try std.testing.expectEqual(1, ends.socket.pace.received);
+    ends.socket.pace.began_ms = clock.millis() - 60_001;
+    ends.put("b");
+    try std.testing.expectError(error.ReadFailed, ends.socket.reader.takeByte());
+    // What came gives the request more time.
+    ends.socket.pace.received = 80_000;
+    try std.testing.expectEqual('b', try ends.socket.reader.takeByte());
+    // The wait of a silent read ends with the time of the request.
+    ends.socket.pace = .start(5);
+    try std.testing.expectError(error.ReadFailed, ends.socket.reader.takeByte());
+    ends.socket.pace = .start(60_000);
+    ends.socket.timeout_ms = 5;
+    try std.testing.expectError(error.ReadFailed, ends.socket.reader.takeByte());
+}
+
+test "a socket that may not wait fails instead" {
+    var ends = Ends{ .fds = undefined };
+    try ends.open(0);
+    defer ends.close();
+    ends.socket.link.patient = false;
+    try std.testing.expectError(error.ReadFailed, ends.socket.reader.takeByte());
+}

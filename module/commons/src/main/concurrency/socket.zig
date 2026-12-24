@@ -32,6 +32,8 @@ pub const Socket = struct {
     /// The longest wait for the peer, in ms; 0 is no limit.
     timeout_ms: u32 = 0,
     failure: ?Failure = null,
+    /// False once nobody can wait for the peer: a read or write that does not go now fails.
+    patient: bool = true,
 
     /// Takes `fd`, a connected stream socket, and makes it non-blocking.
     pub fn init(fd: linux.fd_t, timeout_ms: u32) ConnectError!Socket {
@@ -118,6 +120,7 @@ pub const Socket = struct {
 
     /// Waits until the socket is ready for `interest`; `failure` says why when it cannot be.
     fn pause(self: *Socket, interest: fiber.Interest) error{Unreachable}!void {
+        if (!self.patient) return self.fail(.timeout, error.Unreachable);
         const outcome = switch (interest) {
             .readable => fiber.readable(self.fd, self.timeout_ms),
             .writable => fiber.writable(self.fd, self.timeout_ms),

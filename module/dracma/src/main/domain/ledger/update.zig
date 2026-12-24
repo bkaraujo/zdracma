@@ -42,6 +42,7 @@ pub fn update(ledger: *const Ledger, scratch: Allocator, spec: UpdateSpec) Alloc
     if (textRefusal(stored, description, note)) |refused| return .{ .refused = refused };
     if (check.legsOf(&ledger.chart, legs)) |refused| return .{ .refused = refused };
     const found = (stored orelse return .{ .refused = creation.missing(spec.id) }).*;
+    if (ledger.projects.touchesArchived(found)) return .{ .refused = Refusal.rule("project.archived") };
     var updated = found;
     updated.description = description;
     updated.note = note;
@@ -54,6 +55,7 @@ pub fn update(ledger: *const Ledger, scratch: Allocator, spec: UpdateSpec) Alloc
     updated.installments = total(found, updated.legs);
     if (closing.daysRefusal(updated)) |refused| return .{ .refused = refused };
     if (try closing.allowUpdate(ledger, scratch, found, updated)) |refused| return .{ .refused = refused };
+    if (ledger.projects.touchesArchived(updated)) return .{ .refused = Refusal.rule("project.archived") };
     return .{ .done = try marks.resolve(scratch, found, updated) };
 }
 
@@ -69,6 +71,7 @@ pub fn updateInstallment(ledger: *const Ledger, scratch: Allocator, spec: Instal
         if (closing.openDay(ledger, stored.effective(leg.*))) |refused| return .{ .refused = refused };
     }
     if (!found) return .{ .refused = Refusal.notFound("transaction.installment.not_found").with("number", .{ .plain = spec.installment }) };
+    if (ledger.projects.touchesArchived(stored)) return .{ .refused = Refusal.rule("project.archived") };
     if (stored.reversed(spec.installment)) return .{ .refused = Refusal.rule("transaction.reversal.changed") };
     var updated = stored;
     updated.legs = legs;

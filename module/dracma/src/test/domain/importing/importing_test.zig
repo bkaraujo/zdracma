@@ -199,8 +199,9 @@ test "writes all the chosen lines or none" {
 }
 
 fn longName(b: *Book) !?[]const u8 {
-    const lines = [_]Line{line(1, &@as([81]u8, @splat('n')), -1)};
-    return send(b, document(&lines), fixture.bank_a, &.{.{ .index = 0, .category = fixture.market }});
+    const lines = [_]Line{line(1, "LOJA", -1)};
+    const typed: [81]u8 = @splat('n');
+    return send(b, document(&lines), fixture.bank_a, &.{.{ .index = 0, .category = fixture.market, .description = &typed }});
 }
 
 test "links the line to an item of a project" {
@@ -302,7 +303,9 @@ test "reads a history written in odd ways" {
     const own = [_]book.Leg{out(fixture.bank_a, 1)};
     try b.ledger.transactions.put(.{ .id = steam, .date = day, .name = "Curiosa", .legs = &money });
     try b.ledger.transactions.put(.{ .id = food, .date = day, .name = "Curiosa", .legs = &own });
-    const found = try history.suggest(&b.ledger, b.scratch(), fixture.bank_a, "Curiosa");
+    const index: history.Index = try .init(&b.ledger, b.scratch());
+    const found = try index.suggest(b.scratch(), fixture.bank_a, "Curiosa");
+    try expect((try index.suggest(b.scratch(), fixture.bank_a, "Nunca vista")).category == null);
     try equal(fixture.bank_b, found.category.?);
     try equal(@as(usize, 0), found.descriptions.len);
 }
@@ -368,4 +371,15 @@ test "finds the lines of an invoice already written on days out of its cycle" {
     const entries = [_]Entry{ .{ .index = 0, .category = fixture.market }, .{ .index = 1, .category = fixture.market }, .{ .index = 2, .category = fixture.market } };
     try book.expectDone(try send(&b, sent, fixture.card, &entries));
     for ((try reviewed(&b, sent, fixture.card)).lines) |found| try equal(review.Status.duplicate, found.status);
+}
+
+test "cuts the name of the bank that is too long, and knows its line again" {
+    var b: Book = try .init(gpa);
+    defer b.deinit();
+    const tail: [70][2]u8 = @splat("á".*);
+    const long = "Pagamento de fornecedor " ++ @as(*const [140]u8, @ptrCast(&tail));
+    const sent = document(&.{line(3, long, -500)});
+    try book.expectDone(try send(&b, sent, fixture.bank_a, &.{.{ .index = 0, .category = fixture.market }}));
+    try equalText(long[0 .. 24 + 2 * 56], b.ledger.transactions.all()[0].name.?);
+    try equal(review.Status.duplicate, (try reviewed(&b, sent, fixture.bank_a)).lines[0].status);
 }

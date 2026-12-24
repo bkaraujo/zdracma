@@ -301,8 +301,10 @@ pub const Shell = struct {
     }
 
     /// Alt and an arrow, not taken by a part of the screen: Left and Right move the period of a screen that has one;
-    /// Up and Down go to the screen before or after in the menu (none past its ends, none from its foot).
+    /// Up and Down go to the screen before or after in the menu (none past its ends, none from its foot). Nothing while
+    /// something open over the screen has the keyboard.
     fn shortcuts(self: *Shell, ui: *Ui, period: Period) void {
+        if (ui.holding.before) return;
         const inputs = @import("infrastructure/ui/toolkit/input.zig");
         const alt: inputs.Modifiers = .{ .alt = true };
         const step = stepOf(period);

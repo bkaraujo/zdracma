@@ -37,6 +37,54 @@ fn categoryOf(ledger: *const Ledger, transaction: Transaction, imported: Id) ?Id
     return first;
 }
 
+/// The transactions of the ledger by the key of their names and descriptions, the latest first. Made once for all the
+/// lines of a document: ordering the ledger at each line took longer than all the rest of the review.
+pub const Index = struct {
+    ledger: *const Ledger,
+    latest: []const Transaction,
+    /// Where each key is in `latest`.
+    keyed: std.array_hash_map.String(std.ArrayList(u32)) = .empty,
+
+    pub fn init(ledger: *const Ledger, a: Allocator) Allocator.Error!Index {
+        const latest = try a.dupe(Transaction, ledger.transactions.all());
+
+        const queries = @import("domain/ledger/queries.zig");
+        std.mem.sort(Transaction, latest, {}, queries.newer);
+        var result: Index = .{ .ledger = ledger, .latest = latest };
+        for (latest, 0..) |transaction, at| {
+            for ([_]?[]const u8{ transaction.name, transaction.description }) |text| {
+                try result.add(a, try keys.nameKey(a, text orelse continue), @intCast(at));
+            }
+        }
+        return result;
+    }
+
+    /// Once for a transaction, even when its name and its description have the same key.
+    fn add(self: *Index, a: Allocator, key: []const u8, at: u32) Allocator.Error!void {
+        const slot = try self.keyed.getOrPutValue(a, key, .empty);
+        if (slot.value_ptr.getLastOrNull() == at) return;
+        try slot.value_ptr.append(a, at);
+    }
+
+    /// What the history says of the lines named `name`, imported into `account`.
+    pub fn suggest(self: *const Index, a: Allocator, account: Id, name: []const u8) Allocator.Error!Suggestion {
+        const key = try keys.nameKey(a, name);
+        if (key.len == 0) return .{};
+        const places = self.keyed.get(key) orelse return .{};
+        var found: Found = .{ .a = a };
+        // Latest first, so that stable sorts keep the latest before on a tie.
+        for (places.items) |at| {
+            const category = categoryOf(self.ledger, self.latest[at], account) orelse continue;
+            try found.add(self.latest[at], category);
+        }
+        std.mem.sort(Name, found.names.items, {}, moreUsed);
+        std.mem.sort(Counted, found.descriptions.items, {}, countedMore);
+        const descriptions = try a.alloc([]const u8, found.descriptions.items.len);
+        for (descriptions, found.descriptions.items) |*text, counted| text.* = counted.text;
+        return .{ .category = found.mostUsed(), .names = found.names.items, .descriptions = descriptions };
+    }
+};
+
 const Found = struct {
     a: Allocator,
     categories: std.array_hash_map.Auto(Id, u32) = .empty,
@@ -78,40 +126,6 @@ const Found = struct {
         return result;
     }
 };
-
-/// What the history says of the lines named `name`, imported into `account`.
-pub fn suggest(ledger: *const Ledger, a: Allocator, account: Id, name: []const u8) Allocator.Error!Suggestion {
-    const key = try keys.nameKey(a, name);
-    if (key.len == 0) return .{};
-    var found: Found = .{ .a = a };
-    // Latest first, so that stable sorts keep the latest before on a tie.
-    for (try latest(ledger, a)) |transaction| {
-        if (!try named(a, transaction, key)) continue;
-        const category = categoryOf(ledger, transaction, account) orelse continue;
-        try found.add(transaction, category);
-    }
-    std.mem.sort(Name, found.names.items, {}, moreUsed);
-    std.mem.sort(Counted, found.descriptions.items, {}, countedMore);
-    const descriptions = try a.alloc([]const u8, found.descriptions.items.len);
-    for (descriptions, found.descriptions.items) |*text, counted| text.* = counted.text;
-    return .{ .category = found.mostUsed(), .names = found.names.items, .descriptions = descriptions };
-}
-
-fn latest(ledger: *const Ledger, a: Allocator) Allocator.Error![]const Transaction {
-    const result = try a.dupe(Transaction, ledger.transactions.all());
-
-    const queries = @import("domain/ledger/queries.zig");
-    std.mem.sort(Transaction, result, {}, queries.newer);
-    return result;
-}
-
-/// Whether the name or the description of the transaction has the key.
-fn named(a: Allocator, transaction: Transaction, key: []const u8) Allocator.Error!bool {
-    for ([_]?[]const u8{ transaction.name, transaction.description }) |text| {
-        if (std.mem.eql(u8, try keys.nameKey(a, text orelse continue), key)) return true;
-    }
-    return false;
-}
 
 fn moreUsed(_: void, a: Name, b: Name) bool {
     return a.uses > b.uses;

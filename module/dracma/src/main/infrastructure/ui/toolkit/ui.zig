@@ -102,7 +102,12 @@ const Mark = struct {
 const Painted = struct { paint: Paint, next: u32 = none };
 
 /// A part that took input in the frame before, in the order drawn.
-const Hit = struct { id: Id, rect: Rect, focusable: bool };
+const Hit = struct { id: Id, rect: Rect, focusable: bool, node: u32 };
+/// Where a part was in the frame before, and the last node inside it.
+const Placed = struct { rect: Rect, end: u32 };
+/// Whether the keyboard is of something open over the screen (a dialog, a drawer, a list, a cell being edited), which
+/// says so as it is described: in this frame, and in the one before. The shortcuts of the shell, which come first, wait.
+const Holding = struct { now: bool = false, before: bool = false };
 
 // fields: 18
 pub const Ui = struct {
@@ -118,7 +123,7 @@ pub const Ui = struct {
     /// The node of each id of the frame.
     seen: std.AutoHashMapUnmanaged(Id, u32) = .empty,
     /// Of the frame before: where each part was, and the ones that took input.
-    rects: std.AutoHashMapUnmanaged(Id, Rect) = .empty,
+    rects: std.AutoHashMapUnmanaged(Id, Placed) = .empty,
     hits: std.ArrayList(Hit) = .empty,
     focusables: std.ArrayList(Id) = .empty,
     input: inputs.Frame = .{},
@@ -126,6 +131,7 @@ pub const Ui = struct {
     active: Id = nobody,
     focus: Id = nobody,
     clipboard: Clipboard = .{},
+    holding: Holding = .{},
 
     pub fn init(gpa: Allocator, font_list: []const fonts.Font) Ui {
         return .{ .gpa = gpa, .fonts = font_list };
@@ -158,6 +164,7 @@ pub const Ui = struct {
         self.seen.clearRetainingCapacity();
         self.focusables.clearRetainingCapacity();
         self.clipboard = .{};
+        self.holding = .{ .before = self.holding.now };
         const root = try self.addNode(none, nobody, .{ .width = .{ .fixed = area.w }, .height = .{ .fixed = area.h } });
         self.nodes.items[root].rect = area;
         try self.open_nodes.append(self.gpa, root);
@@ -169,7 +176,7 @@ pub const Ui = struct {
     fn pointTo(self: *Ui) void {
         self.hover = if (self.hitAt(self.input.pointer)) |hit| hit.id else nobody;
         if (!self.input.pressed) return;
-        const hit = self.hitAt(self.input.press_at) orelse Hit{ .id = nobody, .rect = .empty, .focusable = false };
+        const hit = self.hitAt(self.input.press_at) orelse Hit{ .id = nobody, .rect = .empty, .focusable = false, .node = none };
         self.active = hit.id;
         self.focus = if (hit.focusable) hit.id else nobody;
     }
@@ -285,12 +292,13 @@ pub const Ui = struct {
         self.clipboard.paste = true;
     }
 
-    /// The wheel's move when the pointer is over the part `id` (where it was in the frame before); taken, so the
-    /// parts around it do not move too.
+    /// The wheel's move when the pointer is over the part `id` (where it was in the frame before) and nothing drawn over
+    /// it takes the pointer (a dialog, a drawer, an open list); taken, so the parts around it do not move too.
     pub fn takeScroll(self: *Ui, id: Id) [2]i32 {
-        const rect = self.rects.get(id) orelse return .{ 0, 0 };
+        const placed = self.rects.get(id) orelse return .{ 0, 0 };
         const point = self.input.pointer orelse return .{ 0, 0 };
-        if (!inside(rect, point)) return .{ 0, 0 };
+        if (!inside(placed.rect, point)) return .{ 0, 0 };
+        if (self.hitAt(point)) |hit| if (hit.node > placed.end) return .{ 0, 0 };
         const by = self.input.scroll;
         self.input.scroll = .{ 0, 0 };
         return by;
@@ -299,11 +307,12 @@ pub const Ui = struct {
     /// Only the parts described from now on take the focus by Tab (a dialog over the screen).
     pub fn trapFocus(self: *Ui) void {
         self.focusables.clearRetainingCapacity();
+        self.holding.now = true;
     }
 
     /// Where the part was in the frame before.
     pub fn rectOf(self: *const Ui, id: Id) ?Rect {
-        return self.rects.get(id);
+        return if (self.rects.get(id)) |placed| placed.rect else null;
     }
 
     /// The size of `text` on one line.
@@ -403,11 +412,19 @@ pub const Ui = struct {
     fn remember(self: *Ui) Allocator.Error!void {
         self.rects.clearRetainingCapacity();
         self.hits.clearRetainingCapacity();
-        for (self.nodes.items, self.marks.items) |node, mark| {
-            try self.rects.put(self.gpa, mark.id, node.rect);
+        for (self.nodes.items, self.marks.items, 0..) |node, mark, index| {
+            const at: u32 = @intCast(index);
+            try self.rects.put(self.gpa, mark.id, .{ .rect = node.rect, .end = self.endOf(at) });
             const options = mark.options orelse continue;
-            try self.hits.append(self.gpa, .{ .id = mark.id, .rect = mark.visible, .focusable = options.focusable });
+            try self.hits.append(self.gpa, .{ .id = mark.id, .rect = mark.visible, .focusable = options.focusable, .node = at });
         }
+    }
+
+    /// The last node inside `index`, itself without children: a part comes before what is in it.
+    fn endOf(self: *const Ui, index: u32) u32 {
+        var found = index;
+        while (self.nodes.items[found].last != none) found = self.nodes.items[found].last;
+        return found;
     }
 
     /// Tab and Shift+Tab not taken by a part move the focus; a focus whose part is gone is dropped.

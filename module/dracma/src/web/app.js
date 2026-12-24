@@ -6,6 +6,7 @@
  * A screen registers itself with App.screen({name, path, needs, draw}): `path` its address, `needs` "nothing", "session"
  * or "ledger", and draw(content) fills the content. Links with data-link and App.go change the address without loading
  * the page again, keeping the history. The session (its token) and the ledger open live in sessionStorage, for this tab.
+ * What a screen keeps between two draws is of the ledger and the user it was made for: it forgets it on App.on("owner").
  */
 /** The last error of a script of the page, for whoever looks into a page that did not draw (the tests). */
 window.addEventListener("error", (event) => {
@@ -20,6 +21,10 @@ const App = (() => {
     const SESSION = "dracma.session";
     const LEDGER = "dracma.ledger";
     const screens = [];
+    /** What runs when a screen is drawn ("screen"), and when the ledger open or the session is another, or none ("owner"). */
+    const hooks = {screen: [], owner: []};
+    const on = (event, handler) => hooks[event].push(handler);
+    const tell = (event) => hooks[event].forEach((handler) => handler());
     /** What Entrar says once: why the session was closed. */
     let notice = null;
 
@@ -73,8 +78,32 @@ const App = (() => {
         set: (value) => sessionStorage.setItem(key, JSON.stringify(value)),
         clear: () => sessionStorage.removeItem(key),
     });
-    const session = kept(SESSION);
-    const ledger = kept(LEDGER);
+
+    /** As `kept`, telling "owner" when the session or the ledger is not the one it was: nothing a screen keeps of it stays. */
+    const watched = (key) => {
+        const value = kept(key);
+        return {
+            get: value.get,
+            set: (next) => {
+                value.set(next);
+                settle();
+            },
+            clear: () => {
+                value.clear();
+                settle();
+            },
+        };
+    };
+    const session = watched(SESSION);
+    const ledger = watched(LEDGER);
+    const ownerNow = () => `${session.get()?.token ?? ""} ${ledger.get()?.id ?? ""}`;
+    let owner = ownerNow();
+    const settle = () => {
+        const now = ownerNow();
+        if (now === owner) return;
+        owner = now;
+        tell("owner");
+    };
 
     /** The server did not answer: the screen says it is out of reach. */
     class Offline extends Error {}
@@ -103,11 +132,14 @@ const App = (() => {
             throw new Expired();
         }
         if (response.ok) return {status: response.status, ok: true, value: as ? Protobuf.decode(as, bytes) : null};
-        return {status: response.status, ok: false, refused: refusalOf(bytes)};
+        return {status: response.status, ok: false, refused: refusalOf(bytes, response.status, path)};
     };
 
-    /** The refusal in the body; a body that is none is the server failing. */
-    const refusalOf = (bytes) => {
+    /**
+     * The refusal in the body. The guard refuses with none: a role that does not allow it, or a ledger the user is not in,
+     * or not any more; any other body that is none is the server failing.
+     */
+    const refusalOf = (bytes, status, path) => {
         if (bytes.length > 0) {
             try {
                 return Protobuf.decode("access.Refused", bytes);
@@ -115,6 +147,8 @@ const App = (() => {
                 // Not a refusal: below.
             }
         }
+        if (bytes.length === 0 && status === 403) return {kind: "rule", key: "access.denied"};
+        if (bytes.length === 0 && status === 404 && path.startsWith("/ledgers/")) return {kind: "not_found", key: "access.ledger.gone"};
         return {kind: "rule", key: "server.failed"};
     };
 
@@ -156,6 +190,15 @@ const App = (() => {
         return null;
     };
 
+    /** How many times a screen was drawn. */
+    let draws = 0;
+
+    /** Taken before a call, says after it whether the screen is still the same: what it would open is not of another one. */
+    const still = () => {
+        const mine = draws;
+        return () => mine === draws;
+    };
+
     /** Draws the screen of the address. */
     const render = () => {
         let path = location.pathname.replace(/\/+$/, "") || "/";
@@ -164,6 +207,8 @@ const App = (() => {
         const elsewhere = allowed(found);
         if (elsewhere) return go(elsewhere, {replace: true});
         if (location.pathname !== found.path) history.replaceState(null, "", found.path);
+        draws += 1;
+        tell("screen");
         const main = content();
         main.setAttribute("data-screen", found.name);
         found.draw(main);
@@ -252,5 +297,5 @@ const App = (() => {
     if (document.readyState === "complete") start();
     else document.addEventListener("DOMContentLoaded", start);
 
-    return Object.freeze({h, fill, api, said, session, ledger, screen, go, render, labeled, cpfField, saidLine, busy, scheme, takeNotice, Offline, Expired});
+    return Object.freeze({h, fill, api, said, session, ledger, on, still, screen, go, render, labeled, cpfField, saidLine, busy, scheme, takeNotice, Offline, Expired});
 })();

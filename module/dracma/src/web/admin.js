@@ -120,12 +120,13 @@
     const banner = () => {
         const leave = h("button", {type: "button", "data-action": "leave"}, "Sair do modo administrador");
         leave.addEventListener("click", () => App.busy(leave, async () => {
-            await App.api("DELETE", "/admin/sudo");
+            const done = await App.api("DELETE", "/admin/sudo");
+            if (!done.ok) return Toast.show(App.said(done.refused));
             state.phase = "locked";
             state.report = null;
             Toast.show("Modo administrador encerrado");
             again();
-        }));
+        }, () => Toast.show(App.said({key: "server.unreachable"}))));
         return h("div.admin-banner", {"data-banner": ""}, h("strong", "Modo administrador ativo"),
             h("span.grow", `até ${state.until} · ${remaining(state.untilMs - Date.now())}. Não renova com o uso.`), leave);
     };
@@ -184,12 +185,18 @@
     /** On entering: the state of the mode, then the password asked when it is off. */
     const start = async (body) => {
         state.phase = "locked";
+        const here = App.still();
         let done;
         try {
             done = await App.api("GET", "/admin/sudo", {as: "admin.Sudo"});
         } catch (error) {
             if (error instanceof App.Offline) return App.fill(body, h("p.said", App.said({key: "server.unreachable"})));
             throw error;
+        }
+        if (!here()) {
+            // Another screen: the password is asked when this one is open again.
+            state.phase = "unknown";
+            return;
         }
         if (!done.ok) return App.fill(body, h("p.said", App.said(done.refused)));
         if (kept(done.value)) return read();

@@ -1,7 +1,8 @@
 //! Use cases of the replication (events, snapshot, reduction between devices) context: in the server, a change a client
 //! sends is checked against the rules of the domain (`domain/replication/validation.zig`), stamped there as events of
 //! the server, after everything the ledger applied, and applied to the ledger read for the request, one payload after
-//! another; the first refused stops it (the ledger read for the request is then thrown away).
+//! another, as the rules write it (texts clean) and not as it was sent; the first refused stops it (the
+//! ledger read for the request is then thrown away).
 const std = @import("std");
 const Allocator = std.mem.Allocator;
 
@@ -20,9 +21,12 @@ pub fn change(io: std.Io, scratch: Allocator, replica: *replicas.Replica, device
 
     const reduce = @import("domain/replication/reduce.zig");
     for (payloads) |payload| {
-        if (try validation.check(replica, scratch, payload)) |refused| return refused;
+        const accepted = switch (try validation.check(replica, scratch, payload)) {
+            .done => |value| value,
+            .refused => |refused| return refused,
+        };
         const header: events.Header = .{ .id = ids.random(io), .ledger = replica.ledger.id, .device = device, .hlc = try clock.tick(now) };
-        _ = try reduce.receive(replica, scratch, .{ .header = header, .payload = payload });
+        _ = try reduce.receive(replica, scratch, .{ .header = header, .payload = accepted });
     }
     return null;
 }

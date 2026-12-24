@@ -16,6 +16,8 @@ pub fn delete(ledger: *const Ledger, spec: Deletion) refusal.Outcome(Deletion) {
     const account = ledger.chart.find(spec.account) orelse return .{ .refused = missing(spec.account) };
     if (account.parent == null) return .{ .refused = Refusal.rule("account.root.not_deletable") };
 
+    if (holdsArchived(ledger, spec.account)) return .{ .refused = Refusal.rule("project.archived") };
+
     const queries = @import("domain/ledger/queries.zig");
     const count = queries.count(ledger, spec.account);
     if (count == 0) return .{ .done = spec };
@@ -76,6 +78,14 @@ fn destinationRefusal(ledger: *const Ledger, account: Id, into: Id) ?Refusal {
     if (kind.flags(destination.type).nature == .finance or ledger.chart.hasChildren(into)) return Refusal.rule("account.rebase.not_ledger");
     if (ledger.chart.frozen(into)) return Refusal.rule("account.rebase.inactive");
     return null;
+}
+
+/// An item of an archived project would go with the account.
+fn holdsArchived(ledger: *const Ledger, account: Id) bool {
+    for (ledger.projects.items.values()) |item| {
+        if (ledger.projects.isArchived(item.project) and ledger.chart.within(item.account, account)) return true;
+    }
+    return false;
 }
 
 fn closedRefusal(ledger: *const Ledger, account: Id) ?Refusal {

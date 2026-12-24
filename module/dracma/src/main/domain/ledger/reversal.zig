@@ -89,12 +89,10 @@ pub fn reversed(ledger: *const Ledger, scratch: Allocator, stored: Transaction, 
         if (leg.kind != .purchase) try draft.stored.append(scratch, leg);
     }
     try draft.legs.appendSlice(scratch, draft.purchase);
+    if (ledger.projects.touchesArchived(stored)) return .{ .refused = Refusal.rule("project.archived") };
     if (try installmentsOf(&draft, spec.days)) |refused| return .{ .refused = refused };
     if (try refundsOf(&draft, stored.amount(), spec.refunds)) |refused| return .{ .refused = refused };
     var updated = stored;
-
-    const links = @import("domain/projects/link.zig");
-    links.follow(draft.legs.items);
     updated.legs = draft.legs.items;
     if (closing.daysRefusal(updated)) |refused| return .{ .refused = refused };
     if (closing.allowReverse(ledger, stored, updated)) |refused| return .{ .refused = refused };
@@ -123,7 +121,8 @@ fn before(_: void, a: Day, b: Day) bool {
 }
 
 fn refundsOf(draft: *Draft, amount: money.Money, refunds: []const Refund) Allocator.Error!?Refusal {
-    var total: i128 = 0;
+    // What the installments reversed give back counts too: together, no more than was paid.
+    var total: i128 = reversedOf(draft);
     for (refunds) |refund| {
         if (!refund.amount.isPositive()) return Refusal.rule("transaction.split.not_positive");
         total += refund.amount.cents;
@@ -138,6 +137,15 @@ fn refundsOf(draft: *Draft, amount: money.Money, refunds: []const Refund) Alloca
         try draft.add(paid.refundOf(draft.source.next(), refund.amount, refund.day));
     }
     return null;
+}
+
+/// What the installments reversed of the draft give back: what leaves the accounts the purchase went into.
+fn reversedOf(draft: *const Draft) i128 {
+    var total: i128 = 0;
+    for (draft.legs.items) |leg| {
+        if (leg.kind == .reversal and leg.direction == .outgoing) total += leg.amount.cents;
+    }
+    return total;
 }
 
 fn itemOf(legs: []const Leg, memo: []const u8, direction: model.Direction) ?Leg {

@@ -73,6 +73,8 @@ pub const Lists = struct {
     stale: bool = true,
     /// The lists could not be read: the screen says it, and shows none.
     failed: bool = false,
+    /// They could not because the session is over: the window goes back to Entrar.
+    expired: bool = false,
     ledgers: []const access.Ledger = &.{},
     invitations: []const access.Invitation = &.{},
     members: []const access.Member = &.{},
@@ -158,7 +160,7 @@ pub const Gate = struct {
     }
 
     pub fn deinit(self: *Gate) void {
-        if (self.phase == .choose or self.phase == .open) self.facade.signOut();
+        if (self.signed()) self.facade.signOut();
         self.membership.deinit();
         self.lists.arena.deinit();
         self.forms.deinit();
@@ -167,6 +169,11 @@ pub const Gate = struct {
     /// The window is the shell's.
     pub fn opened(self: *const Gate) bool {
         return self.phase == .open;
+    }
+
+    /// There is a user: Escolher livro, or a ledger open.
+    pub fn signed(self: *const Gate) bool {
+        return self.phase == .choose or self.phase == .open;
     }
 
     /// The ledger and the first name of the user, as the menu shows them.
@@ -201,6 +208,7 @@ pub const Gate = struct {
         self.admin = false;
         self.ledger = null;
         self.lists.stale = true;
+        self.lists.expired = false;
         self.said = .{};
         self.forms.forget();
     }
@@ -217,8 +225,9 @@ pub const Gate = struct {
         lists.invitations = &.{};
         lists.members = &.{};
         lists.pending = &.{};
-        self.load(scratch) catch {
+        self.load(scratch) catch |err| {
             lists.failed = true;
+            lists.expired = err == error.Expired;
         };
     }
 

@@ -72,10 +72,18 @@ fn readBody(arena: Allocator, reader: *Reader, limits: parser.Limits, head_only:
     var reply = head;
     const close = if (reply.header("connection")) |value| std.ascii.eqlIgnoreCase(value, "close") else false;
     if (head_only or !reply.status.hasBody()) return .{ .reply = reply, .keep = !close };
-    // Without a length or chunks the body runs until the server closes: it is not read, nor the connection reused.
+    // Without a length or chunks the body runs until the server closes: the connection is not reused.
     const framed = reply.header("content-length") != null or reply.header("transfer-encoding") != null;
+    if (!framed) {
+        reply.body = reader.allocRemaining(arena, .limited(limits.max_body)) catch |err| return switch (err) {
+            error.StreamTooLong => error.BodyTooLarge,
+            error.ReadFailed => error.ReadFailed,
+            error.OutOfMemory => error.OutOfMemory,
+        };
+        return .{ .reply = reply, .keep = false };
+    }
     reply.body = parser.readBody(arena, reader, &reply.headers, limits.max_body) catch |err| return map(err);
-    return .{ .reply = reply, .keep = framed and !close };
+    return .{ .reply = reply, .keep = !close };
 }
 
 /// The status of the status line: `HTTP/1.x`, three digits, the reason.

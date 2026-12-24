@@ -53,3 +53,14 @@ test "the adapter over the server builds its port" {
     const port = directory.directory();
     try expect(port.context == @as(*anyopaque, &directory));
 }
+
+test "the hash checked for a CPF that is not registered costs what the others do, and no password matches it" {
+    const argon2 = std.crypto.pwhash.argon2;
+    const access_directory = @import("infrastructure/persistence/server_access_directory.zig");
+    const params = access_directory.hash_params;
+    var head: [64]u8 = undefined;
+    const cost = try std.fmt.bufPrint(&head, "$argon2id$v=19$m={d},t={d},p={d}$", .{ params.m, params.t, params.p });
+    try std.testing.expect(std.mem.startsWith(u8, access_directory.no_hash, cost));
+    const options: argon2.VerifyOptions = .{ .allocator = std.testing.allocator };
+    try std.testing.expectError(error.PasswordVerificationFailed, argon2.strVerify(access_directory.no_hash, "segredo123", options, std.testing.io));
+}

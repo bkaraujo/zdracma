@@ -17,11 +17,15 @@ const Fake = struct {
     closed: u32 = 0,
     fail_open: bool = false,
     healthy: bool = true,
+    sound: bool = true,
+    /// A pool to borrow from inside `create` and `destroy`, once: what it lent.
+    borrow: ?*Pool = null,
+    borrowed: ?Pool.Lease = null,
     /// A pool to call `maintain` on from inside `create`, once.
     reenter: ?*Pool = null,
 
     fn factory(self: *Fake) object_pool.Factory(Item) {
-        return .{ .context = self, .create = &create, .destroy = &destroy, .valid = &valid, .noun = "item" };
+        return .{ .context = self, .create = &create, .destroy = &destroy, .valid = &valid, .sound = &isSound, .noun = "item" };
     }
 
     fn from(context: *anyopaque) *Fake {
@@ -34,6 +38,7 @@ const Fake = struct {
             self.reenter = null;
             pool.maintain();
         }
+        self.meddle();
         if (self.fail_open) return null;
         const item = &self.items[self.opened % self.items.len];
         self.opened += 1;
@@ -42,7 +47,19 @@ const Fake = struct {
     }
 
     fn destroy(context: *anyopaque, _: *Item) void {
-        from(context).closed += 1;
+        const self = from(context);
+        self.meddle();
+        self.closed += 1;
+    }
+
+    fn meddle(self: *Fake) void {
+        const pool = self.borrow orelse return;
+        self.borrow = null;
+        self.borrowed = pool.tryAcquire() catch null;
+    }
+
+    fn isSound(context: *anyopaque, _: *Item) bool {
+        return from(context).sound;
     }
 
     fn valid(context: *anyopaque, _: *Item) bool {
@@ -200,6 +217,115 @@ test "maintain stops when the factory fails, when the pool is full and when it a
     try std.testing.expectEqual(2, p.idleCount());
 }
 
+test "an object that is not sound when it comes back is closed, whatever the validation" {
+    var fake = Fake{};
+    var p = try init(&fake, .{ .max_size = 1, .validate_on_acquire = false });
+    defer p.deinit();
+    const lease = try p.acquire();
+    fake.sound = false;
+    p.release(lease);
+    try std.testing.expectEqual(1, fake.closed);
+    try std.testing.expectEqual(0, p.size());
+    fake.sound = true;
+    p.release(try p.acquire());
+    try std.testing.expectEqual(2, fake.opened);
+}
+
+test "while maintain closes one object, the others are lent; its place serves again" {
+    var fake = Fake{};
+    var p = try init(&fake, .{ .max_size = 2, .idle_timeout_ms = 30, .max_lifetime_ms = 0 });
+    defer p.deinit();
+    const leases = [_]Pool.Lease{ try p.acquire(), try p.acquire() };
+    p.release(leases[0]);
+    sleepMs(40);
+    p.release(leases[1]);
+    fake.borrow = &p;
+    p.maintain();
+    try std.testing.expectEqual(1, fake.closed);
+    try std.testing.expectEqual(leases[1].object, fake.borrowed.?.object);
+    try std.testing.expectEqual(0, p.idleCount());
+    const again = try p.acquire();
+    try std.testing.expectEqual(3, fake.opened);
+    p.release(again);
+    p.release(fake.borrowed.?);
+    try std.testing.expectEqual(2, p.idleCount());
+}
+
+test "a place popped while maintain has it goes back to where it belongs" {
+    var fake = Fake{};
+    var p = try init(&fake, .{ .max_size = 1, .idle_timeout_ms = 10, .max_lifetime_ms = 0 });
+    defer p.deinit();
+    p.release(try p.acquire());
+    sleepMs(30);
+    // As the object is closed: nothing to lend, and the place is free after.
+    fake.borrow = &p;
+    p.maintain();
+    try std.testing.expectEqual(null, fake.borrowed);
+    try std.testing.expectEqual(1, fake.closed);
+    p.release(try p.acquire());
+    sleepMs(30);
+    // As another is made in a place left hollow: the new object is idle after.
+    p.maintain();
+    try std.testing.expectEqual(0, p.size());
+    p.settings.min_idle = 1;
+    fake.borrow = &p;
+    p.maintain();
+    try std.testing.expectEqual(null, fake.borrowed);
+    try std.testing.expectEqual(1, p.idleCount());
+    p.release(try p.acquire());
+    try std.testing.expectEqual(3, fake.opened);
+}
+
+test "a place left hollow stays so when no object can be made for it" {
+    var fake = Fake{};
+    var p = try init(&fake, .{ .max_size = 1, .idle_timeout_ms = 10, .max_lifetime_ms = 0 });
+    defer p.deinit();
+    p.release(try p.acquire());
+    sleepMs(30);
+
+    const atomics = @import("concurrency/atomics.zig");
+    atomics.forced_failures.store(1, .monotonic);
+    p.maintain();
+    p.settings.min_idle = 1;
+    fake.fail_open = true;
+    p.maintain();
+    try std.testing.expectEqual(0, p.size());
+    fake.fail_open = false;
+    p.release(try p.acquire());
+    try std.testing.expectEqual(1, p.idleCount());
+}
+
+test "maintain leaves alone an object borrowed, or replaced, since it looked" {
+    const Other = struct {
+        pool: *Pool,
+        keep: bool,
+        lease: ?Pool.Lease = null,
+
+        fn call(context: *anyopaque) void {
+            const self: *@This() = @ptrCast(@alignCast(context));
+            const lease = self.pool.acquire() catch return;
+            if (self.keep) self.lease = lease else self.pool.release(lease);
+        }
+    };
+    defer object_pool.before_hold = null;
+    for ([_]bool{ true, false }) |keep| {
+        var fake = Fake{};
+        var p = try init(&fake, .{ .max_size = 1, .idle_timeout_ms = 200, .max_lifetime_ms = 0 });
+        defer p.deinit();
+        p.release(try p.acquire());
+        sleepMs(210);
+        var other: Other = .{ .pool = &p, .keep = keep };
+        object_pool.before_hold = .{ .context = &other, .call = Other.call };
+        p.maintain();
+        // Only the borrower closed it, past its timeout, and made another.
+        try std.testing.expectEqual(1, fake.closed);
+        try std.testing.expectEqual(2, fake.opened);
+        try std.testing.expectEqual(1, p.size());
+        if (other.lease) |lease| p.release(lease);
+        try std.testing.expectEqual(1, p.idleCount());
+    }
+}
+
 test "close refuses borrowers and closes what comes back" {
     var fake = Fake{};
     var p = try init(&fake, .{ .max_size = 2 });
@@ -273,7 +399,7 @@ test "stats: the size, what is idle and lent, the waits given up and the objects
 
 test "init gives back what it took when memory runs out" {
     var fake = Fake{};
-    for (0..3) |fail_index| {
+    for (0..2) |fail_index| {
         var failing = std.testing.FailingAllocator.init(std.testing.allocator, .{ .fail_index = fail_index });
         try std.testing.expectError(error.OutOfMemory, Pool.init(failing.allocator(), io, "test", fake.factory(), .{}));
     }
@@ -297,6 +423,11 @@ test "the stacks retry a swap they lost" {
 const Borrower = struct {
     pool: *Pool,
     errors: std.atomic.Value(u32) = .init(0),
+
+    /// Closes and makes objects all along, under the borrowers.
+    fn upkeep(target: *Pool, over: *const std.atomic.Value(bool)) void {
+        while (!over.load(.acquire)) target.maintain();
+    }
 
     fn run(self: *Borrower) void {
         for (0..2000) |n| {
@@ -335,14 +466,29 @@ test "many borrowers at once never get the same object twice" {
         }
     };
     var exclusive = Exclusive{};
-    var p = try Pool.init(std.testing.allocator, io, "stress", exclusive.factory(), .{ .max_size = 4, .acquire_timeout_ms = 10_000 });
+    var p = try Pool.init(std.testing.allocator, io, "stress", exclusive.factory(), .{
+        .max_size = 4,
+        .min_idle = 2,
+        .acquire_timeout_ms = 10_000,
+    });
     defer p.deinit();
     var borrowers: [8]Borrower = @splat(.{ .pool = &p });
     var threads: [8]std.Thread = undefined;
+    // Past their lifetime at once: `maintain` never stops closing what is idle.
+    p.settings.max_lifetime_ms = 1;
+    var over: std.atomic.Value(bool) = .init(false);
+    const upkeep = try std.Thread.spawn(.{}, Borrower.upkeep, .{ &p, &over });
     for (&borrowers, &threads) |*borrower, *thread| thread.* = try std.Thread.spawn(.{}, Borrower.run, .{borrower});
     for (threads) |thread| thread.join();
+    over.store(true, .release);
+    upkeep.join();
     for (borrowers) |borrower| try std.testing.expectEqual(0, borrower.errors.load(.monotonic));
     try std.testing.expect(p.size() <= 4);
+    // No place was lost: all four can be lent at once.
+    p.settings.max_lifetime_ms = 0;
+    var leases: [4]Pool.Lease = undefined;
+    for (&leases) |*lease| lease.* = (try p.tryAcquire()).?;
+    for (leases) |lease| p.release(lease);
 }
 
 /// Pools whose borrowers are fibers, on one thread and a reactor.

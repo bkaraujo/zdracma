@@ -76,6 +76,9 @@ test "the mode and the health go to the server, with the session of Entrar" {
     try equalText("Processo", facade.report(scratch).done.cards[0].title);
     facade.leave();
     try equalText("admin.sudo.required", facade.report(scratch).refused.key);
+    // With a session, a server out of reach is asked, and does not matter; without one it is not even asked.
+    setup.loop.down = true;
+    facade.leave();
 }
 
 test "a server down or failing is refused as the client says it; leaving is quiet" {

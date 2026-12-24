@@ -55,7 +55,7 @@
                     said.textContent = App.said(done.refused);
                     return;
                 }
-                App.ledger.set({...ledger, name});
+                if (App.ledger.get()?.id === ledger.id) App.ledger.set({...ledger, name});
                 Toast.show("Nome do livro salvo");
                 Shell.redraw();
             }, offline(said));

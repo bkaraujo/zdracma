@@ -10,9 +10,15 @@
     const h = App.h;
     const colors = ["#3B82F6", "#22C55E", "#F97316", "#A855F7", "#14B8A6", "#EC4899", "#EAB308", "#EF4444"];
 
-    const state = {chosen: null, opened: undefined, archivedOpen: false, search: "", confirming: false, focus: false};
+    const fresh = {chosen: null, opened: undefined, archivedOpen: false, search: "", confirming: false, focus: false};
+    const state = {...fresh};
     let asked = 0;
     let list = null;
+    App.on("owner", () => {
+        asked += 1;
+        Object.assign(state, fresh);
+        list = null;
+    });
 
     const ledgerId = () => App.ledger.get().id;
     const idText = (id) => Protobuf.idText(id);
@@ -155,7 +161,7 @@
         if (state.search.trim() !== "") params.set("search", state.search.trim());
         Screens.load(body, async () => {
             const found = await App.api("GET", `/ledgers/${ledgerId()}/projects?${params}`, {as: "screen.Projects"});
-            if (!found.ok) return {found};
+            if (!found.ok || mine !== asked) return {found};
             list = found.value;
             const all = [...found.value.groups.flatMap((group) => group.projects), ...found.value.archived].map((project) => idText(project.id));
             if (!all.includes(state.chosen)) state.chosen = all[0] ?? null;
@@ -222,12 +228,14 @@
     };
 
     const itemForm = async (project) => {
+        const here = App.still();
         let accounts;
         try {
             accounts = await App.api("GET", `/ledgers/${ledgerId()}/accounts`, {as: "screen.Choices"});
         } catch (error) {
             return failed(error);
         }
+        if (!here()) return;
         if (!accounts.ok) return Toast.show(App.said(accounts.refused));
         let account = null;
         const options = accounts.value.accounts.map((choice) => ({value: idText(choice.id), label: `${"\u00a0\u00a0".repeat(choice.depth)}${choice.name}`}));

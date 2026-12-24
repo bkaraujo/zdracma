@@ -87,10 +87,23 @@ fn redistributed(scratch: Allocator, sent: Sent, kept: Range) Allocator.Error!Ou
         .first = kept.first,
         .source = sent.source,
     });
+    for (result) |*leg| leg.item = keptItem(sent, leg.*);
     if (amount.eql(sent.purchase.amount())) {
         for (result) |*leg| leg.amount = keptAmount(sent.purchase, leg.installment, leg.amount);
     }
     return .{ .done = result };
+}
+
+/// The two legs stand for all the installments: the item is that of the leg sent on the same side, else what each
+/// installment has.
+fn keptItem(sent: Sent, leg: Leg) ?ids.Id {
+    for (sent.legs) |each| {
+        if (each.direction == leg.direction) if (each.item) |item| return item;
+    }
+    for (sent.purchase.legs) |old| {
+        if (old.installment == leg.installment and old.direction == leg.direction and ids.eql(old.account, leg.account)) return old.item;
+    }
+    return null;
 }
 
 fn keptAmount(purchase: Transaction, installment: ?u16, fallback: money.Money) money.Money {

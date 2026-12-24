@@ -120,7 +120,9 @@ fn guarded(init: std.process.Init, settings: config.Config, shared: Shared, pool
     defer sweep.stop();
 
     const backends = @import("infrastructure/http/server/backend.zig");
-    var postgres: backends.Postgres = .{ .gpa = init.gpa, .io = init.io, .pool = pool };
+    var gate = try backends.Postgres.gateFor(init.gpa, init.io, shared.threads.options.size);
+    defer gate.deinit();
+    var postgres: backends.Postgres = .{ .gpa = init.gpa, .io = init.io, .pool = pool, .gate = &gate };
     const guards = @import("infrastructure/http/server/guard.zig");
     var guard: guards.Guard = .{ .sessions = &open, .backend = postgres.backend(), .claim = shared.claim };
     const AccessRoutes = @import("infrastructure/http/server/access_routes.zig").AccessRoutes;
@@ -214,11 +216,13 @@ fn serve(init: std.process.Init, http: config.Http, reactor: *reactor_module.Rea
     const Server = @import("commons/protocol/http/server.zig").Server;
     var server = Server.init(init.gpa, init.io, .{
         .handler = dispatcher.handler(),
+        .on_failure = @import("infrastructure/http/server/guard.zig").failure,
         .filters = &filters,
         .address = http.address,
         .max_connections = http.max_connections,
         .keep_alive_timeout_ms = http.keep_alive_timeout_ms,
         .request_timeout_ms = http.request_timeout_ms,
+        .arrival_timeout_ms = http.arrival_timeout_ms,
         .limits = .{ .body_of = @import("infrastructure/http/server/guard.zig").bodyOf },
     });
     api.probe.connections = .{ .context = &server, .count_fn = openCount };

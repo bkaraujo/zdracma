@@ -82,7 +82,7 @@ Levantadas do dracma Java (`br.comunidade.dracma._0_context`, `_1_application` e
 ### Estorno e reembolso
 
 - **Estorno** de parcela inteira: pernas espelhadas (direção oposta) na data do crédito. Parcela estornada não pode mudar de valor.
-- **Reembolso** de item: valor qualquer, na data do crédito, sem parcela; sai da conta do item (mesmo memo) e volta para a conta que pagou. Soma dos reembolsos ≤ valor da compra.
+- **Reembolso** de item: valor qualquer, na data do crédito, sem parcela; sai da conta do item (mesmo memo) e volta para a conta que pagou. Soma das parcelas estornadas e dos reembolsos ≤ valor da compra.
 - Situação: nenhum, parcial (inclui só reembolso) ou total. O valor da transação não diminui com estorno.
 
 ### Fechamento
@@ -114,7 +114,7 @@ Projeto é um planejamento simples, sem a formalidade do orçamento: sem datas. 
 - Item: descrição 2–80, conta de despesa (abaixo da raiz), valor esperado > 0.
 - O vínculo é por **perna**: cada perna em no máximo um item; uma transação pode tocar vários projetos. Estorno e reembolso seguem o item da perna original.
 - "Novo item" a partir de uma linha: nome = memo, senão descrição, senão nome; conta = a despesa de maior valor; esperado = o gasto em despesas; recusado se não houver despesa.
-- Excluir item ou desvincular: a perna sai do projeto, a transação fica. Excluir projeto: itens somem. Excluir a conta: itens dela somem.
+- Excluir item ou desvincular: a perna sai do projeto, a transação fica. Excluir projeto: itens somem. Excluir a conta: itens dela somem (recusado se algum for de projeto arquivado).
 - Usado = pernas realizadas em contas de despesa. A tela mostra previsto e usado por item e por grupo de despesa (omite grupos zerados).
 
 ### Relatórios (`reporting`)
@@ -133,7 +133,7 @@ Projeto é um planejamento simples, sem a formalidade do orçamento: sem datas. 
 - Categoria proposta: regra, senão histórico, senão nenhuma.
 - Chave do nome no histórico: sem acento, maiúsculas, só palavras de 2+ letras, sem o prefixo da maquininha (IFD, PAG, PG, EC, MP).
 - Regra: prefixo de 3–80, maiúsculo, único; categoria ativa abaixo de uma raiz; vence o maior prefixo; conta os usos.
-- Confirmação: tudo ou nada; só linhas novas; gera transação de 2 pernas com o nome do banco (sem descrição, repete o nome).
+- Confirmação: tudo ou nada; só linhas novas; gera transação de 2 pernas com o nome do banco, cortado em 80 caracteres (sem descrição, repete o nome).
 - Crédito pode estornar compra paga pela conta nos 12 meses anteriores: parcela inteira se os itens somam o crédito; senão reembolso de item com memo e valor ≥ crédito. Inteiras primeiro, depois as mais recentes.
 
 ### Configurações

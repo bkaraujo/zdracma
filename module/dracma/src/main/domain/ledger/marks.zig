@@ -9,7 +9,8 @@ const Transaction = model.Transaction;
 const ids = @import("domain/shared/id.zig");
 
 /// `updated` as it is written over `stored`: a leg without mark keeps that of the one it replaces, unless the mark of
-/// the whole changed, which then prevails.
+/// the whole changed, which then prevails. A leg without item is on none, but the one sent as it is stored, with its
+/// id, stays on its item; reversals and refunds follow the leg they undo.
 pub fn resolve(scratch: Allocator, stored: ?Transaction, updated: Transaction) Allocator.Error!Transaction {
     const before: []const Leg = if (stored) |old| old.legs else &.{};
     const keep = if (stored) |old| old.realized == updated.realized else true;
@@ -19,9 +20,12 @@ pub fn resolve(scratch: Allocator, stored: ?Transaction, updated: Transaction) A
     result.realized = true;
     for (legs, replaced) |*leg, found| {
         settle(leg, updated, if (keep) leg.realized orelse inherited(before, found) else null);
-        leg.item = leg.item orelse itemOf(before, found);
+        leg.item = leg.item orelse itemOf(before, found, leg.id);
         result.realized = result.realized and leg.realized != false;
     }
+
+    const links = @import("domain/projects/link.zig");
+    links.follow(legs);
     result.legs = legs;
     return result;
 }
@@ -36,8 +40,10 @@ fn inherited(before: []const Leg, found: ?usize) ?bool {
     return before[found orelse return null].realized;
 }
 
-fn itemOf(before: []const Leg, found: ?usize) ?ids.Id {
-    return before[found orelse return null].item;
+/// The item of the stored leg, when it is the very same.
+fn itemOf(before: []const Leg, found: ?usize, id: ids.Id) ?ids.Id {
+    const old = before[found orelse return null];
+    return if (ids.eql(old.id, id)) old.item else null;
 }
 
 /// For each leg of `updated`, the stored one it replaces: claimed by id, then by position.
