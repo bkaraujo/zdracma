@@ -4,6 +4,7 @@ const ids = @import("domain/shared/id.zig");
 const Id = ids.Id;
 const contexts = @import("infrastructure/ui/screens/context.zig");
 const Context = contexts.Context;
+const waits = @import("infrastructure/ui/screens/wait.zig");
 const themes = @import("infrastructure/ui/toolkit/theme.zig");
 const uis = @import("infrastructure/ui/toolkit/ui.zig");
 const Ui = uis.Ui;
@@ -11,6 +12,7 @@ const Ui = uis.Ui;
 pub const Removal = struct {
     /// The entry asked to go; null when closed.
     target: ?Id = null,
+    wait: waits.Wait = .{},
     said: contexts.Note = .{},
 
     pub fn ask(self: *Removal, id: Id) void {
@@ -47,10 +49,17 @@ pub const Removal = struct {
         const confirmed = try buttons.button(ui, theme, .{ .name = "delete" }, "Excluir", .{ .kind = .danger });
         try ui.close();
         try dialogs.end(ui);
+        if (self.wait.take(context)) |answer| return self.answered(context, answer.refusal);
         if (!confirmed) return false;
 
         const writes = @import("infrastructure/ui/screens/entry_writes.zig");
-        if (try writes.remove(context, id)) |refused| {
+        const refused = try writes.remove(context, id);
+        if (self.wait.hold(context, refused)) return false;
+        return self.answered(context, refused);
+    }
+
+    fn answered(self: *Removal, context: *Context, answer: anytype) !bool {
+        if (answer) |refused| {
             self.said.set(try context.refusal(refused));
             return false;
         }

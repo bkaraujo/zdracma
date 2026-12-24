@@ -1,4 +1,4 @@
-// imports: 12
+// imports: 13
 //! A ledger of example, for a first look at the screens: accounts like the prototype's, and the movements of the last
 //! five months up to `today` (later days of this month and the next month, planned), with purchases in installments.
 const std = @import("std");
@@ -148,8 +148,18 @@ const things = std.enums.EnumArray(Shelf, Thing).init(.{
 const Shelves = struct { projects: [project_plans.len]Id, items: std.enums.EnumArray(Shelf, Id) };
 
 /// Fills `book`, a ledger without transactions. A year already planned keeps its budget, and what has a name of the
-/// example stays as it is: the one of the example takes another. Nothing is written over a month closed.
+/// example stays as it is: the one of the example takes another. Nothing is written over a month closed. A ledger kept
+/// off the thread of the window takes the example as one change.
 pub fn fill(book: *Book, scratch: Allocator, today: date.Date) !void {
+    if (!book.deferred()) return written(book, scratch, today);
+    var list: std.ArrayList(@import("domain/replication/event.zig").Payload) = .empty;
+    var draft = try book.draft(scratch, .{ .arena = scratch, .list = &list });
+    defer draft.close();
+    try written(&draft, scratch, today);
+    if (try book.write(scratch, list.items) != null) return error.Refused;
+}
+
+fn written(book: *Book, scratch: Allocator, today: date.Date) !void {
     if (book.ledger().transactions.all().len > 0) return error.Refused;
     if (book.ledger().isClosed(date.first(date.plus(date.monthOf(today), -5)))) return error.Refused;
     var found: std.enums.EnumArray(Key, Id) = .initUndefined();

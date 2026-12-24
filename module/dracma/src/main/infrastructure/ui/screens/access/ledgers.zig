@@ -1,8 +1,10 @@
+// imports: 11
 //! Escolher livro, after the prototype: a header with the logo, who is in and Sair; then the invitations to the user
 //! (Recusar, Aceitar), its ledgers (a card each, that opens it) and Novo livro, whose owner the user is.
 const std = @import("std");
 
 const access = @import("domain/access/access.zig");
+const Refusal = @import("domain/shared/refusal.zig").Refusal;
 const entry = @import("infrastructure/ui/screens/access/entry.zig");
 const gates = @import("infrastructure/ui/screens/access/gate.zig");
 const Gate = gates.Gate;
@@ -21,7 +23,7 @@ pub fn build(gate: *Gate, here: Here) !void {
     try ui.paint(.{ .fill = .{ .color = theme.palette.background } });
     if (try header(gate, here)) {
         try ui.close();
-        return gate.signOut(here);
+        return try gate.signOut(here);
     }
     const padding: uis.Insets = .all(ui.px(24));
     const outer: uis.Box = .{ .width = .{ .grow = 1 }, .height = .{ .grow = 1 }, .cross = .center, .padding = padding };
@@ -79,22 +81,27 @@ fn invitations(gate: *Gate, here: Here, list: []const access.Invitation) !void {
     const cards = @import("infrastructure/ui/widgets/card.zig");
     try cards.begin(ui, theme, .{ .name = "invitations" }, .{ .highlight = true });
     try texts.label(ui, theme, .{ .name = "title" }, "Convites para você", .{ .kind = .strong });
-    var answered: ?struct { access.Invitation, bool } = null;
+    var replied: ?struct { access.Invitation, bool } = null;
     for (list, 0..) |invitation, index| {
         _ = try ui.open(.{ .index = index }, .{ .axis = .row, .width = .{ .grow = 1 }, .cross = .center, .gap = ui.px(16) });
         const role = try std.ascii.allocLowerString(here.scratch, invitation.role.name());
         const format = "{s} convidou você para o livro {s}, como {s}.";
         const text = try std.fmt.allocPrint(here.scratch, format, .{ invitation.from, invitation.ledger, role });
         try texts.label(ui, theme, .{ .name = "text" }, text, .{ .width = .{ .grow = 1 } });
-        if (try buttons.button(ui, theme, .{ .name = "decline" }, "Recusar", .{})) answered = .{ invitation, false };
-        if (try buttons.button(ui, theme, .{ .name = "accept" }, "Aceitar", .{ .kind = .primary })) answered = .{ invitation, true };
+        if (try buttons.button(ui, theme, .{ .name = "decline" }, "Recusar", .{})) replied = .{ invitation, false };
+        if (try buttons.button(ui, theme, .{ .name = "accept" }, "Aceitar", .{ .kind = .primary })) replied = .{ invitation, true };
         try ui.close();
     }
     try cards.end(ui);
-    const answer = answered orelse return;
-    if (gate.facade.answer(answer[0].id, answer[1])) |refused| return gate.refuse(here, &gate.said, refused);
+    const answer = replied orelse return;
+    try gate.ask(here, .{ .answer = .{ .invitation = answer[0].id, .ledger = answer[0].ledger, .accept = answer[1] } });
+}
+
+/// What answering an invitation answered.
+pub fn answered(gate: *Gate, here: Here, ledger: []const u8, accept: bool, why: ?Refusal) !void {
+    if (why) |found| return gate.refuse(here, &gate.said, found);
     gate.lists.stale = true;
-    if (answer[1]) here.tell("Convite aceito: {s}", .{answer[0].ledger}) else here.tell("Convite recusado", .{});
+    if (accept) here.tell("Convite aceito: {s}", .{ledger}) else here.tell("Convite recusado", .{});
 }
 
 /// The ledgers of the user, a card each; the one clicked.
@@ -162,7 +169,12 @@ fn novel(gate: *Gate, here: Here) !void {
     if (typed.changed) gate.said = .{};
     if (!(create or typed.submitted)) return;
     const name = access.trimmed(gate.forms.ledger.slice());
-    if (gate.facade.createLedger(here.scratch, name)) |refused| return gate.refuse(here, &gate.said, refused);
+    try gate.ask(here, .{ .create_ledger = .{ .name = name } });
+}
+
+/// What creating a ledger answered.
+pub fn created(gate: *Gate, here: Here, name: []const u8, why: ?Refusal) !void {
+    if (why) |found| return gate.refuse(here, &gate.said, found);
     here.tell("Livro {s} criado", .{name});
     gate.forms.ledger.clear();
     gate.said = .{};

@@ -36,15 +36,6 @@ pub fn build(self: *Administration, here: Here, login: []const u8) !void {
         return;
     }
     if (!(confirm or typed.submitted)) return;
-    const outcome = self.facade.enter(here.scratch, self.password.slice());
+    try self.ask(here, .{ .enter = .{ .password = self.password.slice() } });
     self.password.clear();
-    switch (outcome) {
-        .refused => |why| if (!self.ended(why)) self.said.set(try here.said(why)),
-        .done => |sudo| {
-            self.said = .{};
-            self.phase = .locked;
-            self.kept(sudo, here.now);
-            if (self.phase == .on) here.tell("Modo administrador ativo até {s}", .{self.until.text()});
-        },
-    }
 }

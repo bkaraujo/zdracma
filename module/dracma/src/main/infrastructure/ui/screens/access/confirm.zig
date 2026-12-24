@@ -3,6 +3,7 @@
 //! back to Escolher livro.
 const std = @import("std");
 
+const Refusal = @import("domain/shared/refusal.zig").Refusal;
 const gates = @import("infrastructure/ui/screens/access/gate.zig");
 const Gate = gates.Gate;
 const Here = gates.Here;
@@ -71,25 +72,32 @@ fn dismiss(gate: *Gate) void {
 fn act(gate: *Gate, ledger: gates.Opened, here: Here, confirm: members.Confirm) !void {
     const self = &gate.membership;
     switch (confirm) {
-        .remove => |member| {
-            if (gate.facade.removeMember(ledger.id, member.user)) |refused| return gate.refuse(here, &self.said_confirm, refused);
-            here.tell("Membro tirado do livro", .{});
-            gate.lists.stale = true;
-            dismiss(gate);
-        },
-        .leave => |me| {
-            if (gate.facade.removeMember(ledger.id, me)) |refused| return gate.refuse(here, &self.said_confirm, refused);
-            here.tell("Você saiu do livro", .{});
-            dismiss(gate);
-            gate.choose();
-        },
-        .delete => {
-            const Removal = @import("infrastructure/ui/screens/facade/access_facade.zig").Removal;
-            const removal: Removal = .{ .name = ledger.name.text(), .typed = self.typed.slice() };
-            if (gate.facade.removeLedger(ledger.id, removal)) |refused| return gate.refuse(here, &self.said_confirm, refused);
-            here.tell("Livro apagado", .{});
-            dismiss(gate);
-            gate.choose();
-        },
+        .remove => |member| try gate.ask(here, .{ .remove_member = .{ .ledger = ledger.id, .user = member.user } }),
+        .leave => |me| try gate.ask(here, .{ .leave_ledger = .{ .ledger = ledger.id, .user = me } }),
+        .delete => try gate.ask(here, .{ .remove_ledger = .{ .ledger = ledger.id, .name = ledger.name.text(), .typed = self.typed.slice() } }),
     }
+}
+
+/// What taking a member out answered.
+pub fn removed(gate: *Gate, here: Here, why: ?Refusal) !void {
+    if (why) |found| return gate.refuse(here, &gate.membership.said_confirm, found);
+    here.tell("Membro tirado do livro", .{});
+    gate.lists.stale = true;
+    dismiss(gate);
+}
+
+/// What leaving the ledger answered.
+pub fn left(gate: *Gate, here: Here, why: ?Refusal) !void {
+    if (why) |found| return gate.refuse(here, &gate.membership.said_confirm, found);
+    here.tell("Você saiu do livro", .{});
+    dismiss(gate);
+    gate.choose();
+}
+
+/// What removing the ledger answered.
+pub fn deleted(gate: *Gate, here: Here, why: ?Refusal) !void {
+    if (why) |found| return gate.refuse(here, &gate.membership.said_confirm, found);
+    here.tell("Livro apagado", .{});
+    dismiss(gate);
+    gate.choose();
 }

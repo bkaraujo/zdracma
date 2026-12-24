@@ -2,7 +2,7 @@
 //! the name, then the form; the warning while another `dracma` uses the database or while the server cannot be reached
 //! (each with Tentar de novo) floats at the top of the window, so the column does not move. Creating a user comes back
 //! to Entrar with its login typed.
-// imports: 11
+// imports: 12
 const std = @import("std");
 
 const access = @import("domain/access/access.zig");
@@ -10,6 +10,7 @@ const Refusal = @import("domain/shared/refusal.zig").Refusal;
 const gates = @import("infrastructure/ui/screens/access/gate.zig");
 const Gate = gates.Gate;
 const Here = gates.Here;
+const facades = @import("infrastructure/ui/screens/facade/access_facade.zig");
 const themes = @import("infrastructure/ui/toolkit/theme.zig");
 const uis = @import("infrastructure/ui/toolkit/ui.zig");
 const Ui = uis.Ui;
@@ -74,7 +75,7 @@ fn busy(gate: *Gate, here: Here) !void {
     const retry = try buttons.button(ui, theme, .{ .name = "retry" }, "Tentar de novo", .{});
     try ui.close();
     if (!retry) return;
-    if (gate.reach()) here.tell("Banco liberado", .{});
+    try gate.ask(here, .{ .reach = .{ .notice = "Banco liberado" } });
 }
 
 /// The server does not answer: the forms wait for it.
@@ -95,7 +96,7 @@ fn offline(gate: *Gate, here: Here) !void {
     const retry = try buttons.button(ui, theme, .{ .name = "retry" }, "Tentar de novo", .{});
     try ui.close();
     if (!retry) return;
-    if (gate.reach()) here.tell("Conectado ao servidor", .{});
+    try gate.ask(here, .{ .reach = .{ .notice = "Conectado ao servidor" } });
 }
 
 /// What was refused, on the form; a server that cannot be reached shows its warning instead.
@@ -175,16 +176,21 @@ fn signing(gate: *Gate, here: Here) !void {
         return;
     }
     if (gate.stopped() or !(enter or password.submitted or login.submitted)) return;
-    switch (gate.facade.signIn(forms.login.slice(), forms.password.slice())) {
+    try gate.ask(here, .{ .sign_in = .{ .login = forms.login.slice(), .password = forms.password.slice() } });
+}
+
+/// What Entrar answered.
+pub fn signed(gate: *Gate, here: Here, answer: facades.SignedIn) !void {
+    switch (answer) {
         .refused => |why| try refused(gate, here, why),
         .done => |user| {
             gate.login.set(user.shown.text());
             gate.name.set(user.name);
             gate.admin = user.admin;
-            forms.forget();
+            gate.forms.forget();
             gate.choose();
             here.tell("Bem-vindo, {s}", .{access.firstName(user.name)});
-            if (gate.facade.importLegacy()) here.tell("Dados do Dracma Java importados no livro {s}", .{access.legacy_ledger});
+            try gate.ask(here, .import_legacy);
         },
     }
 }
@@ -220,20 +226,25 @@ fn creating(gate: *Gate, here: Here) !void {
     try made(gate, here);
 }
 
-/// Creates the user; Entrar then has its CPF.
+/// Creates the user.
 fn made(gate: *Gate, here: Here) !void {
     const forms = &gate.forms;
-    const user: access.NewUser = .{
+    try gate.ask(here, .{ .create_user = .{
         .login = forms.new_login.slice(),
         .name = forms.new_name.slice(),
         .password = forms.new_password.slice(),
         .repeat = forms.repeat.slice(),
-    };
-    if (gate.facade.createUser(user)) |why| return refused(gate, here, why);
-    const typed = access.typedCpf(user.login);
+    } });
+}
+
+/// What creating the user answered: Entrar then has its CPF.
+pub fn created(gate: *Gate, here: Here, login: []const u8, name: []const u8, why: ?Refusal) !void {
+    const forms = &gate.forms;
+    if (why) |found| return refused(gate, here, found);
+    const typed = access.typedCpf(login);
     try forms.login.set(typed.text());
-    here.tell("Usuário {s} criado", .{access.trimmed(user.name)});
-    inline for (.{ "new_login", "new_name" }) |name| @field(forms, name).clear();
+    here.tell("Usuário {s} criado", .{access.trimmed(name)});
+    inline for (.{ "new_login", "new_name" }) |field| @field(forms, field).clear();
     forms.forget();
     forms.password.clear();
     gate.phase = .sign_in;

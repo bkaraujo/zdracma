@@ -17,6 +17,7 @@ const worths = @import("infrastructure/ui/screens/form/net_worth.zig");
 const projects = @import("infrastructure/ui/screens/form/projects.zig");
 const starts = @import("infrastructure/ui/screens/form/start.zig");
 const statements = @import("infrastructure/ui/screens/form/statement.zig");
+const waits = @import("infrastructure/ui/screens/wait.zig");
 const shells = @import("infrastructure/ui/shell/shell.zig");
 const Screen = shells.Screen;
 const themes = @import("infrastructure/ui/toolkit/theme.zig");
@@ -41,6 +42,8 @@ pub fn top(screen: Screen) shells.Top {
 pub const Screens = struct {
     /// What the last try to load the example said.
     said: []const u8 = "",
+    /// The example on its way to be kept.
+    wait: waits.Wait = .{},
     /// Why there is no book, where there is none.
     missing: []const u8 = unopened,
     /// The screen whose opening was already timed (trace); the first frame of a screen is the one that opens it.
@@ -91,6 +94,12 @@ pub const Screens = struct {
         const abouts = @import("infrastructure/ui/screens/form/about.zig");
         if (screen == .about) return abouts.build(ui, theme);
         const book = context orelse return missing(ui, theme, self.missing);
+        if (self.wait.take(book)) |answer| {
+            if (answer.refusal == null) book.book.say(loaded) else {
+                self.said = failed;
+                book.warn(self.said);
+            }
+        }
         if (screen == .chart) return self.chart.build(ui, theme, book);
         if (screen == .importing) return self.importing.build(ui, theme, book);
         if (screen == .conflicts) return self.conflicts.build(ui, theme, book);
@@ -141,12 +150,15 @@ pub const Screens = struct {
 
         const samples = @import("infrastructure/ui/shell/sample.zig");
         if (try buttons.button(ui, theme, .{ .name = "sample" }, "Carregar dados de exemplo", .{ .kind = .primary })) {
-            self.said = if (samples.fill(context.book, context.scratch, context.today)) "" else |_| "Não foi possível carregar o exemplo.";
-            if (self.said.len == 0) context.book.notice.set("Dados de exemplo carregados") else context.warn(self.said);
+            self.said = if (samples.fill(context.book, context.scratch, context.today)) "" else |_| failed;
+            if (self.said.len > 0) context.warn(self.said) else if (!self.wait.hold(context, null)) context.book.notice.set(loaded);
         }
         try cards.end(ui);
     }
 };
+
+const loaded = "Dados de exemplo carregados";
+const failed = "Não foi possível carregar o exemplo.";
 
 /// The book of the device could not be opened.
 pub const unopened = "O livro não pôde ser aberto em $XDG_DATA_HOME/dracma (ou ~/.local/share/dracma).";

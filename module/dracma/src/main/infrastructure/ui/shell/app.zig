@@ -1,4 +1,4 @@
-// imports: 21
+// imports: 22
 //! The app the platform runs: it keeps the UI, the book and the screens' state, feeds the UI with the platform's
 //! events, describes the screen on each frame and hands the clipboard's requests to the platform.
 const std = @import("std");
@@ -18,12 +18,42 @@ const preferences = @import("infrastructure/ui/screens/form/preferences.zig");
 const screens = @import("infrastructure/ui/screens/screens.zig");
 const books = @import("infrastructure/ui/shell/book.zig");
 const calendars = @import("infrastructure/ui/shell/calendar.zig");
+const runners = @import("infrastructure/ui/shell/runner.zig");
 const shells = @import("infrastructure/ui/shell/shell.zig");
 const inputs = @import("infrastructure/ui/toolkit/input.zig");
 const themes = @import("infrastructure/ui/toolkit/theme.zig");
 const uis = @import("infrastructure/ui/toolkit/ui.zig");
 
 const module_name: []const u8 = "dracma.infrastructure.ui.shell";
+/// A ledger read, or why it was not.
+const Loaded = struct { id: Id, book: anyerror!books.Book };
+
+/// Reads a ledger off the thread of the window.
+const Load = struct {
+    app: *Application,
+    library: books.Library,
+    id: Id,
+    found: ?(anyerror!books.Book) = null,
+
+    pub fn work(self: *Load) void {
+        self.found = self.library.open(self.id);
+    }
+
+    pub fn land(self: *Load) void {
+        const found = self.found orelse return;
+        self.app.forgetLoaded();
+        self.app.loaded = .{ .id = self.id, .book = found };
+        self.found = null;
+    }
+
+    pub fn deinit(self: *Load) void {
+        const found = self.found orelse return;
+        var book = found catch return;
+        book.close();
+    }
+};
+
+// fields: 23
 pub const Application = struct {
     ui: uis.Ui,
     /// What came since the last frame, in order: each pass takes a part of it.
@@ -57,6 +87,11 @@ pub const Application = struct {
     gate: ?*gates.Gate = null,
     /// Where the ledger chosen at the gate is read and written: the book follows the gate.
     library: ?books.Library = null,
+    /// Where the calls that wait on the network or the database run; none, and they are made where they are asked.
+    runner: ?*runners.Runner = null,
+    /// The ledger being read, and what came of reading it.
+    loading: ?Id = null,
+    loaded: ?Loaded = null,
     /// Administração, for an administrator of the session; none in the modes without one.
     administration: ?*@import("infrastructure/ui/screens/admin/admin.zig").Administration = null,
 
@@ -68,6 +103,7 @@ pub const Application = struct {
     pub fn deinit(self: *Application) void {
         logger.trace(module_name, "application closing", .{});
         if (self.book) |*book| book.close();
+        self.forgetLoaded();
         if (self.mirror) |*mirror| mirror.deinit();
         self.preferences.deinit();
         self.gallery.deinit();
@@ -121,6 +157,7 @@ pub const Application = struct {
         }
         self.preferences.toasts.expire(frame.now);
         const watch: clock.Stopwatch = .start();
+        const landed = if (self.runner) |runner| runner.drain() else false;
         var acted = false;
         var list: commands.List = .empty;
         while (true) {
@@ -130,7 +167,7 @@ pub const Application = struct {
             try self.clipboard();
             if (self.queue.empty()) break;
         }
-        if (acted) {
+        if (acted or landed) {
             list = try self.pass(scratch, frame);
             watch.trace(module_name, "act on screen {s} drawn", .{@tagName(self.shell.screen)});
         }
@@ -198,9 +235,9 @@ pub const Application = struct {
     /// Before a ledger is open, the window is the gate's: no shell.
     fn gated(self: *Application, scratch: Allocator) !bool {
         const gate = self.gate orelse return false;
-        if (gate.opened()) return false;
+        if (gate.opened() and self.ready(gate)) return false;
         // Whichever way the session ended: Sair of the menu, of Escolher livro, or the server.
-        if (!gate.signed()) if (self.administration) |administration| administration.reset();
+        if (!gate.signed()) if (self.administration) |administration| try administration.reset();
         self.theme = themes.of(self.shell.scheme()).*;
         try gate.build(self.here(scratch));
         try self.preferences.toasts.describe(&self.ui, &self.theme);
@@ -216,13 +253,21 @@ pub const Application = struct {
         self.shell.asked = null;
         switch (asked) {
             .choose => gate.choose(),
-            .sign_out => gate.signOut(self.here(scratch)),
+            .sign_out => try gate.signOut(self.here(scratch)),
         }
+    }
+
+    /// Whether the book of the ledger chosen is there for the shell.
+    fn ready(self: *const Application, gate: *const gates.Gate) bool {
+        if (self.library == null) return true;
+        const ledger = gate.ledger orelse return false;
+        const book = if (self.book) |*found| found else return false;
+        return same(ledger.id, book.ledger().id);
     }
 
     /// The book is the ledger open at the gate: another one opened reads it, none closes it.
     /// None of what the screens keep passes from one ledger, or from one user, to the next. A session that ended on the
-    /// server leaves for Entrar.
+    /// server leaves for Entrar. A change on its way is waited for before its book is closed.
     fn follow(self: *Application, scratch: Allocator) !void {
         const gate = self.gate orelse return;
         const library = self.library orelse return;
@@ -232,20 +277,48 @@ pub const Application = struct {
         const wanted: ?Id = if (gate.ledger) |ledger| ledger.id else null;
         const held: ?Id = if (self.book) |*book| book.ledger().id else null;
         if (same(wanted, held)) return;
+        if (self.book) |*book| if (book.writing()) return;
         self.screens.reset(library.gpa);
         self.shell.renew(date.monthOf(self.today));
         if (self.book) |*book| book.close();
         self.book = null;
         const id = wanted orelse return;
-        const book = library.open(id) catch |err| {
-            logger.warn(module_name, "ledger not opened: {t}", .{err});
-            if (err == error.Expired) return gate.expire(self.here(scratch));
-            gate.choose();
-            self.preferences.toasts.push(books.unread, self.now);
-            return;
-        };
+        const found = self.opening(library, id) orelse return;
+        var book = found catch |err| return self.unopened(gate, scratch, err);
+        book.runner = self.runner;
         self.told = book.version;
         self.book = book;
+        if (self.runner == null) return;
+        if (gate.ledger) |*opened| self.here(scratch).tell("Livro {s} aberto", .{opened.name.text()});
+    }
+
+    fn unopened(self: *Application, gate: *gates.Gate, scratch: Allocator, err: anyerror) !void {
+        logger.warn(module_name, "ledger not opened: {t}", .{err});
+        if (err == error.Expired) return gate.expire(self.here(scratch));
+        gate.choose();
+        self.preferences.toasts.push(books.unread, self.now);
+    }
+
+    /// The ledger `id`, read at once without a runner; with one, null until it is read.
+    fn opening(self: *Application, library: books.Library, id: Id) ?(anyerror!books.Book) {
+        const runner = self.runner orelse return library.open(id);
+        if (self.loaded) |loaded| if (same(loaded.id, id)) {
+            self.loaded = null;
+            self.loading = null;
+            return loaded.book;
+        };
+        if (same(self.loading, id)) return null;
+        runner.submit(Load, .{ .app = self, .library = library, .id = id }) catch |err| return @as(anyerror!books.Book, err);
+        self.loading = id;
+        return null;
+    }
+
+    /// Closes a ledger read that nobody took.
+    fn forgetLoaded(self: *Application) void {
+        const loaded = self.loaded orelse return;
+        self.loaded = null;
+        var book = loaded.book catch return;
+        book.close();
     }
 
     fn describe(self: *Application, scratch: Allocator) !void {
@@ -272,6 +345,7 @@ pub const Application = struct {
         if (self.administering(screen)) |shown| try adminOverlays(shown, self.here(scratch));
         try self.session(scratch);
         self.tell();
+        try self.tellRefused(scratch);
         try self.preferences.toasts.describe(&self.ui, &self.theme);
         if (watch) |started| {
             self.screens.opened = screen;
@@ -321,6 +395,15 @@ pub const Application = struct {
         self.told = book.version;
         const text = book.notice.text();
         if (text.len > 0) self.preferences.toasts.push(text, self.now);
+    }
+
+    /// A change that was not kept and that no dialog waits for is told as a notice.
+    fn tellRefused(self: *Application, scratch: Allocator) !void {
+        const book = if (self.book) |*found| found else return;
+        const answer = book.answer orelse return;
+        book.answer = null;
+        const refused = answer.refusal orelse return;
+        self.preferences.toasts.push(try self.here(scratch).said(refused), self.now);
     }
 
     /// What the screens get on this frame; none without a book.

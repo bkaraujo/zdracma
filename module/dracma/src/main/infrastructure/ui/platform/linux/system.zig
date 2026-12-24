@@ -33,6 +33,8 @@ fn again(comptime call: anytype, args: anytype) Error!usize {
 
 pub const Connection = struct {
     fd: i32,
+    /// The descriptor of the app (`App.woken`), watched along with the socket.
+    woken: i32 = -1,
 
     /// `$XDG_RUNTIME_DIR/<display>`, or `display` itself when it is an absolute path.
     pub fn open(runtime_dir: []const u8, display: []const u8) Error!Connection {
@@ -97,16 +99,24 @@ pub const Connection = struct {
     pub fn wait(self: Connection, other: i32, timeout_ms: i32) Error!Ready {
         const signals = @import("commons/process/signals.zig");
         // A negative descriptor is left out by `poll`.
-        var fds = [3]linux.pollfd{
+        var fds = [4]linux.pollfd{
             .{ .fd = self.fd, .events = linux.POLL.IN, .revents = 0 },
             .{ .fd = other, .events = linux.POLL.IN, .revents = 0 },
             .{ .fd = signals.handle(), .events = linux.POLL.IN, .revents = 0 },
+            .{ .fd = self.woken, .events = linux.POLL.IN, .revents = 0 },
         };
         _ = try again(linux.poll, .{ &fds, fds.len, timeout_ms });
-        return .{ .socket = fds[0].revents != 0, .other = fds[1].revents != 0, .interrupted = fds[2].revents != 0 };
+        if (fds[3].revents != 0) acknowledge(self.woken);
+        return .{ .socket = fds[0].revents != 0, .other = fds[1].revents != 0, .interrupted = fds[2].revents != 0, .woken = fds[3].revents != 0 };
     }
 
-    pub const Ready = struct { socket: bool, other: bool, interrupted: bool };
+    pub const Ready = struct { socket: bool, other: bool, interrupted: bool, woken: bool = false };
+
+    /// Empties the event descriptor that woke the loop.
+    fn acknowledge(fd: i32) void {
+        var count: u64 = 0;
+        _ = linux.read(fd, std.mem.asBytes(&count), @sizeOf(u64));
+    }
 
     /// What `receive` read: the bytes in the buffer, and the descriptors that came (the caller's to close).
     pub const Received = struct { bytes: usize, fds: []i32 };

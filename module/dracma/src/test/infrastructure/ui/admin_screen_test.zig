@@ -279,7 +279,7 @@ test "a mode already on is shown at once; a state that cannot be read is said on
     try desk.click(page.child("tools").child("refresh"));
     try equal(admins.Phase.expired, setup.administration.phase);
 
-    setup.administration.reset();
+    try setup.administration.reset();
     setup.fake.refuse_state = true;
     try desk.draw();
     try strings("Não foi possível acessar o banco de dados", setup.administration.said.text());
