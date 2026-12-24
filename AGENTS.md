@@ -6,6 +6,17 @@ Ao responder uma pergunta evite explicações longas. Seja conciso e sucinto.
 
 Todos os comandos referentes a edição de código-fonte, e scripts `build/worktree` devem ser executado pelo MCP da IDE
 
+## Arquitetura e padrões (regência)
+
+Pedido do dono (24/12/2026): estes dois documentos regem o código e são lidos antes de qualquer mudança nele.
+
+- [Arquitetura](docs/ARQUITETURA.md): modos, camadas, fluxo dos dados, servidor e interface.
+- [Padrões de programação](docs/PADROES.md): limites, estilo, concorrência, protocolo, interface e testes.
+
+- Código novo segue os dois. O que precisar desviar é decisão do dono, registrada no documento antes ou junto da mudança.
+- Mudou a arquitetura ou um padrão, o documento muda junto, como o `AGENTS.md` do diretório.
+- Divergência entre eles e um `AGENTS.md`: vale o código conferido e a decisão mais recente do dono; corrija o que ficou falso.
+
 ## Índice de features
 
 Um arquivo por feature em `docs/features/` (pedido do dono, 24/12/2026). Mudou a feature, o arquivo dela muda junto.
