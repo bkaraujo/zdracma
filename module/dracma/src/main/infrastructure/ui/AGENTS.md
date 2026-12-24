@@ -80,6 +80,7 @@ Cada widget recebe `(ui, theme, chave, …)`; o estado que precisa durar fica co
 ## `shell/` e `screens/` (ex-`app/`, E3.3)
 
 - `input.zig`: eventos da plataforma → eventos da UI (só o botão principal, só teclas pressionadas e não um modificador sozinho, rolagem em px inteiros; a fração que sobra fica no `Carry` para a próxima).
+- `runner.zig` e `background.zig`: o que espera rede ou banco roda numa thread só, fora da que desenha (ver `shell/AGENTS.md`).
 - `app.zig`: `Application` guarda a `Ui`, o tema e o estado, e repassa à plataforma os pedidos de copiar e colar. A tela é descrita uma vez para cada trecho da entrada (`toolkit/input.zig`, `Queue`) e mais uma quando o último agiu (o que a ação mudou aparece no mesmo quadro). Mudança do livro neste quadro vira aviso. No standalone (`library`), `follow` abre e fecha o livro conforme o livro escolhido em `gate` (falha ao abrir volta a Escolher livro, com aviso; sessão terminada no servidor volta a Entrar) e recomeça as telas (`Screens.reset`), a busca e o período (`Shell.renew`) a cada troca de livro ou saída.
 - `notices.zig`: o texto do aviso de cada mudança do livro (`Book.notice`); `screens/form/preferences.zig`: a tela Configuração (avisos) e o `settings.txt` ao lado do livro.
 - `screens/form/gallery.zig` (E3.4): galeria dos widgets com dados de mentira (abas Campos, Lista, Tabela e Finanças; diálogo em `dialog/gallery_confirm.zig`); `form/finances.zig` (E3.5) é a aba Finanças.
