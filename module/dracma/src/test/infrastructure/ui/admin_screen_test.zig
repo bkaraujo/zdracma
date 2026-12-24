@@ -309,3 +309,19 @@ test "the time left, as the warning says it" {
     try strings("falta 1 min", try admins.remaining(arena.allocator(), 60_000));
     try strings("faltam 15 min", try admins.remaining(arena.allocator(), lasts));
 }
+
+test "a session that ended on the server takes the administrator mode with it" {
+    var store: @import("../../application/memory_ledgers.zig").MemoryLedgers = .{};
+    var setup: Setup = undefined;
+    try setup.init(true);
+    defer setup.deinit();
+    const application = &setup.desk.application;
+    application.library = .{ .gpa = gpa, .io = std.testing.io, .store = store.store() };
+    try setup.enter();
+    try equal(admins.Phase.on, setup.administration.phase);
+    application.book.?.expired = true;
+    try setup.desk.draw();
+    try equal(gates.Phase.sign_in, setup.gate.phase);
+    try expect(application.book == null);
+    try equal(admins.Phase.unknown, setup.administration.phase);
+}

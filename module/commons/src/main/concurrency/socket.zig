@@ -39,11 +39,17 @@ pub const Socket = struct {
         return .{ .fd = fd, .timeout_ms = timeout_ms };
     }
 
-    /// Connects to `host:port`. An IP address connects without blocking the thread; a name is looked up and connected by
-    /// `io`, which blocks, before the socket turns non-blocking.
+    /// Connects to `host:port`, waiting up to `timeout_ms` for each address. An IP address connects without blocking the
+    /// thread; a name is looked up by `io`, which blocks it, and its addresses are then tried in turn. The system
+    /// watches the connection (`watch`): a peer that vanishes is noticed even while nothing is sent.
     pub fn connect(io: std.Io, host: []const u8, port: u16, timeout_ms: u32) ConnectError!Socket {
         const name = if (std.mem.eql(u8, host, "localhost")) "127.0.0.1" else host;
-        const address = net.IpAddress.parse(name, port) catch return init(try resolve(io, name, port), timeout_ms);
+        const address = net.IpAddress.parse(name, port) catch return resolve(io, name, port, timeout_ms);
+        return reach(address, timeout_ms);
+    }
+
+    // coverage: off
+    fn reach(address: net.IpAddress, timeout_ms: u32) ConnectError!Socket {
         var socket: Socket = .{ .fd = try open(address), .timeout_ms = timeout_ms };
         errdefer socket.close();
         try socket.dial(address);
@@ -163,9 +169,26 @@ fn open(address: net.IpAddress) ConnectError!linux.fd_t {
     const result = linux.socket(family, linux.SOCK.STREAM | linux.SOCK.NONBLOCK | linux.SOCK.CLOEXEC, 0);
     if (linux.errno(result) != .SUCCESS) return refused("socket", linux.errno(result));
     const fd: linux.fd_t = @intCast(result);
-    const on: u32 = 1;
-    _ = linux.setsockopt(fd, linux.IPPROTO.TCP, linux.TCP.NODELAY, std.mem.asBytes(&on), @sizeOf(u32));
+    set(fd, linux.IPPROTO.TCP, linux.TCP.NODELAY, 1);
+    watch(fd);
     return fd;
+}
+
+/// A peer silent to the probes of the system, or to what was sent, for a minute is gone: the socket then fails, whoever
+/// waits on it wakes, and an idle one fails at its next use.
+// coverage: off
+fn watch(fd: linux.fd_t) void {
+    set(fd, linux.SOL.SOCKET, linux.SO.KEEPALIVE, 1);
+    set(fd, linux.IPPROTO.TCP, linux.TCP.KEEPIDLE, 30);
+    set(fd, linux.IPPROTO.TCP, linux.TCP.KEEPINTVL, 10);
+    set(fd, linux.IPPROTO.TCP, linux.TCP.KEEPCNT, 3);
+    set(fd, linux.IPPROTO.TCP, linux.TCP.USER_TIMEOUT, 60_000);
+}
+
+/// An option of the socket; one the system does not take is left as it was.
+// coverage: off
+fn set(fd: linux.fd_t, level: i32, option: u32, value: u32) void {
+    _ = linux.setsockopt(fd, level, option, std.mem.asBytes(&value), @sizeOf(u32));
 }
 
 /// Starts connecting; true when it already connected, false when it goes on in the background.
@@ -200,15 +223,20 @@ fn settled(fd: linux.fd_t) ConnectError!void {
     if (code != 0) return refused("connect", @enumFromInt(code));
 }
 
-/// Looks `name` up and connects to it through `io`; the descriptor of the connected socket.
+/// Looks `name` up through `io` and connects to the first of its addresses that answers.
 // coverage: off
-fn resolve(io: std.Io, name: []const u8, port: u16) ConnectError!linux.fd_t {
+fn resolve(io: std.Io, name: []const u8, port: u16, timeout_ms: u32) ConnectError!Socket {
     const host = net.HostName.init(name) catch return error.Unreachable;
-    const connected = host.connect(io, port, .{ .mode = .stream }) catch |err| {
-        logger.debug(module_name, "cannot connect to a host name: {t}", .{err});
-        return error.Unreachable;
-    };
-    return connected.socket.handle;
+    var buffer: [32]net.HostName.LookupResult = undefined;
+    var found: std.Io.Queue(net.HostName.LookupResult) = .init(&buffer);
+    var lookup = io.async(net.HostName.lookup, .{ host, io, &found, .{ .port = port } });
+    defer lookup.cancel(io) catch {};
+    while (found.getOne(io)) |result| switch (result) {
+        .address => |address| return Socket.reach(address, timeout_ms) catch continue,
+        .canonical_name => {},
+    } else |_| {}
+    logger.debug(module_name, "cannot connect to a host name", .{});
+    return error.Unreachable;
 }
 
 /// Turns `fd` non-blocking.

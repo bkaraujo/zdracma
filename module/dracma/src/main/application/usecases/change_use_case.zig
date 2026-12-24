@@ -1,7 +1,7 @@
-// imports: 17
+// imports: 18
 //! Use case of the changes the screens ask of a ledger: each one is decided by the rules of the domain and written as
 //! events only when accepted, through the port `LedgerBook`. What comes back is the refusal the screen shows as it is,
-//! or null when it was written: the screen decides nothing.
+//! or null when it was written: the screen decides nothing. A change the storage did not keep comes back the same way.
 const std = @import("std");
 const Allocator = std.mem.Allocator;
 
@@ -28,10 +28,9 @@ const Tag = std.meta.Tag(events.Payload);
 /// Writes what the use case decided, as one event of `tag`.
 fn written(book: LedgerBook, scratch: Allocator, comptime tag: Tag, outcome: anytype) !?Refusal {
     switch (outcome) {
-        .done => |value| try book.write(scratch, &.{@unionInit(events.Payload, @tagName(tag), value)}),
+        .done => |value| return book.write(scratch, &.{@unionInit(events.Payload, @tagName(tag), value)}),
         .refused => |refused| return refused,
     }
-    return null;
 }
 
 pub const ChangeUseCase = struct {
@@ -81,8 +80,7 @@ pub const ChangeUseCase = struct {
         };
         var placed = project;
         placed.group = group;
-        try self.book.write(scratch, &.{.{ .project_saved = placed }});
-        return null;
+        return self.book.write(scratch, &.{.{ .project_saved = placed }});
     }
 
     pub fn saveGroup(self: ChangeUseCase, scratch: Allocator, id: ids.Id, name: []const u8) !?Refusal {
@@ -112,8 +110,7 @@ pub const ChangeUseCase = struct {
         var list: std.ArrayList(events.Payload) = .empty;
         for (linked.items) |item| try list.append(scratch, .{ .item_saved = item });
         try list.append(scratch, .{ .transaction_written = linked.transaction });
-        try self.book.write(scratch, list.items);
-        return null;
+        return self.book.write(scratch, list.items);
     }
 
     /// The lines chosen of a document, with what they bring: the days of the card, new items and rules learned.
@@ -127,31 +124,32 @@ pub const ChangeUseCase = struct {
         for (changes.items.items) |item| try list.append(scratch, .{ .item_saved = item });
         for (changes.transactions.values()) |transaction| try list.append(scratch, .{ .transaction_written = transaction });
         for (changes.rules.values()) |rule| try list.append(scratch, .{ .rule_saved = rule });
-        try self.book.write(scratch, list.items);
-        return null;
+        const refused = try self.book.write(scratch, list.items) orelse return null;
+        return .{ .refusal = refused };
     }
 
-    /// Discards a transaction held in the queue of conflicts.
-    pub fn discard(self: ChangeUseCase, scratch: Allocator, id: ids.Id) !void {
-        try self.book.write(scratch, &.{.{ .transaction_deleted = .{ .id = id } }});
+    /// Discards a transaction held in the queue of conflicts; what the ledger has of it stays.
+    pub fn discard(self: ChangeUseCase, scratch: Allocator, id: ids.Id) !?Refusal {
+        return self.book.write(scratch, &.{.{ .conflict_discarded = .{ .id = id } }});
     }
 
-    /// Writes a held transaction again, as it was; true when it is still held.
-    pub fn retry(self: ChangeUseCase, scratch: Allocator, transaction: model.Transaction) !bool {
-        try self.book.write(scratch, &.{.{ .transaction_written = transaction }});
-        return self.book.replica().held.find(transaction.id) != null;
+    /// Writes a held transaction again, as it was; refused when it is still held.
+    pub fn retry(self: ChangeUseCase, scratch: Allocator, transaction: model.Transaction) !?Refusal {
+        if (try self.book.write(scratch, &.{.{ .transaction_written = transaction }})) |refused| return refused;
+        return if (self.book.replica().held.find(transaction.id) != null) Refusal.rule("ledger.conflict.held") else null;
     }
 
     pub fn deleteTransaction(self: ChangeUseCase, scratch: Allocator, id: ids.Id) !?Refusal {
         switch (creation.delete(self.book.ledger(), id)) {
-            .done => |gone| try self.book.write(scratch, &.{.{ .transaction_deleted = .{ .id = gone } }}),
+            .done => |gone| return self.book.write(scratch, &.{.{ .transaction_deleted = .{ .id = gone } }}),
             .refused => |refused| return refused,
         }
-        return null;
     }
 
     /// Closes the ledger up to the end of `period`; null opens it all.
-    pub fn close(self: ChangeUseCase, scratch: Allocator, period: ?date.YearMonth) !void {
-        try self.book.write(scratch, &.{.{ .ledger_closed = .{ .period = period, .seen = try self.book.replica().versions(scratch) } }});
+    pub fn close(self: ChangeUseCase, scratch: Allocator, period: ?date.YearMonth) !?Refusal {
+        const closing = @import("domain/ledger/closing.zig");
+        if (closing.periodRefusal(period)) |refused| return refused;
+        return self.book.write(scratch, &.{.{ .ledger_closed = .{ .period = period, .seen = try self.book.replica().versions(scratch) } }});
     }
 };

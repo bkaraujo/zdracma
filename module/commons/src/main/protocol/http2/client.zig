@@ -213,8 +213,9 @@ pub const Connection = struct {
     /// The reply's fields; an informational reply (1xx) is skipped, trailers are dropped.
     fn headersDone(self: *Connection, arena: Allocator, stream: *Stream) Error!void {
         stream.continuing = false;
-        const decoded = self.decoder.decode(arena, stream.block.items) catch |err| return switch (err) {
+        const decoded = self.decoder.decode(arena, stream.block.items, 2 * self.limits.max_head) catch |err| return switch (err) {
             error.CompressionFailed => error.CompressionError,
+            error.TooLarge => error.HeadTooLarge,
             error.OutOfMemory => error.OutOfMemory,
         };
         if (stream.reply == null) {

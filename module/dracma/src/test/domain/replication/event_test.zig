@@ -98,6 +98,7 @@ test "writes and reads back every payload" {
     try roundTrip(.{ .transaction_written = whole });
     try roundTrip(.{ .transaction_held = paid(7, 11, &.{}) });
     try roundTrip(.{ .transaction_deleted = .{ .id = bank } });
+    try roundTrip(.{ .conflict_discarded = .{ .id = bank } });
     try roundTrip(.{ .ledger_closed = .{ .period = .{ .year = 2026, .month = 9 }, .seen = &.{.{ .device = phone, .hlc = 5 }} } });
 }
 
@@ -322,6 +323,31 @@ test "holds a writing that the closing did not see" {
     try equal(@as(usize, 2), replica.held.all().len);
     _ = try reduce.receive(&replica, a, event(54, desktop, .{ .ledger_closed = .{ .period = period } }));
     try equal(@as(usize, 1), replica.ledger.transactions.all().len);
+}
+
+test "discarding a conflict takes only what was held; the transaction as it was stays" {
+    var arena: std.heap.ArenaAllocator = .init(gpa);
+    defer arena.deinit();
+    const a = arena.allocator();
+    var edited = paid(1, 9, &purchase);
+    edited.legs = &.{};
+    var replica = try reduce.reduce(gpa, try history(a, &.{
+        event(10, desktop, .{ .transaction_written = paid(1, 9, &purchase) }),
+        event(11, desktop, .{ .ledger_closed = .{ .period = .{ .year = 2026, .month = 9 }, .seen = &.{.{ .device = desktop, .hlc = std.math.maxInt(u64) }} } }),
+        event(20, phone, .{ .transaction_written = edited }),
+        event(21, phone, .{ .transaction_written = paid(2, 9, &purchase) }),
+    }));
+    defer replica.deinit();
+    try equal(@as(usize, 2), replica.held.all().len);
+    for ([_]u32{ 1, 2 }, 30..) |id, at| {
+        try equal(.applied, try reduce.receive(&replica, a, event(@intCast(at), desktop, .{ .conflict_discarded = .{ .id = fixture.id(id) } })));
+    }
+    try equal(@as(usize, 0), replica.held.all().len);
+    try equal(@as(usize, 1), replica.ledger.transactions.all().len);
+    try equal(purchase.len, replica.ledger.transactions.find(fixture.id(1)).?.legs.len);
+    var restored = try snapshot.restore(gpa, ledger_id, try snapshot.state(a, &replica));
+    defer restored.deinit();
+    try equal(try hash(a, &replica), try hash(a, &restored));
 }
 
 fn fails(allocator: std.mem.Allocator) !void {

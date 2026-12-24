@@ -13,12 +13,17 @@ const module_name: []const u8 = "dracma.infrastructure.persistence.schema";
 pub fn prepare(gpa: std.mem.Allocator, io: std.Io, options: pg.Options, kind: claim.Kind) !*pg.Connection {
     const logger = @import("commons/logger.zig");
     logger.trace(module_name, "database preparing ({t})", .{kind});
-    const connection = try pg.Connection.open(gpa, io, options);
+    // A migration, or the turn of another process that runs them, takes as long as it takes; a server that vanishes is
+    // still noticed by the keepalive of the socket.
+    var unhurried = options;
+    unhurried.timeouts = options.timeouts.unlimited();
+    const connection = try pg.Connection.open(gpa, io, unhurried);
     errdefer connection.close();
     try claim.take(connection, kind);
 
     const migrator = @import("infrastructure/persistence/schema/migrator.zig");
     _ = try migrator.migrate(gpa, connection);
+    try connection.setTimeouts(options.timeouts);
     return connection;
 }
 

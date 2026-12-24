@@ -34,6 +34,15 @@ pub const Database = struct {
     database: []const u8 = "dracma",
     user: []const u8 = "dracma",
     schema: []const u8 = "public",
+    /// Longest wait for the server to take a connection, and for each answer until the session is open; also for an idle
+    /// connection to prove it still works. 0 is no limit.
+    connect_timeout_ms: u32 = (pg.Timeouts{}).connect_ms,
+    /// The server cancels a statement that runs, or waits for a lock, longer than this; 0 is no limit. The migrations and
+    /// the import of the Java data have none.
+    statement_timeout_ms: u32 = (pg.Timeouts{}).statement_ms,
+    /// A server silent for this long while it owes an answer is gone, and the connection is dropped; 0 is no limit. Above
+    /// `statement_timeout_ms`, or it ends the statement first.
+    response_timeout_ms: u32 = (pg.Timeouts{}).response_ms,
 
     pub fn options(self: Database, password: []const u8) pg.Options {
         return .{
@@ -43,6 +52,11 @@ pub const Database = struct {
             .user = self.user,
             .password = password,
             .schema = self.schema,
+            .timeouts = .{
+                .connect_ms = self.connect_timeout_ms,
+                .statement_ms = self.statement_timeout_ms,
+                .response_ms = self.response_timeout_ms,
+            },
         };
     }
 };

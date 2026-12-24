@@ -13,6 +13,8 @@ test "the server's refusals become the errors of the port" {
     try equal(error.AlreadyExists, rows.refused("23505").?);
     try equal(error.AlreadyExists, rows.refused("42710").?);
     try equal(error.Denied, rows.refused("42501").?);
+    try equal(error.Conflict, rows.refused("40001").?);
+    try equal(error.Conflict, rows.refused("40P01").?);
     try expect(rows.refused("08006") == null);
     try expect(rows.flag("t") and !rows.flag("f"));
 }

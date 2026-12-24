@@ -5,8 +5,8 @@
 **Restrições.** Seguem o protótipo aprovado: a navegação e os identificadores `navigation_test`/`drivers_test` não mudam sem o protótipo mudar. Sem regra de negócio: o domínio decide via `actions`/facade. O que aparece por cima da tela vai em `../dialog/`.
 
 **Desempenho** (pedido do dono, 23/12/2026, depois de medir lentidão no log). Cada evento desenha um quadro, e cada ação monta a tela duas vezes. Por isso, relatório que lê o livro inteiro não é refeito a cada quadro:
-- Evolução, Patrimônio e Orçamento guardam o relatório do ano em `kept.zig` (`Kept(T)`, numa arena própria). Ele é refeito só quando muda o livro lido, a `version` do livro, o ano da barra ou o dia.
-- Projetos guarda o relatório de cada projeto até a `version` do livro mudar (`Reports` em `projects.zig`) e ordena os projetos uma vez por quadro.
+- Evolução, Patrimônio e Orçamento guardam o relatório do ano em `kept.zig` (`Kept(T)`, numa arena própria). Ele é refeito só quando muda o livro lido ou a sua `version` (`Book.stamp`), o ano da barra ou o dia.
+- Projetos guarda o relatório de cada projeto até o `Book.stamp` mudar (`Reports` em `projects.zig`) e ordena os projetos uma vez por quadro.
 - Com `context.timed`, Evolução, Patrimônio e Orçamento traçam o tempo de cada etapa.
 
 **Encaixe na arquitetura.** Corpo das telas desenhadas por `screens.zig`, sobre `widgets/` e `toolkit/`. Ainda fora do lugar: o Plano de contas está em `../chart.zig` e `account_form.zig` (diálogo dele) está aqui.

@@ -9,6 +9,21 @@ const WebRequest = @import("commons/web/request.zig").WebRequest;
 const ids = @import("domain/shared/id.zig");
 const Refusal = @import("domain/shared/refusal.zig").Refusal;
 
+pub const Call = *const fn (?*anyopaque, *WebRequest) anyerror!Response;
+
+/// `call`, with a change that lost to another one (`error.Conflict`) answered 409 `ledger.changed`: the client reads
+/// again and says so. The transaction was rolled back on the way out.
+pub fn contested(comptime call: Call) Call {
+    return struct {
+        fn run(context: ?*anyopaque, req: *WebRequest) anyerror!Response {
+            return call(context, req) catch |err| switch (err) {
+                error.Conflict => refused(req.arena, Refusal.rule("ledger.changed"), .conflict),
+                else => err,
+            };
+        }
+    }.run;
+}
+
 /// The body as a `T`; null when it does not decode.
 pub fn decode(comptime T: type, req: *const WebRequest) ?T {
     const protobuf = @import("commons/protobuf.zig");

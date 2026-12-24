@@ -2,12 +2,15 @@
 //! of `server_access_directory.zig`): the guard of the route and the use case already checked that the user is in the
 //! ledger with a role that writes. The ledger is read and kept as the standalone does (`finance_reading`,
 //! `finance_writing`), by its id; keeping first moves its version one up only while it is still the one the change was
-//! made on, which holds the row of the ledger until the transaction ends, so two changes of one ledger never cross.
+//! made on, which holds the row of the ledger until the transaction ends, so two changes of one ledger never cross. The
+//! transaction is `repeatable read` (`backend.zig`): the version and the many selects of the ledger see one instant, and
+//! a change kept by someone else since then is a `Conflict` too.
 const std = @import("std");
 const Allocator = std.mem.Allocator;
 
 const shared = @import("application/ports/shared_ledger.zig");
 const logger = @import("commons/logger.zig");
+const pg = @import("commons/persistence/driver/postgresql.zig");
 const events = @import("domain/replication/event.zig");
 const replicas = @import("domain/replication/replica.zig");
 const ids = @import("domain/shared/id.zig");
@@ -29,6 +32,11 @@ pub const ServerLedger = struct {
     fn load(context: *anyopaque, gpa: Allocator, ledger: ids.Id) anyerror!shared.Loaded {
         const self: *ServerLedger = @ptrCast(@alignCast(context));
         const conn = try self.link.acquire();
+        return read(conn, gpa, ledger) catch |err| return settled(conn, err);
+    }
+
+    // coverage: off
+    fn read(conn: *pg.Connection, gpa: Allocator, ledger: ids.Id) !shared.Loaded {
         var arena: std.heap.ArenaAllocator = .init(gpa);
         defer arena.deinit();
         var text: [36]u8 = undefined;
@@ -45,12 +53,16 @@ pub const ServerLedger = struct {
     fn keep(context: *anyopaque, scratch: Allocator, replica: *const replicas.Replica, payloads: []const events.Payload, version: u64) anyerror!u64 {
         const self: *ServerLedger = @ptrCast(@alignCast(context));
         const conn = try self.link.acquire();
+        return write(conn, scratch, replica, payloads, version) catch |err| return settled(conn, err);
+    }
+
+    // coverage: off
+    fn write(conn: *pg.Connection, scratch: Allocator, replica: *const replicas.Replica, payloads: []const events.Payload, version: u64) !u64 {
         var text: [36]u8 = undefined;
         var was: [20]u8 = undefined;
         const reading = @import("infrastructure/persistence/finance_reading.zig");
 
-        const Param = @import("commons/persistence/driver/postgresql.zig").Param;
-        const params = [_]Param{ ids.text(replica.ledger.id, &text), try std.fmt.bufPrint(&was, "{d}", .{version}) };
+        const params = [_]pg.Param{ ids.text(replica.ledger.id, &text), try std.fmt.bufPrint(&was, "{d}", .{version}) };
         const moved = try reading.first(scratch, conn, sql.advance, &params) orelse return error.Conflict;
         const writing = @import("infrastructure/persistence/finance_writing.zig");
         try writing.write(scratch, conn, replica, payloads);
@@ -58,6 +70,14 @@ pub const ServerLedger = struct {
         return std.fmt.parseInt(u64, moved, 10);
     }
 };
+
+/// `error.Conflict` when the transaction lost to another one, or `err` as it is.
+// coverage: off
+fn settled(conn: *pg.Connection, err: anyerror) anyerror {
+    const rows = @import("infrastructure/persistence/access_rows.zig");
+    if (err == error.Postgres and rows.contested(conn.lastCode())) return error.Conflict;
+    return err;
+}
 
 pub const sql = struct {
     pub const version = "select num_version from finance.ledger where id_ledger = $1";

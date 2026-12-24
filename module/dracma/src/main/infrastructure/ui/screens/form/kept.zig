@@ -1,19 +1,19 @@
 //! What a screen computed of the ledger (a report of the year), kept between frames: each event (a move of the
 //! pointer) draws a frame, and the report reads the whole ledger. It is computed again only when what it depends on
-//! changes: the ledger read, its version, the year of the top bar or the day.
+//! changes: the ledger read (never told by its address, which another ledger takes), its version, the year of the top bar or the day.
 const std = @import("std");
 
 const date = @import("domain/shared/date.zig");
 const contexts = @import("infrastructure/ui/screens/context.zig");
 const Context = contexts.Context;
+const books = @import("infrastructure/ui/shell/book.zig");
 
-/// What the value depends on: the ledger read and its version, the year and the day (the months gone by).
-pub const Key = struct { ledger: usize, book: u64, year: u16, today: date.Date };
+/// What the value depends on: the ledger read and its version (`Book.stamp`), the year and the day (the months gone by).
+pub const Key = struct { book: books.Stamp, year: u16, today: date.Date };
 
 pub fn keyOf(context: *const Context) Key {
     return .{
-        .ledger = @intFromPtr(context.book.ledger()),
-        .book = context.book.version,
+        .book = context.book.stamp(),
         .year = context.period.year,
         .today = context.today,
     };

@@ -84,6 +84,33 @@ test "Criar usuário is open unless the server closed it" {
     try equal(@as(u32, 1), api.memory.commits);
 }
 
+test "a commit that fails is never answered as kept, and a change that lost to another is a conflict" {
+    var api: Api = undefined;
+    try api.init();
+    defer api.deinit();
+    const token = try signIn(&api);
+    const users = guards.prefix ++ "/users";
+    const ledgers = guards.prefix ++ "/ledgers";
+    const user = try api.encoded(wire.NewUser{ .login = "111.444.777-35", .name = "Ana", .password = "segredo123", .repeat = "segredo123" });
+    const name = try api.encoded(wire.Name{ .name = "Praia" });
+    const commits = api.memory.commits;
+
+    api.memory.commit_fails = error.ConnectionLost;
+    try status(.internal_server_error, api.call(.post, users, null, user));
+    try status(.internal_server_error, api.call(.post, ledgers, token, name));
+    try status(.internal_server_error, api.call(.get, ledgers, token, ""));
+    const credentials = try api.encoded(wire.Credentials{ .login = "529.982.247-25", .password = "segredo123" });
+    const open = api.open.stats(0).open;
+    try status(.internal_server_error, api.call(.post, guards.prefix ++ "/sessions", null, credentials));
+    try equal(open, api.open.stats(0).open);
+    api.memory.commit_fails = error.Conflict;
+    try refusedWith(&api, .conflict, "ledger.changed", api.call(.post, ledgers, token, name));
+    api.memory.commit_fails = null;
+    api.memory.store.fails = error.Conflict;
+    try refusedWith(&api, .conflict, "ledger.changed", api.call(.post, ledgers, token, name));
+    try equal(commits, api.memory.commits);
+}
+
 test "the lists of the user and its ledgers" {
     var api: Api = undefined;
     try api.init();

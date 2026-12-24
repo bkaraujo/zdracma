@@ -1,4 +1,4 @@
-// imports: 17
+// imports: 18
 //! Projetos: at the side, the groups of projects, one open at a time, each project with how far it went; the projects
 //! without a group; and the archived ones, out of the main list, behind their own toggle. At the right, the project
 //! chosen. The search of the projects is at the side, over the list. "Novo projeto" in the screen's tools, "Novo
@@ -19,6 +19,7 @@ const archives = @import("infrastructure/ui/screens/dialog/project_archive.zig")
 const forms = @import("infrastructure/ui/screens/dialog/project_form.zig");
 const views = @import("infrastructure/ui/screens/form/project_view.zig");
 const actions = @import("infrastructure/ui/shell/actions.zig");
+const books = @import("infrastructure/ui/shell/book.zig");
 const themes = @import("infrastructure/ui/toolkit/theme.zig");
 const Theme = themes.Theme;
 const uis = @import("infrastructure/ui/toolkit/ui.zig");
@@ -36,15 +37,15 @@ const Listed = struct { project: Project, figures: views.Summary, on: bool };
 /// each is kept until the book changes.
 const Reports = struct {
     arena: std.heap.ArenaAllocator,
-    /// The ledger read and its version; no ledger is at address 0.
-    key: [2]u64 = .{ 0, 0 },
+    /// The ledger read and its version.
+    key: ?books.Stamp = null,
     found: std.AutoArrayHashMapUnmanaged(Id, Report) = .empty,
 
     /// The report of `project`, as kept or computed now.
     fn of(self: *Reports, context: *const Context, project: Id) !Report {
         const ledger = context.book.ledger();
-        const key: [2]u64 = .{ @intFromPtr(ledger), context.book.version };
-        if (!std.mem.eql(u64, &self.key, &key)) {
+        const key = context.book.stamp();
+        if (!std.meta.eql(self.key, @as(?books.Stamp, key))) {
             _ = self.arena.reset(.retain_capacity);
             self.found = .empty;
             self.key = key;
@@ -117,8 +118,9 @@ pub const Projects = struct {
         _ = try self.group.build(ui, theme, context);
         _ = try self.item.build(ui, theme, context);
         const project = try self.archive.build(ui, theme, context) orelse return;
-        try self.tell(context, try actions.archiveProject(context.book, context.scratch, project.id, context.today));
-        self.shelf = true;
+        const refused = try actions.archiveProject(context.book, context.scratch, project.id, context.today);
+        try self.tell(context, refused);
+        if (refused == null) self.shelf = true;
     }
 
     /// The project chosen; the first open one of `all` (sorted) when none (or a deleted one) was.
@@ -160,8 +162,7 @@ pub const Projects = struct {
         if (pressed != .reopen) self.said.set("");
     }
 
-    // coverage: off
-    /// Why arquivar or reabrir was refused: the buttons are shown only when they can be done.
+    /// Why arquivar or reabrir was refused: the buttons are shown only when they can be done, but it may not be kept.
     fn tell(self: *Projects, context: *const Context, refused: anytype) !void {
         self.said.set(if (refused) |found| try context.refusal(found) else "");
         if (self.said.len > 0) context.warn(self.said.text());

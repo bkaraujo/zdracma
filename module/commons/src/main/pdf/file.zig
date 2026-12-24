@@ -118,11 +118,12 @@ pub const File = struct {
     /// An object of an object stream, which was decrypted as a whole.
     fn unpack(self: *File, place: xref.Packed) Error!Value {
         const holder = try self.resolve(.{ .ref = .{ .number = place.stream } });
+        if (place.index >= (try self.get(holder.asDict(), "N")).asIndex()) return error.Unreadable;
         const data = try self.content(holder);
         var header: Parser = .{ .a = self.a, .bytes = data };
         const first = (try self.get(holder.asDict(), "First")).asIndex();
         var at: usize = 0;
-        for (0..place.index + 1) |_| {
+        for (0..@as(usize, place.index) + 1) |_| {
             _ = try header.value();
             at = (try header.value()).asIndex();
         }

@@ -33,14 +33,14 @@ pub const LedgerRoutes = struct {
             .{ .get, p ++ "/ledgers/{ledger}/state", state },
             .{ .post, p ++ "/ledgers/{ledger}/changes", change },
         };
-        for (table) |row| {
-            const handler: @import("commons/web/route.zig").Handler = .{ .context = self, .call = row[2] };
+        inline for (table) |row| {
+            const handler: @import("commons/web/route.zig").Handler = .{ .context = self, .call = comptime answers.contested(row[2]) };
             try router.register(.{ .method = row[0], .template = row[1], .produces = .application_protobuf, .handler = handler });
         }
     }
 };
 
-const Call = *const fn (?*anyopaque, *WebRequest) anyerror!Response;
+const Call = answers.Call;
 
 fn of(context: ?*anyopaque) *LedgerRoutes {
     return @ptrCast(@alignCast(context));
@@ -52,7 +52,7 @@ fn state(context: ?*anyopaque, req: *WebRequest) anyerror!Response {
     const actor = (guards.ticketOf(req.http) orelse return Response.init(.unauthorized, "")).actor;
     if (actor.check(ledger, .read)) |refusal| return answers.refused(req.arena, refusal, answers.statusOf(refusal, .forbidden));
     const unit = try self.backend.begin(req.arena, actor);
-    errdefer unit.finish(false);
+    errdefer unit.abandon();
     var loaded = try unit.ledger.load(req.arena, ledger);
     defer loaded.replica.deinit();
 
@@ -61,7 +61,7 @@ fn state(context: ?*anyopaque, req: *WebRequest) anyerror!Response {
     const sent = try req.arena.alloc(wire.Payload, payloads.len);
     for (sent, payloads) |*slot, payload| slot.* = try wire.payloadOf(req.arena, payload);
     const response = try answers.encode(req.arena, .ok, wire.State{ .version = loaded.version, .payloads = sent });
-    unit.finish(true);
+    try unit.finish(true);
     return response;
 }
 
@@ -76,7 +76,7 @@ fn change(context: ?*anyopaque, req: *WebRequest) anyerror!Response {
         else => return err,
     };
     const unit = try self.backend.begin(req.arena, actor);
-    errdefer unit.finish(false);
+    errdefer unit.abandon();
     var loaded = try unit.ledger.load(req.arena, ledger);
     defer loaded.replica.deinit();
 
@@ -84,25 +84,28 @@ fn change(context: ?*anyopaque, req: *WebRequest) anyerror!Response {
     if (try replication.change(self.io, req.arena, &loaded.replica, self.device, payloads)) |refusal| {
         return concluded(unit, try answers.refused(req.arena, refusal, .unprocessable_content), false);
     }
-    const version = unit.ledger.keep(req.arena, &loaded.replica, payloads, body.version) catch |err| switch (err) {
-        error.Conflict => return concluded(unit, try answers.refused(req.arena, changed, .conflict), false),
-        else => return err,
-    };
+    const version = try unit.ledger.keep(req.arena, &loaded.replica, payloads, body.version);
     return concluded(unit, try answers.encode(req.arena, .ok, wire.Kept{ .version = version }), true);
 }
 
 const invalid = Refusal.validation("ledger.change.invalid");
-const changed = Refusal.rule("ledger.changed");
 
-/// The payloads of the domain; `error.Invalid` for one out of range.
+/// The payloads of the domain; `error.Invalid` for one out of range. The sequence of an account is the server's to give:
+/// the one that comes is not taken.
 fn received(arena: Allocator, payloads: []const wire.Payload) wire.Error![]const events.Payload {
     const out = try arena.alloc(events.Payload, payloads.len);
-    for (out, payloads) |*slot, payload| slot.* = try wire.payloadFrom(arena, payload);
+    for (out, payloads) |*slot, payload| {
+        slot.* = try wire.payloadFrom(arena, payload);
+        switch (slot.*) {
+            .account_created, .account_changed => |*account| account.sequence = 0,
+            else => {},
+        }
+    }
     return out;
 }
 
-/// `response`, once the transaction ends: committed when `commit`.
-fn concluded(unit: backends.Unit, response: Response, commit: bool) Response {
-    unit.finish(commit);
+/// `response`, once the transaction ends: committed when `commit`. A commit that fails is an error, never `response`.
+fn concluded(unit: backends.Unit, response: Response, commit: bool) !Response {
+    try unit.finish(commit);
     return response;
 }

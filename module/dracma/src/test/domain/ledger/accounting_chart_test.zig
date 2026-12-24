@@ -195,6 +195,58 @@ test "orders sisters by normalized name and then sequence" {
     try std.testing.expectEqualSlices(Id, &.{ book.id(101), book.id(102), book.id(100) }, children);
 }
 
+/// Hangs `count` accounts one under the other from `from`, with the ids from `first` on, past the rules.
+fn chain(state: *State, from: Id, first: u32, count: u32) !void {
+    var parent = from;
+    for (first..first + count) |id| {
+        try state.chart.put(.{ .id = book.id(@intCast(id)), .parent = parent, .type = .expense, .name = "Grupo" });
+        parent = book.id(@intCast(id));
+    }
+}
+
+test "refuses an account deeper than the limit, made or moved" {
+    var state: State = try .init();
+    defer state.deinit();
+    try chain(&state, book.expense, 100, charts.depth_max - 1);
+    const above = book.id(100 + charts.depth_max - 2);
+    try expectDone(try state.create(new(200, above, .expense, "Última")));
+    try equal(@as(usize, charts.depth_max), state.chart.depth(state.chart.get(book.id(200))));
+    try expectKey("account.depth.max", try state.create(new(201, book.id(200), .expense, "Funda")));
+    // Moradia has accounts under it: alone it would fit.
+    try expectKey("account.depth.max", try state.update(change(book.housing, above, .expense, "Moradia")));
+    try expectDone(try state.update(change(book.market, above, .expense, "Mercado")));
+    // One written before the limit is still renamed, and brought up.
+    try chain(&state, book.id(200), 300, 2);
+    try expectDone(try state.update(change(book.id(300), book.id(200), .expense, "Antiga")));
+    try expectDone(try state.update(change(book.id(300), book.leisure, .expense, "Antiga")));
+}
+
+test "walks a chain far deeper than the stack of a fiber" {
+    var state: State = try .init();
+    defer state.deinit();
+    const deep = 1500;
+    try chain(&state, book.expense, 1000, deep);
+    const scratch = state.arena.allocator();
+    const Walk = struct {
+        fn run(chart: *const charts.Chart, a: Allocator, found: *[]const Id) void {
+            found.* = chart.subtree(a, book.id(1000)) catch &.{};
+        }
+    };
+    var found: []const Id = &.{};
+    const thread = try std.Thread.spawn(.{ .stack_size = 512 * 1024 }, Walk.run, .{ &state.chart, scratch, &found });
+    thread.join();
+    try equal(@as(usize, deep), found.len);
+    try equal(book.id(1000 + deep - 1), found[deep - 1]);
+}
+
+test "gives a free sequence when the last one is taken" {
+    var state: State = try .init();
+    defer state.deinit();
+    try state.chart.put(.{ .id = book.id(100), .sequence = std.math.maxInt(u32), .parent = book.banks, .type = .bank, .name = "Última" });
+    try expectDone(try state.create(new(101, book.banks, .bank, "Nova")));
+    try equal(@as(u32, 18), state.chart.find(book.id(101)).?.sequence);
+}
+
 test "stops at a parent that is gone" {
     var state: State = try .init();
     defer state.deinit();

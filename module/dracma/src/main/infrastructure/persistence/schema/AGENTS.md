@@ -16,7 +16,7 @@
 | `migrator.zig` | Roda o plano, cada migração numa transação com a sua linha em `app.migration`; trava consultiva própria para dois processos não migrarem juntos. `// coverage: off`. |
 | `claim.zig` | A trava de uso: `standalone` pega exclusiva (`pg_try_advisory_lock`), `server` compartilhada; uma recusa a outra (`DatabaseInUse`). Fica na conexão que a pegou, aberta enquanto o modo roda; o PostgreSQL a solta se o processo morrer. |
 | `provisioning.zig` | Novo usuário: `create role "<CPF, 11 dígitos>" login password '<verificador SCRAM>' in role dracma_user` e a linha em `app.app_user`, numa transação. A senha nunca vai ao servidor. |
-| `startup.zig` | O que `standalone` e `server` fazem antes de tudo: abre a conexão da trava, pega a trava e migra (`prepare`). `Holder` guarda a trava pega agora ou depois: o standalone abre em Entrar mesmo com outro `dracma` no banco, e Tentar de novo chama `take` (false enquanto o outro a tem). |
+| `startup.zig` | O que `standalone` e `server` fazem antes de tudo: abre a conexão da trava, pega a trava e migra (`prepare`), sem prazo de comando nem de resposta até a última migração; depois a conexão da trava volta aos prazos da configuração. `Holder` guarda a trava pega agora ou depois: o standalone abre em Entrar mesmo com outro `dracma` no banco, e Tentar de novo chama `take` (false enquanto o outro a tem). |
 
 ## Regras
 

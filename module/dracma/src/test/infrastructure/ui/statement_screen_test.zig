@@ -406,7 +406,7 @@ test "in a closed month a line stays as it is and Excluir says why it can't; an 
     defer arena.deinit();
     const book = &desk.application.book.?;
     // Through December: what is reversed today is refused too.
-    try actions.close(book, arena.allocator(), .{ .year = 2026, .month = 12 });
+    try expect(try actions.close(book, arena.allocator(), .{ .year = 2026, .month = 12 }) == null);
     const rent = try rowOf(&desk, "Aluguel");
     try expect(desk.rect(legs.at(0).child("tools").child("delete")).w == 0);
     const placed = desk.rect(legs.at(0));
@@ -423,7 +423,7 @@ test "in a closed month a line stays as it is and Excluir says why it can't; an 
     try desk.click(removal.child("actions").child("delete"));
     try expect(state(&desk).removal.said.len > 0);
     try desk.key(.escape);
-    try actions.close(book, arena.allocator(), null);
+    try expect(try actions.close(book, arena.allocator(), null) == null);
     try expect(try actions.deleteTransaction(book, arena.allocator(), rent) == null);
     try desk.draw();
     try expect(state(&desk).drawer.shown == null);

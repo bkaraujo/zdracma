@@ -30,10 +30,10 @@ pub fn destroy(_: *anyopaque, conn: *pg.Connection) void {
     conn.close();
 }
 
-/// A connection that is idle and answers `SELECT 1`.
+/// A connection that is idle and still answers (`ping`).
 // coverage: off
 pub fn valid(_: *anyopaque, conn: *pg.Connection) bool {
     if (conn.broken or conn.status != 'I') return false;
-    conn.exec("SELECT 1", &.{}) catch return false;
+    conn.ping() catch return false;
     return true;
 }

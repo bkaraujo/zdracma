@@ -43,7 +43,7 @@ test "every thing of the example ledger keeps the rules when the ledger is made 
     var ordered: std.ArrayList(events.Payload) = .empty;
     for (payloads[1..]) |payload| {
         switch (payload) {
-            .account_deleted, .transaction_deleted, .transaction_held => {},
+            .account_deleted, .transaction_deleted, .conflict_discarded, .transaction_held => {},
             .account_created => |account| if (account.parent != null) try ordered.append(scratch, payload),
             .project_archived, .ledger_closed => try later.append(scratch, payload),
             else => try ordered.append(scratch, payload),
@@ -161,6 +161,8 @@ test "what breaks the rules of the domain is refused, as the screens would refus
     try equalText("transaction.not_found", try check(replica, scratch, .{ .transaction_deleted = .{ .id = unknown } }));
     try equalText("", try check(replica, scratch, .{ .ledger_closed = .{ .period = .{ .year = 2026, .month = 1 } } }));
 
+    try equalText("ledger.period.range", try check(replica, scratch, .{ .ledger_closed = .{ .period = .{ .year = 10000, .month = 1 } } }));
+
     // Budgets, projects, groups, items and rules.
     try equalText("budget.year.range", try check(replica, scratch, .{ .budget_saved = .{ .year = 1, .items = &.{} } }));
     try equalText("project.name.required", try check(replica, scratch, .{ .project_saved = .{ .id = unknown, .name = " " } }));
@@ -188,5 +190,7 @@ test "a transaction held in the queue of conflicts may be discarded" {
     var replica: replicas.Replica = try .init(gpa, @splat(1), .{ @splat(2), @splat(3), @splat(4), @splat(5), @splat(6) });
     defer replica.deinit();
     try replica.held.put(.{ .id = @splat(9), .date = today, .legs = &.{} });
-    try expect(try validation.check(&replica, gpa, .{ .transaction_deleted = .{ .id = @splat(9) } }) == null);
+    try expect(try validation.check(&replica, gpa, .{ .conflict_discarded = .{ .id = @splat(9) } }) == null);
+    try equalText("transaction.not_found", key(try validation.check(&replica, gpa, .{ .conflict_discarded = .{ .id = @splat(8) } })));
+    try equalText("transaction.not_found", key(try validation.check(&replica, gpa, .{ .transaction_deleted = .{ .id = @splat(9) } })));
 }

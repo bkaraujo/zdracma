@@ -395,9 +395,71 @@ test "in the standalone mode the book is the ledger open: read when it opens, cl
     try desk.click(desks.side.child("brand"));
     try expect(desk.application.book == null);
 
-    store.unreadable = true;
+    store.unreadable = error.NoDatabase;
     try desk.click(main.child("ledgers").at(0).at(0));
     try equal(gates.Phase.choose, setup.gate.phase);
     try expect(desk.application.book == null);
     try strings("Não foi possível abrir o livro no banco de dados.", setup.toast());
+}
+
+/// The app of a session whose book is the ledger open at the gate, in `store`.
+fn librarian(setup: *Setup, store: *@import("../../application/memory_ledgers.zig").MemoryLedgers) !void {
+    try setup.init(true);
+    const application = &setup.desk.application;
+    application.book.?.close();
+    application.book = null;
+    application.library = .{ .gpa = gpa, .io = std.testing.io, .store = store.store() };
+    try setup.open();
+}
+
+test "nothing the screens kept of a ledger passes to the next one, nor to who enters after Sair" {
+    const samples = @import("infrastructure/ui/shell/sample.zig");
+    var store: @import("../../application/memory_ledgers.zig").MemoryLedgers = .{};
+    var setup: Setup = undefined;
+    try librarian(&setup, &store);
+    defer setup.deinit();
+    const desk = &setup.desk;
+    const application = &desk.application;
+    try samples.fill(&application.book.?, desk.keep.allocator(), application.today);
+    for ([_]shells.Screen{ .evolution, .statement, .projects }) |each| {
+        application.shell.screen = each;
+        try desk.draw();
+    }
+    const kept = &application.screens;
+    try expect(kept.evolution.computed.key != null and kept.statement.computed.key != null);
+    try expect(kept.projects.reports.key != null and kept.projects.chosen != null);
+    try kept.importing.path.set("/home/bruno/extrato.pdf");
+
+    try desk.click(desks.side.child("foot").child("sign_out"));
+    try equal(gates.Phase.sign_in, setup.gate.phase);
+    try expect(application.book == null);
+    try expect(kept.evolution.computed.key == null and kept.statement.computed.key == null);
+    try expect(kept.projects.reports.key == null and kept.projects.chosen == null);
+    try equal(@as(usize, 0), kept.importing.path.slice().len);
+}
+
+test "a session that ended on the server goes back to Entrar, which says so" {
+    const actions = @import("infrastructure/ui/shell/actions.zig");
+    var store: @import("../../application/memory_ledgers.zig").MemoryLedgers = .{};
+    var setup: Setup = undefined;
+    try librarian(&setup, &store);
+    defer setup.deinit();
+    const desk = &setup.desk;
+    store.fails = error.Expired;
+    store.unreadable = error.Expired;
+    const refused = try actions.saveGroup(&desk.application.book.?, desk.keep.allocator(), @splat(40), "Casa");
+    try strings("access.session.expired", refused.?.key);
+    try desk.draw();
+    try equal(gates.Phase.sign_in, setup.gate.phase);
+    try expect(desk.application.book == null);
+    try strings("A sessão terminou. Entre de novo.", setup.gate.said.text());
+
+    // Ended before a ledger was chosen: the same.
+    try desk.draw();
+    try setup.type_(sign_in.child("password"), "segredo123");
+    try desk.click(sign_in.child("enter"));
+    try equal(gates.Phase.choose, setup.gate.phase);
+    try desk.click(main.child("ledgers").at(0).at(0));
+    try equal(gates.Phase.sign_in, setup.gate.phase);
+    try strings("A sessão terminou. Entre de novo.", setup.gate.said.text());
 }

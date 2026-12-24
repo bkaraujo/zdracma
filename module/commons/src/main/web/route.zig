@@ -1,5 +1,5 @@
 //! A route: method + path template (`/orders/{id}`) + handler. Templates are literals and `{name}` segments, one
-//! segment each; repeated slashes are ignored.
+//! segment each; a path with repeated slashes matches none.
 
 const std = @import("std");
 const Allocator = std.mem.Allocator;
@@ -66,8 +66,10 @@ fn occurrences(template: []const u8, name: []const u8) usize {
     return count;
 }
 
-/// The parameters `path` binds in `template`, or null when it does not match.
+/// The parameters `path` binds in `template`, or null when it does not match. A path with an empty segment (`//`)
+/// matches nothing: a filter that compares the path as text must see the same route the router does.
 pub fn capture(arena: Allocator, template: []const u8, path: []const u8) Allocator.Error!?[]const message.Param {
+    if (std.mem.find(u8, path, "//") != null) return null;
     var params: std.ArrayList(message.Param) = .empty;
     var wanted = std.mem.tokenizeScalar(u8, template, '/');
     var actual = std.mem.tokenizeScalar(u8, path, '/');

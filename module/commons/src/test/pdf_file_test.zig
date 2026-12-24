@@ -147,11 +147,16 @@ test "refuses an object stream that points outside itself" {
     var arena: std.heap.ArenaAllocator = .init(std.testing.allocator);
     defer arena.deinit();
     const a = arena.allocator();
-    for ([_][]const u8{ "/First 999", "/First 4" }) |first| {
-        const holder = try builder.stream(a, first, "1 999 ");
+    // The index past the objects of the stream, up to the greatest there is, and the place of the object past its bytes.
+    const last = std.math.maxInt(u32);
+    for ([_]struct { []const u8, u32 }{
+        .{ "/N 1 /First 999", 0 }, .{ "/N 1 /First 4", 0 },    .{ "/First 6", 0 },
+        .{ "/N 1 /First 6", 1 },   .{ "/N 1 /First 6", last }, .{ "/N 4294967295 /First 6", last - 1 },
+    }) |case| {
+        const holder = try builder.stream(a, case[0], "1 999 ");
         const bytes = try builder.build(a, &.{holder}, .{});
         var file = try files.File.open(a, bytes, "");
-        try file.table.entries.put(a, 2, .{ .packed_in = .{ .stream = 1, .index = 0 } });
+        try file.table.entries.put(a, 2, .{ .packed_in = .{ .stream = 1, .index = case[1] } });
         try refuses(error.Unreadable, file.resolve(.{ .ref = .{ .number = 2 } }));
     }
 }

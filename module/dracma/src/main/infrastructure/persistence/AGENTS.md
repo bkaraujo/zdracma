@@ -10,17 +10,17 @@ Adaptadores de saída que guardam dados. Três mundos:
 
 | Arquivo | Papel |
 |---|---|
-| `access_rows.zig` | SQL do contexto de acesso (as funções de `finance` e `V003__access.sql`), linhas em texto → tipos de `domain/access`, e SQLSTATE → erro da porta (`P0002` NotFound, `23505`/`42710` AlreadyExists, `42501` Denied). |
+| `access_rows.zig` | SQL do contexto de acesso (as funções de `finance` e `V003__access.sql`), linhas em texto → tipos de `domain/access`, e SQLSTATE → erro da porta (`P0002` NotFound, `23505`/`42710` AlreadyExists, `42501` Denied, `40001`/`40P01` Conflict: a transação perdeu para outra que gravou as mesmas linhas). |
 | `server_access_directory.zig` | Adaptador de `ports/access_directory.zig` do modo `server`: uma conexão do pool compartilhado, logada como dono, dentro da transação da requisição. O usuário é o ator que o filtro achou (`me`, e o livro da rota em `ledger`), e todo SQL (`sql`) o leva: só o que é dele ou de um livro em que está, como o papel deixa. Senha conferida e gravada como hash argon2id (`app.app_user.txt_password`); nunca a senha em claro no banco. `importLegacy` não faz nada (o Java é do standalone). `// coverage: off`; testado em `src/test/database.zig` pela API. |
-| `server_ledger.zig` | Adaptador de `ports/shared_ledger.zig` no modo `server`, na conexão da transação da requisição: lê o livro como o standalone (`finance_reading`) com a versão, e grava (`finance_writing`) só depois de subir a versão de onde a mudança foi feita (`update ... where num_version = $2`), o que segura a linha do livro até o fim da transação; nenhuma linha = `Conflict`. `// coverage: off`. |
-| `postgres_access_directory.zig` | Adaptador de `ports/access_directory.zig`. A sessão é uma conexão aberta com o login (os 11 dígitos do CPF, que são o nome do papel) e a senha do próprio usuário (o RLS vê quem é); senha recusada (`28P01`) ou papel sem linha em `app.app_user` = entrar recusado. Criar usuário é a única coisa feita como dono, numa conexão aberta e fechada para isso (`schema/provisioning.zig`). Renomear: dono ou editor. `importLegacy`: na primeira entrada, os dados do Java viram um livro do usuário (`finance.import_legacy`). Precisa de servidor: `// coverage: off`; testado em `src/test/database.zig`. |
+| `server_ledger.zig` | Adaptador de `ports/shared_ledger.zig` no modo `server`, na conexão da transação da requisição: lê o livro como o standalone (`finance_reading`) com a versão, e grava (`finance_writing`) só depois de subir a versão de onde a mudança foi feita (`update ... where num_version = $2`), o que segura a linha do livro até o fim da transação; nenhuma linha = `Conflict`, assim como o `40001` de quem gravou depois do retrato da transação (`repeatable read`, aberta pelo `backend.zig`). `// coverage: off`. |
+| `postgres_access_directory.zig` | Adaptador de `ports/access_directory.zig`. A sessão é uma conexão aberta com o login (os 11 dígitos do CPF, que são o nome do papel) e a senha do próprio usuário (o RLS vê quem é); senha recusada (`28P01`) ou papel sem linha em `app.app_user` = entrar recusado. Criar usuário é a única coisa feita como dono, numa conexão aberta e fechada para isso (`schema/provisioning.zig`). Renomear: dono ou editor. `importLegacy`: na primeira entrada, os dados do Java viram um livro do usuário (`finance.import_legacy`), sem prazo de comando. Precisa de servidor: `// coverage: off`; testado em `src/test/database.zig`. |
 
 ## O livro escolhido no banco próprio (`finance`)
 
 | Arquivo | Papel |
 |---|---|
 | `finance_rows.zig` | SQL do livro (todo upsert só atualiza linha do mesmo livro: um id de outro livro não muda nada lá) (leitura de cada tabela de `finance` por `cod_ledger`, upserts, deletes e as podas) e linhas em texto → tipos do domínio (grupo, projeto, item, regra, orçamento). |
-| `finance_reading.zig` | `read`: o livro inteiro numa `Replica` (contas → raízes → plano; lançamentos + pernas; mês fechado; orçamentos; grupos, projetos e arquivados; itens; regras). |
+| `finance_reading.zig` | `read`: o livro inteiro numa `Replica` (contas → raízes → plano; lançamentos + pernas; mês fechado; orçamentos; grupos, projetos e arquivados; itens; regras). São vários SELECTs: quem chama garante o retrato único (no `server`, a transação `repeatable read`; no `standalone`, a trava exclusiva do banco: ninguém mais grava). |
 | `finance_writing.zig` | `write`: uma mudança = o que seus eventos tocaram, gravado como está agora na memória (ou apagado quando sumiu). Excluir conta regrava os lançamentos que a tocavam e os orçamentos, e poda itens, regras e contas. |
 | `finance_ledger.zig` | Adaptador de `ports/ledger_store.zig` na conexão do usuário da sessão (`PostgresAccessDirectory.session`), então o RLS vê quem grava. `persist` é uma transação do banco (`begin`, `write`, `commit`; `rollback` no erro). Leitor recebe `Denied` antes de ir ao banco; `42501` do banco também vira `Denied`. |
 
@@ -52,7 +52,7 @@ Regras: o repositório lê só o ledger corrente, ordenado por `num_sequence`; a
 | Arquivo | Papel |
 |---|---|
 | `transaction_table.zig` | Constantes das duas tabelas (`Split` para as pernas); `ledger_table.closed` é `dat_closed_until`. |
-| `cell_text.zig` | Texto do servidor ↔ domínio: `date` (`2026-12-17`), `numeric(12, 2)` em centavos (`-12.30`), inteiro de `numeric`. |
+| `cell_text.zig` | Texto do servidor ↔ domínio: `date` (`2026-12-17`), `numeric(12, 2)` em centavos (`-12.30`), inteiro de `numeric`. `monthClosed`: dia de fechamento gravado depois do ano 9999 é lido como 12/9999, para o livro continuar abrindo. |
 | `transaction_row_mapper.zig` | `Mapping` do cabeçalho: linha → `Transaction` sem pernas (imutável no update: criação). |
 | `split_row_mapper.zig` | `Mapping` da perna (`Split = { transaction, position, leg }`): `dec_amount` com sinal (positivo entra) ↔ `direction` + valor positivo; `flg_reversal` 0/1/2 ↔ `LegKind`; `cod_item` ↔ `item`. |
 | `transaction_assembler.zig` | Cabeçalhos + pernas → `Transactions` (ordem de escrita = ordem de criação); realizado quando todas as pernas são. Perna sem cabeçalho é `BadRow`. `splitsOf` faz o caminho de volta. |

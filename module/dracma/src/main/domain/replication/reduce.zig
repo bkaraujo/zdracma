@@ -33,6 +33,7 @@ pub fn apply(replica: *Replica, scratch: Allocator, event: Event) Allocator.Erro
         .account_deleted => |spec| try accounts.deleted(replica, scratch, spec),
         .transaction_written => |transaction| try transactions.written(replica, scratch, event.header, transaction),
         .transaction_deleted => |spec| try transactions.deleted(replica, spec.id),
+        .conflict_discarded => |spec| transactions.discarded(replica, spec.id),
         .rule_saved => |rule| try accounts.ruled(replica, rule),
         .rule_deleted => |spec| try accounts.ruleDeleted(replica, spec.id),
         .ledger_closed => |spec| try transactions.closed(replica, scratch, spec),

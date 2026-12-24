@@ -3,6 +3,8 @@
 //! One `Connection` per thread or fiber at a time. Nothing is allocated per query: a `Row` points into the read buffer
 //! and lives until the next call. On Linux the socket is non-blocking: a query that waits for the server inside a
 //! `Fiber` parks it on the `Reactor`, so the thread serves other requests meanwhile, and `poll`s outside one.
+//! No wait there is forever (`Timeouts`): a server that vanished without closing the connection breaks it, and a broken
+//! connection fails every later call at once. Elsewhere only the server's own limit of a statement holds.
 
 const std = @import("std");
 const Allocator = std.mem.Allocator;
@@ -24,6 +26,24 @@ pub const Options = struct {
     user: []const u8,
     password: []const u8,
     schema: []const u8 = "public",
+    timeouts: Timeouts = .{},
+};
+
+/// How long to wait for the server, in milliseconds; 0 is no limit.
+pub const Timeouts = struct {
+    /// To connect, for each answer until the session is open, and for a `ping`.
+    connect_ms: u32 = 5_000,
+    /// The `statement_timeout` of the session: the server cancels a statement past it (SQLSTATE `57014`), and the
+    /// connection goes on.
+    statement_ms: u32 = 30_000,
+    /// For the server to say something while it owes an answer; past it, the connection is lost. Above `statement_ms`, so
+    /// that a server that is alive answers first.
+    response_ms: u32 = 40_000,
+
+    /// The same with no limit once connected, for what takes as long as it takes (a migration).
+    pub fn unlimited(self: Timeouts) Timeouts {
+        return .{ .connect_ms = self.connect_ms, .statement_ms = 0, .response_ms = 0 };
+    }
 };
 
 /// A text parameter; null is SQL `NULL`.
@@ -44,7 +64,12 @@ const Native = struct {
     writer: Socket.Writer = undefined,
 
     fn open(io: std.Io, options: Options) !Native {
-        return .{ .socket = try Socket.connect(io, options.host, options.port, 0) };
+        return .{ .socket = try Socket.connect(io, options.host, options.port, options.timeouts.connect_ms) };
+    }
+
+    /// The longest wait from now on, in milliseconds; 0 is no limit.
+    fn patience(self: *Native, timeout_ms: u32) void {
+        self.socket.timeout_ms = timeout_ms;
     }
 
     /// Once the transport is where it stays.
@@ -68,6 +93,9 @@ const Portable = struct {
         return .{ .stream = try connect(io, options.host, options.port) };
     }
 
+    /// `std.Io` streams have no timeout yet.
+    fn patience(_: *Portable, _: u32) void {}
+
     // coverage: off
     fn attach(self: *Portable, io: std.Io, read_buffer: []u8, write_buffer: []u8) void {
         self.reader = self.stream.reader(io, read_buffer);
@@ -84,6 +112,7 @@ pub const Connection = struct {
     gpa: Allocator,
     io: std.Io,
     transport: Transport,
+    timeouts: Timeouts,
     read_buffer: [16 * 1024]u8 = undefined,
     write_buffer: [4 * 1024]u8 = undefined,
     /// The stream cannot be used anymore: open another connection.
@@ -103,13 +132,31 @@ pub const Connection = struct {
         logger.verbose(module_name, "conn opening", .{});
         const self = try gpa.create(Connection);
         errdefer gpa.destroy(self);
-        self.* = .{ .gpa = gpa, .io = io, .transport = try Transport.open(io, options) };
+        self.* = .{ .gpa = gpa, .io = io, .transport = try Transport.open(io, options), .timeouts = options.timeouts };
         errdefer self.transport.close(io);
         self.transport.attach(io, &self.read_buffer, &self.write_buffer);
         try self.startup(options);
         try self.authenticate(options.password);
         try self.drain();
+        self.transport.patience(self.timeouts.response_ms);
         return self;
+    }
+
+    /// Other limits from now on (`connect_ms` is the one of the next `ping`).
+    pub fn setTimeouts(self: *Connection, timeouts: Timeouts) !void {
+        var text: [10]u8 = undefined;
+        const statement = try std.fmt.bufPrint(&text, "{d}", .{timeouts.statement_ms});
+        try self.exec("select set_config('statement_timeout', $1, false)", &.{statement});
+        self.timeouts = timeouts;
+        self.transport.patience(timeouts.response_ms);
+    }
+
+    /// Whether the server still answers, waiting no longer than to connect: an idle connection whose server vanished
+    /// must not hold who asked for one.
+    pub fn ping(self: *Connection) !void {
+        self.transport.patience(self.timeouts.connect_ms);
+        defer self.transport.patience(self.timeouts.response_ms);
+        try self.exec("select 1", &.{});
     }
 
     pub fn close(self: *Connection) void {
@@ -154,6 +201,7 @@ pub const Connection = struct {
     }
 
     fn sendScript(self: *Connection, sql: []const u8) !void {
+        if (self.broken) return Error.ConnectionLost;
         const w = &self.transport.writer.interface;
         try header(w, 'Q', sql.len + 1);
         try w.writeAll(sql);
@@ -178,7 +226,9 @@ pub const Connection = struct {
         }
     }
 
+    /// On a broken connection nothing goes out: its answer would be waited for in vain, or be of an older query.
     fn send(self: *Connection, sql: []const u8, params: []const Param) !void {
+        if (self.broken) return Error.ConnectionLost;
         const w = &self.transport.writer.interface;
         try header(w, 'P', 1 + sql.len + 1 + 2);
         try w.writeByte(0);
@@ -199,7 +249,8 @@ pub const Connection = struct {
         var body = std.Io.Writer.fixed(&buffer);
         try body.writeInt(u32, protocol_version, .big);
         try body.print("user\x00{s}\x00database\x00{s}\x00", .{ options.user, options.database });
-        try body.print("client_encoding\x00UTF8\x00search_path\x00\"{s}\"\x00\x00", .{options.schema});
+        try body.print("client_encoding\x00UTF8\x00search_path\x00\"{s}\"\x00", .{options.schema});
+        try body.print("statement_timeout\x00{d}\x00\x00", .{options.timeouts.statement_ms});
         const w = &self.transport.writer.interface;
         try w.writeInt(u32, @intCast(body.end + 4), .big);
         try w.writeAll(body.buffered());

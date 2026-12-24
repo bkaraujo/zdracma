@@ -1,8 +1,10 @@
-// imports: 12
+// imports: 14
 //! The ledger of this device on disk: loaded from the snapshot and the journal; each change is a list of events,
 //! written to the journal (one `sync`) and only then applied. A new ledger starts with its five roots. In the
 //! standalone mode the ledger is the one chosen, in the database (`attach`): each change is applied, then kept by the
-//! store; what the store refuses is undone (the ledger is read again) and said as the notice.
+//! store; what the store refuses is answered to the screen as a refusal and undone: the ledger is read again or, when
+//! that fails too, put back as it was, and then no change is taken until it is read. The texts of a frame point into the
+//! replica, so the one that takes its place waits for the start of the next frame (`renew`).
 const std = @import("std");
 const Allocator = std.mem.Allocator;
 const Io = std.Io;
@@ -15,6 +17,7 @@ const hlcs = @import("domain/replication/hlc.zig");
 const replicas = @import("domain/replication/replica.zig");
 const ids = @import("domain/shared/id.zig");
 const Id = ids.Id;
+const Refusal = @import("domain/shared/refusal.zig").Refusal;
 const journals = @import("infrastructure/persistence/journal.zig");
 const notices = @import("infrastructure/ui/shell/notices.zig");
 
@@ -28,10 +31,18 @@ pub const Book = struct {
     clock: hlcs.Clock,
     /// Goes up on every change, so that a screen knows when what it computed of the ledger is old.
     version: u64 = 0,
+    /// Which reading of the ledger this is, made at random: another ledger, or this one read again, has another.
+    reading: Id,
     /// What the last change was, for its notice.
     notice: notices.Notice = .{},
     /// The database the ledger is kept in, in the standalone mode.
     attached: ?Attached = null,
+    /// The replica that takes the place of this one at the start of the next frame.
+    pending: ?replicas.Replica = null,
+    /// What is kept could not be read after a change was refused: it is read before any other change.
+    unread: bool = false,
+    /// The session ended on the server: the window goes back to Entrar.
+    expired: bool = false,
 
     /// The ledger `id` of `dir`, made when there is none.
     // parameters: 6
@@ -40,7 +51,8 @@ pub const Book = struct {
         const snapshots = @import("infrastructure/persistence/snapshot.zig");
         var loaded = try snapshots.load(gpa, io, dir, id);
         if (loaded.replica) |replica| {
-            return .{ .io = io, .journal = loaded.journal, .replica = replica, .device = device, .clock = clockAfter(replica) };
+            const clock = clockAfter(replica);
+            return .{ .io = io, .journal = loaded.journal, .replica = replica, .device = device, .clock = clock, .reading = ids.random(io) };
         }
         errdefer loaded.journal.close();
         var roots: [5]Id = undefined;
@@ -51,9 +63,10 @@ pub const Book = struct {
             .replica = try .init(gpa, id, roots),
             .device = device,
             .clock = .{},
+            .reading = ids.random(io),
         };
         errdefer book.replica.deinit();
-        try book.write(scratch, &.{.{ .ledger_created = .{ .roots = roots } }});
+        try book.apply(scratch, &.{.{ .ledger_created = .{ .roots = roots } }});
         return book;
     }
 
@@ -62,17 +75,40 @@ pub const Book = struct {
         logger.trace(module_name, "book attaching", .{});
         const replica = try store.load(gpa, id);
         const attached: Attached = .{ .store = store, .gpa = gpa };
-        return .{ .io = io, .journal = null, .replica = replica, .device = ids.random(io), .clock = .{}, .attached = attached };
+        return .{
+            .io = io,
+            .journal = null,
+            .replica = replica,
+            .device = ids.random(io),
+            .clock = .{},
+            .reading = ids.random(io),
+            .attached = attached,
+        };
     }
 
     pub fn close(self: *Book) void {
         logger.trace(module_name, "book closing", .{});
         if (self.journal) |*journal| journal.close();
+        if (self.pending) |*fresh| fresh.deinit();
         self.replica.deinit();
     }
 
     pub fn ledger(self: *const Book) *const ledgers.Ledger {
         return &self.replica.ledger;
+    }
+
+    /// What tells the ledger read now from any other, and from itself before a change.
+    pub fn stamp(self: *const Book) Stamp {
+        return .{ .reading = self.reading, .version = self.version };
+    }
+
+    /// Puts in place the ledger read again after a refusal. Only at the start of a frame, before anything points into it.
+    pub fn renew(self: *Book) void {
+        const fresh = self.pending orelse return;
+        self.replica.deinit();
+        self.replica = fresh;
+        self.pending = null;
+        self.reading = ids.random(self.io);
     }
 
     /// The book as the port of the use cases of changes; valid while `self` is.
@@ -85,18 +121,49 @@ pub const Book = struct {
         return &self.replica;
     }
 
-    fn writeOf(context: *anyopaque, scratch: Allocator, payloads: []const events.Payload) anyerror!void {
+    fn writeOf(context: *anyopaque, scratch: Allocator, payloads: []const events.Payload) anyerror!?Refusal {
         const self: *Book = @ptrCast(@alignCast(context));
         return self.write(scratch, payloads);
     }
 
-    /// Writes the events of one change and applies them. `scratch` is an arena.
-    pub fn write(self: *Book, scratch: Allocator, payloads: []const events.Payload) !void {
+    /// Writes the events of one change and applies them; why, when the store did not keep them. `scratch` is an arena.
+    pub fn write(self: *Book, scratch: Allocator, payloads: []const events.Payload) !?Refusal {
+        const found = self.attached orelse {
+            try self.apply(scratch, payloads);
+            return null;
+        };
+        // Decided on a ledger about to be replaced.
+        if (self.pending != null) return again;
+        if (self.unread) {
+            self.read(found) catch |err| return self.refused(err);
+            return again;
+        }
+        const snapshot = @import("domain/replication/snapshot.zig");
+        const before = try snapshot.state(scratch, &self.replica);
+        try self.apply(scratch, payloads);
+        found.store.persist(scratch, &self.replica, payloads) catch |err| {
+            logger.warn(module_name, "change not kept: {t}", .{err});
+            self.notice = .{};
+            self.read(found) catch |failure| {
+                logger.@"error"(module_name, "ledger not read again: {t}", .{failure});
+                self.unread = true;
+                self.pending = try snapshot.restore(found.gpa, self.replica.ledger.id, before);
+                const why = self.refused(failure);
+                // It says the ledger was read again.
+                if (err == error.Changed) return why;
+            };
+            return self.refused(err);
+        };
+        return null;
+    }
+
+    /// The events in the journal, where there is one, and then in the ledger.
+    fn apply(self: *Book, scratch: Allocator, payloads: []const events.Payload) !void {
         const list = try scratch.alloc(events.Event, payloads.len);
         const now: u64 = @intCast(@max(Io.Clock.real.now(self.io).toMilliseconds(), 0));
         for (list, payloads) |*event, payload| {
-            const stamp = try self.clock.tick(now);
-            const header: events.Header = .{ .id = ids.random(self.io), .ledger = self.replica.ledger.id, .device = self.device, .hlc = stamp };
+            const stamped = try self.clock.tick(now);
+            const header: events.Header = .{ .id = ids.random(self.io), .ledger = self.replica.ledger.id, .device = self.device, .hlc = stamped };
             event.* = .{ .header = header, .payload = payload };
         }
         if (self.journal) |*journal| try journal.append(scratch, list);
@@ -105,23 +172,24 @@ pub const Book = struct {
         for (list) |event| _ = try reduce.receive(&self.replica, scratch, event);
         self.version +%= 1;
         self.notice = try .of(payloads);
-        if (self.attached) |found| found.store.persist(scratch, &self.replica, payloads) catch |err| self.undo(found, err);
     }
 
-    /// What the store refused is not kept: the ledger is read again, and the notice says why.
-    fn undo(self: *Book, found: Attached, err: anyerror) void {
-        logger.warn(module_name, "change not kept: {t}", .{err});
-        self.notice.set(switch (err) {
-            error.Denied => denied,
-            error.Changed => changed,
-            else => unkept,
+    /// Reads the ledger as it is kept, for the next frame.
+    fn read(self: *Book, found: Attached) !void {
+        self.pending = try found.store.load(found.gpa, self.replica.ledger.id);
+        self.unread = false;
+    }
+
+    /// What `err`, of the store, says to the user.
+    fn refused(self: *Book, err: anyerror) Refusal {
+        if (err == error.Expired) self.expired = true;
+        return .rule(switch (err) {
+            error.Denied => "ledger.write.denied",
+            error.Changed => "ledger.changed",
+            error.Expired => "access.session.expired",
+            error.Unreachable => "server.unreachable",
+            else => "ledger.write.failed",
         });
-        const fresh = found.store.load(found.gpa, self.replica.ledger.id) catch |failure| {
-            logger.@"error"(module_name, "ledger not read again: {t}", .{failure});
-            return;
-        };
-        self.replica.deinit();
-        self.replica = fresh;
     }
 
     /// Shows `text` as the notice of this frame, with nothing written: what the screen did (a line added to an
@@ -146,9 +214,11 @@ pub const Library = struct {
 /// The store of the database, and the allocator the ledger read again goes to.
 pub const Attached = struct { store: stores.LedgerStore, gpa: Allocator };
 
-pub const denied = "Seu papel neste livro não permite gravar.";
-pub const unkept = "Não foi possível gravar no banco de dados.";
-pub const changed = "Outra pessoa alterou o livro; ele foi lido de novo.";
+/// The ledger as a reading and what changed since: what was computed at one stamp is old at any other.
+pub const Stamp = struct { reading: Id, version: u64 };
+
+/// The change was decided on a ledger that is no longer the one kept.
+const again: Refusal = .rule("ledger.write.again");
 pub const unread = "Não foi possível abrir o livro no banco de dados.";
 
 /// A clock whose next stamp comes after every event applied.

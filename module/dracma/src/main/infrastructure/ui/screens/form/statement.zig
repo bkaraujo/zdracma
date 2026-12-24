@@ -1,4 +1,4 @@
-// imports: 25
+// imports: 26
 //! Extrato: the month of the accounts with a statement that are checked, at once. At the left, what the figures and
 //! the table count (realized, both, planned) and the accounts, with a box each, by group (Banco, Cartão de crédito,
 //! Corretora) and their balance. At the right, saldo inicial, entradas, saídas and saldo final, and the entries: the
@@ -24,6 +24,7 @@ const Line = statements.Line;
 const date = @import("domain/shared/date.zig");
 const ids = @import("domain/shared/id.zig");
 const Id = ids.Id;
+const books = @import("infrastructure/ui/shell/book.zig");
 const themes = @import("infrastructure/ui/toolkit/theme.zig");
 const uis = @import("infrastructure/ui/toolkit/ui.zig");
 const Ui = uis.Ui;
@@ -66,9 +67,9 @@ const Computed = struct {
     month: ?statements.Statement = null,
 };
 
-/// What `Computed` depends on: the ledger read and its version (the book's, or the copy's), the month, what is counted
+/// What `Computed` depends on: the ledger read and its version (the book's, and the copy's), the month, what is counted
 /// and the boxes checked.
-const Key = struct { ledger: usize, book: u64, copy: u64, period: date.YearMonth, show: usize, picks: u64 };
+const Key = struct { book: books.Stamp, copy: u64, period: date.YearMonth, show: usize, picks: u64 };
 
 pub const Statement = struct {
     gpa: std.mem.Allocator,
@@ -151,8 +152,7 @@ pub const Statement = struct {
     /// the boxes changed.
     fn compute(self: *Statement, context: *const Context) !*const Computed {
         const key: Key = .{
-            .ledger = @intFromPtr(context.ledger()),
-            .book = context.book.version,
+            .book = context.book.stamp(),
             .copy = if (context.source) |copy| copy.version else 0,
             .period = context.period,
             .show = self.show,

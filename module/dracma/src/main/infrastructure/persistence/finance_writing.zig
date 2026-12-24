@@ -33,6 +33,7 @@ fn one(at: At, payload: events.Payload) !void {
         .account_deleted => try deletion(at),
         .transaction_written => |transaction| try transactionOf(at, transaction.id),
         .transaction_deleted => |spec| try transactionOf(at, spec.id),
+        .conflict_discarded => |spec| try transactionOf(at, spec.id),
         .ledger_closed => try closing(at),
         .budget_saved => |budget| try budgetOf(at, budget.year),
         .project_saved => |project| try projectOf(at, project.id),

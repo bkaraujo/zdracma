@@ -42,7 +42,15 @@ pub fn refused(code: []const u8) ?anyerror {
     if (std.mem.eql(u8, code, "P0002")) return error.NotFound;
     if (std.mem.eql(u8, code, "23505") or std.mem.eql(u8, code, "42710")) return error.AlreadyExists;
     if (std.mem.eql(u8, code, "42501")) return error.Denied;
+    if (contested(code)) return error.Conflict;
     return null;
+}
+
+/// Whether the transaction lost to another one that wrote the same rows: `serialization_failure` (what `repeatable read`
+/// answers in place of waiting and going on) or `deadlock_detected`. Nothing of it was kept; reading again and trying
+/// again may go through.
+pub fn contested(code: []const u8) bool {
+    return std.mem.eql(u8, code, "40001") or std.mem.eql(u8, code, "40P01");
 }
 
 /// `t` of a boolean of the server.

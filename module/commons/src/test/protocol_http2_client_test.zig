@@ -246,7 +246,7 @@ test "informational replies are skipped, padding and priority read, trailers dro
     try script.raw(.continuation, frame.flags.end_headers, 1, "");
     try script.raw(.data, frame.flags.padded, 1, &.{ 1, 'o', 'k', 0 });
     try script.raw(.priority, 0, 1, &.{ 0, 0, 0, 0, 16 });
-    try script.raw(@enumFromInt(0xbb), 0, 0, "?");
+    try script.raw(@fromBackingInt(@intCast(0xbb)), 0, 0, "?");
     try script.headers(1, frame.flags.end_headers | frame.flags.end_stream, &.{.{ .name = "x-trailer", .value = "1" }});
     const reply = try expectReply(&script, ok_get);
     defer testing.allocator.free(reply.body);
@@ -369,6 +369,7 @@ test "replies beyond the limits are refused" {
     defer many.deinit();
     try many.headers(1, frame.flags.end_headers, &.{ .{ .name = ":status", .value = "200" }, .{ .name = "a", .value = "1" }, .{ .name = "b", .value = "2" } });
     try expectFailureWith(error.HeadTooLarge, &many, ok_get, .{ .max_fields = 1 });
+    try expectFailureWith(error.HeadTooLarge, &many, ok_get, .{ .max_head = 60 });
     try expectFailureWith(error.HeadTooLarge, &many, ok_get, .{ .max_head = 40 });
     try expectFailureWith(error.HeadTooLarge, &many, ok_get, .{ .max_head = 2 });
     var body = Script.init();

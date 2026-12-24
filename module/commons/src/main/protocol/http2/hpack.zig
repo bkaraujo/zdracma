@@ -14,6 +14,8 @@ pub const Error = error{
     /// A block that does not decode: an index of no entry, an integer too large, a string past the end, bad Huffman,
     /// or a size update above the limit or after a field.
     CompressionFailed,
+    /// The fields take more than the limit of `decode`.
+    TooLarge,
     OutOfMemory,
 };
 
@@ -156,26 +158,39 @@ pub const Decoder = struct {
         self.table.deinit();
     }
 
-    /// The fields of a whole header block, in order, copied to `arena`. A block that fails may have changed the table:
-    /// the connection cannot go on.
-    pub fn decode(self: *Decoder, arena: Allocator, block: []const u8) Error![]const Field {
+    /// The fields of a whole header block, in order, copied to `arena`, up to `max` bytes by `entrySize`: one byte of
+    /// the block may stand for a whole entry of the table. A block that fails may have changed the table: the connection
+    /// cannot go on.
+    pub fn decode(self: *Decoder, arena: Allocator, block: []const u8, max: usize) Error![]const Field {
         var cursor: Cursor = .{ .bytes = block };
         var fields: std.ArrayList(Field) = .empty;
+        var left = max;
         while (cursor.at < block.len) {
             const first = block[cursor.at];
             if (first & 0x80 != 0) {
                 const field = try self.lookup(try cursor.integer(7));
+                try spend(&left, field);
                 try fields.append(arena, .{ .name = try arena.dupe(u8, field.name), .value = try arena.dupe(u8, field.value) });
             } else if (first & 0xc0 == 0x40) {
-                try fields.append(arena, try self.literal(arena, &cursor, 6, true));
+                const field = try self.literal(arena, &cursor, 6, true);
+                try spend(&left, field);
+                try fields.append(arena, field);
             } else if (first & 0xe0 == 0x20) {
                 if (fields.items.len > 0) return error.CompressionFailed;
                 try self.table.resize(try cursor.integer(5));
             } else {
-                try fields.append(arena, try self.literal(arena, &cursor, 4, false));
+                const field = try self.literal(arena, &cursor, 4, false);
+                try spend(&left, field);
+                try fields.append(arena, field);
             }
         }
         return fields.items;
+    }
+
+    fn spend(left: *usize, field: Field) Error!void {
+        const size = entrySize(field);
+        if (size > left.*) return error.TooLarge;
+        left.* -= size;
     }
 
     /// A literal field; `indexed` adds it to the table.

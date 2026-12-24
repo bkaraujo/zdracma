@@ -5,12 +5,16 @@ const expect = std.testing.expect;
 
 const guards = @import("infrastructure/http/server/guard.zig");
 
-test "only Entrar and Criar usuário, and what is out of the API, need no session" {
+test "only Entrar and Criar usuário need no session, and only what is of the API is known" {
     try expect(guards.public(.post, "/api/v1/sessions"));
     try expect(guards.public(.post, "/api/v1/users"));
-    try expect(guards.public(.get, "/index.html"));
+    try expect(!guards.public(.get, "/index.html"));
     try expect(!guards.public(.get, "/api/v1/users"));
     try expect(!guards.public(.post, "/api/v1/ledgers"));
+    try expect(guards.known("/api/v1/sessions"));
+    for ([_][]const u8{ "/index.html", "/api/v1", "/api/v10/users", "/api//v1/admin/health", "//api/v1/users", "/api/v1//users" }) |path| {
+        try expect(!guards.known(path));
+    }
 }
 
 test "the token is the one of Authorization: Bearer" {

@@ -90,13 +90,13 @@ pub fn importLines(book: *Book, scratch: Allocator, spec: confirm.Spec) !?confir
     return changes(book).importLines(scratch, spec);
 }
 
-/// Discards a transaction held in the queue of conflicts.
-pub fn discard(book: *Book, scratch: Allocator, id: ids.Id) !void {
+/// Discards a transaction held in the queue of conflicts; what the ledger has of it stays.
+pub fn discard(book: *Book, scratch: Allocator, id: ids.Id) !?Refusal {
     return changes(book).discard(scratch, id);
 }
 
-/// Writes a held transaction again, as it was; true when it is still held.
-pub fn retry(book: *Book, scratch: Allocator, transaction: model.Transaction) !bool {
+/// Writes a held transaction again, as it was; refused when it is still held.
+pub fn retry(book: *Book, scratch: Allocator, transaction: model.Transaction) !?Refusal {
     return changes(book).retry(scratch, transaction);
 }
 
@@ -105,7 +105,7 @@ pub fn deleteTransaction(book: *Book, scratch: Allocator, id: ids.Id) !?Refusal 
 }
 
 /// Closes the ledger up to the end of `period`; null opens it all.
-pub fn close(book: *Book, scratch: Allocator, period: ?date.YearMonth) !void {
+pub fn close(book: *Book, scratch: Allocator, period: ?date.YearMonth) !?Refusal {
     return changes(book).close(scratch, period);
 }
 

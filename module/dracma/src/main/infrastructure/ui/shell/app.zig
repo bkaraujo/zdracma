@@ -179,28 +179,38 @@ pub const Application = struct {
     }
 
     /// The book is the ledger open at the gate: another one opened reads it, none closes it.
-    fn follow(self: *Application) void {
+    /// None of what the screens keep passes from one ledger, or from one user, to the next. A session that ended on the
+    /// server leaves for Entrar.
+    fn follow(self: *Application, scratch: Allocator) !void {
         const gate = self.gate orelse return;
         const library = self.library orelse return;
+        if (self.book) |*book| if (book.expired) try self.expire(scratch, gate);
         const wanted: ?Id = if (gate.ledger) |ledger| ledger.id else null;
         const held: ?Id = if (self.book) |*book| book.ledger().id else null;
         if (same(wanted, held)) return;
+        self.screens.reset(library.gpa);
         if (self.book) |*book| book.close();
         self.book = null;
         const id = wanted orelse return;
         const book = library.open(id) catch |err| {
             logger.warn(module_name, "ledger not opened: {t}", .{err});
+            if (err == error.Expired) return self.expire(scratch, gate);
             gate.choose();
             self.preferences.toasts.push(books.unread, self.now);
             return;
         };
         self.told = book.version;
-        self.screens.chart.reset();
         self.book = book;
     }
 
+    fn expire(self: *Application, scratch: Allocator, gate: *gates.Gate) !void {
+        try gate.expire(self.here(scratch));
+        if (self.administration) |administration| administration.reset();
+    }
+
     fn describe(self: *Application, scratch: Allocator) !void {
-        self.follow();
+        try self.follow(scratch);
+        if (self.book) |*book| book.renew();
         if (try self.gated(scratch)) return;
         self.shell.signed = if (self.gate) |gate| try gate.brand(scratch) else null;
         self.administered();

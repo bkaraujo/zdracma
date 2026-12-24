@@ -228,6 +228,24 @@ test "connects to an address, and not to a name that cannot be found" {
     try std.testing.expectError(error.Unreachable, Socket.connect(io, "not a host", port, 1000));
 }
 
+test "a connection is watched by the system, by address or by name" {
+    const address = try std.Io.net.IpAddress.parse("127.0.0.1", 0);
+    var server = try address.listen(io, .{});
+    defer server.deinit(io);
+    // Only `localhost` as written skips the lookup of the name.
+    for ([_][]const u8{ "127.0.0.1", "LocalHost" }) |host| {
+        var socket = try Socket.connect(io, host, server.socket.address.getPort(), 1000);
+        defer socket.close();
+        try std.testing.expectEqual(1000, socket.timeout_ms);
+        var on: u32 = 0;
+        var length: linux.socklen_t = @sizeOf(u32);
+        _ = linux.getsockopt(socket.fd, linux.SOL.SOCKET, linux.SO.KEEPALIVE, std.mem.asBytes(&on), &length);
+        try std.testing.expectEqual(1, on);
+        _ = linux.getsockopt(socket.fd, linux.IPPROTO.TCP, linux.TCP.USER_TIMEOUT, std.mem.asBytes(&on), &length);
+        try std.testing.expectEqual(60_000, on);
+    }
+}
+
 test "a write waits no longer than the timeout for room" {
     var socket, const peer = try pair(20);
     defer socket.close();

@@ -80,7 +80,7 @@ pub const PostgresTransactionRepository = struct {
         var cell: [1]executors.Cell = undefined;
         if (!try cursor.next(&cell)) return null;
         const texts = @import("infrastructure/persistence/cell_text.zig");
-        return date.monthOf(try texts.day(cell[0] orelse return null));
+        return try texts.monthClosed(cell[0] orelse return null);
     }
 
     // coverage: off

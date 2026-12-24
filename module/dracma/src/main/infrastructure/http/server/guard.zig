@@ -1,5 +1,6 @@
 //! The filter that keeps each user of the server to what is its own, before any route runs: the database does not know
-//! who asks. Apart from Entrar and Criar usuário, a request needs the token of an open session (else 401). A route under
+//! who asks. What is out of `/api/v1`, or has an empty segment (`//`), answers 404 here: nothing after the guard serves
+//! it. Apart from Entrar and Criar usuário, a request needs the token of an open session (else 401). A route under
 //! `/api/v1/ledgers/{ledger}` needs the user to be in that ledger (else 404, as a ledger that does not exist) with a
 //! role that allows what the route does (else 403). A route under `/api/v1/admin` needs a user of `dracma.admin.cpfs`
 //! (else 404, as a route that does not exist) and, apart from entering and leaving the mode (`/admin/sudo`), the
@@ -45,16 +46,14 @@ pub const Guard = struct {
 
     fn run(context: ?*anyopaque, arena: Allocator, request: *message.Request, next: server.Next) anyerror!message.Response {
         const self: *Guard = @ptrCast(@alignCast(context));
+        if (!known(request.path)) return message.Response.init(.not_found, "");
         if (public(request.method, request.path)) return next.run(arena, request);
         const token = bearer(request) orelse return message.Response.init(.unauthorized, "");
         const session = self.sessions.find(token, sessions.nowMs(self.sessions.io)) orelse return message.Response.init(.unauthorized, "");
         if (administered(request.path)) {
             if (!session.admin) return message.Response.init(.not_found, "");
-            const admin = @import("domain/admin/admin.zig");
-            const now = sessions.nowMs(self.sessions.io);
-            if (!std.mem.eql(u8, request.path, sudo_path) and !admin.active(session.sudo_until_ms, now)) {
-                const answers = @import("infrastructure/http/server/answers.zig");
-                return answers.refused(arena, admin.required, .forbidden);
+            if (!std.mem.eql(u8, request.path, sudo_path)) {
+                if (try unfit(arena, &session, sessions.nowMs(self.sessions.io))) |refused| return refused;
             }
         }
         const ticket = try arena.create(Ticket);
@@ -70,9 +69,23 @@ pub const Guard = struct {
     }
 };
 
-/// Entrar and Criar usuário need no session; nor does anything out of the API (the router answers 404).
+/// Why `session` may not use the administrator mode at `now`; null when it may.
+pub fn unfit(arena: Allocator, session: *const sessions.Session, now: i64) !?message.Response {
+    if (!session.admin) return message.Response.init(.not_found, "");
+    const admin = @import("domain/admin/admin.zig");
+    if (admin.active(session.sudo_until_ms, now)) return null;
+    const answers = @import("infrastructure/http/server/answers.zig");
+    return try answers.refused(arena, admin.required, .forbidden);
+}
+
+/// Whether `path` is of the API, as a route is written: under `/api/v1`, with no empty segment.
+pub fn known(path: []const u8) bool {
+    if (!std.mem.startsWith(u8, path, prefix ++ "/")) return false;
+    return std.mem.find(u8, path, "//") == null;
+}
+
+/// Only Entrar and Criar usuário need no session.
 pub fn public(method: Method, path: []const u8) bool {
-    if (!std.mem.startsWith(u8, path, prefix)) return true;
     if (method != .post) return false;
     return std.mem.eql(u8, path, prefix ++ "/sessions") or std.mem.eql(u8, path, prefix ++ "/users");
 }

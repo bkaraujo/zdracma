@@ -35,6 +35,33 @@ test "refuses to write up to the end of the month closed" {
     try t.expectDone(book.delete(old));
 }
 
+test "refuses to move the date of a transaction into, or inside, the month closed" {
+    var book: Book = try .init(gpa);
+    defer book.deinit();
+    const id = try book.pay(100, d(2026, 11, 2));
+    const plan = try book.buy(30000, .{ .total = 3 }, d(2026, 11, 10));
+    book.ledger.close(.{ .year = 2026, .month = 10 });
+    const legs = book.get(id).legs;
+    try t.expectKey(closed, try book.send(.{ .id = id, .description = "Compra", .date = d(2026, 10, 31), .legs = legs, .source = book.source() }));
+    try equal(d(2026, 11, 2), book.get(id).date);
+    try t.expectDone(try book.send(.{ .id = id, .description = "Compra", .date = d(2026, 11, 1), .legs = legs, .source = book.source() }));
+    const parts = book.get(plan).legs;
+    // Its installments keep their due dates, all after the month closed.
+    try t.expectDone(try book.send(.{ .id = plan, .description = "Compra", .date = d(2026, 10, 10), .legs = parts, .source = book.source() }));
+    book.ledger.close(.{ .year = 2026, .month = 11 });
+    try t.expectKey(closed, try book.send(.{ .id = plan, .description = "Compra", .date = d(2026, 11, 12), .legs = parts, .source = book.source() }));
+}
+
+test "closes only up to a month of the years 1 to 9999" {
+    const closing = @import("domain/ledger/closing.zig");
+    for ([_]?@import("domain/shared/date.zig").YearMonth{ null, .{ .year = 1, .month = 1 }, .{ .year = 9999, .month = 12 } }) |period| {
+        try expect(closing.periodRefusal(period) == null);
+    }
+    for ([_]@import("domain/shared/date.zig").YearMonth{ .{ .year = 0, .month = 1 }, .{ .year = 10000, .month = 1 }, .{ .year = 2026, .month = 0 }, .{ .year = 2026, .month = 13 } }) |period| {
+        try t.expectKey("ledger.period.range", closing.periodRefusal(period).?.key);
+    }
+}
+
 /// The legs of the purchase with one change.
 fn changed(book: *Book, id: t.Id, at: usize, change: t.Leg) ![]const t.Leg {
     const legs = try book.scratch().dupe(t.Leg, book.get(id).legs);

@@ -185,6 +185,17 @@ pub const Gate = struct {
 
     /// Closes the session: Entrar again.
     pub fn signOut(self: *Gate, here: Here) void {
+        self.leave();
+        here.tell("Sessão de {s} encerrada", .{self.login.text()});
+    }
+
+    /// The session ended on the server: Entrar again, which says so.
+    pub fn expire(self: *Gate, here: Here) !void {
+        self.leave();
+        self.said.set(try here.said(.rule("access.session.expired")));
+    }
+
+    fn leave(self: *Gate) void {
         self.facade.signOut();
         self.phase = .sign_in;
         self.admin = false;
@@ -192,7 +203,6 @@ pub const Gate = struct {
         self.lists.stale = true;
         self.said = .{};
         self.forms.forget();
-        here.tell("Sessão de {s} encerrada", .{self.login.text()});
     }
 
     /// Reads the lists again, when something changed.

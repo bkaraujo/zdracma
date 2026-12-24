@@ -57,6 +57,18 @@ test "refuses a security that is not the standard one, or is incomplete" {
     try refuses(error.Password, open(a, "<< /Filter /Standard /R 4 /EncryptMetadata true /CF << /F << /CFM /V2 >> >> /StmF /F " ++ long ++ " >>"));
 }
 
+test "the key of AES of 128 bits has 16 bytes, whatever the length the document says" {
+    var arena: std.heap.ArenaAllocator = .init(std.testing.allocator);
+    defer arena.deinit();
+    const a = arena.allocator();
+    const aes = documents[3];
+    const at = std.mem.find(u8, aes, "/Length 128").?;
+    const lying = try a.dupe(u8, aes);
+    @memcpy(lying[at..][0..11], "/Length  40");
+    const lines = try text.read(a, lying, "segredo");
+    try equalText("Segredo inventado", try lines[0].text(a));
+}
+
 test "takes an identifier that is missing as empty" {
     var arena: std.heap.ArenaAllocator = .init(std.testing.allocator);
     defer arena.deinit();

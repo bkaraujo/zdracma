@@ -29,6 +29,7 @@ pub fn create(chart: *const Chart, scratch: Allocator, spec: CreateSpec) Allocat
     const parent = chart.find(parent_id) orelse return .{ .refused = missing(parent_id) };
     if (isFinance(parent.type)) return .{ .refused = Refusal.rule("account.parent.not_accounting") };
     if (!fits(spec.type, chart.rootOf(parent).type)) return .{ .refused = Refusal.rule("account.type.mismatch") };
+    if (chart.depth(parent) >= charts.depth_max) return .{ .refused = tooDeep() };
     if (try namesake(chart, scratch, spec, parent_id, name)) return .{ .refused = duplicate(name) };
     return .{ .done = written(spec, name) };
 }
@@ -79,10 +80,20 @@ fn moveRefusal(chart: *const Chart, scratch: Allocator, spec: UpdateSpec, parent
     if (chart.within(parent_id, spec.id)) return Refusal.rule("account.parent.cycle");
     const root = chart.rootOf(parent).type;
     if (!fits(spec.type, root)) return Refusal.rule("account.type.mismatch");
+    const top = chart.depth(chart.get(spec.id));
+    var deepest = top;
     for ((try chart.subtree(scratch, spec.id))[1..]) |id| {
-        if (!fits(chart.get(id).type, root)) return Refusal.rule("account.type.mismatch");
+        const account = chart.get(id);
+        if (!fits(account.type, root)) return Refusal.rule("account.type.mismatch");
+        deepest = @max(deepest, chart.depth(account));
     }
-    return null;
+    // What is already deeper than the limit may still be renamed, or brought up.
+    const moved = chart.depth(parent) + 1 + deepest - top;
+    return if (moved > charts.depth_max and moved > deepest) tooDeep() else null;
+}
+
+fn tooDeep() Refusal {
+    return Refusal.rule("account.depth.max").with("max", .{ .plain = charts.depth_max });
 }
 
 /// Whether an account of type `t` can go under `parent`: an accounting account whose root takes the type (the groups

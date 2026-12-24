@@ -210,7 +210,13 @@ pub const PostgresAccessDirectory = struct {
     // coverage: off
     fn importLegacy(context: *anyopaque, name: []const u8) anyerror!bool {
         var out: [36]u8 = undefined;
-        const made = try single(of(context), rows.import_legacy, &.{name}, &out) orelse return false;
+        const self = of(context);
+        // As long as the data take: the usual limits come back after.
+        const conn = try self.connection();
+        const usual = conn.timeouts;
+        try conn.setTimeouts(usual.unlimited());
+        defer conn.setTimeouts(usual) catch {};
+        const made = try single(self, rows.import_legacy, &.{name}, &out) orelse return false;
         if (made.len == 0) return false;
         logger.info(module_name, "data of the Java imported", .{});
         return true;

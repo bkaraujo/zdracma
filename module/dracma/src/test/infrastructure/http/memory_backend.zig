@@ -26,6 +26,10 @@ pub const MemoryBackend = struct {
     /// What `load` and `keep` answer, when set.
     load_fails: ?anyerror = null,
     keep_fails: ?anyerror = null,
+    /// What a commit answers, when set; the transaction is then rolled back on the way out.
+    commit_fails: ?anyerror = null,
+    /// What a rollback answers, when set.
+    rollback_fails: ?anyerror = null,
 
     pub fn deinit(self: *MemoryBackend) void {
         if (self.kept) |*replica| replica.deinit();
@@ -50,8 +54,9 @@ pub const MemoryBackend = struct {
         return .{ .directory = self.store.directory(), .ledger = ledger, .context = self, .finish_fn = finish, .signed_fn = signed };
     }
 
-    fn finish(context: *anyopaque, commit: bool) void {
+    fn finish(context: *anyopaque, commit: bool) anyerror!void {
         const self = of(context);
+        if (if (commit) self.commit_fails else self.rollback_fails) |err| return err;
         if (commit) self.commits += 1 else self.rollbacks += 1;
     }
 

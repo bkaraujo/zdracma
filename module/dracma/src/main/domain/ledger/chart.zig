@@ -18,6 +18,10 @@ pub const Account = struct {
     due_day: ?u8 = null,
 };
 
+/// The most levels an account may be under its root: what `chart_edit` lets be made. What was written before the limit
+/// is read as it is.
+pub const depth_max = 32;
+
 pub const Chart = struct {
     /// Owns the names; a replaced one stays until `deinit`.
     arena: std.heap.ArenaAllocator,
@@ -78,6 +82,14 @@ pub const Chart = struct {
         return current;
     }
 
+    /// How many levels the account is under its root; a root is at 0.
+    pub fn depth(self: *const Chart, account: *const Account) usize {
+        var levels: usize = 0;
+        var current = account;
+        while (self.parentOf(current)) |parent| : (levels += 1) current = parent;
+        return levels;
+    }
+
     /// The account of first level it is or hangs from; a root has none.
     pub fn group(self: *const Chart, account: *const Account) ?*const Account {
         var current = account;
@@ -130,10 +142,16 @@ pub const Chart = struct {
         return result;
     }
 
-    /// Each account of `roots` followed by its descendants, in depth.
+    /// Each account of `roots` followed by its descendants, in depth. Without recursion: a chain of accounts may be
+    /// deeper than the stack of a fiber takes.
     pub fn ordered(self: *const Chart, scratch: Allocator, roots: []const Id) Allocator.Error![]const Id {
         var result: std.ArrayList(Id) = .empty;
-        for (roots) |root| try self.descend(scratch, &result, root);
+        var pending: std.ArrayList(Id) = .empty;
+        try stack(scratch, &pending, roots);
+        while (pending.pop()) |id| {
+            try result.append(scratch, id);
+            try stack(scratch, &pending, try self.children(scratch, id));
+        }
         return result.items;
     }
 
@@ -160,11 +178,6 @@ pub const Chart = struct {
         return result.items;
     }
 
-    fn descend(self: *const Chart, scratch: Allocator, into: *std.ArrayList(Id), id: Id) Allocator.Error!void {
-        try into.append(scratch, id);
-        for (try self.children(scratch, id)) |child| try self.descend(scratch, into, child);
-    }
-
     /// A sequence already given stays, as when restoring.
     fn given(self: *const Chart, sequence: u32) u32 {
         return if (sequence != 0) sequence else self.nextSequence();
@@ -173,9 +186,26 @@ pub const Chart = struct {
     fn nextSequence(self: *const Chart) u32 {
         var greatest: u32 = 0;
         for (self.accounts.values()) |account| greatest = @max(greatest, account.sequence);
-        return greatest + 1;
+        if (greatest < std.math.maxInt(u32)) return greatest + 1;
+        // The last number is taken, as a client could once make it: the first one free.
+        var free: u32 = 1;
+        while (self.taken(free)) free += 1;
+        return free;
+    }
+
+    fn taken(self: *const Chart, sequence: u32) bool {
+        for (self.accounts.values()) |account| {
+            if (account.sequence == sequence) return true;
+        }
+        return false;
     }
 };
+
+/// Puts `found` on `pending` so that the first is taken first.
+fn stack(scratch: Allocator, pending: *std.ArrayList(Id), found: []const Id) Allocator.Error!void {
+    var left = found.len;
+    while (left > 0) : (left -= 1) try pending.append(scratch, found[left - 1]);
+}
 
 const Named = struct {
     key: []const u8,
