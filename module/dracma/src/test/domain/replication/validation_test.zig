@@ -369,4 +369,23 @@ test "the server takes a purchase as long as one may be, and refuses more legs o
     try equalText("transaction.splits.max", key(try validation.check(&replica, scratch, .{ .transaction_written = crowded })));
     sent.installments = 1000;
     try equalText("transaction.installments.range", key(try validation.check(&replica, scratch, .{ .transaction_written = sent })));
+
+    // What the database would not take: no installments at all, and a number or a due day the kind of the leg has not.
+    sent.installments = 0;
+    try equalText("transaction.installments.range", key(try validation.check(&replica, scratch, .{ .transaction_written = sent })));
+    sent.installments = 999;
+    const paid = legs[0];
+    const undone = legs[legs.len - 1];
+    var odd = [_]kits.Leg{ paid, paid, undone, undone, undone };
+    odd[0].installment = 0;
+    odd[1].due = null;
+    odd[2].due = null;
+    odd[3].kind = .refund;
+    odd[4].kind = .refund;
+    odd[4].installment = null;
+    odd[4].due = null;
+    for (odd) |leg| {
+        legs[0] = leg;
+        try equalText("transaction.installments.splits", key(try validation.check(&replica, scratch, .{ .transaction_written = sent })));
+    }
 }
