@@ -232,6 +232,24 @@ test "a server that cannot be reached, or stops answering, is Unreachable" {
     try testing.expectError(error.Unreachable, dropped.send(a, .{ .method = .get, .path = "/" }));
 }
 
+test "a call that writes is not sent again when its reply does not come in time" {
+    // The first connection answers once and goes silent; a call sent again would get `y` on the second.
+    const ok = "HTTP/1.1 200 OK\r\ncontent-length: 1\r\n\r\n";
+    var fake: Fake = .{ .listener = undefined, .hold_ms = 150, .replies = &.{ ok ++ "x", ok ++ "y" } };
+    try fake.start();
+    defer fake.stop();
+    var client = Client.init(testing.allocator, io, .{ .host = "127.0.0.1", .port = fake.port(), .protocol = .http1, .timeout_ms = 100 });
+    defer client.deinit();
+    var arena = std.heap.ArenaAllocator.init(testing.allocator);
+    defer arena.deinit();
+    try testing.expectEqualStrings("x", try call(&client, arena.allocator(), "/a", ""));
+    try testing.expectError(error.Unreachable, call(&client, arena.allocator(), "/a", ""));
+    // Takes the second connection the fake still waits for.
+    const address: net.IpAddress = .{ .ip4 = .loopback(fake.port()) };
+    const spare = try address.connect(io, .{ .mode = .stream });
+    spare.close(io);
+}
+
 test "a body the server does not take times out; one it refuses fails the write" {
     var arena = std.heap.ArenaAllocator.init(testing.allocator);
     defer arena.deinit();

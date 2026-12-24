@@ -64,6 +64,8 @@ pub const Client = struct {
     /// Null until a connection says, with `Protocol.auto`.
     spoken: ?Spoken,
     link: ?*Link = null,
+    /// Whether the last failure shows the server did not run the call: it left without reading it or answering.
+    untaken: bool = false,
 
     pub fn init(gpa: Allocator, io: Io, config: Config) Client {
         return .{ .gpa = gpa, .io = io, .config = config, .spoken = if (config.protocol == .http1) .http1 else null };
@@ -76,8 +78,12 @@ pub const Client = struct {
     /// Sends `call` and reads its reply, which lives in `arena`.
     pub fn send(self: *Client, arena: Allocator, call: Call) Error!Reply {
         const reused = if (self.link) |link| link.used else false;
+        self.untaken = false;
         return self.attempt(arena, call) catch |err| {
             if (!reused or err != error.Unreachable) return err;
+            // A call that changes something may have run with its reply late or lost: only one the server left is sent again.
+            const reads = call.method == .get or call.method == .head or call.method == .options;
+            if (!reads and !self.untaken) return err;
             logger.debug(module_name, "connection closed while idle: calling again", .{});
             return self.attempt(arena, call);
         };
@@ -98,6 +104,7 @@ pub const Client = struct {
         if (link.http2) |*session| {
             const reply = session.exchange(arena, &link.wire.reader, &link.wire.writer, authority, call) catch |err| {
                 self.drop();
+                self.untaken = err == error.PeerLeft or err == error.EndOfStream or err == error.WriteFailed;
                 return fromHttp2(err);
             };
             link.used = true;
@@ -106,6 +113,7 @@ pub const Client = struct {
         }
         const answer = http1.exchange(arena, &link.wire.reader, &link.wire.writer, authority, call, self.config.limits) catch |err| {
             self.drop();
+            self.untaken = err == error.ConnectionClosed or err == error.WriteFailed;
             return fromHttp1(err);
         };
         link.used = true;
