@@ -123,6 +123,7 @@ test {
     _ = @import("infrastructure/ui/statement_screen_test.zig");
     _ = @import("infrastructure/ui/statement_mirror_test.zig");
     _ = @import("infrastructure/ui/installments_screen_test.zig");
+    _ = @import("infrastructure/ui/calendar_test.zig");
     _ = @import("infrastructure/ui/evolution_screen_test.zig");
     _ = @import("infrastructure/ui/budget_screen_test.zig");
     _ = @import("infrastructure/ui/budget_moves_test.zig");

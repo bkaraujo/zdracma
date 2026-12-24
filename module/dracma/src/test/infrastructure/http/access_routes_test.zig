@@ -205,6 +205,18 @@ test "the guard keeps each user to its own ledgers and to what its role allows" 
     try std.testing.expectError(error.NoDatabase, api.call(.get, try api.route("/ledgers/{s}/members", casa), token, ""));
 }
 
+test "only the routes that carry a file, or its lines, take a large body" {
+    const ledger = guards.prefix ++ "/ledgers/0190b5a0-0000-7000-8000-000000000001";
+    for ([_][]const u8{ "/import/review", "/import/confirm", "/changes" }) |tail| {
+        const path = try std.mem.concat(std.testing.allocator, u8, &.{ ledger, tail });
+        defer std.testing.allocator.free(path);
+        try std.testing.expectEqual(guards.large_body, guards.bodyOf("POST", path));
+        try std.testing.expectEqual(null, guards.bodyOf("PUT", path));
+    }
+    try std.testing.expectEqual(null, guards.bodyOf("POST", ledger ++ "/transactions"));
+    try std.testing.expectEqual(null, guards.bodyOf("POST", guards.prefix ++ "/sessions"));
+}
+
 test "past the guard without its ticket, nothing but Entrar and Criar usuário answers" {
     var api: Api = undefined;
     try api.init();
@@ -261,4 +273,27 @@ test "Configuração: the settings of the device checked by the rule of the desk
     try std.testing.expectEqual(Status.not_found, (try api.call(.post, path, token, try api.encoded(wire.Settings{ .settings = &unknown }))).status);
     try std.testing.expectEqual(Status.bad_request, (try api.call(.post, path, token, "\xff")).status);
     try std.testing.expectEqual(Status.unauthorized, (try api.call(.post, path, null, "")).status);
+}
+
+test "without the claim on the database nothing is written; who reads, enters and leaves still does" {
+    var api: Api = undefined;
+    try api.init();
+    defer api.deinit();
+    var held = true;
+    api.guard.claim = .{ .context = &held, .held_fn = Api.heldOf };
+    const token = try signIn(&api);
+    const ledgers = guards.prefix ++ "/ledgers";
+    const name = try api.encoded(wire.Name{ .name = "Praia" });
+    try status(.created, api.call(.post, ledgers, token, name));
+    const commits = api.memory.commits;
+
+    held = false;
+    const user = try api.encoded(wire.NewUser{ .login = "111.444.777-35", .name = "Ana", .password = "segredo123", .repeat = "segredo123" });
+    try refusedWith(&api, .locked, "storage.unclaimed", api.call(.post, ledgers, token, name));
+    try refusedWith(&api, .locked, "storage.unclaimed", api.call(.post, guards.prefix ++ "/users", null, user));
+    try equal(commits, api.memory.commits);
+    try status(.ok, api.call(.get, ledgers, token, ""));
+    _ = try signIn(&api);
+    held = true;
+    try status(.created, api.call(.post, ledgers, token, name));
 }

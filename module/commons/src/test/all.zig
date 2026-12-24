@@ -4,6 +4,7 @@ test {
     _ = @import("logger_file_test.zig");
     _ = @import("text_test.zig");
     _ = @import("money_test.zig");
+    _ = @import("pdf_budget_test.zig");
     _ = @import("pdf_cells_test.zig");
     _ = @import("pdf_object_test.zig");
     _ = @import("pdf_filter_test.zig");
@@ -48,6 +49,7 @@ test {
     _ = @import("json_test.zig");
     _ = @import("xml_test.zig");
     _ = @import("yaml_test.zig");
+    _ = @import("zone_test.zig");
     _ = @import("html_test.zig");
     _ = @import("htmx_test.zig");
     _ = @import("document_test.zig");

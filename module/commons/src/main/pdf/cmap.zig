@@ -2,13 +2,18 @@
 const std = @import("std");
 const Allocator = std.mem.Allocator;
 
+const Budget = @import("pdf/budget.zig").Budget;
 const objects = @import("pdf/object.zig");
 const Parser = objects.Parser;
 const Value = objects.Value;
 
 pub const Map = std.array_hash_map.Auto(u32, []const u8);
 
+/// The longest text of a code, in bytes of UTF-16, as the standard says.
+const text_max = 512;
+
 const Reader = struct {
+    budget: *Budget,
     a: Allocator,
     map: Map = .empty,
     /// The operands since the last operator.
@@ -32,6 +37,7 @@ const Reader = struct {
         const from = codeOf(items[0].asString());
         const to = codeOf(items[1].asString());
         if (to < from or to - from > 0xFFFF) return;
+        try self.budget.spend(to - from + 1);
         const listed = items[2].asArray();
         for (0..to - from + 1) |i| {
             const code = from + @as(u32, @intCast(i));
@@ -43,6 +49,7 @@ const Reader = struct {
 
     /// The text is UTF-16 big endian; `add` goes to its last unit.
     fn put(self: *Reader, code: u32, units: []const u8, add: u16) objects.Error!void {
+        if (units.len > text_max) return error.Unreadable;
         var list: std.ArrayList(u16) = .empty;
         var i: usize = 0;
         while (i + 1 < units.len) : (i += 2) try list.append(self.a, std.mem.readInt(u16, units[i..][0..2], .big));
@@ -62,8 +69,10 @@ fn codeOf(bytes: []const u8) u32 {
     return result;
 }
 
-pub fn parse(a: Allocator, data: []const u8) objects.Error!Map {
-    var reader: Reader = .{ .a = a };
+pub fn parse(budget: *Budget, data: []const u8) objects.Error!Map {
+    const a = budget.allocator();
+    var reader: Reader = .{ .budget = budget, .a = a };
+    try budget.spend(data.len);
     var parser: Parser = .{ .a = a, .bytes = data };
     while (!parser.done()) {
         const value = try parser.value();

@@ -2,18 +2,23 @@
 //! says the balance the project ends with.
 const std = @import("std");
 
-const Project = @import("domain/projects/store.zig").Project;
+const ids = @import("domain/shared/id.zig");
+const Id = ids.Id;
 const Context = @import("infrastructure/ui/screens/context.zig").Context;
 const Theme = @import("infrastructure/ui/toolkit/theme.zig").Theme;
 const Ui = @import("infrastructure/ui/toolkit/ui.zig").Ui;
 
 pub const Archive = struct {
     /// The project whose Arquivar was pressed: the dialog asks first.
-    confirming: ?Project = null,
+    confirming: ?Id = null,
 
     /// The project to archive, once Arquivar was confirmed.
-    pub fn build(self: *Archive, ui: *Ui, theme: *const Theme, context: *const Context) !?Project {
-        const project = self.confirming orelse return null;
+    pub fn build(self: *Archive, ui: *Ui, theme: *const Theme, context: *const Context) !?Id {
+        const id = self.confirming orelse return null;
+        const project = context.book.ledger().projects.projects.get(id) orelse {
+            self.confirming = null;
+            return null;
+        };
         const title = try std.fmt.allocPrint(context.scratch, "Arquivar {s}?", .{project.name});
 
         const dialogs = @import("infrastructure/ui/widgets/dialog.zig");
@@ -21,7 +26,7 @@ pub const Archive = struct {
 
         const reports = @import("domain/projects/report.zig");
         const views = @import("infrastructure/ui/screens/form/project_view.zig");
-        const figures = views.summary(try reports.report(context.book.ledger(), context.scratch, project.id));
+        const figures = views.summary(try reports.report(context.book.ledger(), context.scratch, id));
         const left = try context.amount(figures.expected.minus(figures.spent));
         const first = "O projeto sai da lista principal e fica somente leitura.";
 
@@ -38,6 +43,6 @@ pub const Archive = struct {
         try dialogs.end(ui);
         if (!pressed) return null;
         self.confirming = null;
-        return project;
+        return id;
     }
 };

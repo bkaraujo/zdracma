@@ -123,3 +123,106 @@ pub const Frame = struct {
         return false;
     }
 };
+
+/// What came, in order, until a pass of the frame takes it. A frame may bring many events (fast typing, a slow frame),
+/// and `Frame` does not say what came first: each pass takes only the ones whose order does not matter among them, so
+/// what follows a key that may move the keyboard (Tab, Enter, an arrow) or a click goes to where it left it.
+pub const Queue = struct {
+    held: std.ArrayList(Held) = .empty,
+    /// The bytes of the texts held.
+    bytes: std.ArrayList(u8) = .empty,
+    /// The next one to take.
+    head: usize = 0,
+
+    /// An event; the text of one that has it is in `bytes`, from `start` to `end`.
+    const Held = struct { event: Event, start: usize = 0, end: usize = 0 };
+
+    pub fn deinit(self: *Queue, gpa: std.mem.Allocator) void {
+        self.held.deinit(gpa);
+        self.bytes.deinit(gpa);
+    }
+
+    pub fn empty(self: *const Queue) bool {
+        return self.head == self.held.items.len;
+    }
+
+    /// Keeps `event`, its text copied.
+    pub fn push(self: *Queue, gpa: std.mem.Allocator, event: Event) std.mem.Allocator.Error!void {
+        const text = switch (event) {
+            .text, .paste => |found| found,
+            else => "",
+        };
+        const start = self.bytes.items.len;
+        try self.bytes.appendSlice(gpa, text);
+        try self.held.append(gpa, .{ .event = event, .start = start, .end = self.bytes.items.len });
+    }
+
+    /// Hands the events of the next pass to `frame`; none left, it is ready for the next frame.
+    pub fn take(self: *Queue, gpa: std.mem.Allocator, frame: *Frame) std.mem.Allocator.Error!void {
+        var batch: Batch = .{};
+        while (self.head < self.held.items.len) : (self.head += 1) {
+            const held = self.held.items[self.head];
+            const text = self.bytes.items[held.start..held.end];
+            const event: Event = switch (held.event) {
+                .text => .{ .text = text },
+                .paste => .{ .paste = text },
+                else => held.event,
+            };
+            if (!batch.fits(event)) return;
+            try frame.add(gpa, event);
+        }
+        self.held.clearRetainingCapacity();
+        self.bytes.clearRetainingCapacity();
+        self.head = 0;
+    }
+};
+
+/// The events of one pass, as they are taken: the moves of the pointer and the wheel, and either what is typed, one key
+/// that does something, or a click.
+const Batch = struct {
+    typed: bool = false,
+    clicked: bool = false,
+    /// Nothing else fits: what comes next is for the screen this pass leaves.
+    closed: bool = false,
+    /// The last one was the key of the space, which also types it.
+    space: bool = false,
+
+    /// Whether `event` goes in this pass; the first one always does.
+    fn fits(self: *Batch, event: Event) bool {
+        if (self.closed) {
+            defer self.space = false;
+            return self.space and event == .text and std.mem.eql(u8, event.text, " ");
+        }
+        switch (event) {
+            .pointer, .leave, .scroll, .focus => {},
+            .button => |button| {
+                if (self.typed) return false;
+                self.clicked = true;
+                self.closed = !button.pressed;
+            },
+            .key => |press| return self.key(press),
+            .text => {
+                if (self.clicked) return false;
+                self.typed = true;
+            },
+            .paste => {
+                if (self.clicked) return false;
+                self.closed = true;
+            },
+        }
+        return true;
+    }
+
+    /// A key that only types goes with what is typed; any other goes alone.
+    fn key(self: *Batch, press: KeyPress) bool {
+        if (self.clicked) return false;
+        if (press.key == .character and !press.modifiers.control and !press.modifiers.alt) {
+            self.typed = true;
+            return true;
+        }
+        if (self.typed) return false;
+        self.closed = true;
+        self.space = press.key == .space;
+        return true;
+    }
+};

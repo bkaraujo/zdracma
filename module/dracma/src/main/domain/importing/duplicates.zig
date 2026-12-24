@@ -44,17 +44,28 @@ fn sameDay(a: date.Date, b: date.Date) bool {
     return date.order(a, b) == .eq;
 }
 
-/// What `account` has of the period of the document.
+/// What `account` has of the days of the document: those of its period and of its lines, as an invoice shows a purchase
+/// with its own day, which may be before the cycle.
 pub fn seen(ledger: *const Ledger, a: Allocator, account: Id, document: Document) Allocator.Error!Seen {
     var result: Seen = .{};
-    const range: periods.Range = .{ .first = document.from, .last = document.to };
-    const since = date.addMonths(document.from, -12);
+    const range = daysOf(document);
+    const since = date.addMonths(range.first, -12);
     for (ledger.transactions.all()) |transaction| {
         if (valueIn(ledger, transaction, account, range)) |value| {
             const name = transaction.name orelse "";
             try result.written.append(a, .{ .day = transaction.date, .value = value, .name = name });
         }
         if (date.order(transaction.date, since) != .lt) try credits(ledger, a, &result, transaction, account);
+    }
+    return result;
+}
+
+/// From the first to the last day among the period and the lines.
+fn daysOf(document: Document) periods.Range {
+    var result: periods.Range = .{ .first = document.from, .last = document.to };
+    for (document.lines) |line| {
+        if (date.order(line.date, result.first) == .lt) result.first = line.date;
+        if (date.order(line.date, result.last) == .gt) result.last = line.date;
     }
     return result;
 }

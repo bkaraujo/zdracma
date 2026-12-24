@@ -15,9 +15,10 @@ Biblioteca de utilitários para os demais módulos, importada como `commons/<cam
 | `web/` | rotas, requisição, resposta e erros da API, arquivos estáticos do cliente web |
 | `persistence/` | driver PostgreSQL, pool de conexões (com teste de stress obrigatório, ver `pooling/AGENTS.md`) e repositório genérico de uma tabela |
 | `cripto/` | criptografia: SCRAM, AES-CBC, RC4, hash de senha do PDF R6 |
-| `pdf/` | texto de PDF em linhas de células com posição (objetos, filtros, cifra padrão, fontes); `text.zig` é a entrada; o arquivo vem de fora: índice e tamanho lidos dele são conferidos antes do uso, e o que não fecha é `error.Unreadable` (observado) |
+| `pdf/` | texto de PDF em linhas de células com posição (objetos, filtros, cifra padrão, fontes); `text.zig` é a entrada; o arquivo vem de fora: índice e tamanho lidos dele são conferidos antes do uso, e o que não fecha é `error.Unreadable` (observado); `budget.zig` é o que um documento pode gastar na leitura inteira (128 MiB de memória pedida e 128 Mi de trabalho: bytes lidos, relidos inclusive, e entradas percorridas), e o que passa disso também é `error.Unreadable`: código novo aloca por `file.a` e chama `budget.spend` onde percorre algo sem alocar; stream de objetos e fonte são lidos uma vez só |
 | `uuid.zig` | UUID |
 | `clock.zig` | relógio monotônico em µs, sem alocar nem `Io`; `Stopwatch` marca trechos e loga o tempo (só em debug; em release não faz nada) |
+| `zone.zig` | fuso do aparelho em Zig (serve ao musl estático): TZif de `/etc/localtime` ou o que `TZ` diz (nome, arquivo ou regra POSIX), com a regra do rodapé para depois da última mudança; o que não se lê é UTC |
 | `money.zig` | `Money`: centavos com aritmética (`plus`/`minus` para valores já limitados; `add`/`sub` verificados), comparação, rateio, leitura e escrita por idioma |
 | `text.zig`, `latin.zig` | texto digitado: espaços Unicode, comprimento, normalização, composição |
 | `icons.zig`, `icons/` | todos os ícones do Font Awesome Free 7.3.1 (solid, regular, brands), busca por nome ou apelido; `icons/outline.zig` dá o contorno em quadráticas (y para cima, quadrado de 640). Dados gerados por `build/fontawesome/update.zig` do pacote npm; licença em `icons/LICENSE.txt` (ícones CC BY 4.0: quem os mostra dá o crédito `icons.attribution`) |

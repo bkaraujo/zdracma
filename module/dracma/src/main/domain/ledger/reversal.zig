@@ -96,6 +96,7 @@ pub fn reversed(ledger: *const Ledger, scratch: Allocator, stored: Transaction, 
     const links = @import("domain/projects/link.zig");
     links.follow(draft.legs.items);
     updated.legs = draft.legs.items;
+    if (closing.daysRefusal(updated)) |refused| return .{ .refused = refused };
     if (closing.allowReverse(ledger, stored, updated)) |refused| return .{ .refused = refused };
 
     const marks = @import("domain/ledger/marks.zig");

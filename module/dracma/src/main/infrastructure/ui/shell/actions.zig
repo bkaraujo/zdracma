@@ -3,7 +3,6 @@
 //! domain and writes it; what comes back is the refusal to show as it is, or null when it was written.
 const std = @import("std");
 const Allocator = std.mem.Allocator;
-const Io = std.Io;
 
 const ChangeUseCase = @import("application/usecases/change_use_case.zig").ChangeUseCase;
 const budgets = @import("domain/budget/budget.zig");
@@ -107,10 +106,4 @@ pub fn deleteTransaction(book: *Book, scratch: Allocator, id: ids.Id) !?Refusal 
 /// Closes the ledger up to the end of `period`; null opens it all.
 pub fn close(book: *Book, scratch: Allocator, period: ?date.YearMonth) !?Refusal {
     return changes(book).close(scratch, period);
-}
-
-/// The day of the clock of `io`, in UTC.
-pub fn today(io: Io) date.Date {
-    const ms = Io.Clock.real.now(io).toMilliseconds();
-    return date.fromSerial(@intCast(@divFloor(ms, std.time.ms_per_day)));
 }

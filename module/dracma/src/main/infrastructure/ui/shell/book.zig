@@ -129,7 +129,7 @@ pub const Book = struct {
     /// Writes the events of one change and applies them; why, when the store did not keep them. `scratch` is an arena.
     pub fn write(self: *Book, scratch: Allocator, payloads: []const events.Payload) !?Refusal {
         const found = self.attached orelse {
-            try self.apply(scratch, payloads);
+            self.apply(scratch, payloads) catch |err| return if (err == error.NotKept) .rule("ledger.write.disk") else err;
             return null;
         };
         // Decided on a ledger about to be replaced.
@@ -157,7 +157,8 @@ pub const Book = struct {
         return null;
     }
 
-    /// The events in the journal, where there is one, and then in the ledger.
+    /// The events in the journal, where there is one, and then in the ledger; `error.NotKept` when the journal is not
+    /// written, and then nothing changed.
     fn apply(self: *Book, scratch: Allocator, payloads: []const events.Payload) !void {
         const list = try scratch.alloc(events.Event, payloads.len);
         const now: u64 = @intCast(@max(Io.Clock.real.now(self.io).toMilliseconds(), 0));
@@ -166,7 +167,10 @@ pub const Book = struct {
             const header: events.Header = .{ .id = ids.random(self.io), .ledger = self.replica.ledger.id, .device = self.device, .hlc = stamped };
             event.* = .{ .header = header, .payload = payload };
         }
-        if (self.journal) |*journal| try journal.append(scratch, list);
+        if (self.journal) |*journal| journal.append(scratch, list) catch |err| {
+            logger.warn(module_name, "change not written to the journal: {t}", .{err});
+            return error.NotKept;
+        };
 
         const reduce = @import("domain/replication/reduce.zig");
         for (list) |event| _ = try reduce.receive(&self.replica, scratch, event);
@@ -188,6 +192,7 @@ pub const Book = struct {
             error.Changed => "ledger.changed",
             error.Expired => "access.session.expired",
             error.Unreachable => "server.unreachable",
+            error.Unclaimed => "storage.unclaimed",
             else => "ledger.write.failed",
         });
     }

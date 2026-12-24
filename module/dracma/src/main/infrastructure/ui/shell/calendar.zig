@@ -1,0 +1,26 @@
+//! The day of this device: the clock of the system in its time zone (`commons/zone.zig`).
+const std = @import("std");
+const Io = std.Io;
+
+const zones = @import("commons/zone.zig");
+const date = @import("domain/shared/date.zig");
+
+pub const Calendar = struct {
+    io: Io,
+    zone: zones.Zone = .utc,
+
+    pub fn today(self: Calendar) date.Date {
+        return date.fromSerial(@intCast(@divFloor(self.local(), std.time.s_per_day)));
+    }
+
+    /// Milliseconds until the day turns.
+    pub fn left(self: Calendar) i64 {
+        return (std.time.s_per_day - @mod(self.local(), std.time.s_per_day)) * std.time.ms_per_s;
+    }
+
+    /// Seconds since 1970-01-01 as the clock on the wall shows them.
+    fn local(self: Calendar) i64 {
+        const now = Io.Clock.real.now(self.io).toSeconds();
+        return now + self.zone.offset(now);
+    }
+};

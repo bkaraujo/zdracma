@@ -39,6 +39,7 @@ pub fn create(ledger: *const Ledger, scratch: Allocator, spec: CreateSpec) Alloc
     if (textRefusal(draft)) |refused| return .{ .refused = refused };
     const found = if (spec.plan) |plan| try planned(ledger, scratch, spec, &draft, plan) else try typed(ledger, scratch, &draft);
     if (found) |refused| return .{ .refused = refused };
+    if (closing.daysRefusal(draft)) |refused| return .{ .refused = refused };
     if (closing.allowCreate(ledger, draft)) |refused| return .{ .refused = refused };
 
     const marks = @import("domain/ledger/marks.zig");

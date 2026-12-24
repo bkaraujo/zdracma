@@ -32,8 +32,9 @@ pub const widths = struct {
     pub const actions = 84;
 };
 
-/// A line as it is edited.
+/// A line as it is edited. Nothing here points into the ledger, which may be read again while the drawer is open.
 pub const Row = struct {
+    /// Its memo is in `memo`: here only whether there was one (`kept`).
     line: lines.Line,
     from: ?Id,
     to: ?Id,
@@ -58,11 +59,19 @@ pub const Row = struct {
             .locked = locked,
         };
         errdefer row.deinit();
+        if (line.memo != null) row.line.memo = "";
         var buffer: [8]u8 = undefined;
         const number = if (line.installment) |value| try std.fmt.bufPrint(&buffer, "{d}", .{value}) else "";
         try row.installment.set(number);
         try row.memo.set(line.memo orelse "");
         return row;
+    }
+
+    /// The line as it was, for the one of a closed month; its memo is good while the row is.
+    pub fn kept(self: *const Row) lines.Line {
+        var line = self.line;
+        if (line.memo != null) line.memo = self.memo.slice();
+        return line;
     }
 
     fn deinit(self: *Row) void {
@@ -216,7 +225,7 @@ pub const Edit = struct {
         const money = @import("domain/shared/money.zig");
         for (self.rows.items) |*row| {
             if (row.locked) {
-                try sent.append(context.scratch, row.line);
+                try sent.append(context.scratch, row.kept());
                 continue;
             }
             const from = row.from orelse return "Escolha a saída e a entrada de cada perna.";

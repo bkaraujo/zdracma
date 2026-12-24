@@ -6,6 +6,8 @@ const i18n = @import("commons/i18n.zig");
 pub const Date = struct { year: u16, month: u8, day: u8 };
 pub const YearMonth = struct { year: u16, month: u8 };
 
+pub const greatest: Date = .{ .year = 9999, .month = 12, .day = 31 };
+
 pub fn valid(d: Date) bool {
     if (d.year < 1 or d.year > 9999) return false;
     if (d.month < 1 or d.month > 12) return false;

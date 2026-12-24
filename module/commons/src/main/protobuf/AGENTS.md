@@ -18,7 +18,9 @@ Regras:
   vem mais de uma vez é mesclada (partes lidas como uma); no oneof vale o último membro; o último valor de um escalar vence.
 - Entrada hostil dá erro, nunca pânico: `Truncated`, `Malformed` (varint > 10 bytes, campo 0, grupo, tipo de fio
   desconhecido, `[N]u8` de outro tamanho), `WrongType`, `OutOfRange`, `InvalidEnum`, `InvalidUtf8`, `MissingField`
-  (oneof obrigatório ausente), `TooDeep` e `TooLarge` (`Limits`). A memória da leitura cresce com o tamanho da entrada.
+  (oneof obrigatório ausente), `TooDeep` e `TooLarge` (`Limits`). A memória da leitura cresce com o tamanho da entrada:
+  as listas e as partes juntadas tomam no máximo `memory_base` (16 MiB) mais `memory_per_byte` (10) vezes os bytes dela, senão
+  `TooLarge`, porque uma mensagem vazia numa lista são 2 bytes no fio e o tamanho inteiro da struct na memória.
 - Enum precisa de valor 0 (o padrão do proto3) e vai como `int32`.
 - Fora desta versão: `map<>`, grupos, extensões, mapeamento JSON, `.proto` → código.
 

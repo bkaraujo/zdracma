@@ -100,14 +100,8 @@ pub const LedgerUseCase = struct {
         return self.written(try chart_edit.create(&self.ledger.chart, scratch, spec));
     }
 
-    /// The days of a card the spec does not give stay as they were.
     pub fn change(self: LedgerUseCase, scratch: Allocator, spec: chart_edit.UpdateSpec) !?refusals.Refusal {
-        var kept = spec;
-        if (self.ledger.chart.find(spec.id)) |stored| {
-            kept.closing_day = spec.closing_day orelse stored.closing_day;
-            kept.due_day = spec.due_day orelse stored.due_day;
-        }
-        return self.written(try chart_edit.update(&self.ledger.chart, scratch, kept));
+        return self.written(try chart_edit.update(&self.ledger.chart, scratch, spec));
     }
 
     /// Inactivates (or activates) the account.

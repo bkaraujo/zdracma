@@ -3,6 +3,7 @@ const std = @import("std");
 const equalText = std.testing.expectEqualStrings;
 const refuses = std.testing.expectError;
 
+const Budget = @import("pdf/budget.zig").Budget;
 const filter = @import("pdf/filter.zig");
 const objects = @import("pdf/object.zig");
 
@@ -15,7 +16,8 @@ const unknown = "\x78\x9c\x63\x67\x64\x62\x06\x00\x00\x2a\x00\x0e";
 
 fn decode(a: std.mem.Allocator, dict: []const u8, data: []const u8) ![]const u8 {
     var parser: objects.Parser = .{ .a = a, .bytes = dict };
-    return filter.decode(a, (try parser.value()).asDict(), data);
+    var budget: Budget = .init(a, .{});
+    return filter.decode(&budget, (try parser.value()).asDict(), data);
 }
 
 test "decodes each filter" {
@@ -49,6 +51,10 @@ test "refuses what it cannot decode" {
     const a = arena.allocator();
     try refuses(error.Unreadable, decode(a, "<< /Filter /LZWDecode >>", "x"));
     try refuses(error.Unreadable, decode(a, "<< /Filter /FlateDecode >>", "not zlib"));
+    const eight = "/ASCIIHexDecode /ASCIIHexDecode /ASCIIHexDecode /ASCIIHexDecode " ++
+        "/ASCIIHexDecode /ASCIIHexDecode /ASCIIHexDecode /ASCIIHexDecode";
+    try equalText("", try decode(a, "<< /Filter [" ++ eight ++ "] >>", ">"));
+    try refuses(error.Unreadable, decode(a, "<< /Filter [" ++ eight ++ " /ASCIIHexDecode] >>", ">"));
     for ([_][]const u8{ "/Colors 33", "/BitsPerComponent 17", "/Columns 70000" }) |shape| {
         const dict = try std.fmt.allocPrint(a, "<< /Filter /FlateDecode /DecodeParms << /Predictor 12 {s} >> >>", .{shape});
         try refuses(error.Unreadable, decode(a, dict, hello));
@@ -57,5 +63,6 @@ test "refuses what it cannot decode" {
     const room = try a.alloc(u8, std.compress.flate.max_window_len + 8);
     var short: std.heap.FixedBufferAllocator = .init(room);
     const flate: objects.Dict = .{ .entries = &.{.{ .key = "Filter", .value = .{ .name = "FlateDecode" } }} };
-    try refuses(error.OutOfMemory, filter.decode(short.allocator(), flate, hello));
+    var budget: Budget = .init(short.allocator(), .{});
+    try refuses(error.OutOfMemory, filter.decode(&budget, flate, hello));
 }

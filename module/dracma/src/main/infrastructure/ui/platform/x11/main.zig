@@ -147,7 +147,7 @@ fn paste(context: *anyopaque) anyerror!void {
 /// Until the time the app asked for, forever when it asked for none.
 fn timeout(app: apps.App) i32 {
     const at = app.wake() orelse return -1;
-    return @intCast(std.math.clamp(at - system.now(), 0, 1000));
+    return @intCast(std.math.clamp(at - system.now(), 0, 60_000));
 }
 
 fn due(app: apps.App) bool {

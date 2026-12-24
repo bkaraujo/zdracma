@@ -169,9 +169,11 @@ fn loads(allocator: std.mem.Allocator, journal: []const u8) !void {
     defer tmp.cleanup();
     try tmp.dir.writeFile(io, .{ .sub_path = journals.file_name, .data = journal });
     var loaded = try snapshots.load(allocator, io, tmp.dir, ledger);
-    defer loaded.deinit();
-    // The writer of memory says `WriteFailed` when out of it.
-    snapshots.compact(allocator, io, tmp.dir, &loaded) catch |err| return if (err == error.WriteFailed) error.OutOfMemory else err;
+    {
+        defer loaded.deinit();
+        // The writer of memory says `WriteFailed` when out of it.
+        snapshots.compact(allocator, io, tmp.dir, &loaded) catch |err| return if (err == error.WriteFailed) error.OutOfMemory else err;
+    }
     var again = try snapshots.load(allocator, io, tmp.dir, ledger);
     again.deinit();
 }
@@ -222,4 +224,52 @@ test "keeps the preferences of the device" {
     try tmp.dir.deleteFile(io, preferences.file_name);
     try tmp.dir.createDirPath(io, preferences.file_name);
     try std.testing.expectError(error.IsDir, preferences.load(io, tmp.dir, a));
+}
+
+test "a second window is refused the ledger while the first has it, and what the first keeps is there" {
+    var tmp = std.testing.tmpDir(.{});
+    defer tmp.cleanup();
+    var first = try snapshots.load(gpa, io, tmp.dir, ledger);
+    try append(&first, &.{ created, account(12, "Um") });
+    try std.testing.expectError(error.LedgerInUse, snapshots.load(gpa, io, tmp.dir, ledger));
+    first.deinit();
+    first = try snapshots.load(gpa, io, tmp.dir, ledger);
+    // The journal is another file from here on; the lock is the same.
+    try snapshots.compact(gpa, io, tmp.dir, &first);
+    try std.testing.expectError(error.LedgerInUse, snapshots.load(gpa, io, tmp.dir, ledger));
+    first.deinit();
+    var second = try snapshots.load(gpa, io, tmp.dir, ledger);
+    defer second.deinit();
+    try expect(second.replica.?.ledger.chart.find(@splat(12)) != null);
+
+    var blocked = std.testing.tmpDir(.{});
+    defer blocked.cleanup();
+    try blocked.dir.createDirPath(io, journals.lock_name);
+    try std.testing.expectError(error.IsDir, snapshots.load(gpa, io, blocked.dir, ledger));
+}
+
+test "a write refused by the disk is not in the journal when it opens again" {
+    var tmp = std.testing.tmpDir(.{});
+    defer tmp.cleanup();
+    defer journals.forced_failures = 0;
+    var loaded = try snapshots.load(gpa, io, tmp.dir, ledger);
+    try append(&loaded, &.{created});
+    const end = loaded.journal.end;
+    journals.forced_failures = 1;
+    try std.testing.expectError(error.InputOutput, append(&loaded, &.{account(12, "Um")}));
+    try equal(end, (try loaded.journal.file.stat(io)).size);
+    try expect(!loaded.journal.torn);
+
+    // Neither the write nor its cut got to the disk: the next write cuts first, and is refused while it can't.
+    journals.forced_failures = 3;
+    try std.testing.expectError(error.InputOutput, append(&loaded, &.{account(13, "Dois")}));
+    try expect(loaded.journal.torn);
+    try std.testing.expectError(error.InputOutput, append(&loaded, &.{account(14, "Três")}));
+    try append(&loaded, &.{account(15, "Quatro")});
+    loaded.deinit();
+    var again = try snapshots.load(gpa, io, tmp.dir, ledger);
+    defer again.deinit();
+    const chart = &again.replica.?.ledger.chart;
+    for ([_]u8{ 12, 13, 14 }) |refused| try expect(chart.find(@splat(refused)) == null);
+    try expect(chart.find(@splat(15)) != null);
 }

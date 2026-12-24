@@ -117,8 +117,8 @@ pub const Projects = struct {
         }
         _ = try self.group.build(ui, theme, context);
         _ = try self.item.build(ui, theme, context);
-        const project = try self.archive.build(ui, theme, context) orelse return;
-        const refused = try actions.archiveProject(context.book, context.scratch, project.id, context.today);
+        const id = try self.archive.build(ui, theme, context) orelse return;
+        const refused = try actions.archiveProject(context.book, context.scratch, id, context.today);
         try self.tell(context, refused);
         if (refused == null) self.shelf = true;
     }
@@ -147,7 +147,7 @@ pub const Projects = struct {
     fn act(self: *Projects, context: *Context, project: Project, pressed: views.Pressed) !void {
         switch (pressed) {
             .none => return,
-            .archive => self.archive.confirming = project,
+            .archive => self.archive.confirming = project.id,
             .edit => try self.project.change(project),
             .add => try self.item.create(project.id),
             .reopen => try self.tell(context, try actions.archiveProject(context.book, context.scratch, project.id, null)),

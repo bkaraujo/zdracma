@@ -55,6 +55,8 @@ const Shared = struct {
     reactor: *reactor_module.Reactor,
     threads: *@import("commons/concurrency/thread_pool.zig").ThreadPool,
     process: *const @import("infrastructure/health/process.zig").Process,
+    /// The claim on the database, once taken.
+    claim: ?Claim = null,
 };
 
 /// The database pool, looked after on the reactor, while the server runs.
@@ -68,8 +70,12 @@ fn persist(init: std.process.Init, settings: config.Config, shared: Shared, whil
     };
     // Shared with the other servers; refused while a `standalone` holds the database.
     const startup = @import("infrastructure/persistence/schema/startup.zig");
-    const claimed = try startup.prepare(init.gpa, init.io, source.options, .shared);
-    defer claimed.close();
+    var holder: startup.Holder = .{ .gpa = init.gpa, .io = init.io, .options = source.options, .kind = .shared };
+    defer holder.release();
+    if (!try holder.take()) {
+        logger.@"error"(module_name, "database in use by a standalone dracma", .{});
+        return error.DatabaseInUse;
+    }
     var pool = try pg_driver.Pool.init(init.gpa, init.io, "main", pg_driver.factory(&source), settings.pool.overridden("main"));
     defer pool.deinit();
 
@@ -78,7 +84,23 @@ fn persist(init: std.process.Init, settings: config.Config, shared: Shared, whil
     var upkeep = Periodic.init(shared.reactor, init.io, every, .{ .context = &pool, .run = pg_driver.Pool.lookAfter });
     try upkeep.start();
     defer upkeep.stop();
-    try guarded(init, settings, shared, &pool, while_running);
+    // Writes are refused (`guard.zig`) from when the claim is seen lost until it is taken again.
+    var watch = Periodic.init(shared.reactor, init.io, startup.watch_ms, .{ .context = &holder, .run = startup.Holder.watch });
+    try watch.start();
+    defer watch.stop();
+    const claim: Claim = .{ .context = &holder, .held_fn = holding };
+    var over: Shared = shared;
+    over.claim = claim;
+    try guarded(init, settings, over, &pool, while_running);
+}
+
+const Claim = @import("infrastructure/http/server/guard.zig").Guard.Claim;
+
+// coverage: off
+fn holding(context: *const anyopaque) bool {
+    const startup = @import("infrastructure/persistence/schema/startup.zig");
+    const holder: *const startup.Holder = @ptrCast(@alignCast(context));
+    return holder.holding();
 }
 
 /// The sessions of the users and the guard of the routes, over the pool, while the server runs.
@@ -100,7 +122,7 @@ fn guarded(init: std.process.Init, settings: config.Config, shared: Shared, pool
     const backends = @import("infrastructure/http/server/backend.zig");
     var postgres: backends.Postgres = .{ .gpa = init.gpa, .io = init.io, .pool = pool };
     const guards = @import("infrastructure/http/server/guard.zig");
-    var guard: guards.Guard = .{ .sessions = &open, .backend = postgres.backend() };
+    var guard: guards.Guard = .{ .sessions = &open, .backend = postgres.backend(), .claim = shared.claim };
     const AccessRoutes = @import("infrastructure/http/server/access_routes.zig").AccessRoutes;
     var routes: AccessRoutes = .{
         .sessions = &open,
@@ -197,8 +219,7 @@ fn serve(init: std.process.Init, http: config.Http, reactor: *reactor_module.Rea
         .max_connections = http.max_connections,
         .keep_alive_timeout_ms = http.keep_alive_timeout_ms,
         .request_timeout_ms = http.request_timeout_ms,
-        // A file of a bank to import goes up to 10 MiB (`importing/reader.zig`), in Protocol Buffers.
-        .limits = .{ .max_body = 12 * 1024 * 1024 },
+        .limits = .{ .body_of = @import("infrastructure/http/server/guard.zig").bodyOf },
     });
     api.probe.connections = .{ .context = &server, .count_fn = openCount };
     try server.start(http.port, reactor);

@@ -49,6 +49,19 @@ const Setup = struct {
         return @splat(0);
     }
 
+    /// A change the store does not keep: the ledger read again takes the place of the one on screen in the next frame.
+    fn renewed(self: *Setup) !void {
+        self.store.fails = error.Changed;
+        var held = self.book().ledger().transactions.all()[0];
+        held.id = @splat(78);
+        const scratch = self.desk.keep.allocator();
+        try strings("ledger.changed", (try self.book().write(scratch, &.{.{ .transaction_held = held }})).?.key);
+        const reading = self.book().reading;
+        try self.desk.draw();
+        try expect(!ids.eql(reading, self.book().reading));
+        self.store.fails = null;
+    }
+
     /// The only notice shown; empty without one.
     fn notice(self: *Setup) []const u8 {
         const toasts = &self.desk.application.preferences.toasts;
@@ -234,4 +247,54 @@ test "with the store out of reach the ledger shown is the one before, and it is 
     try desk.draw();
     try expect(try actions.deleteTransaction(setup.book(), scratch, gone) == null);
     try equal(before - 1, setup.transactions());
+}
+
+test "the drawer being edited and the project to archive outlive the ledger they were opened on" {
+    var setup: Setup = undefined;
+    try setup.init(.statement);
+    defer setup.deinit();
+    const desk = &setup.desk;
+    const edit = &desk.application.screens.statement.drawer.edit;
+    const rows = screen.child("columns").child("main").child("entries").child("rows").child("rows");
+    const panel = uis.Id.root.child("drawer").child("panel");
+    const head = panel.child("head").child("actions");
+    const legs = panel.child("body").child("content").child("legs").child("rows");
+    try desk.click(rows.at(0).at(4).child("edit"));
+    try desk.wait(1000);
+    try desk.draw();
+    try edit.rows.items[0].memo.set("Vaga doze da garagem");
+    try desk.click(head.child("save"));
+    try expect(!edit.editing());
+
+    const actions = @import("infrastructure/ui/shell/actions.zig");
+    const scratch = desk.keep.allocator();
+    try expect(try actions.close(setup.book(), scratch, .{ .year = 2026, .month = 12 }) == null);
+    try desk.draw();
+    try desk.click(head.child("edit"));
+    try expect(edit.rows.items[0].locked);
+    try setup.renewed();
+    try strings("Vaga doze da garagem", edit.rows.items[0].kept().memo.?);
+    try desk.draw();
+    try desk.click(head.child("cancel"));
+
+    // Taken out in the frame that shows it: what it drew is still good when the frame is laid out.
+    try expect(try actions.close(setup.book(), scratch, null) == null);
+    try desk.draw();
+    try desk.click(head.child("edit"));
+    try desk.click(legs.at(0).child("tools").child("delete"));
+    try equal(@as(usize, 0), edit.rows.items.len);
+
+    desk.application.shell.screen = .projects;
+    try desk.draw();
+    try desk.draw();
+    const projects = &desk.application.screens.projects;
+    const id = projects.chosen.?;
+    try desk.click(screen.child("body").child("detail").child("head").child("archive"));
+    try setup.renewed();
+    try desk.draw();
+    try desk.click(uis.Id.root.child("archive").child("card").child("actions").child("save"));
+    try expect(setup.book().ledger().projects.isArchived(id));
+    projects.archive.confirming = @splat(0);
+    try desk.draw();
+    try expect(projects.archive.confirming == null);
 }

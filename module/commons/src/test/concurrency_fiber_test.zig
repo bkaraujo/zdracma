@@ -253,9 +253,10 @@ test "a park held ahead ends when its ticket is canceled, before or after it par
     var probe = Probe{ .holds = true, .rounds = 2 };
     try probe.init(&fixture);
     probe.fiber.run();
-    try std.testing.expect(fixture.reactor.cancelTicket(probe.ticket.load(.acquire)));
-    // The second round holds again; cancel it as soon as it is there, parked or not.
+    // Read before the cancel: right after it the second round may already have put its own ticket there.
     const first = probe.ticket.load(.acquire);
+    try std.testing.expect(fixture.reactor.cancelTicket(first));
+    // The second round holds again; cancel it as soon as it is there, parked or not.
     while (probe.ticket.load(.acquire) == first) std.Io.sleep(io, .fromMilliseconds(1), .awake) catch {};
     _ = fixture.reactor.cancelTicket(probe.ticket.load(.acquire));
     probe.finish();

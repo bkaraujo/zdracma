@@ -5,7 +5,8 @@
 //! that a client only draws it; and what they write (Lançar, Excluir, accounts, projects, the budget) goes through the use
 //! case of changes, as the desktop's. The reads take what they show in the query:
 //! `year`, `month`, `search`, and for the Extrato `show` (`realized`, `planned`, else both) and `accounts` (the ids
-//! checked, by commas; none for those of their type). A write keeps only on the version it read (`SharedLedger.keep`):
+//! checked, by commas; none for those of their type). What depends on today takes `day`, the one of the browser (days since
+//! 1970-01-01): the server's clock is in another time zone. A write keeps only on the version it read (`SharedLedger.keep`):
 //! another change kept in between answers 409 (`ledger.changed`).
 const std = @import("std");
 const Allocator = std.mem.Allocator;
@@ -221,7 +222,7 @@ fn remove(context: ?*anyopaque, req: *WebRequest) anyerror!Response {
 /// Plano de contas at the end of the day of the query (`day`, days since 1970-01-01; today of the server without it).
 fn chart(context: ?*anyopaque, req: *WebRequest) anyerror!Response {
     const self = of(context);
-    const day = dayOf(self, req) orelse return answers.refused(req.arena, Refusal.validation("screen.day.invalid"), .unprocessable_content);
+    const day = dayOf(self, req) orelse return answers.refused(req.arena, no_day, .unprocessable_content);
     const found = switch (try opened(self, req, .read)) {
         .answer => |answer| return answer,
         .ledger => |value| value,
@@ -333,7 +334,7 @@ fn archiveProject(context: ?*anyopaque, req: *WebRequest) anyerror!Response {
     const body = answers.decode(wire.Archive, req) orelse return Response.init(.bad_request, "");
     const ledger_wire = @import("infrastructure/http/wire/ledger_wire.zig");
     const day: ?date.Date = if (body.archived) ledger_wire.day(body.day) catch {
-        return answers.refused(req.arena, Refusal.validation("screen.day.invalid"), .unprocessable_content);
+        return answers.refused(req.arena, no_day, .unprocessable_content);
     } else null;
     return changed(self, req, wire.Done{ .id = id }, .{ .project_archive = .{ id, day } });
 }
@@ -360,11 +361,11 @@ fn createGroup(context: ?*anyopaque, req: *WebRequest) anyerror!Response {
     return changed(self, req, wire.Done{ .id = id }, .{ .group_save = .{ id, body.name } });
 }
 
-/// Orçamento of the year of the query (that of the server's today without one).
+/// Orçamento of the year of the query (that of the day of the query without one).
 fn budget(context: ?*anyopaque, req: *WebRequest) anyerror!Response {
     const self = of(context);
-    const year = if (req.http.parameter("year")) |given| yearOf(given) else today(self).year;
-    const shown = year orelse return answers.refused(req.arena, no_year, .unprocessable_content);
+    const day = dayOf(self, req) orelse return answers.refused(req.arena, no_day, .unprocessable_content);
+    const shown = reportYear(req, day) orelse return answers.refused(req.arena, no_year, .unprocessable_content);
     const found = switch (try opened(self, req, .read)) {
         .answer => |answer| return answer,
         .ledger => |value| value,
@@ -378,6 +379,7 @@ fn budget(context: ?*anyopaque, req: *WebRequest) anyerror!Response {
 }
 
 const no_year = Refusal.validation("screen.year.invalid");
+const no_day = Refusal.validation("screen.day.invalid");
 
 /// A year an Orçamento can be of; null for one that is not.
 fn yearOf(text: []const u8) ?u16 {
@@ -440,7 +442,7 @@ fn budgetSaved(use_case: anytype, ledger: anytype, arena: Allocator, asked: Budg
 fn home(context: ?*anyopaque, req: *WebRequest) anyerror!Response {
     const self = of(context);
     const span = spanOf(req) orelse return answers.refused(req.arena, Refusal.validation("screen.span.invalid"), .unprocessable_content);
-    const day = dayOf(self, req) orelse return answers.refused(req.arena, Refusal.validation("screen.day.invalid"), .unprocessable_content);
+    const day = dayOf(self, req) orelse return answers.refused(req.arena, no_day, .unprocessable_content);
     const found = switch (try opened(self, req, .read)) {
         .answer => |answer| return answer,
         .ledger => |value| value,
@@ -462,9 +464,9 @@ fn spanOf(req: *const WebRequest) ?u16 {
     };
 }
 
-/// The year of the query; that of the server's today without one; null for one that is no year.
-fn reportYear(self: *ScreenRoutes, req: *const WebRequest) ?u16 {
-    return if (req.http.parameter("year")) |given| yearOf(given) else today(self).year;
+/// The year of the query; that of `day` without one; null for one that is no year.
+fn reportYear(req: *const WebRequest, day: date.Date) ?u16 {
+    return if (req.http.parameter("year")) |given| yearOf(given) else day.year;
 }
 
 /// The column of the query, up to `most`; null for one that is none.
@@ -486,7 +488,8 @@ fn plannedOf(req: *const WebRequest) bool {
 /// Evolução of the year of the query; `planned=true` counts the planned too.
 fn evolution(context: ?*anyopaque, req: *WebRequest) anyerror!Response {
     const self = of(context);
-    const year = reportYear(self, req) orelse return answers.refused(req.arena, no_year, .unprocessable_content);
+    const day = dayOf(self, req) orelse return answers.refused(req.arena, no_day, .unprocessable_content);
+    const year = reportYear(req, day) orelse return answers.refused(req.arena, no_year, .unprocessable_content);
     const found = switch (try opened(self, req, .read)) {
         .answer => |answer| return answer,
         .ledger => |value| value,
@@ -495,7 +498,7 @@ fn evolution(context: ?*anyopaque, req: *WebRequest) anyerror!Response {
     var loaded = found.loaded;
     defer loaded.replica.deinit();
     const use_case: overview.OverviewUseCase = .{ .ledger = &loaded.replica.ledger };
-    const spec: overview.Spec = .{ .year = year, .today = today(self), .planned = plannedOf(req), .search = req.http.parameter("search") orelse "" };
+    const spec: overview.Spec = .{ .year = year, .today = day, .planned = plannedOf(req), .search = req.http.parameter("search") orelse "" };
     const computed = try use_case.evolution(req.arena, spec);
     return concluded(found.unit, try answers.encode(req.arena, .ok, try report_wire.evolutionOf(req.arena, computed)), true);
 }
@@ -503,7 +506,8 @@ fn evolution(context: ?*anyopaque, req: *WebRequest) anyerror!Response {
 /// What a value of Evolução is: `account` (none for the result) and `column` (0 to 13).
 fn evolutionDetail(context: ?*anyopaque, req: *WebRequest) anyerror!Response {
     const self = of(context);
-    const year = reportYear(self, req) orelse return answers.refused(req.arena, no_year, .unprocessable_content);
+    const day = dayOf(self, req) orelse return answers.refused(req.arena, no_day, .unprocessable_content);
+    const year = reportYear(req, day) orelse return answers.refused(req.arena, no_year, .unprocessable_content);
     const column = columnOf(req, 13) orelse return answers.refused(req.arena, no_column, .unprocessable_content);
     const account = accountOf(req) catch return answers.refused(req.arena, Refusal.validation("screen.accounts.invalid"), .unprocessable_content);
     const found = switch (try opened(self, req, .read)) {
@@ -515,7 +519,7 @@ fn evolutionDetail(context: ?*anyopaque, req: *WebRequest) anyerror!Response {
     defer loaded.replica.deinit();
     const use_case: overview.OverviewUseCase = .{ .ledger = &loaded.replica.ledger };
     const asked: overview.Asked = .{ .year = year, .account = account, .column = column, .planned = plannedOf(req) };
-    const computed = try use_case.detail(req.arena, asked, today(self));
+    const computed = try use_case.detail(req.arena, asked, day);
     return concluded(found.unit, try answers.encode(req.arena, .ok, try report_wire.detailOf(req.arena, computed)), true);
 }
 
@@ -523,7 +527,8 @@ const no_column = Refusal.validation("screen.column.invalid");
 
 fn netWorth(context: ?*anyopaque, req: *WebRequest) anyerror!Response {
     const self = of(context);
-    const year = reportYear(self, req) orelse return answers.refused(req.arena, no_year, .unprocessable_content);
+    const day = dayOf(self, req) orelse return answers.refused(req.arena, no_day, .unprocessable_content);
+    const year = reportYear(req, day) orelse return answers.refused(req.arena, no_year, .unprocessable_content);
     const found = switch (try opened(self, req, .read)) {
         .answer => |answer| return answer,
         .ledger => |value| value,
@@ -532,14 +537,15 @@ fn netWorth(context: ?*anyopaque, req: *WebRequest) anyerror!Response {
     var loaded = found.loaded;
     defer loaded.replica.deinit();
     const use_case: worth.WorthUseCase = .{ .ledger = &loaded.replica.ledger };
-    const computed = try use_case.netWorth(req.arena, year, today(self), req.http.parameter("search") orelse "");
+    const computed = try use_case.netWorth(req.arena, year, day, req.http.parameter("search") orelse "");
     return concluded(found.unit, try answers.encode(req.arena, .ok, try report_wire.netWorthOf(req.arena, computed)), true);
 }
 
 /// The memória de cálculo of a value of Patrimônio: `account` (none for the net worth) and `column` (0 to 12).
 fn netWorthMemory(context: ?*anyopaque, req: *WebRequest) anyerror!Response {
     const self = of(context);
-    const year = reportYear(self, req) orelse return answers.refused(req.arena, no_year, .unprocessable_content);
+    const day = dayOf(self, req) orelse return answers.refused(req.arena, no_day, .unprocessable_content);
+    const year = reportYear(req, day) orelse return answers.refused(req.arena, no_year, .unprocessable_content);
     const column = columnOf(req, 12) orelse return answers.refused(req.arena, no_column, .unprocessable_content);
     const account = accountOf(req) catch return answers.refused(req.arena, Refusal.validation("screen.accounts.invalid"), .unprocessable_content);
     const found = switch (try opened(self, req, .read)) {

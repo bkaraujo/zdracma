@@ -2,6 +2,8 @@
 const std = @import("std");
 const Allocator = std.mem.Allocator;
 
+const budgets = @import("pdf/budget.zig");
+pub const Limits = budgets.Limits;
 const cells = @import("pdf/cells.zig");
 const files = @import("pdf/file.zig");
 pub const Error = files.Error;
@@ -9,12 +11,15 @@ const File = files.File;
 const objects = @import("pdf/object.zig");
 const Dict = objects.Dict;
 const Value = objects.Value;
+const show = @import("pdf/show.zig");
 
 const pages_max = 500;
 
 const Reader = struct {
     file: File,
     lines: std.ArrayList(cells.Line) = .empty,
+    /// Of the page being read.
+    glyphs: std.ArrayList(show.Glyph) = .empty,
     pages: usize = 0,
 
     /// What a page doesn't say comes from its parents.
@@ -34,19 +39,17 @@ const Reader = struct {
     fn page(self: *Reader, dict: Dict, inherited: Inherited) Error!void {
         self.pages += 1;
         if (self.pages > pages_max) return error.Unreadable;
-
-        const show = @import("pdf/show.zig");
-        var glyphs: std.ArrayList(show.Glyph) = .empty;
+        self.glyphs.clearRetainingCapacity();
 
         const content = @import("pdf/content.zig");
-        var interpreter: content.Interpreter = .{ .file = &self.file, .resources = inherited.resources, .out = &glyphs };
+        var interpreter: content.Interpreter = .{ .file = &self.file, .resources = inherited.resources, .out = &self.glyphs };
 
         const matrices = @import("pdf/matrix.zig");
         interpreter.state.ctm = matrices.Matrix.translation(-inherited.left, 0);
         try interpreter.run(try self.contents(dict));
 
         const words = @import("pdf/words.zig");
-        try words.lines(self.file.a, glyphs.items, &self.lines);
+        try words.lines(self.file.a, self.glyphs.items, &self.lines);
     }
 
     /// One stream or many, as one.
@@ -67,7 +70,19 @@ const Inherited = struct { resources: Dict = .{}, left: f64 = 0 };
 
 /// The lines of every page, in order. `a` is an arena. An empty `password` opens what only forbids.
 pub fn read(a: Allocator, bytes: []const u8, password: []const u8) Error![]const cells.Line {
-    var reader: Reader = .{ .file = try .open(a, bytes, password) };
+    return readWithin(a, bytes, password, .{});
+}
+
+/// `read`, refusing the document that would spend more than `limits`.
+pub fn readWithin(a: Allocator, bytes: []const u8, password: []const u8, limits: Limits) Error![]const cells.Line {
+    var budget: budgets.Budget = .init(a, limits);
+    return pagesOf(&budget, bytes, password) catch |err| {
+        return if (err == error.OutOfMemory and budget.exhausted) error.Unreadable else err;
+    };
+}
+
+fn pagesOf(budget: *budgets.Budget, bytes: []const u8, password: []const u8) Error![]const cells.Line {
+    var reader: Reader = .{ .file = try .open(budget, bytes, password) };
     const root = (try reader.file.get(reader.file.table.trailer, "Root")).asDict();
     const pages = root.get("Pages");
     if (pages == .null) return error.Unreadable;

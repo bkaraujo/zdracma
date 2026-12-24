@@ -112,6 +112,47 @@ test "errors in a chunked body" {
     try fails(error.ConnectionClosed, head ++ "2\r\nab\r\n", .{});
 }
 
+test "a body takes memory as it arrives, not as it is announced" {
+    const announced = [_][]const u8{
+        "POST / HTTP/1.1\r\nContent-Length: 900000\r\n\r\nab",
+        "POST / HTTP/1.1\r\nTransfer-Encoding: chunked\r\n\r\ndbba0\r\nab",
+    };
+    var memory: [160 * 1024]u8 = undefined;
+    for (announced) |text| {
+        var fixed = std.heap.FixedBufferAllocator.init(&memory);
+        var reader = std.Io.Reader.fixed(text);
+        try std.testing.expectError(error.BadRequest, parser.readRequest(fixed.allocator(), &reader, .{}));
+    }
+}
+
+test "a body longer than the first piece comes whole" {
+    const size = 300_000;
+    const text = try std.testing.allocator.alloc(u8, size);
+    defer std.testing.allocator.free(text);
+    for (text, 0..) |*byte, i| byte.* = @truncate(i / 7);
+    const sent = try std.mem.concat(std.testing.allocator, u8, &.{ "POST / HTTP/1.1\r\nContent-Length: 300000\r\n\r\n", text });
+    defer std.testing.allocator.free(sent);
+    var arena = std.heap.ArenaAllocator.init(std.testing.allocator);
+    defer arena.deinit();
+    const request = try parse(&arena, sent, .{});
+    try std.testing.expectEqualSlices(u8, text, request.body);
+}
+
+fn largeUploads(method: []const u8, path: []const u8) ?usize {
+    return if (std.mem.eql(u8, method, "POST") and std.mem.eql(u8, path, "/upload")) 8 else null;
+}
+
+test "a route may take a body larger than the others" {
+    const limits: parser.Limits = .{ .max_body = 3, .body_of = largeUploads };
+    var arena = std.heap.ArenaAllocator.init(std.testing.allocator);
+    defer arena.deinit();
+    const request = try parse(&arena, "POST /upload?a=1 HTTP/1.1\r\nContent-Length: 5\r\n\r\nabcde", limits);
+    try std.testing.expectEqualStrings("abcde", request.body);
+    try fails(error.BodyTooLarge, "POST /upload HTTP/1.1\r\nContent-Length: 9\r\n\r\nabcdefghi", limits);
+    try fails(error.BodyTooLarge, "PUT /upload HTTP/1.1\r\nContent-Length: 5\r\n\r\nabcde", limits);
+    try fails(error.BodyTooLarge, "POST /other HTTP/1.1\r\nContent-Length: 5\r\n\r\nabcde", limits);
+}
+
 test "out of memory is reported, not hidden" {
     var reader = std.Io.Reader.fixed("GET /a?b=c HTTP/1.1\r\nA: 1\r\n\r\n");
     try std.testing.expectError(error.OutOfMemory, parser.readRequest(std.testing.failing_allocator, &reader, .{}));

@@ -73,3 +73,42 @@ test "a refused figure keeps the cell open with the reason; a new year or a hidd
     try desk.draw();
     try expect(editing(&desk) == null);
 }
+
+fn typed(desk: *Desk, text: []const u8) !void {
+    const events = @import("infrastructure/ui/platform/event.zig");
+    var value: events.Text = .{};
+    value.len = @intCast(text.len);
+    @memcpy(value.bytes[0..text.len], text);
+    try desk.event(.{ .text = value });
+}
+
+test "what is typed between two frames goes where each key left the keyboard" {
+    var desk: Desk = undefined;
+    try desk.init(true);
+    defer desk.deinit();
+    try desk.example(.budget);
+    try desk.click(values.at(6).at(0));
+    try at(&desk, "Restaurantes", 6, 0);
+    try typed(&desk, "25000");
+    try desk.event(.{ .key = .{ .key = .right, .pressed = true } });
+    try typed(&desk, "3007");
+    try desk.event(.{ .key = .{ .key = .backspace, .pressed = true } });
+    try typed(&desk, "00");
+    try desk.event(.{ .key = .{ .key = .enter, .pressed = true } });
+    try desk.draw();
+    try equal(@as(i64, 25000), budgets.plannedOf(&desk, "Restaurantes", 1));
+    try equal(@as(i64, 30000), budgets.plannedOf(&desk, "Restaurantes", 2));
+
+    desk.application.shell.screen = .importing;
+    try desk.draw();
+    try desk.draw();
+    const file = screen.child("file");
+    try desk.click(file.child("path"));
+    try typed(&desk, "fatura.pdf");
+    try desk.event(.{ .key = .{ .key = .tab, .pressed = true } });
+    try typed(&desk, "segredo");
+    try desk.draw();
+    const importing = &desk.application.screens.importing;
+    try std.testing.expectEqualStrings("fatura.pdf", importing.path.slice());
+    try std.testing.expectEqualStrings("segredo", importing.password.slice());
+}

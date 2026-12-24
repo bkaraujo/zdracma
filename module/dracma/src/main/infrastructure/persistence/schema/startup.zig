@@ -1,8 +1,12 @@
 //! What a mode that uses the database does before anything else: opens the connection that claims it (`claim`), kept
-//! open while the mode runs, and on it brings the schemas up to date (`migrator`). The user of the configuration is the
+//! open and watched while the mode runs, and on it brings the schemas up to date (`migrator`). The user of the configuration is the
 //! owner of the database.
 const std = @import("std");
 
+const Periodic = @import("commons/concurrency/periodic.zig").Periodic;
+const Reactor = @import("commons/concurrency/reactor.zig").Reactor;
+const thread_pool = @import("commons/concurrency/thread_pool.zig");
+const logger = @import("commons/logger.zig");
 const pg = @import("commons/persistence/driver/postgresql.zig");
 const claim = @import("infrastructure/persistence/schema/claim.zig");
 
@@ -11,7 +15,6 @@ const module_name: []const u8 = "dracma.infrastructure.persistence.schema";
 /// The connection that holds the claim: close it when the mode ends, which lets the claim go.
 // coverage: off
 pub fn prepare(gpa: std.mem.Allocator, io: std.Io, options: pg.Options, kind: claim.Kind) !*pg.Connection {
-    const logger = @import("commons/logger.zig");
     logger.trace(module_name, "database preparing ({t})", .{kind});
     // A migration, or the turn of another process that runs them, takes as long as it takes; a server that vanishes is
     // still noticed by the keepalive of the socket.
@@ -27,30 +30,138 @@ pub fn prepare(gpa: std.mem.Allocator, io: std.Io, options: pg.Options, kind: cl
     return connection;
 }
 
+/// How often the claim is looked at.
+pub const watch_ms = 1_000;
+
 /// The claim of a mode, held from when it is first taken to `release`: the standalone mode starts while another
-/// `dracma` holds it, and takes it later (Tentar de novo).
+/// `dracma` holds it, and takes it later (Tentar de novo). PostgreSQL lets the claim go when its connection falls, so
+/// the connection is looked at every `watch_ms` (`watch`, a job of a `Periodic`) and the claim taken again; until it
+/// is, `holding` is false and nobody writes. Must not move while watched.
 pub const Holder = struct {
     gpa: std.mem.Allocator,
     io: std.Io,
     options: pg.Options,
     kind: claim.Kind,
+    /// Only of who has the turn (`enter`).
     connection: ?*pg.Connection = null,
+    /// 1 while someone uses `connection`.
+    turn: std.atomic.Value(u32) = .init(0),
+    held: std.atomic.Value(bool) = .init(false),
+    /// Times the claim was taken: another number means that another `dracma` may have written in between.
+    taken: std.atomic.Value(u32) = .init(0),
 
-    /// Takes the claim, and migrates, unless it is held already: false while another `dracma` holds it. Any other
-    /// failure (no server, a migration refused) goes up.
+    // Everything below needs a live server: it is tested in `test/database.zig`.
+
+    /// Asks the server for the claim, taking it, and migrating, when it is not held: false while another `dracma`
+    /// holds it. Any other failure (no server, a migration refused) goes up.
     // coverage: off
     pub fn take(self: *Holder) !bool {
-        if (self.connection != null) return true;
-        self.connection = prepare(self.gpa, self.io, self.options, self.kind) catch |err| switch (err) {
+        self.enter();
+        defer self.leave();
+        self.renew() catch |err| switch (err) {
             error.DatabaseInUse => return false,
             else => return err,
         };
         return true;
     }
 
+    /// `take` before a write: false, and nothing may be written, when the claim could not be had.
+    // coverage: off
+    pub fn confirm(self: *Holder) bool {
+        return self.take() catch |err| {
+            logger.warn(module_name, "claim not confirmed: {t}", .{err});
+            return false;
+        };
+    }
+
+    /// Whether the claim was there when last looked at.
+    // coverage: off
+    pub fn holding(self: *const Holder) bool {
+        return self.held.load(.acquire);
+    }
+
+    /// The job of the `Periodic`. A claim never taken is left to who asks for it (`take`); a connection in use now is
+    /// being looked at already.
+    // coverage: off
+    pub fn watch(context: *anyopaque) void {
+        const self: *Holder = @ptrCast(@alignCast(context));
+        if (self.taken.load(.acquire) == 0 or !self.tryEnter()) return;
+        defer self.leave();
+        self.renew() catch |err| logger.trace(module_name, "claim not taken again: {t}", .{err});
+    }
+
+    /// The connection of the claim, for a query; `giveBack` after, also when it is null (the claim is not held).
+    // coverage: off
+    pub fn borrow(self: *Holder) ?*pg.Connection {
+        self.enter();
+        return self.connection;
+    }
+
+    // coverage: off
+    pub fn giveBack(self: *Holder) void {
+        self.leave();
+    }
+
+    /// Once nothing watches it.
     // coverage: off
     pub fn release(self: *Holder) void {
-        if (self.connection) |held| held.close();
+        self.held.store(false, .release);
+        if (self.connection) |open| open.close();
         self.connection = null;
+    }
+
+    /// The claim held for sure, or why not. With the turn.
+    // coverage: off
+    fn renew(self: *Holder) !void {
+        if (self.connection) |open| {
+            if (open.ping()) |_| return else |err| logger.warn(module_name, "claim lost, no more writes: {t}", .{err});
+            self.release();
+        }
+        self.connection = try prepare(self.gpa, self.io, self.options, self.kind);
+        if (self.taken.fetchAdd(1, .acq_rel) > 0) logger.info(module_name, "claim taken again", .{});
+        self.held.store(true, .release);
+    }
+
+    // coverage: off
+    fn tryEnter(self: *Holder) bool {
+        return self.turn.cmpxchgStrong(0, 1, .acquire, .monotonic) == null;
+    }
+
+    // coverage: off
+    fn enter(self: *Holder) void {
+        while (!self.tryEnter()) self.io.futexWaitUncancelable(u32, &self.turn.raw, 1);
+    }
+
+    // coverage: off
+    fn leave(self: *Holder) void {
+        self.turn.store(0, .release);
+        self.io.futexWake(u32, &self.turn.raw, 1);
+    }
+};
+
+/// The watch of a claim in a mode that has no threads nor reactor of its own (the standalone): one of each, for it
+/// alone. In place: it must not move between `start` and `stop`.
+pub const Watch = struct {
+    threads: thread_pool.ThreadPool,
+    reactor: Reactor,
+    periodic: Periodic,
+
+    // coverage: off
+    pub fn start(self: *Watch, holder: *Holder) !void {
+        self.threads = try .init(holder.gpa, holder.io, .{ .size = 1, .queue = 16 });
+        errdefer self.threads.deinit();
+        try self.threads.start();
+        self.reactor = try .init(holder.gpa, holder.io, &self.threads, .{ .slots = 4 });
+        errdefer self.reactor.deinit();
+        try self.reactor.start();
+        self.periodic = .init(&self.reactor, holder.io, watch_ms, .{ .context = holder, .run = Holder.watch });
+        try self.periodic.start();
+    }
+
+    // coverage: off
+    pub fn stop(self: *Watch) void {
+        self.periodic.stop();
+        self.reactor.deinit();
+        self.threads.deinit();
     }
 };

@@ -346,6 +346,73 @@ test "a body above the limit is answered 413 and the rest of the stream reset an
     try testing.expect((try server.resetOf(3)) == null);
 }
 
+fn largeUploads(method: []const u8, path: []const u8) ?usize {
+    return if (std.mem.eql(u8, method, "POST") and std.mem.eql(u8, path, "/upload")) 8 else null;
+}
+
+test "a route may take a body larger than the others" {
+    var client = Client.init();
+    defer client.deinit();
+    try client.request(1, "POST", "/upload?a=1", 0);
+    try client.raw(.data, frame.flags.end_stream, 1, "123456");
+    try client.request(3, "POST", "/other", 0);
+    try client.raw(.data, frame.flags.end_stream, 3, "123456");
+    var server = Server.init(.{ .limits = .{ .max_body = 4, .body_of = largeUploads } });
+    defer server.deinit();
+    try testing.expect(server.feed(client.bytes()));
+    try testing.expectEqualStrings("200", try server.status(1));
+    try testing.expectEqualStrings("413", try server.status(3));
+}
+
+test "bodies that never end stop at the memory of the connection, and the rest goes on" {
+    const piece: [10_000]u8 = @splat('p');
+    var client = Client.init();
+    defer client.deinit();
+    for (0..20) |i| {
+        const id: u31 = @intCast(2 * i + 1);
+        try client.request(id, "POST", "/e", 0);
+        for (0..5) |_| try client.raw(.data, 0, id, &piece);
+    }
+    var server = Server.init(.{ .max_memory = 200_000 });
+    defer server.deinit();
+    try testing.expect(server.feed(client.bytes()));
+    try testing.expect(server.session.held < 250_000);
+    var refused: usize = 0;
+    for (0..20) |i| {
+        const answered = try server.fieldsOf(@intCast(2 * i + 1));
+        if (answered.len > 0 and std.mem.eql(u8, "503", answered[0].value)) refused += 1;
+    }
+    try testing.expect(refused >= 15);
+
+    // The first stream, taken before, ends as if it were alone.
+    var rest = Client.init();
+    defer rest.deinit();
+    try rest.raw(.data, frame.flags.end_stream, 1, "");
+    try testing.expect(server.feed(rest.bytes()));
+    try testing.expectEqualStrings("200", try server.status(1));
+}
+
+test "answers the client does not take count, and past the memory a new stream is refused" {
+    var client = Client.init();
+    defer client.deinit();
+    try client.settings(&.{.{ .id = .initial_window_size, .value = 0 }});
+    for (0..10) |i| try client.get(@intCast(2 * i + 1), "/big");
+    var server = Server.init(.{ .max_memory = 300_000 });
+    defer server.deinit();
+    try testing.expect(server.feed(client.bytes()));
+    try testing.expectEqualStrings("200", try server.status(1));
+    try testing.expectEqual(frame.ErrorCode.refused_stream, (try server.resetOf(19)).?);
+
+    var taking = Client.init();
+    defer taking.deinit();
+    try taking.window(0, 1_000_000);
+    for (0..10) |i| try taking.window(@intCast(2 * i + 1), 200_000);
+    try taking.get(21, "/none");
+    try testing.expect(server.feed(taking.bytes()));
+    try testing.expectEqual(0, server.session.held);
+    try testing.expectEqualStrings("204", try server.status(21));
+}
+
 test "requests the handler never sees: 405, 400, 431, malformed" {
     var client = Client.init();
     defer client.deinit();

@@ -26,6 +26,7 @@ pub fn simple(file: *File, dict: Dict, codes: *const [256]u21) Error!Widths {
     const matrix = (try file.get(dict, "FontMatrix")).asArray();
     const unit = if (matrix.len > 0) matrix[0].asNumber() else 0.001;
     const first = dict.get("FirstChar").asIndex();
+    try file.budget.spend(listed.len);
     for (listed, first..) |width, code| {
         try result.by_code.put(file.a, @truncate(code), (try file.resolve(width)).asNumber() * unit);
     }
@@ -72,6 +73,7 @@ fn ranges(file: *File, into: *Widths, listed: []const Value) Error!void {
         const first = listed[i].asIndex();
         const next = try file.resolve(listed[i + 1]);
         if (next == .array) {
+            try file.budget.spend(next.array.len);
             for (next.array, first..) |width, code| try into.by_code.put(file.a, @truncate(code), width.asNumber() * 0.001);
             i += 2;
             continue;
@@ -84,5 +86,7 @@ fn ranges(file: *File, into: *Widths, listed: []const Value) Error!void {
 
 fn range(file: *File, into: *Widths, bounds: [2]usize, width: f64) Error!void {
     if (bounds[1] < bounds[0] or bounds[1] > 0xFFFF) return;
+    // The same codes may come in many ranges.
+    try file.budget.spend(bounds[1] - bounds[0] + 1);
     for (bounds[0]..bounds[1] + 1) |code| try into.by_code.put(file.a, @intCast(code), width);
 }

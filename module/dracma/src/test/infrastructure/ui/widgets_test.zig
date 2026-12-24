@@ -251,3 +251,26 @@ test "a secret field shows stars and keeps its text out of the clipboard" {
     _ = try editFrame(&screen, &editor, secret);
     try equal(@as(usize, 0), editor.cursor);
 }
+
+fn glyphsOf(list: []const commands.Command) usize {
+    var count: usize = 0;
+    for (list) |command| count += @intFromBool(command == .glyph);
+    return count;
+}
+
+test "what a field shows is still drawn when its editor goes before the frame ends" {
+    var screen: Screen = undefined;
+    try screen.init(300, 60);
+    defer screen.deinit();
+    var editor: editors.Editor = .init(gpa);
+    try editor.set("Vaga doze");
+    _ = try editFrame(&screen, &editor, .{});
+    const drawn = try gpa.dupe(commands.Command, screen.last);
+    defer gpa.free(drawn);
+    try expect(glyphsOf(drawn) > 0);
+    try screen.begin();
+    _ = try fields.field(&screen.ui, &screen.theme, .{ .name = "field" }, &editor, .{});
+    @memset(editor.text.items, 'i');
+    editor.deinit();
+    try std.testing.expectEqualDeep(drawn, try screen.end());
+}

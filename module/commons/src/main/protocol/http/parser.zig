@@ -14,7 +14,20 @@ pub const Limits = struct {
     max_head: usize = 16 * 1024,
     max_fields: usize = 100,
     max_body: usize = 1024 * 1024,
+    /// The limit of the body of the routes that need another than `max_body`, by the method and the path as they came
+    /// (escapes not decoded); null for those that don't.
+    body_of: *const fn (method: []const u8, path: []const u8) ?usize = sameBody,
+
+    /// The limit of the body of a request to `target`, its query included.
+    pub fn bodyOf(self: *const Limits, method: []const u8, target: []const u8) usize {
+        const mark = std.mem.findScalar(u8, target, '?') orelse target.len;
+        return self.body_of(method, target[0..mark]) orelse self.max_body;
+    }
 };
+
+fn sameBody(_: []const u8, _: []const u8) ?usize {
+    return null;
+}
 
 pub const Error = error{
     /// The peer closed before a full request: nothing to answer.
@@ -51,10 +64,12 @@ pub fn readRequest(arena: Allocator, reader: *Reader, limits: Limits) Error!mess
     const method_mod = @import("protocol/http/method.zig");
     const method = method_mod.Method.parse(method_text) orelse return error.MethodNotAllowed;
 
+    const max_body = limits.bodyOf(method_text, target);
+
     var request: message.Request = .{ .method = method, .path = "" };
     try readFields(arena, reader, limits, &budget, &request.headers);
     try splitTarget(arena, target, &request);
-    request.body = try readBody(arena, reader, &request.headers, limits.max_body);
+    request.body = try readBody(arena, reader, &request.headers, max_body);
     return request;
 }
 
@@ -144,9 +159,23 @@ pub fn readBody(arena: Allocator, reader: *Reader, headers: *const headers_mod.H
     }
     const size = std.fmt.parseInt(usize, length orelse return "", 10) catch return error.BadRequest;
     if (size > max) return error.BodyTooLarge;
-    const body = try arena.alloc(u8, size);
-    reader.readSliceAll(body) catch |err| return mapBody(err);
-    return body;
+    var body: std.ArrayList(u8) = .empty;
+    try readInto(arena, reader, &body, size);
+    return body.items;
+}
+
+/// What a body takes before any byte of it arrives.
+const first_piece = 64 * 1024;
+
+/// Reads `size` bytes more of the body. Memory follows what arrived, not what the client says it will send: each piece
+/// is at most as long as all that came before it.
+fn readInto(arena: Allocator, reader: *Reader, body: *std.ArrayList(u8), size: usize) Error!void {
+    var left = size;
+    while (left > 0) {
+        const piece = @min(left, @max(first_piece, body.items.len));
+        reader.readSliceAll(try body.addManyAsSlice(arena, piece)) catch |err| return mapBody(err);
+        left -= piece;
+    }
 }
 
 pub fn mapBody(err: Reader.Error) Error {
@@ -165,8 +194,7 @@ fn readChunked(arena: Allocator, reader: *Reader, max: usize) Error![]const u8 {
         const size = std.fmt.parseInt(usize, std.mem.trim(u8, line[0..semicolon], " \t"), 16) catch return error.BadRequest;
         if (size == 0) break;
         if (size > max - body.items.len) return error.BodyTooLarge;
-        const chunk = try body.addManyAsSlice(arena, size);
-        reader.readSliceAll(chunk) catch |err| return mapBody(err);
+        try readInto(arena, reader, &body, size);
         if ((try readLine(reader, &budget)).len != 0) return error.BadRequest;
     }
     while ((try readLine(reader, &budget)).len != 0) {}

@@ -252,6 +252,40 @@ test "hostile input fails with an error" {
     try expectError(error.TooDeep, protobuf.decode(Test3, a, &.{ 0x1a, 0x00 }, .{ .max_depth = 0 }));
 }
 
+test "a list of empty messages takes no more memory than its bytes allow" {
+    const Item = struct {
+        a: []const u8 = "",
+        b: []const u8 = "",
+        c: []const u8 = "",
+        d: ?u64 = null,
+        e: ?u64 = null,
+        pub const protobuf = .{ .a = 1, .b = 2, .c = 3, .d = 4, .e = 5 };
+    };
+    const List = struct {
+        items: []const Item = &.{},
+        pub const protobuf = .{ .items = 1 };
+    };
+    var arena: std.heap.ArenaAllocator = .init(std.testing.allocator);
+    defer arena.deinit();
+    const a = arena.allocator();
+    const bytes = try a.alloc(u8, 2_000_000);
+    for (bytes, 0..) |*byte, i| byte.* = if (i % 2 == 0) 0x0a else 0;
+    // A million items of 80 bytes.
+    try expectError(error.TooLarge, protobuf.decode(List, a, bytes, .{}));
+    const few = try protobuf.decode(List, a, bytes[0..2000], .{});
+    try std.testing.expectEqual(1000, few.items.len);
+    try expectError(error.TooLarge, protobuf.decode(List, a, bytes[0..2000], .{ .memory_base = 0 }));
+}
+
+test "the parts of a message joined at each depth count as memory" {
+    const limits: protobuf.Limits = .{ .memory_base = 2, .memory_per_byte = 0 };
+    var arena: std.heap.ArenaAllocator = .init(std.testing.allocator);
+    defer arena.deinit();
+    const twice = [_]u8{ 0x1a, 0x02, 0x08, 0x01, 0x1a, 0x02, 0x08, 0x02 };
+    try std.testing.expectEqual(2, (try decoded(Test3, arena.allocator(), &twice)).c.a);
+    try expectError(error.TooLarge, protobuf.decode(Test3, arena.allocator(), &twice, limits));
+}
+
 test "every cut of a message fails or reads a prefix, never panics" {
     const bytes = try std.testing.allocator.dupe(u8, try encoded(full));
     defer std.testing.allocator.free(bytes);

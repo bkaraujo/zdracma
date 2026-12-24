@@ -88,6 +88,14 @@ test "the example ledger, and the changes of accounts and transactions" {
     try expect(try actions.createAccount(&book, a, .{ .id = id, .name = "Pets", .type = .expense, .parent = root }) == null);
     try expect(try actions.changeAccount(&book, a, .{ .id = id, .name = "Animais", .type = .expense, .parent = root }) == null);
     try expect(try actions.freezeAccount(&book, a, id, true) == null);
+    // The days of closing and of payment of a card, which the form does not ask, stay.
+    const card = for (chart.accounts.values()) |account| {
+        if (account.closing_day != null) break account;
+    } else return error.NoCard;
+    try expect(try actions.changeAccount(&book, a, .{ .id = card.id, .name = "Outro", .type = .credit, .parent = card.parent }) == null);
+    try std.testing.expectEqualStrings("Outro", chart.get(card.id).name);
+    try equal(card.closing_day, chart.get(card.id).closing_day);
+    try equal(card.due_day, chart.get(card.id).due_day);
     try expect(book.ledger().chart.get(id).inactive);
     try expect(try actions.deleteAccount(&book, a, .{ .account = id }) == null);
     try expect(book.ledger().chart.find(id) == null);
@@ -95,7 +103,6 @@ test "the example ledger, and the changes of accounts and transactions" {
     try std.testing.expectEqualStrings("ledger.period.range", (try actions.close(&book, a, .{ .year = 10000, .month = 1 })).?.key);
     try expect(book.ledger().isClosed(.{ .year = 2026, .month = 11, .day = 30 }));
     try equal(@as(u8, 0), samples.rootOf(chart, .bank)[0]);
-    try expect(actions.today(io).year >= 2026);
 }
 
 test "a book of the database keeps each change in the store; one refused is undone and said" {
@@ -180,4 +187,51 @@ test "two books opened at the same place and version are not taken for one" {
     defer book.close();
     try equal(first.version, book.stamp().version);
     try expect(!std.meta.eql(first, book.stamp()));
+}
+
+test "a change the disk refuses is said, and neither the ledger nor the journal has it" {
+    const journals = @import("infrastructure/persistence/journal.zig");
+    var tmp = std.testing.tmpDir(.{});
+    defer tmp.cleanup();
+    var arena: std.heap.ArenaAllocator = .init(gpa);
+    defer arena.deinit();
+    const a = arena.allocator();
+    var book: books.Book = try .open(gpa, io, tmp.dir, a, ledger, device);
+    const spec: @import("domain/ledger/chart_edit.zig").CreateSpec = .{
+        .id = @splat(20),
+        .name = "Bancos",
+        .type = .asset,
+        .parent = samples.rootOf(&book.ledger().chart, .asset),
+    };
+    defer journals.forced_failures = 0;
+    journals.forced_failures = 1;
+    try std.testing.expectEqualStrings("ledger.write.disk", (try actions.createAccount(&book, a, spec)).?.key);
+    try expect(book.ledger().chart.find(spec.id) == null);
+    var none: std.testing.FailingAllocator = .init(gpa, .{ .fail_index = 0 });
+    try std.testing.expectError(error.OutOfMemory, book.write(none.allocator(), &.{.{ .account_deleted = .{ .account = spec.id } }}));
+    book.close();
+    book = try .open(gpa, io, tmp.dir, a, ledger, device);
+    defer book.close();
+    try expect(book.ledger().chart.find(spec.id) == null);
+}
+
+test "the window that finds the book open in another one says so" {
+    const applications = @import("infrastructure/ui/shell/app.zig");
+    const screens = @import("infrastructure/ui/screens/screens.zig");
+    var tmp = std.testing.tmpDir(.{});
+    defer tmp.cleanup();
+    var arena: std.heap.ArenaAllocator = .init(gpa);
+    defer arena.deinit();
+    const a = arena.allocator();
+    var first: applications.Application = .init(gpa);
+    defer first.deinit();
+    first.adopt(books.Book.open(gpa, io, tmp.dir, a, ledger, device));
+    try expect(first.book != null);
+    var second: applications.Application = .init(gpa);
+    defer second.deinit();
+    second.adopt(books.Book.open(gpa, io, tmp.dir, a, ledger, device));
+    try expect(second.book == null);
+    try std.testing.expectEqualStrings(screens.in_use, second.screens.missing);
+    second.adopt(error.Corrupt);
+    try std.testing.expectEqualStrings(screens.unopened, second.screens.missing);
 }

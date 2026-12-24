@@ -1,6 +1,7 @@
 // imports: 21
-//! The screens of the app: what each shows in the top bar, its state and its frame. Without a book (no place on
-//! disk) or with an empty one, the screens of the ledger show why and how to start.
+//! The screens of the app: what each shows in the top bar, its state and its frame. Without a book (no place on disk)
+//! the screens of the ledger show why; with an empty one, the ones that only read it (Início, Parcelamentos, Evolução,
+//! Patrimônio) show how to start.
 const std = @import("std");
 
 const charts = @import("infrastructure/ui/screens/chart.zig");
@@ -40,6 +41,8 @@ pub fn top(screen: Screen) shells.Top {
 pub const Screens = struct {
     /// What the last try to load the example said.
     said: []const u8 = "",
+    /// Why there is no book, where there is none.
+    missing: []const u8 = unopened,
     /// The screen whose opening was already timed (trace); the first frame of a screen is the one that opens it.
     opened: ?Screen = null,
     chart: charts.Chart,
@@ -87,20 +90,21 @@ pub const Screens = struct {
     pub fn build(self: *Screens, ui: *Ui, theme: *const themes.Theme, screen: Screen, context: ?*Context) !void {
         const abouts = @import("infrastructure/ui/screens/form/about.zig");
         if (screen == .about) return abouts.build(ui, theme);
-        const book = context orelse return missing(ui, theme);
+        const book = context orelse return missing(ui, theme, self.missing);
         if (screen == .chart) return self.chart.build(ui, theme, book);
         if (screen == .importing) return self.importing.build(ui, theme, book);
         if (screen == .conflicts) return self.conflicts.build(ui, theme, book);
+        // Where something is written, an empty book is where it starts: its action, its cells.
+        if (screen == .statement) return self.statement.build(ui, theme, book);
+        if (screen == .projects) return self.projects.build(ui, theme, book);
+        if (screen == .budget) return self.budget.build(ui, theme, book);
         if (book.book.ledger().transactions.all().len == 0) return self.empty(ui, theme, book);
         return switch (screen) {
             .home => self.start.build(ui, theme, book),
-            .statement => self.statement.build(ui, theme, book),
             .installments => self.installments.build(ui, theme, book),
             .evolution => self.evolution.build(ui, theme, book),
-            .net_worth => self.net_worth.build(ui, theme, book),
-            .budget => self.budget.build(ui, theme, book),
-            // Projetos; the gallery and Configuração are built by the app.
-            else => self.projects.build(ui, theme, book),
+            // Patrimônio; the gallery and Configuração are built by the app.
+            else => self.net_worth.build(ui, theme, book),
         };
     }
 
@@ -144,10 +148,14 @@ pub const Screens = struct {
     }
 };
 
-fn missing(ui: *Ui, theme: *const themes.Theme) !void {
+/// The book of the device could not be opened.
+pub const unopened = "O livro não pôde ser aberto em $XDG_DATA_HOME/dracma (ou ~/.local/share/dracma).";
+/// Another window of the device has it.
+pub const in_use = "O livro já está aberto em outra janela do Dracma. Feche a outra e abra esta de novo.";
+
+fn missing(ui: *Ui, theme: *const themes.Theme, text: []const u8) !void {
     try cards.begin(ui, theme, .{ .name = "missing" }, .{ .width = .fit });
     try texts.label(ui, theme, .{ .name = "title" }, "Nenhum livro aberto", .{ .kind = .title });
-    const text = "O livro não pôde ser aberto em $XDG_DATA_HOME/dracma (ou ~/.local/share/dracma).";
     try texts.label(ui, theme, .{ .name = "text" }, text, .{ .kind = .muted });
     try cards.end(ui);
 }

@@ -85,3 +85,14 @@ test "the messages of the business go to the browser as messages.js, by key" {
     try expect(std.mem.find(u8, messages, "\"access.sign_in.refused\": \"CPF ou senha não conferem.\",") != null);
     try expect(std.mem.find(u8, messages, "\"account.name.duplicate\": \"A categoria \\\"{name}\\\" já existe neste grupo\",") != null);
 }
+
+test "the screens whose values depend on today send the browser's" {
+    var arena = std.heap.ArenaAllocator.init(std.testing.allocator);
+    defer arena.deinit();
+    const asked = [_]struct { []const u8, usize }{ .{ "home", 1 }, .{ "chart", 1 }, .{ "evolution", 2 }, .{ "net_worth", 1 } };
+    for (asked) |each| {
+        const request = try std.fmt.allocPrint(arena.allocator(), "GET /static/{s}.js HTTP/1.1\r\n\r\n", .{each[0]});
+        const script = try body(arena.allocator(), request);
+        try std.testing.expectEqual(each[1], std.mem.count(u8, script, "day: String(Days.today())}"));
+    }
+}

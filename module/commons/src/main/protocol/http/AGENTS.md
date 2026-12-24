@@ -37,7 +37,7 @@ fn log(_: ?*anyopaque, arena: Allocator, req: *Request, next: Next) anyerror!Res
 }
 
 var server = Server.init(gpa, io, .{ .handler = .{ .call = app }, .filters = &.{.{ .call = log }},
-                                     .limits = .{ .max_body = 10 * 1024 * 1024 } });
+                                     .limits = .{ .body_of = largeOf } }); // larger bodies on some routes
 try server.start(8080, &reactor);          // Config.address (127.0.0.1); 0 = free port; see concurrency/AGENTS.md
 // Handlers and filters run in the fiber of the connection (512 KiB of stack): a wait for the client or for the
 // database (pool and driver) parks it and frees the thread; they keep nothing threadlocal across such a wait.
@@ -75,7 +75,7 @@ Response.stream(writeEvents, ctx);                    // chunked: chunks.write(b
 1. No JSON, routes or domain errors here.
 2. Headers always via `get`/`add`/`set` (names are lower case internally).
 3. Every allocation of an exchange goes in its arena (`arena` parameter); it dies when the response is written.
-4. Body limit is `Limits.max_body` (default 1 MiB → 413); head limit `max_head` / `max_fields` → 431.
+4. Body limit is `Limits.max_body` (default 1 MiB → 413), or what `Limits.body_of` says of the method and path; head limit `max_head` / `max_fields` → 431.
 
 ## 5. Lifecycle of an exchange (`Server.exchange`)
 
@@ -101,6 +101,7 @@ Response.stream(writeEvents, ctx);                    // chunked: chunks.write(b
 - `readLine` answers a slice of the reader's buffer: the next read may overwrite it, so what outlives the line (the target,
   the fields) is copied to the arena first (observed).
 - The reader's buffer bounds the longest line (`StreamTooLong` → 431). The server uses 8 KiB.
+- The memory of a body follows what arrived, not its `Content-Length` nor the size of a chunk (`readInto`).
 - Query: `+` is a space; path: it is not. A bad `%XX` → 400.
 
 ## 7. Client

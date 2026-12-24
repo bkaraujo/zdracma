@@ -29,6 +29,9 @@ pub const Config = struct {
     max_concurrent_streams: u32 = 100,
     /// The size of the HPACK table the client's encoder may fill.
     header_table_size: u32 = 4096,
+    /// Bytes the streams of the connection may hold together: the bodies still arriving and the answers the client does
+    /// not take yet. Past it a body is answered 503 and a new stream refused, whoever opened the others.
+    max_memory: usize = 64 * 1024 * 1024,
 };
 
 const Stream = struct {
@@ -39,9 +42,14 @@ const Stream = struct {
     refused: bool = false,
     /// The client ended its side (END_STREAM).
     ended: bool = false,
+    /// The most its body may have (`Limits.bodyOf`).
+    max_body: usize = 0,
     block: std.ArrayList(u8) = .empty,
     fields: []const hpack.Field = &.{},
+    /// Grows in the `gpa`: the arena would keep every size it had.
     body: std.ArrayList(u8) = .empty,
+    /// What `Session.held` counts of it.
+    held: usize = 0,
     /// What the client lets this side send on the stream; negative when SETTINGS shrank it.
     window: i64,
     /// The part of the answer's body not written yet.
@@ -58,6 +66,8 @@ pub const Session = struct {
     /// The settings of the client.
     peer: frame.Settings = .{},
     streams: std.ArrayList(*Stream) = .empty,
+    /// Bytes the streams hold, for `Config.max_memory`.
+    held: usize = 0,
     /// The highest stream the client opened.
     last_stream: u31 = 0,
     /// What the client lets this side send on the connection.
@@ -179,7 +189,7 @@ pub const Session = struct {
             .id = id,
             .arena = .init(self.gpa),
             .window = self.peer.initial_window_size,
-            .refused = self.streams.items.len >= self.config.max_concurrent_streams,
+            .refused = self.streams.items.len >= self.config.max_concurrent_streams or self.held >= self.config.max_memory,
         };
         self.streams.append(self.gpa, stream) catch |err| {
             stream.arena.deinit();
@@ -208,8 +218,10 @@ pub const Session = struct {
         // Trailers: read and dropped.
         if (stream.state == .headers) {
             stream.fields = decoded;
+            stream.max_body = self.config.limits.bodyOf(fieldOf(decoded, ":method"), fieldOf(decoded, ":path"));
             stream.state = .body;
         }
+        self.count(stream);
         if (stream.ended) try self.answer(out, stream);
     }
 
@@ -225,10 +237,15 @@ pub const Session = struct {
         // Answering: the client ended its side, and the answer waits for a window.
         if (stream.state != .body) return self.reset(out, stream, .stream_closed);
         if (header.has(frame.flags.end_stream)) stream.ended = true;
-        if (stream.body.items.len + data.len > self.config.limits.max_body) {
+        if (stream.body.items.len + data.len > stream.max_body) {
             return self.send(out, stream, &message.Response.init(.payload_too_large, ""), false);
         }
-        try stream.body.appendSlice(stream.arena.allocator(), data);
+        if (self.held + data.len > self.config.max_memory) {
+            logger.debug(module_name, "streams holding {d} bytes, a body refused", .{self.held});
+            return self.send(out, stream, &message.Response.init(.service_unavailable, ""), false);
+        }
+        try stream.body.appendSlice(self.gpa, data);
+        self.count(stream);
         if (stream.ended) return self.answer(out, stream);
         if (header.length > 0) try frame.writeWindowUpdate(out, stream.id, header.length);
     }
@@ -272,6 +289,7 @@ pub const Session = struct {
         hpack.encode(&into, list) catch unreachable;
         stream.pending = if (head_only or !answered.status.hasBody()) "" else body;
         try self.writeHeaders(out, stream.id, block, stream.pending.len == 0);
+        if (stream.pending.len > @min(self.window, stream.window)) try self.settle(stream);
         try self.flush(out, stream);
     }
 
@@ -289,6 +307,28 @@ pub const Session = struct {
             kind = .continuation;
             first_flags = 0;
         }
+    }
+
+    /// Leaves in the stream only the answer it has to write, before it waits for the client: the memory of the request
+    /// may be many times that.
+    fn settle(self: *Session, stream: *Stream) Allocator.Error!void {
+        var alone: std.heap.ArenaAllocator = .init(self.gpa);
+        errdefer alone.deinit();
+        const kept = try alone.allocator().dupe(u8, stream.pending);
+        stream.arena.deinit();
+        stream.body.clearAndFree(self.gpa);
+        stream.arena = alone;
+        stream.pending = kept;
+        stream.block = .empty;
+        stream.fields = &.{};
+        self.count(stream);
+    }
+
+    /// Brings `held` to what `stream` holds now.
+    fn count(self: *Session, stream: *Stream) void {
+        const now = stream.arena.queryCapacity() + stream.body.capacity;
+        self.held = self.held - stream.held + now;
+        stream.held = now;
     }
 
     /// Writes what the windows let of the stream's answer; once all is written the stream is done, and reset if the
@@ -393,10 +433,20 @@ pub const Session = struct {
     }
 
     fn destroy(self: *Session, stream: *Stream) void {
+        self.held -= stream.held;
+        stream.body.deinit(self.gpa);
         stream.arena.deinit();
         self.gpa.destroy(stream);
     }
 };
+
+/// The value of field `name`; empty without it, which `translate.request` refuses.
+fn fieldOf(fields: []const hpack.Field, name: []const u8) []const u8 {
+    for (fields) |field| {
+        if (std.mem.eql(u8, field.name, name)) return field.value;
+    }
+    return "";
+}
 
 fn onPing(out: *Writer, header: frame.Header, payload: []const u8) Error!void {
     if (header.stream != 0) return error.ProtocolError;

@@ -1,5 +1,5 @@
 //! The facade of the screens of access that answers by calling the use case, with no HTTP. What the storage fails is
-//! refused as `storage.unavailable` (and logged), so the screens say it and go on.
+//! refused as `storage.unavailable`, or `storage.unclaimed` when the database is no longer this app's (and logged), so the screens say it and go on.
 const std = @import("std");
 const Allocator = std.mem.Allocator;
 
@@ -127,5 +127,5 @@ fn importLegacy(context: *anyopaque) bool {
 /// An error of the storage, as the screens say it.
 fn unavailable(err: anyerror) Refusal {
     logger.warn(module_name, "access failed: {t}", .{err});
-    return Refusal.rule("storage.unavailable");
+    return Refusal.rule(if (err == error.Unclaimed) "storage.unclaimed" else "storage.unavailable");
 }

@@ -2,6 +2,7 @@
 const std = @import("std");
 const Allocator = std.mem.Allocator;
 
+const Budget = @import("pdf/budget.zig").Budget;
 const objects = @import("pdf/object.zig");
 const Dict = objects.Dict;
 const Error = objects.Error;
@@ -21,32 +22,47 @@ pub const Table = struct {
     }
 };
 
-/// Sections chained by more than this are a loop.
+/// More sections than this, one for each time the document was changed, are not of a document of a bank.
 const sections_max = 64;
 
-pub fn read(a: Allocator, bytes: []const u8) Error!Table {
-    var table: Table = .{};
+const Reader = struct {
+    budget: *Budget,
+    a: Allocator,
+    bytes: []const u8,
+    table: Table = .{},
+    /// Where the sections read start: one that comes again is a loop.
+    seen: std.array_hash_map.Auto(usize, void) = .empty,
+
+    /// The trailer of the section at `offset`.
+    fn section(self: *Reader, offset: usize) Error!Dict {
+        if (offset >= self.bytes.len or (try self.seen.getOrPut(self.a, offset)).found_existing) return error.Unreadable;
+        var parser: Parser = .{ .a = self.a, .bytes = self.bytes, .pos = offset };
+        const trailer = if (parser.take("xref"))
+            try classic(self.a, &self.table, &parser)
+        else
+            try stream(self.budget, &self.table, &parser);
+        // Sections that start apart may still go over the same bytes.
+        try self.budget.spend(parser.pos - offset);
+        return trailer;
+    }
+};
+
+pub fn read(budget: *Budget, bytes: []const u8) Error!Table {
+    const a = budget.allocator();
+    var reader: Reader = .{ .budget = budget, .a = a, .bytes = bytes };
     const at = std.mem.findLast(u8, bytes, "startxref") orelse return error.Unreadable;
     var parser: Parser = .{ .a = a, .bytes = bytes, .pos = at + "startxref".len };
     var next = (try parser.value()).asIndex();
     for (0..sections_max) |section_count| {
-        const trailer = try section(a, &table, bytes, next);
-        if (section_count == 0) table.trailer = trailer;
+        const trailer = try reader.section(next);
+        if (section_count == 0) reader.table.trailer = trailer;
         // A hybrid file keeps in a stream the objects hidden from old readers.
         const hidden = trailer.get("XRefStm").asIndex();
-        if (hidden != 0) _ = try section(a, &table, bytes, hidden);
+        if (hidden != 0) _ = try reader.section(hidden);
         next = trailer.get("Prev").asIndex();
-        if (next == 0) return table;
+        if (next == 0) return reader.table;
     }
     return error.Unreadable;
-}
-
-/// The trailer of the section at `offset`.
-fn section(a: Allocator, table: *Table, bytes: []const u8, offset: usize) Error!Dict {
-    if (offset >= bytes.len) return error.Unreadable;
-    var parser: Parser = .{ .a = a, .bytes = bytes, .pos = offset };
-    if (parser.take("xref")) return classic(a, table, &parser);
-    return stream(a, table, &parser);
 }
 
 fn classic(a: Allocator, table: *Table, parser: *Parser) Error!Dict {
@@ -64,7 +80,7 @@ fn classic(a: Allocator, table: *Table, parser: *Parser) Error!Dict {
     return (try parser.value()).asDict();
 }
 
-fn stream(a: Allocator, table: *Table, parser: *Parser) Error!Dict {
+fn stream(budget: *Budget, table: *Table, parser: *Parser) Error!Dict {
     for (0..2) |_| _ = try parser.value();
     if (!parser.take("obj")) return error.Unreadable;
     const dict = (try parser.value()).asDict();
@@ -77,7 +93,7 @@ fn stream(a: Allocator, table: *Table, parser: *Parser) Error!Dict {
     if (length > parser.bytes.len - start) return error.Unreadable;
 
     const filter = @import("pdf/filter.zig");
-    try rows(a, table, dict, try filter.decode(a, dict, parser.bytes[start..][0..length]));
+    try rows(budget.allocator(), table, dict, try filter.decode(budget, dict, parser.bytes[start..][0..length]));
     return dict;
 }
 

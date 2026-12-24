@@ -2,8 +2,10 @@
 const std = @import("std");
 const Allocator = std.mem.Allocator;
 
+const Budget = @import("pdf/budget.zig").Budget;
 const crypt = @import("pdf/crypt.zig");
 pub const Error = crypt.Error;
+const Font = @import("pdf/font.zig").Font;
 const objects = @import("pdf/object.zig");
 const Dict = objects.Dict;
 const Parser = objects.Parser;
@@ -12,20 +14,30 @@ const Value = objects.Value;
 const xref = @import("pdf/xref.zig");
 
 const module_name: []const u8 = "pdf";
+
+/// An object stream, decoded once for all of its objects: where each one starts, from `data`.
+const Holder = struct { data: []const u8, starts: []const usize };
+
 pub const File = struct {
+    /// That of `budget`.
     a: Allocator,
+    budget: *Budget,
     bytes: []const u8,
     table: xref.Table,
     cipher: ?crypt.Cipher = null,
     cache: std.array_hash_map.Auto(u32, Value) = .empty,
+    holders: std.array_hash_map.Auto(u32, Holder) = .empty,
+    /// Those already loaded, by the number of the object.
+    fonts: std.array_hash_map.Auto(u32, *const Font) = .empty,
     /// References under way: a cycle is not a document.
     depth: u8 = 0,
 
-    /// `a` is an arena: everything read lives in it.
-    pub fn open(a: Allocator, bytes: []const u8, password: []const u8) Error!File {
+    /// Everything read lives in the arena of `budget`, and is spent from it.
+    pub fn open(budget: *Budget, bytes: []const u8, password: []const u8) Error!File {
         const logger = @import("logger.zig");
         logger.trace(module_name, "file opening ({d} bytes)", .{bytes.len});
-        var file: File = .{ .a = a, .bytes = bytes, .table = try xref.read(a, bytes) };
+        const a = budget.allocator();
+        var file: File = .{ .a = a, .budget = budget, .bytes = bytes, .table = try xref.read(budget, bytes) };
         const trailer = file.table.trailer;
         if (trailer.get("Encrypt") == .null) return file;
         const dict = (try file.resolve(trailer.get("Encrypt"))).asDict();
@@ -34,6 +46,7 @@ pub const File = struct {
         file.cipher = try crypt.open(a, dict, first, password);
         // What was read to open is read again, now decrypted.
         file.cache.clearRetainingCapacity();
+        file.holders.clearRetainingCapacity();
         return file;
     }
 
@@ -58,6 +71,7 @@ pub const File = struct {
 
     /// The value of `key`, resolved.
     pub fn get(self: *File, dict: Dict, key: []const u8) Error!Value {
+        try self.budget.spend(dict.entries.len);
         return self.resolve(dict.get(key));
     }
 
@@ -69,7 +83,7 @@ pub const File = struct {
         };
 
         const filter = @import("pdf/filter.zig");
-        return filter.decode(self.a, stream.dict, stream.raw);
+        return filter.decode(self.budget, stream.dict, stream.raw);
     }
 
     /// `n g obj value`, and the stream that may follow.
@@ -81,6 +95,8 @@ pub const File = struct {
         if (!parser.take("obj")) return error.Unreadable;
         const ref: Ref = .{ .number = @intCast(number), .generation = @truncate(generation) };
         const value = try self.decrypted(ref, try parser.value());
+        // Many entries may point to the same long object.
+        try self.budget.spend(parser.pos - offset);
         if (value != .dict or !parser.take("stream")) return value;
         var raw = try self.streamBytes(value.dict, parser.pos);
         if (self.cipher) |cipher| raw = try cipher.decrypt(self.a, ref, raw);
@@ -117,18 +133,31 @@ pub const File = struct {
 
     /// An object of an object stream, which was decrypted as a whole.
     fn unpack(self: *File, place: xref.Packed) Error!Value {
-        const holder = try self.resolve(.{ .ref = .{ .number = place.stream } });
-        if (place.index >= (try self.get(holder.asDict(), "N")).asIndex()) return error.Unreadable;
-        const data = try self.content(holder);
-        var header: Parser = .{ .a = self.a, .bytes = data };
-        const first = (try self.get(holder.asDict(), "First")).asIndex();
-        var at: usize = 0;
-        for (0..@as(usize, place.index) + 1) |_| {
+        const holder = try self.holderOf(place.stream);
+        if (place.index >= holder.starts.len) return error.Unreadable;
+        const start = holder.starts[place.index];
+        if (start > holder.data.len) return error.Unreadable;
+        var parser: Parser = .{ .a = self.a, .bytes = holder.data, .pos = start };
+        const value = try parser.value();
+        try self.budget.spend(parser.pos - start);
+        return value;
+    }
+
+    fn holderOf(self: *File, number: u32) Error!Holder {
+        if (self.holders.get(number)) |found| return found;
+        const stream = try self.resolve(.{ .ref = .{ .number = number } });
+        const data = try self.content(stream);
+        const first = (try self.get(stream.asDict(), "First")).asIndex();
+        const count = (try self.get(stream.asDict(), "N")).asIndex();
+        if (first > data.len) return error.Unreadable;
+        var header: Parser = .{ .a = self.a, .bytes = data[0..first] };
+        var starts: std.ArrayList(usize) = .empty;
+        while (starts.items.len < count and !header.done()) {
             _ = try header.value();
-            at = (try header.value()).asIndex();
+            try starts.append(self.a, first + (try header.value()).asIndex());
         }
-        if (first > data.len or at > data.len - first) return error.Unreadable;
-        var parser: Parser = .{ .a = self.a, .bytes = data, .pos = first + at };
-        return parser.value();
+        const holder: Holder = .{ .data = data, .starts = starts.items };
+        try self.holders.put(self.a, number, holder);
+        return holder;
     }
 };

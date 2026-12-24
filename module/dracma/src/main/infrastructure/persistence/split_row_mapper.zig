@@ -58,7 +58,7 @@ pub fn map(arena: Allocator, cells: Cells) Error!Split {
             .direction = if (signed < 0) .outgoing else .incoming,
             .amount = .of(@intCast(@abs(signed))),
             .installment = if (cells[5]) |cell| try texts.whole(u16, cell) else null,
-            .due = if (cells[6]) |cell| try texts.day(cell) else null,
+            .due = if (cells[6]) |cell| try texts.keptDay(cell) else null,
             .realized = std.mem.eql(u8, try required(cells[7]), "1"),
             .kind = kinds[reversal],
             .memo = if (cells[9]) |cell| try arena.dupe(u8, cell) else null,
