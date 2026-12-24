@@ -1,10 +1,12 @@
 # infrastructure/ui/widgets
 
-**Papel.** Componentes reutilizáveis sobre o toolkit: botão, campo, editor, dropdown, tabela, lista, abas, cartão, badge, toast, diálogo, rolagem (`scroller.zig`: parte cujo conteúdo sobe e desce com a roda; o deslocamento fica com quem chama), data, dinheiro, gráficos, grade, ícones, menu lateral.
+**Papel.** Componentes reutilizáveis sobre o toolkit: botão, campo, editor, dropdown, tabela, lista, abas, cartão, badge, toast, diálogo, rolagem (`scroller.zig`: parte cujo conteúdo sobe e desce com a roda; o deslocamento fica com quem chama; `shrinking`: parte de uma coluna que só rola quando a coluna não cabe, e guarda sozinha onde está), data, dinheiro, gráficos, grade, ícones, menu lateral.
 
 **Restrições.** Sem regra de negócio nem conhecimento de tela; não importa `platform` nem `gfx/cpu`. Cada widget devolve o que o usuário fez (clique, texto, escolha).
 
 A grade (`grid.zig`) monta só as linhas que estão à vista, mais uma, e põe um espaço no lugar das linhas de cima. No primeiro quadro, quando ainda não tem tamanho, monta todas (pedido do dono de desempenho, 23/12/2026).
+
+O cartão do diálogo (`dialog.zig`) nunca passa da altura da janela: o que vem entre `begin` e `foot` rola quando não cabe, e o título, a linha do erro e os botões ficam à vista. Todo diálogo chama `foot` antes de `said`/`actions`. A lista de dentro fica com a roda sobre ela, e o Tab traz à vista a parte para onde foi.
 
 As colunas da tabela (`table.zig`) têm largura fixa em pixels lógicos; o leiaute recebe `Column.size(ui)`, já na escala da janela, também onde a tela desenha a própria célula.
 

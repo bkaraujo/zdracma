@@ -119,6 +119,25 @@ test "between with one child puts it at the start; what does not fit overflows" 
     try equal(r(0, 0, 10, 300), u.rect(big));
 }
 
+test "what shrinks gives way to its siblings, and scrolls no further than its last child" {
+    var t: Tree = .{};
+    defer t.deinit();
+    const root = try t.add(none, .{ .gap = 5 });
+    const title = try t.add(root, .{ .content = .{ 10, 20 } });
+    const body = try t.add(root, .{ .shrinks = true, .scroll = .{ 0, 500 } });
+    const content = try t.add(body, .{ .content = .{ 10, 100 } });
+    const foot = try t.add(root, .{ .content = .{ 10, 10 } });
+    t.arrange(r(0, 0, 100, 80));
+    try equal(r(0, 0, 10, 20), t.rect(title));
+    try equal(r(0, 25, 10, 40), t.rect(body));
+    try equal(r(0, -35, 10, 100), t.rect(content));
+    try equal(r(0, 70, 10, 10), t.rect(foot));
+    // With room it is as tall as its content, which does not scroll.
+    t.arrange(r(0, 0, 100, 200));
+    try equal(r(0, 25, 10, 100), t.rect(body));
+    try equal(r(0, 25, 10, 100), t.rect(content));
+}
+
 test "across the axis children are aligned, stretched, or filled when they grow; a fixed size stays" {
     const cases = [_]struct { layouts.Align, Rect }{
         .{ .start, r(0, 0, 10, 10) },

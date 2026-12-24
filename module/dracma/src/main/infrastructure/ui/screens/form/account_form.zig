@@ -83,6 +83,7 @@ pub const Form = struct {
         const typed = try fields.field(ui, theme, .{ .name = "name" }, &self.name, .{ .placeholder = "Ex.: Supermercado" });
         const offered = try self.offers(context);
         try self.choices(ui, theme, offered);
+        try dialogs.foot(ui);
         try dialogs.said(ui, theme, self.said.text());
         try dialogs.actions(ui, theme);
 
