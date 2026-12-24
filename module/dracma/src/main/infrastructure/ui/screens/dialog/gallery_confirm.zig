@@ -14,6 +14,7 @@ pub const Confirm = struct {
 
         const texts = @import("infrastructure/ui/widgets/text.zig");
         try texts.label(ui, theme, .{ .name = "text" }, "Salvar o lançamento?", .{});
+        try dialogs.foot(ui);
         try dialogs.actions(ui, theme);
 
         const buttons = @import("infrastructure/ui/widgets/button.zig");

@@ -178,6 +178,7 @@ pub const Shell = struct {
         try ui.close();
     }
 
+    /// The brand at the top and the theme at the bottom stay in sight; the screens between them scroll in a low window.
     fn side(self: *Shell, ui: *Ui, theme: *const Theme, closed: ?date.YearMonth) !void {
         const padding = ui.px(12);
         const width: uis.Size = .{ .fixed = ui.px(theme.layout.sidebar) };
@@ -185,9 +186,11 @@ pub const Shell = struct {
         _ = try ui.open(.{ .name = "side" }, box);
         try ui.paint(.{ .fill = .{ .color = theme.palette.side } });
         try self.brand(ui, theme);
+        try navs.begin(ui, box.gap);
         try self.menu(ui, theme);
         _ = try ui.leaf(.{ .name = "space" }, .{ .height = .{ .grow = 1 } });
         if (self.signed == null) try self.items(ui, theme, "foot", &foot) else try self.signedFoot(ui, theme);
+        try navs.end(ui);
         try self.footer(ui, theme, closed);
         try ui.close();
     }

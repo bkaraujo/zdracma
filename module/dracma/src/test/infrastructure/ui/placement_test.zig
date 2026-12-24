@@ -29,6 +29,19 @@ test "the window is in the middle of the monitor, wherever the monitor is on the
     try equal(placement.Rect{ .x = -50, .y = 25, .width = 200, .height = 50 }, placement.center(.{ .width = 100, .height = 100 }, .{ 200, 50 }));
 }
 
+test "on Wayland the window starts with 960 x 640 logical pixels or more, up to the monitor" {
+    const cases = [_]struct { pixels: [2]u32, scale: u32, window: [2]i32 }{
+        .{ .pixels = .{ 1920, 1080 }, .scale = 1, .window = .{ 960, 640 } },
+        // 1.5, which comes as 2.
+        .{ .pixels = .{ 2560, 1440 }, .scale = 2, .window = .{ 960, 640 } },
+        .{ .pixels = .{ 2560, 1440 }, .scale = 1, .window = .{ 1920, 1080 } },
+        .{ .pixels = .{ 5120, 2880 }, .scale = 1, .window = .{ 1920, 1080 } },
+        .{ .pixels = .{ 1920, 1080 }, .scale = 2, .window = .{ 960, 540 } },
+        .{ .pixels = .{ 800, 600 }, .scale = 1, .window = .{ 800, 600 } },
+    };
+    for (cases) |case| try equal(case.window, placement.wayland(case.pixels, case.scale));
+}
+
 test "Wayland sizes the window in logical pixels: the monitor's pixels over its scale, never 0" {
     try equal([2]i32{ 960, 540 }, placement.logical(placement.size(.{ 3840, 2160 }), 2));
     try equal([2]i32{ 1920, 1080 }, placement.logical(.{ 1920, 1080 }, 1));

@@ -389,3 +389,33 @@ test "the server takes a purchase as long as one may be, and refuses more legs o
         try equalText("transaction.installments.splits", key(try validation.check(&replica, scratch, .{ .transaction_written = sent })));
     }
 }
+
+test "a change of many payloads takes no more memory than a few, and why it was refused outlives them" {
+    const fixture = @import("../fixture.zig");
+    const Payload = events.Payload;
+    var arena: std.heap.ArenaAllocator = .init(gpa);
+    defer arena.deinit();
+    const payloads = try arena.allocator().alloc(Payload, 300);
+    for (payloads, 0..) |*payload, i| {
+        const name = try std.fmt.allocPrint(arena.allocator(), "Grupo {d}", .{i});
+        payload.* = .{ .group_saved = .{ .id = fixture.id(@intCast(900 + i)), .name = name } };
+    }
+    var replica: replicas.Replica = try .init(gpa, fixture.id(1), @splat(@splat(9)));
+    defer replica.deinit();
+
+    const use_case = @import("application/usecases/replication_use_case.zig");
+    // What is given back is counted too: each name compared with all the others would pass 1 MiB.
+    var counted: std.testing.FailingAllocator = .init(gpa, .{});
+    try expect(try use_case.change(io, counted.allocator(), &replica, @splat(3), payloads) == null);
+    try std.testing.expectEqual(300, replica.ledger.projects.groups.count());
+    try equalText("Grupo 299", replica.ledger.projects.groups.get(fixture.id(900 + 299)).?.name);
+    try expect(counted.allocated_bytes < 256 * 1024);
+
+    const again: Payload = .{ .group_saved = .{ .id = fixture.id(899), .name = " Grupo 7 " } };
+    const refused = (try use_case.change(io, gpa, &replica, @splat(3), &.{again})).?;
+    defer gpa.free(refused.params[0].text);
+    try equalText("project.group.name.repeated", refused.key);
+    try equalText("Grupo 7", refused.params[0].text);
+    const gone: Payload = .{ .group_deleted = .{ .id = fixture.id(1) } };
+    try equalText("project.group.not_found", (try use_case.change(io, gpa, &replica, @splat(3), &.{gone})).?.key);
+}

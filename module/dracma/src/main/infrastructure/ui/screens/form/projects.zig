@@ -173,6 +173,8 @@ pub const Projects = struct {
 
         const cards = @import("infrastructure/ui/widgets/card.zig");
         try cards.begin(ui, theme, .{ .name = "aside" }, .{ .width = .{ .fixed = ui.px(300) } });
+        // No taller than the screen: the groups scroll.
+        ui.shape().shrinks = true;
         _ = try ui.open(.{ .name = "head" }, .{ .axis = .row, .width = .{ .grow = 1 }, .cross = .center });
         try texts.label(ui, theme, .{ .name = "title" }, "Grupos", .{ .kind = .strong, .width = .{ .grow = 1 } });
 
@@ -183,6 +185,9 @@ pub const Projects = struct {
         const searches = @import("infrastructure/ui/widgets/search.zig");
         _ = try searches.search(ui, theme, .{ .name = "search" }, &self.filter, "Buscar projeto…");
         context.search = self.filter.slice();
+
+        const scrollers = @import("infrastructure/ui/widgets/scroller.zig");
+        try scrollers.shrinking(ui, ui.px(theme.space.medium), .fit);
         _ = try ui.open(.{ .name = "groups" }, .{ .width = .{ .grow = 1 }, .gap = ui.px(theme.space.small) });
         for (try project_names.sorted(context.scratch, stores.Group, store.groups.values()), 0..) |group, index| {
             try self.folder(ui, theme, context, index, .{ .group = group, .inside = try members(context, all, group.id) });
@@ -191,6 +196,7 @@ pub const Projects = struct {
         const loose = try members(context, all, null);
         if (loose.len > 0) try self.entries(ui, theme, context, .{ .name = "loose" }, loose);
         try self.archived(ui, theme, context, all);
+        try scrollers.endShrinking(ui);
         try cards.end(ui);
     }
 

@@ -34,7 +34,7 @@ fn apply(session: *Session) void {
     output.applied = true;
 
     const placement = @import("infrastructure/ui/platform/placement.zig");
-    const size = placement.logical(placement.size(output.pixels), output.scale);
+    const size = placement.wayland(output.pixels, output.scale);
     session.geometry.width = size[0];
     session.geometry.height = size[1];
 }

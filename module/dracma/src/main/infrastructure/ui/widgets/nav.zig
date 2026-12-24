@@ -7,6 +7,7 @@ const themes = @import("infrastructure/ui/toolkit/theme.zig");
 const uis = @import("infrastructure/ui/toolkit/ui.zig");
 const Ui = uis.Ui;
 const buttons = @import("infrastructure/ui/widgets/button.zig");
+const scrollers = @import("infrastructure/ui/widgets/scroller.zig");
 const texts = @import("infrastructure/ui/widgets/text.zig");
 
 /// True when it was chosen.
@@ -72,4 +73,14 @@ pub fn choice(ui: *Ui, theme: *const themes.Theme, key: uis.Key, icon: icons.Ico
     try ui.paint(.{ .icon = .{ .icon = icon, .color = if (chosen) p.accent else p.muted } });
     try ui.close();
     return buttons.activated(ui, state);
+}
+
+/// Opens the part of the menu where the screens go, `gap` apart: it takes the room there is, and scrolls when it is not
+/// enough.
+pub fn begin(ui: *Ui, gap: i32) !void {
+    try scrollers.shrinking(ui, gap, .{ .grow = 1 });
+}
+
+pub fn end(ui: *Ui) !void {
+    try scrollers.endShrinking(ui);
 }

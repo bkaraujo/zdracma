@@ -1,8 +1,8 @@
 //! The layout of a tree of boxes in rows and columns, in physical pixels: each box measures what it needs (its
 //! content, or its children with the gaps and its padding), then gets a rectangle from its parent. Along the parent's
 //! axis a box is as big as it needs (`fit`), of a fixed size, or grows (`grow`) to share the room left by weight; across
-//! it a box is aligned or stretched. Nothing shrinks below what it needs: what does not fit overflows, and the parent
-//! may clip it.
+//! it a box is aligned or stretched. Nothing shrinks below what it needs, but a box that says so (`shrinks`): what does not
+//! fit overflows, and the parent may clip it.
 const std = @import("std");
 
 const commands = @import("infrastructure/ui/gfx/commands.zig");
@@ -53,6 +53,11 @@ pub const Box = struct {
     content: [2]i32 = .{ 0, 0 },
     /// How far its children are moved up and left (the part scrolled out of sight).
     scroll: [2]i32 = .{ 0, 0 },
+    /// Of a column: gives up height when it, with its siblings, does not fit in the parent, and its children scroll (`scroll`
+    /// goes no further than the last of them).
+    shrinks: bool = false,
+    /// When it grows, it still needs what its children do, not only `min`.
+    whole: bool = false,
     /// Out of its parent's flow: it covers the parent's whole rectangle (a dialog over the screen), and its parent
     /// neither makes room for it nor measures it.
     layer: bool = false,
@@ -114,7 +119,7 @@ fn measure(nodes: []Node, index: u32) void {
         const fixed = switch (sizeOf(node.box, dimension)) {
             .fixed => |value| value,
             .fit => wanted[dimension],
-            .grow => node.box.min[dimension],
+            .grow => if (node.box.whole) wanted[dimension] else node.box.min[dimension],
         };
         node.need[dimension] = clampTo(node.box, dimension, fixed);
     }
@@ -137,8 +142,8 @@ fn childrenNeed(nodes: []const Node, index: u32) [2]i32 {
     return total;
 }
 
-/// What is left along the axis once each child has what it needs, and the weights that share it.
-const Room = struct { left: i32, weights: u32 };
+/// What is left along the axis once each child has what it needs, and the weights that share it; or what is `over`.
+const Room = struct { left: i32, weights: u32, over: i32 };
 
 fn room(nodes: []const Node, index: u32, length: i32) Room {
     const node = nodes[index];
@@ -154,7 +159,7 @@ fn room(nodes: []const Node, index: u32, length: i32) Room {
         if (sizeOf(nodes[child].box, main) == .grow) weights += sizeOf(nodes[child].box, main).grow;
     }
     if (count > 1) used +|= node.box.gap *| (count - 1);
-    return .{ .left = @max(length -| used, 0), .weights = weights };
+    return .{ .left = @max(length -| used, 0), .weights = weights, .over = @max(used -| length, 0) };
 }
 
 /// Where the first child starts along the axis, and what goes between two.
@@ -176,7 +181,8 @@ fn place(nodes: []Node, index: u32, rect: Rect) void {
         .w = @max(rect.w -| box.padding.left -| box.padding.right, 0),
         .h = @max(rect.h -| box.padding.top -| box.padding.bottom, 0),
     };
-    placeChildren(nodes, index, .{ .x = inner.x -| box.scroll[0], .y = inner.y -| box.scroll[1], .w = inner.w, .h = inner.h });
+    const last = if (box.shrinks) @max(childrenNeed(nodes, index)[1] -| inner.h, 0) else box.scroll[1];
+    placeChildren(nodes, index, .{ .x = inner.x -| box.scroll[0], .y = inner.y -| @min(box.scroll[1], last), .w = inner.w, .h = inner.h });
 }
 
 fn placeChildren(nodes: []Node, index: u32, inner: Rect) void {
@@ -188,13 +194,17 @@ fn placeChildren(nodes: []Node, index: u32, inner: Rect) void {
     const start = spacing(if (left.weights > 0) .start else box.justify, left.left, count);
     var pen: i32 = (if (main == 0) inner.x else inner.y) +| start[0];
     var share: Share = .{ .left = left.left, .weights = left.weights };
+    var over = left.over;
     var child = nodes[index].first;
     while (child != none) : (child = nodes[child].next) {
         if (nodes[child].box.layer) {
             place(nodes, child, nodes[index].rect);
             continue;
         }
-        const along = nodes[child].need[main] +| share.take(sizeOf(nodes[child].box, main));
+        const need = nodes[child].need[main];
+        const given = if (nodes[child].box.shrinks) @min(over, need) else 0;
+        over -= given;
+        const along = need - given +| share.take(sizeOf(nodes[child].box, main));
         place(nodes, child, oriented(main, .{ pen, along }, crossOf(nodes[child], box.cross, main, inner)));
         pen +|= along +| box.gap +| start[1];
     }
@@ -235,7 +245,8 @@ fn crossOf(node: Node, alignment: Align, main: usize, inner: Rect) [2]i32 {
     const length = if (cross == 0) inner.w else inner.h;
     const own = sizeOf(node.box, cross);
     const fills = own == .grow or (alignment == .stretch and own != .fixed);
-    const size = if (fills) clampTo(node.box, cross, @max(length, node.need[cross])) else node.need[cross];
+    const need = if (node.box.shrinks and cross == 1) @min(node.need[cross], length) else node.need[cross];
+    const size = if (fills) clampTo(node.box, cross, @max(length, need)) else need;
     const free = length -| size;
     return switch (alignment) {
         .start, .stretch => .{ start, size },

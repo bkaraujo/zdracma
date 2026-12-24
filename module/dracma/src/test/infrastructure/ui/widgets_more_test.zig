@@ -159,6 +159,7 @@ fn dialogFrame(screen: *Screen, open: bool) !bool {
     const dialogs = @import("infrastructure/ui/widgets/dialog.zig");
     if (open) {
         closing = try dialogs.begin(ui, theme, .{ .name = "dialog" }, "Excluir lançamento?", 240);
+        try dialogs.foot(ui);
         try dialogs.actions(ui, theme);
         _ = try buttons.button(ui, theme, .{ .name = "no" }, "Cancelar", .{});
         _ = try buttons.button(ui, theme, .{ .name = "yes" }, "Excluir", .{ .kind = .primary });

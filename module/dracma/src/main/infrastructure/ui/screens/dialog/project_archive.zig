@@ -34,6 +34,7 @@ pub const Archive = struct {
         try texts.label(ui, theme, .{ .name = "text" }, first, .{ .kind = .muted, .width = .{ .grow = 1 } });
         const second = try std.fmt.allocPrint(context.scratch, "Saldo final de {s}. Você pode reabrir depois.", .{left});
         try texts.label(ui, theme, .{ .name = "left" }, second, .{ .kind = .muted, .width = .{ .grow = 1 } });
+        try dialogs.foot(ui);
         try dialogs.actions(ui, theme);
 
         const buttons = @import("infrastructure/ui/widgets/button.zig");

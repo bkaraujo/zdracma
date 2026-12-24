@@ -2,6 +2,8 @@
 
 **Papel.** A tela que cada opção do menu abre, uma por arquivo: Início (`start`), Extrato (`statement`), Parcelamentos (`installments`), Orçamento (`budget`), Projetos (`projects`), Importação (`importing`), Evolução (`evolution`), Patrimônio (`net_worth`), Conflitos (`conflicts`), Configuração (`preferences`), Sobre (`about`) e Componentes (`gallery`). Também as partes de uma tela: `project_view` (Projetos), `importing_review` (Importação), `memory` (painel Memória de cálculo de Evolução e Patrimônio) e `finances` (aba de Componentes).
 
+Numa janela baixa, a lateral de Projetos não passa da tela: os grupos, os projetos soltos e os arquivados rolam sob a busca.
+
 **Restrições.** Seguem o protótipo aprovado: a navegação e os identificadores `navigation_test`/`drivers_test` não mudam sem o protótipo mudar. Sem regra de negócio: o domínio decide via `actions`/facade. O que aparece por cima da tela vai em `../dialog/`.
 
 **Desempenho** (pedido do dono, 23/12/2026, depois de medir lentidão no log). Cada evento desenha um quadro, e cada ação monta a tela duas vezes. Por isso, relatório que lê o livro inteiro não é refeito a cada quadro:
