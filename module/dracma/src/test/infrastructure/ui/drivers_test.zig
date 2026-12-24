@@ -186,6 +186,56 @@ test "the list of a dropdown opens at its field in a dialog that scrolled" {
     try expect(!desk.application.screens.chart.form.kinds.open and desk.application.screens.chart.form.open);
 }
 
+test "in a low window the menu scrolls between the brand and the theme, which stay in sight" {
+    var desk: Desk = undefined;
+    try desk.init(true);
+    defer desk.deinit();
+    try desk.example(.statement);
+    const footer = desks.side.child("footer");
+    const last = desks.side.child("foot").child("gallery");
+    const gap = desk.rect(footer).y - desk.rect(last).bottom();
+    desk.size = .{ 960, 384 };
+    try desk.draw();
+    try desk.draw();
+    const body = desks.side.child("body");
+    try expect(desk.rect(footer).bottom() <= 384 and desk.rect(footer).y >= desk.rect(body).bottom());
+    try expect(desk.rect(body).y >= desk.rect(desks.side.child("brand")).bottom());
+    try expect(!within(&desk, last, body));
+    try wheel(&desk, desks.side.child("menu").child("reports"), 5000);
+    try expect(within(&desk, last, body));
+    try desk.click(last);
+    try equal(.gallery, desk.application.shell.screen);
+    // With room, the foot of the menu is at the bottom again.
+    desk.size = .{ desks.width, desks.height };
+    try desk.draw();
+    try equal(gap, desk.rect(footer).y - desk.rect(last).bottom());
+}
+
+test "in a low window the groups of Projetos scroll under the search, which stays in sight" {
+    var desk: Desk = undefined;
+    try desk.init(true);
+    defer desk.deinit();
+    try desk.example(.projects);
+    const aside = screen.child("body").child("aside");
+    const shelf = aside.child("shelf").child("toggle");
+    const whole = desk.rect(aside);
+    desk.size = .{ 960, 320 };
+    try desk.draw();
+    try desk.draw();
+    try expect(desk.rect(aside).bottom() <= 320);
+    const body = aside.child("body");
+    try expect(!within(&desk, shelf, body));
+    try wheel(&desk, aside.child("groups").at(0).child("toggle"), 5000);
+    try expect(within(&desk, shelf, body));
+    try expect(desk.rect(aside.child("search")).bottom() <= desk.rect(body).y);
+    try desk.click(shelf);
+    try expect(desk.application.screens.projects.shelf);
+    try desk.click(shelf);
+    desk.size = .{ desks.width, desks.height };
+    try desk.draw();
+    try equal(whole, desk.rect(aside));
+}
+
 test "a form keeps its size when what was refused shows: the line is there before" {
     var desk: Desk = undefined;
     try desk.init(true);

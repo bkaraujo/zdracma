@@ -26,10 +26,11 @@ pub fn end(ui: *Ui) !void {
 }
 
 /// What is described until `endShrinking` is named as if it were in the column itself, and laid out as there, `gap` apart.
-pub fn shrinking(ui: *Ui, gap: i32) !void {
-    _ = try ui.open(.{ .within = "body" }, .{ .width = .{ .grow = 1 }, .shrinks = true });
+/// With a `height` that grows, it takes the room left in the column too.
+pub fn shrinking(ui: *Ui, gap: i32, height: uis.Size) !void {
+    _ = try ui.open(.{ .within = "body" }, .{ .width = .{ .grow = 1 }, .height = height, .shrinks = true, .whole = true });
     ui.clip();
-    _ = try ui.open(.{ .within = "content" }, .{ .width = .{ .grow = 1 }, .gap = gap });
+    _ = try ui.open(.{ .within = "content" }, .{ .width = .{ .grow = 1 }, .height = height, .gap = gap, .whole = true });
 }
 
 /// The wheel goes last, so a list inside takes it first. A part Tab went to is brought into sight.
