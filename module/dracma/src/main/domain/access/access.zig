@@ -3,6 +3,7 @@
 //! what need not go there.
 const std = @import("std");
 
+const texts = @import("commons/text.zig");
 const date = @import("domain/shared/date.zig");
 const ids = @import("domain/shared/id.zig");
 const Id = ids.Id;
@@ -113,6 +114,7 @@ pub const cpf_len = 11;
 pub const cpf_shown_len = 14;
 /// The longest login kept: the digits of a CPF.
 pub const login_max = cpf_len;
+/// The names, in characters, as the columns of the database count them.
 pub const name_max = 80;
 pub const ledger_name_max = 60;
 
@@ -234,7 +236,7 @@ pub const NewUser = struct { login: []const u8, name: []const u8, password: []co
 pub fn checkNewUser(user: NewUser) ?Refusal {
     const name = trimmed(user.name);
     if (name.len == 0) return Refusal.validation("access.name.required");
-    if (name.len > name_max) return Refusal.validation("access.name.long");
+    if (texts.length(name) > name_max) return Refusal.validation("access.name.long");
     if (user.password.len < password_min) return Refusal.validation("access.password.short");
     if (!std.mem.eql(u8, user.password, user.repeat)) return Refusal.validation("access.password.repeat");
     return null;
@@ -244,7 +246,7 @@ pub fn checkNewUser(user: NewUser) ?Refusal {
 pub fn checkLedgerName(name: []const u8, taken: []const []const u8) ?Refusal {
     const clean = trimmed(name);
     if (clean.len == 0) return Refusal.validation("access.ledger.name.required");
-    if (clean.len > ledger_name_max) return Refusal.validation("access.ledger.name.long");
+    if (texts.length(clean) > ledger_name_max) return Refusal.validation("access.ledger.name.long");
     for (taken) |other| {
         if (std.ascii.eqlIgnoreCase(trimmed(other), clean)) return Refusal.rule("access.ledger.name.taken");
     }

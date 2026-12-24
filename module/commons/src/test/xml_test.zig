@@ -125,3 +125,13 @@ test "running out of memory is reported" {
     try std.testing.expectError(error.OutOfMemory, xml.write(std.testing.failing_allocator, .{ .a = 1 }, "r", false));
     try std.testing.expectError(error.OutOfMemory, xml.parse(std.testing.failing_allocator, "<a x=\"1\"/>"));
 }
+
+test "elements go only so deep" {
+    const depth = @import("serializer/processor.zig").max_depth;
+    const nested = @import("nested_text.zig").nested;
+    var arena = std.heap.ArenaAllocator.init(std.testing.allocator);
+    defer arena.deinit();
+    const a = arena.allocator();
+    try std.testing.expect(try xml.parse(a, try nested(a, depth, "<a>", "1", "</a>")) != null);
+    try std.testing.expectError(error.Syntax, xml.parse(a, try nested(a, depth + 1, "<a>", "1", "</a>")));
+}

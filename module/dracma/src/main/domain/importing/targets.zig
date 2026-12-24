@@ -56,7 +56,10 @@ fn before(_: void, a: Target, b: Target) bool {
     return date.order(a.day, b.day) == .gt;
 }
 
+/// Nothing of a purchase of an archived project, nor of one the credit would give back more than was paid.
 fn collect(draft: *Draft, transaction: Transaction) Allocator.Error!void {
+    if (draft.ledger.projects.touchesArchived(transaction)) return;
+    if (transaction.givenBack() + draft.credit.cents > transaction.amount().cents) return;
     for (transaction.legs) |paid| {
         if (!pays(draft, transaction, paid)) continue;
         if (itemsTotal(draft, transaction, paid.number()).eql(draft.credit)) {

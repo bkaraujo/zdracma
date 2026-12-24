@@ -89,7 +89,7 @@ fn redistributed(scratch: Allocator, sent: Sent, kept: Range) Allocator.Error!Ou
     });
     for (result) |*leg| leg.item = keptItem(sent, leg.*);
     if (amount.eql(sent.purchase.amount())) {
-        for (result) |*leg| leg.amount = keptAmount(sent.purchase, leg.installment, leg.amount);
+        for (result) |*leg| leg.amount = keptAmount(sent.purchase, leg.installment);
     }
     return .{ .done = result };
 }
@@ -106,11 +106,13 @@ fn keptItem(sent: Sent, leg: Leg) ?ids.Id {
     return null;
 }
 
-fn keptAmount(purchase: Transaction, installment: ?u16, fallback: money.Money) money.Money {
+/// What the installment moves: of one split among accounts, all of them.
+fn keptAmount(purchase: Transaction, installment: ?u16) money.Money {
+    var result: money.Money = .zero;
     for (purchase.legs) |leg| {
-        if (leg.installment == installment and leg.direction == .incoming) return leg.amount;
+        if (leg.installment == installment and leg.direction == .incoming) result = result.plus(leg.amount);
     }
-    return fallback;
+    return result;
 }
 
 /// Sends every stored installment; new ones only after the last, in sequence, and never on a card.

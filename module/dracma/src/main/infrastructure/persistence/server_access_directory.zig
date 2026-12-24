@@ -276,7 +276,7 @@ pub const ServerAccessDirectory = struct {
         var in: [36]u8 = undefined;
         var out: [36]u8 = undefined;
         const params = [_]pg.Param{ ids.text(ledger, &in), try self.user(&me) };
-        _ = try self.single(sql.owns, &params, &out) orelse return error.Denied;
+        _ = try self.single(sql.owned, &params, &out) orelse return error.Denied;
         try self.call(sql.remove_legs, params[0..1]);
         try self.call(sql.remove_ledger, params[0..1]);
         logger.info(module_name, "ledger removed", .{});
@@ -304,6 +304,8 @@ pub const ServerAccessDirectory = struct {
         const value = row.text(0);
         const size = @min(value.len, out.len);
         @memcpy(out[0..size], value[0..size]);
+        // What was written may still be refused after its row.
+        answered.end() catch |err| return settled(conn, err);
         return out[0..size];
     }
 
@@ -429,7 +431,14 @@ pub const sql = struct {
         \\    where cod_ledger = $1 and cod_user = $3 and txt_role in ('OWNER', 'EDITOR'))
         \\returning id_ledger
     ;
-    pub const owns = "select cod_user from finance.ledger_member where cod_ledger = $1 and cod_user = $2 and txt_role = 'OWNER'";
+    /// The ledger, if the user owns it, its row held first: who changes it holds that row before its legs, and removing in
+    /// the other order would end in a deadlock.
+    pub const owned =
+        \\select l.id_ledger from finance.ledger l
+        \\join finance.ledger_member m on m.cod_ledger = l.id_ledger and m.cod_user = $2 and m.txt_role = 'OWNER'
+        \\where l.id_ledger = $1
+        \\for update of l
+    ;
     pub const remove_legs = "delete from finance.transaction_split where cod_ledger = $1";
     pub const remove_ledger = "delete from finance.ledger where id_ledger = $1";
     /// The role of the user in the ledger, for the guard of the routes; no row when it is not in it.

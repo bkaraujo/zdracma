@@ -52,6 +52,7 @@ test "refuses a malformed challenge" {
     try std.testing.expectError(scram.Error.MalformedChallenge, client.final(password, "r=x"));
     try std.testing.expectError(scram.Error.MalformedChallenge, client.final(password, "r=x,s=MDEyMw=="));
     try std.testing.expectError(scram.Error.MalformedChallenge, client.final(password, "r=x,s=MDEyMw==,j=1"));
+    try std.testing.expectError(scram.Error.MalformedChallenge, client.final(password, "r=x,s=MDEyMw==,i=1000001"));
     try std.testing.expectError(error.InvalidCharacter, client.final(password, "r=x,s=!!!!,i=1"));
     try std.testing.expectError(error.InvalidCharacter, client.final(password, "r=x,s=MDEyMw==,i=many"));
 }

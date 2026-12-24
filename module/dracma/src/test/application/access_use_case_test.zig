@@ -112,17 +112,24 @@ test "answering, revoking and taking out say when the thing is gone" {
 }
 
 test "renaming and removing a ledger check the name first" {
+    var arena: std.heap.ArenaAllocator = .init(gpa);
+    defer arena.deinit();
     var store: memory.MemoryAccess = .{};
     const use_case: AccessUseCase = .{ .directory = store.directory() };
 
-    try equalText("access.ledger.name.required", key(try use_case.rename(memory.casa, "")));
-    try expect(try use_case.rename(memory.casa, "Lar") == null);
-    try equalText("access.ledger.confirm", key(try use_case.removeLedger(memory.casa, "Casa", "Lar")));
-    try expect(try use_case.removeLedger(memory.casa, "Casa", "Casa") == null);
+    try equalText("access.ledger.name.required", key(try use_case.rename(arena.allocator(), memory.casa, "")));
+    try expect(try use_case.rename(arena.allocator(), memory.casa, "Lar") == null);
+    // Its own name again is no other's; the one of another ledger is taken.
+    try expect(try use_case.rename(arena.allocator(), memory.casa, "Casa") == null);
+    try equalText("access.ledger.name.taken", key(try use_case.rename(arena.allocator(), memory.casa, " reforma ")));
+    // A ledger the user is not in has no name to type.
+    try equalText("access.denied", key(try use_case.removeLedger(arena.allocator(), @splat(9), "Casa")));
+    try equalText("access.ledger.confirm", key(try use_case.removeLedger(arena.allocator(), memory.casa, "Lar")));
+    try expect(try use_case.removeLedger(arena.allocator(), memory.casa, "Casa") == null);
     store.fails = error.Denied;
-    try equalText("access.denied", key(try use_case.rename(memory.casa, "Lar")));
-    try equalText("access.denied", key(try use_case.removeLedger(memory.casa, "Casa", "Casa")));
-    try equal(@as(u32, 2), store.writes);
+    try equalText("access.denied", key(try use_case.rename(arena.allocator(), memory.casa, "Lar")));
+    try equalText("access.denied", key(try use_case.removeLedger(arena.allocator(), memory.casa, "Casa")));
+    try equal(@as(u32, 3), store.writes);
 }
 
 test "in the server, what touches a ledger stays in the ledger and the role of the actor" {
@@ -138,8 +145,8 @@ test "in the server, what touches a ledger stays in the ledger and the role of t
     try std.testing.expectError(error.NotFound, reader.pending(scratch, memory.casa));
     try equalText("access.denied", key(try reader.invite(memory.casa, memory.ana_cpf, .reader)));
     try equalText("access.denied", key(try reader.revoke(@splat(5))));
-    try equalText("access.denied", key(try reader.rename(memory.casa, "Lar")));
-    try equalText("access.denied", key(try reader.removeLedger(memory.casa, "Casa", "Casa")));
+    try equalText("access.denied", key(try reader.rename(scratch, memory.casa, "Lar")));
+    try equalText("access.denied", key(try reader.removeLedger(scratch, memory.casa, "Casa")));
     try equalText("access.denied", key(try reader.removeMember(memory.casa, memory.bruno)));
     try expect(try reader.removeMember(memory.casa, memory.ana) == null);
     try equal(@as(u32, 1), store.writes);

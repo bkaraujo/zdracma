@@ -49,8 +49,10 @@ pub fn load(gpa: Allocator, io: Io, dir: Io.Dir, ledger: ids.Id) !Loaded {
     errdefer opened.journal.close();
     // A journal older than the snapshot is already in it.
     if (opened.journal.generation < snapshot.generation) {
-        opened.journal.close();
-        opened = .{ .journal = try journals.create(io, dir, ledger, snapshot.generation), .payloads = &.{}, .discarded = 0 };
+        opened.payloads = &.{};
+        opened.discarded = 0;
+        opened.journal.behind = snapshot.generation;
+        try opened.journal.renew();
     }
     var replica = if (snapshot.body) |body| try restored(gpa, scratch, ledger, body) else null;
     errdefer if (replica) |*built| built.deinit();
@@ -94,7 +96,8 @@ fn restored(gpa: Allocator, scratch: Allocator, ledger: ids.Id, body: []const u8
     return replica;
 }
 
-/// Writes the state as the snapshot and starts an empty journal. Only for events nothing late can precede.
+/// Writes the state as the snapshot and starts the journal again, empty; when that fails, it is done
+/// before the next write. Only for events nothing late can precede.
 pub fn compact(gpa: Allocator, io: Io, dir: Io.Dir, loaded: *Loaded) !void {
     const replica = if (loaded.replica) |*present| present else return;
     var arena: std.heap.ArenaAllocator = .init(gpa);
@@ -111,11 +114,9 @@ pub fn compact(gpa: Allocator, io: Io, dir: Io.Dir, loaded: *Loaded) !void {
     std.mem.writeInt(u32, header[36..40], @intCast(body.len), .little);
     const written = try journals.replace(io, dir, file_name, &.{ &header, body });
     written.close(io);
-    var journal = try journals.create(io, dir, loaded.journal.ledger, generation);
-    journal.lock = loaded.journal.lock;
-    loaded.journal.lock = null;
-    loaded.journal.close();
-    loaded.journal = journal;
+    // From here on nothing may go under the old generation, even if the journal cannot start again now.
+    loaded.journal.behind = generation;
+    try loaded.journal.renew();
 }
 
 fn bodyOf(scratch: Allocator, replica: *const replicas.Replica) ![]const u8 {

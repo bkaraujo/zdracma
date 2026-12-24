@@ -286,3 +286,51 @@ test "a reserved ticket, once armed, is canceled by its ticket; an older one cha
     try fixture.reactor.arm(next, &other.wait, .{ .timeout_ms = 5 });
     try std.testing.expectEqual(.timeout, other.outcome());
 }
+
+/// Between the registration of a descriptor and the arming of its slot: the descriptor becomes ready, and the reactor sees it.
+const Hasty = struct {
+    reactor: *Reactor,
+    fd: linux.fd_t,
+
+    fn run(context: *anyopaque) void {
+        const self: *Hasty = @ptrCast(@alignCast(context));
+
+        const atomics = @import("concurrency/atomics.zig");
+        atomics.forced_failures.store(1, .monotonic);
+        const state = &self.reactor.slots[0].state;
+        const reserved = state.load(.seq_cst);
+        put(self.fd);
+        while (state.load(.seq_cst) == reserved) std.Io.sleep(io, .fromMilliseconds(1), .awake) catch {};
+    }
+};
+
+test "a descriptor ready before its slot is armed ends the wait with ready" {
+    var fixture: Fixture = undefined;
+    try fixture.init(.{ .size = 1 }, .{ .slots = 1 }, true);
+    defer fixture.deinit();
+    const fds = try pipe();
+    defer for (fds) |fd| {
+        _ = linux.close(fd);
+    };
+    var hasty = Hasty{ .reactor = &fixture.reactor, .fd = fds[1] };
+    reactor_module.before_armed = .{ .context = &hasty, .call = Hasty.run };
+    var probe = Probe{};
+    try fixture.reactor.park(&probe.wait, fds[0], 60_000);
+    try std.testing.expectEqual(.ready, probe.outcome());
+    try std.testing.expectEqual(0, fixture.reactor.parked());
+}
+
+test "a task postponed once the reactor looked for the last time still runs" {
+    var fixture: Fixture = undefined;
+    try fixture.init(.{ .size = 1, .queue = 2 }, .{ .slots = 1 }, false);
+    var probe = Probe{};
+    try fixture.reactor.park(&probe.wait, null, 0);
+    var fillers: [2]Idle = @splat(.{});
+    for (&fillers) |*filler| try fixture.pool.submit(&filler.task);
+    fixture.reactor.closed.store(true, .seq_cst);
+    const starter = try startLater(&fixture.pool, 20);
+    try std.testing.expect(fixture.reactor.cancel(&probe.wait));
+    starter.join();
+    try std.testing.expectEqual(.canceled, probe.outcome());
+    fixture.deinit();
+}

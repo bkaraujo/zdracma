@@ -61,6 +61,7 @@ pub const Review = struct {
     count: u32,
     chosen_total: Money,
     missing: u32,
+    /// Those in the ledger already, without the ones of a month closed.
     duplicates: u32,
     /// Why Importar can't go yet; empty when it can.
     warning: []const u8,
@@ -91,7 +92,7 @@ pub const ReviewUseCase = struct {
         const lines = try scratch.alloc(Line, found.lines.len);
         for (lines, found.lines, 0..) |*slot, line, index| {
             slot.* = try self.lineOf(scratch, line, @intCast(index), choices);
-            result.duplicates += @intFromBool(line.status != .new);
+            result.duplicates += @intFromBool(line.status == .duplicate);
             if (!slot.include) continue;
             result.count += 1;
             result.chosen_total = result.chosen_total.plus(slot.amount);
@@ -123,7 +124,7 @@ pub const ReviewUseCase = struct {
         if (shown) |id| {
             const colors: records.RecordsUseCase = .{ .ledger = self.ledger };
             category_name = try self.categoryName(scratch, id);
-            color = colors.colorOf(id);
+            color = try colors.colorOf(scratch, id);
         }
         const wanted = if (choice) |made| made.include else true;
         const typed = if (choice) |made| made.description else "";

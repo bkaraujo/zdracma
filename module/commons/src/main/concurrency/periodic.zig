@@ -2,7 +2,8 @@
 //! The upkeep of an `ObjectPool` (`maintain` and `checkLeases`) is one.
 //!
 //! Between runs the job is a timer parked in the reactor. `stop` cancels the timer, or lets the run in progress finish,
-//! and returns once no run is left; the job is never run again after it. Must not move once started.
+//! and returns once no run is left; the job is never run again after it. A reactor with no room for the timer is asked
+//! again until it has (warned once): the job must not die quietly. Must not move once started.
 const std = @import("std");
 
 const reactor_module = @import("concurrency/reactor.zig");
@@ -11,6 +12,9 @@ const Task = @import("concurrency/thread_pool.zig").Task;
 const logger = @import("logger.zig");
 
 const module_name: []const u8 = "concurrency";
+
+/// The longest pause before asking a full reactor again.
+const retry_ms = 100;
 
 pub const Job = struct {
     context: *anyopaque,
@@ -59,9 +63,25 @@ pub const Periodic = struct {
         // The timer may fire, and its run end everything, before this thread is done with `self`.
         _ = self.holds.fetchAdd(1, .acq_rel);
         defer self.leave();
-        self.reactor.park(&self.wait, null, self.interval_ms) catch return self.leave();
+        self.again() catch return self.leave();
         // `stop` may have tried to cancel before the timer was parked again.
         if (self.stopping.load(.seq_cst)) _ = self.reactor.cancel(&self.wait);
+    }
+
+    /// Parks the timer again. While the reactor is full it holds the thread, a pause at a time.
+    fn again(self: *Periodic) reactor_module.ParkError!void {
+        var warned = false;
+        while (true) {
+            return self.reactor.park(&self.wait, null, self.interval_ms) catch |err| {
+                if (err != error.Full or self.stopping.load(.seq_cst)) return err;
+                if (!warned) logger.warn(module_name, "no room in the reactor for a periodic job: trying again", .{});
+                warned = true;
+
+                const atomics = @import("concurrency/atomics.zig");
+                atomics.nap(self.io, @min(self.interval_ms, retry_ms));
+                continue;
+            };
+        }
     }
 
     fn leave(self: *Periodic) void {

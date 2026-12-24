@@ -251,7 +251,10 @@ pub const Drawer = struct {
         _ = try ui.open(.{ .name = "top" }, .{ .axis = .row, .width = .{ .grow = 1 }, .cross = .center });
         try texts.label(ui, theme, .{ .name = "title" }, "Pernas", .{ .kind = .strong, .width = .{ .grow = 1 } });
         if (self.edit.editing() and try buttons.button(ui, theme, .{ .name = "add" }, "Adicionar perna", .{ .dense = true })) {
-            try self.edit.add(.{ .year = it.year, .month = it.found.date.month, .day = it.found.date.day });
+            const date = @import("domain/shared/date.zig");
+            const month: date.YearMonth = .{ .year = it.year, .month = it.found.date.month };
+            // The 29th of February is not of every year.
+            try self.edit.add(.{ .year = month.year, .month = month.month, .day = @min(it.found.date.day, date.daysIn(month)) });
             context.book.say("Perna adicionada");
         }
         try ui.close();

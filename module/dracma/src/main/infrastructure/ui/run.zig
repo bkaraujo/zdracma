@@ -81,22 +81,21 @@ pub fn runWith(init: std.process.Init, facades: Facades) void {
     }
     const dark = appearance.prefersDark(init.environ_map.get("DBUS_SESSION_BUS_ADDRESS"), init.environ_map.get("XDG_RUNTIME_DIR"));
     application.shell.system = if (dark orelse false) .dark else .light;
-    const folder = place(init) catch null;
+    const placed = place(init);
+    const folder: ?preferences.Folder = placed catch null;
     if (facades.ledgers) |store| application.library = .{ .gpa = init.gpa, .io = init.io, .store = store };
     // The standalone mode reads the ledger chosen; the others, the book of this device.
-    if (facades.ledgers == null) {
-        if (folder) |found| application.adopt(open(init, found));
-    }
+    if (facades.ledgers == null) application.adopt(if (placed) |found| open(init, found) else |err| err);
     application.preferences.load(folder, init.arena.allocator()) catch {};
     application.catalog = messages.load(init.arena.allocator(), init.io, init.environ_map.get("DRACMA_CONFIG")) catch null;
     platform.main(init, application.app());
 }
 
-/// The folder of data of this device (made the first time); null where there is none.
+/// The folder of data of this device (made the first time).
 // coverage: off
-fn place(init: std.process.Init) !?preferences.Folder {
+fn place(init: std.process.Init) !preferences.Folder {
     const arena = init.arena.allocator();
-    const where = try homes.path(arena, init.environ_map.get("XDG_DATA_HOME"), init.environ_map.get("HOME")) orelse return null;
+    const where = try homes.path(arena, init.environ_map.get("XDG_DATA_HOME"), init.environ_map.get("HOME")) orelse return error.NoHome;
     return .{ .io = init.io, .dir = try std.Io.Dir.cwd().createDirPathOpen(init.io, where, .{}) };
 }
 

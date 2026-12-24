@@ -74,11 +74,13 @@ pub const ChangeUseCase = struct {
     /// A new project, or the new name of one; `group` is where it goes (none for no group).
     // parameters: 5
     pub fn saveProject(self: ChangeUseCase, scratch: Allocator, id: ids.Id, name: []const u8, group: ?ids.Id) !?Refusal {
-        const decided = try projects.save(&self.book.ledger().projects, scratch, id, name);
+        const store = &self.book.ledger().projects;
+        const decided = try projects.save(store, scratch, id, name);
         const project = switch (decided) {
             .done => |value| value,
             .refused => |refused| return refused,
         };
+        if (group) |wanted| if (!store.groups.contains(wanted)) return projects.missingGroup(wanted);
         var placed = project;
         placed.group = group;
         return self.book.write(scratch, &.{.{ .project_saved = placed }});

@@ -112,7 +112,8 @@ personal data in `detail`.
 1. `OPTIONS` → `Router.allow(path)`: empty → 404 `Problem`; else 204 with `allow`.
 2. `Router.match(method, path)` scans routes **in registration order**; per route, `capture` compares segments
    (literal `eql`, `{name}` takes any non-empty segment) and requires equal segment counts.
-3. Found → handler. On a handler error: logged (`web` scope) and a 500 `Problem`. Then, if the status has a body and
+3. Found → handler. On a handler error: logged (`web` scope, with the template of the route, never the path, which comes from
+   outside) and a 500 `Problem`. Then, if the status has a body and
    is below 300, `Content-Type` is set to `route.produces`; others pass intact.
 4. No match: if another method fits the path → 405 `Problem` + `allow`; otherwise 404 `Problem`.
 5. `allow` lists each method once, in registration order, then `OPTIONS`.

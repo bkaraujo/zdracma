@@ -18,8 +18,10 @@ fn blocks(comptime Aes: type, key: *const [Aes.key_bits / 8]u8, iv: [16]u8, data
     }
 }
 
-/// The first 16 bytes are the vector; the padding of PKCS#7 is taken out. `key` has 16 or 32 bytes.
+/// The first 16 bytes are the vector; the padding of PKCS#7 is taken out. No bytes at all are an empty text, as some
+/// writers leave an empty string or stream. `key` has 16 or 32 bytes.
 pub fn decrypt(a: Allocator, key: []const u8, data: []const u8) Error![]const u8 {
+    if (data.len == 0) return "";
     if (data.len < 16 or data.len % 16 != 0) return error.Unreadable;
     const result = try a.alloc(u8, data.len - 16);
     const iv = data[0..16].*;

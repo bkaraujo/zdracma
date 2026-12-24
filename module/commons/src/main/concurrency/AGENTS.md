@@ -11,8 +11,8 @@ Priority of the owner: stability, then speed, then memory.
 | `reactor.zig` | `Reactor`: one thread on `epoll`; a `Wait` parked on a descriptor and/or a deadline leaves the pool's threads free |
 | `fiber.zig` | `Fiber`: a body on its own stack that parks on the `Reactor` and resumes on any thread of the pool; `readable`, `writable` |
 | `socket.zig` | `Socket`: non-blocking TCP socket with `std.Io` `Reader`/`Writer`; a read or write that would block waits with `fiber.readable`/`writable`, up to `timeout_ms` (with `patient` false it fails instead). `connect` turns on keepalive (30 s idle, 3 probes 10 s apart) and `TCP_USER_TIMEOUT` (60 s), so a peer that vanished is noticed in about a minute |
-| `periodic.zig` | `Periodic`: a job every `interval_ms`, parked on the reactor between runs |
-| `object_pool.zig` | `ObjectPool(T)` + `Factory(T)`: lends objects (connections, buffers); lock-free stacks of idle and free slots; `maintain` closes an expired object where it lies in the idle stack (its slot `held`, then `hollow`), so the others are lent all along; `release` closes what is not `sound` (`Factory`); `stats()` (max, idle, lent, waiting, timeouts of acquire, stuck past the lease) |
+| `periodic.zig` | `Periodic`: a job every `interval_ms`, parked on the reactor between runs; with the reactor full it warns once and asks again until there is room (it holds a thread of the pool meanwhile) |
+| `object_pool.zig` | `ObjectPool(T)` + `Factory(T)`: lends objects (connections, buffers); lock-free stacks of idle and free slots; `maintain` closes an expired object where it lies in the idle stack (its slot `held`, then `hollow`), so the others are lent all along; `release` closes what is not `sound` (`Factory`); a maker with no room (`Factory.crowded`) makes `acquire` wait for one lent; `stats()` (max, idle, lent, waiting, timeouts of acquire, stuck past the lease) |
 | `gate.zig` | `Gate`: how many may do something costly at once (`enter`, `leave`), an `ObjectPool` of nothing: a fiber waits parked, up to a patience |
 | `settings.zig` | `Settings` of an `ObjectPool`, from `application.yaml` and `DRACMA_POOL_*` |
 
@@ -60,6 +60,11 @@ defer pool.release(lease);             // or pool.discard(lease) when the object
 - A fiber's body may resume on another thread after each wait: it keeps nothing `threadlocal` across one, and holds no
   lock while it waits. A fiber is not moved after `init`; its stack (256 KiB by default, guard page below) is mapped
   lazily, so only the pages it touches take memory.
+- A descriptor goes in the epoll set before its slot is armed (`Reactor.arm`): after that the wait may have ended and the
+  same descriptor be parked by someone else, whose registration a late one would replace. An event that comes in between
+  leaves the slot `early`.
+- One submission wakes one thread of the `ThreadPool`; a thread that takes a task and sees another ready wakes the next
+  (`passOn`), because the ring holds back what is behind a push still going on.
 - Order of shutdown: users of the reactor (`Server.stop`, `Periodic.stop`), the pools, then the reactor, then the threads.
 
 ## `ObjectPool` settings (`settings.zig`)

@@ -6,6 +6,7 @@ const std = @import("std");
 const gates = @import("infrastructure/ui/screens/access/gate.zig");
 const Gate = gates.Gate;
 const Here = gates.Here;
+const members = @import("infrastructure/ui/screens/access/members.zig");
 
 /// What the dialog says: its title, two lines and its button.
 const Words = struct { title: []const u8, first: []const u8, second: []const u8, button: []const u8 };
@@ -67,17 +68,17 @@ fn dismiss(gate: *Gate) void {
     gate.membership.said_confirm = .{};
 }
 
-fn act(gate: *Gate, ledger: gates.Opened, here: Here, confirm: @import("infrastructure/ui/screens/access/members.zig").Confirm) !void {
+fn act(gate: *Gate, ledger: gates.Opened, here: Here, confirm: members.Confirm) !void {
     const self = &gate.membership;
     switch (confirm) {
         .remove => |member| {
-            if (gate.facade.removeMember(ledger.id, member.user)) |refused| return self.said_confirm.set(try here.said(refused));
+            if (gate.facade.removeMember(ledger.id, member.user)) |refused| return gate.refuse(here, &self.said_confirm, refused);
             here.tell("Membro tirado do livro", .{});
             gate.lists.stale = true;
             dismiss(gate);
         },
         .leave => |me| {
-            if (gate.facade.removeMember(ledger.id, me)) |refused| return self.said_confirm.set(try here.said(refused));
+            if (gate.facade.removeMember(ledger.id, me)) |refused| return gate.refuse(here, &self.said_confirm, refused);
             here.tell("Você saiu do livro", .{});
             dismiss(gate);
             gate.choose();
@@ -85,7 +86,7 @@ fn act(gate: *Gate, ledger: gates.Opened, here: Here, confirm: @import("infrastr
         .delete => {
             const Removal = @import("infrastructure/ui/screens/facade/access_facade.zig").Removal;
             const removal: Removal = .{ .name = ledger.name.text(), .typed = self.typed.slice() };
-            if (gate.facade.removeLedger(ledger.id, removal)) |refused| return self.said_confirm.set(try here.said(refused));
+            if (gate.facade.removeLedger(ledger.id, removal)) |refused| return gate.refuse(here, &self.said_confirm, refused);
             here.tell("Livro apagado", .{});
             dismiss(gate);
             gate.choose();

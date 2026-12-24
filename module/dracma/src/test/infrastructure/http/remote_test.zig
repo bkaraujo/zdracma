@@ -121,10 +121,10 @@ test "the writes of access go to their routes, and what the server refuses is sa
     try expect(std.mem.find(u8, setup.loop.seen, "/ledgers/") != null and std.mem.find(u8, setup.loop.seen, "/invitations/") != null);
     try expect(facade.removeMember(memory.casa, memory.ana) == null);
     try expect(facade.rename(memory.casa, "Lar") == null);
-    try expect(facade.removeLedger(memory.casa, .{ .name = "Casa", .typed = "Casa" }) == null);
-    try equalText("access.ledger.confirm", key(facade.removeLedger(memory.casa, .{ .name = "Casa", .typed = "Lar" })));
+    try expect(facade.removeLedger(memory.casa, .{ .name = "Casa", .typed = "Lar" }) == null);
+    try equalText("access.ledger.confirm", key(facade.removeLedger(memory.casa, .{ .name = "Casa", .typed = "Casa" })));
     // A ledger the user is not in: the guard answers 404 with no body.
-    try equalText("server.failed", key(facade.rename(@splat(9), "Lar")));
+    try equalText("access.ledger.gone", key(facade.rename(@splat(9), "Lar")));
     try std.testing.expectError(error.Refused, facade.members(scratch, @splat(9)));
 }
 
@@ -158,6 +158,10 @@ test "a server that cannot be reached or fails is said so, and Entrar knows it i
     try equalText("server.failed", key(facade.rename(memory.casa, "Lar")));
     setup.loop.canned = .{ .status = .forbidden };
     try equalText("access.denied", key(facade.rename(memory.casa, "Lar")));
+    setup.loop.canned = .{ .status = .not_found };
+    try equalText("access.ledger.gone", key(facade.rename(memory.casa, "Lar")));
+    setup.loop.canned = .{ .status = .too_many_requests };
+    try equalText("server.failed", key(facade.rename(memory.casa, "Lar")));
     try setup.answer(.ok, access_wire.Ledgers{ .items = &.{.{ .name = "Casa" }} });
     try std.testing.expectError(error.Invalid, facade.ledgers(scratch));
 }
@@ -193,7 +197,9 @@ test "the ledger is read with its version, a change keeps on it, and one made on
     try equal(@as(u64, 1), setup.store.versions.get(memory.casa).?);
     _ = setup.store.versions.remove(memory.casa);
     try std.testing.expectError(error.Changed, store.persist(setup.api.allocator(), &replica, &.{group}));
-    try std.testing.expectError(error.Refused, store.persist(setup.api.allocator(), &replica, &.{}));
+    var again = try store.load(gpa, memory.casa);
+    defer again.deinit();
+    try std.testing.expectError(error.Refused, store.persist(setup.api.allocator(), &again, &.{}));
     try std.testing.expectError(error.Refused, store.load(gpa, @splat(9)));
 }
 

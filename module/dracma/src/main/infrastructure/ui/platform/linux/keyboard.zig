@@ -68,6 +68,12 @@ pub fn on(session: *Session, opcode: u16, args: *wire.Args) Error!void {
     }
 }
 
+/// The seat has no keyboard any more: no key nor modifier is held.
+pub fn gone(board: *Keyboard) void {
+    board.repeating = null;
+    board.modifiers = .{};
+}
+
 /// The keymap is read by the `Keymap`, which takes the descriptor; without one, or in a format it does not read, the
 /// descriptor is closed.
 fn keymap(session: *Session, args: *wire.Args) Error!void {

@@ -60,6 +60,9 @@ pub const Client = struct {
 /// The rounds PostgreSQL uses by default for a password it keeps.
 pub const default_rounds: u32 = 4096;
 
+/// The most rounds taken from a server: they are work of this side, and one that asks for billions would hold it for hours.
+pub const max_rounds: u32 = 1_000_000;
+
 /// Enough for any verifier of `verifier`.
 pub const verifier_max = 160;
 
@@ -120,6 +123,7 @@ const Challenge = struct {
         if (result.salt_len > result.salt_buffer.len) return Error.MalformedChallenge;
         try base64.Decoder.decode(result.salt_buffer[0..result.salt_len], encoded);
         result.rounds = try std.fmt.parseInt(u32, rounds, 10);
+        if (result.rounds > max_rounds) return Error.MalformedChallenge;
         return result;
     }
 

@@ -475,6 +475,7 @@ test "Projetos: Novo grupo, Novo projeto, its name and group, Novo item, Arquiva
 
     const projects = try casa(&api, "/projects");
     const created = try api.decoded(wire.Done, try api.call(.post, projects, bruno, try api.encoded(wire.ProjectSpec{ .name = "Praia", .group = group.id })));
+    try refusedWith(&api, .not_found, "project.group.not_found", api.call(.post, projects, bruno, try api.encoded(wire.ProjectSpec{ .name = "Serra", .group = @splat(77) })));
     try status(.bad_request, api.call(.post, projects, bruno, "\xff"));
     const one = try std.mem.concat(api.allocator(), u8, &.{ projects, "/", try text(&api, created.id) });
     try status(.ok, api.call(.put, one, bruno, try api.encoded(wire.ProjectSpec{ .name = "Praia de verão", .group = group.id })));

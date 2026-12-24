@@ -40,6 +40,9 @@ pub const Config = struct {
     max_idle_frames: u32 = 1000,
 };
 
+/// Streams reset before the client ended them that the session remembers: the trailers of one may still be on their way.
+const cut_streams = 128;
+
 /// `max_idle_frames` counts again after this long, so the PINGs of a connection open for days never add up to a flood.
 const idle_window_ms = 10_000;
 
@@ -49,6 +52,8 @@ const Stream = struct {
     state: enum { headers, body, answering } = .headers,
     /// Beyond `max_concurrent_streams`: its block is decoded, to keep HPACK in step, and the stream reset.
     refused: bool = false,
+    /// Reset before: only its trailers are read, to keep HPACK in step.
+    gone: bool = false,
     /// The client ended its side (END_STREAM).
     ended: bool = false,
     /// Of its request, until `ended`.
@@ -74,11 +79,15 @@ pub const Session = struct {
     config: Config,
     respond: Respond,
     decoder: hpack.Decoder,
+    encoder: hpack.Encoder = .{},
     /// The settings of the client.
     peer: frame.Settings = .{},
     streams: std.ArrayList(*Stream) = .empty,
     /// Bytes the streams hold, for `Config.max_memory`.
     held: usize = 0,
+    /// The last streams reset before the client ended them, 0 where there is none, and where the next one goes.
+    cut: [cut_streams]u31 = @splat(0),
+    cut_next: usize = 0,
     /// The highest stream the client opened.
     last_stream: u31 = 0,
     /// What the client lets this side send on the connection.
@@ -212,9 +221,10 @@ pub const Session = struct {
             fragment = fragment[5..];
         }
         const stream = if (self.find(header.stream)) |found| trailers: {
-            if (found.state != .body or !header.has(frame.flags.end_stream)) return error.ProtocolError;
+            // They may come after the answer too, one the client did not wait for.
+            if (found.ended or !header.has(frame.flags.end_stream)) return error.ProtocolError;
             break :trailers found;
-        } else try self.begin(header.stream);
+        } else try self.begin(header.stream, header.has(frame.flags.end_stream) and self.wasCut(header.stream));
         stream.block = .empty;
         if (header.has(frame.flags.end_stream)) stream.ended = true;
         try self.collect(stream, fragment);
@@ -228,14 +238,22 @@ pub const Session = struct {
         if (header.has(frame.flags.end_headers)) try self.headersDone(out, stream);
     }
 
-    /// A stream the client opens: an odd number above the last one.
-    fn begin(self: *Session, id: u31) Error!*Stream {
+    /// Whether the stream was reset before the client ended it: forgotten here, since its trailers come once.
+    fn wasCut(self: *Session, id: u31) bool {
+        const index = std.mem.findScalar(u31, &self.cut, id) orelse return false;
+        self.cut[index] = 0;
+        return true;
+    }
+
+    /// A stream the client opens: an odd number above the last one; or one reset before (`gone`), for its trailers.
+    fn begin(self: *Session, id: u31, gone: bool) Error!*Stream {
         if (id % 2 == 0) return error.ProtocolError;
-        if (id <= self.last_stream) return error.StreamClosed;
-        self.last_stream = id;
+        if (id <= self.last_stream and !gone) return error.StreamClosed;
+        self.last_stream = @max(self.last_stream, id);
         const stream = try self.gpa.create(Stream);
         stream.* = .{
             .id = id,
+            .gone = gone,
             .arena = .init(self.gpa),
             .window = self.peer.initial_window_size,
             .pace = .start(self.config.arrival_ms),
@@ -264,6 +282,7 @@ pub const Session = struct {
             error.TooLarge => error.EnhanceYourCalm,
             error.OutOfMemory => error.OutOfMemory,
         };
+        if (stream.gone) return self.close(stream);
         if (stream.refused) return self.reset(out, stream, .refused_stream);
         // Trailers: read and dropped.
         if (stream.state == .headers) {
@@ -272,7 +291,7 @@ pub const Session = struct {
             stream.state = .body;
         }
         self.count(stream);
-        if (stream.ended) try self.answer(out, stream);
+        if (stream.ended and stream.state == .body) try self.answer(out, stream);
     }
 
     fn onData(self: *Session, out: *Writer, header: frame.Header, payload: []const u8) Error!void {
@@ -323,7 +342,6 @@ pub const Session = struct {
     }
 
     /// Writes the fields of `response` and as much of its body as the windows take.
-    // unwraps: 1
     fn send(self: *Session, out: *Writer, stream: *Stream, response: *const message.Response, head_only: bool) Error!void {
         stream.state = .answering;
         const arena = stream.arena.allocator();
@@ -336,10 +354,7 @@ pub const Session = struct {
             },
         };
         const list = try translate.ofResponse(arena, &answered, body.len);
-        const block = try arena.alloc(u8, hpack.encodedLength(list));
-        var into = Writer.fixed(block);
-        // Sized by `encodedLength`: it fits.
-        hpack.encode(&into, list) catch unreachable;
+        const block = try self.encoder.block(arena, list, self.peer.table_shrunk);
         stream.pending = if (head_only or !answered.status.hasBody()) "" else body;
         try self.writeHeaders(out, stream.id, block, stream.pending.len == 0);
         if (stream.pending.len > @min(self.window, stream.window)) try self.settle(stream);
@@ -473,6 +488,10 @@ pub const Session = struct {
     /// Resets the stream with `code` and forgets it.
     fn reset(self: *Session, out: *Writer, stream: *Stream, code: frame.ErrorCode) Writer.Error!void {
         try frame.writeReset(out, stream.id, code);
+        if (!stream.ended) {
+            self.cut[self.cut_next] = stream.id;
+            self.cut_next = (self.cut_next + 1) % cut_streams;
+        }
         self.close(stream);
     }
 

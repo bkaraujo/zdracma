@@ -173,7 +173,7 @@ fn rename(context: ?*anyopaque, req: *WebRequest) anyerror!Response {
     const body = decode(wire.Name, req) orelse return Response.init(.bad_request, "");
     const unit, const ticket = try begun(context, req) orelse return Response.init(.unauthorized, "");
     errdefer unit.abandon();
-    return conclude(req.arena, unit, try useCase(unit, ticket).rename(ledger, body.name), .no_content);
+    return conclude(req.arena, unit, try useCase(unit, ticket).rename(req.arena, ledger, body.name), .no_content);
 }
 
 fn removeLedger(context: ?*anyopaque, req: *WebRequest) anyerror!Response {
@@ -181,7 +181,7 @@ fn removeLedger(context: ?*anyopaque, req: *WebRequest) anyerror!Response {
     const body = decode(wire.Removal, req) orelse return Response.init(.bad_request, "");
     const unit, const ticket = try begun(context, req) orelse return Response.init(.unauthorized, "");
     errdefer unit.abandon();
-    return conclude(req.arena, unit, try useCase(unit, ticket).removeLedger(ledger, body.name, body.typed), .no_content);
+    return conclude(req.arena, unit, try useCase(unit, ticket).removeLedger(req.arena, ledger, body.typed), .no_content);
 }
 
 fn members(context: ?*anyopaque, req: *WebRequest) anyerror!Response {

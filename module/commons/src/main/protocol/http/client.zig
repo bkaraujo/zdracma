@@ -100,7 +100,7 @@ pub const Client = struct {
 
     fn attempt(self: *Client, arena: Allocator, call: Call) Error!Reply {
         const link = try self.connect();
-        const authority = try std.fmt.allocPrint(arena, "{s}:{d}", .{ self.config.host, self.config.port });
+        const authority = try authorityOf(arena, self.config.host, self.config.port);
         if (link.http2) |*session| {
             const reply = session.exchange(arena, &link.wire.reader, &link.wire.writer, authority, call) catch |err| {
                 self.drop();
@@ -189,6 +189,12 @@ pub const Client = struct {
 fn handshake(session: *http2.Connection, link: *Link) http2.Error!void {
     try session.open(&link.wire.writer);
     try session.handshake(&link.wire.reader, &link.wire.writer);
+}
+
+/// What `host` (HTTP/1.1) or `:authority` (HTTP/2) says: an IPv6 address goes between brackets.
+pub fn authorityOf(arena: Allocator, host: []const u8, port: u16) Allocator.Error![]const u8 {
+    if (std.mem.findScalar(u8, host, ':') == null) return std.fmt.allocPrint(arena, "{s}:{d}", .{ host, port });
+    return std.fmt.allocPrint(arena, "[{s}]:{d}", .{ host, port });
 }
 
 fn fromHttp1(err: http1.Error) Error {

@@ -2,7 +2,8 @@
 //! `[a, b]` / `{a: 1}` and quoted scalars on one line, `|` / `>` blocks with `-` / `+` chomping, comments and a leading
 //! `---`. Scalars follow the core schema (`null`/`~`, booleans, decimal/`0x`/`0o` integers, floats, `.inf`, `.nan`); keys
 //! are always text. Refused (`error.Syntax`, with the line in `position`): anchors, aliases, tags, directives, `?` keys,
-//! multi-line plain or quoted scalars, a second document, tabs in the indentation, duplicate keys.
+//! multi-line plain or quoted scalars, a second document, tabs in the indentation, duplicate keys, more than
+//! `processor.max_depth` blocks (or flow collections in one line) one inside the other.
 
 const std = @import("std");
 const Allocator = std.mem.Allocator;
@@ -23,10 +24,12 @@ pub const Emitter = struct {
     position: usize = 1,
     rows: []lines.Line = &.{},
     at: usize = 0,
+    depth: events.Depth = .{},
 
     pub fn emit(self: *Emitter, p: Processor) Error!void {
         self.rows = try lines.split(self.a, self.source, &self.position);
         self.at = 0;
+        self.depth = .{};
         if (self.next()) |first| {
             if (std.mem.eql(u8, first.text, "---")) self.at += 1;
         }
@@ -70,6 +73,8 @@ pub const Emitter = struct {
     }
 
     fn mapping(self: *Emitter, p: Processor, indent: usize) Error!void {
+        self.depth.enter() catch return self.fail();
+        defer self.depth.leave();
         try p.startMap();
         var seen: std.ArrayList([]const u8) = .empty;
         while (self.next()) |line| {
@@ -112,6 +117,8 @@ pub const Emitter = struct {
     }
 
     fn sequence(self: *Emitter, p: Processor, indent: usize) Error!void {
+        self.depth.enter() catch return self.fail();
+        defer self.depth.leave();
         try p.startList();
         while (self.next()) |line| {
             if (line.indent != indent or !lines.isEntry(line.text)) break;

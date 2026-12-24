@@ -21,8 +21,9 @@ const App = (() => {
     const SESSION = "dracma.session";
     const LEDGER = "dracma.ledger";
     const screens = [];
-    /** What runs when a screen is drawn ("screen"), and when the ledger open or the session is another, or none ("owner"). */
-    const hooks = {screen: [], owner: []};
+    /** What runs when a screen is drawn ("screen"), and when the ledger open or the session is another, or none
+     * ("owner"), and when the server refused a change because the ledger is another ("changed"). */
+    const hooks = {screen: [], owner: [], changed: []};
     const on = (event, handler) => hooks[event].push(handler);
     const tell = (event) => hooks[event].forEach((handler) => handler());
     /** What Entrar says once: why the session was closed. */
@@ -114,10 +115,13 @@ const App = (() => {
     /**
      * A call of the API (/api/v1 + path): `send` the type of `body`, `as` the type of the answer, as "access.Session".
      * Answers {status, ok, value, refused}: `value` the answer when ok, `refused` the Refused of the server otherwise.
+     * A 401 ends only the session the call was made in: one that comes late says nothing of the session opened since.
+     * A change made on what another person changed tells "changed" to the screen that made it, which is read again.
      */
     const api = async (method, path, {send, body, as} = {}) => {
         const headers = {accept: "application/x-protobuf"};
         const signed = session.get();
+        const here = still();
         if (signed) headers.authorization = `Bearer ${signed.token}`;
         if (send) headers["content-type"] = "application/x-protobuf";
         let response;
@@ -128,11 +132,13 @@ const App = (() => {
         }
         const bytes = new Uint8Array(await response.arrayBuffer());
         if (response.status === 401 && signed) {
-            expire();
+            if (session.get()?.token === signed.token) expire();
             throw new Expired();
         }
         if (response.ok) return {status: response.status, ok: true, value: as ? Protobuf.decode(as, bytes) : null};
-        return {status: response.status, ok: false, refused: refusalOf(bytes, response.status, path)};
+        const refused = refusalOf(bytes, response.status, path);
+        if (refused.key === "ledger.changed" && here()) tell("changed");
+        return {status: response.status, ok: false, refused};
     };
 
     /**

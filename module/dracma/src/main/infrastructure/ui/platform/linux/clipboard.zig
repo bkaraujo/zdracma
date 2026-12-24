@@ -36,7 +36,45 @@ pub const Clipboard = struct {
     /// The end of the pipe being read for a paste, and what came from it.
     reading: ?i32 = null,
     pasted: std.ArrayList(u8) = .empty,
+    /// When the paste being read is given up, if nothing else comes of it: null until the first `tick` after.
+    until: ?i64 = null,
+    /// The time the driver last said.
+    now: i64 = 0,
 };
+
+/// How long a paste waits for the program that has the text, from the last thing it sent.
+pub const patience_ms = 3_000;
+/// The most bytes pasted: the rest is left.
+pub const most = 1 << 20;
+
+/// `text` without the start of a character its end may hold, where it was cut.
+pub fn whole(text: []const u8) []const u8 {
+    var end = text.len;
+    while (end > 0 and text.len - end < 3 and text[end - 1] & 0xC0 == 0x80) end -= 1;
+    if (end == 0) return text;
+    const size = std.unicode.utf8ByteSequenceLength(text[end - 1]) catch return text;
+    return if (end - 1 + size > text.len) text[0 .. end - 1] else text;
+}
+
+/// The time is `now`: a paste that waited too long ends with nothing, and the next one may be asked.
+pub fn tick(session: *Session, now: i64) Error!void {
+    const board = &session.clipboard;
+    board.now = now;
+    if (board.reading == null) return;
+    const until = board.until orelse {
+        board.until = now + patience_ms;
+        return;
+    };
+    if (now < until) return;
+    board.pasted.clearRetainingCapacity();
+    try pasteDone(session);
+}
+
+/// When `tick` gives up the paste being read, null when none is; right away when the wait is still to start.
+pub fn deadline(board: *const Clipboard) ?i64 {
+    if (board.reading == null) return null;
+    return board.until orelse board.now;
+}
 
 pub fn deinit(session: *Session) void {
     const board = &session.clipboard;
@@ -148,6 +186,7 @@ pub fn paste(session: *Session) Error!void {
     const ends = session.system.files.pipeFn(session.system.files.context) catch return deliver(session, "");
     try session.out.send(board.selection.id, protocol.data_offer_receive, .{ protocol.text_types[kind], wire.Fd{ .fd = ends[1] } });
     board.reading = ends[0];
+    board.until = null;
     board.pasted.clearRetainingCapacity();
 }
 
@@ -160,9 +199,15 @@ fn deliver(session: *Session, text: []const u8) Error!void {
     try session.queue.append(session.gpa, .{ .paste = board.pasted.items });
 }
 
-/// Bytes read from the pipe of a paste.
+/// Bytes read from the pipe of a paste; the app gets the first `most` as soon as they came.
 pub fn pasteData(session: *Session, bytes: []const u8) Error!void {
-    try session.clipboard.pasted.appendSlice(session.gpa, bytes);
+    const board = &session.clipboard;
+    const room = most - board.pasted.items.len;
+    try board.pasted.appendSlice(session.gpa, bytes[0..@min(bytes.len, room)]);
+    board.until = null;
+    if (bytes.len < room) return;
+    board.pasted.items.len = whole(board.pasted.items).len;
+    try pasteDone(session);
 }
 
 /// The pipe of a paste reached its end (or failed): the app gets what came.

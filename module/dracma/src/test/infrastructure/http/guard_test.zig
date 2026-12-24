@@ -66,4 +66,7 @@ test "what writes in the database is told from what reads it or stays in the ser
     try expect(!guards.writes(.post, "/api/v1/sessions"));
     try expect(!guards.writes(.post, "/api/v1/settings"));
     try expect(!guards.writes(.post, guards.sudo_path));
+    const casa = "/api/v1/ledgers/00000000-0000-0000-0000-000000000001";
+    try expect(!guards.writes(.post, casa ++ "/import/review"));
+    try expect(guards.writes(.post, casa ++ "/import/confirm"));
 }

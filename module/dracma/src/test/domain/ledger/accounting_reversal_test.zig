@@ -155,3 +155,20 @@ test "gives back no more than was paid, with refunds and reversals together" {
     try t.expectDone(try book.reverse(spec.id, &.{whole}, &.{}));
     try equal(.whole, book.get(spec.id).status());
 }
+
+test "an edit does not leave the purchase under what was given back" {
+    var book: Book = try .init(gpa);
+    defer book.deinit();
+    const spec = try book.draft(t.d(2026, 10, 5), &.{ t.out(fixture.bank_a, 100), t.item(t.in(fixture.market, 100), "Fone") });
+    try t.expectDone(try book.create(spec));
+    try t.expectDone(try book.reverse(spec.id, &.{}, &.{.{ .item = "Fone", .amount = .of(50), .day = t.d(2026, 10, 9) }}));
+    const less = [_]t.Leg{ t.out(fixture.bank_a, 40), t.item(t.in(fixture.market, 40), "Fone") };
+    try t.expectKey("transaction.refund.over", try book.update(spec.id, &less));
+    // One written so before may still change.
+    var stored = book.get(spec.id);
+    const legs = try book.scratch().dupe(t.Leg, stored.legs);
+    for (legs[0..2]) |*leg| leg.amount = .of(40);
+    stored.legs = legs;
+    try book.ledger.transactions.put(stored);
+    try t.expectDone(try book.update(spec.id, &less));
+}

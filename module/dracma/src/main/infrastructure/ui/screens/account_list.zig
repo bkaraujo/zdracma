@@ -69,13 +69,14 @@ pub fn pick(ui: *Ui, theme: *const themes.Theme, key: uis.Key, context: *const C
     return clicked;
 }
 
-/// The accounts of `all` whose name has `text`, ignoring case (ASCII); all of them when it is empty.
+/// The accounts of `all` whose name has `text`, ignoring case and accents; all of them when it is empty.
 pub fn filtered(context: *const Context, all: []const Id, text: []const u8) ![]const Id {
-    const wanted = std.mem.trim(u8, text, " ");
+    const words = @import("commons/text.zig");
+    const wanted = try words.normalize(context.scratch, text);
     if (wanted.len == 0) return all;
     var found: std.ArrayList(Id) = .empty;
     for (all) |id| {
-        if (std.ascii.findIgnoreCase(context.name(id), wanted) != null) try found.append(context.scratch, id);
+        if (std.mem.indexOf(u8, try words.normalize(context.scratch, context.name(id)), wanted) != null) try found.append(context.scratch, id);
     }
     return found.items;
 }

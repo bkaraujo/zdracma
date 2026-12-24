@@ -92,10 +92,12 @@ pub const Guard = struct {
 
 const unclaimed = Refusal.rule("storage.unclaimed");
 
-/// Whether a request writes in the database: not the ones that only read, nor the ones of the sessions, of the
+/// Whether a request writes in the database: not the ones that only read (the review of an import too, which sends the file
+/// and keeps nothing), nor the ones of the sessions, of the
 /// administrator mode and of Configuração, which the server keeps in memory or nowhere.
 pub fn writes(method: Method, path: []const u8) bool {
     if (method == .get or method == .head or administered(path)) return false;
+    if (ledgerOf(path)) |route| if (std.mem.eql(u8, route.tail, "/import/review")) return false;
     return !std.mem.eql(u8, path, prefix ++ "/sessions") and !std.mem.eql(u8, path, prefix ++ "/settings");
 }
 

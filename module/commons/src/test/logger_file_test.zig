@@ -34,3 +34,20 @@ test "a file that cannot be opened is an error" {
     defer tmp.cleanup();
     try std.testing.expectError(error.FileNotFound, FileChannel.open(std.testing.io, tmp.dir, "missing/dracma.log"));
 }
+
+test "two programs with the same file write their lines one after the other" {
+    var tmp = std.testing.tmpDir(.{});
+    defer tmp.cleanup();
+    const io = std.testing.io;
+    var first = try FileChannel.open(io, tmp.dir, "dracma.log");
+    defer first.close();
+    first.channel().write("lost, the second empties it");
+    var second = try FileChannel.open(io, tmp.dir, "dracma.log");
+    defer second.close();
+    second.channel().write("second");
+    first.channel().write("first");
+    second.channel().write("again");
+    const text = try tmp.dir.readFileAlloc(io, "dracma.log", std.testing.allocator, .limited(1024));
+    defer std.testing.allocator.free(text);
+    try std.testing.expectEqualStrings("second\nfirst\nagain\n", text);
+}

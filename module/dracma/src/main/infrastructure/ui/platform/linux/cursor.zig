@@ -63,8 +63,18 @@ pub fn of(part: decoration.Part) Shape {
 /// With the pointer, the object that sets its shape, when the compositor has them.
 pub fn attach(session: *Session, pointer: u32) Error!void {
     if (session.globals.get(.cursor_shape_manager) == null) return;
-    const manager = try session.bind(.cursor_shape_manager);
+    const bound = session.ids.get(.cursor_shape_manager);
+    const manager = if (bound != 0) bound else try session.bind(.cursor_shape_manager);
     _ = try session.child(.cursor_shape_device, manager, protocol.cursor_shape_manager_get_pointer, .{pointer});
+}
+
+/// The pointer is gone: so is the object of its shape.
+pub fn detach(session: *Session) Error!void {
+    entered(session, 0);
+    const device = session.ids.get(.cursor_shape_device);
+    if (device == 0) return;
+    session.ids.set(.cursor_shape_device, 0);
+    try session.out.send(device, protocol.cursor_shape_device_destroy, .{});
 }
 
 /// The pointer entered with `serial`, or left (0): the shape is set again on the next part it is over.

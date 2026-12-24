@@ -210,7 +210,7 @@ pub const EntriesUseCase = struct {
         const wanted = try texts.normalize(scratch, search);
         for (found.plans) |plan| {
             const purchase = self.purchaseOf(plan);
-            if (plan.after.cents > 0) last = @max(last, monthIndex(purchase.last));
+            last = @max(last, lastLeft(plan, month));
             const entry = try cards.getOrPutValue(scratch, cardOf(plan), .{ .card = purchase.card, .total = .zero, .due = purchase.due });
             entry.value_ptr.total = entry.value_ptr.total.plus(plan.amount);
             entry.value_ptr.count += 1;
@@ -317,6 +317,17 @@ fn monthIndex(month: date.YearMonth) i32 {
 
 fn monthOf(index: i32) date.YearMonth {
     return .{ .year = @intCast(@divFloor(index, 12)), .month = @intCast(@mod(index, 12) + 1) };
+}
+
+/// The month of the last installment of the purchase still to pay after `month`; the least when none is.
+fn lastLeft(plan: plans.Plan, month: date.YearMonth) i32 {
+    var last: i32 = std.math.minInt(i32);
+    for (plan.transaction.legs) |leg| {
+        if (leg.kind != .purchase or leg.direction != .incoming or plan.transaction.reversed(leg.number())) continue;
+        const at = monthIndex(date.monthOf(plan.transaction.effective(leg)));
+        if (at > monthIndex(month)) last = @max(last, at);
+    }
+    return last;
 }
 
 /// What the purchase legs of the line take in.

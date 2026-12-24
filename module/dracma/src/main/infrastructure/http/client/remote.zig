@@ -86,7 +86,7 @@ pub const Remote = struct {
 
     /// Calls `path` with `body` (a message of the wire, or null for none) and reads the reply as a `T` (`void` for
     /// none). A status of 2xx is `done`; one of 4xx is `refused`, with the refusal of its body (without one: the session
-    /// ended for a 401, `access.denied` for a 403, `server.failed` for any other); anything else is `Failed`.
+    /// ended for a 401, `access.denied` for a 403, `access.ledger.gone` for a 404, `server.failed` for any other); anything else is `Failed`.
     // parameters: 6
     pub fn call(self: *Remote, comptime T: type, arena: Allocator, method: Method, path: []const u8, body: anytype) Error!Outcome(T) {
         const protobuf = @import("commons/protobuf.zig");
@@ -117,6 +117,7 @@ pub const Remote = struct {
         const refusal = switch (code) {
             401 => expired,
             403 => denied,
+            404 => gone,
             else => failed_refusal,
         };
         return .{ .refused = .{ .status = reply.status, .refusal = refusal } };
@@ -131,6 +132,8 @@ pub const unreachable_refusal = Refusal.rule("server.unreachable");
 pub const failed_refusal = Refusal.rule("server.failed");
 /// The role of the user does not allow it.
 pub const denied = Refusal.rule("access.denied");
+/// The ledger is no more, or the user is not in it any more.
+pub const gone = Refusal.rule("access.ledger.gone");
 
 fn failed(path: []const u8, code: u16) Error {
     logger.warn(module_name, "unexpected answer {d} to {s}", .{ code, path });

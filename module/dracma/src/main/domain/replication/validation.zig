@@ -25,9 +25,31 @@ const Outcome = refusals.Outcome(events.Payload);
 /// What only a new ledger or a snapshot carries, never a change.
 pub const not_a_change = Refusal.validation("ledger.change.invalid");
 
+/// The days and months first: the rules of the domain take them as the screens give them, always in their range.
+pub fn check(replica: *const replicas.Replica, scratch: Allocator, payload: events.Payload) Allocator.Error!Outcome {
+    return if (dated(payload)) decide(replica, scratch, payload) else .{ .refused = not_a_change };
+}
+
+/// Whether the days of a card (1 to 31) and the months of a budget (1 to 12) exist.
+fn dated(payload: events.Payload) bool {
+    switch (payload) {
+        .account_created, .account_changed => |account| return within(account.closing_day, 31) and within(account.due_day, 31),
+        .budget_saved => |budget| for (budget.items) |item| {
+            if (!within(item.month, 12)) return false;
+        },
+        else => {},
+    }
+    return true;
+}
+
+fn within(value: ?u8, last: u8) bool {
+    const found = value orelse return true;
+    return found >= 1 and found <= last;
+}
+
 /// One prong for each kind of event.
 // complexity: 23
-pub fn check(replica: *const replicas.Replica, scratch: Allocator, payload: events.Payload) Allocator.Error!Outcome {
+fn decide(replica: *const replicas.Replica, scratch: Allocator, payload: events.Payload) Allocator.Error!Outcome {
     const ledger = &replica.ledger;
     const chart = &ledger.chart;
     const store = &ledger.projects;
@@ -161,6 +183,17 @@ fn written(replica: *const replicas.Replica, scratch: Allocator, transaction: mo
     return kept(.{ .transaction_written = transaction }, try writtenRefusal(replica, scratch, transaction));
 }
 
+const refund_over = Refusal.rule("transaction.refund.over");
+
+/// No installment past the last one, and each one balanced.
+fn installmentRefusal(chart: *const charts.Chart, scratch: Allocator, transaction: model.Transaction) Allocator.Error!?Refusal {
+    for (transaction.legs) |leg| {
+        if (leg.number() > @max(transaction.installments, 1)) return Refusal.rule("transaction.installments.splits");
+        if (legs_check.balance(chart, try legs_check.numbered(scratch, transaction.legs, leg.number()))) |refused| return refused;
+    }
+    return null;
+}
+
 fn writtenRefusal(replica: *const replicas.Replica, scratch: Allocator, transaction: model.Transaction) Allocator.Error!?Refusal {
     const ledger = &replica.ledger;
     if (transaction.shown().len == 0) return Refusal.validation("transaction.description.required");
@@ -174,12 +207,14 @@ fn writtenRefusal(replica: *const replicas.Replica, scratch: Allocator, transact
     }
     if (legs_check.memos(transaction.legs)) |refused| return refused;
     if (closing.daysRefusal(transaction)) |refused| return refused;
-    for (transaction.legs) |leg| {
-        if (legs_check.balance(&ledger.chart, try legs_check.numbered(scratch, transaction.legs, leg.number()))) |refused| return refused;
-    }
+    if (try installmentRefusal(&ledger.chart, scratch, transaction)) |refused| return refused;
     if (ledger.projects.touchesArchived(transaction)) return Refusal.rule("project.archived");
 
-    const stored = ledger.transactions.find(transaction.id) orelse return closing.allowCreate(ledger, transaction);
+    const stored = ledger.transactions.find(transaction.id) orelse {
+        return if (transaction.overBack()) refund_over else closing.allowCreate(ledger, transaction);
+    };
+    // One already written so may still change.
+    if (transaction.overBack() and !stored.overBack()) return refund_over;
     if (ledger.projects.touchesArchived(stored.*)) return Refusal.rule("project.archived");
     return closing.allowSent(ledger, scratch, stored.*, transaction);
 }

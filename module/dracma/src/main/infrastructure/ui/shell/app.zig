@@ -28,6 +28,8 @@ pub const Application = struct {
     ui: uis.Ui,
     /// What came since the last frame, in order: each pass takes a part of it.
     queue: inputs.Queue = .{},
+    /// What the wheel moved short of a pixel.
+    carry: @import("infrastructure/ui/shell/input.zig").Carry = .{},
     theme: themes.Theme = themes.light,
     shell: shells.Shell,
     screens: screens.Screens,
@@ -100,7 +102,7 @@ pub const Application = struct {
         self.host = host;
 
         const converts = @import("infrastructure/ui/shell/input.zig");
-        const converted = converts.convert(&event) orelse return event == .configure or event == .redraw;
+        const converted = converts.convert(&event, &self.carry) orelse return event == .configure or event == .redraw;
         try self.queue.push(self.ui.gpa, converted);
         return true;
     }
@@ -224,12 +226,14 @@ pub const Application = struct {
     fn follow(self: *Application, scratch: Allocator) !void {
         const gate = self.gate orelse return;
         const library = self.library orelse return;
-        const ended = gate.lists.expired or (if (self.book) |*book| book.expired else false);
+        const administered_out = if (self.administration) |administration| administration.expired else false;
+        const ended = gate.lists.expired or administered_out or (if (self.book) |*book| book.expired else false);
         if (ended) try gate.expire(self.here(scratch));
         const wanted: ?Id = if (gate.ledger) |ledger| ledger.id else null;
         const held: ?Id = if (self.book) |*book| book.ledger().id else null;
         if (same(wanted, held)) return;
         self.screens.reset(library.gpa);
+        self.shell.renew(date.monthOf(self.today));
         if (self.book) |*book| book.close();
         self.book = null;
         const id = wanted orelse return;

@@ -516,3 +516,83 @@ test "a script on a server that went away marks the connection broken" {
     connection.broken = false;
     connection.close();
 }
+
+test "the password goes in clear only to this machine" {
+    for ([_][]const u8{ "localhost", "127.0.0.1", "127.1.2.3", "::1" }) |host| try std.testing.expect(pg.onThisMachine(host));
+    for ([_][]const u8{ "db", "10.0.0.1", "::2", "2001:db8::1" }) |host| try std.testing.expect(!pg.onThisMachine(host));
+    const fake = try Fake.start(clearText);
+    defer fake.stop();
+    // An address of this machine that does not say so.
+    const options: pg.Options = .{ .host = "0.0.0.0", .port = fake.port, .database = "d", .user = "u", .password = "pencil" };
+    try std.testing.expectError(error.UnsupportedAuthentication, pg.Connection.open(gpa, io, options));
+}
+
+test "what the log says of a statement stops at a quote" {
+    try std.testing.expectEqualStrings("create role ", pg.labelOf("create role \"52998224725\" login"));
+    try std.testing.expectEqualStrings("select 1", pg.labelOf("select 1"));
+    try std.testing.expectEqual(64, pg.labelOf(&@as([100]u8, @splat('x'))).len);
+}
+
+fn crowded(peer: *Peer) !void {
+    try peer.startup();
+    try peer.send('E', "SFATAL\x00C53300\x00Msorry, too many clients already\x00\x00");
+}
+
+fn crowdedRole(peer: *Peer) !void {
+    try peer.startup();
+    try peer.authentication(0);
+    try peer.send('E', "SFATAL\x00C53300\x00Mtoo many connections for role\x00\x00");
+}
+
+test "a server with no room for one more connection says so, before or after the authentication" {
+    try expectOpenFails(crowded, error.TooManyConnections);
+    try expectOpenFails(crowdedRole, error.TooManyConnections);
+}
+
+fn dates(peer: *Peer) !void {
+    const r = &peer.reader.interface;
+    const length = try r.takeInt(u32, .big);
+    const asked = try r.take(length - 4);
+    if (std.mem.find(u8, asked, "\x00DateStyle\x00ISO\x00") == null) return error.NoDateStyle;
+    try peer.authentication(0);
+    try peer.ready();
+    _ = peer.read() catch {};
+}
+
+test "the session asks for dates in ISO, whatever the server is set to" {
+    const fake = try Fake.start(dates);
+    defer fake.stop();
+    const connection = try fake.open();
+    connection.close();
+}
+
+fn lateFailure(peer: *Peer) !void {
+    try peer.welcome();
+    for (0..2) |_| {
+        try peer.query();
+        try peer.row(&.{"1"});
+        try peer.row(&.{"2"});
+        try peer.fail("deferred constraint");
+        try peer.ready();
+    }
+    try peer.query();
+    try peer.row(&.{"1"});
+    try peer.ready();
+    _ = peer.read() catch {};
+}
+
+test "an error after the rows read is answered by end, and dropped by finish" {
+    const fake = try Fake.start(lateFailure);
+    defer fake.stop();
+    const connection = try fake.open();
+    defer connection.close();
+    var rows = try connection.query("insert", &.{});
+    try std.testing.expectEqualStrings("1", (try rows.next()).?.text(0));
+    try std.testing.expectError(error.Postgres, rows.end());
+    var again = try connection.query("insert", &.{});
+    try std.testing.expectEqualStrings("1", (try again.next()).?.text(0));
+    again.finish();
+    var whole = try connection.query("insert", &.{});
+    try whole.end();
+    try std.testing.expect(!connection.broken);
+}

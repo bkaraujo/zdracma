@@ -65,6 +65,15 @@ pub fn on(session: *Session, opcode: u16, args: *wire.Args) Error!void {
     }
 }
 
+/// The seat has no pointer any more: nothing is held nor under it, and its image goes with it.
+pub fn gone(session: *Session) Error!void {
+    session.pointer.held = 0;
+    session.pointer.scroll = .{};
+    session.pointer.scrolled = false;
+    try cursors.detach(session);
+    try setHover(session, .none);
+}
+
 /// What is under the pointer: with no bar to draw, all of the window is the app's.
 fn hit(session: *const Session) decoration.Part {
     const pointer = session.pointer;

@@ -1,5 +1,5 @@
 //! `Core`: the logger behind the facade. One shared instance holds the level filter and the channels, and serializes the
-//! lines it delivers. A channel must not log from `write`: the lock is held.
+//! lines it delivers. A channel must not log from `write`: the lock of the delivery is held.
 //!
 //! The memory of the scope levels and the environment arrive with `init`. Before it (and after `deinit`) the logger writes
 //! to the console at the global level, and holds no memory: a scope level is `error.OutOfMemory`.
@@ -43,26 +43,37 @@ const libc_time = if (with_libc) struct {
     extern "c" fn localtime_r(seconds: *const i64, out: *Tm) ?*Tm;
 } else struct {};
 
-/// A lock that needs neither libc nor an `Io`: it spins, then yields the thread. Held only while a line is delivered.
+/// A lock that asks its caller for neither libc nor an `Io`: it spins a little, then sleeps on a futex, so who waits for a
+/// line to reach the disk takes no processor.
 pub const Lock = struct {
-    taken: std.atomic.Value(bool) = .init(false),
+    /// 0 free, 1 taken, 2 taken and maybe waited for.
+    state: std.atomic.Value(u32) = .init(0),
 
     // coverage: off
     pub fn acquire(self: *Lock) void {
-        var spins: u32 = 0;
-        while (self.taken.cmpxchgWeak(false, true, .acquire, .monotonic) != null) {
-            spins += 1;
-            if (spins < 64) std.atomic.spinLoopHint() else std.Thread.yield() catch {};
+        for (0..64) |_| {
+            if (self.state.cmpxchgWeak(0, 1, .acquire, .monotonic) == null) return;
+            std.atomic.spinLoopHint();
         }
+        while (self.state.swap(2, .acquire) != 0) system().futexWaitUncancelable(u32, &self.state.raw, 2);
     }
 
+    // coverage: off
     pub fn release(self: *Lock) void {
-        self.taken.store(false, .release);
+        if (self.state.swap(0, .release) == 2) system().futexWake(u32, &self.state.raw, 1);
     }
 };
 
+/// The clock and the futex of the system, which need nothing set up.
+fn system() std.Io {
+    return std.Io.Threaded.global_single_threaded.io();
+}
+
 pub const Core = struct {
+    /// Of the filter and the list of channels: held for an instant, by every message, even one that is not emitted.
     mutex: Lock = .{},
+    /// Of the lines on their way to the channels, which may be slow (a disk); taken before `mutex` by who takes both.
+    delivery: Lock = .{},
     filter: LogFilter = LogFilter.init(std.mem.Allocator.failing, .info),
     channels: [max_channels]Channel = @splat(console_channel.console),
     count: usize = 1,
@@ -75,11 +86,22 @@ pub const Core = struct {
         self.mutex.release();
     }
 
+    /// `lock`, once no line is on its way: a channel taken out is then no longer in use.
+    fn halt(self: *Core) void {
+        self.delivery.acquire();
+        self.mutex.acquire();
+    }
+
+    fn proceed(self: *Core) void {
+        self.mutex.release();
+        self.delivery.release();
+    }
+
     /// Takes `gpa` for the scope levels and their cache, and applies the environment over the global level in force.
     /// Scope levels of an earlier `init` are dropped.
     pub fn init(self: *Core, gpa: std.mem.Allocator) void {
-        self.lock();
-        defer self.unlock();
+        self.halt();
+        defer self.proceed();
         self.replaceFilter(gpa, self.filter.global);
         if (with_libc) self.loadProcessEnvironment();
     }
@@ -87,16 +109,16 @@ pub const Core = struct {
     /// Applies the `DRACMA_LOG_LEVEL*` variables of `environ`: what `init` does by itself with libc, and the only way
     /// without it (pass `init.environ_map`).
     pub fn useEnvironment(self: *Core, environ: *const std.process.Environ.Map) void {
-        self.lock();
-        defer self.unlock();
+        self.halt();
+        defer self.proceed();
         var entries = environ.iterator();
         while (entries.next()) |item| self.applyEntry(item.key_ptr.*, item.value_ptr.*);
     }
 
     /// Frees what the logger holds and returns it to the state before `init`: console channel and `info`.
     pub fn deinit(self: *Core) void {
-        self.lock();
-        defer self.unlock();
+        self.halt();
+        defer self.proceed();
         self.replaceFilter(std.mem.Allocator.failing, .info);
         self.channels[0] = console_channel.console;
         self.count = 1;
@@ -150,8 +172,8 @@ pub const Core = struct {
 
     /// Adds a destination; the caller keeps it alive until `removeChannel`.
     pub fn addChannel(self: *Core, destination: Channel) error{TooManyChannels}!void {
-        self.lock();
-        defer self.unlock();
+        self.halt();
+        defer self.proceed();
         if (self.count == max_channels) return error.TooManyChannels;
         self.channels[self.count] = destination;
         self.count += 1;
@@ -159,16 +181,16 @@ pub const Core = struct {
 
     /// Replaces every destination by this one.
     pub fn setChannel(self: *Core, destination: Channel) void {
-        self.lock();
-        defer self.unlock();
+        self.halt();
+        defer self.proceed();
         self.channels[0] = destination;
         self.count = 1;
     }
 
     /// Stops delivering to `destination`; one that was never added changes nothing.
     pub fn removeChannel(self: *Core, destination: Channel) void {
-        self.lock();
-        defer self.unlock();
+        self.halt();
+        defer self.proceed();
         var kept: usize = 0;
         for (self.channels[0..self.count]) |existing| {
             if (existing.same(destination)) continue;
@@ -199,8 +221,9 @@ pub const Core = struct {
 
     /// Formats the line of a message and hands it to every channel.
     pub fn emit(self: *Core, message_level: LogLevel, scope: []const u8, message: []const u8) void {
-        self.lock();
-        defer self.unlock();
+        // Not `mutex`: the levels stay free to be asked while the line goes out. The channels change under both.
+        self.delivery.acquire();
+        defer self.delivery.release();
         self.deliverLine(message_level, scope, message);
     }
 
@@ -223,7 +246,7 @@ pub fn render(buffer: []u8, comptime format: []const u8, args: anytype) [:0]cons
 }
 
 fn timestamp(out: *[timestamp_length]u8) []const u8 {
-    const now = std.Io.Clock.real.now(std.Io.Threaded.global_single_threaded.io());
+    const now = std.Io.Clock.real.now(system());
     const seconds: i64 = @intCast(@divFloor(now.nanoseconds, std.time.ns_per_s));
     const micros: u32 = @intCast(@divFloor(@mod(now.nanoseconds, std.time.ns_per_s), std.time.ns_per_us));
     return formatMoment(seconds, micros, out);

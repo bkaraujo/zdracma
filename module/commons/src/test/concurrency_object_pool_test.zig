@@ -16,6 +16,10 @@ const Fake = struct {
     opened: u32 = 0,
     closed: u32 = 0,
     fail_open: bool = false,
+    /// What failed to open did so for want of room.
+    crowded: bool = false,
+    /// A lease to give back from inside `create`, once.
+    give_back: ?struct { pool: *Pool, lease: Pool.Lease } = null,
     healthy: bool = true,
     sound: bool = true,
     /// A pool to borrow from inside `create` and `destroy`, once: what it lent.
@@ -25,7 +29,7 @@ const Fake = struct {
     reenter: ?*Pool = null,
 
     fn factory(self: *Fake) object_pool.Factory(Item) {
-        return .{ .context = self, .create = &create, .destroy = &destroy, .valid = &valid, .sound = &isSound, .noun = "item" };
+        return .{ .context = self, .create = &create, .destroy = &destroy, .valid = &valid, .sound = &isSound, .crowded = &isCrowded, .noun = "item" };
     }
 
     fn from(context: *anyopaque) *Fake {
@@ -39,6 +43,10 @@ const Fake = struct {
             pool.maintain();
         }
         self.meddle();
+        if (self.give_back) |back| {
+            self.give_back = null;
+            back.pool.release(back.lease);
+        }
         if (self.fail_open) return null;
         const item = &self.items[self.opened % self.items.len];
         self.opened += 1;
@@ -60,6 +68,10 @@ const Fake = struct {
 
     fn isSound(context: *anyopaque, _: *Item) bool {
         return from(context).sound;
+    }
+
+    fn isCrowded(context: *anyopaque) bool {
+        return from(context).crowded;
     }
 
     fn valid(context: *anyopaque, _: *Item) bool {
@@ -126,6 +138,52 @@ test "a create that fails gives the place back" {
     try std.testing.expectEqual(0, p.size());
     fake.fail_open = false;
     p.release(try p.acquire());
+}
+
+test "with no room for one more object, an acquire waits for one of those lent" {
+    var fake = Fake{ .crowded = true };
+    var p = try init(&fake, .{ .max_size = 3, .acquire_timeout_ms = 5000 });
+    defer p.deinit();
+    const held = try p.acquire();
+    fake.fail_open = true;
+    const Later = struct {
+        fn run(pool: *Pool, lease: Pool.Lease) void {
+            sleepMs(30);
+            pool.release(lease);
+        }
+    };
+    const thread = try std.Thread.spawn(.{}, Later.run, .{ &p, held });
+    const got = try p.acquire();
+    thread.join();
+    try std.testing.expectEqual(held.object, got.object);
+    // One that comes back while the maker refuses is taken at once.
+    fake.give_back = .{ .pool = &p, .lease = got };
+    const again = try p.acquire();
+    try std.testing.expectEqual(held.object, again.object);
+    try std.testing.expectEqual(1, fake.opened);
+    // With none to wait for, it fails.
+    p.discard(again);
+    try std.testing.expectError(error.CreateFailed, p.acquire());
+}
+
+test "with no room for one more object, an acquire tries to make one again now and then" {
+    var fake = Fake{ .crowded = true };
+    var p = try init(&fake, .{ .max_size = 2, .acquire_timeout_ms = 5000 });
+    defer p.deinit();
+    const held = try p.acquire();
+    defer p.release(held);
+    fake.fail_open = true;
+    const Later = struct {
+        fn run(flag: *bool) void {
+            sleepMs(30);
+            @atomicStore(bool, flag, false, .seq_cst);
+        }
+    };
+    const thread = try std.Thread.spawn(.{}, Later.run, .{&fake.fail_open});
+    const got = try p.acquire();
+    thread.join();
+    try std.testing.expect(got.object != held.object);
+    p.release(got);
 }
 
 test "discard closes the object and frees its place" {

@@ -101,6 +101,18 @@ test "what breaks the rules of the domain is refused, as the screens would refus
     try equalText("account.root.not_inactivable", try check(replica, scratch, .{ .account_frozen = .{ .id = expense, .inactive = true } }));
     try expect((try check(replica, scratch, .{ .account_deleted = .{ .account = expense } })).len > 0);
 
+    const card: @import("domain/ledger/chart.zig").Account = .{ .id = unknown, .parent = expense, .name = "Pets", .type = .expense };
+    for ([_][2]?u8{ .{ 0, 5 }, .{ 32, 5 }, .{ 5, 0 }, .{ null, 32 } }) |days| {
+        var wrong = card;
+        wrong.closing_day, wrong.due_day = days;
+        try equalText("ledger.change.invalid", try check(replica, scratch, .{ .account_created = wrong }));
+        try equalText("ledger.change.invalid", try check(replica, scratch, .{ .account_changed = wrong }));
+    }
+    for ([_]u8{ 0, 13 }) |month| {
+        const planned: events.Payload = .{ .budget_saved = .{ .year = 2026, .items = &.{.{ .account = expense, .month = month, .amount = .of(100) }} } };
+        try equalText("ledger.change.invalid", try check(replica, scratch, planned));
+    }
+
     // Transactions.
     const bank = for (chart.accounts.values()) |account| {
         if (account.type == .bank and account.parent != null) break account.id;
@@ -280,4 +292,33 @@ test "what is sent is written as the rules clean it, and what is stored may be s
     try equalText("ANTIGA ", again.name.?);
     try equalText("Nova", again.description.?);
     try equalText("Fone ", again.legs[2].memo.?);
+}
+
+test "the server refuses what gives back more than was paid, and an installment past the last" {
+    const fixture = @import("../fixture.zig");
+    const kits = @import("../book.zig");
+    var book: kits.Book = try .init(gpa);
+    defer book.deinit();
+    const id = try book.pay(100, today);
+    var replica: replicas.Replica = try .init(gpa, fixture.id(1), @splat(@splat(9)));
+    defer replica.deinit();
+    std.mem.swap(@TypeOf(replica.ledger), &replica.ledger, &book.ledger);
+    defer std.mem.swap(@TypeOf(replica.ledger), &replica.ledger, &book.ledger);
+    const scratch = book.scratch();
+    var sent = replica.ledger.transactions.find(id).?.*;
+    var legs = [_]kits.Leg{ sent.legs[0], sent.legs[1], undefined, undefined };
+    for (legs[2..], sent.legs, 0..) |*leg, bought, at| leg.* = bought.refundOf(fixture.id(@intCast(800 + at)), .of(101), today);
+    sent.legs = &legs;
+    try equalText("transaction.refund.over", key(try validation.check(&replica, scratch, .{ .transaction_written = sent })));
+    var new = sent;
+    new.id = fixture.id(810);
+    try equalText("transaction.refund.over", key(try validation.check(&replica, scratch, .{ .transaction_written = new })));
+    // One written so before may still change.
+    try replica.ledger.transactions.put(sent);
+    sent.note = "Conferir";
+    try equalText("", key(try validation.check(&replica, scratch, .{ .transaction_written = sent })));
+
+    var parcels = [_]kits.Leg{ kits.numbered(legs[0], 3, null), kits.numbered(legs[1], 3, null) };
+    new.legs = &parcels;
+    try equalText("transaction.installments.splits", key(try validation.check(&replica, scratch, .{ .transaction_written = new })));
 }

@@ -114,6 +114,12 @@ test "the client reads the server it calls, as http://host:port" {
     try std.testing.expectEqualStrings("api.local", where.host);
     try std.testing.expectEqual(5000, where.port);
     try std.testing.expectEqual(80, (try config.endpoint("HTTP://api")).port);
+    const address = try config.endpoint("http://[::1]:5000/");
+    try std.testing.expectEqualStrings("::1", address.host);
+    try std.testing.expectEqual(5000, address.port);
+    try std.testing.expectEqual(80, (try config.endpoint("http://[2001:db8::7]")).port);
+    const broken = [_][]const u8{ "http://[::1", "http://[db]:80", "http://[::1]5000", "http://[::1]:0", "http://::1", "http://::1:5000" };
+    for (broken) |api| try std.testing.expectError(error.InvalidSetting, config.endpoint(api));
     const refused = [_][]const u8{ "https://api:5000", "api:5000", "http://", "http://api:x", "http://api:0", "http://api/v1", "http://a b:1", "http://:80" };
     for (refused) |api| try std.testing.expectError(error.InvalidSetting, config.endpoint(api));
     try std.testing.expectEqualStrings("", (try parse(&arena, "dracma: {}")).client.api);

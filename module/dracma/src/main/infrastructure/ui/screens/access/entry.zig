@@ -124,10 +124,17 @@ pub fn labeled(here: Here, editor: *editors.Editor, how: Labeled) !@import("infr
     return result;
 }
 
-/// A field of CPF shows what was typed or pasted with the dots and the dash where they go (`access.typedCpf`).
+/// A field of CPF shows what was typed or pasted with the dots and the dash where they go (`access.typedCpf`); the caret
+/// stays after the digits it was after.
 pub fn typedCpf(editor: *editors.Editor) !void {
     const typed = access.typedCpf(editor.slice());
-    if (!std.mem.eql(u8, typed.text(), editor.slice())) try editor.set(typed.text());
+    if (std.mem.eql(u8, typed.text(), editor.slice())) return;
+    var before: usize = 0;
+    for (editor.slice()[0..editor.cursor]) |byte| before += @intFromBool(std.ascii.isDigit(byte));
+    try editor.set(typed.text());
+    var at: usize = 0;
+    while (at < typed.text().len and before > 0) : (at += 1) before -= @intFromBool(std.ascii.isDigit(typed.text()[at]));
+    editor.moveTo(at, false);
 }
 
 /// The line of what was refused, in the color of an error.

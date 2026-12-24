@@ -48,13 +48,16 @@ pub const FinanceLedger = struct {
         defer arena.deinit();
         var text: [36]u8 = undefined;
         const key = ids.text(ledger, &text);
-        if (self.directory.holder) |holder| self.claimed = holder.taken.load(.acquire);
+        // Of before the reading, and kept only once it went through: one that failed leaves in memory the ledger of the
+        // claim of before, which must not be written.
+        const claimed = if (self.directory.holder) |holder| holder.taken.load(.acquire) else self.claimed;
         const reading = @import("infrastructure/persistence/finance_reading.zig");
         var replica = try reading.read(gpa, arena.allocator(), conn, ledger, key);
         errdefer replica.deinit();
 
         const rows = @import("infrastructure/persistence/finance_rows.zig");
         self.writable = rows.flagOf(try reading.first(arena.allocator(), conn, rows.writes, &.{key}));
+        self.claimed = claimed;
         logger.info(module_name, "ledger read ({d} transactions)", .{replica.ledger.transactions.all().len});
         return replica;
     }
@@ -76,14 +79,25 @@ pub const FinanceLedger = struct {
     /// One transaction.
     // coverage: off
     fn keep(conn: *pg.Connection, scratch: Allocator, replica: *const replicas.Replica, payloads: []const events.Payload) !void {
-        const writing = @import("infrastructure/persistence/finance_writing.zig");
+        var text: [36]u8 = undefined;
         try conn.exec("begin", &.{});
-        writing.write(scratch, conn, replica, payloads) catch |err| {
+        changed(conn, scratch, replica, payloads, ids.text(replica.ledger.id, &text)) catch |err| {
             const code = conn.lastCode();
             conn.exec("rollback", &.{}) catch {};
             if (err == error.Postgres and std.mem.eql(u8, code, "42501")) return error.Denied;
             return err;
         };
         try conn.exec("commit", &.{});
+    }
+
+    /// The version first, as the server does: a client of the server that read the ledger before has to read it again, and
+    /// the row of the ledger is held before any other.
+    // coverage: off
+    fn changed(conn: *pg.Connection, scratch: Allocator, replica: *const replicas.Replica, payloads: []const events.Payload, key: []const u8) !void {
+        const rows = @import("infrastructure/persistence/finance_rows.zig");
+        try conn.exec(rows.advance, &.{key});
+
+        const writing = @import("infrastructure/persistence/finance_writing.zig");
+        try writing.write(scratch, conn, replica, payloads);
     }
 };

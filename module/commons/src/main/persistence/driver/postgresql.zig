@@ -58,8 +58,10 @@ const watched = "tcp_keepalives_idle\x0030\x00tcp_keepalives_interval\x0010\x00t
 pub const Param = ?[]const u8;
 
 /// `AuthenticationFailed`: the server did not take the user and the password (SQLSTATE `28P01` or `28000`), or did not
-/// prove it knows the password.
-pub const Error = error{ Postgres, ConnectionLost, Protocol, UnsupportedAuthentication, AuthenticationFailed };
+/// prove it knows the password. `UnsupportedAuthentication`: one this client has not, or the password asked in clear by a
+/// server that is not on this machine. `TooManyConnections`: the server, the database or the user has no room for one more
+/// (SQLSTATE `53300`).
+pub const Error = error{ Postgres, ConnectionLost, Protocol, UnsupportedAuthentication, AuthenticationFailed, TooManyConnections };
 
 const Message = struct { tag: u8, body: []const u8 };
 
@@ -163,11 +165,17 @@ pub const Connection = struct {
         self.* = .{ .gpa = gpa, .io = io, .transport = try Transport.open(io, options), .timeouts = options.timeouts };
         errdefer self.transport.close(io);
         self.transport.attach(io, &self.read_buffer, &self.write_buffer);
-        try self.startup(options);
-        try self.authenticate(options.password);
-        try self.drain();
+        self.establish(options) catch |err| {
+            return if (std.mem.eql(u8, self.lastCode(), "53300")) Error.TooManyConnections else err;
+        };
         self.transport.patience(self.timeouts.response_ms);
         return self;
+    }
+
+    fn establish(self: *Connection, options: Options) !void {
+        try self.startup(options);
+        try self.authenticate(options);
+        try self.drain();
     }
 
     /// Other limits from now on (`connect_ms` is the one of the next `ping`).
@@ -210,8 +218,9 @@ pub const Connection = struct {
         const started: clock.Stopwatch = .start();
         self.send(sql, params) catch return self.lost();
         var rows: Rows = .{ .connection = self, .started = started };
-        rows.label_len = @min(sql.len, rows.label.len);
-        @memcpy(rows.label[0..rows.label_len], sql[0..rows.label_len]);
+        const label = labelOf(sql);
+        rows.label_len = label.len;
+        @memcpy(rows.label[0..label.len], label);
         return rows;
     }
 
@@ -279,7 +288,7 @@ pub const Connection = struct {
         var body = std.Io.Writer.fixed(&buffer);
         try body.writeInt(u32, protocol_version, .big);
         try body.print("user\x00{s}\x00database\x00{s}\x00", .{ options.user, options.database });
-        try body.print("client_encoding\x00UTF8\x00search_path\x00\"{s}\"\x00", .{options.schema});
+        try body.print("client_encoding\x00UTF8\x00DateStyle\x00ISO\x00search_path\x00\"{s}\"\x00", .{options.schema});
         try body.print("statement_timeout\x00{d}\x00", .{options.timeouts.statement_ms});
         try body.print("idle_in_transaction_session_timeout\x00{d}\x00", .{options.timeouts.idle_transaction_ms});
         try body.writeAll(watched ++ "\x00");
@@ -289,7 +298,7 @@ pub const Connection = struct {
         try w.flush();
     }
 
-    fn authenticate(self: *Connection, password: []const u8) !void {
+    fn authenticate(self: *Connection, options: Options) !void {
         logger.verbose(module_name, "conn authentication", .{});
         var random: [18]u8 = undefined;
         self.io.random(&random);
@@ -304,9 +313,13 @@ pub const Connection = struct {
             proof = proof.after(step) orelse return Error.AuthenticationFailed;
             switch (step) {
                 0 => return,
-                3 => try self.sendPassword(password),
+                3 => {
+                    // There is no TLS here: across a network anyone on the way would read it.
+                    if (!onThisMachine(options.host)) return Error.UnsupportedAuthentication;
+                    try self.sendPassword(options.password);
+                },
                 10 => try self.sendSaslInitial(client.first()),
-                11 => try self.sendRaw(try client.final(password, data)),
+                11 => try self.sendRaw(try client.final(options.password, data)),
                 12 => try client.verify(data),
                 else => return Error.UnsupportedAuthentication,
             }
@@ -409,7 +422,7 @@ pub const Rows = struct {
     done: bool = false,
     /// When the query was sent, and the start of its SQL, for the timing log.
     started: clock.Stopwatch,
-    label: [64]u8 = undefined,
+    label: [label_max]u8 = undefined,
     label_len: usize = 0,
 
     pub fn next(self: *Rows) !?Row {
@@ -429,7 +442,13 @@ pub const Rows = struct {
         return null;
     }
 
-    /// Drops what is left.
+    /// Drops what is left; the error among it, which may undo what the statement did (a constraint checked at its end), is
+    /// answered. For who read the rows it wanted of a statement that writes.
+    pub fn end(self: *Rows) !void {
+        while (try self.next()) |_| {}
+    }
+
+    /// Drops what is left, an error included: for a `defer`, when what matters was read or already failed.
     pub fn finish(self: *Rows) void {
         while (self.next() catch null) |_| {}
     }
@@ -466,6 +485,25 @@ pub const Row = struct {
         return self.get(column) orelse "";
     }
 };
+
+const label_max = 64;
+
+/// What the log says of a statement: its start, up to the first quote. What is quoted may be the name of a user (the role
+/// of a CPF) or a password.
+pub fn labelOf(sql: []const u8) []const u8 {
+    const end = std.mem.findAny(u8, sql, "\"'") orelse sql.len;
+    return sql[0..@min(end, label_max)];
+}
+
+/// Whether `host` is this machine, by its loopback address.
+pub fn onThisMachine(host: []const u8) bool {
+    if (std.mem.eql(u8, host, "localhost")) return true;
+    const address = net.IpAddress.parse(host, 0) catch return false;
+    return switch (address) {
+        .ip4 => |ip4| ip4.bytes[0] == 127,
+        .ip6 => |ip6| std.mem.eql(u8, &ip6.bytes, &(@as([15]u8, @splat(0)) ++ .{1})),
+    };
+}
 
 // coverage: off
 fn connect(io: std.Io, host: []const u8, port: u16) !net.Stream {

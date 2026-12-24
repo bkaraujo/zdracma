@@ -290,6 +290,10 @@ test "the lines while editing: one added, one taken out, what is missing; a day,
     try desk.key(.enter);
     try expect(!drawer.edit.picker.open);
     try equal(@as(u8, 9), drawer.edit.rows.items[0].day.day);
+    // What is paid at once has no installment 20.
+    try desk.click(head.child("save"));
+    try expect(drawer.edit.editing() and drawer.said.len > 0);
+    try drawer.edit.rows.items[0].installment.set("");
     try desk.click(head.child("save"));
     try expect(!drawer.edit.editing());
     var memo: ?[]const u8 = null;
@@ -560,4 +564,56 @@ test "a line whose day goes to another year stays in the panel while it is edite
     try desk.click(head.child("save"));
     try expect(!drawer.edit.editing());
     try expect(desk.rect(legs.at(0)).w > 0);
+}
+
+test "a line added in a year with no 29th of February is of its 28th" {
+    var desk: Desk = undefined;
+    try desk.init(true);
+    defer desk.deinit();
+    try desk.example(.statement);
+    const rent = try rowOf(&desk, "Aluguel");
+    const drawer = &state(&desk).drawer;
+    const book = &desk.application.book.?;
+    var moved = find(&desk, rent).*;
+    moved.date = .{ .year = 2024, .month = 2, .day = 29 };
+    moved.installments = 24;
+    var arena: std.heap.ArenaAllocator = .init(std.testing.allocator);
+    defer arena.deinit();
+    const parcels = try arena.allocator().dupe(model.Leg, moved.legs);
+    for (parcels) |*leg| {
+        leg.installment = 13;
+        leg.due = .{ .year = 2025, .month = 2, .day = 28 };
+    }
+    moved.legs = parcels;
+    try book.replica.ledger.transactions.put(moved);
+    try desk.draw();
+    try desk.click(head.child("edit"));
+    try desk.click(body.child("legs").child("top").child("add"));
+    const added = drawer.edit.rows.items[drawer.edit.rows.items.len - 1].day;
+    try equal(@as(i32, 2025), added.year);
+    try equal(@as(u8, 28), added.day);
+}
+
+test "Lançar sent again after an answer that was lost writes the same entry" {
+    var desk: Desk = undefined;
+    try desk.init(true);
+    defer desk.deinit();
+    try desk.example(.statement);
+    try desk.click(desks.tools.child("action"));
+    const form = &state(&desk).entry;
+    const id = form.id;
+    form.account = named(&desk, "Nubank");
+    form.other = named(&desk, "Supermercado");
+    form.cents = 500;
+    try form.description.set("Feira");
+    try desk.click(entry.child("actions").child("save"));
+    try equal(id, entryOf(&desk, "Feira").?.id);
+    // As it would be, had the answer not come: the dialog still open.
+    const count = desk.application.book.?.ledger().transactions.all().len;
+    form.open = true;
+    try desk.draw();
+    try desk.click(entry.child("actions").child("save"));
+    try equal(count, desk.application.book.?.ledger().transactions.all().len);
+    try desk.click(desks.tools.child("action"));
+    try expect(!ids.eql(id, form.id));
 }

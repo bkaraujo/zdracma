@@ -290,6 +290,7 @@ pub const Ui = struct {
     /// The clipboard's text is asked for; it comes as a `paste` event.
     pub fn paste(self: *Ui) void {
         self.clipboard.paste = true;
+        self.input.asker = self.focus;
     }
 
     /// The wheel's move when the pointer is over the part `id` (where it was in the frame before) and nothing drawn over

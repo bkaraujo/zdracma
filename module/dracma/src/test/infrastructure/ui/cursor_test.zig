@@ -64,6 +64,11 @@ test "with the compositor's shapes, the shape follows the part under the pointer
     try leave(&f);
     try motion(&f, 100, 2);
     try equal(@as(usize, 0), (try f.requests()).len);
+    // Taken off and put back: a new pointer has a shape of its own, by the same manager.
+    try f.server.say(&f.session, id.seat, 0, .{@as(u32, 0)});
+    try f.expectPairs(&.{ .{ id.pointer, 1 }, .{ device, 0 } });
+    try f.server.say(&f.session, id.seat, 0, .{@as(u32, 1)});
+    try f.expectPairs(&.{ .{ id.seat, 0 }, .{ id.pointer + 1, 1 } });
 }
 
 /// A theme of square images of one color, `side` pixels a side, with none of `missing`.

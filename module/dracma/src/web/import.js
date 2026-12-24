@@ -91,14 +91,19 @@
     };
 
     const importLines = async () => {
-        const review = state.review;
+        const sent = state.review;
         const done = await App.api("POST", `/ledgers/${ledgerId()}/import/confirm`, {send: "import.ImportFile", body: file(), as: "screen.Done"});
-        if (!done.ok) return Toast.show(saidOf(done.refused));
-        Toast.show(review.count === 1 ? "Lançamento salvo" : `${review.count} lançamentos importados`);
+        if (!done.ok) {
+            Toast.show(saidOf(done.refused));
+            // Another person changed the ledger: the lines are reviewed again against what it is now.
+            if (done.refused.key === "ledger.changed" && state.review === sent) await review();
+            return;
+        }
+        Toast.show(sent.count === 1 ? "Lançamento salvo" : `${sent.count} lançamentos importados`);
         // Left meanwhile, for another file or another ledger: the lines are written, and there is nothing to show here.
         if (state.review === null) return;
-        const account = review.accounts.find((one) => Protobuf.idText(one.id) === state.account);
-        state.done = {count: review.count, account: account?.name ?? ""};
+        const account = sent.accounts.find((one) => Protobuf.idText(one.id) === state.account);
+        state.done = {count: sent.count, account: account?.name ?? ""};
         render();
     };
 

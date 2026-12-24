@@ -262,3 +262,14 @@ test "refuses a day past the year 9999, typed or of an installment" {
     try t.expectKey(range, try book.reverse(spec.id, &.{.{ .installment = 2, .day = d(10000, 1, 1) }}, &.{}));
     try t.expectDone(try book.reverse(spec.id, &.{.{ .installment = 2, .day = d(9999, 12, 31) }}, &.{}));
 }
+
+test "what is paid at once takes no installment when edited" {
+    var book: Book = try .init(gpa);
+    defer book.deinit();
+    const id = try book.pay(100, t.d(2026, 10, 5));
+    const legs = [_]t.Leg{ t.numbered(t.out(fixture.bank_a, 100), 5, null), t.numbered(t.in(fixture.market, 100), 5, null) };
+    try t.expectKey("transaction.installments.splits", try book.update(id, &legs));
+    const first = try book.draft(t.d(2026, 10, 5), &.{ t.numbered(t.out(fixture.bank_a, 9), 1, null), t.numbered(t.in(fixture.market, 9), 1, null) });
+    try t.expectDone(try book.create(first));
+    try t.expectDone(try book.update(first.id, first.legs));
+}

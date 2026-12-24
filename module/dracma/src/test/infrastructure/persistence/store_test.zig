@@ -270,7 +270,7 @@ test "a second window is refused the ledger while the first has it, and what the
     try std.testing.expectError(error.LedgerInUse, snapshots.load(gpa, io, tmp.dir, ledger));
     first.deinit();
     first = try snapshots.load(gpa, io, tmp.dir, ledger);
-    // The journal is another file from here on; the lock is the same.
+    // The journal starts again; the lock is the same.
     try snapshots.compact(gpa, io, tmp.dir, &first);
     try std.testing.expectError(error.LedgerInUse, snapshots.load(gpa, io, tmp.dir, ledger));
     first.deinit();
@@ -308,4 +308,47 @@ test "a write refused by the disk is not in the journal when it opens again" {
     const chart = &again.replica.?.ledger.chart;
     for ([_]u8{ 12, 13, 14 }) |refused| try expect(chart.find(@splat(refused)) == null);
     try expect(chart.find(@splat(15)) != null);
+}
+
+test "a journal that cannot start again after the snapshot does so before the next write, and nothing is lost" {
+    var tmp = std.testing.tmpDir(.{});
+    defer tmp.cleanup();
+    defer journals.forced_failures = 0;
+    var loaded = try snapshots.load(gpa, io, tmp.dir, ledger);
+    try append(&loaded, &.{ created, account(12, "Um") });
+    loaded.deinit();
+    loaded = try snapshots.load(gpa, io, tmp.dir, ledger);
+    const old = try tmp.dir.readFileAlloc(io, journals.file_name, gpa, .limited(1 << 20));
+    defer gpa.free(old);
+
+    // The snapshot is written (its sync goes through), the journal is not renewed.
+    journals.failures_after = 1;
+    journals.forced_failures = 1;
+    try std.testing.expectError(error.InputOutput, snapshots.compact(gpa, io, tmp.dir, &loaded));
+    try equal(@as(?u64, 1), loaded.journal.behind);
+    try append(&loaded, &.{account(13, "Dois")});
+    loaded.deinit();
+    loaded = try snapshots.load(gpa, io, tmp.dir, ledger);
+    for ([_]u8{ 12, 13 }) |kept| try expect(loaded.replica.?.ledger.chart.find(@splat(kept)) != null);
+    loaded.deinit();
+
+    // The journal of before the snapshot, as a crash between the two would leave: refused by the disk once, then renewed.
+    try tmp.dir.writeFile(io, .{ .sub_path = journals.file_name, .data = old });
+    journals.failures_after = 1;
+    journals.forced_failures = 1;
+    try std.testing.expectError(error.InputOutput, snapshots.load(gpa, io, tmp.dir, ledger));
+    loaded = try snapshots.load(gpa, io, tmp.dir, ledger);
+    defer loaded.deinit();
+    try equal(@as(u64, 1), loaded.journal.generation);
+    try expect(loaded.replica.?.ledger.chart.find(@splat(12)) != null);
+}
+
+test "a ledger opens where the file system has no locks" {
+    var tmp = std.testing.tmpDir(.{});
+    defer tmp.cleanup();
+    journals.forced_unlocked = true;
+    var loaded = try snapshots.load(gpa, io, tmp.dir, ledger);
+    defer loaded.deinit();
+    try append(&loaded, &.{created});
+    try expect(!journals.forced_unlocked);
 }

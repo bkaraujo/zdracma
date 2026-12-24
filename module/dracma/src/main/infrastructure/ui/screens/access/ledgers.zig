@@ -92,7 +92,7 @@ fn invitations(gate: *Gate, here: Here, list: []const access.Invitation) !void {
     }
     try cards.end(ui);
     const answer = answered orelse return;
-    if (gate.facade.answer(answer[0].id, answer[1])) |refused| return gate.said.set(try here.said(refused));
+    if (gate.facade.answer(answer[0].id, answer[1])) |refused| return gate.refuse(here, &gate.said, refused);
     gate.lists.stale = true;
     if (answer[1]) here.tell("Convite aceito: {s}", .{answer[0].ledger}) else here.tell("Convite recusado", .{});
 }
@@ -162,7 +162,7 @@ fn novel(gate: *Gate, here: Here) !void {
     if (typed.changed) gate.said = .{};
     if (!(create or typed.submitted)) return;
     const name = access.trimmed(gate.forms.ledger.slice());
-    if (gate.facade.createLedger(here.scratch, name)) |refused| return gate.said.set(try here.said(refused));
+    if (gate.facade.createLedger(here.scratch, name)) |refused| return gate.refuse(here, &gate.said, refused);
     here.tell("Livro {s} criado", .{name});
     gate.forms.ledger.clear();
     gate.said = .{};

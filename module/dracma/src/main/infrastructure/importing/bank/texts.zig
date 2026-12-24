@@ -103,11 +103,17 @@ pub fn day(text: []const u8) ?date.Date {
     return checked(.{ .year = number(u16, text[6..10]), .month = number(u8, text[3..5]), .day = number(u8, text[0..2]) });
 }
 
-/// `31/12`, of the year of `last`, the last day of the document; after it, of the year before.
+/// `31/12`, of the year of `last`, the last day of the document; after it, of the year before. `29/02` is of the last
+/// year that has it.
 pub fn dayOfYear(text: []const u8, last: date.Date) ?date.Date {
     if (!shaped(text, "00/00")) return null;
-    const found = checked(.{ .year = last.year, .month = number(u8, text[3..5]), .day = number(u8, text[0..2]) }) orelse return null;
-    return if (date.order(found, last) == .gt) date.addMonths(found, -12) else found;
+    // Eight years at most from one 29th of February to the next.
+    for (0..9) |back| {
+        const year = last.year -| @as(u16, @intCast(back));
+        const found = checked(.{ .year = year, .month = number(u8, text[3..5]), .day = number(u8, text[0..2]) }) orelse continue;
+        if (date.order(found, last) != .gt) return found;
+    }
+    return null;
 }
 
 fn checked(found: date.Date) ?date.Date {

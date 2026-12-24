@@ -2,6 +2,8 @@
 //! know the platform). Positions are physical pixels of the window.
 const std = @import("std");
 
+const Id = @import("infrastructure/ui/toolkit/id.zig").Id;
+
 pub const Key = enum {
     tab,
     enter,
@@ -57,6 +59,8 @@ pub const Frame = struct {
     /// The clipboard's text, when it came.
     paste: std.ArrayList(u8) = .empty,
     pasted: bool = false,
+    /// The part that asked for the clipboard's text: what comes when the keyboard is elsewhere is not for it.
+    asker: ?Id = null,
     focused: bool = true,
 
     pub fn deinit(self: *Frame, gpa: std.mem.Allocator) void {
@@ -110,6 +114,16 @@ pub const Frame = struct {
         self.keys.clearRetainingCapacity();
         self.text.clearRetainingCapacity();
         self.pasted = false;
+    }
+
+    /// The clipboard's text that came, taken by the part with the keyboard, `focus`; null when none did, or when the one
+    /// that asked for it has the keyboard no more.
+    pub fn takePaste(self: *Frame, focus: Id) ?[]const u8 {
+        if (!self.pasted) return null;
+        self.pasted = false;
+        const asker = self.asker orelse focus;
+        self.asker = null;
+        return if (asker == focus) self.paste.items else null;
     }
 
     /// Was `key` pressed (and not yet taken by a part of the screen)?

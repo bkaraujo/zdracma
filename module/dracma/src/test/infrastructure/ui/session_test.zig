@@ -209,8 +209,42 @@ test "a seat with a pointer gives one, once" {
     defer f.deinit();
     try withPointer(&f);
     try f.server.say(&f.session, id.seat, 0, .{@as(u32, 3)});
-    try f.server.say(&f.session, id.seat, 0, .{@as(u32, 2)});
     try equal(@as(usize, 0), (try f.requests()).len);
+}
+
+test "a pointer or a keyboard taken off is let go, and asked for again when it is back" {
+    var f: Fixture = undefined;
+    try f.init();
+    defer f.deinit();
+    try withPointer(&f);
+    try motion(&f, 200, 150);
+    try click(&f, 0x110, 1);
+    while (f.session.pop()) |_| {}
+    f.session.keyboard.modifiers = .{ .control = true };
+    f.session.keyboard.repeating = .{ .sym = 'a' };
+    try f.server.say(&f.session, id.seat, 0, .{@as(u32, 0)});
+    try f.expectPairs(&.{ .{ id.pointer, 1 }, .{ id.keyboard, 0 } });
+    try equal(Event.pointer_leave, f.session.pop().?);
+    try equal(@as(u8, 0), f.session.pointer.held);
+    try expect(!f.session.keyboard.modifiers.control and f.session.keyboard.repeating == null);
+    try f.server.say(&f.session, id.seat, 0, .{@as(u32, 3)});
+    try f.expectPairs(&.{ .{ id.seat, 0 }, .{ id.seat, 1 } });
+
+    // A seat too old for the requests: only forgotten.
+    f.session.globals.getPtr(.seat).*.?.version = 2;
+    try f.server.say(&f.session, id.seat, 0, .{@as(u32, 0)});
+    try equal(@as(usize, 0), (try f.requests()).len);
+}
+
+test "no buffer before the first configure" {
+    var f: Fixture = undefined;
+    try f.init();
+    defer f.deinit();
+    try f.boot();
+    try expect(try f.session.acquire() == null);
+    try equal(@as(usize, 0), (try f.requests()).len);
+    try f.configure(400, 300, &.{4});
+    try expect(try f.session.acquire() != null);
 }
 
 test "a seat with only a keyboard gives no pointer" {
@@ -220,8 +254,7 @@ test "a seat with only a keyboard gives no pointer" {
     try f.boot();
     try f.server.say(&f.session, id.seat, 0, .{@as(u32, 2)});
     try f.expectPairs(&.{.{ id.seat, 1 }});
-    try f.server.say(&f.session, id.seat, 0, .{@as(u32, 0)});
-    try equal(@as(usize, 0), (try f.requests()).len);
+    try equal(@as(u32, 0), f.session.ids.get(.pointer));
 }
 
 test "the buttons of the bar light up when the pointer is over them, and only then is the window drawn again" {
@@ -415,6 +448,7 @@ test "when the memory cannot be had, the error is the window's" {
     try f.init();
     defer f.deinit();
     try f.boot();
+    try f.configure(400, 300, &.{4});
     f.memory.fail = true;
     try equal(error.ShmFailed, f.session.acquire());
 }

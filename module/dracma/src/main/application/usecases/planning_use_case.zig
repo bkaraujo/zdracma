@@ -85,7 +85,7 @@ pub const PlanningUseCase = struct {
                 .name = names.name(id),
                 .depth = depthOf(tree, account),
                 .kind = kind,
-                .color = if (kind == .group) records_case.colorOf(id) else 0,
+                .color = if (kind == .group) try records_case.colorOf(scratch, id) else 0,
                 .months = months,
                 .total = sum(months),
                 .before = realized.total,

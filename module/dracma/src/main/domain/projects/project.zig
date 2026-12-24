@@ -29,7 +29,7 @@ const group_keys: Keys = .{
 
 /// A new project, or the new name of the one of `id`.
 pub fn save(projects: *const Projects, a: Allocator, id: Id, name: []const u8) Allocator.Error!Outcome(Project) {
-    const stripped = texts.strip(name);
+    const stripped = try texts.compose(a, texts.strip(name));
     if (try nameRefusal(a, projects.projects.values(), .{ .id = id, .name = stripped }, project_keys)) |refused| {
         return .{ .refused = refused };
     }
@@ -45,7 +45,7 @@ pub fn rename(projects: *const Projects, a: Allocator, id: Id, name: []const u8)
 }
 
 pub fn saveGroup(projects: *const Projects, a: Allocator, id: Id, name: []const u8) Allocator.Error!Outcome(Group) {
-    const stripped = texts.strip(name);
+    const stripped = try texts.compose(a, texts.strip(name));
     if (try nameRefusal(a, projects.groups.values(), .{ .id = id, .name = stripped }, group_keys)) |refused| {
         return .{ .refused = refused };
     }

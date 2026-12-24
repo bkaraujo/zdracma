@@ -9,8 +9,8 @@
 //! A wait may also `reserve` its slot first and `arm` it later: its ticket can then be `cancelTicket`ed before it is
 //! armed, and `arm` runs the task at once, so a waker never misses a waiter that has not parked yet.
 //!
-//! The waits live in a table fixed at `init`. A slot's state is its generation and its phase (idle, armed, reserved, or
-//! reserved and canceled), so whoever turns an armed slot off by compare-and-swap (an event, a deadline, a cancellation)
+//! The waits live in a table fixed at `init`. A slot's state is its generation and its phase (`Phase`), so whoever
+//! turns an armed slot off by compare-and-swap (an event, a deadline, a cancellation)
 //! is the only one that fires it, and an event left from an older wait of the same slot is ignored. The deadlines are
 //! found by going through the table when the earliest of them is due: no heap, no lock. Linux only.
 const std = @import("std");
@@ -69,31 +69,35 @@ pub const InitError = Allocator.Error || error{SystemResources};
 /// Tests only: the next `withdraw` finds its slot fired by someone else, as when a `cancel` gets there first.
 pub var lose_withdraw: bool = false;
 
+/// Tests only: runs once between the registration of a descriptor and the arming of its slot.
+pub var before_armed: ?struct { context: *anyopaque, call: *const fn (*anyopaque) void } = null;
+
 const none: i64 = std.math.maxInt(i64);
 /// The epoll data of the reactor's own wake-up descriptor; a wait's is its generation and slot, never all ones.
 const wake_marker: u64 = std.math.maxInt(u64);
 
 const Slot = struct {
-    /// generation << 2 | phase.
+    /// generation << 3 | phase.
     state: std.atomic.Value(u64) = .init(0),
     deadline_ns: std.atomic.Value(i64) = .init(none),
     /// Written by the parker before arming; read by whoever fires the slot.
     wait: *Wait = undefined,
 };
 
-/// `dropped`: reserved, then canceled before it was armed.
-const Phase = enum(u2) { idle, armed, reserved, dropped };
+/// `dropped`: reserved, then canceled before it was armed. `early`: its descriptor, already in the epoll set, was ready
+/// before it was armed.
+const Phase = enum(u3) { idle, armed, reserved, dropped, early };
 
 fn stateOf(generation: u32, phase: Phase) u64 {
-    return @as(u64, generation) << 2 | @intFromEnum(phase);
+    return @as(u64, generation) << 3 | @intFromEnum(phase);
 }
 
 fn phaseOf(state: u64) Phase {
-    return @enumFromInt(@as(u2, @truncate(state)));
+    return @enumFromInt(@as(u3, @truncate(state)));
 }
 
 fn generationOf(state: u64) u32 {
-    return @truncate(state >> 2);
+    return @truncate(state >> 3);
 }
 
 pub const Reactor = struct {
@@ -191,12 +195,24 @@ pub const Reactor = struct {
         slot.wait = wait;
         slot.deadline_ns.store(deadline, .monotonic);
         wait.ticket.store(ticket, .monotonic);
-        if (slot.state.cmpxchgStrong(stateOf(generation, .reserved), stateOf(generation, .armed), .seq_cst, .seq_cst) != null) {
-            slot.state.store(stateOf(generation, .idle), .seq_cst);
-            return self.end(index, wait, .canceled);
-        }
+        // Before the slot is armed: once it is, the wait may end, its task park the same descriptor again (or close it) and
+        // a late registration would undo the new one.
         if (watch.fd) |fd| {
-            register(self.epoll, fd, watch.interest, index, generation) catch |err| return self.withdraw(index, generation, err);
+            register(self.epoll, fd, watch.interest, index, generation) catch |err| {
+                slot.state.store(stateOf(generation, .idle), .seq_cst);
+                _ = self.free.push(index);
+                return err;
+            };
+        }
+        if (comptime builtin.is_test) {
+            if (before_armed) |hook| {
+                before_armed = null;
+                hook.call(hook.context);
+            }
+        }
+        if (slot.state.cmpxchgStrong(stateOf(generation, .reserved), stateOf(generation, .armed), .seq_cst, .seq_cst)) |found| {
+            slot.state.store(stateOf(generation, .idle), .seq_cst);
+            return self.end(index, wait, if (phaseOf(found) == .early) .ready else .canceled);
         }
         if (self.lower(deadline)) self.wake();
         // A closing reactor refuses; `deinit` may have gone through the table before this slot was armed.
@@ -269,8 +285,14 @@ pub const Reactor = struct {
 
     /// Leaves the task to the thread, which submits it once the pool has room; waits for room when even that is full.
     fn postpone(self: *Reactor, task: *Task) void {
-        if (self.postponed.push(task)) return self.wake();
-        self.hand(task);
+        if (!self.postponed.push(task)) return self.hand(task);
+        self.wake();
+        // A closing reactor may have looked at them for the last time just before.
+        if (self.closed.load(.seq_cst)) self.handPostponed();
+    }
+
+    fn handPostponed(self: *Reactor) void {
+        while (self.postponed.pop()) |task| self.hand(task);
     }
 
     /// Submits `task`, waiting for room; runs it here once the pool has closed.
@@ -304,7 +326,16 @@ pub const Reactor = struct {
 
     fn deliver(self: *Reactor, data: u64) void {
         if (data == wake_marker) return self.drainWaker();
-        _ = self.fire(@truncate(data), @truncate(data >> 32), .ready);
+        const index: u32 = @truncate(data);
+        const generation: u32 = @truncate(data >> 32);
+        const slot = &self.slots[index];
+        var state = slot.state.load(.seq_cst);
+        while (state == stateOf(generation, .reserved)) {
+            // Not armed yet: `arm` finds it ready.
+            state = atomics.swap(u64, &slot.state, state, stateOf(generation, .early), .seq_cst) orelse return;
+        }
+        // Nothing for an event left from an older wait.
+        _ = self.fire(index, generation, .ready);
     }
 
     fn resubmit(self: *Reactor) void {
@@ -338,10 +369,9 @@ pub const Reactor = struct {
             const state = slot.state.load(.seq_cst);
             if (phaseOf(state) == .armed) _ = self.fire(@intCast(index), generationOf(state), .canceled);
         }
-        while (self.held orelse self.postponed.pop()) |task| {
-            self.held = null;
-            self.hand(task);
-        }
+        if (self.held) |task| self.hand(task);
+        self.held = null;
+        self.handPostponed();
     }
 
     fn wake(self: *Reactor) void {

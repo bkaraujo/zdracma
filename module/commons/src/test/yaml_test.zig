@@ -335,3 +335,19 @@ test "running out of memory is reported" {
     try std.testing.expectError(error.OutOfMemory, yaml.write(std.testing.failing_allocator, .{ .a = 1 }));
     try std.testing.expectError(error.OutOfMemory, yaml.parse(std.testing.failing_allocator, "a: 1"));
 }
+
+test "blocks and flow collections go only so deep" {
+    const depth = @import("serializer/processor.zig").max_depth;
+    const nested = @import("nested_text.zig").nested;
+    var arena = std.heap.ArenaAllocator.init(std.testing.allocator);
+    defer arena.deinit();
+    const a = arena.allocator();
+    try std.testing.expect(try yaml.parse(a, try nested(a, depth, "- ", "1", "")) != null);
+    try std.testing.expect(try yaml.parse(a, try nested(a, depth, "[", "1", "]")) != null);
+    for ([_][]const u8{
+        try nested(a, depth + 1, "- ", "1", ""),
+        try nested(a, depth, "- ", "a: 1", ""),
+        try nested(a, depth + 1, "[", "1", "]"),
+        try nested(a, depth + 1, "{a: ", "1", "}"),
+    }) |text| try std.testing.expectError(error.Syntax, yaml.parse(a, text));
+}

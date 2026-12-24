@@ -35,6 +35,7 @@ const Flow = struct {
     a: Allocator,
     text: []const u8,
     at: usize = 0,
+    depth: events.Depth = .{},
 
     fn value(self: *Flow, p: Processor) Error!void {
         self.skipSpace();
@@ -47,6 +48,8 @@ const Flow = struct {
     }
 
     fn list(self: *Flow, p: Processor) Error!void {
+        try self.depth.enter();
+        defer self.depth.leave();
         try p.startList();
         self.at += 1;
         if (!try self.closes(']', true)) {
@@ -59,6 +62,8 @@ const Flow = struct {
     }
 
     fn map(self: *Flow, p: Processor) Error!void {
+        try self.depth.enter();
+        defer self.depth.leave();
         try p.startMap();
         self.at += 1;
         if (!try self.closes('}', true)) {

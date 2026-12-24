@@ -274,3 +274,53 @@ test "what a field shows is still drawn when its editor goes before the frame en
     editor.deinit();
     try std.testing.expectEqualDeep(drawn, try screen.end());
 }
+
+test "a secret with accents: a star for each character, and the caret never inside one" {
+    var screen: Screen = undefined;
+    try screen.init(300, 60);
+    defer screen.deinit();
+    var editor: editors.Editor = .init(gpa);
+    defer editor.deinit();
+    const secret: fields.Options = .{ .secret = true };
+    try editor.set("ação");
+    _ = try editFrame(&screen, &editor, secret);
+    const four = screen.rect(text_id).w;
+    try screen.press(screen.at(text_id, @divFloor(four, 2)));
+    _ = try editFrame(&screen, &editor, secret);
+    try equal(@as(usize, 3), editor.cursor);
+    try screen.release(screen.at(text_id, @divFloor(four, 2)));
+    try screen.feed(.{ .text = "ú" });
+    _ = try editFrame(&screen, &editor, secret);
+    try same("açúão", editor.slice());
+    try screen.shortcut('a');
+    _ = try editFrame(&screen, &editor, secret);
+    _ = try editFrame(&screen, &editor, secret);
+    try editor.set("abcde");
+    _ = try editFrame(&screen, &editor, secret);
+    const five = screen.rect(text_id).w;
+    try editor.set("áçãéí");
+    _ = try editFrame(&screen, &editor, secret);
+    try equal(five, screen.rect(text_id).w);
+}
+
+test "what is pasted goes to the field that asked for it, or nowhere" {
+    var screen: Screen = undefined;
+    try screen.init(300, 60);
+    defer screen.deinit();
+    var editor: editors.Editor = .init(gpa);
+    defer editor.deinit();
+    try focusField(&screen, &editor);
+    try screen.shortcut('v');
+    _ = try editFrame(&screen, &editor, .{});
+    // The keyboard went to another field before the text came.
+    const here = screen.ui.input.asker.?;
+    screen.ui.input.asker = here.child("other");
+    try screen.feed(.{ .paste = "alheio" });
+    _ = try editFrame(&screen, &editor, .{});
+    try same("", editor.slice());
+    try screen.shortcut('v');
+    _ = try editFrame(&screen, &editor, .{});
+    try screen.feed(.{ .paste = "meu" });
+    _ = try editFrame(&screen, &editor, .{});
+    try same("meu", editor.slice());
+}

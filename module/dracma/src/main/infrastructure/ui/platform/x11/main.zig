@@ -93,6 +93,7 @@ const Round = struct {
 /// server or the time the app asked for. False when the window is closed.
 fn step(round: Round) !bool {
     const session = round.session;
+    try session.tick(system.now());
     var draw = false;
     while (session.pop()) |event| {
         if (event == .close) return false;
@@ -103,7 +104,7 @@ fn step(round: Round) !bool {
     _ = round.scratch.reset(.retain_capacity);
     try flush(round.connection, session);
     if (session.queue.items.len > 0) return true;
-    const ready = try round.connection.wait(-1, timeout(round.app));
+    const ready = try round.connection.wait(-1, timeout(session, round.app));
     if (ready.interrupted) {
         logger.debug(module_name, "SIGINT or SIGTERM, leaving the event loop", .{});
         return false;
@@ -144,9 +145,10 @@ fn paste(context: *anyopaque) anyerror!void {
     return session.paste();
 }
 
-/// Until the time the app asked for, forever when it asked for none.
-fn timeout(app: apps.App) i32 {
-    const at = app.wake() orelse return -1;
+/// Until the end of the wait of a paste or the time the app asked for, forever when neither.
+fn timeout(session: *const sessions.Session, app: apps.App) i32 {
+    const asked = app.wake();
+    const at = if (session.deadline()) |paste_at| @min(paste_at, asked orelse paste_at) else asked orelse return -1;
     return @intCast(std.math.clamp(at - system.now(), 0, 60_000));
 }
 

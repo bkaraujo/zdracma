@@ -11,12 +11,16 @@ const Counter = struct {
     stop_from_inside: ?*std.atomic.Value(bool) = null,
     /// Parked from inside the run, taking the reactor's last slot before the job's timer can.
     blocker: ?struct { reactor: *reactor_module.Reactor, wait: *reactor_module.Wait } = null,
+    parked: std.Io.Event = .unset,
 
     fn run(context: *anyopaque) void {
         const self: *Counter = @ptrCast(@alignCast(context));
-        _ = self.runs.fetchAdd(1, .monotonic);
+        const before = self.runs.fetchAdd(1, .monotonic);
         if (self.stop_from_inside) |flag| flag.store(true, .seq_cst);
-        if (self.blocker) |blocker| blocker.reactor.park(blocker.wait, null, 60_000) catch unreachable;
+        const blocker = self.blocker orelse return;
+        if (before > 0) return;
+        blocker.reactor.park(blocker.wait, null, 60_000) catch unreachable;
+        self.parked.set(io);
     }
 };
 
@@ -70,7 +74,7 @@ test "a stop that comes while the job runs ends it after that run" {
     try std.testing.expectEqual(1, counter.runs.load(.monotonic));
 }
 
-test "ends when the reactor has no room for the next run, and refuses to start without room" {
+test "waits for the reactor to have room for the next run, and refuses to start without room" {
     var fixture: Fixture = undefined;
     try fixture.init(1);
     defer fixture.deinit();
@@ -78,9 +82,20 @@ test "ends when the reactor has no room for the next run, and refuses to start w
     var counter = Counter{ .blocker = .{ .reactor = &fixture.reactor, .wait = &blocker } };
     var periodic = Periodic.init(&fixture.reactor, io, 1, .{ .context = &counter, .run = Counter.run });
     try periodic.start();
-    while (periodic.holds.load(.acquire) != 0) sleepMs(1);
-    periodic.stop();
+    counter.parked.waitUncancelable(io);
+    sleepMs(10);
     try std.testing.expectEqual(1, counter.runs.load(.monotonic));
+    try std.testing.expect(fixture.reactor.cancel(&blocker));
+    while (counter.runs.load(.monotonic) < 3) sleepMs(1);
+    periodic.stop();
+    // A stop that comes while there is no room ends it.
+    var again = Counter{ .blocker = .{ .reactor = &fixture.reactor, .wait = &blocker } };
+    var stuck = Periodic.init(&fixture.reactor, io, 1, .{ .context = &again, .run = Counter.run });
+    try stuck.start();
+    again.parked.waitUncancelable(io);
+    sleepMs(5);
+    stuck.stop();
+    try std.testing.expectEqual(1, again.runs.load(.monotonic));
     var other = Periodic.init(&fixture.reactor, io, 1, .{ .context = &counter, .run = Counter.run });
     try std.testing.expectError(error.Full, other.start());
     other.stop();

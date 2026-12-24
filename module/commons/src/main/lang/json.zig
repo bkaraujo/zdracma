@@ -17,9 +17,11 @@ pub const Emitter = struct {
     position: usize = 0,
     /// Holds the decoded text of strings with escapes; strings without escapes point into `source`.
     a: Allocator,
+    depth: events.Depth = .{},
 
     pub fn emit(self: *Emitter, p: Processor) Error!void {
         self.position = 0;
+        self.depth = .{};
         self.skipSpace();
         if (self.position >= self.source.len) return;
         try self.value(p);
@@ -41,6 +43,8 @@ pub const Emitter = struct {
     }
 
     fn object(self: *Emitter, p: Processor) Error!void {
+        try self.depth.enter();
+        defer self.depth.leave();
         try p.startMap();
         self.position += 1;
         if (try self.closes('}', true)) return p.endMap();
@@ -54,6 +58,8 @@ pub const Emitter = struct {
     }
 
     fn array(self: *Emitter, p: Processor) Error!void {
+        try self.depth.enter();
+        defer self.depth.leave();
         try p.startList();
         self.position += 1;
         if (try self.closes(']', true)) return p.endList();

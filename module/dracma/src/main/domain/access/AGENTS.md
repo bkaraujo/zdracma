@@ -9,3 +9,5 @@
 **Restrições.** Puro, como todo o `domain/`: não fala com banco. Quem vê e grava o quê é decidido no PostgreSQL (RLS e funções de `finance`, ver `infrastructure/persistence/schema/`); aqui só se recusa o que nem precisa ir ao banco. `checkNewUser` e `checkInvite` não olham o CPF: o caso de uso confere com `validCpfText` (`access.login.invalid`). No modo `server`, onde o banco não sabe quem pede, `Actor` (usuário, livro e papel que o filtro achou) e `Need` (ler, gravar, gerir) dizem o que o caso de uso deixa fazer.
 
 **Encaixe na arquitetura.** Usado por `application/usecases/access_use_case.zig` e pelas telas de acesso.
+
+**Nomes.** Os limites (`name_max`, `ledger_name_max`) contam caracteres, como as colunas do banco. Criar e renomear recusam o nome de outro livro do usuário; apagar compara o que foi digitado com o nome que o diretório tem agora, não com um que o cliente mande.

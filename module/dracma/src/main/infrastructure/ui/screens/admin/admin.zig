@@ -47,6 +47,10 @@ pub const Administration = struct {
     said: lines.Line = .{},
     /// What could not be read.
     failed: lines.Line = .{},
+    /// The session ended on the server: the app goes back to Entrar.
+    expired: bool = false,
+    /// Atualizar was pressed: the health is read at the start of the next pass, as the texts of this one are of the last.
+    asked: bool = false,
     /// The report shown, in an arena of its own; read again every `refresh_ms`.
     arena: std.heap.ArenaAllocator,
     report: ?health.Report = null,
@@ -68,6 +72,8 @@ pub const Administration = struct {
 
     /// The session ended, and the mode with it, where it is kept too: the next session asks the password again.
     pub fn reset(self: *Administration) void {
+        self.expired = false;
+        self.asked = false;
         if (self.phase == .unknown) return;
         self.facade.leave();
         self.phase = .unknown;
@@ -92,7 +98,7 @@ pub const Administration = struct {
     }
 
     /// The mode as the facade tells it.
-    fn kept(self: *Administration, sudo: facades.Sudo, now: i64) void {
+    pub fn kept(self: *Administration, sudo: facades.Sudo, now: i64) void {
         self.lasts_ms = sudo.lasts_ms;
         if (sudo.remaining_ms <= 0) return;
         self.phase = .on;
@@ -114,12 +120,20 @@ pub const Administration = struct {
         }
     }
 
+    /// Whether `why` is the end of the session.
+    pub fn ended(self: *Administration, why: Refusal) bool {
+        if (!std.mem.eql(u8, why.key, gates.expired_key)) return false;
+        self.expired = true;
+        return true;
+    }
+
     fn refused(self: *Administration, here: Here, why: Refusal) !void {
         if (std.mem.eql(u8, why.key, "admin.sudo.required")) {
             self.phase = .expired;
             self.forget();
             return;
         }
+        if (self.ended(why)) return;
         // A notice over the window, once until the refusal changes: the health reads again every few seconds.
         const text = try here.said(why);
         if (!std.mem.eql(u8, text, self.failed.text())) here.tell("{s}", .{text});
@@ -147,14 +161,18 @@ fn prepare(self: *Administration, here: Here) !void {
         self.back = .locked;
         switch (self.facade.state(here.scratch)) {
             .done => |sudo| self.kept(sudo, here.now),
-            .refused => |why| self.said.set(try here.said(why)),
+            .refused => |why| if (!self.ended(why)) self.said.set(try here.said(why)),
         }
     }
     if (self.phase == .on and here.now >= self.until_ms) {
         self.phase = .expired;
         self.forget();
     }
-    if (self.phase == .on and here.now - self.read_ms >= refresh_ms) try self.read(here);
+    const asked = self.asked;
+    self.asked = false;
+    if (self.phase != .on or !(asked or here.now - self.read_ms >= refresh_ms)) return;
+    try self.read(here);
+    if (asked and self.phase == .on and self.failed.len == 0) here.tell("Saúde atualizada", .{});
 }
 
 /// In the mode: the warning, the tools, the cards, the requests and the warnings of the log.
@@ -209,11 +227,8 @@ fn tools(self: *Administration, here: Here) !void {
     const updated = if (report) |found| found.updated else "--:--:--";
     const when = try std.fmt.allocPrint(here.scratch, "Atualizado às {s} · atualiza sozinha a cada 5 s", .{updated});
     try texts.label(ui, theme, .{ .name = "updated" }, when, .{ .kind = .muted });
-    const asked = try buttons.button(ui, theme, .{ .name = "refresh" }, "Atualizar", .{ .kind = .primary });
+    if (try buttons.button(ui, theme, .{ .name = "refresh" }, "Atualizar", .{ .kind = .primary })) self.asked = true;
     try ui.close();
-    if (!asked) return;
-    try self.read(here);
-    if (self.phase == .on and self.failed.len == 0) here.tell("Saúde atualizada", .{});
 }
 
 /// The cards, three to a row.
@@ -374,47 +389,8 @@ fn locked(self: *Administration, here: Here) !void {
 pub fn overlays(self: *Administration, here: Here, login: []const u8) !void {
     const offer: dropdowns.Offer = .{ .options = &levels, .none = "Nenhum nível com esse nome." };
     if (try dropdowns.popup(here.ui, here.theme, .{ .name = "levels" }, &self.level, offer)) |picked| self.chosen = picked;
-    if (self.phase == .asking) try asking(self, here, login);
-}
+    if (self.phase != .asking) return;
 
-/// Confirme sua senha: the password typed again enters the mode.
-fn asking(self: *Administration, here: Here, login: []const u8) !void {
-    const ui = here.ui;
-    const theme = here.theme;
-    const dialogs = @import("infrastructure/ui/widgets/dialog.zig");
-    const entry = @import("infrastructure/ui/screens/access/entry.zig");
-    const closing = try dialogs.begin(ui, theme, .{ .name = "sudo" }, "Confirme sua senha", 440);
-    const first = try std.fmt.allocPrint(here.scratch, "A Administração mostra a saúde de todo o {s}.", .{self.target});
-    try texts.label(ui, theme, .{ .name = "first" }, first, .{ .kind = .muted, .width = .{ .grow = 1 } });
-    const minutes_text = try std.fmt.allocPrint(here.scratch, "O modo administrador vale {d} minutos e não renova com o uso.", .{
-        self.lasts_ms / std.time.ms_per_min,
-    });
-    try texts.label(ui, theme, .{ .name = "second" }, minutes_text, .{ .kind = .muted, .width = .{ .grow = 1 } });
-    const caption = try std.fmt.allocPrint(here.scratch, "Senha de {s}", .{login});
-    const typed = try entry.labeled(here, &self.password, .{ .name = "password", .caption = caption, .secret = true });
-    try dialogs.said(ui, theme, self.said.text());
-    try dialogs.actions(ui, theme);
-    const cancel = try buttons.button(ui, theme, .{ .name = "cancel" }, "Cancelar", .{});
-    const confirm = try buttons.button(ui, theme, .{ .name = "confirm" }, "Confirmar", .{ .kind = .primary });
-    try ui.close();
-    try dialogs.end(ui);
-    if (typed.changed) self.said = .{};
-    if (closing or cancel) {
-        self.phase = self.back;
-        self.password.clear();
-        self.said = .{};
-        return;
-    }
-    if (!(confirm or typed.submitted)) return;
-    const outcome = self.facade.enter(here.scratch, self.password.slice());
-    self.password.clear();
-    switch (outcome) {
-        .refused => |why| self.said.set(try here.said(why)),
-        .done => |sudo| {
-            self.said = .{};
-            self.phase = .locked;
-            self.kept(sudo, here.now);
-            if (self.phase == .on) here.tell("Modo administrador ativo até {s}", .{self.until.text()});
-        },
-    }
+    const passwords = @import("infrastructure/ui/screens/admin/password.zig");
+    try passwords.build(self, here, login);
 }

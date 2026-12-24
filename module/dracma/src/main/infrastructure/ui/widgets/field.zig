@@ -21,10 +21,31 @@ pub const Options = struct {
 
 const stars: [256]u8 = @splat('*');
 
-/// What the field shows of the text: a star for each byte of a secret.
+/// What the field shows of the text: a star for each character of a secret.
 fn shownOf(editor: *const Editor, secret: bool) []const u8 {
     const text = editor.slice();
-    return if (secret) stars[0..@min(text.len, stars.len)] else text;
+    return if (secret) stars[0..starsOf(text)] else text;
+}
+
+/// How many stars stand for `text`.
+fn starsOf(text: []const u8) usize {
+    var count: usize = 0;
+    var index: usize = 0;
+    while (index < text.len and count < stars.len) : (count += 1) index = editors.following(text, index);
+    return count;
+}
+
+/// Where byte `at` of the text is in what is shown.
+fn shownAt(editor: *const Editor, at: usize, secret: bool) usize {
+    return if (secret) starsOf(editor.slice()[0..at]) else at;
+}
+
+/// The byte of the text where `at` of what is shown is.
+fn textAt(editor: *const Editor, at: usize, secret: bool) usize {
+    if (!secret) return at;
+    var index: usize = 0;
+    for (0..at) |_| index = editors.following(editor.slice(), index);
+    return index;
 }
 
 pub const Result = struct { changed: bool = false, submitted: bool = false, focused: bool = false };
@@ -64,14 +85,14 @@ fn content(ui: *Ui, theme: *const themes.Theme, editor: *const Editor, style: ui
     _ = try ui.leaf(.{ .name = "text" }, .{ .content = .{ size[0] +| ui.px(1), size[1] } });
     if (how.focused and editor.cursor != editor.anchor) {
         const range = editor.selection();
-        const from = try width(ui, text[0..@min(range[0], text.len)], style);
-        const to = try width(ui, text[0..@min(range[1], text.len)], style);
+        const from = try width(ui, text[0..shownAt(editor, range[0], how.options.secret)], style);
+        const to = try width(ui, text[0..shownAt(editor, range[1], how.options.secret)], style);
         try ui.paint(.{ .bar = .{ .x = from, .width = to - from, .color = theme.palette.selection } });
     }
     const color = if (text.len == 0) theme.palette.muted else theme.palette.text;
     try ui.paint(.{ .text = .{ .text = shown, .style = style, .color = color } });
     if (!how.focused) return;
-    const caret = try width(ui, text[0..@min(editor.cursor, text.len)], style);
+    const caret = try width(ui, text[0..shownAt(editor, editor.cursor, how.options.secret)], style);
     try ui.paint(.{ .bar = .{ .x = caret, .width = @max(ui.px(1), 1), .color = theme.palette.text } });
 }
 
@@ -89,8 +110,7 @@ fn edit(ui: *Ui, editor: *Editor, result: *Result, secret: bool) !void {
     }
     if (input.text.items.len > 0) result.changed = try editor.insert(input.text.items) or result.changed;
     input.text.clearRetainingCapacity();
-    if (input.pasted) result.changed = try editor.insert(firstLine(input.paste.items)) or result.changed;
-    input.pasted = false;
+    if (input.takePaste(ui.focus)) |text| result.changed = try editor.insert(firstLine(text)) or result.changed;
 }
 
 /// Where a key's effect goes, and whether the text is a secret.
@@ -148,7 +168,8 @@ fn point(ui: *Ui, editor: *Editor, look: Look, state: uis.Interaction, start: i3
     if (!state.held) return;
     const at = ui.input.pointer orelse return;
     const x = at[0] - start;
-    editor.moveTo(try nearest(ui, shownOf(editor, look.secret), look.style, x), !state.pressed);
+    const shown = try nearest(ui, shownOf(editor, look.secret), look.style, x);
+    editor.moveTo(textAt(editor, shown, look.secret), !state.pressed);
 }
 
 /// The character boundary nearest to `x` pixels from the text's start.
@@ -170,7 +191,7 @@ fn nearest(ui: *Ui, text: []const u8, style: uis.Style, x: i32) !usize {
 /// Scrolls so the caret stays inside the `visible` pixels.
 fn follow(ui: *Ui, editor: *Editor, look: Look, visible: i32) !void {
     const text = shownOf(editor, look.secret);
-    const caret = try width(ui, text[0..@min(editor.cursor, text.len)], look.style);
+    const caret = try width(ui, text[0..shownAt(editor, editor.cursor, look.secret)], look.style);
     const total = try width(ui, text, look.style);
     const room = @max(visible - ui.px(1), 0);
     if (caret - editor.offset > room) editor.offset = caret - room;

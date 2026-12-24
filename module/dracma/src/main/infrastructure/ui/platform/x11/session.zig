@@ -121,6 +121,16 @@ pub const Session = struct {
         try clipboards.paste(self);
     }
 
+    /// The time is `now`, in milliseconds of the driver's clock: a paste nobody answers is given up.
+    pub fn tick(self: *Session, now: i64) Error!void {
+        try clipboards.tick(self, now);
+    }
+
+    /// When `tick` has something to do, null when nothing.
+    pub fn deadline(self: *const Session) ?i64 {
+        return clipboards.deadline(&self.clipboard);
+    }
+
     /// The window's size in pixels.
     pub fn size(self: *const Session) [2]u32 {
         return self.geometry;

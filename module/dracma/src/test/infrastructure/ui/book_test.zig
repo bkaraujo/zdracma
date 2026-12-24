@@ -268,3 +268,42 @@ test "the example keeps the budget the year already has" {
     try samples.fill(&book, a, .{ .year = 2026, .month = 12, .day = 15 });
     try std.testing.expectEqual(@as(usize, 1), book.ledger().budgets.get(2026).items.len);
 }
+
+test "the example takes other names where its own are taken, and is not made over a month closed" {
+    var tmp = std.testing.tmpDir(.{});
+    defer tmp.cleanup();
+    var arena: std.heap.ArenaAllocator = .init(gpa);
+    defer arena.deinit();
+    const a = arena.allocator();
+    var book: books.Book = try .open(gpa, io, tmp.dir, a, ledger, device);
+    defer book.close();
+    const today: @import("domain/shared/date.zig").Date = .{ .year = 2026, .month = 12, .day = 15 };
+    const expense = samples.rootOf(&book.ledger().chart, .expense);
+    for ([_][]const u8{ "moradia", "Moradia (exemplo)" }) |name| {
+        try expect(try actions.createAccount(&book, a, .{ .id = ids.random(io), .name = name, .type = .expense, .parent = expense }) == null);
+    }
+    try expect(try actions.saveGroup(&book, a, ids.random(io), "Casa") == null);
+    try expect(try actions.saveProject(&book, a, ids.random(io), "Home office", null) == null);
+    try expect(try actions.close(&book, a, .{ .year = 2026, .month = 7 }) == null);
+    const before = book.ledger().chart.accounts.count();
+    try std.testing.expectError(error.Refused, samples.fill(&book, a, today));
+    try equal(before, book.ledger().chart.accounts.count());
+    try expect(try actions.close(&book, a, .{ .year = 2026, .month = 6 }) == null);
+    try samples.fill(&book, a, today);
+    const last = for (book.ledger().chart.accounts.values()) |account| {
+        if (std.mem.eql(u8, account.name, "Moradia (exemplo 2)")) break account;
+    } else return error.NotMade;
+    try expect(book.ledger().chart.hasChildren(last.id));
+    try equal(@as(usize, 3), book.ledger().projects.groups.count());
+    try equal(@as(usize, 4), book.ledger().projects.projects.count());
+}
+
+test "the example past the last year is refused" {
+    var tmp = std.testing.tmpDir(.{});
+    defer tmp.cleanup();
+    var arena: std.heap.ArenaAllocator = .init(gpa);
+    defer arena.deinit();
+    var book: books.Book = try .open(gpa, io, tmp.dir, arena.allocator(), ledger, device);
+    defer book.close();
+    try std.testing.expectError(error.Refused, samples.fill(&book, arena.allocator(), .{ .year = 9999, .month = 12, .day = 15 }));
+}

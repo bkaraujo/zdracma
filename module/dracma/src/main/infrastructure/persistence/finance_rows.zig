@@ -76,6 +76,8 @@ pub const clear_splits = "delete from finance.transaction_split where cod_ledger
 pub const insert_split = "insert into finance.transaction_split (cod_ledger, " ++ joined(splits.columns[0..11]) ++
     ", tms_created_at, tms_updated_at) values (" ++ placeholders(1, 12) ++ ", clock_timestamp(), now())";
 pub const delete_transaction = "delete from finance.transaction where cod_ledger = $1 and id_transaction = $2";
+/// The version of the ledger one up, whatever it was: the standalone has the database for itself.
+pub const advance = "update finance.ledger set num_version = num_version + 1, tms_updated_at = now() where id_ledger = $1";
 pub const close = "update finance.ledger set dat_closed_until = $2, tms_updated_at = now() where id_ledger = $1";
 /// The ledger and the year: the budget goes, its items with it.
 pub const clear_budget = "delete from finance.budget where cod_ledger = $1 and num_year = $2";
