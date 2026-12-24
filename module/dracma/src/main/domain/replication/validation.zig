@@ -184,7 +184,7 @@ fn written(replica: *const replicas.Replica, scratch: Allocator, sent: model.Tra
     if (legs_check.count(sent.legs)) |refused| return .{ .refused = refused };
 
     const installments = @import("domain/ledger/installments.zig");
-    if (sent.installments > installments.max) {
+    if (sent.installments == 0 or sent.installments > installments.max) {
         return .{ .refused = Refusal.validation("transaction.installments.range").with("max", .{ .plain = installments.max }) };
     }
     const transaction = try cleaned(&replica.ledger, scratch, sent);
@@ -194,12 +194,23 @@ fn written(replica: *const replicas.Replica, scratch: Allocator, sent: model.Tra
 const refund_over = Refusal.rule("transaction.refund.over");
 const refund_nameless = Refusal.rule("transaction.refund.item").with("item", .{ .text = "—" });
 
-/// No installment past the last one, and each one balanced.
+/// No installment past the last one, each leg with the number and the due day its kind has, and each one balanced.
 fn installmentRefusal(chart: *const charts.Chart, scratch: Allocator, transaction: model.Transaction) Allocator.Error!?Refusal {
     for (transaction.legs) |leg| {
-        if (leg.number() > @max(transaction.installments, 1)) return Refusal.rule("transaction.installments.splits");
+        if (leg.number() > transaction.installments or !shaped(leg)) return Refusal.rule("transaction.installments.splits");
     }
     return legs_check.balances(chart, scratch, transaction.legs);
+}
+
+/// What the database takes: a purchase in installments has number and due day or neither, what undoes it has a due
+/// day, and what is given back has no number.
+fn shaped(leg: model.Leg) bool {
+    if (leg.installment) |number| if (number == 0) return false;
+    return switch (leg.kind) {
+        .purchase => (leg.installment == null) == (leg.due == null),
+        .reversal => leg.due != null,
+        .refund => leg.installment == null and leg.due != null,
+    };
 }
 
 fn writtenRefusal(replica: *const replicas.Replica, scratch: Allocator, transaction: model.Transaction) Allocator.Error!?Refusal {
