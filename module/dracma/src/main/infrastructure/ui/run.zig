@@ -1,4 +1,4 @@
-// imports: 17
+// imports: 18
 //! The client mode of `dracma`: the entry point of the platform being compiled.
 const std = @import("std");
 const builtin = @import("builtin");
@@ -56,8 +56,14 @@ pub fn runWith(init: std.process.Init, facades: Facades) void {
     var application: applications.Application = .init(init.gpa);
     defer application.deinit();
 
-    const actions = @import("infrastructure/ui/shell/actions.zig");
-    application.start(actions.today(init.io));
+    const zones = @import("commons/zone.zig");
+    const calendars = @import("infrastructure/ui/shell/calendar.zig");
+    const calendar: calendars.Calendar = .{ .io = init.io, .zone = zones.load(init.io, init.arena.allocator(), .{
+        .name = init.environ_map.get("TZ"),
+        .folder = init.environ_map.get("TZDIR"),
+    }) };
+    application.calendar = calendar;
+    application.start(calendar.today());
     if (facades.chart) |facade| application.mirror = .{ .gpa = init.gpa, .facade = facade, .entries = facades.entries };
     const gates = @import("infrastructure/ui/screens/access/gate.zig");
     var gate: ?gates.Gate = if (facades.access) |facade| .init(init.gpa, facade) else null;
@@ -79,7 +85,7 @@ pub fn runWith(init: std.process.Init, facades: Facades) void {
     if (facades.ledgers) |store| application.library = .{ .gpa = init.gpa, .io = init.io, .store = store };
     // The standalone mode reads the ledger chosen; the others, the book of this device.
     if (facades.ledgers == null) {
-        if (folder) |found| application.book = open(init, found) catch null;
+        if (folder) |found| application.adopt(open(init, found));
     }
     application.preferences.load(folder, init.arena.allocator()) catch {};
     application.catalog = messages.load(init.arena.allocator(), init.io, init.environ_map.get("DRACMA_CONFIG")) catch null;

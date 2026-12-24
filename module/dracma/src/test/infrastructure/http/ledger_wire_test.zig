@@ -72,6 +72,21 @@ test "every event of a ledger goes over the wire and comes back as it was" {
     try std.testing.expectEqual(@as(u64, 5), (try again(scratch, wire.Kept, .{ .version = 5 })).version);
 }
 
+test "a ledger of the leanest transactions fits the memory its bytes allow, however large" {
+    const protobuf = @import("commons/protobuf.zig");
+    var arena: std.heap.ArenaAllocator = .init(std.testing.allocator);
+    defer arena.deinit();
+    const a = arena.allocator();
+    const lean = [_]wire.Leg{ .{ .id = id(1), .account = id(2) }, .{ .id = id(3), .account = id(4) } };
+    var payloads_sent: [1000]wire.Payload = @splat(.{ .change = .{ .transaction_written = .{ .id = id(5), .legs = &lean } } });
+    const state: wire.State = .{ .version = 1, .payloads = &payloads_sent };
+    const bytes = try a.alloc(u8, protobuf.encodedSize(state));
+    var out = std.Io.Writer.fixed(bytes);
+    try protobuf.encode(&out, state);
+    const read = try protobuf.decode(wire.State, a, bytes, .{ .memory_base = 0 });
+    try std.testing.expectEqual(1000, read.payloads.len);
+}
+
 test "what comes from the wire out of range is refused" {
     var arena: std.heap.ArenaAllocator = .init(std.testing.allocator);
     defer arena.deinit();

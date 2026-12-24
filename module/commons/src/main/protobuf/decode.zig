@@ -21,24 +21,30 @@ pub const Error = wire.Error || scalar.Error || Allocator.Error || error{
     MissingField,
     /// Messages nested deeper than `Limits.max_depth`.
     TooDeep,
-    /// More bytes than `Limits.max_bytes`.
+    /// More bytes than `Limits.max_bytes`, or more memory than the limits let them take.
     TooLarge,
 };
 
-/// Bounds against hostile input. The memory a read takes grows with the size of the input, never past it by more than
-/// the size of the Zig values.
+/// Bounds against hostile input. A message with nothing in it takes two bytes in a list, and the whole size of its Zig
+/// value in memory: what a read may take is `memory_base` and `memory_per_byte` times its input. A list of real values
+/// is far from it.
 pub const Limits = struct {
     /// Messages inside messages, the outermost at depth 0.
     max_depth: u32 = 64,
     /// Bytes of the whole input.
     max_bytes: usize = 64 << 20,
+    /// Bytes of lists any input may take, however short.
+    memory_base: usize = 16 << 20,
+    /// Bytes of lists each byte of the input adds to it; a packed run of numbers takes 8.
+    memory_per_byte: usize = 10,
 };
 
 /// Reads a `T` from `bytes`; lists go in `arena`, text and bytes borrow `bytes`.
 pub fn read(comptime T: type, arena: Allocator, bytes: []const u8, limits: Limits) Error!T {
     comptime schema.check(T);
     if (bytes.len > limits.max_bytes) return error.TooLarge;
-    const context: Context = .{ .arena = arena, .max_depth = limits.max_depth };
+    var memory = limits.memory_base +| limits.memory_per_byte *| bytes.len;
+    const context: Context = .{ .arena = arena, .max_depth = limits.max_depth, .memory = &memory };
     return context.message(T, bytes);
 }
 
@@ -72,6 +78,15 @@ const Context = struct {
     arena: Allocator,
     max_depth: u32,
     depth: u32 = 0,
+    /// Bytes that may still be allocated.
+    memory: *usize,
+
+    /// Asked before each allocation, of `count` values of `V`.
+    fn spend(self: Context, comptime V: type, count: usize) Error!void {
+        const size = count *| @sizeOf(V);
+        if (size > self.memory.*) return error.TooLarge;
+        self.memory.* -= size;
+    }
 
     fn deeper(self: Context) Context {
         var result = self;
@@ -104,12 +119,19 @@ const Context = struct {
             switch (comptime schema.kindOf(V)) {
                 .scalar, .bytes, .array => slot.* = zero(V),
                 .optional => slot.* = null,
-                .repeated => slot.* = try self.arena.alloc(@typeInfo(V).pointer.child, count),
+                .repeated => {
+                    const Item = @typeInfo(V).pointer.child;
+                    try self.spend(Item, count);
+                    slot.* = try self.arena.alloc(Item, count);
+                },
                 .message => {},
                 .oneof => if (count == 0) return error.MissingField,
             }
             if (comptime merges(V)) {
-                if (count > 1) frame.parts[index].buffer = try self.arena.alloc(u8, frame.counts[index].bytes);
+                if (count > 1) {
+                    try self.spend(u8, frame.counts[index].bytes);
+                    frame.parts[index].buffer = try self.arena.alloc(u8, frame.counts[index].bytes);
+                }
             }
         }
     }

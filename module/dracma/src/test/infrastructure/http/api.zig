@@ -49,6 +49,12 @@ pub const Api = struct {
         try self.admin.register(&self.router);
     }
 
+    /// The claim of `guard.Guard` as a bool.
+    pub fn heldOf(context: *const anyopaque) bool {
+        const held: *const bool = @ptrCast(@alignCast(context));
+        return held.*;
+    }
+
     pub const admins = [_][]const u8{"529.982.247-25"};
 
     fn sample(_: *anyopaque, _: Allocator) Allocator.Error!@import("domain/admin/health.zig").Sample {

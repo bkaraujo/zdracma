@@ -52,6 +52,7 @@ pub fn update(ledger: *const Ledger, scratch: Allocator, spec: UpdateSpec) Alloc
         .done => |result| updated.legs = result,
     }
     updated.installments = total(found, updated.legs);
+    if (closing.daysRefusal(updated)) |refused| return .{ .refused = refused };
     if (try closing.allowUpdate(ledger, scratch, found, updated)) |refused| return .{ .refused = refused };
     return .{ .done = try marks.resolve(scratch, found, updated) };
 }

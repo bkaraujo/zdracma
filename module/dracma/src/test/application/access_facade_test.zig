@@ -40,6 +40,9 @@ test "the local facade answers by the use case, and says a storage that fails as
     try strings(unavailable, key(facade.rename(memory.casa, "Lar")));
     try strings(unavailable, key(facade.removeLedger(memory.casa, .{ .name = "Casa", .typed = "Casa" })));
     try expect(!facade.importLegacy());
+    // The database is another's now.
+    store.fails = error.Unclaimed;
+    try strings("storage.unclaimed", key(facade.rename(memory.casa, "Lar")));
     store.fails = null;
     store.legacy = true;
     try expect(facade.importLegacy());

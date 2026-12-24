@@ -44,8 +44,9 @@ pub fn take(connection: *pg.Connection, kind: Kind) !void {
     var rows = try connection.query(statement(kind), &.{key});
     defer rows.finish();
     const row = try rows.next() orelse return Error.BadRow;
+    // Who asked says it as it needs: a claim that was lost is asked for every second.
     granted(row.get(0)) catch |err| {
-        logger.warn(module_name, "claim refused: {t}", .{err});
+        logger.trace(module_name, "claim refused: {t}", .{err});
         return err;
     };
 }

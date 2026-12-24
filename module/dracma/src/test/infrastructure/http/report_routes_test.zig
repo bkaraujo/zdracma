@@ -238,3 +238,24 @@ test "Patrimônio: the memória de cálculo of a month, of the change in the yea
     const whole = try read(&api, wire.Memory, bruno, "/net-worth/memory?year=2026&column=12&account={s}", .{try text(&api, @splat(99))});
     try equal(@as(i64, 468_750), whole.lines[2].value);
 }
+
+test "Evolução and Patrimônio follow the day of the browser, not the server's" {
+    var api: Api = undefined;
+    const bruno = try seeded(&api);
+    defer api.deinit();
+    const autumn = fixture.day(2026, 10, 31);
+    const market = try text(&api, fixture.mercado);
+    // Two months more by November 1st: what the average counts.
+    const by_october = try read(&api, wire.Evolution, bruno, "/evolution?year=2026&day={d}", .{autumn});
+    const by_november = try read(&api, wire.Evolution, bruno, "/evolution?year=2026&day={d}", .{autumn + 1});
+    try expect(rowNamed(by_october, "Mercado").?.cells[13].value != rowNamed(by_november, "Mercado").?.cells[13].value);
+    const detail = "/evolution/detail?year=2026&column=13&account={s}&day={d}";
+    const average = try read(&api, wire.EvolutionDetail, bruno, detail, .{ market, autumn });
+    try equal(rowNamed(by_october, "Mercado").?.cells[13].value, average.value);
+    try equal(@as(u32, 9), (try read(&api, wire.NetWorth, bruno, "/net-worth?year=2026&day={d}", .{autumn})).last);
+    try equal(@as(u32, 10), (try read(&api, wire.NetWorth, bruno, "/net-worth?year=2026&day={d}", .{autumn + 1})).last);
+    // The turn of the year is the browser's too.
+    try equal(@as(u32, 2031), (try read(&api, wire.NetWorth, bruno, "/net-worth?day={d}", .{fixture.day(2031, 1, 1)})).year);
+    const paths = [_][]const u8{ "/evolution?", "/evolution/detail?column=1&", "/net-worth?", "/net-worth/memory?column=1&", "/budget?" };
+    inline for (paths) |path| try refused(&api, bruno, path ++ "day=x", "screen.day.invalid");
+}

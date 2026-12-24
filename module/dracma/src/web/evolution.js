@@ -50,7 +50,7 @@
     const detail = (year) => {
         const chosen = state.chosen;
         const panel = h("aside.detail", {"aria-label": "Detalhamento"}, h("p.muted", "Carregando…"));
-        const params = new URLSearchParams({year: String(year), column: String(chosen.column), planned: String(state.planned)});
+        const params = new URLSearchParams({year: String(year), column: String(chosen.column), planned: String(state.planned), day: String(Days.today())});
         if (chosen.account) params.set("account", chosen.account);
         Screens.load(panel, () => App.api("GET", `/ledgers/${ledgerId()}/evolution/detail?${params}`, {as: "report.EvolutionDetail"}), (done) => {
             if (!done.ok) return App.fill(panel, h("p.said", App.said(done.refused)));
@@ -79,7 +79,7 @@
         const mine = ++asked;
         const year = ctx.period.year;
         if (state.chosen && state.chosen.year !== year) state.chosen = null;
-        const params = new URLSearchParams({year: String(year), planned: String(state.planned)});
+        const params = new URLSearchParams({year: String(year), planned: String(state.planned), day: String(Days.today())});
         if (ctx.search.trim() !== "") params.set("search", ctx.search.trim());
         Screens.load(body, () => App.api("GET", `/ledgers/${ledgerId()}/evolution?${params}`, {as: "report.Evolution"}), (done) => {
             if (mine !== asked) return;

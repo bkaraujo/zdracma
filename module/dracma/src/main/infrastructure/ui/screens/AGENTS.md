@@ -4,6 +4,8 @@
 
 **Restrições.** Não importa `platform` nem `http/server`. Tela burra (regra do dono): sem validação de negócio aqui, só mostra o que a facade ou o caso de uso devolve. Mensagem de erro nunca mexe no leiaute (`docs/LEIAUTE.md`). Não escreve no domínio direto: usa `shell/actions.zig` (livro local) ou a facade (`facade/`). O Plano de contas só lê a cópia da facade dentro de `chart.zig`.
 
+**Livro sem lançamentos.** O cartão "Seu livro está vazio" (com o exemplo) só aparece nas telas que só leem (Início, Parcelamentos, Evolução, Patrimônio); Extrato, Projetos e Orçamento se constroem sempre, senão Lançar e Novo projeto não teriam quem os atendesse e o livro não poderia começar por elas.
+
 **Encaixe na arquitetura.** Camada de apresentação (adaptador de entrada). Cadeia: UI → `facade/` → `application/usecases` → `domain`. A navegação não muda sem o protótipo mudar (`navigation_test.zig`).
 
 ## Acesso (`access/`, modos standalone e client)

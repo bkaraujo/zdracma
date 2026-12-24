@@ -273,3 +273,50 @@ test "a frame where the user acted: a press, a release, the wheel, a key, text o
     try frame.add(gpa, .{ .focus = false });
     try expect(!frame.acted());
 }
+
+/// What each pass takes of `events`, a letter for each: p the pointer, d and u the button, k a key, t text, v a paste.
+fn passesOf(events: []const inputs.Event, out: []u8) ![]const u8 {
+    var queue: inputs.Queue = .{};
+    defer queue.deinit(gpa);
+    for (events) |event| try queue.push(gpa, event);
+    var writer: std.Io.Writer = .fixed(out);
+    var frame: inputs.Frame = .{};
+    defer frame.deinit(gpa);
+    while (true) {
+        try queue.take(gpa, &frame);
+        if (frame.pointer != null and !frame.pressed and !frame.released) try writer.writeAll("p");
+        if (frame.pressed) try writer.writeAll("d");
+        if (frame.released) try writer.writeAll("u");
+        for (frame.keys.items) |_| try writer.writeAll("k");
+        try writer.writeAll(frame.text.items);
+        if (frame.pasted) try writer.print("<{s}>", .{frame.paste.items});
+        frame.next();
+        frame.pointer = null;
+        if (queue.empty()) return writer.buffered();
+        try writer.writeAll("|");
+    }
+}
+
+test "each pass takes what is typed, one key or one click, in the order they came" {
+    const strings = std.testing.expectEqualStrings;
+    const down: inputs.Event = .{ .button = .{ .pressed = true, .at = .{ 1, 1 } } };
+    const up: inputs.Event = .{ .button = .{ .pressed = false, .at = .{ 1, 1 } } };
+    const move: inputs.Event = .{ .pointer = .{ 5, 5 } };
+    const enter: inputs.Event = .{ .key = .{ .key = .enter } };
+    const space: inputs.Event = .{ .key = .{ .key = .space } };
+    const letter: inputs.Event = .{ .key = .{ .key = .character, .codepoint = 'a' } };
+    const copy: inputs.Event = .{ .key = .{ .key = .character, .codepoint = 'c', .modifiers = .{ .control = true } } };
+    const alt: inputs.Event = .{ .key = .{ .key = .character, .codepoint = 'c', .modifiers = .{ .alt = true } } };
+    var out: [64]u8 = undefined;
+    try strings("", try passesOf(&.{}, &out));
+    try strings("250|k|300|k", try passesOf(&.{ .{ .text = "250" }, enter, .{ .text = "3" }, .{ .text = "00" }, enter }, &out));
+    try strings("kkaa|k|k", try passesOf(&.{ letter, .{ .text = "a" }, letter, .{ .text = "a" }, copy, alt }, &out));
+    // The space goes with what it types; another text after it does not.
+    try strings("a|k |b|k|c", try passesOf(&.{ .{ .text = "a" }, space, .{ .text = " " }, .{ .text = "b" }, space, .{ .text = "c" } }, &out));
+    try strings("du|du", try passesOf(&.{ down, move, up, move, down, up }, &out));
+    try strings("a|d|b|d|k|d|<c>|<e>|f", try passesOf(&.{
+        .{ .text = "a" },     down,                 .{ .text = "b" },
+        down,                 enter,                down,
+        .{ .paste = "c" },    .{ .paste = "e" },    .{ .text = "f" },
+    }, &out));
+}

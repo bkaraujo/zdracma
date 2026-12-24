@@ -157,6 +157,16 @@ test "refuses bytes that are not an event" {
     }
 }
 
+test "reads an installment written past the year 9999 as of its last day" {
+    var arena: std.heap.ArenaAllocator = .init(gpa);
+    defer arena.deinit();
+    const a = arena.allocator();
+    var late = paid(1, 1, &purchase);
+    late.date = .{ .year = 10000, .month = 1, .day = 31 };
+    const decoded = try codec.decode(a, try encoded(a, .{ .transaction_written = late }));
+    try equal(@import("domain/shared/date.zig").greatest, decoded.payload.transaction_written.date);
+}
+
 test "refuses to write what doesn't fit" {
     var buffer: [8192]u8 = undefined;
     var w: std.Io.Writer = .fixed(&buffer);

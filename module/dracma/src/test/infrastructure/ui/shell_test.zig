@@ -78,6 +78,41 @@ test "an empty book offers the example; the menu, the period and the search" {
     try strings("mercado", desk.application.shell.search.slice());
 }
 
+test "an empty book is written from its screens: Lançar, Novo projeto and a cell of the budget" {
+    var desk: Desk = undefined;
+    try desk.init(true);
+    defer desk.deinit();
+    const book = &desk.application.book.?;
+    try desk.draw();
+    const app_screens = &desk.application.screens;
+    try desk.visit(.statement);
+    try desk.click(desks.tools.child("action"));
+    try expect(app_screens.statement.entry.open);
+    try desk.key(.escape);
+    try desk.visit(.projects);
+    try desk.click(desks.tools.child("action"));
+    try expect(app_screens.projects.project.open);
+
+    const uis = @import("infrastructure/ui/toolkit/ui.zig");
+    try desk.click(uis.Id.root.child("project").child("card").child("name"));
+    try desk.write("Reforma");
+    try desk.click(uis.Id.root.child("project").child("card").child("actions").child("save"));
+    try equal(@as(usize, 1), book.ledger().projects.projects.count());
+
+    const budgets = @import("support/budget.zig");
+    try desk.visit(.budget);
+    try desk.draw();
+    try desk.click(budgets.values.at(0).at(2));
+    try desk.write("100000");
+    try desk.key(.enter);
+    try equal(@as(usize, 1), book.ledger().budgets.get(2026).items.len);
+    try expect(book.ledger().transactions.all().len == 0);
+    for ([_]shells.Screen{ .home, .installments, .evolution, .net_worth }) |each| {
+        try desk.visit(each);
+        try expect(desk.rect(desks.content.child("empty").child("sample")).w > 0);
+    }
+}
+
 test "the example fails over a book that has its accounts; the month closed shows in the menu" {
     var desk: Desk = undefined;
     try desk.init(true);

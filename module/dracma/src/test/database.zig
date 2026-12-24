@@ -387,7 +387,8 @@ test "the ledger chosen is read from and kept in the database, as its user; a re
     try std.testing.expect(alice_ledger.writable);
     try std.testing.expectEqual(5, book.ledger().chart.accounts.count());
     const actions = @import("infrastructure/ui/shell/actions.zig");
-    const today = actions.today(io);
+    const calendars = @import("infrastructure/ui/shell/calendar.zig");
+    const today = (calendars.Calendar{ .io = io }).today();
     try @import("infrastructure/ui/shell/sample.zig").fill(&book, scratch, today);
 
     const ids = @import("domain/shared/id.zig");
@@ -1113,7 +1114,6 @@ test "the server cancels a statement past its limit and the connection goes on; 
     try connection.ping();
 
     // The connection of the claim gets the limits back once the migrations ran.
-    const startup = @import("infrastructure/persistence/schema/startup.zig");
     const claimed = try startup.prepare(gpa, io, server.options, .shared);
     defer claimed.close();
     try expectError(error.Postgres, claimed.exec("select pg_sleep(5)", &.{}));
@@ -1330,4 +1330,110 @@ test "stress: the health of Administração, with the pool held by slow queries,
     // One of the looks may fall on the instant between two rounds, when a connection changes hands.
     try std.testing.expect(full >= 4);
     try std.testing.expectEqual(2, pool.idleCount());
+}
+
+const startup = @import("infrastructure/persistence/schema/startup.zig");
+
+/// Cuts the connection of the claim, as a restart of the server or a network that falls, and waits for it to be gone.
+fn severed(owner: *pg.Connection, holder: *startup.Holder) !void {
+    var out: [16]u8 = undefined;
+    const pid = try single(holder.borrow().?, "select pg_backend_pid()", &.{}, &out);
+    holder.giveBack();
+    try owner.exec("select pg_terminate_backend($1::int)", &.{pid});
+    for (0..100) |_| {
+        if (try count(owner, "select count(*) from pg_stat_activity where pid = $1::int", &.{pid}) == 0) return;
+        try owner.exec("select pg_sleep(0.02)", &.{});
+    }
+    return error.StillConnected;
+}
+
+/// Waits, 5 s at most, for the watch to see the claim as `held`.
+fn waitFor(holder: *startup.Holder, held: bool) !void {
+    const atomics = @import("commons/concurrency/atomics.zig");
+    for (0..500) |_| {
+        if (holder.holding() == held) return;
+        atomics.nap(io, 10);
+    }
+    return error.TestTimedOut;
+}
+
+test "a claim whose connection falls is seen lost, stops the writes, and is taken again when it can be" {
+    var arena: std.heap.ArenaAllocator = .init(gpa);
+    defer arena.deinit();
+    const server: Server = try .init(arena.allocator());
+    const owner = try server.owner();
+    defer owner.close();
+    var holder: startup.Holder = .{ .gpa = gpa, .io = io, .options = server.options, .kind = .exclusive };
+    defer holder.release();
+    // Never taken, it is left alone.
+    startup.Holder.watch(&holder);
+    try std.testing.expect(!holder.holding());
+    try std.testing.expect(try holder.take());
+    try std.testing.expect(holder.holding());
+
+    // Another `dracma` takes the database in between: the claim is lost until it leaves.
+    try severed(owner, &holder);
+    var other: startup.Holder = .{ .gpa = gpa, .io = io, .options = server.options, .kind = .shared };
+    defer other.release();
+    try std.testing.expect(try other.take());
+    var watch: startup.Watch = undefined;
+    try watch.start(&holder);
+    defer watch.stop();
+    try waitFor(&holder, false);
+    try std.testing.expect(!try holder.take());
+    try std.testing.expect(!holder.confirm());
+    other.release();
+    try waitFor(&holder, true);
+    try std.testing.expectEqual(2, holder.taken.load(.acquire));
+    try std.testing.expect(!try other.take());
+
+    // With nobody else, the watch takes it again alone.
+    try severed(owner, &holder);
+    for (0..500) |_| {
+        if (holder.taken.load(.acquire) == 3) break;
+        @import("commons/concurrency/atomics.zig").nap(io, 10);
+    }
+    try std.testing.expectEqual(3, holder.taken.load(.acquire));
+    try std.testing.expect(holder.confirm());
+}
+
+test "the standalone without its claim writes nothing, and reads the ledger again before it writes" {
+    var arena: std.heap.ArenaAllocator = .init(gpa);
+    defer arena.deinit();
+    const scratch = arena.allocator();
+    const server: Server = try .init(scratch);
+    const owner = try server.owner();
+    defer owner.close();
+    var holder: startup.Holder = .{ .gpa = gpa, .io = io, .options = server.options, .kind = .exclusive };
+    defer holder.release();
+    try std.testing.expect(try holder.take());
+    const people: People = try .init();
+    defer people.drop(owner);
+    var directory: PostgresAccessDirectory = .{ .gpa = gpa, .io = io, .options = server.options, .holder = &holder };
+    defer directory.deinit();
+    const alice: AccessUseCase = .{ .directory = directory.directory() };
+    _ = try alice.createUser(.{ .login = people.login(0), .name = "Alice", .password = "pencil12", .repeat = "pencil12" });
+    _ = try alice.signIn(people.login(0), "pencil12");
+    try std.testing.expect(try alice.createLedger(scratch, "Casa") == null);
+    var finance: FinanceLedger = .{ .directory = &directory };
+    var book = try books.Book.attach(gpa, io, finance.store(), (try alice.ledgers(scratch))[0].id);
+    defer book.close();
+    const group: @import("domain/replication/event.zig").Payload = .{ .group_saved = .{ .id = @splat(40), .name = "Casa" } };
+
+    // Another `dracma` came in when the connection of the claim fell: refused at once, with no watch.
+    try severed(owner, &holder);
+    var other: startup.Holder = .{ .gpa = gpa, .io = io, .options = server.options, .kind = .shared };
+    defer other.release();
+    try std.testing.expect(try other.take());
+    try std.testing.expectEqualStrings("storage.unclaimed", (try book.write(scratch, &.{group})).?.key);
+    try expectError(error.Unclaimed, alice.createLedger(scratch, "Praia"));
+    book.renew();
+    try std.testing.expect(!book.ledger().projects.groups.contains(@splat(40)));
+
+    // It left: what it may have written is read before anything is written over it.
+    other.release();
+    try std.testing.expectEqualStrings("ledger.changed", (try book.write(scratch, &.{group})).?.key);
+    book.renew();
+    try std.testing.expect(!book.ledger().projects.groups.contains(@splat(40)));
+    try std.testing.expect(try book.write(scratch, &.{group}) == null);
 }

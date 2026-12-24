@@ -1,4 +1,4 @@
-// imports: 19
+// imports: 21
 //! The app the platform runs: it keeps the UI, the book and the screens' state, feeds the UI with the platform's
 //! events, describes the screen on each frame and hands the clipboard's requests to the platform.
 const std = @import("std");
@@ -17,14 +17,17 @@ const galleries = @import("infrastructure/ui/screens/form/gallery.zig");
 const preferences = @import("infrastructure/ui/screens/form/preferences.zig");
 const screens = @import("infrastructure/ui/screens/screens.zig");
 const books = @import("infrastructure/ui/shell/book.zig");
+const calendars = @import("infrastructure/ui/shell/calendar.zig");
 const shells = @import("infrastructure/ui/shell/shell.zig");
+const inputs = @import("infrastructure/ui/toolkit/input.zig");
 const themes = @import("infrastructure/ui/toolkit/theme.zig");
 const uis = @import("infrastructure/ui/toolkit/ui.zig");
 
 const module_name: []const u8 = "dracma.infrastructure.ui.shell";
-// fields: 16
 pub const Application = struct {
     ui: uis.Ui,
+    /// What came since the last frame, in order: each pass takes a part of it.
+    queue: inputs.Queue = .{},
     theme: themes.Theme = themes.light,
     shell: shells.Shell,
     screens: screens.Screens,
@@ -32,6 +35,10 @@ pub const Application = struct {
     /// The book on disk; null where there is no place for it.
     book: ?books.Book = null,
     today: date.Date = .{ .year = 2000, .month = 1, .day = 1 },
+    /// The clock of this device: `today` follows it while the app is open; without it, `today` is the day of `start`.
+    calendar: ?calendars.Calendar = null,
+    /// When the day turns, in the time of `now`.
+    turns: i64 = 0,
     /// The messages of the refusals (beside the binary); without them a refusal shows its key.
     catalog: ?i18n.Catalog = null,
     /// The system, as of the last event (the clipboard).
@@ -64,6 +71,7 @@ pub const Application = struct {
         self.gallery.deinit();
         self.screens.deinit();
         self.shell.deinit();
+        self.queue.deinit(self.ui.gpa);
         self.ui.deinit();
     }
 
@@ -74,6 +82,15 @@ pub const Application = struct {
         self.shell.period = date.monthOf(today);
     }
 
+    /// The book of the device, or why the screens have none.
+    pub fn adopt(self: *Application, opened: anyerror!books.Book) void {
+        self.book = opened catch |err| {
+            logger.warn(module_name, "book not opened: {t}", .{err});
+            self.screens.missing = if (err == error.LedgerInUse) screens.in_use else screens.unopened;
+            return;
+        };
+    }
+
     pub fn app(self: *Application) platforms.App {
         return .{ .context = self, .eventFn = onEvent, .drawFn = onDraw, .wakeFn = onWake };
     }
@@ -82,24 +99,35 @@ pub const Application = struct {
         const self: *Application = @ptrCast(@alignCast(context));
         self.host = host;
 
-        const inputs = @import("infrastructure/ui/shell/input.zig");
-        const converted = inputs.convert(&event) orelse return event == .configure or event == .redraw;
-        try self.ui.feed(converted);
+        const converts = @import("infrastructure/ui/shell/input.zig");
+        const converted = converts.convert(&event) orelse return event == .configure or event == .redraw;
+        try self.queue.push(self.ui.gpa, converted);
         return true;
     }
 
-    /// A frame where the user acted is described twice: what the act changed (the theme, the screen, a dialog) is read
-    /// before the part that took the act is reached, so the first pass shows the state before it; the second, with no
-    /// input left, shows it at once (else only the next event, a move of the pointer, would).
+    /// The screen is described once for each part of what came (`Queue.take`), so what is typed after a key that moves
+    /// the keyboard goes to where it went, and once more when the last of them acted: what the act changed (the theme, the screen, a dialog) is read
+    /// before the part that took the act is reached, so its pass shows the state before it; the last, with no input
+    /// left, shows it at once (else only the next event, a move of the pointer, would).
     fn onDraw(context: *anyopaque, scratch: Allocator, frame: platforms.Frame) anyerror![]const commands.Command {
         const self: *Application = @ptrCast(@alignCast(context));
         self.ui.fonts = frame.fonts;
         self.now = frame.now;
+        if (self.calendar) |calendar| {
+            self.today = calendar.today();
+            self.turns = frame.now + calendar.left();
+        }
         self.preferences.toasts.expire(frame.now);
         const watch: clock.Stopwatch = .start();
-        const acted = self.ui.input.acted();
-        var list = try self.pass(scratch, frame);
-        try self.clipboard();
+        var acted = false;
+        var list: commands.List = .empty;
+        while (true) {
+            try self.queue.take(self.ui.gpa, &self.ui.input);
+            acted = self.ui.input.acted();
+            list = try self.pass(scratch, frame);
+            try self.clipboard();
+            if (self.queue.empty()) break;
+        }
         if (acted) {
             list = try self.pass(scratch, frame);
             watch.trace(module_name, "act on screen {s} drawn", .{@tagName(self.shell.screen)});
@@ -107,12 +135,23 @@ pub const Application = struct {
         return list.finish();
     }
 
-    /// When the oldest notice goes, or sooner the next frame of what moves on the screen (a drawer coming in).
+    /// When the oldest notice goes, or sooner the next frame of what moves on the screen (a drawer coming in) or the
+    /// turn of the day.
     fn onWake(context: *anyopaque) ?i64 {
         const self: *Application = @ptrCast(@alignCast(context));
         const notice = self.preferences.toasts.due();
-        const moving = self.screens.wake(self.shell.screen, self.now) orelse self.watching() orelse return notice;
-        return @min(notice orelse moving, moving);
+        const moving = self.screens.wake(self.shell.screen, self.now) orelse self.watching();
+        const day = self.turn();
+        const soonest = @min(notice orelse never, moving orelse never, day orelse never);
+        return if (soonest == never) null else soonest;
+    }
+
+    const never = std.math.maxInt(i64);
+
+    /// When the day of the device turns: now, when it already did (the clock of the frames stops while it sleeps).
+    fn turn(self: *const Application) ?i64 {
+        const calendar = self.calendar orelse return null;
+        return if (std.meta.eql(calendar.today(), self.today)) self.turns else self.now;
     }
 
     /// Administração, shown in the mode, reads the health again in time.

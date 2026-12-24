@@ -45,9 +45,7 @@ pub fn update(chart: *const Chart, scratch: Allocator, spec: UpdateSpec) Allocat
     if (try moveRefusal(chart, scratch, spec, parent_id)) |refused| return .{ .refused = refused };
     const stays = ids.eql(before, parent_id) and try sameName(scratch, stored.name, name);
     if (!stays and try namesake(chart, scratch, spec, parent_id, name)) return .{ .refused = duplicate(name) };
-    var result = written(spec, name);
-    result.inactive = stored.inactive;
-    return .{ .done = result };
+    return .{ .done = rewritten(stored, spec, name) };
 }
 
 fn financeParent(chart: *const Chart, parent_id: ?Id) ?Refusal {
@@ -70,9 +68,7 @@ pub fn inactivate(chart: *const Chart, id: Id, inactive: bool) refusal.Outcome(I
 fn updateRoot(stored: *const Account, spec: UpdateSpec, name: []const u8) Outcome {
     if (stored.parent != null) return .{ .refused = Refusal.rule("account.parent.required") };
     if (spec.type != stored.type) return .{ .refused = Refusal.rule("account.type.mismatch") };
-    var result = written(spec, name);
-    result.inactive = stored.inactive;
-    return .{ .done = result };
+    return .{ .done = rewritten(stored, spec, name) };
 }
 
 fn moveRefusal(chart: *const Chart, scratch: Allocator, spec: UpdateSpec, parent_id: Id) Allocator.Error!?Refusal {
@@ -140,6 +136,15 @@ fn namesake(chart: *const Chart, scratch: Allocator, spec: CreateSpec, parent: I
 
 fn written(spec: CreateSpec, name: []const u8) Account {
     return .{ .id = spec.id, .parent = spec.parent, .name = name, .type = spec.type, .closing_day = spec.closing_day, .due_day = spec.due_day };
+}
+
+/// What the spec does not give of a card, its days of closing and of payment, stays as stored.
+fn rewritten(stored: *const Account, spec: UpdateSpec, name: []const u8) Account {
+    var result = written(spec, name);
+    result.inactive = stored.inactive;
+    result.closing_day = spec.closing_day orelse stored.closing_day;
+    result.due_day = spec.due_day orelse stored.due_day;
+    return result;
 }
 
 fn missing(id: Id) Refusal {

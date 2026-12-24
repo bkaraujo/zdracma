@@ -1,10 +1,11 @@
 // imports: 11
 //! The standalone mode: the interface calls the use cases directly, with no HTTP service. This is the composition root:
-//! it claims the database and builds the access context (who signs in, the ledgers and who is in them), whose session
-//! logs in with the user's own role, and the store of the ledger chosen (the schema `finance`), read and written on that
-//! same session: every screen reads and writes that ledger. The password of the database comes from
-//! `DRACMA_DB_PASSWORD`, never from the file. Administração, for the logins of `dracma.admin.cpfs`, shows the health
-//! of this process and of the database (`persistence/standalone_probe.zig`).
+//! it claims the database (watched while the mode runs: a claim that is lost stops the writes until it is taken again)
+//! and builds the access context (who signs in, the ledgers and who is in them), whose session logs in with the user's
+//! own role, and the store of the ledger chosen (the schema `finance`), read and written on that same session: every
+//! screen reads and writes that ledger. The password of the database comes from `DRACMA_DB_PASSWORD`, never from the
+//! file. Administração, for the logins of `dracma.admin.cpfs`, shows the health of this process and of the database
+//! (`persistence/standalone_probe.zig`).
 const std = @import("std");
 
 const logger = @import("commons/logger.zig");
@@ -23,11 +24,15 @@ pub fn run(init: std.process.Init, text: []const u8) !void {
     var holder: startup.Holder = .{ .gpa = init.gpa, .io = init.io, .options = options, .kind = .exclusive };
     defer holder.release();
     if (!try holder.take()) logger.warn(module_name, "database in use by another dracma: waiting on Entrar", .{});
+    var watch: startup.Watch = undefined;
+    try watch.start(&holder);
+    defer watch.stop();
 
     var directory: @import("infrastructure/persistence/postgres_access_directory.zig").PostgresAccessDirectory = .{
         .gpa = init.gpa,
         .io = init.io,
         .options = options,
+        .holder = &holder,
     };
     defer directory.deinit();
 

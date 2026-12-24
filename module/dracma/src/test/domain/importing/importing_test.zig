@@ -358,3 +358,14 @@ test "takes an invoice only into a card, and gives it the days it lacks" {
     half.closing = null;
     try expect((try reviewed(&b, half, fixture.card)).cycle == null);
 }
+
+test "finds the lines of an invoice already written on days out of its cycle" {
+    var b: Book = try .init(gpa);
+    defer b.deinit();
+    const before: Line = .{ .date = d(2026, 8, 20), .name = "LOJA FICTICIA (01/03)", .amount = .of(-1000) };
+    const after: Line = .{ .date = d(2026, 11, 2), .name = "IOF", .amount = .of(-10) };
+    const sent = invoice(&.{ before, line(5, "MERCADO", -500), after }, 9);
+    const entries = [_]Entry{ .{ .index = 0, .category = fixture.market }, .{ .index = 1, .category = fixture.market }, .{ .index = 2, .category = fixture.market } };
+    try book.expectDone(try send(&b, sent, fixture.card, &entries));
+    for ((try reviewed(&b, sent, fixture.card)).lines) |found| try equal(review.Status.duplicate, found.status);
+}

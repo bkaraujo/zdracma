@@ -36,7 +36,14 @@ fi
 if [ -d /usr/share/X11/locale ]; then
     set -- -v /usr/share/X11/locale:/usr/share/X11/locale:ro "$@"
 fi
-for name in LANG LC_ALL LC_CTYPE $(env | sed -n 's/^\(DRACMA_[A-Z0-9_]*\)=.*/\1/p' | grep -v '^DRACMA_LOG_FILE$'); do
+# The time zone: the day of the app is the one of this computer.
+if [ -f /etc/localtime ]; then
+    set -- -v /etc/localtime:/etc/localtime:ro "$@"
+fi
+if [ -d /usr/share/zoneinfo ]; then
+    set -- -v /usr/share/zoneinfo:/usr/share/zoneinfo:ro "$@"
+fi
+for name in TZ LANG LC_ALL LC_CTYPE $(env | sed -n 's/^\(DRACMA_[A-Z0-9_]*\)=.*/\1/p' | grep -v '^DRACMA_LOG_FILE$'); do
     if env | grep -q "^$name="; then set -- -e "$name" "$@"; fi
 done
 

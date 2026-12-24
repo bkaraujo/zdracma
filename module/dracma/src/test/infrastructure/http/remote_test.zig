@@ -246,6 +246,15 @@ test "the book reads the ledger again when someone else changed it, and says so"
     try expect(book.ledger().projects.groups.contains(@splat(40)) and !book.ledger().projects.groups.contains(@splat(41)));
     try expect(try book.write(setup.api.allocator(), &.{other}) == null);
 
+    // The server lost its claim on the database: nothing is written, and the book is read again.
+    var held = false;
+    setup.api.guard.claim = .{ .context = &held, .held_fn = @import("api.zig").Api.heldOf };
+    const third: @import("domain/replication/event.zig").Payload = .{ .group_saved = .{ .id = @splat(42), .name = "Rua" } };
+    try equalText("storage.unclaimed", key(try book.write(setup.api.allocator(), &.{third})));
+    book.renew();
+    held = true;
+    try expect(try book.write(setup.api.allocator(), &.{third}) == null);
+
     // The session ended there: the window has to know.
     setup.remote.forget();
     try std.testing.expectError(error.Expired, setup.store.store().load(gpa, memory.casa));

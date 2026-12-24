@@ -197,3 +197,59 @@ fn fails(allocator: std.mem.Allocator) !void {
 test "survives the lack of memory" {
     try std.testing.checkAllAllocationFailures(gpa, fails, .{});
 }
+
+test "what comes from outside may only reverse a purchase of the month closed" {
+    var book: Book = try .init(gpa);
+    defer book.deinit();
+    const closing = @import("domain/ledger/closing.zig");
+    const id = try book.pay(100, d(2026, 10, 15));
+    const untouched = book.get(id);
+    try t.expectDone(try book.reverse(id, &.{.{ .installment = 0, .day = d(2026, 11, 5) }}, &.{}));
+    const reversed = book.get(id);
+    book.ledger.close(.{ .year = 2026, .month = 10 });
+    const sent = struct {
+        fn key(on: *Book, stored: @TypeOf(untouched), updated: @TypeOf(untouched)) !?[]const u8 {
+            return if (try closing.allowSent(&on.ledger, on.scratch(), stored, updated)) |refused| refused.key else null;
+        }
+    }.key;
+    try t.expectDone(try sent(&book, untouched, reversed));
+    try t.expectDone(try sent(&book, reversed, untouched));
+    var other = reversed;
+    other.note = "n";
+    try t.expectKey(closed, try sent(&book, untouched, other));
+    other = reversed;
+    other.name = "Loja";
+    try t.expectKey(closed, try sent(&book, untouched, other));
+    other = reversed;
+    other.installments = 2;
+    try t.expectKey(closed, try sent(&book, untouched, other));
+    other = reversed;
+    const legs = try book.scratch().dupe(t.Leg, reversed.legs);
+    legs[0].realized = false;
+    other.legs = legs;
+    try t.expectKey(closed, try sent(&book, untouched, other));
+    // A leg without mark has that of the whole.
+    legs[0].realized = null;
+    try t.expectDone(try sent(&book, untouched, other));
+    legs[0] = reversed.legs[0];
+    legs[0].memo = "Fone";
+    try t.expectKey(closed, try sent(&book, untouched, other));
+    // The purchase sent twice is not the purchase.
+    other = untouched;
+    other.legs = try std.mem.concat(book.scratch(), t.Leg, &.{ untouched.legs, untouched.legs });
+    try t.expectKey(closed, try sent(&book, untouched, other));
+    other = reversed;
+    other.legs = legs;
+    // The account that receives the reversal is one of the purchase.
+    legs[0] = reversed.legs[0];
+    legs[2].account = fixture.rent;
+    var rent = book.ledger.chart.get(fixture.rent).*;
+    rent.inactive = true;
+    try book.ledger.chart.put(rent);
+    try t.expectKey("transaction.account.inactive", try sent(&book, untouched, other));
+    // Once its own month is closed the reversal stays too.
+    book.ledger.close(.{ .year = 2026, .month = 11 });
+    try t.expectKey(closed, try sent(&book, reversed, untouched));
+    try t.expectKey(closed, try sent(&book, untouched, reversed));
+    try t.expectDone(try sent(&book, reversed, reversed));
+}

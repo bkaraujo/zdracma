@@ -1,4 +1,4 @@
-//! The journal of a ledger: a header and records of events, only appended.
+//! The journal of a ledger: a header and records of events, only appended, by one window at a time (`claim`).
 const std = @import("std");
 const builtin = @import("builtin");
 const Allocator = std.mem.Allocator;
@@ -14,9 +14,23 @@ pub const file_name = "journal.bin";
 pub const version = 1;
 const magic = "DRJ1";
 pub const header_size = 32;
+/// Locked by the one that has the ledger open; empty, and never replaced as the journal is.
+pub const lock_name = "journal.lock";
+
+/// Calls of `sync` that fail, in the tests.
+pub var forced_failures: u32 = 0;
 
 /// `Corrupt` is told by `store.corrupt`, `Version` by `store.version`.
 pub const Error = error{ Corrupt, Version, OtherLedger };
+
+/// The lock of the ledger of `dir`, let go when the file closes (also when the process dies). It does not wait: while
+/// another window has it, `error.LedgerInUse`.
+pub fn claim(io: Io, dir: Io.Dir) !Io.File {
+    return dir.createFile(io, lock_name, .{ .truncate = false, .lock = .exclusive, .lock_nonblocking = true }) catch |err| switch (err) {
+        error.WouldBlock => error.LedgerInUse,
+        else => err,
+    };
+}
 
 pub const Journal = struct {
     io: Io,
@@ -24,13 +38,19 @@ pub const Journal = struct {
     ledger: ids.Id,
     generation: u64,
     end: u64,
+    /// What keeps the other windows out (`claim`), once the ledger is loaded.
+    lock: ?Io.File = null,
+    /// A refused write may still be in the file, after `end`: it is cut out before the next one.
+    torn: bool = false,
 
     pub fn close(self: *Journal) void {
         logger.trace(module_name, "journal closing", .{});
         self.file.close(self.io);
+        if (self.lock) |held| held.close(self.io);
     }
 
-    /// Writes the events of one command, with one `sync`. `scratch` is an arena.
+    /// Writes the events of one command, with one `sync`. An error means that none of them is kept: what got to the file
+    /// is cut out of it, now or before the next write. `scratch` is an arena.
     pub fn append(self: *Journal, scratch: Allocator, list: []const events.Event) !void {
         var out: Io.Writer.Allocating = .init(scratch);
 
@@ -40,9 +60,24 @@ pub const Journal = struct {
             try codec.encode(&one.writer, event);
             try record.frame(&out.writer, one.written());
         }
-        try self.file.writePositionalAll(self.io, out.written(), self.end);
-        try sync(self.io, self.file);
+        if (self.torn) try self.cut();
+        self.keep(out.written()) catch |err| {
+            self.torn = true;
+            self.cut() catch |failure| logger.@"error"(module_name, "refused write not cut out: {t}", .{failure});
+            return err;
+        };
         self.end += out.written().len;
+    }
+
+    fn keep(self: *Journal, bytes: []const u8) !void {
+        try self.file.writePositionalAll(self.io, bytes, self.end);
+        try sync(self.io, self.file);
+    }
+
+    fn cut(self: *Journal) !void {
+        try self.file.setLength(self.io, self.end);
+        try sync(self.io, self.file);
+        self.torn = false;
     }
 };
 
@@ -111,7 +146,11 @@ pub fn replace(io: Io, dir: Io.Dir, comptime name: []const u8, parts: []const []
 /// So that what was written survives a power cut. Not in the tests: no test sees a power cut, and the thousands of
 /// `fsync` of the books they write took half of their time.
 fn sync(io: Io, file: Io.File) !void {
-    if (builtin.is_test) return;
+    if (builtin.is_test) {
+        if (forced_failures == 0) return;
+        forced_failures -= 1;
+        return error.InputOutput;
+    }
     try file.sync(io);
 }
 

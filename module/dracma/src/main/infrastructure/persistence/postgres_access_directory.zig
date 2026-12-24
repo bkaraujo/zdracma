@@ -11,6 +11,7 @@ const pg = @import("commons/persistence/driver/postgresql.zig");
 const access = @import("domain/access/access.zig");
 const ids = @import("domain/shared/id.zig");
 const rows = @import("infrastructure/persistence/access_rows.zig");
+const Holder = @import("infrastructure/persistence/schema/startup.zig").Holder;
 
 const module_name: []const u8 = "dracma.infrastructure.persistence";
 
@@ -19,6 +20,8 @@ pub const PostgresAccessDirectory = struct {
     io: std.Io,
     /// Host, port and database; the user and the password are of the owner, who creates users.
     options: pg.Options,
+    /// The claim of the mode on the database: without it nothing is written (`error.Unclaimed`). None, it is not asked.
+    holder: ?*Holder = null,
     /// The connection of the user of the session; null before signing in.
     session: ?*pg.Connection = null,
     /// The login and the name of the user of the session.
@@ -63,6 +66,20 @@ pub const PostgresAccessDirectory = struct {
     // coverage: off
     fn connection(self: *PostgresAccessDirectory) !*pg.Connection {
         return self.session orelse error.NotSignedIn;
+    }
+
+    /// The connection of the session for a write, with the database still of this mode.
+    // coverage: off
+    fn writing(self: *PostgresAccessDirectory) !*pg.Connection {
+        const conn = try self.connection();
+        try self.claimed();
+        return conn;
+    }
+
+    // coverage: off
+    fn claimed(self: *PostgresAccessDirectory) error{Unclaimed}!void {
+        const holder = self.holder orelse return;
+        if (!holder.confirm()) return error.Unclaimed;
     }
 
     // coverage: off
@@ -132,6 +149,7 @@ pub const PostgresAccessDirectory = struct {
     fn createUser(context: *anyopaque, user: directories.NewUser) anyerror!void {
         const self = of(context);
         const provisioning = @import("infrastructure/persistence/schema/provisioning.zig");
+        try self.claimed();
         const owner = try pg.Connection.open(self.gpa, self.io, self.options);
         defer owner.close();
         provisioning.createUser(owner, self.io, user.login, user.name, user.password) catch |err| return settled(owner, err);
@@ -252,17 +270,17 @@ fn settled(conn: *pg.Connection, err: anyerror) anyerror {
     };
 }
 
-/// Runs `sql`, dropping what it answers.
+/// Writes with `sql`, dropping what it answers.
 // coverage: off
 fn call(self: *PostgresAccessDirectory, sql: []const u8, params: []const pg.Param) !void {
-    const conn = try self.connection();
+    const conn = try self.writing();
     conn.exec(sql, params) catch |err| return settled(conn, err);
 }
 
-/// The first column of the first row, copied to `out`; null when there is no row.
+/// Writes with `sql`: the first column of the first row, copied to `out`; null when there is no row.
 // coverage: off
 fn single(self: *PostgresAccessDirectory, sql: []const u8, params: []const pg.Param, out: *[36]u8) !?[]const u8 {
-    const conn = try self.connection();
+    const conn = try self.writing();
     var answered = conn.query(sql, params) catch |err| return settled(conn, err);
     defer answered.finish();
     const row = (answered.next() catch |err| return settled(conn, err)) orelse return null;

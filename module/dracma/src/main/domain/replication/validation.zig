@@ -117,6 +117,7 @@ fn written(replica: *const replicas.Replica, scratch: Allocator, transaction: mo
         if (!ledger.projects.items.contains(item)) return items.missing(item);
     }
     if (legs_check.memos(transaction.legs)) |refused| return refused;
+    if (closing.daysRefusal(transaction)) |refused| return refused;
     for (transaction.legs) |leg| {
         if (legs_check.balance(&ledger.chart, try legs_check.numbered(scratch, transaction.legs, leg.number()))) |refused| return refused;
     }
@@ -124,5 +125,5 @@ fn written(replica: *const replicas.Replica, scratch: Allocator, transaction: mo
 
     const stored = ledger.transactions.find(transaction.id) orelse return closing.allowCreate(ledger, transaction);
     if (ledger.projects.touchesArchived(stored.*)) return Refusal.rule("project.archived");
-    return closing.allowUpdate(ledger, scratch, stored.*, transaction);
+    return closing.allowSent(ledger, scratch, stored.*, transaction);
 }

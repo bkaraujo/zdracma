@@ -39,7 +39,7 @@ pub fn map(arena: Allocator, cells: Cells) Error!Transaction {
     return .{
         .id = ids.parse(try required(cells[0])) orelse return error.BadRow,
         .installments = try texts.whole(u16, try required(cells[1])),
-        .date = try texts.day(try required(cells[2])),
+        .date = try texts.keptDay(try required(cells[2])),
         .name = try optional(arena, cells[3]),
         .description = try optional(arena, cells[4]),
         .note = try optional(arena, cells[5]),

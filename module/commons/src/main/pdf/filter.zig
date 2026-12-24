@@ -2,6 +2,7 @@
 const std = @import("std");
 const Allocator = std.mem.Allocator;
 
+const Budget = @import("pdf/budget.zig").Budget;
 const objects = @import("pdf/object.zig");
 const Dict = objects.Dict;
 const Error = objects.Error;
@@ -9,15 +10,19 @@ const Value = objects.Value;
 
 /// Greater than this is not a document of a bank.
 const size_max = 1 << 26;
+/// More filters than this, one over the other, are not of a document either.
+const filters_max = 8;
 
 /// The content of `data`, the bytes of a stream already decrypted.
-pub fn decode(a: Allocator, dict: Dict, data: []const u8) Error![]const u8 {
+pub fn decode(budget: *Budget, dict: Dict, data: []const u8) Error![]const u8 {
     const filters = listed(dict.get("Filter"));
     const params = listed(dict.get("DecodeParms"));
+    if (filters.items().len > filters_max) return error.Unreadable;
     var result = data;
     for (filters.items(), 0..) |filter, i| {
         const parm = if (i < params.items().len) params.items()[i].asDict() else Dict{};
-        result = try one(a, filter.asName(), parm, result);
+        try budget.spend(result.len + parm.entries.len);
+        result = try one(budget, filter.asName(), parm, result);
     }
     return result;
 }
@@ -40,21 +45,22 @@ fn listed(value: Value) Listed {
     };
 }
 
-fn one(a: Allocator, name: []const u8, params: Dict, data: []const u8) Error![]const u8 {
+fn one(budget: *Budget, name: []const u8, params: Dict, data: []const u8) Error![]const u8 {
+    const a = budget.allocator();
     if (std.mem.eql(u8, name, "ASCIIHexDecode")) {
         const end = std.mem.findScalar(u8, data, '>') orelse data.len;
         return objects.decodeHex(a, data[0..end]);
     }
     if (!std.mem.eql(u8, name, "FlateDecode")) return error.Unreadable;
-    const inflated = try inflate(a, data);
+    const inflated = try inflate(budget, data);
     return if (params.get("Predictor").asNumber() < 10) inflated else unpredict(a, params, inflated);
 }
 
-fn inflate(a: Allocator, data: []const u8) Error![]const u8 {
+fn inflate(budget: *Budget, data: []const u8) Error![]const u8 {
     var input: std.Io.Reader = .fixed(data);
-    const window = try a.alloc(u8, std.compress.flate.max_window_len);
+    const window = try budget.inflating();
     var stream: std.compress.flate.Decompress = .init(&input, .zlib, window);
-    return stream.reader.allocRemaining(a, .limited(size_max)) catch |err| switch (err) {
+    return stream.reader.allocRemaining(budget.allocator(), .limited(size_max)) catch |err| switch (err) {
         error.OutOfMemory => error.OutOfMemory,
         else => error.Unreadable,
     };

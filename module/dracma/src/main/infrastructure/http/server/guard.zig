@@ -4,7 +4,8 @@
 //! `/api/v1/ledgers/{ledger}` needs the user to be in that ledger (else 404, as a ledger that does not exist) with a
 //! role that allows what the route does (else 403). A route under `/api/v1/admin` needs a user of `dracma.admin.cpfs`
 //! (else 404, as a route that does not exist) and, apart from entering and leaving the mode (`/admin/sudo`), the
-//! administrator mode on (else 403 `admin.sudo.required`). What it found goes to the route as a `Ticket`, in the context
+//! administrator mode on (else 403 `admin.sudo.required`). While the server is without its claim on the database, what
+//! writes there answers 423 `storage.unclaimed`. What it found goes to the route as a `Ticket`, in the context
 //! of the request; the use case checks the actor again.
 const std = @import("std");
 const Allocator = std.mem.Allocator;
@@ -14,6 +15,8 @@ const Method = @import("commons/protocol/http/method.zig").Method;
 const server = @import("commons/protocol/http/server.zig");
 const access = @import("domain/access/access.zig");
 const ids = @import("domain/shared/id.zig");
+const Refusal = @import("domain/shared/refusal.zig").Refusal;
+const answers = @import("infrastructure/http/server/answers.zig");
 const Backend = @import("infrastructure/http/server/backend.zig").Backend;
 const sessions = @import("infrastructure/http/server/sessions.zig");
 
@@ -39,6 +42,13 @@ pub fn ticketOf(request: *const message.Request) ?*const Ticket {
 pub const Guard = struct {
     sessions: *sessions.Sessions,
     backend: Backend,
+    /// Whether the database is still of the server; none, it always is.
+    claim: ?Claim = null,
+
+    pub const Claim = struct {
+        context: *const anyopaque,
+        held_fn: *const fn (*const anyopaque) bool,
+    };
 
     pub fn filter(self: *Guard) server.Filter {
         return .{ .context = self, .call = run };
@@ -47,7 +57,7 @@ pub const Guard = struct {
     fn run(context: ?*anyopaque, arena: Allocator, request: *message.Request, next: server.Next) anyerror!message.Response {
         const self: *Guard = @ptrCast(@alignCast(context));
         if (!known(request.path)) return message.Response.init(.not_found, "");
-        if (public(request.method, request.path)) return next.run(arena, request);
+        if (public(request.method, request.path)) return self.pass(arena, request, next);
         const token = bearer(request) orelse return message.Response.init(.unauthorized, "");
         const session = self.sessions.find(token, sessions.nowMs(self.sessions.io)) orelse return message.Response.init(.unauthorized, "");
         if (administered(request.path)) {
@@ -65,16 +75,32 @@ pub const Guard = struct {
             ticket.actor.role = role;
         }
         request.context = ticket;
+        return self.pass(arena, request, next);
+    }
+
+    /// On to the routes, but for a write while the database is not claimed.
+    fn pass(self: *const Guard, arena: Allocator, request: *message.Request, next: server.Next) anyerror!message.Response {
+        if (self.claim) |claim| {
+            if (writes(request.method, request.path) and !claim.held_fn(claim.context)) return answers.refused(arena, unclaimed, .locked);
+        }
         return next.run(arena, request);
     }
 };
+
+const unclaimed = Refusal.rule("storage.unclaimed");
+
+/// Whether a request writes in the database: not the ones that only read, nor the ones of the sessions, of the
+/// administrator mode and of Configuração, which the server keeps in memory or nowhere.
+pub fn writes(method: Method, path: []const u8) bool {
+    if (method == .get or method == .head or administered(path)) return false;
+    return !std.mem.eql(u8, path, prefix ++ "/sessions") and !std.mem.eql(u8, path, prefix ++ "/settings");
+}
 
 /// Why `session` may not use the administrator mode at `now`; null when it may.
 pub fn unfit(arena: Allocator, session: *const sessions.Session, now: i64) !?message.Response {
     if (!session.admin) return message.Response.init(.not_found, "");
     const admin = @import("domain/admin/admin.zig");
     if (admin.active(session.sudo_until_ms, now)) return null;
-    const answers = @import("infrastructure/http/server/answers.zig");
     return try answers.refused(arena, admin.required, .forbidden);
 }
 
@@ -121,4 +147,18 @@ pub fn needOf(method: Method, tail: []const u8) access.Need {
     if (std.mem.startsWith(u8, tail, "/members")) return .read;
     if (tail.len == 0 and method == .delete) return .manage;
     return if (method == .get or method == .head) .read else .write;
+}
+
+/// What the body of a file to import may have: the file goes up to 10 MiB (`importing/reader.zig`), in Protocol Buffers.
+pub const large_body = 12 * 1024 * 1024;
+
+/// The limit of the body of the routes that take more than the default: those of the import, which carry the file of the
+/// bank, and the changes of a client, which carry every line imported.
+pub fn bodyOf(method: []const u8, path: []const u8) ?usize {
+    if (!std.mem.eql(u8, method, "POST")) return null;
+    const route = ledgerOf(path) orelse return null;
+    for ([_][]const u8{ "/import/review", "/import/confirm", "/changes" }) |tail| {
+        if (std.mem.eql(u8, route.tail, tail)) return large_body;
+    }
+    return null;
 }

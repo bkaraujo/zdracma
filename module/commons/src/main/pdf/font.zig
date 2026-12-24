@@ -47,10 +47,11 @@ pub const Font = struct {
 pub fn load(file: *File, dict: Dict) Error!Font {
     var font: Font = .{ .codes = undefined };
     for (&font.codes, 0..) |*code, i| code.* = encoding.winAnsi(@intCast(i));
+    try file.budget.spend(dict.entries.len);
     const subtype = dict.get("Subtype").asName();
     font.wide = std.mem.eql(u8, subtype, "Type0");
     const map = try file.resolve(dict.get("ToUnicode"));
-    if (map == .stream) font.unicode = try cmap.parse(file.a, try file.content(map));
+    if (map == .stream) font.unicode = try cmap.parse(file.budget, try file.content(map));
     if (font.wide) {
         font.widths = try widths.composite(file, dict);
     } else {
@@ -64,7 +65,9 @@ pub fn load(file: *File, dict: Dict) Error!Font {
 fn differences(file: *File, dict: Dict, codes: *[256]u21) Error!void {
     const found = (try file.get(dict, "Encoding")).asDict();
     var code: usize = 0;
-    for ((try file.get(found, "Differences")).asArray()) |item| {
+    const listed = (try file.get(found, "Differences")).asArray();
+    try file.budget.spend(listed.len);
+    for (listed) |item| {
         if (item == .number) {
             code = item.asIndex();
             continue;

@@ -24,8 +24,9 @@ pub const StandaloneProbe = struct {
         const self: *StandaloneProbe = @ptrCast(@alignCast(context));
         var out = try self.process.sample(scratch, .standalone);
         const login = self.directory.signedLogin();
-        out.link = .{ .open = login.len > 0, .login = try scratch.dupe(u8, login), .exclusive = self.holder.connection != null };
-        const claimed = self.holder.connection orelse {
+        out.link = .{ .open = login.len > 0, .login = try scratch.dupe(u8, login), .exclusive = self.holder.holding() };
+        defer self.holder.giveBack();
+        const claimed = self.holder.borrow() orelse {
             out.database = .{ .unmeasured = .closed };
             return out;
         };

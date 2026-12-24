@@ -5,6 +5,7 @@ const Allocator = std.mem.Allocator;
 const files = @import("pdf/file.zig");
 const Error = files.Error;
 const File = files.File;
+const fonts = @import("pdf/font.zig");
 const matrices = @import("pdf/matrix.zig");
 const Matrix = matrices.Matrix;
 const objects = @import("pdf/object.zig");
@@ -27,6 +28,8 @@ pub const Interpreter = struct {
     depth: u8 = 0,
 
     pub fn run(self: *Interpreter, data: []const u8) Error!void {
+        // A form is read each time it is drawn.
+        try self.file.budget.spend(data.len);
         var parser: Parser = .{ .a = self.file.a, .bytes = data };
         var operands: std.ArrayList(Value) = .empty;
         while (!parser.done()) {
@@ -79,13 +82,21 @@ pub const Interpreter = struct {
     fn font(self: *Interpreter, operands: []const Value, size: f64) Error!void {
         if (operands.len < 2) return error.Unreadable;
         const listed = (try self.file.get(self.resources, "Font")).asDict();
-        const found = (try self.file.get(listed, operands[operands.len - 2].asName())).asDict();
-
-        const fonts = @import("pdf/font.zig");
-        const loaded = try self.file.a.create(fonts.Font);
-        loaded.* = try fonts.load(self.file, found);
-        self.state.font = loaded;
+        try self.file.budget.spend(listed.entries.len);
+        self.state.font = try self.loaded(listed.get(operands[operands.len - 2].asName()));
         self.state.size = size;
+    }
+
+    /// The font, loaded once for the whole document when it is an object of its own.
+    fn loaded(self: *Interpreter, wanted: Value) Error!*const fonts.Font {
+        const file = self.file;
+        if (wanted == .ref) {
+            if (file.fonts.get(wanted.ref.number)) |found| return found;
+        }
+        const font_loaded = try file.a.create(fonts.Font);
+        font_loaded.* = try fonts.load(file, (try file.resolve(wanted)).asDict());
+        if (wanted == .ref) try file.fonts.put(file.a, wanted.ref.number, font_loaded);
+        return font_loaded;
     }
 
     /// A form is a content of its own, inside this one.
@@ -93,6 +104,7 @@ pub const Interpreter = struct {
         const listed = (try self.file.get(self.resources, "XObject")).asDict();
         const found = try self.file.get(listed, name);
         const dict = found.asDict();
+        try self.file.budget.spend(dict.entries.len);
         if (!std.mem.eql(u8, dict.get("Subtype").asName(), "Form") or self.depth >= forms_max) return;
         const own = (try self.file.get(dict, "Resources")).asDict();
         var inner: Interpreter = .{ .file = self.file, .resources = own, .state = self.state, .out = self.out, .depth = self.depth + 1 };

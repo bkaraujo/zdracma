@@ -22,12 +22,16 @@ conhecimento prévio (ou em 1.1).
 - Controle de fluxo: o que as janelas do cliente não aceitam espera no fluxo até um WINDOW_UPDATE (ou SETTINGS que aumente a
   janela). As janelas de recebimento voltam a cada DATA.
 - Corpos inteiros na memória nos dois sentidos: `Response.stream` é juntado antes de sair (sem SSE em HTTP/2).
-- Limites de `parser.Limits`: corpo acima de `max_body` → 413 (e o resto do fluxo é resetado); campos demais → 431; método
+- Limites de `parser.Limits`: corpo acima de `max_body` (ou do que `body_of` dá à rota) → 413 (e o resto do fluxo é resetado); campos demais → 431; método
   fora de `Method` → 405; caminho inválido → 400; requisição malformada → RST_STREAM PROTOCOL_ERROR.
 - Cabeçalho: `max_head` é o anunciado em `SETTINGS_MAX_HEADER_LIST_SIZE`; os campos decodificados acima dele → 431; o bloco,
   ou os campos decodificados, acima do dobro → GOAWAY ENHANCE_YOUR_CALM. `Decoder.decode` recebe esse teto e para no campo
   que o passa, porque um byte do bloco pode valer uma entrada inteira da tabela (observado). No cliente → `HeadTooLarge`.
 - Fluxos acima de `max_concurrent_streams` (padrão 100, `Config.max_streams` do servidor) → REFUSED_STREAM.
+- Memória dos fluxos de uma conexão: `Config.max_memory` (64 MiB), somando os corpos que chegam e as respostas que o cliente
+  ainda não aceitou. Acima dele o corpo é respondido com 503 e fluxo novo → REFUSED_STREAM; os outros fluxos seguem. O corpo
+  cresce no `gpa` (a arena guardaria cada tamanho anterior), e a resposta que espera janela vai sozinha para uma arena nova
+  (`settle`), sem o resto da requisição.
 - Erro de conexão → GOAWAY com o código e a conexão fecha. Conexão ociosa além do keep-alive, ou servidor parando →
   GOAWAY NO_ERROR.
 - Sem server push, sem prioridade (PRIORITY é lido e ignorado), sem `CONNECT`. O encoder não usa a tabela dinâmica: o

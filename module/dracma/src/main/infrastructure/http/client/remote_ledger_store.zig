@@ -2,7 +2,8 @@
 //! (`infrastructure/http/server/ledger_routes.zig`). `load` reads the ledger whole and keeps its version; `persist`
 //! sends what one change did, made on that version. A ledger that someone else changed since (409) is `error.Changed`,
 //! a role that does not write (403) `error.Denied`: the book reads the ledger again and says why. A session that ended
-//! (401) is `error.Expired`: the window goes back to Entrar.
+//! (401) is `error.Expired`: the window goes back to Entrar. A server without its claim on the database (423) is
+//! `error.Unclaimed`.
 const std = @import("std");
 const Allocator = std.mem.Allocator;
 
@@ -15,7 +16,7 @@ const wire = @import("infrastructure/http/wire/ledger_wire.zig");
 
 const module_name: []const u8 = "dracma.infrastructure.http.client";
 
-pub const Error = remotes.Error || error{ Changed, Denied, Expired, Refused, NoLedger, Invalid };
+pub const Error = remotes.Error || error{ Changed, Denied, Expired, Refused, Unclaimed, NoLedger, Invalid };
 
 pub const RemoteLedgerStore = struct {
     remote: *remotes.Remote,
@@ -84,6 +85,7 @@ fn refusedAs(code: u16, key: []const u8) Error {
         401 => error.Expired,
         409 => error.Changed,
         403 => error.Denied,
+        423 => error.Unclaimed,
         else => error.Refused,
     };
 }

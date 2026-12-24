@@ -17,13 +17,18 @@ pub fn day(text: []const u8) Error!date.Date {
     return if (date.valid(found)) found else error.BadRow;
 }
 
-/// The month closed of a ledger, from its last day. A day past the year 9999, which no one closes any more but was once
-/// kept, is read as the last month there is: it closes the same, and the ledger can still be read and opened again.
-pub fn monthClosed(text: []const u8) Error!date.YearMonth {
+/// A day already kept. One past the year 9999, which the rules refuse now but was once written, is read as the last day
+/// there is, so that the ledger can still be read.
+pub fn keptDay(text: []const u8) Error!date.Date {
     const year = text[0 .. std.mem.indexOfScalar(u8, text, '-') orelse text.len];
-    if (year.len <= 4) return date.monthOf(try day(text));
+    if (year.len <= 4) return day(text);
     _ = try digits(u32, year);
-    return .{ .year = 9999, .month = 12 };
+    return date.greatest;
+}
+
+/// The month closed of a ledger, from its last day.
+pub fn monthClosed(text: []const u8) Error!date.YearMonth {
+    return date.monthOf(try keptDay(text));
 }
 
 pub fn dayText(arena: Allocator, value: date.Date) Allocator.Error![]const u8 {

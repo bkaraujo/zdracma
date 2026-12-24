@@ -3,7 +3,8 @@
 //! the user of the session (`PostgresAccessDirectory`), so the policies of the database see who writes. A change is kept
 //! as what its events changed in the ledger in memory, in one transaction: the entity of each event is written as it is
 //! now, or removed when it is gone; removing an account also keeps the legs it moved, the budgets, and drops its items and
-//! rules. A ledger the user only reads refuses every change (`Denied`).
+//! rules. A ledger the user only reads refuses every change (`Denied`); so does a database that is no
+//! longer claimed (`Unclaimed`), and one claimed again since the ledger was read asks for another reading (`Changed`).
 const std = @import("std");
 const Allocator = std.mem.Allocator;
 
@@ -23,6 +24,8 @@ pub const FinanceLedger = struct {
     directory: *Directory,
     /// Whether the user of the session writes in the ledger read last.
     writable: bool = false,
+    /// Which claim of the database (`Holder.taken`) the ledger was read last under.
+    claimed: u32 = 0,
 
     /// Valid while `self` is.
     pub fn store(self: *FinanceLedger) stores.LedgerStore {
@@ -39,6 +42,7 @@ pub const FinanceLedger = struct {
         defer arena.deinit();
         var text: [36]u8 = undefined;
         const key = ids.text(ledger, &text);
+        if (self.directory.holder) |holder| self.claimed = holder.taken.load(.acquire);
         const reading = @import("infrastructure/persistence/finance_reading.zig");
         const replica = try reading.read(gpa, arena.allocator(), conn, ledger, key);
 
@@ -53,6 +57,11 @@ pub const FinanceLedger = struct {
         const self: *FinanceLedger = @ptrCast(@alignCast(context));
         if (!self.writable) return error.Denied;
         const conn = self.directory.session orelse return error.NotSignedIn;
+        if (self.directory.holder) |holder| {
+            if (!holder.confirm()) return error.Unclaimed;
+            // The claim was lost and taken again since the ledger was read: another `dracma` may have written it.
+            if (holder.taken.load(.acquire) != self.claimed) return error.Changed;
+        }
         const writing = @import("infrastructure/persistence/finance_writing.zig");
         try conn.exec("begin", &.{});
         writing.write(scratch, conn, replica, payloads) catch |err| {

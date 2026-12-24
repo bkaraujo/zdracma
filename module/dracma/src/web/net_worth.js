@@ -114,7 +114,7 @@
         const mine = ++asked;
         const year = ctx.period.year;
         if (state.chosen && state.chosen.year !== year) state.chosen = null;
-        const params = new URLSearchParams({year: String(year)});
+        const params = new URLSearchParams({year: String(year), day: String(Days.today())});
         if (ctx.search.trim() !== "") params.set("search", ctx.search.trim());
         Screens.load(body, () => App.api("GET", `/ledgers/${ledgerId()}/net-worth?${params}`, {as: "report.NetWorth"}), (done) => {
             if (mine !== asked) return;

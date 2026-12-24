@@ -58,7 +58,8 @@ const How = struct { focused: bool, options: Options };
 
 fn content(ui: *Ui, theme: *const themes.Theme, editor: *const Editor, style: uis.Style, how: How) !void {
     const text = shownOf(editor, how.options.secret);
-    const shown = if (text.len == 0) how.options.placeholder else text;
+    // The frame is laid out after the caller acts, and what it does may free the editor (a line taken out).
+    const shown = if (text.len == 0) how.options.placeholder else try ui.scratch.dupe(u8, text);
     const size = try ui.measure(shown, style);
     _ = try ui.leaf(.{ .name = "text" }, .{ .content = .{ size[0] +| ui.px(1), size[1] } });
     if (how.focused and editor.cursor != editor.anchor) {

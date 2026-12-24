@@ -51,6 +51,11 @@ test "days and amounts as the server writes them" {
     try equal(month{ .year = 9999, .month = 12 }, try texts.monthClosed("10000-01-31"));
     for ([_][]const u8{ "2026-02-30", "infinity", "" }) |bad| try std.testing.expectError(error.BadRow, texts.monthClosed(bad));
 
+    try equal(@as(u16, 2026), (try texts.keptDay("2026-02-28")).year);
+    var parcel = splitCells();
+    parcel[6] = "10000-01-31";
+    try equal(@import("domain/shared/date.zig").greatest, (try splits.map(arena.allocator(), parcel)).leg.due.?);
+
     try equal(@as(i64, -1230), try texts.cents("-12.3"));
     try equal(@as(i64, 1205), try texts.cents("12.05"));
     try equal(@as(i64, 1200), try texts.cents("12"));

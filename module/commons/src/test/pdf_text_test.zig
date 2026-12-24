@@ -206,10 +206,13 @@ test "says when there is no room for the map" {
     var refused: usize = 0;
 
     const cmap = @import("pdf/cmap.zig");
+
+    const Budget = @import("pdf/budget.zig").Budget;
     for (0..room.len / 8) |size| {
         var short: std.heap.FixedBufferAllocator = .init(room[0 .. size * 8]);
         var arena: std.heap.ArenaAllocator = .init(short.allocator());
-        if (cmap.parse(arena.allocator(), source)) |_| break else |_| refused += 1;
+        var budget: Budget = .init(arena.allocator(), .{});
+        if (cmap.parse(&budget, source)) |_| break else |_| refused += 1;
     }
     try equal(true, refused > 0);
 }

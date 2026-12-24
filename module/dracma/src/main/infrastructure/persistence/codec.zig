@@ -133,9 +133,11 @@ const Decoder = struct {
     fn day(self: *Decoder) DecodeError!date.Date {
         const days = try self.int(i32);
         const first = comptime date.serial(.{ .year = 1, .month = 1, .day = 1 });
-        const last = comptime date.serial(.{ .year = 9999, .month = 12, .day = 31 });
-        if (days < first or days > last) return error.Invalid;
-        return date.fromSerial(days);
+        const last = comptime date.serial(date.greatest);
+        // The last installment of a purchase of the last day: once written, now refused, it is read as the last day.
+        const reached = comptime date.serial(date.addMonths(date.greatest, @import("domain/ledger/installments.zig").max));
+        if (days < first or days > reached) return error.Invalid;
+        return date.fromSerial(@min(days, last));
     }
 
     fn text(self: *Decoder) DecodeError![]const u8 {

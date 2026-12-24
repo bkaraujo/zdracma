@@ -138,6 +138,13 @@ test "what breaks the rules of the domain is refused, as the screens would refus
     broken.legs = &.{ outgoing, more };
     try equalText("transaction.balance.sum", try check(replica, scratch, .{ .transaction_written = broken }));
 
+    broken = fine;
+    broken.date = .{ .year = 9999, .month = 12, .day = 1 };
+    var parcels = [_]model.Leg{ outgoing, incoming };
+    for (&parcels) |*parcel| parcel.installment = 2;
+    broken.legs = &parcels;
+    try equalText("transaction.date.range", try check(replica, scratch, .{ .transaction_written = broken }));
+
     // An item of the archived project, and a transaction already on one.
     var archived_item: ?@import("domain/projects/store.zig").Item = null;
     for (ledger.projects.items.values()) |item| {
@@ -193,4 +200,25 @@ test "a transaction held in the queue of conflicts may be discarded" {
     try expect(try validation.check(&replica, gpa, .{ .conflict_discarded = .{ .id = @splat(9) } }) == null);
     try equalText("transaction.not_found", key(try validation.check(&replica, gpa, .{ .conflict_discarded = .{ .id = @splat(8) } })));
     try equalText("transaction.not_found", key(try validation.check(&replica, gpa, .{ .transaction_deleted = .{ .id = @splat(9) } })));
+}
+
+test "the server takes the reversal of a purchase paid at once in the month closed" {
+    const fixture = @import("../fixture.zig");
+    const kits = @import("../book.zig");
+    var book: kits.Book = try .init(gpa);
+    defer book.deinit();
+    const id = try book.pay(100, kits.d(2026, 10, 15));
+    const reversal = @import("domain/ledger/reversal.zig");
+    const days = [_]reversal.Day{.{ .installment = 0, .day = kits.d(2026, 11, 5) }};
+    book.ledger.close(.{ .year = 2026, .month = 10 });
+    const reversed = (try reversal.reverse(&book.ledger, book.scratch(), .{ .id = id, .days = &days, .source = book.source() })).done;
+
+    var replica: replicas.Replica = try .init(gpa, fixture.id(1), @splat(@splat(9)));
+    defer replica.deinit();
+    std.mem.swap(@TypeOf(replica.ledger), &replica.ledger, &book.ledger);
+    defer std.mem.swap(@TypeOf(replica.ledger), &replica.ledger, &book.ledger);
+    try equalText("", key(try validation.check(&replica, book.scratch(), .{ .transaction_written = reversed })));
+    var moved = reversed;
+    moved.date = kits.d(2026, 11, 1);
+    try equalText("ledger.closed", key(try validation.check(&replica, book.scratch(), .{ .transaction_written = moved })));
 }

@@ -192,7 +192,7 @@ fn timeout(session: *const sessions.Session, app: apps.App) i32 {
     const key = session.deadline();
     const asked = app.wake();
     const soonest = if (key) |at| @min(at, asked orelse at) else asked orelse return -1;
-    return @intCast(std.math.clamp(soonest - system.now(), 0, 1000));
+    return @intCast(std.math.clamp(soonest - system.now(), 0, 60_000));
 }
 
 /// Whether the time the app asked for a frame has come.

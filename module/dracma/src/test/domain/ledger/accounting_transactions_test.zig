@@ -242,3 +242,23 @@ fn fails(allocator: std.mem.Allocator) !void {
 test "survives the lack of memory" {
     try std.testing.checkAllAllocationFailures(gpa, fails, .{});
 }
+
+test "refuses a day past the year 9999, typed or of an installment" {
+    var book: Book = try .init(gpa);
+    defer book.deinit();
+    const range = "transaction.date.range";
+    const latest = d(9999, 11, 30);
+    var spec = try book.draft(latest, &.{ out(fixture.card, 300), in(fixture.market, 300) });
+    spec.plan = .{ .total = 3 };
+    try t.expectKey(range, try book.create(spec));
+    try t.expectKey(range, try book.create(try book.draft(d(10000, 1, 1), &.{ out(fixture.card, 300), in(fixture.market, 300) })));
+    spec.plan = .{ .total = 2 };
+    try t.expectDone(try book.create(spec));
+    try std.testing.expectEqual(d(9999, 12, 30), book.get(spec.id).legs[2].due.?);
+    const legs = book.get(spec.id).legs;
+    try t.expectKey(range, try book.send(.{ .id = spec.id, .description = "Compra", .date = d(10000, 1, 1), .legs = legs, .source = book.source() }));
+    const late = [_]t.Leg{ legs[0], legs[1], t.numbered(legs[2], 2, d(10000, 1, 1)), t.numbered(legs[3], 2, d(10000, 1, 1)) };
+    try t.expectKey(range, try book.update(spec.id, &late));
+    try t.expectKey(range, try book.reverse(spec.id, &.{.{ .installment = 2, .day = d(10000, 1, 1) }}, &.{}));
+    try t.expectDone(try book.reverse(spec.id, &.{.{ .installment = 2, .day = d(9999, 12, 31) }}, &.{}));
+}

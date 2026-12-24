@@ -33,13 +33,17 @@ pub const Loaded = struct {
 
 const Snapshot = struct { generation: u64 = 0, body: ?[]const u8 = null };
 
-/// The ledger of `dir`: the snapshot, and then the events of the journal after it.
+/// The ledger of `dir`: the snapshot, and then the events of the journal after it. It is this window's until closed:
+/// `error.LedgerInUse` while another one has it.
 pub fn load(gpa: Allocator, io: Io, dir: Io.Dir, ledger: ids.Id) !Loaded {
     const logger = @import("commons/logger.zig");
     logger.trace(module_name, "snapshot loading", .{});
     var arena: std.heap.ArenaAllocator = .init(gpa);
     defer arena.deinit();
     const scratch = arena.allocator();
+    // Before any reading: the other window may be writing.
+    const lock = try journals.claim(io, dir);
+    errdefer lock.close(io);
     const snapshot = try read(io, dir, scratch, ledger);
     var opened = try journals.open(io, dir, scratch, ledger);
     errdefer opened.journal.close();
@@ -59,6 +63,7 @@ pub fn load(gpa: Allocator, io: Io, dir: Io.Dir, ledger: ids.Id) !Loaded {
     } else if (list.len > 0) {
         replica = try reduce.reduce(gpa, list);
     }
+    opened.journal.lock = lock;
     return .{ .journal = opened.journal, .replica = replica, .discarded = opened.discarded };
 }
 
@@ -106,7 +111,9 @@ pub fn compact(gpa: Allocator, io: Io, dir: Io.Dir, loaded: *Loaded) !void {
     std.mem.writeInt(u32, header[36..40], @intCast(body.len), .little);
     const written = try journals.replace(io, dir, file_name, &.{ &header, body });
     written.close(io);
-    const journal = try journals.create(io, dir, loaded.journal.ledger, generation);
+    var journal = try journals.create(io, dir, loaded.journal.ledger, generation);
+    journal.lock = loaded.journal.lock;
+    loaded.journal.lock = null;
     loaded.journal.close();
     loaded.journal = journal;
 }

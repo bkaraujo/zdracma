@@ -56,3 +56,14 @@ test "the routes of the administrator mode are /api/v1/admin and under it" {
     try expect(!guards.administered("/api/v1/administrators"));
     try expect(!guards.administered("/api/v1/ledgers"));
 }
+
+test "what writes in the database is told from what reads it or stays in the server" {
+    try expect(guards.writes(.post, "/api/v1/users"));
+    try expect(guards.writes(.delete, "/api/v1/ledgers/x"));
+    try expect(guards.writes(.put, "/api/v1/ledgers/x/budget/2026/cells"));
+    try expect(!guards.writes(.get, "/api/v1/ledgers"));
+    try expect(!guards.writes(.head, "/api/v1/ledgers"));
+    try expect(!guards.writes(.post, "/api/v1/sessions"));
+    try expect(!guards.writes(.post, "/api/v1/settings"));
+    try expect(!guards.writes(.post, guards.sudo_path));
+}
