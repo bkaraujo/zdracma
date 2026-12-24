@@ -79,3 +79,5 @@ Detalhe em `build/AGENTS.md`.
 - **Vulkan:** `ui/AGENTS.md` registra a decisão por Vulkan com CPU de reserva; `PLANO.md` diz "Sem Vulkan". Só há CPU.
 - **`PLANO.md`:** a "Estrutura alvo" (`module/domain`, `server`, `client`) é antiga; vale a deste documento.
 - **Código sem uso:** `postgres_chart_repository` e `postgres_transaction_repository` (sobre o `public` do Java) não são montados por nenhuma raiz.
+- **Domínio com E/S:** `domain/shared/messages.zig` lê os arquivos de mensagem do disco.
+- **Adaptador dependendo de adaptador:** `http/client` importa as facades de `ui/screens/facade/`, que são portas morando na UI.

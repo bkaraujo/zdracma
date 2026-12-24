@@ -73,3 +73,10 @@ Exceção só por comentário `// <chave>: N` no lugar (não existe para camadas
 
 - Compare-and-swap fora de `atomics.swap`: `concurrency/reactor.zig`, `logger/core.zig`, `persistence/schema/startup.zig`.
 - `commons/i18n.zig` usa `std.log` em vez do logger do projeto.
+- 11 arquivos logam com escopo diferente do diretório (telas em `ui/screens/`, `protocol/http/client.zig`, `client_mode.zig`, `standalone.zig`).
+
+## O que o build não cobra
+
+Conferido lendo `build.zig`, `build/rules` e o CI: pureza do domínio além da lista `layer`, camadas em diretório novo
+(lista de proibições), escopo de log, `std.log`, `atomics.swap`, criação de thread, dinheiro em `f64`. Os comentários
+`// <chave>: N` e `// coverage: off` passam sem aprovação.
