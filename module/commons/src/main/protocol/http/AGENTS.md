@@ -98,6 +98,8 @@ Response.stream(writeEvents, ctx);                    // chunked: chunks.write(b
 - Line ends: `\n` or `\r\n`. Version must be `HTTP/1.x`. Fields: `name: value`, value trimmed.
 - `Content-Length` and `Transfer-Encoding` together → 400 (smuggling). Only `chunked` is accepted; extensions ignored,
   trailers read and dropped.
+- `readLine` answers a slice of the reader's buffer: the next read may overwrite it, so what outlives the line (the target,
+  the fields) is copied to the arena first (observed).
 - The reader's buffer bounds the longest line (`StreamTooLong` → 431). The server uses 8 KiB.
 - Query: `+` is a space; path: it is not. A bad `%XX` → 400.
 

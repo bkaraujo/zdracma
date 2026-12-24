@@ -32,6 +32,7 @@ const payloads = [_]events.Payload{
     .{ .transaction_written = transaction },
     .{ .transaction_held = transaction },
     .{ .transaction_deleted = .{ .id = id(10) } },
+    .{ .conflict_discarded = .{ .id = id(10) } },
     .{ .ledger_closed = .{ .period = .{ .year = 2026, .month = 11 }, .seen = &.{.{ .device = id(8), .hlc = 99 }} } },
     .{ .ledger_closed = .{ .period = null } },
     .{ .budget_saved = .{ .year = 2027, .items = &.{.{ .account = id(4), .month = 2, .amount = Money.of(-300) }} } },
@@ -83,6 +84,9 @@ test "what comes from the wire out of range is refused" {
     try expectError(error.Invalid, wire.payloadFrom(scratch, .{ .change = .{ .transaction_written = .{ .date = -800_000 } } }));
     try expectError(error.Invalid, wire.payloadFrom(scratch, .{ .change = .{ .ledger_closed = .{ .period = .{ .year = 2026, .month = 13 } } } }));
     try expectError(error.Invalid, wire.payloadFrom(scratch, .{ .change = .{ .ledger_closed = .{ .period = .{ .year = 2026, .month = 0 } } } }));
+    for ([_]u32{ 0, 10_000, 70_000 }) |year| {
+        try expectError(error.Invalid, wire.payloadFrom(scratch, .{ .change = .{ .ledger_closed = .{ .period = .{ .year = year, .month = 1 } } } }));
+    }
     try expectError(error.Invalid, wire.payloadFrom(scratch, .{ .change = .{ .budget_saved = .{ .year = 70_000 } } }));
     try expect((try wire.day(0)).year == 1970);
 }

@@ -95,7 +95,7 @@ test "the example fails over a book that has its accounts; the month closed show
         const first = book.ledger().transactions.all()[0].id;
         try expect(try actions.deleteTransaction(book, arena.allocator(), first) == null);
     }
-    try actions.close(book, arena.allocator(), .{ .year = 2026, .month = 11 });
+    try expect(try actions.close(book, arena.allocator(), .{ .year = 2026, .month = 11 }) == null);
     try desk.draw();
     try desk.click(desks.content.child("empty").child("sample"));
     try expect(desk.application.screens.said.len > 0);

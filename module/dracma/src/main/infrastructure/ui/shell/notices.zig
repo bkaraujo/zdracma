@@ -59,6 +59,7 @@ const fixed = std.enums.EnumArray(std.meta.Tag(events.Payload), []const u8).init
     .account_deleted = "Conta excluída",
     .transaction_written = "Lançamento salvo",
     .transaction_deleted = "Lançamento excluído",
+    .conflict_discarded = "Lançamento descartado",
     .ledger_closed = "",
     .budget_saved = "Orçamento salvo",
     .project_saved = "Projeto salvo",

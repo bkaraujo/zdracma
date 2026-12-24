@@ -35,6 +35,20 @@ test "the root path stays a slash and a plain target has no query" {
     try std.testing.expectEqual(0, request.query.len);
 }
 
+test "the target stays whole when the fields after it move the reader's buffer" {
+    var arena = std.heap.ArenaAllocator.init(std.testing.allocator);
+    defer arena.deinit();
+    const text = "GET /api/v1/ledgers?q=whole HTTP/1.1\r\nx-a: " ++ @as([40]u8, @splat('a')) ++ "\r\nx-b: " ++ @as([40]u8, @splat('b')) ++ "\r\n\r\n";
+    // A buffer that holds one line and little more, filled a few bytes at a time.
+    var buffer: [64]u8 = undefined;
+    var source: std.testing.Reader = .init(&buffer, &.{.{ .buffer = text }});
+    source.artificial_limit = .limited(16);
+    const request = try parser.readRequest(arena.allocator(), &source.interface, .{});
+    try std.testing.expectEqualStrings("/api/v1/ledgers", request.path);
+    try std.testing.expectEqualStrings("whole", request.parameter("q").?);
+    try std.testing.expectEqual(@as([40]u8, @splat('a')), request.header("x-a").?[0..40].*);
+}
+
 test "a body of fixed length" {
     var arena = std.heap.ArenaAllocator.init(std.testing.allocator);
     defer arena.deinit();

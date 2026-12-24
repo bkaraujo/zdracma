@@ -160,7 +160,7 @@ const Server = struct {
         }
         var decoder: hpack.Decoder = .init(testing.allocator, 4096);
         defer decoder.deinit();
-        return decoder.decode(self.arena.allocator(), block.items);
+        return decoder.decode(self.arena.allocator(), block.items, 1 << 20);
     }
 
     fn status(self: *Server, stream: u31) ![]const u8 {
@@ -499,6 +499,10 @@ const errors = struct {
         try c.raw(.continuation, 0, 1, &zeros);
         try c.raw(.continuation, 0, 1, &zeros);
     }
+    /// A small block that repeats a large entry of the table: 60 kB of fields.
+    fn bomb(c: *Client) !void {
+        try c.raw(.headers, frame.flags.end_headers | frame.flags.end_stream, 1, "\x40\x01x\x7f\xb9\x16" ++ @as([3000]u8, @splat('X')) ++ @as([20]u8, @splat(0xbe)));
+    }
     fn badBlock(c: *Client) !void {
         try c.raw(.headers, frame.flags.end_headers, 1, &.{0x80});
     }
@@ -573,6 +577,7 @@ test "connection errors end with GOAWAY and their code" {
     try connectionError(errors.reusedStream, .stream_closed);
     try connectionError(errors.trailersOpen, .protocol_error);
     try connectionError(errors.hugeBlock, .enhance_your_calm);
+    try connectionError(errors.bomb, .enhance_your_calm);
     try connectionError(errors.badBlock, .compression_error);
     try connectionError(errors.dataOnZero, .protocol_error);
     try connectionError(errors.dataIdle, .protocol_error);

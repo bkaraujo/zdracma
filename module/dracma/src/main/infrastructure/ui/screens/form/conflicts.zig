@@ -48,7 +48,10 @@ pub const Conflicts = struct {
     pub fn overlays(self: *Conflicts, ui: *Ui, theme: *const Theme, context: *Context) !void {
         const transaction = self.current(context) orelse return;
         if (!try self.discard.build(ui, theme, context, transaction)) return;
-        try actions.discard(context.book, context.scratch, transaction.id);
+        if (try actions.discard(context.book, context.scratch, transaction.id)) |refused| {
+            self.discard.open = false;
+            return self.refuse(context, refused);
+        }
         self.* = .{};
     }
 
@@ -84,14 +87,15 @@ pub const Conflicts = struct {
         try ui.close();
         if (!again) return;
         self.said = .{};
-        if (try actions.retry(context.book, context.scratch, transaction)) {
-            self.said.set(still);
-            context.warn(still);
-        }
+        if (try actions.retry(context.book, context.scratch, transaction)) |refused| try self.refuse(context, refused);
+    }
+
+    /// The screen has no line of its own for it: it shows as a notice.
+    fn refuse(self: *Conflicts, context: *const Context, refused: anytype) !void {
+        self.said.set(try context.refusal(refused));
+        context.warn(self.said.text());
     }
 };
-
-const still = "Continua retido: reabra o mês fechado ou recrie a conta apagada e grave de novo.";
 
 /// Why it is held: an account that is gone, or else the month closed.
 pub fn reason(context: *const Context, transaction: Transaction) []const u8 {

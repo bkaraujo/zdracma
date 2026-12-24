@@ -1,7 +1,10 @@
 //! What the routes ask of the storage, one transaction per request: `begin` gives the directory of access bound to the
 //! actor of the request, which takes a connection of the shared pool and opens the transaction at its first statement;
-//! `finish` commits or rolls back and gives the connection back. `roleOf` is the one query of the guard. A port, so that the routes are tested over
-//! memory; `Postgres` is the one of the server.
+//! `finish` commits or rolls back and gives the connection back; a commit that fails is an error, so no route answers that
+//! it kept what the database did not. The transaction is `repeatable read`: every statement sees the same instant, so a
+//! ledger read by many of them is whole, and writing over what someone else changed since is refused (`error.Conflict`).
+//! `roleOf` is the one query of the guard. A port, so that the routes are tested over memory; `Postgres` is the one of
+//! the server.
 const std = @import("std");
 const Allocator = std.mem.Allocator;
 
@@ -10,17 +13,25 @@ const SharedLedger = @import("application/ports/shared_ledger.zig").SharedLedger
 const access = @import("domain/access/access.zig");
 const Id = @import("domain/shared/id.zig").Id;
 
+const module_name: []const u8 = "dracma.infrastructure.http.server";
+
 /// One transaction: what the request reads and writes through `directory` and `ledger`.
 pub const Unit = struct {
     directory: AccessDirectory,
     ledger: SharedLedger,
     context: *anyopaque,
-    finish_fn: *const fn (*anyopaque, bool) void,
+    finish_fn: *const fn (*anyopaque, bool) anyerror!void,
     signed_fn: *const fn (*anyopaque) ?Id,
 
-    /// Commits when `commit`, else rolls back; the connection goes back to the pool either way.
-    pub fn finish(self: Unit, commit: bool) void {
-        self.finish_fn(self.context, commit);
+    /// Commits when `commit`, else rolls back; the connection goes back to the pool either way. An error means the commit
+    /// was not confirmed: the request must not say it was kept.
+    pub fn finish(self: Unit, commit: bool) !void {
+        return self.finish_fn(self.context, commit);
+    }
+
+    /// Rolls back, for the way out of a request that failed; nothing to do once finished.
+    pub fn abandon(self: Unit) void {
+        self.finish_fn(self.context, false) catch {};
     }
 
     /// The id of who signed in on this unit (Entrar).
@@ -54,7 +65,10 @@ pub const Postgres = struct {
     const pg_driver = @import("commons/persistence/pooling/pg_driver.zig");
     const pg = @import("commons/persistence/driver/postgresql.zig");
     const Directory = @import("infrastructure/persistence/server_access_directory.zig").ServerAccessDirectory;
+    const rows = @import("infrastructure/persistence/access_rows.zig");
     pub const Pool = pg_driver.Pool;
+
+    const begin_statement = "begin isolation level repeatable read";
 
     const Open = struct {
         owner: *Postgres,
@@ -103,7 +117,7 @@ pub const Postgres = struct {
         if (open.lease) |lease| return lease.object;
         const pool = open.owner.pool;
         const lease = try pool.acquire();
-        lease.object.exec("begin", &.{}) catch |err| {
+        lease.object.exec(begin_statement, &.{}) catch |err| {
             pool.discard(lease);
             return err;
         };
@@ -111,19 +125,43 @@ pub const Postgres = struct {
         return lease.object;
     }
 
-    /// Commits what was done so far and gives the connection back; a later statement takes another.
+    /// Ends the transaction, which only read, and gives the connection back; a later statement takes another.
     // coverage: off
     fn release(context: *anyopaque) void {
-        finish(context, true);
+        const open: *Open = @ptrCast(@alignCast(context));
+        const lease = open.lease orelse return;
+        open.lease = null;
+        rollBack(open.owner.pool, lease);
     }
 
     // coverage: off
-    fn finish(context: *anyopaque, commit: bool) void {
+    fn finish(context: *anyopaque, commit: bool) anyerror!void {
         const open: *Open = @ptrCast(@alignCast(context));
         const lease = open.lease orelse return;
         open.lease = null;
         const pool = open.owner.pool;
-        lease.object.exec(if (commit) "commit" else "rollback", &.{}) catch return pool.discard(lease);
+        if (!commit) return rollBack(pool, lease);
+
+        const logger = @import("commons/logger.zig");
+        // PostgreSQL answers the `commit` of a failed transaction with a rollback, and no error.
+        if (lease.object.status == 'E') {
+            logger.warn(module_name, "commit of a failed transaction refused", .{});
+            rollBack(pool, lease);
+            return error.TransactionFailed;
+        }
+        lease.object.exec("commit", &.{}) catch |err| {
+            const code = lease.object.lastCode();
+            logger.warn(module_name, "commit failed: {t} {s}", .{ err, code });
+            const contested = err == error.Postgres and rows.contested(code);
+            pool.discard(lease);
+            return if (contested) error.Conflict else err;
+        };
+        pool.release(lease);
+    }
+
+    // coverage: off
+    fn rollBack(pool: *Pool, lease: Pool.Lease) void {
+        lease.object.exec("rollback", &.{}) catch return pool.discard(lease);
         pool.release(lease);
     }
 

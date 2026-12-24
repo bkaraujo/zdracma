@@ -197,8 +197,11 @@ pub const Session = struct {
 
     fn headersDone(self: *Session, out: *Writer, stream: *Stream) Error!void {
         self.continuing = null;
-        const decoded = self.decoder.decode(stream.arena.allocator(), stream.block.items) catch |err| return switch (err) {
+        const arena = stream.arena.allocator();
+        // Above `max_head` the request is a 431; far beyond it, as in `collect`, the connection ends.
+        const decoded = self.decoder.decode(arena, stream.block.items, 2 * self.config.limits.max_head) catch |err| return switch (err) {
             error.CompressionFailed => error.CompressionError,
+            error.TooLarge => error.EnhanceYourCalm,
             error.OutOfMemory => error.OutOfMemory,
         };
         if (stream.refused) return self.reset(out, stream, .refused_stream);

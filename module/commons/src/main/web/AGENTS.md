@@ -120,7 +120,8 @@ personal data in `detail`.
 ## 8. Notes
 
 - Matching splits the **decoded** path: `%2F` in a segment becomes a separator. Do not carry slashes in a parameter.
-- Repeated or trailing slashes are ignored in both template and path.
+- A trailing slash is ignored in both template and path, and repeated ones in the template. A path with repeated slashes
+  (`//`) matches no route (404), so a filter that compares the path as text sees the route the router does (observed).
 - `Route.template` is borrowed; `Param` values point into the request's path.
 - `HEAD` reaches the router as `.head`: with no `.head` route it is a 405 (`allow` has no `HEAD`).
 

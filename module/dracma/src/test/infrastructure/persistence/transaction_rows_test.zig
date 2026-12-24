@@ -46,6 +46,11 @@ test "days and amounts as the server writes them" {
     defer arena.deinit();
     try equalText("0007-03-09", try texts.dayText(arena.allocator(), .{ .year = 7, .month = 3, .day = 9 }));
 
+    const month = @import("domain/shared/date.zig").YearMonth;
+    try equal(month{ .year = 2026, .month = 2 }, try texts.monthClosed("2026-02-28"));
+    try equal(month{ .year = 9999, .month = 12 }, try texts.monthClosed("10000-01-31"));
+    for ([_][]const u8{ "2026-02-30", "infinity", "" }) |bad| try std.testing.expectError(error.BadRow, texts.monthClosed(bad));
+
     try equal(@as(i64, -1230), try texts.cents("-12.3"));
     try equal(@as(i64, 1205), try texts.cents("12.05"));
     try equal(@as(i64, 1200), try texts.cents("12"));

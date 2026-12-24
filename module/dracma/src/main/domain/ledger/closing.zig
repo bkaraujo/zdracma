@@ -14,6 +14,12 @@ const money = @import("domain/shared/money.zig");
 const refusal = @import("domain/shared/refusal.zig");
 const Refusal = refusal.Refusal;
 
+/// A ledger closes up to a month of the calendar, of the years 1 to 9999; none opens it all.
+pub fn periodRefusal(period: ?date.YearMonth) ?Refusal {
+    const month = period orelse return null;
+    return if (date.valid(date.first(month))) null else Refusal.validation("ledger.period.range");
+}
+
 /// Refused up to the end of the month closed.
 pub fn openDay(ledger: *const Ledger, day: date.Date) ?Refusal {
     return if (ledger.isClosed(day)) closedRefusal(ledger) else null;
@@ -33,8 +39,8 @@ pub fn allowCreate(ledger: *const Ledger, created: Transaction) ?Refusal {
 
 pub fn allowUpdate(ledger: *const Ledger, scratch: Allocator, stored: Transaction, updated: Transaction) Allocator.Error!?Refusal {
     if (brought(ledger, updated.legs, stored.legs)) |refused| return refused;
-    const before = try closedLegs(ledger, scratch, stored, stored.legs);
-    const after = try closedLegs(ledger, scratch, stored, updated.legs);
+    const before = try closedLegs(ledger, scratch, stored);
+    const after = try closedLegs(ledger, scratch, updated);
     if (before.len == 0 and after.len == 0) return null;
     if (!stored.installed() or !sameHeader(stored, updated)) return closedRefusal(ledger);
     const same = sameMoves(stored, before, after) and sameMoves(stored, after, before) and sameMarks(stored, before, after);
@@ -43,9 +49,9 @@ pub fn allowUpdate(ledger: *const Ledger, scratch: Allocator, stored: Transactio
 
 /// Whether writing `updated` over `stored`, or as new, leaves what the month closed moves as it is.
 pub fn sameClosed(ledger: *const Ledger, scratch: Allocator, stored: ?Transaction, updated: Transaction) Allocator.Error!bool {
-    const new = try closedLegs(ledger, scratch, updated, updated.legs);
+    const new = try closedLegs(ledger, scratch, updated);
     const before = stored orelse return new.len == 0;
-    const old = try closedLegs(ledger, scratch, before, before.legs);
+    const old = try closedLegs(ledger, scratch, before);
     if (old.len == 0 and new.len == 0) return true;
     if (date.order(before.date, updated.date) != .eq) return false;
     return sameMoves(before, old, new) and sameMoves(before, new, old);
@@ -53,8 +59,8 @@ pub fn sameClosed(ledger: *const Ledger, scratch: Allocator, stored: ?Transactio
 
 /// What the closed legs move on each item stays as it is.
 pub fn itemsRefusal(ledger: *const Ledger, scratch: Allocator, stored: Transaction, linked: Transaction) Allocator.Error!?Refusal {
-    const before = try closedLegs(ledger, scratch, stored, stored.legs);
-    const after = try closedLegs(ledger, scratch, linked, linked.legs);
+    const before = try closedLegs(ledger, scratch, stored);
+    const after = try closedLegs(ledger, scratch, linked);
     const same = sameItems(before, after) and sameItems(after, before);
     return if (same) null else closedRefusal(ledger);
 }
@@ -132,16 +138,18 @@ fn closedRefusal(ledger: *const Ledger) Refusal {
     return Refusal.rule("ledger.closed").with("year", .{ .plain = month.year }).with("month", .{ .code = month.month });
 }
 
-fn closedLegs(ledger: *const Ledger, scratch: Allocator, stored: Transaction, legs: []const Leg) Allocator.Error![]const Leg {
+/// The legs that count up to the end of the month closed, on the days `transaction` itself gives them.
+fn closedLegs(ledger: *const Ledger, scratch: Allocator, transaction: Transaction) Allocator.Error![]const Leg {
     var result: std.ArrayList(Leg) = .empty;
-    for (legs) |leg| {
-        if (ledger.isClosed(stored.effective(leg))) try result.append(scratch, leg);
+    for (transaction.legs) |leg| {
+        if (ledger.isClosed(transaction.effective(leg))) try result.append(scratch, leg);
     }
     return result.items;
 }
 
-/// Texts and mark of realized of the whole.
+/// Date, texts and mark of realized of the whole.
 fn sameHeader(stored: Transaction, updated: Transaction) bool {
+    if (date.order(stored.date, updated.date) != .eq) return false;
     if (!std.mem.eql(u8, shown(stored), shown(updated))) return false;
     return std.mem.eql(u8, orEmpty(stored.note), orEmpty(updated.note)) and stored.realized == updated.realized;
 }

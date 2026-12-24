@@ -164,7 +164,8 @@ pub const Created = struct {
     pub const protobuf = .{ .roots = 1 };
 };
 
-/// What was deleted: a transaction, a project, a group, an item or a rule.
+/// What was deleted: a transaction, a project, a group, an item or a rule; or the transaction taken out of the queue
+/// of conflicts.
 pub const Removed = struct {
     id: Id = @splat(0),
     pub const protobuf = .{ .id = 1 };
@@ -191,6 +192,7 @@ pub const Payload = struct {
         rule_saved: Rule,
         rule_deleted: Removed,
         project_archived: Archiving,
+        conflict_discarded: Removed,
         transaction_held: Transaction,
     } = null,
     pub const protobuf = .{ .change = .{
@@ -198,7 +200,7 @@ pub const Payload = struct {
         .account_deleted = 5,     .transaction_written = 6, .transaction_deleted = 7, .ledger_closed = 8,
         .budget_saved = 9,        .project_saved = 10,   .project_deleted = 11,   .group_saved = 12,
         .group_deleted = 13,      .item_saved = 14,      .item_deleted = 15,      .rule_saved = 17,
-        .rule_deleted = 18,       .project_archived = 19, .transaction_held = 30,
+        .rule_deleted = 18,       .project_archived = 19, .conflict_discarded = 20, .transaction_held = 30,
     } };
 };
 
@@ -225,7 +227,7 @@ pub const Kept = struct {
 // To the wire.
 
 /// One prong for each kind of event.
-// complexity: 21
+// complexity: 22
 pub fn payloadOf(scratch: Allocator, payload: events.Payload) Allocator.Error!Payload {
     return .{ .change = switch (payload) {
         .ledger_created => |spec| .{ .ledger_created = .{ .roots = try scratch.dupe(Id, &spec.roots) } },
@@ -236,6 +238,7 @@ pub fn payloadOf(scratch: Allocator, payload: events.Payload) Allocator.Error!Pa
         .transaction_written => |transaction| .{ .transaction_written = try transactionOf(scratch, transaction) },
         .transaction_held => |transaction| .{ .transaction_held = try transactionOf(scratch, transaction) },
         .transaction_deleted => |spec| .{ .transaction_deleted = .{ .id = spec.id } },
+        .conflict_discarded => |spec| .{ .conflict_discarded = .{ .id = spec.id } },
         .ledger_closed => |spec| .{ .ledger_closed = try closingOf(scratch, spec) },
         .budget_saved => |budget| .{ .budget_saved = try budgetOf(scratch, budget) },
         .project_saved => |project| .{ .project_saved = .{ .id = project.id, .name = project.name, .group = project.group } },
@@ -321,7 +324,7 @@ fn itemOf(item: projects.Item) Item {
 // From the wire.
 
 /// One prong for each kind of event, and none.
-// complexity: 21
+// complexity: 22
 pub fn payloadFrom(scratch: Allocator, payload: Payload) Error!events.Payload {
     const change = payload.change orelse return error.Invalid;
 
@@ -336,6 +339,7 @@ pub fn payloadFrom(scratch: Allocator, payload: Payload) Error!events.Payload {
         .transaction_written => |transaction| .{ .transaction_written = try transactionFrom(scratch, transaction) },
         .transaction_held => |transaction| .{ .transaction_held = try transactionFrom(scratch, transaction) },
         .transaction_deleted => |spec| .{ .transaction_deleted = .{ .id = spec.id } },
+        .conflict_discarded => |spec| .{ .conflict_discarded = .{ .id = spec.id } },
         .ledger_closed => |spec| .{ .ledger_closed = try closingFrom(scratch, spec) },
         .budget_saved => |budget| .{ .budget_saved = try budgetFrom(scratch, budget) },
         .project_saved => |project| .{ .project_saved = .{ .id = project.id, .name = project.name, .group = project.group } },
@@ -400,8 +404,8 @@ fn closingFrom(scratch: Allocator, closing: Closing) Error!events.Closing {
     const seen = try scratch.alloc(events.Seen, closing.seen.len);
     for (seen, closing.seen) |*slot, entry| slot.* = .{ .device = entry.device, .hlc = entry.hlc };
     const month = closing.period orelse return .{ .period = null, .seen = seen };
-    if (month.month < 1 or month.month > 12) return error.Invalid;
-    return .{ .period = .{ .year = try number(u16, month.year), .month = @intCast(month.month) }, .seen = seen };
+    const period: date.YearMonth = .{ .year = try number(u16, month.year), .month = try number(u8, month.month) };
+    return if (date.valid(date.first(period))) .{ .period = period, .seen = seen } else error.Invalid;
 }
 
 fn budgetFrom(scratch: Allocator, budget: Budget) Error!budgets.Budget {

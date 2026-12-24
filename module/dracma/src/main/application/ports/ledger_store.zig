@@ -2,7 +2,8 @@
 //! (client).
 //! `load` reads it whole; `persist` keeps, after a change was applied to the ledger in memory, what those events changed.
 //! What the storage refuses (the role of the user does not write) comes back as `error.Denied`; a ledger that someone
-//! else changed since it was read (the client mode) as `error.Changed`: it is read again.
+//! else changed since it was read (the client mode) as `error.Changed`: it is read again; a session that ended on the
+//! server as `error.Expired`; a server that cannot be reached as `error.Unreachable`.
 const std = @import("std");
 const Allocator = std.mem.Allocator;
 

@@ -902,6 +902,34 @@ test "Orçamento: a month edited in its cell, Tab and Enter move, what is refuse
     try b.waitText("[data-row=Salário] .cell:nth-child(2) button", "0,00");
 }
 
+test "Orçamento: Salvar with the cell being edited hidden by the search leaves its month as it is" {
+    var setup: Setup = undefined;
+    try setup.init();
+    defer setup.deinit();
+    const b = &setup.browser;
+    var arena = std.heap.ArenaAllocator.init(gpa);
+    defer arena.deinit();
+    const a = arena.allocator();
+    try setup.seed();
+    try setup.open();
+    try b.go("/orcamento");
+    try setup.toYear(a, 2027);
+    try b.click("[data-row=Mercado] button[aria-label='Mercado, março']");
+    try b.fill("[data-editing] input", "1.600");
+    try b.press("[data-editing] input", "Enter", false);
+    try b.waitText("[data-row=Mercado] .cell:nth-child(4) button", "1.600,00");
+    try b.press("[data-editing] input", "Escape", false);
+    try b.click("[data-row=Mercado] button[aria-label='Mercado, março']");
+    try b.waitSelector("[data-editing] input[aria-label='Mercado, março']");
+    try b.fill("input[name=search]", "alug");
+    try b.wait("!document.querySelector('[data-row=Mercado]') && document.querySelector('[data-row=Aluguel]')");
+    try b.click("[data-action=save]");
+    try b.waitText(".toast:last-child .text", "Orçamento salvo");
+    try b.go("/orcamento");
+    try setup.toYear(a, 2027);
+    try b.waitText("[data-row=Mercado] .cell:nth-child(4) button", "1.600,00");
+}
+
 test "Início: the money of the accounts in the months up to today, Geral, Entradas or Saídas, the period and the eye" {
     var setup: Setup = undefined;
     try setup.init();

@@ -41,6 +41,8 @@ pub const Payload = union(enum(u8)) {
     rule_saved: rules.Rule = 17,
     rule_deleted: struct { id: Id } = 18,
     project_archived: projects.Archiving = 19,
+    /// Takes a transaction out of the queue of conflicts; what the ledger has of it stays.
+    conflict_discarded: struct { id: Id } = 20,
     /// Only in snapshots: a transaction held in the queue of conflicts.
     transaction_held: model.Transaction = 30,
 };

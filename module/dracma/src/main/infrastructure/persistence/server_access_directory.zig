@@ -26,7 +26,7 @@ pub const hash_params = std.crypto.pwhash.argon2.Params.owasp_2id;
 pub const hash_max = 128;
 
 /// The connection of the transaction of the request: taken from the pool at the first statement, given back by `release`
-/// (committed) or by the end of the request.
+/// (which ends a transaction that only read) or by the end of the request.
 pub const Link = struct {
     context: *anyopaque,
     acquire_fn: *const fn (*anyopaque) anyerror!*pg.Connection,

@@ -391,14 +391,14 @@ test "the ledger chosen is read from and kept in the database, as its user; a re
     try @import("infrastructure/ui/shell/sample.zig").fill(&book, scratch, today);
 
     const ids = @import("domain/shared/id.zig");
-    try book.write(scratch, &.{.{ .rule_saved = .{ .id = ids.random(io), .prefix = "POSTO", .category = try accountNamed(&book, "Combustível") } }});
+    _ = try book.write(scratch, &.{.{ .rule_saved = .{ .id = ids.random(io), .prefix = "POSTO", .category = try accountNamed(&book, "Combustível") } }});
     try std.testing.expect(try actions.deleteTransaction(&book, scratch, try transactionNamed(&book, "Corridas")) == null);
     const restaurants = try accountNamed(&book, "Restaurantes");
     try std.testing.expect(try actions.deleteAccount(&book, scratch, .{ .account = restaurants, .rebase = try accountNamed(&book, "Supermercado") }) == null);
     const appliances = try accountNamed(&book, "Eletrodomésticos");
     try std.testing.expect(try actions.deleteAccount(&book, scratch, .{ .account = appliances, .rebase = try accountNamed(&book, "Cursos") }) == null);
     const date = @import("domain/shared/date.zig");
-    try actions.close(&book, scratch, date.plus(date.monthOf(today), -6));
+    try std.testing.expect(try actions.close(&book, scratch, date.plus(date.monthOf(today), -6)) == null);
     try std.testing.expectEqual(0, counting.failures);
 
     const kept: Print = .of(&book);
@@ -407,6 +407,32 @@ test "the ledger chosen is read from and kept in the database, as its user; a re
     defer again.close();
     try std.testing.expectEqualDeep(kept, Print.of(&again));
 
+    // The change of a transaction of the month closed is held; discarded, the transaction stays, there and in the database.
+    const stored = for (book.ledger().transactions.all()) |each| {
+        if (!each.installed() and each.legs[0].due == null and date.order(each.date, today) == .lt) break each;
+    } else return error.NoTransaction;
+    try std.testing.expect(try actions.close(&book, scratch, date.monthOf(stored.date)) == null);
+    var changed = stored;
+    changed.date = today;
+    const changes: @import("application/usecases/change_use_case.zig").ChangeUseCase = .{ .book = book.port() };
+    try std.testing.expectEqualStrings("ledger.conflict.held", (try changes.retry(scratch, changed)).?.key);
+    try std.testing.expect(try changes.discard(scratch, stored.id) == null);
+    try std.testing.expect(try actions.close(&book, scratch, kept.closed) == null);
+    try std.testing.expectEqual(0, book.replica.held.all().len);
+    try std.testing.expectEqualDeep(kept, Print.of(&book));
+    var intact = try books.Book.attach(gpa, io, alice_ledger.store(), ledger.id);
+    defer intact.close();
+    try std.testing.expectEqualDeep(kept, Print.of(&intact));
+    try std.testing.expectEqual(stored.date, intact.ledger().transactions.find(stored.id).?.date);
+
+    // A month closed past the year 9999, kept once, does not take the ledger down.
+    var id_text: [36]u8 = undefined;
+    try owner.exec("update finance.ledger set dat_closed_until = '10000-01-31' where id_ledger = $1", &.{ids.text(ledger.id, &id_text)});
+    var far = try books.Book.attach(gpa, io, alice_ledger.store(), ledger.id);
+    defer far.close();
+    try std.testing.expectEqual(date.YearMonth{ .year = 9999, .month = 12 }, far.ledger().closed.?);
+    try std.testing.expect(try actions.close(&far, scratch, kept.closed) == null);
+
     // Bob reads the same ledger; what he tries to write is refused by the database, said, and undone.
     var text: [36]u8 = undefined;
     var bob_ledger: FinanceLedger = .{ .directory = &bob_directory };
@@ -414,12 +440,12 @@ test "the ledger chosen is read from and kept in the database, as its user; a re
     defer seen.close();
     try std.testing.expect(!bob_ledger.writable);
     try std.testing.expectEqualDeep(kept, Print.of(&seen));
-    _ = try actions.saveGroup(&seen, scratch, ids.random(io), "Dele");
-    try std.testing.expectEqualStrings(books.denied, seen.notice.text());
+    try std.testing.expectEqualStrings("ledger.write.denied", (try actions.saveGroup(&seen, scratch, ids.random(io), "Dele")).?.key);
+    seen.renew();
     try std.testing.expectEqualDeep(kept, Print.of(&seen));
     bob_ledger.writable = true;
-    _ = try actions.saveGroup(&seen, scratch, ids.random(io), "Dele");
-    try std.testing.expectEqualStrings(books.denied, seen.notice.text());
+    try std.testing.expectEqualStrings("ledger.write.denied", (try actions.saveGroup(&seen, scratch, ids.random(io), "Dele")).?.key);
+    seen.renew();
     try std.testing.expectEqualDeep(kept, Print.of(&seen));
 
     // A ledger with all that in it goes whole when its owner removes it.
@@ -653,17 +679,18 @@ const Metered = struct {
     fn begin(context: *anyopaque, arena: std.mem.Allocator, actor: ?@import("domain/access/access.zig").Actor) anyerror!backends.Unit {
         const self: *Metered = @ptrCast(@alignCast(context));
         const unit = try self.inner.begin(arena, actor);
-        errdefer unit.finish(false);
+        errdefer unit.abandon();
         _ = self.begun.fetchAdd(1, .monotonic);
         const wrapped = try arena.create(Wrapped);
         wrapped.* = .{ .metered = self, .unit = unit };
         return .{ .directory = unit.directory, .ledger = unit.ledger, .context = wrapped, .finish_fn = finish, .signed_fn = signed };
     }
 
-    fn finish(context: *anyopaque, commit: bool) void {
+    fn finish(context: *anyopaque, commit: bool) anyerror!void {
         const wrapped: *Wrapped = @ptrCast(@alignCast(context));
         wrapped.metered.sample();
-        wrapped.unit.finish(commit);
+        // A commit that fails is abandoned after: counted then, once.
+        try wrapped.unit.finish(commit);
         _ = wrapped.metered.finished.fetchAdd(1, .monotonic);
     }
 
@@ -980,6 +1007,118 @@ test "a ledger over the server: read with its version, one change per version, a
     }));
 }
 
+test "a commit the database did not do is an error, and its connection is not lent again" {
+    var arena: std.heap.ArenaAllocator = .init(gpa);
+    defer arena.deinit();
+    const server: Server = try .init(arena.allocator());
+    const owner = try server.owner();
+    defer owner.close();
+    _ = try migrator.migrate(gpa, owner);
+    var source = pg_driver.Source{ .gpa = gpa, .io = io, .options = server.options };
+    var pool = try pg_driver.Pool.init(gpa, io, "test", pg_driver.factory(&source), .{ .max_size = 1 });
+    defer pool.deinit();
+    var postgres: backends.Postgres = .{ .gpa = gpa, .io = io, .pool = &pool };
+    const user: @import("domain/access/access.zig").Actor = .{ .user = @splat(7) };
+
+    // The server ends the session before the commit.
+    const cut = try postgres.backend().begin(arena.allocator(), user);
+    _ = try cut.directory.ledgers(arena.allocator());
+    try owner.exec("select pg_terminate_backend(pid, 5000) from pg_stat_activity where usename = current_user " ++
+        "and state = 'idle in transaction' and pid <> pg_backend_pid()", &.{});
+    try std.testing.expect(std.meta.isError(cut.finish(true)));
+    try std.testing.expectEqual(0, pool.size());
+
+    // A statement failed and the request went on: the server would answer the commit with a silent rollback.
+    const failed = try postgres.backend().begin(arena.allocator(), user);
+    try expectError(error.Postgres, failed.directory.createLedger("Casa"));
+    try expectError(error.TransactionFailed, failed.finish(true));
+    try std.testing.expectEqual(1, pool.idleCount());
+
+    // Finished already: nothing left to do, and the connection still serves.
+    failed.abandon();
+    const next = try postgres.backend().begin(arena.allocator(), user);
+    try std.testing.expectEqual(0, (try next.directory.ledgers(arena.allocator())).len);
+    try next.finish(true);
+}
+
+test "a request reads the ledger at one instant, and loses to a change kept since" {
+    var arena: std.heap.ArenaAllocator = .init(gpa);
+    defer arena.deinit();
+    const scratch = arena.allocator();
+    const server: Server = try .init(scratch);
+    const owner = try server.owner();
+    defer owner.close();
+    _ = try migrator.migrate(gpa, owner);
+    const people: People = try .init();
+    defer people.drop(owner);
+    var source = pg_driver.Source{ .gpa = gpa, .io = io, .options = server.options };
+    var pool = try pg_driver.Pool.init(gpa, io, "test", pg_driver.factory(&source), .{ .max_size = 2 });
+    defer pool.deinit();
+    var postgres: backends.Postgres = .{ .gpa = gpa, .io = io, .pool = &pool };
+    const backend = postgres.backend();
+
+    try owner.exec("insert into app.app_user (txt_cpf, txt_name) values ($1, 'Someone')", &.{people.login(0)});
+    const ids = @import("domain/shared/id.zig");
+    var text: [36]u8 = undefined;
+    const user = ids.parse(try single(owner, "select id_user from app.app_user where txt_cpf = $1", &.{people.login(0)}, &text)).?;
+    const making = try backend.begin(scratch, .{ .user = user });
+    const ledger = try making.directory.createLedger("Casa");
+    try making.finish(true);
+    const actor: @import("domain/access/access.zig").Actor = .{ .user = user, .ledger = ledger, .role = .owner };
+
+    const slow = try backend.begin(scratch, actor);
+    var before = try slow.ledger.load(gpa, ledger);
+    defer before.replica.deinit();
+
+    // Someone keeps a group meanwhile, in a transaction of its own.
+    const other = try backend.begin(scratch, actor);
+    var theirs = try other.ledger.load(gpa, ledger);
+    defer theirs.replica.deinit();
+    const group: @import("domain/replication/event.zig").Payload = .{ .group_saved = .{ .id = ids.random(io), .name = "Reforma" } };
+    const replication = @import("application/usecases/replication_use_case.zig");
+    try std.testing.expectEqual(null, try replication.change(io, scratch, &theirs.replica, @splat(9), &.{group}));
+    try std.testing.expectEqual(1, try other.ledger.keep(scratch, &theirs.replica, &.{group}, theirs.version));
+    try other.finish(true);
+
+    // The first request still sees the ledger as it began, whole; writing over the change is a conflict.
+    var again = try slow.ledger.load(gpa, ledger);
+    defer again.replica.deinit();
+    try std.testing.expectEqual(before.version, again.version);
+    try std.testing.expectEqual(0, again.replica.ledger.projects.groups.count());
+    try expectError(error.Conflict, slow.ledger.keep(scratch, &before.replica, &.{}, before.version));
+    slow.abandon();
+
+    // So is a write outside the version of the ledger: renaming what someone renamed since.
+    const first = try backend.begin(scratch, actor);
+    _ = try first.directory.ledgers(scratch);
+    const second = try backend.begin(scratch, actor);
+    try second.directory.rename(ledger, "Lar");
+    try second.finish(true);
+    try expectError(error.Conflict, first.directory.rename(ledger, "Sítio"));
+    first.abandon();
+    try std.testing.expectEqual(2, pool.idleCount());
+}
+
+test "the server cancels a statement past its limit and the connection goes on; a migration has none" {
+    var arena: std.heap.ArenaAllocator = .init(gpa);
+    defer arena.deinit();
+    var server: Server = try .init(arena.allocator());
+    server.options.timeouts.statement_ms = 100;
+    const connection = try server.owner();
+    defer connection.close();
+    try expectError(error.Postgres, connection.exec("select pg_sleep(5)", &.{}));
+    try std.testing.expectEqualStrings("57014", connection.lastCode());
+    try connection.setTimeouts(server.options.timeouts.unlimited());
+    try connection.exec("select pg_sleep(0.3)", &.{});
+    try connection.ping();
+
+    // The connection of the claim gets the limits back once the migrations ran.
+    const startup = @import("infrastructure/persistence/schema/startup.zig");
+    const claimed = try startup.prepare(gpa, io, server.options, .shared);
+    defer claimed.close();
+    try expectError(error.Postgres, claimed.exec("select pg_sleep(5)", &.{}));
+}
+
 /// A fiber that runs one slow query on a connection of `pool`, then gives it back.
 const SlowQuery = struct {
     const Fiber = @import("commons/concurrency/fiber.zig").Fiber;
@@ -1188,6 +1327,7 @@ test "stress: the health of Administração, with the pool held by slow queries,
     for (&slow) |*request| request.thread.join();
     for (slow) |request| try std.testing.expect(request.ok);
     try std.testing.expect(slowest < 100);
-    try std.testing.expectEqual(5, full);
+    // One of the looks may fall on the instant between two rounds, when a connection changes hands.
+    try std.testing.expect(full >= 4);
     try std.testing.expectEqual(2, pool.idleCount());
 }

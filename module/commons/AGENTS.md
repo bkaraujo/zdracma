@@ -15,7 +15,7 @@ Biblioteca de utilitários para os demais módulos, importada como `commons/<cam
 | `web/` | rotas, requisição, resposta e erros da API, arquivos estáticos do cliente web |
 | `persistence/` | driver PostgreSQL, pool de conexões (com teste de stress obrigatório, ver `pooling/AGENTS.md`) e repositório genérico de uma tabela |
 | `cripto/` | criptografia: SCRAM, AES-CBC, RC4, hash de senha do PDF R6 |
-| `pdf/` | texto de PDF em linhas de células com posição (objetos, filtros, cifra padrão, fontes); `text.zig` é a entrada |
+| `pdf/` | texto de PDF em linhas de células com posição (objetos, filtros, cifra padrão, fontes); `text.zig` é a entrada; o arquivo vem de fora: índice e tamanho lidos dele são conferidos antes do uso, e o que não fecha é `error.Unreadable` (observado) |
 | `uuid.zig` | UUID |
 | `clock.zig` | relógio monotônico em µs, sem alocar nem `Io`; `Stopwatch` marca trechos e loga o tempo (só em debug; em release não faz nada) |
 | `money.zig` | `Money`: centavos com aritmética (`plus`/`minus` para valores já limitados; `add`/`sub` verificados), comparação, rateio, leitura e escrita por idioma |

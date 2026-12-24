@@ -141,6 +141,18 @@ test "Importação: a file or an account that can't be is refused, and a reader 
     try equal(Status.forbidden, (try api.call(.post, path, try api.allocator().dupe(u8, &ana), try api.encoded(wire.ImportFile{ .bytes = bytes }))).status);
 }
 
+test "Importação: a file is not read for who has no ledger to import into" {
+    var api: Api = undefined;
+    const bruno = try seeded(&api);
+    defer api.deinit();
+    // The guard lets a ledger that is no id through to the route: the answer is of the ledger, not of the file.
+    const broken = try api.encoded(wire.ImportFile{ .bytes = "%PDF-1.4 x" });
+    for ([_][]const u8{ "review", "confirm" }) |step| {
+        const path = try std.fmt.allocPrint(api.allocator(), "/api/v1/ledgers/x/import/{s}", .{step});
+        try equal(Status.not_found, (try api.call(.post, path, bruno, broken)).status);
+    }
+}
+
 test "Conflitos: the queue of the server, empty; a transaction held is shown with why" {
     var api: Api = undefined;
     const bruno = try seeded(&api);

@@ -9,7 +9,7 @@ Bounded contexts em `src/main/domain/`: `shared/` (kernel: `date`, `id`, `money`
 Uma regra do domínio só decide: `fn(ledger, scratch, spec) !Outcome(entidade)`; aplicar é `chart.put`, `transactions.put`/`remove`, `removal.apply` (quem orquestra é `application/usecases/`). Os eventos (`replication/`) carregam a entidade inteira.
 
 - `hlc.zig`, `event.zig` (tags do payload são o formato em disco: nunca reusar); o binário canônico é `infrastructure/persistence/codec.zig`.
-- `reduce.zig`: ordena por `(hlc, device, id)`, ignora repetidos, aplica sem recusar. Exclusão vence escrita; mudança que faria ciclo mantém o pai; perna em conta excluída segue para o destino, senão a transação vai para a fila de conflitos (`replica.held`); o que foi escrito no mês fechado sem o dispositivo que fechou saber também (`ledger_closed` leva o que ele tinha visto).
+- `reduce.zig`: ordena por `(hlc, device, id)`, ignora repetidos, aplica sem recusar. Exclusão vence escrita; mudança que faria ciclo mantém o pai; perna em conta excluída segue para o destino, senão a transação vai para a fila de conflitos (`replica.held`); o que foi escrito no mês fechado sem o dispositivo que fechou saber também (`ledger_closed` leva o que ele tinha visto). Descartar um conflito é `conflict_discarded`: só tira da fila; o lançamento como estava no livro fica (`transaction_deleted` apaga os dois).
 - `snapshot.zig`: o estado como lista canônica de eventos (compactação e comparação).
 
 ## Onde está o quê
@@ -87,8 +87,8 @@ Levantadas do dracma Java (`br.comunidade.dracma._0_context`, `_1_application` e
 
 ### Fechamento
 
-- Fechar um mês bloqueia criar, reescrever ou remover perna com data efetiva até o último dia dele (estorno e reembolso também). Fechar outro mês move o limite; fechar "nenhum" reabre.
-- Exceção: compra parcelada pode ser reescrita se textos, marca de realizada e parcelas fechadas ficam iguais; parcela ainda aberta pode ser reenviada.
+- Fechar um mês bloqueia criar, reescrever ou remover perna com data efetiva até o último dia dele (estorno e reembolso também). Fechar outro mês move o limite; fechar "nenhum" reabre. O mês fechado é de 1 a 12, de um ano de 1 a 9999 (`closing.periodRefusal`). A edição conta pelas datas de antes e pelas novas: não leva um lançamento para dentro do mês fechado.
+- Exceção: compra parcelada pode ser reescrita se data, textos, marca de realizada e parcelas fechadas ficam iguais; parcela ainda aberta pode ser reenviada.
 - Vínculo de perna fechada com item de projeto não muda.
 
 ### Extrato e saldos

@@ -56,14 +56,14 @@ pub const AccessRoutes = struct {
             .{ .delete, p ++ "/ledgers/{ledger}/invitations/{invitation}", revoke },
             .{ .post, p ++ "/settings", settings },
         };
-        for (table) |row| {
-            const handler: @import("commons/web/route.zig").Handler = .{ .context = self, .call = row[2] };
+        inline for (table) |row| {
+            const handler: @import("commons/web/route.zig").Handler = .{ .context = self, .call = comptime answers.contested(row[2]) };
             try router.register(.{ .method = row[0], .template = row[1], .produces = .application_protobuf, .handler = handler });
         }
     }
 };
 
-const Call = *const fn (?*anyopaque, *WebRequest) anyerror!Response;
+const Call = answers.Call;
 
 fn of(context: ?*anyopaque) *AccessRoutes {
     return @ptrCast(@alignCast(context));
@@ -80,14 +80,14 @@ fn signIn(context: ?*anyopaque, req: *WebRequest) anyerror!Response {
     const now = sessions.nowMs(self.sessions.io);
     if (self.sessions.waitMs(login, now) > 0) return refused(req.arena, Refusal.rule("access.sign_in.wait"), .too_many_requests);
     const unit = try self.backend.begin(req.arena, null);
-    errdefer unit.finish(false);
+    errdefer unit.abandon();
     const outcome = try useCase(unit, null).signIn(body.login, body.password);
     var user = switch (outcome) {
         .done => |user| user,
         .refused => |refusal| {
             const response = try refused(req.arena, refusal, statusOf(refusal, .unauthorized));
             if (refusal.kind != .validation) try self.sessions.failed(login, now);
-            unit.finish(false);
+            try unit.finish(false);
             return response;
         },
     };
@@ -97,7 +97,7 @@ fn signIn(context: ?*anyopaque, req: *WebRequest) anyerror!Response {
     errdefer self.sessions.close(token);
     const session: wire.Session = .{ .token = token, .login = user.shown.text(), .name = user.name, .admin = user.admin };
     const response = try encode(req.arena, .created, session);
-    unit.finish(true);
+    try unit.finish(true);
     self.sessions.succeeded(login);
     return response;
 }
@@ -115,7 +115,7 @@ fn createUser(context: ?*anyopaque, req: *WebRequest) anyerror!Response {
     if (!self.signup) return refused(req.arena, Refusal.rule("access.signup.closed"), .forbidden);
     const body = decode(wire.NewUser, req) orelse return Response.init(.bad_request, "");
     const unit = try self.backend.begin(req.arena, null);
-    errdefer unit.finish(false);
+    errdefer unit.abandon();
     const spec: access.NewUser = .{ .login = body.login, .name = body.name, .password = body.password, .repeat = body.repeat };
     return conclude(req.arena, unit, try useCase(unit, null).createUser(spec), .created);
 }
@@ -151,7 +151,7 @@ fn invitations(context: ?*anyopaque, req: *WebRequest) anyerror!Response {
 fn createLedger(context: ?*anyopaque, req: *WebRequest) anyerror!Response {
     const body = decode(wire.Name, req) orelse return Response.init(.bad_request, "");
     const unit, const ticket = try begun(context, req) orelse return Response.init(.unauthorized, "");
-    errdefer unit.finish(false);
+    errdefer unit.abandon();
     return conclude(req.arena, unit, try useCase(unit, ticket).createLedger(req.arena, body.name), .created);
 }
 
@@ -159,7 +159,7 @@ fn answer(context: ?*anyopaque, req: *WebRequest) anyerror!Response {
     const invitation = idParam(req, "invitation") orelse return Response.init(.not_found, "");
     const body = decode(wire.Answer, req) orelse return Response.init(.bad_request, "");
     const unit, const ticket = try begun(context, req) orelse return Response.init(.unauthorized, "");
-    errdefer unit.finish(false);
+    errdefer unit.abandon();
     return conclude(req.arena, unit, try useCase(unit, ticket).answer(invitation, body.accept), .no_content);
 }
 
@@ -167,7 +167,7 @@ fn rename(context: ?*anyopaque, req: *WebRequest) anyerror!Response {
     const ledger = idParam(req, "ledger") orelse return Response.init(.not_found, "");
     const body = decode(wire.Name, req) orelse return Response.init(.bad_request, "");
     const unit, const ticket = try begun(context, req) orelse return Response.init(.unauthorized, "");
-    errdefer unit.finish(false);
+    errdefer unit.abandon();
     return conclude(req.arena, unit, try useCase(unit, ticket).rename(ledger, body.name), .no_content);
 }
 
@@ -175,7 +175,7 @@ fn removeLedger(context: ?*anyopaque, req: *WebRequest) anyerror!Response {
     const ledger = idParam(req, "ledger") orelse return Response.init(.not_found, "");
     const body = decode(wire.Removal, req) orelse return Response.init(.bad_request, "");
     const unit, const ticket = try begun(context, req) orelse return Response.init(.unauthorized, "");
-    errdefer unit.finish(false);
+    errdefer unit.abandon();
     return conclude(req.arena, unit, try useCase(unit, ticket).removeLedger(ledger, body.name, body.typed), .no_content);
 }
 
@@ -191,7 +191,7 @@ fn removeMember(context: ?*anyopaque, req: *WebRequest) anyerror!Response {
     const ledger = idParam(req, "ledger") orelse return Response.init(.not_found, "");
     const member = idParam(req, "user") orelse return Response.init(.not_found, "");
     const unit, const ticket = try begun(context, req) orelse return Response.init(.unauthorized, "");
-    errdefer unit.finish(false);
+    errdefer unit.abandon();
     return conclude(req.arena, unit, try useCase(unit, ticket).removeMember(ledger, member), .no_content);
 }
 
@@ -199,14 +199,14 @@ fn invite(context: ?*anyopaque, req: *WebRequest) anyerror!Response {
     const ledger = idParam(req, "ledger") orelse return Response.init(.not_found, "");
     const body = decode(wire.Invite, req) orelse return Response.init(.bad_request, "");
     const unit, const ticket = try begun(context, req) orelse return Response.init(.unauthorized, "");
-    errdefer unit.finish(false);
+    errdefer unit.abandon();
     return conclude(req.arena, unit, try useCase(unit, ticket).invite(ledger, body.login, body.role.role()), .created);
 }
 
 fn revoke(context: ?*anyopaque, req: *WebRequest) anyerror!Response {
     const invitation = idParam(req, "invitation") orelse return Response.init(.not_found, "");
     const unit, const ticket = try begun(context, req) orelse return Response.init(.unauthorized, "");
-    errdefer unit.finish(false);
+    errdefer unit.abandon();
     return conclude(req.arena, unit, try useCase(unit, ticket).revoke(invitation), .no_content);
 }
 
@@ -224,7 +224,7 @@ fn useCase(unit: backends.Unit, ticket: ?*const guards.Ticket) AccessUseCase {
 /// Commits when nothing was refused, and answers `ok` or the refusal.
 fn conclude(arena: Allocator, unit: backends.Unit, refusal: ?Refusal, ok: Status) !Response {
     const response = if (refusal) |found| try refused(arena, found, statusOf(found, .conflict)) else Response.init(ok, "");
-    unit.finish(refusal == null);
+    try unit.finish(refusal == null);
     return response;
 }
 
@@ -232,7 +232,7 @@ fn conclude(arena: Allocator, unit: backends.Unit, refusal: ?Refusal, ok: Status
 // parameters: 6
 fn listed(context: ?*anyopaque, req: *WebRequest, comptime W: type, comptime L: type, comptime convert: anytype, comptime read: anytype) !Response {
     const unit, const ticket = try begun(context, req) orelse return Response.init(.unauthorized, "");
-    errdefer unit.finish(false);
+    errdefer unit.abandon();
     return sent(req.arena, unit, W, L, convert, try read(useCase(unit, ticket), req.arena));
 }
 
@@ -241,10 +241,10 @@ fn listed(context: ?*anyopaque, req: *WebRequest, comptime W: type, comptime L: 
 fn listedIn(context: ?*anyopaque, req: *WebRequest, comptime W: type, comptime L: type, comptime convert: anytype, comptime read: anytype) !Response {
     const ledger = idParam(req, "ledger") orelse return Response.init(.not_found, "");
     const unit, const ticket = try begun(context, req) orelse return Response.init(.unauthorized, "");
-    errdefer unit.finish(false);
+    errdefer unit.abandon();
     const items = read(useCase(unit, ticket), req.arena, ledger) catch |err| switch (err) {
         error.NotFound => {
-            unit.finish(false);
+            try unit.finish(false);
             return Response.init(.not_found, "");
         },
         else => return err,
@@ -258,6 +258,6 @@ fn sent(arena: Allocator, unit: backends.Unit, comptime W: type, comptime L: typ
     const out = try arena.alloc(W, items.len);
     for (out, items) |*slot, item| slot.* = convert(item);
     const response = try encode(arena, .ok, L{ .items = out });
-    unit.finish(true);
+    try unit.finish(true);
     return response;
 }

@@ -237,10 +237,18 @@ test "the book reads the ledger again when someone else changed it, and says so"
     var book = try books.Book.attach(gpa, std.testing.io, setup.store.store(), memory.casa);
     defer book.close();
     const group: @import("domain/replication/event.zig").Payload = .{ .group_saved = .{ .id = @splat(40), .name = "Casa" } };
-    try book.write(setup.api.allocator(), &.{group});
+    try expect(try book.write(setup.api.allocator(), &.{group}) == null);
     // Someone else's change: the server is one version ahead of what this book read.
     _ = setup.store.versions.remove(memory.casa);
     const other: @import("domain/replication/event.zig").Payload = .{ .group_saved = .{ .id = @splat(41), .name = "Lar" } };
-    try book.write(setup.api.allocator(), &.{other});
-    try equalText(books.changed, book.notice.text());
+    try equalText("ledger.changed", key(try book.write(setup.api.allocator(), &.{other})));
+    book.renew();
+    try expect(book.ledger().projects.groups.contains(@splat(40)) and !book.ledger().projects.groups.contains(@splat(41)));
+    try expect(try book.write(setup.api.allocator(), &.{other}) == null);
+
+    // The session ended there: the window has to know.
+    setup.remote.forget();
+    try std.testing.expectError(error.Expired, setup.store.store().load(gpa, memory.casa));
+    try equalText("access.session.expired", key(try book.write(setup.api.allocator(), &.{group})));
+    try expect(book.expired);
 }

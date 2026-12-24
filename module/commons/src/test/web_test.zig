@@ -167,12 +167,15 @@ test "registration refuses bad templates, OPTIONS and repeated parameters" {
     try std.testing.expectEqual(1, router.routes.items.len);
 }
 
-test "matching ignores repeated slashes and compares whole segments" {
+test "matching refuses repeated slashes and compares whole segments" {
     var arena = std.heap.ArenaAllocator.init(std.testing.allocator);
     defer arena.deinit();
-    const params = (try route_mod.capture(arena.allocator(), "/a/{x}/b", "/a//1/b/")).?;
+    const params = (try route_mod.capture(arena.allocator(), "/a/{x}/b", "/a/1/b/")).?;
     try std.testing.expectEqualStrings("x", params[0].name);
     try std.testing.expectEqualStrings("1", params[0].value);
+    for ([_][]const u8{ "/a//1/b", "//a/1/b", "/a/1//b" }) |path| {
+        try std.testing.expectEqual(null, try route_mod.capture(arena.allocator(), "/a/{x}/b", path));
+    }
     try std.testing.expectEqual(null, try route_mod.capture(arena.allocator(), "/a/{x}", "/a"));
     try std.testing.expectEqual(null, try route_mod.capture(arena.allocator(), "/a", "/a/b"));
     try std.testing.expectEqual(null, try route_mod.capture(arena.allocator(), "/a", "/b"));

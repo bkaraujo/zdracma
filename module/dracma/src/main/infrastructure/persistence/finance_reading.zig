@@ -67,10 +67,9 @@ pub fn read(gpa: Allocator, scratch: Allocator, conn: *pg.Connection, ledger: Id
     const transactions = @import("infrastructure/persistence/transaction_assembler.zig");
     try transactions.assemble(scratch, &kept.transactions, found, legs);
 
-    const date = @import("domain/shared/date.zig");
-    if (try first(scratch, conn, rows.closed, &.{key})) |day| {
+    if (try first(scratch, conn, rows.closed, &.{key})) |last| {
         const texts = @import("infrastructure/persistence/cell_text.zig");
-        kept.closed = date.monthOf(try texts.day(day));
+        kept.closed = try texts.monthClosed(last);
     }
     const planned = try all(scratch, conn, key, Read(rows.Planned, 4, plannedOf, rows.read_budgets));
     for (try rows.budgetsOf(scratch, planned)) |budget| try kept.budgets.put(budget);

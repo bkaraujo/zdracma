@@ -42,6 +42,11 @@ pub fn deleted(replica: *Replica, id: ids.Id) Allocator.Error!void {
     replica.held.remove(id);
 }
 
+/// Only the writing held goes: the transaction as it was written before stays.
+pub fn discarded(replica: *Replica, id: ids.Id) void {
+    replica.held.remove(id);
+}
+
 /// Closes, holding what was written up to the month without the closing device knowing.
 pub fn closed(replica: *Replica, scratch: Allocator, spec: events.Closing) Allocator.Error!void {
     replica.ledger.close(spec.period);

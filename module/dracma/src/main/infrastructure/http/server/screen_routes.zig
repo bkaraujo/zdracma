@@ -18,6 +18,8 @@ const worth = @import("application/usecases/worth_use_case.zig");
 const Response = @import("commons/protocol/http/message.zig").Response;
 const WebRequest = @import("commons/web/request.zig").WebRequest;
 const Router = @import("commons/web/router.zig").Router;
+const access = @import("domain/access/access.zig");
+const Need = access.Need;
 const budgets = @import("domain/budget/budget.zig");
 const events = @import("domain/replication/event.zig");
 const replicas = @import("domain/replication/replica.zig");
@@ -73,14 +75,14 @@ pub const ScreenRoutes = struct {
             .{ .post, p ++ "/import/confirm", importConfirm },
             .{ .get, p ++ "/conflicts", conflicts },
         };
-        for (table) |row| {
-            const handler: @import("commons/web/route.zig").Handler = .{ .context = self, .call = row[2] };
+        inline for (table) |row| {
+            const handler: @import("commons/web/route.zig").Handler = .{ .context = self, .call = comptime answers.contested(row[2]) };
             try router.register(.{ .method = row[0], .template = row[1], .produces = .application_protobuf, .handler = handler });
         }
     }
 };
 
-const Call = *const fn (?*anyopaque, *WebRequest) anyerror!Response;
+const Call = answers.Call;
 
 fn of(context: ?*anyopaque) *ScreenRoutes {
     return @ptrCast(@alignCast(context));
@@ -88,20 +90,33 @@ fn of(context: ?*anyopaque) *ScreenRoutes {
 
 /// The ledger of the route, read in a transaction of its own, for an actor that may `need` it; or the answer that it
 /// may not.
-const Opened = union(enum) {
-    answer: Response,
-    ledger: struct { unit: backends.Unit, loaded: @import("application/ports/shared_ledger.zig").Loaded },
-};
+const Opened = union(enum) { answer: Response, ledger: Begun };
+const Begun = struct { unit: backends.Unit, loaded: @import("application/ports/shared_ledger.zig").Loaded };
 
-fn opened(self: *ScreenRoutes, req: *WebRequest, need: @import("domain/access/access.zig").Need) !Opened {
+fn opened(self: *ScreenRoutes, req: *WebRequest, need: Need) !Opened {
+    return switch (try allowed(req, need)) {
+        .answer => |answer| .{ .answer = answer },
+        .may => |may| .{ .ledger = try begun(self, req, may) },
+    };
+}
+
+fn begun(self: *ScreenRoutes, req: *WebRequest, may: May) !Begun {
+    const unit = try self.backend.begin(req.arena, may.actor);
+    errdefer unit.abandon();
+    return .{ .unit = unit, .loaded = try unit.ledger.load(req.arena, may.ledger) };
+}
+
+/// The ledger of the route and the actor that may `need` it, with nothing read; or the answer that it may not.
+const Allowed = union(enum) { answer: Response, may: May };
+const May = struct { ledger: ids.Id, actor: access.Actor };
+
+fn allowed(req: *WebRequest, need: Need) !Allowed {
     const ledger = answers.idParam(req, "ledger") orelse return .{ .answer = Response.init(.not_found, "") };
     const actor = (guards.ticketOf(req.http) orelse return .{ .answer = Response.init(.unauthorized, "") }).actor;
     if (actor.check(ledger, need)) |refusal| {
         return .{ .answer = try answers.refused(req.arena, refusal, answers.statusOf(refusal, .forbidden)) };
     }
-    const unit = try self.backend.begin(req.arena, actor);
-    errdefer unit.finish(false);
-    return .{ .ledger = .{ .unit = unit, .loaded = try unit.ledger.load(req.arena, ledger) } };
+    return .{ .may = .{ .ledger = ledger, .actor = actor } };
 }
 
 /// The month of the query; null when it has none, or one out of range.
@@ -141,7 +156,7 @@ fn statement(context: ?*anyopaque, req: *WebRequest) anyerror!Response {
         .answer => |answer| return answer,
         .ledger => |value| value,
     };
-    errdefer found.unit.finish(false);
+    errdefer found.unit.abandon();
     var loaded = found.loaded;
     defer loaded.replica.deinit();
     const spec: entries.StatementSpec = .{
@@ -162,7 +177,7 @@ fn installments(context: ?*anyopaque, req: *WebRequest) anyerror!Response {
         .answer => |answer| return answer,
         .ledger => |value| value,
     };
-    errdefer found.unit.finish(false);
+    errdefer found.unit.abandon();
     var loaded = found.loaded;
     defer loaded.replica.deinit();
     const use_case: entries.EntriesUseCase = .{ .ledger = &loaded.replica.ledger };
@@ -176,7 +191,7 @@ fn accounts(context: ?*anyopaque, req: *WebRequest) anyerror!Response {
         .answer => |answer| return answer,
         .ledger => |value| value,
     };
-    errdefer found.unit.finish(false);
+    errdefer found.unit.abandon();
     var loaded = found.loaded;
     defer loaded.replica.deinit();
     const use_case: entries.EntriesUseCase = .{ .ledger = &loaded.replica.ledger };
@@ -211,7 +226,7 @@ fn chart(context: ?*anyopaque, req: *WebRequest) anyerror!Response {
         .answer => |answer| return answer,
         .ledger => |value| value,
     };
-    errdefer found.unit.finish(false);
+    errdefer found.unit.abandon();
     var loaded = found.loaded;
     defer loaded.replica.deinit();
     const records = @import("application/usecases/records_use_case.zig");
@@ -270,7 +285,7 @@ fn projectList(context: ?*anyopaque, req: *WebRequest) anyerror!Response {
         .answer => |answer| return answer,
         .ledger => |value| value,
     };
-    errdefer found.unit.finish(false);
+    errdefer found.unit.abandon();
     var loaded = found.loaded;
     defer loaded.replica.deinit();
     const records = @import("application/usecases/records_use_case.zig");
@@ -286,7 +301,7 @@ fn projectOne(context: ?*anyopaque, req: *WebRequest) anyerror!Response {
         .answer => |answer| return answer,
         .ledger => |value| value,
     };
-    errdefer found.unit.finish(false);
+    errdefer found.unit.abandon();
     var loaded = found.loaded;
     defer loaded.replica.deinit();
     const records = @import("application/usecases/records_use_case.zig");
@@ -354,7 +369,7 @@ fn budget(context: ?*anyopaque, req: *WebRequest) anyerror!Response {
         .answer => |answer| return answer,
         .ledger => |value| value,
     };
-    errdefer found.unit.finish(false);
+    errdefer found.unit.abandon();
     var loaded = found.loaded;
     defer loaded.replica.deinit();
     const use_case: planning.PlanningUseCase = .{ .ledger = &loaded.replica.ledger };
@@ -430,7 +445,7 @@ fn home(context: ?*anyopaque, req: *WebRequest) anyerror!Response {
         .answer => |answer| return answer,
         .ledger => |value| value,
     };
-    errdefer found.unit.finish(false);
+    errdefer found.unit.abandon();
     var loaded = found.loaded;
     defer loaded.replica.deinit();
     const use_case: overview.OverviewUseCase = .{ .ledger = &loaded.replica.ledger };
@@ -476,7 +491,7 @@ fn evolution(context: ?*anyopaque, req: *WebRequest) anyerror!Response {
         .answer => |answer| return answer,
         .ledger => |value| value,
     };
-    errdefer found.unit.finish(false);
+    errdefer found.unit.abandon();
     var loaded = found.loaded;
     defer loaded.replica.deinit();
     const use_case: overview.OverviewUseCase = .{ .ledger = &loaded.replica.ledger };
@@ -495,7 +510,7 @@ fn evolutionDetail(context: ?*anyopaque, req: *WebRequest) anyerror!Response {
         .answer => |answer| return answer,
         .ledger => |value| value,
     };
-    errdefer found.unit.finish(false);
+    errdefer found.unit.abandon();
     var loaded = found.loaded;
     defer loaded.replica.deinit();
     const use_case: overview.OverviewUseCase = .{ .ledger = &loaded.replica.ledger };
@@ -513,7 +528,7 @@ fn netWorth(context: ?*anyopaque, req: *WebRequest) anyerror!Response {
         .answer => |answer| return answer,
         .ledger => |value| value,
     };
-    errdefer found.unit.finish(false);
+    errdefer found.unit.abandon();
     var loaded = found.loaded;
     defer loaded.replica.deinit();
     const use_case: worth.WorthUseCase = .{ .ledger = &loaded.replica.ledger };
@@ -531,7 +546,7 @@ fn netWorthMemory(context: ?*anyopaque, req: *WebRequest) anyerror!Response {
         .answer => |answer| return answer,
         .ledger => |value| value,
     };
-    errdefer found.unit.finish(false);
+    errdefer found.unit.abandon();
     var loaded = found.loaded;
     defer loaded.replica.deinit();
     const use_case: worth.WorthUseCase = .{ .ledger = &loaded.replica.ledger };
@@ -539,15 +554,19 @@ fn netWorthMemory(context: ?*anyopaque, req: *WebRequest) anyerror!Response {
     return concluded(found.unit, try answers.encode(req.arena, .ok, try report_wire.memoryOf(req.arena, computed)), true);
 }
 
-/// The document of the file sent, read; or the answer that it can't be.
-const Read = union(enum) { answer: Response, document: ImportAsked };
+/// The document of the file sent, read only for who may write in the ledger; or the answer that it can't be.
+const Read = union(enum) { answer: Response, document: struct { may: May, asked: ImportAsked } };
 
 fn readFile(req: *WebRequest) !Read {
+    const may = switch (try allowed(req, .write)) {
+        .answer => |answer| return .{ .answer = answer },
+        .may => |value| value,
+    };
     const file = answers.decode(import_wire.ImportFile, req) orelse return .{ .answer = Response.init(.bad_request, "") };
     const reader = @import("infrastructure/importing/reader.zig");
     const password: ?[]u8 = if (file.password.len == 0) null else try req.arena.dupe(u8, file.password);
     return switch (try reader.read(req.arena, file.bytes, password)) {
-        .done => |document| .{ .document = .{ .file = file, .document = document } },
+        .done => |document| .{ .document = .{ .may = may, .asked = .{ .file = file, .document = document } } },
         .refused => |refusal| .{ .answer = try answers.refused(req.arena, refusal, .unprocessable_content) },
     };
 }
@@ -555,15 +574,13 @@ fn readFile(req: *WebRequest) !Read {
 /// Importação: the document of the file against the account asked (the most likely without one), with the choices made.
 fn importReview(context: ?*anyopaque, req: *WebRequest) anyerror!Response {
     const self = of(context);
-    const sent = switch (try readFile(req)) {
+    const read = switch (try readFile(req)) {
         .answer => |answer| return answer,
         .document => |value| value,
     };
-    const found = switch (try opened(self, req, .write)) {
-        .answer => |answer| return answer,
-        .ledger => |value| value,
-    };
-    errdefer found.unit.finish(false);
+    const sent = read.asked;
+    const found = try begun(self, req, read.may);
+    errdefer found.unit.abandon();
     var loaded = found.loaded;
     defer loaded.replica.deinit();
     const use_case: reviewing.ReviewUseCase = .{ .ledger = &loaded.replica.ledger };
@@ -578,12 +595,11 @@ fn importReview(context: ?*anyopaque, req: *WebRequest) anyerror!Response {
 /// Importar: the lines chosen of the file, all or none; the account they went into.
 fn importConfirm(context: ?*anyopaque, req: *WebRequest) anyerror!Response {
     const self = of(context);
-    const sent = switch (try readFile(req)) {
+    const read = switch (try readFile(req)) {
         .answer => |answer| return answer,
         .document => |value| value,
     };
-    const asked: ImportAsked = .{ .document = sent.document, .file = sent.file };
-    return changed(self, req, wire.Done{}, .{ .import_lines = asked });
+    return changed(self, req, wire.Done{}, .{ .import_lines = read.asked });
 }
 
 const ImportAsked = struct { document: @import("domain/importing/document.zig").Document, file: import_wire.ImportFile };
@@ -609,7 +625,7 @@ fn conflicts(context: ?*anyopaque, req: *WebRequest) anyerror!Response {
         .answer => |answer| return answer,
         .ledger => |value| value,
     };
-    errdefer found.unit.finish(false);
+    errdefer found.unit.abandon();
     var loaded = found.loaded;
     defer loaded.replica.deinit();
     const use_case: reviewing.ReviewUseCase = .{ .ledger = &loaded.replica.ledger };
@@ -618,7 +634,7 @@ fn conflicts(context: ?*anyopaque, req: *WebRequest) anyerror!Response {
 }
 
 fn specOf(id: ids.Id, body: wire.AccountSpec) @import("domain/ledger/chart_edit.zig").CreateSpec {
-    return .{ .id = id, .name = body.name, .type = @enumFromInt(@intFromEnum(body.type)), .parent = body.parent };
+    return .{ .id = id, .name = body.name, .type = @fromBackingInt(@intCast(@backingInt(body.type))), .parent = body.parent };
 }
 
 /// What a write asks of the use case of changes.
@@ -643,7 +659,7 @@ fn changed(self: *ScreenRoutes, req: *WebRequest, done: anytype, asked: Asked) !
         .answer => |answer| return answer,
         .ledger => |value| value,
     };
-    errdefer found.unit.finish(false);
+    errdefer found.unit.abandon();
     var loaded = found.loaded;
     defer loaded.replica.deinit();
     var book: Book = .{ .replica = &loaded.replica, .io = self.io, .device = self.device, .arena = req.arena };
@@ -666,10 +682,7 @@ fn changed(self: *ScreenRoutes, req: *WebRequest, done: anytype, asked: Asked) !
     if (refused) |refusal| {
         return concluded(found.unit, try answers.refused(req.arena, refusal, answers.statusOf(refusal, .unprocessable_content)), false);
     }
-    _ = found.unit.ledger.keep(req.arena, &loaded.replica, book.written.items, loaded.version) catch |err| switch (err) {
-        error.Conflict => return concluded(found.unit, try answers.refused(req.arena, Refusal.rule("ledger.changed"), .conflict), false),
-        else => return err,
-    };
+    _ = try found.unit.ledger.keep(req.arena, &loaded.replica, book.written.items, loaded.version);
     return concluded(found.unit, try answers.encode(req.arena, .ok, done), true);
 }
 
@@ -693,16 +706,17 @@ const Book = struct {
 
     /// The use case decided by the same rules the replication checks again: a refusal here is a fault of the server.
     // coverage: off
-    fn writeOf(context: *anyopaque, scratch: Allocator, payloads: []const events.Payload) anyerror!void {
+    fn writeOf(context: *anyopaque, scratch: Allocator, payloads: []const events.Payload) anyerror!?Refusal {
         const self: *Book = @ptrCast(@alignCast(context));
         const replication = @import("application/usecases/replication_use_case.zig");
         if (try replication.change(self.io, scratch, self.replica, self.device, payloads)) |_| return error.Refused;
         try self.written.appendSlice(self.arena, payloads);
+        return null;
     }
 };
 
-/// `response`, once the transaction ends: committed when `commit`.
-fn concluded(unit: backends.Unit, response: Response, commit: bool) Response {
-    unit.finish(commit);
+/// `response`, once the transaction ends: committed when `commit`. A commit that fails is an error, never `response`.
+fn concluded(unit: backends.Unit, response: Response, commit: bool) !Response {
+    try unit.finish(commit);
     return response;
 }

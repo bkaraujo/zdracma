@@ -74,7 +74,7 @@ const Expected = []const hpack.Field;
 fn expectBlock(decoder: *hpack.Decoder, block: []const u8, expected: Expected) !void {
     var arena = std.heap.ArenaAllocator.init(testing.allocator);
     defer arena.deinit();
-    const fields = try decoder.decode(arena.allocator(), block);
+    const fields = try decoder.decode(arena.allocator(), block, 1 << 20);
     try testing.expectEqual(expected.len, fields.len);
     for (expected, fields) |want, got| {
         try testing.expectEqualStrings(want.name, got.name);
@@ -85,7 +85,7 @@ fn expectBlock(decoder: *hpack.Decoder, block: []const u8, expected: Expected) !
 fn decodeError(decoder: *hpack.Decoder, block: []const u8) !void {
     var arena = std.heap.ArenaAllocator.init(testing.allocator);
     defer arena.deinit();
-    try testing.expectError(error.CompressionFailed, decoder.decode(arena.allocator(), block));
+    try testing.expectError(error.CompressionFailed, decoder.decode(arena.allocator(), block, 1 << 20));
 }
 
 const authority: hpack.Field = .{ .name = ":authority", .value = "www.example.com" };
@@ -172,7 +172,31 @@ test "HPACK: decoding without memory fails as such" {
     defer arena.deinit();
     for (0..2) |index| {
         var failing = std.testing.FailingAllocator.init(arena.allocator(), .{ .fail_index = index });
-        try testing.expectError(error.OutOfMemory, decoder.decode(failing.allocator(), &hex("418cf1e3c2e5f23a6ba0ab90f4ff")));
+        try testing.expectError(error.OutOfMemory, decoder.decode(failing.allocator(), &hex("418cf1e3c2e5f23a6ba0ab90f4ff"), 1 << 20));
+    }
+}
+
+test "HPACK: a small block that stands for more than the limit is refused, whatever writes its fields" {
+    var arena = std.heap.ArenaAllocator.init(testing.allocator);
+    defer arena.deinit();
+    const a = arena.allocator();
+    // One entry of 3000 bytes in the table, and then a byte for each repetition of it.
+    const value: [3000]u8 = @splat('X');
+    var block = std.Io.Writer.Allocating.init(a);
+    try block.writer.writeAll("\x40\x01x");
+    try hpack.writeInteger(&block.writer, 7, 0, value.len);
+    try block.writer.writeAll(&value);
+    try block.writer.splatByteAll(0xbe, 9);
+    const size = 10 * hpack.entrySize(.{ .name = "x", .value = &value });
+    // Fields literal, with and without indexing, and one of the table: each may be the one past the limit.
+    const blocks = [_]struct { []const u8, usize }{ .{ block.written(), size }, .{ &hex("400161" ++ "0162"), 34 }, .{ &hex("000161" ++ "0162"), 34 } };
+    for (blocks) |case| {
+        var decoder: hpack.Decoder = .init(testing.allocator, 4096);
+        defer decoder.deinit();
+        _ = try decoder.decode(a, case[0], case[1]);
+        var other: hpack.Decoder = .init(testing.allocator, 4096);
+        defer other.deinit();
+        try testing.expectError(error.TooLarge, other.decode(a, case[0], case[1] - 1));
     }
 }
 

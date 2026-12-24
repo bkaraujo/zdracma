@@ -75,7 +75,7 @@ pub const Context = struct {
         const found = self.chart();
         var account = found.get(id);
         var steps: u8 = 0;
-        while (found.parentOf(account)) |parent| : (steps += 1) account = parent;
+        while (found.parentOf(account)) |parent| : (steps +|= 1) account = parent;
         return steps;
     }
 

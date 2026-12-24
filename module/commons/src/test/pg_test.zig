@@ -373,6 +373,80 @@ test "marks the connection broken when the server goes away" {
     connection.close();
 }
 
+/// Reads and says nothing, until the client closes.
+fn mute(peer: *Peer) !void {
+    while (true) _ = try peer.reader.interface.takeByte();
+}
+
+fn muteAfterWelcome(peer: *Peer) !void {
+    try peer.welcome();
+    try mute(peer);
+}
+
+fn impatient(fake: *const Fake, timeouts: pg.Timeouts) !*pg.Connection {
+    return pg.Connection.open(gpa, io, .{ .port = fake.port, .database = "d", .user = "u", .password = "p", .timeouts = timeouts });
+}
+
+test "a server that takes the connection and never answers does not hold the open" {
+    const fake = try Fake.start(mute);
+    defer fake.stop();
+    try std.testing.expectError(pg.Error.ConnectionLost, impatient(fake, .{ .connect_ms = 50 }));
+}
+
+test "a server silent for longer than the answer may take loses the connection, and later calls fail at once" {
+    const fake = try Fake.start(muteAfterWelcome);
+    defer fake.stop();
+    const connection = try impatient(fake, .{ .response_ms = 300 });
+    defer connection.close();
+    const start = std.Io.Clock.awake.now(io).toMilliseconds();
+    try std.testing.expectError(pg.Error.ConnectionLost, connection.exec("select 1", &.{}));
+    const waited = std.Io.Clock.awake.now(io).toMilliseconds() - start;
+    try std.testing.expect(waited >= 300 and waited < 5_000);
+    try std.testing.expect(connection.broken);
+    // Each would wait another 300 ms for an answer that never comes.
+    for (0..100) |_| try std.testing.expectError(pg.Error.ConnectionLost, connection.exec("rollback", &.{}));
+    for (0..100) |_| try std.testing.expectError(pg.Error.ConnectionLost, connection.script("rollback"));
+    try std.testing.expect(std.Io.Clock.awake.now(io).toMilliseconds() - start < 10_000);
+}
+
+test "an idle connection proves it works within the time to connect, not the time of an answer" {
+    const fake = try Fake.start(muteAfterWelcome);
+    defer fake.stop();
+    const connection = try impatient(fake, .{ .connect_ms = 500, .response_ms = 60_000 });
+    defer connection.close();
+    const start = std.Io.Clock.awake.now(io).toMilliseconds();
+    try std.testing.expectError(pg.Error.ConnectionLost, connection.ping());
+    try std.testing.expect(std.Io.Clock.awake.now(io).toMilliseconds() - start < 30_000);
+}
+
+/// Takes the limit of the session in the startup, then the new one as a parameter.
+fn limits(peer: *Peer) !void {
+    const r = &peer.reader.interface;
+    const length = try r.takeInt(u32, .big);
+    if (std.mem.find(u8, try r.take(length - 4), "statement_timeout\x00700\x00\x00") == null) return error.NoLimit;
+    try peer.authentication(0);
+    try peer.ready();
+    var bound = false;
+    while (true) {
+        const message = try peer.read();
+        if (message.tag == 'B') bound = std.mem.find(u8, message.body, "\x00\x00\x00\x010") != null;
+        if (message.tag == 'S') break;
+    }
+    if (!bound) return error.NoLimit;
+    try peer.ready();
+    try mute(peer);
+}
+
+test "the limit of a statement goes with the session, and changes with it" {
+    const fake = try Fake.start(limits);
+    defer fake.stop();
+    const connection = try impatient(fake, .{ .statement_ms = 700 });
+    defer connection.close();
+    try connection.setTimeouts(connection.timeouts.unlimited());
+    try std.testing.expectEqual(pg.Timeouts{ .statement_ms = 0, .response_ms = 0 }, connection.timeouts);
+    try std.testing.expectEqual(0, connection.transport.socket.timeout_ms);
+}
+
 fn scripts(peer: *Peer) !void {
     try peer.welcome();
     const first = try peer.read();

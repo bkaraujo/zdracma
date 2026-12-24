@@ -61,7 +61,10 @@
         const editing = state.editing;
         if (!editing) return {ok: true, changed: false};
         const input = document.querySelector("[data-editing] input");
-        const typed = input ? input.value : (state.typed ?? "");
+        // The cell is out of the screen (hidden by the search, or the year being read again) and nothing refused waits: the
+        // month stays as it is; an empty text means zero only in the field.
+        if (!input && state.typed === null) return {ok: true, changed: false};
+        const typed = input ? input.value : state.typed;
         const cents = centsOf(typed);
         if (cents === null) return refuse(typed, "Valor inválido: use números como 1.234,56.");
         const last = move === "repeat" ? 11 : editing.month;

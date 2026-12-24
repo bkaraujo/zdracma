@@ -81,6 +81,7 @@ test "what each change says" {
     try expectTold("Posição fechada até 03/2026", &.{.{ .ledger_closed = .{ .period = .{ .year = 2026, .month = 3 } } }});
     try expectTold("Posição reaberta", &.{.{ .ledger_closed = .{ .period = null } }});
     try expectTold("Lançamento excluído", &.{.{ .transaction_deleted = .{ .id = id } }});
+    try expectTold("Lançamento descartado", &.{.{ .conflict_discarded = .{ .id = id } }});
     try expectTold("", &.{.{ .ledger_created = .{ .roots = @splat(id) } }});
 }
 

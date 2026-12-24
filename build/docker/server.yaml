@@ -51,6 +51,11 @@ dracma:
         database: dracma
         user: dracma
         schema: public
+        # Waits for the server (ms), 0 without limit: to connect; for a statement, which the server cancels past it; and for a
+        # server that says nothing while it owes an answer, whose connection is dropped (keep it above the statement's).
+        connect_timeout_ms: 5000
+        statement_timeout_ms: 30000
+        response_timeout_ms: 40000
       pool:
         min_idle: 2
         max_size: 10

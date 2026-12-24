@@ -174,6 +174,6 @@ pub const LedgerUseCase = struct {
 fn depthOf(tree: *const charts.Chart, account: *const charts.Account) u8 {
     var depth: u8 = 0;
     var up = tree.parentOf(account);
-    while (up) |parent| : (up = tree.parentOf(parent)) depth += 1;
+    while (up) |parent| : (up = tree.parentOf(parent)) depth +|= 1;
     return depth;
 }

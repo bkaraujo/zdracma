@@ -91,7 +91,8 @@ test "the example ledger, and the changes of accounts and transactions" {
     try expect(book.ledger().chart.get(id).inactive);
     try expect(try actions.deleteAccount(&book, a, .{ .account = id }) == null);
     try expect(book.ledger().chart.find(id) == null);
-    try actions.close(&book, a, .{ .year = 2026, .month = 11 });
+    try expect(try actions.close(&book, a, .{ .year = 2026, .month = 11 }) == null);
+    try std.testing.expectEqualStrings("ledger.period.range", (try actions.close(&book, a, .{ .year = 10000, .month = 1 })).?.key);
     try expect(book.ledger().isClosed(.{ .year = 2026, .month = 11, .day = 30 }));
     try equal(@as(u8, 0), samples.rootOf(chart, .bank)[0]);
     try expect(actions.today(io).year >= 2026);
@@ -114,15 +115,69 @@ test "a book of the database keeps each change in the store; one refused is undo
     try equal(@as(u32, 1), ledgers.kept);
     try equal(@as(usize, 6), book.ledger().chart.accounts.count());
 
+    const strings = std.testing.expectEqualStrings;
     ledgers.fails = error.Denied;
-    try expect(try actions.createAccount(&book, scratch, spec) == null);
-    try std.testing.expectEqualStrings(books.denied, book.notice.text());
+    const other: @TypeOf(spec) = .{ .id = @splat(21), .name = "Carteira", .parent = memory.roots[0], .type = .cash };
+    const shown = book.ledger().chart.get(spec.id).name;
+    const before = book.stamp();
+    try strings("ledger.write.denied", (try actions.createAccount(&book, scratch, other)).?.key);
+    try strings("", book.notice.text());
+    // What the frame painted is still there, and nothing is decided on it, until the next one.
+    try strings("Banco", shown);
+    try strings("ledger.write.again", (try actions.createAccount(&book, scratch, other)).?.key);
+    book.renew();
     try equal(@as(usize, 5), book.ledger().chart.accounts.count());
+    try expect(!std.meta.eql(before.reading, book.stamp().reading));
+}
+
+test "a change refused with the ledger out of reach is put back, and no other is taken until it is read" {
+    const strings = std.testing.expectEqualStrings;
+    const memory = @import("../../application/memory_ledgers.zig");
+    var ledgers: memory.MemoryLedgers = .{};
+    const library: books.Library = .{ .gpa = gpa, .io = io, .store = ledgers.store() };
+    var book = try library.open(@splat(9));
+    defer book.close();
+    var arena: std.heap.ArenaAllocator = .init(gpa);
+    defer arena.deinit();
+    const scratch = arena.allocator();
+    const spec: @import("domain/ledger/chart_edit.zig").CreateSpec = .{ .id = @splat(20), .name = "Banco", .parent = memory.roots[0], .type = .bank };
+    try expect(try actions.createAccount(&book, scratch, spec) == null);
 
     ledgers.fails = error.NoDatabase;
-    ledgers.unreadable = true;
+    ledgers.unreadable = error.Unreachable;
+    try strings("ledger.write.failed", (try actions.deleteAccount(&book, scratch, .{ .account = spec.id })).?.key);
+    book.renew();
+    try strings("Banco", book.ledger().chart.get(spec.id).name);
+
+    ledgers.fails = null;
+    try strings("server.unreachable", (try actions.freezeAccount(&book, scratch, spec.id, true)).?.key);
+    try equal(@as(u32, 1), ledgers.kept);
+    try std.testing.expectError(error.Unreachable, library.open(@splat(9)));
+
+    ledgers.unreadable = null;
+    try strings("ledger.write.again", (try actions.freezeAccount(&book, scratch, spec.id, true)).?.key);
+    book.renew();
+    try equal(@as(u32, 1), ledgers.kept);
     try expect(try actions.createAccount(&book, scratch, spec) == null);
-    try std.testing.expectEqualStrings(books.unkept, book.notice.text());
-    try equal(@as(usize, 6), book.ledger().chart.accounts.count());
-    try std.testing.expectError(error.NoDatabase, library.open(id));
+    try equal(@as(u32, 2), ledgers.kept);
+
+    // Someone else's change, not read: it isn't said to be; closed with it still waiting for the frame.
+    ledgers.fails = error.Changed;
+    ledgers.unreadable = error.Expired;
+    try expect(!book.expired);
+    try strings("access.session.expired", (try actions.freezeAccount(&book, scratch, spec.id, true)).?.key);
+    try expect(book.expired);
+}
+
+test "two books opened at the same place and version are not taken for one" {
+    const memory = @import("../../application/memory_ledgers.zig");
+    var ledgers: memory.MemoryLedgers = .{};
+    const library: books.Library = .{ .gpa = gpa, .io = io, .store = ledgers.store() };
+    var book = try library.open(@splat(9));
+    const first = book.stamp();
+    book.close();
+    book = try library.open(@splat(9));
+    defer book.close();
+    try equal(first.version, book.stamp().version);
+    try expect(!std.meta.eql(first, book.stamp()));
 }

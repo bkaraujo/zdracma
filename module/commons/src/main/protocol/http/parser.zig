@@ -43,7 +43,8 @@ pub fn readRequest(arena: Allocator, reader: *Reader, limits: Limits) Error!mess
     const line = try readLine(reader, &budget);
     var parts = std.mem.splitScalar(u8, line, ' ');
     const method_text = parts.first();
-    const target = parts.next() orelse return error.BadRequest;
+    // Copied: reading the fields may move what the reader's buffer holds.
+    const target = try arena.dupe(u8, parts.next() orelse return error.BadRequest);
     const version = parts.next() orelse return error.BadRequest;
     if (parts.next() != null or !std.mem.startsWith(u8, version, "HTTP/1.")) return error.BadRequest;
 
@@ -57,6 +58,7 @@ pub fn readRequest(arena: Allocator, reader: *Reader, limits: Limits) Error!mess
     return request;
 }
 
+/// A line without its end, in the reader's buffer: the next read may overwrite it.
 pub fn readLine(reader: *Reader, budget: *usize) Error![]const u8 {
     const raw = reader.takeDelimiterInclusive('\n') catch |err| return mapRead(err);
     if (raw.len > budget.*) return error.HeadTooLarge;

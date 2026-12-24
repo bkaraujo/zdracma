@@ -77,6 +77,12 @@ pub const Screens = struct {
         self.importing.deinit();
     }
 
+    /// Everything as new: nothing of the ledger that was open (what was chosen, typed, read or computed of it) stays.
+    pub fn reset(self: *Screens, gpa: std.mem.Allocator) void {
+        self.deinit();
+        self.* = .init(gpa);
+    }
+
     /// The content of `screen`, inside the shell.
     pub fn build(self: *Screens, ui: *Ui, theme: *const themes.Theme, screen: Screen, context: ?*Context) !void {
         const abouts = @import("infrastructure/ui/screens/form/about.zig");

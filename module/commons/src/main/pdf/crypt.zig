@@ -56,7 +56,10 @@ pub fn open(a: Allocator, dict: Dict, id: []const u8, password: []const u8) Erro
     if (revision == 6) return open6(a, dict, password);
     if (revision < 2 or revision > 4 or owner.len < 32 or user.len < 32) return error.Unreadable;
     const bits = if (revision == 2) 40 else dict.get("Length").asIndex();
-    var cipher: Cipher = .{ .length = @intCast(@min(@max(bits / 8, 5), 16)), .method = try methodOf(dict, revision) };
+    const method = try methodOf(dict, revision);
+    // The key of AES of 128 bits has 16 bytes, whatever the document says.
+    const length: u8 = if (method == .aes128) 16 else @intCast(@min(@max(bits / 8, 5), 16));
+    var cipher: Cipher = .{ .length = length, .method = method };
     keyOf(&cipher, dict, id, password);
     if (!opens(cipher, revision, id, user)) return error.Password;
     return cipher;

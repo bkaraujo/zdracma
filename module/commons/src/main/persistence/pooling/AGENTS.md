@@ -1,7 +1,7 @@
 # commons::persistence::pooling — pool de conexões do PostgreSQL
 
 `pg_driver.zig`: `Pool = ObjectPool(pg.Connection)` (ver `concurrency/AGENTS.md`) e a `Factory` que abre, fecha e valida
-conexões (`valid` = ociosa e responde `SELECT 1`).
+conexões (`valid` = ociosa e responde o `ping`, um `select 1` que espera no máximo o prazo de conexão, `connect_ms`).
 
 ```zig
 var source = pg_driver.Source{ .gpa = gpa, .io = io, .options = .{ .database = "d", .user = "u", .password = "p" } };
@@ -11,6 +11,9 @@ const lease = try pool.acquire();
 defer pool.release(lease);
 const conn = lease.object;
 ```
+
+Nenhuma conexão espera o servidor para sempre (prazos em `../AGENTS.md`): um banco que some sem fechar a conexão não prende
+as do pool, e o desligamento, que espera as emprestadas voltarem, termina.
 
 `pg_driver.create`/`valid` são `// coverage: off`: precisam de um servidor vivo. O servidor cuida do pool com um
 `Periodic` no seu reator (`module/dracma/src/main/infrastructure/http/server/run.zig`); o modo `standalone` não usa pool

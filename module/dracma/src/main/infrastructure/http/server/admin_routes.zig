@@ -8,7 +8,8 @@
 //!   checks it (the hash read in a short transaction, compared without a connection held), and a wrong one counts
 //!   with the wrong ones of Entrar: from `max_failures` in a row the login waits (429).
 //! - `DELETE /admin/sudo`: leaves the mode.
-//! - `GET /admin/health`: the health of the server, ready to show (`domain/admin/health.zig`).
+//! - `GET /admin/health`: the health of the server, ready to show (`domain/admin/health.zig`). The route checks the
+//!   administrator and the mode again, whatever let the request in.
 const std = @import("std");
 
 const AdminUseCase = @import("application/usecases/admin_use_case.zig").AdminUseCase;
@@ -80,10 +81,10 @@ fn enter(context: ?*anyopaque, req: *WebRequest) anyerror!Response {
 
     const AccessUseCase = @import("application/usecases/access_use_case.zig").AccessUseCase;
     const unit = try self.backend.begin(req.arena, null);
-    errdefer unit.finish(false);
+    errdefer unit.abandon();
     const checked: AccessUseCase = .{ .directory = unit.directory };
     const outcome = try checked.signIn(login, body.password);
-    unit.finish(false);
+    try unit.finish(false);
     if (outcome == .refused) {
         try self.sessions.failed(login, now);
         return answers.refused(req.arena, admin.refused_password, .forbidden);
@@ -105,6 +106,8 @@ fn leave(context: ?*anyopaque, req: *WebRequest) anyerror!Response {
 
 fn health(context: ?*anyopaque, req: *WebRequest) anyerror!Response {
     const self = of(context);
+    const ticket = guards.ticketOf(req.http) orelse return Response.init(.unauthorized, "");
+    if (try guards.unfit(req.arena, &ticket.session, sessions.nowMs(self.sessions.io))) |refused| return refused;
     const report = try self.use_case.report(req.arena);
     return answers.encode(req.arena, .ok, try wire.of(req.arena, report));
 }

@@ -57,6 +57,34 @@ test "a ledger is read whole with its version, and a change keeps only on the ve
     try expect(found);
 }
 
+test "the sequence of an account is the server's, whatever the client sends" {
+    var api: Api = undefined;
+    try api.init();
+    defer api.deinit();
+    const bruno = try token(&api, memory.bruno);
+    const state_path = try api.route("/ledgers/{s}/state", memory.casa);
+    const changes = try api.route("/ledgers/{s}/changes", memory.casa);
+    const before = try api.decoded(wire.State, try api.call(.get, state_path, bruno, ""));
+    var parent: wire.Account = undefined;
+    var greatest: u32 = 0;
+    for (before.payloads) |payload| {
+        const account = if (payload.change.? == .account_created) payload.change.?.account_created else continue;
+        greatest = @max(greatest, account.sequence);
+        if (account.parent == null) parent = account;
+    }
+    for ([_][16]u8{ @splat(70), @splat(71) }, [_][]const u8{ "Uma", "Outra" }, 0..) |id, name, version| {
+        const account: wire.Account = .{ .id = id, .sequence = std.math.maxInt(u32), .parent = parent.id, .name = name, .type = parent.type };
+        const sent = try api.encoded(wire.Change{ .version = version, .payloads = &.{.{ .change = .{ .account_created = account } }} });
+        try status(.ok, api.call(.post, changes, bruno, sent));
+    }
+    const after = try api.decoded(wire.State, try api.call(.get, state_path, bruno, ""));
+    var seen: u32 = 0;
+    for (after.payloads) |payload| {
+        if (payload.change.? == .account_created) seen = @max(seen, payload.change.?.account_created.sequence);
+    }
+    try equal(greatest + 2, seen);
+}
+
 test "a change that is no change, or comes broken, is refused before it touches the ledger" {
     var api: Api = undefined;
     try api.init();
@@ -69,6 +97,8 @@ test "a change that is no change, or comes broken, is refused before it touches 
     const created = wire.Payload{ .change = .{ .ledger_created = .{ .roots = &.{ @splat(1), @splat(2), @splat(3), @splat(4), @splat(5) } } } };
     try refusedWith(&api, .unprocessable_content, "ledger.change.invalid", api.call(.post, changes, bruno, try api.encoded(wire.Change{ .payloads = &.{created} })));
     try refusedWith(&api, .unprocessable_content, "ledger.change.invalid", api.call(.post, changes, bruno, try api.encoded(wire.Change{ .payloads = &.{.{}} })));
+    const far = wire.Payload{ .change = .{ .ledger_closed = .{ .period = .{ .year = 10_000, .month = 1 } } } };
+    try refusedWith(&api, .unprocessable_content, "ledger.change.invalid", api.call(.post, changes, bruno, try api.encoded(wire.Change{ .payloads = &.{far} })));
     try equal(@as(u64, 0), api.memory.version);
 }
 
@@ -108,6 +138,15 @@ test "what the storage fails goes up, and nothing is kept" {
     try status(.internal_server_error, api.call(.post, try api.route("/ledgers/{s}/changes", memory.casa), bruno, change));
     try equal(@as(u64, 0), api.memory.version);
     try equal(api.memory.rollbacks, 3);
+    api.memory.keep_fails = null;
+    api.memory.commit_fails = error.ConnectionLost;
+    try status(.internal_server_error, api.call(.get, try api.route("/ledgers/{s}/state", memory.casa), bruno, ""));
+    try status(.internal_server_error, api.call(.post, try api.route("/ledgers/{s}/changes", memory.casa), bruno, change));
+    try equal(api.memory.commits, 0);
+    try equal(api.memory.rollbacks, 5);
+    // The connection gone, the rollback fails too: the answer is the same.
+    api.memory.rollback_fails = error.ConnectionLost;
+    try status(.internal_server_error, api.call(.get, try api.route("/ledgers/{s}/state", memory.casa), bruno, ""));
 }
 
 test "out of memory at any point of a change, the request fails and nothing is kept" {

@@ -16,6 +16,8 @@ test "what the file says replaces the defaults" {
         \\      database:
         \\        host: db
         \\        port: 6000
+        \\        connect_timeout_ms: 1000
+        \\        statement_timeout_ms: 0
         \\      pool:
         \\        max_size: 3
         \\        validate_on_acquire: false
@@ -38,6 +40,9 @@ test "what the file says replaces the defaults" {
     const options = found.database.options("secret");
     try std.testing.expectEqual(6000, options.port);
     try std.testing.expectEqualStrings("secret", options.password);
+    try std.testing.expectEqual(1000, options.timeouts.connect_ms);
+    try std.testing.expectEqual(0, options.timeouts.statement_ms);
+    try std.testing.expectEqual(40_000, options.timeouts.response_ms);
 }
 
 test "an empty file, or one without the server section, is all defaults" {

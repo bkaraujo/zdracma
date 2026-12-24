@@ -110,6 +110,7 @@ test {
     _ = @import("infrastructure/ui/finance_test.zig");
     _ = @import("infrastructure/ui/theme_test.zig");
     _ = @import("infrastructure/ui/book_test.zig");
+    _ = @import("infrastructure/ui/refused_write_test.zig");
     _ = @import("infrastructure/ui/marks_test.zig");
     _ = @import("infrastructure/ui/shell_test.zig");
     _ = @import("infrastructure/ui/chart_screen_test.zig");

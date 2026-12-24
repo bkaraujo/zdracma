@@ -9,6 +9,7 @@ const Allocator = std.mem.Allocator;
 const rules = @import("domain/importing/rule.zig");
 const charts = @import("domain/ledger/chart.zig");
 const chart_edit = @import("domain/ledger/chart_edit.zig");
+const closing = @import("domain/ledger/closing.zig");
 const model = @import("domain/ledger/transaction.zig");
 const items = @import("domain/projects/item.zig");
 const projects = @import("domain/projects/project.zig");
@@ -20,7 +21,7 @@ const Refusal = @import("domain/shared/refusal.zig").Refusal;
 pub const not_a_change = Refusal.validation("ledger.change.invalid");
 
 /// One prong for each kind of event.
-// complexity: 22
+// complexity: 23
 pub fn check(replica: *const replicas.Replica, scratch: Allocator, payload: events.Payload) Allocator.Error!?Refusal {
     const ledger = &replica.ledger;
     const chart = &ledger.chart;
@@ -38,8 +39,9 @@ pub fn check(replica: *const replicas.Replica, scratch: Allocator, payload: even
         .account_frozen => |spec| refusalOf(chart_edit.inactivate(chart, spec.id, spec.inactive)),
         .account_deleted => |spec| refusalOf(removal.delete(ledger, spec)),
         .transaction_written => |transaction| try written(replica, scratch, transaction),
-        .transaction_deleted => |spec| if (replica.held.find(spec.id) != null) null else refusalOf(creation.delete(ledger, spec.id)),
-        .ledger_closed => null,
+        .transaction_deleted => |spec| refusalOf(creation.delete(ledger, spec.id)),
+        .conflict_discarded => |spec| if (replica.held.find(spec.id) != null) null else creation.missing(spec.id),
+        .ledger_closed => |spec| closing.periodRefusal(spec.period),
         .budget_saved => |budget| refusalOf(budgets.save(chart, budget)),
         .project_saved => |project| try projectRefusal(store, scratch, project),
         .project_deleted => |spec| refusalOf(projects.delete(store, spec.id)),
@@ -120,7 +122,6 @@ fn written(replica: *const replicas.Replica, scratch: Allocator, transaction: mo
     }
     if (ledger.projects.touchesArchived(transaction)) return Refusal.rule("project.archived");
 
-    const closing = @import("domain/ledger/closing.zig");
     const stored = ledger.transactions.find(transaction.id) orelse return closing.allowCreate(ledger, transaction);
     if (ledger.projects.touchesArchived(stored.*)) return Refusal.rule("project.archived");
     return closing.allowUpdate(ledger, scratch, stored.*, transaction);

@@ -45,6 +45,23 @@ test "only an administrator reaches the mode, and the health only in the mode" {
     try equal(@as(u64, 15 * 60_000), state.lasts_ms);
 }
 
+test "the health does not open by a path written in another way, nor past the guard" {
+    var api: Api = undefined;
+    try api.init();
+    defer api.deinit();
+    for ([_][]const u8{ "/api//v1/admin/health", "//api/v1/admin/health", "/api/v1//admin/health", "/api/v1/admin//health" }) |path| {
+        try equal(Status.not_found, (try api.call(.get, path, null, "")).status);
+        try equal(Status.not_found, (try api.bypass(.get, path, null, "")).status);
+    }
+    try equal(Status.unauthorized, (try api.bypass(.get, health_path, null, "")).status);
+    var session: sessions.Session = .of(memory.ana, .{ .login = "ana", .name = "Ana Souza" }, 0);
+    const common: guards.Ticket = .{ .actor = .{ .user = memory.ana }, .session = session, .token = "x" };
+    try equal(Status.not_found, (try api.bypass(.get, health_path, &common, "")).status);
+    session.admin = true;
+    const off: guards.Ticket = .{ .actor = .{ .user = memory.ana }, .session = session, .token = "x" };
+    try refusedWith(&api, .forbidden, "admin.sudo.required", api.bypass(.get, health_path, &off, ""));
+}
+
 test "the password typed again enters the mode; wrong ones make the CPF wait; leaving ends it" {
     var api: Api = undefined;
     try api.init();
