@@ -22,6 +22,10 @@ pub const RemoteLedgerStore = struct {
     remote: *remotes.Remote,
     /// The version of each ledger as it was last read or kept.
     versions: std.AutoHashMapUnmanaged(Id, u64) = .empty,
+    /// The store of the changes, when this one reads over another connection: its versions are the ones kept.
+    of: ?*RemoteLedgerStore = null,
+    /// Held while `versions` is read or written: the two connections are on different threads.
+    guard: std.atomic.Mutex = .unlocked,
 
     pub fn deinit(self: *RemoteLedgerStore) void {
         self.versions.deinit(self.remote.gpa);
@@ -57,8 +61,32 @@ pub const RemoteLedgerStore = struct {
         const snapshot = @import("domain/replication/snapshot.zig");
         var replica = try snapshot.restore(gpa, id, payloads);
         errdefer replica.deinit();
-        try self.versions.put(self.remote.gpa, id, state.version);
+        try self.note(id, state.version);
         return replica;
+    }
+
+    /// Where the versions are.
+    fn versioned(self: *RemoteLedgerStore) *RemoteLedgerStore {
+        return self.of orelse self;
+    }
+
+    fn note(self: *RemoteLedgerStore, id: Id, version: u64) Allocator.Error!void {
+        const source = self.versioned();
+        source.hold();
+        defer source.guard.unlock();
+        try source.versions.put(source.remote.gpa, id, version);
+    }
+
+    fn versionOf(self: *RemoteLedgerStore, id: Id) u64 {
+        const source = self.versioned();
+        source.hold();
+        defer source.guard.unlock();
+        return source.versions.get(id) orelse 0;
+    }
+
+    fn hold(self: *RemoteLedgerStore) void {
+        // Held only for one entry of the map.
+        while (!self.guard.tryLock()) std.atomic.spinLoopHint();
     }
 
     /// Sends what `payloads` did to the ledger of `replica`, made on the version last read; the version the server
@@ -67,13 +95,13 @@ pub const RemoteLedgerStore = struct {
         const id = replica.ledger.id;
         const sent = try scratch.alloc(wire.Payload, payloads.len);
         for (sent, payloads) |*slot, payload| slot.* = try wire.payloadOf(scratch, payload);
-        const version = self.versions.get(id) orelse 0;
+        const version = self.versionOf(id);
         const path = try remotes.route(scratch, "/ledgers/{s}/changes", id);
         const kept = switch (try self.remote.call(wire.Kept, scratch, .post, path, wire.Change{ .version = version, .payloads = sent })) {
             .done => |kept| kept,
             .refused => |refused| return refusedAs(refused.status.code(), refused.refusal.key),
         };
-        try self.versions.put(self.remote.gpa, id, kept.version);
+        try self.note(id, kept.version);
     }
 };
 

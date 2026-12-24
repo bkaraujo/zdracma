@@ -64,7 +64,8 @@ pub fn build(self: *Administration, here: Here) !void {
     try texts.label(ui, theme, .{ .name = "note" }, signup.note.text(), .{ .kind = .caption, .width = .{ .grow = 1 } });
     try ui.close();
     try card_widgets.end(ui);
-    if (generate or field.submitted) try self.coding.ask(self.runner, self.facade, .{ .request = .{ .code = .{ .login = signup.login.slice() } } });
+    const login = signup.login.slice();
+    if (generate or field.submitted) try self.coding.ask(self.lanes.write, self.facade, .{ .request = .{ .code = .{ .login = login } } });
     try settle(self, here);
 }
 

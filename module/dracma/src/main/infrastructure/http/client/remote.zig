@@ -65,6 +65,10 @@ pub const Remote = struct {
     token: std.ArrayList(u8) = .empty,
     /// The key of the last refusal of the server, which outlives the arena of its call until the next one.
     said: std.ArrayList(u8) = .empty,
+    /// The session of another `Remote`, over another connection, which this one calls with; none, its own.
+    of: ?*Remote = null,
+    /// Held while the token is written or copied: the two connections are on different threads.
+    guard: std.atomic.Mutex = .unlocked,
 
     pub fn deinit(self: *Remote) void {
         self.forget();
@@ -74,14 +78,36 @@ pub const Remote = struct {
 
     /// Keeps the token of the session the server opened.
     pub fn keep(self: *Remote, token: []const u8) Allocator.Error!void {
-        self.forget();
+        self.hold();
+        defer self.guard.unlock();
+        self.wipe();
         try self.token.appendSlice(self.gpa, token);
     }
 
     /// No session from now on; the token is wiped.
     pub fn forget(self: *Remote) void {
+        self.hold();
+        defer self.guard.unlock();
+        self.wipe();
+    }
+
+    fn hold(self: *Remote) void {
+        // Held only for a copy of the token.
+        while (!self.guard.tryLock()) std.atomic.spinLoopHint();
+    }
+
+    fn wipe(self: *Remote) void {
         @memset(self.token.items, 0);
         self.token.clearRetainingCapacity();
+    }
+
+    /// The `Authorization` of the session, copied; null while there is none.
+    fn bearer(self: *Remote, arena: Allocator) Allocator.Error!?[]const u8 {
+        const source = self.of orelse self;
+        source.hold();
+        defer source.guard.unlock();
+        if (source.token.items.len == 0) return null;
+        return try std.fmt.allocPrint(arena, "Bearer {s}", .{source.token.items});
     }
 
     /// Calls `path` with `body` (a message of the wire, or null for none) and reads the reply as a `T` (`void` for
@@ -93,9 +119,7 @@ pub const Remote = struct {
         const bytes = if (@TypeOf(body) == @TypeOf(null)) "" else try encode(arena, body);
         var fields: std.ArrayList(@import("commons/protocol/http/headers.zig").Entry) = .empty;
         try fields.append(arena, .{ .name = "content-type", .value = "application/x-protobuf" });
-        if (self.token.items.len > 0) {
-            try fields.append(arena, .{ .name = "authorization", .value = try std.fmt.allocPrint(arena, "Bearer {s}", .{self.token.items}) });
-        }
+        if (try self.bearer(arena)) |value| try fields.append(arena, .{ .name = "authorization", .value = value });
         const reply = try self.transport.send(arena, .{ .method = method, .path = path, .headers = fields.items, .body = bytes });
         const code = reply.status.code();
         if (code >= 200 and code < 300) {

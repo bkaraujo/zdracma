@@ -38,7 +38,7 @@ const Setup = struct {
         try self.desk.init(false);
         self.desk.application.book = try books.Book.attach(gpa, io, self.store.store(), @splat(9));
         try self.desk.example(on);
-        self.desk.application.runner = &self.runner;
+        self.desk.application.queues.write = &self.runner;
         self.book().runner = &self.runner;
     }
 
@@ -249,7 +249,7 @@ test "the example of an empty book goes as one change, and is said once it is ke
     defer runner.deinit();
     desk.application.book = try books.Book.attach(gpa, io, store.store(), @splat(9));
     desk.application.book.?.runner = &runner;
-    desk.application.runner = &runner;
+    desk.application.queues.write = &runner;
     try desk.draw();
     try desk.draw();
     const sample = desks.content.child("empty").child("sample");
@@ -421,7 +421,7 @@ test "a ledger is read while Escolher livro stays on the window; one that is not
     defer runner.deinit();
     gate.runner = &runner;
     desk.application.gate = &gate;
-    desk.application.runner = &runner;
+    desk.application.queues.write = &runner;
     desk.application.library = .{ .gpa = gpa, .io = io, .store = store.store() };
     try desk.draw();
     try desk.draw();
@@ -598,7 +598,7 @@ test "a name saved lands on whatever ledger the gate has then, and a ledger read
     // Read for one ledger, another is wanted: what was read is closed, and a ledger that cannot be asked for says so.
     gate.phase = .open;
     application.loaded = .{ .id = @splat(3), .book = books.Book.attach(gpa, io, store.store(), @splat(3)) };
-    application.runner = &runner;
+    application.queues.write = &runner;
     try desk.draw();
     while (runner.step()) {}
     try desk.draw();
@@ -608,7 +608,7 @@ test "a name saved lands on whatever ledger the gate has then, and a ledger read
     try desk.draw();
     while (runner.step()) {}
     try desk.draw();
-    application.runner = &full;
+    application.queues.write = &full;
     gate.ledger = .{ .id = @splat(5), .role = .owner };
     gate.phase = .open;
     try desk.draw();
@@ -616,7 +616,7 @@ test "a name saved lands on whatever ledger the gate has then, and a ledger read
 
     // Open, and no ledger: nothing is read.
     gate.ledger = .{ .id = @splat(6), .role = .owner };
-    application.runner = &runner;
+    application.queues.write = &runner;
     gate.phase = .open;
     try desk.draw();
 }

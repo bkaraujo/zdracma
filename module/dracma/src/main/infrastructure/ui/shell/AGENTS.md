@@ -17,9 +17,26 @@ Numa janela baixa, as telas do menu rolam (`nav.begin`/`end`) entre a marca e o 
 **Chamadas que esperam (rede e banco).** Decisão do dono (24/12/2026): no `client` e no `standalone` elas saem da thread
 da janela, para ela não travar. `runner.zig` é uma fila em ordem sobre um `ThreadPool` de **uma** thread: um job faz a
 chamada em `work` (outra thread) e entrega a resposta em `land` (thread da janela, no `drain` do início do quadro);
-`background.zig` cria a thread e o `eventfd` que acorda o laço (`App.woken`). Uma fila só, porque o cliente HTTP, o
-`Remote`, o diretório do standalone e as sessões não aceitam duas chamadas ao mesmo tempo. Essa thread fica parada
-enquanto espera (exceção aceita à regra de esperar IO no `Reactor`).
+`background.zig` cria as threads e o `eventfd` que acorda o laço (`App.woken`).
+
+Desde a fase 4 são três filas (`runner.Queues`), para o que espera em uma não segurar as outras:
+
+| Fila | O que faz |
+|---|---|
+| `write` | o que muda: entrar e sair, membros, gravações do livro, diário local, Administração |
+| `read` | as listas de Escolher livro e Livro e membros, a abertura de um livro e, no `client`, a saúde da Administração |
+| `local` | o que é só deste aparelho: a leitura do arquivo a importar |
+
+A fila `read` só existe quando há quem leia por conexão própria (`run.Facades.reading`): no `client`, um segundo cliente
+HTTP, com o token e as versões do primeiro (`Remote.of`, `RemoteLedgerStore.of`, com trava atômica); no `standalone`,
+uma segunda sessão do mesmo papel (`PostgresAccessDirectory.twin`, aberta e fechada junto com a primeira, sob
+`guard`). Sem ela, as leituras seguem na fila de `write`. A Administração do `standalone` fica em `write`: o modo que ela
+guarda é lido e escrito pela mesma facade. Uma fila a mais precisa de conexão ou estado só dela.
+
+Resposta velha é descartada: cada pergunta (`Ask`) tem um número que não se repete, e a leitura de um livro que já não
+é o escolhido é fechada ao chegar. O livro só é aberto ou fechado sem gravação a caminho.
+
+Essas threads ficam paradas enquanto esperam (exceção aceita à regra de esperar IO no `Reactor`).
 
 - Sem runner (testes antigos, plataforma sem `eventfd`) tudo é feito na hora, como antes.
 - Desde a fase 3, vão pelo runner também: o diário do livro do aparelho (a mudança só aparece quando está no disco; recusada

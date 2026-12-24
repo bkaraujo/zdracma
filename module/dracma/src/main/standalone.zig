@@ -35,6 +35,9 @@ pub fn run(init: std.process.Init, text: []const u8) !void {
         .holder = &holder,
     };
     defer directory.deinit();
+    // A second session of the same user, which only reads: the lists and the opening of a ledger do not wait for a change.
+    var reader: @TypeOf(directory) = .{ .gpa = init.gpa, .io = init.io, .options = options, .holder = &holder };
+    directory.twin = &reader;
 
     const locals = @import("infrastructure/ui/screens/facade/local/local_access_facade.zig");
     var access: locals.LocalAccessFacade = .{
@@ -43,6 +46,8 @@ pub fn run(init: std.process.Init, text: []const u8) !void {
         .admins = settings.admin.cpfs,
     };
     var ledgers: @import("infrastructure/persistence/finance_ledger.zig").FinanceLedger = .{ .directory = &directory };
+    var reading_access: locals.LocalAccessFacade = .{ .use_case = .{ .directory = reader.directory() } };
+    var reading_ledgers: @TypeOf(ledgers) = .{ .directory = &reader, .of = &ledgers };
 
     const recents = @import("commons/logger/recent_channel.zig");
     var recent: recents.RecentChannel = .{};
@@ -69,6 +74,8 @@ pub fn run(init: std.process.Init, text: []const u8) !void {
         .ledgers = ledgers.store(),
         .admin = admin.facade(),
         .admin_target = "processo deste computador",
+        // Administração stays with the changes: the mode it keeps is read and written by the same facade.
+        .reading = .{ .access = reading_access.facade(), .ledgers = reading_ledgers.store() },
     });
 }
 

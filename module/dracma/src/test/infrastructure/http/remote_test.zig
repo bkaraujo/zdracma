@@ -237,6 +237,63 @@ test "a reader cannot change the ledger, and a ledger that does not come whole i
     try std.testing.expectError(error.Unreachable, store.load(gpa, memory.casa));
 }
 
+test "a second connection reads with the session and the versions of the first, which writes" {
+    var setup: Setup = undefined;
+    try setup.init();
+    defer setup.deinit();
+    var reader: remotes.Remote = .{ .gpa = gpa, .transport = setup.loop.transport(), .of = &setup.remote };
+    defer reader.deinit();
+    var reading: RemoteLedgerStore = .{ .remote = &reader, .of = &setup.store };
+    defer reading.deinit();
+    var lists: RemoteAccessFacade = .{ .remote = &reader };
+    defer lists.deinit();
+    _ = setup.access.facade().signIn("529.982.247-25", "segredo123").done;
+    try equalText("Casa", (try lists.facade().ledgers(setup.api.allocator()))[0].name);
+
+    var replica = try reading.store().load(gpa, memory.casa);
+    defer replica.deinit();
+    const group: @import("domain/replication/event.zig").Payload = .{ .group_saved = .{ .id = @splat(40), .name = "Casa" } };
+    // Made on the version the other connection read.
+    try setup.store.store().persist(setup.api.allocator(), &replica, &.{group});
+    try equal(@as(u64, 1), setup.store.versions.get(memory.casa).?);
+    try equal(@as(usize, 0), reading.versions.count());
+
+    setup.access.facade().signOut();
+    try std.testing.expectError(error.Refused, lists.facade().ledgers(setup.api.allocator()));
+}
+
+test "the token is written only when the connection that copies it lets go" {
+    var setup: Setup = undefined;
+    try setup.init();
+    defer setup.deinit();
+    const Kept = struct {
+        fn keep(remote: *remotes.Remote) void {
+            remote.keep("abc") catch {};
+        }
+    };
+    try expect(setup.remote.guard.tryLock());
+    const other = try std.Thread.spawn(.{}, Kept.keep, .{&setup.remote});
+    try std.testing.io.sleep(.fromMilliseconds(20), .awake);
+    try equal(@as(usize, 0), setup.remote.token.items.len);
+    setup.remote.guard.unlock();
+    other.join();
+    try equalText("abc", setup.remote.token.items);
+
+    try expect(setup.store.guard.tryLock());
+    const Read = struct {
+        fn load(store: *RemoteLedgerStore) void {
+            var replica = store.load(gpa, memory.casa) catch return;
+            replica.deinit();
+        }
+    };
+    _ = setup.access.facade().signIn("529.982.247-25", "segredo123").done;
+    const loading = try std.Thread.spawn(.{}, Read.load, .{&setup.store});
+    try std.testing.io.sleep(.fromMilliseconds(50), .awake);
+    setup.store.guard.unlock();
+    loading.join();
+    try equal(@as(u64, 0), setup.store.versions.get(memory.casa).?);
+}
+
 test "pending invitations with a day out of range are refused" {
     try std.testing.expectError(error.Invalid, access_wire.pendingFrom(.{ .role = .reader, .sent = std.math.maxInt(i32) }));
     try std.testing.expectError(error.Invalid, access_wire.pendingFrom(.{ .role = .reader, .sent = std.math.minInt(i32) }));

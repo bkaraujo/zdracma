@@ -376,6 +376,9 @@ test "the ledger chosen is read from and kept in the database, as its user; a re
     defer alice_directory.deinit();
     var bob_directory: PostgresAccessDirectory = .{ .gpa = gpa, .io = io, .options = server.options };
     defer bob_directory.deinit();
+    // As the standalone mode: a second session of the same user, which only reads.
+    var alice_reader: PostgresAccessDirectory = .{ .gpa = gpa, .io = io, .options = server.options };
+    alice_directory.twin = &alice_reader;
     const alice: AccessUseCase = .{ .directory = alice_directory.directory() };
     const bob: AccessUseCase = .{ .directory = bob_directory.directory() };
     const user = @import("domain/access/access.zig").NewUser;
@@ -423,6 +426,15 @@ test "the ledger chosen is read from and kept in the database, as its user; a re
     var again = try books.Book.attach(gpa, io, alice_ledger.store(), ledger.id);
     defer again.close();
     try std.testing.expectEqualDeep(kept, Print.of(&again));
+    // The second session lists and reads the same, and what it reads is noted in the store that writes.
+    const reading: AccessUseCase = .{ .directory = alice_reader.directory() };
+    try std.testing.expectEqualStrings("Casa", (try reading.ledgers(scratch))[0].name);
+    alice_ledger.writable = false;
+    var reader_ledger: FinanceLedger = .{ .directory = &alice_reader, .of = &alice_ledger };
+    var apart = try (books.Library{ .gpa = gpa, .io = io, .store = alice_ledger.store(), .reads = reader_ledger.store() }).open(ledger.id);
+    defer apart.close();
+    try std.testing.expect(alice_ledger.writable);
+    try std.testing.expectEqualDeep(kept, Print.of(&apart));
     // What the database gives back is what was written: writing all of it once more would change nothing.
     const confirm = @import("infrastructure/ui/shell/confirm.zig");
     const snapshot = @import("domain/replication/snapshot.zig");
@@ -475,6 +487,10 @@ test "the ledger chosen is read from and kept in the database, as its user; a re
     // A ledger with all that in it goes whole when its owner removes it.
     try std.testing.expect(try alice.removeLedger(scratch, ledger.id, "Casa") == null);
     try std.testing.expectEqual(0, try count(owner, "select count(*) from finance.account where cod_ledger = $1", &.{ids.text(ledger.id, &text)}));
+
+    // Sair closes both sessions.
+    alice.signOut();
+    try std.testing.expect(alice_directory.session == null and alice_reader.session == null);
 }
 
 /// The tables of the Java dracma that the import reads, with only the columns it reads, and one of each row.

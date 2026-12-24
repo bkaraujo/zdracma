@@ -27,12 +27,18 @@ const uis = @import("infrastructure/ui/toolkit/ui.zig");
 const module_name: []const u8 = "dracma.infrastructure.ui.shell";
 /// A ledger read, or why it was not.
 const Loaded = struct { id: Id, book: anyerror!books.Book };
+/// A ledger being read, and which asking it is.
+const Sought = struct { id: Id, turn: u32 };
+/// The number of the last ledger asked to be read, on the thread of the window.
+var turns: u32 = 0;
 
 /// Reads a ledger off the thread of the window.
 const Load = struct {
     app: *Application,
     library: books.Library,
     id: Id,
+    /// Which asking this is: a ledger no longer wanted when it lands is closed.
+    turn: u32,
     found: anyerror!books.Book = error.NotRead,
 
     pub fn work(self: *Load) void {
@@ -40,6 +46,8 @@ const Load = struct {
     }
 
     pub fn land(self: *Load) void {
+        const sought = self.app.loading orelse return;
+        if (sought.turn != self.turn) return;
         self.app.forgetLoaded();
         self.app.loaded = .{ .id = self.id, .book = self.found };
         // The app's from now on.
@@ -87,9 +95,9 @@ pub const Application = struct {
     /// Where the ledger chosen at the gate is read and written: the book follows the gate.
     library: ?books.Library = null,
     /// Where the calls that wait on the network or the database run; none, and they are made where they are asked.
-    runner: ?*runners.Runner = null,
+    queues: runners.Queues = .{},
     /// The ledger being read, and what came of reading it.
-    loading: ?Id = null,
+    loading: ?Sought = null,
     loaded: ?Loaded = null,
     /// Administração, for an administrator of the session; none in the modes without one.
     administration: ?*@import("infrastructure/ui/screens/admin/admin.zig").Administration = null,
@@ -156,7 +164,7 @@ pub const Application = struct {
         }
         self.preferences.toasts.expire(frame.now);
         const watch: clock.Stopwatch = .start();
-        const landed = if (self.runner) |runner| runner.drain() else false;
+        const landed = self.drain();
         var acted = false;
         var list: commands.List = .empty;
         while (true) {
@@ -278,6 +286,7 @@ pub const Application = struct {
         if (ended) try gate.expire(self.here(scratch));
         const wanted: ?Id = if (gate.ledger) |ledger| ledger.id else null;
         const held: ?Id = if (self.book) |*book| book.ledger().id else null;
+        if (self.loading) |sought| if (!same(wanted, sought.id)) self.unwanted();
         if (same(wanted, held)) return;
         if (self.book) |*book| if (book.writing()) return;
         self.screens.reset(library.gpa);
@@ -287,11 +296,12 @@ pub const Application = struct {
         const id = wanted orelse return;
         const found = self.opening(library, id) orelse return;
         var book = found catch |err| return self.unopened(gate, scratch, err);
-        book.runner = self.runner;
+        book.runner = self.queues.write;
+        book.local = self.queues.local;
         self.told = book.version;
         self.book = book;
         // Read on the runner, the ledger is told as open now that it is. There is one: `wanted` is its id.
-        if (self.runner != null) self.here(scratch).tell("Livro {s} aberto", .{gate.ledger.?.name.text()});
+        if (self.queues.write != null) self.here(scratch).tell("Livro {s} aberto", .{gate.ledger.?.name.text()});
     }
 
     fn unopened(self: *Application, gate: *gates.Gate, scratch: Allocator, err: anyerror) !void {
@@ -303,16 +313,34 @@ pub const Application = struct {
 
     /// The ledger `id`, read at once without a runner; with one, null until it is read.
     fn opening(self: *Application, library: books.Library, id: Id) ?(anyerror!books.Book) {
-        const runner = self.runner orelse return library.open(id);
+        const runner = self.queues.read orelse self.queues.write orelse return library.open(id);
         if (self.loaded) |loaded| if (same(loaded.id, id)) {
             self.loaded = null;
             self.loading = null;
             return loaded.book;
         };
-        if (same(self.loading, id)) return null;
-        runner.submit(Load, .{ .app = self, .library = library, .id = id }) catch |err| return @as(anyerror!books.Book, err);
-        self.loading = id;
+        // The one wanted: `follow` gave up any other.
+        if (self.loading != null) return null;
+        turns +%= 1;
+        runner.submit(Load, .{ .app = self, .library = library, .id = id, .turn = turns }) catch |err| return @as(anyerror!books.Book, err);
+        self.loading = .{ .id = id, .turn = turns };
         return null;
+    }
+
+    /// Gives up the ledger being read: another one, or none, is wanted now.
+    fn unwanted(self: *Application) void {
+        self.loading = null;
+        self.forgetLoaded();
+    }
+
+    /// Hands the answers of every queue to the app; true when there was one.
+    fn drain(self: *Application) bool {
+        var landed = false;
+        for ([_]?*runners.Runner{ self.queues.write, self.queues.read, self.queues.local }) |found| {
+            const runner = found orelse continue;
+            if (runner.drain()) landed = true;
+        }
+        return landed;
     }
 
     /// Closes a ledger read that nobody took.
