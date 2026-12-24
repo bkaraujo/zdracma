@@ -74,7 +74,12 @@ pub fn string(a: Allocator, state: *State, out: *std.ArrayList(Glyph), bytes: []
         var code: u32 = 0;
         for (bytes[at..][0..size]) |byte| code = code * 256 + byte;
         const width = font.width(code) * state.size;
-        try out.append(a, placed(state, width, font.space() * state.size, try font.text(a, code)));
+        const glyph = placed(state, width, font.space() * state.size, try font.text(a, code));
+        // A place that is not a number breaks the order the lines are sorted by.
+        for ([_]f64{ glyph.x, glyph.y, glyph.end, glyph.space, glyph.height }) |value| {
+            if (!std.math.isFinite(value)) return error.Unreadable;
+        }
+        try out.append(a, glyph);
         const extra: f64 = if (size == 1 and code == 32) state.word_spacing else 0;
         state.advance(width + state.char_spacing + extra);
     }

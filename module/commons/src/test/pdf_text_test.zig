@@ -103,6 +103,16 @@ test "refuses a tree of pages that is not one" {
     try refuses(error.Unreadable, text.read(a, try document(a, many, "<< >>", &.{}), ""));
 }
 
+test "refuses text placed at what is not a number" {
+    var arena: std.heap.ArenaAllocator = .init(std.testing.allocator);
+    defer arena.deinit();
+    const a = arena.allocator();
+    // A number too long to hold is infinite, and zero times it is not a number.
+    const huge: [400]u8 = @splat('9');
+    const content = "BT /F1 10 Tf 1 0 0 1 " ++ huge ++ " 0 Tm (x) Tj ET";
+    try refuses(error.Unreadable, text.read(a, try builder.page(a, content, "", &.{}), ""));
+}
+
 test "refuses text without its font" {
     var arena: std.heap.ArenaAllocator = .init(std.testing.allocator);
     defer arena.deinit();
