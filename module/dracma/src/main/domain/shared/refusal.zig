@@ -47,6 +47,15 @@ pub const Refusal = struct {
         return result;
     }
 
+    /// The refusal with its texts copied, to outlive what they borrow from.
+    pub fn copied(self: Refusal, a: std.mem.Allocator) std.mem.Allocator.Error!Refusal {
+        var result = self;
+        for (result.params[0..result.count]) |*param| {
+            if (param.* == .text) param.* = .{ .text = try a.dupe(u8, param.text) };
+        }
+        return result;
+    }
+
     pub fn render(self: Refusal, w: *std.Io.Writer, catalog: i18n.Catalog, locale: i18n.Locale) std.Io.Writer.Error!void {
         var args: [2]i18n.Arg = undefined;
         var texts: [2][36]u8 = undefined;
