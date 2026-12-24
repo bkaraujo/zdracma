@@ -932,3 +932,72 @@ test "a request that takes too long to arrive has its stream reset; in the middl
     try testing.expect(!server.feed(more.bytes()));
     try testing.expectEqual(frame.ErrorCode.enhance_your_calm, (try server.goaway()).?);
 }
+
+test "an answer the client takes too long to accept has its stream reset" {
+    var client = Client.init();
+    defer client.deinit();
+    try client.settings(&.{.{ .id = .initial_window_size, .value = 0 }});
+    try client.get(1, "/big");
+    var server = Server.init(.{ .drain_ms = 60_000 });
+    defer server.deinit();
+    try testing.expect(server.feed(client.bytes()));
+    var ping = Client.init();
+    defer ping.deinit();
+    try ping.raw(.ping, 0, 0, "12345678");
+    try testing.expect(server.feed(ping.bytes()));
+    try testing.expectEqual(@as(usize, 1), server.session.streams.items.len);
+    server.session.streams.items[0].drain.began_ms -= 60_001;
+    var more = Client.init();
+    defer more.deinit();
+    try more.raw(.ping, 0, 0, "12345678");
+    try testing.expect(server.feed(more.bytes()));
+    try testing.expectEqual(frame.ErrorCode.cancel, (try server.resetOf(1)).?);
+    try testing.expectEqual(0, server.session.held);
+}
+
+test "a slow answer in the middle of the fields of another stream is reset; of its own trailers, the connection ends" {
+    var client = Client.init();
+    defer client.deinit();
+    try client.settings(&.{.{ .id = .initial_window_size, .value = 0 }});
+    try client.get(1, "/big");
+    try client.raw(.headers, 0, 3, "");
+    var server = Server.init(.{ .drain_ms = 60_000 });
+    defer server.deinit();
+    try testing.expect(server.feed(client.bytes()));
+    server.session.streams.items[0].drain.began_ms -= 60_001;
+    var more = Client.init();
+    defer more.deinit();
+    try more.raw(.continuation, 0, 3, "");
+    try testing.expect(server.feed(more.bytes()));
+    try testing.expectEqual(frame.ErrorCode.cancel, (try server.resetOf(1)).?);
+    server.session.streams.items[0].state = .answering;
+    server.session.streams.items[0].drain = .{ .grace_ms = 1, .began_ms = 0 };
+    var last = Client.init();
+    defer last.deinit();
+    try last.raw(.continuation, 0, 3, "");
+    try testing.expect(!server.feed(last.bytes()));
+    try testing.expectEqual(frame.ErrorCode.enhance_your_calm, (try server.goaway()).?);
+}
+
+test "the memory of every connection together has its own limit, given back as the streams end" {
+    var total: std.atomic.Value(usize) = .init(0);
+    const config: sessions.Config = .{ .total = &total, .max_total_memory = 150_000 };
+    var client = Client.init();
+    defer client.deinit();
+    try client.settings(&.{.{ .id = .initial_window_size, .value = 0 }});
+    try client.get(1, "/big");
+    var first = Server.init(config);
+    try testing.expect(first.feed(client.bytes()));
+    try testing.expect(total.load(.monotonic) > 0);
+    total.store(150_000 + total.load(.monotonic), .monotonic);
+    var other = Client.init();
+    defer other.deinit();
+    try other.get(1, "/none");
+    var second = Server.init(config);
+    defer second.deinit();
+    try testing.expect(second.feed(other.bytes()));
+    try testing.expectEqual(frame.ErrorCode.refused_stream, (try second.resetOf(1)).?);
+    total.store(first.session.held, .monotonic);
+    first.deinit();
+    try testing.expectEqual(0, total.load(.monotonic));
+}

@@ -17,7 +17,7 @@ fn fails(expected: parser.Error, text: []const u8, limits: parser.Limits) !void 
 test "a request line, fields and query" {
     var arena = std.heap.ArenaAllocator.init(std.testing.allocator);
     defer arena.deinit();
-    const request = try parse(&arena, "GET /a%20b/c/?q=1&q=x+y&flag&e=%41 HTTP/1.1\r\nHost:  h \r\nX-A: 1\n\r\n", .{});
+    const request = try parse(&arena, "GET /a%20b/c/?q=1&q=x+y&flag&e=%41 HTTP/1.1\r\nHost:  h \r\nX-A: 1\r\n\r\n", .{});
     try std.testing.expectEqual(.get, request.method);
     try std.testing.expectEqualStrings("/a b/c", request.path);
     try std.testing.expectEqualStrings("x y", request.parameter("q").?);
@@ -212,4 +212,14 @@ test "the extensions of the chunks and the trailers are limited together" {
     try out.writeAll(head ++ "0\r\n");
     while (out.end + 6 < text.len) try out.writeAll("a: b\r\n");
     try fails(error.HeadTooLarge, out.buffered(), .{});
+}
+
+test "a line that ends in LF alone is refused, wherever it stands" {
+    try fails(error.BadRequest, "GET / HTTP/1.1\n\r\n", .{});
+    try fails(error.BadRequest, "GET / HTTP/1.1\r\nhost: a\n\r\n", .{});
+    try fails(error.BadRequest, "GET / HTTP/1.1\r\n\n", .{});
+    const head = "POST / HTTP/1.1\r\nTransfer-Encoding: chunked\r\n\r\n";
+    try fails(error.BadRequest, head ++ "2\nab\r\n0\r\n\r\n", .{});
+    try fails(error.BadRequest, head ++ "2\r\nab\n0\r\n\r\n", .{});
+    try fails(error.BadRequest, head ++ "0\r\n\n", .{});
 }

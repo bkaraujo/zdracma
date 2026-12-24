@@ -57,3 +57,8 @@ Regras: o repositório lê só o ledger corrente, ordenado por `num_sequence`; a
 | `split_row_mapper.zig` | `Mapping` da perna (`Split = { transaction, position, leg }`): `dec_amount` com sinal (positivo entra) ↔ `direction` + valor positivo; `flg_reversal` 0/1/2 ↔ `LegKind`; `cod_item` ↔ `item`. |
 | `transaction_assembler.zig` | Cabeçalhos + pernas → `Transactions` (ordem de escrita = ordem de criação); realizado quando todas as pernas são. Perna sem cabeçalho é `BadRow`. `splitsOf` faz o caminho de volta; mais pernas do que posições (`u16`) é `TooManyLegs`. |
 | `postgres_transaction_repository.zig` | Adaptador da porta `application/ports/transaction_repository.zig` (`load`, `closed`, `save`, `remove`). Lê os lançamentos com alguma perna em conta do ledger corrente. `save` é uma transação do banco (`begin`; upsert do cabeçalho; apaga e reinsere as pernas; `commit`, ou `rollback` no erro): a criação das pernas vira `now`. `remove` apaga o cabeçalho (pernas em cascata). `// coverage: off`. |
+
+## Versão do PostgreSQL
+
+Antes de pegar a trava, `schema/startup.zig` recusa (`error.DatabaseTooOld`, com o aviso no log) servidor sem as correções
+de segurança de novembro de 2026: 15.20, 16.16, 17.12, 18.7 ou mais novo (`supported`).

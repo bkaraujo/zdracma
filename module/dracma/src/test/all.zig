@@ -47,6 +47,7 @@ test {
     _ = @import("infrastructure/importing/importing_reader_test.zig");
     _ = @import("infrastructure/importing/importing_fixture_test.zig");
     _ = @import("domain/ledger/java_fixture_test.zig");
+    _ = @import("infrastructure/persistence/postgres_version_test.zig");
     _ = @import("infrastructure/persistence/store_test.zig");
     _ = @import("infrastructure/ui/assets_test.zig");
     _ = @import("infrastructure/ui/dbus_test.zig");

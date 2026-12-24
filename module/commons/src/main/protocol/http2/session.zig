@@ -33,8 +33,15 @@ pub const Config = struct {
     /// Bytes the streams of the connection may hold together: the bodies still arriving and the answers the client does
     /// not take yet. Past it a body is answered 503 and a new stream refused, whoever opened the others.
     max_memory: usize = 64 * 1024 * 1024,
+    /// Held by the streams of every connection that shares it, and the most they may hold together: many
+    /// connections within `max_memory` each would otherwise add up without a limit. Null counts this one only.
+    total: ?*std.atomic.Value(usize) = null,
+    max_total_memory: usize = 256 * 1024 * 1024,
     /// How long a request may take to arrive as a whole (`Pace.grace_ms`); past it its stream is reset. 0 is no limit.
     arrival_ms: u32 = 0,
+    /// How long the client may take to accept an answer that its windows hold, as `arrival_ms` with a request: the
+    /// grace, and more as the answer goes; past it the stream is reset. 0 is no limit.
+    drain_ms: u32 = 0,
     /// Frames in a row, within `idle_window_ms`, that ask for work and carry nothing (PING, SETTINGS, RST_STREAM, empty
     /// DATA...); past them the client is flooding, and the connection ends with ENHANCE_YOUR_CALM.
     max_idle_frames: u32 = 1000,
@@ -58,6 +65,8 @@ const Stream = struct {
     ended: bool = false,
     /// Of its request, until `ended`.
     pace: Pace,
+    /// Of its answer, once there is one: what the client has accepted of it.
+    drain: Pace = .{},
     /// The most its body may have (`Limits.bodyOf`).
     max_body: usize = 0,
     block: std.ArrayList(u8) = .empty,
@@ -180,18 +189,23 @@ pub const Session = struct {
         }
     }
 
-    /// Resets the streams whose request takes too long to arrive; one in the middle of its header block ends the
-    /// connection, since the other streams wait for it.
+    /// Resets the streams whose request takes too long to arrive, or whose answer to be accepted. One in the middle of
+    /// its header block ends the connection, since the other streams wait for it.
     fn expire(self: *Session, out: *Writer) Error!void {
         var index: usize = 0;
         while (index < self.streams.items.len) {
             const stream = self.streams.items[index];
-            if (stream.ended or !stream.pace.late()) {
+            const answering = stream.state == .answering;
+            const late = if (answering) stream.drain.late() else !stream.ended and stream.pace.late();
+            if (!late) {
                 index += 1;
                 continue;
             }
-            if (self.continuing != null) return error.EnhanceYourCalm;
-            logger.debug(module_name, "a request took too long to arrive", .{});
+            // The one in the middle of its header block cannot be forgotten: the block goes on.
+            if (self.continuing) |busy_with| {
+                if (!answering or busy_with == stream) return error.EnhanceYourCalm;
+            }
+            logger.debug(module_name, "a stream took too long ({t})", .{stream.state});
             try self.reset(out, stream, .cancel);
         }
     }
@@ -257,7 +271,7 @@ pub const Session = struct {
             .arena = .init(self.gpa),
             .window = self.peer.initial_window_size,
             .pace = .start(self.config.arrival_ms),
-            .refused = self.streams.items.len >= self.config.max_concurrent_streams or self.held >= self.config.max_memory,
+            .refused = self.streams.items.len >= self.config.max_concurrent_streams or self.full(1),
         };
         self.streams.append(self.gpa, stream) catch |err| {
             stream.arena.deinit();
@@ -309,7 +323,7 @@ pub const Session = struct {
         if (stream.body.items.len + data.len > stream.max_body) {
             return self.send(out, stream, &message.Response.init(.payload_too_large, ""), false);
         }
-        if (self.held + data.len > self.config.max_memory) {
+        if (self.full(data.len)) {
             logger.debug(module_name, "streams holding {d} bytes, a body refused", .{self.held});
             return self.send(out, stream, &message.Response.init(.service_unavailable, ""), false);
         }
@@ -344,6 +358,7 @@ pub const Session = struct {
     /// Writes the fields of `response` and as much of its body as the windows take.
     fn send(self: *Session, out: *Writer, stream: *Stream, response: *const message.Response, head_only: bool) Error!void {
         stream.state = .answering;
+        stream.drain = .start(self.config.drain_ms);
         const arena = stream.arena.allocator();
         var answered = response.*;
         const body = gather(arena, &answered) catch |err| switch (err) {
@@ -395,8 +410,26 @@ pub const Session = struct {
     /// Brings `held` to what `stream` holds now.
     fn count(self: *Session, stream: *Stream) void {
         const now = stream.arena.queryCapacity() + stream.body.capacity;
-        self.held = self.held - stream.held + now;
+        self.hold(stream.held, now);
         stream.held = now;
+    }
+
+    /// Takes a stream from holding `before` bytes to holding `now`.
+    fn hold(self: *Session, before: usize, now: usize) void {
+        self.held = self.held - before + now;
+        const total = self.config.total orelse return;
+        if (now >= before) {
+            _ = total.fetchAdd(now - before, .monotonic);
+        } else {
+            _ = total.fetchSub(before - now, .monotonic);
+        }
+    }
+
+    /// Whether `more` bytes pass the memory of the connection, or of all of them.
+    fn full(self: *const Session, more: usize) bool {
+        if (self.held + more > self.config.max_memory) return true;
+        const total = self.config.total orelse return false;
+        return total.load(.monotonic) + more > self.config.max_total_memory;
     }
 
     /// Writes what the windows let of the stream's answer; once all is written the stream is done, and reset if the
@@ -412,6 +445,7 @@ pub const Session = struct {
             self.window -= @intCast(length);
             stream.window -= @intCast(length);
             stream.pending = stream.pending[length..];
+            stream.drain.received += length;
         }
         if (!stream.ended) return self.reset(out, stream, .no_error);
         self.close(stream);
@@ -506,7 +540,7 @@ pub const Session = struct {
     }
 
     fn destroy(self: *Session, stream: *Stream) void {
-        self.held -= stream.held;
+        self.hold(stream.held, 0);
         stream.body.deinit(self.gpa);
         stream.arena.deinit();
         self.gpa.destroy(stream);

@@ -12,6 +12,18 @@ const claim = @import("infrastructure/persistence/schema/claim.zig");
 
 const module_name: []const u8 = "dracma.infrastructure.persistence.schema";
 
+/// The first minor of each major with the security fixes of November 2026, as `server_version_num` says it. A major above
+/// these has them; one below is not served.
+const oldest = [_]u32{ 150020, 160016, 170012, 180007 };
+
+/// Whether a server of version `number` (`server_version_num`: 160016 is 16.16) may be used.
+pub fn supported(number: u32) bool {
+    for (oldest) |first| {
+        if (number / 10_000 == first / 10_000) return number >= first;
+    }
+    return number > oldest[oldest.len - 1];
+}
+
 /// The connection that holds the claim: close it when the mode ends, which lets the claim go. It keeps to the limits of
 /// `options`, but while a migration runs (`migrator`).
 // coverage: off
@@ -19,11 +31,24 @@ pub fn prepare(gpa: std.mem.Allocator, io: std.Io, options: pg.Options, kind: cl
     logger.trace(module_name, "database preparing ({t})", .{kind});
     const connection = try pg.Connection.open(gpa, io, options);
     errdefer connection.close();
+    try checkVersion(connection);
     try claim.take(connection, kind);
 
     const migrator = @import("infrastructure/persistence/schema/migrator.zig");
     _ = try migrator.migrate(gpa, connection);
     return connection;
+}
+
+/// `error.DatabaseTooOld` for a server without the security fixes `supported` asks for.
+// coverage: off
+fn checkVersion(connection: *pg.Connection) !void {
+    var rows = try connection.query("select current_setting('server_version_num')", &.{});
+    const row = try rows.next() orelse return error.Protocol;
+    const number = try std.fmt.parseInt(u32, row.get(0) orelse "", 10);
+    try rows.end();
+    if (supported(number)) return;
+    logger.@"error"(module_name, "PostgreSQL {d} is too old: 15.20, 16.16, 17.12, 18.7 or newer", .{number});
+    return error.DatabaseTooOld;
 }
 
 /// How often the claim is looked at.

@@ -47,7 +47,7 @@ server.stop();                             // closes the waiting connections, wa
 ```
 
 `Config.address` ("127.0.0.1"; o IP literal ouvido, IPv4 ou IPv6: `0.0.0.0` ou `::` são todas as interfaces; um nome não é IP e `start` o recusa), `Config.max_connections` (256; beyond it new clients wait in the kernel's backlog), `max_streams` (100; streams of one
-HTTP/2 connection at once), `keep_alive_timeout_ms` (30000; 0 =
+HTTP/2 connection at once), `max_stream_memory` (256 MiB; what the HTTP/2 streams of all connections hold together), `keep_alive_timeout_ms` (30000; 0 =
 off), `request_timeout_ms` (30000; bounds each read and write of a request in progress; 0 = off), `arrival_timeout_ms` (60000;
 bounds the arrival of the request as a whole, `pace.zig`; 0 = off), `report_ms` (5000;
 `stop` warns this often while connections are still served). The server reads them from `dracma.server.http` in
@@ -99,7 +99,8 @@ Response.stream(writeEvents, ctx);                    // chunked: chunks.write(b
 
 ## 6. Parser details
 
-- Line ends: `\n` or `\r\n`. Version must be `HTTP/1.x`. Fields: `name: value`, value trimmed.
+- Line ends: `\r\n` only, in the head, the chunk sizes and the trailers, of requests and replies: a bare `\n` → 400
+  (smuggling, CVE-2025-22871 class). Version must be `HTTP/1.x`. Fields: `name: value`, value trimmed.
 - `Content-Length` and `Transfer-Encoding` together, or either of them twice → 400 (smuggling). Lengths and chunk sizes
   are digits only (`number`): `parseInt` alone takes `+5` and `1_0`. Only `chunked` is accepted; extensions ignored,
   trailers read and dropped, 16 KiB of both at most in a request (→ 431).
