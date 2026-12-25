@@ -10,6 +10,7 @@ const planning = @import("application/usecases/planning_use_case.zig");
 const Plan = planning.Budget;
 const ids = @import("domain/shared/id.zig");
 const Id = ids.Id;
+const messages = @import("domain/shared/messages.zig");
 const money = @import("domain/shared/money.zig");
 const Money = money.Money;
 const contexts = @import("infrastructure/ui/screens/context.zig");
@@ -62,10 +63,12 @@ pub const Budget = struct {
         var shown: std.ArrayList(?Id) = .empty;
         const rows = try rowsOf(theme, context, plan, &shown);
         const listed = watch.lap();
-        const before = try std.fmt.allocPrint(context.scratch, "Real. {d}", .{context.period.year - 1});
-        var titles: [14][]const u8 = contexts.months ++ [_][]const u8{ "Total", "" };
+        const before = try messages.fill(context.scratch, "budget.ui.column.before", &.{
+            .{ .name = "year", .value = .{ .plain = context.period.year - 1 } },
+        });
+        var titles: [14][]const u8 = contexts.months ++ [_][]const u8{ messages.text("budget.ui.column.total"), "" };
         titles[13] = before;
-        const spec: grids.Spec = .{ .head = "Conta", .titles = &titles, .edit = self.place(context, shown.items) };
+        const spec: grids.Spec = .{ .head = messages.text("budget.ui.column.account"), .titles = &titles, .edit = self.place(context, shown.items) };
         const picked = try grids.grid(ui, theme, .{ .name = "grid" }, &self.scroll, spec, rows);
         const drawn = watch.lap();
         try self.settle(context, shown.items);
@@ -119,7 +122,7 @@ pub const Budget = struct {
         const account = shown[at.row] orelse return;
         if (at.column >= 12) return;
         if (context.chart().hasChildren(account)) {
-            self.said.set("O orçamento é lançado nas contas sem subcontas; o grupo soma as suas.");
+            self.said.set(messages.text("budget.ui.group.refused"));
             return;
         }
         self.said.len = 0;
@@ -205,14 +208,31 @@ fn figures(ui: *Ui, theme: *const themes.Theme, context: *Context, plan: *const 
     _ = try ui.open(.{ .name = "figures" }, .{ .axis = .row, .width = .{ .grow = 1 }, .cross = .stretch, .gap = ui.px(theme.space.large) });
 
     const cards = @import("infrastructure/ui/widgets/card.zig");
-    const income: cards.Stat = .{ .label = "Receitas previstas", .value = try context.amount(plan.income), .color = p.positive };
+    const income: cards.Stat = .{
+        .label = messages.text("budget.ui.income.expected"),
+        .value = try context.amount(plan.income),
+        .color = p.positive,
+    };
     try cards.stat(ui, theme, .{ .name = "income" }, income);
-    const expense: cards.Stat = .{ .label = "Despesas previstas", .value = try context.amount(plan.expense), .color = p.negative };
+    const expense: cards.Stat = .{
+        .label = messages.text("budget.ui.expense.expected"),
+        .value = try context.amount(plan.expense),
+        .color = p.negative,
+    };
     try cards.stat(ui, theme, .{ .name = "expense" }, expense);
     const color = if (plan.total.cents < 0) p.negative else p.positive;
-    try cards.stat(ui, theme, .{ .name = "result" }, .{ .label = "Resultado previsto", .value = try context.amount(plan.total), .color = color });
-    const note = try std.fmt.allocPrint(context.scratch, "{s} do previsto", .{try contexts.share(context.scratch, plan.realized_share)});
-    try cards.stat(ui, theme, .{ .name = "realized" }, .{ .label = "Despesas realizadas", .value = try context.amount(plan.realized), .note = note });
+    try cards.stat(ui, theme, .{ .name = "result" }, .{
+        .label = messages.text("budget.ui.result.expected"),
+        .value = try context.amount(plan.total),
+        .color = color,
+    });
+    const share = try contexts.share(context.scratch, plan.realized_share);
+    const note = try messages.fill(context.scratch, "budget.ui.realized.share", &.{.{ .name = "share", .value = .{ .text = share } }});
+    try cards.stat(ui, theme, .{ .name = "realized" }, .{
+        .label = messages.text("budget.ui.expense.realized"),
+        .value = try context.amount(plan.realized),
+        .note = note,
+    });
     try ui.close();
 }
 
@@ -228,7 +248,7 @@ fn rowsOf(theme: *const themes.Theme, context: *Context, plan: *const Plan, show
     }
     const color = if (plan.total.cents < 0) theme.palette.negative else theme.palette.positive;
     const cells = try cellsOf(context, .{ .months = plan.result, .total = plan.total, .before = plan.before }, color);
-    try rows.append(context.scratch, .{ .name = "Resultado", .strong = true, .cells = cells });
+    try rows.append(context.scratch, .{ .name = messages.text("budget.ui.result"), .strong = true, .cells = cells });
     try shown.append(context.scratch, null);
     return rows.items;
 }

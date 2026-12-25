@@ -11,7 +11,9 @@
     "use strict";
     const h = App.h;
     const colors = ["#3B82F6", "#22C55E", "#F97316", "#A855F7", "#14B8A6", "#EC4899", "#EAB308", "#EF4444"];
-    const short = ["Jan", "Fev", "Mar", "Abr", "Mai", "Jun", "Jul", "Ago", "Set", "Out", "Nov", "Dez"];
+    /** The months as Jan, Fev: without the dot of the abbreviation. */
+    const short = Array.from({length: 12}, (_, index) => App.t(`format.month.short.${index + 1}`))
+        .map((month) => month[0].toUpperCase() + month.slice(1).replace(".", ""));
 
     /** The cell being edited ({year, account, month 0 to 11}), what was typed in it, and why it was refused. */
     const state = {editing: null, typed: null, said: ""};
@@ -67,7 +69,7 @@
         if (!input && state.typed === null) return {ok: true, changed: false};
         const typed = input ? input.value : state.typed;
         const cents = centsOf(typed);
-        if (cents === null) return refuse(editing, typed, "Valor inválido: use números como 1.234,56.");
+        if (cents === null) return refuse(editing, typed, App.t("budget.ui.cell.invalid"));
         const last = move === "repeat" ? 11 : editing.month;
         let changed = false;
         for (let month = editing.month; month <= last; month += 1) changed ||= cellAt(editing.account, month) !== cents;
@@ -81,7 +83,7 @@
                 if (error instanceof App.Expired) return {ok: false, changed: false};
                 return refuse(editing, typed, App.said({key: "server.unreachable"}));
             }
-            Toast.show("Orçamento salvo");
+            Toast.show(App.t("budget.ui.saved"));
         }
         // Another cell, or none, since it was sent (Escape, another year): it stays as it is.
         if (state.editing === editing) Object.assign(state, {editing: nextOf(editing, move), typed: null, said: ""});
@@ -131,7 +133,7 @@
 
     const cellOf = (year, row, month) => {
         const account = idText(row.id);
-        const label = `${row.name}, ${Days.name(month + 1)}`;
+        const label = App.t("budget.ui.cell", {account: row.name, month: Days.name(month + 1)});
         const editing = state.editing;
         if (editing && editing.year === year && editing.account === account && editing.month === month) {
             const input = h("input", {value: state.typed ?? Money.format(row.months[month]), inputmode: "decimal", "aria-label": label,
@@ -142,7 +144,7 @@
             }, 0));
             return h("span.cell", {"data-editing": "", class: state.said ? "refused" : ""}, input);
         }
-        const button = h("button.cell", {type: "button", "aria-label": label, title: "Clique para editar"}, Money.format(row.months[month]));
+        const button = h("button.cell", {type: "button", "aria-label": label, title: App.t("budget.ui.cell.edit")}, Money.format(row.months[month]));
         button.addEventListener("click", () => edit(year, account, month));
         return h("span.cell", button);
     };
@@ -166,6 +168,8 @@
     const card = (name, caption, cents, note, kind = "") => h("div.figure", {"data-figure": name},
         h("span.caption", caption), h(`span.value${kind}`, Money.real(cents)), h("span.caption", note));
 
+    const average = (cents) => App.t("budget.ui.average", {value: Money.real(cents)});
+
     const draw = (body, ctx) => {
         const mine = ++asked;
         const year = ctx.period.year;
@@ -186,19 +190,19 @@
             const tone = total < 0n ? ".neg" : ".pos";
             App.fill(body, h("div.budget",
                 h("div.figures.four",
-                    card("income", "Receitas orçadas", found.income, `média de ${Money.real(found.income_average)} por mês`, ".pos"),
-                    card("expense", "Despesas orçadas", found.expense, `média de ${Money.real(found.expense_average)} por mês`, ".neg"),
-                    card("result", "Resultado orçado", found.total, `${Money.hundredths(found.percent)} da receita`, tone),
-                    card("before", `Resultado realizado em ${year - 1}`, found.before, "referência para o ano novo")),
-                h("p.caption.hint", "Valores por mês em R$. Nas contas-pai, a soma das filhas. Só contas sem subcontas recebem valor: " +
-                    "clique no mês para editar na própria célula. Enter confirma e desce, Tab vai ao mês seguinte, as setas andam, " +
-                    "Ctrl+Enter repete nos meses seguintes e Esc desfaz."),
+                    card("income", App.t("budget.ui.income.planned"), found.income, average(found.income_average), ".pos"),
+                    card("expense", App.t("budget.ui.expense.planned"), found.expense, average(found.expense_average), ".neg"),
+                    card("result", App.t("budget.ui.result.planned"), found.total,
+                        App.t("budget.ui.result.share", {share: Money.hundredths(found.percent)}), tone),
+                    card("before", App.t("budget.ui.before", {year: year - 1}), found.before, App.t("budget.ui.before.hint"))),
+                h("p.caption.hint", App.t("budget.ui.hint")),
                 h("p.said.reserved", {role: "alert", title: state.said}, state.said),
-                h("div.grid-scroll", h("div.table.budget", {role: "table", "aria-label": `Orçamento de ${year}`},
-                    h("div.head", h("span", "Conta"), short.map((month) => h("span.amount", month)), h("span.amount", `Total ${year}`),
-                        h("span.amount", `Realizado ${year - 1}`)),
+                h("div.grid-scroll", h("div.table.budget", {role: "table", "aria-label": App.t("budget.ui.table", {year})},
+                    h("div.head", h("span", App.t("budget.ui.column.account")), short.map((month) => h("span.amount", month)),
+                        h("span.amount", App.t("budget.ui.column.total.year", {year})),
+                        h("span.amount", App.t("budget.ui.column.before.full", {year: year - 1}))),
                     rows,
-                    h(`div.line.result${tone}`, {"data-row": "Resultado"}, h("span.name.strong", "Resultado"),
+                    h(`div.line.result${tone}`, {"data-row": App.t("budget.ui.result")}, h("span.name.strong", App.t("budget.ui.result")),
                         found.result.map((cents) => h("span.amount", Money.format(cents))),
                         h("span.amount", Money.format(found.total)), h("span.amount.muted", Money.format(found.before)))))));
             const input = body.querySelector("[data-editing] input");
@@ -213,7 +217,8 @@
     const tools = ({period}) => {
         const year = period.year;
         /** Asks first: the whole year is written in place of what it plans. */
-        const write = ({method, path, title, line, button, said}) => Dialog.open({title, lines: [[line], ["O orçamento que o ano tem hoje é substituído.", "muted"]], button,
+        const write = ({method, path, title, line, button, said}) => Dialog.open({title, button,
+            lines: [[line], [App.t("budget.ui.replaced"), "muted"]],
             confirm: async (dialog) => {
                 const done = await App.api(method, `/ledgers/${ledgerId()}/budget/${year}${path}`, {as: "screen.Done"});
                 if (!done.ok) return dialog.said(App.said(done.refused));
@@ -222,16 +227,18 @@
                 Toast.show(said);
                 Shell.refresh();
             }});
-        const copy = h("button", {type: "button", "data-action": "copy"}, `Copiar realizado de ${year - 1}`);
-        copy.addEventListener("click", () => write({method: "POST", path: "/copy", title: "Copiar realizado", button: "Copiar",
-            line: `O orçamento de ${year} passa a ser o realizado de ${year - 1}, mês a mês.`, said: `Realizado de ${year - 1} copiado para ${year}`}));
-        const clear = h("button", {type: "button", "data-action": "clear"}, "Limpar");
-        clear.addEventListener("click", () => write({method: "DELETE", path: "", title: "Limpar orçamento", button: "Limpar",
-            line: `Todos os valores de ${year} serão apagados.`, said: "Orçamento limpo"}));
-        const keep = h("button.primary", {type: "button", "data-action": "save"}, "Salvar");
+        const copy = h("button", {type: "button", "data-action": "copy"}, App.t("budget.ui.copy.year", {year: year - 1}));
+        copy.addEventListener("click", () => write({method: "POST", path: "/copy",
+            title: App.t("budget.ui.copy.title"), button: App.t("budget.ui.copy"),
+            line: App.t("budget.ui.copy.line", {year, before: year - 1}), said: App.t("budget.ui.copied", {year, before: year - 1})}));
+        const clear = h("button", {type: "button", "data-action": "clear"}, App.t("budget.ui.clear"));
+        clear.addEventListener("click", () => write({method: "DELETE", path: "",
+            title: App.t("budget.ui.clear.title"), button: App.t("budget.ui.clear"),
+            line: App.t("budget.ui.clear.line", {year}), said: App.t("budget.ui.cleared")}));
+        const keep = h("button.primary", {type: "button", "data-action": "save"}, App.t("ui.common.save"));
         keep.addEventListener("click", async () => {
             const done = await confirm(null);
-            if (done.ok && !done.changed) Toast.show("Orçamento salvo");
+            if (done.ok && !done.changed) Toast.show(App.t("budget.ui.saved"));
         });
         return [copy, clear, keep];
     };

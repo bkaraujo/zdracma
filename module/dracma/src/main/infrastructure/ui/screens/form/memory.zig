@@ -5,6 +5,7 @@
 const std = @import("std");
 
 const overview = @import("application/usecases/overview_use_case.zig");
+const messages = @import("domain/shared/messages.zig");
 const contexts = @import("infrastructure/ui/screens/context.zig");
 const Context = contexts.Context;
 const themes = @import("infrastructure/ui/toolkit/theme.zig");
@@ -13,7 +14,6 @@ const Ui = uis.Ui;
 const lists = @import("infrastructure/ui/widgets/list.zig");
 const tables = @import("infrastructure/ui/widgets/table.zig");
 const texts = @import("infrastructure/ui/widgets/text.zig");
-
 
 /// One figure of the memory; `strong` for the value it comes to.
 pub const Line = struct { label: []const u8, value: []const u8, strong: bool = false };
@@ -37,7 +37,8 @@ pub fn begin(ui: *Ui, theme: *const themes.Theme, key: uis.Key, title: []const u
     try texts.label(ui, theme, .{ .name = "title" }, title, .{ .kind = .strong, .width = .{ .grow = 1 } });
 
     const buttons = @import("infrastructure/ui/widgets/button.zig");
-    const closed = closable and try buttons.button(ui, theme, .{ .name = "close" }, "Fechar", .{ .kind = .quiet, .dense = true });
+    const label = messages.text("ui.common.close");
+    const closed = closable and try buttons.button(ui, theme, .{ .name = "close" }, label, .{ .kind = .quiet, .dense = true });
     try ui.close();
     return closed;
 }
@@ -68,15 +69,16 @@ pub fn lines(ui: *Ui, theme: *const themes.Theme, found: []const Line) !void {
 }
 
 const columns = [_]tables.Column{
-    .{ .title = "Data", .width = .{ .fixed = 88 } },
-    .{ .title = "Descrição" },
-    .{ .title = "Valor", .width = .{ .fixed = 104 }, .alignment = .right },
+    .{ .title = messages.text("entry.ui.date"), .width = .{ .fixed = 88 } },
+    .{ .title = messages.text("entry.ui.description") },
+    .{ .title = messages.text("entry.ui.value"), .width = .{ .fixed = 104 }, .alignment = .right },
 };
 
 /// The transactions, the latest first, on the day each counts; "Nenhum lançamento" when there is none.
 // parameters: 5
 pub fn entries(ui: *Ui, theme: *const themes.Theme, context: *const Context, found: []const overview.Entry, scroll: *lists.Scroll) !void {
-    if (found.len == 0) return texts.label(ui, theme, .{ .name = "none" }, "Nenhum lançamento", .{ .kind = .muted, .width = .{ .grow = 1 } });
+    const none = messages.text("entry.ui.memory.none");
+    if (found.len == 0) return texts.label(ui, theme, .{ .name = "none" }, none, .{ .kind = .muted, .width = .{ .grow = 1 } });
     const key: uis.Key = .{ .name = "entries" };
     const range = try tables.begin(ui, theme, key, &columns, scroll, found.len);
     for (found[range.first..range.end], range.first..) |entry, index| {

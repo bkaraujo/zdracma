@@ -5,7 +5,7 @@ const Ui = uis.Ui;
 const dates = @import("infrastructure/ui/widgets/date.zig");
 const pickers = @import("infrastructure/ui/widgets/picker.zig");
 
-const months = [_][]const u8{ "Jul", "Ago", "Set", "Out", "Nov", "Dez" };
+const months = @import("infrastructure/ui/screens/context.zig").months[6..].*;
 const balance = [_]i64{ 120_000, -45_000, 80_000, 210_000, -15_000, 95_000 };
 const income = [_]i64{ 850_000, 850_000, 910_000, 850_000, 870_000, 1_240_000 };
 const spending = [_]i64{ 730_000, 895_000, 830_000, 640_000, 885_000, 1_145_000 };
@@ -20,25 +20,27 @@ pub const Finances = struct {
         _ = try ui.open(.{ .name = "entry" }, .{ .axis = .row, .gap = ui.px(theme.space.medium), .cross = .center });
 
         const texts = @import("infrastructure/ui/widgets/text.zig");
-        try texts.label(ui, theme, .{ .name = "amount_label" }, "Valor", .{ .kind = .caption });
+
+        const messages = @import("domain/shared/messages.zig");
+        try texts.label(ui, theme, .{ .name = "amount_label" }, messages.text("entry.ui.value"), .{ .kind = .caption });
 
         const moneys = @import("infrastructure/ui/widgets/money.zig");
         _ = try moneys.money(ui, theme, .{ .name = "amount" }, &self.amount, .{ .width = .{ .fixed = ui.px(180) } });
-        try texts.label(ui, theme, .{ .name = "date_label" }, "Data", .{ .kind = .caption });
+        try texts.label(ui, theme, .{ .name = "date_label" }, messages.text("entry.ui.date"), .{ .kind = .caption });
         _ = try pickers.field(ui, theme, .{ .name = "date" }, self.date, &self.picker);
         try ui.close();
 
         const budgets = @import("infrastructure/ui/widgets/budget.zig");
-        try budgets.budget(ui, theme, .{ .name = "food" }, "Alimentação", .{ .spent = 61_000, .limit = 120_000 });
-        try budgets.budget(ui, theme, .{ .name = "transport" }, "Transporte", .{ .spent = 41_500, .limit = 50_000 });
-        try budgets.budget(ui, theme, .{ .name = "leisure" }, "Lazer", .{ .spent = 38_000, .limit = 30_000 });
+        try budgets.budget(ui, theme, .{ .name = "food" }, messages.text("entry.ui.demo.food"), .{ .spent = 61_000, .limit = 120_000 });
+        try budgets.budget(ui, theme, .{ .name = "transport" }, messages.text("entry.ui.demo.transport"), .{ .spent = 41_500, .limit = 50_000 });
+        try budgets.budget(ui, theme, .{ .name = "leisure" }, messages.text("entry.ui.demo.leisure"), .{ .spent = 38_000, .limit = 30_000 });
         _ = try ui.open(.{ .name = "charts" }, .{ .axis = .row, .width = .{ .grow = 1 }, .gap = ui.px(theme.space.huge) });
 
         const charts = @import("infrastructure/ui/widgets/chart.zig");
         try charts.bars(ui, theme, .{ .name = "balance" }, &months, &balance, null);
         const series = [_]charts.Series{
-            .{ .name = "Receitas", .values = &income, .color = theme.palette.positive },
-            .{ .name = "Despesas", .values = &spending, .color = theme.palette.negative },
+            .{ .name = messages.text("entry.ui.demo.income"), .values = &income, .color = theme.palette.positive },
+            .{ .name = messages.text("entry.ui.demo.expense"), .values = &spending, .color = theme.palette.negative },
         };
         try charts.lines(ui, theme, .{ .name = "flow" }, &months, &series);
         try ui.close();
