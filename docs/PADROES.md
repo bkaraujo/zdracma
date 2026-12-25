@@ -33,7 +33,9 @@ Exceção só por comentário `// <chave>: N` no lugar (não existe para camadas
 - **Alocação:** `Allocator` explícito; GPA para vida própria, arena para o que morre junto (`AGENTS.md`, "Alocação").
 - **Erros:** `!T`; recusa de negócio é valor (chave de mensagem e parâmetros), nunca texto pronto no domínio.
 - **Dinheiro:** `Money` em centavos, nunca `f64` nem inteiro solto.
-- **Texto visível:** chave em `resources/pt_BR.properties` e `en_US.properties`; check (o build falha se faltar).
+- **Texto visível e mensagem de erro:** chave em `resources/pt_BR.properties` e `en_US.properties`, lida por `messages.text`/`messages.fill`
+  (`domain/shared/messages.zig`) no Zig e `App.t` na web; nunca escrito no código. Dono; check (o build falha se a chave faltar, não se houver
+  texto fixo). As telas e a web mostram o `pt_BR` do binário.
 - **Extensão:** struct com vtable (`{ context, fn }`).
 
 ## Concorrência e banco
