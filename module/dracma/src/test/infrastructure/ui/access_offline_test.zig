@@ -7,10 +7,10 @@ const gpa = std.testing.allocator;
 const strings = std.testing.expectEqualStrings;
 
 const memory = @import("../../application/memory_access.zig");
+const facades = @import("application/ports/access_facade.zig");
 const access = @import("domain/access/access.zig");
 const Refusal = @import("domain/shared/refusal.zig").Refusal;
 const gates = @import("infrastructure/ui/screens/access/gate.zig");
-const facades = @import("infrastructure/ui/screens/facade/access_facade.zig");
 const locals = @import("infrastructure/ui/screens/facade/local/local_access_facade.zig");
 const uis = @import("infrastructure/ui/toolkit/ui.zig");
 const desks = @import("support/desk.zig");

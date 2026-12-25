@@ -39,7 +39,8 @@ Exceção só por comentário `// <chave>: N` no lugar (não existe para camadas
 ## Concorrência e banco
 
 - Prioridade: estabilidade, desempenho, memória. Dono.
-- Preferir atômicos otimistas a locks; compare-and-swap por `atomics.swap`. Dono (preferência por otimista).
+- Preferir atômicos otimistas a locks; compare-and-swap só em `concurrency/atomics.zig`: `swap` nos laços, `swapStrong` numa
+  transição tentada uma vez. Dono (preferência por otimista); check.
 - Nenhuma thread própria: `ThreadPool` compartilhado; espera de IO ou tempo vai para o `Reactor`. Exceção do dono: as filas do desktop.
 - Nunca esperar ou estacionar segurando lock.
 - Conexão por transação, pool pequeno para muitos usuários. Dono.
@@ -69,14 +70,21 @@ Exceção só por comentário `// <chave>: N` no lugar (não existe para camadas
 - O que precisa de servidor, sistema ou janela fica em função fina com `// coverage: off` e é testado à parte.
 - Antes de fechar: `zig build test` verde.
 
-## Pendências frente a estes padrões (24/12/2026)
+## O que o build barra (grupo `of_standards` e `layer`, testado em 25/12/2026)
 
-- Compare-and-swap fora de `atomics.swap`: `concurrency/reactor.zig`, `logger/core.zig`, `persistence/schema/startup.zig`.
-- `commons/i18n.zig` usa `std.log` em vez do logger do projeto.
-- 11 arquivos logam com escopo diferente do diretório (telas em `ui/screens/`, `protocol/http/client.zig`, `client_mode.zig`, `standalone.zig`).
+Chaves em `build.conf`; detalhe em `build/AGENTS.md`. Nenhuma tem exceção por comentário.
+
+| Desvio | Chave |
+|---|---|
+| Domínio que loga, usa threads, processo, `lang` ou o sistema; `f32`/`f64` no domínio | `layer`, `ban` |
+| `std.log`, `std.debug.print`, `Thread.spawn`, compare-and-swap direto, `std.json`, `lang/json` | `ban`, `layer` |
+| Escopo de log diferente do diretório | regra `log_scope` (`log_forward`) |
+| Arquivo de `dracma` fora das áreas conhecidas | `area` |
+| Comentário de exceção além do que há hoje | `exceptions` (por projeto) |
 
 ## O que o build não cobra
 
-Conferido lendo `build.zig`, `build/rules` e o CI: pureza do domínio além da lista `layer`, camadas em diretório novo
-(lista de proibições), escopo de log, `std.log`, `atomics.swap`, criação de thread, dinheiro em `f64`. Os comentários
-`// <chave>: N` e `// coverage: off` passam sem aprovação.
+- Dado financeiro ou pessoal no texto do log, tela burra, onde o cálculo é feito, `f64` para dinheiro fora do domínio.
+- A contagem de `exceptions` é um teto: tirar uma exceção e pôr outra passa; baixe o número quando uma sair.
+- `zig build` local reorganiza os imports em vez de falhar; quem barra é o CI (`-Dimports=check`).
+- `test-database` e `test-web` só rodam com servidor (no CI). O `master` não é protegido: push direto não é barrado.

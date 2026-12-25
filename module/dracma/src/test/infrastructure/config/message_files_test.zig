@@ -2,7 +2,7 @@ const std = @import("std");
 const a = std.testing.allocator;
 const io = std.testing.io;
 
-const messages = @import("domain/shared/messages.zig");
+const messages = @import("infrastructure/config/message_files.zig");
 
 test "has the messages of the business in both languages" {
     const catalog = try messages.load(a, io, "application.yaml");

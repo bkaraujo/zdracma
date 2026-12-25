@@ -156,7 +156,8 @@ pub const Holder = struct {
 
     // coverage: off
     fn tryEnter(self: *Holder) bool {
-        return self.turn.cmpxchgStrong(0, 1, .acquire, .monotonic) == null;
+        const atomics = @import("commons/concurrency/atomics.zig");
+        return atomics.swapStrong(u32, &self.turn, 0, 1, .acquire) == null;
     }
 
     // coverage: off

@@ -30,13 +30,13 @@ UI → Facade → UseCase → regra de domínio → evento
 | Camada | Conteúdo | Não importa |
 |---|---|---|
 | `domain/` | contextos `shared`, `ledger`, `budget`, `projects`, `reporting`, `importing`, `replication`, `preferences`, `access`, `admin` | `application`, `infrastructure`, web, protocolo, persistência |
-| `application/` | `usecases/` e `ports/` | `infrastructure`, web, protocolo, persistência |
+| `application/` | `usecases/` e `ports/` (inclui as facades de acesso e de administração) | `infrastructure`, web, protocolo, persistência |
 | `infrastructure/` | `ui/`, `http/server/`, `http/client/`, `http/wire/`, `persistence/`, `importing/`, `health/`, `config/` | ver abaixo |
 
 - Só as raízes de composição (`main.zig`, `standalone.zig`, `client_mode.zig`, `run.zig` do servidor) escolhem as implementações das portas.
 - `http/server` e `ui` não se importam; `persistence` não importa `ui`.
 - Na UI: `toolkit`/`widgets` não importam `platform` nem `gfx/cpu`; `gfx` e `platform` não importam as telas.
-- As fronteiras valem pelas linhas `layer` do `build.conf`, conferidas em todo build, sem exceção por comentário.
+- As fronteiras valem pelas linhas `layer`, `area` e `ban` do `build.conf`, conferidas em todo build, sem exceção por comentário.
 
 ## Domínio e dados
 
@@ -79,5 +79,3 @@ Detalhe em `build/AGENTS.md`.
 - **Vulkan:** `ui/AGENTS.md` registra a decisão por Vulkan com CPU de reserva; `PLANO.md` diz "Sem Vulkan". Só há CPU.
 - **`PLANO.md`:** a "Estrutura alvo" (`module/domain`, `server`, `client`) é antiga; vale a deste documento.
 - **Código sem uso:** `postgres_chart_repository` e `postgres_transaction_repository` (sobre o `public` do Java) não são montados por nenhuma raiz.
-- **Domínio com E/S:** `domain/shared/messages.zig` lê os arquivos de mensagem do disco.
-- **Adaptador dependendo de adaptador:** `http/client` importa as facades de `ui/screens/facade/`, que são portas morando na UI.

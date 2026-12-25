@@ -10,7 +10,7 @@ const std = @import("std");
 
 const clock = @import("commons/clock.zig");
 
-const module_name: []const u8 = "dracma.infrastructure.ui.statement";
+const module_name: []const u8 = "dracma.infrastructure.ui.screens.form";
 const contexts = @import("infrastructure/ui/screens/context.zig");
 const Context = contexts.Context;
 const mirrors = @import("infrastructure/ui/screens/facade/mirror.zig");

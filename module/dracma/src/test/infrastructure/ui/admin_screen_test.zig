@@ -11,11 +11,11 @@ const strings = std.testing.expectEqualStrings;
 
 const memory = @import("../../application/memory_access.zig");
 const samples = @import("../../domain/admin/samples.zig");
+const facades = @import("application/ports/admin_facade.zig");
 const health = @import("domain/admin/health.zig");
 const refusals = @import("domain/shared/refusal.zig");
 const gates = @import("infrastructure/ui/screens/access/gate.zig");
 const admins = @import("infrastructure/ui/screens/admin/admin.zig");
-const facades = @import("infrastructure/ui/screens/facade/admin_facade.zig");
 const locals = @import("infrastructure/ui/screens/facade/local/local_access_facade.zig");
 const uis = @import("infrastructure/ui/toolkit/ui.zig");
 const desks = @import("support/desk.zig");

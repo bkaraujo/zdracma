@@ -210,7 +210,7 @@ pub const Reactor = struct {
                 hook.call(hook.context);
             }
         }
-        if (slot.state.cmpxchgStrong(stateOf(generation, .reserved), stateOf(generation, .armed), .seq_cst, .seq_cst)) |found| {
+        if (atomics.swapStrong(u64, &slot.state, stateOf(generation, .reserved), stateOf(generation, .armed), .seq_cst)) |found| {
             slot.state.store(stateOf(generation, .idle), .seq_cst);
             return self.end(index, wait, if (phaseOf(found) == .early) .ready else .canceled);
         }
@@ -254,7 +254,7 @@ pub const Reactor = struct {
             }
         }
         const slot = &self.slots[index];
-        if (slot.state.cmpxchgStrong(stateOf(generation, .armed), stateOf(generation, .idle), .acq_rel, .monotonic) != null) return;
+        if (atomics.swapStrong(u64, &slot.state, stateOf(generation, .armed), stateOf(generation, .idle), .acq_rel) != null) return;
         _ = self.free.push(index);
         return err;
     }
@@ -262,7 +262,7 @@ pub const Reactor = struct {
     /// Turns the slot off if it is still armed with `generation`, then runs its task through the pool.
     fn fire(self: *Reactor, index: u32, generation: u32, outcome: Outcome) bool {
         const slot = &self.slots[index];
-        if (slot.state.cmpxchgStrong(stateOf(generation, .armed), stateOf(generation, .idle), .acq_rel, .monotonic) != null) {
+        if (atomics.swapStrong(u64, &slot.state, stateOf(generation, .armed), stateOf(generation, .idle), .acq_rel) != null) {
             return false;
         }
         self.end(index, slot.wait, outcome);

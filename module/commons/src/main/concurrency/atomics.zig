@@ -26,6 +26,18 @@ pub fn swap(
     return value.cmpxchgWeak(expected, new, success, comptime failure(success));
 }
 
+/// `cmpxchgStrong` of `value`, for a transition tried once: null when it swapped, else the value found. It never fails
+/// spuriously, and `forced_failures` does not reach it.
+pub fn swapStrong(
+    comptime T: type,
+    value: *std.atomic.Value(T),
+    expected: T,
+    new: T,
+    comptime success: std.builtin.AtomicOrder,
+) ?T {
+    return value.cmpxchgStrong(expected, new, success, comptime failure(success));
+}
+
 /// Lowers `value` to `new` when `new` is smaller, retrying while other threads change it; true when it did.
 pub fn lower(value: *std.atomic.Value(i64), new: i64) bool {
     var current = value.load(.seq_cst);

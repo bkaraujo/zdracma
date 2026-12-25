@@ -37,7 +37,7 @@ pub fn main(init: std.process.Init) !void {
 fn configuration(init: std.process.Init) ![]const u8 {
     const arena = init.arena.allocator();
 
-    const messages = @import("domain/shared/messages.zig");
+    const messages = @import("infrastructure/config/message_files.zig");
     const path = init.environ_map.get("DRACMA_CONFIG") orelse try messages.beside(arena, init.io);
     return std.Io.Dir.cwd().readFileAlloc(init.io, path, arena, .limited(1 << 20));
 }

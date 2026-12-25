@@ -6,7 +6,7 @@ Camada de aplicação (hexagonal), entre as telas e o `domain`. Só pode importa
 UI → Facade (composição) → UseCase (orquestração) → BusinessService (invariantes) → DomainObject
 ```
 
-- **Facade** (porta de entrada, em `infrastructure/ui/screens/facade/`, fora desta camada; ver o `AGENTS.md` de lá): uma por tela, com todos os métodos que a tela usa. Só compõe casos de uso; regra de negócio não mora aqui. Em Zig é um struct `{ context, fn... }` (o `interface` do Java), como o `Channel` do logger. As implementações locais ficam em `facade/local/`.
+- **Facade** (porta de entrada, em `infrastructure/ui/screens/facade/`, ver o `AGENTS.md` de lá; as que o cliente HTTP também implementa, `access_facade.zig` e `admin_facade.zig`, são portas em `ports/`): uma por tela, com todos os métodos que a tela usa. Só compõe casos de uso; regra de negócio não mora aqui. Em Zig é um struct `{ context, fn... }` (o `interface` do Java), como o `Channel` do logger. As implementações locais ficam em `facade/local/`.
 - **UseCase** (`usecases/`): um arquivo por bounded context do `domain` (`ledger_use_case.zig`, `projects_use_case.zig`, ...). Cada caso é uma transação e fala com as portas de saída.
 - **Porta de saída** (`ports/`, `*_store.zig`...): interface do que o caso precisa de fora (arquivo, banco, serviço). O adaptador vive em `infrastructure/`.
 - **BusinessService** e **DomainObject**: o `domain/`.

@@ -71,7 +71,7 @@ pub const Desk = struct {
         // Loaded by the test, not by the user: no notice.
         self.application.told = book.version;
 
-        const messages = @import("domain/shared/messages.zig");
+        const messages = @import("infrastructure/config/message_files.zig");
         self.application.catalog = try messages.load(self.keep.allocator(), io, "application.yaml");
         self.application.shell.screen = screen;
         try self.draw();

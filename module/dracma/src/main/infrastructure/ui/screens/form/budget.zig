@@ -28,7 +28,7 @@ const Plan = struct { accounts: []const Id, months: []const [12]Money, before: [
 /// The month of an account being edited, in the year it was opened in.
 const Edit = struct { account: Id, year: u16, cell: cell.Editing };
 
-const module_name: []const u8 = "dracma.infrastructure.ui.budget";
+const module_name: []const u8 = "dracma.infrastructure.ui.screens.form";
 
 pub const Budget = struct {
     scroll: grids.Scroll = .{},

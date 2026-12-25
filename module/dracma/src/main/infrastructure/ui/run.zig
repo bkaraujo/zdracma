@@ -3,7 +3,7 @@
 const std = @import("std");
 const builtin = @import("builtin");
 
-const messages = @import("domain/shared/messages.zig");
+const messages = @import("infrastructure/config/message_files.zig");
 const ChartFacade = @import("infrastructure/ui/screens/facade/chart_facade.zig").ChartFacade;
 const EntryFacade = @import("infrastructure/ui/screens/facade/entry_facade.zig").EntryFacade;
 const preferences = @import("infrastructure/ui/screens/form/preferences.zig");
@@ -40,12 +40,12 @@ pub fn run(init: std.process.Init) void {
 pub const Facades = struct {
     chart: ?ChartFacade = null,
     entries: ?EntryFacade = null,
-    access: ?@import("infrastructure/ui/screens/facade/access_facade.zig").AccessFacade = null,
+    access: ?@import("application/ports/access_facade.zig").AccessFacade = null,
     ledgers: ?@import("application/ports/ledger_store.zig").LedgerStore = null,
     /// The server of the client mode, as Entrar names it when it cannot be reached.
     server: []const u8 = "",
     /// Administração, with `access`: for an administrator of the session.
-    admin: ?@import("infrastructure/ui/screens/facade/admin_facade.zig").AdminFacade = null,
+    admin: ?@import("application/ports/admin_facade.zig").AdminFacade = null,
     /// Whose health Administração shows, as its dialog names it.
     admin_target: []const u8 = "servidor",
     /// With `access` and `ledgers`: the same over a connection that only reads, so that no read waits for a change.
@@ -54,10 +54,10 @@ pub const Facades = struct {
 
 /// What is only read, over a connection of its own.
 pub const Reading = struct {
-    access: @import("infrastructure/ui/screens/facade/access_facade.zig").AccessFacade,
+    access: @import("application/ports/access_facade.zig").AccessFacade,
     ledgers: @import("application/ports/ledger_store.zig").LedgerStore,
     /// The health of Administração, where reading it apart is safe.
-    admin: ?@import("infrastructure/ui/screens/facade/admin_facade.zig").AdminFacade = null,
+    admin: ?@import("application/ports/admin_facade.zig").AdminFacade = null,
 };
 
 // coverage: off

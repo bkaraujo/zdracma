@@ -26,7 +26,7 @@ Cada arquivo de `src/main` é um módulo Zig com o nome do seu caminho a partir 
 | `zig build test` | checks, testes dos projetos, testes dos próprios checks e coverage |
 | `zig build bench` | tempo de um quadro 1920×1080 do renderizador do client, sempre em ReleaseSafe; fora do `test` e do CI |
 | `zig build bench-app` | tempo da troca de tela e de tema da app inteira |
-| `zig build <grupo>` | roda só um grupo de checks: `of_file`, `of_function`, `of_complexity`, `of_architecture`, `of_correctness` |
+| `zig build <grupo>` | roda só um grupo de checks: `of_file`, `of_function`, `of_complexity`, `of_architecture`, `of_correctness`, `of_standards` |
 | `zig build coverage-<projeto>` | só o coverage de um projeto |
 | `zig build test-database` | testes contra um PostgreSQL vivo (`module/dracma/src/test/database.zig`): migrações, trava, isolamento entre livros e o teste de stress do pool; `DRACMA_TEST_DB_PASSWORD` liga, fora do `test`; job `database` do CI |
 | `zig build test-web` | o cliente web num navegador (`module/dracma/src/test/web.zig`: navegação do protótipo e condutores de leiaute); `DRACMA_WEBDRIVER` (`host:porta` do chromedriver) liga, fora do `test`; job `web` do CI |
@@ -83,6 +83,10 @@ Alguns limites aceitam um comentário `// <chave>: N` acima da função (ou abri
 | | `nesting` | `nesting` | `if`/`while`/`for`/`switch` aninhados |
 | `of_architecture` | `layers` | `layer` (várias linhas) | imports proibidos entre camadas; **sem comentário de exceção** |
 | | `absolute_imports` | — | imports relativos ou que não sejam um arquivo a partir da raiz (abaixo); **sem exceção** |
+| `of_standards` | `banned` | `ban` (várias linhas) | nomes proibidos por arquivo (`std.log`, `Thread.spawn`, `f64`...); `!arquivo` tira um; **sem comentário de exceção** |
+| | `log_scope` | `log_forward` | `module_name` é o diretório e é o escopo de toda chamada; `log_forward` são os arquivos que repassam um escopo |
+| | `areas` | `area` (várias linhas) | arquivo fora das áreas do projeto |
+| | `exceptions` | `exceptions` (por projeto) | total de `// coverage: off` e `// <limite>: N` |
 | `of_correctness` | `errdefer` | `errdefer` | alocações sem `errdefer` antes da próxima; `arenas` lista alocadores que são arenas |
 | | `unwraps` | `unwraps` | `.?` e `unreachable` por função (testes fora) |
 
@@ -96,7 +100,7 @@ Em `layers`, imports sem prefixo contam como do próprio projeto (`dracma/domain
 Recusa `./x.zig`, `../x.zig` e nomes que não são arquivo a partir dessa raiz (`json.zig` dentro de `lang/`). Só esta regra também olha `build/` (`reads_build = true`; o `of_architecture` passa os diretórios do build depois de `--`); as demais olham só os `src/main`.
 
 Ferramentas de `tools/`: `conf.zig` (lê `build.conf`), `source.zig` (acha funções e os comentários `// chave: N`), `group.zig` (lê os fontes uma vez e roda as regras de um grupo; `Unit` guarda o parse e o fluxo),
-`flow.zig` (fluxo de controle: nesting e cognitive), `containers.zig` (structs: fields e public_functions), `coverage_probe.zig` (usado pelo coverage), `directory.zig` (os arquivos de um diretório como os nós do `squashfs.zig`, lidos pelos dois empacotadores), `oci.zig` (imagem OCI de uma camada, no arquivo que o `docker load` lê: layout OCI 1.0 e o `manifest.json` do `docker save`; tar ustar sem compressão, tudo de root salvo o que a entrada diz, data 0 e ordenado, para a mesma entrada dar os mesmos digests), `squashfs.zig` (imagem squashfs 4.0 do AppImage: blocos em zlib quando encolhem, sem fragmentos, metadados sem compressão, tudo de root e com a mesma data, para a mesma entrada dar a mesma imagem).
+`flow.zig` (fluxo de controle: nesting e cognitive), `containers.zig` (structs: fields e public_functions), `unit_path.zig` (o nome `<projeto>/<caminho>` das regras), `coverage_probe.zig` (usado pelo coverage), `directory.zig` (os arquivos de um diretório como os nós do `squashfs.zig`, lidos pelos dois empacotadores), `oci.zig` (imagem OCI de uma camada, no arquivo que o `docker load` lê: layout OCI 1.0 e o `manifest.json` do `docker save`; tar ustar sem compressão, tudo de root salvo o que a entrada diz, data 0 e ordenado, para a mesma entrada dar os mesmos digests), `squashfs.zig` (imagem squashfs 4.0 do AppImage: blocos em zlib quando encolhem, sem fragmentos, metadados sem compressão, tudo de root e com a mesma data, para a mesma entrada dar a mesma imagem).
 O `build.zig` também roda os `test` de **todo** `.zig` de `module/`, `rules/` e `tools/`.
 
 ## Testes e coverage

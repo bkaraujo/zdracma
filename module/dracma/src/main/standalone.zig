@@ -11,7 +11,7 @@ const std = @import("std");
 const logger = @import("commons/logger.zig");
 const startup = @import("infrastructure/persistence/schema/startup.zig");
 
-const module_name: []const u8 = "dracma.standalone";
+const module_name: []const u8 = "dracma";
 
 /// Runs the interface until it closes. First it claims the database alone and migrates it: a database that is down
 /// stops it here; one that another `dracma` uses opens Entrar with its warning, until Tentar de novo takes it.

@@ -4,15 +4,15 @@
 const std = @import("std");
 const Allocator = std.mem.Allocator;
 
+const facades = @import("application/ports/admin_facade.zig");
 const AdminUseCase = @import("application/usecases/admin_use_case.zig").AdminUseCase;
 const logger = @import("commons/logger.zig");
 const admin = @import("domain/admin/admin.zig");
 const health = @import("domain/admin/health.zig");
 const refusals = @import("domain/shared/refusal.zig");
 const Refusal = refusals.Refusal;
-const facades = @import("infrastructure/ui/screens/facade/admin_facade.zig");
 
-const module_name: []const u8 = "dracma.infrastructure.ui.screens.facade";
+const module_name: []const u8 = "dracma.infrastructure.ui.screens.facade.local";
 
 /// Who is signed in, and whether a password is theirs.
 pub const Verifier = struct {

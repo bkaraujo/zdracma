@@ -61,7 +61,7 @@ pub const Fakes = struct {
 
 pub const admins = [_][]const u8{"529.982.247-25"};
 
-fn facadeOf(fakes: *Fakes, local: *locals.LocalAdminFacade) @import("infrastructure/ui/screens/facade/admin_facade.zig").AdminFacade {
+fn facadeOf(fakes: *Fakes, local: *locals.LocalAdminFacade) @import("application/ports/admin_facade.zig").AdminFacade {
     local.* = .{
         .use_case = .{ .admins = &admins, .probe = fakes.probe() },
         .verifier = fakes.verifier(),
