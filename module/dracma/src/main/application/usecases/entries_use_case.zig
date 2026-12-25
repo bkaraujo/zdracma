@@ -1,4 +1,4 @@
-// imports: 13
+// imports: 14
 //! Use cases of the screens of the entries (Extrato and Parcelamentos) as the server computes them: what each screen
 //! shows of the ledger comes ready (names, paths, values, totals), so that a client only draws it and none differs from
 //! another; and Lançar, what the screen sends turned into the transaction the ledger decides on (`ChangeUseCase`).
@@ -15,6 +15,7 @@ const statements = @import("domain/ledger/statement.zig");
 const date = @import("domain/shared/date.zig");
 const ids = @import("domain/shared/id.zig");
 const Id = ids.Id;
+const messages = @import("domain/shared/messages.zig");
 const Money = @import("domain/shared/money.zig").Money;
 const Refusal = @import("domain/shared/refusal.zig").Refusal;
 
@@ -24,11 +25,11 @@ pub const root_names = std.enums.EnumArray(kinds.Type, []const u8).init(.{
     .cash = "",
     .credit = "",
     .broker = "",
-    .asset = "Ativo",
-    .liability = "Passivo",
-    .equity = "Patrimônio líquido",
-    .expense = "Despesas",
-    .income = "Receitas",
+    .asset = messages.text("report.root.asset"),
+    .liability = messages.text("report.root.liability"),
+    .equity = messages.text("report.root.equity"),
+    .expense = messages.text("report.root.expense"),
+    .income = messages.text("report.root.income"),
 });
 
 /// The groups of the accounts of the Extrato, in their order.

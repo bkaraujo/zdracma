@@ -24,9 +24,9 @@ pub fn text(comptime key: []const u8) []const u8 {
 }
 
 /// The message of `key` with its `{name}` placeholders filled by `args`, in `a`.
-pub fn fill(a: std.mem.Allocator, comptime key: []const u8, args: []const i18n.Arg) ![]u8 {
+pub fn fill(a: std.mem.Allocator, comptime key: []const u8, args: []const i18n.Arg) std.mem.Allocator.Error![]u8 {
     var out: std.Io.Writer.Allocating = .init(a);
     errdefer out.deinit();
-    try i18n.fill(&out.writer, portuguese, text(key), args);
+    i18n.fill(&out.writer, portuguese, text(key), args) catch return error.OutOfMemory;
     return out.toOwnedSlice();
 }

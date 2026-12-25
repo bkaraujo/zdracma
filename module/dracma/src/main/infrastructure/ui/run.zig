@@ -1,4 +1,4 @@
-// imports: 20
+// imports: 21
 //! The client mode of `dracma`: the entry point of the platform being compiled.
 const std = @import("std");
 const builtin = @import("builtin");
@@ -47,7 +47,7 @@ pub const Facades = struct {
     /// Administração, with `access`: for an administrator of the session.
     admin: ?@import("application/ports/admin_facade.zig").AdminFacade = null,
     /// Whose health Administração shows, as its dialog names it.
-    admin_target: []const u8 = "servidor",
+    admin_target: []const u8 = @import("domain/shared/messages.zig").text("app.admin.target.server"),
     /// With `access` and `ledgers`: the same over a connection that only reads, so that no read waits for a change.
     reading: ?Reading = null,
     /// With `ledgers`: the reports computed where the ledgers are kept (client mode), asked over the connection that
