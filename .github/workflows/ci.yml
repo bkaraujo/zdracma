@@ -44,12 +44,13 @@ jobs:
       - run: zig build test -Dimports=check -Dtest-shards=$(nproc)
 
   # The schemas against a live PostgreSQL (`zig build test-database`): the migrations, the claim on the database and the
-  # wall between the ledgers, tried as the users themselves. The image comes from AWS's mirror, not Docker Hub.
+  # wall between the ledgers, tried as the users themselves. The image comes from Google's mirror, not Docker Hub: the
+  # AWS one refused the pull by its data limit.
   database:
     runs-on: ubuntu-latest
     services:
       postgres:
-        image: public.ecr.aws/docker/library/postgres:16
+        image: mirror.gcr.io/library/postgres:16
         env:
           POSTGRES_PASSWORD: postgres
         ports:
