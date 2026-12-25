@@ -50,6 +50,9 @@ pub const Budget = struct {
     expense_average: Money,
     /// The result in hundredths of a percent of the income; 0 without income.
     percent: i64,
+    /// What was realized of Despesas in the year, and its share of what was planned, in hundredths of a percent.
+    realized: Money = .zero,
+    realized_share: i64 = 0,
 };
 
 /// The value of a month of an account; with `following`, of the months after it too. Zero takes the month out.
@@ -96,6 +99,8 @@ pub const PlanningUseCase = struct {
         result.income_average = result.income.halfUp(12);
         result.expense_average = result.expense.halfUp(12);
         result.percent = result.total.shareOf(result.income);
+        result.realized = try self.spent(scratch, year);
+        result.realized_share = result.realized.shareOf(result.expense);
         return result;
     }
 
@@ -132,6 +137,15 @@ pub const PlanningUseCase = struct {
             }
         }
         return .{ .year = year, .items = items.items };
+    }
+
+    /// What was realized of Despesas in `year`.
+    fn spent(self: PlanningUseCase, scratch: Allocator, year: u16) Allocator.Error!Money {
+        for (try realizedOf(self.ledger, scratch, year)) |row| {
+            const account = self.ledger.chart.get(row.account);
+            if (account.parent == null and account.type == .expense) return row.total;
+        }
+        return .zero;
     }
 
     /// What `id` and its subaccounts plan in each month of `year`.

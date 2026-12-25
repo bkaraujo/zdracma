@@ -48,6 +48,8 @@ pub const Screens = struct {
     missing: []const u8 = unopened,
     /// The screen whose opening was already timed (trace); the first frame of a screen is the one that opens it.
     opened: ?Screen = null,
+    /// Counts the openings of screens: a report of the server is asked again at each.
+    visit: u32 = 0,
     chart: charts.Chart,
     statement: statements.Statement,
     installments: installments.Installments,
@@ -57,7 +59,7 @@ pub const Screens = struct {
     projects: projects.Projects,
     importing: importings.Importing,
     conflicts: conflicts.Conflicts = .{},
-    start: starts.Start = .{},
+    start: starts.Start,
 
     pub fn init(gpa: std.mem.Allocator) Screens {
         return .{
@@ -69,6 +71,7 @@ pub const Screens = struct {
             .budget = .init(gpa),
             .projects = .init(gpa),
             .importing = .init(gpa),
+            .start = .init(gpa),
         };
     }
 
@@ -81,6 +84,7 @@ pub const Screens = struct {
         self.budget.deinit();
         self.projects.deinit();
         self.importing.deinit();
+        self.start.deinit();
     }
 
     /// Everything as new: nothing of the ledger that was open (what was chosen, typed, read or computed of it) stays.
@@ -100,6 +104,8 @@ pub const Screens = struct {
                 book.warn(self.said);
             }
         }
+        if (self.opened != screen) self.visit +%= 1;
+        book.visit = self.visit;
         if (screen == .chart) return self.chart.build(ui, theme, book);
         if (screen == .importing) return self.importing.build(ui, theme, book);
         if (screen == .conflicts) return self.conflicts.build(ui, theme, book);

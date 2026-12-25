@@ -8,14 +8,14 @@
 //! in sight. The panel closes with Fechar.
 const std = @import("std");
 
-const evolutions = @import("domain/reporting/evolution.zig");
-const Report = evolutions.Evolution;
+const overview = @import("application/usecases/overview_use_case.zig");
+const Report = overview.Evolution;
 const ids = @import("domain/shared/id.zig");
 const money = @import("domain/shared/money.zig");
 const contexts = @import("infrastructure/ui/screens/context.zig");
 const Context = contexts.Context;
-const kepts = @import("infrastructure/ui/screens/form/kept.zig");
 const memories = @import("infrastructure/ui/screens/form/memory.zig");
+const reporteds = @import("infrastructure/ui/screens/form/reported.zig");
 const themes = @import("infrastructure/ui/toolkit/theme.zig");
 const uis = @import("infrastructure/ui/toolkit/ui.zig");
 const Ui = uis.Ui;
@@ -32,27 +32,35 @@ pub const Evolution = struct {
     /// The value whose memory is open.
     memory: ?Asked = null,
     lines: lists.Scroll = .{},
-    /// The report of the year, kept until the ledger, the year or the day changes.
-    computed: kepts.Kept(Report),
+    /// The report of the year, and the value whose memory is open.
+    report: reporteds.Reported,
+    value: reporteds.Reported,
 
     pub fn init(gpa: std.mem.Allocator) Evolution {
-        return .{ .computed = .init(gpa) };
+        return .{ .report = .init(gpa), .value = .init(gpa) };
     }
 
     pub fn deinit(self: *Evolution) void {
-        self.computed.deinit();
+        self.report.deinit();
+        self.value.deinit();
     }
 
     pub fn build(self: *Evolution, ui: *Ui, theme: *const themes.Theme, context: *Context) !void {
         const clock = @import("commons/clock.zig");
         var watch: clock.Stopwatch = .start();
-        const found = try self.computed.get(context, reportOf);
+        const found = try self.report.get(context, .{ .evolution = .{ .year = context.period.year, .today = context.today } });
         const reported = watch.lap();
         const gap = ui.px(theme.space.large);
         const screen = try ui.open(.{ .name = "screen" }, .{ .axis = .row, .width = .{ .grow = 1 }, .height = .{ .grow = 1 }, .gap = gap });
-        const window = windowOf(context, found);
+        const report = switch (found) {
+            .ready => |ready| &ready.evolution,
+            else => {
+                try reporteds.placeholder(ui, theme, found);
+                return ui.close();
+            },
+        };
         var accounts: std.ArrayList(ids.Id) = .empty;
-        const rows = try rowsOf(theme, context, found, window, &accounts, self.memory);
+        const rows = try rowsOf(theme, context, report, &accounts, self.memory);
         const listed = watch.lap();
         const spec: grids.Spec = .{ .head = "Conta", .titles = &titles };
         if (try grids.grid(ui, theme, .{ .name = "grid" }, &self.scroll, spec, rows)) |pick| {
@@ -61,7 +69,7 @@ pub const Evolution = struct {
             self.lines = .{};
         }
         const drawn = watch.lap();
-        try self.detail(ui, theme, context, found, window);
+        try self.detail(ui, theme, context, report);
         try ui.close();
         const shown = .{ reported, rows.len, listed, drawn };
         if (context.timed) watch.trace(module_name, "evolution: report in {d} us, {d} rows in {d} us, grid in {d} us, detail", shown);
@@ -77,21 +85,29 @@ pub const Evolution = struct {
     }
 
     /// The panel of the value asked, when one is.
-    // parameters: 6
-    fn detail(self: *Evolution, ui: *Ui, theme: *const themes.Theme, context: *Context, found: *const Report, window: Window) !void {
+    fn detail(self: *Evolution, ui: *Ui, theme: *const themes.Theme, context: *Context, report: *const Report) !void {
         const asked = self.memory orelse return;
-        const row = rowOf(found, asked.account);
-        const span = spanOf(window, asked.column);
-
-        const date = @import("domain/shared/date.zig");
-        const first: date.YearMonth = .{ .year = context.period.year, .month = @as(u8, @intCast(span.first + 1)) };
-        const entries = try memories.entriesOf(context, row.account, first, @intCast(@max(span.end -| span.first, 1)));
-        if (try memories.begin(ui, theme, .{ .name = "detail" }, try pathOf(context, row.account), true)) self.memory = null;
-        const caption = try captionOf(context, row, window, asked.column, entries.len);
+        const row = rowOf(report, asked.account) orelse return;
+        const found = try self.value.get(context, .{ .value = .{
+            .year = context.period.year,
+            .today = context.today,
+            .account = asked.account,
+            .column = @intCast(asked.column),
+        } });
+        const value = switch (found) {
+            .ready => |ready| &ready.value,
+            else => {
+                if (try memories.begin(ui, theme, .{ .name = "detail" }, row.name, true)) self.memory = null;
+                try reporteds.placeholder(ui, theme, found);
+                return memories.end(ui);
+            },
+        };
+        if (try memories.begin(ui, theme, .{ .name = "detail" }, value.title, true)) self.memory = null;
+        const caption = try captionOf(context, asked.column, value.entries.len, value.value);
 
         const texts = @import("infrastructure/ui/widgets/text.zig");
         try texts.label(ui, theme, .{ .name = "caption" }, caption, .{ .kind = .muted, .width = .{ .grow = 1 } });
-        try memories.entries(ui, theme, context, entries, &self.lines);
+        try memories.entries(ui, theme, context, value.entries, &self.lines);
         try memories.end(ui);
     }
 };
@@ -99,36 +115,16 @@ pub const Evolution = struct {
 /// A value of the grid: the account of its row and its column.
 pub const Asked = struct { account: ids.Id, column: usize };
 
-// coverage: off
-/// The row of `account`: the report lists every account it was asked of.
-fn rowOf(found: *const Report, account: ids.Id) evolutions.Row {
-    for (found.rows) |row| {
-        if (ids.eql(row.account, account)) return row;
+/// The row of `account`; none when the report no longer lists it.
+fn rowOf(report: *const Report, account: ids.Id) ?overview.Row {
+    for (report.rows) |row| {
+        if (row.id) |id| if (ids.eql(id, account)) return row;
     }
-    return found.rows[0];
-}
-
-/// The months a value is of: its month, the year (the total) or the months of the average.
-fn spanOf(window: Window, column: usize) Window {
-    if (column < 12) return .{ .first = column, .end = column + 1 };
-    if (column == 12) return .{ .first = 0, .end = 12 };
-    return window;
-}
-
-/// The account from its root down ("Despesas › Moradia › Aluguel").
-pub fn pathOf(context: *const Context, account: ids.Id) ![]const u8 {
-    const chart = context.chart();
-    var path: []const u8 = context.name(account);
-    var found = chart.get(account);
-    while (chart.parentOf(found)) |parent| : (found = parent) {
-        path = try std.fmt.allocPrint(context.scratch, "{s} › {s}", .{ context.name(parent.id), path });
-    }
-    return path;
+    return null;
 }
 
 /// What the value is: "Ago/26 · 12 lançamentos · 5.999,10", "Total de 2026 · …" or "Média de 2026 · …".
-// parameters: 5
-pub fn captionOf(context: *const Context, row: evolutions.Row, window: Window, column: usize, count: usize) ![]const u8 {
+pub fn captionOf(context: *const Context, column: usize, count: usize, value: money.Money) ![]const u8 {
     const scratch = context.scratch;
     const year = context.period.year;
     const what = switch (column) {
@@ -136,73 +132,27 @@ pub fn captionOf(context: *const Context, row: evolutions.Row, window: Window, c
         12 => try std.fmt.allocPrint(scratch, "Total de {d}", .{year}),
         else => try std.fmt.allocPrint(scratch, "Média de {d}", .{year}),
     };
-    const value = switch (column) {
-        0...11 => row.values[column],
-        12 => row.total,
-        else => window.average(row),
-    };
     const noun = if (count == 1) "lançamento" else "lançamentos";
     return std.fmt.allocPrint(scratch, "{s} · {d} {s} · {s}", .{ what, count, noun, try context.amount(value) });
 }
 
-// coverage: off
-/// The year of the top bar: twelve months are never refused.
-fn reportOf(context: *const Context) !Report {
-    const spec: evolutions.Spec = .{ .first = .{ .year = context.period.year, .month = 1 }, .span = 12, .today = context.today };
-    return switch (try evolutions.evolution(context.book.ledger(), context.scratch, spec)) {
-        .done => |found| found,
-        .refused => error.NoReport,
-    };
-}
-
-/// The months the average is of: from the first with any movement to the last gone by.
-pub const Window = struct {
-    first: usize,
-    end: usize,
-
-    pub fn average(self: Window, row: evolutions.Row) money.Money {
-        if (self.end <= self.first) return .zero;
-        var total: money.Money = .zero;
-        for (row.values[self.first..self.end]) |value| total = total.plus(value);
-        return total.halfUp(@intCast(self.end - self.first));
-    }
-};
-
-fn windowOf(context: *const Context, found: *const Report) Window {
-    var first: usize = found.elapsed;
-    for (found.rows) |row| {
-        if (context.depth(row.account) != 0) continue;
-        for (row.values[0..found.elapsed], 0..) |value, index| {
-            if (value.cents != 0) first = @min(first, index);
-        }
-    }
-    return .{ .first = first, .end = found.elapsed };
-}
-
-fn isExpense(context: *const Context, row: evolutions.Row) bool {
-    const chart = context.chart();
-    return chart.rootOf(chart.get(row.account)).type == .expense;
-}
-
-/// The rows the search keeps; the account of each in `accounts`; the value `asked` marked as chosen.
-// parameters: 6
+/// The rows of the accounts that have the search, the result left out; the account of each in `accounts`; the value
+/// `asked` marked as chosen.
 fn rowsOf(
     theme: *const themes.Theme,
     context: *Context,
-    found: *const Report,
-    window: Window,
+    report: *const Report,
     accounts: *std.ArrayList(ids.Id),
     asked: ?Asked,
 ) ![]const grids.Row {
     var rows: std.ArrayList(grids.Row) = .empty;
 
-    for (found.rows) |row| {
-        const name = context.name(row.account);
-        if (!context.matches(name)) continue;
-        try accounts.append(context.scratch, row.account);
-        const depth = context.depth(row.account);
-        const cells = try cellsOf(theme, context, row, window, chosenOf(asked, row.account));
-        try rows.append(context.scratch, .{ .name = name, .depth = depth, .strong = depth == 0, .cells = cells });
+    for (report.rows) |row| {
+        const account = row.id orelse continue;
+        if (!context.matches(row.name)) continue;
+        try accounts.append(context.scratch, account);
+        const cells = try cellsOf(theme, context, row, chosenOf(asked, account));
+        try rows.append(context.scratch, .{ .name = row.name, .depth = row.depth, .strong = row.depth == 0, .cells = cells });
     }
     return rows.items;
 }
@@ -213,28 +163,19 @@ fn chosenOf(asked: ?Asked, account: ids.Id) ?usize {
     return if (ids.eql(value.account, account)) value.column else null;
 }
 
-/// The months, the total and the average; the expense of a month gone by tinted against the average, the value
-/// `chosen` marked as chosen.
-// parameters: 5
-fn cellsOf(theme: *const themes.Theme, context: *Context, row: evolutions.Row, window: Window, chosen: ?usize) ![]const grids.Cell {
-    const tinted = isExpense(context, row) and context.depth(row.account) > 0;
-    const average = window.average(row);
+/// The months, the total and the average; an expense month tinted as its heat says, the value `chosen` marked as chosen.
+fn cellsOf(theme: *const themes.Theme, context: *Context, row: overview.Row, chosen: ?usize) ![]const grids.Cell {
     const cells = try context.scratch.alloc(grids.Cell, titles.len);
-    for (row.values, 0..) |value, index| {
-        const tint = if (tinted and index >= window.first and index < window.end) tintOf(theme, value, average) else null;
-        cells[index] = .{ .text = try context.amount(value), .tint = tint };
-    }
-    cells[12] = .{ .text = try context.amount(row.total) };
-    cells[13] = .{ .text = try context.amount(average) };
+    for (cells, row.cells) |*cell, each| cell.* = .{ .text = try context.amount(each.value), .tint = tintOf(theme, each.heat) };
     if (chosen) |column| cells[column].tint = theme.palette.selection;
     return cells;
 }
 
-/// More than 25% above the average is bad, more than 15% below is good; a month with nothing is neither.
-pub fn tintOf(theme: *const themes.Theme, value: money.Money, average: money.Money) ?uis.Color {
-    if (average.cents <= 0 or value.cents == 0) return null;
-    const month = @as(i128, value.cents) * 100;
-    if (month > @as(i128, average.cents) * 125) return theme.palette.negative_tint;
-    if (month < @as(i128, average.cents) * 85) return theme.palette.positive_tint;
-    return null;
+/// A month well above its average is bad, well below is good.
+pub fn tintOf(theme: *const themes.Theme, heat: overview.Heat) ?uis.Color {
+    return switch (heat) {
+        .high => theme.palette.negative_tint,
+        .low => theme.palette.positive_tint,
+        .none => null,
+    };
 }

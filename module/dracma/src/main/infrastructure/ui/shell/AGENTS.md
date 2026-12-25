@@ -24,7 +24,7 @@ Desde a fase 4 são três filas (`runner.Queues`), para o que espera em uma não
 | Fila | O que faz |
 |---|---|
 | `write` | o que muda: entrar e sair, membros, gravações do livro, diário local, Administração |
-| `read` | as listas de Escolher livro e Livro e membros, a abertura de um livro e, no `client`, a saúde da Administração |
+| `read` | as listas de Escolher livro e Livro e membros, a abertura de um livro e, no `client`, a saúde da Administração e os relatórios das telas |
 | `local` | o que é só deste aparelho: a leitura do arquivo a importar |
 
 A fila `read` só existe quando há quem leia por conexão própria (`run.Facades.reading`): no `client`, um segundo cliente

@@ -53,11 +53,12 @@ UI → Facade → UseCase → regra de domínio → evento
 - Um `ThreadPool` compartilhado; quem espera IO estaciona no `Reactor` (fibras), liberando a thread.
 - Conexão de banco por transação (`repeatable read`), de um pool do dono do banco. Gravação concorrente é barrada por versão do livro (`409`).
 - Isolamento entre usuários no app: filtro HTTP, caso de uso e o usuário em todo SQL. No `standalone`, o isolamento é o RLS do PostgreSQL.
-- Cálculos no servidor; o navegador só exibe.
+- Cálculos no servidor; o navegador só exibe, e o desktop no `client` também nos relatórios (Início, Evolução, Patrimônio e
+  Orçamento), pela porta `application/ports/report_facade.zig`.
 
 ## Interface nativa
 
-- Desenho próprio: telas → `toolkit`/`widgets` → lista de primitivas → `gfx` → `platform`. Hoje só na CPU.
+- Desenho próprio: telas → `toolkit`/`widgets` → lista de primitivas → `gfx` → `platform`. Só CPU, sem Vulkan.
 - Linux: Wayland direto no socket, X11 de reserva, teclado lido em Zig. Windows e Android compilam, mas sem janela.
 - Chamadas que esperam saem da thread da janela por três filas de uma thread (`ui/shell/AGENTS.md`).
 
@@ -72,10 +73,9 @@ UI → Facade → UseCase → regra de domínio → evento
 (estático), `appimage`, `docker`, `test-database`, `test-web`. O CI (`.github/workflows/ci.yml`) roda em PR e no `master`.
 Detalhe em `build/AGENTS.md`.
 
-## Divergências conhecidas (conferidas no código em 24/12/2026)
+## Divergências conhecidas (conferidas no código em 25/12/2026)
 
-- **Cálculo no `client`:** o desktop recebe o livro inteiro (`GET .../state`) e calcula Início, Evolução, Patrimônio e
-  Orçamento no próprio aparelho, com o mesmo `domain`. A regra "os cálculos ficam no servidor" hoje vale só para a web.
-- **Vulkan:** `ui/AGENTS.md` registra a decisão por Vulkan com CPU de reserva; `PLANO.md` diz "Sem Vulkan". Só há CPU.
+- **Cálculo no `client`:** Extrato, Parcelamentos, Projetos e Plano de contas ainda são calculados no aparelho, sobre o
+  livro recebido (`GET .../state`). Os relatórios vêm do servidor.
 - **`PLANO.md`:** a "Estrutura alvo" (`module/domain`, `server`, `client`) é antiga; vale a deste documento.
 - **Código sem uso:** `postgres_chart_repository` e `postgres_transaction_repository` (sobre o `public` do Java) não são montados por nenhuma raiz.

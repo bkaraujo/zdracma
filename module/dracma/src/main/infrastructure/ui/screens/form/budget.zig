@@ -6,24 +6,20 @@
 //! saves it for the months after it too, Escape gives up, a click elsewhere saves it.
 const std = @import("std");
 
-const kind = @import("domain/ledger/kind.zig");
-const evolutions = @import("domain/reporting/evolution.zig");
+const planning = @import("application/usecases/planning_use_case.zig");
+const Plan = planning.Budget;
 const ids = @import("domain/shared/id.zig");
 const Id = ids.Id;
 const money = @import("domain/shared/money.zig");
 const Money = money.Money;
 const contexts = @import("infrastructure/ui/screens/context.zig");
 const Context = contexts.Context;
-const kepts = @import("infrastructure/ui/screens/form/kept.zig");
+const reporteds = @import("infrastructure/ui/screens/form/reported.zig");
 const themes = @import("infrastructure/ui/toolkit/theme.zig");
 const uis = @import("infrastructure/ui/toolkit/ui.zig");
 const Ui = uis.Ui;
 const cell = @import("infrastructure/ui/widgets/cell.zig");
 const grids = @import("infrastructure/ui/widgets/grid.zig");
-
-/// The plan of the year: for each account (income, then expense, each root before its descendants), the months, and
-/// what was realized in the year before and in this one.
-const Plan = struct { accounts: []const Id, months: []const [12]Money, before: []const Money, realized: []const Money };
 
 /// The month of an account being edited, in the year it was opened in.
 const Edit = struct { account: Id, year: u16, cell: cell.Editing };
@@ -35,23 +31,30 @@ pub const Budget = struct {
     editing: ?Edit = null,
     /// Why a click or an edit set nothing.
     said: contexts.Note = .{},
-    /// The plan of the year and what was realized, kept until the ledger, the year or the day changes.
-    computed: kepts.Kept(Plan),
+    /// The plan of the year and what was realized.
+    report: reporteds.Reported,
 
     pub fn init(gpa: std.mem.Allocator) Budget {
-        return .{ .computed = .init(gpa) };
+        return .{ .report = .init(gpa) };
     }
 
     pub fn deinit(self: *Budget) void {
-        self.computed.deinit();
+        self.report.deinit();
     }
 
     pub fn build(self: *Budget, ui: *Ui, theme: *const themes.Theme, context: *Context) !void {
         const clock = @import("commons/clock.zig");
         var watch: clock.Stopwatch = .start();
-        const plan = try self.computed.get(context, planOf);
+        const found = try self.report.get(context, .{ .budget = .{ .year = context.period.year, .today = context.today } });
         const planned_in = watch.lap();
         _ = try ui.open(.{ .name = "screen" }, .{ .width = .{ .grow = 1 }, .height = .{ .grow = 1 }, .gap = ui.px(theme.space.large) });
+        const plan = switch (found) {
+            .ready => |ready| &ready.budget,
+            else => {
+                try reporteds.placeholder(ui, theme, found);
+                return ui.close();
+            },
+        };
         try figures(ui, theme, context, plan);
 
         const dialogs = @import("infrastructure/ui/widgets/dialog.zig");
@@ -197,68 +200,19 @@ fn changes(context: *const Context, edit: *const Edit, first: u8, last: u8) bool
     return false;
 }
 
-fn planned(flags: kind.Flags) bool {
-    return flags.evolution;
-}
-
-fn planOf(context: *const Context) !Plan {
-    const ledger = context.book.ledger();
-    const year = context.period.year;
-    const accounts = try evolutions.accountsUnder(ledger, context.scratch, planned);
-    const months = try context.scratch.alloc([12]Money, accounts.len);
-    for (months, accounts) |*row, account| {
-        row.* = @splat(.zero);
-        for (ledger.budgets.get(year).items) |item| {
-            if (ledger.chart.within(item.account, account)) row[item.month - 1] = row[item.month - 1].plus(item.amount);
-        }
-    }
-    return .{ .accounts = accounts, .months = months, .before = try totals(context, year - 1), .realized = try totals(context, year) };
-}
-
-// coverage: off
-/// The realized of each account in `year`, in the order of the accounts: twelve months are never refused.
-fn totals(context: *const Context, year: u16) ![]const Money {
-    const spec: evolutions.Spec = .{ .first = .{ .year = year, .month = 1 }, .span = 12, .today = context.today };
-    const found = switch (try evolutions.evolution(context.book.ledger(), context.scratch, spec)) {
-        .done => |value| value,
-        .refused => return error.NoReport,
-    };
-    const sums = try context.scratch.alloc(Money, found.rows.len);
-    for (sums, found.rows) |*total, row| total.* = row.total;
-    return sums;
-}
-
-fn sum(months: [12]Money) Money {
-    var total: Money = .zero;
-    for (months) |value| total = total.plus(value);
-    return total;
-}
-
-/// The index of the root of `wanted`.
-fn rootIndex(context: *const Context, plan: *const Plan, wanted: kind.Type) usize {
-    for (plan.accounts, 0..) |id, index| {
-        const account = context.chart().get(id);
-        if (account.parent == null and account.type == wanted) return index;
-    }
-    return 0;
-}
-
 fn figures(ui: *Ui, theme: *const themes.Theme, context: *Context, plan: *const Plan) !void {
-    const income = sum(plan.months[rootIndex(context, plan, .income)]);
-    const expense_index = rootIndex(context, plan, .expense);
-    const expense = sum(plan.months[expense_index]);
-    const net = income.minus(expense);
-    const realized = plan.realized[expense_index];
     const p = theme.palette;
     _ = try ui.open(.{ .name = "figures" }, .{ .axis = .row, .width = .{ .grow = 1 }, .cross = .stretch, .gap = ui.px(theme.space.large) });
 
     const cards = @import("infrastructure/ui/widgets/card.zig");
-    try cards.stat(ui, theme, .{ .name = "income" }, .{ .label = "Receitas previstas", .value = try context.amount(income), .color = p.positive });
-    try cards.stat(ui, theme, .{ .name = "expense" }, .{ .label = "Despesas previstas", .value = try context.amount(expense), .color = p.negative });
-    const color = if (net.cents < 0) p.negative else p.positive;
-    try cards.stat(ui, theme, .{ .name = "result" }, .{ .label = "Resultado previsto", .value = try context.amount(net), .color = color });
-    const note = try std.fmt.allocPrint(context.scratch, "{s} do previsto", .{try contexts.percent(context.scratch, realized.cents, expense.cents)});
-    try cards.stat(ui, theme, .{ .name = "realized" }, .{ .label = "Despesas realizadas", .value = try context.amount(realized), .note = note });
+    const income: cards.Stat = .{ .label = "Receitas previstas", .value = try context.amount(plan.income), .color = p.positive };
+    try cards.stat(ui, theme, .{ .name = "income" }, income);
+    const expense: cards.Stat = .{ .label = "Despesas previstas", .value = try context.amount(plan.expense), .color = p.negative };
+    try cards.stat(ui, theme, .{ .name = "expense" }, expense);
+    const color = if (plan.total.cents < 0) p.negative else p.positive;
+    try cards.stat(ui, theme, .{ .name = "result" }, .{ .label = "Resultado previsto", .value = try context.amount(plan.total), .color = color });
+    const note = try std.fmt.allocPrint(context.scratch, "{s} do previsto", .{try contexts.share(context.scratch, plan.realized_share)});
+    try cards.stat(ui, theme, .{ .name = "realized" }, .{ .label = "Despesas realizadas", .value = try context.amount(plan.realized), .note = note });
     try ui.close();
 }
 
@@ -266,35 +220,27 @@ fn figures(ui: *Ui, theme: *const themes.Theme, context: *Context, plan: *const 
 fn rowsOf(theme: *const themes.Theme, context: *Context, plan: *const Plan, shown: *std.ArrayList(?Id)) ![]const grids.Row {
     var rows: std.ArrayList(grids.Row) = .empty;
 
-    for (plan.accounts, plan.months, plan.before) |id, months, before| {
-        const name = context.name(id);
-        if (!context.matches(name)) continue;
-        const depth = context.depth(id);
-        const cells = try cellsOf(context, months, before, null);
-        try rows.append(context.scratch, .{ .name = name, .depth = depth, .strong = depth == 0, .cells = cells });
-        try shown.append(context.scratch, id);
+    for (plan.rows) |row| {
+        if (!context.matches(row.name)) continue;
+        const cells = try cellsOf(context, .{ .months = row.months, .total = row.total, .before = row.before }, null);
+        try rows.append(context.scratch, .{ .name = row.name, .depth = row.depth, .strong = row.depth == 0, .cells = cells });
+        try shown.append(context.scratch, row.id);
     }
-    try rows.append(context.scratch, try resultRow(theme, context, plan));
+    const color = if (plan.total.cents < 0) theme.palette.negative else theme.palette.positive;
+    const cells = try cellsOf(context, .{ .months = plan.result, .total = plan.total, .before = plan.before }, color);
+    try rows.append(context.scratch, .{ .name = "Resultado", .strong = true, .cells = cells });
     try shown.append(context.scratch, null);
     return rows.items;
 }
 
-/// The months, the total and the year before, in `color` when given.
-fn cellsOf(context: *Context, months: [12]Money, before: Money, color: ?uis.Color) ![]const grids.Cell {
-    const cells = try context.scratch.alloc(grids.Cell, 14);
-    for (months, 0..) |value, index| cells[index] = .{ .text = try context.amount(value), .color = color };
-    cells[12] = .{ .text = try context.amount(sum(months)), .color = color };
-    cells[13] = .{ .text = try context.amount(before), .color = color };
-    return cells;
-}
+/// The figures of a row of the grid.
+const Figures = struct { months: [12]Money, total: Money, before: Money };
 
-/// Income less expense, month by month.
-fn resultRow(theme: *const themes.Theme, context: *Context, plan: *const Plan) !grids.Row {
-    const income = rootIndex(context, plan, .income);
-    const expense = rootIndex(context, plan, .expense);
-    var months: [12]Money = undefined;
-    for (&months, plan.months[income], plan.months[expense]) |*value, in, out| value.* = in.minus(out);
-    const before = plan.before[income].minus(plan.before[expense]);
-    const color = if (sum(months).cents < 0) theme.palette.negative else theme.palette.positive;
-    return .{ .name = "Resultado", .strong = true, .cells = try cellsOf(context, months, before, color) };
+/// The months, the total and the year before, in `color` when given.
+fn cellsOf(context: *Context, row: Figures, color: ?uis.Color) ![]const grids.Cell {
+    const cells = try context.scratch.alloc(grids.Cell, 14);
+    for (row.months, 0..) |value, index| cells[index] = .{ .text = try context.amount(value), .color = color };
+    cells[12] = .{ .text = try context.amount(row.total), .color = color };
+    cells[13] = .{ .text = try context.amount(row.before), .color = color };
+    return cells;
 }

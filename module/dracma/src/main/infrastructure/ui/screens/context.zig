@@ -1,4 +1,4 @@
-// imports: 12
+// imports: 13
 //! What every screen gets on each frame: the book, the period of the top bar, today, the top bar's action and the
 //! search; and small helpers to show money and names.
 const std = @import("std");
@@ -28,6 +28,10 @@ pub const Context = struct {
     /// move of the pointer) would flood it.
     timed: bool = false,
     search: []const u8 = "",
+    /// Where the reports come from in the client mode; none in the others, which compute them.
+    reports: ?@import("infrastructure/ui/screens/form/reported.zig").Source = null,
+    /// Which opening of a screen this is: a report of the server is asked again each time.
+    visit: u32 = 0,
     /// The messages of the refusals; without them a refusal shows its key.
     catalog: ?i18n.Catalog = null,
     /// The ledger as the facades keep it, where the app has one: the Plano de contas and, when the facades give the
@@ -175,7 +179,11 @@ pub fn short(scratch: Allocator, month: date.YearMonth) ![]const u8 {
 
 /// "49,50%" of `part` in `whole`; 0,00% when `whole` is not above zero. The rounding is the server's (`Money.shareOf`).
 pub fn percent(scratch: Allocator, part: i64, whole: i64) ![]const u8 {
-    const hundredths: i64 = money.Money.of(part).shareOf(.of(whole));
+    return share(scratch, money.Money.of(part).shareOf(.of(whole)));
+}
+
+/// "49,50%" of hundredths of a percent.
+pub fn share(scratch: Allocator, hundredths: i64) ![]const u8 {
     const sign: []const u8 = if (hundredths < 0) "-" else "";
     const size = @abs(hundredths);
     return std.fmt.allocPrint(scratch, "{s}{d},{d:0>2}%", .{ sign, size / 100, size % 100 });

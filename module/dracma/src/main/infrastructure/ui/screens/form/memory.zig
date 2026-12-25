@@ -1,14 +1,10 @@
-// imports: 12
 //! Memória de cálculo: what a value of a report is made of. Its figures, one per line down to the value itself, and
 //! the transactions behind it. Shown in the side panel of detail (`panel`), the one style every screen uses to detail
 //! a value at the right; a screen that shows only the transactions (Evolução) builds the panel with `begin`, `entries`
 //! and `end`.
 const std = @import("std");
 
-const model = @import("domain/ledger/transaction.zig");
-const sums = @import("domain/reporting/sums.zig");
-const date = @import("domain/shared/date.zig");
-const ids = @import("domain/shared/id.zig");
+const overview = @import("application/usecases/overview_use_case.zig");
 const contexts = @import("infrastructure/ui/screens/context.zig");
 const Context = contexts.Context;
 const themes = @import("infrastructure/ui/toolkit/theme.zig");
@@ -23,14 +19,7 @@ const texts = @import("infrastructure/ui/widgets/text.zig");
 pub const Line = struct { label: []const u8, value: []const u8, strong: bool = false };
 
 /// What a memory shows.
-pub const View = struct { title: []const u8, lines: []const Line, entries: []const sums.Entry };
-
-/// The realized transactions of `account` (and its subaccounts) in `months` months from `first`.
-pub fn entriesOf(context: *const Context, account: ids.Id, first: date.YearMonth, months: u16) ![]const sums.Entry {
-    const last = date.last(date.plus(first, @as(i32, months) - 1));
-    const spec: sums.EntriesSpec = .{ .account = account, .range = .{ .first = date.first(first), .last = last } };
-    return sums.entries(context.book.ledger(), context.scratch, spec);
-}
+pub const View = struct { title: []const u8, lines: []const Line, entries: []const overview.Entry };
 
 /// The width of the side panel, logical pixels.
 pub const width = 360;
@@ -86,23 +75,16 @@ const columns = [_]tables.Column{
 
 /// The transactions, the latest first, on the day each counts; "Nenhum lançamento" when there is none.
 // parameters: 5
-pub fn entries(ui: *Ui, theme: *const themes.Theme, context: *const Context, found: []const sums.Entry, scroll: *lists.Scroll) !void {
+pub fn entries(ui: *Ui, theme: *const themes.Theme, context: *const Context, found: []const overview.Entry, scroll: *lists.Scroll) !void {
     if (found.len == 0) return texts.label(ui, theme, .{ .name = "none" }, "Nenhum lançamento", .{ .kind = .muted, .width = .{ .grow = 1 } });
     const key: uis.Key = .{ .name = "entries" };
     const range = try tables.begin(ui, theme, key, &columns, scroll, found.len);
     for (found[range.first..range.end], range.first..) |entry, index| {
         _ = try tables.row(ui, theme, index, false);
-        const leg = entry.legs[0];
-        try tables.cell(ui, theme, &columns, 0, try contexts.day(context.scratch, entry.transaction.effective(leg)));
-        try tables.cell(ui, theme, &columns, 1, try describe(context, entry.transaction, leg));
+        try tables.cell(ui, theme, &columns, 0, try contexts.day(context.scratch, entry.day));
+        try tables.cell(ui, theme, &columns, 1, entry.description);
         try tables.cell(ui, theme, &columns, 2, try context.amount(entry.value));
         try tables.endRow(ui);
     }
     try tables.end(ui);
-}
-
-/// The description, with the installment of a purchase in installments ("Geladeira (3/10)").
-fn describe(context: *const Context, transaction: model.Transaction, leg: model.Leg) ![]const u8 {
-    const installment = leg.installment orelse return transaction.shown();
-    return std.fmt.allocPrint(context.scratch, "{s} ({d}/{d})", .{ transaction.shown(), installment, transaction.installments });
 }

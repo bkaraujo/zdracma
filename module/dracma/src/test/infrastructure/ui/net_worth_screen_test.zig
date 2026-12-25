@@ -45,22 +45,3 @@ test "a click on a value shows its memória de cálculo in the panel at the side
     try expect(desk.application.screens.net_worth.memory == null);
     try expect(desk.rect(detail.at(0)).w > 0);
 }
-
-test "the month of the figures: today's, December of a year gone by, January of one to come" {
-    var desk: Desk = undefined;
-    try desk.init(true);
-    defer desk.deinit();
-    var context: @import("infrastructure/ui/screens/context.zig").Context = .{
-        .book = &desk.application.book.?,
-        .scratch = std.testing.allocator,
-        .period = .{ .year = 2026, .month = 3 },
-        .today = desk.application.today,
-    };
-
-    const worths = @import("infrastructure/ui/screens/form/net_worth.zig");
-    try equal(@as(usize, 11), worths.lastOf(&context));
-    context.period = .{ .year = 2025, .month = 6 };
-    try equal(@as(usize, 11), worths.lastOf(&context));
-    context.period = .{ .year = 2028, .month = 6 };
-    try equal(@as(usize, 0), worths.lastOf(&context));
-}

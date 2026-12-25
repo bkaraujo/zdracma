@@ -16,7 +16,7 @@ UI → Facade (composição) → UseCase (orquestração) → BusinessService (i
 A tela só enxerga a facade; quem monta a aplicação escolhe a implementação:
 
 - `standalone`: `Local*Facade` e adaptadores locais, que chamam os casos de uso direto (raiz de composição em `src/main/standalone.zig`: pega a trava do banco, monta o diretório de acesso e o livro do banco (`FinanceLedger`) e os entrega a `ui/run.zig: runWith`).
-- `client`: as mesmas portas por HTTP (`infrastructure/http/client/`: `RemoteAccessFacade`, `RemoteLedgerStore`, `RemoteAdminFacade`), montadas em `src/main/client_mode.zig`; o caso de uso roda no servidor.
+- `client`: as mesmas portas por HTTP (`infrastructure/http/client/`: `RemoteAccessFacade`, `RemoteLedgerStore`, `RemoteAdminFacade`, `RemoteReportFacade`), montadas em `src/main/client_mode.zig`; o caso de uso roda no servidor.
 - `server`: o endpoint HTTP (`infrastructure/http/server/`) chama os casos de uso (não importa `ui`, onde ficam as `Local*Facade`).
 
 ## Estrutura

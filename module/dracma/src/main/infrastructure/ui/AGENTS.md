@@ -1,6 +1,6 @@
 # infrastructure/ui
 
-Adaptador de entrada do modo `client` e `standalone` de `dracma`: interface nativa (Linux, Windows, Android), desenhada hoje só na CPU (a decisão do dono é um backend de primitivas próprio com tradução para Vulkan, e CPU onde não houver Vulkan). O web (HTML5/jQuery, `module/dracma/src/web`) é à parte, sobre a API do `server`, e segue o mesmo protótipo. Usa `application`, `domain` e `commons`; não importa `infrastructure/http/server`. A tela só enxerga a facade (`infrastructure/ui/screens/facade/`), que chama os casos de uso da `application`.
+Adaptador de entrada do modo `client` e `standalone` de `dracma`: interface nativa (Linux, Windows, Android), desenhada só na CPU, por um renderizador de primitivas próprio, sem Vulkan (`docs/PLANO.md`). O web (HTML5/jQuery, `module/dracma/src/web`) é à parte, sobre a API do `server`, e segue o mesmo protótipo. Usa `application`, `domain` e `commons`; não importa `infrastructure/http/server`. A tela só enxerga a facade (`infrastructure/ui/screens/facade/`), que chama os casos de uso da `application`. No `client`, os relatórios (Início, Evolução, Patrimônio, Orçamento) vêm calculados do servidor (`application/ports/report_facade.zig`).
 
 `run.zig` escolhe o `main` de `platform/<so>/` por `builtin.os.tag` (Android pela ABI). `zig build cross` compila todas as plataformas.
 

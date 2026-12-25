@@ -5,12 +5,12 @@
 //! eye hides the values.
 const std = @import("std");
 
-const flows = @import("domain/reporting/cash_flow.zig");
-const Report = flows.CashFlow;
-const sums = @import("domain/reporting/sums.zig");
+const overview = @import("application/usecases/overview_use_case.zig");
+const Report = overview.Home;
 const money = @import("domain/shared/money.zig");
 const contexts = @import("infrastructure/ui/screens/context.zig");
 const Context = contexts.Context;
+const reporteds = @import("infrastructure/ui/screens/form/reported.zig");
 const themes = @import("infrastructure/ui/toolkit/theme.zig");
 const uis = @import("infrastructure/ui/toolkit/ui.zig");
 const Ui = uis.Ui;
@@ -33,14 +33,25 @@ pub const Start = struct {
     kind: Kind = .all,
     span: Span = .half,
     hidden: bool = false,
+    reported: reporteds.Reported,
+
+    pub fn init(gpa: std.mem.Allocator) Start {
+        return .{ .reported = .init(gpa) };
+    }
+
+    pub fn deinit(self: *Start) void {
+        self.reported.deinit();
+    }
 
     pub fn build(self: *Start, ui: *Ui, theme: *const themes.Theme, context: *Context) !void {
-        const date = @import("domain/shared/date.zig");
-        const spec: flows.Spec = .{ .last = date.monthOf(context.today), .span = lengths[@backingInt(self.span)] };
-        const found = try flows.cashFlow(context.book.ledger(), context.scratch, spec);
+        const span = lengths[@backingInt(self.span)];
+        const found = try self.reported.get(context, .{ .home = .{ .today = context.today, .span = span } });
         _ = try ui.open(.{ .name = "screen" }, .{ .width = .{ .grow = 1 }, .height = .{ .grow = 1 }, .gap = ui.px(theme.space.large) });
         try self.head(ui, theme);
-        try self.summary(ui, theme, context, &found);
+        switch (found) {
+            .ready => |report| try self.summary(ui, theme, context, &report.home),
+            else => try reporteds.placeholder(ui, theme, found),
+        }
         try self.period(ui, theme);
         try ui.close();
     }
@@ -64,19 +75,19 @@ pub const Start = struct {
         try cards.begin(ui, theme, .{ .name = "summary" }, .{ .height = .{ .grow = 1 } });
         const caption = try captionOf(context.scratch, self.kind, self.span);
         try texts.label(ui, theme, .{ .name = "caption" }, caption, .{ .kind = .muted, .width = .{ .grow = 1 } });
-        const figure = try self.amount(context, figureOf(self.kind, found.total), self.kind == .all);
+        const figure = try self.amount(context, figureOf(self.kind, found), self.kind == .all);
         try texts.label(ui, theme, .{ .name = "figure" }, figure, .{ .kind = .display, .width = .{ .grow = 1 } });
-        try self.legend(ui, theme, context, found.total);
+        try self.legend(ui, theme, context, found);
         try texts.label(ui, theme, .{ .name = "note" }, note, .{ .kind = .caption, .width = .{ .grow = 1 } });
         const labels = try context.scratch.alloc([]const u8, found.months.len);
-        for (labels, found.months) |*label, month| label.* = upper[month.month - 1];
-        const series = try seriesOf(context.scratch, theme, self.kind, found.flows);
+        for (labels, found.months) |*label, month| label.* = upper[month.month.month - 1];
+        const series = try seriesOf(context.scratch, theme, self.kind, found.months);
         try charts.grouped(ui, theme, .{ .name = "bars" }, labels, series, .{ .grow = true });
         try cards.end(ui);
     }
 
     /// Entradas and Saídas, each with its dot; only the one of the tab when it is not Geral.
-    fn legend(self: *Start, ui: *Ui, theme: *const themes.Theme, context: *Context, total: sums.Flow) !void {
+    fn legend(self: *Start, ui: *Ui, theme: *const themes.Theme, context: *Context, total: *const Report) !void {
         _ = try ui.open(.{ .name = "legend" }, .{ .gap = ui.px(theme.space.small) });
         if (self.kind != .outgoing) try self.dot(ui, theme, context, .{ .name = "incoming", .text = "Entradas", .value = total.incoming });
         if (self.kind != .incoming) try self.dot(ui, theme, context, .{ .name = "outgoing", .text = "Saídas", .value = total.outgoing });
@@ -140,15 +151,15 @@ pub fn signOf(value: money.Money) []const u8 {
     return if (value.cents > 0) "+" else if (value.cents < 0) "-" else "";
 }
 
-fn figureOf(kind: Kind, total: sums.Flow) money.Money {
+fn figureOf(kind: Kind, total: *const Report) money.Money {
     return switch (kind) {
-        .all => total.net(),
+        .all => total.net,
         .incoming => total.incoming,
         .outgoing => total.outgoing,
     };
 }
 
-fn seriesOf(scratch: std.mem.Allocator, theme: *const themes.Theme, kind: Kind, found: []const sums.Flow) ![]const charts.Series {
+fn seriesOf(scratch: std.mem.Allocator, theme: *const themes.Theme, kind: Kind, found: []const overview.Moved) ![]const charts.Series {
     const incoming = try scratch.alloc(i64, found.len);
     const outgoing = try scratch.alloc(i64, found.len);
     for (incoming, outgoing, found) |*in, *out, flow| {
