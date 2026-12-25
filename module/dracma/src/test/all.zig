@@ -2,6 +2,7 @@ test {
     _ = @import("infrastructure/config/message_files_test.zig");
     _ = @import("domain/shared/base_test.zig");
     _ = @import("domain/shared/date_test.zig");
+    _ = @import("domain/shared/messages_test.zig");
     _ = @import("domain/shared/money_test.zig");
     _ = @import("domain/ledger/accounting_chart_test.zig");
     _ = @import("domain/ledger/accounting_transactions_test.zig");

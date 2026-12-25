@@ -163,3 +163,10 @@ test "asks every file for the keys that format" {
     try std.testing.expectEqualStrings("format.money", i18n.invalid("a=1", "a=1").?);
     try std.testing.expectEqual(null, i18n.mismatch("format.date={dd}", "format.date={day}"));
 }
+
+test "lists the pairs of a file by key" {
+    const found = comptime i18n.pairs("# c\nb=2\na=1");
+    try std.testing.expectEqual(2, found.len);
+    try std.testing.expectEqualStrings("a", found[0][0]);
+    try std.testing.expectEqualStrings("2", found[1][1]);
+}
