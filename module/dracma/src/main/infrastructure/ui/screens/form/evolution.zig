@@ -22,7 +22,7 @@ const Ui = uis.Ui;
 const grids = @import("infrastructure/ui/widgets/grid.zig");
 const lists = @import("infrastructure/ui/widgets/list.zig");
 
-const module_name: []const u8 = "dracma.infrastructure.ui.evolution";
+const module_name: []const u8 = "dracma.infrastructure.ui.screens.form";
 
 const titles = contexts.months ++ [_][]const u8{ "Total", "Média" };
 

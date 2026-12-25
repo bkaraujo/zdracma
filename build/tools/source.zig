@@ -79,6 +79,18 @@ pub fn imports(arena: std.mem.Allocator, tree: *const Ast) !std.array_hash_map.S
     return result;
 }
 
+/// Which tokens are inside a `test` block.
+pub fn testTokens(arena: std.mem.Allocator, tree: *const Ast) ![]bool {
+    const result = try arena.alloc(bool, tree.tokens.len);
+    @memset(result, false);
+    for (0..tree.nodes.len) |index| {
+        const node: Ast.Node.Index = @fromBackingInt(@intCast(index));
+        if (tree.nodeTag(node) != .test_decl) continue;
+        @memset(result[tree.firstToken(node) .. tree.lastToken(node) + 1], true);
+    }
+    return result;
+}
+
 /// The N of a `// <key>: N` line.
 pub fn raised(line: []const u8, comptime key: []const u8) ?u32 {
     const marker = "// " ++ key ++ ":";

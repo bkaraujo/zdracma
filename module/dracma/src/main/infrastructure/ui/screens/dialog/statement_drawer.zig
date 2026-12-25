@@ -32,7 +32,7 @@ const texts = @import("infrastructure/ui/widgets/text.zig");
 pub const coming = 260;
 pub const going = 200;
 
-const module_name: []const u8 = "dracma.infrastructure.ui.statement";
+const module_name: []const u8 = "dracma.infrastructure.ui.screens.dialog";
 
 pub const Drawer = struct {
     /// The entry shown; null when closed.

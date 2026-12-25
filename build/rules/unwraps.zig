@@ -41,7 +41,7 @@ fn measureIn(arena: std.mem.Allocator, parsed: source.Parsed, text: []const u8) 
     const outside = &result[parsed.functions.len];
     outside.* = .{ .name = "file", .line = 1, .unwraps = 0, .allowed = source.opening(text, "unwraps") };
 
-    const tested = try testTokens(arena, tree);
+    const tested = try source.testTokens(arena, tree);
     for (0..tree.tokens.len) |index| {
         const token: Ast.TokenIndex = @intCast(index);
         const forced = switch (tree.tokenTag(token)) {
@@ -53,18 +53,6 @@ fn measureIn(arena: std.mem.Allocator, parsed: source.Parsed, text: []const u8) 
         const owner = if (parsed.owners.len == 0) null else parsed.owners[index];
         const place = if (owner) |function| &result[function] else outside;
         place.unwraps += 1;
-    }
-    return result;
-}
-
-/// Which tokens are inside a `test` block.
-fn testTokens(arena: std.mem.Allocator, tree: *const Ast) ![]bool {
-    const result = try arena.alloc(bool, tree.tokens.len);
-    @memset(result, false);
-    for (0..tree.nodes.len) |index| {
-        const node: Ast.Node.Index = @fromBackingInt(@intCast(index));
-        if (tree.nodeTag(node) != .test_decl) continue;
-        @memset(result[tree.firstToken(node) .. tree.lastToken(node) + 1], true);
     }
     return result;
 }

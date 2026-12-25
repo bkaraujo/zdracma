@@ -26,7 +26,7 @@ const texts = @import("infrastructure/ui/widgets/text.zig");
 
 const titles = contexts.months ++ [_][]const u8{"Variação"};
 
-const module_name: []const u8 = "dracma.infrastructure.ui.net_worth";
+const module_name: []const u8 = "dracma.infrastructure.ui.screens.form";
 
 pub const NetWorth = struct {
     /// Scrolled to the end at first: the last months and the change.

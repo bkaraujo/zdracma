@@ -114,7 +114,7 @@ test "a file is read on the queue of this device, apart from the changes" {
 
 test "Administração reads the health on the queue of the reads, and asks the rest as a change" {
     const requests = @import("infrastructure/ui/screens/admin/requests.zig");
-    const facade: @import("infrastructure/ui/screens/facade/admin_facade.zig").AdminFacade = undefined;
+    const facade: @import("application/ports/admin_facade.zig").AdminFacade = undefined;
     var changes: runners.Runner = .{ .gpa = gpa, .io = io };
     var reads: runners.Runner = .{ .gpa = gpa, .io = io };
     const one: requests.Lanes = .{ .write = &changes };

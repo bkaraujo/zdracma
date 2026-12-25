@@ -16,7 +16,7 @@ test "writes and reads an id" {
 }
 
 test "renders a refusal with its parameters" {
-    const messages = @import("domain/shared/messages.zig");
+    const messages = @import("infrastructure/config/message_files.zig");
     const catalog = try messages.load(std.testing.allocator, std.testing.io, "application.yaml");
     defer catalog.deinit(std.testing.allocator);
     var buffer: [128]u8 = undefined;

@@ -6,6 +6,7 @@ const std = @import("std");
 
 const conf = @import("build/tools/conf.zig");
 const group = @import("build/tools/group.zig");
+const paths = @import("build/tools/unit_path.zig");
 
 pub const Rule = struct { files: []const u8, forbidden: []const u8 };
 
@@ -33,7 +34,7 @@ pub fn check(unit: *group.Unit, rules: []const Rule) !usize {
     const source = @import("build/tools/source.zig");
     const imports = try source.imports(arena, &tree);
     var failures: usize = 0;
-    const project = projectOf(unit.root);
+    const project = paths.projectOf(unit.root);
     const path = try std.fmt.allocPrint(arena, "{s}/{s}", .{ project, unit.path });
     for (imports.keys(), imports.values()) |name, line| {
         if (!forbidden(rules, path, try qualified(arena, project, name))) continue;
@@ -41,16 +42,6 @@ pub fn check(unit: *group.Unit, rules: []const Rule) !usize {
         std.debug.print("{s}/{s}:{d}: error: this layer must not import '{s}'\n", .{ unit.root, unit.path, line, name });
     }
     return failures;
-}
-
-/// The project of a directory `module/<project>/src/main`; any other directory is its own project.
-/// The build passes the directory as `./module/<project>/src/main`.
-fn projectOf(given: []const u8) []const u8 {
-    const root = if (std.mem.startsWith(u8, given, "./")) given[2..] else given;
-    const prefix = "module/";
-    if (!std.mem.startsWith(u8, root, prefix)) return root;
-    const rest = root[prefix.len..];
-    return rest[0 .. std.mem.indexOfScalar(u8, rest, '/') orelse rest.len];
 }
 
 /// An import as the rules name it: `<project>/<path>`. `commons/...` is that library from any project.
@@ -62,16 +53,7 @@ fn qualified(arena: std.mem.Allocator, project: []const u8, name: []const u8) ![
 
 pub fn forbidden(rules: []const Rule, path: []const u8, module: []const u8) bool {
     for (rules) |rule| {
-        if (matches(rule.files, path) and matches(rule.forbidden, module)) return true;
-    }
-    return false;
-}
-
-fn matches(names: []const u8, path: []const u8) bool {
-    var items = std.mem.tokenizeScalar(u8, names, ' ');
-    while (items.next()) |name| {
-        if (std.mem.eql(u8, name, path)) return true;
-        if (std.mem.endsWith(u8, name, "/") and std.mem.startsWith(u8, path, name)) return true;
+        if (paths.matches(rule.files, path) and paths.matches(rule.forbidden, module)) return true;
     }
     return false;
 }
@@ -84,11 +66,9 @@ test "forbids the modules of a rule only to its files" {
     try std.testing.expect(!forbidden(&rules, "ui/b.zig", "client.zig"));
 }
 
-test "names a project by its directory and qualifies its imports" {
+test "qualifies the imports of a project" {
     var arena: std.heap.ArenaAllocator = .init(std.testing.allocator);
     defer arena.deinit();
-    try std.testing.expectEqualStrings("server", projectOf("module/server/src/main"));
-    try std.testing.expectEqualStrings("domain", projectOf("./module/domain/src/main"));
     try std.testing.expectEqualStrings("server/a.zig", try qualified(arena.allocator(), "server", "a.zig"));
     try std.testing.expectEqualStrings("commons/a.zig", try qualified(arena.allocator(), "server", "commons/a.zig"));
     try std.testing.expectEqualStrings("server/domain/a.zig", try qualified(arena.allocator(), "server", "domain/a.zig"));

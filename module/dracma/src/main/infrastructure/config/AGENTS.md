@@ -5,3 +5,5 @@
 **Restrições.** Só configura; sem lógica de negócio. A senha nunca vem de arquivo.
 
 **Encaixe na arquitetura.** Usada pelas raízes de composição (`standalone.zig`, `client_mode.zig`, `infrastructure/http/server/run.zig`).
+
+`message_files.zig` lê em execução as mensagens do diretório que o `application.yaml` indica; `domain/shared/messages.zig` só confere em compile time os dois idiomas.

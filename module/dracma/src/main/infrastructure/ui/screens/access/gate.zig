@@ -5,13 +5,13 @@
 const std = @import("std");
 const Allocator = std.mem.Allocator;
 
+const facades = @import("application/ports/access_facade.zig");
 const i18n = @import("commons/i18n.zig");
 const access = @import("domain/access/access.zig");
 const Id = @import("domain/shared/id.zig").Id;
 const Refusal = @import("domain/shared/refusal.zig").Refusal;
 const members = @import("infrastructure/ui/screens/access/members.zig");
 const requests = @import("infrastructure/ui/screens/access/requests.zig");
-const facades = @import("infrastructure/ui/screens/facade/access_facade.zig");
 const lines = @import("infrastructure/ui/screens/form/preferences.zig");
 const runners = @import("infrastructure/ui/shell/runner.zig");
 const themes = @import("infrastructure/ui/toolkit/theme.zig");

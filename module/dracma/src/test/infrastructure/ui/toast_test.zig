@@ -111,7 +111,7 @@ test "Configuração: a time out of range is refused; saved, the notice shows wh
     defer desk.deinit();
     try desk.application.preferences.load(.{ .io = io, .dir = desk.tmp.dir }, desk.keep.allocator());
 
-    const messages = @import("domain/shared/messages.zig");
+    const messages = @import("infrastructure/config/message_files.zig");
     desk.application.catalog = try messages.load(desk.keep.allocator(), io, "application.yaml");
     try desk.draw();
     try desk.click(desks.side.child("foot").child("settings"));

@@ -5,12 +5,12 @@
 // imports: 12
 const std = @import("std");
 
+const facades = @import("application/ports/access_facade.zig");
 const access = @import("domain/access/access.zig");
 const Refusal = @import("domain/shared/refusal.zig").Refusal;
 const gates = @import("infrastructure/ui/screens/access/gate.zig");
 const Gate = gates.Gate;
 const Here = gates.Here;
-const facades = @import("infrastructure/ui/screens/facade/access_facade.zig");
 const themes = @import("infrastructure/ui/toolkit/theme.zig");
 const uis = @import("infrastructure/ui/toolkit/ui.zig");
 const Ui = uis.Ui;

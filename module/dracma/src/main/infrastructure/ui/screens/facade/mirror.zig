@@ -14,7 +14,7 @@ const Refusal = @import("domain/shared/refusal.zig").Refusal;
 const facades = @import("infrastructure/ui/screens/facade/chart_facade.zig");
 const entry_facades = @import("infrastructure/ui/screens/facade/entry_facade.zig");
 
-const module_name: []const u8 = "dracma.infrastructure.ui.mirror";
+const module_name: []const u8 = "dracma.infrastructure.ui.screens.facade";
 
 pub const Mirror = struct {
     gpa: Allocator,

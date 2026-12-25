@@ -1,7 +1,7 @@
 const std = @import("std");
 
 test "refuses what is not an amount" {
-    const messages = @import("domain/shared/messages.zig");
+    const messages = @import("infrastructure/config/message_files.zig");
     const catalog = try messages.load(std.testing.allocator, std.testing.io, "application.yaml");
     defer catalog.deinit(std.testing.allocator);
     const file = catalog.file(.pt_BR);

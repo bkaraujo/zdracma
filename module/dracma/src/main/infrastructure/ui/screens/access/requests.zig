@@ -2,11 +2,11 @@
 //! answer when it lands.
 const Allocator = @import("std").mem.Allocator;
 
+const facades = @import("application/ports/access_facade.zig");
+const Facade = facades.AccessFacade;
 const access = @import("domain/access/access.zig");
 const Id = @import("domain/shared/id.zig").Id;
 const Refusal = @import("domain/shared/refusal.zig").Refusal;
-const facades = @import("infrastructure/ui/screens/facade/access_facade.zig");
-const Facade = facades.AccessFacade;
 const Ask = @import("infrastructure/ui/shell/runner.zig").Ask;
 
 pub const Request = union(enum) {

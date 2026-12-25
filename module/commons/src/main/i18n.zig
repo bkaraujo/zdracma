@@ -62,7 +62,7 @@ pub const Catalog = struct {
         const en_us = try dir.readFileAlloc(io, "en_US.properties", a, limit);
         errdefer a.free(en_us);
         if (invalid(pt_br, en_us)) |key| {
-            std.log.warn("i18n: pt-BR and en-US differ, or lack, at key {s}", .{key});
+            logger.warn(module_name, "catalog files differ, or lack, at key {s}", .{key});
             return error.Mismatch;
         }
         return .{ .pt_br = pt_br, .en_us = en_us };

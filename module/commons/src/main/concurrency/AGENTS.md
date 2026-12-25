@@ -5,7 +5,7 @@ Priority of the owner: stability, then speed, then memory.
 
 | File | Role |
 |---|---|
-| `atomics.zig` | `swap` (the one compare-and-swap; tests make it lose with `forced_failures`), `lower`, `waitAtMost`, `nap` |
+| `atomics.zig` | `swap` (the compare-and-swap of the loops; tests make it lose with `forced_failures`), `swapStrong` (a transition tried once); the only file allowed to compare-and-swap (`ban`), `lower`, `waitAtMost`, `nap` |
 | `ring.zig` | `Ring(T)`: bounded MPMC queue (Vyukov), no lock, nothing allocated after `init` |
 | `thread_pool.zig` | `ThreadPool`: fixed threads shared by every task; `submit` (never blocks: `Full`/`Closed`), `submitWait`, `run`; `stats()` (threads, busy, queued, capacity) |
 | `reactor.zig` | `Reactor`: one thread on `epoll`; a `Wait` parked on a descriptor and/or a deadline leaves the pool's threads free |

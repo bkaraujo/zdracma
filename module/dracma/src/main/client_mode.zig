@@ -4,7 +4,7 @@
 //! the interface keeps the book of this device, as before there was a server.
 const std = @import("std");
 
-const module_name: []const u8 = "dracma.client";
+const module_name: []const u8 = "dracma";
 
 /// Runs the interface until it closes. A server that cannot be reached opens Entrar with its warning, until Tentar
 /// de novo reaches it.

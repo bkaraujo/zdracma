@@ -66,8 +66,8 @@ Um arquivo por feature em `docs/features/` (pedido do dono, 24/12/2026). Mudou a
 ## Concorrência (`commons/concurrency/`)
 
 - Prioridade do dono: estabilidade, depois desempenho, por fim memória.
-- Prefira atômicos otimistas a locks. Todo compare-and-swap passa por `atomics.swap`, para o teste forçar a corrida perdida
-  com `atomics.forced_failures`; esperas com prazo usam `atomics.waitAtMost`.
+- Prefira atômicos otimistas a locks. Todo compare-and-swap é feito em `atomics.zig` (check `ban`): nos laços `atomics.swap`,
+  para o teste forçar a corrida perdida com `atomics.forced_failures`; numa transição tentada uma vez, `atomics.swapStrong`; esperas com prazo usam `atomics.waitAtMost`.
 - Nada cria thread própria: trabalho assíncrono vai para o `ThreadPool` compartilhado e o que espera IO ou tempo sai da thread
   e fica no `Reactor` (`park`), para o pool seguir aceitando tarefas. Exceção (decisão do dono, 24/12/2026): o desktop faz as chamadas que esperam em três filas próprias, cada uma um pool de uma thread (`ui/shell/AGENTS.md`). Tarefa repetida é `Periodic`; objeto reaproveitável
   (conexão, buffer) é `ObjectPool(T)`.

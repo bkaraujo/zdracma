@@ -9,12 +9,12 @@
 const std = @import("std");
 const Allocator = std.mem.Allocator;
 
+const facades = @import("application/ports/admin_facade.zig");
 const health = @import("domain/admin/health.zig");
 const Refusal = @import("domain/shared/refusal.zig").Refusal;
 const gates = @import("infrastructure/ui/screens/access/gate.zig");
 const Here = gates.Here;
 const requests = @import("infrastructure/ui/screens/admin/requests.zig");
-const facades = @import("infrastructure/ui/screens/facade/admin_facade.zig");
 const lines = @import("infrastructure/ui/screens/form/preferences.zig");
 const runners = @import("infrastructure/ui/shell/runner.zig");
 const uis = @import("infrastructure/ui/toolkit/ui.zig");

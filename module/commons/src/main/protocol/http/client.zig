@@ -19,7 +19,7 @@ const parser = @import("protocol/http/parser.zig");
 const Wire = @import("protocol/http/wire.zig").Wire;
 const http2 = @import("protocol/http2/client.zig");
 
-const module_name: []const u8 = "protocol.http.client";
+const module_name: []const u8 = "protocol.http";
 
 pub const Protocol = enum { auto, http1 };
 

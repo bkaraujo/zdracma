@@ -10,8 +10,8 @@ const reactor_module = @import("commons/concurrency/reactor.zig");
 const logger = @import("commons/logger.zig");
 const signals = @import("commons/process/signals.zig");
 const static_files = @import("commons/web/static_files.zig");
-const messages = @import("domain/shared/messages.zig");
 const config = @import("infrastructure/config/config.zig");
+const messages = @import("infrastructure/config/message_files.zig");
 
 const module_name: []const u8 = "dracma.infrastructure.http.server";
 
