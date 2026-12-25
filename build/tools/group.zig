@@ -2,7 +2,8 @@
 //! that runs each rule of the group over every one of them.
 //! A rule is a file of `build/rules` with `Context`, `read(arena, settings) !Context` and `check(unit, context) !usize`:
 //! `check` prints its errors and returns how many; any of them fails the group. A rule that also looks at the
-//! directories of the build itself says `pub const reads_build = true;`.
+//! directories of the build itself says `pub const reads_build = true;`. One that compares files with each other declares
+//! `finish(context) !usize`, run after the last file of each directory.
 const std = @import("std");
 
 const conf = @import("build/tools/conf.zig");
@@ -68,6 +69,7 @@ fn inRoot(init: std.process.Init, general: []const u8, root: []const u8, build: 
         if (!build or readsBuild(rule)) {
             const context = try rule.read(arena, settings);
             for (units) |*unit| failures += try rule.check(unit, context);
+            if (@hasDecl(rule, "finish")) failures += try rule.finish(context);
         }
     }
     return failures;

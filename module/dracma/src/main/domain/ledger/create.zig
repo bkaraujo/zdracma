@@ -92,7 +92,7 @@ fn textRefusal(draft: Transaction) ?Refusal {
 }
 
 fn planRefusal(ledger: *const Ledger, plan: Plan, legs: []const Leg) ?Refusal {
-    if (plan.total < 2 or plan.total > installments.max) {
+    if (!installments.installment_count.holds(plan.total)) {
         return Refusal.validation("transaction.installments.range").with("max", .{ .plain = installments.max });
     }
     if (plan.first < 1 or plan.first > plan.total) {
@@ -140,7 +140,9 @@ fn numbered(ledger: *const Ledger, scratch: Allocator, draft: *Transaction) Allo
         count += @intFromBool(isFirst(draft.legs, i));
     }
     if (last <= 1) return null;
-    if (last > installments.max) return Refusal.validation("transaction.installments.range").with("max", .{ .plain = installments.max });
+    if (installments.installment_count.over(last)) {
+        return Refusal.validation("transaction.installments.range").with("max", .{ .plain = installments.max });
+    }
     if (last - first >= count or blank) return Refusal.rule("transaction.installments.splits");
     draft.installments = last;
     return check.uneven(&ledger.chart, scratch, draft.legs, draft.legs);

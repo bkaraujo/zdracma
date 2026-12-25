@@ -26,7 +26,7 @@ Cada arquivo de `src/main` é um módulo Zig com o nome do seu caminho a partir 
 | `zig build test` | checks, testes dos projetos, testes dos próprios checks e coverage |
 | `zig build bench` | tempo de um quadro 1920×1080 do renderizador do client, sempre em ReleaseSafe; fora do `test` e do CI |
 | `zig build bench-app` | tempo da troca de tela e de tema da app inteira |
-| `zig build <grupo>` | roda só um grupo de checks: `of_file`, `of_function`, `of_complexity`, `of_architecture`, `of_correctness`, `of_standards` |
+| `zig build <grupo>` | roda só um grupo de checks: `of_file`, `of_function`, `of_complexity`, `of_architecture`, `of_correctness`, `of_standards`, `of_business` |
 | `zig build coverage-<projeto>` | só o coverage de um projeto |
 | `zig build test-database` | testes contra um PostgreSQL vivo (`module/dracma/src/test/database.zig`): migrações, trava, isolamento entre livros e o teste de stress do pool; `DRACMA_TEST_DB_PASSWORD` liga, fora do `test`; job `database` do CI |
 | `zig build test-web` | o cliente web num navegador (`module/dracma/src/test/web.zig`: navegação do protótipo e condutores de leiaute); `DRACMA_WEBDRIVER` (`host:porta` do chromedriver) liga, fora do `test`; job `web` do CI |
@@ -63,6 +63,7 @@ com `-Dimports=check` (`--check`) só lista e falha, para o CI nunca compilar um
 
 Todo `build.<nome>.zig` de `module/` é um grupo de checks descoberto sozinho pelo `build.zig` (basta criar o arquivo). Roda antes de compilar como
 `<nome> build.conf module/commons/src/main module/dracma/src/main`; lê cada arquivo uma vez, faz no máximo um parse (e um `flow.controls`) por arquivo e passa o resultado a cada regra do grupo. Sai com código ≠ 0 se alguma violar, e isso quebra o build.
+Regra que compara arquivos entre si declara também `finish(context)`, chamada depois do último arquivo de cada diretório.
 Uma regra é um arquivo de `rules/` com `Context`, `read(arena, settings) !Context` e `check(unit, context) !usize` (imprime os erros e devolve quantos); `group.limit("<chave>")` serve de `read` para as de um número só. Para uma regra nova: crie o arquivo e liste-o no `main` do grupo (`group.run(init, &.{ ... })`).
 Os limites vêm de `build.conf` (`chave = valor`).
 `module/<projeto>/src/build/build.conf`, se existir, sobrescreve para aquele projeto só as chaves que definir (as demais vêm do geral);
@@ -87,6 +88,8 @@ Alguns limites aceitam um comentário `// <chave>: N` acima da função (ou abri
 | | `log_scope` | `log_forward` | `module_name` é o diretório e é o escopo de toda chamada; `log_forward` são os arquivos que repassam um escopo |
 | | `areas` | `area` (várias linhas) | arquivo fora das áreas do projeto |
 | | `exceptions` | `exceptions` (por projeto) | total de `// coverage: off` e `// <limite>: N` |
+| `of_business` | `limits` | `limit_home`, `limit_doc` | limites do domínio (`Limit.of`): só ali, únicos, aplicados e iguais à tabela do documento; número solto como limite; **sem exceção** |
+| | `dumb_screen` | `screen`, `screen_debt` | tela que põe limite em número digitado ou soma dinheiro; o que já existe é contado por arquivo |
 | `of_correctness` | `errdefer` | `errdefer` | alocações sem `errdefer` antes da próxima; `arenas` lista alocadores que são arenas |
 | | `unwraps` | `unwraps` | `.?` e `unreachable` por função (testes fora) |
 

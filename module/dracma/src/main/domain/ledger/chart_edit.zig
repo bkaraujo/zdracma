@@ -10,13 +10,15 @@ const Chart = charts.Chart;
 const kind = @import("domain/ledger/kind.zig");
 const ids = @import("domain/shared/id.zig");
 const Id = ids.Id;
+const Limit = @import("domain/shared/limit.zig").Limit;
 const refusal = @import("domain/shared/refusal.zig");
 const Refusal = refusal.Refusal;
 
 const Outcome = refusal.Outcome(Account);
 
-pub const name_min = 2;
-pub const name_max = 60;
+pub const account_name = Limit.of(.{ .id = "account.name", .min = 2, .max = 60 });
+pub const name_min = account_name.min;
+pub const name_max = account_name.max;
 
 pub const CreateSpec = struct { id: Id, name: []const u8, type: kind.Type, parent: ?Id, closing_day: ?u8 = null, due_day: ?u8 = null };
 pub const UpdateSpec = CreateSpec;
@@ -29,7 +31,7 @@ pub fn create(chart: *const Chart, scratch: Allocator, spec: CreateSpec) Allocat
     const parent = chart.find(parent_id) orelse return .{ .refused = missing(parent_id) };
     if (isFinance(parent.type)) return .{ .refused = Refusal.rule("account.parent.not_accounting") };
     if (!fits(spec.type, chart.rootOf(parent).type)) return .{ .refused = Refusal.rule("account.type.mismatch") };
-    if (chart.depth(parent) >= charts.depth_max) return .{ .refused = tooDeep() };
+    if (charts.account_depth.over(chart.depth(parent) + 1)) return .{ .refused = tooDeep() };
     if (try namesake(chart, scratch, spec, parent_id, name)) return .{ .refused = duplicate(name) };
     return .{ .done = written(spec, name) };
 }
@@ -85,7 +87,7 @@ fn moveRefusal(chart: *const Chart, scratch: Allocator, spec: UpdateSpec, parent
     }
     // What is already deeper than the limit may still be renamed, or brought up.
     const moved = chart.depth(parent) + 1 + deepest - top;
-    return if (moved > charts.depth_max and moved > deepest) tooDeep() else null;
+    return if (charts.account_depth.over(moved) and moved > deepest) tooDeep() else null;
 }
 
 fn tooDeep() Refusal {
@@ -119,8 +121,8 @@ fn cleanName(scratch: Allocator, name: []const u8) Allocator.Error![]const u8 {
 
 fn nameRefusal(name: []const u8) ?Refusal {
     const length = texts.length(name);
-    if (length < name_min) return Refusal.validation("account.name.min_length").with("min", .{ .plain = name_min });
-    if (length > name_max) return Refusal.validation("account.name.too_long").with("max", .{ .plain = name_max });
+    if (account_name.under(length)) return Refusal.validation("account.name.min_length").with("min", .{ .plain = name_min });
+    if (account_name.over(length)) return Refusal.validation("account.name.too_long").with("max", .{ .plain = name_max });
     return null;
 }
 

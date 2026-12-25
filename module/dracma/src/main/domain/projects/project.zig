@@ -11,11 +11,13 @@ const Projects = stores.Projects;
 const date = @import("domain/shared/date.zig");
 const ids = @import("domain/shared/id.zig");
 const Id = ids.Id;
+const Limit = @import("domain/shared/limit.zig").Limit;
 const refusals = @import("domain/shared/refusal.zig");
 const Outcome = refusals.Outcome;
 const Refusal = refusals.Refusal;
 
-pub const name_max = 60;
+pub const project_name = Limit.of(.{ .id = "project.name", .max = 60 });
+pub const name_max = project_name.max;
 
 const Keys = struct { required: []const u8, too_long: []const u8, repeated: []const u8 };
 
@@ -109,7 +111,7 @@ const Named = struct { id: Id, name: []const u8 };
 /// Required, short enough, and of no other one, ignoring case but not accents.
 fn nameRefusal(a: Allocator, others: anytype, named: Named, keys: Keys) Allocator.Error!?Refusal {
     if (named.name.len == 0) return Refusal.validation(keys.required);
-    if (texts.length(named.name) > name_max) return Refusal.validation(keys.too_long).with("max", .{ .plain = name_max });
+    if (project_name.over(texts.length(named.name))) return Refusal.validation(keys.too_long).with("max", .{ .plain = name_max });
     const capitals = try texts.upper(a, named.name);
     for (others) |other| {
         if (ids.eql(other.id, named.id)) continue;

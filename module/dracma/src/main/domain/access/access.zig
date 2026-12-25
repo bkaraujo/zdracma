@@ -7,6 +7,7 @@ const texts = @import("commons/text.zig");
 const date = @import("domain/shared/date.zig");
 const ids = @import("domain/shared/id.zig");
 const Id = ids.Id;
+const Limit = @import("domain/shared/limit.zig").Limit;
 const Refusal = @import("domain/shared/refusal.zig").Refusal;
 
 /// What a member may do in a ledger: the owner also invites, takes members out and removes the ledger; the editor
@@ -106,7 +107,8 @@ pub const Pending = struct { id: Id, login: []const u8, role: Role, sent: date.D
 /// The name of the ledger the data of the Java dracma become.
 pub const legacy_ledger = "Dracma Java";
 
-pub const password_min = 8;
+pub const password_length = Limit.of(.{ .id = "access.password", .min = 8 });
+pub const password_min = password_length.min;
 /// The digits of a CPF, as the login is kept (`app.app_user.txt_cpf`) and, in the standalone mode, as the role of
 /// PostgreSQL is named.
 pub const cpf_len = 11;
@@ -115,8 +117,10 @@ pub const cpf_shown_len = 14;
 /// The longest login kept: the digits of a CPF.
 pub const login_max = cpf_len;
 /// The names, in characters, as the columns of the database count them.
-pub const name_max = 80;
-pub const ledger_name_max = 60;
+pub const user_name = Limit.of(.{ .id = "access.name", .max = 80 });
+pub const name_max = user_name.max;
+pub const ledger_name = Limit.of(.{ .id = "access.ledger.name", .max = 60 });
+pub const ledger_name_max = ledger_name.max;
 
 /// A CPF written for the screens, kept by value.
 pub const Shown = struct {
@@ -253,8 +257,8 @@ pub const NewUser = struct {
 pub fn checkNewUser(user: NewUser) ?Refusal {
     const name = trimmed(user.name);
     if (name.len == 0) return Refusal.validation("access.name.required");
-    if (texts.length(name) > name_max) return Refusal.validation("access.name.long");
-    if (user.password.len < password_min) return Refusal.validation("access.password.short");
+    if (user_name.over(texts.length(name))) return Refusal.validation("access.name.long");
+    if (password_length.under(user.password.len)) return Refusal.validation("access.password.short");
     if (!std.mem.eql(u8, user.password, user.repeat)) return Refusal.validation("access.password.repeat");
     return null;
 }
@@ -263,7 +267,7 @@ pub fn checkNewUser(user: NewUser) ?Refusal {
 pub fn checkLedgerName(name: []const u8, taken: []const []const u8) ?Refusal {
     const clean = trimmed(name);
     if (clean.len == 0) return Refusal.validation("access.ledger.name.required");
-    if (texts.length(clean) > ledger_name_max) return Refusal.validation("access.ledger.name.long");
+    if (ledger_name.over(texts.length(clean))) return Refusal.validation("access.ledger.name.long");
     for (taken) |other| {
         if (std.ascii.eqlIgnoreCase(trimmed(other), clean)) return Refusal.rule("access.ledger.name.taken");
     }

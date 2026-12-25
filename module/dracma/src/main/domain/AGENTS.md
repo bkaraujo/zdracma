@@ -36,6 +36,7 @@ Levantadas do dracma Java (`br.comunidade.dracma._0_context`, `_1_application` e
 
 ### Geral
 
+- Limite numérico é declarado com `shared/limit.zig` (`Limit.of`), a regra valida com ele e a tabela `docs/LIMITES.md` acompanha; o build lê e cobra (`of_business`).
 - Dinheiro é `Money` (`commons/money.zig`), nunca inteiro solto; `money.zig` do domínio só tem `max_leg` e a recusa da leitura. Maior valor de perna ou item: 9.999.999.999,99.
 - Textos: nome/descrição de transação, memo, descrição de item e prefixo de regra até 80; nota 500; nomes de conta, projeto e grupo 60.
 - Texto visível nunca fica no domínio: erro leva chave de mensagem e parâmetros (mesmas chaves do `messages*.properties` do Java, ex.: `account.name.duplicate`); pt-BR e en-US (E0.4).

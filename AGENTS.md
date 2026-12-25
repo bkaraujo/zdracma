@@ -12,6 +12,7 @@ Pedido do dono (24/12/2026): estes dois documentos regem o código e são lidos 
 
 - [Arquitetura](docs/ARQUITETURA.md): modos, camadas, fluxo dos dados, servidor e interface.
 - [Padrões de programação](docs/PADROES.md): limites, estilo, concorrência, protocolo, interface e testes.
+- [Limites de negócio](docs/LIMITES.md): tabela que o build confere com o domínio.
 
 - Código novo segue os dois. O que precisar desviar é decisão do dono, registrada no documento antes ou junto da mudança.
 - Mudou a arquitetura ou um padrão, o documento muda junto, como o `AGENTS.md` do diretório.

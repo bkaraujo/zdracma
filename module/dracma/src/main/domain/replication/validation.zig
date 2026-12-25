@@ -184,7 +184,7 @@ fn written(replica: *const replicas.Replica, scratch: Allocator, sent: model.Tra
     if (legs_check.count(sent.legs)) |refused| return .{ .refused = refused };
 
     const installments = @import("domain/ledger/installments.zig");
-    if (sent.installments == 0 or sent.installments > installments.max) {
+    if (sent.installments == 0 or installments.installment_count.over(sent.installments)) {
         return .{ .refused = Refusal.validation("transaction.installments.range").with("max", .{ .plain = installments.max }) };
     }
     const transaction = try cleaned(&replica.ledger, scratch, sent);
