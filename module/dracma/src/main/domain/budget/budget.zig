@@ -5,13 +5,15 @@ const Allocator = std.mem.Allocator;
 const charts = @import("domain/ledger/chart.zig");
 const ids = @import("domain/shared/id.zig");
 const Id = ids.Id;
+const Limit = @import("domain/shared/limit.zig").Limit;
 const money = @import("domain/shared/money.zig");
 const Money = money.Money;
 const refusals = @import("domain/shared/refusal.zig");
 const Refusal = refusals.Refusal;
 
-pub const year_min = 1900;
-pub const year_max = 9999;
+pub const budget_year = Limit.of(.{ .id = "budget.year", .min = 1900, .max = 9999 });
+pub const year_min = budget_year.min;
+pub const year_max = budget_year.max;
 
 pub const Item = struct { account: Id, month: u8, amount: Money };
 pub const Budget = struct { year: u16, items: []const Item };
@@ -102,7 +104,7 @@ pub fn plans(chart: *const charts.Chart, account: Id) bool {
 /// Only decides; `Budgets.put` writes. `stored` is what the year has: what it plans for an account that got subaccounts
 /// later may stay as it is, else no other value of the year could be saved.
 pub fn save(chart: *const charts.Chart, stored: []const Item, budget: Budget) refusals.Outcome(Budget) {
-    if (budget.year < year_min or budget.year > year_max) return .{ .refused = outOfRange() };
+    if (!budget_year.holds(budget.year)) return .{ .refused = outOfRange() };
     for (budget.items, 0..) |item, i| {
         if (refusalOf(budget.items[0..i], item)) |refused| return .{ .refused = refused };
         if (!plans(chart, item.account) or (chart.hasChildren(item.account) and !has(stored, item))) {

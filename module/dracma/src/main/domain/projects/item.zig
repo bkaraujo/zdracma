@@ -11,13 +11,15 @@ const stores = @import("domain/projects/store.zig");
 const Item = stores.Item;
 const ids = @import("domain/shared/id.zig");
 const Id = ids.Id;
+const Limit = @import("domain/shared/limit.zig").Limit;
 const money = @import("domain/shared/money.zig");
 const refusals = @import("domain/shared/refusal.zig");
 const Outcome = refusals.Outcome;
 const Refusal = refusals.Refusal;
 
-pub const description_min = 2;
-pub const description_max = 80;
+pub const item_description = Limit.of(.{ .id = "project.item.description", .min = 2, .max = 80 });
+pub const description_min = item_description.min;
+pub const description_max = item_description.max;
 
 pub const Spec = struct { id: Id, project: Id, account: Id, description: []const u8, expected: money.Money };
 
@@ -83,10 +85,10 @@ fn tooLarge() Refusal {
 fn descriptionRefusal(description: []const u8) ?Refusal {
     if (description.len == 0) return Refusal.validation("project.item.description.required");
     const length = texts.length(description);
-    if (length < description_min) {
+    if (item_description.under(length)) {
         return Refusal.validation("project.item.description.too_short").with("min", .{ .plain = description_min });
     }
-    if (length > description_max) {
+    if (item_description.over(length)) {
         return Refusal.validation("transaction.description.too_long").with("max", .{ .plain = description_max });
     }
     return null;

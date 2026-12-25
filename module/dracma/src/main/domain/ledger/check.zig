@@ -8,16 +8,21 @@ const Chart = charts.Chart;
 const model = @import("domain/ledger/transaction.zig");
 const Leg = model.Leg;
 const ids = @import("domain/shared/id.zig");
+const Limit = @import("domain/shared/limit.zig").Limit;
 const money = @import("domain/shared/money.zig");
 const refusal = @import("domain/shared/refusal.zig");
 const Refusal = refusal.Refusal;
 
-pub const description_max = 80;
-pub const note_max = 500;
-pub const memo_min = 2;
-pub const memo_max = 80;
+pub const entry_description = Limit.of(.{ .id = "transaction.description", .max = 80 });
+pub const description_max = entry_description.max;
+pub const entry_note = Limit.of(.{ .id = "transaction.note", .max = 500 });
+pub const note_max = entry_note.max;
+pub const leg_memo = Limit.of(.{ .id = "transaction.memo", .min = 2, .max = 80 });
+pub const memo_min = leg_memo.min;
+pub const memo_max = leg_memo.max;
 /// More than any purchase needs: 999 installments split among accounts, each one reversed, and the refunds.
-pub const legs_max = 10_000;
+pub const leg_count = Limit.of(.{ .id = "transaction.legs", .min = 2, .max = 10_000 });
+pub const legs_max = leg_count.max;
 
 /// A typed text composed and without spaces at the ends.
 pub fn clean(scratch: Allocator, typed: []const u8) Allocator.Error![]const u8 {
@@ -41,18 +46,18 @@ pub fn built(scratch: Allocator, sent: []const Leg) Allocator.Error![]Leg {
 }
 
 pub fn lengths(description: ?[]const u8, name: ?[]const u8, note: ?[]const u8) ?Refusal {
-    if (longer(description, description_max)) return tooLong("transaction.description.too_long", description_max);
-    if (longer(name, description_max)) return tooLong("transaction.name.too_long", description_max);
-    if (longer(note, note_max)) return tooLong("transaction.annotation.too_long", note_max);
+    if (entry_description.over(size(description))) return tooLong("transaction.description.too_long", entry_description);
+    if (entry_description.over(size(name))) return tooLong("transaction.name.too_long", entry_description);
+    if (entry_note.over(size(note))) return tooLong("transaction.annotation.too_long", entry_note);
     return null;
 }
 
-fn longer(text: ?[]const u8, limit: usize) bool {
-    return texts.length(text orelse return false) > limit;
+fn size(text: ?[]const u8) usize {
+    return texts.length(text orelse return 0);
 }
 
-fn tooLong(key: []const u8, limit: u32) Refusal {
-    return Refusal.validation(key).with("max", .{ .plain = limit });
+fn tooLong(key: []const u8, limit: Limit) Refusal {
+    return Refusal.validation(key).with("max", .{ .plain = limit.max });
 }
 
 /// The rules of the legs of a transaction, in the order of the Java.
@@ -69,8 +74,8 @@ pub fn legsOf(chart: *const Chart, legs: []const Leg) ?Refusal {
 
 /// Two legs or more, and no more than `legs_max`.
 pub fn count(legs: []const Leg) ?Refusal {
-    if (legs.len > legs_max) return Refusal.rule("transaction.splits.max").with("max", .{ .plain = legs_max });
-    return if (legs.len < 2) Refusal.rule("transaction.splits.min") else null;
+    if (leg_count.over(legs.len)) return Refusal.rule("transaction.splits.max").with("max", .{ .plain = legs_max });
+    return if (leg_count.under(legs.len)) Refusal.rule("transaction.splits.min") else null;
 }
 
 pub fn value(amount: money.Money) ?Refusal {
@@ -93,8 +98,8 @@ pub fn memos(legs: []const Leg) ?Refusal {
     for (legs, 0..) |leg, i| {
         const memo = leg.memo orelse continue;
         const length = texts.length(memo);
-        if (length < memo_min) return Refusal.rule("transaction.split.memo_too_short").with("min", .{ .plain = memo_min }).at(i);
-        if (length > memo_max) return Refusal.rule("transaction.split.memo_too_long").with("max", .{ .plain = memo_max }).at(i);
+        if (leg_memo.under(length)) return Refusal.rule("transaction.split.memo_too_short").with("min", .{ .plain = memo_min }).at(i);
+        if (leg_memo.over(length)) return Refusal.rule("transaction.split.memo_too_long").with("max", .{ .plain = memo_max }).at(i);
     }
     return null;
 }

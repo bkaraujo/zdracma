@@ -125,7 +125,7 @@ fn follows(chart: *const Chart, sent: Sent, kept: Range) bool {
     while (has(sent.legs, next)) next += 1;
     if (!allKnown(sent, kept.last, next)) return false;
     if (next == kept.last + 1) return true;
-    return next - 1 <= installments.max and !installments.onCredit(chart, sent.purchase.legs);
+    return !installments.installment_count.over(next - 1) and !installments.onCredit(chart, sent.purchase.legs);
 }
 
 /// Whether each new number is of the sequence that goes after `last` up to before `next`.

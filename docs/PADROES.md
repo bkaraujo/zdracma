@@ -84,9 +84,25 @@ Chaves em `build.conf`; detalhe em `build/AGENTS.md`. Nenhuma tem exceção por 
 | Arquivo de `dracma` fora das áreas conhecidas | `area` |
 | Comentário de exceção além do que há hoje | `exceptions` (por projeto) |
 
+## Regras de negócio que o build lê (grupo `of_business`)
+
+| Desvio | Como |
+|---|---|
+| Limite declarado fora do domínio, sem literal, repetido, ou que nenhuma regra aplica | `limit_home` |
+| `const` `min`, `max`, `*_min` ou `*_max` do domínio com número solto | `limit_home` |
+| Tabela de [`LIMITES.md`](LIMITES.md) diferente do código | `limit_doc` |
+| Tela que compara número digitado com limite próprio, ou que soma ou subtrai dinheiro | `screen`; exceção só contada em `screen_debt` (hoje nenhuma) |
+
+- Limite de negócio novo: `pub const x = Limit.of(.{ .id = "...", .min = N, .max = N });` no domínio, a regra usa
+  `x.holds`, `.under` ou `.over`, e a linha entra em `LIMITES.md`.
+- `screen_debt` conta por arquivo o que já desvia: mais falha, menos também (baixe o número ao corrigir).
+
 ## O que o build não cobra
 
-- Dado financeiro ou pessoal no texto do log, tela burra, onde o cálculo é feito, `f64` para dinheiro fora do domínio.
+- Dado financeiro ou pessoal no texto do log, onde o cálculo é feito, `f64` para dinheiro fora do domínio.
+- Tela burra além do acima: outra validação na tela, o JavaScript da web, somas em centavos inteiros.
+- Isolamento por usuário (rota, caso de uso, SQL) e texto pronto no código.
+- Limite que não é um número literal (`max_leg`, `max_wait_ms`) ou escrito direto num `if`, sem `const`.
 - A contagem de `exceptions` é um teto: tirar uma exceção e pôr outra passa; baixe o número quando uma sair.
 - `zig build` local reorganiza os imports em vez de falhar; quem barra é o CI (`-Dimports=check`).
 - `test-database` e `test-web` só rodam com servidor (no CI). O `master` não é protegido: push direto não é barrado.

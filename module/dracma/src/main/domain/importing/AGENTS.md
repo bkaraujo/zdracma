@@ -11,3 +11,5 @@
 **Histórico (observado).** `history.Index` ordena os lançamentos e os separa pela chave do nome uma vez por documento, não por linha.
 
 **Encaixe na arquitetura.** Decide o que a importação grava; o `infrastructure/importing/reader.zig` produz o documento e a tela `screens/form/importing*.zig` mostra a revisão.
+
+**Totais.** `totals.zig` soma as linhas que vão entrar e conta as que já estão no livro.

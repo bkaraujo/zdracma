@@ -7,9 +7,11 @@ const model = @import("domain/ledger/transaction.zig");
 const Leg = model.Leg;
 const date = @import("domain/shared/date.zig");
 const ids = @import("domain/shared/id.zig");
+const Limit = @import("domain/shared/limit.zig").Limit;
 const money = @import("domain/shared/money.zig");
 
-pub const max = 999;
+pub const installment_count = Limit.of(.{ .id = "transaction.installments", .min = 2, .max = 999 });
+pub const max = installment_count.max;
 
 pub const Purchase = struct {
     from: ids.Id,

@@ -216,7 +216,7 @@ pub const Projects = struct {
     fn entries(self: *Projects, ui: *Ui, theme: *const Theme, context: *Context, key: uis.Key, inside: []const Project) !void {
         _ = try ui.open(key, .{ .width = .{ .grow = 1 }, .gap = ui.px(theme.space.small) });
         for (inside, 0..) |project, index| {
-            const figures = views.summary(try self.reports.of(context, project.id));
+            const figures = (try self.reports.of(context, project.id)).summary();
             const listed: Listed = .{ .project = project, .figures = figures, .on = forms.same(self.chosen, project.id) };
             if (try entry(ui, theme, context, index, listed)) self.chosen = project.id;
         }

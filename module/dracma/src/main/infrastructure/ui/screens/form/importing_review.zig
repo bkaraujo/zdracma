@@ -197,23 +197,14 @@ pub fn situation(status: reviews.Status, include: bool) []const u8 {
 
 /// How many lines go and their total, how many are in the book already; Importar, true when pressed.
 fn foot(ui: *Ui, theme: *const Theme, context: *Context, chosen: Chosen) !bool {
-    var count: usize = 0;
-
-    const money = @import("domain/shared/money.zig");
-    const Money = money.Money;
-    var sum: Money = .zero;
-    var seen: usize = 0;
-    for (chosen.review.lines, chosen.choices) |line, choice| {
-        seen += @intFromBool(line.status == .duplicate);
-        if (line.status != .new or !choice.include) continue;
-        count += 1;
-        sum = sum.plus(line.parsed.amount);
-    }
+    const totals = @import("domain/importing/totals.zig");
+    const found = totals.of(chosen.review.lines, chosen.choices);
+    const count = found.count;
     _ = try ui.open(.{ .name = "foot" }, .{ .axis = .row, .width = .{ .grow = 1 }, .cross = .center, .gap = ui.px(theme.space.medium) });
     const text = try messages.fill(context.scratch, "importing.ui.foot", &.{
         .{ .name = "count", .value = .{ .plain = @intCast(count) } },
-        .{ .name = "total", .value = .{ .text = try context.amount(sum) } },
-        .{ .name = "seen", .value = .{ .plain = @intCast(seen) } },
+        .{ .name = "total", .value = .{ .text = try context.amount(found.sum) } },
+        .{ .name = "seen", .value = .{ .plain = @intCast(found.seen) } },
     });
     try texts.label(ui, theme, .{ .name = "count" }, text, .{ .kind = .muted, .width = .{ .grow = 1 } });
     const title = try messages.fill(context.scratch, "importing.ui.import_lines", &.{.{ .name = "count", .value = .{ .plain = @intCast(count) } }});

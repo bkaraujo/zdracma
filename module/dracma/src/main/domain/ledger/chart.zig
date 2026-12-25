@@ -5,6 +5,7 @@ const Allocator = std.mem.Allocator;
 const kind = @import("domain/ledger/kind.zig");
 const ids = @import("domain/shared/id.zig");
 const Id = ids.Id;
+const Limit = @import("domain/shared/limit.zig").Limit;
 
 pub const Account = struct {
     id: Id,
@@ -20,7 +21,8 @@ pub const Account = struct {
 
 /// The most levels an account may be under its root: what `chart_edit` lets be made. What was written before the limit
 /// is read as it is.
-pub const depth_max = 32;
+pub const account_depth = Limit.of(.{ .id = "account.depth", .max = 32 });
+pub const depth_max = account_depth.max;
 
 pub const Chart = struct {
     /// Owns the names; a replaced one stays until `deinit`.

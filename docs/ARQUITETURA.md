@@ -69,7 +69,7 @@ UI → Facade → UseCase → regra de domínio → evento
 
 ## Build e entrega
 
-`zig build` organiza imports, roda os checks e compila; `zig build test` cobre testes e cobertura. Alvos: `cross`, `musl`
+`zig build` organiza imports, roda os checks (inclusive os de negócio, que leem os limites do domínio) e compila; `zig build test` cobre testes e cobertura. Alvos: `cross`, `musl`
 (estático), `appimage`, `docker`, `test-database`, `test-web`. O CI (`.github/workflows/ci.yml`) roda em PR e no `master`.
 Detalhe em `build/AGENTS.md`.
 

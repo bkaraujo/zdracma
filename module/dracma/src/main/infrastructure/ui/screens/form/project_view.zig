@@ -45,14 +45,7 @@ const item_columns = [_]tables.Column{
     .{ .title = messages.text("projects.ui.item.entries"), .width = .{ .fixed = 120 }, .alignment = .right },
 };
 
-/// What the project expects and what it spent, all its time.
-pub const Summary = struct { expected: Money, spent: Money };
-
-pub fn summary(found: Report) Summary {
-    var spent: Money = .zero;
-    for (found.groups) |group| spent = spent.plus(group.spent);
-    return .{ .expected = found.expected, .spent = spent };
-}
+pub const Summary = reports.Summary;
 
 /// How far the project went: what it spent of what it expects, at most the whole.
 pub fn part(figures: Summary) f32 {
@@ -98,7 +91,7 @@ pub const View = struct {
             try tables.cell(ui, theme, &group_columns, 0, context.name(group.account));
             try tables.cell(ui, theme, &group_columns, 1, try context.amount(group.expected));
             try tables.cell(ui, theme, &group_columns, 2, try context.amount(group.spent));
-            const left = group.expected.minus(group.spent);
+            const left = group.balance();
             try tables.coloredCell(ui, theme, &group_columns, 3, try context.amount(left), tone(theme, left));
             try tables.cell(ui, theme, &group_columns, 4, try contexts.percent(context.scratch, group.spent.cents, group.expected.cents));
             try tables.endRow(ui);
@@ -119,7 +112,7 @@ pub const View = struct {
             try tables.cell(ui, theme, &item_columns, 0, line.item.description);
             try tables.cell(ui, theme, &item_columns, 1, context.name(line.item.account));
             try tables.cell(ui, theme, &item_columns, 2, try context.amount(line.item.expected));
-            const over = tone(theme, line.item.expected.minus(line.used));
+            const over = tone(theme, line.balance());
             try tables.coloredCell(ui, theme, &item_columns, 3, try context.amount(line.used), over);
             try tables.cell(ui, theme, &item_columns, 4, try std.fmt.allocPrint(context.scratch, "{d}", .{line.entries}));
             try tables.endRow(ui);
@@ -137,14 +130,12 @@ fn tone(theme: *const Theme, left: Money) uis.Color {
 
 /// The foot of the items: what they expect and used, under their columns.
 fn total(ui: *Ui, theme: *const Theme, context: *Context, found: Report) !void {
-    var used: Money = .zero;
-    for (found.lines) |line| used = used.plus(line.used);
     const padding: uis.Insets = .symmetric(ui.px(theme.space.medium), 0);
     _ = try ui.open(.{ .name = "total" }, .{ .axis = .row, .width = .{ .grow = 1 }, .padding = padding });
     const strong: texts.Options = .{ .kind = .strong, .width = item_columns[0].size(ui) };
     try texts.label(ui, theme, .{ .index = 0 }, messages.text("projects.ui.total"), strong);
     try texts.label(ui, theme, .{ .index = 1 }, "", .{ .width = item_columns[1].size(ui) });
-    for ([_]Money{ found.expected, used }, 2..) |value, index| {
+    for ([_]Money{ found.expected, found.used() }, 2..) |value, index| {
         const options: texts.Options = .{ .kind = .strong, .width = item_columns[index].size(ui), .alignment = .right };
         try texts.label(ui, theme, .{ .index = index }, try context.amount(value), options);
     }
@@ -201,10 +192,10 @@ fn banner(ui: *Ui, theme: *const Theme, context: *Context, day: date.Date) !void
 }
 
 fn figuresOf(ui: *Ui, theme: *const Theme, context: *Context, found: Report) !void {
-    const figures = summary(found);
+    const figures = found.summary();
     var used: usize = 0;
     for (found.lines) |line| used += @intFromBool(line.entries > 0);
-    const left = figures.expected.minus(figures.spent);
+    const left = figures.balance();
     const items = try counted(context, found.lines.len, "projects.ui.items");
     const share = try contexts.percent(context.scratch, figures.spent.cents, figures.expected.cents);
     const spent = try messages.fill(context.scratch, "projects.ui.share", &.{.{ .name = "share", .value = .{ .text = share } }});

@@ -9,3 +9,5 @@ O relatório (`report.zig`) passa uma vez só pelas transações e preenche iten
 Projeto arquivado não aparece na lista de projetos da gaveta do lançamento, e nada do que o toca muda (`Projects.touchesArchived`, conferido em `ledger/update`, `reversal`, `create.delete` e `removal`).
 
 **Encaixe na arquitetura.** Contexto próprio do `domain`; hoje consumido pela UI de Projetos por `infrastructure/ui/shell/actions.zig` (`application/usecases/projects_use_case.zig` ainda vazio).
+
+**Somas.** O que as telas mostram somado ou subtraído de um projeto sai de `report.zig` (`Report.summary`, `Report.used`, `balance`).

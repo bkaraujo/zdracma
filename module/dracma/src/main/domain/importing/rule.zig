@@ -7,12 +7,14 @@ const charts = @import("domain/ledger/chart.zig");
 const Chart = charts.Chart;
 const ids = @import("domain/shared/id.zig");
 const Id = ids.Id;
+const Limit = @import("domain/shared/limit.zig").Limit;
 const refusals = @import("domain/shared/refusal.zig");
 const Outcome = refusals.Outcome;
 const Refusal = refusals.Refusal;
 
-pub const prefix_min = 3;
-pub const prefix_max = 80;
+pub const rule_prefix = Limit.of(.{ .id = "rule.prefix", .min = 3, .max = 80 });
+pub const prefix_min = rule_prefix.min;
+pub const prefix_max = rule_prefix.max;
 
 /// `uses` counts the lines imported to the category of the rule.
 pub const Rule = struct { id: Id, prefix: []const u8, category: Id, uses: u32 = 0 };
@@ -115,7 +117,7 @@ fn missing(id: Id) Refusal {
 fn prefixRefusal(prefix: []const u8) ?Refusal {
     const length = texts.length(prefix);
     if (length == 0) return Refusal.validation("rule.prefix.required");
-    if (length < prefix_min) return Refusal.validation("rule.prefix.too_short").with("min", .{ .plain = prefix_min });
-    if (length > prefix_max) return Refusal.validation("rule.prefix.too_long").with("max", .{ .plain = prefix_max });
+    if (rule_prefix.under(length)) return Refusal.validation("rule.prefix.too_short").with("min", .{ .plain = prefix_min });
+    if (rule_prefix.over(length)) return Refusal.validation("rule.prefix.too_long").with("max", .{ .plain = prefix_max });
     return null;
 }

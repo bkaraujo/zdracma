@@ -27,9 +27,8 @@ pub const Archive = struct {
         if (try dialogs.begin(ui, theme, .{ .name = "archive" }, title, 480)) self.confirming = null;
 
         const reports = @import("domain/projects/report.zig");
-        const views = @import("infrastructure/ui/screens/form/project_view.zig");
-        const figures = views.summary(try reports.report(context.book.ledger(), context.scratch, id));
-        const left = try context.amount(figures.expected.minus(figures.spent));
+        const figures = (try reports.report(context.book.ledger(), context.scratch, id)).summary();
+        const left = try context.amount(figures.balance());
         const first = messages.text("projects.ui.archive.first");
 
         const texts = @import("infrastructure/ui/widgets/text.zig");

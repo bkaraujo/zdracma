@@ -139,7 +139,8 @@ pub const Entry = struct {
         const missing = messages.text("entry.ui.sides.required");
         const account = self.account orelse return self.refuse(missing);
         const other = self.other orelse return self.refuse(missing);
-        const total = self.count() orelse return self.refuse(messages.text("entry.ui.installments.invalid"));
+        const writes = @import("infrastructure/ui/screens/entry_writes.zig");
+        const total = writes.installments(self.installments.slice()) orelse return self.refuse(try writes.badInstallments(context));
         const refused = try self.write(context, if (self.kind == 0) .{ account, other } else .{ other, account }, total);
         return self.written(context, refused);
     }
@@ -155,12 +156,6 @@ pub const Entry = struct {
     fn refuse(self: *Entry, text: []const u8) bool {
         self.said.set(text);
         return false;
-    }
-
-    fn count(self: *const Entry) ?u16 {
-        const text = std.mem.trim(u8, self.installments.slice(), " ");
-        const value = std.fmt.parseInt(u16, text, 10) catch return null;
-        return if (value >= 1 and value <= 360) value else null;
     }
 
     /// Asks the ledger (the book's, or the facades') to move the value from `ends[0]` to `ends[1]`; the refusal in words,
