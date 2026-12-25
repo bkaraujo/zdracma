@@ -41,8 +41,7 @@ const musl_targets = [_]std.Target.Query{
     .{ .cpu_arch = .aarch64, .os_tag = .linux, .abi = .musl },
 };
 
-/// The AppImages of `zig build appimage`: the binary of `zig build musl`, so the renderer is the CPU's (the Vulkan
-/// drivers of the system are built for glibc and cannot be loaded), with the type2 runtime of the AppImage project for
+/// The AppImages of `zig build appimage`: the binary of `zig build musl`, with the type2 runtime of the AppImage project for
 /// its CPU. The runtime is the one of release `20251108`, checked by its SHA-256: a new one is taken only by changing it here.
 const AppImage = struct { query: std.Target.Query, cpu: []const u8, runtime_sha256: []const u8 };
 const appimage_targets = [_]AppImage{

@@ -52,6 +52,7 @@ pub fn run(init: std.process.Init, text: []const u8) !void {
     var reading_ledgers: @TypeOf(ledgers) = .{ .remote = &reader, .of = &ledgers };
     defer reading_ledgers.deinit();
     var reading_admin: @TypeOf(admin) = .{ .remote = &reader };
+    var reports: @import("infrastructure/http/client/remote_report_facade.zig").RemoteReportFacade = .{ .remote = &reader };
 
     logger.info(module_name, "client of {s}:{d}", .{ where.host, where.port });
     // As Entrar names it: the host, and the port when it is not that of http.
@@ -62,6 +63,7 @@ pub fn run(init: std.process.Init, text: []const u8) !void {
         .ledgers = ledgers.store(),
         .server = server,
         .admin = admin.facade(),
+        .reports = reports.facade(),
         .reading = .{ .access = reading_access.facade(), .ledgers = reading_ledgers.store(), .admin = reading_admin.facade() },
     });
 }

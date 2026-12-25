@@ -6,16 +6,15 @@
 //! memória de cálculo (the balance before, what raised and lowered it, and the transactions).
 const std = @import("std");
 
-const worths = @import("domain/reporting/net_worth.zig");
-const Report = worths.NetWorth;
-const date = @import("domain/shared/date.zig");
+const worth_use_case = @import("application/usecases/worth_use_case.zig");
+const Report = worth_use_case.NetWorth;
 const ids = @import("domain/shared/id.zig");
 const money = @import("domain/shared/money.zig");
 const Money = money.Money;
 const contexts = @import("infrastructure/ui/screens/context.zig");
 const Context = contexts.Context;
-const kepts = @import("infrastructure/ui/screens/form/kept.zig");
 const memories = @import("infrastructure/ui/screens/form/memory.zig");
+const reporteds = @import("infrastructure/ui/screens/form/reported.zig");
 const themes = @import("infrastructure/ui/toolkit/theme.zig");
 const uis = @import("infrastructure/ui/toolkit/ui.zig");
 const Ui = uis.Ui;
@@ -34,32 +33,40 @@ pub const NetWorth = struct {
     /// The value whose memory is in the panel; none shows the make-up of the assets.
     memory: ?Asked = null,
     lines: lists.Scroll = .{},
-    /// The report of the year, kept until the ledger, the year or the day changes.
-    computed: kepts.Kept(Report),
+    /// The report of the year, and the value whose memory is open.
+    report: reporteds.Reported,
+    value: reporteds.Reported,
 
     pub fn init(gpa: std.mem.Allocator) NetWorth {
-        return .{ .computed = .init(gpa) };
+        return .{ .report = .init(gpa), .value = .init(gpa) };
     }
 
     pub fn deinit(self: *NetWorth) void {
-        self.computed.deinit();
+        self.report.deinit();
+        self.value.deinit();
     }
 
     pub fn build(self: *NetWorth, ui: *Ui, theme: *const themes.Theme, context: *Context) !void {
         const clock = @import("commons/clock.zig");
         var watch: clock.Stopwatch = .start();
-        const found = try self.computed.get(context, reportOf);
+        const found = try self.report.get(context, .{ .net_worth = .{ .year = context.period.year, .today = context.today } });
         const reported = watch.lap();
-        const last = lastOf(context);
         const gap = ui.px(theme.space.large);
         _ = try ui.open(.{ .name = "screen" }, .{ .axis = .row, .width = .{ .grow = 1 }, .height = .{ .grow = 1 }, .gap = gap });
+        const report = switch (found) {
+            .ready => |ready| &ready.net_worth,
+            else => {
+                try reporteds.placeholder(ui, theme, found);
+                return ui.close();
+            },
+        };
         _ = try ui.open(.{ .name = "main" }, .{ .width = .{ .grow = 1 }, .height = .{ .grow = 1 }, .gap = gap });
-        try figures(ui, theme, context, found, last);
-        try worth(ui, theme, context, found);
+        try figures(ui, theme, context, report);
+        try worth(ui, theme, context, report);
         const charted = watch.lap();
         var accounts: std.ArrayList(ids.Id) = .empty;
         const spec: grids.Spec = .{ .head = "Conta", .titles = &titles };
-        const rows = try rowsOf(context, found, &accounts);
+        const rows = try rowsOf(context, report, &accounts);
         const listed = watch.lap();
         if (try grids.grid(ui, theme, .{ .name = "grid" }, &self.scroll, spec, rows)) |pick| {
             self.memory = .{ .account = accounts.items[pick.row], .column = pick.column };
@@ -67,104 +74,73 @@ pub const NetWorth = struct {
         }
         const drawn = watch.lap();
         try ui.close();
-        try self.detail(ui, theme, context, found, last);
+        try self.detail(ui, theme, context, report);
         try ui.close();
         const shown = .{ reported, charted, rows.len, listed, drawn };
         const said = "net worth: report in {d} us, figures in {d} us, {d} rows in {d} us, grid in {d} us, detail";
         if (context.timed) watch.trace(module_name, said, shown);
     }
 
-    // parameters: 6
-    fn detail(self: *NetWorth, ui: *Ui, theme: *const themes.Theme, context: *Context, found: *const Report, last: usize) !void {
-        const asked = self.memory orelse return composition(ui, theme, context, found, last);
-        const view = try viewOf(context, rowOf(found, asked.account), asked.column);
-        if (try memories.panel(ui, theme, context, view, &self.lines)) self.memory = null;
+    fn detail(self: *NetWorth, ui: *Ui, theme: *const themes.Theme, context: *Context, report: *const Report) !void {
+        const asked = self.memory orelse return composition(ui, theme, context, report);
+        const found = try self.value.get(context, .{ .memory = .{
+            .year = context.period.year,
+            .today = context.today,
+            .account = asked.account,
+            .column = @intCast(asked.column),
+        } });
+        switch (found) {
+            .ready => |ready| {
+                const view = try viewOf(context, &ready.memory);
+                if (try memories.panel(ui, theme, context, view, &self.lines)) self.memory = null;
+            },
+            else => {
+                if (try memories.begin(ui, theme, .{ .name = "detail" }, nameOf(report, asked.account), true)) self.memory = null;
+                try reporteds.placeholder(ui, theme, found);
+                try memories.end(ui);
+            },
+        }
     }
 };
 
 /// A value of the grid: the account of its row and its column.
 pub const Asked = struct { account: ids.Id, column: usize };
 
-// coverage: off
-/// The row of `account`: the report lists every account it was asked of.
-fn rowOf(found: *const Report, account: ids.Id) worths.Row {
-    for (found.rows) |row| {
-        if (ids.eql(row.account, account)) return row;
+/// The name of the row of `account`; empty when the report no longer lists it.
+fn nameOf(report: *const Report, account: ids.Id) []const u8 {
+    for (report.rows) |row| {
+        if (row.id) |id| if (ids.eql(id, account)) return row.name;
     }
-    return found.rows[0];
+    return "";
 }
 
-/// A month: the balance before, what raised and lowered it, the balance after. The change: the year's ends.
-fn viewOf(context: *const Context, row: worths.Row, column: usize) !memories.View {
-    const scratch = context.scratch;
-    const year = context.period.year;
-    if (column < 12) {
-        const month: date.YearMonth = .{ .year = year, .month = @intCast(column + 1) };
-        const moved = row.months[column];
-        const title = try std.fmt.allocPrint(scratch, "{s} · {s}", .{ context.name(row.account), try contexts.short(scratch, month) });
-        const lines = try scratch.dupe(memories.Line, &.{
-            .{ .label = "Saldo anterior", .value = try context.amount(moved.previous) },
-            .{ .label = "+ Acréscimos", .value = try context.amount(moved.raised) },
-            .{ .label = "− Reduções", .value = try context.amount(moved.amortized) },
-            .{ .label = "= Saldo final", .value = try context.amount(moved.balance), .strong = true },
-        });
-        return .{ .title = title, .lines = lines, .entries = try memories.entriesOf(context, row.account, month, 1) };
+/// The memória de cálculo with its figures written.
+fn viewOf(context: *const Context, memory: *const worth_use_case.Memory) !memories.View {
+    const lines = try context.scratch.alloc(memories.Line, memory.lines.len);
+    for (lines, memory.lines) |*line, each| {
+        line.* = .{ .label = each.label, .value = try context.amount(each.value), .strong = each.strong };
     }
-    const title = try std.fmt.allocPrint(scratch, "{s} · Variação de {d}", .{ context.name(row.account), year });
-    const lines = try scratch.dupe(memories.Line, &.{
-        .{ .label = try std.fmt.allocPrint(scratch, "Saldo em Dez/{d:0>2}", .{year % 100}), .value = try context.amount(row.months[11].balance) },
-        .{ .label = try std.fmt.allocPrint(scratch, "− Saldo em Jan/{d:0>2}", .{year % 100}), .value = try context.amount(row.months[0].balance) },
-        .{ .label = "= Variação", .value = try context.amount(row.variation), .strong = true },
-    });
-    return .{ .title = title, .lines = lines, .entries = try memories.entriesOf(context, row.account, .{ .year = year, .month = 1 }, 12) };
+    return .{ .title = memory.title, .lines = lines, .entries = memory.entries };
 }
 
-// coverage: off
-/// The year of the top bar: twelve months are never refused.
-fn reportOf(context: *const Context) !Report {
-    const first: date.YearMonth = .{ .year = context.period.year, .month = 1 };
-    return switch (try worths.netWorth(context.book.ledger(), context.scratch, first, 12)) {
-        .done => |found| found,
-        .refused => error.NoReport,
-    };
-}
-
-/// The month of the figures: that of today in its year, December in a year gone by, January in one to come.
-pub fn lastOf(context: *const Context) usize {
-    const months = date.until(.{ .year = context.period.year, .month = 1 }, date.monthOf(context.today));
-    return @intCast(std.math.clamp(months, 0, 11));
-}
-
-/// What the roots of one side hold at the end of month `last`.
-fn side(context: *const Context, found: *const Report, liability: bool, last: usize) Money {
-    var total: Money = .zero;
-    for (found.rows) |row| {
-        if (row.liability == liability and context.depth(row.account) == 0) total = total.plus(row.months[last].balance);
-    }
-    return total;
-}
-
-// parameters: 5
-fn figures(ui: *Ui, theme: *const themes.Theme, context: *Context, found: *const Report, last: usize) !void {
-    const worth_now = found.worth[last];
-    const grown = worth_now.minus(found.previous);
+fn figures(ui: *Ui, theme: *const themes.Theme, context: *Context, report: *const Report) !void {
     const p = theme.palette;
     _ = try ui.open(.{ .name = "figures" }, .{ .axis = .row, .width = .{ .grow = 1 }, .cross = .stretch, .gap = ui.px(theme.space.large) });
-    try cards.stat(ui, theme, .{ .name = "assets" }, .{ .label = "Ativo", .value = try context.amount(side(context, found, false, last)) });
-    try cards.stat(ui, theme, .{ .name = "debts" }, .{ .label = "Passivo", .value = try context.amount(side(context, found, true, last)) });
-    try cards.stat(ui, theme, .{ .name = "worth" }, .{ .label = "Patrimônio líquido", .value = try context.amount(worth_now) });
+    try cards.stat(ui, theme, .{ .name = "assets" }, .{ .label = "Ativo", .value = try context.amount(report.assets) });
+    try cards.stat(ui, theme, .{ .name = "debts" }, .{ .label = "Passivo", .value = try context.amount(report.liabilities.negated()) });
+    try cards.stat(ui, theme, .{ .name = "worth" }, .{ .label = "Patrimônio líquido", .value = try context.amount(report.worth[report.last]) });
     // With nothing before the year, a share of it means nothing.
-    const note = if (found.previous.cents == 0) "" else try contexts.percent(context.scratch, grown.cents, @intCast(@abs(found.previous.cents)));
-    const color = if (grown.cents < 0) p.negative else p.positive;
-    const figure: cards.Stat = .{ .label = "Crescimento no ano", .value = try context.amount(grown), .color = color, .note = note };
+    const note = if (report.growth) |growth| try contexts.share(context.scratch, growth) else "";
+    const color = if (report.grown.cents < 0) p.negative else p.positive;
+    const figure: cards.Stat = .{ .label = "Crescimento no ano", .value = try context.amount(report.grown), .color = color, .note = note };
     try cards.stat(ui, theme, .{ .name = "grown" }, figure);
     try ui.close();
 }
 
 /// The net worth at the end of each month.
-fn worth(ui: *Ui, theme: *const themes.Theme, context: *Context, found: *const Report) !void {
-    const values = try context.scratch.alloc(i64, found.worth.len);
-    for (values, found.worth) |*value, each| value.* = each.cents;
+fn worth(ui: *Ui, theme: *const themes.Theme, context: *Context, report: *const Report) !void {
+    const values = try context.scratch.alloc(i64, report.worth.len);
+    for (values, report.worth) |*value, each| value.* = each.cents;
     try cards.begin(ui, theme, .{ .name = "worth" }, .{});
     try texts.label(ui, theme, .{ .name = "label" }, "Patrimônio líquido por mês", .{ .kind = .caption, .width = .{ .grow = 1 } });
 
@@ -174,36 +150,35 @@ fn worth(ui: *Ui, theme: *const themes.Theme, context: *Context, found: *const R
 }
 
 /// The groups of the assets, each with its share, in the panel of detail.
-// parameters: 5
-fn composition(ui: *Ui, theme: *const themes.Theme, context: *Context, found: *const Report, last: usize) !void {
-    const whole = side(context, found, false, last);
+fn composition(ui: *Ui, theme: *const themes.Theme, context: *Context, report: *const Report) !void {
     _ = try memories.begin(ui, theme, .{ .name = "detail" }, "Composição do ativo", false);
-    var index: usize = 0;
-    for (found.rows) |row| {
-        if (row.liability or context.depth(row.account) != 1) continue;
-        const balance = row.months[last].balance;
+    for (report.parts, 0..) |part, index| {
         _ = try ui.open(.{ .index = index }, .{ .axis = .row, .width = .{ .grow = 1 }, .cross = .center, .gap = ui.px(theme.space.medium) });
-        try texts.label(ui, theme, .{ .name = "name" }, context.name(row.account), .{ .width = .{ .grow = 1 } });
-        try texts.label(ui, theme, .{ .name = "share" }, try contexts.percent(context.scratch, balance.cents, whole.cents), .{ .kind = .muted });
-        try texts.label(ui, theme, .{ .name = "value" }, try context.amount(balance), .{ .kind = .strong });
+        try texts.label(ui, theme, .{ .name = "name" }, part.name, .{ .width = .{ .grow = 1 } });
+        try texts.label(ui, theme, .{ .name = "share" }, try contexts.share(context.scratch, part.share), .{ .kind = .muted });
+        try texts.label(ui, theme, .{ .name = "value" }, try context.amount(part.balance), .{ .kind = .strong });
         try ui.close();
-        index += 1;
     }
     try memories.end(ui);
 }
 
-/// The rows the search keeps; the account of each in `accounts`.
-fn rowsOf(context: *Context, found: *const Report, accounts: *std.ArrayList(ids.Id)) ![]const grids.Row {
+/// The rows of the accounts that have the search, the net worth left out, a debt as it is owed; the account of each in
+/// `accounts`.
+fn rowsOf(context: *Context, report: *const Report, accounts: *std.ArrayList(ids.Id)) ![]const grids.Row {
     var rows: std.ArrayList(grids.Row) = .empty;
-    for (found.rows) |row| {
-        const name = context.name(row.account);
-        if (!context.matches(name)) continue;
-        try accounts.append(context.scratch, row.account);
-        const depth = context.depth(row.account);
+    for (report.rows) |row| {
+        const account = row.id orelse continue;
+        if (!context.matches(row.name)) continue;
+        try accounts.append(context.scratch, account);
         const cells = try context.scratch.alloc(grids.Cell, titles.len);
-        for (row.months, 0..) |month, index| cells[index] = .{ .text = try context.amount(month.balance) };
-        cells[12] = .{ .text = try context.amount(row.variation) };
-        try rows.append(context.scratch, .{ .name = name, .depth = depth, .strong = depth == 0, .cells = cells });
+        for (row.balances, 0..) |balance, index| cells[index] = .{ .text = try context.amount(owed(row, balance)) };
+        cells[12] = .{ .text = try context.amount(owed(row, row.variation)) };
+        try rows.append(context.scratch, .{ .name = row.name, .depth = row.depth, .strong = row.depth == 0, .cells = cells });
     }
     return rows.items;
+}
+
+/// The report has a debt as it adds to the net worth, below zero; the table shows what is owed.
+fn owed(row: worth_use_case.Row, value: Money) Money {
+    return if (row.liability) value.negated() else value;
 }

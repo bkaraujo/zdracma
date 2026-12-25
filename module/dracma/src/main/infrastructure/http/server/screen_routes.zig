@@ -487,11 +487,11 @@ fn accountOf(req: *const WebRequest) error{Invalid}!?ids.Id {
     return ids.parse(given) orelse error.Invalid;
 }
 
-fn plannedOf(req: *const WebRequest) bool {
-    return std.mem.eql(u8, req.http.parameter("planned") orelse "", "true");
+fn flagOf(req: *const WebRequest, name: []const u8) bool {
+    return std.mem.eql(u8, req.http.parameter(name) orelse "", "true");
 }
 
-/// Evolução of the year of the query; `planned=true` counts the planned too.
+/// Evolução of the year of the query; `planned=true` counts the planned too, `all=true` lists every account.
 fn evolution(context: ?*anyopaque, req: *WebRequest) anyerror!Response {
     const self = of(context);
     const day = dayOf(self, req) orelse return answers.refused(req.arena, no_day, .unprocessable_content);
@@ -502,7 +502,13 @@ fn evolution(context: ?*anyopaque, req: *WebRequest) anyerror!Response {
     };
     defer loaded.replica.deinit();
     const use_case: overview.OverviewUseCase = .{ .ledger = &loaded.replica.ledger };
-    const spec: overview.Spec = .{ .year = year, .today = day, .planned = plannedOf(req), .search = req.http.parameter("search") orelse "" };
+    const spec: overview.Spec = .{
+        .year = year,
+        .today = day,
+        .planned = flagOf(req, "planned"),
+        .search = req.http.parameter("search") orelse "",
+        .all = flagOf(req, "all"),
+    };
     const computed = try use_case.evolution(req.arena, spec);
     return try answers.encode(req.arena, .ok, try report_wire.evolutionOf(req.arena, computed));
 }
@@ -520,7 +526,8 @@ fn evolutionDetail(context: ?*anyopaque, req: *WebRequest) anyerror!Response {
     };
     defer loaded.replica.deinit();
     const use_case: overview.OverviewUseCase = .{ .ledger = &loaded.replica.ledger };
-    const asked: overview.Asked = .{ .year = year, .account = account, .column = column, .planned = plannedOf(req) };
+    const planned = flagOf(req, "planned");
+    const asked: overview.Asked = .{ .year = year, .account = account, .column = column, .planned = planned, .all = flagOf(req, "all") };
     const computed = try use_case.detail(req.arena, asked, day);
     return try answers.encode(req.arena, .ok, try report_wire.detailOf(req.arena, computed));
 }
@@ -541,7 +548,8 @@ fn netWorth(context: ?*anyopaque, req: *WebRequest) anyerror!Response {
     return try answers.encode(req.arena, .ok, try report_wire.netWorthOf(req.arena, computed));
 }
 
-/// The memória de cálculo of a value of Patrimônio: `account` (none for the net worth) and `column` (0 to 12).
+/// The memória de cálculo of a value of Patrimônio: `account` (none for the net worth) and `column` (0 to 12);
+/// `plain=true` as the desktop shows it.
 fn netWorthMemory(context: ?*anyopaque, req: *WebRequest) anyerror!Response {
     const self = of(context);
     const day = dayOf(self, req) orelse return answers.refused(req.arena, no_day, .unprocessable_content);
@@ -554,7 +562,8 @@ fn netWorthMemory(context: ?*anyopaque, req: *WebRequest) anyerror!Response {
     };
     defer loaded.replica.deinit();
     const use_case: worth.WorthUseCase = .{ .ledger = &loaded.replica.ledger };
-    const computed = try use_case.memory(req.arena, .{ .year = year, .account = account, .column = column });
+    const asked: worth.Asked = .{ .year = year, .account = account, .column = column, .plain = flagOf(req, "plain") };
+    const computed = try use_case.memory(req.arena, asked);
     return try answers.encode(req.arena, .ok, try report_wire.memoryOf(req.arena, computed));
 }
 

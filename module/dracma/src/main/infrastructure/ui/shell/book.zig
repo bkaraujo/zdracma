@@ -1,4 +1,4 @@
-// imports: 17
+// imports: 18
 //! The ledger of this device on disk: loaded from the snapshot and the journal; each change is a list of events,
 //! written to the journal (one `sync`) and only then applied. A new ledger starts with its five roots. In the
 //! standalone mode the ledger is the one chosen, in the database (`attach`): each change is applied, then kept by the
@@ -469,6 +469,8 @@ pub const Library = struct {
     /// The same ledgers over a connection that only reads, where there is one: a ledger is opened through it, so that
     /// opening never waits for a change.
     reads: ?stores.LedgerStore = null,
+    /// In the client mode, where the reports of these ledgers are computed.
+    reports: ?@import("application/ports/report_facade.zig").ReportFacade = null,
 
     pub fn open(self: Library, id: Id) !Book {
         logger.trace(module_name, "book attaching", .{});

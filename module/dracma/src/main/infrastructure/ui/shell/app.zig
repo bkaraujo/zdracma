@@ -1,4 +1,4 @@
-// imports: 22
+// imports: 23
 //! The app the platform runs: it keeps the UI, the book and the screens' state, feeds the UI with the platform's
 //! events, describes the screen on each frame and hands the clipboard's requests to the platform.
 const std = @import("std");
@@ -447,11 +447,19 @@ pub const Application = struct {
             .now = self.now,
             .catalog = self.catalog,
             .source = if (self.mirror) |*mirror| mirror else null,
+            .reports = self.reported(),
             .notices = &self.preferences.toasts,
             .acted = acted,
             .timed = self.ui.input.acted() or self.screens.opened != self.shell.screen,
             .search = search,
         };
+    }
+
+    /// Where the reports come from in the client mode, asked on the queue of the reads.
+    fn reported(self: *const Application) ?@import("infrastructure/ui/screens/form/reported.zig").Source {
+        const library = self.library orelse return null;
+        const facade = library.reports orelse return null;
+        return .{ .facade = facade, .runner = self.queues.read orelse self.queues.write };
     }
 
     fn clipboard(self: *Application) !void {

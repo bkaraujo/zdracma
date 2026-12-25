@@ -1,4 +1,4 @@
-// imports: 19
+// imports: 20
 //! The client mode of `dracma`: the entry point of the platform being compiled.
 const std = @import("std");
 const builtin = @import("builtin");
@@ -50,6 +50,9 @@ pub const Facades = struct {
     admin_target: []const u8 = "servidor",
     /// With `access` and `ledgers`: the same over a connection that only reads, so that no read waits for a change.
     reading: ?Reading = null,
+    /// With `ledgers`: the reports computed where the ledgers are kept (client mode), asked over the connection that
+    /// reads.
+    reports: ?@import("application/ports/report_facade.zig").ReportFacade = null,
 };
 
 /// What is only read, over a connection of its own.
@@ -93,7 +96,7 @@ pub fn runWith(init: std.process.Init, facades: Facades) void {
     application.shell.system = if (dark orelse false) .dark else .light;
     const placed = place(init);
     const folder: ?preferences.Folder = placed catch null;
-    if (facades.ledgers) |store| application.library = .{ .gpa = init.gpa, .io = init.io, .store = store };
+    if (facades.ledgers) |store| application.library = .{ .gpa = init.gpa, .io = init.io, .store = store, .reports = facades.reports };
     readApart(facades.reading, &application);
     // The standalone mode reads the ledger chosen; the others, the book of this device.
     if (facades.ledgers == null) application.adopt(if (placed) |found| open(init, found) else |err| err);

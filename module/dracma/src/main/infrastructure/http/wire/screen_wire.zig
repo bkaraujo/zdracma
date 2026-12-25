@@ -378,9 +378,12 @@ pub const Budget = struct {
     expense: i64 = 0,
     expense_average: i64 = 0,
     percent: i64 = 0,
+    realized: i64 = 0,
+    realized_share: i64 = 0,
     pub const protobuf = .{
         .year = 1, .rows = 2, .result = .{ 3, .sint }, .total = .{ 4, .sint }, .before = .{ 5, .sint }, .income = .{ 6, .sint },
         .income_average = .{ 7, .sint }, .expense = .{ 8, .sint }, .expense_average = .{ 9, .sint }, .percent = .{ 10, .sint },
+        .realized = .{ 11, .sint }, .realized_share = .{ 12, .sint },
     };
 };
 
@@ -578,7 +581,45 @@ pub fn budgetOf(scratch: Allocator, found: planning.Budget) Allocator.Error!Budg
         .expense = found.expense.cents,
         .expense_average = found.expense_average.cents,
         .percent = found.percent,
+        .realized = found.realized.cents,
+        .realized_share = found.realized_share,
     };
+}
+
+/// Orçamento as the client draws it; `error.Invalid` for what is not of the sizes a budget has.
+pub fn budgetFrom(scratch: Allocator, sent: Budget) (Allocator.Error || error{Invalid})!planning.Budget {
+    const rows = try scratch.alloc(planning.Row, sent.rows.len);
+    for (rows, sent.rows) |*slot, row| slot.* = .{
+        .id = row.id,
+        .name = row.name,
+        .depth = std.math.cast(u8, row.depth) orelse return error.Invalid,
+        .kind = @enumFromInt(@intFromEnum(row.kind)),
+        .color = row.color,
+        .months = try monthsFrom(row.months),
+        .total = .of(row.total),
+        .before = .of(row.before),
+    };
+    return .{
+        .year = std.math.cast(u16, sent.year) orelse return error.Invalid,
+        .rows = rows,
+        .result = try monthsFrom(sent.result),
+        .total = .of(sent.total),
+        .before = .of(sent.before),
+        .income = .of(sent.income),
+        .income_average = .of(sent.income_average),
+        .expense = .of(sent.expense),
+        .expense_average = .of(sent.expense_average),
+        .percent = sent.percent,
+        .realized = .of(sent.realized),
+        .realized_share = sent.realized_share,
+    };
+}
+
+fn monthsFrom(sent: []const i64) error{Invalid}![12]@import("domain/shared/money.zig").Money {
+    var result: [12]@import("domain/shared/money.zig").Money = undefined;
+    if (sent.len != result.len) return error.Invalid;
+    for (&result, sent) |*slot, cents| slot.* = .of(cents);
+    return result;
 }
 
 fn centsOf(scratch: Allocator, months: []const @import("domain/shared/money.zig").Money) Allocator.Error![]const i64 {

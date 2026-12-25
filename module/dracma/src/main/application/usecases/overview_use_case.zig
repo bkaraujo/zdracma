@@ -40,18 +40,26 @@ pub const Row = struct {
     color: u32,
     /// The twelve months, then the total and the average.
     cells: [14]Cell,
+    /// Steps from the root; told with `Spec.all`.
+    depth: u8 = 0,
 };
 
 pub const Evolution = struct { year: u16, rows: []const Row };
 
-/// Evolução of `year`, the months gone by as of `today`; with `planned`, the planned count too.
-pub const Spec = struct { year: u16, today: date.Date, planned: bool = false, search: []const u8 = "" };
+/// Evolução of `year`, the months gone by as of `today`; with `planned`, the planned count too. With `all`, every account
+/// of income and expense in the tree's order, as the desktop lists them; without it, Receitas and the accounts right
+/// under Despesas, as the web does.
+pub const Spec = struct { year: u16, today: date.Date, planned: bool = false, search: []const u8 = "", all: bool = false };
 
 /// What a row needs to be listed: the search, the months of the average and the income of each month.
-const Shown = struct { wanted: []const u8, window: Window, revenue: []const Money };
+const Shown = struct { wanted: []const u8, window: Window, revenue: []const Money, all: bool };
+
+/// Months of a year, both ends in.
+const Span = struct { year: u16, first: u8, last: u8 };
 
 /// A value of Evolução: its row (none for the result) and its column (0 to 11 a month, 12 the total, 13 the average).
-pub const Asked = struct { year: u16, account: ?Id, column: u8, planned: bool };
+/// With `all`, of any account, and the average lists only the months it is of.
+pub const Asked = struct { year: u16, account: ?Id, column: u8, planned: bool, all: bool = false };
 
 pub const Entry = struct { day: date.Date, description: []const u8, value: Money };
 
@@ -76,7 +84,7 @@ pub const OverviewUseCase = struct {
     pub fn evolution(self: OverviewUseCase, scratch: Allocator, spec: Spec) Allocator.Error!Evolution {
         const found = try reportOf(self.ledger, scratch, spec);
         const wanted = try texts.normalize(scratch, spec.search);
-        const shown: Shown = .{ .wanted = wanted, .window = windowOf(self.ledger, found), .revenue = found.revenue };
+        const shown: Shown = .{ .wanted = wanted, .window = windowOf(self.ledger, found), .revenue = found.revenue, .all = spec.all };
         var rows: std.ArrayList(Row) = .empty;
         var roots: [2][12]Money = @splat(@splat(.zero));
         for (found.rows) |row| {
@@ -92,56 +100,45 @@ pub const OverviewUseCase = struct {
         return .{ .year = spec.year, .rows = rows.items };
     }
 
-    /// The row of Receitas, or of an account right under Despesas, when its name has the search.
+    /// The row of Receitas, or of an account right under Despesas (any account with `all`), when its name has the search.
     fn listed(self: OverviewUseCase, scratch: Allocator, row: evolutions.Row, kind: Kind, shown: Shown) Allocator.Error!?Row {
         const account = self.ledger.chart.get(row.account);
         const wanted_depth: u8 = if (kind == .income) 0 else 1;
-        if (depthOf(self.ledger, account) != wanted_depth) return null;
+        const depth = depthOf(self.ledger, account);
+        if (!shown.all and depth != wanted_depth) return null;
         const names: entries.EntriesUseCase = .{ .ledger = self.ledger };
         const name = names.name(row.account);
         if (std.mem.indexOf(u8, try texts.normalize(scratch, name), shown.wanted) == null) return null;
 
         const records = @import("application/usecases/records_use_case.zig");
         const colors: records.RecordsUseCase = .{ .ledger = self.ledger };
-        const color = if (kind == .expense) try colors.colorOf(scratch, row.account) else 0;
-        const cells = cellsOf(row.values[0..12].*, kind, shown.window, shown.revenue);
-        return .{ .id = row.account, .name = name, .kind = kind, .color = color, .cells = cells };
+        const color = if (kind == .expense and depth == wanted_depth) try colors.colorOf(scratch, row.account) else 0;
+        var cells = cellsOf(row.values[0..12].*, kind, shown.window, shown.revenue);
+        // Despesas itself has nothing of its own to be told from.
+        if (depth == 0) for (&cells) |*cell| {
+            cell.heat = .none;
+        };
+        return .{ .id = row.account, .name = name, .kind = kind, .color = color, .cells = cells, .depth = depth };
     }
 
     /// What a value of Evolução is made of; the result has no transactions of its own.
     pub fn detail(self: OverviewUseCase, scratch: Allocator, asked: Asked, today: date.Date) Allocator.Error!Detail {
-        const shown = try self.evolution(scratch, .{ .year = asked.year, .today = today, .planned = asked.planned });
+        const shown = try self.evolution(scratch, .{ .year = asked.year, .today = today, .planned = asked.planned, .all = asked.all });
         const column = @min(asked.column, 13);
         const row = rowOf(shown, asked.account);
-        const found = try self.entriesOf(scratch, row.id, asked, column);
+        const span = try self.spanOf(scratch, asked, column, today);
+        const found = try entriesOf(self.ledger, scratch, row.id, span, asked.planned);
         return .{ .title = try self.pathOf(scratch, row), .value = row.cells[column].value, .entries = found };
     }
 
-    /// The transactions of the row in the months of `column` (the total and the average: the whole year).
-    fn entriesOf(self: OverviewUseCase, scratch: Allocator, account: ?Id, asked: Asked, column: u8) Allocator.Error![]const Entry {
-        const id = account orelse return &.{};
-        const first: u8 = if (column < 12) column + 1 else 1;
-        const last: u8 = if (column < 12) column + 1 else 12;
-
-        const periods = @import("domain/ledger/period.zig");
-        const range: periods.Range = .{
-            .first = date.first(.{ .year = asked.year, .month = first }),
-            .last = date.last(.{ .year = asked.year, .month = last }),
-        };
-
-        const sums = @import("domain/reporting/sums.zig");
-        const found = try sums.entries(self.ledger, scratch, .{ .account = id, .range = range, .planned = asked.planned });
-        const result = try scratch.alloc(Entry, found.len);
-        for (result, found) |*slot, entry| {
-            const leg = entry.legs[0];
-            const shown = entry.transaction.shown();
-            const description = if (leg.installment) |installment|
-                try std.fmt.allocPrint(scratch, "{s} ({d}/{d})", .{ shown, installment, entry.transaction.installments })
-            else
-                shown;
-            slot.* = .{ .day = entry.transaction.effective(leg), .description = description, .value = entry.value };
-        }
-        return result;
+    /// The months whose transactions make the value of `column`: its month, or the year; with `all`, the average is of
+    /// the months it was taken of (none when there is none).
+    fn spanOf(self: OverviewUseCase, scratch: Allocator, asked: Asked, column: u8, today: date.Date) Allocator.Error!?Span {
+        if (column < 12) return .{ .first = column + 1, .last = column + 1, .year = asked.year };
+        if (column == 12 or !asked.all) return .{ .first = 1, .last = 12, .year = asked.year };
+        const window = windowOf(self.ledger, try reportOf(self.ledger, scratch, .{ .year = asked.year, .today = today }));
+        if (window.end <= window.first) return null;
+        return .{ .first = @intCast(window.first + 1), .last = @intCast(window.end), .year = asked.year };
     }
 
     /// "Despesas › Moradia", "Receitas", "Resultado".
@@ -151,6 +148,37 @@ pub const OverviewUseCase = struct {
         return names.path(scratch, id);
     }
 };
+
+/// The transactions of the row in the months of `span`; none for the result.
+fn entriesOf(ledger: *const Ledger, scratch: Allocator, account: ?Id, span: ?Span, planned: bool) Allocator.Error![]const Entry {
+    const id = account orelse return &.{};
+    const months = span orelse return &.{};
+
+    const periods = @import("domain/ledger/period.zig");
+    const range: periods.Range = .{
+        .first = date.first(.{ .year = months.year, .month = months.first }),
+        .last = date.last(.{ .year = months.year, .month = months.last }),
+    };
+
+    const sums = @import("domain/reporting/sums.zig");
+    return described(scratch, try sums.entries(ledger, scratch, .{ .account = id, .range = range, .planned = planned }));
+}
+
+/// The transactions as a report lists them: the day each counts and what it says, with the installment of a purchase in
+/// installments ("Geladeira (3/10)").
+pub fn described(scratch: Allocator, found: []const @import("domain/reporting/sums.zig").Entry) Allocator.Error![]const Entry {
+    const result = try scratch.alloc(Entry, found.len);
+    for (result, found) |*slot, entry| {
+        const leg = entry.legs[0];
+        const shown = entry.transaction.shown();
+        const description = if (leg.installment) |installment|
+            try std.fmt.allocPrint(scratch, "{s} ({d}/{d})", .{ shown, installment, entry.transaction.installments })
+        else
+            shown;
+        slot.* = .{ .day = entry.transaction.effective(leg), .description = description, .value = entry.value };
+    }
+    return result;
+}
 
 /// The row of `account`; the result when there is none such.
 fn rowOf(shown: Evolution, account: ?Id) Row {

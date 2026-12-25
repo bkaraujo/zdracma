@@ -49,7 +49,7 @@ host (o client chega a `localhost:5000`), com:
 - o `/etc/localtime` e o `/usr/share/zoneinfo` do host, só leitura, para o "hoje" ser o deste computador (sem eles, UTC);
 - `TZ`, `LANG`, `LC_*` e as `DRACMA_*` do host, menos `DRACMA_LOG_FILE`.
 
-Renderizador da CPU, como no AppImage (os drivers Vulkan do sistema são de glibc). As fontes vêm embutidas no binário; o
+O renderizador é só o da CPU, como no AppImage. As fontes vêm embutidas no binário; o
 mapa do teclado vem do compositor ou do servidor X.
 
 ## CI

@@ -50,7 +50,8 @@ pub const EvolutionRow = struct {
     kind: EvolutionKind = .income,
     color: u32 = 0,
     cells: []const EvolutionCell = &.{},
-    pub const protobuf = .{ .id = 1, .name = .{ 2, .string }, .kind = 3, .color = 4, .cells = 5 };
+    depth: u32 = 0,
+    pub const protobuf = .{ .id = 1, .name = .{ 2, .string }, .kind = 3, .color = 4, .cells = 5, .depth = 6 };
 };
 
 pub const Evolution = struct {
@@ -85,8 +86,10 @@ pub const WorthRow = struct {
     color: u32 = 0,
     balances: []const i64 = &.{},
     variation: i64 = 0,
+    liability: bool = false,
     pub const protobuf = .{
         .id = 1, .name = .{ 2, .string }, .depth = 3, .kind = 4, .color = 5, .balances = .{ 6, .sint }, .variation = .{ 7, .sint },
+        .liability = 8,
     };
 };
 
@@ -155,7 +158,8 @@ pub fn evolutionOf(scratch: Allocator, found: overview.Evolution) Allocator.Erro
         for (cells, row.cells) |*cell, each| {
             cell.* = .{ .value = each.value.cents, .share = each.share, .heat = @enumFromInt(@intFromEnum(each.heat)) };
         }
-        slot.* = .{ .id = row.id, .name = row.name, .kind = @enumFromInt(@intFromEnum(row.kind)), .color = row.color, .cells = cells };
+        const kind: EvolutionKind = @enumFromInt(@intFromEnum(row.kind));
+        slot.* = .{ .id = row.id, .name = row.name, .kind = kind, .color = row.color, .cells = cells, .depth = row.depth };
     }
     return .{ .year = found.year, .rows = rows };
 }
@@ -174,6 +178,7 @@ pub fn netWorthOf(scratch: Allocator, found: worth.NetWorth) Allocator.Error!Net
         .color = row.color,
         .balances = try centsOf(scratch, &row.balances),
         .variation = row.variation.cents,
+        .liability = row.liability,
     };
     const parts = try scratch.alloc(WorthPart, found.parts.len);
     for (parts, found.parts) |*slot, part| slot.* = .{ .name = part.name, .color = part.color, .balance = part.balance.cents, .share = part.share };
@@ -210,5 +215,100 @@ fn entriesOf(scratch: Allocator, found: []const overview.Entry) Allocator.Error!
 fn centsOf(scratch: Allocator, values: []const Money) Allocator.Error![]const i64 {
     const result = try scratch.alloc(i64, values.len);
     for (result, values) |*slot, value| slot.* = value.cents;
+    return result;
+}
+
+// From the wire: the reports the client draws. What is not of the sizes a report has is `error.Invalid`.
+
+pub const Error = Allocator.Error || error{Invalid};
+
+pub fn homeFrom(scratch: Allocator, sent: Home) Error!overview.Home {
+    const months = try scratch.alloc(overview.Moved, sent.months.len);
+    for (months, sent.months) |*slot, month| {
+        if (month.month < 1 or month.month > 12) return error.Invalid;
+        slot.* = .{
+            .month = .{ .year = std.math.cast(u16, month.year) orelse return error.Invalid, .month = @intCast(month.month) },
+            .incoming = .of(month.incoming),
+            .outgoing = .of(month.outgoing),
+        };
+    }
+    return .{ .months = months, .incoming = .of(sent.incoming), .outgoing = .of(sent.outgoing), .net = .of(sent.net) };
+}
+
+pub fn evolutionFrom(scratch: Allocator, sent: Evolution) Error!overview.Evolution {
+    const rows = try scratch.alloc(overview.Row, sent.rows.len);
+    for (rows, sent.rows) |*slot, row| {
+        var cells: [14]overview.Cell = undefined;
+        if (row.cells.len != cells.len) return error.Invalid;
+        for (&cells, row.cells) |*cell, each| {
+            cell.* = .{ .value = .of(each.value), .share = each.share, .heat = @enumFromInt(@intFromEnum(each.heat)) };
+        }
+        slot.* = .{
+            .id = row.id,
+            .name = row.name,
+            .kind = @enumFromInt(@intFromEnum(row.kind)),
+            .color = row.color,
+            .cells = cells,
+            .depth = std.math.cast(u8, row.depth) orelse return error.Invalid,
+        };
+    }
+    return .{ .year = std.math.cast(u16, sent.year) orelse return error.Invalid, .rows = rows };
+}
+
+pub fn detailFrom(scratch: Allocator, sent: EvolutionDetail) Error!overview.Detail {
+    return .{ .title = sent.title, .value = .of(sent.value), .entries = try entriesFrom(scratch, sent.entries) };
+}
+
+pub fn netWorthFrom(scratch: Allocator, sent: NetWorth) Error!worth.NetWorth {
+    if (sent.last >= 12) return error.Invalid;
+    const rows = try scratch.alloc(worth.Row, sent.rows.len);
+    for (rows, sent.rows) |*slot, row| slot.* = .{
+        .id = row.id,
+        .name = row.name,
+        .depth = std.math.cast(u8, row.depth) orelse return error.Invalid,
+        .kind = @enumFromInt(@intFromEnum(row.kind)),
+        .color = row.color,
+        .balances = try monthsFrom(row.balances),
+        .variation = .of(row.variation),
+        .liability = row.liability,
+    };
+    const parts = try scratch.alloc(worth.Part, sent.parts.len);
+    for (parts, sent.parts) |*slot, part| {
+        slot.* = .{ .name = part.name, .color = part.color, .balance = .of(part.balance), .share = part.share };
+    }
+    return .{
+        .year = std.math.cast(u16, sent.year) orelse return error.Invalid,
+        .last = @intCast(sent.last),
+        .rows = rows,
+        .worth = try monthsFrom(sent.worth),
+        .assets = .of(sent.assets),
+        .assets_change = .of(sent.assets_change),
+        .liabilities = .of(sent.liabilities),
+        .month_change = .of(sent.month_change),
+        .previous = .of(sent.previous),
+        .grown = .of(sent.grown),
+        .growth = sent.growth,
+        .parts = parts,
+    };
+}
+
+pub fn memoryFrom(scratch: Allocator, sent: Memory) Error!worth.Memory {
+    const lines = try scratch.alloc(worth.Line, sent.lines.len);
+    for (lines, sent.lines) |*slot, line| slot.* = .{ .label = line.label, .value = .of(line.value), .strong = line.strong };
+    return .{ .title = sent.title, .lines = lines, .entries = try entriesFrom(scratch, sent.entries) };
+}
+
+fn entriesFrom(scratch: Allocator, sent: []const Entry) Allocator.Error![]const overview.Entry {
+    const result = try scratch.alloc(overview.Entry, sent.len);
+
+    const date = @import("domain/shared/date.zig");
+    for (result, sent) |*slot, entry| slot.* = .{ .day = date.fromSerial(entry.day), .description = entry.description, .value = .of(entry.value) };
+    return result;
+}
+
+fn monthsFrom(sent: []const i64) error{Invalid}![12]Money {
+    var result: [12]Money = undefined;
+    if (sent.len != result.len) return error.Invalid;
+    for (&result, sent) |*slot, cents| slot.* = .of(cents);
     return result;
 }

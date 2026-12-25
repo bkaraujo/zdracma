@@ -33,6 +33,8 @@ pub const Row = struct {
     balances: [12]Money,
     /// From the balance of January to that of December.
     variation: Money,
+    /// Of Passivo: the balances add to the net worth, so a debt is negative.
+    liability: bool = false,
 };
 
 /// A part of the assets at the end of the month of the figures; `share` in hundredths of a percent.
@@ -59,8 +61,9 @@ pub const NetWorth = struct {
     parts: []const Part,
 };
 
-/// A value of the table: its row (none for the net worth) and its column (0 to 11 a month, 12 the change).
-pub const Asked = struct { year: u16, account: ?Id, column: u8 };
+/// A value of the table: its row (none for the net worth) and its column (0 to 11 a month, 12 the change). With `plain`,
+/// as the desktop shows it: a debt as it is owed, the months named "Ago/26" and each entry with its installment.
+pub const Asked = struct { year: u16, account: ?Id, column: u8, plain: bool = false };
 
 pub const Line = struct { label: []const u8, value: Money, strong: bool = false };
 
@@ -105,6 +108,7 @@ pub const WorthUseCase = struct {
                 .color = color,
                 .balances = balances,
                 .variation = balances[11].minus(balances[0]),
+                .liability = row.liability,
             });
         }
         for (parts.items) |*part| part.share = part.balance.shareOf(result.assets);
@@ -142,6 +146,7 @@ pub const WorthUseCase = struct {
         else
             try std.fmt.allocPrint(scratch, "Variação de {d}", .{asked.year});
         const row = rowOf(found, asked.account) orelse return self.total(scratch, found, column, when);
+        if (asked.plain) return self.plain(scratch, row, asked.year, column);
         const names: entries.EntriesUseCase = .{ .ledger = self.ledger };
         const title = try std.fmt.allocPrint(scratch, "{s} · {s}", .{ names.name(row.account), when });
         const first: u8 = if (column < 12) column + 1 else 1;
@@ -167,6 +172,37 @@ pub const WorthUseCase = struct {
             .{ .label = "+ Acréscimos", .value = plus },
             .{ .label = "− Reduções", .value = minus },
             .{ .label = "= Saldo final", .value = balances[column], .strong = true },
+        }) };
+    }
+
+    /// The memória de cálculo as the desktop shows it: a month is the balance before, what raised and lowered it and the
+    /// balance after, as they are (a debt is what is owed); the change is the year's ends.
+    fn plain(self: WorthUseCase, scratch: Allocator, row: worths.Row, year: u16, column: u8) Allocator.Error!Memory {
+        const names: entries.EntriesUseCase = .{ .ledger = self.ledger };
+        const short_year = year % 100;
+        const when = if (column < 12)
+            try std.fmt.allocPrint(scratch, "{s}/{d:0>2}", .{ capitals[column], short_year })
+        else
+            try std.fmt.allocPrint(scratch, "Variação de {d}", .{year});
+        const title = try std.fmt.allocPrint(scratch, "{s} · {s}", .{ names.name(row.account), when });
+        const first: u8 = if (column < 12) column + 1 else 1;
+        const last: u8 = if (column < 12) column + 1 else 12;
+        const range: periods.Range = .{ .first = date.first(.{ .year = year, .month = first }), .last = date.last(.{ .year = year, .month = last }) };
+        const sums = @import("domain/reporting/sums.zig");
+        const listed = try overview.described(scratch, try sums.entries(self.ledger, scratch, .{ .account = row.account, .range = range }));
+        if (column == 12) {
+            return .{ .title = title, .entries = listed, .lines = try scratch.dupe(Line, &.{
+                .{ .label = try std.fmt.allocPrint(scratch, "Saldo em Dez/{d:0>2}", .{short_year}), .value = row.months[11].balance },
+                .{ .label = try std.fmt.allocPrint(scratch, "− Saldo em Jan/{d:0>2}", .{short_year}), .value = row.months[0].balance },
+                .{ .label = "= Variação", .value = row.variation, .strong = true },
+            }) };
+        }
+        const month = row.months[column];
+        return .{ .title = title, .entries = listed, .lines = try scratch.dupe(Line, &.{
+            .{ .label = "Saldo anterior", .value = month.previous },
+            .{ .label = "+ Acréscimos", .value = month.raised },
+            .{ .label = "− Reduções", .value = month.amortized },
+            .{ .label = "= Saldo final", .value = month.balance, .strong = true },
         }) };
     }
 
@@ -234,6 +270,8 @@ fn depthOf(ledger: *const Ledger, account: anytype) u8 {
     while (ledger.chart.parentOf(each)) |parent| : (depth +|= 1) each = parent;
     return depth;
 }
+
+const capitals = [_][]const u8{ "Jan", "Fev", "Mar", "Abr", "Mai", "Jun", "Jul", "Ago", "Set", "Out", "Nov", "Dez" };
 
 const short = [_][]const u8{ "jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez" };
 

@@ -2,6 +2,8 @@
 
 Receitas, despesas e resultado mês a mês, com total, média e percentual da receita. Clicar num valor abre os lançamentos dele.
 
+No modo `client` o cálculo vem pronto do servidor; o desktop só desenha.
+
 ## Código
 
 - `module/dracma/src/main/domain/reporting/evolution.zig`
@@ -9,3 +11,6 @@ Receitas, despesas e resultado mês a mês, com total, média e percentual da re
 - `module/dracma/src/main/infrastructure/ui/screens/form/evolution.zig`
 - `module/dracma/src/main/infrastructure/http/server/screen_routes.zig`
 - `module/dracma/src/web/evolution.js`
+- `module/dracma/src/main/application/usecases/screen_reports_use_case.zig`
+- `module/dracma/src/main/infrastructure/ui/screens/form/reported.zig`
+- `module/dracma/src/main/infrastructure/http/client/remote_report_facade.zig`

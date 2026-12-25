@@ -31,6 +31,7 @@ test {
     _ = @import("infrastructure/http/admin_routes_test.zig");
     _ = @import("infrastructure/http/admin_wire_test.zig");
     _ = @import("infrastructure/http/remote_admin_test.zig");
+    _ = @import("infrastructure/http/remote_report_test.zig");
     _ = @import("infrastructure/http/ledger_routes_test.zig");
     _ = @import("infrastructure/http/screen_routes_test.zig");
     _ = @import("infrastructure/http/report_routes_test.zig");
@@ -128,6 +129,7 @@ test {
     _ = @import("infrastructure/ui/statement_mirror_test.zig");
     _ = @import("infrastructure/ui/installments_screen_test.zig");
     _ = @import("infrastructure/ui/calendar_test.zig");
+    _ = @import("infrastructure/ui/client_reports_screen_test.zig");
     _ = @import("infrastructure/ui/evolution_screen_test.zig");
     _ = @import("infrastructure/ui/budget_screen_test.zig");
     _ = @import("infrastructure/ui/budget_moves_test.zig");
