@@ -1,14 +1,15 @@
 //! Sobre: the version of the format on disk, where the book lives and the font's license.
+const messages = @import("domain/shared/messages.zig");
 const themes = @import("infrastructure/ui/toolkit/theme.zig");
 const uis = @import("infrastructure/ui/toolkit/ui.zig");
 const Ui = uis.Ui;
 
 const lines = [_][2][]const u8{
-    .{ "Programa", "dracma: finanças pessoais, sem nuvem obrigatória." },
-    .{ "Dados", "O livro fica neste computador, em $XDG_DATA_HOME/dracma (ou ~/.local/share/dracma)." },
-    .{ "Fonte", "Liberation Sans, licença SIL Open Font License 1.1." },
-    .{ "Ícones", "Font Awesome Free 7.3.1 by Fonticons, Inc. (fontawesome.com), licença CC BY 4.0." },
-    .{ "Valores", "Todo valor tem duas casas decimais; datas pelo calendário do computador (UTC)." },
+    .{ messages.text("about.program"), messages.text("about.program.text") },
+    .{ messages.text("about.data"), messages.text("about.data.desktop") },
+    .{ messages.text("about.font"), messages.text("about.font.text") },
+    .{ messages.text("about.icons"), messages.text("about.icons.text") },
+    .{ messages.text("about.values"), messages.text("about.values.desktop") },
 };
 
 pub fn build(ui: *Ui, theme: *const themes.Theme) !void {

@@ -1,4 +1,4 @@
-// imports: 14
+// imports: 16
 //! Evolução: income and expense month by month in the year of the top bar, only the table: every account in a grid
 //! (the months share the width and scroll sideways when they don't fit) with its total and average, an expense month
 //! well above its average tinted as bad and well below as good. The average is of the months gone by since the first
@@ -11,6 +11,7 @@ const std = @import("std");
 const overview = @import("application/usecases/overview_use_case.zig");
 const Report = overview.Evolution;
 const ids = @import("domain/shared/id.zig");
+const messages = @import("domain/shared/messages.zig");
 const money = @import("domain/shared/money.zig");
 const contexts = @import("infrastructure/ui/screens/context.zig");
 const Context = contexts.Context;
@@ -24,7 +25,7 @@ const lists = @import("infrastructure/ui/widgets/list.zig");
 
 const module_name: []const u8 = "dracma.infrastructure.ui.screens.form";
 
-const titles = contexts.months ++ [_][]const u8{ "Total", "Média" };
+const titles = contexts.months ++ [_][]const u8{ messages.text("widgets.column.total"), messages.text("widgets.column.average") };
 
 pub const Evolution = struct {
     /// Scrolled to the end at first: the last months, the total and the average.
@@ -62,7 +63,7 @@ pub const Evolution = struct {
         var accounts: std.ArrayList(ids.Id) = .empty;
         const rows = try rowsOf(theme, context, report, &accounts, self.memory);
         const listed = watch.lap();
-        const spec: grids.Spec = .{ .head = "Conta", .titles = &titles };
+        const spec: grids.Spec = .{ .head = messages.text("widgets.column.account"), .titles = &titles };
         if (try grids.grid(ui, theme, .{ .name = "grid" }, &self.scroll, spec, rows)) |pick| {
             if (self.memory == null) self.keep(ui, screen.child("grid"), ui.px(memories.width) + gap, spec.cell_width);
             self.memory = .{ .account = accounts.items[pick.row], .column = pick.column };
@@ -125,15 +126,21 @@ fn rowOf(report: *const Report, account: ids.Id) ?overview.Row {
 
 /// What the value is: "Ago/26 · 12 lançamentos · 5.999,10", "Total de 2026 · …" or "Média de 2026 · …".
 pub fn captionOf(context: *const Context, column: usize, count: usize, value: money.Money) ![]const u8 {
+    const i18n = @import("commons/i18n.zig");
     const scratch = context.scratch;
     const year = context.period.year;
+    const years = [_]i18n.Arg{.{ .name = "year", .value = .{ .plain = year } }};
     const what = switch (column) {
         0...11 => try contexts.short(scratch, .{ .year = year, .month = @as(u8, @intCast(column + 1)) }),
-        12 => try std.fmt.allocPrint(scratch, "Total de {d}", .{year}),
-        else => try std.fmt.allocPrint(scratch, "Média de {d}", .{year}),
+        12 => try messages.fill(scratch, "evolution.ui.total", &years),
+        else => try messages.fill(scratch, "evolution.ui.average", &years),
     };
-    const noun = if (count == 1) "lançamento" else "lançamentos";
-    return std.fmt.allocPrint(scratch, "{s} · {d} {s} · {s}", .{ what, count, noun, try context.amount(value) });
+    const counts = [_]i18n.Arg{.{ .name = "count", .value = .{ .plain = @intCast(count) } }};
+    const counted = if (count == 1)
+        try messages.fill(scratch, "evolution.ui.count.one", &counts)
+    else
+        try messages.fill(scratch, "evolution.ui.count.many", &counts);
+    return std.fmt.allocPrint(scratch, "{s} · {s} · {s}", .{ what, counted, try context.amount(value) });
 }
 
 /// The rows of the accounts that have the search, the result left out; the account of each in `accounts`; the value

@@ -9,13 +9,14 @@ const Line = cells.Line;
 const documents = @import("domain/importing/document.zig");
 const Document = documents.Document;
 const date = @import("domain/shared/date.zig");
+const messages = @import("domain/shared/messages.zig");
 const money = @import("domain/shared/money.zig");
 const Money = money.Money;
 const amount = @import("infrastructure/importing/bank/amount.zig");
 const texts = @import("infrastructure/importing/bank/texts.zig");
 
 /// The name of the line of the yield of the account.
-pub const yield_name = "Rendimento da conta";
+pub const yield_name = messages.text("import.yield_name");
 const balance_name = "Saldo Diário";
 /// Where the columns of the transaction, of the description and of the value start.
 const transaction: texts.Span = .{ .from = 170, .to = 295 };

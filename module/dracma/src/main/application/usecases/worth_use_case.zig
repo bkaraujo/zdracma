@@ -17,6 +17,7 @@ const worths = @import("domain/reporting/net_worth.zig");
 const date = @import("domain/shared/date.zig");
 const ids = @import("domain/shared/id.zig");
 const Id = ids.Id;
+const messages = @import("domain/shared/messages.zig");
 const Money = @import("domain/shared/money.zig").Money;
 
 /// A root (Ativo or Passivo), an account under one, or the net worth.
@@ -114,7 +115,8 @@ pub const WorthUseCase = struct {
         for (parts.items) |*part| part.share = part.balance.shareOf(result.assets);
         const variation = result.worth[11].minus(result.worth[0]);
         const total_row: Row = .{
-            .id = null, .name = "Patrimônio líquido", .depth = 0, .kind = .total, .color = 0, .balances = result.worth, .variation = variation,
+            .id = null, .name = messages.text("report.net_worth"), .depth = 0, .kind = .total, .color = 0,
+            .balances = result.worth, .variation = variation,
         };
         try rows.append(scratch, total_row);
         const before = if (last == 0) found.previous else result.worth[last - 1];
@@ -144,7 +146,7 @@ pub const WorthUseCase = struct {
         const when = if (column < 12)
             try monthText(scratch, .{ .year = asked.year, .month = column + 1 })
         else
-            try std.fmt.allocPrint(scratch, "Variação de {d}", .{asked.year});
+            try variationOf(scratch, asked.year);
         const row = rowOf(found, asked.account) orelse return self.total(scratch, found, column, when);
         if (asked.plain) return self.plain(scratch, row, asked.year, column);
         const names: entries.EntriesUseCase = .{ .ledger = self.ledger };
@@ -159,19 +161,19 @@ pub const WorthUseCase = struct {
         const balances = balancesOf(row);
         if (column == 12) {
             return .{ .title = title, .entries = listed, .lines = try scratch.dupe(Line, &.{
-                .{ .label = try std.fmt.allocPrint(scratch, "Saldo em dez/{d:0>2}", .{asked.year % 100}), .value = balances[11] },
-                .{ .label = try std.fmt.allocPrint(scratch, "− Saldo em jan/{d:0>2}", .{asked.year % 100}), .value = balances[0] },
-                .{ .label = "= Variação", .value = balances[11].minus(balances[0]), .strong = true },
+                .{ .label = try balanceOf(scratch, "report.memory.balance_at", short[11], asked.year), .value = balances[11] },
+                .{ .label = try balanceOf(scratch, "report.memory.balance_from", short[0], asked.year), .value = balances[0] },
+                .{ .label = messages.text("report.memory.variation"), .value = balances[11].minus(balances[0]), .strong = true },
             }) };
         }
         const month = row.months[column];
         const plus = if (row.liability) month.amortized else month.raised;
         const minus = if (row.liability) month.raised else month.amortized;
         return .{ .title = title, .entries = listed, .lines = try scratch.dupe(Line, &.{
-            .{ .label = "Saldo anterior", .value = signed(row, month.previous) },
-            .{ .label = "+ Acréscimos", .value = plus },
-            .{ .label = "− Reduções", .value = minus },
-            .{ .label = "= Saldo final", .value = balances[column], .strong = true },
+            .{ .label = messages.text("report.memory.previous"), .value = signed(row, month.previous) },
+            .{ .label = messages.text("report.memory.raised"), .value = plus },
+            .{ .label = messages.text("report.memory.lowered"), .value = minus },
+            .{ .label = messages.text("report.memory.final"), .value = balances[column], .strong = true },
         }) };
     }
 
@@ -179,11 +181,10 @@ pub const WorthUseCase = struct {
     /// balance after, as they are (a debt is what is owed); the change is the year's ends.
     fn plain(self: WorthUseCase, scratch: Allocator, row: worths.Row, year: u16, column: u8) Allocator.Error!Memory {
         const names: entries.EntriesUseCase = .{ .ledger = self.ledger };
-        const short_year = year % 100;
         const when = if (column < 12)
-            try std.fmt.allocPrint(scratch, "{s}/{d:0>2}", .{ capitals[column], short_year })
+            try monthYear(scratch, capitals[column], year)
         else
-            try std.fmt.allocPrint(scratch, "Variação de {d}", .{year});
+            try variationOf(scratch, year);
         const title = try std.fmt.allocPrint(scratch, "{s} · {s}", .{ names.name(row.account), when });
         const first: u8 = if (column < 12) column + 1 else 1;
         const last: u8 = if (column < 12) column + 1 else 12;
@@ -192,17 +193,17 @@ pub const WorthUseCase = struct {
         const listed = try overview.described(scratch, try sums.entries(self.ledger, scratch, .{ .account = row.account, .range = range }));
         if (column == 12) {
             return .{ .title = title, .entries = listed, .lines = try scratch.dupe(Line, &.{
-                .{ .label = try std.fmt.allocPrint(scratch, "Saldo em Dez/{d:0>2}", .{short_year}), .value = row.months[11].balance },
-                .{ .label = try std.fmt.allocPrint(scratch, "− Saldo em Jan/{d:0>2}", .{short_year}), .value = row.months[0].balance },
-                .{ .label = "= Variação", .value = row.variation, .strong = true },
+                .{ .label = try balanceOf(scratch, "report.memory.balance_at", capitals[11], year), .value = row.months[11].balance },
+                .{ .label = try balanceOf(scratch, "report.memory.balance_from", capitals[0], year), .value = row.months[0].balance },
+                .{ .label = messages.text("report.memory.variation"), .value = row.variation, .strong = true },
             }) };
         }
         const month = row.months[column];
         return .{ .title = title, .entries = listed, .lines = try scratch.dupe(Line, &.{
-            .{ .label = "Saldo anterior", .value = month.previous },
-            .{ .label = "+ Acréscimos", .value = month.raised },
-            .{ .label = "− Reduções", .value = month.amortized },
-            .{ .label = "= Saldo final", .value = month.balance, .strong = true },
+            .{ .label = messages.text("report.memory.previous"), .value = month.previous },
+            .{ .label = messages.text("report.memory.raised"), .value = month.raised },
+            .{ .label = messages.text("report.memory.lowered"), .value = month.amortized },
+            .{ .label = messages.text("report.memory.final"), .value = month.balance, .strong = true },
         }) };
     }
 
@@ -217,11 +218,11 @@ pub const WorthUseCase = struct {
             const value = if (column < 12) balances[column] else balances[11].minus(balances[0]);
             if (row.liability) liabilities = liabilities.plus(value) else assets = assets.plus(value);
         }
-        const title = try std.fmt.allocPrint(scratch, "Patrimônio líquido · {s}", .{when});
+        const title = try std.fmt.allocPrint(scratch, "{s} · {s}", .{ messages.text("report.net_worth"), when });
         return .{ .title = title, .entries = &.{}, .lines = try scratch.dupe(Line, &.{
-            .{ .label = "Ativo", .value = assets },
-            .{ .label = "+ Passivo", .value = liabilities },
-            .{ .label = "= Patrimônio líquido", .value = assets.plus(liabilities), .strong = true },
+            .{ .label = messages.text("report.root.asset"), .value = assets },
+            .{ .label = messages.text("report.memory.liabilities"), .value = liabilities },
+            .{ .label = messages.text("report.memory.net_worth"), .value = assets.plus(liabilities), .strong = true },
         }) };
     }
 };
@@ -271,11 +272,40 @@ fn depthOf(ledger: *const Ledger, account: anytype) u8 {
     return depth;
 }
 
-const capitals = [_][]const u8{ "Jan", "Fev", "Mar", "Abr", "Mai", "Jun", "Jul", "Ago", "Set", "Out", "Nov", "Dez" };
+/// "jan" to "dez".
+const short = block: {
+    var names: [12][]const u8 = undefined;
+    for (&names, 1..) |*name, month| {
+        name.* = std.mem.trimEnd(u8, messages.text(std.fmt.comptimePrint("format.month.short.{d}", .{month})), ".");
+    }
+    const result = names;
+    break :block result;
+};
 
-const short = [_][]const u8{ "jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez" };
+/// "Jan" to "Dez".
+const capitals = block: {
+    var names: [12][]const u8 = undefined;
+    for (&names, short) |*name, lower| name.* = .{std.ascii.toUpper(lower[0])} ++ lower[1..];
+    const result = names;
+    break :block result;
+};
 
 /// "dez/26".
 fn monthText(scratch: Allocator, month: date.YearMonth) Allocator.Error![]const u8 {
-    return std.fmt.allocPrint(scratch, "{s}/{d:0>2}", .{ short[month.month - 1], month.year % 100 });
+    return monthYear(scratch, short[month.month - 1], month.year);
+}
+
+fn monthYear(scratch: Allocator, name: []const u8, year: u16) Allocator.Error![]const u8 {
+    return std.fmt.allocPrint(scratch, "{s}/{d:0>2}", .{ name, year % 100 });
+}
+
+/// "Variação de 2026".
+fn variationOf(scratch: Allocator, year: u16) Allocator.Error![]const u8 {
+    return messages.fill(scratch, "report.variation_of", &.{.{ .name = "year", .value = .{ .plain = year } }});
+}
+
+/// "Saldo em dez/26", with the text of `key`.
+fn balanceOf(scratch: Allocator, comptime key: []const u8, month: []const u8, year: u16) Allocator.Error![]const u8 {
+    const named = try monthYear(scratch, month, year);
+    return messages.fill(scratch, key, &.{.{ .name = "month", .value = .{ .text = named } }});
 }

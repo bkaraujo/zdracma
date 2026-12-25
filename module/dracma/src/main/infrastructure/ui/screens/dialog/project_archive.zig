@@ -19,27 +19,28 @@ pub const Archive = struct {
             self.confirming = null;
             return null;
         };
-        const title = try std.fmt.allocPrint(context.scratch, "Arquivar {s}?", .{project.name});
+
+        const messages = @import("domain/shared/messages.zig");
+        const title = try messages.fill(context.scratch, "projects.ui.archive.title", &.{.{ .name = "name", .value = .{ .text = project.name } }});
 
         const dialogs = @import("infrastructure/ui/widgets/dialog.zig");
         if (try dialogs.begin(ui, theme, .{ .name = "archive" }, title, 480)) self.confirming = null;
 
         const reports = @import("domain/projects/report.zig");
-        const views = @import("infrastructure/ui/screens/form/project_view.zig");
-        const figures = views.summary(try reports.report(context.book.ledger(), context.scratch, id));
-        const left = try context.amount(figures.expected.minus(figures.spent));
-        const first = "O projeto sai da lista principal e fica somente leitura.";
+        const figures = (try reports.report(context.book.ledger(), context.scratch, id)).summary();
+        const left = try context.amount(figures.balance());
+        const first = messages.text("projects.ui.archive.first");
 
         const texts = @import("infrastructure/ui/widgets/text.zig");
         try texts.label(ui, theme, .{ .name = "text" }, first, .{ .kind = .muted, .width = .{ .grow = 1 } });
-        const second = try std.fmt.allocPrint(context.scratch, "Saldo final de {s}. Você pode reabrir depois.", .{left});
+        const second = try messages.fill(context.scratch, "projects.ui.archive.second", &.{.{ .name = "balance", .value = .{ .text = left } }});
         try texts.label(ui, theme, .{ .name = "left" }, second, .{ .kind = .muted, .width = .{ .grow = 1 } });
         try dialogs.foot(ui);
         try dialogs.actions(ui, theme);
 
         const buttons = @import("infrastructure/ui/widgets/button.zig");
-        if (try buttons.button(ui, theme, .{ .name = "cancel" }, "Cancelar", .{})) self.confirming = null;
-        const pressed = try buttons.button(ui, theme, .{ .name = "save" }, "Arquivar", .{ .kind = .primary });
+        if (try buttons.button(ui, theme, .{ .name = "cancel" }, messages.text("ui.common.cancel"), .{})) self.confirming = null;
+        const pressed = try buttons.button(ui, theme, .{ .name = "save" }, messages.text("projects.ui.archive"), .{ .kind = .primary });
         try ui.close();
         try dialogs.end(ui);
         if (!pressed) return null;

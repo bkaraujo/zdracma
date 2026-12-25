@@ -129,7 +129,9 @@ pub fn money(ui: *Ui, theme: *const themes.Theme, key: uis.Key, cents: *i64, opt
     ui.clip();
     var buffer: Buffer = undefined;
     const text = format(&buffer, cents.*);
-    const shown = try std.fmt.allocPrint(ui.scratch, "R$ {s}", .{text});
+
+    const messages = @import("domain/shared/messages.zig");
+    const shown = try std.fmt.allocPrint(ui.scratch, messages.text("format.currency.symbol") ++ " {s}", .{text});
     const style = themes.style(themes.regular, theme.sizes.body, ui.scale);
     const size = try ui.measure(shown, style);
     _ = try ui.leaf(.{ .name = "text" }, .{ .content = .{ size[0] +| ui.px(2), size[1] } });

@@ -1,13 +1,33 @@
 //! Calendar dates (proleptic Gregorian), written the Brazilian way (`15/12/2026`).
 const std = @import("std");
 
+const messages = @import("domain/shared/messages.zig");
+
 pub const months = [12][]const u8{
-    "Janeiro", "Fevereiro", "Março",    "Abril",   "Maio",     "Junho",
-    "Julho",   "Agosto",    "Setembro", "Outubro", "Novembro", "Dezembro",
+    messages.text("widgets.month.1"),
+    messages.text("widgets.month.2"),
+    messages.text("widgets.month.3"),
+    messages.text("widgets.month.4"),
+    messages.text("widgets.month.5"),
+    messages.text("widgets.month.6"),
+    messages.text("widgets.month.7"),
+    messages.text("widgets.month.8"),
+    messages.text("widgets.month.9"),
+    messages.text("widgets.month.10"),
+    messages.text("widgets.month.11"),
+    messages.text("widgets.month.12"),
 };
 
 /// Sunday first.
-pub const weekdays = [7][]const u8{ "D", "S", "T", "Q", "Q", "S", "S" };
+pub const weekdays = [7][]const u8{
+    messages.text("widgets.weekday.0"),
+    messages.text("widgets.weekday.1"),
+    messages.text("widgets.weekday.2"),
+    messages.text("widgets.weekday.3"),
+    messages.text("widgets.weekday.4"),
+    messages.text("widgets.weekday.5"),
+    messages.text("widgets.weekday.6"),
+};
 
 pub const Date = struct {
     year: i32,

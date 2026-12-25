@@ -30,7 +30,7 @@ O banco não sabe quem pede: o pool é um só, compartilhado, logado como dono d
 
 O `AGENTS.md` do cliente web fica aqui, não em `src/web`: todo arquivo de lá é embutido no binário e servido (`build.zig`, `addWebFiles`).
 
-O cliente web do `dracma`: uma página (`index.html`) em HTML5, jQuery (`jquery-3.7.1.min.js`) e JavaScript puro, sem outra biblioteca nem passo de build. O servidor embute estes arquivos no binário (`web_files` do `build.zig`, servidos por `infrastructure/http/server/web_client.zig` sob `/static/`) e escreve em compile time mais dois: `wire.js` (as mensagens da API, das structs de `infrastructure/http/wire/`, por `web_schema.zig`) e `messages.js` (as mensagens do negócio). Com `dracma.server.web.directory`, a pasta é lida do disco a cada pedido (desenvolvimento).
+O cliente web do `dracma`: uma página (`index.html`) em HTML5, jQuery (`jquery-3.7.1.min.js`) e JavaScript puro, sem outra biblioteca nem passo de build. O servidor embute estes arquivos no binário (`web_files` do `build.zig`, servidos por `infrastructure/http/server/web_client.zig` sob `/static/`) e escreve em compile time mais dois: `wire.js` (as mensagens da API, das structs de `infrastructure/http/wire/`, por `web_schema.zig`) e `messages.js` (as mensagens do negócio e os textos das telas, lidos com `App.t`). Com `dracma.server.web.directory`, a pasta é lida do disco a cada pedido (desenvolvimento).
 
 | Arquivo | Papel |
 |---|---|

@@ -1,9 +1,10 @@
-// imports: 21
+// imports: 22
 //! The screens of the app: what each shows in the top bar, its state and its frame. Without a book (no place on disk)
 //! the screens of the ledger show why; with an empty one, the ones that only read it (Início, Parcelamentos, Evolução,
 //! Patrimônio) show how to start.
 const std = @import("std");
 
+const messages = @import("domain/shared/messages.zig");
 const charts = @import("infrastructure/ui/screens/chart.zig");
 const contexts = @import("infrastructure/ui/screens/context.zig");
 pub const Context = contexts.Context;
@@ -30,11 +31,11 @@ const texts = @import("infrastructure/ui/widgets/text.zig");
 pub fn top(screen: Screen) shells.Top {
     return switch (screen) {
         .home, .ledger, .settings, .about, .gallery, .admin => .{ .period = .none, .search = false },
-        .statement => .{ .action = "Lançar" },
+        .statement => .{ .action = messages.text("shell.action.statement") },
         .installments => .{},
         .budget, .evolution, .net_worth => .{ .period = .year },
-        .chart => .{ .period = .none, .action = "Nova conta" },
-        .projects => .{ .period = .none, .search = false, .action = "Novo projeto" },
+        .chart => .{ .period = .none, .action = messages.text("shell.action.chart") },
+        .projects => .{ .period = .none, .search = false, .action = messages.text("shell.action.projects") },
         .importing, .conflicts => .{ .period = .none },
     };
 }
@@ -148,14 +149,14 @@ pub const Screens = struct {
 
     fn empty(self: *Screens, ui: *Ui, theme: *const themes.Theme, context: *Context) !void {
         try cards.begin(ui, theme, .{ .name = "empty" }, .{ .width = .fit });
-        try texts.label(ui, theme, .{ .name = "title" }, "Seu livro está vazio", .{ .kind = .title });
-        const text = "Lance a primeira movimentação, ou carregue um livro de exemplo para conhecer as telas.";
+        try texts.label(ui, theme, .{ .name = "title" }, messages.text("shell.empty.title"), .{ .kind = .title });
+        const text = messages.text("shell.empty.text");
         try texts.label(ui, theme, .{ .name = "text" }, text, .{ .kind = .muted });
 
         const buttons = @import("infrastructure/ui/widgets/button.zig");
 
         const samples = @import("infrastructure/ui/shell/sample.zig");
-        if (try buttons.button(ui, theme, .{ .name = "sample" }, "Carregar dados de exemplo", .{ .kind = .primary })) {
+        if (try buttons.button(ui, theme, .{ .name = "sample" }, messages.text("shell.empty.load"), .{ .kind = .primary })) {
             self.said = if (samples.fill(context.book, context.scratch, context.today)) "" else |_| failed;
             if (self.said.len > 0) context.warn(self.said) else if (!self.wait.hold(context, null)) context.book.notice.set(loaded);
         }
@@ -163,17 +164,17 @@ pub const Screens = struct {
     }
 };
 
-const loaded = "Dados de exemplo carregados";
-const failed = "Não foi possível carregar o exemplo.";
+const loaded = messages.text("shell.empty.loaded");
+const failed = messages.text("shell.empty.failed");
 
 /// The book of the device could not be opened.
-pub const unopened = "O livro não pôde ser aberto em $XDG_DATA_HOME/dracma (ou ~/.local/share/dracma).";
+pub const unopened = messages.text("shell.missing.unopened");
 /// Another window of the device has it.
-pub const in_use = "O livro já está aberto em outra janela do Dracma. Feche a outra e abra esta de novo.";
+pub const in_use = messages.text("shell.missing.in_use");
 
 fn missing(ui: *Ui, theme: *const themes.Theme, text: []const u8) !void {
     try cards.begin(ui, theme, .{ .name = "missing" }, .{ .width = .fit });
-    try texts.label(ui, theme, .{ .name = "title" }, "Nenhum livro aberto", .{ .kind = .title });
+    try texts.label(ui, theme, .{ .name = "title" }, messages.text("shell.missing.title"), .{ .kind = .title });
     try texts.label(ui, theme, .{ .name = "text" }, text, .{ .kind = .muted });
     try cards.end(ui);
 }

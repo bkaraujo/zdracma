@@ -33,7 +33,9 @@ Exceção só por comentário `// <chave>: N` no lugar (não existe para camadas
 - **Alocação:** `Allocator` explícito; GPA para vida própria, arena para o que morre junto (`AGENTS.md`, "Alocação").
 - **Erros:** `!T`; recusa de negócio é valor (chave de mensagem e parâmetros), nunca texto pronto no domínio.
 - **Dinheiro:** `Money` em centavos, nunca `f64` nem inteiro solto.
-- **Texto visível:** chave em `resources/pt_BR.properties` e `en_US.properties`; check (o build falha se faltar).
+- **Texto visível e mensagem de erro:** chave em `resources/pt_BR.properties` e `en_US.properties`, lida por `messages.text`/`messages.fill`
+  (`domain/shared/messages.zig`) no Zig e `App.t` na web; nunca escrito no código. Dono; check (o build falha se a chave faltar, não se houver
+  texto fixo). As telas e a web mostram o `pt_BR` do binário.
 - **Extensão:** struct com vtable (`{ context, fn }`).
 
 ## Concorrência e banco
@@ -89,7 +91,7 @@ Chaves em `build.conf`; detalhe em `build/AGENTS.md`. Nenhuma tem exceção por 
 | Limite declarado fora do domínio, sem literal, repetido, ou que nenhuma regra aplica | `limit_home` |
 | `const` `min`, `max`, `*_min` ou `*_max` do domínio com número solto | `limit_home` |
 | Tabela de [`LIMITES.md`](LIMITES.md) diferente do código | `limit_doc` |
-| Tela que compara número digitado com limite próprio, ou que soma ou subtrai dinheiro | `screen`; o que já existe em `screen_debt` |
+| Tela que compara número digitado com limite próprio, ou que soma ou subtrai dinheiro | `screen`; exceção só contada em `screen_debt` (hoje nenhuma) |
 
 - Limite de negócio novo: `pub const x = Limit.of(.{ .id = "...", .min = N, .max = N });` no domínio, a regra usa
   `x.holds`, `.under` ou `.over`, e a linha entra em `LIMITES.md`.

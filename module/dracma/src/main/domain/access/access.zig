@@ -19,10 +19,11 @@ pub const Role = enum {
 
     /// As the screens say it.
     pub fn name(self: Role) []const u8 {
+        const messages = @import("domain/shared/messages.zig");
         return switch (self) {
-            .owner => "Dono",
-            .editor => "Editor",
-            .reader => "Leitor",
+            .owner => messages.text("access.role.owner"),
+            .editor => messages.text("access.role.editor"),
+            .reader => messages.text("access.role.reader"),
         };
     }
 

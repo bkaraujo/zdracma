@@ -4,6 +4,8 @@
 
 **Restrições.** Sem regra de negócio nem conhecimento de tela; não importa `platform` nem `gfx/cpu`. Cada widget devolve o que o usuário fez (clique, texto, escolha).
 
+**Textos.** Nenhum texto visível no código (regra do dono, 25/12/2026): vem de `resources/*.properties` por `domain/shared/messages.zig`, chaves `widgets.*`.
+
 A grade (`grid.zig`) monta só as linhas que estão à vista, mais uma, e põe um espaço no lugar das linhas de cima. No primeiro quadro, quando ainda não tem tamanho, monta todas (pedido do dono de desempenho, 23/12/2026).
 
 O cartão do diálogo (`dialog.zig`) nunca passa da altura da janela: o que vem entre `begin` e `foot` rola quando não cabe, e o título, a linha do erro e os botões ficam à vista. Todo diálogo chama `foot` antes de `said`/`actions`. A lista de dentro fica com a roda sobre ela, e o Tab traz à vista a parte para onde foi.

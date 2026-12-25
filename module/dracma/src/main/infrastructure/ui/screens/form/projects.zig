@@ -1,4 +1,4 @@
-// imports: 18
+// imports: 19
 //! Projetos: at the side, the groups of projects, one open at a time, each project with how far it went; the projects
 //! without a group; and the archived ones, out of the main list, behind their own toggle. At the right, the project
 //! chosen. The search of the projects is at the side, over the list. "Novo projeto" in the screen's tools, "Novo
@@ -13,6 +13,7 @@ const stores = @import("domain/projects/store.zig");
 const Project = stores.Project;
 const ids = @import("domain/shared/id.zig");
 const Id = ids.Id;
+const messages = @import("domain/shared/messages.zig");
 const contexts = @import("infrastructure/ui/screens/context.zig");
 const Context = contexts.Context;
 const archives = @import("infrastructure/ui/screens/dialog/project_archive.zig");
@@ -103,7 +104,7 @@ pub const Projects = struct {
             const found = try self.reports.of(context, project.id);
             try self.act(context, project, try self.view.build(ui, theme, context, .{ .project = project, .report = found }));
         } else {
-            const text = "Nenhum projeto aberto. Crie um em Novo projeto.";
+            const text = messages.text("projects.ui.none_open");
             try texts.label(ui, theme, .{ .name = "none" }, text, .{ .kind = .muted, .width = .{ .grow = 1 } });
         }
         try ui.close();
@@ -176,14 +177,15 @@ pub const Projects = struct {
         // No taller than the screen: the groups scroll.
         ui.shape().shrinks = true;
         _ = try ui.open(.{ .name = "head" }, .{ .axis = .row, .width = .{ .grow = 1 }, .cross = .center });
-        try texts.label(ui, theme, .{ .name = "title" }, "Grupos", .{ .kind = .strong, .width = .{ .grow = 1 } });
+        try texts.label(ui, theme, .{ .name = "title" }, messages.text("projects.ui.groups"), .{ .kind = .strong, .width = .{ .grow = 1 } });
 
         const buttons = @import("infrastructure/ui/widgets/button.zig");
-        if (try buttons.button(ui, theme, .{ .name = "new_group" }, "Novo grupo", .{ .dense = true })) try self.group.create();
+        const fresh = messages.text("projects.ui.group.new");
+        if (try buttons.button(ui, theme, .{ .name = "new_group" }, fresh, .{ .dense = true })) try self.group.create();
         try ui.close();
 
         const searches = @import("infrastructure/ui/widgets/search.zig");
-        _ = try searches.search(ui, theme, .{ .name = "search" }, &self.filter, "Buscar projeto…");
+        _ = try searches.search(ui, theme, .{ .name = "search" }, &self.filter, messages.text("projects.ui.search.short"));
         context.search = self.filter.slice();
 
         const scrollers = @import("infrastructure/ui/widgets/scroller.zig");
@@ -214,7 +216,7 @@ pub const Projects = struct {
     fn entries(self: *Projects, ui: *Ui, theme: *const Theme, context: *Context, key: uis.Key, inside: []const Project) !void {
         _ = try ui.open(key, .{ .width = .{ .grow = 1 }, .gap = ui.px(theme.space.small) });
         for (inside, 0..) |project, index| {
-            const figures = views.summary(try self.reports.of(context, project.id));
+            const figures = (try self.reports.of(context, project.id)).summary();
             const listed: Listed = .{ .project = project, .figures = figures, .on = forms.same(self.chosen, project.id) };
             if (try entry(ui, theme, context, index, listed)) self.chosen = project.id;
         }
@@ -225,15 +227,18 @@ pub const Projects = struct {
     fn archived(self: *Projects, ui: *Ui, theme: *const Theme, context: *Context, all: []const Project) !void {
         const store = &context.book.ledger().projects;
         _ = try ui.open(.{ .name = "shelf" }, .{ .width = .{ .grow = 1 }, .gap = ui.px(theme.space.small) });
-        if (try toggle(ui, theme, context, "Arquivados", store.archived.count(), self.shelf)) self.shelf = !self.shelf;
+        if (try toggle(ui, theme, context, messages.text("projects.ui.archived"), store.archived.count(), self.shelf)) self.shelf = !self.shelf;
         _ = try ui.open(.{ .name = "projects" }, .{ .width = .{ .grow = 1 }, .gap = ui.px(theme.space.small) });
         var index: usize = 0;
         for (all) |project| {
             const day = store.archived.get(project.id) orelse continue;
             if (!self.shelf or !context.matches(project.name)) continue;
             const when = try contexts.day(context.scratch, day);
-            const where = views.groupOf(store, project) orelse "Sem grupo";
-            const note = try std.fmt.allocPrint(context.scratch, "{s} · arquivado em {s}", .{ where, when });
+            const where = views.groupOf(store, project) orelse messages.text("projects.ui.group.none");
+            const note = try messages.fill(context.scratch, "projects.ui.archived_on", &.{
+                .{ .name = "group", .value = .{ .text = where } },
+                .{ .name = "day", .value = .{ .text = when } },
+            });
             if (try shelved(ui, theme, index, project.name, note, forms.same(self.chosen, project.id))) self.chosen = project.id;
             index += 1;
         }

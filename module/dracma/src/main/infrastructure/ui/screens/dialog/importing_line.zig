@@ -1,4 +1,4 @@
-// imports: 13
+// imports: 14
 //! The dialog of a line of the document still to be imported: whether it goes, and into which category, among the
 //! accounts of income and expense without subaccounts that are not frozen.
 const std = @import("std");
@@ -39,7 +39,9 @@ pub const LineDialog = struct {
         const choice = editing.choice;
 
         const dialogs = @import("infrastructure/ui/widgets/dialog.zig");
-        if (try dialogs.begin(ui, theme, .{ .name = "line" }, "Linha do documento", 560)) self.editing = null;
+
+        const messages = @import("domain/shared/messages.zig");
+        if (try dialogs.begin(ui, theme, .{ .name = "line" }, messages.text("importing.ui.line"), 560)) self.editing = null;
         const parsed = editing.line.parsed;
 
         const texts = @import("infrastructure/ui/widgets/text.zig");
@@ -49,12 +51,12 @@ pub const LineDialog = struct {
         try texts.label(ui, theme, .{ .name = "what" }, text, .{ .kind = .caption, .width = .{ .grow = 1 } });
 
         const buttons = @import("infrastructure/ui/widgets/button.zig");
-        _ = try buttons.checkbox(ui, theme, .{ .name = "include" }, &choice.include, "Importar esta linha");
-        try texts.label(ui, theme, .{ .name = "category_label" }, "Categoria", .{ .kind = .tag });
+        _ = try buttons.checkbox(ui, theme, .{ .name = "include" }, &choice.include, messages.text("importing.ui.line.include"));
+        try texts.label(ui, theme, .{ .name = "category_label" }, messages.text("importing.ui.category"), .{ .kind = .tag });
         try self.categories(ui, theme, context, &choice.category);
         try dialogs.foot(ui);
         try dialogs.actions(ui, theme);
-        if (try buttons.button(ui, theme, .{ .name = "done" }, "Pronto", .{ .kind = .primary })) self.editing = null;
+        if (try buttons.button(ui, theme, .{ .name = "done" }, messages.text("importing.ui.line.done"), .{ .kind = .primary })) self.editing = null;
         try ui.close();
         try dialogs.end(ui);
     }

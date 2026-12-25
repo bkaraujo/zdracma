@@ -6,6 +6,8 @@ Numa janela baixa, as telas do menu rolam (`nav.begin`/`end`) entre a marca e o 
 
 **Restrições.** Da `platform` só importa o contrato (`platform/app.zig`, `platform/event.zig`), nunca `platform/<so>/`; não importa `http/server`. Tela burra: `actions` entrega ao caso de uso e a tela só mostra a recusa. O Plano de contas via facade passa pelo `Mirror`, nunca pelo `Book`.
 
+**Textos.** Nenhum texto visível no código (regra do dono, 25/12/2026): vem de `resources/*.properties` por `domain/shared/messages.zig`, chaves `shell.*`. O cliente web usa as mesmas. Também o livro de exemplo (`shell.sample.*`).
+
 **Gravação recusada pelo banco ou pelo servidor.** `Book.write` devolve a recusa; a tela a mostra (linha do formulário, ou aviso fora dele) e não fecha nem diz que gravou. Os textos do quadro apontam para a réplica: a que foi relida espera em `Book.pending` e só entra no início do quadro seguinte (`renew`, chamado por `Application.describe`). Nunca troque a réplica no meio do quadro. `Book.stamp` diz qual leitura do livro é e a sua `version`: é a chave do que a tela guarda calculado, nunca o endereço do livro.
 
 **Hoje.** `Application.today` segue o `Calendar` a cada quadro, e `onWake` pede um quadro na virada do dia (a espera das plataformas é de no máximo 1 minuto, para acertar também depois de o aparelho dormir). O período da barra não muda sozinho. Windows e Android ainda não têm janela; lá, sem `TZ`, o fuso seria UTC (observado).

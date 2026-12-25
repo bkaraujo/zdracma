@@ -1,4 +1,4 @@
-// imports: 17
+// imports: 18
 //! The review of a document read on Importação: the file and what it is, the account it goes into, whether its lines
 //! add up to the total it declares, each line with where it goes and whether it is imported, and the foot with how
 //! many lines go and the button that writes them. Nothing is written before that button.
@@ -9,6 +9,7 @@ const Document = documents.Document;
 const reviews = @import("domain/importing/review.zig");
 const ids = @import("domain/shared/id.zig");
 const Id = ids.Id;
+const messages = @import("domain/shared/messages.zig");
 const contexts = @import("infrastructure/ui/screens/context.zig");
 const Context = contexts.Context;
 const themes = @import("infrastructure/ui/toolkit/theme.zig");
@@ -42,19 +43,19 @@ pub const Shown = struct {
 };
 
 const columns = [_]tables.Column{
-    .{ .title = "Data", .width = .{ .fixed = 120 } },
-    .{ .title = "Lançamento no banco" },
-    .{ .title = "Categoria" },
-    .{ .title = "Situação", .width = .{ .fixed = 130 } },
-    .{ .title = "Valor", .width = .{ .fixed = 130 }, .alignment = .right },
+    .{ .title = messages.text("importing.ui.day"), .width = .{ .fixed = 120 } },
+    .{ .title = messages.text("importing.ui.name") },
+    .{ .title = messages.text("importing.ui.category") },
+    .{ .title = messages.text("importing.ui.situation"), .width = .{ .fixed = 130 } },
+    .{ .title = messages.text("importing.ui.amount"), .width = .{ .fixed = 130 }, .alignment = .right },
 };
 
 pub fn issuerName(issuer: documents.Issuer) []const u8 {
     return switch (issuer) {
-        .btg => "BTG",
-        .sicoob => "Sicoob",
-        .santander => "Santander",
-        .flash => "Flash",
+        .btg => messages.text("importing.ui.issuer.btg"),
+        .sicoob => messages.text("importing.ui.issuer.sicoob"),
+        .santander => messages.text("importing.ui.issuer.santander"),
+        .flash => messages.text("importing.ui.issuer.flash"),
     };
 }
 
@@ -81,26 +82,37 @@ fn head(ui: *Ui, theme: *const Theme, context: *Context, shown: Shown) !Pressed 
     try texts.label(ui, theme, .{ .name = "name" }, shown.file, .{ .kind = .strong, .width = .{ .grow = 1 } });
     try texts.label(ui, theme, .{ .name = "what" }, try describe(context, shown.document), .{ .kind = .caption, .width = .{ .grow = 1 } });
     try ui.close();
-    const changed = try buttons.button(ui, theme, .{ .name = "change" }, "Trocar arquivo", .{});
+    const changed = try buttons.button(ui, theme, .{ .name = "change" }, messages.text("importing.ui.change_file"), .{});
     try cards.end(ui);
     return if (changed) .change else .none;
 }
 
 /// "Santander · Fatura de cartão · final 4821 · 08/11/2026 a 07/12/2026".
 fn describe(context: *Context, document: Document) ![]const u8 {
-    const what = if (document.kind == .invoice) "Fatura de cartão" else "Extrato";
+    const what = if (document.kind == .invoice) messages.text("importing.ui.invoice") else messages.text("importing.ui.statement");
     const from = try contexts.day(context.scratch, document.from);
     const to = try contexts.day(context.scratch, document.to);
     const name = issuerName(document.issuer);
-    const digits = document.account orelse return std.fmt.allocPrint(context.scratch, "{s} · {s} · {s} a {s}", .{ name, what, from, to });
-    return std.fmt.allocPrint(context.scratch, "{s} · {s} · final {s} · {s} a {s}", .{ name, what, &digits, from, to });
+    const digits = document.account orelse return messages.fill(context.scratch, "importing.ui.described", &.{
+        .{ .name = "issuer", .value = .{ .text = name } },
+        .{ .name = "what", .value = .{ .text = what } },
+        .{ .name = "from", .value = .{ .text = from } },
+        .{ .name = "to", .value = .{ .text = to } },
+    });
+    return messages.fill(context.scratch, "importing.ui.described.digits", &.{
+        .{ .name = "issuer", .value = .{ .text = name } },
+        .{ .name = "what", .value = .{ .text = what } },
+        .{ .name = "digits", .value = .{ .text = &digits } },
+        .{ .name = "from", .value = .{ .text = from } },
+        .{ .name = "to", .value = .{ .text = to } },
+    });
 }
 
 /// The accounts the document may go into; the one pressed.
 fn destination(ui: *Ui, theme: *const Theme, context: *Context, shown: Shown) !?Id {
     const ledger = context.book.ledger();
     try cards.begin(ui, theme, .{ .name = "account" }, .{});
-    try texts.label(ui, theme, .{ .name = "label" }, "Conta de destino", .{ .kind = .caption, .width = .{ .grow = 1 } });
+    try texts.label(ui, theme, .{ .name = "label" }, messages.text("importing.ui.destination"), .{ .kind = .caption, .width = .{ .grow = 1 } });
     _ = try ui.open(.{ .name = "accounts" }, .{ .axis = .row, .width = .{ .grow = 1 }, .gap = ui.px(theme.space.small) });
     const account = accountOf(shown);
     var picked: ?Id = null;
@@ -114,7 +126,7 @@ fn destination(ui: *Ui, theme: *const Theme, context: *Context, shown: Shown) !?
         if (try buttons.button(ui, theme, .{ .index = index }, context.name(id), .{ .kind = kind, .dense = true })) picked = id;
     }
     try ui.close();
-    if (account == null) try texts.label(ui, theme, .{ .name = "none" }, "Escolha a conta do documento.", .{ .kind = .muted });
+    if (account == null) try texts.label(ui, theme, .{ .name = "none" }, messages.text("importing.ui.destination.choose"), .{ .kind = .muted });
     try cards.end(ui);
     return picked;
 }
@@ -132,13 +144,15 @@ fn total(ui: *Ui, theme: *const Theme, context: *Context, shown: Shown) !void {
 
     const badges = @import("infrastructure/ui/widgets/badge.zig");
     if (same) {
-        try badges.badge(ui, theme, .{ .name = "state" }, "Total confere", .positive);
-    } else try badges.badge(ui, theme, .{ .name = "state" }, "Total não confere", .warning);
-    const amounts = .{ try context.amount(document.declared), try context.amount(document.total()) };
-    const text = try std.fmt.allocPrint(context.scratch, "Documento {s} · linhas {s}", amounts);
+        try badges.badge(ui, theme, .{ .name = "state" }, messages.text("importing.ui.matches"), .positive);
+    } else try badges.badge(ui, theme, .{ .name = "state" }, messages.text("importing.ui.differs"), .warning);
+    const text = try messages.fill(context.scratch, "importing.ui.totals", &.{
+        .{ .name = "declared", .value = .{ .text = try context.amount(document.declared) } },
+        .{ .name = "total", .value = .{ .text = try context.amount(document.total()) } },
+    });
     try texts.label(ui, theme, .{ .name = "amounts" }, text, .{ .kind = .caption, .width = .{ .grow = 1 } });
-    if (!same) _ = try buttons.checkbox(ui, theme, .{ .name = "accept" }, shown.accept, "Importar mesmo assim");
-    try texts.label(ui, theme, .{ .name = "note" }, "Nada é gravado antes de você importar.", .{ .kind = .caption, .width = .{ .grow = 1 } });
+    if (!same) _ = try buttons.checkbox(ui, theme, .{ .name = "accept" }, shown.accept, messages.text("importing.ui.accept"));
+    try texts.label(ui, theme, .{ .name = "note" }, messages.text("importing.ui.note"), .{ .kind = .caption, .width = .{ .grow = 1 } });
     try cards.end(ui);
 }
 
@@ -165,7 +179,7 @@ fn cells(ui: *Ui, theme: *const Theme, context: *Context, line: reviews.Line, ch
     const p = theme.palette;
     try tables.cell(ui, theme, &columns, 0, try contexts.day(context.scratch, line.parsed.date));
     try tables.cell(ui, theme, &columns, 1, line.parsed.name);
-    const category = if (choice.category) |id| context.name(id) else "Escolha…";
+    const category = if (choice.category) |id| context.name(id) else messages.text("importing.ui.choose");
     try tables.coloredCell(ui, theme, &columns, 2, category, if (choice.category == null) p.muted else p.text);
     const state = situation(line.status, choice.include);
     try tables.coloredCell(ui, theme, &columns, 3, state, if (line.status == .new and choice.include) p.positive else p.muted);
@@ -175,31 +189,25 @@ fn cells(ui: *Ui, theme: *const Theme, context: *Context, line: reviews.Line, ch
 
 pub fn situation(status: reviews.Status, include: bool) []const u8 {
     return switch (status) {
-        .duplicate => "Já no livro",
-        .closed => "Mês fechado",
-        .new => if (include) "Importar" else "Ignorar",
+        .duplicate => messages.text("importing.ui.situation.in_book"),
+        .closed => messages.text("importing.ui.situation.closed"),
+        .new => if (include) messages.text("importing.ui.import") else messages.text("importing.ui.ignore"),
     };
 }
 
 /// How many lines go and their total, how many are in the book already; Importar, true when pressed.
 fn foot(ui: *Ui, theme: *const Theme, context: *Context, chosen: Chosen) !bool {
-    var count: usize = 0;
-
-    const money = @import("domain/shared/money.zig");
-    const Money = money.Money;
-    var sum: Money = .zero;
-    var seen: usize = 0;
-    for (chosen.review.lines, chosen.choices) |line, choice| {
-        seen += @intFromBool(line.status == .duplicate);
-        if (line.status != .new or !choice.include) continue;
-        count += 1;
-        sum = sum.plus(line.parsed.amount);
-    }
+    const totals = @import("domain/importing/totals.zig");
+    const found = totals.of(chosen.review.lines, chosen.choices);
+    const count = found.count;
     _ = try ui.open(.{ .name = "foot" }, .{ .axis = .row, .width = .{ .grow = 1 }, .cross = .center, .gap = ui.px(theme.space.medium) });
-    const values = .{ count, try context.amount(sum), seen };
-    const text = try std.fmt.allocPrint(context.scratch, "{d} linhas a importar · total {s} · {d} já no livro", values);
+    const text = try messages.fill(context.scratch, "importing.ui.foot", &.{
+        .{ .name = "count", .value = .{ .plain = @intCast(count) } },
+        .{ .name = "total", .value = .{ .text = try context.amount(found.sum) } },
+        .{ .name = "seen", .value = .{ .plain = @intCast(found.seen) } },
+    });
     try texts.label(ui, theme, .{ .name = "count" }, text, .{ .kind = .muted, .width = .{ .grow = 1 } });
-    const title = try std.fmt.allocPrint(context.scratch, "Importar {d} linhas", .{count});
+    const title = try messages.fill(context.scratch, "importing.ui.import_lines", &.{.{ .name = "count", .value = .{ .plain = @intCast(count) } }});
     const pressed = try buttons.button(ui, theme, .{ .name = "import" }, title, .{ .kind = .primary });
     try ui.close();
     return pressed;

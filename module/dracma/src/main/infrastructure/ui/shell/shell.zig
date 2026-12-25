@@ -1,4 +1,4 @@
-// imports: 11
+// imports: 13
 //! The screen's frame, after the prototype: the side menu (the logo and the name, the screens in groups that open and
 //! close, the month closed, light, dark or the system's), the top bar (only the name of the screen, as in the menu, in
 //! its middle) and the content: the screen's tools (period, search and its action) on a row at its top, then the
@@ -6,7 +6,9 @@
 //! menu.
 const std = @import("std");
 
+const i18n = @import("commons/i18n.zig");
 const date = @import("domain/shared/date.zig");
+const messages = @import("domain/shared/messages.zig");
 const themes = @import("infrastructure/ui/toolkit/theme.zig");
 const Theme = themes.Theme;
 const uis = @import("infrastructure/ui/toolkit/ui.zig");
@@ -35,30 +37,30 @@ pub const Screen = enum {
 };
 
 pub const titles = std.enums.EnumArray(Screen, []const u8).init(.{
-    .home = "Início",
-    .statement = "Extrato",
-    .installments = "Parcelamentos",
-    .budget = "Orçamento",
-    .projects = "Projetos",
-    .evolution = "Evolução",
-    .net_worth = "Patrimônio",
-    .importing = "Importação",
-    .chart = "Plano de contas",
-    .conflicts = "Conflitos",
-    .ledger = "Livro e membros",
-    .settings = "Configuração",
-    .about = "Sobre",
-    .gallery = "Componentes",
-    .admin = "Administração",
+    .home = messages.text("shell.screen.home"),
+    .statement = messages.text("shell.screen.statement"),
+    .installments = messages.text("shell.screen.installments"),
+    .budget = messages.text("shell.screen.budget"),
+    .projects = messages.text("shell.screen.projects"),
+    .evolution = messages.text("shell.screen.evolution"),
+    .net_worth = messages.text("shell.screen.net_worth"),
+    .importing = messages.text("shell.screen.importing"),
+    .chart = messages.text("shell.screen.chart"),
+    .conflicts = messages.text("shell.screen.conflicts"),
+    .ledger = messages.text("shell.screen.ledger"),
+    .settings = messages.text("shell.screen.settings"),
+    .about = messages.text("shell.screen.about"),
+    .gallery = messages.text("shell.screen.gallery"),
+    .admin = messages.text("shell.screen.admin"),
 });
 
 /// The groups of the menu, each opened alone: reports, records and entries.
 pub const Group = enum { reports, records, entries };
 
 pub const group_titles = std.enums.EnumArray(Group, []const u8).init(.{
-    .reports = "Relatórios",
-    .records = "Cadastro",
-    .entries = "Lançamentos",
+    .reports = messages.text("shell.group.reports"),
+    .records = messages.text("shell.group.records"),
+    .entries = messages.text("shell.group.entries"),
 });
 
 pub const groups = std.enums.EnumArray(Group, []const Screen).init(.{
@@ -91,13 +93,18 @@ const signed_rest = [_]Screen{ .about, .gallery };
 pub const Ask = enum { choose, sign_out };
 
 pub const month_names = [_][]const u8{
-    "janeiro",  "fevereiro",
-    "março",
-    "abril",    "maio",
-    "junho",    "julho",
-    "agosto",   "setembro",
-    "outubro",  "novembro",
-    "dezembro",
+    messages.text("format.month.1"),
+    messages.text("format.month.2"),
+    messages.text("format.month.3"),
+    messages.text("format.month.4"),
+    messages.text("format.month.5"),
+    messages.text("format.month.6"),
+    messages.text("format.month.7"),
+    messages.text("format.month.8"),
+    messages.text("format.month.9"),
+    messages.text("format.month.10"),
+    messages.text("format.month.11"),
+    messages.text("format.month.12"),
 };
 
 /// The tools of the screen, at the top of the content: the period, by month or year, the search (a screen may keep
@@ -239,7 +246,7 @@ pub const Shell = struct {
         if (self.admin) {
             if (try navs.item(ui, theme, .{ .name = "admin" }, titles.get(.admin), self.screen == .admin)) self.screen = .admin;
         }
-        if (try navs.item(ui, theme, .{ .name = "sign_out" }, "Sair", false)) self.asked = .sign_out;
+        if (try navs.item(ui, theme, .{ .name = "sign_out" }, messages.text("shell.sign_out"), false)) self.asked = .sign_out;
         for (signed_rest) |screen| {
             if (try navs.item(ui, theme, .{ .name = @tagName(screen) }, titles.get(screen), self.screen == screen)) self.screen = screen;
         }
@@ -308,7 +315,7 @@ pub const Shell = struct {
         const searches = @import("infrastructure/ui/widgets/search.zig");
         if (top.search) {
             _ = try ui.open(.{ .name = "find" }, .{ .width = .{ .grow = 1 }, .max = .{ ui.px(320), std.math.maxInt(i32) } });
-            _ = try searches.search(ui, theme, .{ .name = "search" }, &self.search, "Buscar…");
+            _ = try searches.search(ui, theme, .{ .name = "search" }, &self.search, messages.text("shell.search.placeholder"));
             try ui.close();
         }
         const label = top.action orelse "";
@@ -351,12 +358,20 @@ fn stepOf(period: Period) i32 {
 
 pub fn periodText(a: std.mem.Allocator, month: date.YearMonth, period: Period) ![]const u8 {
     if (period == .year) return std.fmt.allocPrint(a, "{d}", .{month.year});
-    return std.fmt.allocPrint(a, "{s} de {d}", .{ month_names[month.month - 1], month.year });
+    const args = [_]i18n.Arg{
+        .{ .name = "month", .value = .{ .text = month_names[month.month - 1] } },
+        .{ .name = "year", .value = .{ .plain = month.year } },
+    };
+    return messages.fill(a, "shell.period.month", &args);
 }
 
 fn closedText(a: std.mem.Allocator, closed: ?date.YearMonth) ![]const u8 {
-    const month = closed orelse return "Nenhum mês fechado";
-    return std.fmt.allocPrint(a, "Fechada até {s}/{d}", .{ month_names[month.month - 1][0..3], month.year });
+    const month = closed orelse return messages.text("shell.closed.none");
+    const args = [_]i18n.Arg{
+        .{ .name = "month", .value = .{ .text = month_names[month.month - 1][0..3] } },
+        .{ .name = "year", .value = .{ .plain = month.year } },
+    };
+    return messages.fill(a, "shell.closed", &args);
 }
 
 /// A line of 1 pixel in the border's color: down a row, across a column.

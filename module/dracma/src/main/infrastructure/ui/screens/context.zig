@@ -1,4 +1,4 @@
-// imports: 13
+// imports: 14
 //! What every screen gets on each frame: the book, the period of the top bar, today, the top bar's action and the
 //! search; and small helpers to show money and names.
 const std = @import("std");
@@ -9,6 +9,7 @@ const charts = @import("domain/ledger/chart.zig");
 const ledgers = @import("domain/ledger/ledger.zig");
 const date = @import("domain/shared/date.zig");
 const ids = @import("domain/shared/id.zig");
+const messages = @import("domain/shared/messages.zig");
 const money = @import("domain/shared/money.zig");
 const refusals = @import("domain/shared/refusal.zig");
 const mirrors = @import("infrastructure/ui/screens/facade/mirror.zig");
@@ -170,7 +171,20 @@ pub fn day(scratch: Allocator, value: date.Date) ![]const u8 {
     return std.fmt.allocPrint(scratch, "{d:0>2}/{d:0>2}/{d}", .{ value.day, value.month, value.year });
 }
 
-pub const months = [_][]const u8{ "Jan", "Fev", "Mar", "Abr", "Mai", "Jun", "Jul", "Ago", "Set", "Out", "Nov", "Dez" };
+pub const months = [_][]const u8{
+    messages.text("widgets.month.short.1"),
+    messages.text("widgets.month.short.2"),
+    messages.text("widgets.month.short.3"),
+    messages.text("widgets.month.short.4"),
+    messages.text("widgets.month.short.5"),
+    messages.text("widgets.month.short.6"),
+    messages.text("widgets.month.short.7"),
+    messages.text("widgets.month.short.8"),
+    messages.text("widgets.month.short.9"),
+    messages.text("widgets.month.short.10"),
+    messages.text("widgets.month.short.11"),
+    messages.text("widgets.month.short.12"),
+};
 
 /// "Dez/26".
 pub fn short(scratch: Allocator, month: date.YearMonth) ![]const u8 {

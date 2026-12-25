@@ -2,11 +2,12 @@
 //! the name, then the form; the warning while another `dracma` uses the database or while the server cannot be reached
 //! (each with Tentar de novo) floats at the top of the window, so the column does not move. Creating a user comes back
 //! to Entrar with its login typed.
-// imports: 12
+// imports: 13
 const std = @import("std");
 
 const facades = @import("application/ports/access_facade.zig");
 const access = @import("domain/access/access.zig");
+const messages = @import("domain/shared/messages.zig");
 const Refusal = @import("domain/shared/refusal.zig").Refusal;
 const gates = @import("infrastructure/ui/screens/access/gate.zig");
 const Gate = gates.Gate;
@@ -54,7 +55,7 @@ fn brand(ui: *Ui, theme: *const themes.Theme) !void {
     try ui.paint(.{ .image = images.logo });
     _ = try ui.open(.{ .name = "names" }, .{});
     try texts.label(ui, theme, .{ .name = "name" }, "Dracma", .{ .kind = .display });
-    try texts.label(ui, theme, .{ .name = "what" }, "Finanças pessoais", .{ .kind = .muted });
+    try texts.label(ui, theme, .{ .name = "what" }, messages.text("access.ui.tagline"), .{ .kind = .muted });
     try ui.close();
     try ui.close();
 }
@@ -68,14 +69,14 @@ fn busy(gate: *Gate, here: Here) !void {
     const radius = theme.radius +| 2;
     try ui.paint(.{ .fill = .{ .color = theme.palette.warning_tint, .radius = radius } });
     try ui.paint(.{ .border = .{ .color = theme.palette.warning, .radius = radius } });
-    try texts.label(ui, theme, .{ .name = "title" }, "Outro Dracma está usando este banco", .{ .kind = .strong, .width = .{ .grow = 1 } });
+    try texts.label(ui, theme, .{ .name = "title" }, messages.text("access.ui.busy.title"), .{ .kind = .strong, .width = .{ .grow = 1 } });
     const muted: texts.Options = .{ .kind = .muted, .width = .{ .grow = 1 } };
-    try texts.label(ui, theme, .{ .name = "why" }, "No modo standalone só um Dracma usa o banco por vez.", muted);
-    try texts.label(ui, theme, .{ .name = "how" }, "Feche o outro e tente de novo.", muted);
-    const retry = try buttons.button(ui, theme, .{ .name = "retry" }, "Tentar de novo", .{});
+    try texts.label(ui, theme, .{ .name = "why" }, messages.text("access.ui.busy.why"), muted);
+    try texts.label(ui, theme, .{ .name = "how" }, messages.text("access.ui.busy.how"), muted);
+    const retry = try buttons.button(ui, theme, .{ .name = "retry" }, messages.text("access.ui.retry"), .{});
     try ui.close();
     if (!retry) return;
-    try gate.ask(here, .{ .reach = .{ .notice = "Banco liberado" } });
+    try gate.ask(here, .{ .reach = .{ .notice = messages.text("access.ui.busy.over") } });
 }
 
 /// The server does not answer: the forms wait for it.
@@ -87,16 +88,16 @@ fn offline(gate: *Gate, here: Here) !void {
     const radius = theme.radius +| 2;
     try ui.paint(.{ .fill = .{ .color = theme.palette.negative_tint, .radius = radius } });
     try ui.paint(.{ .border = .{ .color = theme.palette.negative, .radius = radius } });
-    try texts.label(ui, theme, .{ .name = "title" }, "Servidor fora do ar", .{ .kind = .strong, .width = .{ .grow = 1 } });
+    try texts.label(ui, theme, .{ .name = "title" }, messages.text("access.ui.offline.title"), .{ .kind = .strong, .width = .{ .grow = 1 } });
     // The prototype's sentence, a line at a time: a label does not wrap.
     const muted: texts.Options = .{ .kind = .muted, .width = .{ .grow = 1 } };
-    try texts.label(ui, theme, .{ .name = "why" }, "O Dracma não conseguiu falar com o servidor", muted);
+    try texts.label(ui, theme, .{ .name = "why" }, messages.text("access.ui.offline.why"), muted);
     try texts.label(ui, theme, .{ .name = "server" }, try std.fmt.allocPrint(here.scratch, "{s}.", .{gate.server}), muted);
-    try texts.label(ui, theme, .{ .name = "how" }, "Confira a sua conexão e tente de novo.", muted);
-    const retry = try buttons.button(ui, theme, .{ .name = "retry" }, "Tentar de novo", .{});
+    try texts.label(ui, theme, .{ .name = "how" }, messages.text("access.ui.offline.how"), muted);
+    const retry = try buttons.button(ui, theme, .{ .name = "retry" }, messages.text("access.ui.retry"), .{});
     try ui.close();
     if (!retry) return;
-    try gate.ask(here, .{ .reach = .{ .notice = "Conectado ao servidor" } });
+    try gate.ask(here, .{ .reach = .{ .notice = messages.text("access.ui.offline.over") } });
 }
 
 /// What was refused, on the form; a server that cannot be reached shows its warning instead.
@@ -159,14 +160,17 @@ fn signing(gate: *Gate, here: Here) !void {
     const theme = here.theme;
     const forms = &gate.forms;
     try begin(here, "sign_in");
-    try texts.label(ui, theme, .{ .name = "title" }, "Entrar", .{ .kind = .heading });
-    const login = try labeled(here, &forms.login, .{ .name = "login", .caption = "CPF" });
+    try texts.label(ui, theme, .{ .name = "title" }, messages.text("access.ui.enter"), .{ .kind = .heading });
+    const login = try labeled(here, &forms.login, .{ .name = "login", .caption = messages.text("access.ui.cpf") });
     if (login.changed) try typedCpf(&forms.login);
-    const password = try labeled(here, &forms.password, .{ .name = "password", .caption = "Senha", .secret = true });
+    const password = try labeled(here, &forms.password, .{ .name = "password", .caption = messages.text("access.ui.password"), .secret = true });
     try refusal(here, gate.said.text());
-    const enter = try buttons.button(ui, theme, .{ .name = "enter" }, "Entrar", .{ .kind = .primary, .width = .{ .grow = 1 } });
+    const enter = try buttons.button(ui, theme, .{ .name = "enter" }, messages.text("access.ui.enter"), .{
+        .kind = .primary,
+        .width = .{ .grow = 1 },
+    });
     _ = try ui.open(.{ .name = "other" }, .{ .axis = .row, .width = .{ .grow = 1 }, .justify = .center });
-    const create = try buttons.link(ui, theme, .{ .name = "create" }, "Criar usuário");
+    const create = try buttons.link(ui, theme, .{ .name = "create" }, messages.text("access.ui.user.create"));
     try ui.close();
     try ui.close();
     if (login.changed or password.changed) gate.said = .{};
@@ -189,7 +193,7 @@ pub fn signed(gate: *Gate, here: Here, answer: facades.SignedIn) !void {
             gate.admin = user.admin;
             gate.forms.forget();
             gate.choose();
-            here.tell("Bem-vindo, {s}", .{access.firstName(user.name)});
+            try here.told("access.ui.welcome", &.{.{ .name = "name", .value = .{ .text = access.firstName(user.name) } }});
             try gate.ask(here, .import_legacy);
         },
     }
@@ -201,23 +205,29 @@ fn creating(gate: *Gate, here: Here) !void {
     const forms = &gate.forms;
     try begin(here, "create_user");
     _ = try ui.open(.{ .name = "head" }, .{ .width = .{ .grow = 1 }, .gap = ui.px(4) });
-    try texts.label(ui, theme, .{ .name = "title" }, "Criar usuário", .{ .kind = .heading });
-    try texts.label(ui, theme, .{ .name = "text" }, "Cada usuário só vê os livros de que é membro.", .{ .kind = .muted, .width = .{ .grow = 1 } });
+    try texts.label(ui, theme, .{ .name = "title" }, messages.text("access.ui.user.create"), .{ .kind = .heading });
+    try texts.label(ui, theme, .{ .name = "text" }, messages.text("access.ui.user.text"), .{ .kind = .muted, .width = .{ .grow = 1 } });
     try ui.close();
-    var changed = (try labeled(here, &forms.new_login, .{ .name = "login", .caption = "CPF", .hint = "Com ou sem pontos e traço." })).changed;
+    const cpf: Labeled = .{ .name = "login", .caption = messages.text("access.ui.cpf"), .hint = messages.text("access.ui.user.cpf.hint") };
+    var changed = (try labeled(here, &forms.new_login, cpf)).changed;
     if (changed) try typedCpf(&forms.new_login);
     if (gate.facade.code_required) {
-        const code: Labeled = .{ .name = "code", .caption = "Código de cadastro", .hint = "Peça ao administrador. Vale 24 horas e uma vez só." };
+        const code: Labeled = .{ .name = "code", .caption = messages.text("access.ui.user.code"), .hint = messages.text("access.ui.user.code.hint") };
         changed = (try labeled(here, &forms.new_code, code)).changed or changed;
     }
-    changed = (try labeled(here, &forms.new_name, .{ .name = "name", .caption = "Nome" })).changed or changed;
-    const password: Labeled = .{ .name = "password", .caption = "Senha", .hint = "Pelo menos 8 caracteres.", .secret = true };
+    changed = (try labeled(here, &forms.new_name, .{ .name = "name", .caption = messages.text("access.ui.user.name") })).changed or changed;
+    const password: Labeled = .{
+        .name = "password",
+        .caption = messages.text("access.ui.password"),
+        .hint = messages.text("access.ui.user.password.hint"),
+        .secret = true,
+    };
     changed = (try labeled(here, &forms.new_password, password)).changed or changed;
-    const repeat = try labeled(here, &forms.repeat, .{ .name = "repeat", .caption = "Repita a senha", .secret = true });
+    const repeat = try labeled(here, &forms.repeat, .{ .name = "repeat", .caption = messages.text("access.ui.user.repeat"), .secret = true });
     try refusal(here, gate.said.text());
     _ = try ui.open(.{ .name = "actions" }, .{ .axis = .row, .width = .{ .grow = 1 }, .justify = .end, .cross = .center, .gap = ui.px(16) });
-    const back = try buttons.link(ui, theme, .{ .name = "back" }, "Voltar");
-    const create = try buttons.button(ui, theme, .{ .name = "create" }, "Criar usuário", .{ .kind = .primary });
+    const back = try buttons.link(ui, theme, .{ .name = "back" }, messages.text("ui.common.back"));
+    const create = try buttons.button(ui, theme, .{ .name = "create" }, messages.text("access.ui.user.create"), .{ .kind = .primary });
     try ui.close();
     try ui.close();
     if (changed or repeat.changed) gate.said = .{};
@@ -248,7 +258,7 @@ pub fn created(gate: *Gate, here: Here, login: []const u8, name: []const u8, why
     if (why) |found| return refused(gate, here, found);
     const typed = access.typedCpf(login);
     try forms.login.set(typed.text());
-    here.tell("Usuário {s} criado", .{access.trimmed(name)});
+    try here.told("access.ui.user.created", &.{.{ .name = "name", .value = .{ .text = access.trimmed(name) } }});
     inline for (.{ "new_login", "new_code", "new_name" }) |field| @field(forms, field).clear();
     forms.forget();
     forms.password.clear();

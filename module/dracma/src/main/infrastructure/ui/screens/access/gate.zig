@@ -1,4 +1,4 @@
-// imports: 17
+// imports: 18
 //! The gate of the standalone mode, after the prototype: before the menu, the window shows Entrar (or Criar usuário),
 //! then Escolher livro; once a ledger is chosen, the shell opens on it. The user of the session and the ledger open
 //! are kept here, and so are the lists of the screens of access, read again only when something changed.
@@ -9,6 +9,7 @@ const facades = @import("application/ports/access_facade.zig");
 const i18n = @import("commons/i18n.zig");
 const access = @import("domain/access/access.zig");
 const Id = @import("domain/shared/id.zig").Id;
+const messages = @import("domain/shared/messages.zig");
 const Refusal = @import("domain/shared/refusal.zig").Refusal;
 const members = @import("infrastructure/ui/screens/access/members.zig");
 const requests = @import("infrastructure/ui/screens/access/requests.zig");
@@ -36,6 +37,11 @@ pub const Here = struct {
         var buffer: [toasts.capacity]u8 = undefined;
         const text = std.fmt.bufPrint(&buffer, format, args) catch buffer[0..];
         self.toasts.push(text, self.now);
+    }
+
+    /// The message of `key`, filled by `args`, as a notice of what was done.
+    pub fn told(self: Here, comptime key: []const u8, args: []const i18n.Arg) !void {
+        self.toasts.push(try messages.fill(self.scratch, key, args), self.now);
     }
 
     /// The text of a refusal, from the catalog (its key without it).
@@ -204,7 +210,9 @@ pub const Gate = struct {
             .reach => |sent| if (self.reached(answer.result.reach) and sent.notice.len > 0) here.tell("{s}", .{sent.notice}),
             .sign_in => try entry.signed(self, here, answer.result.signed),
             .create_user => |user| try entry.created(self, here, user.login, user.name, answer.result.written),
-            .import_legacy => if (answer.result.imported) here.tell("Dados do Dracma Java importados no livro {s}", .{access.legacy_ledger}),
+            .import_legacy => if (answer.result.imported) try here.told("access.ui.ledger.imported", &.{
+                .{ .name = "name", .value = .{ .text = access.legacy_ledger } },
+            }),
             // Asked by `leaving`, whose answer is not taken.
             .sign_out => unreachable,
             .answer => |sent| try ledgers.answered(self, here, sent.ledger, sent.accept, answer.result.written),
@@ -246,7 +254,10 @@ pub const Gate = struct {
     /// The ledger and the first name of the user, as the menu shows them.
     pub fn brand(self: *const Gate, scratch: Allocator) ![]const u8 {
         const ledger = if (self.ledger) |*found| found.name.text() else "";
-        return std.fmt.allocPrint(scratch, "Livro {s} · {s}", .{ ledger, access.firstName(self.name.text()) });
+        return messages.fill(scratch, "access.ui.brand", &.{
+            .{ .name = "ledger", .value = .{ .text = ledger } },
+            .{ .name = "user", .value = .{ .text = access.firstName(self.name.text()) } },
+        });
     }
 
     /// Back to Escolher livro, signed in still.
@@ -269,7 +280,7 @@ pub const Gate = struct {
     pub fn signOut(self: *Gate, here: Here) !void {
         try self.leave();
         self.forms.empty();
-        here.tell("Sessão de {s} encerrada", .{self.login.text()});
+        try here.told("access.ui.signed_out", &.{.{ .name = "login", .value = .{ .text = self.login.text() } }});
     }
 
     /// The session ended on the server: Entrar again, which says so.
@@ -321,7 +332,7 @@ pub const Gate = struct {
     }
 
     /// Opens `ledger`: the shell shows it.
-    pub fn open(self: *Gate, ledger: access.Ledger, here: Here) void {
+    pub fn open(self: *Gate, ledger: access.Ledger, here: Here) !void {
         var chosen: Opened = .{ .id = ledger.id, .role = ledger.role };
         chosen.name.set(ledger.name);
         self.ledger = chosen;
@@ -332,7 +343,7 @@ pub const Gate = struct {
         self.membership.reset();
         // Read on the runner, the ledger is told as open when it is.
         if (self.runner != null) return;
-        here.tell("Livro {s} aberto", .{ledger.name});
+        try here.told("access.ui.ledger.opened", &.{.{ .name = "name", .value = .{ .text = ledger.name } }});
     }
 
     /// The window of the gate, until a ledger is open: Entrar or Criar usuário, or Escolher livro.

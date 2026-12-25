@@ -1,4 +1,4 @@
-// imports: 11
+// imports: 12
 //! The standalone mode: the interface calls the use cases directly, with no HTTP service. This is the composition root:
 //! it claims the database (watched while the mode runs: a claim that is lost stops the writes until it is taken again)
 //! and builds the access context (who signs in, the ledgers and who is in them), whose session logs in with the user's
@@ -73,7 +73,7 @@ pub fn run(init: std.process.Init, text: []const u8) !void {
         .access = access.facade(),
         .ledgers = ledgers.store(),
         .admin = admin.facade(),
-        .admin_target = "processo deste computador",
+        .admin_target = @import("domain/shared/messages.zig").text("app.admin.target.standalone"),
         // Administração stays with the changes: the mode it keeps is read and written by the same facade.
         .reading = .{ .access = reading_access.facade(), .ledgers = reading_ledgers.store() },
     });

@@ -15,8 +15,11 @@ pub const Discard = struct {
         if (!self.open) return false;
 
         const dialogs = @import("infrastructure/ui/widgets/dialog.zig");
-        if (try dialogs.begin(ui, theme, .{ .name = "discard" }, "Descartar lançamento", 480)) self.open = false;
-        const question = try std.fmt.allocPrint(context.scratch, "Descartar \"{s}\"? Ele não volta.", .{transaction.shown()});
+
+        const messages = @import("domain/shared/messages.zig");
+        if (try dialogs.begin(ui, theme, .{ .name = "discard" }, messages.text("conflicts.ui.discard.title"), 480)) self.open = false;
+        const name = transaction.shown();
+        const question = try messages.fill(context.scratch, "conflicts.ui.discard.question", &.{.{ .name = "name", .value = .{ .text = name } }});
 
         const texts = @import("infrastructure/ui/widgets/text.zig");
         try texts.label(ui, theme, .{ .name = "question" }, question, .{ .width = .{ .grow = 1 } });
@@ -24,8 +27,8 @@ pub const Discard = struct {
         try dialogs.actions(ui, theme);
 
         const buttons = @import("infrastructure/ui/widgets/button.zig");
-        if (try buttons.button(ui, theme, .{ .name = "cancel" }, "Cancelar", .{})) self.open = false;
-        const confirmed = try buttons.button(ui, theme, .{ .name = "confirm" }, "Descartar", .{ .kind = .primary });
+        if (try buttons.button(ui, theme, .{ .name = "cancel" }, messages.text("ui.common.cancel"), .{})) self.open = false;
+        const confirmed = try buttons.button(ui, theme, .{ .name = "confirm" }, messages.text("conflicts.ui.discard"), .{ .kind = .primary });
         try ui.close();
         try dialogs.end(ui);
         return confirmed;

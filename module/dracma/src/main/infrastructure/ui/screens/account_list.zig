@@ -1,3 +1,4 @@
+// imports: 11
 //! A list of the accounts to choose one, indented under their groups: the group of a new account, where the
 //! entries of a deleted one go, the accounts of an entry, the category of an imported line or of a project's item.
 //! Over it a field filters it as it is typed: only the accounts whose name has the text stay, and Enter takes the first.
@@ -47,7 +48,9 @@ pub fn list(ui: *Ui, theme: *const themes.Theme, key: uis.Key, context: *const C
 // parameters: 6
 pub fn pick(ui: *Ui, theme: *const themes.Theme, key: uis.Key, context: *const Context, state: *List, offer: Offer) !?Id {
     const fields = @import("infrastructure/ui/widgets/field.zig");
-    const typed = try fields.field(ui, theme, .{ .name = "filter" }, &state.filter, .{ .placeholder = "Filtrar contas…" });
+
+    const messages = @import("domain/shared/messages.zig");
+    const typed = try fields.field(ui, theme, .{ .name = "filter" }, &state.filter, .{ .placeholder = messages.text("entry.ui.filter") });
     if (typed.changed) state.scroll = .{};
     const shown = try filtered(context, offer.all, state.filter.slice());
     const rows: lists.Rows = .{ .count = shown.len, .height = ui.px(theme.row) };
@@ -63,7 +66,7 @@ pub fn pick(ui: *Ui, theme: *const themes.Theme, key: uis.Key, context: *const C
         try texts.label(ui, theme, .{ .name = "name" }, try indented(context, id), .{ .width = .{ .grow = 1 } });
         try tables.endRow(ui);
     }
-    if (shown.len == 0) try texts.label(ui, theme, .{ .name = "none" }, "Nenhuma conta com esse nome", .{ .kind = .muted });
+    if (shown.len == 0) try texts.label(ui, theme, .{ .name = "none" }, messages.text("entry.ui.filter.none"), .{ .kind = .muted });
     try lists.end(ui);
     if (typed.submitted and shown.len > 0) return shown[0];
     return clicked;

@@ -46,7 +46,15 @@ pub fn dismiss(ui: *Ui, picker: *Picker) bool {
 pub fn calendar(ui: *Ui, theme: *const themes.Theme, key: uis.Key, value: *Date, picker: *Picker) !bool {
     if (!picker.open) return false;
     steer(ui, picker);
-    const title = try std.fmt.allocPrint(ui.scratch, "{s} de {d}", .{ dates.months[picker.cursor.month - 1], picker.cursor.year });
+
+    const i18n = @import("commons/i18n.zig");
+    const args = [_]i18n.Arg{
+        .{ .name = "month", .value = .{ .text = dates.months[picker.cursor.month - 1] } },
+        .{ .name = "year", .value = .{ .plain = @intCast(picker.cursor.year) } },
+    };
+
+    const messages = @import("domain/shared/messages.zig");
+    const title = try messages.fill(ui.scratch, "widgets.calendar.title", &args);
 
     const dialogs = @import("infrastructure/ui/widgets/dialog.zig");
     if (try dialogs.begin(ui, theme, key, title, cell * 7 + theme.space.huge * 2)) picker.open = false;
@@ -54,7 +62,7 @@ pub fn calendar(ui: *Ui, theme: *const themes.Theme, key: uis.Key, value: *Date,
     var picked = try grid(ui, theme, value.*, picker);
     try dialogs.foot(ui);
     try dialogs.actions(ui, theme);
-    if (try buttons.button(ui, theme, .{ .name = "cancel" }, "Cancelar", .{})) picker.open = false;
+    if (try buttons.button(ui, theme, .{ .name = "cancel" }, messages.text("ui.common.cancel"), .{})) picker.open = false;
     try ui.close();
     try dialogs.end(ui);
     if (ui.input.take(.enter, .{})) picked = picker.cursor;

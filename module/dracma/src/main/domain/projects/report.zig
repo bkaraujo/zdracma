@@ -18,8 +18,35 @@ const money = @import("domain/shared/money.zig");
 const Money = money.Money;
 
 /// `entries` counts the transactions on the item; `used` only the realized legs in expense.
-pub const Line = struct { item: Item, entries: u32, used: Money };
-pub const Group = struct { account: Id, expected: Money, spent: Money };
+pub const Line = struct {
+    item: Item,
+    entries: u32,
+    used: Money,
+
+    pub fn balance(self: Line) Money {
+        return self.item.expected.minus(self.used);
+    }
+};
+
+pub const Group = struct {
+    account: Id,
+    expected: Money,
+    spent: Money,
+
+    pub fn balance(self: Group) Money {
+        return self.expected.minus(self.spent);
+    }
+};
+
+/// What a project expects and what it spent, all its time.
+pub const Summary = struct {
+    expected: Money,
+    spent: Money,
+
+    pub fn balance(self: Summary) Money {
+        return self.expected.minus(self.spent);
+    }
+};
 
 pub const Report = struct {
     /// In the order of creation.
@@ -28,6 +55,20 @@ pub const Report = struct {
     groups: []const Group,
     expected: Money,
     transactions: u32,
+
+    /// Spent is what the groups of expense moved.
+    pub fn summary(self: Report) Summary {
+        var spent: Money = .zero;
+        for (self.groups) |group| spent = spent.plus(group.spent);
+        return .{ .expected = self.expected, .spent = spent };
+    }
+
+    /// What the items used.
+    pub fn used(self: Report) Money {
+        var total: Money = .zero;
+        for (self.lines) |line| total = total.plus(line.used);
+        return total;
+    }
 };
 
 pub fn report(ledger: *const Ledger, a: Allocator, project: Id) Allocator.Error!Report {

@@ -8,11 +8,9 @@
 (() => {
     "use strict";
     const h = App.h;
-    const kinds = [["all", "Geral"], ["incoming", "Entradas"], ["outgoing", "Saídas"]];
-    const spans = [[1, "Este mês"], [3, "3m"], [6, "6m"], [12, "1a"]];
-    const upper = ["JAN", "FEV", "MAR", "ABR", "MAI", "JUN", "JUL", "AGO", "SET", "OUT", "NOV", "DEZ"];
-    const what = {all: "Fluxo geral", incoming: "Entradas", outgoing: "Saídas"};
-    const when = {1: "neste mês", 3: "nos últimos 3 meses", 6: "nos últimos 6 meses", 12: "nos últimos 12 meses"};
+    const kinds = ["all", "incoming", "outgoing"].map((kind) => [kind, App.t(`home.kind.${kind}`)]);
+    const spans = [1, 3, 6, 12].map((span) => [span, App.t(`home.span.${span}`)]);
+    const what = {all: App.t("home.flow.all"), incoming: App.t("home.kind.incoming"), outgoing: App.t("home.kind.outgoing")};
 
     const state = {kind: "all", span: 6, hidden: false};
     let asked = 0;
@@ -28,7 +26,7 @@
     const amount = (cents, signed) => {
         const value = BigInt(cents);
         const sign = signed ? (value > 0n ? "+" : (value < 0n ? "-" : "")) : "";
-        return state.hidden ? `${sign}R$ ••••••` : `${sign}R$ ${Money.format(value < 0n ? -value : value)}`;
+        return `${sign}${App.t("format.currency.symbol")} ${state.hidden ? "••••••" : Money.format(value < 0n ? -value : value)}`;
     };
 
     const choose = (name, value) => {
@@ -42,14 +40,14 @@
             made.addEventListener("click", () => choose("kind", kind));
             return made;
         });
-        const eye = h("button.link", {type: "button", "data-action": "eye"}, state.hidden ? "Mostrar valores" : "Ocultar valores");
+        const eye = h("button.link", {type: "button", "data-action": "eye"}, state.hidden ? App.t("home.values.show") : App.t("home.values.hide"));
         eye.addEventListener("click", () => choose("hidden", !state.hidden));
         return h("div.row.home-head", tabs, h("div.grow"), eye);
     };
 
     const legend = (found) => h("div.legend",
-        state.kind !== "outgoing" ? h("span.legend-item", {"data-legend": "incoming"}, h("span.dot.in"), `Entradas ${amount(found.incoming, false)}`) : null,
-        state.kind !== "incoming" ? h("span.legend-item", {"data-legend": "outgoing"}, h("span.dot.out"), `Saídas ${amount(found.outgoing, false)}`) : null);
+        state.kind !== "outgoing" ? h("span.legend-item", {"data-legend": "incoming"}, h("span.dot.in"), `${what.incoming} ${amount(found.incoming, false)}`) : null,
+        state.kind !== "incoming" ? h("span.legend-item", {"data-legend": "outgoing"}, h("span.dot.out"), `${what.outgoing} ${amount(found.outgoing, false)}`) : null);
 
     const bars = (found) => {
         const top = found.months.reduce((most, month) => {
@@ -64,7 +62,7 @@
         };
         return h("div.flow-bars", found.months.map((month) => h("div.column", {"data-month": `${month.year}-${month.month}`},
             h("div.pair", state.kind !== "outgoing" ? bar(month.incoming, "in") : null, state.kind !== "incoming" ? bar(month.outgoing, "out") : null),
-            h("span.label.caption", upper[month.month - 1]))));
+            h("span.label.caption", App.t(`widgets.month.short.${month.month}`).toUpperCase()))));
     };
 
     const period = () => h("div.spans", spans.map(([span, label]) => {
@@ -84,10 +82,10 @@
             App.fill(body, h("div.home",
                 head(),
                 h("section.panel.summary",
-                    h("span.caption", `${what[state.kind]} ${when[state.span]}`),
+                    h("span.caption", `${what[state.kind]} ${App.t(`home.when.${state.span}`)}`),
                     h("span.display", {"data-figure": "flow"}, amount(figure[0], figure[1])),
                     legend(found),
-                    h("span.caption.note", "Considera só o dinheiro que entrou e saiu das contas. Compras no cartão entram quando a fatura é paga."),
+                    h("span.caption.note", App.t("home.note")),
                     bars(found)),
                 period()));
         });

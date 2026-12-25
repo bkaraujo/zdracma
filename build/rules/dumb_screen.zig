@@ -104,7 +104,26 @@ fn money(tree: *const Ast, token: Ast.TokenIndex) bool {
     if (token == 0 or token + 1 >= tree.tokens.len) return false;
     if (tree.tokenTag(token - 1) != .period or tree.tokenTag(token + 1) != .l_paren) return false;
     const name = tree.tokenSlice(token);
-    return std.mem.eql(u8, name, "plus") or std.mem.eql(u8, name, "minus");
+    if (!std.mem.eql(u8, name, "plus") and !std.mem.eql(u8, name, "minus")) return false;
+    return oneArgument(tree, token + 1);
+}
+
+/// Whether the call opened at `open` has no comma of its own: `a.plus(b)`, not `date.plus(month, n)`.
+fn oneArgument(tree: *const Ast, open: Ast.TokenIndex) bool {
+    var depth: usize = 0;
+    var at = open;
+    while (at < tree.tokens.len) : (at += 1) {
+        switch (tree.tokenTag(at)) {
+            .l_paren, .l_brace, .l_bracket => depth += 1,
+            .r_paren, .r_brace, .r_bracket => {
+                depth -= 1;
+                if (depth == 0) return true;
+            },
+            .comma => if (depth == 1) return false,
+            else => {},
+        }
+    }
+    return true;
 }
 
 test "finds the bound of a typed number and the sum of money, out of the tests" {
@@ -120,6 +139,7 @@ test "finds the bound of a typed number and the sum of money, out of the tests" 
         \\    return at >= 12;
         \\}
         \\fn total(a: Money, b: Money) Money {
+        \\    _ = date.plus(month, 2);
         \\    return a.plus(b);
         \\}
         \\test {
@@ -129,5 +149,5 @@ test "finds the bound of a typed number and the sum of money, out of the tests" 
     const found = try find(a, &parsed.tree, parsed.functions.len, parsed.owners);
     try std.testing.expectEqual(2, found.len);
     try std.testing.expectEqual(3, found[0].line);
-    try std.testing.expectEqual(9, found[1].line);
+    try std.testing.expectEqual(10, found[1].line);
 }
