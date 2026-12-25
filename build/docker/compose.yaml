@@ -2,12 +2,12 @@
 #   zig build docker -Ddocker-cpu=x86_64 && docker load -i zig-out/docker/dracma-server-x86_64.tar
 #   DRACMA_DB_PASSWORD=... docker compose -f build/docker/compose.yaml up
 # The server answers in http on the port 5000 of the host; the HTTPS is the reverse proxy's, in front of it.
-# The PostgreSQL comes from AWS's mirror of the official images, not from Docker Hub.
+# The PostgreSQL comes from Google's mirror of the official images, not from Docker Hub.
 name: dracma
 
 services:
   postgres:
-    image: public.ecr.aws/docker/library/postgres:16
+    image: mirror.gcr.io/library/postgres:16
     environment:
       # The owner of the database is the superuser of the image, so it has the CREATEROLE the server needs.
       POSTGRES_USER: dracma

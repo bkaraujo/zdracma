@@ -19,7 +19,7 @@ outro argumento troca (`docker run ... dracma-desktop standalone`).
 |---|---|
 | `server.yaml` | `application.yaml` do server: modo `server`, `http.address: 0.0.0.0` na porta 5000, banco no host `postgres` (o serviço do compose) |
 | `desktop.yaml` | `application.yaml` do desktop: modo `client` do server de `http://localhost:5000` |
-| `compose.yaml` | o server com o PostgreSQL 16 do espelho da AWS (não do Docker Hub), senha em `DRACMA_DB_PASSWORD`, porta 5000 no host; o HTTPS fica no proxy reverso da frente |
+| `compose.yaml` | o server com o PostgreSQL 16 do espelho do Google (não do Docker Hub), senha em `DRACMA_DB_PASSWORD`, porta 5000 no host; o HTTPS fica no proxy reverso da frente |
 | `desktop.sh` | abre o desktop na tela do host (abaixo) |
 
 Outro `application.yaml` entra montado no lugar (`-v ./meu.yaml:/opt/dracma/application.yaml:ro`) ou por

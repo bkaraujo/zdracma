@@ -44,8 +44,7 @@ jobs:
       - run: zig build test -Dimports=check -Dtest-shards=$(nproc)
 
   # The schemas against a live PostgreSQL (`zig build test-database`): the migrations, the claim on the database and the
-  # wall between the ledgers, tried as the users themselves. The image comes from Google's mirror, not Docker Hub: the
-  # AWS one refused the pull by its data limit.
+  # wall between the ledgers, tried as the users themselves. The image comes from Google's mirror, not Docker Hub.
   database:
     runs-on: ubuntu-latest
     services:
@@ -223,16 +222,11 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        distro: [arch, debian, void, void-musl]
-        cpu: [x86_64, aarch64]
+        # The binary is static, the same in every distribution: what changes is its compositor. Arch has the newest on
+        # x86_64, Debian stable an older one, tried on ARM.
         include:
-          - { cpu: x86_64, runner: ubuntu-24.04 }
-          - { cpu: aarch64, runner: ubuntu-24.04-arm }
-          - { distro: debian, image: "public.ecr.aws/docker/library/debian:stable" }
-          - { distro: void, image: "ghcr.io/void-linux/void-glibc:latest" }
-          - { distro: void-musl, image: "ghcr.io/void-linux/void-musl:latest" }
-          - { distro: arch, cpu: x86_64, image: "public.ecr.aws/docker/library/archlinux:latest" }
-          - { distro: arch, cpu: aarch64, image: "ghcr.io/menci/archlinuxarm:latest" }
+          - { distro: arch, cpu: x86_64, runner: ubuntu-24.04, image: "mirror.gcr.io/library/archlinux:latest" }
+          - { distro: debian, cpu: aarch64, runner: ubuntu-24.04-arm, image: "mirror.gcr.io/library/debian:stable" }
     name: AppImage ${{ matrix.distro }} ${{ matrix.cpu }}
     runs-on: ${{ matrix.runner }}
     steps:
@@ -352,25 +346,19 @@ jobs:
           sudo apt-get install -y -q --no-install-recommends labwc dbus-daemon
       - run: .github/scripts/desktop.sh xfce build/docker/desktop.sh
 
-  # The tests on other distributions, on the runner's own processor: x86_64 and aarch64 (ARM).
+  # The tests on other distributions, each libc and processor once (`build` already tries Ubuntu on x86_64): musl, ARM
+  # and the newest glibc.
   distros:
     strategy:
       fail-fast: false
       matrix:
-        distro: [arch, debian, void, void-musl]
-        cpu: [x86_64, aarch64]
+        # No image comes from Docker Hub: its pulls fail on the runners for limits and logins that are not ours. The
+        # official Docker images come from Google's mirror, the others from GitHub's registry.
         include:
-          - { cpu: x86_64, runner: ubuntu-24.04 }
-          - { cpu: aarch64, runner: ubuntu-24.04-arm }
-          # No image comes from Docker Hub: its pulls fail on the runners for limits and logins that are not ours.
-          # The official Docker images are mirrored on AWS's public registry, the others are on GitHub's.
-          - { distro: debian, image: "public.ecr.aws/docker/library/debian:stable" }
-          - { distro: void, image: "ghcr.io/void-linux/void-glibc:latest" }
           # The tests on musl: there the native target links musl.
-          - { distro: void-musl, image: "ghcr.io/void-linux/void-musl:latest" }
-          # Arch Linux publishes its image for x86_64 only; Arch Linux ARM has none of its own.
-          - { distro: arch, cpu: x86_64, image: "public.ecr.aws/docker/library/archlinux:latest" }
-          - { distro: arch, cpu: aarch64, image: "ghcr.io/menci/archlinuxarm:latest" }
+          - { distro: void-musl, cpu: x86_64, runner: ubuntu-24.04, image: "ghcr.io/void-linux/void-musl:latest" }
+          - { distro: debian, cpu: aarch64, runner: ubuntu-24.04-arm, image: "mirror.gcr.io/library/debian:stable" }
+          - { distro: arch, cpu: x86_64, runner: ubuntu-24.04, image: "mirror.gcr.io/library/archlinux:latest" }
     name: ${{ matrix.distro }} ${{ matrix.cpu }}
     runs-on: ${{ matrix.runner }}
     steps:
