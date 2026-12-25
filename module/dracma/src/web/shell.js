@@ -8,30 +8,29 @@
 const Shell = (() => {
     "use strict";
     const h = App.h;
-    const months = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"];
 
     /** Each screen: its name, title, address, and its tools (period none, month or year; search; the label of its action). */
     const screens = {
-        home: {title: "Início", path: "/inicio", period: "none", search: false, action: null},
-        evolution: {title: "Evolução", path: "/evolucao", period: "year", search: true, action: null},
-        net_worth: {title: "Patrimônio", path: "/patrimonio", period: "year", search: true, action: null},
-        chart: {title: "Plano de contas", path: "/plano-de-contas", period: "none", search: true, action: "Nova conta"},
-        projects: {title: "Projetos", path: "/projetos", period: "none", search: false, action: "Novo projeto"},
-        budget: {title: "Orçamento", path: "/orcamento", period: "year", search: true, action: null},
-        statement: {title: "Extrato", path: "/extrato", period: "month", search: true, action: "Lançar"},
-        installments: {title: "Parcelamentos", path: "/parcelamentos", period: "month", search: true, action: null},
-        importing: {title: "Importação", path: "/importacao", period: "none", search: true, action: null},
-        conflicts: {title: "Conflitos", path: "/conflitos", period: "none", search: true, action: null},
-        ledger: {title: "Livro e membros", path: "/livro", period: "none", search: false, action: null},
-        settings: {title: "Configuração", path: "/configuracao", period: "none", search: false, action: null},
-        admin: {title: "Administração", path: "/administracao", period: "none", search: false, action: null},
-        about: {title: "Sobre", path: "/sobre", period: "none", search: false, action: null},
-        gallery: {title: "Componentes", path: "/componentes", period: "none", search: false, action: null},
+        home: {title: App.t("shell.screen.home"), path: "/inicio", period: "none", search: false, action: null},
+        evolution: {title: App.t("shell.screen.evolution"), path: "/evolucao", period: "year", search: true, action: null},
+        net_worth: {title: App.t("shell.screen.net_worth"), path: "/patrimonio", period: "year", search: true, action: null},
+        chart: {title: App.t("shell.screen.chart"), path: "/plano-de-contas", period: "none", search: true, action: App.t("shell.action.chart")},
+        projects: {title: App.t("shell.screen.projects"), path: "/projetos", period: "none", search: false, action: App.t("shell.action.projects")},
+        budget: {title: App.t("shell.screen.budget"), path: "/orcamento", period: "year", search: true, action: null},
+        statement: {title: App.t("shell.screen.statement"), path: "/extrato", period: "month", search: true, action: App.t("shell.action.statement")},
+        installments: {title: App.t("shell.screen.installments"), path: "/parcelamentos", period: "month", search: true, action: null},
+        importing: {title: App.t("shell.screen.importing"), path: "/importacao", period: "none", search: true, action: null},
+        conflicts: {title: App.t("shell.screen.conflicts"), path: "/conflitos", period: "none", search: true, action: null},
+        ledger: {title: App.t("shell.screen.ledger"), path: "/livro", period: "none", search: false, action: null},
+        settings: {title: App.t("shell.screen.settings"), path: "/configuracao", period: "none", search: false, action: null},
+        admin: {title: App.t("shell.screen.admin"), path: "/administracao", period: "none", search: false, action: null},
+        about: {title: App.t("shell.screen.about"), path: "/sobre", period: "none", search: false, action: null},
+        gallery: {title: App.t("shell.screen.gallery"), path: "/componentes", period: "none", search: false, action: null},
     };
     const groups = [
-        {name: "reports", title: "Relatórios", screens: ["home", "evolution", "net_worth"]},
-        {name: "records", title: "Cadastro", screens: ["chart", "projects", "budget"]},
-        {name: "entries", title: "Lançamentos", screens: ["statement", "installments", "importing"]},
+        {name: "reports", title: App.t("shell.group.reports"), screens: ["home", "evolution", "net_worth"]},
+        {name: "records", title: App.t("shell.group.records"), screens: ["chart", "projects", "budget"]},
+        {name: "entries", title: App.t("shell.group.entries"), screens: ["statement", "installments", "importing"]},
     ];
     const order = groups.flatMap((group) => group.screens);
     const foot = ["conflicts", "ledger", "settings", "sign_out", "about", "gallery"];
@@ -52,7 +51,7 @@ const Shell = (() => {
 
     const groupOf = (screen) => groups.find((group) => group.screens.includes(screen))?.name ?? null;
 
-    const periodText = (kind) => kind === "year" ? `${period.year}` : `${months[period.month - 1]} de ${period.year}`;
+    const periodText = (kind) => kind === "year" ? `${period.year}` : App.t("shell.period.month", {month: App.t(`format.month.${period.month}`), year: period.year});
 
     const move = (months) => {
         const index = period.year * 12 + (period.month - 1) + months;
@@ -66,9 +65,9 @@ const Shell = (() => {
     const brand = () => {
         const ledger = App.ledger.get();
         const signed = App.session.get();
-        const button = h("button.brand", {type: "button", "data-action": "choose", title: "Trocar de livro"},
+        const button = h("button.brand", {type: "button", "data-action": "choose", title: App.t("shell.change_ledger")},
             h("img", {src: "/static/favicon.png", alt: ""}),
-            h("span.names", h("span.title", "dracma"), h("span.caption", {"data-signed": ""}, `Livro ${ledger.name} · ${Access.firstName(signed.name)}`)),
+            h("span.names", h("span.title", "dracma"), h("span.caption", {"data-signed": ""}, App.t("shell.signed", {ledger: ledger.name, user: Access.firstName(signed.name)}))),
             h("span.change", "›"));
         button.addEventListener("click", () => App.go("/livros"));
         return button;
@@ -87,13 +86,13 @@ const Shell = (() => {
 
     const footNav = (current) => h("nav.foot", footOf().map((name) => {
         if (name !== "sign_out") return navItem(name, current);
-        const out = h("button.nav-item", {type: "button", "data-action": "sign_out"}, "Sair");
+        const out = h("button.nav-item", {type: "button", "data-action": "sign_out"}, App.t("shell.sign_out"));
         out.addEventListener("click", () => App.busy(out, Access.signOut, Access.signOut));
         return out;
     }));
 
     const schemeChoices = () => {
-        const choices = [["light", "Claro", "☀"], ["dark", "Escuro", "☾"], ["system", "Do sistema", "▭"]];
+        const choices = [["light", App.t("shell.scheme.light"), "☀"], ["dark", App.t("shell.scheme.dark"), "☾"], ["system", App.t("shell.scheme.system"), "▭"]];
         return h("div.scheme", choices.map(([choice, label, mark]) => {
             const button = h("button", {type: "button", title: label, "aria-label": label, "data-scheme": choice,
                 class: App.scheme.get() === choice ? "current" : ""}, mark);
@@ -114,8 +113,8 @@ const Shell = (() => {
         const row = h("div.tools", {"data-tools": screen});
         if (spec.period !== "none") {
             const step = spec.period === "year" ? 12 : 1;
-            const previous = h("button", {type: "button", "data-action": "previous", "aria-label": "Anterior"}, "<");
-            const next = h("button", {type: "button", "data-action": "next", "aria-label": "Seguinte"}, ">");
+            const previous = h("button", {type: "button", "data-action": "previous", "aria-label": App.t("shell.period.previous")}, "<");
+            const next = h("button", {type: "button", "data-action": "next", "aria-label": App.t("shell.period.next")}, ">");
             previous.addEventListener("click", () => {
                 move(-step);
                 redraw();
@@ -128,7 +127,7 @@ const Shell = (() => {
         }
         row.append(h("div.grow"));
         if (spec.search) {
-            const input = h("input", {type: "search", name: "search", placeholder: "Buscar…", "aria-label": "Buscar", value: query});
+            const input = h("input", {type: "search", name: "search", placeholder: App.t("shell.search.placeholder"), "aria-label": App.t("shell.search"), value: query});
             input.addEventListener("input", () => {
                 query = input.value;
                 clearTimeout(typing);
@@ -179,7 +178,7 @@ const Shell = (() => {
     const fillBody = (body, screen) => {
         const draws = bodies[screen]?.draw;
         if (draws) draws(body, {period: {...period}, search: query});
-        else body.append(h("p.muted", {"data-coming": ""}, "Esta tela ainda vai chegar ao Dracma web."));
+        else body.append(h("p.muted", {"data-coming": ""}, App.t("shell.coming")));
     };
 
     const redraw = () => {

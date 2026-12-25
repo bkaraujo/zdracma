@@ -116,7 +116,8 @@ pub fn popup(ui: *Ui, theme: *const themes.Theme, key: uis.Key, state: *Dropdown
     state.fresh = false;
 
     const fields = @import("infrastructure/ui/widgets/field.zig");
-    const typed = try fields.field(ui, theme, .{ .name = "filter" }, &state.filter, .{ .placeholder = "Digite para filtrar" });
+    const messages = @import("domain/shared/messages.zig");
+    const typed = try fields.field(ui, theme, .{ .name = "filter" }, &state.filter, .{ .placeholder = messages.text("widgets.dropdown.filter") });
     if (typed.changed) state.restart();
     const shown = try filtered(ui.scratch, offer.options, state.filter.slice());
     const rows: lists.Rows = .{ .count = shown.len, .height = ui.px(theme.row) };

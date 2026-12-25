@@ -1,4 +1,4 @@
-// imports: 21
+// imports: 22
 //! Plano de contas: the tree of the five roots, each account with its type, and no balance (so it needs the accounts
 //! alone, never the transactions); open and close the groups; the tools of a row are icons: a green "+" adds under it
 //! (a root has only this one), a pencil changes it, a padlock inactivates or reactivates it, a red trash can deletes it.
@@ -6,6 +6,7 @@ const std = @import("std");
 
 const ids = @import("domain/shared/id.zig");
 const Id = ids.Id;
+const messages = @import("domain/shared/messages.zig");
 const contexts = @import("infrastructure/ui/screens/context.zig");
 const Context = contexts.Context;
 const removals = @import("infrastructure/ui/screens/dialog/account_removal.zig");
@@ -17,8 +18,8 @@ const tables = @import("infrastructure/ui/widgets/table.zig");
 const trees = @import("infrastructure/ui/widgets/tree.zig");
 
 const columns = [_]tables.Column{
-    .{ .title = "Conta" },
-    .{ .title = "Tipo", .width = .{ .fixed = 130 } },
+    .{ .title = messages.text("chart.ui.column.account") },
+    .{ .title = messages.text("chart.ui.type"), .width = .{ .fixed = 130 } },
     .{ .title = "", .width = .{ .fixed = 140 } },
 };
 
@@ -161,7 +162,7 @@ pub const Chart = struct {
         try texts.label(ui, theme, .{ .name = "name" }, context.name(id), .{ .kind = kind_, .color = color });
 
         const badges = @import("infrastructure/ui/widgets/badge.zig");
-        if (account.inactive) try badges.badge(ui, theme, .{ .name = "inactive" }, "Inativa", .neutral);
+        if (account.inactive) try badges.badge(ui, theme, .{ .name = "inactive" }, messages.text("chart.ui.inactive"), .neutral);
         try ui.close();
     }
 

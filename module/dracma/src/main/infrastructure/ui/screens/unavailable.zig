@@ -5,13 +5,15 @@ const Ui = @import("infrastructure/ui/toolkit/ui.zig").Ui;
 
 /// Why the last listing failed, with "Tentar de novo"; nothing when it did not.
 pub fn failure(ui: *Ui, theme: *const themes.Theme, source: *mirrors.Mirror) !void {
-    const why = source.failure orelse return;
+    if (source.failure == null) return;
 
     const texts = @import("infrastructure/ui/widgets/text.zig");
-    try texts.label(ui, theme, .{ .name = "failure" }, @errorName(why), .{ .color = theme.palette.negative });
+
+    const messages = @import("domain/shared/messages.zig");
+    try texts.label(ui, theme, .{ .name = "failure" }, messages.text("storage.unavailable"), .{ .color = theme.palette.negative });
 
     const buttons = @import("infrastructure/ui/widgets/button.zig");
-    if (try buttons.button(ui, theme, .{ .name = "reload" }, "Tentar de novo", .{})) source.reload();
+    if (try buttons.button(ui, theme, .{ .name = "reload" }, messages.text("access.ui.retry"), .{})) source.reload();
 }
 
 /// The whole screen when there is no copy yet: only the failure.

@@ -9,8 +9,8 @@
 (() => {
     "use strict";
     const h = App.h;
-    const shows = [["realized", "Realizado"], ["both", "Realizado + planejado"], ["planned", "Planejado"]];
-    const groups = [["bank", "Banco"], ["credit", "Cartão de crédito"], ["broker", "Corretora"]];
+    const shows = ["realized", "both", "planned"].map((show) => [show, App.t(`statement.ui.show.${show}`)]);
+    const groups = ["bank", "credit", "broker"].map((group) => [group, App.t(`statement.ui.group.${group}`)]);
     const colors = ["#F97316", "#14B8A6", "#A855F7", "#FB923C", "#3B82F6", "#22C55E", "#EC4899", "#EAB308"];
 
     /** What is counted, and the accounts checked (null until the user changes them: those of their type). */
@@ -39,7 +39,7 @@
             h("span.caption", caption), h(`span.value${kind}`, Money.real(value, {signed})));
     };
 
-    const modes = (ctx) => h("div.modes", {role: "group", "aria-label": "Situação"}, shows.map(([show, label]) => {
+    const modes = (ctx) => h("div.modes", {role: "group", "aria-label": App.t("entry.ui.status")}, shows.map(([show, label]) => {
         const button = h("button", {type: "button", "data-show": show, "aria-pressed": String(state.show === show),
             class: state.show === show ? "current" : ""}, label);
         button.addEventListener("click", () => {
@@ -51,7 +51,7 @@
 
     const accountsOf = (accounts) => {
         const checked = accounts.filter((account) => account.checked).map((account) => Protobuf.idText(account.id));
-        return h("aside.accounts", {"aria-label": "Contas do extrato"}, groups.map(([group, title]) => {
+        return h("aside.accounts", {"aria-label": App.t("statement.ui.accounts")}, groups.map(([group, title]) => {
             const members = accounts.filter((account) => account.group === group);
             if (members.length === 0) return null;
             return h("fieldset", {"data-group": group}, h("legend", title), members.map((account) => {
@@ -65,7 +65,7 @@
                 dot.style.background = colors[accounts.indexOf(account) % colors.length];
                 return h("label.account", {"data-account": account.name}, box, dot, h("span", account.name));
             }));
-        }), h("span.caption.count", `${checked.length} de ${accounts.length} contas no extrato`));
+        }), h("span.caption.count", App.t("statement.ui.accounts.counted", {checked: checked.length, total: accounts.length})));
     };
 
     const valueOf = (line) => {
@@ -76,11 +76,12 @@
 
     const lineOf = (line) => {
         const title = line.name;
-        const remove = h("button.icon.danger-text", {type: "button", "data-action": "delete", "aria-label": `Excluir ${title}`, title: "Excluir"});
+        const remove = h("button.icon.danger-text", {type: "button", "data-action": "delete",
+            "aria-label": App.t("entry.ui.removal.action", {name: title}), title: App.t("ui.common.delete")});
         remove.innerHTML = Screens.trash;
         remove.addEventListener("click", () => confirmDelete(line));
         const badges = [
-            line.planned ? h("span.badge.warning", "Planejado") : null,
+            line.planned ? h("span.badge.warning", App.t("statement.ui.show.planned")) : null,
             line.count > 0 ? h("span.badge", `${line.number}/${line.count}`) : null,
         ];
         return h("div.line", {"data-line": title},
@@ -90,12 +91,16 @@
     };
 
     const table = (found, month) => {
-        const empty = found.lines.length === 0;
+        const count = found.lines.length;
+        const empty = count === 0;
+        const counted = App.t(count === 1 ? "statement.ui.foot.one" : "statement.ui.foot.many", {count, month: Days.name(month)});
         return h("div.lines", h("div.table.statement",
-            h("div.head", h("span", "Data"), h("span", "Conta"), h("span", "Descrição"), h("span.amount", "Valor"), h("span.actions", "Ações")),
+            h("div.head", h("span", App.t("entry.ui.date")), h("span", App.t("statement.ui.column.account")),
+                h("span", App.t("entry.ui.description")), h("span.amount", App.t("entry.ui.value")),
+                h("span.actions", App.t("statement.ui.column.actions"))),
             found.lines.map(lineOf)),
-        empty ? h("p.muted.empty", {"data-empty": ""}, "Nenhum lançamento nas contas marcadas.") : null,
-        h("div.foot.caption", h("span", `${found.lines.length} ${found.lines.length === 1 ? "lançamento" : "lançamentos"} em ${Days.name(month)} · mais recentes primeiro`)));
+        empty ? h("p.muted.empty", {"data-empty": ""}, App.t("statement.ui.empty")) : null,
+        h("div.foot.caption", h("span", `${counted} · ${App.t("statement.ui.newest_first")}`)));
     };
 
     const draw = (body, ctx) => {
@@ -104,15 +109,15 @@
             if (mine !== asked) return;
             if (!done.ok) return App.fill(body, h("p.said", App.said(done.refused)));
             const found = done.value;
-            if (found.accounts.length === 0) return App.fill(body, h("p.muted", {"data-empty": ""}, "Nenhuma conta com extrato"));
+            if (found.accounts.length === 0) return App.fill(body, h("p.muted", {"data-empty": ""}, App.t("statement.ui.none")));
             const figures = found.figures ?? null;
             App.fill(body, h("div.statement", modes(ctx),
-                figures ? h("div.figures", {"aria-label": "Resumo do período"},
-                    figure("opening", "Saldo inicial", figures.opening),
-                    figure("increases", "Entradas", figures.increases, {signed: true}),
-                    figure("decreases", "Saídas", figures.decreases, {signed: true}),
-                    figure("closing", "Saldo final", figures.closing, {highlight: true}))
-                    : h("p.muted.figures", {"data-empty": ""}, "Marque ao menos uma conta para ver o extrato."),
+                figures ? h("div.figures", {"aria-label": App.t("statement.ui.figures")},
+                    figure("opening", App.t("statement.ui.opening"), figures.opening),
+                    figure("increases", App.t("statement.ui.increases"), figures.increases, {signed: true}),
+                    figure("decreases", App.t("statement.ui.decreases"), figures.decreases, {signed: true}),
+                    figure("closing", App.t("statement.ui.closing"), figures.closing, {highlight: true}))
+                    : h("p.muted.figures", {"data-empty": ""}, App.t("statement.ui.unchecked")),
                 accountsOf(found.accounts),
                 figures ? table(found, ctx.period.month) : h("div.lines")));
         });
@@ -121,13 +126,14 @@
     const confirmDelete = (line) => {
         const value = BigInt(line.value);
         const amount = value === 0n ? BigInt(line.gross) : (value < 0n ? -value : value);
-        const text = h("p", "O lançamento ", h("strong", `“${line.name}”`), `, de ${Days.day(line.day)}, no valor de `,
-            h("strong", Money.real(amount)), ", será excluído com todas as suas linhas.");
-        Dialog.open({title: "Excluir lançamento", lines: [text], button: "Excluir", confirm: async (dialog) => {
+        const parts = {name: h("strong", `“${line.name}”`), day: Days.day(line.day), amount: h("strong", Money.real(amount))};
+        // The odd pieces are the names of the placeholders, two of them in bold.
+        const text = h("p", App.t("entry.ui.removal.text").split(/\{(\w+)\}/).map((piece, at) => at % 2 === 1 ? parts[piece] : piece));
+        Dialog.open({title: App.t("entry.ui.removal.title"), lines: [text], button: App.t("ui.common.delete"), confirm: async (dialog) => {
             const done = await App.api("DELETE", `/ledgers/${ledgerId()}/transactions/${Protobuf.idText(line.transaction)}`);
             if (!done.ok) return dialog.said(App.said(done.refused));
             dialog.close();
-            Toast.show("Lançamento excluído");
+            Toast.show(App.t("entry.ui.removed"));
             Shell.refresh();
         }});
     };
@@ -139,16 +145,18 @@
         if (!done.ok) return Toast.show(App.said(done.refused));
         const options = done.value.accounts.map((choice) => ({value: Protobuf.idText(choice.id),
             label: `${"  ".repeat(choice.depth)}${choice.name}`.replace(/^ +/, (spaces) => "\u00a0".repeat(spaces.length))}));
-        const day = App.labeled({name: "day", caption: "Data", value: Days.day(Days.today())});
-        const amount = App.labeled({name: "amount", caption: "Valor"});
+        const day = App.labeled({name: "day", caption: App.t("entry.ui.date"), value: Days.day(Days.today())});
+        const amount = App.labeled({name: "amount", caption: App.t("entry.ui.value")});
         amount.querySelector("input").setAttribute("inputmode", "decimal");
         amount.querySelector("input").setAttribute("placeholder", "0,00");
-        const description = App.labeled({name: "description", caption: "Descrição"});
-        const from = Combo.create({name: "from", options, placeholder: "Digite para filtrar", none: "Nenhuma conta com esse nome."});
-        const to = Combo.create({name: "to", options, placeholder: "Digite para filtrar", none: "Nenhuma conta com esse nome."});
+        const description = App.labeled({name: "description", caption: App.t("entry.ui.description")});
+        const filter = {options, placeholder: App.t("entry.ui.combo.filter"), none: App.t("entry.ui.combo.none")};
+        const from = Combo.create({name: "from", ...filter});
+        const to = Combo.create({name: "to", ...filter});
         const side = (caption, combo) => h("div.labeled", {"data-field": combo.dataset.combo}, h("span.caption", caption), combo);
-        const form = h("div.form-grid", h("div.pair", day, amount), description, h("div.pair", side("Sai de", from), side("Entra em", to)));
-        Dialog.open({title: "Novo lançamento", field: form, button: "Salvar", danger: false, confirm: async (dialog) => {
+        const form = h("div.form-grid", h("div.pair", day, amount), description,
+            h("div.pair", side(App.t("entry.ui.side.from"), from), side(App.t("entry.ui.side.to"), to)));
+        Dialog.open({title: App.t("entry.ui.new"), field: form, button: App.t("ui.common.save"), danger: false, confirm: async (dialog) => {
             const serial = Days.parse(day.querySelector("input").value);
             const typed = Money.parse(amount.querySelector("input").value) ?? 0n;
             // The two accounts say which way it goes: an amount with a sign is none, which the server refuses.
@@ -164,7 +172,7 @@
             const written = await App.api("POST", `/ledgers/${ledgerId()}/transactions`, {send: "screen.Launch", body, as: "screen.Launched"});
             if (!written.ok) return dialog.said(App.said(written.refused));
             dialog.close();
-            Toast.show("Lançamento salvo");
+            Toast.show(App.t("entry.ui.saved"));
             Shell.refresh();
         }});
     };

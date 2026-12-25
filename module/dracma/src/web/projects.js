@@ -22,7 +22,7 @@
 
     const ledgerId = () => App.ledger.get().id;
     const idText = (id) => Protobuf.idText(id);
-    const plural = (count, one, many) => `${count} ${count === 1 ? one : many}`;
+    const plural = (count, one, many) => App.t(count === 1 ? one : many, {count});
 
     const bar = (progress) => {
         const fill = h("span.fill");
@@ -48,7 +48,7 @@
     };
 
     const sideOf = (found) => {
-        const search = h("input", {name: "project_search", placeholder: "Buscar projeto", "aria-label": "Buscar projeto", value: state.search});
+        const search = h("input", {name: "project_search", placeholder: App.t("projects.ui.search"), "aria-label": App.t("projects.ui.search"), value: state.search});
         let typing = null;
         search.addEventListener("input", () => {
             state.search = search.value;
@@ -64,7 +64,7 @@
             const key = group.id ? idText(group.id) : "";
             const open = searching || state.opened === key;
             const head = h("button.group-head", {type: "button", "aria-expanded": String(open), "data-project-group": group.name},
-                group.name, h("span.count", plural(group.projects.length, "projeto", "projetos")));
+                group.name, h("span.count", plural(group.projects.length, "projects.ui.count.one", "projects.ui.count.many")));
             head.addEventListener("click", () => {
                 state.opened = open ? null : key;
                 Shell.refresh();
@@ -79,20 +79,20 @@
         });
         const archivedOpen = state.archivedOpen || (searching && found.archived.length > 0);
         const archivedHead = h("button.group-head.muted", {type: "button", "aria-expanded": String(archivedOpen), "data-archived-head": ""},
-            "Arquivados", h("span.count", String(found.archived.length)));
+            App.t("projects.ui.archived"), h("span.count", String(found.archived.length)));
         archivedHead.addEventListener("click", () => {
             state.archivedOpen = !archivedOpen;
             Shell.refresh();
         });
         const archived = archivedOpen ? h("div.items", found.archived.map((project) => {
             const card = h("button.project.archived", {type: "button", "data-project": project.name, class: state.chosen === idText(project.id) ? "current" : ""},
-                h("span", project.name), h("span.caption", `${project.group} · arquivado em ${Days.day(project.on)}`));
+                h("span", project.name), h("span.caption", App.t("projects.ui.archived_on", {group: project.group, day: Days.day(project.on)})));
             card.addEventListener("click", () => pick(idText(project.id)));
             return card;
         })) : null;
         const none = found.groups.length === 0 && found.archived.length === 0;
-        return h("aside.projects", {"aria-label": "Projetos"}, h("div.find", search),
-            none ? h("span.caption", {"data-empty": ""}, "Nenhum projeto com esse nome.") : null, groups, archivedHead, archived);
+        return h("aside.projects", {"aria-label": App.t("projects.ui.list")}, h("div.find", search),
+            none ? h("span.caption", {"data-empty": ""}, App.t("projects.ui.none")) : null, groups, archivedHead, archived);
     };
 
     const figure = (name, caption, value, extra, kind = "") => h("div.figure", {"data-figure": name},
@@ -101,10 +101,10 @@
     const detailOf = (project) => {
         const open = project.archived === undefined || project.archived === null;
         const buttons = open ? [
-            h("button", {type: "button", "data-action": "archive"}, "Arquivar"),
-            h("button", {type: "button", "data-action": "edit"}, "Editar projeto"),
-            h("button.primary", {type: "button", "data-action": "item"}, "Novo item"),
-        ] : [h("button", {type: "button", "data-action": "reopen"}, "Reabrir projeto")];
+            h("button", {type: "button", "data-action": "archive"}, App.t("projects.ui.archive")),
+            h("button", {type: "button", "data-action": "edit"}, App.t("projects.ui.edit")),
+            h("button.primary", {type: "button", "data-action": "item"}, App.t("projects.ui.item.new")),
+        ] : [h("button", {type: "button", "data-action": "reopen"}, App.t("projects.ui.reopen"))];
         buttons.forEach((button) => button.addEventListener("click", () => ({
             archive: () => {
                 state.confirming = true;
@@ -115,43 +115,47 @@
             reopen: () => archive(project, false),
         })[button.dataset.action]()));
         const balance = BigInt(project.balance);
-        const confirm = state.confirming && open ? h("div.confirm", {role: "alertdialog", "aria-label": "Arquivar projeto"},
-            h("span.strong", `Arquivar ${project.name}?`),
-            h("span.muted", `O projeto sai da lista principal e fica somente leitura, com saldo final de ${Money.real(balance)}. Você pode reabrir depois.`),
+        const confirm = state.confirming && open ? h("div.confirm", {role: "alertdialog", "aria-label": App.t("projects.ui.archive.label")},
+            h("span.strong", App.t("projects.ui.archive.title", {name: project.name})),
+            h("span.muted", App.t("projects.ui.archive.text", {balance: Money.real(balance)})),
             h("div.row.end", (() => {
-                const cancel = h("button", {type: "button", "data-action": "cancel_archive"}, "Cancelar");
+                const cancel = h("button", {type: "button", "data-action": "cancel_archive"}, App.t("ui.common.cancel"));
                 cancel.addEventListener("click", () => {
                     state.confirming = false;
                     Shell.refresh();
                 });
                 return cancel;
             })(), (() => {
-                const go = h("button.primary", {type: "button", "data-action": "confirm_archive"}, "Arquivar");
+                const go = h("button.primary", {type: "button", "data-action": "confirm_archive"}, App.t("projects.ui.archive"));
                 go.addEventListener("click", () => archive(project, true));
                 return go;
             })())) : null;
-        const spends = h("section.panel", h("div.panel-head", h("h2", "Por grupo de despesa")), h("div.table.spends",
-            h("div.head", h("span", "Grupo"), h("span.amount", "Previsto"), h("span.amount", "Consumido"), h("span.amount", "Saldo"), h("span", "Andamento")),
+        const spends = h("section.panel", h("div.panel-head", h("h2", App.t("projects.ui.spends"))), h("div.table.spends",
+            h("div.head", h("span", App.t("projects.ui.group")), h("span.amount", App.t("projects.ui.expected")), h("span.amount", App.t("projects.ui.used")),
+                h("span.amount", App.t("projects.ui.balance")), h("span", App.t("projects.ui.progress"))),
             project.spends.map((spend) => h("div.line", {"data-spend": spend.name}, h("span.tree", dot(spend.color), spend.name),
                 h("span.amount", Money.real(spend.expected)), h("span.amount", Money.real(spend.used)), h("span.amount.strong", Money.real(spend.balance)),
                 h("span.progress", bar(spend.progress), h("span.caption", Money.hundredths(spend.progress)))))));
-        const items = h("section.panel", h("div.panel-head", h("h2", "Itens do projeto")), h("div.table.items",
-            h("div.head", h("span", "Descrição"), h("span", "Categoria"), h("span.amount", "Esperado"), h("span.amount", "Utilizado"), h("span.center", "Lançamentos")),
+        const items = h("section.panel", h("div.panel-head", h("h2", App.t("projects.ui.items"))), h("div.table.items",
+            h("div.head", h("span", App.t("projects.ui.item.description")), h("span", App.t("projects.ui.item.category")),
+                h("span.amount", App.t("projects.ui.item.expected")), h("span.amount", App.t("projects.ui.item.used")),
+                h("span.center", App.t("projects.ui.item.entries"))),
             project.items.map((item) => h("div.line", {"data-item": item.description}, h("span.strong", item.description),
                 h("span.tree", dot(item.color), item.category), h("span.amount", Money.real(item.expected)),
                 h(`span.amount${BigInt(item.used) === 0n ? ".muted" : ""}`, Money.real(item.used)),
-                h("span.center", h(`span.badge${item.entries > 0 ? "" : ".quiet"}`, item.entries > 0 ? `${item.entries} lanç.` : "nenhum")))),
-            h("div.line.total", h("span.strong", "Total"), h("span"), h("span.amount.strong", Money.real(project.expected)),
+                h("span.center", h(`span.badge${item.entries > 0 ? "" : ".quiet"}`,
+                    item.entries > 0 ? App.t("projects.ui.item.entries.some", {count: item.entries}) : App.t("projects.ui.item.entries.none"))))),
+            h("div.line.total", h("span.strong", App.t("projects.ui.total")), h("span"), h("span.amount.strong", Money.real(project.expected)),
                 h("span.amount.strong", Money.real(project.used)), h("span"))));
         return h("section.project-detail", {"data-chosen": project.name},
-            h("div.row", h("div.grow", h("span.caption", `Grupo ${project.group_name}`), h("h2.heading", project.name)), buttons),
-            open ? null : h("div.archived-note", {role: "status"}, h("strong", `Arquivado em ${Days.day(project.archived)}.`),
-                " Somente leitura: itens e lançamentos ligados a este projeto não podem ser alterados. Fora da lista principal."),
+            h("div.row", h("div.grow", h("span.caption", App.t("projects.ui.group.named", {name: project.group_name})), h("h2.heading", project.name)), buttons),
+            open ? null : h("div.archived-note", {role: "status"}, h("strong", App.t("projects.ui.banner", {day: Days.day(project.archived)})),
+                ` ${App.t("projects.ui.banner.text")}`),
             confirm,
             h("div.figures.three",
-                figure("expected", "Previsto", Money.real(project.expected), h("span.caption", plural(project.items.length, "item", "itens"))),
-                figure("used", "Consumido", Money.real(project.used), bar(project.progress), ".neg"),
-                figure("balance", "Saldo", Money.real(balance), h("span.caption", `${plural(project.touched, "item", "itens")} com lançamentos`), balance < 0n ? ".neg" : ".pos")),
+                figure("expected", App.t("projects.ui.expected"), Money.real(project.expected), h("span.caption", plural(project.items.length, "projects.ui.items.one", "projects.ui.items.many"))),
+                figure("used", App.t("projects.ui.used"), Money.real(project.used), bar(project.progress), ".neg"),
+                figure("balance", App.t("projects.ui.balance"), Money.real(balance), h("span.caption", plural(project.touched, "projects.ui.touched.one", "projects.ui.touched.many")), balance < 0n ? ".neg" : ".pos")),
             spends, items);
     };
 
@@ -171,9 +175,9 @@
         }, ({found, chosen}) => {
             if (mine !== asked) return;
             if (!found.ok) return App.fill(body, h("p.said", App.said(found.refused)));
-            const newGroup = h("button", {type: "button", "data-action": "new_group"}, "Novo grupo");
+            const newGroup = h("button", {type: "button", "data-action": "new_group"}, App.t("projects.ui.group.new"));
             newGroup.addEventListener("click", groupForm);
-            const right = !chosen ? h("p.muted", {"data-empty": ""}, "Nenhum projeto ainda: comece por Novo projeto.")
+            const right = !chosen ? h("p.muted", {"data-empty": ""}, App.t("projects.ui.empty"))
                 : chosen.ok ? detailOf(chosen.value) : h("p.said", App.said(chosen.refused));
             App.fill(body, h("div.projects-screen", h("div.row.end", newGroup), h("div.projects-columns", sideOf(found.value), right)));
             if (state.focus) {
@@ -193,19 +197,19 @@
         return done.value;
     };
 
-    const groupChoices = () => [{value: "", label: "Sem grupo"}, ...(list?.choices ?? []).map((group) => ({value: idText(group.id), label: group.name}))];
+    const groupChoices = () => [{value: "", label: App.t("projects.ui.group.none")}, ...(list?.choices ?? []).map((group) => ({value: idText(group.id), label: group.name}))];
 
     const projectForm = (project = null) => {
         let group = project?.group ? idText(project.group) : "";
-        const name = App.labeled({name: "name", caption: "Nome", value: project ? project.name : ""});
-        const combo = Combo.create({name: "group", options: groupChoices(), chosen: group, placeholder: "Escolha o grupo", none: "Nenhum grupo com esse nome.",
+        const name = App.labeled({name: "name", caption: App.t("projects.ui.name"), value: project ? project.name : ""});
+        const combo = Combo.create({name: "group", options: groupChoices(), chosen: group, placeholder: App.t("projects.ui.group.choose"), none: App.t("projects.ui.group.no_match"),
             onPick: (value) => {
                 group = value;
             }});
-        const fields = h("div.form-grid", name, h("div.labeled", {"data-field": "group"}, h("span.caption", "Grupo"), combo));
-        Dialog.open({title: project ? "Editar projeto" : "Novo projeto", field: fields, button: "Salvar", danger: false, confirm: async (dialog) => {
+        const fields = h("div.form-grid", name, h("div.labeled", {"data-field": "group"}, h("span.caption", App.t("projects.ui.group")), combo));
+        Dialog.open({title: App.t(project ? "projects.ui.edit" : "projects.ui.new"), field: fields, button: App.t("ui.common.save"), danger: false, confirm: async (dialog) => {
             const body = {name: name.querySelector("input").value, group: group ? Protobuf.idBytes(group) : null};
-            const done = await send(dialog, project ? "PUT" : "POST", project ? `/projects/${idText(project.id)}` : "/projects", "screen.ProjectSpec", body, "Projeto salvo");
+            const done = await send(dialog, project ? "PUT" : "POST", project ? `/projects/${idText(project.id)}` : "/projects", "screen.ProjectSpec", body, App.t("projects.ui.saved"));
             if (!done) return;
             state.chosen = idText(done.id);
             state.opened = group;
@@ -214,9 +218,9 @@
     };
 
     const groupForm = () => {
-        const name = App.labeled({name: "name", caption: "Nome"});
-        Dialog.open({title: "Novo grupo", field: name, button: "Salvar", danger: false, confirm: async (dialog) => {
-            if (await send(dialog, "POST", "/project-groups", "screen.GroupSpec", {name: name.querySelector("input").value}, "Grupo salvo")) Shell.refresh();
+        const name = App.labeled({name: "name", caption: App.t("projects.ui.name")});
+        Dialog.open({title: App.t("projects.ui.group.new"), field: name, button: App.t("ui.common.save"), danger: false, confirm: async (dialog) => {
+            if (await send(dialog, "POST", "/project-groups", "screen.GroupSpec", {name: name.querySelector("input").value}, App.t("projects.ui.group.saved"))) Shell.refresh();
         }});
     };
 
@@ -232,17 +236,17 @@
         if (!accounts.ok) return Toast.show(App.said(accounts.refused));
         let account = null;
         const options = accounts.value.accounts.map((choice) => ({value: idText(choice.id), label: `${"\u00a0\u00a0".repeat(choice.depth)}${choice.name}`}));
-        const description = App.labeled({name: "description", caption: "Descrição"});
-        const expected = App.labeled({name: "expected", caption: "Esperado"});
+        const description = App.labeled({name: "description", caption: App.t("projects.ui.item.description")});
+        const expected = App.labeled({name: "expected", caption: App.t("projects.ui.item.expected")});
         expected.querySelector("input").setAttribute("inputmode", "decimal");
-        const combo = Combo.create({name: "category", options, placeholder: "Escolha a categoria", none: "Nenhuma conta com esse nome.", onPick: (value) => {
+        const combo = Combo.create({name: "category", options, placeholder: App.t("projects.ui.item.category.choose"), none: App.t("chart.ui.none"), onPick: (value) => {
             account = value;
         }});
-        const fields = h("div.form-grid", description, h("div.pair", h("div.labeled", {"data-field": "category"}, h("span.caption", "Categoria"), combo), expected));
-        Dialog.open({title: "Novo item", field: fields, button: "Salvar", danger: false, confirm: async (dialog) => {
+        const fields = h("div.form-grid", description, h("div.pair", h("div.labeled", {"data-field": "category"}, h("span.caption", App.t("projects.ui.item.category")), combo), expected));
+        Dialog.open({title: App.t("projects.ui.item.new"), field: fields, button: App.t("ui.common.save"), danger: false, confirm: async (dialog) => {
             const body = {description: description.querySelector("input").value, account: account ? Protobuf.idBytes(account) : null,
                 expected: Money.parse(expected.querySelector("input").value) ?? 0n};
-            if (await send(dialog, "POST", `/projects/${idText(project.id)}/items`, "screen.ItemSpec", body, "Item salvo")) Shell.refresh();
+            if (await send(dialog, "POST", `/projects/${idText(project.id)}/items`, "screen.ItemSpec", body, App.t("projects.ui.item.saved"))) Shell.refresh();
         }});
     };
 
@@ -253,7 +257,7 @@
             if (!done.ok) return Toast.show(App.said(done.refused));
             state.confirming = false;
             if (archived) state.archivedOpen = true;
-            Toast.show(archived ? "Projeto arquivado" : "Projeto reaberto");
+            Toast.show(App.t(archived ? "projects.ui.archive.done" : "projects.ui.reopen.done"));
             Shell.refresh();
         } catch (error) {
             failed(error);

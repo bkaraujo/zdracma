@@ -16,16 +16,16 @@
 
     const figures = (found, period) => {
         const count = found.count;
-        const purchases = `${count} ${count === 1 ? "compra parcelada vigente" : "compras parceladas vigentes"}`;
-        const until = found.last ? `até ${Days.month(found.last, {full: true})}` : "nada a pagar depois";
+        const purchases = App.t(count === 1 ? "installments.current.one" : "installments.current.many", {count});
+        const until = found.last ? App.t("installments.until", {month: Days.month(found.last, {full: true})}) : App.t("installments.until.none");
         return h("div.figures.four",
-            card("total", "Total do mês", found.total, purchases),
-            card("after", `Total a pagar depois de ${Days.name(period.month)}`, found.remaining, until),
+            card("total", App.t("installments.total"), found.total, purchases),
+            card("after", App.t("installments.after.month", {month: Days.name(period.month)}), found.remaining, until),
             found.cards.map((invoice) => {
-                const installments = `${invoice.count} ${invoice.count === 1 ? "parcela" : "parcelas"}`;
-                const ending = invoice.ending > 0 ? `${installments}, ${invoice.ending} ${invoice.ending === 1 ? "termina" : "terminam"} agora`
-                    : `${installments} nesta fatura`;
-                return card("card", `Fatura ${invoice.card} · vence ${Days.dayMonth(invoice.due)}`, invoice.total, ending);
+                const installments = App.t(invoice.count === 1 ? "installments.invoice.one" : "installments.invoice.many", {count: invoice.count});
+                const ends = App.t(invoice.ending === 1 ? "installments.ending.one" : "installments.ending.many", {count: invoice.ending});
+                const ending = invoice.ending > 0 ? `${installments}, ${ends}` : App.t("installments.invoice.all", {installments});
+                return card("card", App.t("installments.invoice", {card: invoice.card, day: Days.dayMonth(invoice.due)}), invoice.total, ending);
             }));
     };
 
@@ -34,8 +34,8 @@
             const value = BigInt(month.total);
             return value > most ? value : most;
         }, 0n);
-        return h("section.panel.ahead", {"aria-label": "Comprometimento por mês"},
-            h("div.panel-head", h("h2", "Comprometimento por mês"), h("span.caption", "Soma das parcelas vigentes, em R$")),
+        return h("section.panel.ahead", {"aria-label": App.t("installments.commitment")},
+            h("div.panel-head", h("h2", App.t("installments.commitment")), h("span.caption", App.t("installments.commitment.hint"))),
             h("div.bars", months.map((month, index) => {
                 const value = BigInt(month.total);
                 const bar = h("div.bar", {class: index === 0 ? "current" : ""});
@@ -52,26 +52,30 @@
     };
 
     const row = (purchase) => {
-        const last = purchase.number === purchase.count ? h("span.badge.warning", "última") : null;
+        const last = purchase.number === purchase.count ? h("span.badge.warning", App.t("installments.last")) : null;
         return h("div.line", {"data-purchase": purchase.name},
             h("span.strong", purchase.name), h("span.muted", purchase.card),
             h("span", `${two(purchase.number)}/${two(purchase.count)}`, last ? " " : null, last), progress(purchase),
             h("span.amount.strong", Money.real(purchase.value)), h("span.amount", Money.real(purchase.total)),
             h("span.amount", Money.real(purchase.remaining)),
-            h("span.muted", `${Days.month(purchase.first)} a ${Days.month(purchase.last)}`), h("span", Days.dayMonth(purchase.due)));
+            h("span.muted", App.t("installments.period", {first: Days.month(purchase.first), last: Days.month(purchase.last)})),
+            h("span", Days.dayMonth(purchase.due)));
     };
 
     const table = (found, period) => {
-        const titles = ["Compra", "Conta", "Parcela", "Andamento", "Parcela do mês", "Total da compra", "Restante", "Período", "Vence"];
+        const titles = [App.t("installments.column.purchase"), App.t("entry.ui.account"), App.t("installments.column.installment"),
+            App.t("installments.column.progress"), App.t("installments.column.month_value"),
+            App.t("installments.column.purchase_total"), App.t("installments.column.remaining"), App.t("installments.column.period"),
+            App.t("installments.column.due")];
         const sums = found.sums ?? {value: 0, total: 0, remaining: 0};
         const empty = found.purchases.length === 0;
-        return h("section.panel.plans", {"aria-label": "Parcelas vigentes"},
-            h("div.panel-head", h("h2", `Parcelas vigentes em ${Days.name(period.month)} de ${period.year}`),
-                h("span.caption", "Vencimento projetado pela data da compra")),
-            empty ? h("p.muted.empty", {"data-empty": ""}, "Nenhuma parcela neste mês.") : h("div.table.installments",
+        return h("section.panel.plans", {"aria-label": App.t("installments.plans")},
+            h("div.panel-head", h("h2", App.t("installments.plans.month", {month: Days.name(period.month), year: period.year})),
+                h("span.caption", App.t("installments.plans.hint"))),
+            empty ? h("p.muted.empty", {"data-empty": ""}, App.t("installments.none")) : h("div.table.installments",
                 h("div.head", titles.map((title, index) => h(index >= 4 && index <= 6 ? "span.amount" : "span", title))),
                 found.purchases.map(row),
-                h("div.line.total", h("span.strong", "Total"), h("span"), h("span"), h("span"),
+                h("div.line.total", h("span.strong", App.t("installments.sum")), h("span"), h("span"), h("span"),
                     h("span.amount.strong", {"data-sum": "value"}, Money.real(sums.value)),
                     h("span.amount", {"data-sum": "total"}, Money.real(sums.total)),
                     h("span.amount.strong", {"data-sum": "remaining"}, Money.real(sums.remaining)), h("span"), h("span"))));

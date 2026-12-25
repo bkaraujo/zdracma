@@ -30,24 +30,29 @@ pub const Removal = struct {
             self.target = null;
             return false;
         };
-        const std = @import("std");
         const dialogs = @import("infrastructure/ui/widgets/dialog.zig");
-        if (try dialogs.begin(ui, theme, .{ .name = "removal" }, "Excluir lançamento", 460)) self.target = null;
-        const first = try std.fmt.allocPrint(context.scratch, "O lançamento “{s}”,", .{found.shown()});
+
+        const messages = @import("domain/shared/messages.zig");
+        if (try dialogs.begin(ui, theme, .{ .name = "removal" }, messages.text("entry.ui.removal.title"), 460)) self.target = null;
+        const first = try messages.fill(context.scratch, "entry.ui.removal.what", &.{.{ .name = "name", .value = .{ .text = found.shown() } }});
 
         const texts = @import("infrastructure/ui/widgets/text.zig");
         try texts.label(ui, theme, .{ .name = "what" }, first, .{ .width = .{ .grow = 1 } });
         const day = try contexts.day(context.scratch, found.date);
-        const second = try std.fmt.allocPrint(context.scratch, "de {s}, no valor de {s},", .{ day, try context.amount(found.amount()) });
+        const amount = try context.amount(found.amount());
+        const second = try messages.fill(context.scratch, "entry.ui.removal.when", &.{
+            .{ .name = "day", .value = .{ .text = day } },
+            .{ .name = "amount", .value = .{ .text = amount } },
+        });
         try texts.label(ui, theme, .{ .name = "when" }, second, .{ .width = .{ .grow = 1 } });
-        try texts.label(ui, theme, .{ .name = "then" }, "será excluído com todas as suas linhas.", .{ .width = .{ .grow = 1 } });
+        try texts.label(ui, theme, .{ .name = "then" }, messages.text("entry.ui.removal.then"), .{ .width = .{ .grow = 1 } });
         try dialogs.foot(ui);
         try dialogs.said(ui, theme, self.said.text());
         try dialogs.actions(ui, theme);
 
         const buttons = @import("infrastructure/ui/widgets/button.zig");
-        if (try buttons.button(ui, theme, .{ .name = "cancel" }, "Cancelar", .{ .kind = .quiet })) self.target = null;
-        const confirmed = try buttons.button(ui, theme, .{ .name = "delete" }, "Excluir", .{ .kind = .danger });
+        if (try buttons.button(ui, theme, .{ .name = "cancel" }, messages.text("ui.common.cancel"), .{ .kind = .quiet })) self.target = null;
+        const confirmed = try buttons.button(ui, theme, .{ .name = "delete" }, messages.text("ui.common.delete"), .{ .kind = .danger });
         try ui.close();
         try dialogs.end(ui);
         if (self.wait.take(context)) |answer| return self.answered(context, answer.refusal);

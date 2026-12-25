@@ -11,6 +11,7 @@ const Transaction = model.Transaction;
 const date = @import("domain/shared/date.zig");
 const ids = @import("domain/shared/id.zig");
 const Id = ids.Id;
+const messages = @import("domain/shared/messages.zig");
 const contexts = @import("infrastructure/ui/screens/context.zig");
 const Context = contexts.Context;
 const themes = @import("infrastructure/ui/toolkit/theme.zig");
@@ -159,7 +160,7 @@ pub const Edit = struct {
     /// The list `which` of row `index` opens (Vincular opens the project's).
     pub fn reveal(self: *Edit, index: usize, which: List) void {
         if (index >= self.rows.items.len) return;
-        const list = &self.rows.items[index].lists[@intFromEnum(which)];
+        const list = &self.rows.items[index].lists[@backingInt(which)];
         list.reset();
         list.open = true;
         list.fresh = true;
@@ -178,7 +179,7 @@ pub const Edit = struct {
 
     /// The title, as a field.
     pub fn header(self: *Edit, ui: *Ui, theme: *const themes.Theme) !void {
-        const options: fields.Options = .{ .placeholder = "Título do lançamento", .width = .{ .grow = 1 } };
+        const options: fields.Options = .{ .placeholder = messages.text("entry.ui.title.hint"), .width = .{ .grow = 1 } };
         _ = try fields.field(ui, theme, .{ .name = "title" }, &self.title, options);
     }
 
@@ -232,9 +233,9 @@ pub const Edit = struct {
                 try sent.append(context.scratch, row.kept());
                 continue;
             }
-            const from = row.from orelse return "Escolha a saída e a entrada de cada perna.";
-            const to = row.to orelse return "Escolha a saída e a entrada de cada perna.";
-            if (row.cents <= 0) return "Informe em cada perna um valor maior que zero.";
+            const from = row.from orelse return messages.text("entry.ui.legs.sides");
+            const to = row.to orelse return messages.text("entry.ui.legs.sides");
+            if (row.cents <= 0) return messages.text("entry.ui.legs.value");
             var line = row.line;
             line.from = from;
             line.to = to;
@@ -266,13 +267,13 @@ pub const Edit = struct {
 const Choices = struct { options: []const dropdowns.Option, ids: []const ?Id };
 
 fn offer(choices: Choices) dropdowns.Offer {
-    return .{ .options = choices.options, .none = "Nada com esse nome." };
+    return .{ .options = choices.options, .none = messages.text("entry.ui.choose.none") };
 }
 
 // parameters: 6
 fn choose(ui: *Ui, theme: *const themes.Theme, key: uis.Key, list: *dropdowns.Dropdown, choices: Choices, chosen: ?Id) !void {
     const at = indexOf(choices, chosen);
-    _ = try dropdowns.field(ui, theme, key, list, .{ .chosen = at, .options = choices.options, .placeholder = "Escolha" });
+    _ = try dropdowns.field(ui, theme, key, list, .{ .chosen = at, .options = choices.options, .placeholder = messages.text("entry.ui.choose") });
 }
 
 fn indexOf(choices: Choices, chosen: ?Id) ?usize {

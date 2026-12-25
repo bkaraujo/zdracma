@@ -1,4 +1,4 @@
-// imports: 19
+// imports: 20
 //! The dialog that writes a new entry (Lançar); an entry is edited in its drawer (`statement_drawer.zig`). A saída
 //! takes from the account and goes to the category; an entrada comes from the category into the account. More than one
 //! installment makes a plan.
@@ -7,6 +7,7 @@ const std = @import("std");
 const date = @import("domain/shared/date.zig");
 const ids = @import("domain/shared/id.zig");
 const Id = ids.Id;
+const messages = @import("domain/shared/messages.zig");
 const lists = @import("infrastructure/ui/screens/account_list.zig");
 const contexts = @import("infrastructure/ui/screens/context.zig");
 const Context = contexts.Context;
@@ -20,7 +21,7 @@ const fields = @import("infrastructure/ui/widgets/field.zig");
 const pickers = @import("infrastructure/ui/widgets/picker.zig");
 const texts = @import("infrastructure/ui/widgets/text.zig");
 
-const kinds = [_][]const u8{ "Saída", "Entrada" };
+const kinds = [_][]const u8{ messages.text("entry.ui.kind.outgoing"), messages.text("entry.ui.kind.incoming") };
 
 pub const Entry = struct {
     open: bool = false,
@@ -75,24 +76,25 @@ pub const Entry = struct {
         _ = pickers.dismiss(ui, &self.picker);
 
         const dialogs = @import("infrastructure/ui/widgets/dialog.zig");
-        if (try dialogs.begin(ui, theme, .{ .name = "entry" }, "Lançar", 760)) self.open = false;
+        if (try dialogs.begin(ui, theme, .{ .name = "entry" }, messages.text("entry.ui.launch"), 760)) self.open = false;
 
         const tabs = @import("infrastructure/ui/widgets/tabs.zig");
         _ = try tabs.tabs(ui, theme, .{ .name = "kind" }, &kinds, &self.kind);
-        try texts.label(ui, theme, .{ .name = "description_label" }, "Descrição", .{ .kind = .tag });
-        const typed = try fields.field(ui, theme, .{ .name = "description" }, &self.description, .{ .placeholder = "Ex.: Mercado" });
+        try texts.label(ui, theme, .{ .name = "description_label" }, messages.text("entry.ui.description"), .{ .kind = .tag });
+        const hint = messages.text("entry.ui.description.hint");
+        const typed = try fields.field(ui, theme, .{ .name = "description" }, &self.description, .{ .placeholder = hint });
         try self.figures(ui, theme);
         try self.sides(ui, theme, context);
-        try texts.label(ui, theme, .{ .name = "note_label" }, "Observação", .{ .kind = .tag });
+        try texts.label(ui, theme, .{ .name = "note_label" }, messages.text("entry.ui.note"), .{ .kind = .tag });
         _ = try fields.field(ui, theme, .{ .name = "note" }, &self.note, .{});
 
         const buttons = @import("infrastructure/ui/widgets/button.zig");
-        _ = try buttons.checkbox(ui, theme, .{ .name = "realized" }, &self.realized, "Realizado");
+        _ = try buttons.checkbox(ui, theme, .{ .name = "realized" }, &self.realized, messages.text("entry.ui.realized"));
         try dialogs.foot(ui);
         try dialogs.said(ui, theme, self.said.text());
         try dialogs.actions(ui, theme);
-        if (try buttons.button(ui, theme, .{ .name = "cancel" }, "Cancelar", .{})) self.open = false;
-        const saved = try buttons.button(ui, theme, .{ .name = "save" }, "Salvar", .{ .kind = .primary });
+        if (try buttons.button(ui, theme, .{ .name = "cancel" }, messages.text("ui.common.cancel"), .{})) self.open = false;
+        const saved = try buttons.button(ui, theme, .{ .name = "save" }, messages.text("ui.common.save"), .{ .kind = .primary });
         try ui.close();
         try dialogs.end(ui);
         _ = try pickers.calendar(ui, theme, .{ .name = "calendar" }, &self.day, &self.picker);
@@ -104,15 +106,15 @@ pub const Entry = struct {
     /// Valor, data and parcelas in a row.
     fn figures(self: *Entry, ui: *Ui, theme: *const themes.Theme) !void {
         _ = try ui.open(.{ .name = "figures" }, .{ .axis = .row, .width = .{ .grow = 1 }, .gap = ui.px(theme.space.large) });
-        try column(ui, theme, "value", "Valor");
+        try column(ui, theme, "value", messages.text("entry.ui.value"));
 
         const moneys = @import("infrastructure/ui/widgets/money.zig");
         _ = try moneys.money(ui, theme, .{ .name = "value" }, &self.cents, .{ .width = .{ .fixed = ui.px(200) } });
         try ui.close();
-        try column(ui, theme, "day", "Data");
+        try column(ui, theme, "day", messages.text("entry.ui.date"));
         _ = try pickers.field(ui, theme, .{ .name = "day" }, self.day, &self.picker);
         try ui.close();
-        try column(ui, theme, "plan", "Parcelas");
+        try column(ui, theme, "plan", messages.text("entry.ui.installments"));
         _ = try fields.field(ui, theme, .{ .name = "installments" }, &self.installments, .{ .width = .{ .fixed = ui.px(80) } });
         try ui.close();
         try ui.close();
@@ -121,7 +123,8 @@ pub const Entry = struct {
     /// The account and the category, side by side.
     fn sides(self: *Entry, ui: *Ui, theme: *const themes.Theme, context: *const Context) !void {
         _ = try ui.open(.{ .name = "sides" }, .{ .axis = .row, .width = .{ .grow = 1 }, .gap = ui.px(theme.space.large) });
-        const titles = [2][]const u8{ "Conta", if (self.kind == 0) "Categoria (para onde vai)" else "Categoria (de onde vem)" };
+        const category = if (self.kind == 0) messages.text("entry.ui.category.to") else messages.text("entry.ui.category.from");
+        const titles = [2][]const u8{ messages.text("entry.ui.account"), category };
         const chosen = [2]*?Id{ &self.account, &self.other };
         for (titles, chosen, 0..) |title, side, index| {
             _ = try ui.open(.{ .index = index }, .{ .width = .{ .grow = 1 }, .gap = ui.px(theme.space.small) });
@@ -133,10 +136,10 @@ pub const Entry = struct {
     }
 
     fn save(self: *Entry, context: *Context) !bool {
-        const missing = "Escolha a conta e a categoria.";
+        const missing = messages.text("entry.ui.sides.required");
         const account = self.account orelse return self.refuse(missing);
         const other = self.other orelse return self.refuse(missing);
-        const total = self.count() orelse return self.refuse("Parcelas: um número de 1 a 360.");
+        const total = self.count() orelse return self.refuse(messages.text("entry.ui.installments.invalid"));
         const refused = try self.write(context, if (self.kind == 0) .{ account, other } else .{ other, account }, total);
         return self.written(context, refused);
     }

@@ -32,11 +32,11 @@
     const figures = (found, year) => {
         const growth = found.growth === undefined || found.growth === null ? null : found.growth;
         return h("div.figures.four",
-            card("assets", "Ativo", Money.real(found.assets), `${Money.real(found.assets_change, {signed: true})} desde janeiro`),
-            card("liabilities", "Passivo", Money.real(found.liabilities), "faturas em aberto", BigInt(found.liabilities) < 0n ? ".neg" : ""),
-            card("worth", "Patrimônio líquido", Money.real(found.worth[found.last]), `${Money.real(found.month_change, {signed: true})} no mês`),
-            card("growth", `Crescimento em ${year}`, growth === null ? Money.real(found.grown, {signed: true}) : Money.hundredths(growth),
-                growth === null ? "sem patrimônio antes do ano" : `de ${Money.real(found.previous)}`));
+            card("assets", App.t("networth.assets"), Money.real(found.assets), App.t("networth.assets.change", {value: Money.real(found.assets_change, {signed: true})})),
+            card("liabilities", App.t("networth.liabilities"), Money.real(found.liabilities), App.t("networth.liabilities.note"), BigInt(found.liabilities) < 0n ? ".neg" : ""),
+            card("worth", App.t("networth.worth"), Money.real(found.worth[found.last]), App.t("networth.worth.change", {value: Money.real(found.month_change, {signed: true})})),
+            card("growth", App.t("networth.growth.year", {year}), growth === null ? Money.real(found.grown, {signed: true}) : Money.hundredths(growth),
+                growth === null ? App.t("networth.growth.none") : App.t("networth.growth.from", {value: Money.real(found.previous)})));
     };
 
     const bars = (found, year) => {
@@ -44,8 +44,8 @@
             const size = BigInt(value) < 0n ? -BigInt(value) : BigInt(value);
             return size > most ? size : most;
         }, 0n);
-        return h("section.panel.worth-bars", {"aria-label": "Patrimônio líquido por mês"},
-            h("div.panel-head", h("h2", "Patrimônio líquido por mês")),
+        return h("section.panel.worth-bars", {"aria-label": App.t("networth.worth.monthly")},
+            h("div.panel-head", h("h2", App.t("networth.worth.monthly"))),
             h("div.bars", found.worth.map((value, index) => {
                 const size = BigInt(value) < 0n ? -BigInt(value) : BigInt(value);
                 const bar = h("div.bar", {class: [index === found.last ? "current" : "", BigInt(value) < 0n ? "neg" : ""].join(" ")});
@@ -57,8 +57,8 @@
 
     const cellOf = (year, row, value, column) => {
         const chosen = state.chosen && state.chosen.year === year && state.chosen.row === keyOf(row) && state.chosen.column === column;
-        const when = column < 12 ? Days.month({year, month: column + 1}) : "variação no ano";
-        const button = h("button.value", {type: "button", "aria-label": `${row.name}, ${when}: ${Money.real(value)}. Ver memória de cálculo`},
+        const when = column < 12 ? Days.month({year, month: column + 1}) : App.t("networth.cell.variation");
+        const button = h("button.value", {type: "button", "aria-label": App.t("networth.cell", {row: row.name, period: when, value: Money.real(value)})},
             column < 12 ? Money.format(value) : Money.real(value, {signed: true}));
         button.addEventListener("click", () => {
             state.chosen = {year, row: keyOf(row), column, account: row.id ? Protobuf.idText(row.id) : null};
@@ -77,8 +77,8 @@
 
     const composition = (found) => {
         const month = Days.name(found.last + 1);
-        return h("aside.detail", {"aria-label": "Detalhamento"},
-            h("h2", `Composição do ativo em ${month}`),
+        return h("aside.detail", {"aria-label": App.t("web.common.detail")},
+            h("h2", App.t("networth.composition.month", {month})),
             found.parts.map((part) => {
                 const fill = h("span.fill");
                 fill.style.width = `${Math.max(0, Math.min(100, Number(part.share) / 100))}%`;
@@ -89,18 +89,18 @@
                     h("div.row", mark, h("span.grow", part.name), h("span.caption", Money.hundredths(part.share)), h("strong", Money.real(part.balance))),
                     h("span.track", fill));
             }),
-            h("div.row.total", h("span.grow", "Ativo"), h("strong", Money.real(found.assets))));
+            h("div.row.total", h("span.grow", App.t("networth.assets")), h("strong", Money.real(found.assets))));
     };
 
     const memory = (year) => {
         const chosen = state.chosen;
-        const panel = h("aside.detail", {"aria-label": "Detalhamento"}, h("p.muted", "Carregando…"));
+        const panel = h("aside.detail", {"aria-label": App.t("web.common.detail")}, h("p.muted", App.t("widgets.loading")));
         const params = new URLSearchParams({year: String(year), column: String(chosen.column)});
         if (chosen.account) params.set("account", chosen.account);
         Screens.load(panel, () => App.api("GET", `/ledgers/${ledgerId()}/net-worth/memory?${params}`, {as: "report.Memory"}), (done) => {
             if (!done.ok) return App.fill(panel, h("p.said", App.said(done.refused)));
             const found = done.value;
-            const close = h("button", {type: "button", "data-action": "close"}, "Fechar");
+            const close = h("button", {type: "button", "data-action": "close"}, App.t("ui.common.close"));
             close.addEventListener("click", () => {
                 state.chosen = null;
                 Shell.refresh();
@@ -108,7 +108,7 @@
             App.fill(panel, h("div.panel-head", h("h2", found.title), close),
                 found.lines.map((line) => h(`div.row.memory-line${line.strong ? ".strong" : ""}`, h("span.grow", line.label), h("span", Money.real(line.value)))),
                 found.entries.length === 0 ? null : h("div.entries",
-                    h("div.head", h("span", "Data"), h("span", "Descrição"), h("span.amount", "Valor")),
+                    h("div.head", h("span", App.t("widgets.column.date")), h("span", App.t("widgets.column.description")), h("span.amount", App.t("widgets.column.value"))),
                     h("div.scroll", found.entries.map((entry) => h("div.line", {"data-entry": entry.description},
                         h("span", Days.day(entry.day)), h("span", entry.description),
                         h(`span.amount${BigInt(entry.value) < 0n ? ".neg" : ""}`, Money.real(entry.value, {signed: true})))))));
@@ -134,25 +134,24 @@
                     figures(found, year),
                     bars(found, year),
                     h("section.panel", h("div.scroll-x", h("table.grid.worth",
-                        h("thead", h("tr", h("th", {scope: "col"}, "Conta"), months, h("th.amount", {scope: "col"}, "Variação no ano"))),
+                        h("thead", h("tr", h("th", {scope: "col"}, App.t("widgets.column.account")), months, h("th.amount", {scope: "col"}, App.t("networth.variation.year")))),
                         h("tbody", found.rows.map((row) => rowOf(year, row)))))),
-                    h("p.caption", "Saldos no último dia de cada mês. Só contas de ativo e passivo entram no patrimônio. " +
-                        "Clique num valor para ver a memória de cálculo.")),
+                    h("p.caption", App.t("networth.note"))),
                 state.chosen ? memory(year) : composition(found)));
         });
     };
 
     const exported = () => {
-        if (!shown) return Toast.show("Nada a exportar: a tela ainda não carregou.");
+        if (!shown) return Toast.show(App.t("web.common.export.empty"));
         const year = shown.year;
-        const head = ["Conta", ...shown.worth.map((_, index) => Days.month({year, month: index + 1})), "Variação no ano"];
+        const head = [App.t("widgets.column.account"), ...shown.worth.map((_, index) => Days.month({year, month: index + 1})), App.t("networth.variation.year")];
         const lines = shown.rows.map((row) => [row.name, ...row.balances.map((value) => Money.format(value)), Money.format(row.variation)]);
-        Screens.save(`patrimonio-${year}.csv`, [head, ...lines]);
-        Toast.show("Arquivo exportado");
+        Screens.save(App.t("networth.file", {year}), [head, ...lines]);
+        Toast.show(App.t("web.common.exported"));
     };
 
     const tools = () => {
-        const exporting = h("button", {type: "button", "data-action": "export"}, "Exportar");
+        const exporting = h("button", {type: "button", "data-action": "export"}, App.t("web.common.export"));
         exporting.addEventListener("click", exported);
         return [exporting];
     };

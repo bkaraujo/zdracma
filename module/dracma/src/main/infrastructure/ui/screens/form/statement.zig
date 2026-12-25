@@ -24,6 +24,7 @@ const Line = statements.Line;
 const date = @import("domain/shared/date.zig");
 const ids = @import("domain/shared/id.zig");
 const Id = ids.Id;
+const messages = @import("domain/shared/messages.zig");
 const books = @import("infrastructure/ui/shell/book.zig");
 const themes = @import("infrastructure/ui/toolkit/theme.zig");
 const uis = @import("infrastructure/ui/toolkit/ui.zig");
@@ -37,20 +38,24 @@ const tables = @import("infrastructure/ui/widgets/table.zig");
 const texts = @import("infrastructure/ui/widgets/text.zig");
 
 const columns = [_]tables.Column{
-    .{ .title = "Data", .width = .{ .fixed = 100 } },
-    .{ .title = "Conta", .width = .{ .fixed = 180 } },
-    .{ .title = "Descrição" },
-    .{ .title = "Valor", .width = .{ .fixed = 140 }, .alignment = .right },
-    .{ .title = "Ações", .width = .{ .fixed = 80 }, .alignment = .right },
+    .{ .title = messages.text("entry.ui.date"), .width = .{ .fixed = 100 } },
+    .{ .title = messages.text("statement.ui.column.account"), .width = .{ .fixed = 180 } },
+    .{ .title = messages.text("entry.ui.description") },
+    .{ .title = messages.text("entry.ui.value"), .width = .{ .fixed = 140 }, .alignment = .right },
+    .{ .title = messages.text("statement.ui.column.actions"), .width = .{ .fixed = 80 }, .alignment = .right },
 };
 
-const shows = [_][]const u8{ "Realizado", "Realizado + planejado", "Planejado" };
+const shows = [_][]const u8{
+    messages.text("statement.ui.show.realized"),
+    messages.text("statement.ui.show.both"),
+    messages.text("statement.ui.show.planned"),
+};
 
 /// The groups of the accounts at the left, as their titles show, and the types in each.
 const groups = [_]struct { []const u8, []const kinds.Type }{
-    .{ "BANCO", &.{ .bank, .cash } },
-    .{ "CARTÃO DE CRÉDITO", &.{.credit} },
-    .{ "CORRETORA", &.{.broker} },
+    .{ messages.text("statement.ui.heading.bank"), &.{ .bank, .cash } },
+    .{ messages.text("statement.ui.heading.credit"), &.{.credit} },
+    .{ messages.text("statement.ui.heading.broker"), &.{.broker} },
 };
 
 /// The left column, logical pixels.
@@ -141,7 +146,7 @@ pub const Statement = struct {
             const times = .{ ready, listed, summed, shown.len };
             watch.verbose(module_name, "statement: computed in {d} us, accounts in {d} us, figures in {d} us, table of {d} lines", times);
         } else {
-            try texts.label(ui, theme, .{ .name = "empty" }, "Marque ao menos uma conta para ver o extrato.", .{ .kind = .muted });
+            try texts.label(ui, theme, .{ .name = "empty" }, messages.text("statement.ui.unchecked"), .{ .kind = .muted });
         }
         try ui.close();
         try ui.close();
@@ -184,7 +189,7 @@ pub const Statement = struct {
         try self.drawer.build(ui, theme, &context, &self.removal);
         if (try self.removal.build(ui, theme, &context)) {
             self.drawer.close();
-            context.book.say("Lançamento excluído");
+            context.book.say(messages.text("entry.ui.removed"));
         }
     }
 
@@ -262,12 +267,19 @@ pub const Statement = struct {
         const gap = ui.px(theme.space.large);
         _ = try ui.open(.{ .name = "figures" }, .{ .axis = .row, .width = .{ .grow = 1 }, .cross = .stretch, .gap = gap });
         const p = theme.palette;
-        try cards.stat(ui, theme, .{ .name = "opening" }, .{ .label = "Saldo inicial", .value = try context.amount(sums.opening) });
+        try cards.stat(ui, theme, .{ .name = "opening" }, .{
+            .label = messages.text("statement.ui.opening"),
+            .value = try context.amount(sums.opening),
+        });
         const increases = try std.fmt.allocPrint(context.scratch, "+ {s}", .{try context.amount(sums.increases)});
-        try cards.stat(ui, theme, .{ .name = "in" }, .{ .label = "Entradas", .value = increases, .color = p.positive });
+        try cards.stat(ui, theme, .{ .name = "in" }, .{ .label = messages.text("statement.ui.increases"), .value = increases, .color = p.positive });
         const decreases = try std.fmt.allocPrint(context.scratch, "− {s}", .{try context.amount(sums.decreases.negated())});
-        try cards.stat(ui, theme, .{ .name = "out" }, .{ .label = "Saídas", .value = decreases, .color = p.negative });
-        const closing: cards.Stat = .{ .label = "Saldo final", .value = try context.amount(sums.closing()), .highlight = true };
+        try cards.stat(ui, theme, .{ .name = "out" }, .{ .label = messages.text("statement.ui.decreases"), .value = decreases, .color = p.negative });
+        const closing: cards.Stat = .{
+            .label = messages.text("statement.ui.closing"),
+            .value = try context.amount(sums.closing()),
+            .highlight = true,
+        };
         try cards.stat(ui, theme, .{ .name = "closing" }, closing);
         try ui.close();
     }
@@ -324,7 +336,7 @@ pub const Statement = struct {
         _ = try ui.open(.{ .index = 2 }, .{ .width = columns[2].size(ui), .gap = ui.px(2) });
         _ = try ui.open(.{ .name = "top" }, .{ .axis = .row, .width = .{ .grow = 1 }, .cross = .center, .gap = ui.px(theme.space.small) });
         try texts.label(ui, theme, .{ .name = "path" }, try pathOf(context, it), .{ .kind = .strong });
-        if (!it.line.realized()) try badges.badge(ui, theme, .{ .name = "planned" }, "Planejado", .warning);
+        if (!it.line.realized()) try badges.badge(ui, theme, .{ .name = "planned" }, messages.text("statement.ui.show.planned"), .warning);
         if (tx.installed()) {
             const text = try std.fmt.allocPrint(context.scratch, "{d}/{d}", .{ it.line.legs[0].number(), tx.installments });
             try badges.badge(ui, theme, .{ .name = "installment" }, text, .neutral);
@@ -365,9 +377,14 @@ fn pathOf(context: *const Context, it: Statement.Row) ![]const u8 {
 /// "N lançamentos em dezembro".
 fn foot(ui: *Ui, theme: *const themes.Theme, context: *const Context, count: usize) !void {
     const shells = @import("infrastructure/ui/shell/shell.zig");
-    const month = shells.month_names[context.period.month - 1];
-    const noun = if (count == 1) "lançamento" else "lançamentos";
-    const text = try std.fmt.allocPrint(context.scratch, "{d} {s} em {s}", .{ count, noun, month });
+    const args = [_]@import("commons/i18n.zig").Arg{
+        .{ .name = "count", .value = .{ .plain = @intCast(count) } },
+        .{ .name = "month", .value = .{ .text = shells.month_names[context.period.month - 1] } },
+    };
+    const text = if (count == 1)
+        try messages.fill(context.scratch, "statement.ui.foot.one", &args)
+    else
+        try messages.fill(context.scratch, "statement.ui.foot.many", &args);
     try texts.label(ui, theme, .{ .name = "foot" }, text, .{ .kind = .muted });
 }
 
@@ -404,8 +421,8 @@ fn monthOf(context: *const Context, scope: []const Id) !statements.Statement {
 
 fn none(ui: *Ui, theme: *const themes.Theme) !void {
     try cards.begin(ui, theme, .{ .name = "none" }, .{ .width = .fit });
-    try texts.label(ui, theme, .{ .name = "title" }, "Nenhuma conta com extrato", .{ .kind = .title });
-    const text = "Crie no plano de contas uma conta bancária, de dinheiro, cartão de crédito ou corretora.";
+    try texts.label(ui, theme, .{ .name = "title" }, messages.text("statement.ui.none"), .{ .kind = .title });
+    const text = messages.text("statement.ui.none.hint");
     try texts.label(ui, theme, .{ .name = "text" }, text, .{ .kind = .muted });
     try cards.end(ui);
     try ui.close();

@@ -10,6 +10,9 @@
 const std = @import("std");
 const Allocator = std.mem.Allocator;
 
+const i18n = @import("commons/i18n.zig");
+const messages = @import("domain/shared/messages.zig");
+
 pub const Level = enum { normal, attention, problem };
 
 /// A card of the screen: its title, what it is about, and its lines.
@@ -39,8 +42,8 @@ pub const NoticeLevel = enum {
 
     pub fn name(self: NoticeLevel) []const u8 {
         return switch (self) {
-            .warning => "Aviso",
-            .failure => "Erro",
+            .warning => messages.text("health.notice.warning"),
+            .failure => messages.text("health.notice.failure"),
         };
     }
 };
@@ -142,111 +145,120 @@ pub fn report(scratch: Allocator, sample: Sample) !Report {
     if (sample.http) |http| try cards.append(scratch, try served(scratch, http));
     if (sample.sessions) |open| try cards.append(scratch, try sessioned(scratch, open));
     const source = switch (sample.mode) {
-        .server => "Saúde do servidor dracma que atende este livro.",
-        .standalone => "Saúde deste computador: modo standalone, sem servidor HTTP.",
+        .server => messages.text("health.source.server"),
+        .standalone => messages.text("health.source.standalone"),
     };
     const rows = if (sample.http) |http| try minutes(scratch, http.minutes) else &.{};
     return .{ .source = source, .updated = sample.now, .cards = cards.items, .minutes = rows, .notices = sample.notices };
 }
 
 fn process(scratch: Allocator, sample: Sample) !Card {
-    const memory: Line = if (sample.rss_bytes) |bytes| .{ .label = "Memória (RSS)", .value = try mebibytes(scratch, bytes) } else .{
-        .label = "Memória (RSS)",
-        .value = "Não medida",
-    };
+    const memory = if (sample.rss_bytes) |bytes| try mebibytes(scratch, bytes) else messages.text("health.process.memory.none");
+    const mode = if (sample.mode == .server) messages.text("health.process.mode.server") else messages.text("health.process.mode.standalone");
     const lines = try scratch.dupe(Line, &.{
-        .{ .label = "Versão", .value = sample.version },
-        .{ .label = "Modo", .value = if (sample.mode == .server) "Servidor" else "Standalone" },
-        .{ .label = "No ar há", .value = try duration(scratch, sample.uptime_ms) },
-        .{ .label = "Iniciado em", .value = sample.started },
-        memory,
+        .{ .label = messages.text("health.version"), .value = sample.version },
+        .{ .label = messages.text("health.process.mode"), .value = mode },
+        .{ .label = messages.text("health.process.uptime"), .value = try duration(scratch, sample.uptime_ms) },
+        .{ .label = messages.text("health.process.started"), .value = sample.started },
+        .{ .label = messages.text("health.process.memory"), .value = memory },
     });
-    return .{ .title = "Processo", .note = "O programa que responde.", .lines = lines };
+    return .{ .title = messages.text("health.process.title"), .note = messages.text("health.process.note"), .lines = lines };
 }
 
 fn pooled(scratch: Allocator, pool: Pool) !Card {
+    const acquire: i18n.Arg = .{ .name = "seconds", .value = .{ .plain = pool.acquire_timeout_ms / 1000 } };
+    const lease: i18n.Arg = .{ .name = "seconds", .value = .{ .plain = pool.lease_timeout_ms / 1000 } };
     const lines = try scratch.dupe(Line, &.{
-        .{ .label = "Em uso", .value = try part(scratch, pool.lent, pool.max), .level = flag(pool.max > 0 and pool.lent >= pool.max, .attention) },
-        .{ .label = "Livres", .value = try count(scratch, pool.idle) },
-        .{ .label = "Esperando conexão", .value = try count(scratch, pool.waiting), .level = flag(pool.waiting > 0, .attention) },
         .{
-            .label = try std.fmt.allocPrint(scratch, "Esperas estouradas ({d} s)", .{pool.acquire_timeout_ms / 1000}),
+            .label = messages.text("health.pool.lent"),
+            .value = try part(scratch, pool.lent, pool.max),
+            .level = flag(pool.max > 0 and pool.lent >= pool.max, .attention),
+        },
+        .{ .label = messages.text("health.pool.idle"), .value = try count(scratch, pool.idle) },
+        .{ .label = messages.text("health.pool.waiting"), .value = try count(scratch, pool.waiting), .level = flag(pool.waiting > 0, .attention) },
+        .{
+            .label = try messages.fill(scratch, "health.pool.timeouts", &.{acquire}),
             .value = try count(scratch, pool.timeouts),
             .level = flag(pool.timeouts > 0, .problem),
         },
         .{
-            .label = try std.fmt.allocPrint(scratch, "Presas há mais de {d} s", .{pool.lease_timeout_ms / 1000}),
+            .label = try messages.fill(scratch, "health.pool.stuck", &.{lease}),
             .value = try count(scratch, pool.stuck),
             .level = flag(pool.stuck > 0, .attention),
         },
     });
-    return .{ .title = "Pool de conexões", .note = "Pool main: cada requisição toma uma conexão só durante a transação.", .lines = lines };
+    return .{ .title = messages.text("health.pool.title"), .note = messages.text("health.pool.note"), .lines = lines };
 }
 
 fn linked(scratch: Allocator, link: Link, measured: Database) !Card {
+    const role: i18n.Arg = .{ .name = "role", .value = .{ .text = link.login } };
     const session: Line = if (link.open)
-        .{ .label = "Conexão da sessão", .value = try std.fmt.allocPrint(scratch, "Aberta, papel {s}", .{link.login}) }
+        .{ .label = messages.text("health.link.session"), .value = try messages.fill(scratch, "health.link.open", &.{role}) }
     else
-        .{ .label = "Conexão da sessão", .value = "Fechada", .level = .problem };
+        .{ .label = messages.text("health.link.session"), .value = messages.text("health.link.closed"), .level = .problem };
+    const claim = if (link.exclusive) messages.text("health.link.claim.exclusive") else messages.text("health.link.claim.none");
     const lines = try scratch.dupe(Line, &.{
         session,
-        .{ .label = "Trava do banco", .value = if (link.exclusive) "Exclusiva" else "Não tomada", .level = flag(!link.exclusive, .problem) },
+        .{ .label = messages.text("health.link.claim"), .value = claim, .level = flag(!link.exclusive, .problem) },
         try roundTrip(scratch, measured),
     });
-    return .{ .title = "Conexão e trava", .note = "No standalone não há pool nem servidor HTTP.", .lines = lines };
+    return .{ .title = messages.text("health.link.title"), .note = messages.text("health.link.note"), .lines = lines };
 }
 
 fn database(scratch: Allocator, measured: Database) !Card {
     var lines: std.ArrayList(Line) = .empty;
     try lines.append(scratch, try roundTrip(scratch, measured));
-    try lines.append(scratch, .{ .label = "Versão", .value = orDash(measured.version) });
+    try lines.append(scratch, .{ .label = messages.text("health.version"), .value = orDash(measured.version) });
     const size = if (measured.size_bytes) |bytes| try mebibytes(scratch, bytes) else "—";
-    try lines.append(scratch, .{ .label = "Tamanho do banco", .value = size });
-    try lines.append(scratch, .{ .label = "Última migração", .value = orDash(measured.migration) });
-    return .{ .title = "PostgreSQL", .note = "Medido com uma conexão livre, sem esperar por ela.", .lines = lines.items };
+    try lines.append(scratch, .{ .label = messages.text("health.database.size"), .value = size });
+    try lines.append(scratch, .{ .label = messages.text("health.database.migration"), .value = orDash(measured.migration) });
+    return .{ .title = "PostgreSQL", .note = messages.text("health.database.note"), .lines = lines.items };
 }
 
 fn roundTrip(scratch: Allocator, measured: Database) !Line {
-    const label = "Ida e volta (select 1)";
+    const label = messages.text("health.database.round_trip");
     const micros = measured.round_trip_us orelse return .{ .label = label, .level = .attention, .value = switch (measured.unmeasured) {
-        .pool_full => "Não medido: pool cheio",
-        .failed => "Não medido: o banco não respondeu",
-        .closed => "Não medido: sem conexão",
+        .pool_full => messages.text("health.database.unmeasured.pool_full"),
+        .failed => messages.text("health.database.unmeasured.failed"),
+        .closed => messages.text("health.database.unmeasured.closed"),
     } };
     return .{ .label = label, .value = try milliseconds(scratch, micros) };
 }
 
 fn threaded(scratch: Allocator, threads: Threads) !Card {
     const lines = try scratch.dupe(Line, &.{
-        .{ .label = "Threads ocupadas", .value = try std.fmt.allocPrint(scratch, "{d} de {d}", .{ threads.busy, threads.size }) },
+        .{ .label = messages.text("health.threads.busy"), .value = try of(scratch, threads.busy, threads.size) },
         .{
-            .label = "Fila de tarefas",
-            .value = try std.fmt.allocPrint(scratch, "{d} de {d}", .{ threads.queued, threads.queue_capacity }),
+            .label = messages.text("health.threads.queue"),
+            .value = try of(scratch, threads.queued, threads.queue_capacity),
             .level = flag(high(threads.queued, threads.queue_capacity), .attention),
         },
         .{
-            .label = "Conexões abertas",
+            .label = messages.text("health.threads.connections"),
             .value = try part(scratch, threads.connections, threads.max_connections),
             .level = flag(high(threads.connections, threads.max_connections), .attention),
         },
-        .{ .label = "Pilha das fibras", .value = try mebibytes(scratch, @as(u64, threads.connections) * threads.fiber_stack_kb * 1024) },
+        .{
+            .label = messages.text("health.threads.stack"),
+            .value = try mebibytes(scratch, @as(u64, threads.connections) * threads.fiber_stack_kb * 1024),
+        },
     });
-    return .{ .title = "Threads e conexões", .note = "Esperar o banco solta a thread: cada conexão roda numa fibra.", .lines = lines };
+    return .{ .title = messages.text("health.threads.title"), .note = messages.text("health.threads.note"), .lines = lines };
 }
 
 fn served(scratch: Allocator, http: Http) !Card {
     const whole = http.whole;
     const per_minute = @divTrunc(@as(i64, whole.total) * 100, @as(i64, @intCast(@max(http.minutes.len, 1))));
     const lines = try scratch.dupe(Line, &.{
-        .{ .label = "Requisições por minuto", .value = try decimal(scratch, per_minute) },
+        .{ .label = messages.text("health.http.per_minute"), .value = try decimal(scratch, per_minute) },
         .{ .label = "2xx", .value = try percent(scratch, whole.classes[1], whole.total) },
         .{ .label = "4xx", .value = try percent(scratch, whole.classes[3], whole.total) },
         .{ .label = "5xx", .value = try percent(scratch, whole.classes[4], whole.total), .level = flag(whole.classes[4] > 0, .problem) },
-        try latency(scratch, "Latência p50", whole.p50_us, whole.total),
-        try latency(scratch, "Latência p95", whole.p95_us, whole.total),
-        try latency(scratch, "Latência p99", whole.p99_us, whole.total),
+        try latency(scratch, messages.text("health.http.p50"), whole.p50_us, whole.total),
+        try latency(scratch, messages.text("health.http.p95"), whole.p95_us, whole.total),
+        try latency(scratch, messages.text("health.http.p99"), whole.p99_us, whole.total),
     });
-    return .{ .title = "HTTP · últimos 5 min", .note = "HTTP/2 e HTTP/1.1 juntos.", .lines = lines };
+    return .{ .title = messages.text("health.http.title"), .note = messages.text("health.http.note"), .lines = lines };
 }
 
 /// Answers from 1 s on deserve a look.
@@ -261,17 +273,17 @@ fn latency(scratch: Allocator, label: []const u8, micros: ?u32, total: u32) !Lin
 /// A share of the time: up to its bound in ms; past the last bound, more than it; `—` without requests.
 fn shareText(scratch: Allocator, micros: ?u32, total: u32) ![]const u8 {
     if (total == 0) return "—";
-    const bound = micros orelse return "Mais de 10.000,00 ms";
+    const bound = micros orelse return messages.text("health.http.over");
     return milliseconds(scratch, bound);
 }
 
 fn sessioned(scratch: Allocator, open: Sessions) !Card {
     const lines = try scratch.dupe(Line, &.{
-        .{ .label = "Abertas", .value = try count(scratch, open.open) },
-        .{ .label = "Logins esperando por senha errada", .value = try count(scratch, open.waiting) },
-        .{ .label = "Em modo administrador", .value = try count(scratch, open.sudo) },
+        .{ .label = messages.text("health.sessions.open"), .value = try count(scratch, open.open) },
+        .{ .label = messages.text("health.sessions.waiting"), .value = try count(scratch, open.waiting) },
+        .{ .label = messages.text("health.sessions.sudo"), .value = try count(scratch, open.sudo) },
     });
-    return .{ .title = "Sessões", .note = "Em memória: reiniciar o servidor fecha todas.", .lines = lines };
+    return .{ .title = messages.text("health.sessions.title"), .note = messages.text("health.sessions.note"), .lines = lines };
 }
 
 fn minutes(scratch: Allocator, list: []const Minute) ![]const Row {
@@ -310,15 +322,26 @@ fn count(scratch: Allocator, value: u32) ![]const u8 {
     return std.fmt.allocPrint(scratch, "{d}", .{value});
 }
 
+/// `3 de 10`.
+fn of(scratch: Allocator, used: u32, capacity: u32) ![]const u8 {
+    return messages.fill(scratch, "health.of", &.{
+        .{ .name = "used", .value = .{ .plain = used } },
+        .{ .name = "capacity", .value = .{ .plain = capacity } },
+    });
+}
+
 /// `3 de 10 (30,00%)`.
 fn part(scratch: Allocator, used: u32, capacity: u32) ![]const u8 {
-    return std.fmt.allocPrint(scratch, "{d} de {d} ({s})", .{ used, capacity, try percent(scratch, used, capacity) });
+    return messages.fill(scratch, "health.share", &.{
+        .{ .name = "used", .value = .{ .plain = used } },
+        .{ .name = "capacity", .value = .{ .plain = capacity } },
+        .{ .name = "percent", .value = .{ .text = try percent(scratch, used, capacity) } },
+    });
 }
 
 /// `49,50%`; `0,00%` of nothing.
 pub fn percent(scratch: Allocator, part_of: u32, whole: u32) ![]const u8 {
-    if (whole == 0) return "0,00%";
-    const hundredths = @divTrunc(@as(i64, part_of) * 10_000 + whole / 2, whole);
+    const hundredths = if (whole == 0) 0 else @divTrunc(@as(i64, part_of) * 10_000 + whole / 2, whole);
     return std.fmt.allocPrint(scratch, "{s}%", .{try decimal(scratch, hundredths)});
 }
 
@@ -336,27 +359,24 @@ pub fn mebibytes(scratch: Allocator, bytes: u64) ![]const u8 {
 /// `2 d 4 h 12 min`; under a minute, `menos de 1 min`.
 pub fn duration(scratch: Allocator, ms: i64) ![]const u8 {
     const total_minutes = @divTrunc(@max(ms, 0), std.time.ms_per_min);
-    if (total_minutes == 0) return "menos de 1 min";
+    if (total_minutes == 0) return messages.text("health.duration.short");
     const days = @divTrunc(total_minutes, 24 * 60);
     const hours = @divTrunc(@mod(total_minutes, 24 * 60), 60);
     const mins = @mod(total_minutes, 60);
-    if (days > 0) return std.fmt.allocPrint(scratch, "{d} d {d} h {d} min", .{ days, hours, mins });
-    if (hours > 0) return std.fmt.allocPrint(scratch, "{d} h {d} min", .{ hours, mins });
-    return std.fmt.allocPrint(scratch, "{d} min", .{mins});
+    const args = [_]i18n.Arg{
+        .{ .name = "days", .value = .{ .plain = @intCast(@min(days, std.math.maxInt(u32))) } },
+        .{ .name = "hours", .value = .{ .plain = @intCast(hours) } },
+        .{ .name = "minutes", .value = .{ .plain = @intCast(mins) } },
+    };
+    if (days > 0) return messages.fill(scratch, "health.duration.days", &args);
+    if (hours > 0) return messages.fill(scratch, "health.duration.hours", &args);
+    return messages.fill(scratch, "health.duration.minutes", &args);
 }
 
-/// `1.240,00` from hundredths, as Portuguese writes it.
+/// `1.240,00` from hundredths, with the separators of the language.
 pub fn decimal(scratch: Allocator, hundredths: i64) ![]const u8 {
     var out: std.Io.Writer.Allocating = .init(scratch);
-    const w = &out.writer;
-    if (hundredths < 0) try w.writeByte('-');
-    const magnitude = @abs(hundredths);
-    var digits: [24]u8 = undefined;
-    const units = digits[0..std.fmt.printInt(&digits, magnitude / 100, 10, .lower, .{})];
-    for (units, 0..) |digit, index| {
-        if (index > 0 and (units.len - index) % 3 == 0) try w.writeByte('.');
-        try w.writeByte(digit);
-    }
-    try w.print(",{d:0>2}", .{magnitude % 100});
+    if (hundredths < 0) try out.writer.writeByte('-');
+    try i18n.format.amount(&out.writer, messages.portuguese, @abs(hundredths));
     return out.written();
 }

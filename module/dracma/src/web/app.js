@@ -158,9 +158,11 @@ const App = (() => {
         return {kind: "rule", key: "server.failed"};
     };
 
+    /** The message of `key` with its `{name}` placeholders filled by `args`; the key when there is no message. */
+    const t = (key, args = {}) => (Messages[key] ?? key).replace(/\{(\w+)\}/g, (whole, name) => args[name] ?? whole);
+
     /** The text of a refusal, in Portuguese; its key when there is none. */
-    const said = (refused) => (Messages[refused.key] ?? refused.key)
-        .replace(/\{(\w+)\}/g, (whole, name) => refused.params?.find((param) => param.name === name)?.value ?? whole);
+    const said = (refused) => t(refused.key, Object.fromEntries((refused.params ?? []).map((param) => [param.name, param.value])));
 
     /** The session is no more: Entrar, which says why. */
     const expire = () => {
@@ -303,5 +305,5 @@ const App = (() => {
     if (document.readyState === "complete") start();
     else document.addEventListener("DOMContentLoaded", start);
 
-    return Object.freeze({h, fill, api, said, session, ledger, on, still, screen, go, render, labeled, cpfField, saidLine, busy, scheme, takeNotice, Offline, Expired});
+    return Object.freeze({h, fill, api, t, said, session, ledger, on, still, screen, go, render, labeled, cpfField, saidLine, busy, scheme, takeNotice, Offline, Expired});
 })();

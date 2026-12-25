@@ -8,6 +8,7 @@ const plans = @import("domain/ledger/installment_plan.zig");
 const Plan = plans.Plan;
 const ids = @import("domain/shared/id.zig");
 const Id = ids.Id;
+const messages = @import("domain/shared/messages.zig");
 const contexts = @import("infrastructure/ui/screens/context.zig");
 const Context = contexts.Context;
 const removals = @import("infrastructure/ui/screens/dialog/entry_removal.zig");
@@ -21,11 +22,11 @@ const tables = @import("infrastructure/ui/widgets/table.zig");
 const texts = @import("infrastructure/ui/widgets/text.zig");
 
 const columns = [_]tables.Column{
-    .{ .title = "Compra" },
-    .{ .title = "Cartão", .width = .{ .fixed = 180 } },
-    .{ .title = "Parcela", .width = .{ .fixed = 200 } },
-    .{ .title = "Valor", .width = .{ .fixed = 130 }, .alignment = .right },
-    .{ .title = "Restante", .width = .{ .fixed = 130 }, .alignment = .right },
+    .{ .title = messages.text("installments.column.purchase") },
+    .{ .title = messages.text("installments.column.card"), .width = .{ .fixed = 180 } },
+    .{ .title = messages.text("installments.column.installment"), .width = .{ .fixed = 200 } },
+    .{ .title = messages.text("entry.ui.value"), .width = .{ .fixed = 130 }, .alignment = .right },
+    .{ .title = messages.text("installments.column.remaining"), .width = .{ .fixed = 130 }, .alignment = .right },
 };
 
 /// How many months the bars show, the month of the top bar first.
@@ -53,8 +54,11 @@ pub const Installments = struct {
         const month = try plans.of(context.book.ledger(), context.scratch, context.period);
         _ = try ui.open(.{ .name = "screen" }, .{ .width = .{ .grow = 1 }, .height = .{ .grow = 1 }, .gap = ui.px(theme.space.large) });
         _ = try ui.open(.{ .name = "figures" }, .{ .axis = .row, .width = .{ .grow = 1 }, .cross = .stretch, .gap = ui.px(theme.space.large) });
-        try cards.stat(ui, theme, .{ .name = "total" }, .{ .label = "Total do mês", .value = try context.amount(month.total) });
-        try cards.stat(ui, theme, .{ .name = "after" }, .{ .label = "A pagar depois", .value = try context.amount(month.remaining) });
+        try cards.stat(ui, theme, .{ .name = "total" }, .{ .label = messages.text("installments.total"), .value = try context.amount(month.total) });
+        try cards.stat(ui, theme, .{ .name = "after" }, .{
+            .label = messages.text("installments.after"),
+            .value = try context.amount(month.remaining),
+        });
         try ui.close();
         try months(ui, theme, context);
         try self.table(ui, theme, context, month.plans);
@@ -65,7 +69,7 @@ pub const Installments = struct {
         try self.drawer.build(ui, theme, context, &self.removal);
         if (try self.removal.build(ui, theme, context)) {
             self.drawer.close();
-            context.book.say("Lançamento excluído");
+            context.book.say(messages.text("entry.ui.removed"));
         }
     }
 
@@ -76,7 +80,7 @@ pub const Installments = struct {
             if (context.matches(plan.transaction.shown())) try shown.append(context.scratch, plan);
         }
         if (shown.items.len == 0) {
-            const text = "Nenhuma parcela neste mês.";
+            const text = messages.text("installments.none");
             return texts.label(ui, theme, .{ .name = "none" }, text, .{ .kind = .muted });
         }
         const range = try tables.begin(ui, theme, .{ .name = "plans" }, &columns, &self.scroll, shown.items.len);
@@ -134,7 +138,7 @@ fn months(ui: *Ui, theme: *const themes.Theme, context: *Context) !void {
         values[index] = (try plans.of(context.book.ledger(), context.scratch, month)).total.cents;
     }
     try cards.begin(ui, theme, .{ .name = "ahead" }, .{});
-    try texts.label(ui, theme, .{ .name = "label" }, "Próximos meses", .{ .kind = .caption, .width = .{ .grow = 1 } });
+    try texts.label(ui, theme, .{ .name = "label" }, messages.text("installments.ahead"), .{ .kind = .caption, .width = .{ .grow = 1 } });
 
     const charts = @import("infrastructure/ui/widgets/chart.zig");
     try charts.bars(ui, theme, .{ .name = "bars" }, &labels, &values, theme.palette.accent);

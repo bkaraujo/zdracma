@@ -43,7 +43,48 @@ pub const Arg = struct { name: []const u8, value: Value };
 pub fn check(comptime pt_br: []const u8, comptime en_us: []const u8) void {
     comptime {
         @setEvalBranchQuota(200_000_000);
-        if (invalid(pt_br, en_us)) |key| @compileError("i18n: pt-BR and en-US differ, or lack, at key " ++ key);
+        if (unbuildable(pt_br, en_us)) |key| @compileError("i18n: pt-BR and en-US differ, or lack, at key " ++ key);
+    }
+}
+
+pub const Pair = struct { []const u8, []const u8 };
+
+/// The `key=value` pairs of `file`, in the order of the keys (the repeated ones side by side), at compile time.
+pub fn pairs(comptime file: []const u8) []const Pair {
+    comptime {
+        @setEvalBranchQuota(200_000_000);
+        var total: usize = 0;
+        var counting: Entries = .init(file);
+        while (counting.next()) |_| total += 1;
+        var out: [total]Pair = undefined;
+        var entries: Entries = .init(file);
+        var at: usize = 0;
+        while (entries.next()) |entry| : (at += 1) out[at] = .{ entry.key, entry.value };
+        std.mem.sortUnstable(Pair, &out, {}, before);
+        const sorted = out;
+        return &sorted;
+    }
+}
+
+fn before(_: void, a: Pair, b: Pair) bool {
+    return std.mem.lessThan(u8, a[0], b[0]);
+}
+
+/// What `invalid` finds, walking the keys in order: `invalid` searches the whole file for each key, which the
+/// compiler does not finish with a thousand of them.
+fn unbuildable(comptime first: []const u8, comptime second: []const u8) ?[]const u8 {
+    comptime {
+        const a = pairs(first);
+        const b = pairs(second);
+        for (0..@max(a.len, b.len)) |at| {
+            if (at == a.len) return b[at][0];
+            if (at == b.len) return a[at][0];
+            if (!std.mem.eql(u8, a[at][0], b[at][0])) return if (before({}, a[at], b[at])) a[at][0] else b[at][0];
+            if (at != 0 and std.mem.eql(u8, a[at][0], a[at - 1][0])) return a[at][0];
+            if (std.mem.startsWith(u8, a[at][0], "format.")) continue;
+            if (!holds(a[at][1], b[at][1]) or !holds(b[at][1], a[at][1])) return a[at][0];
+        }
+        return lacks(first);
     }
 }
 

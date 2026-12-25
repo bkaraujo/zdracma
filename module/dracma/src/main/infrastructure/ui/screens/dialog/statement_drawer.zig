@@ -12,6 +12,7 @@ const model = @import("domain/ledger/transaction.zig");
 const Transaction = model.Transaction;
 const ids = @import("domain/shared/id.zig");
 const Id = ids.Id;
+const messages = @import("domain/shared/messages.zig");
 const contexts = @import("infrastructure/ui/screens/context.zig");
 const Context = contexts.Context;
 const edits = @import("infrastructure/ui/screens/dialog/entry_edit.zig");
@@ -155,11 +156,13 @@ pub const Drawer = struct {
         }
         _ = try ui.open(.{ .name = "actions" }, .{ .axis = .row, .gap = ui.px(theme.space.medium) });
         if (self.edit.editing()) {
-            if (try buttons.button(ui, theme, .{ .name = "save" }, "Salvar", .{ .kind = .primary })) try self.save(context, found.id);
-            if (try buttons.button(ui, theme, .{ .name = "cancel" }, "Cancelar", .{})) self.discard(context);
+            const keep = messages.text("ui.common.save");
+            if (try buttons.button(ui, theme, .{ .name = "save" }, keep, .{ .kind = .primary })) try self.save(context, found.id);
+            if (try buttons.button(ui, theme, .{ .name = "cancel" }, messages.text("ui.common.cancel"), .{})) self.discard(context);
         } else {
-            if (try buttons.button(ui, theme, .{ .name = "edit" }, "Editar", .{ .kind = .primary })) try self.startEdit(context, found);
-            if (try buttons.button(ui, theme, .{ .name = "delete" }, "Excluir", .{ .kind = .danger })) target.removal.ask(found.id);
+            const change, const remove = .{ messages.text("entry.ui.edit"), messages.text("ui.common.delete") };
+            if (try buttons.button(ui, theme, .{ .name = "edit" }, change, .{ .kind = .primary })) try self.startEdit(context, found);
+            if (try buttons.button(ui, theme, .{ .name = "delete" }, remove, .{ .kind = .danger })) target.removal.ask(found.id);
         }
         try ui.close();
         try ui.close();
@@ -172,7 +175,7 @@ pub const Drawer = struct {
 
     fn save(self: *Drawer, context: *Context, id: Id) !void {
         if (try self.edit.save(context, id)) |refused| return self.said.set(refused);
-        self.asked = .{ .notice = "Lançamento salvo", .edit = true };
+        self.asked = .{ .notice = messages.text("entry.ui.saved"), .edit = true };
         if (self.wait.hold(context, null)) return;
         self.done(context);
     }
@@ -187,7 +190,7 @@ pub const Drawer = struct {
     fn discard(self: *Drawer, context: *Context) void {
         self.said.len = 0;
         self.edit.clear();
-        context.book.say("Edição descartada");
+        context.book.say(messages.text("entry.ui.discarded"));
     }
 
     /// What scrolls under the header: the figures, the lines, the reversals and the note.
@@ -237,18 +240,18 @@ pub const Drawer = struct {
     fn facts(self: *Drawer, ui: *Ui, theme: *const themes.Theme, context: *const Context, it: Shown) !void {
         const found = it.found;
         _ = try ui.open(.{ .name = "facts" }, .{ .axis = .row, .width = .{ .grow = 1 }, .gap = ui.px(theme.space.medium), .cross = .stretch });
-        try fact(ui, theme, "day", "Data", try contexts.day(context.scratch, found.date));
-        try fact(ui, theme, "value", "Valor", try context.amount(found.amount()));
+        try fact(ui, theme, "day", messages.text("entry.ui.date"), try contexts.day(context.scratch, found.date));
+        try fact(ui, theme, "value", messages.text("entry.ui.value"), try context.amount(found.amount()));
         try cards.begin(ui, theme, .{ .name = "status" }, .{});
-        try texts.label(ui, theme, .{ .name = "label" }, "Situação", .{ .kind = .caption });
+        try texts.label(ui, theme, .{ .name = "label" }, messages.text("entry.ui.status"), .{ .kind = .caption });
         var mark = found.realized;
         const flag = if (self.edit.editing()) &self.edit.realized else &mark;
-        _ = try buttons.checkbox(ui, theme, .{ .name = "realized" }, flag, "Realizado");
+        _ = try buttons.checkbox(ui, theme, .{ .name = "realized" }, flag, messages.text("entry.ui.realized"));
         try cards.end(ui);
         const count = try std.fmt.allocPrint(context.scratch, "{d}", .{found.installments});
-        try fact(ui, theme, "plan", "Parcelas", count);
+        try fact(ui, theme, "plan", messages.text("entry.ui.installments"), count);
         try cards.begin(ui, theme, .{ .name = "year" }, .{ .width = .{ .grow = 2 } });
-        try texts.label(ui, theme, .{ .name = "label" }, "Ano", .{ .kind = .caption });
+        try texts.label(ui, theme, .{ .name = "label" }, messages.text("entry.ui.year"), .{ .kind = .caption });
         const shown: dropdowns.Shown = .{ .chosen = it.at, .options = it.labels, .placeholder = "—" };
         if (it.years.len > 1) {
             _ = try dropdowns.field(ui, theme, .{ .name = "years" }, &self.years, shown);
@@ -263,13 +266,13 @@ pub const Drawer = struct {
     fn legs(self: *Drawer, ui: *Ui, theme: *const themes.Theme, context: *Context, it: Shown) !void {
         try cards.begin(ui, theme, .{ .name = "legs" }, .{});
         _ = try ui.open(.{ .name = "top" }, .{ .axis = .row, .width = .{ .grow = 1 }, .cross = .center });
-        try texts.label(ui, theme, .{ .name = "title" }, "Pernas", .{ .kind = .strong, .width = .{ .grow = 1 } });
-        if (self.edit.editing() and try buttons.button(ui, theme, .{ .name = "add" }, "Adicionar perna", .{ .dense = true })) {
+        try texts.label(ui, theme, .{ .name = "title" }, messages.text("entry.ui.legs"), .{ .kind = .strong, .width = .{ .grow = 1 } });
+        if (self.edit.editing() and try buttons.button(ui, theme, .{ .name = "add" }, messages.text("entry.ui.legs.add"), .{ .dense = true })) {
             const date = @import("domain/shared/date.zig");
             const month: date.YearMonth = .{ .year = it.year, .month = it.found.date.month };
             // The 29th of February is not of every year.
             try self.edit.add(.{ .year = month.year, .month = month.month, .day = @min(it.found.date.day, date.daysIn(month)) });
-            context.book.say("Perna adicionada");
+            context.book.say(messages.text("entry.ui.legs.added"));
         }
         try ui.close();
         try columnTitles(ui, theme);
@@ -298,7 +301,7 @@ pub const Drawer = struct {
             if (!locked and try icons.button(ui, theme, .{ .name = "delete" }, .delete)) {
                 try self.startEdit(context, found);
                 self.edit.drop(index);
-                context.book.say("Perna retirada; salve para confirmar");
+                context.book.say(messages.text("entry.ui.legs.dropped"));
             }
             try ui.close();
             try ui.close();
@@ -313,7 +316,8 @@ pub const Drawer = struct {
             _ = try ui.open(.{ .index = index }, rowBox(ui, theme));
             if (row.locked) {
                 try lineCells(ui, theme, context, row.kept(), edits.stored(row.day));
-                try texts.label(ui, theme, .{ .name = "closed" }, "Mês fechado", .{ .kind = .caption, .width = .{ .fixed = ui.px(widths.actions) } });
+                const closed: texts.Options = .{ .kind = .caption, .width = .{ .fixed = ui.px(widths.actions) } };
+                try texts.label(ui, theme, .{ .name = "closed" }, messages.text("entry.ui.legs.closed"), closed);
             } else {
                 try self.edit.cells(ui, theme, context, index);
                 _ = try ui.open(.{ .name = "tools" }, toolsBox(ui));
@@ -321,7 +325,7 @@ pub const Drawer = struct {
                 try ui.close();
                 if (dropped) {
                     self.edit.drop(index);
-                    context.book.say("Perna retirada; salve para confirmar");
+                    context.book.say(messages.text("entry.ui.legs.dropped"));
                 }
             }
             try ui.close();
@@ -333,7 +337,7 @@ pub const Drawer = struct {
         const kept = try reversals.kept(context.scratch, found.*);
         const days = try std.mem.concat(context.scratch, reversals.Day, &.{ kept.days, &.{.{ .installment = number, .day = context.today }} });
         const spec: reversals.ReverseSpec = .{ .id = found.id, .days = days, .refunds = kept.refunds, .source = .{ .random = context.book.io } };
-        try self.answer(context, try writes.reverse(context, spec), "Estorno lançado");
+        try self.answer(context, try writes.reverse(context, spec), messages.text("entry.ui.reversal.saved"));
     }
 
     fn answer(self: *Drawer, context: *Context, refused: anytype, notice: []const u8) !void {
@@ -346,12 +350,12 @@ pub const Drawer = struct {
     /// The reversals and refunds, each with what takes it back.
     fn undoings(self: *Drawer, ui: *Ui, theme: *const themes.Theme, context: *Context, found: *const Transaction) !void {
         try cards.begin(ui, theme, .{ .name = "reversals" }, .{});
-        try texts.label(ui, theme, .{ .name = "title" }, "Estornos", .{ .kind = .strong });
+        try texts.label(ui, theme, .{ .name = "title" }, messages.text("entry.ui.reversals"), .{ .kind = .strong });
         const found_lines = try lines.of(context.scratch, found.*, .undoing);
-        if (found_lines.len == 0) try texts.label(ui, theme, .{ .name = "none" }, "Nenhum estorno.", .{ .kind = .muted });
+        if (found_lines.len == 0) try texts.label(ui, theme, .{ .name = "none" }, messages.text("entry.ui.reversals.none"), .{ .kind = .muted });
         for (found_lines, 0..) |line, index| {
             _ = try ui.open(.{ .index = index }, rowBox(ui, theme));
-            const kind = if (line.kind == .reversal) "Estorno" else "Devolução";
+            const kind = if (line.kind == .reversal) messages.text("entry.ui.reversal") else messages.text("entry.ui.refund");
             try texts.label(ui, theme, .{ .name = "kind" }, kind, .{ .width = .{ .fixed = ui.px(widths.day) } });
             try lineCells(ui, theme, context, line, lines.day(found.*, line));
             _ = try ui.open(.{ .name = "tools" }, toolsBox(ui));
@@ -379,17 +383,17 @@ pub const Drawer = struct {
         }
         const source: ids.Source = .{ .random = context.book.io };
         const spec: reversals.ReverseSpec = .{ .id = found.id, .days = days.items, .refunds = refunds.items, .source = source };
-        try self.answer(context, try writes.reverse(context, spec), "Estorno excluído");
+        try self.answer(context, try writes.reverse(context, spec), messages.text("entry.ui.reversal.removed"));
     }
 
     fn note(self: *Drawer, ui: *Ui, theme: *const themes.Theme, found: *const Transaction) !void {
         try cards.begin(ui, theme, .{ .name = "note" }, .{});
-        try texts.label(ui, theme, .{ .name = "title" }, "Anotação", .{ .kind = .strong });
+        try texts.label(ui, theme, .{ .name = "title" }, messages.text("entry.ui.annotation"), .{ .kind = .strong });
         if (self.edit.editing()) {
             const fields = @import("infrastructure/ui/widgets/field.zig");
-            _ = try fields.field(ui, theme, .{ .name = "text" }, &self.edit.note, .{ .placeholder = "Escreva uma anotação" });
+            _ = try fields.field(ui, theme, .{ .name = "text" }, &self.edit.note, .{ .placeholder = messages.text("entry.ui.annotation.hint") });
         } else {
-            const text = found.note orelse "Sem anotação.";
+            const text = found.note orelse messages.text("entry.ui.annotation.none");
             try texts.label(ui, theme, .{ .name = "text" }, text, .{ .kind = if (found.note == null) .muted else .body, .width = .{ .grow = 1 } });
         }
         try cards.end(ui);
@@ -397,7 +401,7 @@ pub const Drawer = struct {
 
     /// The year's list and the edit's lists and calendar, over the drawer.
     fn popups(self: *Drawer, ui: *Ui, theme: *const themes.Theme, context: *const Context, it: Shown) !void {
-        const offer: dropdowns.Offer = .{ .options = it.labels, .none = "Nenhum ano." };
+        const offer: dropdowns.Offer = .{ .options = it.labels, .none = messages.text("entry.ui.year.none") };
         if (try dropdowns.popup(ui, theme, .{ .name = "years" }, &self.years, offer)) |at| self.year = it.years[at].year;
         if (self.edit.editing()) try self.edit.popups(ui, theme, context);
     }
@@ -443,7 +447,10 @@ fn yearsOf(context: *const Context, found: *const Transaction, purchase: []const
 fn yearLabels(context: *const Context, found: *const Transaction, years: []const Year) ![]const dropdowns.Option {
     const options = try context.scratch.alloc(dropdowns.Option, years.len);
     for (years, options) |year, *option| {
-        const nouns: [2][]const u8 = if (found.installed()) .{ "parcela", "parcelas" } else .{ "perna", "pernas" };
+        const nouns: [2][]const u8 = if (found.installed())
+            .{ messages.text("entry.ui.year.installment"), messages.text("entry.ui.year.installments") }
+        else
+            .{ messages.text("entry.ui.year.leg"), messages.text("entry.ui.year.legs") };
         const noun = nouns[@intFromBool(year.count != 1)];
         const value = try contexts.cents(context.scratch, year.cents);
         option.* = .{ .text = try std.fmt.allocPrint(context.scratch, "{d} · {d} {s} · {s}", .{ year.year, year.count, noun, value }) };
@@ -476,10 +483,14 @@ fn columnTitles(ui: *Ui, theme: *const themes.Theme) !void {
         }
     };
     const titles = [_]struct { []const u8, ?i32, uis.TextAlign }{
-        .{ "Dia", widths.day, .left },          .{ "Parcela", widths.installment, .center },
-        .{ "Saída", null, .left },              .{ "Entrada", null, .left },
-        .{ "Item", widths.memo, .left },        .{ "Projeto", widths.project, .left },
-        .{ "Valor", widths.value, .right },     .{ "Ações", widths.actions, .right },
+        .{ messages.text("entry.ui.leg.day"), widths.day, .left },
+        .{ messages.text("entry.ui.leg.installment"), widths.installment, .center },
+        .{ messages.text("entry.ui.kind.outgoing"), null, .left },
+        .{ messages.text("entry.ui.kind.incoming"), null, .left },
+        .{ messages.text("entry.ui.leg.item"), widths.memo, .left },
+        .{ messages.text("entry.ui.leg.project"), widths.project, .left },
+        .{ messages.text("entry.ui.value"), widths.value, .right },
+        .{ messages.text("entry.ui.leg.actions"), widths.actions, .right },
     };
     for (titles, 0..) |title, index| {
         const width: uis.Size = if (title[1]) |logical| fixed.of(ui, logical) else .{ .grow = 1 };

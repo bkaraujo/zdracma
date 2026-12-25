@@ -96,7 +96,9 @@ pub const OverviewUseCase = struct {
         var result: [12]Money = undefined;
         for (&result, roots[0], roots[1]) |*value, in, out| value.* = in.minus(out);
         const cells = cellsOf(result, .result, shown.window, found.revenue);
-        try rows.append(scratch, .{ .id = null, .name = "Resultado", .kind = .result, .color = 0, .cells = cells });
+
+        const messages = @import("domain/shared/messages.zig");
+        try rows.append(scratch, .{ .id = null, .name = messages.text("report.result"), .kind = .result, .color = 0, .cells = cells });
         return .{ .year = spec.year, .rows = rows.items };
     }
 

@@ -1,9 +1,11 @@
+// imports: 11
 //! Código de cadastro of Administração, after the prototype (client mode): the CPF of who is going to sign up and Gerar
 //! código; the code shows once, under the line of what was refused, in a place that is always there.
 const std = @import("std");
 const Allocator = std.mem.Allocator;
 
 const facades = @import("application/ports/admin_facade.zig");
+const messages = @import("domain/shared/messages.zig");
 const refusals = @import("domain/shared/refusal.zig");
 const gates = @import("infrastructure/ui/screens/access/gate.zig");
 const Here = gates.Here;
@@ -44,14 +46,14 @@ pub fn build(self: *Administration, here: Here) !void {
     const entry = @import("infrastructure/ui/screens/access/entry.zig");
 
     try card_widgets.begin(ui, theme, .{ .name = "signup" }, .{});
-    try texts.label(ui, theme, .{ .name = "title" }, "Código de cadastro", .{ .kind = .strong });
-    const why = "Sem o código ninguém cria usuário. Vale 24 horas, uma vez só, para o CPF informado. Gerar outro invalida o anterior.";
+    try texts.label(ui, theme, .{ .name = "title" }, messages.text("admin.ui.signup.title"), .{ .kind = .strong });
+    const why = messages.text("admin.ui.signup.text");
     try texts.label(ui, theme, .{ .name = "text" }, why, .{ .kind = .caption, .width = .{ .grow = 1 } });
     _ = try ui.open(.{ .name = "form" }, .{ .axis = .row, .cross = .end, .gap = ui.px(12) });
     _ = try ui.open(.{ .name = "cpf" }, .{ .width = .{ .fixed = ui.px(240) } });
-    const field = try entry.labeled(here, &signup.login, .{ .name = "login", .caption = "CPF de quem vai se cadastrar" });
+    const field = try entry.labeled(here, &signup.login, .{ .name = "login", .caption = messages.text("admin.ui.signup.cpf") });
     try ui.close();
-    const generate = try buttons.button(ui, theme, .{ .name = "generate" }, "Gerar código", .{ .kind = .primary });
+    const generate = try buttons.button(ui, theme, .{ .name = "generate" }, messages.text("admin.ui.signup.generate"), .{ .kind = .primary });
     try ui.close();
     if (field.changed) {
         try entry.typedCpf(&signup.login);
@@ -76,11 +78,13 @@ pub fn settle(self: *Administration, here: Here) !void {
     switch (answer.result.code) {
         .done => |made| {
             signup.code.set(made.code);
-            const note = "Para o CPF {s}, vale até amanhã às {s}. Copie agora: não aparece de novo.";
-            signup.note.set(try std.fmt.allocPrint(here.scratch, note, .{ made.login, made.until }));
+            signup.note.set(try messages.fill(here.scratch, "admin.ui.signup.note", &.{
+                .{ .name = "login", .value = .{ .text = made.login } },
+                .{ .name = "until", .value = .{ .text = made.until } },
+            }));
             signup.login.clear();
             signup.said = .{};
-            here.tell("Código de cadastro gerado", .{});
+            try here.told("admin.ui.signup.generated", &.{});
         },
         .refused => |refusal| {
             if (std.mem.eql(u8, refusal.key, "admin.sudo.required")) {

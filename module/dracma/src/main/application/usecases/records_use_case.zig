@@ -15,6 +15,7 @@ const stores = @import("domain/projects/store.zig");
 const date = @import("domain/shared/date.zig");
 const ids = @import("domain/shared/id.zig");
 const Id = ids.Id;
+const messages = @import("domain/shared/messages.zig");
 const Money = @import("domain/shared/money.zig").Money;
 
 /// A row of Plano de contas: under its groups by `depth`, its type, its balance at the end of the day when it has a
@@ -131,14 +132,14 @@ pub const RecordsUseCase = struct {
         var result: std.ArrayList(ProjectGroup) = .empty;
         var archived: std.ArrayList(ArchivedProject) = .empty;
         for (groups) |group| try result.append(scratch, .{ .id = group.id, .name = group.name, .projects = &.{} });
-        try result.append(scratch, .{ .id = null, .name = "Sem grupo", .projects = &.{} });
+        try result.append(scratch, .{ .id = null, .name = messages.text("report.project.no_group"), .projects = &.{} });
         var cards = try scratch.alloc(std.ArrayList(ProjectCard), result.items.len);
         for (cards) |*each| each.* = .empty;
         for (listed) |listed_project| {
             if (std.mem.indexOf(u8, try texts.normalize(scratch, listed_project.name), wanted) == null) continue;
             const at = groupIndex(groups, listed_project.group);
             if (store.archived.get(listed_project.id)) |on| {
-                const group_name = if (at < groups.len) groups[at].name else "Sem grupo";
+                const group_name = if (at < groups.len) groups[at].name else messages.text("report.project.no_group");
                 try archived.append(scratch, .{ .id = listed_project.id, .name = listed_project.name, .group = group_name, .on = on });
                 continue;
             }
@@ -186,7 +187,7 @@ pub const RecordsUseCase = struct {
             .id = id,
             .name = found.name,
             .group = found.group,
-            .group_name = if (group) |known| known.name else "Sem grupo",
+            .group_name = if (group) |known| known.name else messages.text("report.project.no_group"),
             .archived = store.archived.get(id),
             .expected = report.expected,
             .used = used,

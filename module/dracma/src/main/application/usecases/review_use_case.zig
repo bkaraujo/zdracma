@@ -187,10 +187,13 @@ fn choiceOf(choices: []const Choice, index: u32) ?Choice {
 }
 
 fn warningOf(scratch: Allocator, found: Review) Allocator.Error![]const u8 {
-    if (found.count == 0) return "Marque ao menos uma linha para importar.";
+    const messages = @import("domain/shared/messages.zig");
+    if (found.count == 0) return messages.text("import.warning.none");
     if (found.missing == 0) return "";
-    const noun = if (found.missing == 1) "linha marcada" else "linhas marcadas";
-    return std.fmt.allocPrint(scratch, "{d} {s} sem categoria: escolha a categoria para importar.", .{ found.missing, noun });
+    const i18n = @import("commons/i18n.zig");
+    const count = [_]i18n.Arg{.{ .name = "count", .value = .{ .plain = found.missing } }};
+    if (found.missing == 1) return messages.fill(scratch, "import.warning.uncategorized.one", &count);
+    return messages.fill(scratch, "import.warning.uncategorized.many", &count);
 }
 
 /// The spec of writing what was chosen of `found`: the lines chosen, each into its category, all or none.
