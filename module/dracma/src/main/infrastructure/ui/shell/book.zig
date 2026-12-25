@@ -1,4 +1,4 @@
-// imports: 18
+// imports: 19
 //! The ledger of this device on disk: loaded from the snapshot and the journal; each change is a list of events,
 //! written to the journal (one `sync`) and only then applied. A new ledger starts with its five roots. In the
 //! standalone mode the ledger is the one chosen, in the database (`attach`): each change is applied, then kept by the
@@ -17,6 +17,7 @@ const hlcs = @import("domain/replication/hlc.zig");
 const replicas = @import("domain/replication/replica.zig");
 const ids = @import("domain/shared/id.zig");
 const Id = ids.Id;
+const messages = @import("domain/shared/messages.zig");
 const Refusal = @import("domain/shared/refusal.zig").Refusal;
 const journals = @import("infrastructure/persistence/journal.zig");
 const copies = @import("infrastructure/ui/shell/copy.zig");
@@ -459,7 +460,7 @@ const Change = struct {
 };
 
 /// The journal was damaged from some change on: the book goes on without what came after.
-pub const damaged = "Parte do livro estava danificada; há uma cópia na pasta de dados";
+pub const damaged = messages.text("shell.damaged");
 
 /// Where the ledgers of the standalone mode are: opens the one chosen as a book.
 pub const Library = struct {
@@ -491,7 +492,7 @@ const again: Refusal = .rule("ledger.write.again");
 const saved: Refusal = .rule("ledger.write.saved");
 /// Another change is still on its way.
 const busy: Refusal = .rule("ledger.write.busy");
-pub const unread = "Não foi possível abrir o livro no banco de dados.";
+pub const unread = messages.text("shell.unread");
 
 /// A clock whose next stamp comes after every event applied.
 fn clockAfter(replica: replicas.Replica) hlcs.Clock {

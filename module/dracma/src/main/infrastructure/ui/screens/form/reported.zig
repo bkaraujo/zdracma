@@ -1,4 +1,4 @@
-// imports: 11
+// imports: 12
 //! A report a screen draws, kept between frames: each event (a move of the pointer) draws a frame, and the report reads
 //! the whole ledger. In the client mode it is asked of the server, which computes it, on the queue of the reads, and the
 //! screen draws what came or that it is on its way; in the others it is computed here from the ledger. It is asked or
@@ -107,7 +107,8 @@ pub const Reported = struct {
 pub fn placeholder(ui: *Ui, theme: *const themes.Theme, found: Found) !void {
     const cards = @import("infrastructure/ui/widgets/card.zig");
     const texts = @import("infrastructure/ui/widgets/text.zig");
-    const line = if (found == .failed) "Não foi possível carregar. Abra a tela de novo." else "Carregando…";
+    const messages = @import("domain/shared/messages.zig");
+    const line = if (found == .failed) messages.text("shell.report.failed") else messages.text("widgets.loading");
     try cards.begin(ui, theme, .{ .name = "waiting" }, .{ .height = .{ .grow = 1 } });
     try texts.label(ui, theme, .{ .name = "text" }, line, .{ .kind = .muted, .width = .{ .grow = 1 } });
     try cards.end(ui);

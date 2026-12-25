@@ -10,16 +10,18 @@ pub const Confirm = struct {
         if (!self.open) return false;
 
         const dialogs = @import("infrastructure/ui/widgets/dialog.zig");
-        if (try dialogs.begin(ui, theme, .{ .name = "dialog" }, "Confirmar", 360)) self.open = false;
+
+        const messages = @import("domain/shared/messages.zig");
+        if (try dialogs.begin(ui, theme, .{ .name = "dialog" }, messages.text("ui.common.confirm"), 360)) self.open = false;
 
         const texts = @import("infrastructure/ui/widgets/text.zig");
-        try texts.label(ui, theme, .{ .name = "text" }, "Salvar o lançamento?", .{});
+        try texts.label(ui, theme, .{ .name = "text" }, messages.text("gallery.confirm.text"), .{});
         try dialogs.foot(ui);
         try dialogs.actions(ui, theme);
 
         const buttons = @import("infrastructure/ui/widgets/button.zig");
-        if (try buttons.button(ui, theme, .{ .name = "cancel" }, "Cancelar", .{})) self.open = false;
-        const saved = try buttons.button(ui, theme, .{ .name = "ok" }, "Salvar", .{ .kind = .primary });
+        if (try buttons.button(ui, theme, .{ .name = "cancel" }, messages.text("ui.common.cancel"), .{})) self.open = false;
+        const saved = try buttons.button(ui, theme, .{ .name = "ok" }, messages.text("ui.common.save"), .{ .kind = .primary });
         if (saved) self.open = false;
         try ui.close();
         try dialogs.end(ui);

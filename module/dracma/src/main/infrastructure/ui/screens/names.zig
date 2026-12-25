@@ -2,17 +2,18 @@
 const std = @import("std");
 
 const kind = @import("domain/ledger/kind.zig");
+const messages = @import("domain/shared/messages.zig");
 
 pub const types = std.enums.EnumArray(kind.Type, []const u8).init(.{
-    .bank = "Conta bancária",
-    .cash = "Dinheiro",
-    .credit = "Cartão de crédito",
-    .broker = "Corretora",
-    .asset = "Ativo",
-    .liability = "Passivo",
-    .equity = "Patrimônio líquido",
-    .expense = "Despesa",
-    .income = "Receita",
+    .bank = messages.text("shell.type.bank"),
+    .cash = messages.text("shell.type.cash"),
+    .credit = messages.text("shell.type.credit"),
+    .broker = messages.text("shell.type.broker"),
+    .asset = messages.text("shell.type.asset"),
+    .liability = messages.text("shell.type.liability"),
+    .equity = messages.text("shell.type.equity"),
+    .expense = messages.text("shell.type.expense"),
+    .income = messages.text("shell.type.income"),
 });
 
 /// The roots, as the chart shows them.

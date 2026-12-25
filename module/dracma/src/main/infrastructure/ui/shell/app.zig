@@ -1,4 +1,4 @@
-// imports: 23
+// imports: 24
 //! The app the platform runs: it keeps the UI, the book and the screens' state, feeds the UI with the platform's
 //! events, describes the screen on each frame and hands the clipboard's requests to the platform.
 const std = @import("std");
@@ -301,7 +301,12 @@ pub const Application = struct {
         self.told = book.version;
         self.book = book;
         // Read on the runner, the ledger is told as open now that it is. There is one: `wanted` is its id.
-        if (self.queues.write != null) self.here(scratch).tell("Livro {s} aberto", .{gate.ledger.?.name.text()});
+        if (self.queues.write == null) return;
+
+        const messages = @import("domain/shared/messages.zig");
+        const name: []const u8 = gate.ledger.?.name.text();
+        const opened = try messages.fill(scratch, "shell.opened", &.{.{ .name = "ledger", .value = .{ .text = name } }});
+        self.here(scratch).tell("{s}", .{opened});
     }
 
     fn unopened(self: *Application, gate: *gates.Gate, scratch: Allocator, err: anyerror) !void {

@@ -38,7 +38,7 @@ const Toast = (() => {
     const show = (text) => {
         const box = stack();
         const toast = App.h("div.toast", {role: "status"}, App.h("span.text", text),
-            App.h("button.close", {type: "button", "aria-label": "Fechar", on: {click: () => toast.remove()}}, "×"));
+            App.h("button.close", {type: "button", "aria-label": App.t("ui.common.close"), on: {click: () => toast.remove()}}, "×"));
         box.append(toast);
         while (box.children.length > setting("TOAST_LIMIT")) box.firstElementChild.remove();
         setTimeout(() => toast.remove(), setting("DURATION_TOAST") * 1000);
@@ -71,7 +71,7 @@ const Money = (() => {
     const real = (cents, {signed = false} = {}) => {
         const value = BigInt(cents);
         const sign = value < 0n ? "−" : (signed && value > 0n ? "+" : "");
-        return `${sign}R$ ${format(value < 0n ? -value : value)}`;
+        return `${sign}${App.t("format.currency.symbol")} ${format(value < 0n ? -value : value)}`;
     };
 
     /** An amount as the screens show it: in red when negative, in green with its + when `signed` and positive. */
@@ -103,8 +103,7 @@ const Money = (() => {
 
 const Days = (() => {
     "use strict";
-    const short = ["jan", "fev", "mar", "abr", "mai", "jun", "jul", "ago", "set", "out", "nov", "dez"];
-    const long = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro", "novembro", "dezembro"];
+    const short = (month) => App.t(`widgets.month.short.${month}`).toLowerCase();
     const two = (number) => String(number).padStart(2, "0");
     const of = (serial) => new Date(Number(serial) * 86_400_000);
 
@@ -117,14 +116,14 @@ const Days = (() => {
     /** The day as 17 dez. */
     const dayMonth = (serial) => {
         const date = of(serial);
-        return `${date.getUTCDate()} ${short[date.getUTCMonth()]}`;
+        return `${date.getUTCDate()} ${short(date.getUTCMonth() + 1)}`;
     };
 
     /** A month {year, month} as dez/26, or as ago/2027 when `full`. */
-    const month = ({year, month}, {full = false} = {}) => `${short[month - 1]}/${full ? year : String(year).slice(-2)}`;
+    const month = ({year, month}, {full = false} = {}) => `${short(month)}/${full ? year : String(year).slice(-2)}`;
 
     /** The name of a month, 1 to 12. */
-    const name = (month) => long[month - 1];
+    const name = (month) => App.t(`format.month.${month}`);
 
     /** 19/12/2026 as days since 1970-01-01; null when it is no day. */
     const parse = (text) => {
@@ -156,7 +155,7 @@ const Combo = (() => {
      * A list of choice: {name, options: [{value, label}], chosen, placeholder, none, onPick}. Typing filters the options
      * that have what was typed; arrows move, Enter picks, Escape closes. The element has `value` of what is picked.
      */
-    const create = ({name, options, chosen = null, placeholder = "Escolha", none = "Nada com esse nome.", onPick}) => {
+    const create = ({name, options, chosen = null, placeholder = App.t("web.common.combo.placeholder"), none = App.t("web.common.combo.none"), onPick}) => {
         const h = App.h;
         const input = h("input", {name, placeholder, autocomplete: "off", role: "combobox", "aria-expanded": "false", spellcheck: "false"});
         const list = h("div.options.hidden", {role: "listbox"});
@@ -246,7 +245,7 @@ const Dialog = (() => {
         const h = App.h;
         const said = App.saidLine();
         const action = h(danger ? "button.danger" : "button.primary", {type: "button", "data-action": "confirm"}, button);
-        const cancel = h("button", {type: "button", "data-action": "cancel"}, "Cancelar");
+        const cancel = h("button", {type: "button", "data-action": "cancel"}, App.t("ui.common.cancel"));
         const box = h("div.dialog", {role: "dialog", "aria-modal": "true"}, h("h2.heading", title),
             lines.map((line) => line instanceof Node ? line : h(line[1] === "muted" ? "p.muted" : "p", line[0])), field, said, h("div.row.end", cancel, action));
         const scrim = h("div.scrim", box);
@@ -292,7 +291,7 @@ const Screens = (() => {
      * body says so; the server out of reach is said in it.
      */
     const load = async (body, ask, show) => {
-        if (body.childElementCount === 0) App.fill(body, App.h("p.muted.loading", "Carregando…"));
+        if (body.childElementCount === 0) App.fill(body, App.h("p.muted.loading", App.t("widgets.loading")));
         let done;
         try {
             done = await ask();

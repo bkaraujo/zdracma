@@ -1,7 +1,9 @@
 //! What a change of the book was, in a few words, for the notice (toast) that shows it was done.
 const std = @import("std");
 
+const i18n = @import("commons/i18n.zig");
 const events = @import("domain/replication/event.zig");
+const messages = @import("domain/shared/messages.zig");
 
 /// The words of the last change; empty when it needs no notice (the ledger made, a transaction held).
 pub const Notice = struct {
@@ -20,56 +22,70 @@ pub const Notice = struct {
 
     /// The notice of one change: of its transactions when it wrote any (more than one is an import), else of its
     /// first event.
-    pub fn of(payloads: []const events.Payload) error{NoSpaceLeft}!Notice {
+    pub fn of(payloads: []const events.Payload) std.Io.Writer.Error!Notice {
         var notice: Notice = .{};
         var written: usize = 0;
         for (payloads) |payload| written += @intFromBool(payload == .transaction_written);
         if (written > 1) {
-            const line = try std.fmt.bufPrint(&notice.buffer, "{d} lançamentos importados", .{written});
-            notice.len = @intCast(line.len);
+            try notice.fill("shell.notice.imported", &.{.{ .name = "count", .value = .{ .plain = @intCast(written) } }});
         } else if (written == 1) {
-            notice.set("Lançamento salvo");
+            notice.set(messages.text("shell.notice.transaction.saved"));
         } else if (payloads.len > 0) {
             try notice.said(payloads[0]);
         }
         return notice;
     }
 
-    fn said(self: *Notice, payload: events.Payload) error{NoSpaceLeft}!void {
+    fn said(self: *Notice, payload: events.Payload) std.Io.Writer.Error!void {
         switch (payload) {
-            .account_frozen => |frozen| self.set(if (frozen.inactive) "Conta inativada" else "Conta reativada"),
-            .project_archived => |archived| self.set(if (archived.on != null) "Projeto arquivado" else "Projeto reaberto"),
+            .account_frozen => |frozen| self.set(if (frozen.inactive)
+                messages.text("shell.notice.account.inactivated")
+            else
+                messages.text("shell.notice.account.reactivated")),
+            .project_archived => |archived| self.set(if (archived.on != null)
+                messages.text("shell.notice.project.archived")
+            else
+                messages.text("shell.notice.project.reopened")),
             .ledger_closed => |closing| try self.closed(closing.period),
             else => self.set(fixed.get(payload)),
         }
     }
 
-    fn closed(self: *Notice, period: anytype) error{NoSpaceLeft}!void {
-        const month = period orelse return self.set("Posição reaberta");
-        const line = try std.fmt.bufPrint(&self.buffer, "Posição fechada até {d:0>2}/{d}", .{ month.month, month.year });
-        self.len = @intCast(line.len);
+    fn closed(self: *Notice, period: anytype) std.Io.Writer.Error!void {
+        const month = period orelse return self.set(messages.text("shell.notice.reopened"));
+        const until = [_]i18n.Arg{
+            .{ .name = "month", .value = .{ .code = month.month } },
+            .{ .name = "year", .value = .{ .plain = month.year } },
+        };
+        try self.fill("shell.notice.closed", &until);
+    }
+
+    fn fill(self: *Notice, comptime key: []const u8, args: []const i18n.Arg) std.Io.Writer.Error!void {
+        var out: std.Io.Writer = .fixed(&self.buffer);
+        try i18n.fill(&out, messages.portuguese, messages.text(key), args);
+        self.len = @intCast(out.end);
     }
 };
 
 const fixed = std.enums.EnumArray(std.meta.Tag(events.Payload), []const u8).init(.{
     .ledger_created = "",
-    .account_created = "Conta criada",
-    .account_changed = "Conta alterada",
+    .account_created = messages.text("shell.notice.account.created"),
+    .account_changed = messages.text("shell.notice.account.changed"),
     .account_frozen = "",
-    .account_deleted = "Conta excluída",
-    .transaction_written = "Lançamento salvo",
-    .transaction_deleted = "Lançamento excluído",
-    .conflict_discarded = "Lançamento descartado",
+    .account_deleted = messages.text("shell.notice.account.deleted"),
+    .transaction_written = messages.text("shell.notice.transaction.saved"),
+    .transaction_deleted = messages.text("shell.notice.transaction.deleted"),
+    .conflict_discarded = messages.text("shell.notice.transaction.discarded"),
     .ledger_closed = "",
-    .budget_saved = "Orçamento salvo",
-    .project_saved = "Projeto salvo",
-    .project_deleted = "Projeto excluído",
-    .group_saved = "Grupo salvo",
-    .group_deleted = "Grupo excluído",
-    .item_saved = "Item salvo",
-    .item_deleted = "Item excluído",
-    .rule_saved = "Regra salva",
-    .rule_deleted = "Regra excluída",
+    .budget_saved = messages.text("shell.notice.budget.saved"),
+    .project_saved = messages.text("shell.notice.project.saved"),
+    .project_deleted = messages.text("shell.notice.project.deleted"),
+    .group_saved = messages.text("shell.notice.group.saved"),
+    .group_deleted = messages.text("shell.notice.group.deleted"),
+    .item_saved = messages.text("shell.notice.item.saved"),
+    .item_deleted = messages.text("shell.notice.item.deleted"),
+    .rule_saved = messages.text("shell.notice.rule.saved"),
+    .rule_deleted = messages.text("shell.notice.rule.deleted"),
     .project_archived = "",
     .transaction_held = "",
 });

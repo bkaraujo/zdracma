@@ -1,4 +1,4 @@
-// imports: 13
+// imports: 15
 //! A ledger of example, for a first look at the screens: accounts like the prototype's, and the movements of the last
 //! five months up to `today` (later days of this month and the next month, planned), with purchases in installments.
 const std = @import("std");
@@ -11,6 +11,7 @@ const links = @import("domain/projects/link.zig");
 const date = @import("domain/shared/date.zig");
 const ids = @import("domain/shared/id.zig");
 const Id = ids.Id;
+const messages = @import("domain/shared/messages.zig");
 const actions = @import("infrastructure/ui/shell/actions.zig");
 const books = @import("infrastructure/ui/shell/book.zig");
 const Book = books.Book;
@@ -56,80 +57,96 @@ const Parent = union(enum) { root: kind.Type, key: Key };
 const Entry = struct { key: Key, parent: Parent, type: kind.Type, name: []const u8, closing: ?u8 = null, due: ?u8 = null };
 
 const entries = [_]Entry{
-    .{ .key = .banks, .parent = .{ .root = .asset }, .type = .asset, .name = "Contas bancárias" },
-    .{ .key = .nubank, .parent = .{ .key = .banks }, .type = .bank, .name = "Nubank" },
-    .{ .key = .itau, .parent = .{ .key = .banks }, .type = .bank, .name = "Itaú" },
-    .{ .key = .wallet, .parent = .{ .key = .banks }, .type = .cash, .name = "Carteira" },
-    .{ .key = .investments, .parent = .{ .root = .asset }, .type = .asset, .name = "Investimentos" },
-    .{ .key = .broker, .parent = .{ .key = .investments }, .type = .broker, .name = "Corretora" },
-    .{ .key = .cards, .parent = .{ .root = .liability }, .type = .liability, .name = "Cartões de crédito" },
-    .{ .key = .card, .parent = .{ .key = .cards }, .type = .credit, .name = "Cartão BTG", .closing = 3, .due = 10 },
-    .{ .key = .work, .parent = .{ .root = .income }, .type = .income, .name = "Trabalho" },
-    .{ .key = .salary, .parent = .{ .key = .work }, .type = .income, .name = "Salário" },
-    .{ .key = .yields, .parent = .{ .key = .work }, .type = .income, .name = "Rendimentos" },
-    .{ .key = .housing, .parent = .{ .root = .expense }, .type = .expense, .name = "Moradia" },
-    .{ .key = .rent, .parent = .{ .key = .housing }, .type = .expense, .name = "Aluguel" },
-    .{ .key = .condo, .parent = .{ .key = .housing }, .type = .expense, .name = "Condomínio" },
-    .{ .key = .power, .parent = .{ .key = .housing }, .type = .expense, .name = "Energia" },
-    .{ .key = .food, .parent = .{ .root = .expense }, .type = .expense, .name = "Alimentação" },
-    .{ .key = .market, .parent = .{ .key = .food }, .type = .expense, .name = "Supermercado" },
-    .{ .key = .restaurants, .parent = .{ .key = .food }, .type = .expense, .name = "Restaurantes" },
-    .{ .key = .transport, .parent = .{ .root = .expense }, .type = .expense, .name = "Transporte" },
-    .{ .key = .fuel, .parent = .{ .key = .transport }, .type = .expense, .name = "Combustível" },
-    .{ .key = .rides, .parent = .{ .key = .transport }, .type = .expense, .name = "Aplicativos" },
-    .{ .key = .health, .parent = .{ .root = .expense }, .type = .expense, .name = "Saúde" },
-    .{ .key = .pharmacy, .parent = .{ .key = .health }, .type = .expense, .name = "Farmácia" },
-    .{ .key = .insurance, .parent = .{ .key = .health }, .type = .expense, .name = "Plano de saúde" },
-    .{ .key = .leisure, .parent = .{ .root = .expense }, .type = .expense, .name = "Lazer" },
-    .{ .key = .streaming, .parent = .{ .key = .leisure }, .type = .expense, .name = "Streaming" },
-    .{ .key = .travel, .parent = .{ .key = .leisure }, .type = .expense, .name = "Viagens" },
-    .{ .key = .education, .parent = .{ .root = .expense }, .type = .expense, .name = "Educação" },
-    .{ .key = .courses, .parent = .{ .key = .education }, .type = .expense, .name = "Cursos" },
-    .{ .key = .home, .parent = .{ .root = .expense }, .type = .expense, .name = "Casa" },
-    .{ .key = .appliances, .parent = .{ .key = .home }, .type = .expense, .name = "Eletrodomésticos" },
+    .{ .key = .banks, .parent = .{ .root = .asset }, .type = .asset, .name = messages.text("shell.sample.banks") },
+    .{ .key = .nubank, .parent = .{ .key = .banks }, .type = .bank, .name = messages.text("shell.sample.nubank") },
+    .{ .key = .itau, .parent = .{ .key = .banks }, .type = .bank, .name = messages.text("shell.sample.itau") },
+    .{ .key = .wallet, .parent = .{ .key = .banks }, .type = .cash, .name = messages.text("shell.sample.wallet") },
+    .{ .key = .investments, .parent = .{ .root = .asset }, .type = .asset, .name = messages.text("shell.sample.investments") },
+    .{ .key = .broker, .parent = .{ .key = .investments }, .type = .broker, .name = messages.text("shell.sample.broker") },
+    .{ .key = .cards, .parent = .{ .root = .liability }, .type = .liability, .name = messages.text("shell.sample.cards") },
+    .{ .key = .card, .parent = .{ .key = .cards }, .type = .credit, .name = messages.text("shell.sample.card"), .closing = 3, .due = 10 },
+    .{ .key = .work, .parent = .{ .root = .income }, .type = .income, .name = messages.text("shell.sample.work") },
+    .{ .key = .salary, .parent = .{ .key = .work }, .type = .income, .name = messages.text("shell.sample.salary") },
+    .{ .key = .yields, .parent = .{ .key = .work }, .type = .income, .name = messages.text("shell.sample.yields") },
+    .{ .key = .housing, .parent = .{ .root = .expense }, .type = .expense, .name = messages.text("shell.sample.housing") },
+    .{ .key = .rent, .parent = .{ .key = .housing }, .type = .expense, .name = messages.text("shell.sample.rent") },
+    .{ .key = .condo, .parent = .{ .key = .housing }, .type = .expense, .name = messages.text("shell.sample.condo") },
+    .{ .key = .power, .parent = .{ .key = .housing }, .type = .expense, .name = messages.text("shell.sample.power") },
+    .{ .key = .food, .parent = .{ .root = .expense }, .type = .expense, .name = messages.text("shell.sample.food") },
+    .{ .key = .market, .parent = .{ .key = .food }, .type = .expense, .name = messages.text("shell.sample.market") },
+    .{ .key = .restaurants, .parent = .{ .key = .food }, .type = .expense, .name = messages.text("shell.sample.restaurants") },
+    .{ .key = .transport, .parent = .{ .root = .expense }, .type = .expense, .name = messages.text("shell.sample.transport") },
+    .{ .key = .fuel, .parent = .{ .key = .transport }, .type = .expense, .name = messages.text("shell.sample.fuel") },
+    .{ .key = .rides, .parent = .{ .key = .transport }, .type = .expense, .name = messages.text("shell.sample.rides") },
+    .{ .key = .health, .parent = .{ .root = .expense }, .type = .expense, .name = messages.text("shell.sample.health") },
+    .{ .key = .pharmacy, .parent = .{ .key = .health }, .type = .expense, .name = messages.text("shell.sample.pharmacy") },
+    .{ .key = .insurance, .parent = .{ .key = .health }, .type = .expense, .name = messages.text("shell.sample.insurance") },
+    .{ .key = .leisure, .parent = .{ .root = .expense }, .type = .expense, .name = messages.text("shell.sample.leisure") },
+    .{ .key = .streaming, .parent = .{ .key = .leisure }, .type = .expense, .name = messages.text("shell.sample.streaming") },
+    .{ .key = .travel, .parent = .{ .key = .leisure }, .type = .expense, .name = messages.text("shell.sample.travel") },
+    .{ .key = .education, .parent = .{ .root = .expense }, .type = .expense, .name = messages.text("shell.sample.education") },
+    .{ .key = .courses, .parent = .{ .key = .education }, .type = .expense, .name = messages.text("shell.sample.courses") },
+    .{ .key = .home, .parent = .{ .root = .expense }, .type = .expense, .name = messages.text("shell.sample.home") },
+    .{ .key = .appliances, .parent = .{ .key = .home }, .type = .expense, .name = messages.text("shell.sample.appliances") },
 };
 
 /// One movement of every month: on `day`, `cents` (plus `step` times a number of 0 to 4 that changes by month).
 const Monthly = struct { name: []const u8, day: u8, from: Key, to: Key, cents: i64, step: i64 = 0 };
 
 const monthly = [_]Monthly{
-    .{ .name = "Salário", .day = 5, .from = .salary, .to = .nubank, .cents = 850000 },
-    .{ .name = "Transferência para o Itaú", .day = 6, .from = .nubank, .to = .itau, .cents = 75000 },
-    .{ .name = "Saque", .day = 6, .from = .nubank, .to = .wallet, .cents = 15000 },
-    .{ .name = "Aluguel", .day = 8, .from = .nubank, .to = .rent, .cents = 220000 },
-    .{ .name = "Condomínio", .day = 8, .from = .nubank, .to = .condo, .cents = 65000 },
-    .{ .name = "Fatura do cartão", .day = 10, .from = .nubank, .to = .card, .cents = 180000, .step = 9000 },
-    .{ .name = "Conta de luz", .day = 15, .from = .itau, .to = .power, .cents = 18000, .step = 2150 },
-    .{ .name = "Plano de saúde", .day = 12, .from = .itau, .to = .insurance, .cents = 48000 },
-    .{ .name = "Supermercado", .day = 6, .from = .card, .to = .market, .cents = 62000, .step = 7310 },
-    .{ .name = "Supermercado", .day = 20, .from = .card, .to = .market, .cents = 41000, .step = 5120 },
-    .{ .name = "Restaurante", .day = 14, .from = .card, .to = .restaurants, .cents = 9800, .step = 3270 },
-    .{ .name = "Posto", .day = 17, .from = .card, .to = .fuel, .cents = 25000, .step = 1990 },
-    .{ .name = "Corridas", .day = 22, .from = .nubank, .to = .rides, .cents = 6500, .step = 1420 },
-    .{ .name = "Farmácia", .day = 25, .from = .wallet, .to = .pharmacy, .cents = 4500, .step = 2600 },
-    .{ .name = "Streaming", .day = 2, .from = .card, .to = .streaming, .cents = 5590 },
-    .{ .name = "Rendimento", .day = 28, .from = .yields, .to = .broker, .cents = 12000, .step = 830 },
+    .{ .name = messages.text("shell.sample.salary"), .day = 5, .from = .salary, .to = .nubank, .cents = 850000 },
+    .{ .name = messages.text("shell.sample.entry.transfer"), .day = 6, .from = .nubank, .to = .itau, .cents = 75000 },
+    .{ .name = messages.text("shell.sample.entry.withdrawal"), .day = 6, .from = .nubank, .to = .wallet, .cents = 15000 },
+    .{ .name = messages.text("shell.sample.rent"), .day = 8, .from = .nubank, .to = .rent, .cents = 220000 },
+    .{ .name = messages.text("shell.sample.condo"), .day = 8, .from = .nubank, .to = .condo, .cents = 65000 },
+    .{ .name = messages.text("shell.sample.entry.invoice"), .day = 10, .from = .nubank, .to = .card, .cents = 180000, .step = 9000 },
+    .{ .name = messages.text("shell.sample.entry.power"), .day = 15, .from = .itau, .to = .power, .cents = 18000, .step = 2150 },
+    .{ .name = messages.text("shell.sample.insurance"), .day = 12, .from = .itau, .to = .insurance, .cents = 48000 },
+    .{ .name = messages.text("shell.sample.market"), .day = 6, .from = .card, .to = .market, .cents = 62000, .step = 7310 },
+    .{ .name = messages.text("shell.sample.market"), .day = 20, .from = .card, .to = .market, .cents = 41000, .step = 5120 },
+    .{ .name = messages.text("shell.sample.entry.restaurant"), .day = 14, .from = .card, .to = .restaurants, .cents = 9800, .step = 3270 },
+    .{ .name = messages.text("shell.sample.entry.fuel"), .day = 17, .from = .card, .to = .fuel, .cents = 25000, .step = 1990 },
+    .{ .name = messages.text("shell.sample.entry.rides"), .day = 22, .from = .nubank, .to = .rides, .cents = 6500, .step = 1420 },
+    .{ .name = messages.text("shell.sample.pharmacy"), .day = 25, .from = .wallet, .to = .pharmacy, .cents = 4500, .step = 2600 },
+    .{ .name = messages.text("shell.sample.streaming"), .day = 2, .from = .card, .to = .streaming, .cents = 5590 },
+    .{ .name = messages.text("shell.sample.entry.yield"), .day = 28, .from = .yields, .to = .broker, .cents = 12000, .step = 830 },
 };
 
 /// A purchase on the card in installments, `back` months ago, on an item of a project or not.
 const Purchase = struct { name: []const u8, back: i32, day: u8, to: Key, cents: i64, installments: u16, item: ?Shelf = null };
 
 const purchases = [_]Purchase{
-    .{ .name = "Notebook", .back = 4, .day = 18, .to = .appliances, .cents = 480000, .installments = 10, .item = .notebook },
-    .{ .name = "Geladeira", .back = 2, .day = 9, .to = .appliances, .cents = 360000, .installments = 12, .item = .fridge },
-    .{ .name = "Curso de inglês", .back = 1, .day = 3, .to = .courses, .cents = 120000, .installments = 6 },
-    .{ .name = "Passagens", .back = 0, .day = 1, .to = .travel, .cents = 210000, .installments = 5, .item = .tickets },
+    .{
+        .name = messages.text("shell.sample.item.notebook"),
+        .back = 4,
+        .day = 18,
+        .to = .appliances,
+        .cents = 480000,
+        .installments = 10,
+        .item = .notebook,
+    },
+    .{
+        .name = messages.text("shell.sample.item.fridge"),
+        .back = 2,
+        .day = 9,
+        .to = .appliances,
+        .cents = 360000,
+        .installments = 12,
+        .item = .fridge,
+    },
+    .{ .name = messages.text("shell.sample.entry.course"), .back = 1, .day = 3, .to = .courses, .cents = 120000, .installments = 6 },
+    .{ .name = messages.text("shell.sample.item.tickets"), .back = 0, .day = 1, .to = .travel, .cents = 210000, .installments = 5, .item = .tickets },
 };
 
 /// The groups of projects, the projects (the last one archived) and their items.
-const group_names = [_][]const u8{ "Casa", "Viagens" };
+const group_names = [_][]const u8{ messages.text("shell.sample.home"), messages.text("shell.sample.travel") };
 
 const Planning = struct { name: []const u8, group: usize };
 
 const project_plans = [_]Planning{
-    .{ .name = "Cozinha nova", .group = 0 },
-    .{ .name = "Férias de julho", .group = 1 },
-    .{ .name = "Home office", .group = 0 },
+    .{ .name = messages.text("shell.sample.project.kitchen"), .group = 0 },
+    .{ .name = messages.text("shell.sample.project.vacation"), .group = 1 },
+    .{ .name = messages.text("shell.sample.project.office"), .group = 0 },
 };
 
 const Shelf = enum { fridge, stove, cabinets, tickets, lodging, notebook };
@@ -137,12 +154,12 @@ const Shelf = enum { fridge, stove, cabinets, tickets, lodging, notebook };
 const Thing = struct { project: usize, name: []const u8, to: Key, cents: i64 };
 
 const things = std.enums.EnumArray(Shelf, Thing).init(.{
-    .fridge = .{ .project = 0, .name = "Geladeira", .to = .appliances, .cents = 380000 },
-    .stove = .{ .project = 0, .name = "Fogão", .to = .appliances, .cents = 150000 },
-    .cabinets = .{ .project = 0, .name = "Armários planejados", .to = .appliances, .cents = 420000 },
-    .tickets = .{ .project = 1, .name = "Passagens", .to = .travel, .cents = 200000 },
-    .lodging = .{ .project = 1, .name = "Hospedagem", .to = .travel, .cents = 180000 },
-    .notebook = .{ .project = 2, .name = "Notebook", .to = .appliances, .cents = 500000 },
+    .fridge = .{ .project = 0, .name = messages.text("shell.sample.item.fridge"), .to = .appliances, .cents = 380000 },
+    .stove = .{ .project = 0, .name = messages.text("shell.sample.item.stove"), .to = .appliances, .cents = 150000 },
+    .cabinets = .{ .project = 0, .name = messages.text("shell.sample.item.cabinets"), .to = .appliances, .cents = 420000 },
+    .tickets = .{ .project = 1, .name = messages.text("shell.sample.item.tickets"), .to = .travel, .cents = 200000 },
+    .lodging = .{ .project = 1, .name = messages.text("shell.sample.item.lodging"), .to = .travel, .cents = 180000 },
+    .notebook = .{ .project = 2, .name = messages.text("shell.sample.item.notebook"), .to = .appliances, .cents = 500000 },
 });
 
 const Shelves = struct { projects: [project_plans.len]Id, items: std.enums.EnumArray(Shelf, Id) };
@@ -310,9 +327,11 @@ fn taken(refused: anytype) Error!bool {
 }
 
 /// "Moradia (exemplo)", then "Moradia (exemplo 2)".
-fn another(scratch: Allocator, name: []const u8, turn: u32) Allocator.Error![]const u8 {
-    if (turn == 0) return std.fmt.allocPrint(scratch, "{s} (exemplo)", .{name});
-    return std.fmt.allocPrint(scratch, "{s} (exemplo {d})", .{ name, turn + 1 });
+fn another(scratch: Allocator, name: []const u8, turn: u32) ![]const u8 {
+    const i18n = @import("commons/i18n.zig");
+    if (turn == 0) return messages.fill(scratch, "shell.sample.another", &.{.{ .name = "name", .value = .{ .text = name } }});
+    const args = [_]i18n.Arg{ .{ .name = "name", .value = .{ .text = name } }, .{ .name = "turn", .value = .{ .plain = turn + 1 } } };
+    return messages.fill(scratch, "shell.sample.another.many", &args);
 }
 
 fn expectDone(refused: anytype) Error!void {

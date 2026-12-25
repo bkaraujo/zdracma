@@ -27,8 +27,15 @@ pub fn budget(ui: *Ui, theme: *const themes.Theme, key: uis.Key, name: []const u
     const moneys = @import("infrastructure/ui/widgets/money.zig");
     var spent: moneys.Buffer = undefined;
     var limit: moneys.Buffer = undefined;
-    const numbers = .{ moneys.format(&spent, amounts.spent), moneys.format(&limit, amounts.limit) };
-    const text = try std.fmt.allocPrint(ui.scratch, "R$ {s} de R$ {s}", numbers);
+
+    const i18n = @import("commons/i18n.zig");
+    const messages = @import("domain/shared/messages.zig");
+    const args = [_]i18n.Arg{
+        .{ .name = "symbol", .value = .{ .text = messages.text("format.currency.symbol") } },
+        .{ .name = "spent", .value = .{ .text = moneys.format(&spent, amounts.spent) } },
+        .{ .name = "limit", .value = .{ .text = moneys.format(&limit, amounts.limit) } },
+    };
+    const text = try messages.fill(ui.scratch, "widgets.budget.amounts", &args);
     try texts.label(ui, theme, .{ .name = "amounts" }, text, .{ .kind = .muted });
     try ui.close();
     const height = @max(ui.px(8), 1);

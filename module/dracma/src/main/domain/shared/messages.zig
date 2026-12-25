@@ -20,6 +20,8 @@ const table: std.StaticStringMap([]const u8) = block: {
 
 /// The message of `key`; a key without one fails the build.
 pub fn text(comptime key: []const u8) []const u8 {
+    // A table of messages is one evaluation: the quota is of all its keys.
+    @setEvalBranchQuota(200_000_000);
     return comptime table.get(key) orelse @compileError("i18n: no message for key " ++ key);
 }
 

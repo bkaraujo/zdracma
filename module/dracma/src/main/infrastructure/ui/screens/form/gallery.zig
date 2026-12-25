@@ -1,7 +1,8 @@
-// imports: 12
+// imports: 13
 //! Componentes: the widgets on one screen, to see and try them in a real window.
 const std = @import("std");
 
+const messages = @import("domain/shared/messages.zig");
 const confirms = @import("infrastructure/ui/screens/dialog/gallery_confirm.zig");
 const finances = @import("infrastructure/ui/screens/form/finances.zig");
 const themes = @import("infrastructure/ui/toolkit/theme.zig");
@@ -13,11 +14,16 @@ const tables = @import("infrastructure/ui/widgets/table.zig");
 const texts = @import("infrastructure/ui/widgets/text.zig");
 
 pub const rows = 1000;
-const pages = [_][]const u8{ "Campos", "Lista", "Tabela", "Finanças" };
+const pages = [_][]const u8{
+    messages.text("gallery.tab.fields"),
+    messages.text("gallery.tab.list"),
+    messages.text("gallery.tab.table"),
+    messages.text("gallery.tab.finances"),
+};
 const columns = [_]tables.Column{
-    .{ .title = "Data", .width = .{ .fixed = 96 } },
-    .{ .title = "Descrição" },
-    .{ .title = "Valor", .width = .{ .fixed = 120 }, .alignment = .right },
+    .{ .title = messages.text("widgets.column.date"), .width = .{ .fixed = 96 } },
+    .{ .title = messages.text("widgets.column.description") },
+    .{ .title = messages.text("widgets.column.value"), .width = .{ .fixed = 120 }, .alignment = .right },
 };
 
 pub const Gallery = struct {
@@ -65,18 +71,20 @@ pub const Gallery = struct {
     fn form(self: *Gallery, ui: *Ui, theme: *const themes.Theme) !void {
         const wide: [2]i32 = .{ ui.px(480), std.math.maxInt(i32) };
         _ = try ui.open(.{ .name = "form" }, .{ .width = .{ .grow = 1 }, .gap = ui.px(theme.space.medium), .max = wide });
-        try texts.label(ui, theme, .{ .name = "label" }, "Descrição", .{ .kind = .caption });
+        try texts.label(ui, theme, .{ .name = "label" }, messages.text("widgets.column.description"), .{ .kind = .caption });
 
         const fields = @import("infrastructure/ui/widgets/field.zig");
-        const typed = try fields.field(ui, theme, .{ .name = "description" }, &self.description, .{ .placeholder = "Ex.: mercado" });
-        if (typed.submitted) self.said = "Enter no campo";
+        const hint = messages.text("gallery.description.placeholder");
+        const typed = try fields.field(ui, theme, .{ .name = "description" }, &self.description, .{ .placeholder = hint });
+        if (typed.submitted) self.said = messages.text("gallery.said.submitted");
 
         const buttons = @import("infrastructure/ui/widgets/button.zig");
-        if (try buttons.checkbox(ui, theme, .{ .name = "reconciled" }, &self.reconciled, "Conciliado")) self.said = "caixa marcada";
+        const reconciled = try buttons.checkbox(ui, theme, .{ .name = "reconciled" }, &self.reconciled, messages.text("gallery.reconciled"));
+        if (reconciled) self.said = messages.text("gallery.said.checked");
         _ = try ui.open(.{ .name = "actions" }, .{ .axis = .row, .gap = ui.px(theme.space.medium) });
-        if (try buttons.button(ui, theme, .{ .name = "save" }, "Salvar", .{ .kind = .primary })) self.save();
-        if (try buttons.button(ui, theme, .{ .name = "open" }, "Abrir diálogo", .{})) self.dialog.open = true;
-        if (try buttons.button(ui, theme, .{ .name = "clear" }, "Limpar", .{ .kind = .quiet })) try self.description.set("");
+        if (try buttons.button(ui, theme, .{ .name = "save" }, messages.text("ui.common.save"), .{ .kind = .primary })) self.save();
+        if (try buttons.button(ui, theme, .{ .name = "open" }, messages.text("gallery.dialog.open"), .{})) self.dialog.open = true;
+        if (try buttons.button(ui, theme, .{ .name = "clear" }, messages.text("gallery.clear"), .{ .kind = .quiet })) try self.description.set("");
         try ui.close();
         try texts.label(ui, theme, .{ .name = "said" }, self.said, .{ .kind = .muted });
         try ui.close();
@@ -84,14 +92,14 @@ pub const Gallery = struct {
 
     fn save(self: *Gallery) void {
         self.saved += 1;
-        self.said = "salvo";
+        self.said = messages.text("gallery.said.saved");
     }
 
     fn items(self: *Gallery, ui: *Ui, theme: *const themes.Theme) !void {
         const range = try lists.begin(ui, theme, .{ .name = "list" }, &self.list, .{ .count = rows, .height = ui.px(theme.row) }, .{});
         for (range.first..range.end) |index| {
-            var buffer: [32]u8 = undefined;
-            const text = try ui.scratch.dupe(u8, try std.fmt.bufPrint(&buffer, "Item {d}", .{index + 1}));
+            const number: u32 = @intCast(index + 1);
+            const text = try messages.fill(ui.scratch, "gallery.item", &.{.{ .name = "number", .value = .{ .plain = number } }});
             const padding: uis.Insets = .symmetric(ui.px(theme.space.medium), 0);
             const height: uis.Size = .{ .fixed = ui.px(theme.row) };
             _ = try ui.open(.{ .index = index }, .{ .width = .{ .grow = 1 }, .height = height, .padding = padding, .justify = .center });
@@ -112,7 +120,7 @@ pub const Gallery = struct {
             var amount: moneys.Buffer = undefined;
             const date = try std.fmt.bufPrint(&day, "{d:0>2}/12/2026", .{index % 28 + 1});
             try tables.cell(ui, theme, &columns, 0, try ui.scratch.dupe(u8, date));
-            try tables.cell(ui, theme, &columns, 1, "Lançamento de exemplo");
+            try tables.cell(ui, theme, &columns, 1, messages.text("gallery.entry"));
             const cents: i64 = @as(i64, @intCast(index * 7919 % 20000)) - 10000;
             const text = try ui.scratch.dupe(u8, moneys.format(&amount, cents));
             try tables.coloredCell(ui, theme, &columns, 2, text, if (cents < 0) theme.palette.negative else theme.palette.positive);

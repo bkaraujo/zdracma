@@ -1,4 +1,4 @@
-// imports: 17
+// imports: 18
 //! Patrimônio: what is owned and owed in the year of the top bar, only the realized. Ativo, passivo, patrimônio
 //! líquido and how much it grew, at the end of the last month gone by; the net worth of each month in bars as wide as
 //! the table under them; and the balance of every account month by month, with how much it changed in the year. At
@@ -9,6 +9,7 @@ const std = @import("std");
 const worth_use_case = @import("application/usecases/worth_use_case.zig");
 const Report = worth_use_case.NetWorth;
 const ids = @import("domain/shared/id.zig");
+const messages = @import("domain/shared/messages.zig");
 const money = @import("domain/shared/money.zig");
 const Money = money.Money;
 const contexts = @import("infrastructure/ui/screens/context.zig");
@@ -23,7 +24,7 @@ const grids = @import("infrastructure/ui/widgets/grid.zig");
 const lists = @import("infrastructure/ui/widgets/list.zig");
 const texts = @import("infrastructure/ui/widgets/text.zig");
 
-const titles = contexts.months ++ [_][]const u8{"Variação"};
+const titles = contexts.months ++ [_][]const u8{messages.text("networth.variation")};
 
 const module_name: []const u8 = "dracma.infrastructure.ui.screens.form";
 
@@ -65,7 +66,7 @@ pub const NetWorth = struct {
         try worth(ui, theme, context, report);
         const charted = watch.lap();
         var accounts: std.ArrayList(ids.Id) = .empty;
-        const spec: grids.Spec = .{ .head = "Conta", .titles = &titles };
+        const spec: grids.Spec = .{ .head = messages.text("widgets.column.account"), .titles = &titles };
         const rows = try rowsOf(context, report, &accounts);
         const listed = watch.lap();
         if (try grids.grid(ui, theme, .{ .name = "grid" }, &self.scroll, spec, rows)) |pick| {
@@ -126,13 +127,24 @@ fn viewOf(context: *const Context, memory: *const worth_use_case.Memory) !memori
 fn figures(ui: *Ui, theme: *const themes.Theme, context: *Context, report: *const Report) !void {
     const p = theme.palette;
     _ = try ui.open(.{ .name = "figures" }, .{ .axis = .row, .width = .{ .grow = 1 }, .cross = .stretch, .gap = ui.px(theme.space.large) });
-    try cards.stat(ui, theme, .{ .name = "assets" }, .{ .label = "Ativo", .value = try context.amount(report.assets) });
-    try cards.stat(ui, theme, .{ .name = "debts" }, .{ .label = "Passivo", .value = try context.amount(report.liabilities.negated()) });
-    try cards.stat(ui, theme, .{ .name = "worth" }, .{ .label = "Patrimônio líquido", .value = try context.amount(report.worth[report.last]) });
+    try cards.stat(ui, theme, .{ .name = "assets" }, .{ .label = messages.text("networth.assets"), .value = try context.amount(report.assets) });
+    try cards.stat(ui, theme, .{ .name = "debts" }, .{
+        .label = messages.text("networth.liabilities"),
+        .value = try context.amount(report.liabilities.negated()),
+    });
+    try cards.stat(ui, theme, .{ .name = "worth" }, .{
+        .label = messages.text("networth.worth"),
+        .value = try context.amount(report.worth[report.last]),
+    });
     // With nothing before the year, a share of it means nothing.
     const note = if (report.growth) |growth| try contexts.share(context.scratch, growth) else "";
     const color = if (report.grown.cents < 0) p.negative else p.positive;
-    const figure: cards.Stat = .{ .label = "Crescimento no ano", .value = try context.amount(report.grown), .color = color, .note = note };
+    const figure: cards.Stat = .{
+        .label = messages.text("networth.growth"),
+        .value = try context.amount(report.grown),
+        .color = color,
+        .note = note,
+    };
     try cards.stat(ui, theme, .{ .name = "grown" }, figure);
     try ui.close();
 }
@@ -142,7 +154,7 @@ fn worth(ui: *Ui, theme: *const themes.Theme, context: *Context, report: *const 
     const values = try context.scratch.alloc(i64, report.worth.len);
     for (values, report.worth) |*value, each| value.* = each.cents;
     try cards.begin(ui, theme, .{ .name = "worth" }, .{});
-    try texts.label(ui, theme, .{ .name = "label" }, "Patrimônio líquido por mês", .{ .kind = .caption, .width = .{ .grow = 1 } });
+    try texts.label(ui, theme, .{ .name = "label" }, messages.text("networth.worth.monthly"), .{ .kind = .caption, .width = .{ .grow = 1 } });
 
     const charts = @import("infrastructure/ui/widgets/chart.zig");
     try charts.bars(ui, theme, .{ .name = "bars" }, &contexts.months, values, null);
@@ -151,7 +163,7 @@ fn worth(ui: *Ui, theme: *const themes.Theme, context: *Context, report: *const 
 
 /// The groups of the assets, each with its share, in the panel of detail.
 fn composition(ui: *Ui, theme: *const themes.Theme, context: *Context, report: *const Report) !void {
-    _ = try memories.begin(ui, theme, .{ .name = "detail" }, "Composição do ativo", false);
+    _ = try memories.begin(ui, theme, .{ .name = "detail" }, messages.text("networth.composition"), false);
     for (report.parts, 0..) |part, index| {
         _ = try ui.open(.{ .index = index }, .{ .axis = .row, .width = .{ .grow = 1 }, .cross = .center, .gap = ui.px(theme.space.medium) });
         try texts.label(ui, theme, .{ .name = "name" }, part.name, .{ .width = .{ .grow = 1 } });
