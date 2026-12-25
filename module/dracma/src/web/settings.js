@@ -6,7 +6,7 @@
 (() => {
     "use strict";
     const h = App.h;
-    const places = ["No alto, à esquerda", "No alto, ao centro", "No alto, à direita", "Embaixo, à esquerda", "Embaixo, ao centro", "Embaixo, à direita"];
+    const places = [App.t("settings.ui.place.1"), App.t("settings.ui.place.2"), App.t("settings.ui.place.3"), App.t("settings.ui.place.4"), App.t("settings.ui.place.5"), App.t("settings.ui.place.6")];
 
     /** A group of buttons, one pressed: {label, value} each. */
     const choices = (name, caption, options, chosen) => {
@@ -26,12 +26,12 @@
     };
 
     const draw = (body) => {
-        const seconds = App.labeled({name: "seconds", caption: "Tempo de exibição do aviso, em segundos", value: String(Toast.setting("DURATION_TOAST"))});
+        const seconds = App.labeled({name: "seconds", caption: App.t("settings.ui.seconds"), value: String(Toast.setting("DURATION_TOAST"))});
         seconds.querySelector("input").setAttribute("inputmode", "numeric");
-        const place = choices("position", "Posição na janela", places.map((label, index) => ({label, value: index + 1})), Toast.setting("TOAST_POSITION"));
-        const limit = choices("limit", "Avisos visíveis ao mesmo tempo", [1, 2, 3, 4, 5].map((n) => ({label: String(n), value: n})), Toast.setting("TOAST_LIMIT"));
+        const place = choices("position", App.t("settings.ui.place"), places.map((label, index) => ({label, value: index + 1})), Toast.setting("TOAST_POSITION"));
+        const limit = choices("limit", App.t("settings.ui.limit"), [1, 2, 3, 4, 5].map((n) => ({label: String(n), value: n})), Toast.setting("TOAST_LIMIT"));
         const said = App.saidLine();
-        const save = h("button.primary", {type: "button", "data-action": "save"}, "Salvar");
+        const save = h("button.primary", {type: "button", "data-action": "save"}, App.t("ui.common.save"));
         save.addEventListener("click", () => App.busy(save, async () => {
             const settings = [["DURATION_TOAST", seconds.querySelector("input").value], ["TOAST_POSITION", String(place.value)],
                 ["TOAST_LIMIT", String(limit.value)]].map(([name, value]) => ({name, value}));
@@ -42,12 +42,12 @@
             }
             said.textContent = "";
             done.value.settings.forEach((setting) => localStorage.setItem(`dracma.settings.${setting.name}`, setting.value));
-            Toast.show("Configuração salva");
+            Toast.show(App.t("settings.ui.saved"));
         }, () => {
             said.textContent = App.said({key: "server.unreachable"});
         }));
         App.fill(body, h("section.card.settings", {"aria-labelledby": "avisos"},
-            h("div", h("h2.heading#avisos", "Avisos"), h("p.muted", "Cada ação feita mostra um aviso do que foi feito.")),
+            h("div", h("h2.heading#avisos", App.t("settings.ui.title")), h("p.muted", App.t("settings.ui.text"))),
             seconds, place, limit, said, h("div.row", save)));
     };
 

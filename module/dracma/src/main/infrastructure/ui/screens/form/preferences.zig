@@ -1,4 +1,4 @@
-// imports: 12
+// imports: 13
 //! Configuração: the notices (toasts) of what was done, where on the window they show, how long each stays and how
 //! many show at once. Kept in `settings.txt`, beside the book; saving shows a notice, already as it was set.
 const std = @import("std");
@@ -7,6 +7,7 @@ const Io = std.Io;
 
 const i18n = @import("commons/i18n.zig");
 const domain = @import("domain/preferences/settings.zig");
+const messages = @import("domain/shared/messages.zig");
 const stores = @import("infrastructure/persistence/settings_file.zig");
 const themes = @import("infrastructure/ui/toolkit/theme.zig");
 const Theme = themes.Theme;
@@ -22,11 +23,11 @@ pub const Folder = struct { io: Io, dir: Io.Dir };
 
 /// The places, as `Place` numbers them: along the top, then along the bottom.
 pub const places = [_][]const u8{
-    "No alto, à esquerda", "No alto, ao centro", "No alto, à direita",
-    "Embaixo, à esquerda", "Embaixo, ao centro", "Embaixo, à direita",
+    messages.text("settings.ui.place.1"), messages.text("settings.ui.place.2"), messages.text("settings.ui.place.3"),
+    messages.text("settings.ui.place.4"), messages.text("settings.ui.place.5"), messages.text("settings.ui.place.6"),
 };
 
-pub const saved = "Configuração salva";
+pub const saved = messages.text("settings.ui.saved");
 
 pub const Preferences = struct {
     settings: domain.Settings = .{},
@@ -68,21 +69,21 @@ pub const Preferences = struct {
     pub fn build(self: *Preferences, ui: *Ui, theme: *const Theme, scratch: Allocator, catalog: ?i18n.Catalog, now: i64) !void {
         const cards = @import("infrastructure/ui/widgets/card.zig");
         try cards.begin(ui, theme, .{ .name = "notices" }, .{ .width = .{ .grow = 1 } });
-        try texts.label(ui, theme, .{ .name = "title" }, "Avisos", .{ .kind = .heading });
-        try texts.label(ui, theme, .{ .name = "text" }, "Cada ação feita mostra um aviso do que foi feito.", .{ .kind = .muted });
-        try caption(ui, theme, "seconds_label", "Tempo de exibição do aviso, em segundos");
+        try texts.label(ui, theme, .{ .name = "title" }, messages.text("settings.ui.title"), .{ .kind = .heading });
+        try texts.label(ui, theme, .{ .name = "text" }, messages.text("settings.ui.text"), .{ .kind = .muted });
+        try caption(ui, theme, "seconds_label", messages.text("settings.ui.seconds"));
 
         const fields = @import("infrastructure/ui/widgets/field.zig");
         const typed = try fields.field(ui, theme, .{ .name = "seconds" }, &self.seconds, .{ .width = .{ .fixed = ui.px(96) }, .justify = .end });
-        try caption(ui, theme, "place_label", "Posição na janela");
+        try caption(ui, theme, "place_label", messages.text("settings.ui.place"));
         try self.placeGrid(ui, theme);
-        try caption(ui, theme, "limit_label", "Avisos visíveis ao mesmo tempo");
+        try caption(ui, theme, "limit_label", messages.text("settings.ui.limit"));
         try self.limits(ui, theme);
 
         const dialogs = @import("infrastructure/ui/widgets/dialog.zig");
         try dialogs.said(ui, theme, self.said.text());
         try dialogs.actions(ui, theme);
-        const pressed = try buttons.button(ui, theme, .{ .name = "save" }, "Salvar", .{ .kind = .primary });
+        const pressed = try buttons.button(ui, theme, .{ .name = "save" }, messages.text("ui.common.save"), .{ .kind = .primary });
         try ui.close();
         try cards.end(ui);
         if (pressed or typed.submitted) try self.save(scratch, catalog, now);
@@ -124,7 +125,7 @@ pub const Preferences = struct {
         }
         next.values.set(.TOAST_POSITION, self.place);
         next.values.set(.TOAST_LIMIT, self.limit);
-        if (self.folder) |found| stores.save(found.io, found.dir, &next) catch return self.said.set("Não foi possível gravar a configuração.");
+        if (self.folder) |found| stores.save(found.io, found.dir, &next) catch return self.said.set(messages.text("settings.ui.save_failed"));
         self.settings = next;
         try self.apply();
         self.toasts.push(saved, now);

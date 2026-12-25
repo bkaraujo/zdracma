@@ -1,4 +1,4 @@
-// imports: 15
+// imports: 16
 //! Livro e membros, after the prototype: the role of the user in the ledger open; its name (an owner or an editor
 //! saves it); its members (the owner takes one out, any other member leaves); and, for the owner, Convidar (a CPF and
 //! a role, from a list with a live filter), the invitations not answered yet (Cancelar convite) and Apagar livro, which
@@ -8,6 +8,7 @@ const Allocator = std.mem.Allocator;
 
 const access = @import("domain/access/access.zig");
 const Id = @import("domain/shared/id.zig").Id;
+const messages = @import("domain/shared/messages.zig");
 const Refusal = @import("domain/shared/refusal.zig").Refusal;
 const entry = @import("infrastructure/ui/screens/access/entry.zig");
 const gates = @import("infrastructure/ui/screens/access/gate.zig");
@@ -100,14 +101,14 @@ fn role(here: Here, which: access.Role) !void {
     const ui = here.ui;
     const theme = here.theme;
     _ = try ui.open(.{ .name = "role" }, .{ .axis = .row, .cross = .center, .gap = ui.px(8) });
-    try texts.label(ui, theme, .{ .name = "you" }, "Você é", .{ .kind = .muted });
+    try texts.label(ui, theme, .{ .name = "you" }, messages.text("members.role.you"), .{ .kind = .muted });
 
     const badges = @import("infrastructure/ui/widgets/badge.zig");
     try badges.badge(ui, theme, .{ .name = "badge" }, which.name(), .accent);
     const says = switch (which) {
-        .owner => "deste livro: pode convidar, tirar membros e apagar o livro.",
-        .editor => "deste livro: lê e grava, mas não muda quem está nele.",
-        .reader => "deste livro: só lê.",
+        .owner => messages.text("members.role.owner"),
+        .editor => messages.text("members.role.editor"),
+        .reader => messages.text("members.role.reader"),
     };
     try texts.label(ui, theme, .{ .name = "says" }, says, .{ .kind = .muted });
     try ui.close();
@@ -125,11 +126,11 @@ fn section(here: Here, name: []const u8, title: []const u8, text: []const u8) !v
 fn naming(gate: *Gate, ledger: *gates.Opened, here: Here) !void {
     const ui = here.ui;
     const self = &gate.membership;
-    try section(here, "ledger", "Livro", "Tudo o que está neste livro só aparece para os membros dele.");
+    try section(here, "ledger", messages.text("members.ledger.title"), messages.text("members.ledger.text"));
     _ = try ui.open(.{ .name = "form" }, .{ .axis = .row, .width = .{ .grow = 1 }, .cross = .end, .gap = ui.px(12) });
-    const typed = try entry.labeled(here, &self.name, .{ .name = "name", .caption = "Nome do livro" });
+    const typed = try entry.labeled(here, &self.name, .{ .name = "name", .caption = messages.text("access.ui.ledger.name") });
     const writes = ledger.role.writes();
-    const save = writes and try buttons.button(ui, here.theme, .{ .name = "save" }, "Salvar", .{ .kind = .primary });
+    const save = writes and try buttons.button(ui, here.theme, .{ .name = "save" }, messages.text("ui.common.save"), .{ .kind = .primary });
     try ui.close();
     try entry.refusal(here, self.said_name.text());
     try ui.close();
@@ -147,7 +148,7 @@ fn naming(gate: *Gate, ledger: *gates.Opened, here: Here) !void {
 pub fn renamed(gate: *Gate, here: Here, id: Id, name: []const u8, why: ?Refusal) !void {
     if (why) |found| return gate.refuse(here, &gate.membership.said_name, found);
     if (gate.ledger) |*ledger| if (std.mem.eql(u8, &ledger.id, &id)) ledger.name.set(name);
-    here.tell("Nome do livro salvo", .{});
+    try here.told("members.ledger.saved", &.{});
 }
 
 /// Membros: a row each, with what the user may do to it.
@@ -156,11 +157,16 @@ fn membersOf(gate: *Gate, ledger: gates.Opened, here: Here) !void {
     const theme = here.theme;
     const self = &gate.membership;
     const owner = ledger.role == .owner;
-    try section(here, "members", "Membros", "Dono convida e tira membros. Editor lê e grava. Leitor só lê.");
-    try head(here, &.{ "Nome", "CPF", "Papel", "Ações" });
+    try section(here, "members", messages.text("members.title"), messages.text("members.text"));
+    try head(here, &.{
+        messages.text("members.column.name"), messages.text("access.ui.cpf"),
+        messages.text("members.column.role"), messages.text("members.column.actions"),
+    });
     for (gate.lists.members, 0..) |member, index| {
         try row(here, index);
-        const name = if (member.me) try std.fmt.allocPrint(here.scratch, "{s} (você)", .{member.name}) else member.name;
+        const name = if (member.me) try messages.fill(here.scratch, "members.me", &.{
+            .{ .name = "name", .value = .{ .text = member.name } },
+        }) else member.name;
         try cell(here, "name", name);
         try cell(here, "login", member.login);
         // The user of the session has the role of the ledger open.
@@ -168,14 +174,15 @@ fn membersOf(gate: *Gate, ledger: gates.Opened, here: Here) !void {
         try cell(here, "role", role_of.name());
         _ = try ui.open(.{ .name = "actions" }, .{ .axis = .row, .width = .{ .grow = 1 }, .justify = .end });
         if (owner and !member.me and role_of != .owner) {
-            if (try buttons.button(ui, theme, .{ .name = "remove" }, "Tirar do livro", .{ .dense = true })) {
+            if (try buttons.button(ui, theme, .{ .name = "remove" }, messages.text("members.remove"), .{ .dense = true })) {
                 var kept: gates.Kept(4 * access.name_max) = .{};
                 kept.set(member.name);
                 self.confirm = .{ .remove = .{ .user = member.user, .name = kept } };
             }
         }
         if (member.me and role_of != .owner) {
-            if (try buttons.button(ui, theme, .{ .name = "leave" }, "Sair do livro", .{ .dense = true })) self.confirm = .{ .leave = member.user };
+            const leave = messages.text("members.leave");
+            if (try buttons.button(ui, theme, .{ .name = "leave" }, leave, .{ .dense = true })) self.confirm = .{ .leave = member.user };
         }
         try ui.close();
         try ui.close();
@@ -212,17 +219,21 @@ fn inviting(gate: *Gate, ledger: Id, here: Here) !void {
     const ui = here.ui;
     const theme = here.theme;
     const self = &gate.membership;
-    const why = "O convite aparece para a pessoa na próxima vez que ela entrar. Ela só passa a ver o livro depois de aceitar.";
-    try section(here, "invite", "Convidar", why);
+    const why = messages.text("members.invite.text");
+    try section(here, "invite", messages.text("members.invite"), why);
     _ = try ui.open(.{ .name = "form" }, .{ .axis = .row, .width = .{ .grow = 1 }, .cross = .end, .gap = ui.px(12) });
-    const typed = try entry.labeled(here, &self.login, .{ .name = "login", .caption = "CPF de quem você convida" });
+    const typed = try entry.labeled(here, &self.login, .{ .name = "login", .caption = messages.text("members.invite.cpf") });
     if (typed.changed) try entry.typedCpf(&self.login);
     _ = try ui.open(.{ .name = "role" }, .{ .width = .{ .fixed = ui.px(180) }, .gap = ui.px(6) });
-    try texts.label(ui, theme, .{ .name = "caption" }, "Papel", .{ .kind = .caption });
+    try texts.label(ui, theme, .{ .name = "caption" }, messages.text("members.column.role"), .{ .kind = .caption });
     const chosen = std.mem.indexOfScalar(access.Role, &access.invitable, self.role);
-    _ = try dropdowns.field(ui, theme, .{ .name = "list" }, &self.list, .{ .chosen = chosen, .options = &roles, .placeholder = "Escolha" });
+    _ = try dropdowns.field(ui, theme, .{ .name = "list" }, &self.list, .{
+        .chosen = chosen,
+        .options = &roles,
+        .placeholder = messages.text("members.invite.role.placeholder"),
+    });
     try ui.close();
-    const send = try buttons.button(ui, theme, .{ .name = "send" }, "Convidar", .{ .kind = .primary });
+    const send = try buttons.button(ui, theme, .{ .name = "send" }, messages.text("members.invite"), .{ .kind = .primary });
     try ui.close();
     try entry.refusal(here, self.said_invite.text());
     try pendingOf(gate, ledger, here);
@@ -238,7 +249,7 @@ pub fn invited(gate: *Gate, here: Here, login: []const u8, why: ?Refusal) !void 
     const self = &gate.membership;
     if (why) |found| return gate.refuse(here, &self.said_invite, found);
     const masked = access.maskedCpf(login);
-    here.tell("Convite enviado para {s}", .{masked.text()});
+    try here.told("members.invite.sent", &.{.{ .name = "login", .value = .{ .text = masked.text() } }});
     self.login.clear();
     self.role = .reader;
     gate.lists.stale = true;
@@ -249,9 +260,12 @@ fn pendingOf(gate: *Gate, ledger: Id, here: Here) !void {
     const ui = here.ui;
     const list = gate.lists.pending;
     _ = try ui.open(.{ .name = "pending" }, .{ .width = .{ .grow = 1 }, .gap = ui.px(8) });
-    try texts.label(ui, here.theme, .{ .name = "title" }, "Convites pendentes", .{ .kind = .strong });
-    if (list.len == 0) try texts.label(ui, here.theme, .{ .name = "none" }, "Nenhum convite esperando resposta.", .{ .kind = .muted });
-    if (list.len > 0) try head(here, &.{ "CPF", "Papel", "Enviado em", "Ações" });
+    try texts.label(ui, here.theme, .{ .name = "title" }, messages.text("members.pending.title"), .{ .kind = .strong });
+    if (list.len == 0) try texts.label(ui, here.theme, .{ .name = "none" }, messages.text("members.pending.none"), .{ .kind = .muted });
+    if (list.len > 0) try head(here, &.{
+        messages.text("access.ui.cpf"),       messages.text("members.column.role"),
+        messages.text("members.column.sent"), messages.text("members.column.actions"),
+    });
     var taking: ?access.Pending = null;
     for (list, 0..) |pending, index| {
         try row(here, index);
@@ -260,7 +274,7 @@ fn pendingOf(gate: *Gate, ledger: Id, here: Here) !void {
         const sent = pending.sent;
         try cell(here, "sent", try std.fmt.allocPrint(here.scratch, "{d:0>2}/{d:0>2}/{d}", .{ sent.day, sent.month, sent.year }));
         _ = try ui.open(.{ .name = "actions" }, .{ .axis = .row, .width = .{ .grow = 1 }, .justify = .end });
-        if (try buttons.button(ui, here.theme, .{ .name = "revoke" }, "Cancelar convite", .{ .dense = true })) taking = pending;
+        if (try buttons.button(ui, here.theme, .{ .name = "revoke" }, messages.text("members.pending.revoke"), .{ .dense = true })) taking = pending;
         try ui.close();
         try ui.close();
     }
@@ -272,14 +286,14 @@ fn pendingOf(gate: *Gate, ledger: Id, here: Here) !void {
 /// What taking an invitation back answered.
 pub fn revoked(gate: *Gate, here: Here, login: []const u8, why: ?Refusal) !void {
     if (why) |found| return gate.refuse(here, &gate.membership.said_invite, found);
-    here.tell("Convite para {s} cancelado", .{login});
+    try here.told("members.pending.revoked", &.{.{ .name = "login", .value = .{ .text = login } }});
     gate.lists.stale = true;
 }
 
 /// Apagar livro: the dialog asks the name.
 fn removal(gate: *Gate, here: Here) !void {
-    try section(here, "delete", "Apagar livro", "Apaga o livro e tudo o que há nele, para todos os membros. Não dá para desfazer.");
-    const asked = try buttons.button(here.ui, here.theme, .{ .name = "ask" }, "Apagar livro…", .{ .kind = .danger });
+    try section(here, "delete", messages.text("members.delete"), messages.text("members.delete.text"));
+    const asked = try buttons.button(here.ui, here.theme, .{ .name = "ask" }, messages.text("members.delete.ask"), .{ .kind = .danger });
     try here.ui.close();
     if (!asked) return;
     gate.membership.typed.clear();
@@ -289,7 +303,7 @@ fn removal(gate: *Gate, here: Here) !void {
 /// The list of the role and the dialog, over the screen.
 pub fn overlays(gate: *Gate, here: Here) !void {
     const self = &gate.membership;
-    const offer: dropdowns.Offer = .{ .options = &roles, .none = "Nenhum papel com esse nome." };
+    const offer: dropdowns.Offer = .{ .options = &roles, .none = messages.text("members.invite.role.none") };
     if (try dropdowns.popup(here.ui, here.theme, .{ .name = "roles" }, &self.list, offer)) |picked| {
         self.role = access.invitable[picked];
         self.said_invite = .{};

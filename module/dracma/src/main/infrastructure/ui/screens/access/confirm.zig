@@ -18,24 +18,29 @@ pub fn build(gate: *Gate, here: Here) !void {
     const opened = if (gate.ledger) |*found| found else return;
     const ledger = opened.name.text();
     const scratch = here.scratch;
+
+    const messages = @import("domain/shared/messages.zig");
     const words: Words = switch (confirm) {
         .remove => |member| .{
-            .title = try std.fmt.allocPrint(scratch, "Tirar {s} do livro?", .{member.name.text()}),
-            .first = try std.fmt.allocPrint(scratch, "{s} deixa de ver o livro {s} na hora.", .{ member.name.text(), ledger }),
-            .second = "Para voltar, precisa de um convite novo.",
-            .button = "Tirar do livro",
+            .title = try messages.fill(scratch, "members.remove.title", &.{.{ .name = "name", .value = .{ .text = member.name.text() } }}),
+            .first = try messages.fill(scratch, "members.remove.first", &.{
+                .{ .name = "name", .value = .{ .text = member.name.text() } },
+                .{ .name = "ledger", .value = .{ .text = ledger } },
+            }),
+            .second = messages.text("members.remove.second"),
+            .button = messages.text("members.remove"),
         },
         .leave => .{
-            .title = try std.fmt.allocPrint(scratch, "Sair do livro {s}?", .{ledger}),
-            .first = "Você deixa de ver este livro.",
-            .second = "Para voltar, precisa de um convite novo do dono.",
-            .button = "Sair do livro",
+            .title = try messages.fill(scratch, "members.leave.title", &.{.{ .name = "ledger", .value = .{ .text = ledger } }}),
+            .first = messages.text("members.leave.first"),
+            .second = messages.text("members.leave.second"),
+            .button = messages.text("members.leave"),
         },
         .delete => .{
-            .title = try std.fmt.allocPrint(scratch, "Apagar o livro {s}?", .{ledger}),
-            .first = "Contas, lançamentos, orçamento, projetos e regras do livro somem",
-            .second = "para todos os membros. Não dá para desfazer.",
-            .button = "Apagar livro",
+            .title = try messages.fill(scratch, "members.delete.title", &.{.{ .name = "ledger", .value = .{ .text = ledger } }}),
+            .first = messages.text("members.delete.first"),
+            .second = messages.text("members.delete.second"),
+            .button = messages.text("members.delete"),
         },
     };
     const ui = here.ui;
@@ -50,14 +55,14 @@ pub fn build(gate: *Gate, here: Here) !void {
     var typed = false;
 
     const entry = @import("infrastructure/ui/screens/access/entry.zig");
-    const asked: entry.Labeled = .{ .name = "typed", .caption = "Digite o nome do livro para confirmar" };
+    const asked: entry.Labeled = .{ .name = "typed", .caption = messages.text("members.delete.typed") };
     if (confirm == .delete) typed = (try entry.labeled(here, &self.typed, asked)).submitted;
     try dialogs.foot(ui);
     try dialogs.said(ui, theme, self.said_confirm.text());
     try dialogs.actions(ui, theme);
 
     const buttons = @import("infrastructure/ui/widgets/button.zig");
-    const cancel = try buttons.button(ui, theme, .{ .name = "cancel" }, "Cancelar", .{});
+    const cancel = try buttons.button(ui, theme, .{ .name = "cancel" }, messages.text("ui.common.cancel"), .{});
     const done = try buttons.button(ui, theme, .{ .name = "confirm" }, words.button, .{ .kind = .danger });
     try ui.close();
     try dialogs.end(ui);
@@ -82,7 +87,7 @@ fn act(gate: *Gate, ledger: gates.Opened, here: Here, confirm: members.Confirm) 
 /// What taking a member out answered.
 pub fn removed(gate: *Gate, here: Here, why: ?Refusal) !void {
     if (why) |found| return gate.refuse(here, &gate.membership.said_confirm, found);
-    here.tell("Membro tirado do livro", .{});
+    try here.told("members.removed", &.{});
     gate.lists.stale = true;
     dismiss(gate);
 }
@@ -90,7 +95,7 @@ pub fn removed(gate: *Gate, here: Here, why: ?Refusal) !void {
 /// What leaving the ledger answered.
 pub fn left(gate: *Gate, here: Here, why: ?Refusal) !void {
     if (why) |found| return gate.refuse(here, &gate.membership.said_confirm, found);
-    here.tell("Você saiu do livro", .{});
+    try here.told("members.left", &.{});
     dismiss(gate);
     gate.choose();
 }
@@ -98,7 +103,7 @@ pub fn left(gate: *Gate, here: Here, why: ?Refusal) !void {
 /// What removing the ledger answered.
 pub fn deleted(gate: *Gate, here: Here, why: ?Refusal) !void {
     if (why) |found| return gate.refuse(here, &gate.membership.said_confirm, found);
-    here.tell("Livro apagado", .{});
+    try here.told("members.deleted", &.{});
     dismiss(gate);
     gate.choose();
 }

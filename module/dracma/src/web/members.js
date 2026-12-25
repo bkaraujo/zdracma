@@ -7,9 +7,9 @@
     "use strict";
     const h = App.h;
     const says = {
-        owner: "deste livro: pode convidar, tirar membros e apagar o livro.",
-        editor: "deste livro: lê e grava, mas não muda quem está nele.",
-        reader: "deste livro: só lê.",
+        owner: App.t("members.role.owner"),
+        editor: App.t("members.role.editor"),
+        reader: App.t("members.role.reader"),
     };
     const invitable = ["editor", "reader"];
 
@@ -37,10 +37,10 @@
     const naming = (ledger) => {
         const writes = ledger.role === "owner" || ledger.role === "editor";
         const said = App.saidLine();
-        const field = App.labeled({name: "name", caption: "Nome do livro", value: ledger.name});
+        const field = App.labeled({name: "name", caption: App.t("access.ui.ledger.name"), value: ledger.name});
         const input = field.querySelector("input");
         input.readOnly = !writes;
-        const save = writes ? h("button.primary", {type: "submit", "data-action": "save"}, "Salvar") : null;
+        const save = writes ? h("button.primary", {type: "submit", "data-action": "save"}, App.t("ui.common.save")) : null;
         const form = h("form.row.form", {novalidate: true}, field, save);
         form.addEventListener("input", () => {
             said.textContent = "";
@@ -56,11 +56,11 @@
                     return;
                 }
                 if (App.ledger.get()?.id === ledger.id) App.ledger.set({...ledger, name});
-                Toast.show("Nome do livro salvo");
+                Toast.show(App.t("members.ledger.saved"));
                 Shell.redraw();
             }, offline(said));
         });
-        return section("ledger", "Livro", "Tudo o que está neste livro só aparece para os membros dele.", form, said);
+        return section("ledger", App.t("members.ledger.title"), App.t("members.ledger.text"), form, said);
     };
 
     const table = (titles, lines) => h("div.table.four", h("div.head", titles.map((title, index) =>
@@ -68,63 +68,63 @@
 
     const membersOf = (ledger, list) => {
         const owner = ledger.role === "owner";
-        return section("members", "Membros", "Dono convida e tira membros. Editor lê e grava. Leitor só lê.",
-            table(["Nome", "CPF", "Papel", "Ações"], list.map((member) => {
+        return section("members", App.t("members.title"), App.t("members.text"),
+            table([App.t("members.column.name"), App.t("access.ui.cpf"), App.t("members.column.role"), App.t("members.column.actions")], list.map((member) => {
                 const role = member.me ? ledger.role : member.role;
                 let action = null;
                 if (owner && !member.me && role !== "owner") {
-                    action = h("button.dense", {type: "button", "data-action": "remove"}, "Tirar do livro");
+                    action = h("button.dense", {type: "button", "data-action": "remove"}, App.t("members.remove"));
                     action.addEventListener("click", () => confirmRemove(ledger, member));
                 }
                 if (member.me && role !== "owner") {
-                    action = h("button.dense", {type: "button", "data-action": "leave"}, "Sair do livro");
+                    action = h("button.dense", {type: "button", "data-action": "leave"}, App.t("members.leave"));
                     action.addEventListener("click", () => confirmLeave(ledger, member));
                 }
                 return h("div.line", {"data-member": member.login},
-                    h("span", member.me ? `${member.name} (você)` : member.name), h("span", member.login),
+                    h("span", member.me ? App.t("members.me", {name: member.name}) : member.name), h("span", member.login),
                     h("span", Access.roleNames[role] ?? ""), h("span.actions", action));
             })));
     };
 
     const confirmRemove = (ledger, member) => Dialog.open({
-        title: `Tirar ${member.name} do livro?`,
-        lines: [[`${member.name} deixa de ver o livro ${ledger.name} na hora.`], ["Para voltar, precisa de um convite novo.", "muted"]],
-        button: "Tirar do livro",
+        title: App.t("members.remove.title", {name: member.name}),
+        lines: [[App.t("members.remove.first", {name: member.name, ledger: ledger.name})], [App.t("members.remove.second"), "muted"]],
+        button: App.t("members.remove"),
         confirm: async (dialog) => {
             const done = await App.api("DELETE", `/ledgers/${ledger.id}/members/${Protobuf.idText(member.user)}`);
             if (!done.ok) return dialog.said(App.said(done.refused));
             dialog.close();
-            Toast.show("Membro tirado do livro");
+            Toast.show(App.t("members.removed"));
             Shell.redraw();
         },
     });
 
     const confirmLeave = (ledger, member) => Dialog.open({
-        title: `Sair do livro ${ledger.name}?`,
-        lines: [["Você deixa de ver este livro."], ["Para voltar, precisa de um convite novo do dono.", "muted"]],
-        button: "Sair do livro",
+        title: App.t("members.leave.title", {ledger: ledger.name}),
+        lines: [[App.t("members.leave.first")], [App.t("members.leave.second"), "muted"]],
+        button: App.t("members.leave"),
         confirm: async (dialog) => {
             const done = await App.api("DELETE", `/ledgers/${ledger.id}/members/${Protobuf.idText(member.user)}`);
             if (!done.ok) return dialog.said(App.said(done.refused));
             dialog.close();
-            Toast.show("Você saiu do livro");
+            Toast.show(App.t("members.left"));
             App.go("/livros");
         },
     });
 
     const confirmDelete = (ledger) => {
-        const field = App.labeled({name: "typed", caption: "Digite o nome do livro para confirmar"});
+        const field = App.labeled({name: "typed", caption: App.t("members.delete.typed")});
         Dialog.open({
-            title: `Apagar o livro ${ledger.name}?`,
-            lines: [["Contas, lançamentos, orçamento, projetos e regras do livro somem"], ["para todos os membros. Não dá para desfazer.", "muted"]],
+            title: App.t("members.delete.title", {ledger: ledger.name}),
+            lines: [[App.t("members.delete.first")], [App.t("members.delete.second"), "muted"]],
             field,
-            button: "Apagar livro",
+            button: App.t("members.delete"),
             confirm: async (dialog) => {
                 const typed = field.querySelector("input").value;
                 const done = await App.api("DELETE", `/ledgers/${ledger.id}`, {send: "access.Removal", body: {name: ledger.name, typed}});
                 if (!done.ok) return dialog.said(App.said(done.refused));
                 dialog.close();
-                Toast.show("Livro apagado");
+                Toast.show(App.t("members.deleted"));
                 App.go("/livros");
             },
         });
@@ -132,19 +132,19 @@
 
     const inviting = (ledger, pending) => {
         const said = App.saidLine();
-        const field = App.cpfField({name: "login", caption: "CPF de quem você convida"});
+        const field = App.cpfField({name: "login", caption: App.t("members.invite.cpf")});
         const roles = Combo.create({
             name: "role",
             options: invitable.map((role) => ({value: role, label: Access.roleNames[role]})),
             chosen: "reader",
-            none: "Nenhum papel com esse nome.",
+            none: App.t("members.invite.role.none"),
             onPick: () => {
                 said.textContent = "";
             },
         });
-        const send = h("button.primary", {type: "submit", "data-action": "send"}, "Convidar");
+        const send = h("button.primary", {type: "submit", "data-action": "send"}, App.t("members.invite"));
         const form = h("form.row.form", {novalidate: true}, field,
-            h("label.labeled", {"data-field": "role"}, h("span.caption", "Papel"), roles), send);
+            h("label.labeled", {"data-field": "role"}, h("span.caption", App.t("members.column.role")), roles), send);
         form.addEventListener("input", () => {
             said.textContent = "";
         });
@@ -158,25 +158,25 @@
                     said.textContent = App.said(done.refused);
                     return;
                 }
-                Toast.show(`Convite enviado para ${masked(login)}`);
+                Toast.show(App.t("members.invite.sent", {login: masked(login)}));
                 Shell.redraw();
             }, offline(said));
         });
-        const why = "O convite aparece para a pessoa na próxima vez que ela entrar. Ela só passa a ver o livro depois de aceitar.";
-        return section("invite", "Convidar", why, form, said, pendingOf(ledger, pending, said));
+        const why = App.t("members.invite.text");
+        return section("invite", App.t("members.invite"), why, form, said, pendingOf(ledger, pending, said));
     };
 
-    const pendingOf = (ledger, list, said) => h("div", {"data-section": "pending"}, h("div.strong", "Convites pendentes"),
-        list.length === 0 ? h("div.muted", "Nenhum convite esperando resposta.") :
-            table(["CPF", "Papel", "Enviado em", "Ações"], list.map((pending) => {
-                const revoke = h("button.dense", {type: "button", "data-action": "revoke"}, "Cancelar convite");
+    const pendingOf = (ledger, list, said) => h("div", {"data-section": "pending"}, h("div.strong", App.t("members.pending.title")),
+        list.length === 0 ? h("div.muted", App.t("members.pending.none")) :
+            table([App.t("access.ui.cpf"), App.t("members.column.role"), App.t("members.column.sent"), App.t("members.column.actions")], list.map((pending) => {
+                const revoke = h("button.dense", {type: "button", "data-action": "revoke"}, App.t("members.pending.revoke"));
                 revoke.addEventListener("click", () => App.busy(revoke, async () => {
                     const done = await App.api("DELETE", `/ledgers/${ledger.id}/invitations/${Protobuf.idText(pending.id)}`);
                     if (!done.ok) {
                         said.textContent = App.said(done.refused);
                         return;
                     }
-                    Toast.show(`Convite para ${pending.login} cancelado`);
+                    Toast.show(App.t("members.pending.revoked", {login: pending.login}));
                     Shell.redraw();
                 }, offline(said)));
                 return h("div.line", {"data-pending": pending.login}, h("span", pending.login),
@@ -184,9 +184,9 @@
             })));
 
     const removal = (ledger) => {
-        const ask = h("button.danger", {type: "button", "data-action": "ask"}, "Apagar livro…");
+        const ask = h("button.danger", {type: "button", "data-action": "ask"}, App.t("members.delete.ask"));
         ask.addEventListener("click", () => confirmDelete(ledger));
-        return section("delete", "Apagar livro", "Apaga o livro e tudo o que há nele, para todos os membros. Não dá para desfazer.", h("div", ask));
+        return section("delete", App.t("members.delete"), App.t("members.delete.text"), h("div", ask));
     };
 
     const draw = async (body) => {
@@ -208,7 +208,7 @@
             failed = true;
         }
         App.fill(narrow,
-            h("div.row", {"data-section": "role"}, h("span.muted", "Você é"), h("span.badge", Access.roleNames[ledger.role] ?? ""), h("span.muted", says[ledger.role] ?? "")),
+            h("div.row", {"data-section": "role"}, h("span.muted", App.t("members.role.you")), h("span.badge", Access.roleNames[ledger.role] ?? ""), h("span.muted", says[ledger.role] ?? "")),
             failed ? h("div.said", App.said({key: "storage.unavailable"})) : null,
             naming(ledger), membersOf(ledger, members),
             ledger.role === "owner" ? [inviting(ledger, pending), removal(ledger)] : null);

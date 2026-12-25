@@ -5,11 +5,11 @@
     "use strict";
     const h = App.h;
     const lines = [
-        ["Programa", "dracma: finanças pessoais, sem nuvem obrigatória."],
-        ["Dados", "O livro fica no servidor do Dracma; este navegador guarda só a sessão e a configuração dos avisos."],
-        ["Fonte", "Liberation Sans, licença SIL Open Font License 1.1."],
-        ["Ícones", "Font Awesome Free 7.3.1 by Fonticons, Inc. (fontawesome.com), licença CC BY 4.0."],
-        ["Valores", "Todo valor tem duas casas decimais; os cálculos são feitos no servidor."],
+        [App.t("about.program"), App.t("about.program.text")],
+        [App.t("about.data"), App.t("about.data.web")],
+        [App.t("about.font"), App.t("about.font.text")],
+        [App.t("about.icons"), App.t("about.icons.text")],
+        [App.t("about.values"), App.t("about.values.web")],
     ];
 
     Shell.body("about", {draw: (body) => App.fill(body, h("section.card.about", lines.map(([label, text]) =>

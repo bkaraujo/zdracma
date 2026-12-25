@@ -1,5 +1,5 @@
-// imports: 18
-// file_length: 460
+// imports: 19
+// file_length: 476
 //! Administração, after the prototype: the health of the server (or of this computer, in the standalone mode), for an
 //! administrator in the administrator mode, a kind of sudo. Opening it asks the password again (Confirme sua senha);
 //! the mode then lasts its time, never renewed by use, with a warning at the top and Sair do modo administrador. The
@@ -11,6 +11,7 @@ const Allocator = std.mem.Allocator;
 
 const facades = @import("application/ports/admin_facade.zig");
 const health = @import("domain/admin/health.zig");
+const messages = @import("domain/shared/messages.zig");
 const Refusal = @import("domain/shared/refusal.zig").Refusal;
 const gates = @import("infrastructure/ui/screens/access/gate.zig");
 const Here = gates.Here;
@@ -30,7 +31,11 @@ pub const refresh_ms = 5_000;
 pub const Phase = enum { unknown, locked, asking, on, expired };
 
 /// The levels of the list of Avisos recentes.
-const levels = [_]dropdowns.Option{ .{ .text = "Todos" }, .{ .text = "Aviso" }, .{ .text = "Erro" } };
+const levels = [_]dropdowns.Option{
+    .{ .text = messages.text("admin.ui.level.all") },
+    .{ .text = messages.text("admin.ui.level.warning") },
+    .{ .text = messages.text("admin.ui.level.failure") },
+};
 
 // fields: 23
 pub const Administration = struct {
@@ -45,7 +50,7 @@ pub const Administration = struct {
     /// Where Cancelar of the dialog goes back to.
     back: Phase = .locked,
     /// Whose health it is, as the dialog says it: the server, or this computer (standalone).
-    target: []const u8 = "servidor",
+    target: []const u8 = messages.text("admin.ui.sudo.target"),
     /// The time of the frame when the mode ends.
     until_ms: i64 = 0,
     /// When it ends, `HH:MM`, as the facade tells it.
@@ -165,7 +170,7 @@ pub const Administration = struct {
                     self.said = .{};
                     self.phase = .locked;
                     self.kept(sudo, here.now);
-                    if (self.phase == .on) here.tell("Modo administrador ativo até {s}", .{self.until.text()});
+                    if (self.phase == .on) try here.told("admin.ui.mode.entered", &.{.{ .name = "until", .value = .{ .text = self.until.text() } }});
                 },
             },
             // The health; out of the mode, the screen says it ended.
@@ -175,7 +180,7 @@ pub const Administration = struct {
                     .done => |found| {
                         self.report = try copies.deep(self.arena.allocator(), found);
                         self.failed = .{};
-                        if (sent.asked) here.tell("Saúde atualizada", .{});
+                        if (sent.asked) try here.told("admin.ui.health.updated", &.{});
                     },
                     .refused => |why| try self.refused(here, why),
                 }
@@ -259,25 +264,28 @@ fn banner(self: *Administration, here: Here) !void {
     const radius = theme.radius +| 2;
     try ui.paint(.{ .fill = .{ .color = theme.palette.warning_tint, .radius = radius } });
     try ui.paint(.{ .border = .{ .color = theme.palette.warning, .radius = radius } });
-    try texts.label(ui, theme, .{ .name = "title" }, "Modo administrador ativo", .{ .kind = .strong });
+    try texts.label(ui, theme, .{ .name = "title" }, messages.text("admin.ui.mode.title"), .{ .kind = .strong });
     const left = try remaining(here.scratch, self.until_ms - here.now);
-    const text = try std.fmt.allocPrint(here.scratch, "até {s} · {s}. Não renova com o uso.", .{ self.until.text(), left });
+    const text = try messages.fill(here.scratch, "admin.ui.mode.until", &.{
+        .{ .name = "until", .value = .{ .text = self.until.text() } },
+        .{ .name = "left", .value = .{ .text = left } },
+    });
     try texts.label(ui, theme, .{ .name = "until" }, text, .{ .width = .{ .grow = 1 } });
-    const leave = try buttons.button(ui, theme, .{ .name = "leave" }, "Sair do modo administrador", .{});
+    const leave = try buttons.button(ui, theme, .{ .name = "leave" }, messages.text("admin.ui.mode.leave"), .{});
     try ui.close();
     if (!leave) return;
     try self.leave();
     self.phase = .locked;
     self.forget();
-    here.tell("Modo administrador encerrado", .{});
+    try here.told("admin.ui.mode.left", &.{});
 }
 
 /// `faltam 15 min`, the minutes begun counting whole; under a minute, `falta menos de 1 min`.
 pub fn remaining(scratch: Allocator, ms: i64) ![]const u8 {
-    if (ms < std.time.ms_per_min) return "falta menos de 1 min";
+    if (ms < std.time.ms_per_min) return messages.text("admin.ui.left.under");
     const whole = @divTrunc(ms + std.time.ms_per_min - 1, std.time.ms_per_min);
-    if (whole == 1) return "falta 1 min";
-    return std.fmt.allocPrint(scratch, "faltam {d} min", .{whole});
+    if (whole == 1) return messages.text("admin.ui.left.one");
+    return messages.fill(scratch, "admin.ui.left.many", &.{.{ .name = "n", .value = .{ .number = whole } }});
 }
 
 /// Whose health it is, when it was read, and Atualizar.
@@ -289,9 +297,9 @@ fn tools(self: *Administration, here: Here) !void {
     try texts.label(ui, theme, .{ .name = "source" }, if (report) |found| found.source else "", .{ .kind = .muted });
     _ = try ui.leaf(.{ .name = "space" }, .{ .width = .{ .grow = 1 } });
     const updated = if (report) |found| found.updated else "--:--:--";
-    const when = try std.fmt.allocPrint(here.scratch, "Atualizado às {s} · atualiza sozinha a cada 5 s", .{updated});
+    const when = try messages.fill(here.scratch, "admin.ui.updated", &.{.{ .name = "time", .value = .{ .text = updated } }});
     try texts.label(ui, theme, .{ .name = "updated" }, when, .{ .kind = .muted });
-    if (try buttons.button(ui, theme, .{ .name = "refresh" }, "Atualizar", .{ .kind = .primary })) self.asked = true;
+    if (try buttons.button(ui, theme, .{ .name = "refresh" }, messages.text("admin.ui.refresh"), .{ .kind = .primary })) self.asked = true;
     try ui.close();
 }
 
@@ -336,9 +344,10 @@ fn colorOf(here: Here, level: health.Level) ?uis.Color {
 /// Requisições por minuto: the last 5 minutes, the newest first.
 fn minutes(here: Here, rows: []const health.Row) !void {
     const ui = here.ui;
-    const why = "Os últimos 5 minutos. Latência medida da leitura do pedido até a resposta pronta, em faixas: o valor é o limite da faixa.";
-    try section(here, "minutes", "Requisições por minuto", why);
-    try head(here, &.{ "Minuto", "Requisições", "2xx", "4xx", "5xx", "p50", "p95", "p99" });
+    const why = messages.text("admin.ui.minutes.text");
+    try section(here, "minutes", messages.text("admin.ui.minutes.title"), why);
+    const minute = messages.text("admin.ui.minutes.minute");
+    try head(here, &.{ minute, messages.text("admin.ui.minutes.requests"), "2xx", "4xx", "5xx", "p50", "p95", "p99" });
     var at = rows.len;
     while (at > 0) {
         at -= 1;
@@ -361,16 +370,23 @@ fn minutes(here: Here, rows: []const health.Row) !void {
 fn notices(self: *Administration, here: Here, list: []const health.Notice) !void {
     const ui = here.ui;
     const theme = here.theme;
-    const why = "Os últimos 50 avisos e erros do log, o mais novo em cima. Somem quando o processo reinicia.";
-    try section(here, "notices", "Avisos recentes", why);
+    const why = messages.text("admin.ui.notices.text");
+    try section(here, "notices", messages.text("admin.ui.notices.title"), why);
     _ = try ui.open(.{ .name = "level" }, .{ .width = .{ .fixed = ui.px(200) }, .gap = ui.px(6) });
-    try texts.label(ui, theme, .{ .name = "caption" }, "Nível", .{ .kind = .caption });
-    _ = try dropdowns.field(ui, theme, .{ .name = "list" }, &self.level, .{ .chosen = self.chosen, .options = &levels, .placeholder = "Escolha" });
+    try texts.label(ui, theme, .{ .name = "caption" }, messages.text("admin.ui.level.title"), .{ .kind = .caption });
+    _ = try dropdowns.field(ui, theme, .{ .name = "list" }, &self.level, .{
+        .chosen = self.chosen,
+        .options = &levels,
+        .placeholder = messages.text("admin.ui.level.placeholder"),
+    });
     try ui.close();
     var count: usize = 0;
     for (list) |notice| count += @intFromBool(matches(self.chosen, notice.level));
-    if (count == 0) try texts.label(ui, theme, .{ .name = "none" }, "Nenhum aviso desde que o processo começou.", .{ .kind = .muted });
-    if (count > 0) try head(here, &.{ "Hora", "Nível", "Origem", "Mensagem" });
+    if (count == 0) try texts.label(ui, theme, .{ .name = "none" }, messages.text("admin.ui.notices.none"), .{ .kind = .muted });
+    if (count > 0) try head(here, &.{
+        messages.text("admin.ui.notices.time"),   messages.text("admin.ui.level.title"),
+        messages.text("admin.ui.notices.origin"), messages.text("admin.ui.notices.message"),
+    });
     for (list, 0..) |notice, index| {
         if (!matches(self.chosen, notice.level)) continue;
         try row(here, index);
@@ -432,14 +448,14 @@ fn locked(self: *Administration, here: Here) !void {
     const card_widgets = @import("infrastructure/ui/widgets/card.zig");
     _ = try ui.open(.{ .name = "locked" }, .{ .width = .{ .grow = 1 }, .max = .{ ui.px(560), std.math.maxInt(i32) } });
     try card_widgets.begin(ui, theme, .{ .name = "card" }, .{});
-    const over = try std.fmt.allocPrint(here.scratch, "O modo administrador terminou às {s}", .{self.until.text()});
-    const title = if (ended) over else "A Administração pede sua senha";
+    const over = try messages.fill(here.scratch, "admin.ui.expired.title", &.{.{ .name = "until", .value = .{ .text = self.until.text() } }});
+    const title = if (ended) over else messages.text("admin.ui.locked.title");
     try texts.label(ui, theme, .{ .name = "title" }, title, .{ .kind = .strong, .width = .{ .grow = 1 } });
-    const first = if (ended) "Confirme sua senha para voltar a ver a saúde." else "Só administradores veem esta tela, e cada entrada";
-    const second = if (ended) "Os dados não ficam na tela depois que o modo termina." else "no modo administrador pede a senha de novo.";
+    const first = if (ended) messages.text("admin.ui.expired.first") else messages.text("admin.ui.locked.first");
+    const second = if (ended) messages.text("admin.ui.expired.second") else messages.text("admin.ui.locked.second");
     try texts.label(ui, theme, .{ .name = "first" }, first, .{ .kind = .muted, .width = .{ .grow = 1 } });
     try texts.label(ui, theme, .{ .name = "second" }, second, .{ .kind = .muted, .width = .{ .grow = 1 } });
-    const ask = try buttons.button(ui, theme, .{ .name = "ask" }, "Confirmar senha", .{ .kind = .primary });
+    const ask = try buttons.button(ui, theme, .{ .name = "ask" }, messages.text("admin.ui.locked.ask"), .{ .kind = .primary });
     try card_widgets.end(ui);
     try ui.close();
     if (!ask) return;
@@ -451,7 +467,7 @@ fn locked(self: *Administration, here: Here) !void {
 
 /// The list of levels and the dialog of the password, over the screen.
 pub fn overlays(self: *Administration, here: Here, login: []const u8) !void {
-    const offer: dropdowns.Offer = .{ .options = &levels, .none = "Nenhum nível com esse nome." };
+    const offer: dropdowns.Offer = .{ .options = &levels, .none = messages.text("admin.ui.level.none") };
     if (try dropdowns.popup(here.ui, here.theme, .{ .name = "levels" }, &self.level, offer)) |picked| self.chosen = picked;
     if (self.phase != .asking) return;
 

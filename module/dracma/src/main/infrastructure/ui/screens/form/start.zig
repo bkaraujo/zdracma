@@ -1,4 +1,4 @@
-// imports: 12
+// imports: 13
 //! Início: the money that came into and went out of the accounts of money (bank and cash) in the last months. Geral,
 //! Entradas or Saídas; the figure of the period in large type, with what came in and went out; a pair of bars for
 //! each month; and the period (this month, 3, 6 or 12 months). A card's purchase counts when its invoice is paid. The
@@ -7,6 +7,7 @@ const std = @import("std");
 
 const overview = @import("application/usecases/overview_use_case.zig");
 const Report = overview.Home;
+const messages = @import("domain/shared/messages.zig");
 const money = @import("domain/shared/money.zig");
 const contexts = @import("infrastructure/ui/screens/context.zig");
 const Context = contexts.Context;
@@ -22,12 +23,20 @@ pub const Kind = enum { all, incoming, outgoing };
 
 pub const Span = enum { month, quarter, half, year };
 
-const kinds = [_][]const u8{ "Geral", "Entradas", "Saídas" };
-const spans = [_][]const u8{ "Este mês", "3m", "6m", "1a" };
+const kinds = [_][]const u8{ messages.text("start.all"), messages.text("start.incoming"), messages.text("start.outgoing") };
+const spans = [_][]const u8{
+    messages.text("start.span.month"), messages.text("start.span.quarter"),
+    messages.text("start.span.half"),  messages.text("start.span.year"),
+};
 const lengths = [_]u16{ 1, 3, 6, 12 };
-const upper = [_][]const u8{ "JAN", "FEV", "MAR", "ABR", "MAI", "JUN", "JUL", "AGO", "SET", "OUT", "NOV", "DEZ" };
+const upper = [_][]const u8{
+    messages.text("start.month.1"),  messages.text("start.month.2"),  messages.text("start.month.3"),
+    messages.text("start.month.4"),  messages.text("start.month.5"),  messages.text("start.month.6"),
+    messages.text("start.month.7"),  messages.text("start.month.8"),  messages.text("start.month.9"),
+    messages.text("start.month.10"), messages.text("start.month.11"), messages.text("start.month.12"),
+};
 
-pub const note = "Considera só o dinheiro que entrou e saiu das contas. Compras no cartão entram quando a fatura é paga.";
+pub const note = messages.text("start.note");
 
 pub const Start = struct {
     kind: Kind = .all,
@@ -64,7 +73,7 @@ pub const Start = struct {
             if (try buttons.button(ui, theme, .{ .index = index }, text, .{ .kind = kind })) self.kind = @fromBackingInt(@intCast(index));
         }
         _ = try ui.leaf(.{ .name = "space" }, .{ .width = .{ .grow = 1 } });
-        const eye = if (self.hidden) "Mostrar valores" else "Ocultar valores";
+        const eye = if (self.hidden) messages.text("start.values.show") else messages.text("start.values.hide");
         if (try buttons.button(ui, theme, .{ .name = "eye" }, eye, .{ .kind = .quiet })) self.hidden = !self.hidden;
         try ui.close();
     }
@@ -88,9 +97,11 @@ pub const Start = struct {
 
     /// Entradas and Saídas, each with its dot; only the one of the tab when it is not Geral.
     fn legend(self: *Start, ui: *Ui, theme: *const themes.Theme, context: *Context, total: *const Report) !void {
+        const incoming: Dot = .{ .name = "incoming", .text = messages.text("start.incoming"), .value = total.incoming };
+        const outgoing: Dot = .{ .name = "outgoing", .text = messages.text("start.outgoing"), .value = total.outgoing };
         _ = try ui.open(.{ .name = "legend" }, .{ .gap = ui.px(theme.space.small) });
-        if (self.kind != .outgoing) try self.dot(ui, theme, context, .{ .name = "incoming", .text = "Entradas", .value = total.incoming });
-        if (self.kind != .incoming) try self.dot(ui, theme, context, .{ .name = "outgoing", .text = "Saídas", .value = total.outgoing });
+        if (self.kind != .outgoing) try self.dot(ui, theme, context, incoming);
+        if (self.kind != .incoming) try self.dot(ui, theme, context, outgoing);
         try ui.close();
     }
 
@@ -121,29 +132,33 @@ pub const Start = struct {
 
     /// "R$ 1.234,56", with its sign when `signed` ("+R$", "-R$"); dots when hidden.
     fn amount(self: *const Start, context: *Context, value: money.Money, signed: bool) ![]const u8 {
+        const symbol = messages.text("format.currency.symbol");
         const sign = if (signed) signOf(value) else "";
-        if (self.hidden) return std.fmt.allocPrint(context.scratch, "{s}R$ ••••••", .{sign});
+        if (self.hidden) return std.fmt.allocPrint(context.scratch, "{s}{s} ••••••", .{ sign, symbol });
 
         const moneys = @import("infrastructure/ui/widgets/money.zig");
         var buffer: moneys.Buffer = undefined;
-        return std.fmt.allocPrint(context.scratch, "{s}R$ {s}", .{ sign, moneys.format(&buffer, @intCast(@abs(value.cents))) });
+        return std.fmt.allocPrint(context.scratch, "{s}{s} {s}", .{ sign, symbol, moneys.format(&buffer, @intCast(@abs(value.cents))) });
     }
 };
 
 /// "Fluxo geral nos últimos 6 meses", "Entradas neste mês"…
 pub fn captionOf(scratch: std.mem.Allocator, kind: Kind, span: Span) ![]const u8 {
     const what: []const u8 = switch (kind) {
-        .all => "Fluxo geral",
-        .incoming => "Entradas",
-        .outgoing => "Saídas",
+        .all => messages.text("start.caption.all"),
+        .incoming => messages.text("start.incoming"),
+        .outgoing => messages.text("start.outgoing"),
     };
     const when: []const u8 = switch (span) {
-        .month => "neste mês",
-        .quarter => "nos últimos 3 meses",
-        .half => "nos últimos 6 meses",
-        .year => "nos últimos 12 meses",
+        .month => messages.text("start.caption.month"),
+        .quarter => messages.text("start.caption.quarter"),
+        .half => messages.text("start.caption.half"),
+        .year => messages.text("start.caption.year"),
     };
-    return std.fmt.allocPrint(scratch, "{s} {s}", .{ what, when });
+    return messages.fill(scratch, "start.caption", &.{
+        .{ .name = "what", .value = .{ .text = what } },
+        .{ .name = "when", .value = .{ .text = when } },
+    });
 }
 
 /// "+" when it came in, "-" when it went out, nothing when zero.
@@ -167,8 +182,8 @@ fn seriesOf(scratch: std.mem.Allocator, theme: *const themes.Theme, kind: Kind, 
         out.* = flow.outgoing.cents;
     }
     const both = try scratch.dupe(charts.Series, &.{
-        .{ .name = "Entradas", .values = incoming, .color = theme.palette.positive },
-        .{ .name = "Saídas", .values = outgoing, .color = theme.palette.negative },
+        .{ .name = messages.text("start.incoming"), .values = incoming, .color = theme.palette.positive },
+        .{ .name = messages.text("start.outgoing"), .values = outgoing, .color = theme.palette.negative },
     });
     return switch (kind) {
         .all => both,

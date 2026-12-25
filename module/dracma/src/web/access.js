@@ -6,7 +6,7 @@
 (() => {
     "use strict";
     const h = App.h;
-    const roleNames = {owner: "Dono", editor: "Editor", reader: "Leitor"};
+    const roleNames = {owner: App.t("access.ui.role.owner"), editor: App.t("access.ui.role.editor"), reader: App.t("access.ui.role.reader")};
 
     /** The first name of a user, for Bem-vindo. */
     const firstName = (name) => name.trim().split(/\s+/)[0] ?? "";
@@ -14,21 +14,21 @@
     const trimmed = (text) => text.trim();
 
     const brand = () => h("div.brand-block", h("img", {src: "/static/favicon.png", alt: ""}),
-        h("div", h("div.display", "Dracma"), h("div.muted", "Finanças pessoais")));
+        h("div", h("div.display", "Dracma"), h("div.muted", App.t("access.ui.tagline"))));
 
     /** The warning while the server does not answer, floating at the top of the window; Tentar de novo reaches it again. */
     const offlinePanel = (onBack) => {
-        const retry = h("button", {type: "button", "data-action": "retry"}, "Tentar de novo");
+        const retry = h("button", {type: "button", "data-action": "retry"}, App.t("access.ui.retry"));
         const panel = h("div.warning-panel.offline.floating.hidden", {"data-panel": "offline", role: "alert"},
-            h("div.strong", "Servidor fora do ar"),
-            h("div.muted", "O Dracma não conseguiu falar com o servidor"),
+            h("div.strong", App.t("access.ui.offline.title")),
+            h("div.muted", App.t("access.ui.offline.why")),
             h("div.muted", `${location.host}.`),
-            h("div.muted", "Confira a sua conexão e tente de novo."),
+            h("div.muted", App.t("access.ui.offline.how")),
             h("div", retry));
         retry.addEventListener("click", () => App.busy(retry, async () => {
             await App.api("GET", "/ledgers");
             panel.classList.add("hidden");
-            Toast.show("Conectado ao servidor");
+            Toast.show(App.t("access.ui.offline.over"));
             onBack?.();
         }));
         return panel;
@@ -39,12 +39,12 @@
 
     const signIn = (column, offline) => {
         const said = App.saidLine();
-        const enter = h("button.primary.wide", {type: "submit", "data-action": "enter"}, "Entrar");
-        const create = h("button.link", {type: "button", "data-action": "create"}, "Criar usuário");
+        const enter = h("button.primary.wide", {type: "submit", "data-action": "enter"}, App.t("access.ui.enter"));
+        const create = h("button.link", {type: "button", "data-action": "create"}, App.t("access.ui.user.create"));
         const form = h("form.card", {"data-form": "sign_in", novalidate: true},
-            h("h1.heading", "Entrar"),
-            App.cpfField({name: "login", caption: "CPF", value: column.dataset.login ?? ""}),
-            App.labeled({name: "password", caption: "Senha", type: "password"}),
+            h("h1.heading", App.t("access.ui.enter")),
+            App.cpfField({name: "login", caption: App.t("access.ui.cpf"), value: column.dataset.login ?? ""}),
+            App.labeled({name: "password", caption: App.t("access.ui.password"), type: "password"}),
             said, enter, h("div.row", {class: "end"}, h("div.grow"), create, h("div.grow")));
         const told = App.takeNotice();
         if (told) said.textContent = told;
@@ -67,7 +67,7 @@
                 }
                 App.session.set({token: answer.value.token, login: answer.value.login, name: answer.value.name, admin: answer.value.admin});
                 App.ledger.clear();
-                Toast.show(`Bem-vindo, ${firstName(answer.value.name)}`);
+                Toast.show(App.t("access.ui.welcome", {name: firstName(answer.value.name)}));
                 App.go("/livros");
             }, () => offline.classList.remove("hidden"));
         });
@@ -76,15 +76,15 @@
 
     const creating = (column, offline) => {
         const said = App.saidLine();
-        const create = h("button.primary", {type: "submit", "data-action": "create"}, "Criar usuário");
-        const back = h("button.link", {type: "button", "data-action": "back"}, "Voltar");
+        const create = h("button.primary", {type: "submit", "data-action": "create"}, App.t("access.ui.user.create"));
+        const back = h("button.link", {type: "button", "data-action": "back"}, App.t("ui.common.back"));
         const form = h("form.card", {"data-form": "create_user", novalidate: true},
-            h("div", h("h1.heading", "Criar usuário"), h("div.muted", "Cada usuário só vê os livros de que é membro.")),
-            App.cpfField({name: "login", caption: "CPF", hint: "Com ou sem pontos e traço."}),
-            App.labeled({name: "code", caption: "Código de cadastro", hint: "Peça ao administrador. Vale 24 horas e uma vez só."}),
-            App.labeled({name: "name", caption: "Nome"}),
-            App.labeled({name: "password", caption: "Senha", hint: "Pelo menos 8 caracteres.", type: "password"}),
-            App.labeled({name: "repeat", caption: "Repita a senha", type: "password"}),
+            h("div", h("h1.heading", App.t("access.ui.user.create")), h("div.muted", App.t("access.ui.user.text"))),
+            App.cpfField({name: "login", caption: App.t("access.ui.cpf"), hint: App.t("access.ui.user.cpf.hint")}),
+            App.labeled({name: "code", caption: App.t("access.ui.user.code"), hint: App.t("access.ui.user.code.hint")}),
+            App.labeled({name: "name", caption: App.t("access.ui.user.name")}),
+            App.labeled({name: "password", caption: App.t("access.ui.password"), hint: App.t("access.ui.user.password.hint"), type: "password"}),
+            App.labeled({name: "repeat", caption: App.t("access.ui.user.repeat"), type: "password"}),
             said, h("div.row.end", back, create));
         form.addEventListener("input", () => {
             said.textContent = "";
@@ -100,7 +100,7 @@
                     said.textContent = App.said(answer.refused);
                     return;
                 }
-                Toast.show(`Usuário ${trimmed(user.name)} criado`);
+                Toast.show(App.t("access.ui.user.created", {name: trimmed(user.name)}));
                 column.dataset.login = trimmed(user.login);
                 draw(column, "sign_in");
             }, () => offline.classList.remove("hidden"));
@@ -137,13 +137,13 @@
         }
         App.session.clear();
         App.ledger.clear();
-        Toast.show(`Sessão de ${signed?.login ?? ""} encerrada`);
+        Toast.show(App.t("access.ui.signed_out", {login: signed?.login ?? ""}));
         App.go("/entrar");
     };
 
     const header = () => {
         const signed = App.session.get();
-        const out = h("button", {type: "button", "data-action": "sign_out"}, "Sair");
+        const out = h("button", {type: "button", "data-action": "sign_out"}, App.t("access.ui.sign_out"));
         out.addEventListener("click", () => App.busy(out, signOut, signOut));
         return h("header", h("img", {src: "/static/favicon.png", alt: ""}), h("span.strong", "Dracma"), h("div.grow"),
             h("span.muted", {"data-who": ""}, `${signed.name} (${signed.login})`), out);
@@ -152,7 +152,7 @@
     /** The invitations waiting for an answer. As in the prototype the card has no line of its own: a refusal is a notice. */
     const invitations = (list, reload) => {
         if (list.length === 0) return null;
-        return h("section.card.highlight", {"data-section": "invitations"}, h("div.strong", "Convites para você"),
+        return h("section.card.highlight", {"data-section": "invitations"}, h("div.strong", App.t("access.ui.invitation.title")),
             list.map((invitation) => {
                 const role = roleNames[invitation.role]?.toLowerCase() ?? "";
                 const answer = (accept) => async () => {
@@ -161,16 +161,16 @@
                         Toast.show(App.said(done.refused));
                         return;
                     }
-                    Toast.show(accept ? `Convite aceito: ${invitation.ledger}` : "Convite recusado");
+                    Toast.show(accept ? App.t("access.ui.invitation.accepted", {ledger: invitation.ledger}) : App.t("access.ui.invitation.declined"));
                     reload();
                 };
-                const decline = h("button", {type: "button", "data-action": "decline"}, "Recusar");
-                const accept = h("button.primary", {type: "button", "data-action": "accept"}, "Aceitar");
+                const decline = h("button", {type: "button", "data-action": "decline"}, App.t("access.ui.invitation.decline"));
+                const accept = h("button.primary", {type: "button", "data-action": "accept"}, App.t("access.ui.invitation.accept"));
                 const offline = () => Toast.show(App.said({key: "server.unreachable"}));
                 decline.addEventListener("click", () => App.busy(decline, answer(false), offline));
                 accept.addEventListener("click", () => App.busy(accept, answer(true), offline));
                 return h("div.row", {"data-invitation": Protobuf.idText(invitation.id)},
-                    h("span.grow", `${invitation.from} convidou você para o livro ${invitation.ledger}, como ${role}.`), decline, accept);
+                    h("span.grow", App.t("access.ui.invitation.text", {from: invitation.from, ledger: invitation.ledger, role})), decline, accept);
             }));
     };
 
@@ -181,19 +181,19 @@
     /** Opens `ledger`: the shell shows it. */
     const open = (ledger) => {
         App.ledger.set({id: Protobuf.idText(ledger.id), name: ledger.name, role: ledger.role});
-        Toast.show(`Livro ${ledger.name} aberto`);
+        Toast.show(App.t("access.ui.ledger.opened", {name: ledger.name}));
         App.go("/inicio");
     };
 
     const ledgers = (list) => h("section", {"data-section": "ledgers"},
-        h("div.strong", "Seus livros"),
-        list.length === 0 ? h("div.muted", "Você ainda não tem livro. Crie um abaixo, ou aceite um convite.") : null,
+        h("div.strong", App.t("access.ui.choose.ledgers")),
+        list.length === 0 ? h("div.muted", App.t("access.ui.choose.none")) : null,
         h("div.ledgers", list.map((ledger) => {
             const card = h("div.card.ledger", {tabindex: "0", role: "button", "data-ledger": ledger.name},
                 h("div.strong", ledger.name),
                 h("div.row", h("span.badge", roleNames[ledger.role] ?? ""),
-                    h("span.muted", ledger.members === 1 ? "1 membro" : `${ledger.members} membros`)),
-                h("div.open", "Abrir"));
+                    h("span.muted", ledger.members === 1 ? App.t("access.ui.choose.members.one") : App.t("access.ui.choose.members.many", {n: ledger.members}))),
+                h("div.open", App.t("access.ui.choose.open")));
             card.addEventListener("click", () => open(ledger));
             card.addEventListener("keydown", (event) => {
                 if (event.key === "Enter" || event.key === " ") {
@@ -206,10 +206,10 @@
 
     const novel = (reload) => {
         const said = App.saidLine();
-        const create = h("button.primary", {type: "submit", "data-action": "create"}, "Criar livro");
-        const form = h("form.card", {"data-section": "new", novalidate: true}, h("div.strong", "Novo livro"),
-            h("div.muted", "Você é o dono do livro que cria, e ele começa com as cinco contas raiz."),
-            h("div.row.form", App.labeled({name: "name", caption: "Nome do livro"}), create), said);
+        const create = h("button.primary", {type: "submit", "data-action": "create"}, App.t("access.ui.ledger.create"));
+        const form = h("form.card", {"data-section": "new", novalidate: true}, h("div.strong", App.t("access.ui.ledger.new")),
+            h("div.muted", App.t("access.ui.ledger.new.text")),
+            h("div.row.form", App.labeled({name: "name", caption: App.t("access.ui.ledger.name")}), create), said);
         form.addEventListener("input", () => {
             said.textContent = "";
         });
@@ -222,7 +222,7 @@
                     said.textContent = App.said(done.refused);
                     return;
                 }
-                Toast.show(`Livro ${name} criado`);
+                Toast.show(App.t("access.ui.ledger.created", {name}));
                 reload();
             }, () => offlineSaid(said));
         });
@@ -242,7 +242,7 @@
             lists = null;
         }
         const failed = lists === null ? h("div.said", App.said({key: "storage.unavailable"})) : null;
-        App.fill(main, h("h1.heading", "Escolha um livro"), failed,
+        App.fill(main, h("h1.heading", App.t("access.ui.choose.title")), failed,
             invitations(lists?.invitations ?? [], reload), ledgers(lists?.ledgers ?? []), novel(reload));
     };
 

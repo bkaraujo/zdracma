@@ -9,8 +9,8 @@
     "use strict";
     const h = App.h;
     const refreshMs = 5000;
-    const levels = [{value: "all", label: "Todos"}, {value: "warning", label: "Aviso"}, {value: "failure", label: "Erro"}];
-    const noticeNames = {warning: "Aviso", failure: "Erro"};
+    const levels = [{value: "all", label: App.t("admin.ui.level.all")}, {value: "warning", label: App.t("admin.ui.level.warning")}, {value: "failure", label: App.t("admin.ui.level.failure")}];
+    const noticeNames = {warning: App.t("admin.ui.level.warning"), failure: App.t("admin.ui.level.failure")};
     const tones = {normal: "", attention: "attention", problem: "problem"};
 
     /** The mode: unknown until asked; locked, on or expired. */
@@ -21,8 +21,8 @@
 
     const remaining = (ms) => {
         const minutes = Math.floor(ms / 60_000);
-        if (minutes < 1) return "falta menos de 1 min";
-        return minutes === 1 ? "falta 1 min" : `faltam ${minutes} min`;
+        if (minutes < 1) return App.t("admin.ui.left.under");
+        return minutes === 1 ? App.t("admin.ui.left.one") : App.t("admin.ui.left.many", {n: minutes});
     };
 
     const kept = (sudo) => {
@@ -71,7 +71,7 @@
         } else {
             state.failed = "";
             state.report = done.value;
-            if (told) Toast.show("Saúde atualizada");
+            if (told) Toast.show(App.t("admin.ui.health.updated"));
         }
         again();
     };
@@ -87,13 +87,13 @@
     };
 
     const ask = () => {
-        const field = App.labeled({name: "password", caption: `Senha de ${App.session.get().login}`, type: "password"});
+        const field = App.labeled({name: "password", caption: App.t("admin.ui.sudo.password", {login: App.session.get().login}), type: "password"});
         Dialog.open({
-            title: "Confirme sua senha",
-            lines: [["A Administração mostra a saúde de todo o servidor.", "muted"],
-                [`O modo administrador vale ${Math.round(state.lastsMs / 60_000)} minutos e não renova com o uso.`, "muted"]],
+            title: App.t("admin.ui.sudo.title"),
+            lines: [[App.t("admin.ui.sudo.why", {target: App.t("admin.ui.sudo.target")}), "muted"],
+                [App.t("admin.ui.sudo.lasts", {n: Math.round(state.lastsMs / 60_000)}), "muted"]],
             field,
-            button: "Confirmar",
+            button: App.t("ui.common.confirm"),
             danger: false,
             confirm: async (dialog) => {
                 const password = field.querySelector("input").value;
@@ -101,7 +101,7 @@
                 if (!done.ok) return dialog.said(App.said(done.refused));
                 dialog.close();
                 if (!kept(done.value)) return again();
-                Toast.show(`Modo administrador ativo até ${state.until}`);
+                Toast.show(App.t("admin.ui.mode.entered", {until: state.until}));
                 await read();
             },
         });
@@ -109,35 +109,35 @@
 
     const locked = () => {
         const ended = state.phase === "expired";
-        const button = h("button.primary", {type: "button", "data-action": "ask"}, "Confirmar senha");
+        const button = h("button.primary", {type: "button", "data-action": "ask"}, App.t("admin.ui.locked.ask"));
         button.addEventListener("click", ask);
         return h("section.card.admin-locked", {"data-locked": ""},
-            h("h2.heading", ended ? `O modo administrador terminou às ${state.until}` : "A Administração pede sua senha"),
-            h("p.muted", ended ? "Confirme sua senha para voltar a ver a saúde." : "Só administradores veem esta tela, e cada entrada"),
-            h("p.muted", ended ? "Os dados não ficam na tela depois que o modo termina." : "no modo administrador pede a senha de novo."),
+            h("h2.heading", ended ? App.t("admin.ui.expired.title", {until: state.until}) : App.t("admin.ui.locked.title")),
+            h("p.muted", ended ? App.t("admin.ui.expired.first") : App.t("admin.ui.locked.first")),
+            h("p.muted", ended ? App.t("admin.ui.expired.second") : App.t("admin.ui.locked.second")),
             h("div.row", button));
     };
 
     const banner = () => {
-        const leave = h("button", {type: "button", "data-action": "leave"}, "Sair do modo administrador");
+        const leave = h("button", {type: "button", "data-action": "leave"}, App.t("admin.ui.mode.leave"));
         leave.addEventListener("click", () => App.busy(leave, async () => {
             const done = await App.api("DELETE", "/admin/sudo");
             if (!done.ok) return Toast.show(App.said(done.refused));
             state.phase = "locked";
             state.report = null;
-            Toast.show("Modo administrador encerrado");
+            Toast.show(App.t("admin.ui.mode.left"));
             again();
         }, () => Toast.show(App.said({key: "server.unreachable"}))));
-        return h("div.admin-banner", {"data-banner": ""}, h("strong", "Modo administrador ativo"),
-            h("span.grow", `até ${state.until} · ${remaining(state.untilMs - Date.now())}. Não renova com o uso.`), leave);
+        return h("div.admin-banner", {"data-banner": ""}, h("strong", App.t("admin.ui.mode.title")),
+            h("span.grow", App.t("admin.ui.mode.until", {until: state.until, left: remaining(state.untilMs - Date.now())})), leave);
     };
 
     const tools = () => {
-        const refresh = h("button.primary", {type: "button", "data-action": "refresh"}, "Atualizar");
+        const refresh = h("button.primary", {type: "button", "data-action": "refresh"}, App.t("admin.ui.refresh"));
         refresh.addEventListener("click", () => App.busy(refresh, () => read({told: true})));
         const updated = state.report?.updated ?? "—";
         return h("div.admin-tools", h("span.muted", {"data-source": ""}, state.report?.source ?? ""), h("div.grow"),
-            h("span.muted", {"data-updated": ""}, `Atualizado às ${updated} · atualiza sozinha a cada 5 s`), refresh);
+            h("span.muted", {"data-updated": ""}, App.t("admin.ui.updated", {time: updated})), refresh);
     };
 
     const card = (one) => h("section.card.admin-card", {"data-card": one.title},
@@ -148,10 +148,10 @@
     const section = (name, title, why, ...rest) => h("section.panel.admin-section", {"data-section": name},
         h("div.admin-head", h("strong", title), h("span.caption", why), ...rest));
 
-    const minutes = (rows) => section("minutes", "Requisições por minuto",
-        "Os últimos 5 minutos. Latência medida da leitura do pedido até a resposta pronta, em faixas: o valor é o limite da faixa.",
+    const minutes = (rows) => section("minutes", App.t("admin.ui.minutes.title"),
+        App.t("admin.ui.minutes.text"),
         h("div.scroll-x", h("table.grid",
-            h("thead", h("tr", ["Minuto", "Requisições", "2xx", "4xx", "5xx", "p50", "p95", "p99"].map((title) => h("th", {scope: "col"}, title)))),
+            h("thead", h("tr", [App.t("admin.ui.minutes.minute"), App.t("admin.ui.minutes.requests"), "2xx", "4xx", "5xx", "p50", "p95", "p99"].map((title) => h("th", {scope: "col"}, title)))),
             h("tbody", rows.map((row) => h("tr", {"data-minute": row.time}, h("th", {scope: "row"}, row.time), h("td", row.total),
                 h("td", row.ok), h("td", row.client), h("td", {class: tones[row.level] ?? ""}, row.server),
                 h("td", row.p50), h("td", row.p95), h("td", row.p99)))))));
@@ -159,26 +159,26 @@
     const matches = (level) => state.level === "all" || state.level === level;
 
     const notices = (list) => {
-        const combo = Combo.create({name: "level", options: levels, chosen: state.level, none: "Nenhum nível com esse nome.",
+        const combo = Combo.create({name: "level", options: levels, chosen: state.level, none: App.t("admin.ui.level.none"),
             onPick: (value) => {
                 state.level = value;
                 again();
             }});
         const shown = list.filter((one) => matches(one.level));
-        const body = shown.length === 0 ? h("p.muted.empty", {"data-empty": ""}, "Nenhum aviso desde que o processo começou.")
+        const body = shown.length === 0 ? h("p.muted.empty", {"data-empty": ""}, App.t("admin.ui.notices.none"))
             : h("table.grid.admin-notices",
-                h("thead", h("tr", ["Hora", "Nível", "Origem", "Mensagem"].map((title) => h("th", {scope: "col"}, title)))),
+                h("thead", h("tr", [App.t("admin.ui.notices.time"), App.t("admin.ui.level.title"), App.t("admin.ui.notices.origin"), App.t("admin.ui.notices.message")].map((title) => h("th", {scope: "col"}, title)))),
                 h("tbody", shown.map((one) => h("tr", {"data-notice": one.level}, h("td", one.time),
                     h("td", h(one.level === "warning" ? "span.badge.warning" : "span.badge.failure", noticeNames[one.level] ?? one.level)),
                     h("td", one.origin), h("td.message", one.text)))));
-        return section("notices", "Avisos recentes", "Os últimos 50 avisos e erros do log, o mais novo em cima. Somem quando o processo reinicia.",
-            h("label.labeled.admin-level", h("span.caption", "Nível"), combo), body);
+        return section("notices", App.t("admin.ui.notices.title"), App.t("admin.ui.notices.text"),
+            h("label.labeled.admin-level", h("span.caption", App.t("admin.ui.level.title")), combo), body);
     };
 
     /** The code of the last CPF asked: kept while the mode lasts, as the screen is drawn again every few seconds. */
     const signupCard = () => {
-        const field = App.cpfField({name: "code-login", caption: "CPF de quem vai se cadastrar", value: state.asked});
-        const button = h("button.primary", {type: "submit", "data-action": "generate"}, "Gerar código");
+        const field = App.cpfField({name: "code-login", caption: App.t("admin.ui.signup.cpf"), value: state.asked});
+        const button = h("button.primary", {type: "submit", "data-action": "generate"}, App.t("admin.ui.signup.generate"));
         const said = App.saidLine();
         said.textContent = state.codeSaid;
         const input = field.querySelector("input");
@@ -200,18 +200,18 @@
                 } else {
                     state.code = done.value;
                     state.asked = state.codeSaid = "";
-                    Toast.show("Código de cadastro gerado");
+                    Toast.show(App.t("admin.ui.signup.generated"));
                 }
                 again();
             }, () => Toast.show(App.said({key: "server.unreachable"})));
         });
         const made = state.code;
         return h("section.card.admin-signup", {"data-signup": ""},
-            h("div", h("strong", "Código de cadastro"), h("div.caption",
-                "Sem o código ninguém cria usuário. Vale 24 horas, uma vez só, para o CPF informado. Gerar outro invalida o anterior.")),
+            h("div", h("strong", App.t("admin.ui.signup.title")), h("div.caption",
+                App.t("admin.ui.signup.text"))),
             form, said,
             h("div.admin-code", {"aria-live": "polite"}, h("strong", {"data-code": ""}, made?.code ?? ""),
-                h("span.caption", made ? `Para o CPF ${made.login}, vale até amanhã às ${made.until}. Copie agora: não aparece de novo.` : "")));
+                h("span.caption", made ? App.t("admin.ui.signup.note", {login: made.login, until: made.until}) : "")));
     };
 
     const health = () => {
