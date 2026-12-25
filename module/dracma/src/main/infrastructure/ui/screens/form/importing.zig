@@ -1,4 +1,4 @@
-// imports: 23
+// imports: 24
 //! Importação: the file to read, typed as its path, with the password of the PDF when it asks; then the review of the
 //! document read, into the account most likely; and, once imported, how many lines were written. Nothing is written
 //! before Importar.
@@ -10,6 +10,7 @@ const Document = documents.Document;
 const reviews = @import("domain/importing/review.zig");
 const ids = @import("domain/shared/id.zig");
 const Id = ids.Id;
+const messages = @import("domain/shared/messages.zig");
 const Refusal = @import("domain/shared/refusal.zig").Refusal;
 const contexts = @import("infrastructure/ui/screens/context.zig");
 const Context = contexts.Context;
@@ -39,8 +40,6 @@ const Source = struct { io: std.Io };
 const Request = struct { path: []const u8, password: []const u8 };
 const Loaded = union(enum) { unreadable, failed, refused: Refusal, done: Document };
 const Reading = runners.Ask(Source, Request, Loaded, readFile);
-
-const accepted = "Extratos do BTG, do Sicoob e do Santander e faturas do Santander em PDF; extratos do Flash em CSV.";
 
 pub const Importing = struct {
     /// What a document read holds, until the next one is read.
@@ -93,20 +92,21 @@ pub const Importing = struct {
     /// The path of the file and the password of the PDF; true when Ler arquivo was pressed or a field submitted.
     fn pick(self: *Importing, ui: *Ui, theme: *const Theme) !bool {
         try cards.begin(ui, theme, .{ .name = "file" }, .{ .width = .{ .grow = 1 } });
-        try texts.label(ui, theme, .{ .name = "title" }, "Arquivo", .{ .kind = .strong });
+        try texts.label(ui, theme, .{ .name = "title" }, messages.text("importing.ui.file"), .{ .kind = .strong });
+        const accepted = messages.text("importing.ui.accepted.short");
         try texts.label(ui, theme, .{ .name = "accepted" }, accepted, .{ .kind = .caption, .width = .{ .grow = 1 } });
-        try texts.label(ui, theme, .{ .name = "path_label" }, "Caminho do arquivo", .{ .kind = .tag });
+        try texts.label(ui, theme, .{ .name = "path_label" }, messages.text("importing.ui.path"), .{ .kind = .tag });
 
         const fields = @import("infrastructure/ui/widgets/field.zig");
-        const options: fields.Options = .{ .placeholder = "Ex.: /home/voce/Downloads/extrato.pdf", .width = .{ .grow = 1 } };
+        const options: fields.Options = .{ .placeholder = messages.text("importing.ui.path.example"), .width = .{ .grow = 1 } };
         const typed = try fields.field(ui, theme, .{ .name = "path" }, &self.path, options);
-        try texts.label(ui, theme, .{ .name = "password_label" }, "Senha do PDF (se pedir)", .{ .kind = .tag });
+        try texts.label(ui, theme, .{ .name = "password_label" }, messages.text("importing.ui.password"), .{ .kind = .tag });
         const secret: fields.Options = .{ .secret = true, .width = .{ .fixed = ui.px(320) } };
         const unlocked = try fields.field(ui, theme, .{ .name = "password" }, &self.password, secret);
 
         const dialogs = @import("infrastructure/ui/widgets/dialog.zig");
         try dialogs.said(ui, theme, self.said.text());
-        const pressed = try buttons.button(ui, theme, .{ .name = "read" }, "Ler arquivo", .{ .kind = .primary });
+        const pressed = try buttons.button(ui, theme, .{ .name = "read" }, messages.text("importing.ui.read"), .{ .kind = .primary });
         try cards.end(ui);
         return pressed or typed.submitted or unlocked.submitted;
     }
@@ -132,7 +132,7 @@ pub const Importing = struct {
 
         const copies = @import("infrastructure/ui/shell/copy.zig");
         switch (answer.result) {
-            .unreadable => self.said.set("Não foi possível ler o arquivo."),
+            .unreadable => self.said.set(messages.text("importing.ui.unreadable")),
             .failed => return error.OutOfMemory,
             .refused => |refused| self.said.set(try context.refusal(try copies.deep(a, refused))),
             .done => |document| {
@@ -227,17 +227,23 @@ pub const Importing = struct {
     fn refuse(self: *Importing, context: *Context, refused: confirm.LineRefusal) !void {
         const message = try context.refusal(refused.refusal);
         if (refused.index) |index| {
-            self.said.set(try std.fmt.allocPrint(context.scratch, "Linha {d}: {s}", .{ index + 1, message }));
+            self.said.set(try messages.fill(context.scratch, "importing.ui.line_refused", &.{
+                .{ .name = "line", .value = .{ .plain = @intCast(index + 1) } },
+                .{ .name = "message", .value = .{ .text = message } },
+            }));
         } else self.said.set(message);
         context.warn(self.said.text());
     }
 
     fn finished(self: *Importing, ui: *Ui, theme: *const Theme, context: *Context, done: Done) !void {
         try cards.begin(ui, theme, .{ .name = "done" }, .{ .width = .{ .grow = 1 } });
-        try texts.label(ui, theme, .{ .name = "title" }, "Importado", .{ .kind = .strong });
-        const text = try std.fmt.allocPrint(context.scratch, "Lançamentos gravados em {s}: {d}.", .{ context.name(done.account), done.count });
+        try texts.label(ui, theme, .{ .name = "title" }, messages.text("importing.ui.done"), .{ .kind = .strong });
+        const text = try messages.fill(context.scratch, "importing.ui.written", &.{
+            .{ .name = "account", .value = .{ .text = context.name(done.account) } },
+            .{ .name = "count", .value = .{ .plain = @intCast(done.count) } },
+        });
         try texts.label(ui, theme, .{ .name = "count" }, text, .{ .width = .{ .grow = 1 } });
-        if (try buttons.button(ui, theme, .{ .name = "again" }, "Importar outro arquivo", .{ .kind = .primary })) self.done = null;
+        if (try buttons.button(ui, theme, .{ .name = "again" }, messages.text("importing.ui.again"), .{ .kind = .primary })) self.done = null;
         try cards.end(ui);
     }
 };

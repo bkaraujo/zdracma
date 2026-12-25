@@ -10,9 +10,12 @@
 (() => {
     "use strict";
     const h = App.h;
-    const issuers = {btg: "BTG", sicoob: "Sicoob", santander: "Santander", flash: "Flash"};
-    const situations = {new: ["Nova", "ok"], duplicate: ["Já importada", "quiet"], closed: ["Mês fechado", "quiet"]};
-    const sources = {rule: "Regra", history: "Histórico", chosen: "Sua escolha"};
+    const issuers = {btg: App.t("importing.ui.issuer.btg"), sicoob: App.t("importing.ui.issuer.sicoob"),
+        santander: App.t("importing.ui.issuer.santander"), flash: App.t("importing.ui.issuer.flash")};
+    const situations = {new: [App.t("importing.ui.situation.new"), "ok"], duplicate: [App.t("importing.ui.situation.duplicate"), "quiet"],
+        closed: [App.t("importing.ui.situation.closed"), "quiet"]};
+    const sources = {rule: App.t("importing.ui.source.rule"), history: App.t("importing.ui.source.history"),
+        chosen: App.t("importing.ui.source.chosen")};
 
     /** The file (name and bytes), the review the server gave, what was chosen of each line and how it ended. */
     const colors = ["#3B82F6", "#22C55E", "#F97316", "#A855F7", "#14B8A6", "#EC4899", "#EAB308", "#EF4444"];
@@ -34,7 +37,7 @@
     /** The refusal said; "Linha 3: …" when it was of one line. */
     const saidOf = (refused) => {
         const line = refused.params?.find((param) => param.name === "line");
-        return line ? `Linha ${line.value}: ${App.said(refused)}` : App.said(refused);
+        return line ? App.t("importing.ui.line_refused", {line: line.value, message: App.said(refused)}) : App.said(refused);
     };
 
     const reset = () => {
@@ -103,7 +106,7 @@
             if (done.refused.key === "ledger.changed" && state.review === sent) await review();
             return;
         }
-        Toast.show(sent.count === 1 ? "Lançamento salvo" : `${sent.count} lançamentos importados`);
+        Toast.show(App.t(sent.count === 1 ? "importing.ui.imported.one" : "importing.ui.imported.many", {count: sent.count}));
         // Left meanwhile, for another file or another ledger: the lines are written, and there is nothing to show here.
         if (state.review === null || state.bytes !== bytes) return;
         const account = sent.accounts.find((one) => Protobuf.idText(one.id) === account_id);
@@ -111,19 +114,18 @@
         render();
     };
 
-    const steps = (at) => h("ol.steps", {"data-steps": ""}, ["Arquivo", "Revisão", "Importado"].map((name, index) =>
-        h("li", {class: index === at ? "current" : (index < at ? "past" : "")}, h("span.number", index < at ? "✓" : String(index + 1)), h("span", name))));
+    const steps = (at) => h("ol.steps", {"data-steps": ""}, ["file", "review", "done"].map((name, index) =>
+        h("li", {class: index === at ? "current" : (index < at ? "past" : "")}, h("span.number", index < at ? "✓" : String(index + 1)), h("span", App.t(`importing.ui.${name}`)))));
 
-    const accepted = () => h("p.muted.caption", {"data-accepted": ""}, "Documentos aceitos: extratos do BTG, do Sicoob e do Santander " +
-        "(PDF, com senha se pedir) e o CSV da Flash. Categoria sugerida por regra (o nome começa com o texto da regra) ou pelo histórico.");
+    const accepted = () => h("p.muted.caption", {"data-accepted": ""}, App.t("importing.ui.accepted"));
 
     /** Arquivo: the file and its password, and Ler arquivo. */
     const chooseFile = () => {
         const input = h("input", {type: "file", name: "file", accept: ".pdf,.csv"});
-        const password = App.labeled({name: "password", caption: "Senha do PDF (se pedir)", type: "password"});
+        const password = App.labeled({name: "password", caption: App.t("importing.ui.password"), type: "password"});
         const said = App.saidLine();
         said.textContent = state.said;
-        const read = h("button.primary", {type: "button", "data-action": "read"}, "Ler arquivo");
+        const read = h("button.primary", {type: "button", "data-action": "read"}, App.t("importing.ui.read"));
         read.addEventListener("click", () => App.busy(read, async () => {
             const picked = input.files[0];
             // Refused here: past what the server takes, it closes the connection and the refusal is lost.
@@ -138,23 +140,24 @@
             state.choices.clear();
             await review();
         }, () => Toast.show(App.said({key: "server.unreachable"}))));
-        return h("section.card.import-file", {"data-step": "file"}, h("h2.heading", "Arquivo"),
-            h("label.labeled", {"data-field": "file"}, h("span.caption", "Arquivo do banco"), input), password, said, h("div.row.end", read));
+        return h("section.card.import-file", {"data-step": "file"}, h("h2.heading", App.t("importing.ui.file")),
+            h("label.labeled", {"data-field": "file"}, h("span.caption", App.t("importing.ui.file.label")), input), password, said, h("div.row.end", read));
     };
 
     /** "Santander · Fatura de cartão · final 4821 · 08/11/2026 a 07/12/2026". */
-    const describe = (found) => [issuers[found.issuer], found.kind === "invoice" ? "Fatura de cartão" : "Extrato",
-        found.digits ? `final ${found.digits}` : null, `${Days.day(found.from)} a ${Days.day(found.to)}`].filter(Boolean).join(" · ");
+    const describe = (found) => App.t(found.digits ? "importing.ui.described.digits" : "importing.ui.described", {issuer: issuers[found.issuer],
+        what: App.t(found.kind === "invoice" ? "importing.ui.invoice" : "importing.ui.statement"), digits: found.digits,
+        from: Days.day(found.from), to: Days.day(found.to)});
 
     const head = (found) => {
-        const change = h("button", {type: "button", "data-action": "change_file"}, "Trocar arquivo");
+        const change = h("button", {type: "button", "data-action": "change_file"}, App.t("importing.ui.change_file"));
         change.addEventListener("click", reset);
         const kind = /\.csv$/i.test(state.name) ? "CSV" : "PDF";
         return h("div.card.file-card", {"data-file": ""}, h("span.badge.quiet", kind),
             h("div.names", h("span.strong", state.name), h("span.caption", {"data-describe": ""}, describe(found))), change);
     };
 
-    const destination = (found) => h("div.card", {"data-destination": ""}, h("span.caption", "Conta de destino"),
+    const destination = (found) => h("div.card", {"data-destination": ""}, h("span.caption", App.t("importing.ui.destination")),
         h("div.row", found.accounts.map((account) => {
             const id = Protobuf.idText(account.id);
             const button = h(id === state.account ? "button.primary.dense" : "button.dense", {type: "button", "data-account": account.name}, account.name);
@@ -172,29 +175,29 @@
             state.accept = accept.checked;
         });
         return h("div.card", {"data-total": ""},
-            h(found.matches ? "span.badge" : "span.badge.warning", found.matches ? "Total confere" : "Total não confere"),
-            h("span.caption", `Documento ${Money.real(found.declared)} · linhas ${Money.real(found.total)}`),
-            found.matches ? null : h("label.check", accept, "Importar mesmo assim"),
-            h("span.caption.muted", "Nada é gravado antes de você importar."));
+            h(found.matches ? "span.badge" : "span.badge.warning", App.t(found.matches ? "importing.ui.matches" : "importing.ui.differs")),
+            h("span.caption", App.t("importing.ui.totals", {declared: Money.real(found.declared), total: Money.real(found.total)})),
+            found.matches ? null : h("label.check", accept, App.t("importing.ui.accept")),
+            h("span.caption.muted", App.t("importing.ui.note")));
     };
 
     /** The category of a line: the list to choose from, or what it goes into and why, with Trocar. */
     const categoryCell = (line) => {
         const fresh = line.status === "new";
         if (fresh && (!line.category || state.changing.has(line.index))) {
-            const combo = Combo.create({name: `category-${line.index}`, options: categories, placeholder: "Escolha…",
-                none: "Nenhuma conta com esse nome.", chosen: line.category ? Protobuf.idText(line.category) : null, onPick: (value) => {
+            const combo = Combo.create({name: `category-${line.index}`, options: categories, placeholder: App.t("importing.ui.choose"),
+                none: App.t("chart.ui.none"), chosen: line.category ? Protobuf.idText(line.category) : null, onPick: (value) => {
                     state.changing.delete(line.index);
                     choose(line, {category: value});
                 }});
-            combo.querySelector("input").setAttribute("aria-label", `Categoria de ${line.name}`);
+            combo.querySelector("input").setAttribute("aria-label", App.t("importing.ui.category_of", {name: line.name}));
             return combo;
         }
         if (!line.category) return h("span.muted", "—");
         const dot = h("span.dot");
         // The number of the group of the category, zero for none: the colors are the screens'.
         if (line.color > 0) dot.style.background = colors[(line.color - 1) % colors.length];
-        const change = fresh ? h("button.link", {type: "button", "data-action": "change_category"}, "Trocar") : null;
+        const change = fresh ? h("button.link", {type: "button", "data-action": "change_category"}, App.t("importing.ui.category.change")) : null;
         change?.addEventListener("click", () => {
             state.changing.add(line.index);
             render();
@@ -205,11 +208,11 @@
 
     const row = (line) => {
         const fresh = line.status === "new";
-        const check = h("input", {type: "checkbox", "aria-label": `Importar ${line.name}`, disabled: !fresh});
+        const check = h("input", {type: "checkbox", "aria-label": App.t("importing.ui.import_line", {name: line.name}), disabled: !fresh});
         check.checked = line.include;
         check.addEventListener("change", () => choose(line, {include: check.checked}));
-        const description = h("input", {name: `description-${line.index}`, placeholder: "Descrição (opcional)", value: line.description,
-            disabled: !fresh, "aria-label": `Descrição de ${line.name}`});
+        const description = h("input", {name: `description-${line.index}`, placeholder: App.t("importing.ui.description.optional"), value: line.description,
+            disabled: !fresh, "aria-label": App.t("importing.ui.description_of", {name: line.name})});
         description.addEventListener("change", () => choose(line, {description: description.value}));
         const [situation, tone] = situations[line.status];
         return h("tr", {"data-line": line.index, class: fresh ? "" : "off"},
@@ -221,28 +224,29 @@
         const typed = Combo.plain(search.trim());
         const lines = found.lines.filter((line) => typed === "" || Combo.plain(`${line.name} ${line.description}`).includes(typed));
         return h("section.panel", h("div.scroll-x", h("table.grid.import-lines",
-            h("thead", h("tr", ["", "Data", "Lançamento no banco", "Descrição", "Categoria", "Situação", "Valor"].map((title) =>
-                h("th", {scope: "col"}, title)))),
-            h("tbody", lines.length === 0 ? h("tr", h("td.muted", {colspan: 7}, "Nenhuma linha com esse texto.")) : lines.map(row)))));
+            h("thead", h("tr", h("th", {scope: "col"}, ""), ["day", "name", "description", "category", "situation", "amount"].map((column) =>
+                h("th", {scope: "col"}, App.t(`importing.ui.${column}`))))),
+            h("tbody", lines.length === 0 ? h("tr", h("td.muted", {colspan: 7}, App.t("importing.ui.lines.none"))) : lines.map(row)))));
     };
 
     const foot = (found) => {
-        const cancel = h("button", {type: "button", "data-action": "cancel"}, "Cancelar");
+        const cancel = h("button", {type: "button", "data-action": "cancel"}, App.t("ui.common.cancel"));
         cancel.addEventListener("click", reset);
-        const go = h("button.primary", {type: "button", "data-action": "import", disabled: found.warning !== ""}, `Importar ${found.count} linhas`);
+        const go = h("button.primary", {type: "button", "data-action": "import", disabled: found.warning !== ""}, App.t("importing.ui.import_lines", {count: found.count}));
         go.addEventListener("click", () => App.busy(go, importLines, () => Toast.show(App.said({key: "server.unreachable"}))));
+        const strong = {"{count}": h("strong", String(found.count)), "{total}": h("strong", Money.real(found.chosen_total))};
+        const going = App.t("importing.ui.foot", {seen: found.duplicates}).split(/(\{\w+\})/).map((part) => strong[part] ?? part);
         return h("div.import-foot", {"data-foot": ""},
-            h("div.names", h("span", {"data-count": ""}, h("strong", String(found.count)), " linhas a importar · total ",
-                h("strong", Money.real(found.chosen_total)), ` · ${found.duplicates} já no livro`),
+            h("div.names", h("span", {"data-count": ""}, going),
             found.warning ? h("span.warning-text", {"data-warning": ""}, found.warning) : null),
             h("div.row", cancel, go));
     };
 
     const imported = () => {
-        const again = h("button.primary", {type: "button", "data-action": "again"}, "Importar outro arquivo");
+        const again = h("button.primary", {type: "button", "data-action": "again"}, App.t("importing.ui.again"));
         again.addEventListener("click", reset);
-        return h("section.card", {"data-step": "done"}, h("h2.heading", "Importado"),
-            h("p", `Lançamentos gravados em ${state.done.account}: ${state.done.count}.`), h("div.row", again));
+        return h("section.card", {"data-step": "done"}, h("h2.heading", App.t("importing.ui.done")),
+            h("p", App.t("importing.ui.written", {account: state.done.account, count: state.done.count})), h("div.row", again));
     };
 
     const render = () => {

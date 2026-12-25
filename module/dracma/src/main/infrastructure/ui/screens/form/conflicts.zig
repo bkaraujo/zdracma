@@ -1,4 +1,4 @@
-// imports: 11
+// imports: 12
 //! Conflitos: the transactions written on another device that fell into a month already closed or into an account
 //! deleted. They are out of the balances until resolved: written again (once the month is reopened) or discarded,
 //! after asking.
@@ -6,6 +6,7 @@ const model = @import("domain/ledger/transaction.zig");
 const Transaction = model.Transaction;
 const ids = @import("domain/shared/id.zig");
 const Id = ids.Id;
+const messages = @import("domain/shared/messages.zig");
 const contexts = @import("infrastructure/ui/screens/context.zig");
 const Context = contexts.Context;
 const discards = @import("infrastructure/ui/screens/dialog/conflict_discard.zig");
@@ -19,14 +20,11 @@ const tables = @import("infrastructure/ui/widgets/table.zig");
 const texts = @import("infrastructure/ui/widgets/text.zig");
 
 const columns = [_]tables.Column{
-    .{ .title = "Data", .width = .{ .fixed = 120 } },
-    .{ .title = "Lançamento" },
-    .{ .title = "Motivo", .width = .{ .fixed = 220 } },
-    .{ .title = "Valor", .width = .{ .fixed = 130 }, .alignment = .right },
+    .{ .title = messages.text("conflicts.ui.day"), .width = .{ .fixed = 120 } },
+    .{ .title = messages.text("conflicts.ui.entry") },
+    .{ .title = messages.text("conflicts.ui.reason"), .width = .{ .fixed = 220 } },
+    .{ .title = messages.text("conflicts.ui.amount"), .width = .{ .fixed = 130 }, .alignment = .right },
 };
-
-const explained = "Lançamentos feitos em outro aparelho que caíram em mês já fechado ou em conta apagada. " ++
-    "Ficam fora dos saldos até você decidir.";
 
 pub const Conflicts = struct {
     chosen: ?Id = null,
@@ -37,9 +35,9 @@ pub const Conflicts = struct {
     pub fn build(self: *Conflicts, ui: *Ui, theme: *const Theme, context: *Context) !void {
         const held = context.book.replica.held.all();
         _ = try ui.open(.{ .name = "screen" }, .{ .width = .{ .grow = 1 }, .height = .{ .grow = 1 }, .gap = ui.px(theme.space.medium) });
-        try texts.label(ui, theme, .{ .name = "explained" }, explained, .{ .kind = .muted, .width = .{ .grow = 1 } });
+        try texts.label(ui, theme, .{ .name = "explained" }, messages.text("conflicts.ui.explained"), .{ .kind = .muted, .width = .{ .grow = 1 } });
         if (held.len == 0) {
-            try texts.label(ui, theme, .{ .name = "none" }, "Nenhum conflito.", .{ .kind = .strong });
+            try texts.label(ui, theme, .{ .name = "none" }, messages.text("conflicts.ui.none"), .{ .kind = .strong });
         } else try self.table(ui, theme, context, held);
         if (self.current(context)) |transaction| try self.foot(ui, theme, context, transaction);
         try ui.close();
@@ -82,8 +80,8 @@ pub const Conflicts = struct {
         try texts.label(ui, theme, .{ .name = "chosen" }, transaction.shown(), .{ .kind = .strong, .width = .{ .grow = 1 } });
 
         const buttons = @import("infrastructure/ui/widgets/button.zig");
-        if (try buttons.button(ui, theme, .{ .name = "discard" }, "Descartar", .{})) self.discard.open = true;
-        const again = try buttons.button(ui, theme, .{ .name = "retry" }, "Gravar de novo", .{ .kind = .primary });
+        if (try buttons.button(ui, theme, .{ .name = "discard" }, messages.text("conflicts.ui.discard"), .{})) self.discard.open = true;
+        const again = try buttons.button(ui, theme, .{ .name = "retry" }, messages.text("conflicts.ui.retry"), .{ .kind = .primary });
         try ui.close();
         if (!again) return;
         self.said = .{};
@@ -100,7 +98,7 @@ pub const Conflicts = struct {
 /// Why it is held: an account that is gone, or else the month closed.
 pub fn reason(context: *const Context, transaction: Transaction) []const u8 {
     for (transaction.legs) |leg| {
-        if (context.chart().find(leg.account) == null) return "Conta apagada";
+        if (context.chart().find(leg.account) == null) return messages.text("conflicts.ui.reason.account_deleted");
     }
-    return "Mês fechado";
+    return messages.text("conflicts.ui.reason.month_closed");
 }

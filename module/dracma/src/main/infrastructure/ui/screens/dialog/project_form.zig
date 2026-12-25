@@ -1,4 +1,4 @@
-// imports: 18
+// imports: 19
 //! The dialogs of the projects screen: a project (name and group), a group (name) and an item (description,
 //! category of expense and the value expected).
 const std = @import("std");
@@ -6,6 +6,7 @@ const std = @import("std");
 const stores = @import("domain/projects/store.zig");
 const ids = @import("domain/shared/id.zig");
 const Id = ids.Id;
+const messages = @import("domain/shared/messages.zig");
 const pickers = @import("infrastructure/ui/screens/account_list.zig");
 const contexts = @import("infrastructure/ui/screens/context.zig");
 const Context = contexts.Context;
@@ -38,8 +39,8 @@ fn foot(ui: *Ui, theme: *const Theme, said: *const contexts.Note, open: *bool) !
     try dialogs.foot(ui);
     try dialogs.said(ui, theme, said.text());
     try dialogs.actions(ui, theme);
-    if (try buttons.button(ui, theme, .{ .name = "cancel" }, "Cancelar", .{})) open.* = false;
-    const saved = try buttons.button(ui, theme, .{ .name = "save" }, "Salvar", .{ .kind = .primary });
+    if (try buttons.button(ui, theme, .{ .name = "cancel" }, messages.text("ui.common.cancel"), .{})) open.* = false;
+    const saved = try buttons.button(ui, theme, .{ .name = "save" }, messages.text("ui.common.save"), .{ .kind = .primary });
     try ui.close();
     try dialogs.end(ui);
     return saved;
@@ -88,11 +89,11 @@ pub const ProjectForm = struct {
     /// The project written, when it was.
     pub fn build(self: *ProjectForm, ui: *Ui, theme: *const Theme, context: *Context) !?Id {
         if (!self.open) return null;
-        const title = if (self.editing == null) "Novo projeto" else "Editar projeto";
+        const title = if (self.editing == null) messages.text("projects.ui.new") else messages.text("projects.ui.edit");
         if (try dialogs.begin(ui, theme, .{ .name = "project" }, title, 520)) self.open = false;
-        try texts.label(ui, theme, .{ .name = "name_label" }, "Nome", .{ .kind = .tag });
-        const typed = try fields.field(ui, theme, .{ .name = "name" }, &self.name, .{ .placeholder = "Ex.: Reforma da sala" });
-        try texts.label(ui, theme, .{ .name = "group_label" }, "Grupo", .{ .kind = .tag });
+        try texts.label(ui, theme, .{ .name = "name_label" }, messages.text("projects.ui.name"), .{ .kind = .tag });
+        const typed = try fields.field(ui, theme, .{ .name = "name" }, &self.name, .{ .placeholder = messages.text("projects.ui.name.example") });
+        try texts.label(ui, theme, .{ .name = "group_label" }, messages.text("projects.ui.group"), .{ .kind = .tag });
         try self.groups(ui, theme, context);
         const saved = try foot(ui, theme, &self.said, &self.open);
         if (self.wait.take(context)) |answer| return if (try settle(context, answer.refusal, &self.said, &self.open)) self.asked else null;
@@ -110,7 +111,8 @@ pub const ProjectForm = struct {
         const project_names = @import("domain/projects/project.zig");
         const all = try project_names.sorted(context.scratch, stores.Group, store.groups.values());
         _ = try ui.open(.{ .name = "groups" }, .{ .axis = .row, .gap = ui.px(theme.space.small) });
-        if (try buttons.button(ui, theme, .{ .name = "none" }, "Sem grupo", .{ .kind = kindOf(self.group == null) })) self.group = null;
+        const loose = kindOf(self.group == null);
+        if (try buttons.button(ui, theme, .{ .name = "none" }, messages.text("projects.ui.group.none"), .{ .kind = loose })) self.group = null;
         for (all, 0..) |group, index| {
             const kind = kindOf(same(self.group, group.id));
             if (try buttons.button(ui, theme, .{ .index = index }, group.name, .{ .kind = kind })) self.group = group.id;
@@ -140,9 +142,9 @@ pub const GroupForm = struct {
 
     pub fn build(self: *GroupForm, ui: *Ui, theme: *const Theme, context: *Context) !bool {
         if (!self.open) return false;
-        if (try dialogs.begin(ui, theme, .{ .name = "group" }, "Novo grupo", 440)) self.open = false;
-        try texts.label(ui, theme, .{ .name = "name_label" }, "Nome", .{ .kind = .tag });
-        const typed = try fields.field(ui, theme, .{ .name = "name" }, &self.name, .{ .placeholder = "Ex.: Casa" });
+        if (try dialogs.begin(ui, theme, .{ .name = "group" }, messages.text("projects.ui.group.new"), 440)) self.open = false;
+        try texts.label(ui, theme, .{ .name = "name_label" }, messages.text("projects.ui.name"), .{ .kind = .tag });
+        const typed = try fields.field(ui, theme, .{ .name = "name" }, &self.name, .{ .placeholder = messages.text("projects.ui.group.example") });
         const saved = try foot(ui, theme, &self.said, &self.open);
         if (self.wait.take(context)) |answer| return settle(context, answer.refusal, &self.said, &self.open);
         if (!saved and !typed.submitted) return false;
@@ -190,13 +192,14 @@ pub const ItemForm = struct {
 
     pub fn build(self: *ItemForm, ui: *Ui, theme: *const Theme, context: *Context) !bool {
         if (!self.open) return false;
-        const title = if (self.editing == null) "Novo item" else "Editar item";
+        const title = if (self.editing == null) messages.text("projects.ui.item.new") else messages.text("projects.ui.item.edit");
         if (try dialogs.begin(ui, theme, .{ .name = "item" }, title, 520)) self.open = false;
-        try texts.label(ui, theme, .{ .name = "description_label" }, "Descrição", .{ .kind = .tag });
-        const typed = try fields.field(ui, theme, .{ .name = "description" }, &self.description, .{ .placeholder = "Ex.: Piso" });
-        try texts.label(ui, theme, .{ .name = "account_label" }, "Categoria", .{ .kind = .tag });
+        try texts.label(ui, theme, .{ .name = "description_label" }, messages.text("projects.ui.item.description"), .{ .kind = .tag });
+        const example = messages.text("projects.ui.item.example");
+        const typed = try fields.field(ui, theme, .{ .name = "description" }, &self.description, .{ .placeholder = example });
+        try texts.label(ui, theme, .{ .name = "account_label" }, messages.text("projects.ui.item.category"), .{ .kind = .tag });
         try self.categories(ui, theme, context);
-        try texts.label(ui, theme, .{ .name = "value_label" }, "Esperado", .{ .kind = .tag });
+        try texts.label(ui, theme, .{ .name = "value_label" }, messages.text("projects.ui.item.expected"), .{ .kind = .tag });
 
         const moneys = @import("infrastructure/ui/widgets/money.zig");
         const valued = try moneys.money(ui, theme, .{ .name = "value" }, &self.cents, .{});

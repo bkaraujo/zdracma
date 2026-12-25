@@ -1,4 +1,4 @@
-// imports: 15
+// imports: 16
 //! The project chosen on Projetos: its group and name with what can be done to it (arquivar, editar, novo item; or
 //! reabrir when archived, with why it is read only), Previsto, Consumido and Saldo in cards, then what each group of
 //! expense expects and spent, and each item with what it expects, what it used and how many entries it has.
@@ -9,6 +9,7 @@ const Report = reports.Report;
 const stores = @import("domain/projects/store.zig");
 const date = @import("domain/shared/date.zig");
 const ids = @import("domain/shared/id.zig");
+const messages = @import("domain/shared/messages.zig");
 const money = @import("domain/shared/money.zig");
 const Money = money.Money;
 const contexts = @import("infrastructure/ui/screens/context.zig");
@@ -29,19 +30,19 @@ pub const Pressed = union(enum) { none, archive, reopen, edit, add, item: stores
 pub const Shown = struct { project: stores.Project, report: Report };
 
 const group_columns = [_]tables.Column{
-    .{ .title = "Grupo" },
-    .{ .title = "Previsto", .width = .{ .fixed = 140 }, .alignment = .right },
-    .{ .title = "Consumido", .width = .{ .fixed = 140 }, .alignment = .right },
-    .{ .title = "Saldo", .width = .{ .fixed = 140 }, .alignment = .right },
-    .{ .title = "Andamento", .width = .{ .fixed = 110 }, .alignment = .right },
+    .{ .title = messages.text("projects.ui.group") },
+    .{ .title = messages.text("projects.ui.expected"), .width = .{ .fixed = 140 }, .alignment = .right },
+    .{ .title = messages.text("projects.ui.used"), .width = .{ .fixed = 140 }, .alignment = .right },
+    .{ .title = messages.text("projects.ui.balance"), .width = .{ .fixed = 140 }, .alignment = .right },
+    .{ .title = messages.text("projects.ui.progress"), .width = .{ .fixed = 110 }, .alignment = .right },
 };
 
 const item_columns = [_]tables.Column{
-    .{ .title = "Descrição" },
-    .{ .title = "Categoria" },
-    .{ .title = "Esperado", .width = .{ .fixed = 140 }, .alignment = .right },
-    .{ .title = "Utilizado", .width = .{ .fixed = 140 }, .alignment = .right },
-    .{ .title = "Lançamentos", .width = .{ .fixed = 120 }, .alignment = .right },
+    .{ .title = messages.text("projects.ui.item.description") },
+    .{ .title = messages.text("projects.ui.item.category") },
+    .{ .title = messages.text("projects.ui.item.expected"), .width = .{ .fixed = 140 }, .alignment = .right },
+    .{ .title = messages.text("projects.ui.item.used"), .width = .{ .fixed = 140 }, .alignment = .right },
+    .{ .title = messages.text("projects.ui.item.entries"), .width = .{ .fixed = 120 }, .alignment = .right },
 };
 
 /// What the project expects and what it spent, all its time.
@@ -90,7 +91,7 @@ pub const View = struct {
 
     fn groupTable(self: *View, ui: *Ui, theme: *const Theme, context: *Context, found: Report) !void {
         _ = try ui.open(.{ .name = "by_group" }, .{ .width = .{ .grow = 1 }, .height = .{ .grow = 1 }, .gap = ui.px(theme.space.small) });
-        try texts.label(ui, theme, .{ .name = "title" }, "Por grupo de despesa", .{ .kind = .strong });
+        try texts.label(ui, theme, .{ .name = "title" }, messages.text("projects.ui.spends"), .{ .kind = .strong });
         const range = try tables.begin(ui, theme, .{ .name = "groups" }, &group_columns, &self.groups, found.groups.len);
         for (found.groups[range.first..range.end], range.first..) |group, index| {
             _ = try tables.row(ui, theme, index, false);
@@ -110,7 +111,7 @@ pub const View = struct {
     /// The item clicked.
     fn itemTable(self: *View, ui: *Ui, theme: *const Theme, context: *Context, found: Report) !?stores.Item {
         _ = try ui.open(.{ .name = "by_item" }, .{ .width = .{ .grow = 1 }, .height = .{ .grow = 1 }, .gap = ui.px(theme.space.small) });
-        try texts.label(ui, theme, .{ .name = "title" }, "Itens do projeto", .{ .kind = .strong });
+        try texts.label(ui, theme, .{ .name = "title" }, messages.text("projects.ui.items"), .{ .kind = .strong });
         var clicked: ?stores.Item = null;
         const range = try tables.begin(ui, theme, .{ .name = "items" }, &item_columns, &self.items, found.lines.len);
         for (found.lines[range.first..range.end], range.first..) |line, index| {
@@ -141,7 +142,7 @@ fn total(ui: *Ui, theme: *const Theme, context: *Context, found: Report) !void {
     const padding: uis.Insets = .symmetric(ui.px(theme.space.medium), 0);
     _ = try ui.open(.{ .name = "total" }, .{ .axis = .row, .width = .{ .grow = 1 }, .padding = padding });
     const strong: texts.Options = .{ .kind = .strong, .width = item_columns[0].size(ui) };
-    try texts.label(ui, theme, .{ .index = 0 }, "Total", strong);
+    try texts.label(ui, theme, .{ .index = 0 }, messages.text("projects.ui.total"), strong);
     try texts.label(ui, theme, .{ .index = 1 }, "", .{ .width = item_columns[1].size(ui) });
     for ([_]Money{ found.expected, used }, 2..) |value, index| {
         const options: texts.Options = .{ .kind = .strong, .width = item_columns[index].size(ui), .alignment = .right };
@@ -165,8 +166,8 @@ fn head(ui: *Ui, theme: *const Theme, context: *Context, project: stores.Project
 }
 
 fn captionOf(context: *Context, project: stores.Project) ![]const u8 {
-    const name = groupOf(&context.book.ledger().projects, project) orelse return "Sem grupo";
-    return std.fmt.allocPrint(context.scratch, "Grupo {s}", .{name});
+    const name = groupOf(&context.book.ledger().projects, project) orelse return messages.text("projects.ui.group.none");
+    return messages.fill(context.scratch, "projects.ui.group.named", &.{.{ .name = "name", .value = .{ .text = name } }});
 }
 
 /// The name of the group of the project, if it has one.
@@ -179,19 +180,20 @@ pub fn groupOf(store: *const stores.Projects, project: stores.Project) ?[]const 
 fn tools(ui: *Ui, theme: *const Theme, archived: bool) !Pressed {
     const buttons = @import("infrastructure/ui/widgets/button.zig");
     if (archived) {
-        const reopened = try buttons.button(ui, theme, .{ .name = "reopen" }, "Reabrir projeto", .{ .kind = .primary });
+        const reopened = try buttons.button(ui, theme, .{ .name = "reopen" }, messages.text("projects.ui.reopen"), .{ .kind = .primary });
         return if (reopened) .reopen else .none;
     }
     var pressed: Pressed = .none;
-    if (try buttons.button(ui, theme, .{ .name = "archive" }, "Arquivar", .{})) pressed = .archive;
-    if (try buttons.button(ui, theme, .{ .name = "edit" }, "Editar projeto", .{})) pressed = .edit;
-    if (try buttons.button(ui, theme, .{ .name = "add" }, "Novo item", .{ .kind = .primary })) pressed = .add;
+    if (try buttons.button(ui, theme, .{ .name = "archive" }, messages.text("projects.ui.archive"), .{})) pressed = .archive;
+    if (try buttons.button(ui, theme, .{ .name = "edit" }, messages.text("projects.ui.edit"), .{})) pressed = .edit;
+    if (try buttons.button(ui, theme, .{ .name = "add" }, messages.text("projects.ui.item.new"), .{ .kind = .primary })) pressed = .add;
     return pressed;
 }
 
 fn banner(ui: *Ui, theme: *const Theme, context: *Context, day: date.Date) !void {
-    const text = try std.fmt.allocPrint(context.scratch, "Arquivado em {s}, fora da lista principal.", .{try contexts.day(context.scratch, day)});
-    const lines = "Somente leitura: o projeto, seus itens e os lançamentos ligados a eles não podem ser alterados.";
+    const when = try contexts.day(context.scratch, day);
+    const text = try messages.fill(context.scratch, "projects.ui.banner.short", &.{.{ .name = "day", .value = .{ .text = when } }});
+    const lines = messages.text("projects.ui.banner.lines");
     try cards.begin(ui, theme, .{ .name = "archived" }, .{});
     try texts.label(ui, theme, .{ .name = "text" }, text, .{ .kind = .strong, .width = .{ .grow = 1 } });
     try texts.label(ui, theme, .{ .name = "lines" }, lines, .{ .kind = .muted, .width = .{ .grow = 1 } });
@@ -203,20 +205,24 @@ fn figuresOf(ui: *Ui, theme: *const Theme, context: *Context, found: Report) !vo
     var used: usize = 0;
     for (found.lines) |line| used += @intFromBool(line.entries > 0);
     const left = figures.expected.minus(figures.spent);
-    const items = try counted(context, found.lines.len, "");
+    const items = try counted(context, found.lines.len, "projects.ui.items");
     const share = try contexts.percent(context.scratch, figures.spent.cents, figures.expected.cents);
-    const spent = try std.fmt.allocPrint(context.scratch, "{s} do previsto", .{share});
-    const touched = try counted(context, used, " com lançamentos");
+    const spent = try messages.fill(context.scratch, "projects.ui.share", &.{.{ .name = "share", .value = .{ .text = share } }});
+    const touched = try counted(context, used, "projects.ui.touched");
     _ = try ui.open(.{ .name = "figures" }, .{ .axis = .row, .width = .{ .grow = 1 }, .cross = .stretch, .gap = ui.px(theme.space.large) });
-    try cards.stat(ui, theme, .{ .name = "expected" }, .{ .label = "Previsto", .value = try context.amount(figures.expected), .note = items });
-    try cards.stat(ui, theme, .{ .name = "spent" }, .{ .label = "Consumido", .value = try context.amount(figures.spent), .note = spent });
-    const stat: cards.Stat = .{ .label = "Saldo", .value = try context.amount(left), .color = tone(theme, left), .note = touched };
+    const planned = messages.text("projects.ui.expected");
+    try cards.stat(ui, theme, .{ .name = "expected" }, .{ .label = planned, .value = try context.amount(figures.expected), .note = items });
+    const gone = messages.text("projects.ui.used");
+    try cards.stat(ui, theme, .{ .name = "spent" }, .{ .label = gone, .value = try context.amount(figures.spent), .note = spent });
+    const balance = messages.text("projects.ui.balance");
+    const stat: cards.Stat = .{ .label = balance, .value = try context.amount(left), .color = tone(theme, left), .note = touched };
     try cards.stat(ui, theme, .{ .name = "left" }, stat);
     try ui.close();
 }
 
-/// "1 item", "3 itens", and what follows.
-fn counted(context: *Context, count: usize, rest: []const u8) ![]const u8 {
-    const word = if (count == 1) "item" else "itens";
-    return std.fmt.allocPrint(context.scratch, "{d} {s}{s}", .{ count, word, rest });
+/// The message `key` for one ("1 item") or for `count` ("3 itens").
+fn counted(context: *Context, count: usize, comptime key: []const u8) ![]const u8 {
+    const number: u32 = @intCast(count);
+    if (count == 1) return messages.fill(context.scratch, key ++ ".one", &.{.{ .name = "count", .value = .{ .plain = number } }});
+    return messages.fill(context.scratch, key ++ ".many", &.{.{ .name = "count", .value = .{ .plain = number } }});
 }

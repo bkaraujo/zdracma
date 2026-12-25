@@ -1,4 +1,4 @@
-// imports: 16
+// imports: 17
 //! The dialog of an account: new or changed. Name, then its type and the group it goes under, each a dropdown with a
 //! filter. The groups offered are the accounting accounts whose root takes the type (`chart_edit.takes`), in the
 //! chart's order, indented; picking a type the group does not take leaves the group to be chosen again.
@@ -8,6 +8,7 @@ const chart_edit = @import("domain/ledger/chart_edit.zig");
 const kind = @import("domain/ledger/kind.zig");
 const ids = @import("domain/shared/id.zig");
 const Id = ids.Id;
+const messages = @import("domain/shared/messages.zig");
 const contexts = @import("infrastructure/ui/screens/context.zig");
 const Context = contexts.Context;
 const waits = @import("infrastructure/ui/screens/wait.zig");
@@ -73,16 +74,16 @@ pub const Form = struct {
     /// The dialog over the screen; true when the book changed.
     pub fn build(self: *Form, ui: *Ui, theme: *const themes.Theme, context: *Context) !bool {
         if (!self.open) return false;
-        const title = if (self.editing == null) "Nova conta" else "Editar conta";
+        const title = if (self.editing == null) messages.text("chart.ui.new") else messages.text("chart.ui.edit");
         _ = dropdowns.dismiss(ui, &self.kinds);
         _ = dropdowns.dismiss(ui, &self.parents);
 
         const dialogs = @import("infrastructure/ui/widgets/dialog.zig");
         if (try dialogs.begin(ui, theme, .{ .name = "account" }, title, 560)) self.open = false;
-        try texts.label(ui, theme, .{ .name = "name_label" }, "Nome", .{ .kind = .tag });
+        try texts.label(ui, theme, .{ .name = "name_label" }, messages.text("chart.ui.name"), .{ .kind = .tag });
 
         const fields = @import("infrastructure/ui/widgets/field.zig");
-        const typed = try fields.field(ui, theme, .{ .name = "name" }, &self.name, .{ .placeholder = "Ex.: Supermercado" });
+        const typed = try fields.field(ui, theme, .{ .name = "name" }, &self.name, .{ .placeholder = messages.text("chart.ui.name.example") });
         const offered = try self.offers(context);
         try self.choices(ui, theme, offered);
         try dialogs.foot(ui);
@@ -90,8 +91,8 @@ pub const Form = struct {
         try dialogs.actions(ui, theme);
 
         const buttons = @import("infrastructure/ui/widgets/button.zig");
-        if (try buttons.button(ui, theme, .{ .name = "cancel" }, "Cancelar", .{})) self.open = false;
-        const saved = try buttons.button(ui, theme, .{ .name = "save" }, "Salvar", .{ .kind = .primary });
+        if (try buttons.button(ui, theme, .{ .name = "cancel" }, messages.text("ui.common.cancel"), .{})) self.open = false;
+        const saved = try buttons.button(ui, theme, .{ .name = "save" }, messages.text("ui.common.save"), .{ .kind = .primary });
         try ui.close();
         try dialogs.above(ui);
         try self.popups(ui, theme, context, offered);
@@ -133,12 +134,13 @@ pub const Form = struct {
     fn choices(self: *Form, ui: *Ui, theme: *const themes.Theme, offers_: Offers) !void {
         _ = try ui.open(.{ .name = "choices" }, .{ .axis = .row, .width = .{ .grow = 1 }, .gap = ui.px(theme.space.large) });
         const kind_at = std.mem.indexOfScalar(kind.Type, &types, self.type);
-        const kinds: dropdowns.Shown = .{ .chosen = kind_at, .options = offers_.types, .placeholder = "Escolha o tipo" };
-        try choice(ui, theme, .{ .key = "type", .label = "Tipo" }, &self.kinds, kinds);
-        const groups: dropdowns.Shown = .{ .chosen = self.groupAt(offers_), .options = offers_.groups, .placeholder = "Escolha o grupo" };
-        try choice(ui, theme, .{ .key = "parent", .label = "Grupo (conta pai)" }, &self.parents, groups);
+        const kinds: dropdowns.Shown = .{ .chosen = kind_at, .options = offers_.types, .placeholder = messages.text("chart.ui.type.choose") };
+        try choice(ui, theme, .{ .key = "type", .label = messages.text("chart.ui.type") }, &self.kinds, kinds);
+        const unset = messages.text("chart.ui.parent.choose");
+        const groups: dropdowns.Shown = .{ .chosen = self.groupAt(offers_), .options = offers_.groups, .placeholder = unset };
+        try choice(ui, theme, .{ .key = "parent", .label = messages.text("chart.ui.parent") }, &self.parents, groups);
         try ui.close();
-        const hint = "Só aparecem os grupos que aceitam o tipo escolhido.";
+        const hint = messages.text("chart.ui.parent.hint.short");
         try texts.label(ui, theme, .{ .name = "hint" }, hint, .{ .kind = .caption, .width = .{ .grow = 1 } });
     }
 
@@ -152,13 +154,13 @@ pub const Form = struct {
 
     /// The lists, over the card, while open: a type picked drops a group that does not take it.
     fn popups(self: *Form, ui: *Ui, theme: *const themes.Theme, context: *const Context, offers_: Offers) !void {
-        const kinds: dropdowns.Offer = .{ .options = offers_.types, .none = "Nenhum tipo com esse nome." };
+        const kinds: dropdowns.Offer = .{ .options = offers_.types, .none = messages.text("chart.ui.type.none") };
         if (try dropdowns.popup(ui, theme, .{ .name = "type_list" }, &self.kinds, kinds)) |index| {
             self.type = types[index];
             const parent = self.parent orelse return;
             if (!self.takes(context, parent)) self.parent = null;
         }
-        const groups: dropdowns.Offer = .{ .options = offers_.groups, .none = "Nenhuma conta com esse nome." };
+        const groups: dropdowns.Offer = .{ .options = offers_.groups, .none = messages.text("chart.ui.none") };
         if (try dropdowns.popup(ui, theme, .{ .name = "parent_list" }, &self.parents, groups)) |index| self.parent = offers_.accounts[index];
     }
 

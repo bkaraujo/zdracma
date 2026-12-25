@@ -4,6 +4,8 @@
 
 **Restrições.** Não importa `platform` nem `http/server`. Tela burra (regra do dono): sem validação de negócio aqui, só mostra o que a facade ou o caso de uso devolve. Mensagem de erro nunca mexe no leiaute (`docs/LEIAUTE.md`). Não escreve no domínio direto: usa `shell/actions.zig` (livro local) ou a facade (`facade/`). O Plano de contas só lê a cópia da facade dentro de `chart.zig`; a busca dele compara o nome mostrado (`context.name`), que nas raízes não é o gravado. Percentual sai de `contexts.percent` (ou de `contexts.share`, quando a fração já vem calculada), com o arredondamento do servidor (`Money.shareOf`).
 
+**Textos.** Nenhum texto visível no código: `messages.text`/`messages.fill` (`domain/shared/messages.zig`) com a chave `<área>.ui.*` dos `src/resources/*.properties`, a mesma do cliente web quando o texto é o mesmo.
+
 **Livro sem lançamentos.** O cartão "Seu livro está vazio" (com o exemplo) só aparece nas telas que só leem (Início, Parcelamentos, Evolução, Patrimônio); Extrato, Projetos e Orçamento se constroem sempre, senão Lançar e Novo projeto não teriam quem os atendesse e o livro não poderia começar por elas. O exemplo não troca o orçamento que o ano já tem.
 
 **Encaixe na arquitetura.** Camada de apresentação (adaptador de entrada). Cadeia: UI → `facade/` → `application/usecases` → `domain`. A navegação não muda sem o protótipo mudar (`navigation_test.zig`).

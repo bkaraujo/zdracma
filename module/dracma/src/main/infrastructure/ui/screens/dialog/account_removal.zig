@@ -1,3 +1,4 @@
+// imports: 11
 //! The dialog that deletes an account: an account with entries asks where they go.
 const std = @import("std");
 
@@ -36,9 +37,11 @@ pub const Removal = struct {
         const id = self.account orelse return;
 
         const dialogs = @import("infrastructure/ui/widgets/dialog.zig");
-        if (try dialogs.begin(ui, theme, .{ .name = "removal" }, "Excluir conta", 520)) self.account = null;
-        const asked = "Excluir \"{s}\"? Se ela tiver lançamentos, escolha para onde vão.";
-        const question = try std.fmt.allocPrint(context.scratch, asked, .{context.name(id)});
+
+        const messages = @import("domain/shared/messages.zig");
+        if (try dialogs.begin(ui, theme, .{ .name = "removal" }, messages.text("chart.ui.removal"), 520)) self.account = null;
+        const name = context.name(id);
+        const question = try messages.fill(context.scratch, "chart.ui.removal.question", &.{.{ .name = "name", .value = .{ .text = name } }});
 
         const texts = @import("infrastructure/ui/widgets/text.zig");
         try texts.label(ui, theme, .{ .name = "question" }, question, .{ .width = .{ .grow = 1 } });
@@ -48,8 +51,8 @@ pub const Removal = struct {
         try dialogs.actions(ui, theme);
 
         const buttons = @import("infrastructure/ui/widgets/button.zig");
-        if (try buttons.button(ui, theme, .{ .name = "cancel" }, "Cancelar", .{})) self.account = null;
-        const confirmed = try buttons.button(ui, theme, .{ .name = "delete" }, "Excluir", .{ .kind = .primary });
+        if (try buttons.button(ui, theme, .{ .name = "cancel" }, messages.text("ui.common.cancel"), .{})) self.account = null;
+        const confirmed = try buttons.button(ui, theme, .{ .name = "delete" }, messages.text("ui.common.delete"), .{ .kind = .primary });
         try ui.close();
         try dialogs.end(ui);
         if (self.wait.take(context)) |answer| return self.answered(context, answer.refusal);
