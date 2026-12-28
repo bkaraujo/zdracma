@@ -1,0 +1,249 @@
+.look {
+    radius: 6px;
+}
+.tools, .more {
+    a: 1px;
+}
+.tools:hover, .more:hover {
+    a: 2px;
+}
+.tools, .more {
+    b: 3px;
+}
+.with {
+    flag: 6px;
+}
+.sibling + .next {
+    d: 5px;
+}
+:root {
+    --row: 32px;
+    --made: 16px;
+    --json: {"a": $gap};
+}
+.card {
+    padding: 8px 16px;
+    margin: -8px 0 -9px;
+    font: 14px / 17px "Dracma Sans", Arial, sans-serif;
+    width: calc(100% - 8px - 8px);
+    height: 33.3333333333px;
+    border-radius: 8px;
+    background: url(http://a.b/c.png) center / 8px no-repeat var(--x, #FFF);
+    transform: translateX(-50%) scale(0.5);
+    grid-template-columns: [full-start] minmax(0, 1fr) [full-end];
+    unicode-range: U+0025-00FF, u+4??;
+    content: "it's 8px \" $gap";
+}
+.card:hover, .card.on {
+    color: red !important;
+}
+.card-head {
+    color: blue;
+}
+.dark .card-head {
+    color: #FFF;
+}
+.card > .a, .card + .b {
+    top: 0;
+}
+@media (max-width: 800px) and (min-width: 1px) {
+    .card {
+        padding: 0;
+    }
+    .card .x {
+        left: 1px;
+    }
+    @supports (display: grid) {
+        .card {
+            display: grid;
+        }
+    }
+}
+@container side (max-width: 391px) {
+    .card {
+        gap: 1px;
+    }
+}
+.card {
+    bottom: 100px;
+}
+@media screen and ((width >= 8px) or (color)) {
+    .q {
+        color: black;
+    }
+}
+@media print {
+    .p {
+        color: black;
+    }
+}
+@font-face {
+    font-family: "A";
+    src: url("a.ttf");
+}
+@font-face {
+    font-family: "B";
+    src: url("b.ttf");
+}
+@keyframes drawer-in {
+    from {
+        transform: translateX(100%);
+    }
+    50% {
+        opacity: 1;
+    }
+}
+@layer base, more;
+.m1 {
+    width: 1px;
+    border: 1px solid 8px;
+}
+.m2 {
+    width: 2px;
+    border: 1px solid red;
+    height: 8px;
+}
+.m2:focus {
+    height: 2px;
+}
+.m3 {
+    flag: 6px;
+    flag: 6px;
+    color: 8px;
+}
+.m4 {
+    width: 3px;
+    border: 1px solid 8px;
+    left: 4px;
+}
+.f {
+    a: 8px;
+    b: 100;
+    c: 50px;
+    d: 7;
+    e: 4;
+    f: 4.5px;
+    g: 2;
+    h: plain(1px, 8px);
+}
+.tone-ok {
+    color: #047857;
+    background: rgba(4, 120, 87, 0.1);
+}
+.tone-bad {
+    color: #DC2626;
+    background: rgba(220, 38, 38, 0.1);
+}
+.p1 {
+    v: 2;
+}
+.p3 {
+    v: 4;
+}
+.k {
+    v: ok #047857;
+}
+.k {
+    v: "bad" #DC2626;
+}
+.to-1 {
+    width: 25%;
+}
+.to-2 {
+    width: 50%;
+}
+.down-3 {
+    z-index: 3;
+}
+.down-2 {
+    z-index: 2;
+}
+.yes {
+    count: 1;
+}
+.scope {
+    count: 5 2;
+}
+.after {
+    count: 1 9;
+}
+.logic {
+    a: true;
+    b: true;
+    c: 3;
+    e: false;
+    f: true;
+    g: false;
+    h: true;
+    i: false;
+    j: false;
+    k: true;
+    l: false;
+    m: false;
+    n: false;
+    o: true;
+    p: true;
+    q: true;
+    r: false;
+    s: false;
+    t: 2;
+}
+.math {
+    a: 1;
+    b: 2px;
+    c: 3;
+    d: 9;
+    e: 20px;
+    f: 2;
+    g: 4px;
+    h: 1 -1;
+    i: -3px;
+    j: -2;
+    k: 3px 2 3 3%;
+    l: 0.3;
+    m: 1 / 3;
+    n: 16 / 9;
+    o: -0.5em;
+    p: 6px;
+}
+.text {
+    a: "xy";
+    b: x1px;
+    c: "1z";
+    d: u v;
+    e: "q";
+    f: "r";
+    g: 'one';
+    h: a-b-c;
+    i: qz;
+}
+.color {
+    a: #808080;
+    b: #4000bf;
+    e: rgba(1, 2, 3, 0.5);
+    f: rgba(15, 23, 42, 0.38);
+    g: rgba(0, 0, 255, 0.5);
+    i: #0F172A60;
+    j: #abcd;
+    l: rgba(255, 0, 0, 0);
+}
+.lists {
+    a: 3 1 0 2;
+    b: 14px 18px;
+    c: 1, 2;
+    d: 1 2;
+    e: #047857;
+    f: true false;
+    g: ok, "bad";
+    h: 1, 2;
+    i: 3 3;
+    j: 1 2;
+    k: a, b c;
+}
+.merged {
+    a: 1;
+    b: 2;
+}
+.made-it {
+    padding: 1px;
+}

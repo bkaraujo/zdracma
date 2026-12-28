@@ -13,6 +13,17 @@ test "each scheme has its theme; the two share spaces, sizes and the screen's fr
     try equal(@as(i32, 220), themes.dark.layout.sidebar);
 }
 
+test "the values are those of theme.css, by the name of each field" {
+    const p = themes.light.palette;
+    try equal(@TypeOf(p.primary){ .r = 0x25, .g = 0x63, .b = 0xEB, .a = 255 }, p.primary);
+    try equal(@TypeOf(p.scrim){ .r = 15, .g = 23, .b = 42, .a = 96 }, p.scrim);
+    try equal(@TypeOf(p.surface){ .r = 0x18, .g = 0x1A, .b = 0x20, .a = 255 }, themes.dark.palette.surface);
+    try equal(themes.Space{ .small = 4, .medium = 8, .large = 16, .huge = 24 }, themes.dark.space);
+    try equal(themes.Sizes{ .caption = 12, .body = 14, .title = 18, .heading = 24, .display = 36 }, themes.light.sizes);
+    try equal(@as(u16, 6), themes.light.radius);
+    try equal(@as(i32, 32), themes.light.row);
+}
+
 test "the scale of a font size: the body's keeps the window's, the others go with it" {
     try equal(@as(u16, 120), themes.scaled(120, 14));
     try equal(@as(u16, 240), themes.scaled(240, 14));

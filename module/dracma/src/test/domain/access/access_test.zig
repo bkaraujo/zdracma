@@ -28,6 +28,9 @@ test "Entrar takes a CPF or the login of the initial administrator, which nobody
     var out: [access.cpf_len]u8 = undefined;
     try equalText("52998224725", access.signInText(&out, "529.982.247-25").?);
     try equalText(access.initial_admin_cpf, access.signInText(&out, "000.000.000-00").?);
+    try equalText(access.test_cpf, access.signInText(&out, "999.999.999-99").?);
+    // Nobody registers it, nor invites it.
+    try expect(access.validCpfText(&out, "999.999.999-99") == null);
     for ([_][]const u8{ "", "admin", "11111111111", "52998224726" }) |text| try expect(access.signInText(&out, text) == null);
     try expect(!access.validCpf(access.initial_admin_cpf));
 }

@@ -228,6 +228,10 @@ const App = (() => {
         found.draw(main);
     };
 
+    /** A field of a dialog of the ledger: its caption, in bold, over `control`. */
+    const titled = (name, caption, control) => h(control.tagName === "INPUT" ? "label.titled" : "div.titled", {"data-field": name},
+        h("span.tag", caption), control);
+
     /** A field under its caption, with a hint under it. */
     const labeled = ({name, caption, hint, type = "text", value = ""}) => h("label.labeled", {"data-field": name},
         h("span.caption", caption),
@@ -310,5 +314,5 @@ const App = (() => {
     if (document.readyState === "complete") start();
     else document.addEventListener("DOMContentLoaded", start);
 
-    return Object.freeze({h, fill, api, t, said, session, ledger, on, still, screen, go, render, labeled, cpfField, saidLine, busy, scheme, takeNotice, Offline, Expired});
+    return Object.freeze({h, fill, api, t, said, session, ledger, on, still, screen, go, render, titled, labeled, cpfField, saidLine, busy, scheme, takeNotice, Offline, Expired});
 })();

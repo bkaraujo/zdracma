@@ -11,13 +11,16 @@
 //!   lets it load only from the server itself.
 //! - Built in: only the names of the list are served, so no path reaches anything else. From a directory: a name with
 //!   `..`, a backslash, a NUL or a leading slash is refused, and the tag is a hash of the bytes read; a name the directory
-//!   does not have is looked for in the list.
+//!   does not have is looked for in the list. A `name.css` it has only as `name.scss` or `name.sass` is compiled on each
+//!   request (`lang/scss.zig`); an error of the sheet fails the request and is logged with its file and line.
 const std = @import("std");
 const Allocator = std.mem.Allocator;
 
 const message = @import("protocol/http/message.zig");
 const Method = @import("protocol/http/method.zig").Method;
 const server = @import("protocol/http/server.zig");
+
+const module_name: []const u8 = "web";
 
 /// One file of the list built into the binary.
 pub const File = struct {
@@ -104,12 +107,28 @@ pub fn safe(name: []const u8) bool {
 }
 
 fn read(arena: Allocator, from: Directory, name: []const u8) !?File {
-    if (!safe(name)) return null;
-    const bytes = from.dir.readFileAlloc(from.io, name, arena, .limited(from.max_size)) catch |err| switch (err) {
-        error.FileNotFound, error.IsDir, error.NotDir => return null,
-        else => return err,
+    var directory = from;
+
+    const scss = @import("lang/scss.zig");
+    var sheets: scss.Sheets = .{ .inner = .{ .context = &directory, .call = onDisk } };
+
+    const logger = @import("logger.zig");
+    const found = sheets.source().read(arena, name) catch |err| {
+        const at = sheets.position;
+        if (at.line > 0) logger.@"error"(module_name, "{s}:{d}: {t}", .{ at.file, at.line, err });
+        return err;
     };
+    const bytes = found orelse return null;
     return .{ .name = name, .bytes = bytes, .etag = try tag(arena, bytes) };
+}
+
+fn onDisk(context: *anyopaque, arena: Allocator, name: []const u8) anyerror!?[]const u8 {
+    const from: *Directory = @ptrCast(@alignCast(context));
+    if (!safe(name)) return null;
+    return from.dir.readFileAlloc(from.io, name, arena, .limited(from.max_size)) catch |err| switch (err) {
+        error.FileNotFound, error.IsDir, error.NotDir => null,
+        else => err,
+    };
 }
 
 /// The quoted tag of `bytes`, for the files read from the directory.
@@ -151,6 +170,7 @@ const types = [_]struct { []const u8, []const u8 }{
     .{ ".svg", "image/svg+xml" },
     .{ ".png", "image/png" },
     .{ ".ico", "image/x-icon" },
+    .{ ".ttf", "font/ttf" },
     .{ ".woff2", "font/woff2" },
 };
 

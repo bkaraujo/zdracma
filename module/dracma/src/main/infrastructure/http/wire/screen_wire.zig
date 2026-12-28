@@ -320,9 +320,12 @@ pub const Project = struct {
     items: []const ProjectItem = &.{},
     /// What is left: expected less used.
     balance: i64 = 0,
+    /// The transactions on its items, each once.
+    transactions: u32 = 0,
     pub const protobuf = .{
         .id = 1, .name = .{ 2, .string }, .group = 3, .group_name = .{ 4, .string }, .archived = .{ 5, .sint }, .expected = .{ 6, .sint },
         .used = .{ 7, .sint }, .progress = 8, .touched = 9, .spends = 10, .items = 11, .balance = .{ 12, .sint },
+        .transactions = 13,
     };
 };
 
@@ -454,6 +457,7 @@ pub fn projectOf(scratch: Allocator, found: records.Project) Allocator.Error!Pro
         .spends = spends,
         .items = items,
         .balance = found.expected.minus(found.used).cents,
+        .transactions = found.transactions,
     };
 }
 

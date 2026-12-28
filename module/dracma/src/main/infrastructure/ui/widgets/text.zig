@@ -12,13 +12,17 @@ pub const Options = struct {
     width: uis.Size = .fit,
     alignment: uis.TextAlign = .left,
     color: ?uis.Color = null,
+    /// As wide as the text while its parent, a row, has the room; cut when it does not.
+    yields: bool = false,
 };
 
 pub fn label(ui: *Ui, theme: *const themes.Theme, key: uis.Key, text: []const u8, options: Options) !void {
     const style = styleOf(ui, theme, options.kind);
     const size = try ui.measure(text, style);
     const content: [2]i32 = .{ if (options.width == .fit) size[0] else 0, size[1] };
-    _ = try ui.leaf(key, .{ .width = options.width, .content = content });
+    if (options.yields) {
+        _ = try ui.leaf(key, .{ .width = .{ .upto = .{ .most = size[0] } }, .content = .{ 0, size[1] } });
+    } else _ = try ui.leaf(key, .{ .width = options.width, .content = content });
     const quiet = options.kind == .muted or options.kind == .caption or options.kind == .tag;
     const color = options.color orelse if (quiet) theme.palette.muted else theme.palette.text;
     try ui.paint(.{ .text = .{ .text = text, .style = style, .color = color, .alignment = options.alignment } });

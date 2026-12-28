@@ -20,8 +20,8 @@
     let drawn = null;
 
     const remaining = (ms) => {
-        const minutes = Math.floor(ms / 60_000);
-        if (minutes < 1) return App.t("admin.ui.left.under");
+        if (ms < 60_000) return App.t("admin.ui.left.under");
+        const minutes = Math.ceil(ms / 60_000);
         return minutes === 1 ? App.t("admin.ui.left.one") : App.t("admin.ui.left.many", {n: minutes});
     };
 
@@ -95,6 +95,7 @@
             field,
             button: App.t("ui.common.confirm"),
             danger: false,
+            width: 460,
             confirm: async (dialog) => {
                 const password = field.querySelector("input").value;
                 const done = await App.api("POST", "/admin/sudo", {send: "admin.Password", body: {password}, as: "admin.Sudo"});
@@ -112,7 +113,7 @@
         const button = h("button.primary", {type: "button", "data-action": "ask"}, App.t("admin.ui.locked.ask"));
         button.addEventListener("click", ask);
         return h("section.card.admin-locked", {"data-locked": ""},
-            h("h2.heading", ended ? App.t("admin.ui.expired.title", {until: state.until}) : App.t("admin.ui.locked.title")),
+            h("h2.heading.strong", ended ? App.t("admin.ui.expired.title", {until: state.until}) : App.t("admin.ui.locked.title")),
             h("p.muted", ended ? App.t("admin.ui.expired.first") : App.t("admin.ui.locked.first")),
             h("p.muted", ended ? App.t("admin.ui.expired.second") : App.t("admin.ui.locked.second")),
             h("div.row", button));
@@ -135,26 +136,26 @@
     const tools = () => {
         const refresh = h("button.primary", {type: "button", "data-action": "refresh"}, App.t("admin.ui.refresh"));
         refresh.addEventListener("click", () => App.busy(refresh, () => read({told: true})));
-        const updated = state.report?.updated ?? "—";
-        return h("div.admin-tools", h("span.muted", {"data-source": ""}, state.report?.source ?? ""), h("div.grow"),
+        const updated = state.report?.updated ?? "--:--:--";
+        return h("div.admin-tools", h("span.muted", {"data-source": ""}, state.report?.source ?? ""),
             h("span.muted", {"data-updated": ""}, App.t("admin.ui.updated", {time: updated})), refresh);
     };
 
     const card = (one) => h("section.card.admin-card", {"data-card": one.title},
-        h("div", h("strong", one.title), h("div.caption", one.note)),
+        h("strong", one.title), h("div.caption", one.note),
         one.lines.map((line) => h("div.admin-line", h("span.muted", line.label),
             h("strong", {class: tones[line.level] ?? "", "data-level": line.level}, line.value))));
 
     const section = (name, title, why, ...rest) => h("section.panel.admin-section", {"data-section": name},
-        h("div.admin-head", h("strong", title), h("span.caption", why), ...rest));
+        h("strong", title), h("span.caption", why), ...rest);
 
     const minutes = (rows) => section("minutes", App.t("admin.ui.minutes.title"),
         App.t("admin.ui.minutes.text"),
-        h("div.scroll-x", h("table.grid",
+        h("table.lines.admin-minutes",
             h("thead", h("tr", [App.t("admin.ui.minutes.minute"), App.t("admin.ui.minutes.requests"), "2xx", "4xx", "5xx", "p50", "p95", "p99"].map((title) => h("th", {scope: "col"}, title)))),
             h("tbody", rows.map((row) => h("tr", {"data-minute": row.time}, h("th", {scope: "row"}, row.time), h("td", row.total),
                 h("td", row.ok), h("td", row.client), h("td", {class: tones[row.level] ?? ""}, row.server),
-                h("td", row.p50), h("td", row.p95), h("td", row.p99)))))));
+                h("td", row.p50), h("td", row.p95), h("td", row.p99))))));
 
     const matches = (level) => state.level === "all" || state.level === level;
 
@@ -166,11 +167,11 @@
             }});
         const shown = list.filter((one) => matches(one.level));
         const body = shown.length === 0 ? h("p.muted.empty", {"data-empty": ""}, App.t("admin.ui.notices.none"))
-            : h("table.grid.admin-notices",
+            : h("table.lines.admin-notices",
                 h("thead", h("tr", [App.t("admin.ui.notices.time"), App.t("admin.ui.level.title"), App.t("admin.ui.notices.origin"), App.t("admin.ui.notices.message")].map((title) => h("th", {scope: "col"}, title)))),
                 h("tbody", shown.map((one) => h("tr", {"data-notice": one.level}, h("td", one.time),
                     h("td", h(one.level === "warning" ? "span.badge.warning" : "span.badge.failure", noticeNames[one.level] ?? one.level)),
-                    h("td", one.origin), h("td.message", one.text)))));
+                    h("td.muted", one.origin), h("td.message", one.text)))));
         return section("notices", App.t("admin.ui.notices.title"), App.t("admin.ui.notices.text"),
             h("label.labeled.admin-level", h("span.caption", App.t("admin.ui.level.title")), combo), body);
     };
@@ -207,15 +208,13 @@
         });
         const made = state.code;
         return h("section.card.admin-signup", {"data-signup": ""},
-            h("div", h("strong", App.t("admin.ui.signup.title")), h("div.caption",
-                App.t("admin.ui.signup.text"))),
+            h("strong", App.t("admin.ui.signup.title")), h("div.caption", App.t("admin.ui.signup.text")),
             form, said,
-            h("div.admin-code", {"aria-live": "polite"}, h("strong", {"data-code": ""}, made?.code ?? ""),
+            h("div.admin-code", {"aria-live": "polite"}, h("strong.display", {"data-code": ""}, made?.code ?? ""),
                 h("span.caption", made ? App.t("admin.ui.signup.note", {login: made.login, until: made.until}) : "")));
     };
 
     const health = () => {
-
         const report = state.report;
         return h("div.admin", banner(), tools(), signupCard(),
             report ? h("div.admin-cards", report.cards.map(card)) : null,

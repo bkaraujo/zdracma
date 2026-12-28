@@ -36,7 +36,7 @@ Backend: **o próprio do Zig em x86_64** (compila mais rápido), **LLVM nas outr
 
 ## Estrutura de `build/`
 
-- `module/`: programas executados durante o build: o organizador de imports (`organize_imports.zig`), os grupos de checks (`build.of_<grupo>.zig`), o coverage (`coverage.zig`, `coverage_instrument.zig`) e os empacotadores do AppImage (`appimage.zig`) e das imagens Docker (`docker.zig`).
+- `module/`: programas executados durante o build: o organizador de imports (`organize_imports.zig`), os grupos de checks (`build.of_<grupo>.zig`), o coverage (`coverage.zig`, `coverage_instrument.zig`), os empacotadores do AppImage (`appimage.zig`) e das imagens Docker (`docker.zig`) e o compilador das folhas do cliente web (`sass.zig`: cada `.scss` ou `.sass` de `src/web`, menos os `_nome`, vira `/static/<nome>.css` no binário; usa `commons/lang/scss.zig`).
 - `rules/`: uma regra por arquivo (`cyclomatic.zig`, `layers.zig`...), sem `main`; cada grupo de `module/` lista as suas.
 - `tools/`: apoio importado pelos de `module/` e `rules/` (`conf.zig`, `source.zig`, `group.zig`, `flow.zig`, `containers.zig`, `coverage_probe.zig`).
   Cada arquivo é um módulo que importa os outros pelo caminho a partir da raiz do projeto (`@import("build/tools/source.zig")`, `@import("build/rules/layers.zig")`); `module/` importa todos eles do mesmo jeito. Não use caminhos relativos (`../tools/...`): o Zig os recusa fora da raiz do módulo.

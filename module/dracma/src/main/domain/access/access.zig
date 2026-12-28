@@ -178,10 +178,16 @@ fn checkDigit(digits: []const u8) u8 {
 /// same), so nobody can register it.
 pub const initial_admin_cpf = "00000000000";
 
-/// The login that Entrar takes: a CPF, or the one of the initial administrator, by its digits, into `out`.
+/// The login of the test user, which exists only where someone wrote it into the database by hand (with a ledger for each
+/// situation to test): no CPF either, so nobody can register it, nor be invited by it.
+pub const test_cpf = "99999999999";
+
+/// The login that Entrar takes: a CPF, or the one of the initial administrator or of the test user, by its digits, into
+/// `out`.
 pub fn signInText(out: *[cpf_len]u8, text: []const u8) ?[]const u8 {
     const digits = cpfDigits(out, text) orelse return null;
-    return if (validCpf(digits) or std.mem.eql(u8, digits, initial_admin_cpf)) digits else null;
+    const known = std.mem.eql(u8, digits, initial_admin_cpf) or std.mem.eql(u8, digits, test_cpf);
+    return if (validCpf(digits) or known) digits else null;
 }
 
 /// The text typed as a CPF, if it is one: its digits, into `out`.

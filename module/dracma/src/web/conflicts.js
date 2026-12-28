@@ -30,7 +30,7 @@
         Shell.refresh();
     };
 
-    const discard = (one) => Dialog.open({title: App.t("conflicts.ui.discard.title"),
+    const discard = (one) => Dialog.open({title: App.t("conflicts.ui.discard.title"), width: 480, line: false, danger: false,
         lines: [[App.t("conflicts.ui.discard.question", {name: one.description})]], button: App.t("conflicts.ui.discard"), confirm: async (dialog) => {
             const done = await App.api("DELETE", address(one), {as: "screen.Done"});
             if (!done.ok) return dialog.said(App.said(done.refused));
@@ -50,8 +50,8 @@
 
     const rowOf = (one) => {
         const id = Protobuf.idText(one.id);
-        const row = h("tr", {"data-held": "", class: chosen === id ? "chosen" : "", tabindex: "0"}, h("td", Days.day(one.day)),
-            h("td.name", one.description), h("td", h("span.badge.warning", reasons[one.reason])), h("td.amount", Money.element(one.amount)));
+        const row = h("div.line", {"data-held": "", class: chosen === id ? "chosen" : "", tabindex: "0"}, h("span", Days.day(one.day)),
+            h("span.name", one.description), h("span", reasons[one.reason]), h("span.amount", Money.format(one.amount)));
         const pick = () => {
             chosen = id;
             Shell.refresh();
@@ -71,11 +71,10 @@
             const typed = Combo.plain(search.trim());
             const held = done.value.held.filter((one) => typed === "" || Combo.plain(one.description).includes(typed));
             const intro = h("p.muted", App.t("conflicts.ui.explained"));
-            if (done.value.held.length === 0) return App.fill(body, h("div.conflicts", intro, h("p.muted", {"data-empty": ""}, App.t("conflicts.ui.none"))));
+            if (done.value.held.length === 0) return App.fill(body, h("div.conflicts", intro, h("p.strong", {"data-empty": ""}, App.t("conflicts.ui.none"))));
             const picked = held.find((one) => Protobuf.idText(one.id) === chosen);
-            App.fill(body, h("div.conflicts", intro, h("section.panel", h("table.grid",
-                h("thead", h("tr", titles.map((title) => h("th", {scope: "col"}, title)))),
-                h("tbody", held.map(rowOf)))), picked ? foot(picked) : null));
+            App.fill(body, h("div.conflicts", intro, Screens.table("conflicts-list",
+                titles.map((title, index) => index === 3 ? [title, "amount"] : title), held.map(rowOf)), picked ? foot(picked) : null));
         });
     };
 

@@ -10,7 +10,6 @@
 (() => {
     "use strict";
     const h = App.h;
-    const colors = ["#3B82F6", "#22C55E", "#F97316", "#A855F7", "#14B8A6", "#EC4899", "#EAB308", "#EF4444"];
     /** The months as Jan, Fev: without the dot of the abbreviation. */
     const short = Array.from({length: 12}, (_, index) => App.t(`format.month.short.${index + 1}`))
         .map((month) => month[0].toUpperCase() + month.slice(1).replace(".", ""));
@@ -142,33 +141,35 @@
             input.addEventListener("blur", () => setTimeout(() => {
                 if (input.isConnected && document.activeElement !== input && state.editing === editing) confirm(null);
             }, 0));
-            return h("span.cell", {"data-editing": "", class: state.said ? "refused" : ""}, input);
+            return h("td.cell", {"data-editing": "", class: state.said ? "refused" : ""}, input);
         }
-        const button = h("button.cell", {type: "button", "aria-label": label, title: App.t("budget.ui.cell.edit")}, Money.format(row.months[month]));
+        const button = h("button", {type: "button", "aria-label": label, title: App.t("budget.ui.cell.edit")}, Money.format(row.months[month]));
         button.addEventListener("click", () => edit(year, account, month));
-        return h("span.cell", button);
+        return h("td.cell.pick", button);
     };
 
-    const dot = (row) => {
-        const made = h("span.dot");
-        if (row.color > 0) made.style.background = colors[(row.color - 1) % colors.length];
-        else made.classList.add("income");
-        return made;
+    /** A group adds up its accounts: a click on it says so. */
+    const refusedGroup = () => {
+        state.said = App.t("budget.ui.group.refused");
+        Shell.refresh();
     };
 
-    const rowOf = (year, row, depth) => {
-        const name = h("span.name", row.kind === "group" ? dot(row) : null, h(row.kind === "group" ? "strong" : "span", row.name));
-        name.style.paddingLeft = `${12 + depth * 16}px`;
-        if (row.kind === "title") return h("div.line.title", {"data-row": row.name}, h("span.name", row.name.toUpperCase()));
-        const months = row.months.map((cents, month) => row.kind === "leaf" ? cellOf(year, row, month) : h("span.amount", Money.format(cents)));
-        return h(`div.line.${row.kind}`, {"data-row": row.name}, name, months,
-            h("span.amount.strong", Money.format(row.total)), h("span.amount.muted", Money.format(row.before)));
+    const rowOf = (year, row) => {
+        const whole = (cents, kind = "") => h(`td.cell.amount${kind}`, Money.format(cents));
+        const months = Array.from({length: 12}, (_, month) => {
+            if (row.kind === "leaf") return cellOf(year, row, month);
+            const cell = whole(row.months[month] ?? 0);
+            cell.addEventListener("click", refusedGroup);
+            return cell;
+        });
+        return {name: row.name, depth: row.depth, attributes: {"data-row": row.name, class: `line of-${row.kind}${row.depth === 0 ? " strong" : ""}`},
+            cells: [...months, whole(row.total), whole(row.before)]};
     };
 
-    const card = (name, caption, cents, note, kind = "") => h("div.figure", {"data-figure": name},
-        h("span.caption", caption), h(`span.value${kind}`, Money.real(cents)), h("span.caption", note));
-
-    const average = (cents) => App.t("budget.ui.average", {value: Money.real(cents)});
+    const resultOf = (found) => {
+        const cells = [...found.result, found.total, found.before].map((cents) => h("td.cell.amount", {class: Screens.toneOf(cents)}, Money.format(cents)));
+        return {name: App.t("budget.ui.result"), depth: 0, attributes: {"data-row": App.t("budget.ui.result"), class: "line result strong"}, cells};
+    };
 
     const draw = (body, ctx) => {
         const mine = ++asked;
@@ -181,30 +182,18 @@
             if (!done.ok) return App.fill(body, h("p.said", App.said(done.refused)));
             const found = done.value;
             leaves = found.rows.filter((row) => row.kind === "leaf").map((row) => ({id: idText(row.id), months: row.months.map((cents) => BigInt(cents))}));
-            const total = BigInt(found.total);
-            let expense = false;
-            const rows = found.rows.map((row) => {
-                if (row.kind === "title") expense = true;
-                return rowOf(year, row, Math.max(0, row.depth - (expense ? 1 : 0)));
-            });
-            const tone = total < 0n ? ".neg" : ".pos";
-            App.fill(body, h("div.budget",
-                h("div.figures.four",
-                    card("income", App.t("budget.ui.income.planned"), found.income, average(found.income_average), ".pos"),
-                    card("expense", App.t("budget.ui.expense.planned"), found.expense, average(found.expense_average), ".neg"),
-                    card("result", App.t("budget.ui.result.planned"), found.total,
-                        App.t("budget.ui.result.share", {share: Money.hundredths(found.percent)}), tone),
-                    card("before", App.t("budget.ui.before", {year: year - 1}), found.before, App.t("budget.ui.before.hint"))),
-                h("p.caption.hint", App.t("budget.ui.hint")),
+            const grid = Screens.grid({name: "budget", kind: "table.budget", rows: [...found.rows.map((row) => rowOf(year, row)), resultOf(found)],
+                titles: [App.t("budget.ui.column.account"), ...short, App.t("budget.ui.column.total"), App.t("budget.ui.column.before", {year: year - 1})]});
+            grid.querySelector("table").setAttribute("aria-label", App.t("budget.ui.table", {year}));
+            App.fill(body, h("div.stack.budget",
+                Screens.figures(
+                    Screens.figure("income", App.t("budget.ui.income.expected"), Money.format(found.income), {tone: "pos"}),
+                    Screens.figure("expense", App.t("budget.ui.expense.expected"), Money.format(found.expense), {tone: "neg"}),
+                    Screens.figure("result", App.t("budget.ui.result.expected"), Money.format(found.total), {tone: Screens.toneOf(found.total)}),
+                    Screens.figure("realized", App.t("budget.ui.expense.realized"), Money.format(found.realized),
+                        {note: App.t("budget.ui.realized.share", {share: Money.hundredths(found.realized_share)})})),
                 h("p.said.reserved", {role: "alert", title: state.said}, state.said),
-                h("div.grid-scroll", h("div.table.budget", {role: "table", "aria-label": App.t("budget.ui.table", {year})},
-                    h("div.head", h("span", App.t("budget.ui.column.account")), short.map((month) => h("span.amount", month)),
-                        h("span.amount", App.t("budget.ui.column.total.year", {year})),
-                        h("span.amount", App.t("budget.ui.column.before.full", {year: year - 1}))),
-                    rows,
-                    h(`div.line.result${tone}`, {"data-row": App.t("budget.ui.result")}, h("span.name.strong", App.t("budget.ui.result")),
-                        found.result.map((cents) => h("span.amount", Money.format(cents))),
-                        h("span.amount", Money.format(found.total)), h("span.amount.muted", Money.format(found.before)))))));
+                grid));
             const input = body.querySelector("[data-editing] input");
             if (input) {
                 input.focus();
@@ -217,7 +206,7 @@
     const tools = ({period}) => {
         const year = period.year;
         /** Asks first: the whole year is written in place of what it plans. */
-        const write = ({method, path, title, line, button, said}) => Dialog.open({title, button,
+        const write = ({method, path, title, line, button, said}) => Dialog.open({title, button, width: 480, line: false, danger: false,
             lines: [[line], [App.t("budget.ui.replaced"), "muted"]],
             confirm: async (dialog) => {
                 const done = await App.api(method, `/ledgers/${ledgerId()}/budget/${year}${path}`, {as: "screen.Done"});

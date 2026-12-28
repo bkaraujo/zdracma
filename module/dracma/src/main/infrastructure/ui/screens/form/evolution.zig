@@ -69,7 +69,7 @@ pub const Evolution = struct {
         const listed = watch.lap();
         const spec: grids.Spec = .{ .head = messages.text("widgets.column.account"), .titles = &titles };
         if (try grids.grid(ui, theme, .{ .name = "grid" }, &self.scroll, spec, rows)) |pick| {
-            if (self.memory == null) self.keep(ui, screen.child("grid"), ui.px(memories.width) + gap, spec.cell_width);
+            if (self.memory == null) self.keep(ui, screen.child("grid"), gap, spec.cell_width);
             self.memory = .{ .account = accounts.items[pick.row], .column = pick.column };
             self.lines = .{};
         }
@@ -82,11 +82,12 @@ pub const Evolution = struct {
     }
 
     // coverage: off
-    /// The panel takes `cut` pixels off the grid's right: scrolls the least so the value just clicked (under the
+    /// The panel, `gap` pixels from it, takes its width off the grid's right: scrolls the least so the value just clicked (under the
     /// pointer, `cell` logical pixels wide at most) stays in sight. The grid was there, and so was the pointer.
-    fn keep(self: *Evolution, ui: *const Ui, grid: uis.Id, cut: i32, cell: i32) void {
+    fn keep(self: *Evolution, ui: *const Ui, grid: uis.Id, gap: i32, cell: i32) void {
         const rect = ui.rectOf(grid) orelse return;
         const pointer = ui.input.pointer orelse return;
+        const cut = memories.widthIn(ui, rect.w - gap) + gap;
         self.scroll.left +|= @max(pointer[0] + ui.px(cell) - (rect.x + rect.w - cut), 0);
     }
 

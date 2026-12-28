@@ -188,7 +188,7 @@
     const ledgers = (list) => h("section", {"data-section": "ledgers"},
         h("div.strong", App.t("access.ui.choose.ledgers")),
         list.length === 0 ? h("div.muted", App.t("access.ui.choose.none")) : null,
-        h("div.ledgers", list.map((ledger) => {
+        list.length === 0 ? null : h("div.ledgers", list.map((ledger) => {
             const card = h("div.card.ledger", {tabindex: "0", role: "button", "data-ledger": ledger.name},
                 h("div.strong", ledger.name),
                 h("div.row", h("span.badge", roleNames[ledger.role] ?? ""),

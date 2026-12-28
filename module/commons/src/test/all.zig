@@ -52,6 +52,8 @@ test {
     _ = @import("yaml_test.zig");
     _ = @import("zone_test.zig");
     _ = @import("html_test.zig");
+    _ = @import("css_test.zig");
+    _ = @import("scss_test.zig");
     _ = @import("htmx_test.zig");
     _ = @import("document_test.zig");
     _ = @import("logger_types_test.zig");

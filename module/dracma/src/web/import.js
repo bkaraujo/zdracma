@@ -12,19 +12,16 @@
     const h = App.h;
     const issuers = {btg: App.t("importing.ui.issuer.btg"), sicoob: App.t("importing.ui.issuer.sicoob"),
         santander: App.t("importing.ui.issuer.santander"), flash: App.t("importing.ui.issuer.flash")};
-    const situations = {new: [App.t("importing.ui.situation.new"), "ok"], duplicate: [App.t("importing.ui.situation.duplicate"), "quiet"],
-        closed: [App.t("importing.ui.situation.closed"), "quiet"]};
-    const sources = {rule: App.t("importing.ui.source.rule"), history: App.t("importing.ui.source.history"),
-        chosen: App.t("importing.ui.source.chosen")};
+    const situations = {new: App.t("importing.ui.situation.new"), duplicate: App.t("importing.ui.situation.in_book"),
+        closed: App.t("importing.ui.situation.closed")};
 
     /** The file (name and bytes), the review the server gave, what was chosen of each line and how it ended. */
-    const colors = ["#3B82F6", "#22C55E", "#F97316", "#A855F7", "#14B8A6", "#EC4899", "#EAB308", "#EF4444"];
     const state = {name: "", bytes: null, password: "", review: null, account: null, choices: new Map(), accept: false,
-        changing: new Set(), done: null, said: ""};
+        done: null, said: ""};
     let asked = 0;
     let shown = null;
     let search = "";
-    /** The accounts that may be a category, as Lançar offers them. */
+    /** The accounts that may be a category, with their groups. */
     let categories = null;
 
     const ledgerId = () => App.ledger.get().id;
@@ -45,7 +42,6 @@
         asked += 1;
         Object.assign(state, {name: "", bytes: null, password: "", review: null, account: null, accept: false, done: null, said: ""});
         state.choices.clear();
-        state.changing.clear();
         render();
     };
     App.on("owner", () => {
@@ -115,9 +111,7 @@
     };
 
     const steps = (at) => h("ol.steps", {"data-steps": ""}, ["file", "review", "done"].map((name, index) =>
-        h("li", {class: index === at ? "current" : (index < at ? "past" : "")}, h("span.number", index < at ? "✓" : String(index + 1)), h("span", App.t(`importing.ui.${name}`)))));
-
-    const accepted = () => h("p.muted.caption", {"data-accepted": ""}, App.t("importing.ui.accepted"));
+        h("li", {class: index === at ? "current" : (index < at ? "past" : "")}, `${index + 1}. ${App.t(`importing.ui.${name}`)}`)));
 
     /** Arquivo: the file and its password, and Ler arquivo. */
     const chooseFile = () => {
@@ -140,8 +134,19 @@
             state.choices.clear();
             await review();
         }, () => Toast.show(App.said({key: "server.unreachable"}))));
-        return h("section.card.import-file", {"data-step": "file"}, h("h2.heading", App.t("importing.ui.file")),
-            h("label.labeled", {"data-field": "file"}, h("span.caption", App.t("importing.ui.file.label")), input), password, said, h("div.row.end", read));
+        const named = h("input", {type: "text", readonly: true, tabindex: "-1", placeholder: App.t("importing.ui.path.example"), "aria-label": App.t("importing.ui.path")});
+        const pick = h("button", {type: "button", "data-action": "choose_file"}, App.t("importing.ui.choose_file"));
+        const choose = () => input.click();
+        pick.addEventListener("click", choose);
+        named.addEventListener("click", choose);
+        input.addEventListener("change", () => {
+            named.value = input.files[0]?.name ?? "";
+        });
+        password.querySelector(".caption").className = "tag";
+        return h("section.card.import-file", {"data-step": "file"}, h("h2.strong", App.t("importing.ui.file")),
+            h("p.caption", {"data-accepted": ""}, App.t("importing.ui.accepted.short")),
+            h("div.labeled", {"data-field": "file"}, h("span.tag", App.t("importing.ui.path")), h("div.row", h("div.grow", named), pick, input)),
+            password, said, h("div.row", read));
     };
 
     /** "Santander · Fatura de cartão · final 4821 · 08/11/2026 a 07/12/2026". */
@@ -152,8 +157,7 @@
     const head = (found) => {
         const change = h("button", {type: "button", "data-action": "change_file"}, App.t("importing.ui.change_file"));
         change.addEventListener("click", reset);
-        const kind = /\.csv$/i.test(state.name) ? "CSV" : "PDF";
-        return h("div.card.file-card", {"data-file": ""}, h("span.badge.quiet", kind),
+        return h("div.card.file-card", {"data-file": ""},
             h("div.names", h("span.strong", state.name), h("span.caption", {"data-describe": ""}, describe(found))), change);
     };
 
@@ -166,7 +170,7 @@
                 review();
             });
             return button;
-        })));
+        })), state.account ? null : h("span.muted", App.t("importing.ui.destination.choose")));
 
     const total = (found) => {
         const accept = h("input", {type: "checkbox", name: "accept"});
@@ -175,58 +179,41 @@
             state.accept = accept.checked;
         });
         return h("div.card", {"data-total": ""},
-            h(found.matches ? "span.badge" : "span.badge.warning", App.t(found.matches ? "importing.ui.matches" : "importing.ui.differs")),
-            h("span.caption", App.t("importing.ui.totals", {declared: Money.real(found.declared), total: Money.real(found.total)})),
-            found.matches ? null : h("label.check", accept, App.t("importing.ui.accept")),
+            h(found.matches ? "span.badge.ok" : "span.badge.warning", App.t(found.matches ? "importing.ui.matches" : "importing.ui.differs")),
+            h("span.caption", App.t("importing.ui.totals", {declared: Money.format(found.declared), total: Money.format(found.total)})),
+            found.matches ? null : h("label.check", accept, h("span", App.t("importing.ui.accept"))),
             h("span.caption.muted", App.t("importing.ui.note")));
     };
 
-    /** The category of a line: the list to choose from, or what it goes into and why, with Trocar. */
-    const categoryCell = (line) => {
-        const fresh = line.status === "new";
-        if (fresh && (!line.category || state.changing.has(line.index))) {
-            const combo = Combo.create({name: `category-${line.index}`, options: categories, placeholder: App.t("importing.ui.choose"),
-                none: App.t("chart.ui.none"), chosen: line.category ? Protobuf.idText(line.category) : null, onPick: (value) => {
-                    state.changing.delete(line.index);
-                    choose(line, {category: value});
-                }});
-            combo.querySelector("input").setAttribute("aria-label", App.t("importing.ui.category_of", {name: line.name}));
-            return combo;
-        }
-        if (!line.category) return h("span.muted", "—");
-        const dot = h("span.dot");
-        // The number of the group of the category, zero for none: the colors are the screens'.
-        if (line.color > 0) dot.style.background = colors[(line.color - 1) % colors.length];
-        const change = fresh ? h("button.link", {type: "button", "data-action": "change_category"}, App.t("importing.ui.category.change")) : null;
-        change?.addEventListener("click", () => {
-            state.changing.add(line.index);
-            render();
-            document.querySelector(`[data-combo="category-${line.index}"] input`)?.focus();
-        });
-        return h("span.category", dot, h("span", line.category_name), sources[line.source] ? h("span.caption", sources[line.source]) : null, change);
+    /** The list of the categories of a line still to import, with the one it goes into. */
+    const categoryOf = (line) => {
+        const chosen = line.category ? Protobuf.idText(line.category) : null;
+        const combo = Combo.create({name: `category-${line.index}`, options: categories, placeholder: App.t("importing.ui.choose"),
+            none: App.t("chart.ui.none"), chosen, onPick: (value) => choose(line, {category: value})});
+        combo.querySelector("input").setAttribute("aria-label", App.t("importing.ui.category_of", {name: line.name}));
+        return combo;
     };
 
     const row = (line) => {
         const fresh = line.status === "new";
-        const check = h("input", {type: "checkbox", "aria-label": App.t("importing.ui.import_line", {name: line.name}), disabled: !fresh});
+        const check = h("input", {type: "checkbox", "aria-label": App.t("importing.ui.import_line", {name: line.name})});
         check.checked = line.include;
         check.addEventListener("change", () => choose(line, {include: check.checked}));
         const description = h("input", {name: `description-${line.index}`, placeholder: App.t("importing.ui.description.optional"), value: line.description,
-            disabled: !fresh, "aria-label": App.t("importing.ui.description_of", {name: line.name})});
+            autocomplete: "off", "aria-label": App.t("importing.ui.description_of", {name: line.name})});
         description.addEventListener("change", () => choose(line, {description: description.value}));
-        const [situation, tone] = situations[line.status];
-        return h("tr", {"data-line": line.index, class: fresh ? "" : "off"},
-            h("td", check), h("td", Days.day(line.day)), h("td.name", line.name), h("td", description), h("td", categoryCell(line)),
-            h("td", h(`span.badge.${tone}`, situation)), h("td.amount", Money.element(line.amount, {signed: true})));
+        return h("div.line", {"data-line": line.index, class: fresh ? "" : "off"},
+            h("span.control", fresh ? check : null), h("span", Days.day(line.day)), h("span.name", line.name), h("span.control", fresh ? description : null),
+            h("span.control.category", fresh ? categoryOf(line) : null), h(fresh ? "span.pos" : "span.muted", situations[line.status]),
+            h("span.amount", {class: line.amount > 0 ? "pos" : ""}, Money.format(line.amount)));
     };
 
     const table = (found) => {
         const typed = Combo.plain(search.trim());
         const lines = found.lines.filter((line) => typed === "" || Combo.plain(`${line.name} ${line.description}`).includes(typed));
-        return h("section.panel", h("div.scroll-x", h("table.grid.import-lines",
-            h("thead", h("tr", h("th", {scope: "col"}, ""), ["day", "name", "description", "category", "situation", "amount"].map((column) =>
-                h("th", {scope: "col"}, App.t(`importing.ui.${column}`))))),
-            h("tbody", lines.length === 0 ? h("tr", h("td.muted", {colspan: 7}, App.t("importing.ui.lines.none"))) : lines.map(row)))));
+        return h("div.table.list.import-lines", h("div.head", h("span"), ["day", "name", "description", "category", "situation", "amount"].map((column) =>
+            h(column === "amount" ? "span.amount" : "span", App.t(`importing.ui.${column}`)))),
+        h("div.rows.scrolls", lines.length === 0 ? h("p.muted", App.t("importing.ui.lines.none")) : lines.map(row)));
     };
 
     const foot = (found) => {
@@ -234,18 +221,18 @@
         cancel.addEventListener("click", reset);
         const go = h("button.primary", {type: "button", "data-action": "import", disabled: found.warning !== ""}, App.t("importing.ui.import_lines", {count: found.count}));
         go.addEventListener("click", () => App.busy(go, importLines, () => Toast.show(App.said({key: "server.unreachable"}))));
-        const strong = {"{count}": h("strong", String(found.count)), "{total}": h("strong", Money.real(found.chosen_total))};
-        const going = App.t("importing.ui.foot", {seen: found.duplicates}).split(/(\{\w+\})/).map((part) => strong[part] ?? part);
-        return h("div.import-foot", {"data-foot": ""},
-            h("div.names", h("span", {"data-count": ""}, going),
-            found.warning ? h("span.warning-text", {"data-warning": ""}, found.warning) : null),
-            h("div.row", cancel, go));
+        const going = App.t("importing.ui.foot", {seen: found.duplicates, count: found.count, total: Money.format(found.chosen_total)});
+        // The line of the warning is always there, so the table keeps its height.
+        const warning = App.saidLine();
+        warning.textContent = found.warning;
+        if (found.warning) warning.setAttribute("data-warning", "");
+        return h("div.import-foot", {"data-foot": ""}, h("div.names", h("span.muted", {"data-count": ""}, going), warning), cancel, go);
     };
 
     const imported = () => {
         const again = h("button.primary", {type: "button", "data-action": "again"}, App.t("importing.ui.again"));
         again.addEventListener("click", reset);
-        return h("section.card", {"data-step": "done"}, h("h2.heading", App.t("importing.ui.done")),
+        return h("section.card", {"data-step": "done"}, h("h2.strong", App.t("importing.ui.done")),
             h("p", App.t("importing.ui.written", {account: state.done.account, count: state.done.count})), h("div.row", again));
     };
 
@@ -253,9 +240,9 @@
         if (!shown || !document.contains(shown)) return;
         if (state.done) return App.fill(shown, h("div.importing", steps(2), imported()));
         const found = state.review;
-        if (!found) return App.fill(shown, h("div.importing", steps(0), chooseFile(), accepted()));
-        App.fill(shown, h("div.importing", steps(1), head(found), h("div.import-setup", destination(found), total(found)),
-            table(found), foot(found), accepted()));
+        if (!found) return App.fill(shown, h("div.importing", steps(0), chooseFile()));
+        App.fill(shown, h("div.importing", steps(1), h("div.import-review", head(found),
+            h("div.import-setup", destination(found), total(found)), table(found), foot(found))));
     };
 
     const draw = (body, view) => {
@@ -263,10 +250,11 @@
         search = view.search;
         if (categories) return render();
         const here = App.still();
-        Screens.load(body, () => App.api("GET", `/ledgers/${ledgerId()}/accounts`, {as: "screen.Choices"}), (done) => {
+        Screens.load(body, () => App.api("GET", `/ledgers/${ledgerId()}/chart`, {as: "screen.Chart"}), (done) => {
             if (!here()) return;
             if (!done.ok) return App.fill(body, h("p.said", App.said(done.refused)));
-            categories = done.value.accounts.map((choice) => ({value: Protobuf.idText(choice.id), label: choice.name}));
+            categories = Combo.leaves(done.value.rows, ["income", "expense"]).filter((row) => !row.root && !row.inactive)
+                .map((row) => ({value: Protobuf.idText(row.id), label: row.path}));
             render();
         });
     };

@@ -8,6 +8,7 @@ const StaticFiles = static_files.StaticFiles;
 
 const files = [_]static_files.File{
     .{ .name = "app.js", .bytes = "run();", .etag = "\"js1\"" },
+    .{ .name = "font/sans.ttf", .bytes = "TTF", .etag = "\"ttf1\"" },
     .{ .name = "index.html", .bytes = "<main></main>", .etag = "\"page1\"" },
     .{ .name = "img/coin.png", .bytes = "PNG", .etag = "\"png1\"" },
 };
@@ -54,6 +55,7 @@ test "a file under the prefix goes with its type, its tag and no-cache" {
         "x-content-type-options: nosniff\r\n", "run();",
     }, &.{"content-security-policy"});
     try expectAnswer(&served, "GET /static/img/coin.png HTTP/1.1\r\n\r\n", &.{ "content-type: image/png\r\n", "PNG" }, &.{});
+    try expectAnswer(&served, "GET /static/font/sans.ttf HTTP/1.1\r\n\r\n", &.{ "content-type: font/ttf\r\n", "TTF" }, &.{});
 }
 
 test "HEAD answers the head of the file, without the body" {
@@ -170,6 +172,23 @@ test "the same bytes have the same tag in development, and other bytes another" 
     try equalText(first, try static_files.tag(arena.allocator(), "abc"));
     try expect(!std.mem.eql(u8, first, try static_files.tag(arena.allocator(), "abd")));
     try expect(first.len == 18 and first[0] == '"' and first[17] == '"');
+}
+
+test "in development the CSS of a sheet is compiled on each request, and one that is wrong fails it" {
+    var tmp = std.testing.tmpDir(.{});
+    defer tmp.cleanup();
+    const io = std.testing.io;
+    try tmp.dir.writeFile(io, .{ .sub_path = "app.scss", .data = "@use 'look'; a { b: look.$gap * 2; }" });
+    try tmp.dir.writeFile(io, .{ .sub_path = "_look.scss", .data = "$gap: 4px;" });
+    var served: StaticFiles = .{ .files = &files, .directory = .{ .dir = tmp.dir, .io = io } };
+    try expectAnswer(&served, "GET /static/app.css HTTP/1.1\r\n\r\n", &.{ "text/css", "b: 8px;" }, &.{});
+    try tmp.dir.writeFile(io, .{ .sub_path = "_look.scss", .data = "$gap: 5px;" });
+    try expectAnswer(&served, "GET /static/app.css HTTP/1.1\r\n\r\n", &.{"b: 10px;"}, &.{});
+
+    var arena = std.heap.ArenaAllocator.init(std.testing.allocator);
+    defer arena.deinit();
+    try tmp.dir.writeFile(io, .{ .sub_path = "_look.scss", .data = "$gap: ;" });
+    try std.testing.expectError(error.Syntax, served.find(arena.allocator(), "app.css"));
 }
 
 test "a file larger than the limit fails the request" {

@@ -1,0 +1,3 @@
+$open: 1;
+@mixin opened { b: 2; }
+@function opened($n) { @return $n + $open; }

@@ -173,7 +173,8 @@ pub const Projects = struct {
         const store = &context.book.ledger().projects;
 
         const cards = @import("infrastructure/ui/widgets/card.zig");
-        try cards.begin(ui, theme, .{ .name = "aside" }, .{ .width = .{ .fixed = ui.px(300) } });
+        // 31 parts of 100 of a narrow screen: the project beside it (`project_view.zig`) takes the others.
+        try cards.begin(ui, theme, .{ .name = "aside" }, .{ .width = .{ .upto = .{ .most = ui.px(300), .weight = 31 } } });
         // No taller than the screen: the groups scroll.
         ui.shape().shrinks = true;
         _ = try ui.open(.{ .name = "head" }, .{ .axis = .row, .width = .{ .grow = 1 }, .cross = .center });

@@ -55,11 +55,11 @@ pub const Shown = struct {
 const columns = [_]tables.Column{
     .{ .title = "", .width = .{ .fixed = 36 } },
     .{ .title = messages.text("importing.ui.day"), .width = .{ .fixed = 100 } },
-    .{ .title = messages.text("importing.ui.name") },
-    .{ .title = messages.text("importing.ui.description") },
-    .{ .title = messages.text("importing.ui.category"), .width = .{ .fixed = 260 } },
-    .{ .title = messages.text("importing.ui.situation"), .width = .{ .fixed = 110 } },
-    .{ .title = messages.text("importing.ui.amount"), .width = .{ .fixed = 110 }, .alignment = .right },
+    .{ .title = messages.text("importing.ui.name"), .width = .{ .grow = 150 } },
+    .{ .title = messages.text("importing.ui.description"), .width = .{ .grow = 150 } },
+    .{ .title = messages.text("importing.ui.category"), .width = .{ .upto = .{ .most = 260, .weight = 220 } } },
+    .{ .title = messages.text("importing.ui.situation"), .width = .{ .upto = .{ .most = 110, .weight = 110 } } },
+    .{ .title = messages.text("importing.ui.amount"), .width = .{ .upto = .{ .most = 110, .weight = 110 } }, .alignment = .right },
 };
 
 pub fn issuerName(issuer: documents.Issuer) []const u8 {
@@ -128,25 +128,55 @@ fn describe(context: *Context, document: Document) ![]const u8 {
 /// The accounts the document may go into; the one pressed.
 fn destination(ui: *Ui, theme: *const Theme, context: *Context, shown: Shown) !?Id {
     const ledger = context.book.ledger();
-    try cards.begin(ui, theme, .{ .name = "account" }, .{});
+    try cards.begin(ui, theme, .{ .name = "account" }, .{ .width = .{ .grow = 45 } });
     try texts.label(ui, theme, .{ .name = "label" }, messages.text("importing.ui.destination"), .{ .kind = .caption, .width = .{ .grow = 1 } });
-    _ = try ui.open(.{ .name = "accounts" }, .{ .axis = .row, .width = .{ .grow = 1 }, .gap = ui.px(theme.space.small) });
+    const frame = try ui.open(.{ .name = "accounts" }, .{ .width = .{ .grow = 1 }, .gap = ui.px(theme.space.small) });
+    const room = if (ui.rectOf(frame)) |rect| rect.w else std.math.maxInt(i32);
+    if (ui.rectOf(frame) == null) ui.unmeasured = true;
     const account = accountOf(shown);
     var picked: ?Id = null;
 
     const cycles = @import("domain/importing/cycle.zig");
 
     const forms = @import("infrastructure/ui/screens/dialog/project_form.zig");
+    var fitting: Fitting = .{ .room = room, .gap = ui.px(theme.space.small) };
+    try fitting.begin(ui);
     for (try reviews.accounts(ledger, context.scratch), 0..) |id, index| {
         if (!cycles.fits(ledger.chart.get(id), shown.document)) continue;
         const kind: buttons.Kind = if (forms.same(account, id)) .primary else .secondary;
+        const wide = (try ui.measure(context.name(id), texts.styleOf(ui, theme, .body)))[0] + 2 * ui.px(theme.space.medium);
+        try fitting.place(ui, wide);
         if (try buttons.button(ui, theme, .{ .index = index }, context.name(id), .{ .kind = kind, .dense = true })) picked = id;
     }
+    try ui.close();
     try ui.close();
     if (account == null) try texts.label(ui, theme, .{ .name = "none" }, messages.text("importing.ui.destination.choose"), .{ .kind = .muted });
     try cards.end(ui);
     return picked;
 }
+
+/// Rows of parts side by side, in a column of `room` pixels: what does not fit the row goes to the next.
+pub const Fitting = struct {
+    room: i32,
+    gap: i32,
+    used: i32 = 0,
+    row: usize = 0,
+
+    pub fn begin(self: *const Fitting, ui: *Ui) !void {
+        _ = try ui.open(.{ .index = self.row }, .{ .axis = .row, .width = .{ .grow = 1 }, .gap = self.gap });
+    }
+
+    /// Makes room for a part `wide` pixels wide, in the row open or in another.
+    pub fn place(self: *Fitting, ui: *Ui, wide: i32) !void {
+        if (self.used > 0 and self.used + wide > self.room) {
+            try ui.close();
+            self.row += 1;
+            self.used = 0;
+            try self.begin(ui);
+        }
+        self.used += wide + self.gap;
+    }
+};
 
 fn accountOf(shown: Shown) ?Id {
     const chosen = shown.chosen orelse return null;
@@ -157,7 +187,7 @@ fn accountOf(shown: Shown) ?Id {
 fn total(ui: *Ui, theme: *const Theme, context: *Context, shown: Shown) !void {
     const document = shown.document;
     const same = document.declared.eql(document.total());
-    try cards.begin(ui, theme, .{ .name = "total" }, .{ .width = .{ .fixed = ui.px(420) } });
+    try cards.begin(ui, theme, .{ .name = "total" }, .{ .width = .{ .upto = .{ .most = ui.px(420), .weight = 55 } } });
 
     const badges = @import("infrastructure/ui/widgets/badge.zig");
     if (same) {

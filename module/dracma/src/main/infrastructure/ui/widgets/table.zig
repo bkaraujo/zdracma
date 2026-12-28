@@ -18,6 +18,7 @@ pub const Column = struct {
     pub fn size(self: Column, ui: *const Ui) uis.Size {
         return switch (self.width) {
             .fixed => |logical| .{ .fixed = ui.px(logical) },
+            .upto => |wide| .{ .upto = .{ .most = ui.px(wide.most), .weight = wide.weight } },
             else => self.width,
         };
     }

@@ -22,16 +22,6 @@
     ];
     const shown = {...Object.fromEntries(types), bank: App.t("chart.ui.type.bank.short")};
     const bits = {bank: 0, cash: 1, credit: 2, broker: 3, asset: 4, liability: 5, equity: 6, expense: 7, income: 8};
-    const colors = ["#3B82F6", "#22C55E", "#F97316", "#A855F7", "#14B8A6", "#EC4899", "#EAB308", "#EF4444"];
-    const icons = {
-        add: '<path d="M12 5v14M5 12h14"/>',
-        edit: '<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M14 6l4 4"/>',
-        lock: '<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>',
-        unlock: '<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 7.5-2"/>',
-    };
-    const svg = (paths) => `<svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" ` +
-        `stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${paths}</svg>`;
-
     /** The groups closed, by id; those of the second level start closed. */
     const closed = new Set();
     let seeded = false;
@@ -53,8 +43,7 @@
     const idOf = (row) => Protobuf.idText(row.id);
 
     const button = (name, label, paths, call, kind = "") => {
-        const made = h(`button.icon${kind}`, {type: "button", "data-action": name, "aria-label": label, title: label.split(" ")[0]});
-        made.innerHTML = paths === "trash" ? Screens.trash : svg(icons[paths]);
+        const made = h(`button.icon${kind}`, {type: "button", "data-action": name, "aria-label": label, title: label.split(" ")[0]}, Screens.icon(paths));
         made.addEventListener("click", call);
         return made;
     };
@@ -77,13 +66,11 @@
         const open = searching || !closed.has(id);
         let toggle = h("span.spacer");
         if (row.groups && !searching) {
-            toggle = h("button.toggle", {type: "button", "aria-expanded": String(open), "aria-label": App.t(open ? "chart.ui.row.close" : "chart.ui.row.open", {name: row.name})}, open ? "▾" : "▸");
+            toggle = h("button.toggle", {type: "button", "aria-expanded": String(open), "aria-label": App.t(open ? "chart.ui.row.close" : "chart.ui.row.open", {name: row.name})}, open ? "\u2212" : "+");
         }
-        const dot = row.color > 0 ? h("span.dot") : null;
-        if (dot) dot.style.background = colors[(row.color - 1) % colors.length];
-        const name = h("span.tree", toggle, dot, h(row.root || row.groups ? "span.strong" : "span", row.name),
+        const name = h("span.leaf", toggle, h(row.root ? "span.strong.cut" : "span.cut", {title: row.name}, row.name),
             row.inactive ? h("span.badge.quiet", App.t("chart.ui.row.inactive")) : null);
-        name.style.paddingLeft = `${row.depth * 22}px`;
+        name.style.paddingLeft = `${row.depth * 20}px`;
         const actions = [button("add", App.t("chart.ui.row.add", {name: row.name}), "add", () => form({parent: id, type: typeUnder(row)}), ".ok-text")];
         if (!row.root) {
             actions.push(button("edit", App.t("chart.ui.row.edit", {name: row.name}), "edit", () => form({edit: row})));
@@ -93,7 +80,7 @@
         }
         const groups = row.groups && !searching;
         const line = h("div.line", {"data-row": row.name, class: [row.inactive ? "inactive" : "", groups ? "groups" : ""].join(" ")},
-            name, h("span.muted", shown[row.type]), h("span.actions", actions));
+            name, h("span", row.root ? "" : shown[row.type]), h("span.actions", actions));
         // The whole row of a group, but for its other tools; the arrow is one more way, by the keyboard.
         if (groups) line.addEventListener("click", (event) => {
             if (event.target.closest(".actions")) return;
@@ -127,12 +114,9 @@
                 found.rows.filter((row) => row.depth === 1 && row.groups).forEach((row) => closed.add(idOf(row)));
             }
             const searching = search !== "";
-            App.fill(body, h("div.chart",
-                h("span.caption.hint", App.t("chart.ui.hint")),
-                h("div.lines", h("div.table.tree",
-                    h("div.head", h("span", App.t("chart.ui.column.account")), h("span", App.t("chart.ui.type")), h("span.actions", App.t("chart.ui.column.actions"))),
-                    visible(found.rows, searching).map((row) => rowOf(row, searching))),
-                found.rows.length === 0 ? h("p.muted.empty", {"data-empty": ""}, App.t("chart.ui.none")) : null)));
+            App.fill(body, Screens.table("tree", [App.t("chart.ui.column.account"), App.t("chart.ui.type"), ""],
+                visible(found.rows, searching).map((row) => rowOf(row, searching)),
+                found.rows.length === 0 ? h("p.muted.empty", {"data-empty": ""}, App.t("chart.ui.none")) : null));
         });
     };
 
@@ -156,9 +140,9 @@
         let chosen = edit ? edit.type : type;
         let group = edit ? (rows.find((row) => within(idOf(row)).has(idOf(edit)) && row.depth === edit.depth - 1) ?? null) : null;
         group = group ? idOf(group) : parent;
-        const name = App.labeled({name: "name", caption: App.t("chart.ui.name"), value: edit ? edit.name : ""});
-        name.querySelector("input").setAttribute("placeholder", App.t("chart.ui.name.example"));
-        const holder = h("div.labeled", {"data-field": "parent"}, h("span.caption", App.t("chart.ui.parent")));
+        const name = App.titled("name", App.t("chart.ui.name"),
+            h("input", {name: "name", value: edit ? edit.name : "", placeholder: App.t("chart.ui.name.example"), autocomplete: "off", spellcheck: "false"}));
+        const holder = h("div.titled", {"data-field": "parent"});
         const pickParent = () => {
             const options = parents(chosen, edit);
             if (!options.some((option) => option.value === group)) group = null;
@@ -166,7 +150,7 @@
                 onPick: (value) => {
                     group = value;
                 }});
-            holder.replaceChildren(h("span.caption", App.t("chart.ui.parent")), combo);
+            holder.replaceChildren(h("span.tag", App.t("chart.ui.parent")), combo);
         };
         const kind = Combo.create({name: "type", options: types.map(([value, label]) => ({value, label})), chosen, placeholder: App.t("chart.ui.type.choose"),
             none: App.t("chart.ui.type.none"), onPick: (value) => {
@@ -174,8 +158,8 @@
                 pickParent();
             }});
         pickParent();
-        const fields = h("div.form-grid", name, h("div.pair", h("div.labeled", {"data-field": "type"}, h("span.caption", App.t("chart.ui.type")), kind), holder),
-            h("span.caption", App.t("chart.ui.parent.hint")));
+        const fields = h("div.form-grid", name, h("div.pair", App.titled("type", App.t("chart.ui.type"), kind), holder),
+            h("span.caption", App.t("chart.ui.parent.hint.short")));
         Dialog.open({title: App.t(edit ? "chart.ui.edit" : "chart.ui.new"), field: fields, button: App.t("ui.common.save"), danger: false, confirm: async (dialog) => {
             const body = {name: name.querySelector("input").value, type: chosen, parent: group ? Protobuf.idBytes(group) : null};
             const path = edit ? `/ledgers/${ledgerId()}/chart/accounts/${idOf(edit)}` : `/ledgers/${ledgerId()}/chart/accounts`;
@@ -205,13 +189,12 @@
         let target = null;
         const others = rows.filter((other) => !within(idOf(row)).has(idOf(other)))
             .map((other) => ({value: idOf(other), label: `${"\u00a0\u00a0".repeat(other.depth)}${other.name}`}));
-        const move = h("div.labeled", {"data-field": "rebase"}, h("span.caption", App.t("chart.ui.removal.rebase")),
-            Combo.create({name: "rebase", options: others, placeholder: App.t("chart.ui.removal.choose"), none: App.t("chart.ui.none"), onPick: (value) => {
+        const move = Combo.create({name: "rebase", options: others, placeholder: App.t("entry.ui.filter"), none: App.t("entry.ui.filter.none"), inline: true,
+            onPick: (value) => {
                 target = value;
-            }}));
-        const [before, after] = App.t("chart.ui.removal.text").split("{name}");
-        Dialog.open({title: App.t("chart.ui.removal"), lines: [h("p", before, h("strong", `“${row.name}”`), after)], field: move, button: App.t("ui.common.delete"),
-            confirm: async (dialog) => {
+            }});
+        Dialog.open({title: App.t("chart.ui.removal"), width: 520, danger: false, lines: [[App.t("chart.ui.removal.question", {name: row.name})]],
+            field: move, button: App.t("ui.common.delete"), confirm: async (dialog) => {
                 const rebase = target ? `?rebase=${target}` : "";
                 const done = await App.api("DELETE", `/ledgers/${ledgerId()}/chart/accounts/${idOf(row)}${rebase}`, {as: "screen.Done"});
                 if (!done.ok) return dialog.said(App.said(done.refused));

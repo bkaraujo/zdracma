@@ -42,9 +42,11 @@ O cliente web do `dracma`: uma página (`index.html`) em HTML5, jQuery (`jquery-
 | `access.js`, `members.js`, `admin.js`, `settings.js` | Entrar e Criar usuário, Escolher livro, Livro e membros, Administração, Configuração. |
 | `entry.js` | O painel do lançamento, aberto pelo Extrato e pelos Parcelamentos, como o `statement_drawer.zig` do desktop: ver, Editar/Salvar, pernas, Estornar, Excluir e Anotação. |
 | `home.js`, `statement.js`, `installments.js`, `chart.js`, `projects.js`, `budget.js`, `evolution.js`, `net_worth.js`, `import.js`, `conflicts.js`, `about.js` | Uma tela por arquivo. Exportar grava o que a tabela mostra, com o ano dela; enquanto a tela é lida, só avisa. Toda leitura tem um contador (`asked`): só a resposta da última é desenhada; `reset` da Importação (Cancelar) também o avança. No Plano de contas com busca, a tela lê também o plano inteiro, para as listas dos diálogos. No Orçamento, Salvar sem o campo na tela (linha escondida pela busca) não grava nada; vazio só vale zero no campo. |
+| `theme.css` | Cores, espaços, tamanhos e raio, dos dois esquemas; o desktop lê o mesmo arquivo na compilação. |
 | `app.css`, `favicon.png` | Estilo e ícone. |
 
 **Restrições (regras do dono).**
+- A versão nativa é a referência (decisão do dono, 28/12/2026): medidas, textos, colunas e posições da web são os dela, conferidos lado a lado; mudar uma tela é mudar as duas. As letras são as mesmas (Liberation Sans, copiada para `/static/` pelo `build.zig`).
 - Segue o protótipo aprovado ("Protótipo Dracma desktop"), como o desktop: mesma navegação (nomes, ordem, ferramentas, sem endereço por tela).
 - Tela burra: os cálculos ficam no servidor; a tela só desenha o que recebe e manda o que foi digitado. Recusa volta como chave de `messages.js` e aparece na linha do formulário.
 - Fala só protobuf com a API (`application/x-protobuf`), sem JSON; o `wire.js` nunca é copiado à mão.

@@ -148,7 +148,7 @@ pub const Chart = struct {
         const texts = @import("infrastructure/ui/widgets/text.zig");
         const kind_: texts.Kind = if (chart.parentOf(account) == null) .strong else .body;
         const color = if (account.inactive) theme.palette.muted else null;
-        try texts.label(ui, theme, .{ .name = "name" }, context.name(id), .{ .kind = kind_, .color = color });
+        try texts.label(ui, theme, .{ .name = "name" }, context.name(id), .{ .kind = kind_, .color = color, .yields = true });
 
         const badges = @import("infrastructure/ui/widgets/badge.zig");
         if (account.inactive) try badges.badge(ui, theme, .{ .name = "inactive" }, messages.text("chart.ui.inactive"), .neutral);

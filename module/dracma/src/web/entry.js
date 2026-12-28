@@ -47,7 +47,7 @@ const Entry = (() => {
         const said = App.saidLine();
         const head = h("div.drawer-head");
         const body = h("div.drawer-body");
-        const panel = h("aside.drawer", {role: "dialog", "aria-modal": "true", "data-drawer": ""}, head, said, body);
+        const panel = h("aside.drawer", {role: "dialog", "aria-modal": "true", "data-drawer": "", tabindex: "-1"}, head, h("div.drawer-scroll", said, body));
         const scrim = h("div.scrim.drawer-scrim", panel);
         /** What was read, the edit of it (null while only shown) and the year whose lines show. */
         let entry = null;
@@ -61,7 +61,7 @@ const Entry = (() => {
             document.removeEventListener("keydown", keys);
         };
         const drawer = {close};
-        const shut = h("button.icon", {type: "button", "data-action": "close", "aria-label": App.t("ui.common.close")}, "×");
+        const shut = h("button.icon", {type: "button", "data-action": "close", "aria-label": App.t("ui.common.close")}, Screens.icon("close"));
         shut.addEventListener("click", close);
         // Before anything is read: what can't be read is closed too.
         App.fill(head, shut);
@@ -149,9 +149,7 @@ const Entry = (() => {
         };
 
         const remove = () => {
-            const parts = {name: h("strong", `“${entry.title}”`), day: Days.day(entry.day), amount: h("strong", Money.real(entry.value))};
-            const text = h("p", App.t("entry.ui.removal.text").split(/\{(\w+)\}/).map((piece, at) => at % 2 === 1 ? parts[piece] : piece));
-            Dialog.open({title: App.t("entry.ui.removal.title"), lines: [text], button: App.t("ui.common.delete"), confirm: async (dialog) => {
+            Dialog.removeEntry({name: entry.title, day: entry.day, amount: entry.value, remove: async (dialog) => {
                 const done = await App.api("DELETE", path);
                 if (!done.ok) return dialog.said(App.said(done.refused));
                 dialog.close();
@@ -169,6 +167,15 @@ const Entry = (() => {
             return made;
         };
 
+        /** A button that is an icon, named by its `label`. */
+        const tool = (action, icon, label, run, kind = "") => {
+            const made = button(action, null, run, `.icon${kind}`);
+            made.setAttribute("aria-label", label);
+            made.title = label;
+            made.append(Screens.icon(icon));
+            return made;
+        };
+
         const typed = (name, value, set, attributes = {}) => {
             const input = h("input", {name, value, autocomplete: "off", spellcheck: "false", "aria-label": attributes.label ?? name, ...attributes});
             input.addEventListener("input", () => set(input.value));
@@ -178,7 +185,7 @@ const Entry = (() => {
         const header = () => {
             const title = draft
                 ? typed("title", draft.title, (value) => draft.title = value, {placeholder: App.t("entry.ui.title.hint")})
-                : h("h2.heading", entry.title);
+                : h("h2.heading.title", entry.title);
             const actions = draft
                 ? [button("save", App.t("ui.common.save"), save, ".primary"), button("cancel", App.t("ui.common.cancel"), () => {
                     draft = null;
@@ -195,22 +202,22 @@ const Entry = (() => {
         const yearLabel = (each) => {
             const nouns = entry.installments > 1 ? ["installment", "installments"] : ["leg", "legs"];
             const noun = App.t(`entry.ui.year.${nouns[each.count === 1 ? 0 : 1]}`);
-            return `${each.year} · ${each.count} ${noun} · ${Money.real(each.cents)}`;
+            return `${each.year} · ${each.count} ${noun} · ${Money.format(each.cents)}`;
         };
 
         const facts = () => {
             const mark = h("input", {type: "checkbox", name: "realized", checked: draft ? draft.realized : entry.realized, disabled: !draft});
             mark.addEventListener("change", () => draft.realized = mark.checked);
-            const years = h("select", {name: "year", "aria-label": App.t("entry.ui.year")},
-                entry.years.map((each) => h("option", {value: String(each.year), selected: each.year === year}, yearLabel(each))));
-            years.addEventListener("change", () => {
-                year = Number(years.value);
-                draw();
-            });
+            const years = Combo.create({name: "year", options: entry.years.map((each) => ({value: String(each.year), label: yearLabel(each)})),
+                chosen: String(year), none: App.t("entry.ui.year.none"), onPick: (value) => {
+                    year = Number(value);
+                    draw();
+                }});
+            years.querySelector("input").setAttribute("aria-label", App.t("entry.ui.year"));
             const only = entry.years.find((each) => each.year === year);
-            return h("div.figures",
+            return h("div.figures.facts",
                 fact("day", App.t("entry.ui.date"), h("span.strong", Days.day(entry.day))),
-                fact("value", App.t("entry.ui.value"), h("span.strong", Money.real(entry.value))),
+                fact("value", App.t("entry.ui.value"), h("span.strong", Money.format(entry.value))),
                 fact("status", App.t("entry.ui.status"), h("label.check", mark, h("span", App.t("entry.ui.realized")))),
                 fact("plan", App.t("entry.ui.installments"), h("span.strong", String(entry.installments))),
                 fact("year", App.t("entry.ui.year"), entry.years.length > 1 ? years : h("span.strong", only ? yearLabel(only) : "—")));
@@ -218,27 +225,27 @@ const Entry = (() => {
 
         const titles = () => h("div.head", [App.t("entry.ui.leg.day"), App.t("entry.ui.leg.installment"), App.t("entry.ui.kind.outgoing"),
             App.t("entry.ui.kind.incoming"), App.t("entry.ui.leg.item"), App.t("entry.ui.leg.project"), App.t("entry.ui.value"),
-            App.t("entry.ui.leg.actions")].map((title) => h("span", title)));
+            App.t("entry.ui.leg.actions")].map((title, at) => h(at === 6 ? "span.amount" : "span", title)));
 
         const cells = (line) => [
             h("span", Days.day(line.day)), h("span", line.installment === 0 ? "—" : String(line.installment)),
-            h("span", line.fromName), h("span", line.toName), h("span.muted", line.memo === "" ? "—" : line.memo),
-            h("span.muted", line.itemName), h("span.amount.strong", Money.real(line.cents)),
+            h("span", line.from_name), h("span", line.to_name), h("span.muted", line.memo === "" ? "—" : line.memo),
+            h("span.muted", line.item_name), h("span.amount.strong", Money.format(line.cents)),
         ];
 
         const shownLine = (line, index) => h("div.line", {"data-leg": String(index)}, cells(line), h("span.actions",
-            line.locked ? null : button("link", App.t("entry.ui.legs.link"), () => {
+            line.locked ? null : tool("link", "link", App.t("entry.ui.legs.link"), () => {
                 edit();
                 body.querySelector(`[data-leg="${index}"] [data-combo=item] input`)?.focus();
-            }, ".dense"),
-            line.reversible ? button("reverse", App.t("entry.ui.legs.reverse"),
-                () => reverse(false, line.installment, "entry.ui.reversal.saved"), ".dense") : null,
-            line.locked ? null : button("delete", App.t("ui.common.delete"), () => {
+            }),
+            line.reversible ? tool("reverse", "reverse", App.t("entry.ui.legs.reverse"),
+                () => reverse(false, line.installment, "entry.ui.reversal.saved")) : null,
+            line.locked ? null : tool("delete", "trash", App.t("ui.common.delete"), () => {
                 edit();
                 draft.rows.splice(index, 1);
                 Toast.show(App.t("entry.ui.legs.dropped"));
                 draw();
-            }, ".dense.danger-text")));
+            }, ".danger-text")));
 
         const choose = (name, label, list, chosen, set, none) => {
             const options = list.map((choice) => ({value: Protobuf.idText(choice.id),
@@ -248,6 +255,13 @@ const Entry = (() => {
                 onPick: set});
             combo.querySelector("input").setAttribute("aria-label", label);
             return combo;
+        };
+
+        const amount = (row) => {
+            const input = Money.field("value", Money.parse(row.value) ?? 0n);
+            input.setAttribute("aria-label", App.t("entry.ui.value"));
+            input.addEventListener("input", () => row.value = input.value);
+            return input;
         };
 
         const editedLine = (row, index) => {
@@ -262,18 +276,18 @@ const Entry = (() => {
                 draft.rows.filter((other) => !other.locked).forEach((other) => other.day = value);
                 body.querySelectorAll("input[name=day]").forEach((input) => input.value = value);
             }, {label: App.t("entry.ui.leg.day")});
-            const drop = button("delete", App.t("ui.common.delete"), () => {
+            const drop = tool("delete", "trash", App.t("ui.common.delete"), () => {
                 draft.rows.splice(index, 1);
                 Toast.show(App.t("entry.ui.legs.dropped"));
                 draw();
-            }, ".dense.danger-text");
+            }, ".danger-text");
             return h("div.line", attributes, day,
                 typed("installment", row.installment, (value) => row.installment = value, {label: App.t("entry.ui.leg.installment"), placeholder: "—"}),
                 choose("from", App.t("entry.ui.kind.outgoing"), entry.accounts, row.from, (value) => row.from = value),
                 choose("to", App.t("entry.ui.kind.incoming"), entry.accounts, row.to, (value) => row.to = value),
                 typed("memo", row.memo, (value) => row.memo = value, {label: App.t("entry.ui.leg.item"), placeholder: "—"}),
                 choose("item", App.t("entry.ui.leg.project"), entry.items, row.item, (value) => row.item = value, true),
-                typed("value", row.value, (value) => row.value = value, {label: App.t("entry.ui.value"), inputmode: "decimal"}),
+                amount(row),
                 h("span.actions", drop));
         };
 
@@ -287,18 +301,18 @@ const Entry = (() => {
             const lines = draft
                 ? draft.rows.map((row, index) => row.year === year ? editedLine(row, index) : null)
                 : entry.lines.map((line, index) => new Date(line.day * 86_400_000).getUTCFullYear() === year ? shownLine(line, index) : null);
-            return h("section.panel.legs", h("div.panel-head", h("h2", App.t("entry.ui.legs")), add),
+            return h("section.card.legs", h("div.panel-head", h("h2.strong", App.t("entry.ui.legs")), add),
                 h(`div.table.legs-table${draft ? ".editing" : ""}`, titles(), lines));
         };
 
-        const undoings = () => h("section.panel.undoings", h("div.panel-head", h("h2", App.t("entry.ui.reversals"))),
+        const undoings = () => h("section.card.undoings", h("h2.strong", App.t("entry.ui.reversals")),
             entry.undoings.length === 0 ? h("p.muted.empty", App.t("entry.ui.reversals.none")) : h("div.table.legs-table.undone",
                 entry.undoings.map((line, index) => h("div.line", {"data-undoing": String(index)},
                     h("span", App.t(line.refund ? "entry.ui.refund" : "entry.ui.reversal")), cells(line),
-                    h("span.actions", button("undo", App.t("ui.common.delete"),
-                        () => reverse(true, index, "entry.ui.reversal.removed"), ".dense.danger-text"))))));
+                    h("span.actions", tool("undo", "trash", App.t("ui.common.delete"),
+                        () => reverse(true, index, "entry.ui.reversal.removed"), ".danger-text"))))));
 
-        const note = () => h("section.panel.note", h("div.panel-head", h("h2", App.t("entry.ui.annotation"))), draft
+        const note = () => h("section.card.note", h("h2.strong", App.t("entry.ui.annotation")), draft
             ? typed("note", draft.note, (value) => draft.note = value, {label: App.t("entry.ui.annotation"), placeholder: App.t("entry.ui.annotation.hint")})
             : h(entry.note === "" ? "p.muted" : "p", entry.note === "" ? App.t("entry.ui.annotation.none") : entry.note));
 
@@ -317,7 +331,7 @@ const Entry = (() => {
             if (!found) return;
             if (editing) draft = draftOf(entry);
             draw();
-            panel.querySelector("button")?.focus();
+            panel.focus();
         }).catch((error) => {
             if (error instanceof App.Offline) said.textContent = App.said({key: "server.unreachable"});
             else if (!(error instanceof App.Expired)) throw error;
