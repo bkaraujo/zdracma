@@ -1,4 +1,3 @@
-// imports: 11
 //! Código de cadastro of Administração, after the prototype (client mode): the CPF of who is going to sign up and Gerar
 //! código; the code shows once, under the line of what was refused, in a place that is always there.
 const std = @import("std");

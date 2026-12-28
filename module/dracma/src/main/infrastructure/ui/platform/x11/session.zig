@@ -1,4 +1,3 @@
-// imports: 12
 //! The conversation with the X server, with no socket: bytes in (`feed`), requests out (`out`), events for the app
 //! (`pop`). It sends the setup, asks for the atoms, MIT-SHM, the desktop's scale and the monitors (RandR), then makes
 //! the window in the middle of a monitor (its size and place, its name, its class, the arrow of the pointer, closing by

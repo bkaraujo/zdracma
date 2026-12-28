@@ -1,4 +1,3 @@
-// imports: 13
 //! Orçamento as the server computes it: what each account of income and expense plans month by month in a year, the
 //! groups adding up their accounts, the year's total and what was realized the year before; the result (income less
 //! expense) and the figures of the cards. And what a change of it writes: a month of an account (or the months after

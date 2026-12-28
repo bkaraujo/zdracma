@@ -14,8 +14,6 @@ const fake = @import("support/fake.zig");
 const screens = @import("support/screen.zig");
 const Screen = screens.Screen;
 
-// imports: 9
-
 const field_id = uis.Id.root.child("field");
 const text_id = field_id.child("text");
 

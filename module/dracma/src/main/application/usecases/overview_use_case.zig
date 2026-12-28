@@ -1,4 +1,3 @@
-// imports: 15
 //! Use cases of Início and Evolução as the server computes them, so that a client only draws them. Início: the money that
 //! came into and went out of the accounts of money (bank and cash) month by month up to today's. Evolução: Receitas,
 //! each account right under Despesas and the result, month by month in a year, with the total and the average (of the

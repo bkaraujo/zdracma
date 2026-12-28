@@ -125,7 +125,7 @@ No CI (`-Dimports=check`) ele não reescreve: falha se algum arquivo não estive
 - O organizador não sobe para o topo um import que está dentro de uma função: se passar a ser usado em outra, suba à mão.
 - Não muda desempenho: o `@import` é resolvido na compilação. Medido no `dracma`: em ReleaseFast, as mesmas 7.928 funções com
   os mesmos tamanhos; em Debug, `.text` idêntico byte a byte. Só a informação de depuração muda (números de linha).
-- O check `imports` conta também os `@import` de dentro das funções.
+- O check `imports` conta só os `@import` do topo (tipos de campo e assinaturas incluídos), nunca os de dentro do corpo de uma função ou de um bloco `test` (pedido do dono, 28/12/2026).
 
 ## Logging
 

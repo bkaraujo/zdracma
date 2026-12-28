@@ -1,4 +1,3 @@
-// imports: 16
 //! Orçamento: what each income and expense account plans month by month in the year of the top bar, the groups adding
 //! up their accounts, with the year's total and what was realized the year before; the result (income less expense)
 //! at the foot. Previsto and realizado in cards. A month of an account without subaccounts is edited in its own cell,

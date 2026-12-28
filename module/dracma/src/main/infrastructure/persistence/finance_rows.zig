@@ -1,4 +1,3 @@
-// imports: 13
 //! The SQL of the ledger chosen in the standalone mode (the schema `finance`) and what it reads into the domain: the
 //! columns of the accounts, transactions and legs are those of the Java (the row mappers), with `cod_ledger`; the
 //! budgets, projects, groups, items and rules are read here. The times of a new row are `clock_timestamp()`, so that

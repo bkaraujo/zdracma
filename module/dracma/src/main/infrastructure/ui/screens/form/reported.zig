@@ -1,4 +1,3 @@
-// imports: 12
 //! A report a screen draws, kept between frames: each event (a move of the pointer) draws a frame, and the report reads
 //! the whole ledger. In the client mode it is asked of the server, which computes it, on the queue of the reads, and the
 //! screen draws what came or that it is on its way; in the others it is computed here from the ledger. It is asked or

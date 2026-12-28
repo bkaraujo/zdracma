@@ -188,7 +188,7 @@ fn webClient(init: std.process.Init, web: config.Web) !static_files.StaticFiles 
     return web_client.of(.{ .dir = dir, .io = init.io });
 }
 
-/// What the server answers: the files of the web client, then the guard, then the routes.
+/// What the server answers: the files of the web client, then the guard, then the routes; each URL asked is logged first.
 const Api = struct {
     routes: *@import("infrastructure/http/server/access_routes.zig").AccessRoutes,
     ledgers: *@import("infrastructure/http/server/ledger_routes.zig").LedgerRoutes,
@@ -210,7 +210,8 @@ fn serve(init: std.process.Init, http: config.Http, reactor: *reactor_module.Rea
     try api.ledgers.register(&router);
     try api.screens.register(&router);
     try api.admin.register(&router);
-    const filters = [_]@import("commons/protocol/http/server.zig").Filter{ api.meter.filter(), api.web.filter(), api.guard.filter() };
+    const asked = @import("infrastructure/http/server/request_log.zig").filter;
+    const filters = [_]@import("commons/protocol/http/server.zig").Filter{ asked, api.meter.filter(), api.web.filter(), api.guard.filter() };
 
     const Dispatcher = @import("commons/web/dispatcher.zig").Dispatcher;
     var dispatcher = Dispatcher{ .router = &router };

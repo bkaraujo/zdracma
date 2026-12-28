@@ -1,4 +1,3 @@
-// imports: 14
 //! The dialog of a line of the document still to be imported: whether it goes, and into which category, among the
 //! accounts of income and expense without subaccounts that are not frozen.
 const std = @import("std");

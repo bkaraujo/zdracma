@@ -74,7 +74,7 @@ Alguns limites aceitam um comentário `// <chave>: N` acima da função (ou abri
 |---|---|---|---|
 | `of_file` | `file_length` | `file_length` | linhas do arquivo |
 | | `line_length` | `line_length` | caracteres por linha |
-| | `imports` | `imports` | módulos importados por arquivo (`std` e `builtin` fora) |
+| | `imports` | `imports` | módulos importados no topo do arquivo (`std` e `builtin` fora; os `@import` de dentro de função ou `test` não contam) |
 | | `fields` | `fields` | campos de uma struct |
 | | `public_functions` | `public_functions` | funções públicas de uma struct |
 | `of_function` | `function_length` | `function_length` | linhas de código da função |

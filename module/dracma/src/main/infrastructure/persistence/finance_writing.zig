@@ -1,4 +1,3 @@
-// imports: 12
 //! Keeps a change of the ledger chosen in the standalone mode: for each event, the entity it touched is written as it is
 //! now in the ledger in memory (applied already), or removed when it is gone. Runs inside the transaction the caller
 //! opened. Needs a live server: tested in `test/database.zig`.

@@ -1,4 +1,3 @@
-// imports: 13
 //! The screen's frame, after the prototype: the side menu (the logo and the name, the screens in groups that open and
 //! close, the month closed, light, dark or the system's), the top bar (only the name of the screen, as in the menu, in
 //! its middle) and the content: the screen's tools (period, search and its action) on a row at its top, then the
