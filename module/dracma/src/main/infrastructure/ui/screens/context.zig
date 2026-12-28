@@ -1,4 +1,4 @@
-// imports: 14
+// imports: 13
 //! What every screen gets on each frame: the book, the period of the top bar, today, the top bar's action and the
 //! search; and small helpers to show money and names.
 const std = @import("std");
@@ -12,7 +12,6 @@ const ids = @import("domain/shared/id.zig");
 const messages = @import("domain/shared/messages.zig");
 const money = @import("domain/shared/money.zig");
 const refusals = @import("domain/shared/refusal.zig");
-const mirrors = @import("infrastructure/ui/screens/facade/mirror.zig");
 const books = @import("infrastructure/ui/shell/book.zig");
 const toasts = @import("infrastructure/ui/widgets/toast.zig");
 
@@ -35,12 +34,6 @@ pub const Context = struct {
     visit: u32 = 0,
     /// The messages of the refusals; without them a refusal shows its key.
     catalog: ?i18n.Catalog = null,
-    /// The ledger as the facades keep it, where the app has one: the Plano de contas and, when the facades give the
-    /// transactions, the Extrato show and write it.
-    source: ?*mirrors.Mirror = null,
-    /// The copy of `source` that `chart` and `ledger` answer: only on the screens that read it (`through`), whose ids are
-    /// the ones of the facade.
-    shown: ?*const ledgers.Ledger = null,
     /// The notices over the window: a refusal outside a form shows there, so the screen keeps its layout.
     notices: ?*toasts.Toasts = null,
 
@@ -49,22 +42,7 @@ pub const Context = struct {
     }
 
     pub fn ledger(self: *const Context) *const ledgers.Ledger {
-        return self.shown orelse self.book.ledger();
-    }
-
-    /// Where the writes go, when they go through the facades.
-    pub fn facade(self: *const Context) ?*mirrors.Mirror {
-        return if (self.shown != null) self.source else null;
-    }
-
-    /// The context of a screen that reads the copy of the facades: `shown` is the copy, or null when there is none yet.
-    /// The copy is listed again only at the start of the screen's `build`: the texts of a frame point into it, so
-    /// nothing may replace it before the frame is drawn.
-    pub fn through(self: *const Context) Context {
-        var context = self.*;
-        const source = context.source orelse return context;
-        context.shown = if (source.ledger) |*kept| kept else null;
-        return context;
+        return self.book.ledger();
     }
 
     /// The account's name, or a dash for an account no longer there.

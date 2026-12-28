@@ -61,10 +61,7 @@ pub const Removal = struct {
 
     fn delete(self: *Removal, context: *Context, id: Id) !void {
         const actions = @import("infrastructure/ui/shell/actions.zig");
-        const answer = if (context.facade()) |mirror|
-            try mirror.remove(context.scratch, id)
-        else
-            try actions.deleteAccount(context.book, context.scratch, .{ .account = id, .rebase = self.rebase });
+        const answer = try actions.deleteAccount(context.book, context.scratch, .{ .account = id, .rebase = self.rebase });
         if (self.wait.hold(context, answer)) return;
         try self.answered(context, answer);
     }

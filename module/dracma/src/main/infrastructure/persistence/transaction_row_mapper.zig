@@ -1,10 +1,8 @@
-//! A `Transaction` without its legs and a row of `transaction`: the `Mapping` of the generic repository
-//! (`commons/persistence/repository/repository.zig`). The legs are the rows of `split_row_mapper.zig`.
+//! A `Transaction` without its legs and a row of `transaction`. The legs are the rows of `split_row_mapper.zig`.
 const std = @import("std");
 const Allocator = std.mem.Allocator;
 
 const executors = @import("commons/persistence/repository/executor.zig");
-const sqls = @import("commons/persistence/repository/sql.zig");
 const Transaction = @import("domain/ledger/transaction.zig").Transaction;
 const ids = @import("domain/shared/id.zig");
 const texts = @import("infrastructure/persistence/cell_text.zig");
@@ -19,14 +17,6 @@ pub const columns = [_][]const u8{
     tables.note,
     tables.created,
     tables.updated,
-};
-
-/// An update keeps when it was born.
-pub const table: sqls.Table = .{
-    .name = tables.name,
-    .columns = &columns,
-    .primary_keys = &.{tables.id},
-    .immutable = &.{tables.created},
 };
 
 pub const Cells = [columns.len]executors.Cell;

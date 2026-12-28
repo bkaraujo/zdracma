@@ -1,11 +1,10 @@
-// imports: 26
+// imports: 24
 //! Extrato: the month of the accounts with a statement that are checked, at once. At the left, what the figures and
 //! the table count (realized, both, planned) and the accounts, with a box each, by group (Banco, Cartão de crédito,
 //! Corretora) and their balance. At the right, saldo inicial, entradas, saídas and saldo final, and the entries: the
 //! day, the accounts checked it moves, the category's path with the bank's name under it, the value, and a pencil and
 //! a trash can. The name, or a click on the row, opens the drawer of the entry; the pencil opens it editing; the trash
-//! can asks before it deletes. Lançar, in the top bar, writes a new one. Where the facades give the transactions, the
-//! screen reads and writes their copy (the database of `standalone`); else the book.
+//! can asks before it deletes. Lançar, in the top bar, writes a new one.
 const std = @import("std");
 
 const clock = @import("commons/clock.zig");
@@ -13,8 +12,6 @@ const clock = @import("commons/clock.zig");
 const module_name: []const u8 = "dracma.infrastructure.ui.screens.form";
 const contexts = @import("infrastructure/ui/screens/context.zig");
 const Context = contexts.Context;
-const mirrors = @import("infrastructure/ui/screens/facade/mirror.zig");
-const unavailable = @import("infrastructure/ui/screens/unavailable.zig");
 const entries = @import("infrastructure/ui/screens/dialog/entry_form.zig");
 const removals = @import("infrastructure/ui/screens/dialog/entry_removal.zig");
 const drawers = @import("infrastructure/ui/screens/dialog/statement_drawer.zig");
@@ -72,9 +69,8 @@ const Computed = struct {
     month: ?statements.Statement = null,
 };
 
-/// What `Computed` depends on: the ledger read and its version (the book's, and the copy's), the month, what is counted
-/// and the boxes checked.
-const Key = struct { book: books.Stamp, copy: u64, period: date.YearMonth, show: usize, picks: u64 };
+/// What `Computed` depends on: the ledger read and its version, the month, what is counted and the boxes checked.
+const Key = struct { book: books.Stamp, period: date.YearMonth, show: usize, picks: u64 };
 
 pub const Statement = struct {
     gpa: std.mem.Allocator,
@@ -108,18 +104,7 @@ pub const Statement = struct {
         return self.drawer.wake(now);
     }
 
-    pub fn build(self: *Statement, ui: *Ui, theme: *const themes.Theme, outer: *Context) !void {
-        const source = mirrored(outer);
-        if (source) |found| found.sync(outer.scratch, true);
-        var context = view(outer);
-        if (source) |found| {
-            if (context.shown == null) return unavailable.screen(ui, theme, found);
-        }
-        try self.screen(ui, theme, &context, source);
-    }
-
-    // parameters: 5
-    fn screen(self: *Statement, ui: *Ui, theme: *const themes.Theme, context: *Context, source: ?*mirrors.Mirror) !void {
+    pub fn build(self: *Statement, ui: *Ui, theme: *const themes.Theme, context: *Context) !void {
         var watch: clock.Stopwatch = .start();
         const computed = try self.compute(context);
         const ready = watch.lap();
@@ -127,7 +112,6 @@ pub const Statement = struct {
         if (context.acted) try self.entry.create(context, if (scope.len > 0) scope[0] else null);
         const gap = ui.px(theme.space.large);
         _ = try ui.open(.{ .name = "screen" }, .{ .width = .{ .grow = 1 }, .height = .{ .grow = 1 }, .gap = gap });
-        if (source) |found| try unavailable.failure(ui, theme, found);
         if (computed.accounts.len == 0) return none(ui, theme);
         _ = try ui.open(.{ .name = "columns" }, .{ .axis = .row, .width = .{ .grow = 1 }, .height = .{ .grow = 1 }, .gap = gap });
         _ = try ui.open(.{ .name = "side" }, .{ .width = .{ .fixed = ui.px(side) }, .height = .{ .grow = 1 }, .gap = gap });
@@ -158,7 +142,6 @@ pub const Statement = struct {
     fn compute(self: *Statement, context: *const Context) !*const Computed {
         const key: Key = .{
             .book = context.book.stamp(),
-            .copy = if (context.source) |copy| copy.version else 0,
             .period = context.period,
             .show = self.show,
             .picks = self.picks,
@@ -182,12 +165,10 @@ pub const Statement = struct {
         return kept;
     }
 
-    pub fn overlays(self: *Statement, ui: *Ui, theme: *const themes.Theme, outer: *Context) !void {
-        var context = view(outer);
-        if (mirrored(outer) != null and context.shown == null) return;
-        _ = try self.entry.build(ui, theme, &context);
-        try self.drawer.build(ui, theme, &context, &self.removal);
-        if (try self.removal.build(ui, theme, &context)) {
+    pub fn overlays(self: *Statement, ui: *Ui, theme: *const themes.Theme, context: *Context) !void {
+        _ = try self.entry.build(ui, theme, context);
+        try self.drawer.build(ui, theme, context, &self.removal);
+        if (try self.removal.build(ui, theme, context)) {
             self.drawer.close();
             context.book.say(messages.text("entry.ui.removed"));
         }
@@ -386,17 +367,6 @@ fn foot(ui: *Ui, theme: *const themes.Theme, context: *const Context, count: usi
     else
         try messages.fill(context.scratch, "statement.ui.foot.many", &args);
     try texts.label(ui, theme, .{ .name = "foot" }, text, .{ .kind = .muted });
-}
-
-/// The copy of the facades, when they give the transactions.
-fn mirrored(outer: *const Context) ?*mirrors.Mirror {
-    const source = outer.source orelse return null;
-    return if (source.entries != null) source else null;
-}
-
-/// The context of this screen: through the copy of the facades, when they give the transactions.
-fn view(outer: *const Context) Context {
-    return if (mirrored(outer) != null) outer.through() else outer.*;
 }
 
 /// The accounts with a statement and in use, in the tree's order.

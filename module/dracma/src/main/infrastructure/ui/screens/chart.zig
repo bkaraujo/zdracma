@@ -1,4 +1,4 @@
-// imports: 22
+// imports: 21
 //! Plano de contas: the tree of the five roots, each account with its type, and no balance (so it needs the accounts
 //! alone, never the transactions); open and close the groups; the tools of a row are icons: a green "+" adds under it
 //! (a root has only this one), a pencil changes it, a padlock inactivates or reactivates it, a red trash can deletes it.
@@ -46,30 +46,20 @@ pub const Chart = struct {
         self.tree.reset();
     }
 
-    pub fn build(self: *Chart, ui: *Ui, theme: *const themes.Theme, outer: *Context) !void {
-        if (outer.source) |source| source.sync(outer.scratch, false);
-        var context = outer.through();
-
-        const unavailable = @import("infrastructure/ui/screens/unavailable.zig");
-        if (context.source) |source| {
-            if (context.shown == null) return unavailable.screen(ui, theme, source);
-        }
-        try self.seed(&context);
+    pub fn build(self: *Chart, ui: *Ui, theme: *const themes.Theme, context: *Context) !void {
+        try self.seed(context);
         self.tree.searching = context.search.len > 0;
-        if (context.acted) try self.form.create(&context, null);
+        if (context.acted) try self.form.create(context, null);
         _ = try ui.open(.{ .name = "screen" }, .{ .axis = .row, .width = .{ .grow = 1 }, .height = .{ .grow = 1 }, .gap = ui.px(theme.space.large) });
         _ = try ui.open(.{ .name = "tree" }, .{ .width = .{ .grow = 1 }, .height = .{ .grow = 1 }, .gap = ui.px(theme.space.medium) });
-        if (context.source) |source| try unavailable.failure(ui, theme, source);
-        try self.table(ui, theme, &context);
+        try self.table(ui, theme, context);
         try ui.close();
         try ui.close();
     }
 
-    pub fn overlays(self: *Chart, ui: *Ui, theme: *const themes.Theme, outer: *Context) !void {
-        var context = outer.through();
-        if (context.source != null and context.shown == null) return;
-        _ = try self.form.build(ui, theme, &context);
-        try self.removal.build(ui, theme, &context);
+    pub fn overlays(self: *Chart, ui: *Ui, theme: *const themes.Theme, context: *Context) !void {
+        _ = try self.form.build(ui, theme, context);
+        try self.removal.build(ui, theme, context);
     }
 
     /// Closes, once, the groups right under the roots.
@@ -180,10 +170,7 @@ pub const Chart = struct {
 
     pub fn freeze(self: *Chart, context: *Context, id: Id, inactive: bool) !void {
         const actions = @import("infrastructure/ui/shell/actions.zig");
-        const refused = if (context.facade()) |mirror|
-            try mirror.freeze(id, inactive)
-        else
-            try actions.freezeAccount(context.book, context.scratch, id, inactive);
+        const refused = try actions.freezeAccount(context.book, context.scratch, id, inactive);
         self.said.len = 0;
         if (refused) |found| {
             self.said.set(try context.refusal(found));

@@ -16,4 +16,4 @@
 
 **Ciclo de pais (observado).** `Chart.put` nunca deixa uma conta abaixo dela mesma: a que foi gravada assim fica sob a raiz do seu tipo, para os percursos da árvore sempre terminarem.
 
-**Encaixe na arquitetura.** Coração do domínio; `application/usecases/ledger_use_case.zig` o orquestra. O plano de contas lido do banco vira um `Chart` por `infrastructure/persistence/chart_assembler.zig`.
+**Encaixe na arquitetura.** Coração do domínio; `application/usecases/change_use_case.zig` o orquestra. O plano de contas lido do banco vira um `Chart` por `infrastructure/persistence/chart_assembler.zig`.

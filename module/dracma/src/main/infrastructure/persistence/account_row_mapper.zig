@@ -1,10 +1,8 @@
-//! An `Account` of the chart and a row of `account`: the `Mapping` of the generic repository
-//! (`commons/persistence/repository/repository.zig`). The cells come by position, in the order of `columns`.
+//! An `Account` of the chart and a row of `account`. The cells come by position, in the order of `columns`.
 const std = @import("std");
 const Allocator = std.mem.Allocator;
 
 const executors = @import("commons/persistence/repository/executor.zig");
-const sqls = @import("commons/persistence/repository/sql.zig");
 const Account = @import("domain/ledger/chart.zig").Account;
 const kind = @import("domain/ledger/kind.zig");
 const ids = @import("domain/shared/id.zig");
@@ -23,14 +21,6 @@ pub const columns = [_][]const u8{
     account_table.created,
     account_table.updated,
     account_table.inactive,
-};
-
-/// An update keeps what the account was born with.
-pub const table: sqls.Table = .{
-    .name = account_table.name,
-    .columns = &columns,
-    .primary_keys = &.{account_table.id},
-    .immutable = &.{ account_table.ledger, account_table.sequence, account_table.opening_equity, account_table.created },
 };
 
 pub const Cells = [columns.len]executors.Cell;

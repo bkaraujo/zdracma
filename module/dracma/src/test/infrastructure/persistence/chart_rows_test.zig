@@ -16,22 +16,6 @@ fn cells() mapper.Cells {
     return .{ one, "ledger", "7", two, "Mercado", "EXPENSE", "0", null, null, "t", "t", "0" };
 }
 
-test "the statements are made of the names of the table" {
-    const sqls = @import("commons/persistence/repository/sql.zig");
-    const sql = sqls.Sql(mapper.table);
-    const columns = "id_account, cod_ledger, num_sequence, cod_parent, txt_name, txt_type, flg_opening_equity, num_closing_day, num_due_day, " ++
-        "tms_created_at, tms_updated_at, flg_inactive";
-    try equalText("select " ++ columns ++ " from account", sql.select_all);
-    try equalText("select " ++ columns ++ " from account where cod_ledger = $1 order by num_sequence", sql.selectWhere("cod_ledger = $1 order by num_sequence"));
-    try equalText("delete from account where id_account = $1", sql.delete);
-    // An update keeps the ledger, the order, the opening balance and the creation.
-    try equalText(
-        "update account set cod_parent = $1, txt_name = $2, txt_type = $3, num_closing_day = $4, num_due_day = $5, " ++
-            "tms_updated_at = $6, flg_inactive = $7 where id_account = $8",
-        sql.update,
-    );
-}
-
 fn read(row: mapper.Cells) !Account {
     var arena: std.heap.ArenaAllocator = .init(gpa);
     defer arena.deinit();

@@ -7,7 +7,7 @@ UI → Facade (composição) → UseCase (orquestração) → BusinessService (i
 ```
 
 - **Facade** (porta de entrada, em `infrastructure/ui/screens/facade/`, ver o `AGENTS.md` de lá; as que o cliente HTTP também implementa, `access_facade.zig` e `admin_facade.zig`, são portas em `ports/`): uma por tela, com todos os métodos que a tela usa. Só compõe casos de uso; regra de negócio não mora aqui. Em Zig é um struct `{ context, fn... }` (o `interface` do Java), como o `Channel` do logger. As implementações locais ficam em `facade/local/`.
-- **UseCase** (`usecases/`): um arquivo por bounded context do `domain` (`ledger_use_case.zig`, `projects_use_case.zig`, ...). Cada caso é uma transação e fala com as portas de saída.
+- **UseCase** (`usecases/`): um arquivo por bounded context do `domain` (`budget_use_case.zig`, `access_use_case.zig`, ...). Cada caso é uma transação e fala com as portas de saída.
 - **Porta de saída** (`ports/`, `*_store.zig`...): interface do que o caso precisa de fora (arquivo, banco, serviço). O adaptador vive em `infrastructure/`.
 - **BusinessService** e **DomainObject**: o `domain/`.
 
@@ -34,5 +34,4 @@ Regras do dono que moram aqui: a validação de negócio fica no caso de uso ("T
 Hoje (resumo; a lista completa está em `usecases/AGENTS.md` e `ports/AGENTS.md`):
 
 - Configuração: `settings_facade`, `preferences_use_case`, `settings_store`.
-- Plano de contas: `chart_facade`, `ledger_use_case.zig` (`loadChart`, `chart`, `create`, `change`, `freeze`, `remove`), porta `ports/chart_repository.zig` (`load`, `save`, `remove`, `uses`). O caso de uso aplica as regras do domínio (`chart_edit`, `removal`) sobre o plano carregado e só então grava; devolve `?Refusal` para recusa e deixa o erro de armazenamento subir. Adaptador: `infrastructure/persistence/postgres_chart_repository.zig`, sobre o `public` do Java (observado em 21/12/2026: nenhuma raiz de composição o monta; só os testes). Detalhes em `infrastructure/ui/screens/facade/AGENTS.md`.
 - O livro escolhido (standalone e client): porta `ports/ledger_store.zig`; as mudanças das telas passam pelo `change_use_case` e as do servidor pelo `replication_use_case`.

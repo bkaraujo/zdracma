@@ -7,5 +7,6 @@ zig-out/
 .env*
 docs/sensivel
 build/worktree/*/
+.excluded/
 *.log
 .run/

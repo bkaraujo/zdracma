@@ -273,6 +273,24 @@ test "survives the lack of memory" {
     try std.testing.checkAllAllocationFailures(gpa, fails, .{});
 }
 
+test "a change of a card that gives no days of closing and payment keeps the stored ones" {
+    var state: State = try .init();
+    defer state.deinit();
+    var stored = state.chart.get(book.card).*;
+    stored.closing_day = 5;
+    stored.due_day = 12;
+    try state.chart.put(stored);
+
+    try equal(null, try state.update(.{ .id = book.card, .parent = book.cards, .type = .credit, .name = "Cartão" }));
+    try strings("Cartão", state.chart.get(book.card).name);
+    try equal(@as(?u8, 5), state.chart.get(book.card).closing_day);
+    try equal(@as(?u8, 12), state.chart.get(book.card).due_day);
+
+    try equal(null, try state.update(.{ .id = book.card, .parent = book.cards, .type = .credit, .name = "Cartão", .closing_day = 6, .due_day = 13 }));
+    try equal(@as(?u8, 6), state.chart.get(book.card).closing_day);
+    try equal(@as(?u8, 13), state.chart.get(book.card).due_day);
+}
+
 test "an account written under itself hangs from its root" {
     var chart = try book.chart(gpa);
     defer chart.deinit();

@@ -149,5 +149,5 @@ Arquivos sem ramos (como `uuid.zig`) não pesam na porcentagem: ficam valendo pe
 
 ## `debug/` e `worktree/`
 
-Scripts de apoio, fora do `zig build`: `debug/gdbserver.sh` (deixa o binário parado sob gdbserver para o CLion) e `worktree/setup.sh` / `teardown.sh` (worktree + schema do banco por branch).
-O `worktree/setup.sh` veio do projeto Java e ainda não foi adaptado: procura `url: jdbc:postgresql:` no `application.yaml`, que este projeto não tem.
+Scripts de apoio, fora do `zig build`: `debug/gdbserver.sh` (deixa o binário parado sob gdbserver para o CLion) e `worktree/setup.sh` / `teardown.sh` (worktree + banco por branch).
+O `setup.sh` copia o banco `dracma` inteiro para `worktree_<branch>` e escreve `.excluded/application.yaml` no worktree, com esse banco e a porta HTTP dele (`DRACMA_PORT`, 5001). Os papéis do PostgreSQL (usuários e senhas de login) são do servidor inteiro, comuns a todos os bancos.

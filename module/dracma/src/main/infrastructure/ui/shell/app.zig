@@ -88,8 +88,6 @@ pub const Application = struct {
     now: i64 = 0,
     /// The version of the book whose change was already told.
     told: u64 = 0,
-    /// The chart of the facade of the mode, where there is one (the Plano de contas shows and writes it).
-    mirror: ?screens.Mirror = null,
     /// The session of the standalone mode: Entrar and Escolher livro before the shell; none in the other modes.
     gate: ?*gates.Gate = null,
     /// Where the ledger chosen at the gate is read and written: the book follows the gate.
@@ -111,7 +109,6 @@ pub const Application = struct {
         logger.trace(module_name, "application closing", .{});
         if (self.book) |*book| book.close();
         self.forgetLoaded();
-        if (self.mirror) |*mirror| mirror.deinit();
         self.preferences.deinit();
         self.gallery.deinit();
         self.screens.deinit();
@@ -451,7 +448,6 @@ pub const Application = struct {
             .today = self.today,
             .now = self.now,
             .catalog = self.catalog,
-            .source = if (self.mirror) |*mirror| mirror else null,
             .reports = self.reported(),
             .notices = &self.preferences.toasts,
             .acted = acted,

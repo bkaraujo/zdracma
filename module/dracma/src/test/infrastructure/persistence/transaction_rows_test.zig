@@ -13,31 +13,6 @@ const one = "00000000-0000-0000-0000-000000000001";
 const two = "00000000-0000-0000-0000-000000000002";
 const three = "00000000-0000-0000-0000-000000000003";
 
-test "the statements are made of the names of the tables" {
-    const sqls = @import("commons/persistence/repository/sql.zig");
-    const header = sqls.Sql(headers.table);
-    try equalText(
-        "update transaction set num_installment_total = $1, dat_posted_on = $2, txt_name = $3, txt_description = $4, " ++
-            "txt_note = $5, tms_updated_at = $6 where id_transaction = $7",
-        header.update,
-    );
-    const split = sqls.Sql(splits.table);
-    try expect(std.mem.indexOf(u8, split.update, "cod_transaction") == null);
-
-    const statements = @import("infrastructure/persistence/postgres_transaction_repository.zig").statements;
-    try equalText("delete from transaction_split where cod_transaction = $1", statements.drop_legs);
-    try equalText(
-        "cod_account in (select id_account from account where cod_ledger = $1) order by cod_transaction, num_split",
-        statements.legs,
-    );
-    try equalText(
-        "id_transaction in (select cod_transaction from transaction_split where cod_account in (select id_account from account " ++
-            "where cod_ledger = $1)) order by tms_created_at, id_transaction",
-        statements.transactions,
-    );
-    try equalText("select dat_closed_until from ledger where id_ledger = $1", statements.closed);
-}
-
 test "days and amounts as the server writes them" {
     const texts = @import("infrastructure/persistence/cell_text.zig");
     try equal(@as(u16, 2026), (try texts.day("2026-02-28")).year);

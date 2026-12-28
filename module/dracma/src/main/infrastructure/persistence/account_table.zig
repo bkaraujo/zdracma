@@ -1,7 +1,4 @@
-//! Name and columns of the table `account` of the database of the Java dracma; nothing else. SQL never spells a name:
-//! it uses these constants.
-
-pub const name = "account";
+//! Columns of the table `account`, the same in the database of the Java dracma and in `finance`; nothing else.
 
 /// The ledger of the account: `ledger_table.current`.
 pub const ledger = "cod_ledger";
@@ -21,13 +18,3 @@ pub const created = "tms_created_at";
 pub const updated = "tms_updated_at";
 /// The account, and every account below it, takes no new transaction.
 pub const inactive = "flg_inactive";
-
-/// What points at an account: the table and its column.
-pub const Use = struct { table: []const u8, column: []const u8 };
-
-pub const uses = [_]Use{
-    .{ .table = "transaction_split", .column = "cod_account" },
-    .{ .table = "budget_item", .column = "cod_account" },
-    .{ .table = "category_rule", .column = "cod_account" },
-    .{ .table = "project_item", .column = "cod_account" },
-};

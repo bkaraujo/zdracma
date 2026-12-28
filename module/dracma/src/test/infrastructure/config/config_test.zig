@@ -69,13 +69,6 @@ test "a value of the wrong kind or out of range is refused" {
     for (wrong) |text| try std.testing.expectError(error.InvalidSetting, parse(&arena, text));
 }
 
-test "the standalone cache lives ten minutes unless the file says otherwise" {
-    var arena: std.heap.ArenaAllocator = .init(std.testing.allocator);
-    defer arena.deinit();
-    try std.testing.expectEqual(600_000, (try parse(&arena, "dracma:\n  mode: standalone\n")).standalone.cache_ttl_ms);
-    try std.testing.expectEqual(0, (try parse(&arena, "dracma:\n  standalone:\n    cache_ttl_ms: 0\n")).standalone.cache_ttl_ms);
-}
-
 test "the sessions of the server: idle time, sign up and wrong passwords" {
     var arena: std.heap.ArenaAllocator = .init(std.testing.allocator);
     defer arena.deinit();

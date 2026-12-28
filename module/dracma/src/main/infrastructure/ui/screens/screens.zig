@@ -1,4 +1,4 @@
-// imports: 22
+// imports: 21
 //! The screens of the app: what each shows in the top bar, its state and its frame. Without a book (no place on disk)
 //! the screens of the ledger show why; with an empty one, the ones that only read it (Início, Parcelamentos, Evolução,
 //! Patrimônio) show how to start.
@@ -8,7 +8,6 @@ const messages = @import("domain/shared/messages.zig");
 const charts = @import("infrastructure/ui/screens/chart.zig");
 const contexts = @import("infrastructure/ui/screens/context.zig");
 pub const Context = contexts.Context;
-pub const Mirror = @import("infrastructure/ui/screens/facade/mirror.zig").Mirror;
 const budgets = @import("infrastructure/ui/screens/form/budget.zig");
 const conflicts = @import("infrastructure/ui/screens/form/conflicts.zig");
 const evolutions = @import("infrastructure/ui/screens/form/evolution.zig");

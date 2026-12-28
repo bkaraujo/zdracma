@@ -1,7 +1,7 @@
 //! What the server reads of `application.yaml`, under `dracma.server`: `threads`, `http`, `persistence.database` and
-//! `persistence.pool`, `session`, `web`; under `dracma.standalone`, the cache of the ledger; under `dracma.client`, the
-//! server the client mode calls; and, under `dracma.admin`, who may enter the administrator mode and for how long. What
-//! is absent keeps the default; unknown keys are ignored, and the ones that are no longer used are warned about.
+//! `persistence.pool`, `session`, `web`; under `dracma.client`, the server the client mode calls; and, under
+//! `dracma.admin`, who may enter the administrator mode and for how long. What is absent keeps the default; unknown keys
+//! are ignored, and the ones of `http` that are no longer used are warned about.
 const std = @import("std");
 
 const pool = @import("commons/concurrency/settings.zig");
@@ -35,7 +35,6 @@ pub const Database = struct {
     port: u16 = 5432,
     database: []const u8 = "dracma",
     user: []const u8 = "dracma",
-    schema: []const u8 = "public",
     /// Longest wait for the server to take a connection, and for each answer until the session is open; also for an idle
     /// connection to prove it still works. 0 is no limit.
     connect_timeout_ms: u32 = (pg.Timeouts{}).connect_ms,
@@ -53,7 +52,6 @@ pub const Database = struct {
             .database = self.database,
             .user = self.user,
             .password = password,
-            .schema = self.schema,
             .timeouts = .{
                 .connect_ms = self.connect_timeout_ms,
                 .statement_ms = self.statement_timeout_ms,
@@ -61,12 +59,6 @@ pub const Database = struct {
             },
         };
     }
-};
-
-/// What only the standalone mode reads, under `dracma.standalone`.
-pub const Standalone = struct {
-    /// How long the ledger read from the database stays in memory, in milliseconds; 0 reads it again on every call.
-    cache_ttl_ms: u64 = 600_000,
 };
 
 /// The sessions of the users of the server, under `dracma.server.session`.
@@ -144,7 +136,6 @@ fn host(text: []const u8) Error![]const u8 {
 
 pub const Config = struct {
     admin: Admin = .{},
-    standalone: Standalone = .{},
     client: Client = .{},
     session: Session = .{},
     database: Database = .{},
@@ -165,7 +156,6 @@ pub fn parse(arena: std.mem.Allocator, text: []const u8) !Config {
     const root = document.get("dracma") orelse tree.Value.null;
     const server = root.get("server") orelse tree.Value.null;
     try fill(arena, Admin, &out.admin, root.get("admin"));
-    try fill(arena, Standalone, &out.standalone, root.get("standalone"));
     try fill(arena, Client, &out.client, root.get("client"));
     const persistence = server.get("persistence") orelse tree.Value.null;
     try fill(arena, Database, &out.database, persistence.get("database"));

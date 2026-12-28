@@ -1,11 +1,9 @@
-// imports: 21
+// imports: 19
 //! The client mode of `dracma`: the entry point of the platform being compiled.
 const std = @import("std");
 const builtin = @import("builtin");
 
 const messages = @import("infrastructure/config/message_files.zig");
-const ChartFacade = @import("infrastructure/ui/screens/facade/chart_facade.zig").ChartFacade;
-const EntryFacade = @import("infrastructure/ui/screens/facade/entry_facade.zig").EntryFacade;
 const preferences = @import("infrastructure/ui/screens/form/preferences.zig");
 const books = @import("infrastructure/ui/shell/book.zig");
 const homes = @import("infrastructure/ui/shell/home.zig");
@@ -32,14 +30,9 @@ pub fn run(init: std.process.Init) void {
     runWith(init, .{});
 }
 
-/// The facades of the mode. With `chart`, the Plano de contas shows and writes the chart that facade keeps (the
-/// database of `standalone`); with `entries` too, the Extrato and Lançar show and write its transactions, read only when
-/// one of them is opened; the Plano de contas never needs them. With `access`, the window opens on Entrar, and the
-/// shell only once a ledger is chosen; with `ledgers` too, the book is that ledger, read and written there, and the
-/// book of this device is not opened.
+/// The facades of the mode. With `access`, the window opens on Entrar, and the shell only once a ledger is chosen; with
+/// `ledgers` too, the book is that ledger, read and written there, and the book of this device is not opened.
 pub const Facades = struct {
-    chart: ?ChartFacade = null,
-    entries: ?EntryFacade = null,
     access: ?@import("application/ports/access_facade.zig").AccessFacade = null,
     ledgers: ?@import("application/ports/ledger_store.zig").LedgerStore = null,
     /// The server of the client mode, as Entrar names it when it cannot be reached.
@@ -77,7 +70,6 @@ pub fn runWith(init: std.process.Init, facades: Facades) void {
     }) };
     application.calendar = calendar;
     application.start(calendar.today());
-    if (facades.chart) |facade| application.mirror = .{ .gpa = init.gpa, .facade = facade, .entries = facades.entries };
     const gates = @import("infrastructure/ui/screens/access/gate.zig");
     var gate: ?gates.Gate = if (facades.access) |facade| .unasked(init.gpa, facade) else null;
     defer if (gate) |*found| found.deinit();

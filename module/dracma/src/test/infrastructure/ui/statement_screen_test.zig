@@ -661,3 +661,31 @@ test "Lançar sent again after an answer that was lost writes the same entry" {
     try desk.click(desks.tools.child("action"));
     try expect(!ids.eql(id, form.id));
 }
+
+test "the search finds an entry by the original text of the bank, not only by its description" {
+    var desk: Desk = undefined;
+    try desk.init(true);
+    defer desk.deinit();
+    try desk.example(.statement);
+    var arena: std.heap.ArenaAllocator = .init(std.testing.allocator);
+    defer arena.deinit();
+    const book = &desk.application.book.?;
+    const refused = try actions.createTransaction(book, arena.allocator(), .{
+        .id = ids.random(book.io),
+        .name = "MERCADO 98765",
+        .description = "Feira",
+        .date = .{ .year = 2026, .month = 12, .day = 1 },
+        .legs = &.{
+            .{ .id = ids.random(book.io), .account = state(&desk).computed.scope[0], .direction = .outgoing, .amount = .of(5000) },
+            .{ .id = ids.random(book.io), .account = named(&desk, "Supermercado"), .direction = .incoming, .amount = .of(5000) },
+        },
+        .source = .{ .random = book.io },
+    });
+    try expect(refused == null);
+    try desk.draw();
+    try desk.click(desks.tools.child("find").child("search"));
+    try desk.write("98765");
+    try desk.draw();
+    try expect(desk.rect(rows.at(0)).w > 0);
+    try expect(desk.rect(rows.at(1)).w == 0);
+}

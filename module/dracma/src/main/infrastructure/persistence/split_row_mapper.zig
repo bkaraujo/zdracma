@@ -1,10 +1,9 @@
-//! A leg of a transaction and a row of `transaction_split`: the `Mapping` of the generic repository. The amount is
-//! signed in the row (positive comes in) and positive in the leg, with its direction.
+//! A leg of a transaction and a row of `transaction_split`. The amount is signed in the row (positive comes in) and
+//! positive in the leg, with its direction.
 const std = @import("std");
 const Allocator = std.mem.Allocator;
 
 const executors = @import("commons/persistence/repository/executor.zig");
-const sqls = @import("commons/persistence/repository/sql.zig");
 const model = @import("domain/ledger/transaction.zig");
 const ids = @import("domain/shared/id.zig");
 const money = @import("domain/shared/money.zig");
@@ -28,13 +27,6 @@ pub const columns = [_][]const u8{
     tables.item,
     tables.created,
     tables.updated,
-};
-
-pub const table: sqls.Table = .{
-    .name = tables.name,
-    .columns = &columns,
-    .primary_keys = &.{tables.id},
-    .immutable = &.{ tables.transaction, tables.created },
 };
 
 pub const Cells = [columns.len]executors.Cell;
