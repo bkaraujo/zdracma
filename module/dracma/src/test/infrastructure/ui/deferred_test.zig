@@ -91,8 +91,8 @@ test "Lançar stays until the entry is kept; pressed again meanwhile it is refus
     try desk.click(desks.tools.child("action"));
     try form.description.set("Feira");
     form.cents = 12345;
-    form.account = setup.named("Nubank");
-    form.other = setup.named("Supermercado");
+    form.from = setup.named("Nubank");
+    form.to = setup.named("Supermercado");
 
     try desk.click(save);
     try expect(form.open);
@@ -110,8 +110,8 @@ test "Lançar stays until the entry is kept; pressed again meanwhile it is refus
     try desk.click(desks.tools.child("action"));
     try form.description.set("Feira");
     form.cents = 100;
-    form.account = setup.named("Nubank");
-    form.other = setup.named("Supermercado");
+    form.from = setup.named("Nubank");
+    form.to = setup.named("Supermercado");
     try desk.click(save);
     try setup.land();
     try expect(form.open);

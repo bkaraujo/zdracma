@@ -108,8 +108,7 @@ pub const Statement = struct {
         var watch: clock.Stopwatch = .start();
         const computed = try self.compute(context);
         const ready = watch.lap();
-        const scope = computed.scope;
-        if (context.acted) try self.entry.create(context, if (scope.len > 0) scope[0] else null);
+        if (context.acted) try self.entry.create(context);
         const gap = ui.px(theme.space.large);
         _ = try ui.open(.{ .name = "screen" }, .{ .width = .{ .grow = 1 }, .height = .{ .grow = 1 }, .gap = gap });
         if (computed.accounts.len == 0) return none(ui, theme);
