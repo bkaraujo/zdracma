@@ -14,13 +14,16 @@ const Id = @import("domain/shared/id.zig").Id;
 
 pub const Yearly = struct { year: u16, today: date.Date };
 
+/// Evolução of a year, with the planned counted too or not.
+pub const Planned = struct { year: u16, today: date.Date, planned: bool };
+
 pub const Request = union(enum) {
     /// Início: `span` months up to `today`'s.
     home: struct { today: date.Date, span: u16 },
     /// Evolução of every account.
-    evolution: Yearly,
-    /// What a value of Evolução is made of.
-    value: struct { year: u16, today: date.Date, account: Id, column: u8 },
+    evolution: Planned,
+    /// What a value of Evolução is made of; no account for the result.
+    value: struct { year: u16, today: date.Date, account: ?Id, column: u8, planned: bool },
     net_worth: Yearly,
     /// The memória de cálculo of a value of Patrimônio.
     memory: struct { year: u16, today: date.Date, account: Id, column: u8 },
@@ -43,12 +46,17 @@ pub fn answer(ledger: *const Ledger, scratch: Allocator, request: Request) Alloc
     const planned: planning.PlanningUseCase = .{ .ledger = ledger };
     return switch (request) {
         .home => |asked| .{ .home = try overviewed.home(scratch, asked.today, asked.span) },
-        .evolution => |asked| .{ .evolution = try overviewed.evolution(scratch, .{ .year = asked.year, .today = asked.today, .all = true }) },
+        .evolution => |asked| .{ .evolution = try overviewed.evolution(scratch, .{
+            .year = asked.year,
+            .today = asked.today,
+            .planned = asked.planned,
+            .all = true,
+        }) },
         .value => |asked| .{ .value = try overviewed.detail(scratch, .{
             .year = asked.year,
             .account = asked.account,
             .column = asked.column,
-            .planned = false,
+            .planned = asked.planned,
             .all = true,
         }, asked.today) },
         .net_worth => |asked| .{ .net_worth = try worthy.netWorth(scratch, asked.year, asked.today, "") },

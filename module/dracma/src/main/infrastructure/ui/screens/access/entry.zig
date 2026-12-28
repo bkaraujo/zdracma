@@ -27,6 +27,7 @@ pub fn build(gate: *Gate, here: Here) !void {
     const column: uis.Box = .{ .width = .{ .fixed = ui.px(400) }, .gap = ui.px(20) };
     _ = try ui.open(.{ .name = "column" }, column);
     try brand(ui, theme);
+    ui.trapFocus(@tagName(gate.phase));
     if (gate.phase == .create_user) try creating(gate, here) else try signing(gate, here);
     try ui.close();
     if (gate.busy or gate.offline) try warnings(gate, here);

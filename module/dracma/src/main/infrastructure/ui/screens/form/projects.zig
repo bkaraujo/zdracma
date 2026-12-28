@@ -206,7 +206,8 @@ pub const Projects = struct {
     /// A group: its name and how many projects it has; open, its projects.
     fn folder(self: *Projects, ui: *Ui, theme: *const Theme, context: *Context, index: usize, shown: Folder) !void {
         _ = try ui.open(.{ .index = index }, .{ .width = .{ .grow = 1 }, .gap = ui.px(theme.space.small) });
-        const open = forms.same(self.opened, shown.group.id);
+        // While searching every group is open, so what is found shows.
+        const open = searching(context) or forms.same(self.opened, shown.group.id);
         if (try toggle(ui, theme, context, shown.group.name, shown.inside.len, open)) self.opened = if (open) null else shown.group.id;
         if (open) try self.entries(ui, theme, context, .{ .name = "projects" }, shown.inside);
         try ui.close();
@@ -227,12 +228,13 @@ pub const Projects = struct {
     fn archived(self: *Projects, ui: *Ui, theme: *const Theme, context: *Context, all: []const Project) !void {
         const store = &context.book.ledger().projects;
         _ = try ui.open(.{ .name = "shelf" }, .{ .width = .{ .grow = 1 }, .gap = ui.px(theme.space.small) });
-        if (try toggle(ui, theme, context, messages.text("projects.ui.archived"), store.archived.count(), self.shelf)) self.shelf = !self.shelf;
+        const open = self.shelf or (searching(context) and foundArchived(context, all));
+        if (try toggle(ui, theme, context, messages.text("projects.ui.archived"), store.archived.count(), open)) self.shelf = !open;
         _ = try ui.open(.{ .name = "projects" }, .{ .width = .{ .grow = 1 }, .gap = ui.px(theme.space.small) });
         var index: usize = 0;
         for (all) |project| {
             const day = store.archived.get(project.id) orelse continue;
-            if (!self.shelf or !context.matches(project.name)) continue;
+            if (!open or !context.matches(project.name)) continue;
             const when = try contexts.day(context.scratch, day);
             const where = views.groupOf(store, project) orelse messages.text("projects.ui.group.none");
             const note = try messages.fill(context.scratch, "projects.ui.archived_on", &.{
@@ -246,6 +248,19 @@ pub const Projects = struct {
         try ui.close();
     }
 };
+
+fn searching(context: *const Context) bool {
+    return std.mem.trim(u8, context.search, " ").len > 0;
+}
+
+/// Whether the search finds an archived project.
+fn foundArchived(context: *const Context, all: []const Project) bool {
+    const store = &context.book.ledger().projects;
+    for (all) |project| {
+        if (store.isArchived(project.id) and context.matches(project.name)) return true;
+    }
+    return false;
+}
 
 /// The open projects of `group` (none: those without a group) that the search finds.
 fn members(context: *const Context, all: []const Project, group: ?Id) ![]const Project {

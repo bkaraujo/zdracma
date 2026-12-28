@@ -17,7 +17,7 @@ pub fn button(ui: *Ui, theme: *const themes.Theme, key: uis.Key, text: []const u
     const padding: uis.Insets = .symmetric(ui.px(if (options.dense) theme.space.medium else theme.space.large), 0);
     const height = if (options.dense) theme.row - 6 else theme.row;
     _ = try ui.leaf(key, .{ .width = options.width, .height = .{ .fixed = ui.px(height) }, .padding = padding, .content = size });
-    const state = try ui.interact(.{ .focusable = true });
+    const state = try ui.interact(.{ .focusable = true, .lead = if (options.kind == .primary or options.kind == .danger) .action else .none });
     const colors = paletteOf(theme, options.kind, state);
     if (colors[0].a > 0) try ui.paint(.{ .fill = .{ .color = colors[0], .radius = theme.radius } });
     if (options.kind == .secondary) try ui.paint(.{ .border = .{ .color = theme.palette.border, .width = ring(ui, 1), .radius = theme.radius } });

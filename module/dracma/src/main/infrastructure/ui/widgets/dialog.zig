@@ -15,7 +15,7 @@ pub fn begin(ui: *Ui, theme: *const themes.Theme, key: uis.Key, title: []const u
     _ = try ui.open(key, .{ .layer = true, .justify = .center, .cross = .center });
     try ui.paint(.{ .fill = .{ .color = theme.palette.scrim } });
     const outside = try ui.interact(.{});
-    ui.trapFocus();
+    ui.trapFocus(title);
     const padding = ui.px(theme.space.huge);
     const gap = ui.px(theme.space.large);
     const most = [2]i32{ std.math.maxInt(i32), ui.bounds().h };

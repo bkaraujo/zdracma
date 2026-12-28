@@ -1,4 +1,4 @@
-// imports: 24
+// imports: 25
 //! The app the platform runs: it keeps the UI, the book and the screens' state, feeds the UI with the platform's
 //! events, describes the screen on each frame and hands the clipboard's requests to the platform.
 const std = @import("std");
@@ -60,7 +60,7 @@ const Load = struct {
     }
 };
 
-// fields: 24
+// fields: 25
 pub const Application = struct {
     ui: uis.Ui,
     /// What came since the last frame, in order: each pass takes a part of it.
@@ -85,6 +85,8 @@ pub const Application = struct {
     catalog: ?i18n.Catalog = null,
     /// The system, as of the last event (the clipboard).
     host: ?platforms.Host = null,
+    /// Where Exportar saves.
+    downloads: ?@import("infrastructure/persistence/export_file.zig").Folder = null,
     /// Configuração, and the notices of what was done.
     preferences: preferences.Preferences,
     /// The time of the frame (`Frame.now`).
@@ -118,6 +120,12 @@ pub const Application = struct {
         self.shell.deinit();
         self.queue.deinit(self.ui.gpa);
         self.ui.deinit();
+    }
+
+    /// The theme chosen the last time, kept beside the settings. `scratch` is an arena.
+    pub fn recall(self: *Application, scratch: Allocator) !void {
+        const name = try self.preferences.keptTheme(scratch) orelse return;
+        self.shell.choice = std.meta.stringToEnum(@TypeOf(self.shell.choice), name) orelse return;
     }
 
     /// The day the app opens on: the period starts in its month.
@@ -233,7 +241,9 @@ pub const Application = struct {
     fn pass(self: *Application, scratch: Allocator, frame: platforms.Frame) !commands.List {
         var watch: clock.Stopwatch = .start();
         try self.ui.begin(scratch, frame.area, frame.scale);
+        const choice = self.shell.choice;
         try self.describe(scratch);
+        if (self.shell.choice != choice) self.preferences.keepTheme(@tagName(self.shell.choice));
         const described = watch.lap();
         var list: commands.List = .empty;
         try self.ui.end(&list);
@@ -464,6 +474,9 @@ pub const Application = struct {
             .acted = acted,
             .timed = self.ui.input.acted() or self.screens.opened != self.shell.screen,
             .search = search,
+            .planned = self.shell.planned,
+            .tool = self.shell.tool,
+            .downloads = self.downloads,
         };
     }
 

@@ -239,40 +239,6 @@ test "the forms of projects and accounts, the removal of one, the import and a c
     try expect(importing.done != null);
 }
 
-test "the example of an empty book goes as one change, and is said once it is kept" {
-    var store: ledgers.MemoryLedgers = .{ .keeps = true, .fails = error.Denied };
-    defer store.deinit();
-    var runner: runners.Runner = .{ .gpa = gpa, .io = io };
-    var desk: Desk = undefined;
-    try desk.init(false);
-    defer desk.deinit();
-    defer runner.deinit();
-    desk.application.book = try books.Book.attach(gpa, io, store.store(), @splat(9));
-    desk.application.book.?.runner = &runner;
-    desk.application.queues.write = &runner;
-    try desk.draw();
-    try desk.draw();
-    const sample = desks.content.child("empty").child("sample");
-
-    try desk.click(sample);
-    while (runner.step()) {}
-    try desk.draw();
-    try desk.draw();
-    try strings("Não foi possível carregar o exemplo.", desk.application.screens.said);
-
-    store.fails = null;
-    // Read again after the refusal.
-    try desk.draw();
-    try desk.click(sample);
-    while (runner.step()) {}
-    try desk.draw();
-    try desk.draw();
-    try equal(@as(u32, 1), store.kept);
-    try expect(desk.application.book.?.ledger().transactions.all().len > 0);
-    const toasts = &desk.application.preferences.toasts;
-    try strings("Dados de exemplo carregados", toasts.text(toasts.count - 1));
-}
-
 test "a book on the runner reads again what was not kept, and says when it cannot" {
     var store: ledgers.MemoryLedgers = .{};
     var runner: runners.Runner = .{ .gpa = gpa, .io = io };

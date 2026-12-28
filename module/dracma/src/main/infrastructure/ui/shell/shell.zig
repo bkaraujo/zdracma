@@ -109,7 +109,14 @@ pub const month_names = [_][]const u8{
 
 /// The tools of the screen, at the top of the content: the period, by month or year, the search (a screen may keep
 /// its own, as Projetos at its side) and the label of its action.
-pub const Top = struct { period: Period = .month, search: bool = true, action: ?[]const u8 = null };
+pub const Top = struct { period: Period = .month, search: bool = true, action: ?[]const u8 = null, tools: Tools = .none };
+
+/// The buttons a screen has besides its action: Considerar planejados and Exportar of Evolução, Copiar realizado, Limpar
+/// and Salvar of Orçamento.
+pub const Tools = enum { none, evolution, budget };
+
+/// The one of them pressed on this frame.
+pub const Tool = enum { copy, clear, save, exporting };
 
 pub const Period = enum { none, month, year };
 
@@ -123,6 +130,10 @@ pub const Shell = struct {
     opened: ?Group = .reports,
     shown: Screen = .home,
     search: editors.Editor,
+    /// Considerar planejados, of Evolução.
+    planned: bool = true,
+    /// The tool of the screen pressed on this frame.
+    tool: ?Tool = null,
     /// The ledger and the user of the session, as the brand shows them (`Livro Casa · Bruno`); null without one.
     signed: ?[]const u8 = null,
     /// What the menu asked of the session on this frame, for the app to do.
@@ -258,6 +269,8 @@ pub const Shell = struct {
         if (self.shown != self.screen) {
             self.shown = self.screen;
             self.opened = groupOf(self.screen);
+            // What was searched belongs to the screen left.
+            self.search.clear();
         }
         _ = try ui.open(.{ .name = "menu" }, .{ .width = .{ .grow = 1 }, .gap = ui.px(2) });
         for (std.enums.values(Group)) |group| {
@@ -318,10 +331,38 @@ pub const Shell = struct {
             _ = try searches.search(ui, theme, .{ .name = "search" }, &self.search, messages.text("shell.search.placeholder"));
             try ui.close();
         }
+        try self.extras(ui, theme, top.tools);
         const label = top.action orelse "";
         const acted = top.action != null and try buttons.button(ui, theme, .{ .name = "action" }, label, .{ .kind = .primary });
         try ui.close();
         return acted;
+    }
+
+    fn extras(self: *Shell, ui: *Ui, theme: *const Theme, shown: Tools) !void {
+        self.tool = null;
+        switch (shown) {
+            .none => {},
+            .evolution => {
+                var on = self.planned;
+                const label = messages.text("evolution.ui.planned");
+                _ = try ui.open(.{ .name = "planned" }, .{ .axis = .row, .cross = .center, .gap = ui.px(theme.space.small) });
+                if (try buttons.checkbox(ui, theme, .{ .name = "box" }, &on, label)) self.planned = on;
+                try ui.close();
+                try self.button(ui, theme, "export", messages.text("web.common.export"), .exporting);
+            },
+            .budget => {
+                const args = [_]@import("commons/i18n.zig").Arg{.{ .name = "year", .value = .{ .plain = self.period.year - 1 } }};
+                try self.button(ui, theme, "copy", try messages.fill(ui.scratch, "budget.ui.copy.year", &args), .copy);
+                try self.button(ui, theme, "clear", messages.text("budget.ui.clear"), .clear);
+                try self.button(ui, theme, "keep", messages.text("ui.common.save"), .save);
+            },
+        }
+    }
+
+    // parameters: 6
+    fn button(self: *Shell, ui: *Ui, theme: *const Theme, name: []const u8, label: []const u8, tool: Tool) !void {
+        const kind: buttons.Kind = if (tool == .save) .primary else .secondary;
+        if (try buttons.button(ui, theme, .{ .name = name }, label, .{ .kind = kind })) self.tool = tool;
     }
 
     /// Alt and an arrow, not taken by a part of the screen: Left and Right move the period of a screen that has one;

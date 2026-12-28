@@ -49,7 +49,11 @@ pub const Evolution = struct {
     pub fn build(self: *Evolution, ui: *Ui, theme: *const themes.Theme, context: *Context) !void {
         const clock = @import("commons/clock.zig");
         var watch: clock.Stopwatch = .start();
-        const found = try self.report.get(context, .{ .evolution = .{ .year = context.period.year, .today = context.today } });
+        const found = try self.report.get(context, .{ .evolution = .{
+            .year = context.period.year,
+            .today = context.today,
+            .planned = context.planned,
+        } });
         const reported = watch.lap();
         const gap = ui.px(theme.space.large);
         const screen = try ui.open(.{ .name = "screen" }, .{ .axis = .row, .width = .{ .grow = 1 }, .height = .{ .grow = 1 }, .gap = gap });
@@ -60,7 +64,7 @@ pub const Evolution = struct {
                 return ui.close();
             },
         };
-        var accounts: std.ArrayList(ids.Id) = .empty;
+        var accounts: std.ArrayList(?ids.Id) = .empty;
         const rows = try rowsOf(theme, context, report, &accounts, self.memory);
         const listed = watch.lap();
         const spec: grids.Spec = .{ .head = messages.text("widgets.column.account"), .titles = &titles };
@@ -72,6 +76,7 @@ pub const Evolution = struct {
         const drawn = watch.lap();
         try self.detail(ui, theme, context, report);
         try ui.close();
+        if (context.tool == .exporting) try exportTable(context, report);
         const shown = .{ reported, rows.len, listed, drawn };
         if (context.timed) watch.trace(module_name, "evolution: report in {d} us, {d} rows in {d} us, grid in {d} us, detail", shown);
     }
@@ -94,6 +99,7 @@ pub const Evolution = struct {
             .today = context.today,
             .account = asked.account,
             .column = @intCast(asked.column),
+            .planned = context.planned,
         } });
         const value = switch (found) {
             .ready => |ready| &ready.value,
@@ -104,28 +110,40 @@ pub const Evolution = struct {
             },
         };
         if (try memories.begin(ui, theme, .{ .name = "detail" }, value.title, true)) self.memory = null;
-        const caption = try captionOf(context, asked.column, value.entries.len, value.value);
+        // The result has no transactions of its own: its caption counts none.
+        const count: ?usize = if (asked.account == null) null else value.entries.len;
+        const caption = try captionOf(context, asked.column, count, value.value);
 
         const texts = @import("infrastructure/ui/widgets/text.zig");
         try texts.label(ui, theme, .{ .name = "caption" }, caption, .{ .kind = .muted, .width = .{ .grow = 1 } });
-        try memories.entries(ui, theme, context, value.entries, &self.lines);
+        if (asked.account == null) {
+            const none = messages.text("evolution.ui.none.result");
+            try texts.label(ui, theme, .{ .name = "none" }, none, .{ .kind = .muted, .width = .{ .grow = 1 } });
+        } else try memories.entries(ui, theme, context, value.entries, &self.lines);
         try memories.end(ui);
     }
 };
 
 /// A value of the grid: the account of its row and its column.
-pub const Asked = struct { account: ids.Id, column: usize };
+pub const Asked = struct { account: ?ids.Id, column: usize };
 
-/// The row of `account`; none when the report no longer lists it.
-fn rowOf(report: *const Report, account: ids.Id) ?overview.Row {
+/// The row of `account` (none: the result); none when the report no longer lists it.
+fn rowOf(report: *const Report, account: ?ids.Id) ?overview.Row {
     for (report.rows) |row| {
-        if (row.id) |id| if (ids.eql(id, account)) return row;
+        if (sameAccount(row.id, account)) return row;
     }
     return null;
 }
 
+/// Whether both are the same account, or both the result.
+fn sameAccount(a: ?ids.Id, b: ?ids.Id) bool {
+    const left = a orelse return b == null;
+    const right = b orelse return false;
+    return ids.eql(left, right);
+}
+
 /// What the value is: "Ago/26 · 12 lançamentos · 5.999,10", "Total de 2026 · …" or "Média de 2026 · …".
-pub fn captionOf(context: *const Context, column: usize, count: usize, value: money.Money) ![]const u8 {
+pub fn captionOf(context: *const Context, column: usize, count: ?usize, value: money.Money) ![]const u8 {
     const i18n = @import("commons/i18n.zig");
     const scratch = context.scratch;
     const year = context.period.year;
@@ -135,39 +153,60 @@ pub fn captionOf(context: *const Context, column: usize, count: usize, value: mo
         12 => try messages.fill(scratch, "evolution.ui.total", &years),
         else => try messages.fill(scratch, "evolution.ui.average", &years),
     };
-    const counts = [_]i18n.Arg{.{ .name = "count", .value = .{ .plain = @intCast(count) } }};
-    const counted = if (count == 1)
+    const found = count orelse return std.fmt.allocPrint(scratch, "{s} · {s}", .{ what, try context.amount(value) });
+    const counts = [_]i18n.Arg{.{ .name = "count", .value = .{ .plain = @intCast(found) } }};
+    const counted = if (found == 1)
         try messages.fill(scratch, "evolution.ui.count.one", &counts)
     else
         try messages.fill(scratch, "evolution.ui.count.many", &counts);
     return std.fmt.allocPrint(scratch, "{s} · {s} · {s}", .{ what, counted, try context.amount(value) });
 }
 
-/// The rows of the accounts that have the search, the result left out; the account of each in `accounts`; the value
-/// `asked` marked as chosen.
+/// The rows of the accounts that have the search, and the result; the account of each in `accounts` (none for the
+/// result); the value `asked` marked as chosen.
 fn rowsOf(
     theme: *const themes.Theme,
     context: *Context,
     report: *const Report,
-    accounts: *std.ArrayList(ids.Id),
+    accounts: *std.ArrayList(?ids.Id),
     asked: ?Asked,
 ) ![]const grids.Row {
     var rows: std.ArrayList(grids.Row) = .empty;
 
     for (report.rows) |row| {
-        const account = row.id orelse continue;
-        if (!context.matches(row.name)) continue;
-        try accounts.append(context.scratch, account);
-        const cells = try cellsOf(theme, context, row, chosenOf(asked, account));
+        if (row.id != null and !context.matches(row.name)) continue;
+        try accounts.append(context.scratch, row.id);
+        const cells = try cellsOf(theme, context, row, chosenOf(asked, row.id));
         try rows.append(context.scratch, .{ .name = row.name, .depth = row.depth, .strong = row.depth == 0, .cells = cells });
     }
     return rows.items;
 }
 
 /// The column of the value asked when it is in the row of `account`.
-fn chosenOf(asked: ?Asked, account: ids.Id) ?usize {
+fn chosenOf(asked: ?Asked, account: ?ids.Id) ?usize {
     const value = asked orelse return null;
-    return if (ids.eql(value.account, account)) value.column else null;
+    return if (sameAccount(value.account, account)) value.column else null;
+}
+
+/// The table as a file: one line per row, the values with 2 places.
+fn exportTable(context: *Context, report: *const Report) !void {
+    const exports = @import("infrastructure/persistence/export_file.zig");
+    const rows = try context.scratch.alloc([]const []const u8, report.rows.len + 1);
+    const head = try context.scratch.alloc([]const u8, titles.len + 1);
+    head[0] = messages.text("evolution.ui.column.group");
+    @memcpy(head[1..], &titles);
+    rows[0] = head;
+    for (rows[1..], report.rows) |*line, row| {
+        const fields = try context.scratch.alloc([]const u8, titles.len + 1);
+        fields[0] = row.name;
+        for (fields[1..], row.cells) |*field, cell| field.* = try context.amount(cell.value);
+        line.* = fields;
+    }
+    const year = [_]@import("commons/i18n.zig").Arg{.{ .name = "year", .value = .{ .plain = context.period.year } }};
+    const name = try messages.fill(context.scratch, "evolution.ui.file", &year);
+    const folder = context.downloads orelse return context.warn(messages.text("shell.export.failed"));
+    exports.save(context.scratch, folder, name, rows) catch return context.warn(messages.text("shell.export.failed"));
+    context.book.say(messages.text("web.common.exported"));
 }
 
 /// The months, the total and the average; an expense month tinted as its heat says, the value `chosen` marked as chosen.

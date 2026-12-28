@@ -1,4 +1,4 @@
-// imports: 16
+// imports: 17
 //! Orçamento: what each income and expense account plans month by month in the year of the top bar, the groups adding
 //! up their accounts, with the year's total and what was realized the year before; the result (income less expense)
 //! at the foot. Previsto and realizado in cards. A month of an account without subaccounts is edited in its own cell,
@@ -15,6 +15,7 @@ const money = @import("domain/shared/money.zig");
 const Money = money.Money;
 const contexts = @import("infrastructure/ui/screens/context.zig");
 const Context = contexts.Context;
+const writes = @import("infrastructure/ui/screens/dialog/budget_write.zig");
 const reporteds = @import("infrastructure/ui/screens/form/reported.zig");
 const themes = @import("infrastructure/ui/toolkit/theme.zig");
 const uis = @import("infrastructure/ui/toolkit/ui.zig");
@@ -34,6 +35,8 @@ pub const Budget = struct {
     said: contexts.Note = .{},
     /// The plan of the year and what was realized.
     report: reporteds.Reported,
+    /// Copiar realizado and Limpar ask first.
+    write: writes.Write = .{},
 
     pub fn init(gpa: std.mem.Allocator) Budget {
         return .{ .report = .init(gpa) };
@@ -46,6 +49,12 @@ pub const Budget = struct {
     pub fn build(self: *Budget, ui: *Ui, theme: *const themes.Theme, context: *Context) !void {
         const clock = @import("commons/clock.zig");
         var watch: clock.Stopwatch = .start();
+        const version = context.book.version;
+        if (context.tool) |tool| switch (tool) {
+            .copy => self.write.confirming = .copy,
+            .clear => self.write.confirming = .clear,
+            else => {},
+        };
         const found = try self.report.get(context, .{ .budget = .{ .year = context.period.year, .today = context.today } });
         const planned_in = watch.lap();
         _ = try ui.open(.{ .name = "screen" }, .{ .width = .{ .grow = 1 }, .height = .{ .grow = 1 }, .gap = ui.px(theme.space.large) });
@@ -72,10 +81,37 @@ pub const Budget = struct {
         const picked = try grids.grid(ui, theme, .{ .name = "grid" }, &self.scroll, spec, rows);
         const drawn = watch.lap();
         try self.settle(context, shown.items);
+        // Salvar with nothing left to keep says so all the same.
+        if (context.tool == .save and self.said.len == 0 and context.book.version == version) {
+            context.book.say(messages.text("budget.ui.saved"));
+        }
         if (picked) |at| if (self.editing == null) self.pick(context, shown.items, at);
         try ui.close();
         const timed = .{ planned_in, rows.len, listed, drawn };
         if (context.timed) watch.trace(module_name, "budget: plan in {d} us, {d} rows in {d} us, grid in {d} us, saved", timed);
+    }
+
+    pub fn overlays(self: *Budget, ui: *Ui, theme: *const themes.Theme, context: *Context) !void {
+        const asked = try self.write.build(ui, theme, context) orelse return;
+        const year = context.period.year;
+        const computed: planning.PlanningUseCase = .{ .ledger = context.book.ledger() };
+        const budgets = @import("domain/budget/budget.zig");
+        const whole: budgets.Budget = switch (asked) {
+            .copy => try computed.copied(context.scratch, year),
+            .clear => .{ .year = year, .items = &.{} },
+        };
+        const actions = @import("infrastructure/ui/shell/actions.zig");
+        if (try actions.saveBudget(context.book, context.scratch, whole)) |refused| {
+            return self.said.set(try context.refusal(refused));
+        }
+        self.editing = null;
+        self.said.len = 0;
+        if (asked == .clear) return context.book.say(messages.text("budget.ui.cleared"));
+        const years = [_]@import("commons/i18n.zig").Arg{
+            .{ .name = "year", .value = .{ .plain = year } },
+            .{ .name = "before", .value = .{ .plain = year - 1 } },
+        };
+        context.book.say(try messages.fill(context.scratch, "budget.ui.copied", &years));
     }
 
     /// The cell being edited, on the row its account is shown on; none when the year changed or the search hid it.

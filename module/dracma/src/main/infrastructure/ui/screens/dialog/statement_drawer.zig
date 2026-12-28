@@ -121,7 +121,7 @@ pub const Drawer = struct {
         _ = try ui.open(.{ .name = "drawer" }, .{ .layer = true, .axis = .row, .justify = .end, .scroll = .{ -offset, 0 } });
         try shade(ui, theme, seen, area.w - width + offset);
         const outside = try ui.interact(.{});
-        ui.trapFocus();
+        ui.trapFocus(null);
         const busy = removal.open() or dropdowns.dismiss(ui, &self.years) or self.edit.dismiss(ui);
         if (outside.clicked or (!busy and ui.input.take(.escape, .{}))) self.close();
         _ = try ui.open(.{ .name = "panel" }, .{ .width = .{ .fixed = width }, .height = .{ .grow = 1 } });

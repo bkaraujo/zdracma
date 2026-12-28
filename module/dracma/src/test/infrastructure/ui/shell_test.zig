@@ -48,14 +48,12 @@ test "without a book: the screens say so, Sobre still shows" {
     try expect(desk.rect(desks.content.child("about")).w > 0);
 }
 
-test "an empty book offers the example; the menu, the period and the search" {
+test "an empty book shows zeros; the menu, the period and the search" {
     var desk: Desk = undefined;
     try desk.init(true);
     defer desk.deinit();
     try desk.draw();
     try desk.check("shell_empty", canvas.surface());
-    try desk.click(desks.content.child("empty").child("sample"));
-    try expect(desk.application.book.?.ledger().transactions.all().len > 0);
     try equal(shells.Screen.home, desk.application.shell.screen);
     try expect(desk.rect(desks.content.child("screen").child("summary")).w > 0);
     try desk.visit(.statement);
@@ -110,11 +108,11 @@ test "an empty book is written from its screens: Lançar, Novo projeto and a cel
     try expect(book.ledger().transactions.all().len == 0);
     for ([_]shells.Screen{ .home, .installments, .evolution, .net_worth }) |each| {
         try desk.visit(each);
-        try expect(desk.rect(desks.content.child("empty").child("sample")).w > 0);
+        try expect(desk.rect(desks.content.child("screen")).w > 0);
     }
 }
 
-test "the example fails over a book that has its accounts; the month closed shows in the menu" {
+test "the month closed shows in the menu" {
     var desk: Desk = undefined;
     try desk.init(true);
     defer desk.deinit();
@@ -133,12 +131,6 @@ test "the example fails over a book that has its accounts; the month closed show
     }
     try expect(try actions.close(book, arena.allocator(), .{ .year = 2026, .month = 11 }) == null);
     try desk.draw();
-    try desk.click(desks.content.child("empty").child("sample"));
-    try expect(desk.application.screens.said.len > 0);
-    try desk.draw();
-    try equal(@as(i32, 0), desk.rect(desks.content.child("empty").child("said")).w);
-    const toasts = &desk.application.preferences.toasts;
-    try std.testing.expectEqualStrings(desk.application.screens.said, toasts.text(toasts.count - 1));
     try desk.check("shell_closed", canvas.surface());
 }
 
