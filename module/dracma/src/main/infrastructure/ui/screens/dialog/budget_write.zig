@@ -16,6 +16,34 @@ fn lineOf(context: *const Context, kind: Kind, years: []const @import("commons/i
 pub const Write = struct {
     /// Which write was asked: the dialog confirms it first.
     confirming: ?Kind = null,
+    /// The one sent and its year, told only once it is kept.
+    asked: Kind = .copy,
+    year: u16 = 0,
+    wait: @import("infrastructure/ui/screens/wait.zig").Wait = .{},
+
+    /// After a write that was not refused at once: told now when it is kept already, else by `answered`.
+    pub fn sent(self: *Write, context: *Context, kind: Kind, year: u16) !void {
+        self.asked = kind;
+        self.year = year;
+        if (!self.wait.hold(context, null)) try self.tell(context);
+    }
+
+    /// How the write on its way ended: told when kept, the reason in words when refused.
+    pub fn answered(self: *Write, context: *Context) !?[]const u8 {
+        const answer = self.wait.take(context) orelse return null;
+        if (answer.refusal) |refused| return try context.refusal(refused);
+        try self.tell(context);
+        return null;
+    }
+
+    fn tell(self: *const Write, context: *Context) !void {
+        if (self.asked == .clear) return context.book.say(messages.text("budget.ui.cleared"));
+        const years = [_]@import("commons/i18n.zig").Arg{
+            .{ .name = "year", .value = .{ .plain = self.year } },
+            .{ .name = "before", .value = .{ .plain = self.year - 1 } },
+        };
+        context.book.say(try messages.fill(context.scratch, "budget.ui.copied", &years));
+    }
 
     /// The write, once confirmed.
     pub fn build(self: *Write, ui: *Ui, theme: *const Theme, context: *const Context) !?Kind {

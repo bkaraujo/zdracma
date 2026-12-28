@@ -29,6 +29,10 @@ const Entry = (() => {
         })),
     });
 
+    /** What an edit is made over: the same when another change of the ledger left the entry as it was. */
+    const likeness = (entry) => JSON.stringify([entry.title, entry.note, entry.realized, entry.day, entry.lines, entry.undoings],
+        (_, value) => typeof value === "bigint" ? String(value) : value);
+
     /** A day of `year` in the month of the entry and its day, or the last there is. */
     const dayIn = (entry, year) => {
         const bought = new Date(entry.day * 86_400_000);
@@ -57,6 +61,10 @@ const Entry = (() => {
             document.removeEventListener("keydown", keys);
         };
         const drawer = {close};
+        const shut = h("button.icon", {type: "button", "data-action": "close", "aria-label": App.t("ui.common.close")}, "×");
+        shut.addEventListener("click", close);
+        // Before anything is read: what can't be read is closed too.
+        App.fill(head, shut);
 
         /** Escape closes it and Tab stays in it, unless a dialog is over it. */
         const keys = (event) => {
@@ -83,18 +91,37 @@ const Entry = (() => {
             return true;
         };
 
-        /** Sends a change; kept, `notice` says so, and the drawer and the screen under it are read again. */
+        /**
+         * The ledger changed since the entry was read: it is read again, for the next try to go over it. The edit stays
+         * when the entry is still the one it was made over.
+         */
+        const again = async () => {
+            const before = likeness(entry);
+            if (!await read()) return;
+            if (likeness(entry) !== before) draft = null;
+            draw();
+        };
+
+        /**
+         * Sends a change; kept, `notice` says so, and the drawer and the screen under it are read again. Kept but not
+         * read again, the drawer leaves the edit all the same.
+         */
         const send = async (method, at, message, value, notice) => {
             const done = await App.api(method, at, {send: message, body: value, as: "screen.Launched"});
             if (!done.ok) {
                 said.textContent = App.said(done.refused);
+                if (done.refused.key === "ledger.changed") await again();
                 return false;
             }
             said.textContent = "";
             draft = null;
             Toast.show(App.t(notice));
             Shell.refresh();
-            if (await read()) draw();
+            try {
+                await read();
+            } finally {
+                draw();
+            }
             return true;
         };
 
@@ -160,8 +187,6 @@ const Entry = (() => {
                     draw();
                 })]
                 : [button("edit", App.t("entry.ui.edit"), edit, ".primary"), button("delete", App.t("ui.common.delete"), remove, ".danger")];
-            const shut = h("button.icon", {type: "button", "data-action": "close", "aria-label": App.t("ui.common.close")}, "×");
-            shut.addEventListener("click", close);
             App.fill(head, shut, title, h("div.row", actions));
         };
 

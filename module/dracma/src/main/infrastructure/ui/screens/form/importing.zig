@@ -99,6 +99,7 @@ pub const Importing = struct {
     }
 
     pub fn overlays(self: *Importing, ui: *Ui, theme: *const Theme, context: *Context) !void {
+        if (self.read) |found| if (found.chosen) |chosen| try reviewing.popup(ui, theme, context, chosen, &self.edits);
         const path = try self.chooser.build(ui, theme, context.book.io, context.scratch) orelse return;
         try self.path.set(path);
         self.said = .{};

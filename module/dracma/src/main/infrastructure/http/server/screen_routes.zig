@@ -783,8 +783,7 @@ fn changed(self: *ScreenRoutes, req: *WebRequest, done: anytype, asked: Asked) !
         .item_save => |given| try use_case.saveItem(req.arena, given.spec, given.new),
         .budget => |spec| try budgetSaved(use_case, &loaded.replica.ledger, req.arena, spec),
         .import_lines => |spec| try importSaved(use_case, &loaded.replica.ledger, req.arena, spec, self.io),
-        // One no longer held was decided meanwhile: there is nothing left to do.
-        .retry => |id| if (loaded.replica.held.find(id)) |held| try use_case.retry(req.arena, held.*) else null,
+        .retry => |id| if (loaded.replica.held.find(id)) |held| try use_case.retry(req.arena, held.*) else decided(&loaded.replica.ledger, id),
         .discard => |id| try use_case.discard(req.arena, id),
     };
     if (refused) |refusal| {
@@ -792,6 +791,12 @@ fn changed(self: *ScreenRoutes, req: *WebRequest, done: anytype, asked: Asked) !
     }
     _ = try found.unit.ledger.keep(req.arena, &loaded.replica, book.written.items, loaded.version);
     return concluded(found.unit, try answers.encode(req.arena, .ok, done), true);
+}
+
+/// One no longer held was decided meanwhile: written, there is nothing left to do; discarded, it is gone.
+fn decided(ledger: anytype, id: ids.Id) ?Refusal {
+    if (ledger.transactions.find(id) != null) return null;
+    return Refusal.notFound("transaction.not_found").with("id", .{ .id = id });
 }
 
 /// What the drawer asks, over the version of the ledger it read.

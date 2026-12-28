@@ -44,7 +44,9 @@ pub const FilePick = struct {
         const messages = @import("domain/shared/messages.zig");
         if (try dialogs.begin(ui, theme, .{ .name = "pick" }, messages.text("importing.ui.file.label"), 560)) self.open = false;
         const texts = @import("infrastructure/ui/widgets/text.zig");
-        try texts.label(ui, theme, .{ .name = "folder" }, self.folder, .{ .kind = .caption, .width = .{ .grow = 1 } });
+        // What is painted is read at the end of the frame, and another folder empties the arena before it.
+        const shown = try ui.scratch.dupe(u8, self.folder);
+        try texts.label(ui, theme, .{ .name = "folder" }, shown, .{ .kind = .caption, .width = .{ .grow = 1 } });
         const taken = try self.list(ui, theme);
         if (self.unreadable or self.entries.len == 0) {
             const why = if (self.unreadable) messages.text("importing.ui.folder.unreadable") else messages.text("importing.ui.folder.empty");
@@ -78,7 +80,7 @@ pub const FilePick = struct {
         const columns = [_]tables.Column{.{ .title = "" }};
         for (self.entries[range.first..range.end], range.first..) |entry, index| {
             if ((try tables.row(ui, theme, index, false)).clicked) clicked = index;
-            const name = if (entry.folder) try std.fmt.allocPrint(ui.scratch, "{s}/", .{entry.name}) else entry.name;
+            const name = try std.fmt.allocPrint(ui.scratch, "{s}{s}", .{ entry.name, if (entry.folder) "/" else "" });
             try tables.cell(ui, theme, &columns, 0, name);
             try tables.endRow(ui);
         }

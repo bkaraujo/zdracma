@@ -80,7 +80,8 @@ pub const Budget = struct {
         const drawn = watch.lap();
         try self.settle(context, shown.items);
         // Salvar with nothing left to keep says so all the same.
-        if (context.tool == .save and self.said.len == 0 and context.book.version == version) {
+        // One on its way says it when it is kept.
+        if (context.tool == .save and self.said.len == 0 and context.book.version == version and !context.book.writing()) {
             context.book.say(messages.text("budget.ui.saved"));
         }
         if (picked) |at| if (self.editing == null) self.pick(context, shown.items, at);
@@ -90,6 +91,7 @@ pub const Budget = struct {
     }
 
     pub fn overlays(self: *Budget, ui: *Ui, theme: *const themes.Theme, context: *Context) !void {
+        if (try self.write.answered(context)) |refused| self.said.set(refused);
         const asked = try self.write.build(ui, theme, context) orelse return;
         const year = context.period.year;
         const computed: planning.PlanningUseCase = .{ .ledger = context.book.ledger() };
@@ -104,12 +106,7 @@ pub const Budget = struct {
         }
         self.editing = null;
         self.said.len = 0;
-        if (asked == .clear) return context.book.say(messages.text("budget.ui.cleared"));
-        const years = [_]@import("commons/i18n.zig").Arg{
-            .{ .name = "year", .value = .{ .plain = year } },
-            .{ .name = "before", .value = .{ .plain = year - 1 } },
-        };
-        context.book.say(try messages.fill(context.scratch, "budget.ui.copied", &years));
+        try self.write.sent(context, asked, year);
     }
 
     /// The cell being edited, on the row its account is shown on; none when the year changed or the search hid it.

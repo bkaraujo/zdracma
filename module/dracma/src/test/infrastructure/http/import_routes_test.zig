@@ -226,6 +226,9 @@ test "Conflitos: a transaction held is written again or discarded; the month clo
     const second = @as([16]u8, @splat(76));
     const other = try std.fmt.allocPrint(api.allocator(), "{s}/{s}", .{ queue, ids.text(second, &text) });
     try equal(Status.ok, (try api.call(.delete, other, bruno, "")).status);
+    // Discarded meanwhile, it can't be written again: that is said, not that it was kept.
+    const gone = try std.fmt.allocPrint(api.allocator(), "{s}/{s}/retry", .{ queue, ids.text(second, &text) });
+    try equal(Status.not_found, (try api.call(.post, gone, bruno, "")).status);
     try equal(@as(usize, 0), (try api.decoded(wire.Conflicts, try api.call(.get, queue, bruno, ""))).held.len);
 
     const broken = try std.fmt.allocPrint(api.allocator(), "{s}/x", .{queue});

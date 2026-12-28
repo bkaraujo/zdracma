@@ -100,6 +100,11 @@ test "a line is chosen on itself: imported or not, its description and its categ
     const first = lines.at(0);
     try desk.click(first.at(4).child("category"));
     try expect(state(&desk).edits.category.open);
+    // The list opens over its field.
+    const uis = @import("infrastructure/ui/toolkit/ui.zig");
+    const field = desk.rect(first.at(4).child("category"));
+    const list = desk.rect(uis.Id.root.child("categories").child("box"));
+    try expect(list.w > 0 and @abs(list.x - field.x) < 2 and @abs(list.y - field.y) < 2);
     try desk.key(.enter);
     try expect(chosen(&desk).choices[0].category != null);
     try desk.click(first.at(3).child("description"));

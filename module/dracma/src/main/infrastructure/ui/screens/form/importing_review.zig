@@ -87,7 +87,6 @@ pub fn build(ui: *Ui, theme: *const Theme, context: *Context, shown: Shown, scro
             .cancel => pressed = .change,
             .import => pressed = .{ .import = chosen },
         }
-        try popup(ui, theme, chosen, shown.edits, offered);
     }
     try ui.close();
     return pressed;
@@ -272,9 +271,10 @@ fn placeOf(all: []const Id, wanted: Id) ?usize {
     return null;
 }
 
-/// The list of the categories, while a line has it open.
-fn popup(ui: *Ui, theme: *const Theme, chosen: Chosen, edits: *Edits, offered: Offered) !void {
-    if (edits.open >= chosen.choices.len) return;
+/// The list of the categories, while a line has it open: over the whole screen, from which its place is reckoned.
+pub fn popup(ui: *Ui, theme: *const Theme, context: *Context, chosen: Chosen, edits: *Edits) !void {
+    if (!edits.category.open or edits.open >= chosen.choices.len) return;
+    const offered = try categories(context);
     const offer: dropdowns.Offer = .{ .options = offered.options, .none = messages.text("chart.ui.none") };
     const picked = try dropdowns.popup(ui, theme, .{ .name = "categories" }, &edits.category, offer) orelse return;
     chosen.choices[edits.open].category = offered.ids[picked];

@@ -97,7 +97,11 @@ pub fn runWith(init: std.process.Init, facades: Facades) void {
     // Where Exportar saves and the file to import is chosen from.
     const exports = @import("infrastructure/persistence/export_file.zig");
     const env = init.environ_map;
-    application.downloads = exports.downloads(init.io, init.arena.allocator(), env.get("XDG_DOWNLOAD_DIR"), env.get("HOME"));
+    application.downloads = exports.downloads(init.io, init.arena.allocator(), .{
+        .download = env.get("XDG_DOWNLOAD_DIR"),
+        .config = env.get("XDG_CONFIG_HOME"),
+        .home = env.get("HOME"),
+    });
     application.catalog = messages.load(init.arena.allocator(), init.io, init.environ_map.get("DRACMA_CONFIG")) catch null;
 
     const backgrounds = @import("infrastructure/ui/shell/background.zig");

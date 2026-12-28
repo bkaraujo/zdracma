@@ -509,10 +509,21 @@ test "Lançar: what is missing, then from one account into another, and a date t
     try desk.click(entry.child("actions").child("save"));
     try expect(form.open and form.said.len > 0);
     try form.day.set("01/12/2026");
+    const plan = entry.child("figures").child("plan_column").child("installments");
+    try desk.click(plan);
+    try desk.write("x");
+    try desk.click(entry.child("actions").child("save"));
+    try expect(form.open and form.said.len > 0);
+    try form.installments.set("0");
+    try desk.click(entry.child("actions").child("save"));
+    try expect(form.open);
+    try form.installments.set("3");
     try desk.click(entry.child("actions").child("save"));
     try equal(before + 1, desk.application.book.?.ledger().transactions.all().len);
+    try equal(@as(u16, 3), entryOf(&desk, "Feira").?.installments);
     try equal(@as(i64, 12345), entryOf(&desk, "Feira").?.amount().cents);
     try desk.click(desks.tools.child("action"));
+    try std.testing.expectEqualStrings("1", form.installments.slice());
     try desk.click(entry.child("actions").child("cancel"));
     try expect(!form.open);
 }

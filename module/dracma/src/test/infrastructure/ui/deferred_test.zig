@@ -125,6 +125,35 @@ test "Lançar stays until the entry is kept; pressed again meanwhile it is refus
     try strings(denied, setup.notice());
 }
 
+test "Copiar realizado and Limpar are said once the year is kept; refused, the screen says why" {
+    var setup: Setup = undefined;
+    try setup.init(.budget);
+    defer setup.deinit();
+    const desk = &setup.desk;
+    const budget = &desk.application.screens.budget;
+    const had = setup.book().ledger().budgets.get(2026).items.len;
+    try expect(had > 0);
+    setup.store.fails = error.Denied;
+    try desk.click(desks.tools.child("clear"));
+    try desk.click(dialog("write", "save"));
+    try strings("", setup.notice());
+    // Salvar meanwhile does not say it is saved.
+    try desk.click(desks.tools.child("save"));
+    try strings("", setup.notice());
+    try setup.land();
+    try strings(denied, budget.said.text());
+    try strings("", setup.notice());
+    try equal(had, setup.book().ledger().budgets.get(2026).items.len);
+
+    setup.store.fails = null;
+    try desk.click(desks.tools.child("clear"));
+    try desk.click(dialog("write", "save"));
+    try strings("", setup.notice());
+    try setup.land();
+    try strings("Orçamento limpo", setup.notice());
+    try equal(@as(usize, 0), setup.book().ledger().budgets.get(2026).items.len);
+}
+
 test "the drawer and the removal of an entry wait for the store" {
     var setup: Setup = undefined;
     try setup.init(.statement);

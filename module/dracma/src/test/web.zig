@@ -674,6 +674,52 @@ test "the drawer of an entry: a line opens it; Editar and Salvar change it; Esto
     try b.wait("!document.querySelector('[data-drawer]')");
 }
 
+test "the drawer of an entry: one not read is closed; a ledger changed is read again; kept but not read, the edit ends" {
+    var setup: Setup = undefined;
+    try setup.init();
+    defer setup.deinit();
+    const b = &setup.browser;
+    var arena = std.heap.ArenaAllocator.init(gpa);
+    defer arena.deinit();
+    const a = arena.allocator();
+    try setup.seed();
+    try setup.open();
+    try b.go("/extrato");
+    try setup.month(a, 2026, 12, "dezembro");
+    try b.waitSelector("[data-line=Aluguel]");
+
+    _ = try b.text(a, hold_script, .{ "GET", "/transactions/", 403 });
+    try b.click("[data-line=Aluguel] .description");
+    try b.wait("window.held");
+    _ = try b.text(a, release_script, .{});
+    try b.wait("document.querySelector('[data-drawer] .said').textContent !== ''");
+    try b.click("[data-drawer] [data-action=close]");
+    try b.wait("!document.querySelector('[data-drawer]')");
+
+    // Someone else writes in between: refused once, with what was typed still there, and then over what was read again.
+    try b.click("[data-line=Aluguel] .description");
+    try b.click("[data-drawer] [data-action=edit]");
+    try b.fill("[data-drawer] input[name=title]", "Aluguel novo");
+    setup.served.api.memory.version += 1;
+    try b.click("[data-drawer] [data-action=save]");
+    try b.waitText("[data-drawer] .said", "Outra pessoa alterou o livro; ele foi lido de novo.");
+    try b.wait("document.querySelector('[data-drawer] input[name=title]')?.value === 'Aluguel novo'");
+    // The answer of the reading comes after the words.
+    _ = try b.text(a, "setTimeout(() => { window.settled = true; }, 300); return '';", .{});
+    try b.wait("window.settled");
+    try b.click("[data-drawer] [data-action=save]");
+    try b.waitText("[data-drawer] .heading", "Aluguel novo");
+
+    try b.click("[data-drawer] [data-action=edit]");
+    try b.fill("[data-drawer] input[name=title]", "Aluguel final");
+    _ = try b.text(a, hold_script, .{ "GET", "/transactions/", 403 });
+    try b.click("[data-drawer] [data-action=save]");
+    try b.wait("window.held");
+    _ = try b.text(a, release_script, .{});
+    try b.wait("!document.querySelector('[data-drawer] input[name=title]')");
+    try b.waitSelector("[data-drawer] [data-action=edit]");
+}
+
 test "Parcelamentos: the figures, the months ahead and the purchases of the month, as the server computes them" {
     var setup: Setup = undefined;
     try setup.init();

@@ -1,6 +1,7 @@
 // imports: 13
 //! The dialog that writes a new entry (Lançar), as the web does: the date, the value, the description and the two
-//! accounts it moves between, always realized; an entry is edited in its drawer (`statement_drawer.zig`).
+//! accounts it moves between, always realized; and, only here, in how many installments. An entry is edited in its
+//! drawer (`statement_drawer.zig`).
 const std = @import("std");
 
 const uses = @import("application/usecases/entries_use_case.zig");
@@ -30,6 +31,8 @@ pub const Entry = struct {
     /// The date as typed, `d/m/aaaa`.
     day: editors.Editor,
     description: editors.Editor,
+    /// How many installments, as typed: 1 for none.
+    installments: editors.Editor,
     cents: i64 = 0,
     /// Where the value leaves and where it goes.
     from: ?Id = null,
@@ -39,24 +42,26 @@ pub const Entry = struct {
     said: contexts.Note = .{},
 
     pub fn init(gpa: std.mem.Allocator) Entry {
-        return .{ .day = .init(gpa), .description = .init(gpa), .sides = .{ .init(gpa), .init(gpa) } };
+        return .{ .day = .init(gpa), .description = .init(gpa), .installments = .init(gpa), .sides = .{ .init(gpa), .init(gpa) } };
     }
 
     pub fn deinit(self: *Entry) void {
         self.day.deinit();
         self.description.deinit();
+        self.installments.deinit();
         for (&self.sides) |*side| side.deinit();
     }
 
     /// A new entry, today, with nothing chosen.
     pub fn create(self: *Entry, context: *const Context) !void {
-        self.* = .{ .day = self.day, .description = self.description, .sides = self.sides, .open = true };
+        self.* = .{ .day = self.day, .description = self.description, .installments = self.installments, .sides = self.sides, .open = true };
         for (&self.sides) |*side| side.reset();
         self.id = ids.random(context.book.io);
         var buffer: [10]u8 = undefined;
         const today: dates.Date = .{ .year = context.today.year, .month = context.today.month, .day = context.today.day };
         try self.day.set(today.format(&buffer));
         try self.description.set("");
+        try self.installments.set("1");
     }
 
     /// The dialog and its lists, over the screen; true when the book changed.
@@ -87,7 +92,7 @@ pub const Entry = struct {
         return self.save(context);
     }
 
-    /// Data and valor in a row; true when Enter was pressed in one.
+    /// Data, valor and parcelas in a row; true when Enter was pressed in the first or the last.
     fn figures(self: *Entry, ui: *Ui, theme: *const themes.Theme) !bool {
         _ = try ui.open(.{ .name = "figures" }, .{ .axis = .row, .width = .{ .grow = 1 }, .gap = ui.px(theme.space.large) });
         try column(ui, theme, "day", messages.text("entry.ui.date"));
@@ -98,8 +103,11 @@ pub const Entry = struct {
         const moneys = @import("infrastructure/ui/widgets/money.zig");
         _ = try moneys.money(ui, theme, .{ .name = "value" }, &self.cents, .{ .width = .{ .grow = 1 } });
         try ui.close();
+        try column(ui, theme, "plan", messages.text("entry.ui.installments"));
+        const plan = try fields.field(ui, theme, .{ .name = "installments" }, &self.installments, .{ .width = .{ .grow = 1 } });
         try ui.close();
-        return day.submitted;
+        try ui.close();
+        return day.submitted or plan.submitted;
     }
 
     /// Sai de and Entra em, side by side.
@@ -131,11 +139,14 @@ pub const Entry = struct {
             const refusals = @import("domain/shared/refusal.zig");
             return self.refuse(try context.refusal(refusals.Refusal.validation("screen.day.invalid")));
         };
+        const writes = @import("infrastructure/ui/screens/entry_writes.zig");
+        const total = writes.installments(self.installments.slice()) orelse return self.refuse(try writes.badInstallments(context));
         const asked: uses.Launch = .{
             .id = self.id,
             .description = std.mem.trim(u8, self.description.slice(), " "),
             .cents = self.cents,
             .day = .{ .year = @intCast(typed.year), .month = typed.month, .day = typed.day },
+            .installments = total,
             .account = self.from,
             .category = self.to,
         };
@@ -146,7 +157,6 @@ pub const Entry = struct {
             .done => |value| value,
             .refused => |refused| return self.refuse(try context.refusal(refused)),
         };
-        const writes = @import("infrastructure/ui/screens/entry_writes.zig");
         const refused = try writes.create(context, spec);
         return self.written(context, if (refused) |found| try context.refusal(found) else null);
     }

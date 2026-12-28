@@ -118,15 +118,30 @@ test "the CSV quotes what divides and turns formulas into text; the folder of do
     try exports.save(a, folder, "x.csv", &rows);
     const written = try tmp.dir.readFileAlloc(io, "x.csv", a, .limited(1 << 10));
     try strings("\u{FEFF}'=1+1;\"a;b\";\"say \"\"no\"\"\"\n-1.234,56;'-12,5;'-a,00;'-1,ab;", written);
+    // The name taken, the file there stays as it is.
+    try exports.save(a, folder, "x.csv", rows[1..]);
+    try exports.save(a, folder, "x.csv", rows[1..]);
+    try strings(written, try tmp.dir.readFileAlloc(io, "x.csv", a, .limited(1 << 10)));
+    const second = try tmp.dir.readFileAlloc(io, "x (1).csv", a, .limited(1 << 10));
+    try strings("\u{FEFF}-1.234,56;'-12,5;'-a,00;'-1,ab;", second);
+    try strings(second, try tmp.dir.readFileAlloc(io, "x (2).csv", a, .limited(1 << 10)));
+    try std.testing.expectError(error.FileNotFound, exports.save(a, folder, "none/y.csv", &rows));
 
     try strings("/d", (try exports.path(a, "/d", "/h")).?);
     try strings("/h/Downloads", (try exports.path(a, "", "/h")).?);
     try strings("/h/Downloads", (try exports.path(a, null, "/h")).?);
     try equal(@as(?[]const u8, null), try exports.path(a, null, ""));
     try equal(@as(?[]const u8, null), try exports.path(a, null, null));
-    try strings("/h/Downloads", exports.downloads(io, a, null, "/h").?.path);
-    try expect(exports.downloads(io, a, null, null) == null);
-    try expect(exports.downloads(io, std.testing.failing_allocator, null, "/h") == null);
+    try strings("/h/Downloads", exports.downloads(io, a, .{ .home = "/h" }).?.path);
+    try strings("/d", exports.downloads(io, a, .{ .download = "/d", .home = "/h" }).?.path);
+    try expect(exports.downloads(io, a, .{}) == null);
+    try expect(exports.downloads(io, std.testing.failing_allocator, .{ .home = "/h" }) == null);
+
+    // The one the desktop keeps.
+    try tmp.dir.writeFile(io, .{ .sub_path = "user-dirs.dirs", .data = "# x\nXDG_DOWNLOAD_DIR=\"$HOME/Transferências\"\n" });
+    try strings("/h/Transferências", exports.downloads(io, a, .{ .config = folder.path, .home = "/h" }).?.path);
+    try strings("/d/e", (try exports.configured(a, "XDG_DOWNLOAD_DIR=\"/d/e\"", "/h")).?);
+    try equal(@as(?[]const u8, null), try exports.configured(a, "XDG_DOWNLOAD_DIR=\"d\"\nXDG_DOWNLOAD_DIR=\"/d", "/h"));
 }
 
 test "the theme chosen is kept and comes back; what can't be read or understood changes nothing" {
