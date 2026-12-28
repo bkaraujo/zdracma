@@ -126,9 +126,7 @@ test {
     _ = @import("infrastructure/ui/chart_form_test.zig");
     _ = @import("infrastructure/ui/chart_filter_test.zig");
     _ = @import("infrastructure/ui/chart_removal_test.zig");
-    _ = @import("infrastructure/ui/chart_mirror_test.zig");
     _ = @import("infrastructure/ui/statement_screen_test.zig");
-    _ = @import("infrastructure/ui/statement_mirror_test.zig");
     _ = @import("infrastructure/ui/installments_screen_test.zig");
     _ = @import("infrastructure/ui/calendar_test.zig");
     _ = @import("infrastructure/ui/client_reports_screen_test.zig");
@@ -148,9 +146,6 @@ test {
     _ = @import("application/settings_facade_test.zig");
     _ = @import("application/use_cases_test.zig");
     _ = @import("application/entries_use_case_test.zig");
-    _ = @import("application/chart_facade_test.zig");
-    _ = @import("application/local_cache_test.zig");
-    _ = @import("application/entry_facade_test.zig");
     _ = @import("domain/ledger/kind_code_test.zig");
     _ = @import("infrastructure/persistence/chart_rows_test.zig");
     _ = @import("infrastructure/persistence/transaction_rows_test.zig");

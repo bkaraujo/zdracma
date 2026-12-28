@@ -40,6 +40,30 @@ test "a click anywhere on a group's row opens or closes it" {
     try equal(before, chart(&desk).tree.closed.count());
 }
 
+test "a chain of accounts deeper than the depth counts is at the greatest depth there is" {
+    var desk: Desk = undefined;
+    try desk.init(true);
+    defer desk.deinit();
+    try desk.example(.chart);
+    var arena: std.heap.ArenaAllocator = .init(std.testing.allocator);
+    defer arena.deinit();
+    const book = &desk.application.book.?;
+    const accounts = &book.replica.ledger.chart;
+    var parent = (try accounts.rootIds(arena.allocator()))[0];
+    const kind = accounts.get(parent).type;
+
+    const fixture = @import("../../domain/fixture.zig");
+    for (2000..2300) |number| {
+        const id = fixture.id(@intCast(number));
+        try accounts.put(.{ .id = id, .parent = parent, .type = kind, .name = "Grupo" });
+        parent = id;
+    }
+
+    const contexts = @import("infrastructure/ui/screens/context.zig");
+    const context: contexts.Context = .{ .book = book, .scratch = arena.allocator(), .period = undefined, .today = undefined };
+    try equal(@as(u8, 255), context.depth(parent));
+}
+
 test "leaving the screen and coming back closes the second level again" {
     var desk: Desk = undefined;
     try desk.init(true);

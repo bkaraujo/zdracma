@@ -4,7 +4,7 @@
 
 Numa janela baixa, as telas do menu rolam (`nav.begin`/`end`) entre a marca e o tema, que ficam à vista.
 
-**Restrições.** Da `platform` só importa o contrato (`platform/app.zig`, `platform/event.zig`), nunca `platform/<so>/`; não importa `http/server`. Tela burra: `actions` entrega ao caso de uso e a tela só mostra a recusa. O Plano de contas via facade passa pelo `Mirror`, nunca pelo `Book`.
+**Restrições.** Da `platform` só importa o contrato (`platform/app.zig`, `platform/event.zig`), nunca `platform/<so>/`; não importa `http/server`. Tela burra: `actions` entrega ao caso de uso e a tela só mostra a recusa.
 
 **Textos.** Nenhum texto visível no código (regra do dono, 25/12/2026): vem de `resources/*.properties` por `domain/shared/messages.zig`, chaves `shell.*`. O cliente web usa as mesmas. Também o livro de exemplo (`shell.sample.*`).
 

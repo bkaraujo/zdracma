@@ -228,10 +228,10 @@ Antes de criar branch ou editar o primeiro arquivo, sempre:
 4. Antes de rodar testes ou commitar, rodar `git status --short` de novo e conferir que só há arquivos seus.
 5. Sugira trabalhar em worktree separado, criado com o script (nunca com `git worktree add` direto):
    `build/worktree/setup.sh <branch>`. Ele cria, a partir do `master`, a branch, o worktree `build/worktree/<branch>` e o
-   schema `<branch>`. O nome não aceita `/` (só `a-z`, `0-9`, `-`, `_`).
+   banco `worktree_<branch>`, cópia do `dracma`. O nome não aceita `/` (só `a-z`, `0-9`, `-`, `_`; até 54 caracteres).
 
 ## Encerrar um worktree
 
 Somente após o merge na `master`, e a pedido do usuário: `build/worktree/teardown.sh <branch>`, a partir do checkout principal.
-Remove worktree, schema e branch; recusa se a branch não estiver na `master` ou houver alteração não commitada. Não contorne a
+Remove worktree, banco e branch; recusa se a branch não estiver na `master` ou houver alteração não commitada. Não contorne a
 recusa nem remova manualmente.

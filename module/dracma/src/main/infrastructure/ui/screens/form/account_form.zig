@@ -172,9 +172,10 @@ pub const Form = struct {
         const scratch = context.scratch;
 
         const actions = @import("infrastructure/ui/shell/actions.zig");
-        const refused = if (context.facade()) |mirror|
-            (if (self.editing == null) try mirror.create(scratch, spec) else try mirror.change(scratch, spec))
-        else if (self.editing == null) try actions.createAccount(book, scratch, spec) else try actions.changeAccount(book, scratch, spec);
+        const refused = if (self.editing == null)
+            try actions.createAccount(book, scratch, spec)
+        else
+            try actions.changeAccount(book, scratch, spec);
         if (self.wait.hold(context, refused)) return false;
         return self.answered(context, refused);
     }
