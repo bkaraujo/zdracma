@@ -452,3 +452,11 @@ pub const Ui = struct {
 fn inside(rect: Rect, at: [2]i32) bool {
     return at[0] >= rect.x and at[1] >= rect.y and at[0] < rect.right() and at[1] < rect.bottom();
 }
+
+/// Whether the pointer going to `at` (null: out of the area) changes what is shown: the button is held (a drag), or the
+/// part under the pointer is another one.
+pub fn stirs(ui: *const Ui, at: ?[2]i32) bool {
+    if (ui.input.down) return true;
+    const under = if (ui.hitAt(at)) |hit| hit.id else nobody;
+    return under != ui.hover;
+}

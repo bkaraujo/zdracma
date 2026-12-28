@@ -162,8 +162,16 @@ pub const Queue = struct {
         return self.head == self.held.items.len;
     }
 
-    /// Keeps `event`, its text copied.
+    /// Keeps `event`, its text copied. A move of the pointer right after another takes its place: only where it stopped
+    /// matters, and the moves that ask for no frame would pile up.
     pub fn push(self: *Queue, gpa: std.mem.Allocator, event: Event) std.mem.Allocator.Error!void {
+        if (moves(event) and !self.empty()) {
+            const last = &self.held.items[self.held.items.len - 1];
+            if (moves(last.event)) {
+                last.event = event;
+                return;
+            }
+        }
         const text = switch (event) {
             .text, .paste => |found| found,
             else => "",
@@ -192,6 +200,11 @@ pub const Queue = struct {
         self.head = 0;
     }
 };
+
+/// Whether `event` only says where the pointer is.
+fn moves(event: Event) bool {
+    return event == .pointer or event == .leave;
+}
 
 /// The events of one pass, as they are taken: the moves of the pointer and the wheel, and either what is typed, one key
 /// that does something, or a click.
