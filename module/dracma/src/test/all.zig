@@ -148,6 +148,7 @@ test {
     _ = @import("application/settings_facade_test.zig");
     _ = @import("application/use_cases_test.zig");
     _ = @import("application/entries_use_case_test.zig");
+    _ = @import("infrastructure/http/entry_routes_test.zig");
     _ = @import("domain/ledger/kind_code_test.zig");
     _ = @import("infrastructure/persistence/chart_rows_test.zig");
     _ = @import("infrastructure/persistence/transaction_rows_test.zig");

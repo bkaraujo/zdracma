@@ -11,6 +11,7 @@
 const std = @import("std");
 const Allocator = std.mem.Allocator;
 
+const drawers = @import("application/usecases/drawer_use_case.zig");
 const entries = @import("application/usecases/entries_use_case.zig");
 const overview = @import("application/usecases/overview_use_case.zig");
 const planning = @import("application/usecases/planning_use_case.zig");
@@ -30,6 +31,7 @@ const Refusal = @import("domain/shared/refusal.zig").Refusal;
 const answers = @import("infrastructure/http/server/answers.zig");
 const backends = @import("infrastructure/http/server/backend.zig");
 const guards = @import("infrastructure/http/server/guard.zig");
+const entry_wire = @import("infrastructure/http/wire/entry_wire.zig");
 const import_wire = @import("infrastructure/http/wire/import_wire.zig");
 const report_wire = @import("infrastructure/http/wire/report_wire.zig");
 const wire = @import("infrastructure/http/wire/screen_wire.zig");
@@ -50,6 +52,9 @@ pub const ScreenRoutes = struct {
             .{ .get, p ++ "/installments", installments },
             .{ .get, p ++ "/accounts", accounts },
             .{ .post, p ++ "/transactions", launch },
+            .{ .get, p ++ "/transactions/{transaction}", detail },
+            .{ .put, p ++ "/transactions/{transaction}", edit },
+            .{ .post, p ++ "/transactions/{transaction}/reversals", reversal },
             .{ .delete, p ++ "/transactions/{transaction}", remove },
             .{ .get, p ++ "/chart", chart },
             .{ .post, p ++ "/chart/accounts", createAccount },
@@ -236,6 +241,45 @@ fn remove(context: ?*anyopaque, req: *WebRequest) anyerror!Response {
     const self = of(context);
     const id = answers.idParam(req, "transaction") orelse return Response.init(.not_found, "");
     return changed(self, req, wire.Launched{ .transaction = id }, .{ .delete = id });
+}
+
+/// The drawer of an entry.
+fn detail(context: ?*anyopaque, req: *WebRequest) anyerror!Response {
+    const self = of(context);
+    const id = answers.idParam(req, "transaction") orelse return Response.init(.not_found, "");
+    var loaded = switch (try viewed(self, req)) {
+        .answer => |answer| return answer,
+        .ledger => |value| value,
+    };
+    defer loaded.replica.deinit();
+    const found = try drawers.of(req.arena, &loaded.replica.ledger, id) orelse return Response.init(.not_found, "");
+    return try answers.encode(req.arena, .ok, try entry_wire.entryOf(req.arena, found, loaded.version));
+}
+
+/// Salvar of the drawer; refused as a conflict when the entry was read at another version.
+fn edit(context: ?*anyopaque, req: *WebRequest) anyerror!Response {
+    const self = of(context);
+    const id = answers.idParam(req, "transaction") orelse return Response.init(.not_found, "");
+    const body = answers.decode(entry_wire.EntryEdit, req) orelse return Response.init(.bad_request, "");
+    const invalid = Refusal.validation("ledger.change.invalid");
+    const sent = entry_wire.editFrom(req.arena, body, id, .{ .random = self.io }) catch |err| switch (err) {
+        error.Invalid => return answers.refused(req.arena, invalid, .unprocessable_content),
+        else => return err,
+    };
+    const asked: DrawerAsked = .{ .version = body.version, .source = sent.source, .does = .{ .edit = sent } };
+    return changed(self, req, wire.Launched{ .transaction = id }, .{ .drawer = asked });
+}
+
+/// Estornar a line of the drawer, or taking a reversal or refund back.
+fn reversal(context: ?*anyopaque, req: *WebRequest) anyerror!Response {
+    const self = of(context);
+    const id = answers.idParam(req, "transaction") orelse return Response.init(.not_found, "");
+    const body = answers.decode(entry_wire.EntryReversal, req) orelse return Response.init(.bad_request, "");
+    return changed(self, req, wire.Launched{ .transaction = id }, .{ .drawer = .{
+        .version = body.version,
+        .source = .{ .random = self.io },
+        .does = .{ .reversal = .{ .id = id, .body = body } },
+    } });
 }
 
 /// Plano de contas at the end of the day of the query (`day`, days since 1970-01-01; today of the server without it).
@@ -694,6 +738,7 @@ const Asked = union(enum) {
     import_lines: ImportAsked,
     retry: ids.Id,
     discard: ids.Id,
+    drawer: DrawerAsked,
 };
 
 /// Does what was asked on the ledger and keeps it; `done` is the answer when it was kept.
@@ -711,6 +756,7 @@ fn changed(self: *ScreenRoutes, req: *WebRequest, done: anytype, asked: Asked) !
     const refused = switch (asked) {
         .create => |spec| try use_case.createTransaction(req.arena, spec),
         .delete => |id| try use_case.deleteTransaction(req.arena, id),
+        .drawer => |spec| try drawn(use_case, &loaded, req.arena, spec),
         .account_create => |spec| try use_case.createAccount(req.arena, spec),
         .account_change => |spec| try use_case.changeAccount(req.arena, spec),
         .account_freeze => |spec| try use_case.freezeAccount(req.arena, spec[0], spec[1]),
@@ -731,6 +777,42 @@ fn changed(self: *ScreenRoutes, req: *WebRequest, done: anytype, asked: Asked) !
     _ = try found.unit.ledger.keep(req.arena, &loaded.replica, book.written.items, loaded.version);
     return concluded(found.unit, try answers.encode(req.arena, .ok, done), true);
 }
+
+/// What the drawer asks, over the version of the ledger it read.
+const DrawerAsked = struct { version: u64, source: ids.Source, does: union(enum) { edit: drawers.Edit, reversal: Undoing } };
+
+fn drawn(use_case: anytype, loaded: *Loaded, arena: Allocator, asked: DrawerAsked) !?Refusal {
+    if (asked.version != loaded.version) return error.Conflict;
+    const ledger = &loaded.replica.ledger;
+    return switch (asked.does) {
+        .edit => |sent| switch (try drawers.edited(arena, ledger, sent)) {
+            .done => |spec| try use_case.changeTransaction(arena, spec),
+            .refused => |refusal| refusal,
+        },
+        .reversal => |undone| try reversed(use_case, ledger, arena, .{ .source = asked.source, .what = undone }),
+    };
+}
+
+/// What the drawer asks to reverse, or to take back, as the ledger's spec.
+fn reversed(use_case: anytype, ledger: anytype, arena: Allocator, sent: struct { source: ids.Source, what: Undoing }) !?Refusal {
+    const source, const asked = .{ sent.source, sent.what };
+    const lines = @import("domain/ledger/lines.zig");
+    const ledger_wire = @import("infrastructure/http/wire/ledger_wire.zig");
+    const found = ledger.transactions.find(asked.id) orelse return @import("domain/ledger/create.zig").missing(asked.id);
+    const invalid = Refusal.validation("ledger.change.invalid");
+    if (asked.body.undo) {
+        const list = try lines.of(arena, found.*, .undoing);
+        if (asked.body.number >= list.len) return invalid;
+        return use_case.reverseTransaction(arena, try drawers.undoing(arena, found, list[asked.body.number], source));
+    }
+    const day: @import("domain/ledger/reversal.zig").Day = .{
+        .installment = std.math.cast(u16, asked.body.number) orelse return invalid,
+        .day = ledger_wire.day(asked.body.day) catch return invalid,
+    };
+    return use_case.reverseTransaction(arena, try drawers.reversing(arena, found, day, source));
+}
+
+const Undoing = struct { id: ids.Id, body: entry_wire.EntryReversal };
 
 /// The ledger read for the request, as the port of the use case of changes: what it writes is stamped as events of the
 /// server and applied, as a change a client sends (`replication_use_case.change`), and kept for `SharedLedger.keep`.

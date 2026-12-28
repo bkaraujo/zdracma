@@ -437,3 +437,23 @@ table.import-lines .combo { min-width: 200px; }
 /* Componentes: the list and the table that scroll. */
 .sample-scroll { max-height: 60vh; overflow: auto; }
 .sample-name { width: 140px; }
+
+/* The drawer of an entry, in from the right over its screen. */
+.drawer-scrim { justify-content: flex-end; align-items: stretch; }
+.drawer { background: var(--background); border-left: 1px solid var(--border); width: min(100%, max(960px, calc(100% - 320px))); display: flex;
+    flex-direction: column; min-height: 0; animation: drawer-in 260ms ease-out; }
+@keyframes drawer-in { from { transform: translateX(100%); } }
+.drawer-head { display: flex; align-items: center; gap: 12px; padding: 14px 24px; background: var(--surface); }
+.drawer-head .heading, .drawer-head > input { flex: 1; min-width: 0; }
+.drawer > .said { padding: 0 24px; }
+.drawer-body { flex: 1; overflow: auto; padding: 8px 24px 24px; display: flex; flex-direction: column; gap: 16px; }
+.drawer-body .panel { flex: none; }
+.drawer-body .panel:has(.combo) { overflow: visible; }
+.drawer-body .note > p, .drawer-body .note > input { margin: 12px; }
+.drawer-body .note > input { width: calc(100% - 24px); }
+.table.legs-table .head, .table.legs-table .line { grid-template-columns: 96px 56px minmax(0, 1fr) minmax(0, 1fr) 100px 130px 120px 200px; }
+.table.legs-table.editing .head, .table.legs-table.editing .line { grid-template-columns: 110px 60px minmax(0, 1fr) minmax(0, 1fr) 110px 140px 120px 90px; }
+.table.legs-table.undone .line { grid-template-columns: 90px 96px 56px minmax(0, 1fr) minmax(0, 1fr) 100px 130px 120px 90px; }
+.legs-table input, .legs-table .combo input { width: 100%; min-width: 0; }
+.legs-table .actions { display: flex; justify-content: flex-end; gap: 4px; }
+.table.statement .line, .table.installments .line:not(.total) { cursor: pointer; }

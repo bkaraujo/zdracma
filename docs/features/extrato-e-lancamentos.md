@@ -3,6 +3,7 @@
 Partidas dobradas: 2 ou mais pernas, entra = sai. O extrato mostra as contas com extrato por mês ou ano, com saldo inicial, pendente e final.
 
 - Estorno e reembolso saem da compra original e não passam do valor dela.
+- Uma linha abre o painel do lançamento (desktop e web): ver, Editar e Salvar, pernas, Estornar, devoluções, Excluir e anotação.
 - Mês fechado recusa criar, alterar ou remover o que tem data efetiva até o fim dele.
 
 ## Código
@@ -13,3 +14,5 @@ Partidas dobradas: 2 ou mais pernas, entra = sai. O extrato mostra as contas com
 - `module/dracma/src/main/infrastructure/ui/screens/form/statement.zig`
 - `module/dracma/src/main/infrastructure/http/server/screen_routes.zig`
 - `module/dracma/src/web/statement.js`
+- `module/dracma/src/main/application/usecases/drawer_use_case.zig`
+- `module/dracma/src/web/entry.js`

@@ -642,6 +642,36 @@ test "Lançar: from an account to another, both picked from lists that filter; E
     try b.wait("!document.querySelector(\"[data-line='Conta de luz']\")");
 }
 
+test "the drawer of an entry: a line opens it; Editar and Salvar change it; Estornar and its undoing" {
+    var setup: Setup = undefined;
+    try setup.init();
+    defer setup.deinit();
+    const b = &setup.browser;
+    var arena = std.heap.ArenaAllocator.init(gpa);
+    defer arena.deinit();
+    try setup.seed();
+    try setup.open();
+    try b.go("/extrato");
+    try setup.month(arena.allocator(), 2026, 12, "dezembro");
+    try b.waitSelector("[data-line=Aluguel]");
+
+    try b.click("[data-line=Aluguel] .description");
+    try b.waitText("[data-drawer] .heading", "Aluguel");
+    try b.waitText("[data-fact=value] .strong", "R$ 1.500,00");
+    try b.click("[data-drawer] [data-action=edit]");
+    try b.fill("[data-drawer] input[name=title]", "Aluguel de dezembro");
+    try b.click("[data-drawer] [data-action=save]");
+    try b.waitText(".toast:last-child .text", "Lançamento salvo");
+    try b.waitText("[data-drawer] .heading", "Aluguel de dezembro");
+
+    try b.click("[data-drawer] [data-action=reverse]");
+    try b.waitText(".toast:last-child .text", "Estorno lançado");
+    try b.click("[data-undoing='0'] [data-action=undo]");
+    try b.waitText(".toast:last-child .text", "Estorno excluído");
+    try b.click("[data-drawer] [data-action=close]");
+    try b.wait("!document.querySelector('[data-drawer]')");
+}
+
 test "Parcelamentos: the invoices, the months ahead and the purchases of the month, as the server computes them" {
     var setup: Setup = undefined;
     try setup.init();
