@@ -31,4 +31,4 @@ Regras: toda ação mostra toast; recusas aparecem na linha do formulário, pelo
 uma tela. Diálogo que grava no livro usa `wait.zig`: fica aberto enquanto `Book.writing()` e fecha ou mostra a recusa
 quando a resposta chega (ver `shell/AGENTS.md`).
 
-**Tela burra (`of_business`).** Soma de dinheiro e limite de número digitado vêm do domínio; as parcelas digitadas passam por `entry_writes.installments` (1, ou de 2 a 999).
+**Tela burra (`of_business`).** Soma de dinheiro e limite de número digitado vêm do domínio.

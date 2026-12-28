@@ -8,7 +8,6 @@ const expect = std.testing.expect;
 const memory = @import("../../application/memory_access.zig");
 const Api = @import("api.zig").Api;
 const Status = @import("commons/protocol/http/status.zig").Status;
-const ids = @import("domain/shared/id.zig");
 const guards = @import("infrastructure/http/server/guard.zig");
 const sessions = @import("infrastructure/http/server/sessions.zig");
 const refusals = @import("infrastructure/http/wire/access_wire.zig");
@@ -189,6 +188,50 @@ test "Conflitos: the queue of the server, empty; a transaction held is shown wit
     try equalText("Gone", found.held[0].description);
     try equal(wire.Reason.month_closed, found.held[1].reason);
     try equalText("CLOSED", found.held[1].description);
+}
+
+test "Conflitos: a transaction held is written again or discarded; the month closed is told" {
+    var api: Api = undefined;
+    const bruno = try seeded(&api);
+    defer api.deinit();
+    const queue = try api.route("/ledgers/{s}/conflicts", memory.casa);
+    const closed_path = try api.route("/ledgers/{s}/closed", memory.casa);
+
+    const screen_wire = @import("infrastructure/http/wire/screen_wire.zig");
+    try equal(@as(u32, 0), (try api.decoded(screen_wire.Closed, try api.call(.get, closed_path, bruno, ""))).month);
+    try equal(Status.unauthorized, (try api.bypass(.get, closed_path, null, "")).status);
+
+    const model = @import("domain/ledger/transaction.zig");
+    const legs = [_]model.Leg{
+        .{ .id = @splat(73), .account = fixture.nubank, .direction = .outgoing, .amount = .of(700) },
+        .{ .id = @splat(74), .account = fixture.mercado, .direction = .incoming, .amount = .of(700) },
+    };
+    const kept = if (api.memory.kept) |*replica| replica else return error.NotLoaded;
+    try kept.held.put(.{ .id = @splat(75), .date = .{ .year = 2026, .month = 1, .day = 5 }, .description = "A", .legs = &legs });
+    try kept.held.put(.{ .id = @splat(76), .date = .{ .year = 2026, .month = 1, .day = 6 }, .description = "B", .legs = &legs });
+    kept.ledger.closed = .{ .year = 2026, .month = 11 };
+    const month = try api.decoded(screen_wire.Closed, try api.call(.get, closed_path, bruno, ""));
+    try equal(@as(u32, 11), month.month);
+    try equal(@as(u32, 2026), month.year);
+    kept.ledger.closed = null;
+
+    var text: [36]u8 = undefined;
+    const first = @as([16]u8, @splat(75));
+
+    const ids = @import("domain/shared/id.zig");
+    const one = try std.fmt.allocPrint(api.allocator(), "{s}/{s}/retry", .{ queue, ids.text(first, &text) });
+    try equal(Status.ok, (try api.call(.post, one, bruno, "")).status);
+    // No longer held: nothing left to do.
+    try equal(Status.ok, (try api.call(.post, one, bruno, "")).status);
+    const second = @as([16]u8, @splat(76));
+    const other = try std.fmt.allocPrint(api.allocator(), "{s}/{s}", .{ queue, ids.text(second, &text) });
+    try equal(Status.ok, (try api.call(.delete, other, bruno, "")).status);
+    try equal(@as(usize, 0), (try api.decoded(wire.Conflicts, try api.call(.get, queue, bruno, ""))).held.len);
+
+    const broken = try std.fmt.allocPrint(api.allocator(), "{s}/x", .{queue});
+    try equal(Status.not_found, (try api.call(.delete, broken, bruno, "")).status);
+    const retried = try std.fmt.allocPrint(api.allocator(), "{s}/x/retry", .{queue});
+    try equal(Status.not_found, (try api.call(.post, retried, bruno, "")).status);
 }
 
 test "Importação: an invoice goes only to a card, with the last digits of its number; with no account to take it, refused" {

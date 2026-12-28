@@ -43,6 +43,7 @@ test {
     _ = @import("infrastructure/ui/access_offline_test.zig");
     _ = @import("application/access_facade_test.zig");
     _ = @import("infrastructure/ui/access_screen_test.zig");
+    _ = @import("infrastructure/ui/parity_test.zig");
     _ = @import("infrastructure/ui/admin_screen_test.zig");
     _ = @import("domain/importing/importing_test.zig");
     _ = @import("infrastructure/importing/importing_layout_test.zig");
