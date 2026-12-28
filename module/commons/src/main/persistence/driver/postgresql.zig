@@ -458,7 +458,7 @@ pub const Rows = struct {
     }
 
     fn logElapsed(self: *const Rows) void {
-        self.started.verbose(module_name, "query", .{});
+        self.started.trace(module_name, "query", .{});
     }
 
     fn fail(self: *Rows, body: []const u8) anyerror {

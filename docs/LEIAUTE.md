@@ -6,6 +6,8 @@ protótipo: muda primeiro o protótipo, ele é aprovado de novo, e só então o 
 
 Medidas em pixels lógicos. As do desktop estão em `module/dracma/src/main/infrastructure/ui/toolkit/theme.zig`
 (`Layout`, `Space`, `Sizes`); as da web em `module/dracma/src/web/app.css` (`:root`).
+Valem para a fonte padrão (14 px); com outra na Configuração, as da barra lateral e as das telas crescem ou diminuem na
+proporção da fonte de cada uma (`display_test.zig`).
 
 ## 1. Quadro da tela
 

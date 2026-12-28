@@ -8,11 +8,16 @@ const Outcome = refusals.Outcome(u8);
 
 /// The durations are seconds, from 1 to 60, and their names are those of the Java. The notices (toasts) also have
 /// their place on the window (1 to 3 along the top, left to right; 4 to 6 along the bottom) and how many show at once.
+/// `SCROLL_FACTOR` multiplies what the wheel moves; the fonts, of the side bar and of the screens, are the logical
+/// pixels of the body text, and the rest of each part follows it.
 pub const Setting = enum {
     DURATION_TOAST,
     DURATION_HIGHLIGHT,
     TOAST_POSITION,
     TOAST_LIMIT,
+    SCROLL_FACTOR,
+    FONT_SIDE,
+    FONT_SCREENS,
 
     pub fn default(self: Setting) u8 {
         return switch (self) {
@@ -20,6 +25,8 @@ pub const Setting = enum {
             .DURATION_HIGHLIGHT => 5,
             .TOAST_POSITION => 6,
             .TOAST_LIMIT => 3,
+            .SCROLL_FACTOR => 1,
+            .FONT_SIDE, .FONT_SCREENS => 14,
         };
     }
 
@@ -29,6 +36,8 @@ pub const Setting = enum {
             .DURATION_TOAST, .DURATION_HIGHLIGHT => .{ 1, 60 },
             .TOAST_POSITION => .{ 1, 6 },
             .TOAST_LIMIT => .{ 1, 5 },
+            .SCROLL_FACTOR => .{ 1, 10 },
+            .FONT_SIDE, .FONT_SCREENS => .{ 10, 24 },
         };
     }
 };
@@ -45,6 +54,12 @@ pub const Settings = struct {
     /// The value in use: the default when never set.
     pub fn of(self: *const Settings, setting: Setting) u8 {
         return self.values.get(setting) orelse setting.default();
+    }
+
+    /// The value `by` away from the one in use, up to the end of its range.
+    pub fn stepped(self: *const Settings, setting: Setting, by: i32) u8 {
+        const bounds = setting.range();
+        return @intCast(std.math.clamp(@as(i64, self.of(setting)) + by, bounds[0], bounds[1]));
     }
 };
 
@@ -81,6 +96,9 @@ fn outOfRange(setting: Setting) Refusal {
         .DURATION_HIGHLIGHT => "settings.DURATION_HIGHLIGHT.range",
         .TOAST_POSITION => "settings.TOAST_POSITION.range",
         .TOAST_LIMIT => "settings.TOAST_LIMIT.range",
+        .SCROLL_FACTOR => "settings.SCROLL_FACTOR.range",
+        .FONT_SIDE => "settings.FONT_SIDE.range",
+        .FONT_SCREENS => "settings.FONT_SCREENS.range",
     };
     const bounds = setting.range();
     return Refusal.validation(key).with("min", .{ .plain = bounds[0] }).with("max", .{ .plain = bounds[1] });

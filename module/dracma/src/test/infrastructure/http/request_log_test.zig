@@ -42,8 +42,10 @@ test "each URL asked goes to the log at debug, on one line and without what was 
     for (cases) |case| {
         sink.clear();
         try ask(case[0]);
-        try std.testing.expectEqual(1, sink.count());
-        try std.testing.expect(std.mem.endsWith(u8, sink.line(0), case[1]));
+        // The server made by `ask` logs its own creation first.
+        try std.testing.expectEqual(2, sink.count());
+        try std.testing.expect(std.mem.endsWith(u8, sink.line(0), " - server initializing"));
+        try std.testing.expect(std.mem.endsWith(u8, sink.line(1), case[1]));
     }
 }
 

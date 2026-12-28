@@ -13,6 +13,13 @@ test "each scheme has its theme; the two share spaces, sizes and the screen's fr
     try equal(@as(i32, 220), themes.dark.layout.sidebar);
 }
 
+test "the scale of a font size: the body's keeps the window's, the others go with it" {
+    try equal(@as(u16, 120), themes.scaled(120, 14));
+    try equal(@as(u16, 240), themes.scaled(240, 14));
+    try equal(@as(u16, 180), themes.scaled(120, 21));
+    try equal(@as(u16, 86), themes.scaled(120, 10));
+}
+
 var canvas: fake.Canvas(360, 440, 360) = .{};
 
 test "the dark theme: a field, a box, buttons, a budget and bars" {

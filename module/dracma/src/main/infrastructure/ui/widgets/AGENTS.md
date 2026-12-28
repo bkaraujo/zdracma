@@ -14,4 +14,4 @@ As colunas da tabela (`table.zig`) têm largura fixa em pixels lógicos; o leiau
 
 O texto do campo (`field.zig`) é copiado para o quadro ao ser pintado: o leiaute só acontece no fim, e a tela pode ter liberado o `Editor` até lá.
 
-**Encaixe na arquitetura.** Vocabulário visual de `screens/`. Aparecem na tela Componentes (`screens/form/gallery.zig`).
+**Encaixe na arquitetura.** Vocabulário visual de `screens/`. `budget.zig` hoje só é usado pelos testes (a tela Componentes, que o mostrava, saiu em 28/12/2026).

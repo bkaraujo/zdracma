@@ -103,6 +103,7 @@ test {
     _ = @import("infrastructure/ui/x11_randr_test.zig");
     _ = @import("infrastructure/ui/x11_input_test.zig");
     _ = @import("infrastructure/ui/toast_test.zig");
+    _ = @import("infrastructure/ui/display_test.zig");
     _ = @import("infrastructure/ui/navigation_test.zig");
     _ = @import("infrastructure/ui/drivers_test.zig");
     _ = @import("infrastructure/ui/ui_layout_test.zig");

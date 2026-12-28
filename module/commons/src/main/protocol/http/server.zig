@@ -141,7 +141,7 @@ pub const Server = struct {
     port_number: u16 = 0,
 
     pub fn init(gpa: Allocator, io: std.Io, config: Config) Server {
-        logger.trace(module_name, "server initializing", .{});
+        logger.debug(module_name, "server initializing", .{});
         return .{ .gpa = gpa, .io = io, .config = config };
     }
 

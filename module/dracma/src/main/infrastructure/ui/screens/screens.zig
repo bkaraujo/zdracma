@@ -26,7 +26,7 @@ const Ui = uis.Ui;
 /// The tools of each screen, at the top of its content.
 pub fn top(screen: Screen) shells.Top {
     return switch (screen) {
-        .home, .ledger, .settings, .about, .gallery, .admin => .{ .period = .none, .search = false },
+        .home, .ledger, .settings, .about, .admin => .{ .period = .none, .search = false },
         .statement => .{ .action = messages.text("shell.action.statement") },
         .installments => .{},
         .budget => .{ .period = .year, .tools = .budget },
@@ -105,7 +105,7 @@ pub const Screens = struct {
             .home => self.start.build(ui, theme, book),
             .installments => self.installments.build(ui, theme, book),
             .evolution => self.evolution.build(ui, theme, book),
-            // Patrimônio; the gallery and Configuração are built by the app.
+            // Patrimônio; Configuração is built by the app.
             else => self.net_worth.build(ui, theme, book),
         };
     }

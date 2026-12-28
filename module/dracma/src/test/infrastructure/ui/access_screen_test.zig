@@ -206,7 +206,7 @@ test "the menu of a session: the brand goes to Escolher livro, Livro e membros b
     try setup.open();
     const foot = desks.side.child("foot");
     var y: i32 = 0;
-    for ([_][]const u8{ "conflicts", "ledger", "settings", "sign_out", "about", "gallery" }) |name| {
+    for ([_][]const u8{ "conflicts", "ledger", "settings", "sign_out", "about" }) |name| {
         const where = desk.rect(foot.child(name));
         try expect(where.w > 0 and where.y > y);
         y = where.y;

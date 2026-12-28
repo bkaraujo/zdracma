@@ -73,7 +73,7 @@ pub const Sessions = struct {
     failures: std.StringHashMapUnmanaged(Failure) = .empty,
 
     pub fn init(gpa: Allocator, io: std.Io, settings: Settings) Sessions {
-        logger.trace(module_name, "sessions initializing", .{});
+        logger.debug(module_name, "sessions initializing", .{});
         return .{ .gpa = gpa, .io = io, .settings = settings };
     }
 

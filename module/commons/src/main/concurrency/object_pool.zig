@@ -166,7 +166,7 @@ pub fn ObjectPool(comptime T: type) type {
         sleepers: Ring(Sleeper),
 
         pub fn init(gpa: Allocator, io: std.Io, name: []const u8, factory: Factory(T), wanted: Settings) Allocator.Error!Self {
-            logger.trace(module_name, "pool {s} initializing", .{name});
+            logger.debug(module_name, "pool {s} initializing", .{name});
             const settings = wanted.normalized();
             const slots = try gpa.alloc(Slot, settings.max_size);
             errdefer gpa.free(slots);

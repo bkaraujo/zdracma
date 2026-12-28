@@ -71,3 +71,18 @@ test "a modifier pressed by itself asks for no pass" {
         try expect(convert(.{ .key = .{ .key = which, .pressed = true } }) == null);
     }
 }
+
+test "the factor multiplies what the wheel moves, both ways" {
+    var carry: converts.Carry = .{ .factor = 5 };
+    const turn: events.Event = .{ .scroll = .{ .dx = 640, .dy = -640 } };
+    try equal(inputs.Event{ .scroll = .{ 50, -50 } }, converts.convert(&turn, &carry).?);
+}
+
+test "with Control, a notch is a step of the font, up is larger; a swipe adds up to one" {
+    var carry: converts.Carry = .{};
+    try equal(@as(i32, 1), carry.grown(.{ .dy = -640, .steps_y = -1 }));
+    try equal(@as(i32, -2), carry.grown(.{ .dy = 1280, .steps_y = 2 }));
+    try equal(@as(i32, 0), carry.grown(.{ .dy = -20 * 64 }));
+    try equal(@as(i32, 1), carry.grown(.{ .dy = -4 * 64 }));
+    try equal(@as(i32, -1), carry.grown(.{ .dy = 24 * 64 }));
+}

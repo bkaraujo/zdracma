@@ -4,6 +4,8 @@
 
 Numa janela baixa, as telas do menu rolam (`nav.begin`/`end`) entre a marca e o tema, que ficam à vista.
 
+**Fontes e scroll** (pedido do dono, 28/12/2026). A fonte vira escala da `Ui` (`themes.scaled`): `Application.pass` abre o quadro na escala das telas (diálogos e avisos também) e `Shell.side` descreve a barra lateral na dela (`side_scale`). Ctrl + roda não entra na fila: `Application.resize` muda a fonte do que está sob o ponteiro, e `Preferences.settle` a grava 500 ms depois da última mudança (`onWake`), ou ao fechar. O fator do scroll multiplica a roda em `input.zig` (`Carry.factor`).
+
 **Restrições.** Da `platform` só importa o contrato (`platform/app.zig`, `platform/event.zig`), nunca `platform/<so>/`; não importa `http/server`. Tela burra: `actions` entrega ao caso de uso e a tela só mostra a recusa.
 
 **Textos.** Nenhum texto visível no código (regra do dono, 25/12/2026): vem de `resources/*.properties` por `domain/shared/messages.zig`, chaves `shell.*`. O cliente web usa as mesmas. Também o livro de exemplo (`shell.sample.*`).

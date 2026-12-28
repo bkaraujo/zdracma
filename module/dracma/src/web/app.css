@@ -6,6 +6,8 @@
     --positive-tint: #ECFDF5; --negative-tint: #FEF2F2; --warning-tint: #FFFBEB; --accent-tint: #EFF6FF;
     --scrim: rgba(15, 23, 42, 0.38); --stripe: #F8FAFC;
     --radius: 6px; --row: 36px; --sidebar: 240px; --topbar: 56px;
+    /* The fonts of Configuração over the 14px of the body: all of the side bar, or of the screens, goes with them (Display). */
+    --side-zoom: 1; --screens-zoom: 1;
     color-scheme: light;
 }
 :root[data-scheme="dark"] {
@@ -74,6 +76,7 @@ input {
 /* Entrar, Criar usuário and Escolher livro: the window to themselves. */
 .access { min-height: 100vh; display: flex; justify-content: center; align-items: center; padding: 24px; }
 .access .column { width: 400px; max-width: 100%; display: flex; flex-direction: column; gap: 20px; }
+.access .column, .chooser, .main, .dialog, .toast, .warning-panel.floating { zoom: var(--screens-zoom); }
 .brand-block { display: flex; align-items: center; gap: 12px; }
 .brand-block img { width: 40px; height: 40px; }
 .warning-panel { border-radius: calc(var(--radius) + 2px); padding: 14px; display: flex; flex-direction: column; gap: 8px; }
@@ -83,7 +86,7 @@ input {
     position: fixed; z-index: 90; top: 24px; left: 50%; transform: translateX(-50%); width: 400px; max-width: calc(100vw - 48px);
     box-shadow: 0 8px 24px rgba(0, 0, 0, 0.15);
 }
-.chooser { min-height: 100vh; }
+.chooser { min-height: calc(100vh / var(--screens-zoom)); }
 .chooser > header { display: flex; align-items: center; gap: 12px; padding: 8px 24px; min-height: 56px; border-bottom: 1px solid var(--border); }
 .chooser > header img { width: 28px; height: 28px; }
 .chooser > main { max-width: 880px; margin: 0 auto; padding: 24px; display: flex; flex-direction: column; gap: 20px; }
@@ -96,7 +99,8 @@ input {
 .shell { display: flex; min-height: 100vh; }
 .side {
     width: var(--sidebar); flex: none; background: var(--side); border-right: 1px solid var(--border); padding: 12px;
-    display: flex; flex-direction: column; gap: 2px; position: sticky; top: 0; height: 100vh; overflow-y: auto;
+    display: flex; flex-direction: column; gap: 2px; position: sticky; top: 0; height: calc(100vh / var(--side-zoom)); overflow-y: auto;
+    zoom: var(--side-zoom);
 }
 .side .brand { display: flex; align-items: center; gap: 10px; background: none; border: none; padding: 0 12px 16px; text-align: left; min-height: 0; height: auto; }
 .side .brand img { width: 28px; height: 28px; }
@@ -343,7 +347,7 @@ table.grid tr.result th, table.grid tr.result td, table.grid tr.total th, table.
 table.grid tr.group th, table.grid tr.group td { background: var(--stripe); font-weight: 700; }
 table.grid.evolution, .evolution table.grid { min-width: 1320px; }
 table.grid.worth { min-width: 900px; }
-aside.detail { flex: 0 1 360px; min-width: 280px; max-height: calc(100vh - 140px); display: flex; flex-direction: column; gap: 10px; padding: 14px 16px;
+aside.detail { flex: 0 1 360px; min-width: 280px; max-height: calc(100vh / var(--screens-zoom) - 140px); display: flex; flex-direction: column; gap: 10px; padding: 14px 16px;
     background: var(--surface); border: 1px solid var(--border); border-radius: calc(var(--radius) + 2px); overflow: hidden; }
 aside.detail h2 { font-size: 14px; }
 aside.detail .panel-head { padding: 0; align-items: flex-start; flex-wrap: nowrap; }
@@ -364,7 +368,7 @@ aside.detail .memory-line.strong { font-weight: 700; border-top: 1px solid var(-
 .worth-bars .bar.neg { background: var(--negative); }
 
 /* Importação: the steps, the file and where it goes, the lines, and the foot with Importar. */
-.importing, .conflicts, .gallery { display: flex; flex-direction: column; gap: 16px; }
+.importing, .conflicts { display: flex; flex-direction: column; gap: 16px; }
 .steps { list-style: none; display: flex; gap: 24px; margin: 0; padding: 0; }
 .steps li { display: flex; align-items: center; gap: 8px; color: var(--muted); }
 .steps li.current { color: var(--text); font-weight: 700; }
@@ -389,7 +393,7 @@ table.import-lines .combo { min-width: 200px; }
 .import-foot { display: flex; align-items: center; flex-wrap: wrap; gap: 16px; }
 .warning-text { color: var(--warning); font-size: 12px; font-weight: 700; }
 
-/* Configuração, Sobre and Componentes. */
+/* Configuração and Sobre. */
 .card.settings, .card.about { max-width: 640px; }
 .choices { display: flex; flex-wrap: wrap; gap: 6px; }
 .choices button[aria-pressed="true"] { background: var(--selection); border-color: var(--accent); font-weight: 700; }
@@ -429,10 +433,6 @@ table.import-lines .combo { min-width: 200px; }
 .admin-signup-form { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px; }
 .admin-code { display: flex; flex-direction: column; gap: 2px; min-height: 44px; }
 .admin-code strong { font-family: monospace; font-size: 20px; letter-spacing: 2px; }
-
-/* Componentes: the list and the table that scroll. */
-.sample-scroll { max-height: 60vh; overflow: auto; }
-.sample-name { width: 140px; }
 
 /* The drawer of an entry, in from the right over its screen. */
 .drawer-scrim { justify-content: flex-end; align-items: stretch; }

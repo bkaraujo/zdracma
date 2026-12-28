@@ -13,7 +13,6 @@ const commands = @import("infrastructure/ui/gfx/commands.zig");
 const platforms = @import("infrastructure/ui/platform/app.zig");
 const events = @import("infrastructure/ui/platform/event.zig");
 const gates = @import("infrastructure/ui/screens/access/gate.zig");
-const galleries = @import("infrastructure/ui/screens/form/gallery.zig");
 const preferences = @import("infrastructure/ui/screens/form/preferences.zig");
 const screens = @import("infrastructure/ui/screens/screens.zig");
 const books = @import("infrastructure/ui/shell/book.zig");
@@ -73,7 +72,6 @@ pub const Application = struct {
     theme: themes.Theme = themes.light,
     shell: shells.Shell,
     screens: screens.Screens,
-    gallery: galleries.Gallery,
     /// The book on disk; null where there is no place for it.
     book: ?books.Book = null,
     today: date.Date = .{ .year = 2000, .month = 1, .day = 1 },
@@ -107,7 +105,7 @@ pub const Application = struct {
 
     pub fn init(gpa: Allocator) Application {
         logger.trace(module_name, "application initializing", .{});
-        return .{ .ui = .init(gpa, &.{}), .shell = .init(gpa), .screens = .init(gpa), .gallery = .init(gpa), .preferences = .init(gpa) };
+        return .{ .ui = .init(gpa, &.{}), .shell = .init(gpa), .screens = .init(gpa), .preferences = .init(gpa) };
     }
 
     pub fn deinit(self: *Application) void {
@@ -115,7 +113,6 @@ pub const Application = struct {
         if (self.book) |*book| book.close();
         self.forgetLoaded();
         self.preferences.deinit();
-        self.gallery.deinit();
         self.screens.deinit();
         self.shell.deinit();
         self.queue.deinit(self.ui.gpa);
@@ -153,6 +150,8 @@ pub const Application = struct {
     fn onEvent(context: *anyopaque, event: events.Event, host: platforms.Host) anyerror!bool {
         const self: *Application = @ptrCast(@alignCast(context));
         self.host = host;
+        if (event == .scroll and event.scroll.modifiers.control) return self.resize(event.scroll);
+        self.carry.factor = self.preferences.settings.of(.SCROLL_FACTOR);
 
         const converts = @import("infrastructure/ui/shell/input.zig");
         const converted = converts.convert(&event, &self.carry) orelse return event == .configure or event == .redraw;
@@ -162,6 +161,13 @@ pub const Application = struct {
             .leave => !self.settled or uis.stirs(&self.ui, null),
             else => true,
         };
+    }
+
+    /// Control and the wheel change the font of what is under the pointer: the side bar's, or the screens'. True when it
+    /// changed.
+    fn resize(self: *Application, wheel: events.Scroll) !bool {
+        const side = self.ui.rectOf(shells.side_id) orelse commands.Rect.empty;
+        return self.preferences.step(if (wheel.x < side.right()) .FONT_SIDE else .FONT_SCREENS, self.carry.grown(wheel));
     }
 
     /// The screen is described once for each part of what came (`Queue.take`), so what is typed after a key that moves
@@ -178,7 +184,8 @@ pub const Application = struct {
         }
         self.preferences.toasts.expire(frame.now);
         const watch: clock.Stopwatch = .start();
-        const landed = self.drain();
+        const resized = self.preferences.settle(frame.now);
+        const landed = self.drain() or resized;
         self.settled = !landed;
         var acted = false;
         var list: commands.List = .empty;
@@ -204,7 +211,7 @@ pub const Application = struct {
         const notice = self.preferences.toasts.due();
         const moving = self.screens.wake(self.shell.screen, self.now) orelse self.watching();
         const day = self.turn();
-        const soonest = @min(notice orelse never, moving orelse never, day orelse never);
+        const soonest = @min(notice orelse never, moving orelse never, day orelse never, self.preferences.save_at orelse never);
         return if (soonest == never) null else soonest;
     }
 
@@ -240,7 +247,9 @@ pub const Application = struct {
 
     fn pass(self: *Application, scratch: Allocator, frame: platforms.Frame) !commands.List {
         var watch: clock.Stopwatch = .start();
-        try self.ui.begin(scratch, frame.area, frame.scale);
+        const settings = &self.preferences.settings;
+        self.shell.side_scale = themes.scaled(frame.scale, settings.of(.FONT_SIDE));
+        try self.ui.begin(scratch, frame.area, themes.scaled(frame.scale, settings.of(.FONT_SCREENS)));
         const choice = self.shell.choice;
         try self.describe(scratch);
         if (self.shell.choice != choice) self.preferences.keepTheme(@tagName(self.shell.choice));
@@ -393,7 +402,7 @@ pub const Application = struct {
         try self.content(scratch, screen, pointer);
         try shells.Shell.end(&self.ui);
         const theme = &self.theme;
-        if (screen == .gallery) try self.gallery.overlays(&self.ui, theme) else try self.screens.overlays(&self.ui, theme, screen, pointer);
+        try self.screens.overlays(&self.ui, theme, screen, pointer);
         if (screen == .ledger) try self.ledgerOverlays(scratch);
         if (self.administering(screen)) |shown| try adminOverlays(shown, self.here(scratch));
         try self.session(scratch);
@@ -434,11 +443,8 @@ pub const Application = struct {
             const members = @import("infrastructure/ui/screens/access/members.zig");
             return members.build(gate, self.here(scratch));
         }
-        return switch (screen) {
-            .gallery => self.gallery.build(&self.ui, &self.theme),
-            .settings => self.preferences.build(&self.ui, &self.theme, scratch, self.catalog, self.now),
-            else => self.screens.build(&self.ui, &self.theme, screen, context),
-        };
+        if (screen != .settings) return self.screens.build(&self.ui, &self.theme, screen, context);
+        return self.preferences.build(&self.ui, &self.theme, .{ .scratch = scratch, .catalog = self.catalog, .now = self.now });
     }
 
     /// A change of the book on this frame shows its notice.

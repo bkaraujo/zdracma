@@ -31,7 +31,6 @@ pub const Screen = enum {
     ledger,
     settings,
     about,
-    gallery,
     admin,
 };
 
@@ -49,7 +48,6 @@ pub const titles = std.enums.EnumArray(Screen, []const u8).init(.{
     .ledger = messages.text("shell.screen.ledger"),
     .settings = messages.text("shell.screen.settings"),
     .about = messages.text("shell.screen.about"),
-    .gallery = messages.text("shell.screen.gallery"),
     .admin = messages.text("shell.screen.admin"),
 });
 
@@ -84,9 +82,12 @@ pub const Choice = enum { light, dark, system };
 
 /// The rest of the screens, at the foot of the menu. With a session (the standalone mode), Livro e membros comes before
 /// Configuração, and Sair after it; for an administrator, Administração between Configuração and Sair.
-const foot = [_]Screen{ .conflicts, .settings, .about, .gallery };
+const foot = [_]Screen{ .conflicts, .settings, .about };
 const signed_foot = [_]Screen{ .conflicts, .ledger, .settings };
-const signed_rest = [_]Screen{ .about, .gallery };
+const signed_rest = [_]Screen{.about};
+
+/// The side bar's part.
+pub const side_id = uis.Id.root.child("shell").child("side");
 
 /// What the menu asks of the session: Escolher livro (the brand), or Sair.
 pub const Ask = enum { choose, sign_out };
@@ -139,6 +140,8 @@ pub const Shell = struct {
     asked: ?Ask = null,
     /// The user of the session may enter the administrator mode: Administração shows in the foot.
     admin: bool = false,
+    /// The scale the side bar is described in (its font); the rest is in the UI's.
+    side_scale: u16 = 120,
 
     pub fn init(gpa: std.mem.Allocator) Shell {
         return .{ .search = .init(gpa) };
@@ -197,6 +200,9 @@ pub const Shell = struct {
 
     /// The brand at the top and the theme at the bottom stay in sight; the screens between them scroll in a low window.
     fn side(self: *Shell, ui: *Ui, theme: *const Theme, closed: ?date.YearMonth) !void {
+        const scale = ui.scale;
+        ui.scale = self.side_scale;
+        defer ui.scale = scale;
         const padding = ui.px(12);
         const width: uis.Size = .{ .fixed = ui.px(theme.layout.sidebar) };
         const box: uis.Box = .{ .width = width, .height = .{ .grow = 1 }, .padding = .all(padding), .gap = ui.px(2) };
