@@ -70,8 +70,7 @@ fn before(_: void, a: Pair, b: Pair) bool {
     return std.mem.lessThan(u8, a[0], b[0]);
 }
 
-/// What `invalid` finds, walking the keys in order: `invalid` searches the whole file for each key, which the
-/// compiler does not finish with a thousand of them.
+/// What `invalid` finds, walking the keys in order: `invalid` allocates its indexes, which the compiler cannot.
 fn unbuildable(comptime first: []const u8, comptime second: []const u8) ?[]const u8 {
     comptime {
         const a = pairs(first);
@@ -102,7 +101,7 @@ pub const Catalog = struct {
         errdefer a.free(pt_br);
         const en_us = try dir.readFileAlloc(io, "en_US.properties", a, limit);
         errdefer a.free(en_us);
-        if (invalid(pt_br, en_us)) |key| {
+        if (try invalid(a, pt_br, en_us)) |key| {
             logger.warn(module_name, "catalog files differ, or lack, at key {s}", .{key});
             return error.Mismatch;
         }
@@ -151,9 +150,9 @@ pub fn term(file: []const u8, key: []const u8) []const u8 {
     return lookup(file, key) orelse key;
 }
 
-/// The first key that makes the two files unusable: see `mismatch` and `lacks`.
-pub fn invalid(first: []const u8, second: []const u8) ?[]const u8 {
-    return mismatch(first, second) orelse lacks(first);
+/// The first key that makes the two files unusable: see `mismatch` and `lacks`. `a` is only used during the call.
+pub fn invalid(a: std.mem.Allocator, first: []const u8, second: []const u8) !?[]const u8 {
+    return try mismatch(a, first, second) orelse lacks(first);
 }
 
 /// The first key of `format.keys` that `file` doesn't have.
@@ -165,17 +164,36 @@ pub fn lacks(file: []const u8) ?[]const u8 {
 }
 
 /// The first key that one file has and the other doesn't, that repeats, or whose placeholders differ; those of the
-/// `format.*` keys may differ, each language ordering a date its way.
-pub fn mismatch(first: []const u8, second: []const u8) ?[]const u8 {
-    return uncovered(first, second) orelse uncovered(second, first);
+/// `format.*` keys may differ, each language ordering a date its way. `a` is only used during the call.
+pub fn mismatch(a: std.mem.Allocator, first: []const u8, second: []const u8) !?[]const u8 {
+    var of_first = try index(a, first);
+    defer of_first.deinit(a);
+    var of_second = try index(a, second);
+    defer of_second.deinit(a);
+    return uncovered(of_first, of_second) orelse uncovered(of_second, of_first);
 }
 
-fn uncovered(of: []const u8, by: []const u8) ?[]const u8 {
-    var entries: Entries = .init(of);
+/// The messages of a file by key, in its order.
+const Index = std.array_hash_map.String(Message);
+const Message = struct { value: []const u8, repeated: bool = false };
+
+/// One pass over `file`: searching it for each key takes seconds in debug with a thousand of them.
+fn index(a: std.mem.Allocator, file: []const u8) !Index {
+    var found: Index = .empty;
+    errdefer found.deinit(a);
+    var entries: Entries = .init(file);
     while (entries.next()) |entry| {
-        if (count(of, entry.key) != 1) return entry.key;
-        const other = lookup(by, entry.key) orelse return entry.key;
-        if (!std.mem.startsWith(u8, entry.key, "format.") and !holds(other, entry.value)) return entry.key;
+        const slot = try found.getOrPut(a, entry.key);
+        if (slot.found_existing) slot.value_ptr.repeated = true else slot.value_ptr.* = .{ .value = entry.value };
+    }
+    return found;
+}
+
+fn uncovered(of: Index, by: Index) ?[]const u8 {
+    for (of.keys(), of.values()) |key, message| {
+        if (message.repeated) return key;
+        const other = by.get(key) orelse return key;
+        if (!std.mem.startsWith(u8, key, "format.") and !holds(other.value, message.value)) return key;
     }
     return null;
 }
@@ -204,13 +222,6 @@ fn lookup(file: []const u8, key: []const u8) ?[]const u8 {
         if (std.mem.eql(u8, entry.key, key)) return entry.value;
     }
     return null;
-}
-
-fn count(file: []const u8, key: []const u8) usize {
-    var entries: Entries = .init(file);
-    var found: usize = 0;
-    while (entries.next()) |entry| found += @intFromBool(std.mem.eql(u8, entry.key, key));
-    return found;
 }
 
 /// The `key=value` lines of a file; blank ones and those starting with `#` are comments.

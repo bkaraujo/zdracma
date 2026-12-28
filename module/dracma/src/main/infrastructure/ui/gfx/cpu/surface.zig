@@ -33,16 +33,26 @@ pub const to_linear: [256]u16 = table: {
     break :table result;
 };
 
-/// Linear 16 bits → sRGB 8 bits: the nearest value of `to_linear`.
+/// Linear 16 bits → sRGB 8 bits: the nearest value of `to_linear`. In rows, filled by runs: each write to an array at
+/// compile time costs its whole length, many seconds with one of 65536.
 pub const to_srgb: [65536]u8 = table: {
-    @setEvalBranchQuota(2_000_000);
-    var result: [65536]u8 = undefined;
+    @setEvalBranchQuota(100_000);
+    var rows: [256][256]u8 = undefined;
     var value: usize = 0;
-    for (&result, 0..) |*entry, light| {
-        while (value < 255 and (@as(usize, to_linear[value]) + to_linear[value + 1]) / 2 < light) value += 1;
-        entry.* = value;
+    for (&rows, 0..) |*row, high| {
+        var filled: [256]u8 = undefined;
+        var at: usize = 0;
+        while (at < filled.len) {
+            // The first light nearer to the next value.
+            const next = if (value == 255) 65536 else (@as(usize, to_linear[value]) + to_linear[value + 1]) / 2 + 1;
+            const end = @min(filled.len, next -| high * 256);
+            if (end > at) @memset(filled[at..end], value);
+            at = @max(at, end);
+            if (at < filled.len) value += 1;
+        }
+        row.* = filled;
     }
-    break :table result;
+    break :table @bitCast(rows);
 };
 
 /// A color in linear light, 16 bits a channel, not premultiplied; alpha 0..255.
