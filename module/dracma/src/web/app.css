@@ -433,3 +433,7 @@ table.import-lines .combo { min-width: 200px; }
 .admin-signup-form { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px; }
 .admin-code { display: flex; flex-direction: column; gap: 2px; min-height: 44px; }
 .admin-code strong { font-family: monospace; font-size: 20px; letter-spacing: 2px; }
+
+/* Componentes: the list and the table that scroll. */
+.sample-scroll { max-height: 60vh; overflow: auto; }
+.sample-name { width: 140px; }
