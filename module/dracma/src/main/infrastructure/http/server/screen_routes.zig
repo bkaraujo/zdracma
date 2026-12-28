@@ -75,6 +75,9 @@ pub const ScreenRoutes = struct {
             .{ .post, p ++ "/import/review", importReview },
             .{ .post, p ++ "/import/confirm", importConfirm },
             .{ .get, p ++ "/conflicts", conflicts },
+            .{ .post, p ++ "/conflicts/{transaction}/retry", retryConflict },
+            .{ .delete, p ++ "/conflicts/{transaction}", discardConflict },
+            .{ .get, p ++ "/closed", closed },
         };
         inline for (table) |row| {
             const handler: @import("commons/web/route.zig").Handler = .{ .context = self, .call = comptime answers.contested(row[2]) };
@@ -645,6 +648,32 @@ fn conflicts(context: ?*anyopaque, req: *WebRequest) anyerror!Response {
     return try answers.encode(req.arena, .ok, try import_wire.conflictsOf(req.arena, held));
 }
 
+/// Writes a transaction held again, as it was.
+fn retryConflict(context: ?*anyopaque, req: *WebRequest) anyerror!Response {
+    const self = of(context);
+    const id = answers.idParam(req, "transaction") orelse return Response.init(.not_found, "");
+    return changed(self, req, wire.Done{ .id = id }, .{ .retry = id });
+}
+
+/// Takes a transaction held out of the queue.
+fn discardConflict(context: ?*anyopaque, req: *WebRequest) anyerror!Response {
+    const self = of(context);
+    const id = answers.idParam(req, "transaction") orelse return Response.init(.not_found, "");
+    return changed(self, req, wire.Done{ .id = id }, .{ .discard = id });
+}
+
+/// The month closed, for the foot of the menu.
+fn closed(context: ?*anyopaque, req: *WebRequest) anyerror!Response {
+    const self = of(context);
+    var loaded = switch (try viewed(self, req)) {
+        .answer => |answer| return answer,
+        .ledger => |value| value,
+    };
+    defer loaded.replica.deinit();
+    const month = loaded.replica.ledger.closed orelse return answers.encode(req.arena, .ok, wire.Closed{});
+    return try answers.encode(req.arena, .ok, wire.Closed{ .month = month.month, .year = month.year });
+}
+
 fn specOf(id: ids.Id, body: wire.AccountSpec) @import("domain/ledger/chart_edit.zig").CreateSpec {
     return .{ .id = id, .name = body.name, .type = @fromBackingInt(@intCast(@backingInt(body.type))), .parent = body.parent };
 }
@@ -663,6 +692,8 @@ const Asked = union(enum) {
     item_save: @import("domain/projects/item.zig").Spec,
     budget: BudgetAsked,
     import_lines: ImportAsked,
+    retry: ids.Id,
+    discard: ids.Id,
 };
 
 /// Does what was asked on the ledger and keeps it; `done` is the answer when it was kept.
@@ -690,6 +721,9 @@ fn changed(self: *ScreenRoutes, req: *WebRequest, done: anytype, asked: Asked) !
         .item_save => |spec| try use_case.saveItem(req.arena, spec, true),
         .budget => |spec| try budgetSaved(use_case, &loaded.replica.ledger, req.arena, spec),
         .import_lines => |spec| try importSaved(use_case, &loaded.replica.ledger, req.arena, spec, self.io),
+        // One no longer held was decided meanwhile: there is nothing left to do.
+        .retry => |id| if (loaded.replica.held.find(id)) |held| try use_case.retry(req.arena, held.*) else null,
+        .discard => |id| try use_case.discard(req.arena, id),
     };
     if (refused) |refusal| {
         return concluded(found.unit, try answers.refused(req.arena, refusal, answers.statusOf(refusal, .unprocessable_content)), false);

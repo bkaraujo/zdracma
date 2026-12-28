@@ -263,6 +263,16 @@ const Dialog = (() => {
         };
         const escape = (event) => {
             if (event.key === "Escape") dialog.close();
+            if (event.key === "Tab") keep(event);
+        };
+        /** Tab stays inside the dialog. */
+        const keep = (event) => {
+            const parts = [...box.querySelectorAll("input, button, select, textarea, a[href]")].filter((one) => !one.disabled && one.offsetParent !== null);
+            if (parts.length === 0) return;
+            const at = parts.indexOf(document.activeElement);
+            const next = event.shiftKey ? (at <= 0 ? parts.length - 1 : at - 1) : (at < 0 || at === parts.length - 1 ? 0 : at + 1);
+            parts[next].focus();
+            event.preventDefault();
         };
         const run = () => App.busy(action, () => confirm(dialog), () => dialog.said(App.said({key: "server.unreachable"})));
         scrim.addEventListener("mousedown", (event) => {

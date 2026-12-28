@@ -339,6 +339,7 @@ table.grid .share { font-size: 11px; color: var(--muted); }
 table.grid td.heat-high { background: var(--negative-tint); }
 table.grid td.heat-low { background: var(--positive-tint); }
 table.grid td.chosen { background: var(--selection); }
+table.grid tr.chosen td { background: var(--selection); }
 table.grid td.neg { color: var(--negative); }
 table.grid tr.income th, table.grid tr.income td { background: var(--stripe); font-weight: 700; }
 table.grid tr.income td:not(:nth-last-child(-n+2)) { color: var(--positive); }

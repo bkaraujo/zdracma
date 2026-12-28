@@ -46,6 +46,9 @@
         }, () => {
             said.textContent = App.said({key: "server.unreachable"});
         }));
+        seconds.querySelector("input").addEventListener("keydown", (event) => {
+            if (event.key === "Enter") save.click();
+        });
         App.fill(body, h("section.card.settings", {"aria-labelledby": "avisos"},
             h("div", h("h2.heading#avisos", App.t("settings.ui.title")), h("p.muted", App.t("settings.ui.text"))),
             seconds, place, limit, said, h("div.row", save)));

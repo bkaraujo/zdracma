@@ -226,6 +226,13 @@ pub const Inactive = struct {
     pub const protobuf = .{ .inactive = 1 };
 };
 
+/// The month closed; zero in both while none is.
+pub const Closed = struct {
+    month: u32 = 0,
+    year: u32 = 0,
+    pub const protobuf = .{ .month = 1, .year = 2 };
+};
+
 /// What was written: its id.
 pub const Done = struct {
     id: Id = @splat(0),
