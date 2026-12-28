@@ -8,7 +8,7 @@ Zig **0.17.1** de `~/.local/share/zig/0.17.1` (o `build.zig` recusa outra versã
 `dracma` enxerga os arquivos de `commons` (`deps` no `build.zig`) como `commons/<caminho>`; as camadas `domain/`, `application/` e `infrastructure/` são diretórios de `dracma`, e seus arquivos se importam por `domain/<caminho>` etc. (a partir do `src/main` de `dracma`).
 
 Cada arquivo de `src/main` é um módulo Zig com o nome do seu caminho a partir de `src/main` e importa todos os outros do projeto:
-`@import("lang/json.zig")` vale de qualquer arquivo do projeto. Nenhum pacote Zig nem biblioteca linkada além do libc (só no build nativo): o client carrega as do sistema em execução (`std.DynLib`); o teclado não carrega nenhuma (`platform/xkb/`).
+`@import("lang/json.zig")` vale de qualquer arquivo do projeto. Nenhum pacote Zig nem biblioteca linkada além do libc (só no build nativo): o client não carrega nenhuma hoje (o que precisar do sistema será por `std.DynLib`), nem para o teclado (`platform/xkb/`).
 
 ## Comandos
 
@@ -25,6 +25,7 @@ Cada arquivo de `src/main` é um módulo Zig com o nome do seu caminho a partir 
 | `zig build docker` | `zig-out/docker/dracma-<imagem>-<cpu>.tar` (`server` e `desktop`, x86_64 e aarch64): as imagens `dracma-server:latest` e `dracma-desktop:latest` do binário do `zig build musl`, escritas em Zig (`module/docker.zig`, `tools/oci.zig`), para `docker load -i`. `-Ddocker-cpu=x86_64\|aarch64` faz só as de uma CPU. Como rodar: `build/docker/AGENTS.md` |
 | `zig build test` | checks, testes dos projetos e testes dos próprios checks; sem o coverage, para ser rápido na máquina de quem desenvolve |
 | `zig build test -Dcoverage=true` | idem, mais o coverage de todo projeto que tenha testes: é o que o CI roda |
+| `-Dtest-shards=N` | em quantos processos os testes de cada projeto rodam ao mesmo tempo (padrão: o número de CPUs); os testes de um arquivo ficam juntos e em ordem no mesmo processo (`build/test_runner.zig`) |
 | `zig build bench` | tempo de um quadro 1920×1080 do renderizador do client, sempre em ReleaseSafe; fora do `test` e do CI |
 | `zig build bench-app` | tempo da troca de tela e de tema da app inteira |
 | `zig build <grupo>` | roda só um grupo de checks: `of_file`, `of_function`, `of_complexity`, `of_architecture`, `of_correctness`, `of_standards`, `of_business` |
@@ -40,6 +41,7 @@ Backend: **o próprio do Zig em x86_64** (compila mais rápido), **LLVM nas outr
 - `rules/`: uma regra por arquivo (`cyclomatic.zig`, `layers.zig`...), sem `main`; cada grupo de `module/` lista as suas.
 - `tools/`: apoio importado pelos de `module/` e `rules/` (`conf.zig`, `source.zig`, `group.zig`, `flow.zig`, `containers.zig`, `coverage_probe.zig`).
   Cada arquivo é um módulo que importa os outros pelo caminho a partir da raiz do projeto (`@import("build/tools/source.zig")`, `@import("build/rules/layers.zig")`); `module/` importa todos eles do mesmo jeito. Não use caminhos relativos (`../tools/...`): o Zig os recusa fora da raiz do módulo.
+- `test_runner.zig`: o executor dos testes dos projetos, o da biblioteca do Zig (sem fuzzing) mais `--shard=<k>/<n>`, que roda só uma parte dos arquivos.
 - `docker/`: o que as imagens Docker levam além do binário (o `application.yaml` de cada uma, `server.yaml` e `desktop.yaml`), o `compose.yaml` do server com o PostgreSQL e o `desktop.sh` que abre o desktop na tela do host (`docker/AGENTS.md`); o empacotador é `module/docker.zig`.
 - `appimage/`: o `.desktop` do AppImage; o empacotador é `module/appimage.zig` (roda o `squashfs.zig` de `tools/` sobre o AppDir e põe o runtime na frente), com os testes no próprio arquivo.
 - `debug/` e `worktree/`: scripts fora do `zig build` (ver o fim deste arquivo).
@@ -122,23 +124,23 @@ Testes de `commons` (`module/commons/src/test/`), um prefixo por pasta de `src/m
 
 | Arquivos | Cobrem |
 |---|---|
-| `concurrency_*_test.zig` | `atomics`, `ring`, `thread_pool`, `reactor`, `periodic`, `object_pool`, `settings` |
-| `logger_*_test.zig` | `logger.zig`, `Core`, `LogFilter`, `LogLevel`, ambiente (`DRACMA_LOG_LEVEL*`), `FileChannel` |
-| `protocol_http_*_test.zig`, `protocol_http2_*_test.zig`, `web_test.zig` | HTTP (status, mensagem, parser, socket, servidor), HTTP/2 (HPACK, quadros, campos, sessão) e rotas/JSON |
-| `json_test`, `yaml_test`, `xml_test`, `html_test`, `htmx_test`, `serializer_test`, `document_test` | `lang/` e `serializer/` |
+| `concurrency_*_test.zig` | `atomics`, `ring`, `thread_pool`, `reactor`, `fiber`, `socket`, `gate`, `periodic`, `object_pool`, `settings` |
+| `logger_*_test.zig` | `logger.zig`, `Core`, `LogFilter`, `LogLevel`, ambiente (`DRACMA_LOG_LEVEL*`), `FileChannel`, `RecentChannel` |
+| `protocol_http_*_test.zig`, `protocol_http2_*_test.zig`, `web_test.zig`, `web_static_files_test.zig` | HTTP (status, mensagem, parser, socket, medidor, servidor, cliente), HTTP/2 (HPACK, quadros, campos, sessão, cliente), rotas/JSON e arquivos estáticos |
+| `json_test`, `yaml_test`, `xml_test`, `html_test`, `htmx_test`, `css_test`, `scss_test` (folhas em `fixtures/scss/`), `serializer_test`, `document_test` | `lang/` e `serializer/` |
 | `protobuf_wire_test`, `protobuf_test` | `protobuf.zig` e `protobuf/` |
 | `pg_test`, `pool_pg_test`, `persistence_repository_test`, `scram_test` | driver PostgreSQL, pool de conexões, repositório genérico, SCRAM |
 | `pdf_*_test.zig` | `pdf/` (com `pdf_builder.zig`) |
-| `process_signals_test`, `i18n_test`, `icons_test`, `money_test`, `text_test`, `uuid_test` | os demais |
+| `process_signals_test`, `i18n_test`, `icons_test`, `money_test`, `text_test`, `uuid_test`, `zone_test` | os demais |
 
-O logger é um singleton do processo e os testes rodam em série no mesmo binário: cada teste de `logger_test.zig` recomeça do mesmo estado
+O logger é um singleton do processo e os testes de um arquivo rodam em série no mesmo processo: cada teste de `logger_test.zig` recomeça do mesmo estado
 (`begin()`: `logger.init(std.testing.allocator)`, canal novo, nível `info`, escopos limpos) e termina em `end()`: `logger.deinit()`, que devolve o console ao logger, antes de soltar o canal.
 O canal do console não escreve nada nos binários de teste (pedido do dono, 28/12/2026): o build não mostra log, só o que os próprios testes imprimem (`std.debug.print`). Para ver as linhas num teste, use um `MemoryChannel`.
 
 Os próprios programas do build têm testes, rodados por `zig build test` fora do coverage: `build/module/organize_imports.zig` (ordem, import local e o que fica no topo), `build/module/coverage.zig` (contagem de ramos),
 `build/module/coverage_instrument.zig` (reescrita de `if`/`while`, `orelse` aninhado, o que fica de fora), `build/tools/coverage_probe.zig` (valor e tipo conhecidos em compile time), `build/module/appimage.zig`, `build/module/docker.zig` (opções da imagem), `build/tools/directory.zig` e `build/tools/oci.zig` (o tar relido pelo `std.tar`, os digests e os JSON do layout).
 
-Medido em `commons`: `coverage = 100` em `build.conf`, e o build falha abaixo disso.
+Medido em `commons` e em `dracma`: `coverage = 100` em `build.conf`, e o build falha abaixo disso.
 
 Como o coverage funciona, por projeto:
 

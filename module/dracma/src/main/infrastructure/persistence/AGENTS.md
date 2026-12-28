@@ -5,6 +5,8 @@ Adaptadores de saída que guardam dados. Dois mundos:
 - Diário local de eventos do app (`journal`, `record`, `snapshot`, `codec`, `settings_file`): o livro do dispositivo, quando o `client` roda sem `dracma.client.api`. Uma janela por vez: `journal.lock` fica travado enquanto o livro está aberto. Onde o sistema de arquivos não tem trava (`FileLocksUnsupported`), o livro abre assim mesmo, com aviso no log. Compactar grava o retrato e recomeça o diário no mesmo arquivo; se o recomeço falhar, ele é feito antes da próxima gravação (`Journal.behind`), porque diário mais velho que o retrato não é lido. Gravação que falha não deixa no arquivo o que foi recusado. Diário danificado é copiado inteiro antes de ser cortado.
 - Banco próprio do `dracma`, multiusuário, nos esquemas `app` (usuários e personalização) e `finance` (livros e dados financeiros, isolados por livro com RLS), com migrações próprias e a trava de uso: `schema/` (ver o `AGENTS.md` de lá). No standalone, as telas leem e gravam o livro escolhido nele (`finance_*`); no `server`, as rotas (`server_*`).
 
+Fora dos dois: `export_file.zig` grava na pasta de downloads o CSV do Exportar do desktop, igual ao do cliente web (UTF-8 com BOM, campos com `;`).
+
 ## Acesso no banco próprio (`app`, `finance`)
 
 | Arquivo | Papel |

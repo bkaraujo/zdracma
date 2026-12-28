@@ -56,7 +56,7 @@ Um arquivo por feature em `docs/features/` (pedido do dono, 24/12/2026). Mudou a
 
 ## Zig puro
 
-- Nenhuma biblioteca linkada além do libc (só no build nativo; `zig build cross` sai sem ele): o que o client precisa do sistema (depois `libandroid`) é carregado em execução com `std.DynLib`; o Wayland é falado direto no socket.
+- Nenhuma biblioteca linkada além do libc (só no build nativo; `zig build cross` sai sem ele): o que o client precisar do sistema (depois `libandroid`) é carregado em execução com `std.DynLib`; hoje nada é carregado (observado): Wayland, X11 e D-Bus são falados direto no socket.
 - O teclado não usa biblioteca do sistema (decisão do dono, 22/12/2026, para o binário musl estático): o mapa XKB, as teclas mortas e o Compose são lidos em Zig (`platform/xkb/`).
 - Binário musl estático (pedido do dono, 22/12/2026): `zig build musl` (`build/AGENTS.md`). Nada nele pode depender de carregar biblioteca: no musl estático `std.DynLib` não abre nenhuma. O CI confere que o binário não pede loader, roda os testes no Void musl (x86_64) e abre a janela dele nos desktops.
 - AppImage (pedido do dono, 22/12/2026): `zig build appimage` (`build/AGENTS.md`) empacota esse binário com o runtime oficial do projeto AppImage, fixado por versão e SHA-256 no `build.zig`; o squashfs é escrito em Zig (`build/tools/squashfs.zig`), sem `appimagetool` nem `mksquashfs`. O renderizador é só o da CPU. O CI abre a janela do AppImage com FUSE nos desktops e, extraído (`APPIMAGE_EXTRACT_AND_RUN`), no labwc do Arch (x86_64) e do Debian (aarch64).

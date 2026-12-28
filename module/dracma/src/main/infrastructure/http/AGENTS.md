@@ -16,6 +16,8 @@
 
 `wire/screen_wire.zig`: as telas que o servidor calcula (Extrato, Parcelamentos, Lançar, Plano de contas, Projetos e Orçamento), prontas para o cliente só desenhar; `budgetFrom` lê o Orçamento de volta no desktop.
 
+`wire/entry_wire.zig`: o painel do lançamento (o que ele mostra, o Salvar e o Estornar ou desfazer), com a versão do livro lida.
+
 `wire/report_wire.zig`: os relatórios calculados no servidor (Início, Evolução, Patrimônio); fração em centésimos de ponto percentual. As funções `*From` leem de volta no desktop e recusam o que não tem o tamanho de um relatório.
 
 `wire/import_wire.zig`: Importação (o arquivo enviado e as escolhas, a revisão calculada) e Conflitos.

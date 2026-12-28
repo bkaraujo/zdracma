@@ -1,6 +1,6 @@
 # commons::lang
 
-"lang" = languages the library reads/writes. Each language is one file (YAML has helpers) that reads
+"lang" = languages the library reads/writes. Each language is one file (YAML and SCSS have helpers) that reads
 with an emitter (text → events), writes with a printer (events → text), and has `parse`/`write` shortcuts.
 
 | Arquivo | Linguagem |

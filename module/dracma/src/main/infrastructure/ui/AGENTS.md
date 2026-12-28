@@ -37,6 +37,7 @@ Pixels físicos, origem no topo à esquerda, y para baixo; inteiros `i32`, subpi
 - `font/hint/`: interpretador das instruções TrueType (`fpgm`, `prep`, `cvt `) como o FreeType v40 em compatibilidade retroativa: os pontos só se movem em y. `hinter.zig` (programa da fonte, `prep` por tamanho), `load.zig` (glifo simples e composto), `interpreter.zig` (laço e despacho) e `ops_*.zig` por grupo. Qualquer erro deixa o glifo sem hinting.
 - `atlas.zig`: cobertura dos glifos em prateleiras numa textura de um canal; descarta o menos usado de quadros anteriores.
 - `glyphs.zig`: o cache de glifos, `GlyphSource` do backend: do atlas, ou rasterizado (com hinting quando a fonte tem) e posto nele.
+- `icons.zig` (sol, lua e monitor do Font Awesome, de `commons/icons.zig`, rasterizados como glifos) e `images.zig` (o logo, `logo.rgba`; a `ImageSource` do backend).
 - `text/`: `measure.zig` (UTF-8, avanço e kerning, métricas de linha) e `layout.zig` (quebra, reticências, alinhamento, glifos em quartos de pixel, `emit` dos comandos).
 
 `zig build bench` mede um quadro 1920×1080 em ReleaseSafe (fora do `test` e do CI); `zig build bench-app` mede a troca de tela e de tema da app inteira. `damage.zig` funde os retângulos sujos de forma incremental (antes era O(n³)).
@@ -57,18 +58,19 @@ Modo imediato: a cada quadro a app descreve uma árvore de caixas; `Ui.end` faz 
 Cada widget recebe `(ui, theme, chave, …)`; o estado que precisa durar fica com a app.
 
 - `text.zig`: `label` (corpo, apagado, legenda, título, cabeçalho; alinhamento e cor).
-- `button.zig`: `button` (primário, secundário, discreto; ativa por clique ou Enter/Espaço com foco) e `checkbox`; `ring`, `shade` e `outline` servem aos outros widgets.
+- `button.zig`: `button` (primário, secundário, discreto, perigo; ativa por clique ou Enter/Espaço com foco) e `checkbox`; `ring`, `shade` e `outline` servem aos outros widgets.
 - `editor.zig`: texto editável em UTF-8 (cursor, âncora, limite em bytes, 4096 por padrão) sem UI.
 - `field.zig`: campo de uma linha sobre um `Editor`: setas, Home/End, Shift para selecionar, arrastar com o mouse, Ctrl+A/C/X/V, Enter (`submitted`), placeholder e rolagem horizontal.
 - `list.zig`: rolagem virtual de linhas de altura fixa; `begin` devolve só a faixa visível; `reveal` traz um índice para a vista; com `.bar = true`, barra de rolagem sempre visível à direita (clique ou arrasto move a lista; fecha com `endBar`).
-- `table.zig`: colunas com largura e alinhamento, cabeçalho, linhas listradas com hover e seleção, sobre `list`; `beginBar`/`endBar` dão a barra de rolagem sempre visível.
-- `tabs.zig`: abas com setas esquerda/direita.
+- `table.zig`: colunas com largura e alinhamento, cabeçalho, linhas listradas com hover e seleção, sobre `list`, sempre com a barra de rolagem à vista; `tall` e `rowOf` servem a linhas de outra altura.
+- `tabs.zig`: abas com setas esquerda/direita; `stack` as empilha (Extrato).
+- `tree.zig`: o estado de uma tabela em árvore (grupos fechados, abrir e fechar), usado pelo Plano de contas. `search.zig`: a caixa de busca (Esc limpa). `scroller.zig`: parte que rola com a roda (ver `widgets/AGENTS.md`).
 - `dialog.zig`: camada com fundo escurecido e cartão; prende o foco, fecha por clique fora ou Esc; `actions` abre a linha de botões.
 - `field.zig` aceita `secret` (mostra um `*` por caractere e não copia nem recorta).
 - `card.zig` (cartão e `stat`), `badge.zig` (selo com tom), `nav.zig` (itens da barra lateral) e `grid.zig` (grade de meses com coluna fixa e arrasto) vieram com a E3.7. A grade e as tabelas crescem com a janela.
 - `cell.zig`: o valor editado na própria célula da grade, como numa planilha (valor marcado: o primeiro dígito o substitui; depois digita como o campo `money`). Enter desce, Shift+Enter sobe, Tab/Shift+Tab e as setas andam, Control+Enter repete nos meses seguintes, Esc desfaz, clique fora confirma. A tela guarda o `Editing` e decide o que gravar.
 - `dialog.zig`: `said` é a linha do erro, sempre reservada, para o diálogo não mudar de tamanho quando a recusa aparece.
-- `icon.zig`: ícones desenhados em traços (`add` verde, `edit`, `lock`/`unlock`, `delete` vermelho) do plano de contas.
+- `icon.zig`: botões de um ícone desenhado em traços (`add` verde, `edit`, `lock`/`unlock`, `delete` vermelho, `link`, `reverse`, `close`), do Plano de contas, do Extrato, da gaveta e do toast.
 - `toast.zig`: os avisos do que foi feito, numa camada sem clique descrita por último (por cima dos diálogos); `push`, `expire`, `due` e `configure` (segundos, quantos ao mesmo tempo, posição 1 a 6).
 - `money.zig` (E3.5): `format`/`parse` de centavos no jeito brasileiro e o campo `money` (dígitos entram pela direita, `-` inverte, `+` tira o sinal, Backspace/Delete, Control+C/V). `parse` lê também o ponto sozinho como decimal quando não separa milhar (`1234.56`).
 - `date.zig` (E3.5): `Date` (dias desde 1970, dia da semana, somar dias e meses, `dd/mm/aaaa`) e `parse`.
@@ -84,13 +86,13 @@ Cada widget recebe `(ui, theme, chave, …)`; o estado que precisa durar fica co
 - `app.zig`: `Application` guarda a `Ui`, o tema e o estado, e repassa à plataforma os pedidos de copiar e colar. A tela é descrita uma vez para cada trecho da entrada (`toolkit/input.zig`, `Queue`) e mais uma quando o último agiu (o que a ação mudou aparece no mesmo quadro). Mudança do livro neste quadro vira aviso. No standalone (`library`), `follow` abre e fecha o livro conforme o livro escolhido em `gate` (falha ao abrir volta a Escolher livro, com aviso; sessão terminada no servidor volta a Entrar) e recomeça as telas (`Screens.reset`), a busca e o período (`Shell.renew`) a cada troca de livro ou saída.
 - `notices.zig`: o texto do aviso de cada mudança do livro (`Book.notice`); `screens/form/preferences.zig`: a tela Configuração (avisos; aceleração do scroll e fontes) e o `settings.txt` ao lado do livro.
 
-`screens/` separa cada tela em três pastas:
+`screens/` separa cada tela em três pastas (as de acesso e a Administração têm as suas, `access/` e `admin/`):
 
 - `form/`: a tela que a opção do menu abre (e as partes dela, como `importing_review`, `project_view` e o painel `memory`).
 - `dialog/`: o que aparece por cima da tela aberta (diálogos, gavetas, confirmações).
 - `facade/`: as facades que trazem os dados da tela, onde houver (`local/` com as implementações locais).
 
-Na raiz ficam só o que várias telas usam: `screens.zig`, `context.zig`, `names.zig` e `account_list.zig` (e `chart.zig`, ainda a mover).
+Na raiz ficam só o que várias telas usam: `screens.zig`, `context.zig`, `names.zig`, `account_list.zig`, `entry_writes.zig` e `wait.zig` (e `chart.zig`, ainda a mover).
 
 ### Telas do MVP (E3.7)
 
@@ -111,7 +113,7 @@ Wayland direto no socket (`std.os.linux`, sem libwayland), protocolos declarados
 
 - `wire.zig`: formato dos fios. `Outbox.send(objeto, opcode, tupla)` escreve o pedido (`u32`, `i32`, `[]const u8` = string, `Array`, `Fd`); `Inbox` corta os bytes em mensagens e guarda os descritores recebidos; `Args` lê os argumentos (`fd()` tira o próximo descritor).
 - `protocol.zig`: interfaces e opcodes usados (wl_display/registry/compositor/shm/seat/pointer/keyboard, wl_data_device_manager v3, xdg-shell, xdg-decoration, wp-viewporter, wp-fractional-scale). `objects.zig`: ids criados e o que cada um é (`adopt` para os do compositor, ≥ 0xFF000000).
-- `session.zig`: a conversa, sem socket: `feed(bytes, fds)` entra, `out` sai, `pop()` dá `platform/event.zig`. Faz o registro, a janela, responde ao ping, segue tamanho, estado e escala (fractional-scale em 1/120; sem ele, `preferred_buffer_scale` inteiro; sem os dois, 1),. `tick(agora)`/`deadline()` para a repetição de tecla e o prazo da colagem; nenhum buffer antes do primeiro `configure`; ponteiro ou teclado tirado do seat é solto e pedido de novo quando volta; `copy`, `paste`, `pasting`, `pasteData`, `pasteDone` para a área de transferência.
+- `session.zig`: a conversa, sem socket: `feed(bytes, fds)` entra, `out` sai, `pop()` dá `platform/event.zig`. Faz o registro, a janela, responde ao ping, segue tamanho, estado e escala (fractional-scale em 1/120; sem ele, `preferred_buffer_scale` inteiro; sem os dois, 1). `tick(agora)`/`deadline()` para a repetição de tecla e o prazo da colagem; nenhum buffer antes do primeiro `configure`; ponteiro ou teclado tirado do seat é solto e pedido de novo quando volta; `copy`, `paste`, `pasting`, `pasteData`, `pasteDone` para a área de transferência.
 - `pointer.zig`: sobre a área do app dá `pointer_motion`, `button` e `scroll` em px físicos (com os modificadores do teclado); sobre a decoração, o clique move, redimensiona, maximiza, minimiza ou fecha. Botão segurado mantém o ponteiro do app. A rolagem de um `frame` vira um evento (`dx`/`dy` em 1/64 px, `steps_*` dos entalhes); seat < 5 dá na hora.
 - `keyboard.zig`: `keymap` vai para o `Keymap` (o `../xkb/layout.zig`); `key` dá `key` (+ `text` se digita algo, sem Ctrl/Alt); foco por `focus`; repetição pelo `repeat_info`. `keysym.zig`: keysym → `event.Key` e code point.
 - `clipboard.zig`: copiar oferece o texto em três tipos e escreve para quem pede; colar pede o melhor tipo de texto por um pipe que o `main` lê, até 1 MiB (`most`) e com 3 s de espera sem nada chegar (`patience_ms`; o X11 usa os mesmos). Ofertas de arrastar são descartadas.

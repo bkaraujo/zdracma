@@ -64,8 +64,10 @@ var server = http.Server.init(gpa, io, .{ .handler = dispatcher.handler(), .filt
 - Headers: `content-type` by extension, `etag`, `cache-control: no-cache`, `x-content-type-options: nosniff`; HTML also
   `content-security-policy` (only the server itself). `If-None-Match` with the tag (or `*`, or `W/`) answers 304, no body.
 - Built in, only names of the list exist. From the directory, `safe` refuses `..`, `\`, NUL and a leading `/`; the tag
-  is a Wyhash of the bytes; a file over `max_size` fails the request.
-- `File.etag` comes quoted. `dracma` builds its list in `build.zig` (`web_files`, SHA-256 per file).
+  is a Wyhash of the bytes; a file over `max_size` fails the request. A name the directory does not have is looked for in
+  the list. A `name.css` it has only as `name.scss` or `name.sass` is compiled on each request (`lang/scss.zig`); an error
+  of the sheet fails the request and is logged with its file and line.
+- `File.etag` comes quoted. `dracma` builds its list in `build.zig` (`web_files`, SHA-256 per file; the sheets are compiled by `build/module/sass.zig`).
 
 ## 3. Request body
 

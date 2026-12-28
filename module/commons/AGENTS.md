@@ -7,7 +7,7 @@ Biblioteca de utilitários para os demais módulos, importada como `commons/<cam
 | `logger.zig`, `logger/` | log com níveis, filtro por escopo e canais |
 | `concurrency/` | atômicos, fila sem trava, pool de threads, reator (`epoll`), tarefa periódica, pool de objetos |
 | `process/` | sinais do processo (`signals.zig`: bloquear e esperar SIGINT/SIGTERM) |
-| `lang/` | JSON, XML, YAML, HTML e HTMX |
+| `lang/` | JSON, XML, YAML, HTML, HTMX, CSS (leitura) e SCSS/Sass (viram CSS) |
 | `serializer/` | documento em árvore, binding e pipeline de leitura e escrita |
 | `protobuf.zig`, `protobuf/` | Protocol Buffers (proto3, binário) sobre structs Zig anotadas com os números dos campos |
 | `protocol/http/` | parser, mensagens, servidor e cliente HTTP (1.1, e 2 por conhecimento prévio, com fallback para 1.1 no cliente) |

@@ -2,7 +2,7 @@
 
 Negócio do dracma em Zig puro, usado pela `application` e pela `infrastructure`. Sem UI, web, protocolo nem persistência (regra `layer` do `build.conf`); só pode importar `commons` (não importa `application` nem `infrastructure`).
 
-Bounded contexts em `src/main/domain/`: `shared/` (kernel: `date`, `id`, `money`, `refusal`, `messages`), `ledger/` (ex-`accounting`), `budget/`, `projects/`, `reporting/`, `importing/` (regras; a leitura de arquivo está em `infrastructure/importing/`), `replication/` (ex-`event`; o `codec` está em `infrastructure/persistence/`), `preferences/` (`settings`), `access/` (papéis e o que as telas de acesso conferem antes do banco) e `admin/` (modo administrador: quem entra, o sudo e a espera após senhas erradas, em `admin.zig`; a saúde do processo como a tela Administração mostra, cartões, minutos e avisos, com limites de atenção e problema e os textos prontos, tirados dos `resources`, em `health.zig`). Todo contexto pode importar `shared/`. Observado em 21/12/2026 (não é regra do dono): `budget`, `projects` e `reporting` importam `ledger`; `ledger` importa `budget`, `importing` e `projects`; `importing` importa `ledger` e `projects`; `replication` importa todos esses; `access`, `admin` e `preferences` só `shared`. O `layer` do `build.conf` não limita imports entre contextos. Código da Fase 1 (`docs/fase-1.md`), concluída.
+Bounded contexts em `src/main/domain/`: `shared/` (kernel: `date`, `id`, `money`, `refusal`, `messages`), `ledger/` (ex-`accounting`), `budget/`, `projects/`, `reporting/`, `importing/` (regras; a leitura de arquivo está em `infrastructure/importing/`), `replication/` (ex-`event`; o `codec` está em `infrastructure/persistence/`), `preferences/` (`settings`), `access/` (papéis e o que as telas de acesso conferem antes do banco) e `admin/` (modo administrador: quem entra, o sudo e a espera após senhas erradas, em `admin.zig`; a saúde do processo como a tela Administração mostra, cartões, minutos e avisos, com limites de atenção e problema e os textos prontos, tirados dos `resources`, em `health.zig`). Todo contexto pode importar `shared/`. Observado em 28/12/2026 (não é regra do dono): `budget`, `projects` e `reporting` importam `ledger`; `ledger` importa `budget`, `importing` e `projects`; `importing` importa `ledger` e `projects`; `replication` importa `budget`, `importing`, `ledger` e `projects`; `admin` importa `access`; `access` e `preferences`, só `shared`. O `layer` do `build.conf` não limita imports entre contextos.
 
 ## Regras e eventos
 
@@ -32,7 +32,7 @@ Leitores:
 
 ## Regras de negócio
 
-Levantadas do dracma Java (`br.comunidade.dracma._0_context`, `_1_application` e a persistência). O código Java é a fonte da verdade: onde `data-model.md` ou `PLANO.md` divergirem dele, vale o código.
+Levantadas do dracma Java (`br.comunidade.dracma._0_context`, `_1_application` e a persistência). O código Java é a fonte da verdade: onde `docs/PLANO.md` divergir dele, vale o código.
 
 ### Geral
 

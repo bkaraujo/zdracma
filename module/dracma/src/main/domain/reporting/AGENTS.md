@@ -4,4 +4,4 @@
 
 **Restrições.** Somente leitura: não altera o ledger. Puro.
 
-**Encaixe na arquitetura.** Consumido por `application/usecases/reporting_use_case.zig` e pelas telas Início, Evolução, Patrimônio e Orçamento (e o painel Memória de cálculo).
+**Encaixe na arquitetura.** Consumido por `overview_use_case`, `worth_use_case` e `planning_use_case` (`application/usecases/`), que dão às telas Início, Evolução, Patrimônio e Orçamento (e ao painel Memória de cálculo) o que mostram; `reporting_use_case.zig` só pelos testes (observado).
