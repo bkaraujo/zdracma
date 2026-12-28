@@ -229,18 +229,14 @@ button.danger-text { color: var(--negative); }
 .bars .label { font-size: 11px; }
 .table.installments { overflow-x: auto; }
 .table.installments .head, .table.installments .line {
-    grid-template-columns: 22% 11% 8% 14% 10% 10% 10% 9% 6%; min-width: 980px; }
-.table.installments .line.total { border-top: 1px solid var(--border); border-bottom: none; }
+    grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1.4fr) 140px 140px; min-width: 980px; }
 .progress { display: flex; align-items: center; gap: 8px; }
 .progress .track { flex: 1; height: 6px; border-radius: 3px; background: var(--stripe); overflow: hidden; }
 .progress .fill { display: block; height: 6px; border-radius: 3px; background: var(--primary); }
 
 /* Plano de contas: the tree at the left, Ativos, Passivos and Patrimônio líquido at the right. */
 .chart { display: flex; flex-direction: column; gap: 16px; }
-.chart-columns { display: flex; flex-wrap: wrap; gap: 16px; align-items: flex-start; }
-.chart-columns > .lines { flex: 999 1 560px; min-width: 0; overflow-x: auto; }
-.chart-columns > .sides { flex: 1 1 280px; max-width: 360px; display: flex; flex-direction: column; gap: 12px; }
-.table.tree .head, .table.tree .line { grid-template-columns: 44% 18% 18% 20%; min-width: 760px; }
+.table.tree .head, .table.tree .line { grid-template-columns: minmax(0, 1fr) 160px 140px; min-width: 760px; }
 .table.tree .line.inactive { opacity: 0.55; }
 .tree { display: flex; align-items: center; gap: 6px; min-width: 0; }
 .tree .toggle { min-height: 22px; width: 22px; padding: 0; border: none; background: none; color: var(--muted); }
@@ -456,4 +452,11 @@ table.import-lines .combo { min-width: 200px; }
 .table.legs-table.undone .line { grid-template-columns: 90px 96px 56px minmax(0, 1fr) minmax(0, 1fr) 100px 130px 120px 90px; }
 .legs-table input, .legs-table .combo input { width: 100%; min-width: 0; }
 .legs-table .actions { display: flex; justify-content: flex-end; gap: 4px; }
-.table.statement .line { cursor: pointer; }
+.table.statement .line, .table.installments .line { cursor: pointer; }
+.table.installments .part { display: flex; align-items: center; gap: 8px; }
+.table.installments .part .progress { flex: 1; }
+.table.tree .line.groups { cursor: pointer; }
+.choices { display: flex; flex-wrap: wrap; gap: 6px; }
+.choices button.current { background: var(--selection); border-color: var(--accent); }
+.table.items .line.editable { cursor: pointer; }
+.table.items .line .link { text-align: left; }

@@ -449,7 +449,7 @@ test "Projetos: the open projects by group with how far they went, the archived 
     try equalText("Armário", one.items[0].description);
     try equalText("Moradia · Aluguel", one.items[0].category);
     try equal(@as(u32, 1), one.items[0].color);
-    try std.testing.expectEqualDeep(wire.ProjectItem{ .id = fixture.pintura, .description = "Pintura", .category = "Mercado", .expected = 100_000, .used = 30_000, .entries = 1 }, one.items[1]);
+    try std.testing.expectEqualDeep(wire.ProjectItem{ .id = fixture.pintura, .description = "Pintura", .category = "Mercado", .expected = 100_000, .used = 30_000, .entries = 1, .account = fixture.mercado }, one.items[1]);
 
     const trip = try std.mem.concat(api.allocator(), u8, &.{ try casa(&api, "/projects/"), try text(&api, fixture.viagem) });
     const empty = try api.decoded(wire.Project, try api.call(.get, trip, bruno, ""));
@@ -489,6 +489,18 @@ test "Projetos: Novo grupo, Novo projeto, its name and group, Novo item, Arquiva
     try refusedWith(&api, .unprocessable_content, "project.item.account.invalid", api.call(.post, items, bruno, try api.encoded(wire.ItemSpec{ .description = "Hotel", .expected = 1 })));
     try status(.bad_request, api.call(.post, items, bruno, "\xff"));
     try status(.not_found, api.call(.post, try std.mem.concat(api.allocator(), u8, &.{ projects, "/x/items" }), bruno, try api.encoded(wire.ItemSpec{})));
+
+    const hotel = (try api.decoded(wire.Project, try api.call(.get, one, bruno, ""))).items[0];
+    const item = try std.mem.concat(api.allocator(), u8, &.{ items, "/", try text(&api, hotel.id) });
+    try status(.ok, api.call(.put, item, bruno, try api.encoded(wire.ItemSpec{ .description = "Pousada", .account = fixture.mercado, .expected = 250_000 })));
+    const changed = (try api.decoded(wire.Project, try api.call(.get, one, bruno, ""))).items;
+    try equal(@as(usize, 1), changed.len);
+    try equalText("Pousada", changed[0].description);
+    try equal(@as(i64, 250_000), changed[0].expected);
+    try refusedWith(&api, .unprocessable_content, "project.item.account.invalid", api.call(.put, item, bruno, try api.encoded(wire.ItemSpec{ .description = "Pousada", .expected = 1 })));
+    try status(.bad_request, api.call(.put, item, bruno, "\xff"));
+    try status(.not_found, api.call(.put, try std.mem.concat(api.allocator(), u8, &.{ items, "/x" }), bruno, try api.encoded(wire.ItemSpec{})));
+    try status(.not_found, api.call(.put, try std.mem.concat(api.allocator(), u8, &.{ projects, "/x/items/x" }), bruno, try api.encoded(wire.ItemSpec{})));
 
     const archive = try std.mem.concat(api.allocator(), u8, &.{ one, "/archived" });
     try status(.ok, api.call(.put, archive, bruno, try api.encoded(wire.Archive{ .archived = true, .day = fixture.day(2026, 12, 20) })));

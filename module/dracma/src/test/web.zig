@@ -181,7 +181,8 @@ test "Entrar: a wrong password is said on the form; the right one opens Escolher
     try b.click("[data-action=enter]");
     try b.waitText(".chooser h1", "Escolha um livro");
     try b.waitText(".toast .text", "Bem-vindo, Bruno");
-    try equalText("/livros", try b.text(arena.allocator(), "return location.pathname;", .{}));
+    try equalText("choose", try b.text(arena.allocator(), "return document.querySelector('#content').dataset.screen;", .{}));
+    try equalText("/", try b.text(arena.allocator(), "return location.pathname;", .{}));
     try equalText("Bruno Araújo (529.982.247-25)", try b.text(arena.allocator(), "return document.querySelector('[data-who]').textContent;", .{}));
 }
 
@@ -228,7 +229,8 @@ test "Escolher livro: the invitation, the ledgers as cards, Novo livro refused w
     try b.click("[data-ledger=Casa]");
     try b.waitText(".bar .title", "Início");
     try b.waitText(".toast:last-child .text", "Livro Casa aberto");
-    try equalText("/inicio", try b.text(arena.allocator(), "return location.pathname;", .{}));
+    try equalText("home", try b.text(arena.allocator(), "return document.querySelector('#content').dataset.screen;", .{}));
+    try equalText("/", try b.text(arena.allocator(), "return location.pathname;", .{}));
     try equalText("Livro Casa · Bruno", try b.text(arena.allocator(), "return document.querySelector('[data-signed]').textContent;", .{}));
 }
 
@@ -672,7 +674,7 @@ test "the drawer of an entry: a line opens it; Editar and Salvar change it; Esto
     try b.wait("!document.querySelector('[data-drawer]')");
 }
 
-test "Parcelamentos: the invoices, the months ahead and the purchases of the month, as the server computes them" {
+test "Parcelamentos: the figures, the months ahead and the purchases of the month, as the server computes them" {
     var setup: Setup = undefined;
     try setup.init();
     defer setup.deinit();
@@ -686,26 +688,27 @@ test "Parcelamentos: the invoices, the months ahead and the purchases of the mon
     try setup.month(a, 2026, 12, "dezembro");
     try b.waitSelector("[data-purchase=Notebook]");
     const figures = "return [...document.querySelectorAll('[data-figure]')].map((one) => [...one.children].map((part) => part.textContent).join(' ')).join('|');";
-    try equalText("Total do mês R$ 525,00 2 compras parceladas vigentes|Total a pagar depois de dezembro R$ 2.400,00 até ago/2027|" ++
-        "Fatura Cartão BTG · vence 15 dez R$ 525,00 2 parcelas, 1 termina agora", try b.text(a, figures, .{}));
+    try equalText("Total do mês R$ 525,00 2 compras parceladas vigentes|Total a pagar depois de dezembro R$ 2.400,00 até ago/2027", try b.text(a, figures, .{}));
     const months = "return [...document.querySelectorAll('.bars .column')].map((one) => one.dataset.month + ' ' + one.firstChild.textContent).join('|');";
     try equalText("dez/26 525,00|jan/27 300,00|fev/27 300,00|mar/27 300,00|abr/27 300,00|mai/27 300,00|jun/27 300,00|jul/27 300,00|ago/27 300,00",
         try b.text(a, months, .{}));
-    try equalText("Notebook|Cartão BTG|02/10|20,00%|R$ 300,00|R$ 3.000,00|R$ 2.400,00|nov/26 a ago/27|10 dez", try b.text(a, rows_script, .{"[data-purchase=Notebook]"}));
-    try equalText("Óculos|Cartão BTG|04/04 última|100,00%|R$ 225,00|R$ 900,00|R$ 0,00|set/26 a dez/26|15 dez", try b.text(a, rows_script, .{"[data-purchase=Óculos]"}));
-    const sums = "return [...document.querySelectorAll('[data-sum]')].map((one) => one.textContent).join('|');";
-    try equalText("R$ 525,00|R$ 3.900,00|R$ 2.400,00", try b.text(a, sums, .{}));
+    try equalText("Notebook|Cartão BTG|02/10 20,00%|R$ 300,00|R$ 2.400,00", try b.text(a, rows_script, .{"[data-purchase=Notebook]"}));
+    try equalText("Óculos|Cartão BTG|04/04 última 100,00%|R$ 225,00|R$ 0,00", try b.text(a, rows_script, .{"[data-purchase=Óculos]"}));
+    // A purchase opens its drawer.
+    try b.click("[data-purchase=Notebook]");
+    try b.waitSelector(".drawer-scrim");
+    try b.click(".drawer-scrim [data-action=close]");
+    try b.wait("!document.querySelector('.drawer-scrim')");
 
     try b.fill("input[name=search]", "oculos");
     try b.wait("!document.querySelector('[data-purchase=Notebook]') && document.querySelector('[data-purchase=Óculos]')");
-    try equalText("R$ 225,00|R$ 900,00|R$ 0,00", try b.text(a, sums, .{}));
     try b.fill("input[name=search]", "");
     try b.waitSelector("[data-purchase=Notebook]");
     try setup.month(a, 2026, 8, "agosto");
     try b.waitText("[data-empty]", "Nenhuma parcela neste mês.");
 }
 
-test "Plano de contas: the tree with the balances of today, its sums, and the groups that open and close" {
+test "Plano de contas: the tree with each account and its type, and the groups that open and close" {
     var setup: Setup = undefined;
     try setup.init();
     defer setup.deinit();
@@ -717,16 +720,13 @@ test "Plano de contas: the tree with the balances of today, its sums, and the gr
     try setup.open();
     try b.go("/plano-de-contas");
     try b.waitSelector("[data-row=Nubank]");
-    try equalText("Nubank|Banco|R$ 6.287,50|", try b.text(a, rows_script, .{"[data-row=Nubank]"}));
-    try equalText("Banco Antigo inativa|Banco|R$ 0,00|", try b.text(a, rows_script, .{"[data-row='Banco Antigo']"}));
-    const figures = "return [...document.querySelectorAll('[data-figure]')].map((one) => one.children[0].textContent + ' ' + one.children[2].textContent).join('|');";
-    try equalText("Ativos 4 contas, 1 inativa|Passivos 1 cartão de crédito|Patrimônio líquido ativos menos passivos", try b.text(a, figures, .{}));
-    try equalText("R$ 6.187,50", try b.text(a, "return document.querySelector('[data-figure=assets] .value').textContent;", .{}));
-
-    try b.wait("!document.querySelector('[data-row=Salário]')");
-    try b.click("[data-row=Receitas] .toggle");
-    try b.waitSelector("[data-row=Salário]");
-    try b.click("[data-row=Despesas] .toggle");
+    try equalText("Nubank|Banco|", try b.text(a, rows_script, .{"[data-row=Nubank]"}));
+    try equalText("Banco Antigo inativa|Banco|", try b.text(a, rows_script, .{"[data-row='Banco Antigo']"}));
+    // The groups of the second level start closed; a click on the row of one opens and closes it.
+    try b.wait("document.querySelector('[data-row=Salário]') && !document.querySelector('[data-row=Aluguel]')");
+    try b.click("[data-row=Moradia]");
+    try b.waitSelector("[data-row=Aluguel]");
+    try b.click("[data-row=Moradia]");
     try b.wait("!document.querySelector('[data-row=Aluguel]')");
     try b.fill("input[name=search]", "alug");
     try b.wait("document.querySelectorAll('.table.tree .line').length === 3");
@@ -835,8 +835,7 @@ test "Projetos: Novo grupo, Novo projeto in it, Novo item, Arquivar after asking
     try b.click("[data-action=screen_action]");
     try b.waitText(".dialog .heading", "Novo projeto");
     try b.fill(".dialog [data-field=name] input", "Praia");
-    try b.fill("[data-combo=group] input", "laz");
-    try b.press("[data-combo=group] input", "Enter", false);
+    try b.click("[data-group-choice=Lazer]");
     try b.click(".dialog [data-action=confirm]");
     try b.waitText(".toast:last-child .text", "Projeto salvo");
     try b.waitSelector("[data-chosen=Praia]");
@@ -853,9 +852,16 @@ test "Projetos: Novo grupo, Novo projeto in it, Novo item, Arquivar after asking
     try b.waitSelector("[data-item=Hotel]");
     try equalText("Hotel|Mercado|R$ 2.000,00|R$ 0,00|nenhum", try b.text(a, rows_script, .{"[data-item=Hotel]"}));
 
+    try b.click("[data-item=Hotel]");
+    try b.waitText(".dialog .heading", "Editar item");
+    try b.fill(".dialog [data-field=expected] input", "2.500,00");
+    try b.click(".dialog [data-action=confirm]");
+    try b.wait("!document.querySelector('.dialog')");
+    try b.waitText("[data-item=Hotel] span:nth-child(3)", "R$ 2.500,00");
+
     try b.click("[data-chosen=Praia] [data-action=archive]");
-    try b.waitText(".confirm .strong", "Arquivar Praia?");
-    try b.click("[data-action=confirm_archive]");
+    try b.waitText(".dialog .strong", "Arquivar Praia?");
+    try b.click(".dialog [data-action=confirm]");
     try b.waitText(".toast:last-child .text", "Projeto arquivado");
     try b.waitSelector("[data-chosen=Praia] .archived-note");
     try b.click("[data-chosen=Praia] [data-action=reopen]");
@@ -1065,8 +1071,7 @@ test "Patrimônio: the figures, the net worth of each month, the balances with t
     try equalText("12", try b.text(a, "return String(document.querySelectorAll('.worth-bars .column').length);", .{}));
     try b.waitText("aside.detail h2", "Composição do ativo em dezembro");
     try equalText("4", try b.text(a, "return String(document.querySelectorAll('aside.detail [data-part]').length);", .{}));
-    try b.click("[data-action=export]");
-    try b.waitText(".toast:last-child .text", "Arquivo exportado");
+    try b.wait("!document.querySelector('[data-action=export]')");
 }
 
 test "Patrimônio: a value opens its memória de cálculo at the right, Fechar brings back the make-up of the assets" {
@@ -1434,7 +1439,7 @@ test "nothing a screen keeps passes to the ledger opened next: the accounts chec
     const a = arena.allocator();
     try setup.seed();
     try setup.open();
-    const visit = "history.pushState(null, '', arguments[0]); window.dispatchEvent(new PopStateEvent('popstate')); return '';";
+    const visit = "App.go(arguments[0]); return '';";
     _ = try b.text(a, visit, .{"/extrato"});
     try b.click("[data-show=planned]");
     try b.waitSelector("[data-show=planned].current");

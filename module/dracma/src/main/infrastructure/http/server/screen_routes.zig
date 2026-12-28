@@ -67,6 +67,7 @@ pub const ScreenRoutes = struct {
             .{ .put, p ++ "/projects/{project}", changeProject },
             .{ .put, p ++ "/projects/{project}/archived", archiveProject },
             .{ .post, p ++ "/projects/{project}/items", createItem },
+            .{ .put, p ++ "/projects/{project}/items/{item}", changeItem },
             .{ .post, p ++ "/project-groups", createGroup },
             .{ .get, p ++ "/budget", budget },
             .{ .put, p ++ "/budget/{year}/cells", budgetCell },
@@ -408,7 +409,22 @@ fn createItem(context: ?*anyopaque, req: *WebRequest) anyerror!Response {
         .description = body.description,
         .expected = .of(body.expected),
     };
-    return changed(self, req, wire.Done{ .id = id }, .{ .item_save = spec });
+    return changed(self, req, wire.Done{ .id = id }, .{ .item_save = .{ .spec = spec, .new = true } });
+}
+
+fn changeItem(context: ?*anyopaque, req: *WebRequest) anyerror!Response {
+    const self = of(context);
+    const project = answers.idParam(req, "project") orelse return Response.init(.not_found, "");
+    const id = answers.idParam(req, "item") orelse return Response.init(.not_found, "");
+    const body = answers.decode(wire.ItemSpec, req) orelse return Response.init(.bad_request, "");
+    const spec: @import("domain/projects/item.zig").Spec = .{
+        .id = id,
+        .project = project,
+        .account = body.account orelse @splat(0),
+        .description = body.description,
+        .expected = .of(body.expected),
+    };
+    return changed(self, req, wire.Done{ .id = id }, .{ .item_save = .{ .spec = spec, .new = false } });
 }
 
 fn createGroup(context: ?*anyopaque, req: *WebRequest) anyerror!Response {
@@ -733,7 +749,7 @@ const Asked = union(enum) {
     project_save: struct { id: ids.Id, name: []const u8, group: ?ids.Id },
     project_archive: struct { ids.Id, ?date.Date },
     group_save: struct { ids.Id, []const u8 },
-    item_save: @import("domain/projects/item.zig").Spec,
+    item_save: struct { spec: @import("domain/projects/item.zig").Spec, new: bool },
     budget: BudgetAsked,
     import_lines: ImportAsked,
     retry: ids.Id,
@@ -764,7 +780,7 @@ fn changed(self: *ScreenRoutes, req: *WebRequest, done: anytype, asked: Asked) !
         .project_save => |spec| try use_case.saveProject(req.arena, spec.id, spec.name, spec.group),
         .project_archive => |spec| try use_case.archiveProject(req.arena, spec[0], spec[1]),
         .group_save => |spec| try use_case.saveGroup(req.arena, spec[0], spec[1]),
-        .item_save => |spec| try use_case.saveItem(req.arena, spec, true),
+        .item_save => |given| try use_case.saveItem(req.arena, given.spec, given.new),
         .budget => |spec| try budgetSaved(use_case, &loaded.replica.ledger, req.arena, spec),
         .import_lines => |spec| try importSaved(use_case, &loaded.replica.ledger, req.arena, spec, self.io),
         // One no longer held was decided meanwhile: there is nothing left to do.

@@ -298,9 +298,10 @@ pub const ProjectItem = struct {
     expected: i64 = 0,
     used: i64 = 0,
     entries: u32 = 0,
+    account: Id = @splat(0),
     pub const protobuf = .{
         .id = 1, .description = .{ 2, .string }, .category = .{ 3, .string }, .color = 4, .expected = .{ 5, .sint }, .used = .{ 6, .sint },
-        .entries = 7,
+        .entries = 7, .account = 8,
     };
 };
 
@@ -438,6 +439,7 @@ pub fn projectOf(scratch: Allocator, found: records.Project) Allocator.Error!Pro
         .expected = each.expected.cents,
         .used = each.used.cents,
         .entries = each.entries,
+        .account = each.account,
     };
     return .{
         .id = found.id,

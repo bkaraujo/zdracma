@@ -1,6 +1,6 @@
 //! The notices of what was done (toasts): a few lines over the screen, along the top or the bottom of the window, each
-//! gone when its time is over. They take no clicks and hold no focus. Describe them last, at the root, after any
-//! dialog, so that they show over it.
+//! gone when its time is over or when its "x" is clicked. They hold no focus. Describe them last, at the root, after
+//! any dialog, so that they show over it.
 const std = @import("std");
 
 const themes = @import("infrastructure/ui/toolkit/theme.zig");
@@ -65,7 +65,7 @@ pub const Toasts = struct {
         return self.list[index].text[0..self.list[index].len];
     }
 
-    pub fn describe(self: *const Toasts, ui: *Ui, theme: *const themes.Theme) !void {
+    pub fn describe(self: *Toasts, ui: *Ui, theme: *const themes.Theme) !void {
         if (self.count == 0) return;
         const place = @intFromEnum(self.place);
         const cross: @FieldType(uis.Box, "cross") = switch ((place - 1) % 3) {
@@ -77,8 +77,12 @@ pub const Toasts = struct {
         const padding: uis.Insets = .all(ui.px(theme.space.huge));
         const box: uis.Box = .{ .layer = true, .justify = justify, .cross = cross, .padding = padding, .gap = ui.px(theme.space.medium) };
         _ = try ui.open(.{ .name = "toasts" }, box);
-        for (0..self.count) |index| try card(ui, theme, index, self.text(index));
+        var closed: ?usize = null;
+        for (0..self.count) |index| {
+            if (try card(ui, theme, index, self.text(index))) closed = index;
+        }
         try ui.close();
+        if (closed) |index| self.drop(index);
     }
 
     fn drop(self: *Toasts, index: usize) void {
@@ -87,7 +91,8 @@ pub const Toasts = struct {
     }
 };
 
-fn card(ui: *Ui, theme: *const themes.Theme, index: usize, line: []const u8) !void {
+/// True when its "x" was clicked.
+fn card(ui: *Ui, theme: *const themes.Theme, index: usize, line: []const u8) !bool {
     const padding: uis.Insets = .symmetric(ui.px(theme.space.large), ui.px(theme.space.medium));
     const box: uis.Box = .{ .axis = .row, .cross = .center, .gap = ui.px(theme.space.medium), .padding = padding };
     _ = try ui.open(.{ .index = index }, box);
@@ -99,7 +104,21 @@ fn card(ui: *Ui, theme: *const themes.Theme, index: usize, line: []const u8) !vo
 
     const texts = @import("infrastructure/ui/widgets/text.zig");
     try texts.label(ui, theme, .{ .name = "text" }, line, .{});
+    const closed = try closing(ui, theme);
     try ui.close();
+    return closed;
+}
+
+/// The "x" of a notice, for the pointer alone: the keyboard stays where it was in the screen under it.
+fn closing(ui: *Ui, theme: *const themes.Theme) !bool {
+    const side: uis.Size = .{ .fixed = ui.px(20) };
+    _ = try ui.leaf(.{ .name = "close" }, .{ .width = side, .height = side });
+    const state = try ui.interact(.{});
+    const color = if (state.hovered) theme.palette.text else theme.palette.muted;
+    const width: u16 = @intCast(@max(ui.px(2), 1));
+    const icons = @import("infrastructure/ui/widgets/icon.zig");
+    for (icons.strokesOf(.close)) |stroke| try ui.paint(.{ .segment = .{ .from = stroke[0], .to = stroke[1], .width = width, .color = color } });
+    return state.clicked;
 }
 
 /// The text up to `capacity` bytes, not cutting a character in two.

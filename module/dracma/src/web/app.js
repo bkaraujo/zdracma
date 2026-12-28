@@ -4,8 +4,9 @@
  * sends what is typed: what the server refuses comes back as a key of messages.js, shown on the form.
  *
  * A screen registers itself with App.screen({name, path, needs, draw}): `path` its address, `needs` "nothing", "session"
- * or "ledger", and draw(content) fills the content. Links with data-link and App.go change the address without loading
- * the page again, keeping the history. The session (its token) and the ledger open live in sessionStorage, for this tab.
+ * or "ledger", and draw(content) fills the content. Links with data-link and App.go change the screen without loading
+ * the page again. As on the desktop, a screen has no address of its own and there is no way back: the address is "/" (one
+ * typed or a link opens its screen once). The session (its token), the ledger open and the screen live in sessionStorage.
  * What a screen keeps between two draws is of the ledger and the user it was made for: it forgets it on App.on("owner").
  */
 /** The last error of a script of the page, for whoever looks into a page that did not draw (the tests). */
@@ -169,7 +170,7 @@ const App = (() => {
         session.clear();
         ledger.clear();
         notice = said({key: "access.session.expired"});
-        go("/entrar", {replace: true});
+        go("/entrar");
     };
 
     /** What Entrar has to say, once. */
@@ -184,10 +185,13 @@ const App = (() => {
 
     const content = () => document.getElementById("content");
 
+    /** The screen shown, kept for a reload; at first the one of the address, when it names one. */
+    const SCREEN = "dracma.screen";
+    let current = location.pathname !== "/" ? location.pathname : sessionStorage.getItem(SCREEN) ?? "/";
+
     /** Goes to `path`, drawing its screen. */
-    const go = (path, {replace = false} = {}) => {
-        if (replace) history.replaceState(null, "", path);
-        else if (location.pathname !== path) history.pushState(null, "", path);
+    const go = (path) => {
+        current = path;
         render();
     };
 
@@ -207,14 +211,16 @@ const App = (() => {
         return () => mine === draws;
     };
 
-    /** Draws the screen of the address. */
+    /** Draws the current screen. */
     const render = () => {
-        let path = location.pathname.replace(/\/+$/, "") || "/";
+        let path = current.replace(/\/+$/, "") || "/";
         if (path === "/") path = session.get() ? (ledger.get() ? "/inicio" : "/livros") : "/entrar";
         const found = screens.find((one) => one.path === path) ?? screens.find((one) => one.path === "/inicio");
         const elsewhere = allowed(found);
-        if (elsewhere) return go(elsewhere, {replace: true});
-        if (location.pathname !== found.path) history.replaceState(null, "", found.path);
+        if (elsewhere) return go(elsewhere);
+        current = found.path;
+        sessionStorage.setItem(SCREEN, current);
+        if (location.pathname !== "/") history.replaceState(null, "", "/");
         draws += 1;
         tell("screen");
         const main = content();
@@ -298,7 +304,6 @@ const App = (() => {
             event.preventDefault();
             go(event.currentTarget.getAttribute("href"));
         });
-        window.addEventListener("popstate", render);
         render();
     };
     // A deferred script runs while readyState is still "interactive", before DOMContentLoaded.

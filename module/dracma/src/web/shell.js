@@ -174,7 +174,7 @@ const Shell = (() => {
 
     /** Draws the shell around `screen` in `content`. */
     const draw = (content, screen) => {
-        if (screen === "admin" && !App.session.get()?.admin) return App.go(screens.home.path, {replace: true});
+        if (screen === "admin" && !App.session.get()?.admin) return App.go(screens.home.path);
         if (shownScreen !== screen) {
             shownScreen = screen;
             opened = groupOf(screen);

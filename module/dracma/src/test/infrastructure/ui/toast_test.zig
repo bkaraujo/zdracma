@@ -100,6 +100,12 @@ test "a new account shows its notice over the screen, until its time is over" {
     try expect(desk.rect(shown.at(0)).w > 0);
     try desk.check("toast_action", canvas.surface());
     try equal(@as(?i64, 3000), desk.application.app().wake());
+    // The "x" of a notice closes it before its time.
+    desk.application.preferences.toasts.push("outro", 0);
+    try desk.draw();
+    try desk.click(shown.at(1).child("close"));
+    try equal(@as(u8, 1), desk.application.preferences.toasts.count);
+    try strings("Conta criada", desk.application.preferences.toasts.text(0));
     try desk.wait(3000);
     try equal(@as(u8, 0), desk.application.preferences.toasts.count);
     try equal(@as(i32, 0), desk.rect(shown.at(0)).w);

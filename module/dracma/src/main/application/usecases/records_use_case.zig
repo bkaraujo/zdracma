@@ -63,7 +63,17 @@ pub const Projects = struct {
 /// What a project spent under a group of Despesas, and what it expected there.
 pub const Spend = struct { name: []const u8, color: u32, expected: Money, used: Money, progress: u32 };
 
-pub const Item = struct { id: Id, description: []const u8, category: []const u8, color: u32, expected: Money, used: Money, entries: u32 };
+/// An item with its account and what was used of it.
+pub const Item = struct {
+    id: Id,
+    account: Id,
+    description: []const u8,
+    category: []const u8,
+    color: u32,
+    expected: Money,
+    used: Money,
+    entries: u32,
+};
 
 /// A project: its figures, what it spent by group of Despesas and its items.
 pub const Project = struct {
@@ -172,6 +182,7 @@ pub const RecordsUseCase = struct {
             touched += @intFromBool(line.entries > 0);
             slot.* = .{
                 .id = line.item.id,
+                .account = line.item.account,
                 .description = line.item.description,
                 .category = try self.categoryOf(scratch, line.item.account),
                 .color = try self.colorOf(scratch, line.item.account),
