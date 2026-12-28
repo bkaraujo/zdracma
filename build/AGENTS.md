@@ -133,6 +133,7 @@ Testes de `commons` (`module/commons/src/test/`), um prefixo por pasta de `src/m
 
 O logger é um singleton do processo e os testes rodam em série no mesmo binário: cada teste de `logger_test.zig` recomeça do mesmo estado
 (`begin()`: `logger.init(std.testing.allocator)`, canal novo, nível `info`, escopos limpos) e termina em `end()`: `logger.deinit()`, que devolve o console ao logger, antes de soltar o canal.
+O canal do console não escreve nada nos binários de teste (pedido do dono, 28/12/2026): o build não mostra log, só o que os próprios testes imprimem (`std.debug.print`). Para ver as linhas num teste, use um `MemoryChannel`.
 
 Os próprios programas do build têm testes, rodados por `zig build test` fora do coverage: `build/module/organize_imports.zig` (ordem, import local e o que fica no topo), `build/module/coverage.zig` (contagem de ramos),
 `build/module/coverage_instrument.zig` (reescrita de `if`/`while`, `orelse` aninhado, o que fica de fora), `build/tools/coverage_probe.zig` (valor e tipo conhecidos em compile time), `build/module/appimage.zig`, `build/module/docker.zig` (opções da imagem), `build/tools/directory.zig` e `build/tools/oci.zig` (o tar relido pelo `std.tar`, os digests e os JSON do layout).
