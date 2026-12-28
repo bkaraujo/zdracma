@@ -60,11 +60,14 @@ const Load = struct {
     }
 };
 
-// fields: 23
+// fields: 24
 pub const Application = struct {
     ui: uis.Ui,
     /// What came since the last frame, in order: each pass takes a part of it.
     queue: inputs.Queue = .{},
+    /// The last frame came of no act: what it shows is final, and a move of the pointer over the same part changes
+    /// nothing.
+    settled: bool = false,
     /// What the wheel moved short of a pixel.
     carry: @import("infrastructure/ui/shell/input.zig").Carry = .{},
     theme: themes.Theme = themes.light,
@@ -140,6 +143,8 @@ pub const Application = struct {
         return .{ .context = self, .eventFn = onEvent, .drawFn = onDraw, .wakeFn = onWake };
     }
 
+    /// Whether it asks for a frame. A move of the pointer that changes nothing on the screen is only kept: the next
+    /// frame knows where the pointer is.
     fn onEvent(context: *anyopaque, event: events.Event, host: platforms.Host) anyerror!bool {
         const self: *Application = @ptrCast(@alignCast(context));
         self.host = host;
@@ -147,7 +152,11 @@ pub const Application = struct {
         const converts = @import("infrastructure/ui/shell/input.zig");
         const converted = converts.convert(&event, &self.carry) orelse return event == .configure or event == .redraw;
         try self.queue.push(self.ui.gpa, converted);
-        return true;
+        return switch (converted) {
+            .pointer => |at| !self.settled or uis.stirs(&self.ui, at),
+            .leave => !self.settled or uis.stirs(&self.ui, null),
+            else => true,
+        };
     }
 
     /// The screen is described once for each part of what came (`Queue.take`), so what is typed after a key that moves
@@ -165,11 +174,13 @@ pub const Application = struct {
         self.preferences.toasts.expire(frame.now);
         const watch: clock.Stopwatch = .start();
         const landed = self.drain();
+        self.settled = !landed;
         var acted = false;
         var list: commands.List = .empty;
         while (true) {
             try self.queue.take(self.ui.gpa, &self.ui.input);
             acted = self.ui.input.acted();
+            if (acted) self.settled = false;
             list = try self.pass(scratch, frame);
             try self.clipboard();
             if (self.queue.empty()) break;
