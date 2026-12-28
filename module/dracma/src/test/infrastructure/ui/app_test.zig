@@ -90,6 +90,50 @@ const screen = shell.child("main").child("content").child("screen");
 const form = screen.child("form");
 const actions = form.child("actions");
 
+test "a move of the pointer asks for a frame only when the part under it changes, or in a drag" {
+    var fixture: Fixture = undefined;
+    try fixture.init();
+    defer fixture.deinit();
+    _ = try fixture.draw();
+    const save = fixture.at(actions.child("save"));
+    const open = fixture.at(actions.child("open"));
+    try expect(try fixture.event(.{ .pointer_motion = .{ .x = save[0], .y = save[1] } }));
+    _ = try fixture.draw();
+    const hover = fixture.application.ui.hover;
+    try equal(actions.child("save"), hover);
+    for (1..4) |step| {
+        const x = save[0] + @as(i32, @intCast(step));
+        try expect(!try fixture.event(.{ .pointer_motion = .{ .x = x, .y = save[1] } }));
+    }
+    // Kept as one, for the next frame.
+    try equal(@as(usize, 1), fixture.application.queue.held.items.len);
+    _ = try fixture.draw();
+    try equal([2]i32{ save[0] + 3, save[1] }, fixture.application.ui.input.pointer.?);
+    try expect(try fixture.event(.{ .pointer_motion = .{ .x = open[0], .y = open[1] } }));
+    _ = try fixture.draw();
+    try expect(try fixture.event(.pointer_leave));
+    _ = try fixture.draw();
+    try expect(!try fixture.event(.pointer_leave));
+    // Held, every move counts; the first one after an act too.
+    try expect(try fixture.event(.{ .button = .{ .button = .left, .pressed = true, .x = save[0], .y = save[1], .modifiers = .{} } }));
+    _ = try fixture.draw();
+    try expect(try fixture.event(.{ .pointer_motion = .{ .x = save[0] + 1, .y = save[1] } }));
+    _ = try fixture.draw();
+    try expect(try fixture.event(.{ .pointer_motion = .{ .x = save[0] + 2, .y = save[1] } }));
+    try expect(try fixture.event(.{ .button = .{ .button = .left, .pressed = false, .x = save[0], .y = save[1], .modifiers = .{} } }));
+    _ = try fixture.draw();
+    try expect(try fixture.event(.{ .pointer_motion = .{ .x = save[0] + 1, .y = save[1] } }));
+    _ = try fixture.draw();
+    try expect(!try fixture.event(.{ .pointer_motion = .{ .x = save[0] + 2, .y = save[1] } }));
+    // An act and a move in the same frame: the next move still draws.
+    _ = try fixture.event(.{ .key = .{ .key = .escape, .pressed = true } });
+    _ = try fixture.event(.{ .key = .{ .key = .escape, .pressed = true } });
+    _ = try fixture.event(.{ .button = .{ .button = .left, .pressed = false, .x = save[0], .y = save[1], .modifiers = .{} } });
+    _ = try fixture.event(.{ .pointer_motion = .{ .x = save[0] + 1, .y = save[1] } });
+    _ = try fixture.draw();
+    try expect(try fixture.event(.{ .pointer_motion = .{ .x = save[0] + 2, .y = save[1] } }));
+}
+
 test "a frame paints the gallery; a click on its buttons acts" {
     var fixture: Fixture = undefined;
     try fixture.init();

@@ -25,6 +25,15 @@ pub const generated = [_]static_files.File{
     .{ .name = "wire.js", .bytes = wire_js, .etag = web_schema.etag(wire_js) },
 };
 
+/// The address of the web client for a browser on this machine, written in `out`: a server that listens on every
+/// interface is reached by `localhost`, and an IPv6 address goes in brackets.
+pub fn url(out: []u8, address: []const u8, port: u16) std.fmt.BufPrintError![]const u8 {
+    const every = std.mem.eql(u8, address, "0.0.0.0") or std.mem.eql(u8, address, "::");
+    if (every) return std.fmt.bufPrint(out, "http://localhost:{d}", .{port});
+    if (std.mem.findScalar(u8, address, ':') != null) return std.fmt.bufPrint(out, "http://[{s}]:{d}", .{ address, port });
+    return std.fmt.bufPrint(out, "http://{s}:{d}", .{ address, port });
+}
+
 /// The files built into the binary, those of the directory and the ones written here, sorted by name.
 pub const files: []const static_files.File = &sorted(@import("web_files").files ++ generated);
 

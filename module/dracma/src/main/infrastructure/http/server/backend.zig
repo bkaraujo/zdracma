@@ -63,6 +63,8 @@ pub const Postgres = struct {
     pool: *Pool,
     /// How many passwords are worked out at once (`gateFor`).
     gate: ?*Gate = null,
+    /// Where a user made by the standalone mode signs in the first time (`ServerAccessDirectory.roles`).
+    roles: ?pg.Options = null,
 
     const Gate = @import("infrastructure/persistence/server_access_directory.zig").Gate;
     const pg_driver = @import("commons/persistence/pooling/pg_driver.zig");
@@ -106,7 +108,7 @@ pub const Postgres = struct {
     fn begin(context: *anyopaque, arena: Allocator, actor: ?access.Actor) anyerror!Unit {
         const self: *Postgres = @ptrCast(@alignCast(context));
         const open = try arena.create(Open);
-        const directory: Directory = .{ .gpa = self.gpa, .io = self.io, .link = undefined, .gate = self.gate };
+        const directory: Directory = .{ .gpa = self.gpa, .io = self.io, .link = undefined, .gate = self.gate, .roles = self.roles };
         open.* = .{ .owner = self, .directory = directory, .ledger = .{ .link = undefined } };
         open.directory.link = open.link();
         open.ledger.link = open.link();

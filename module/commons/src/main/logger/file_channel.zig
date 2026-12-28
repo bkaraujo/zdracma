@@ -1,4 +1,4 @@
-//! `FileChannel`: writes the lines to a file, without the colors of the console (`dracma.log`). Opening empties it.
+//! `FileChannel`: writes the lines to a file, without the colors of the console. Opening empties it.
 //!
 //! On Linux the file is open to append: a second program started in the same directory empties it and goes on in it with
 //! the first, each line whole, instead of the two writing over each other.

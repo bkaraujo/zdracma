@@ -86,6 +86,19 @@ test "the messages of the business go to the browser as messages.js, by key" {
     try expect(std.mem.find(u8, messages, "\"account.name.duplicate\": \"A categoria \\\"{name}\\\" já existe neste grupo\",") != null);
 }
 
+test "the address of the web client is one a browser on this machine opens" {
+    const cases = [_]struct { []const u8, []const u8 }{
+        .{ "127.0.0.1", "http://127.0.0.1:5000" },
+        .{ "0.0.0.0", "http://localhost:5000" },
+        .{ "::", "http://localhost:5000" },
+        .{ "::1", "http://[::1]:5000" },
+    };
+    for (cases) |case| {
+        var out: [64]u8 = undefined;
+        try std.testing.expectEqualStrings(case[1], try web_client.url(&out, case[0], 5000));
+    }
+}
+
 test "the screens whose values depend on today send the browser's" {
     var arena = std.heap.ArenaAllocator.init(std.testing.allocator);
     defer arena.deinit();

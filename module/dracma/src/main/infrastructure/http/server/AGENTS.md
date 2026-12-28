@@ -54,7 +54,9 @@ O cliente web do `dracma`: uma página (`index.html`) em HTML5, jQuery (`jquery-
 
 Administrador inicial (pedido do dono, 24/12/2026): o login `00000000000`, que não é CPF e por isso ninguém cadastra, é administrador sem estar em `dracma.admin.cpfs`. Ao subir, o servidor grava o hash de `dracma.admin.password` nele (`Holder.keepInitialAdmin`); vazia ou ausente, apaga o hash e ninguém entra. Só no modo `server`. Com vários servidores no mesmo banco, vale o último que subiu (observado).
 
-Senha: só o hash argon2id (`app.app_user.txt_password`), conferido no app sem conexão presa (Entrar lê o hash e devolve a conexão antes de conferir; Criar usuário calcula o hash antes de tomar uma); nunca logada, guardada ou enviada ao banco em claro.
+Senha: só o hash argon2id (`app.app_user.txt_password`), conferido no app sem conexão presa (Entrar lê o hash e devolve a conexão antes de conferir; Criar usuário calcula o hash antes de tomar uma); nunca logada, guardada ou enviada ao banco em claro (salvo se o PostgreSQL desta máquina pedir a senha em claro, `password` no `pg_hba.conf`, na conferência pelo papel).
+
+Usuário do `standalone` sem hash (decisão do dono, 28/12/2026): Entrar confere a senha abrindo uma conexão com o papel dele (`ServerAccessDirectory.asRole`), fora do pool e dentro do portão das senhas, e grava o hash. Só vale se o PostgreSQL conferiu a senha (`Connection.password_checked`): com `trust` no `pg_hba.conf` a entrada é recusada, com aviso no log. O administrador inicial nunca passa por aí.
 
 Teste de stress do pool em `src/test/database.zig`: 32 usuários, 16 threads, 2 conexões; nenhum usuário vê ou grava o que é de outro, toda transação termina e nenhuma conexão fica emprestada. Depois, os 32 gravam ao mesmo tempo num livro só: cada mudança recusada por versão velha é relida e reenviada, e no fim a versão e as linhas gravadas contam todas as mudanças (nenhuma se perde).
 

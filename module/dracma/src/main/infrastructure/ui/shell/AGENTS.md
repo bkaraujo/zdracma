@@ -10,6 +10,8 @@ Numa janela baixa, as telas do menu rolam (`nav.begin`/`end`) entre a marca e o 
 
 **Gravação recusada pelo banco ou pelo servidor.** `Book.write` devolve a recusa; a tela a mostra (linha do formulário, ou aviso fora dele) e não fecha nem diz que gravou. Os textos do quadro apontam para a réplica: a que foi relida espera em `Book.pending` e só entra no início do quadro seguinte (`renew`, chamado por `Application.describe`). Nunca troque a réplica no meio do quadro. `Book.stamp` diz qual leitura do livro é e a sua `version`: é a chave do que a tela guarda calculado, nunca o endereço do livro.
 
+**Quadro só quando muda.** Movimento do ponteiro que não muda nada (`uis.stirs`) fica na fila e não pede quadro (`Application.onEvent`): descrever a tela custa milissegundos e o mouse manda mais de 100 movimentos por segundo. Depois de um quadro com ação ou resposta (`settled` falso), o primeiro movimento ainda desenha. O que muda sem evento pede o quadro por `onWake` ou `woken`, nunca conta com o mouse.
+
 **Hoje.** `Application.today` segue o `Calendar` a cada quadro, e `onWake` pede um quadro na virada do dia (a espera das plataformas é de no máximo 1 minuto, para acertar também depois de o aparelho dormir). O período da barra não muda sozinho. Windows e Android ainda não têm janela; lá, sem `TZ`, o fuso seria UTC (observado).
 
 **Encaixe na arquitetura.** Cola do adaptador de entrada: `ui/run.zig` cria a `Application` e a entrega à plataforma.
