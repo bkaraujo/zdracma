@@ -8,6 +8,8 @@ Um binário só.
 
 No `client`, Início, Evolução, Patrimônio e Orçamento vêm calculados do servidor; as demais telas calculam no aparelho sobre o livro recebido.
 
+Log no diretório de trabalho: `dracma-standalone.log`, ou `dracma-<server|client>-YYYYmmdd-HHMMSS.log` com o início do processo. `DRACMA_LOG_FILE` troca o arquivo.
+
 ## Código
 
 - `module/dracma/src/main/main.zig`

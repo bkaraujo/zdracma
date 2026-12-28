@@ -29,3 +29,12 @@ pub fn configured(arena: std.mem.Allocator, text: []const u8) !Mode {
     if (value != .string) return error.UnknownMode;
     return parse(value.string, .standalone);
 }
+
+/// The log file of a run: `dracma-standalone.log`, or `dracma-<mode>-YYYYmmdd-HHMMSS.log` with the `moment` the process
+/// started (`YYYY-MM-DD HH:MM:SS`, more is ignored); without the time when `moment` is empty.
+pub fn logName(arena: std.mem.Allocator, mode: Mode, moment: []const u8) ![]const u8 {
+    if (mode == .standalone or moment.len < 19) return std.fmt.allocPrint(arena, "dracma-{t}.log", .{mode});
+    return std.fmt.allocPrint(arena, "dracma-{t}-{s}{s}{s}-{s}{s}{s}.log", .{
+        mode, moment[0..4], moment[5..7], moment[8..10], moment[11..13], moment[14..16], moment[17..19],
+    });
+}

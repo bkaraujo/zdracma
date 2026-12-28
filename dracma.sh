@@ -55,8 +55,16 @@ fi
 cd "$BUILD_DIR"
 
 printf '##########\nzig run\n'
-: > dracma.log
-tail -f dracma.log &
+# O nome do log tem o modo e o início do processo (dracma-server-20261228-143005.log): segue o que surgir depois daqui.
+LOG_STAMP="$ROOT_DIR/.zig-cache/.last-run"
+touch "$LOG_STAMP"
+(
+    while :; do
+        log=$(find . -maxdepth 1 -name "dracma-${1:-}*.log" -newer "$LOG_STAMP" | head -n 1)
+        [ -z "$log" ] || exec tail -n +1 -f "$log"
+        sleep 0.1
+    done
+) &
 TAIL_PID=$!
 trap 'kill "$TAIL_PID" 2>/dev/null || true' EXIT INT TERM
 

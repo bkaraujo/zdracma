@@ -59,7 +59,7 @@ Add it with `logger.addChannel` (up to `core.max_channels`, else `error.TooManyC
 alive until it is removed (tests call `logger.deinit()`, which restores the console, before freeing a `MemoryChannel`).
 
 - `console_channel.console` (`console_channel.zig`): stderr. The default channel.
-- `FileChannel` (`file_channel.zig`): writes to a file, colors removed (`plain`), emptied on open and, on Linux, open to append (two programs in one directory do not write over each other); `dracma` replaces the console by `dracma.log` of the working directory (`DRACMA_LOG_FILE` names another), and keeps the console if the file cannot be created or `DRACMA_LOG_FILE` is `-` (the Docker images). Close it after `removeChannel`.
+- `FileChannel` (`file_channel.zig`): writes to a file, colors removed (`plain`), emptied on open and, on Linux, open to append (two programs in one directory do not write over each other); `dracma` replaces the console by a file of the working directory, `dracma-standalone.log` or `dracma-<server|client>-YYYYmmdd-HHMMSS.log` with the start of the process in local time (`DRACMA_LOG_FILE` names another), and keeps the console if the file cannot be created or `DRACMA_LOG_FILE` is `-` (the Docker images). Close it after `removeChannel`.
 - `MemoryChannel` (`memory_channel.zig`): keeps lines (`count`, `line`, `clear`, `deinit`); for tests and log screens. Must not move while the logger holds `channel()`.
 - `RecentChannel` (`recent_channel.zig`): keeps the last 50 WARN, ERROR and FATAL lines (time, level, scope, message cut on a UTF-8 boundary) in a ring under the lock; `recent(into)` copies them out, newest first. The server and the standalone mode add it for the screen Administração.
 
