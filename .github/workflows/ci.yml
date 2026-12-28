@@ -41,7 +41,8 @@ jobs:
       # same is the default, said here so the CI does not depend on it.
       # `-Dimports=check`: the CI only checks that the imports are organized (`build/module/organize_imports.zig`), so it
       # never compiles a code other than the commit's.
-      - run: zig build test -Dimports=check -Dtest-shards=$(nproc)
+      # `-Dcoverage=true`: the coverage is only measured here; on a developer's machine `zig build test` leaves it out.
+      - run: zig build test -Dcoverage=true -Dimports=check -Dtest-shards=$(nproc)
 
   # The schemas against a live PostgreSQL (`zig build test-database`): the migrations, the claim on the database and the
   # wall between the ledgers, tried as the users themselves. The image comes from Google's mirror, not Docker Hub.
@@ -395,7 +396,7 @@ jobs:
           IMAGE: ${{ matrix.image }}
         run: >-
           docker run --rm --user "$(id -u):$(id -g)" -e HOME=/tmp -v "$HOME/zig:/opt/zig:ro"
-          -v "$PWD:/work" -w /work "$IMAGE" /opt/zig/zig build test -Dimports=check -Dtest-shards=$(nproc)
+          -v "$PWD:/work" -w /work "$IMAGE" /opt/zig/zig build test -Dcoverage=true -Dimports=check -Dtest-shards=$(nproc)
 
   # The window of the client in the compositor of each desktop, with no screen, up to its first frame (Wayland, and X11
   # where there is none).

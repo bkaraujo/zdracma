@@ -79,7 +79,8 @@ Um arquivo por feature em `docs/features/` (pedido do dono, 24/12/2026). Mudou a
 - Pilha de thread com pelo menos `thread_pool.min_stack_kb`: builds com checagem guardam 256 KiB de pilha de sinal no TLS de
   cada thread, e o glibc recusa a thread cuja pilha não cabe o TLS.
 - Erros com `!T`; alocação com `std.mem.Allocator` explícito.
-- Cobertura de ramos em 100% (`coverage` do `build.conf`): toda mudança fecha com `zig build test` verde.
+- Cobertura de ramos em 100% (`coverage` do `build.conf`): toda mudança fecha com `zig build test` verde; o coverage é
+  medido no CI (`-Dcoverage=true`) ou, localmente, por `zig build coverage-<projeto>`.
 
 ## Rede e banco
 

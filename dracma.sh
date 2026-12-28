@@ -34,21 +34,31 @@ timed() {
     [ "$rc" -eq 0 ] || exit "$rc"
 }
 
+mkdir -p "$ROOT_DIR/.zig-cache"
+
+TEST=
+if [ ! -f "$TEST_STAMP" ] || [ -n "$(find "$ROOT_DIR" -path "$ROOT_DIR/.zig-cache" -prune -o -path "$ROOT_DIR/zig-out" -prune -o \( -name '*.zig' -o -name 'build.zig' -o -name 'build.zig.zon' \) -newer "$TEST_STAMP" -print -quit)" ]; then
+    TEST=1
+fi
+
+# Em debug o executável e os testes compilam juntos, num comando só. O coverage fica para o CI (`-Dcoverage=true`).
 if [ -n "$RELEASE" ]; then
     printf '##########\nzig build (ReleaseSafe, LLVM)\n'
     timed 'tempo de build' zig build -Doptimize=ReleaseSafe -Dllvm=true --prefix "$PREFIX"
+elif [ -n "$TEST" ]; then
+    printf '##########\nzig build install test\n'
+    timed 'tempo de build e teste' zig build install test -Dtest-shards="$(nproc --all)"
+    touch "$TEST_STAMP"
 else
     printf '##########\nzig build\n'
     timed 'tempo de build' zig build
 fi
 
-mkdir -p "$ROOT_DIR/.zig-cache"
-
-if [ ! -f "$TEST_STAMP" ] || [ -n "$(find "$ROOT_DIR" -path "$ROOT_DIR/.zig-cache" -prune -o -path "$ROOT_DIR/zig-out" -prune -o \( -name '*.zig' -o -name 'build.zig' -o -name 'build.zig.zon' \) -newer "$TEST_STAMP" -print -quit)" ]; then
+if [ -n "$RELEASE" ] && [ -n "$TEST" ]; then
     printf '##########\nzig build test\n'
     timed 'tempo de teste' zig build test -Dtest-shards="$(nproc --all)"
     touch "$TEST_STAMP"
-else
+elif [ -z "$TEST" ]; then
     printf '##########\nzig build test (sem alterações de código, pulando)\n'
 fi
 
