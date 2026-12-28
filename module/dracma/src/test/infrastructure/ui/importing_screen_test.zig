@@ -6,7 +6,6 @@ const ids = @import("domain/shared/id.zig");
 const importing = @import("infrastructure/ui/screens/form/importing.zig");
 const reviewing = @import("infrastructure/ui/screens/form/importing_review.zig");
 const actions = @import("infrastructure/ui/shell/actions.zig");
-const uis = @import("infrastructure/ui/toolkit/ui.zig");
 const desks = @import("support/desk.zig");
 const Desk = desks.Desk;
 const fake = @import("support/fake.zig");
@@ -197,7 +196,7 @@ test "Enter in the path or in the password reads the file, and the password leav
     try equal(@as(usize, 0), state(&desk).password.slice().len);
     try expect(said(&desk).len > 0);
     try state(&desk).path.set(flash);
-    try desk.click(file.child("path"));
+    try desk.click(file.child("chosen").child("path"));
     try desk.key(.enter);
     try expect(state(&desk).read != null);
 }
@@ -219,4 +218,46 @@ test "an invoice into a card without its days gives the card the days of the inv
     try desk.click(foot.child("import"));
     try expect(state(&desk).done != null);
     try expect(desk.application.book.?.ledger().chart.get(card).closing_day != null);
+}
+
+test "the file is chosen in the folders: one opens, up goes back, a file fills the path" {
+    var desk: Desk = undefined;
+    try desk.init(true);
+    defer desk.deinit();
+    try desk.example(.importing);
+    desk.application.downloads = .{ .io = std.testing.io, .path = "module/dracma/src/test" };
+    try desk.click(file.child("chosen").child("choose"));
+    const chooser = &desk.application.screens.importing.chooser;
+    try expect(chooser.open and chooser.entries.len > 0);
+
+    const uis = @import("infrastructure/ui/toolkit/ui.zig");
+    const card = uis.Id.root.child("pick").child("card");
+    const rows = card.child("entries");
+    for (chooser.entries, 0..) |found, index| {
+        if (!std.mem.eql(u8, found.name, "fixtures")) continue;
+        try desk.click(rows.at(index));
+        break;
+    }
+    try expect(std.mem.endsWith(u8, chooser.folder, "fixtures"));
+    try desk.check("importing_pick", canvas.surface());
+    try desk.click(card.child("actions").child("up"));
+    try expect(std.mem.endsWith(u8, chooser.folder, "test"));
+    try desk.click(card.child("actions").child("cancel"));
+    try expect(!chooser.open);
+    try desk.click(file.child("chosen").child("choose"));
+    for (chooser.entries, 0..) |found, index| {
+        if (!std.mem.eql(u8, found.name, "fixtures")) continue;
+        try desk.click(rows.at(index));
+        break;
+    }
+    var taken: ?usize = null;
+    for (chooser.entries, 0..) |found, index| {
+        if (taken == null and !found.folder) taken = index;
+    }
+    try desk.click(rows.at(taken.?));
+    try expect(!chooser.open);
+    try expect(std.mem.endsWith(u8, state(&desk).path.slice(), ".pdf"));
+
+    try chooser.show(std.testing.io, "module/dracma/src/test/nothing");
+    try expect(chooser.unreadable);
 }
