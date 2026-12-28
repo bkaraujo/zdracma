@@ -50,12 +50,16 @@ git -C "$root" worktree add -b "$name" "$path" master
 trap undo EXIT
 
 # Untracked configuration of the worktree: same as the tracked one, with its database
-# (dracma.server.persistence.database.database) and its HTTP port (dracma.server.http.port and dracma.client.api).
+# (dracma.server.persistence.database.database), its HTTP port (dracma.server.http.port and dracma.client.api) and the
+# messages by absolute path (dracma.i18n.directory), since a relative one starts from the folder of the file.
 # The port of the database stays.
 mkdir -p "$path/.excluded"
 config=$path/.excluded/application.yaml
-awk -v database="$database" -v port="$port" '
-    /^[[:space:]]*[a-z_]+:[[:space:]]*(#.*)?$/ { section = $1 }
+awk -v database="$database" -v port="$port" -v root="$path" '
+    /^[[:space:]]*[a-z0-9_]+:[[:space:]]*(#.*)?$/ { section = $1 }
+    section == "i18n:" && /^[[:space:]]*directory:[[:space:]]+[^\/#[:space:]]/ {
+        $0 = substr($0, 1, index($0, "directory:") - 1) "directory: " root "/" $2
+    }
     section == "http:" && /^[[:space:]]*port:/ { sub(/port:.*/, "port: " port) }
     section == "database:" && /^[[:space:]]*database:[[:space:]]+[^#[:space:]]/ { sub(/database:.*/, "database: " database) }
     section == "client:" && /^[[:space:]]*api:/ { sub(/localhost:[0-9]+/, "localhost:" port) }
@@ -64,6 +68,8 @@ awk -v database="$database" -v port="$port" '
 grep -Eq "^[[:space:]]*database: $database$" "$config" \
     || die "dracma.server.persistence.database.database not found in application.yaml"
 grep -Eq "^[[:space:]]*port: $port$" "$config" || die "dracma.server.http.port not found in application.yaml"
+messages=$(sed -n 's/^[[:space:]]*directory: \(\/.*\)$/\1/p' "$config" | head -n 1)
+[[ -n $messages && -d $messages ]] || die "dracma.i18n.directory not found in application.yaml"
 
 # The migration history goes in the copy: only the newer migrations run. The owners and the grants go too, since the
 # access depends on them. A dump, not `createdb -T`, which refuses while someone is connected to dracma.
