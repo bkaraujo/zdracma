@@ -33,6 +33,10 @@ pub const Laid = struct { glyphs: []const Placed, width: i32, height: i32, lines
 
 const unlimited = std.math.maxInt(i64);
 
+/// How far above and below its scaled outline the hinting may take a glyph, in pixels: it fits heights to whole pixels
+/// (at 16 px, capitals of 11 become 12) and moves accents apart. In x it moves nothing.
+const hinting_room = 2;
+
 const Kind = enum { glyph, space, newline };
 
 /// A code point: its glyph, how far it moves the pen and the kerning with the one before it, 26.6.
@@ -267,13 +271,14 @@ const Builder = struct {
         try placed.append(scratch, .{ .glyph = glyph, .x = x, .y = at[1], .subpixel = subpixel, .bounds = area });
     }
 
-    /// The pixels the rasterizer covers for `box` with the pen at `pen`, its subpixel included: rounded out.
+    /// The pixels the rasterizer may cover for `box` with the pen at `pen`, its subpixel included: rounded out, with room
+    /// for the hinting. What the glyph draws outside is cut.
     fn bounds(self: *const Builder, box: fonts.Box, subpixel: u2, pen: [2]i32) Rect {
         const shift = @as(i64, subpixel) * 16;
         const left = (measures.scaled(self.font, self.style, box.x_min) + shift) >> 6;
         const right = (measures.scaledUp(self.font, self.style, box.x_max) + shift + commands.one - 1) >> 6;
-        const top = measures.pixelsUp(measures.scaledUp(self.font, self.style, box.y_max));
-        const bottom = measures.scaled(self.font, self.style, box.y_min) >> 6;
+        const top = measures.pixelsUp(measures.scaledUp(self.font, self.style, box.y_max)) +| hinting_room;
+        const bottom = (measures.scaled(self.font, self.style, box.y_min) >> 6) - hinting_room;
         return .{
             .x = std.math.lossyCast(i32, pen[0] + left),
             .y = pen[1] -| top,

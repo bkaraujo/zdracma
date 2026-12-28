@@ -86,15 +86,15 @@ test "empty text is one empty line; a line break alone, two" {
     try equal(@as(i32, 36), breaks.height);
 }
 
-test "glyphs at the quarter pixel, with bounds rounded out" {
+test "glyphs at the quarter pixel, with bounds rounded out and 2 px above and below for the hinting" {
     const f = try Fixture.init();
     defer f.deinit();
     const laid = try f.lay("A A", .{ .max_width = 100 });
     try equal(@as(i32, 25), laid.width); // 510 + 530 + 510 = 1550 → 24.2
     try std.testing.expectEqualSlices(Placed, &.{
-        .{ .glyph = 1, .x = 0, .y = 13, .subpixel = 0, .bounds = .{ .x = 0, .y = 2, .w = 7, .h = 11 } },
+        .{ .glyph = 1, .x = 0, .y = 13, .subpixel = 0, .bounds = .{ .x = 0, .y = 0, .w = 7, .h = 15 } },
         // pen 1040: 16.25 px.
-        .{ .glyph = 1, .x = 16, .y = 13, .subpixel = 1, .bounds = .{ .x = 16, .y = 2, .w = 7, .h = 11 } },
+        .{ .glyph = 1, .x = 16, .y = 13, .subpixel = 1, .bounds = .{ .x = 16, .y = 0, .w = 7, .h = 15 } },
     }, laid.glyphs);
     try std.testing.expect(!laid.truncated);
 }

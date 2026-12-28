@@ -43,6 +43,42 @@ test "a glyph larger than the atlas is drawn from the rasterizer, not kept" {
     try equal(@as(u32, 2), glyphs.rasterized);
 }
 
+// The heights the hinting rounds up were cut at the top (body text at 16).
+test "a hinted glyph is inside the bounds its text gives it, at every size of the settings" {
+    const layouts = @import("infrastructure/ui/gfx/text/layout.zig");
+    var arena: std.heap.ArenaAllocator = .init(gpa);
+    defer arena.deinit();
+    const list = [_]fonts.Font{ try .parse(embedded.regular), try .parse(embedded.bold) };
+    var glyphs: cache.Glyphs = try .init(gpa, &list, 1024, 1024);
+    defer glyphs.deinit();
+    const text = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789ÁÂÃÇÉÊÍÓÔÕÚáâãçéêíóôõú$%()+-−.,:/›·…";
+    for (&list, 0..) |*font, face| {
+        for ([_]u16{ 12, 14, 18, 24, 36 }) |points| {
+            for (0..30) |n| {
+                // The body from 10 to 24, on a screen of scale 1 and on one of 2.
+                const screen: usize = if (n < 15) 120 else 240;
+                const body = 10 + n % 15;
+                glyphs.beginFrame();
+                const scale: u16 = @intCast((screen * body + 7) / 14);
+                const style: layouts.Style = .{ .font = @enumFromInt(face), .size = points * 64, .scale = scale };
+                const laid = try layouts.layout(arena.allocator(), font, style, text, .{});
+                for (laid.glyphs) |placed| {
+                    const found = glyphs.coverage(.{
+                        .font = style.font,
+                        .glyph = placed.glyph,
+                        .size = style.size,
+                        .scale = scale,
+                        .subpixel = placed.subpixel,
+                    }).?;
+                    const drawn: commands.Rect = .{ .x = placed.x + found.left, .y = placed.y + found.top, .w = found.width, .h = found.height };
+                    if (!placed.bounds.contains(drawn)) std.debug.print("face {d}, {d} pt, body {d}, glyph {d}: {any} out of {any}\n", .{ face, points, body, placed.glyph, drawn, placed.bounds });
+                    try std.testing.expect(placed.bounds.contains(drawn));
+                }
+            }
+        }
+    }
+}
+
 fn draw(allocator: std.mem.Allocator) !void {
     const list = [_]fonts.Font{try .parse(embedded.regular)};
     var glyphs: cache.Glyphs = try .init(allocator, &list, 32, 32);
