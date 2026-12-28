@@ -6,7 +6,8 @@
 //! case checks the actor before; these queries keep to it again. The password of a user of the server is an argon2id
 //! hash in `app.app_user`, worked out with no connection held: Entrar reads the hash and gives the connection back
 //! before it checks it, Criar usuário hashes before it takes one. The password is never kept, logged or sent to the
-//! database.
+//! database. A user the standalone mode made before it kept the hash has only its role of PostgreSQL: the first time, it
+//! signs in as that role (`asRole`), and the hash is kept from then on.
 const std = @import("std");
 const Allocator = std.mem.Allocator;
 
@@ -30,6 +31,20 @@ pub const no_hash = "$argon2id$v=19$m=19456,t=2,p=1$ztmjyQHrUspBeqHvGgtN9RXryurS
 /// The longest PHC string of an argon2id hash.
 pub const hash_max = 128;
 
+/// The argon2id hash of `password`, written in `out`.
+pub fn hashOf(gpa: Allocator, io: std.Io, password: []const u8, out: *[hash_max]u8) ![]const u8 {
+    return std.crypto.pwhash.argon2.strHash(password, .{ .allocator = gpa, .params = hash_params }, out, io);
+}
+
+/// Whether `hash` is of `password`; an error when it is no hash.
+pub fn matches(gpa: Allocator, io: std.Io, hash: []const u8, password: []const u8) !bool {
+    std.crypto.pwhash.argon2.strVerify(hash, password, .{ .allocator = gpa }, io) catch |err| switch (err) {
+        error.PasswordVerificationFailed => return false,
+        else => return err,
+    };
+    return true;
+}
+
 /// The connection of the transaction of the request: taken from the pool at the first statement, given back by `release`
 /// (which ends a transaction that only read) or by the end of the request.
 pub const Link = struct {
@@ -52,6 +67,9 @@ pub const ServerAccessDirectory = struct {
     link: Link,
     /// How many work a hash out at once: each takes a thread and 19 MiB. None, all that come.
     gate: ?*Gate = null,
+    /// The database where a user with no hash signs in as its role (the user and the password are of who asks); none, it
+    /// does not sign in.
+    roles: ?pg.Options = null,
     /// The user of the session; null before it signs in (Entrar, Criar usuário).
     me: ?Id = null,
     /// The ledger of the route, for what has none of its own (revoke an invitation).
@@ -101,20 +119,52 @@ pub const ServerAccessDirectory = struct {
         const self = of(context);
         var hash: [hash_max]u8 = undefined;
         const kept = try self.stored(credentials.login, &hash);
-        const argon2 = std.crypto.pwhash.argon2;
-
-        const pass = try self.enter();
-        defer self.leave(pass);
-        argon2.strVerify(if (kept) |one| one.hash else no_hash, credentials.password, .{ .allocator = self.gpa }, self.io) catch |err| switch (err) {
-            error.PasswordVerificationFailed => return refusedSignIn(),
-            else => return err,
-        };
+        const known = if (kept) |one| one.hash else null;
+        var made: ?[]const u8 = null;
+        {
+            const pass = try self.enter();
+            defer self.leave(pass);
+            const right = try matches(self.gpa, self.io, known orelse no_hash, credentials.password);
+            if (known == null) {
+                if (kept == null or !try self.asRole(credentials)) return refusedSignIn();
+                made = try hashOf(self.gpa, self.io, credentials.password, &hash);
+            } else if (!right) return refusedSignIn();
+        }
         const found = kept orelse return refusedSignIn();
+        if (made) |new| self.keepHash(credentials.login, new);
         self.me = found.user;
         self.login_len = @min(credentials.login.len, self.login.len);
         @memcpy(self.login[0..self.login_len], credentials.login[0..self.login_len]);
         logger.info(module_name, "signed in", .{});
         return .{ .login = self.login[0..self.login_len], .name = self.name[0..self.name_len] };
+    }
+
+    /// Whether the password is the one of the role of the user, as the standalone mode asks it: a connection of its own,
+    /// out of the pool, closed at once. The server has to have checked the password: where it trusts who connects, any
+    /// would open. The initial administrator is no CPF, so it never gets here past the first line.
+    // coverage: off
+    fn asRole(self: *ServerAccessDirectory, credentials: directories.Credentials) !bool {
+        if (!access.validLogin(credentials.login)) return false;
+        var options = self.roles orelse return false;
+        options.user = credentials.login;
+        options.password = credentials.password;
+        const opened = pg.Connection.open(self.gpa, self.io, options) catch |err| switch (err) {
+            error.AuthenticationFailed => return false,
+            else => return err,
+        };
+        defer opened.close();
+        if (!opened.password_checked) logger.warn(module_name, "sign in by role refused: the database asks no password", .{});
+        return opened.password_checked;
+    }
+
+    /// Keeps the hash of who signed in as its role. What fails does not stop the sign in: the next one tries again.
+    // coverage: off
+    fn keepHash(self: *ServerAccessDirectory, login: []const u8, hash: []const u8) void {
+        self.call(sql.keep_hash, &.{ login, hash }) catch |err| {
+            logger.warn(module_name, "password hash not kept: {t}", .{err});
+            return self.link.release();
+        };
+        logger.info(module_name, "password hash kept for a user of the standalone mode", .{});
     }
 
     // coverage: off
@@ -129,10 +179,11 @@ pub const ServerAccessDirectory = struct {
         if (pass) |taken| gate.leave(taken);
     }
 
-    const Stored = struct { user: Id, hash: []const u8 };
+    /// `hash` is null for a user with no password of the server.
+    const Stored = struct { user: Id, hash: ?[]const u8 };
 
     /// The id, the name (into `self.name`) and the hash (into `out`) of `login`, read with the connection given back
-    /// right after; null for a login with no password of the server.
+    /// right after; null for a login that is no user.
     // coverage: off
     fn stored(self: *ServerAccessDirectory, login: []const u8, out: *[hash_max]u8) !?Stored {
         defer self.link.release();
@@ -140,13 +191,14 @@ pub const ServerAccessDirectory = struct {
         var answered = conn.query(sql.find_user, &.{login}) catch |err| return settled(conn, err);
         defer answered.finish();
         const row = (answered.next() catch |err| return settled(conn, err)) orelse return null;
-        const hash = row.get(2) orelse return null;
-        if (hash.len > out.len) return null;
-        @memcpy(out[0..hash.len], hash);
         const name = row.text(1);
         self.name_len = @min(name.len, self.name.len);
         @memcpy(self.name[0..self.name_len], name[0..self.name_len]);
-        return .{ .user = try rows.id(row.text(0)), .hash = out[0..hash.len] };
+        const user_id = try rows.id(row.text(0));
+        const hash = row.get(2) orelse return .{ .user = user_id, .hash = null };
+        if (hash.len > out.len) return null;
+        @memcpy(out[0..hash.len], hash);
+        return .{ .user = user_id, .hash = out[0..hash.len] };
     }
 
     fn signOut(_: *anyopaque) void {}
@@ -155,12 +207,11 @@ pub const ServerAccessDirectory = struct {
     fn createUser(context: *anyopaque, spec: directories.NewUser) anyerror!void {
         const self = of(context);
         var out: [hash_max]u8 = undefined;
-        const argon2 = std.crypto.pwhash.argon2;
 
         const hash = hashed: {
             const pass = try self.enter();
             defer self.leave(pass);
-            break :hashed try argon2.strHash(spec.password, .{ .allocator = self.gpa, .params = hash_params }, &out, self.io);
+            break :hashed try hashOf(self.gpa, self.io, spec.password, &out);
         };
         // In the transaction of the user: a user that is not made leaves the code good.
         var used: [36]u8 = undefined;
@@ -369,8 +420,7 @@ pub fn keepInitialAdmin(gpa: Allocator, io: std.Io, conn: *pg.Connection, passwo
         return logger.info(module_name, "initial administrator blocked: no password configured", .{});
     }
     var out: [hash_max]u8 = undefined;
-    const argon2 = std.crypto.pwhash.argon2;
-    const hash = try argon2.strHash(password, .{ .allocator = gpa, .params = hash_params }, &out, io);
+    const hash = try hashOf(gpa, io, password, &out);
     try conn.exec(sql.keep_admin, &.{ access.initial_admin_cpf, hash });
     logger.info(module_name, "initial administrator ready", .{});
 }
@@ -379,6 +429,8 @@ pub fn keepInitialAdmin(gpa: Allocator, io: std.Io, conn: *pg.Connection, passwo
 pub const sql = struct {
     pub const find_user = "select id_user, txt_name, txt_password from app.app_user where txt_cpf = $1";
     pub const block_user = "update app.app_user set txt_password = null where txt_cpf = $1";
+    /// Only over none: a hash kept meanwhile stays.
+    pub const keep_hash = "update app.app_user set txt_password = $2 where txt_cpf = $1 and txt_password is null";
     pub const keep_admin =
         \\insert into app.app_user (txt_cpf, txt_name, txt_password) values ($1, 'Administrador', $2)
         \\on conflict (txt_cpf) do update set txt_password = excluded.txt_password

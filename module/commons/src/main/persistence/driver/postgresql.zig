@@ -147,6 +147,9 @@ pub const Connection = struct {
     write_buffer: [4 * 1024]u8 = undefined,
     /// The stream cannot be used anymore: open another connection.
     broken: bool = false,
+    /// The server checked the password to open it. One that trusts who connects (`trust` in `pg_hba.conf`) opens with any
+    /// password, which then proves nothing about who gave it.
+    password_checked: bool = false,
     /// As of the last `ReadyForQuery`: `I` idle, `T` in a transaction, `E` in a failed one.
     status: u8 = 'I',
     /// The transaction levels open, and whether one of them gave up.
@@ -317,10 +320,14 @@ pub const Connection = struct {
                     // There is no TLS here: across a network anyone on the way would read it.
                     if (!onThisMachine(options.host)) return Error.UnsupportedAuthentication;
                     try self.sendPassword(options.password);
+                    self.password_checked = true;
                 },
                 10 => try self.sendSaslInitial(client.first()),
                 11 => try self.sendRaw(try client.final(options.password, data)),
-                12 => try client.verify(data),
+                12 => {
+                    try client.verify(data);
+                    self.password_checked = true;
+                },
                 else => return Error.UnsupportedAuthentication,
             }
         }

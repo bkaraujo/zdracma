@@ -1,8 +1,10 @@
 //! A new user of `dracma`: a role of PostgreSQL that logs in, member of `dracma_user`, and its row in `app.app_user`, in
 //! one transaction. The password never reaches the server: its SCRAM verifier is worked out here and the role keeps only
-//! that. Run as the owner of the database, who can create roles.
+//! that; the row keeps its argon2id hash, with which the same user signs in on the server mode. Run as the owner of the
+//! database, who can create roles.
 const std = @import("std");
 
+const NewUser = @import("application/ports/access_directory.zig").NewUser;
 const pg = @import("commons/persistence/driver/postgresql.zig");
 
 const module_name: []const u8 = "dracma.infrastructure.persistence.schema";
@@ -11,8 +13,6 @@ pub const Error = error{
     /// Not a login `dracma` makes: the 11 digits of a CPF.
     BadLogin,
 };
-
-pub const insert_statement = "insert into app.app_user (txt_cpf, txt_name) values ($1, $2)";
 
 /// Whether `login` is a CPF, its digits only: the name of a role written as it is, with nothing to escape (the rule of
 /// `domain/access`).
@@ -29,7 +29,7 @@ pub fn roleStatement(out: []u8, login: []const u8, verifier: []const u8) ![]cons
 }
 
 // coverage: off
-pub fn createUser(connection: *pg.Connection, io: std.Io, login: []const u8, name: []const u8, password: []const u8) !void {
+pub fn createUser(gpa: std.mem.Allocator, io: std.Io, connection: *pg.Connection, user: NewUser) !void {
     const logger = @import("commons/logger.zig");
     logger.trace(module_name, "user creating", .{});
     var salt: [16]u8 = undefined;
@@ -37,11 +37,14 @@ pub fn createUser(connection: *pg.Connection, io: std.Io, login: []const u8, nam
 
     const scram = @import("commons/cripto/scram.zig");
     var kept: [scram.verifier_max]u8 = undefined;
-    const verifier = try scram.verifier(&kept, password, salt, scram.default_rounds);
+    const verifier = try scram.verifier(&kept, user.password, salt, scram.default_rounds);
     var buffer: [256]u8 = undefined;
-    const statement = try roleStatement(&buffer, login, verifier);
+    const statement = try roleStatement(&buffer, user.login, verifier);
+    const passwords = @import("infrastructure/persistence/server_access_directory.zig");
+    var out: [passwords.hash_max]u8 = undefined;
+    const hash = try passwords.hashOf(gpa, io, user.password, &out);
     try connection.exec("begin", &.{});
-    created(connection, statement, login, name) catch |err| {
+    created(connection, statement, &.{ user.login, user.name, hash }) catch |err| {
         connection.exec("rollback", &.{}) catch {};
         logger.warn(module_name, "user not created: {t}", .{err});
         return err;
@@ -50,7 +53,8 @@ pub fn createUser(connection: *pg.Connection, io: std.Io, login: []const u8, nam
 }
 
 // coverage: off
-fn created(connection: *pg.Connection, statement: []const u8, login: []const u8, name: []const u8) !void {
+fn created(connection: *pg.Connection, statement: []const u8, row: []const pg.Param) !void {
+    const sql = @import("infrastructure/persistence/server_access_directory.zig").sql;
     try connection.exec(statement, &.{});
-    try connection.exec(insert_statement, &.{ login, name });
+    try connection.exec(sql.create_user, row);
 }
