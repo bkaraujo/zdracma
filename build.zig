@@ -117,11 +117,11 @@ pub fn build(b: *std.Build) void {
             b.installDirectory(.{ .source_dir = b.path(messages_dir), .install_dir = .bin, .install_subdir = messages_dir });
             b.installBinFile("application.yaml", "application.yaml");
 
-            const run = b.addRunArtifact(exe);
+            // The installed one, with its `application.yaml` beside it. No variable is set here: that would freeze the whole
+            // environment in the cached configuration, and a `DRACMA_CONFIG` of the shell would be lost.
+            const run = b.addRunFile(.{ .relative = .{ .base = .install_bin, .sub_path = exe.out_filename } });
             run.step.dependOn(b.getInstallStep());
             run.addPassthruArgs();
-            // Runs from the cache, so is told where the configuration is.
-            run.setEnvironmentVariable("DRACMA_CONFIG", "application.yaml");
             b.step("run", "Run dracma (`-- server|client|standalone`)").dependOn(&run.step);
         }
         addTests(b, project, sources, libraries, checked, test_step, target, optimize, .{

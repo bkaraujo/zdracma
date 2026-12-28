@@ -152,4 +152,5 @@ Arquivos sem ramos (como `uuid.zig`) não pesam na porcentagem: ficam valendo pe
 ## `debug/` e `worktree/`
 
 Scripts de apoio, fora do `zig build`: `debug/gdbserver.sh` (deixa o binário parado sob gdbserver para o CLion) e `worktree/setup.sh` / `teardown.sh` (worktree + banco por branch).
-O `setup.sh` copia o banco `dracma` inteiro para `worktree_<branch>` e escreve `.excluded/application.yaml` no worktree, com esse banco e a porta HTTP dele (`DRACMA_PORT`, 5001). Os papéis do PostgreSQL (usuários e senhas de login) são do servidor inteiro, comuns a todos os bancos.
+O `setup.sh` copia o banco `dracma` inteiro para `worktree_<branch>` e escreve `.excluded/application.yaml` no worktree, com esse banco, a porta HTTP dele (`DRACMA_PORT`, 5001) e o `i18n.directory` absoluto. Os papéis do PostgreSQL (usuários e senhas de login) são do servidor inteiro, comuns a todos os bancos; o `teardown.sh` apaga os dos usuários que só existem no banco do worktree.
+O `zig build run` executa o binário instalado (`zig-out/bin`) e lê o `application.yaml` ao lado dele, ou o que `DRACMA_CONFIG` disser. O `build.zig` não define nem lê a variável: o Zig guarda a configuração em cache sem rastrear o ambiente.

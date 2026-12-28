@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Removes the worktree <worktree_dir>/<name>, the database worktree_<name> and the branch <name>,
-# only when the work is already in master: branch merged and nothing left uncommitted.
+# Removes the worktree <worktree_dir>/<name>, the database worktree_<name>, the roles of the users that only it has and
+# the branch <name>, only when the work is already in master: branch merged and nothing left uncommitted.
 #   build/worktree/teardown.sh <name>
 # worktree_dir: set in the build.conf of the repository root.
 set -euo pipefail
@@ -21,7 +21,14 @@ dir=$(sed -n 's/^[[:space:]]*worktree_dir[[:space:]]*=[[:space:]]*\(.*[^[:space:
 path=${dir%/}/$name
 
 engine=$(command -v docker || command -v podman) || die "docker or podman not found"
-sql() { "$engine" exec dracma-postgres psql -U dracma -d dracma -v ON_ERROR_STOP=1 -Atc "$1"; }
+sql_in() { "$engine" exec dracma-postgres psql -U dracma -d "$1" -v ON_ERROR_STOP=1 -Atc "$2"; }
+sql() { sql_in dracma "$1"; }
+# The CPFs of the users of a database, one per line; nothing when it is not a database of dracma
+users_of() {
+    local table
+    table=$(sql_in "$1" "select to_regclass('app.app_user')") || return 1
+    [[ -z $table ]] || sql_in "$1" "select txt_cpf from app.app_user"
+}
 
 # Everything is checked before anything is removed
 git -C "$root" show-ref --verify --quiet "refs/heads/$name" || die "branch '$name' does not exist"
@@ -36,13 +43,33 @@ if [[ -d $path ]]; then
 fi
 sql "select 1" > /dev/null || die "database unreachable (docker compose up -d postgres)"
 
+# The roles belong to the whole PostgreSQL and outlive the database: the ones to drop are of users no other database has
+database=worktree_$name
+orphans=()
+databases=$(sql "select datname from pg_database where datallowconn and not datistemplate") || die "databases not listed"
+if grep -Fxq -- "$database" <<< "$databases"; then
+    mine=$(users_of "$database") || die "users of '$database' not read"
+    kept=
+    while IFS= read -r other; do
+        [[ $other != "$database" ]] || continue
+        found=$(users_of "$other" < /dev/null) || die "users of '$other' not read"
+        kept+=$found$'\n'
+    done <<< "$databases"
+    while IFS= read -r cpf; do
+        [[ $cpf =~ ^[0-9]{11}$ ]] || continue
+        grep -Fxq -- "$cpf" <<< "$kept" || orphans+=("$cpf")
+    done <<< "$mine"
+fi
+
 if [[ -d $path ]]; then git -C "$root" worktree remove "$path"; fi
 git -C "$root" worktree prune
 # Fails, keeping the database, when the branch is checked out somewhere else
 [[ -z $(git -C "$root" for-each-ref --format='%(worktreepath)' "refs/heads/$name") ]] \
     || die "branch '$name' is checked out in another worktree"
-sql "drop database if exists \"worktree_$name\"" > /dev/null
+# Before the database, which says whose they are: a run that fails here can be repeated
+for cpf in "${orphans[@]}"; do sql "drop role if exists \"$cpf\"" > /dev/null; done
+sql "drop database if exists \"$database\"" > /dev/null
 # -D: the merge into master was verified above; -d would compare with the current HEAD
 git -C "$root" branch -D "$name"
 
-echo "removed worktree, database and branch '$name'"
+echo "removed worktree, database, ${#orphans[@]} user(s) only of it and branch '$name'"
