@@ -14,8 +14,13 @@ const texts = @import("infrastructure/ui/widgets/text.zig");
 /// `tint` fills the cell (a figure out of the usual).
 pub const Cell = struct { text: []const u8, color: ?uis.Color = null, tint: ?uis.Color = null };
 
+/// What a row of a tree is: a group, open or closed, or a row with nothing under it. `flat` rows are of no tree and keep
+/// no room for the button.
+pub const Branch = enum { flat, leaf, open, closed };
+
 pub const Row = struct {
     name: []const u8,
+    branch: Branch = .flat,
     /// Steps of indent.
     depth: u8 = 0,
     strong: bool = false,
@@ -30,6 +35,8 @@ pub const Spec = struct {
     name_width: i32 = 220,
     cell_width: i32 = 104,
     edit: ?*cells.Editing = null,
+    /// Told the group whose name or button was clicked.
+    toggled: ?*?usize = null,
 };
 
 /// How far it is scrolled, physical pixels; the app keeps it.
@@ -130,7 +137,10 @@ fn body(ui: *Ui, theme: *const themes.Theme, scroll: Scroll, spec: Spec, visible
     ui.clip();
     ui.shape().scroll = .{ 0, scroll.top };
     _ = try ui.leaf(.{ .name = "above" }, .{ .width = .{ .grow = 1 }, .height = above });
-    for (visible.rows, visible.first..) |row, index| try name(ui, theme, row, index);
+    for (visible.rows, visible.first..) |row, index| {
+        if (!try name(ui, theme, row, index)) continue;
+        if (spec.toggled) |toggled| toggled.* = index;
+    }
     try ui.close();
     _ = try ui.open(.{ .name = "values" }, .{ .width = .{ .grow = 1 }, .height = .{ .grow = 1 } });
     ui.clip();
@@ -149,7 +159,8 @@ fn fillOf(theme: *const themes.Theme, index: usize) uis.Color {
     return if (index % 2 == 1) theme.palette.stripe else theme.palette.surface;
 }
 
-fn name(ui: *Ui, theme: *const themes.Theme, row: Row, index: usize) !void {
+/// The name of a row; whether its group was clicked.
+fn name(ui: *Ui, theme: *const themes.Theme, row: Row, index: usize) !bool {
     const indent = ui.px(theme.space.medium + 16 * @as(i32, row.depth));
     const padding: uis.Insets = .{ .left = indent, .top = 0, .right = ui.px(theme.space.medium), .bottom = 0 };
     const height: uis.Size = .{ .fixed = ui.px(theme.row) };
@@ -157,8 +168,26 @@ fn name(ui: *Ui, theme: *const themes.Theme, row: Row, index: usize) !void {
     const box: uis.Box = .{ .axis = .row, .width = .{ .grow = 1 }, .height = height, .padding = padding, .cross = .center, .gap = gap };
     _ = try ui.open(.{ .index = index }, box);
     try ui.paint(.{ .fill = .{ .color = fillOf(theme, index) } });
+    const clicked = try branch(ui, theme, row.branch);
     try texts.label(ui, theme, .{ .name = "name" }, row.name, .{ .kind = if (row.strong) .strong else .body, .width = .{ .grow = 1 } });
     try ui.close();
+    return clicked;
+}
+
+/// The "+" or "−" of a group, or its room; whether the button or the rest of the name was clicked.
+fn branch(ui: *Ui, theme: *const themes.Theme, kind: Branch) !bool {
+    if (kind == .flat) return false;
+    const trees = @import("infrastructure/ui/widgets/tree.zig");
+    const square: uis.Size = .{ .fixed = ui.px(trees.toggle_side) };
+    if (kind == .leaf) {
+        _ = try ui.leaf(.{ .name = "toggle" }, .{ .width = square });
+        return false;
+    }
+    const row = (try ui.interact(.{})).clicked;
+    const buttons = @import("infrastructure/ui/widgets/button.zig");
+    const sign = if (kind == .closed) "+" else "−";
+    const button = try buttons.button(ui, theme, .{ .name = "toggle" }, sign, .{ .kind = .quiet, .width = square });
+    return row or button;
 }
 
 /// The cells of a row; the one clicked.

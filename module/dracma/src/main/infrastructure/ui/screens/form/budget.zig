@@ -18,6 +18,7 @@ const themes = @import("infrastructure/ui/toolkit/theme.zig");
 const uis = @import("infrastructure/ui/toolkit/ui.zig");
 const Ui = uis.Ui;
 const cell = @import("infrastructure/ui/widgets/cell.zig");
+const foldings = @import("infrastructure/ui/widgets/folding.zig");
 const grids = @import("infrastructure/ui/widgets/grid.zig");
 
 /// The month of an account being edited, in the year it was opened in.
@@ -34,13 +35,16 @@ pub const Budget = struct {
     report: @import("infrastructure/ui/screens/form/reported.zig").Reported,
     /// Copiar realizado and Limpar ask first.
     write: @import("infrastructure/ui/screens/dialog/budget_write.zig").Write = .{},
+    /// The groups closed in the table.
+    folding: foldings.Folding,
 
     pub fn init(gpa: std.mem.Allocator) Budget {
-        return .{ .report = .init(gpa) };
+        return .{ .report = .init(gpa), .folding = .init(gpa) };
     }
 
     pub fn deinit(self: *Budget) void {
         self.report.deinit();
+        self.folding.deinit();
     }
 
     pub fn build(self: *Budget, ui: *Ui, theme: *const themes.Theme, context: *Context) !void {
@@ -68,14 +72,19 @@ pub const Budget = struct {
         const dialogs = @import("infrastructure/ui/widgets/dialog.zig");
         try dialogs.said(ui, theme, self.said.text());
         var shown: std.ArrayList(?Id) = .empty;
-        const rows = try rowsOf(theme, context, plan, &shown);
+        var found_rows = try rowsOf(theme, context, plan, &shown);
+        self.folding.fold(&found_rows, &shown, context.search.len > 0);
+        const rows = found_rows.items;
         const listed = watch.lap();
         const before = try messages.fill(context.scratch, "budget.ui.column.before", &.{
             .{ .name = "year", .value = .{ .plain = context.period.year - 1 } },
         });
         var titles: [14][]const u8 = contexts.months ++ [_][]const u8{ messages.text("budget.ui.column.total"), "" };
         titles[13] = before;
-        const spec: grids.Spec = .{ .head = messages.text("budget.ui.column.account"), .titles = &titles, .edit = self.place(context, shown.items) };
+        var toggled: ?usize = null;
+        const head = messages.text("budget.ui.column.account");
+        const edited = self.place(context, shown.items);
+        const spec: grids.Spec = .{ .head = head, .titles = &titles, .edit = edited, .toggled = &toggled };
         const picked = try grids.grid(ui, theme, .{ .name = "grid" }, &self.scroll, spec, rows);
         const drawn = watch.lap();
         try self.settle(context, shown.items);
@@ -85,6 +94,7 @@ pub const Budget = struct {
             context.book.say(messages.text("budget.ui.saved"));
         }
         if (picked) |at| if (self.editing == null) self.pick(context, shown.items, at);
+        if (toggled) |row| try self.folding.flip(shown.items[row].?);
         try ui.close();
         const timed = .{ planned_in, rows.len, listed, drawn };
         if (context.timed) watch.trace(module_name, "budget: plan in {d} us, {d} rows in {d} us, grid in {d} us, saved", timed);
@@ -268,7 +278,7 @@ fn figures(ui: *Ui, theme: *const themes.Theme, context: *Context, plan: *const 
 }
 
 /// The rows of the accounts that have the search, and the result; `shown` gets the account of each (none for the result).
-fn rowsOf(theme: *const themes.Theme, context: *Context, plan: *const Plan, shown: *std.ArrayList(?Id)) ![]const grids.Row {
+fn rowsOf(theme: *const themes.Theme, context: *Context, plan: *const Plan, shown: *std.ArrayList(?Id)) !std.ArrayList(grids.Row) {
     var rows: std.ArrayList(grids.Row) = .empty;
 
     for (plan.rows) |row| {
@@ -281,7 +291,7 @@ fn rowsOf(theme: *const themes.Theme, context: *Context, plan: *const Plan, show
     const cells = try cellsOf(context, .{ .months = plan.result, .total = plan.total, .before = plan.before }, color);
     try rows.append(context.scratch, .{ .name = messages.text("budget.ui.result"), .strong = true, .cells = cells });
     try shown.append(context.scratch, null);
-    return rows.items;
+    return rows;
 }
 
 /// The figures of a row of the grid.

@@ -395,8 +395,7 @@ pub const Application = struct {
         const watch: ?clock.Stopwatch = if (self.screens.opened == self.shell.screen) null else .start();
         self.theme = themes.of(self.shell.scheme()).*;
         const screen = self.shell.screen;
-        // Leaving the Plano de contas forgets its open groups: it opens again with the second level closed.
-        if (screen != .chart) self.screens.chart.reset();
+        self.screens.leave(screen);
         const top = screens.top(screen);
         const closed = if (self.book) |*book| book.ledger().closed else null;
         const acted = try self.shell.begin(&self.ui, &self.theme, top, closed);
