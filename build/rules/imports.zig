@@ -1,6 +1,7 @@
 //! Build rule: fails when a file imports more modules than the limit.
 //! Run by `build.of_file.zig`; its limit is `imports` of `build.conf`.
-//! Each module counts once; `std` and `builtin` don't count.
+//! Each module counts once; `std` and `builtin` don't count, nor does an `@import` inside the body of a function or of
+//! a `test`: only what the file imports at its top level (the types of fields and signatures included).
 //! A `// imports: N` line in the comments that open a file raises its limit to N.
 const std = @import("std");
 
@@ -26,11 +27,16 @@ pub fn measure(arena: std.mem.Allocator, text: [:0]const u8) !usize {
 
 fn measureIn(arena: std.mem.Allocator, tree: *const std.zig.Ast) !usize {
     if (tree.errors.len != 0) return 0;
-    var result: usize = 0;
-    for ((try source.imports(arena, tree)).keys()) |name| {
-        if (!std.mem.eql(u8, name, "std") and !std.mem.eql(u8, name, "builtin")) result += 1;
+    const inner = try source.bodyTokens(arena, tree);
+    var found: std.array_hash_map.String(void) = .empty;
+    for (inner, 0..) |inside, index| {
+        const token: std.zig.Ast.TokenIndex = @intCast(index);
+        if (inside or !source.isImport(tree, token)) continue;
+        const name = source.importName(tree, token);
+        if (std.mem.eql(u8, name, "std") or std.mem.eql(u8, name, "builtin")) continue;
+        try found.put(arena, name, {});
     }
-    return result;
+    return found.count();
 }
 
 test "counts each module once, without the standard ones" {
@@ -43,4 +49,27 @@ test "counts each module once, without the standard ones" {
         \\const c = @import("c.zig");
     ;
     try std.testing.expectEqual(2, try measure(arena.allocator(), text));
+}
+
+test "leaves out what is imported inside a function or a test" {
+    var arena: std.heap.ArenaAllocator = .init(std.testing.allocator);
+    defer arena.deinit();
+    const text =
+        \\const a = @import("a.zig");
+        \\const S = struct {
+        \\    field: @import("field.zig").T,
+        \\    fn method(_: @import("signature.zig").T) void {
+        \\        const b = @import("b.zig");
+        \\        _ = b;
+        \\    }
+        \\};
+        \\fn f() void {
+        \\    _ = @import("a.zig");
+        \\    _ = @import("c.zig");
+        \\}
+        \\test {
+        \\    _ = @import("d.zig");
+        \\}
+    ;
+    try std.testing.expectEqual(3, try measure(arena.allocator(), text));
 }

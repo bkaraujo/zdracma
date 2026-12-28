@@ -71,10 +71,31 @@ pub fn imports(arena: std.mem.Allocator, tree: *const Ast) !std.array_hash_map.S
     var result: std.array_hash_map.String(usize) = .empty;
     for (0..tree.tokens.len) |index| {
         const token: Ast.TokenIndex = @intCast(index);
-        if (tree.tokenTag(token) != .builtin or !std.mem.eql(u8, tree.tokenSlice(token), "@import")) continue;
-        const name = std.mem.trim(u8, tree.tokenSlice(token + 2), "\"");
-        const entry = try result.getOrPut(arena, name);
+        if (!isImport(tree, token)) continue;
+        const entry = try result.getOrPut(arena, importName(tree, token));
         if (!entry.found_existing) entry.value_ptr.* = tree.tokenLocation(0, token).line + 1;
+    }
+    return result;
+}
+
+/// Whether `token` is an `@import`.
+pub fn isImport(tree: *const Ast, token: Ast.TokenIndex) bool {
+    return tree.tokenTag(token) == .builtin and std.mem.eql(u8, tree.tokenSlice(token), "@import");
+}
+
+/// The module the `@import` at `token` names.
+pub fn importName(tree: *const Ast, token: Ast.TokenIndex) []const u8 {
+    return std.mem.trim(u8, tree.tokenSlice(token + 2), "\"");
+}
+
+/// Which tokens are inside the body of a function (its signature is not) or a `test` block.
+pub fn bodyTokens(arena: std.mem.Allocator, tree: *const Ast) ![]bool {
+    const result = try testTokens(arena, tree);
+    for (0..tree.nodes.len) |index| {
+        const node: Ast.Node.Index = @fromBackingInt(@intCast(index));
+        if (tree.nodeTag(node) != .fn_decl) continue;
+        const body = tree.nodeData(node).node_and_node[1];
+        @memset(result[tree.firstToken(body) .. tree.lastToken(body) + 1], true);
     }
     return result;
 }
