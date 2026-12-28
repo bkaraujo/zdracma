@@ -2,6 +2,8 @@
 
 Toda ação mostra um aviso. A tela Configuração define posição, tempo e quantos aparecem. No desktop fica no aparelho; na web, no navegador.
 
+O tema escolhido no rodapé também fica guardado: no desktop em `theme.txt`, na web no navegador.
+
 ## Código
 
 - `module/dracma/src/main/domain/preferences/settings.zig`

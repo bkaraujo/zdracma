@@ -6,7 +6,7 @@
 
 **Textos.** Nenhum texto visível no código: `messages.text`/`messages.fill` (`domain/shared/messages.zig`) com a chave `<área>.ui.*` dos `src/resources/*.properties`, a mesma do cliente web quando o texto é o mesmo.
 
-**Livro sem lançamentos.** O cartão "Seu livro está vazio" (com o exemplo) só aparece nas telas que só leem (Início, Parcelamentos, Evolução, Patrimônio); Extrato, Projetos e Orçamento se constroem sempre, senão Lançar e Novo projeto não teriam quem os atendesse e o livro não poderia começar por elas. O exemplo não troca o orçamento que o ano já tem.
+**Livro sem lançamentos.** As telas mostram zeros, como na web; não há cartão de livro vazio.
 
 **Encaixe na arquitetura.** Camada de apresentação (adaptador de entrada). Cadeia: UI → `facade/` → `application/usecases` → `domain`. A navegação não muda sem o protótipo mudar (`navigation_test.zig`).
 

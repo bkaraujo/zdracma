@@ -53,7 +53,7 @@ grade) e o painel do lançamento no Extrato (acima dos números).
 ### 2.2 Aviso (recusa fora de formulário)
 
 Quando a tela recusa algo que não vem de um formulário (inativar uma conta raiz no Plano de contas, mudar um projeto
-arquivado, um conflito que continua retido, o exemplo que não carrega, a importação recusada na revisão, um convite que
+arquivado, um conflito que continua retido, a importação recusada na revisão, um convite que
 não espera mais resposta, a leitura da saúde recusada na Administração), a recusa aparece como aviso (toast), na
 posição, pelo tempo e na quantidade da Configuração. A tela não abre espaço para ela. O que se repete sozinho (a
 Administração lê a saúde a cada poucos segundos) avisa uma vez, até a recusa mudar.

@@ -24,6 +24,10 @@ Medido em 24/12/2026, em ReleaseSafe, numa máquina de 4 núcleos, só a leitura
 
 Inferência, não medido: que PDFs reais, maiores que os de teste, também sejam rápidos. Muitos arquivos de 10 MiB ao mesmo tempo ocupariam as threads por segundos; não foi medido com o servidor inteiro.
 
+## Telas
+
+Passos Arquivo, Revisão e Importado. Na revisão, caixa, descrição e categoria ficam na própria linha; Importar só vale com toda linha marcada com categoria. No desktop o arquivo é escolhido nas pastas (a partir de Downloads) ou digitado.
+
 ## Código
 
 - `module/dracma/src/main/infrastructure/importing/reader.zig`

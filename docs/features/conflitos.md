@@ -2,6 +2,8 @@
 
 Lançamento que não pôde ser aplicado (conta excluída sem destino, ou escrito num mês que outro dispositivo fechou) fica numa fila. Pode ser gravado de novo ou descartado; descartar só tira da fila.
 
+Desktop e web fazem o mesmo: um clique escolhe a linha, Gravar de novo ou Descartar (que pergunta antes).
+
 ## Código
 
 - `module/dracma/src/main/domain/replication/reduce.zig`

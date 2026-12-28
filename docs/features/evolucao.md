@@ -4,6 +4,8 @@ Receitas, despesas e resultado mês a mês, com total, média e percentual da re
 
 No modo `client` o cálculo vem pronto do servidor; o desktop só desenha.
 
+Considerar planejados (marcado ao abrir) conta o planejado; Exportar grava um CSV, no desktop na pasta de Downloads. A linha Resultado abre sem lançamentos próprios.
+
 ## Código
 
 - `module/dracma/src/main/domain/reporting/evolution.zig`
