@@ -538,19 +538,13 @@ test "the password goes in clear only to this machine" {
     try std.testing.expectError(error.UnsupportedAuthentication, pg.Connection.open(gpa, io, options));
 }
 
-test "what the log says of a statement stops at a quote" {
-    try std.testing.expectEqualStrings("create role ", pg.labelOf("create role \"52998224725\" login"));
-    try std.testing.expectEqualStrings("select 1", pg.labelOf("select 1"));
-    try std.testing.expectEqual(64, pg.labelOf(&@as([100]u8, @splat('x'))).len);
-}
-
 fn crowded(peer: *Peer) !void {
     try peer.startup();
     try peer.send('E', "SFATAL\x00C53300\x00Msorry, too many clients already\x00\x00");
 }
 
-/// Logs a statement with the driver at `level`, and expects the only line to end as `expected`; none when it is empty.
-fn expectLogged(level: logger.LogLevel, sql: []const u8, params: []const pg.Param, expected: []const u8) !void {
+/// Logs a statement with the driver at `level`, and expects one line for each of `expected`, ending as it.
+fn expectLogged(level: logger.LogLevel, sql: []const u8, params: []const pg.Param, expected: []const []const u8) !void {
     const MemoryChannel = @import("logger/memory_channel.zig").MemoryChannel;
     var sink = MemoryChannel.init(gpa);
     defer sink.deinit();
@@ -564,17 +558,18 @@ fn expectLogged(level: logger.LogLevel, sql: []const u8, params: []const pg.Para
 
     const statement_log = @import("persistence/driver/statement_log.zig");
     statement_log.sent(sql, params);
-    try std.testing.expectEqual(@intFromBool(expected.len > 0), sink.count());
-    try std.testing.expect(std.mem.endsWith(u8, sink.line(0), expected));
+    try std.testing.expectEqual(expected.len, sink.count());
+    for (expected, 0..) |end, index| try std.testing.expect(std.mem.endsWith(u8, sink.line(index), end));
 }
 
-test "the log has the SQL at trace, and its parameters with it at verbose" {
+test "the log has the SQL at trace, and its parameters in another line at verbose" {
     const sql = "select a\n    from t where b = $1 and c = $2";
+    const shown = " - sql: select a from t where b = $1 and c = $2";
     const params = [_]pg.Param{ "x\ny", null };
-    try expectLogged(.debug, sql, &params, "");
-    try expectLogged(.trace, sql, &params, " - sql: select a from t where b = $1 and c = $2");
-    try expectLogged(.verbose, sql, &params, " - sql: select a from t where b = $1 and c = $2 params: [$1='x y', $2=null]");
-    try expectLogged(.verbose, "select 'a'", &.{}, " - sql: select 'a' params: []");
+    try expectLogged(.debug, sql, &params, &.{});
+    try expectLogged(.trace, sql, &params, &.{shown});
+    try expectLogged(.verbose, sql, &params, &.{ shown, " - $1='x y', $2=null" });
+    try expectLogged(.verbose, "select 'a'", &.{}, &.{" - sql: select 'a'"});
 }
 
 test "the log cuts a long parameter between characters" {
@@ -583,13 +578,16 @@ test "the log cuts a long parameter between characters" {
     long[0] = 'a';
     @memcpy(long[1..], std.mem.sliceAsBytes(&accents));
     var expected: [160]u8 = undefined;
-    try expectLogged(.verbose, "select $1", &.{&long}, try std.fmt.bufPrint(&expected, "params: [$1='{s}'... (201 bytes)]", .{long[0..127]}));
+    const cut = try std.fmt.bufPrint(&expected, " - $1='{s}'... (201 bytes)", .{long[0..127]});
+    try expectLogged(.verbose, "select $1", &.{&long}, &.{ " - sql: select $1", cut });
 }
 
 test "the log never has a password nor its hash" {
-    try expectLogged(.trace, "create role \"52998224725\" login password 'x'", &.{}, " - sql: create role ***");
-    try expectLogged(.verbose, "update u set txt_password = $2 where c = $1", &.{ "1", "x" }, "params: [$1=***, $2=***]");
-    try expectLogged(.verbose, "delete from s where txt_hash = $1", &.{"x"}, "params: [$1=***]");
+    try expectLogged(.trace, "create role \"52998224725\" login password 'x'", &.{}, &.{" - sql: create role ***"});
+    const update = "update u set txt_password = $2 where c = $1";
+    try expectLogged(.verbose, update, &.{ "1", "x" }, &.{ update, " - $1=***, $2=***" });
+    const delete = "delete from s where txt_hash = $1";
+    try expectLogged(.verbose, delete, &.{"x"}, &.{ delete, " - $1=***" });
 }
 
 fn crowdedRole(peer: *Peer) !void {

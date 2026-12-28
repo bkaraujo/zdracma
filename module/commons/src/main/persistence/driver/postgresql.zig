@@ -16,7 +16,6 @@ const Socket = @import("concurrency/socket.zig").Socket;
 const scram = @import("cripto/scram.zig");
 const logger = @import("logger.zig");
 const statement_log = @import("persistence/driver/statement_log.zig");
-pub const labelOf = statement_log.labelOf;
 
 const protocol_version = 196608;
 const module_name: []const u8 = "persistence.driver";
@@ -222,11 +221,7 @@ pub const Connection = struct {
     pub fn query(self: *Connection, sql: []const u8, params: []const Param) !Rows {
         const started: clock.Stopwatch = .start();
         self.send(sql, params) catch return self.lost();
-        var rows: Rows = .{ .connection = self, .started = started };
-        const label = labelOf(sql);
-        rows.label_len = label.len;
-        @memcpy(rows.label[0..label.len], label);
-        return rows;
+        return .{ .connection = self, .started = started };
     }
 
     pub fn exec(self: *Connection, sql: []const u8, params: []const Param) !void {
@@ -431,10 +426,8 @@ pub const Connection = struct {
 pub const Rows = struct {
     connection: *Connection,
     done: bool = false,
-    /// When the query was sent, and the start of its SQL, for the timing log.
+    /// When the query was sent, for the timing log.
     started: clock.Stopwatch,
-    label: [statement_log.label_max]u8 = undefined,
-    label_len: usize = 0,
 
     pub fn next(self: *Rows) !?Row {
         while (!self.done) {
@@ -465,7 +458,7 @@ pub const Rows = struct {
     }
 
     fn logElapsed(self: *const Rows) void {
-        self.started.verbose(module_name, "query {s}", .{self.label[0..self.label_len]});
+        self.started.verbose(module_name, "query", .{});
     }
 
     fn fail(self: *Rows, body: []const u8) anyerror {

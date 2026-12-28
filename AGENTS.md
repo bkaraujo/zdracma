@@ -142,7 +142,7 @@ No CI (`-Dimports=check`) ele não reescreve: falha se algum arquivo não estive
   minúscula: `"<coisa> <verbo em -ing>"`, com números entre parênteses quando ajudam (`"pool initializing"`,
   `"journal creating (generation {d})"`, `"server starting on port {d}"`).
 - Níveis:
-  - `verbose`: passo de protocolo de baixo nível (abrir, autenticar, encerrar uma conexão do driver) e cada instrução SQL com os seus parâmetros;
+  - `verbose`: passo de protocolo de baixo nível (abrir, autenticar, encerrar uma conexão do driver) e os parâmetros de cada instrução SQL, em linha própria;
   - `trace`: ciclo de vida de componente e decisões internas (o pool reusou ou abriu conexão, um worker começou) e cada instrução SQL, sem os parâmetros;
   - `debug`: marcos do processo (janela criada, conectado ao compositor) e o fechamento de recurso compartilhado (pool,
     servidor, reator, pool de threads), com o que ele ainda tinha (`"pool {s} closing ({d} idle, {d} lent)"`);
