@@ -41,7 +41,8 @@ const Fixture = struct {
     fn init(self: *Fixture) !void {
         const embedded = @import("infrastructure/ui/gfx/font/embedded.zig");
         self.* = .{ .font_list = .{ try .parse(embedded.regular), try .parse(embedded.bold) }, .application = .init(gpa), .arena = .init(gpa) };
-        self.application.shell.screen = .gallery;
+        self.application.shell.screen = .settings;
+        try self.application.preferences.load(null, self.arena.allocator());
     }
 
     fn deinit(self: *Fixture) void {
@@ -86,21 +87,20 @@ test "the window's events ask for a frame, the rest of the platform's do not" {
 }
 
 const shell = uis.Id.root.child("shell");
-const screen = shell.child("main").child("content").child("screen");
-const form = screen.child("form");
-const actions = form.child("actions");
+const notices = shell.child("main").child("content").child("notices");
+const places = notices.child("places").at(0);
 
 test "a move of the pointer asks for a frame only when the part under it changes, or in a drag" {
     var fixture: Fixture = undefined;
     try fixture.init();
     defer fixture.deinit();
     _ = try fixture.draw();
-    const save = fixture.at(actions.child("save"));
-    const open = fixture.at(actions.child("open"));
+    const save = fixture.at(places.at(1));
+    const open = fixture.at(places.at(2));
     try expect(try fixture.event(.{ .pointer_motion = .{ .x = save[0], .y = save[1] } }));
     _ = try fixture.draw();
     const hover = fixture.application.ui.hover;
-    try equal(actions.child("save"), hover);
+    try equal(places.at(1), hover);
     for (1..4) |step| {
         const x = save[0] + @as(i32, @intCast(step));
         try expect(!try fixture.event(.{ .pointer_motion = .{ .x = x, .y = save[1] } }));
@@ -134,17 +134,17 @@ test "a move of the pointer asks for a frame only when the part under it changes
     try expect(try fixture.event(.{ .pointer_motion = .{ .x = save[0] + 2, .y = save[1] } }));
 }
 
-test "a frame paints the gallery; a click on its buttons acts" {
+test "a frame paints the screen; a click on its buttons acts" {
     var fixture: Fixture = undefined;
     try fixture.init();
     defer fixture.deinit();
     const list = try fixture.draw();
     try expect(list.len > 4);
     try equal(std.meta.Tag(commands.Command).fill, std.meta.activeTag(list[0]));
-    try fixture.click(actions.child("save"));
-    try equal(@as(u32, 1), fixture.application.gallery.saved);
-    try fixture.click(actions.child("open"));
-    try expect(fixture.application.gallery.dialog.open);
+    try fixture.click(places.at(1));
+    try equal(@as(u8, 1), fixture.application.preferences.place);
+    try fixture.click(notices.child("actions").child("save"));
+    try equal(@as(u8, 1), fixture.application.preferences.toasts.count);
 }
 
 fn key(fixture: *Fixture, which: events.Key, modifiers: events.Modifiers) !void {
@@ -152,86 +152,43 @@ fn key(fixture: *Fixture, which: events.Key, modifiers: events.Modifiers) !void 
     _ = try fixture.draw();
 }
 
-test "the form: Enter in the field, the box, Clear, the clipboard through the host" {
+test "the form: Enter in the field, the clipboard through the host" {
     var fixture: Fixture = undefined;
     try fixture.init();
     defer fixture.deinit();
     _ = try fixture.draw();
-    const gallery = &fixture.application.gallery;
-    fixture.application.ui.focus = form.child("description");
+    const preferences = &fixture.application.preferences;
+    preferences.seconds.clear();
+    fixture.application.ui.focus = notices.child("seconds");
     var text: events.Text = .{};
-    text.len = 4;
-    @memcpy(text.bytes[0..4], "pão");
+    text.len = 2;
+    @memcpy(text.bytes[0..2], "12");
     _ = try fixture.event(.{ .text = text });
     _ = try fixture.draw();
     try key(&fixture, .enter, .{});
-    try std.testing.expectEqualStrings("Enter no campo", gallery.said);
+    try equal(@as(u8, 12), preferences.settings.of(.DURATION_TOAST));
+    try equal(@as(u8, 1), preferences.toasts.count);
     _ = try fixture.event(.{ .key = .{ .key = .character, .codepoint = 'a', .pressed = true, .modifiers = .{ .control = true } } });
     _ = try fixture.draw();
     _ = try fixture.event(.{ .key = .{ .key = .character, .codepoint = 'c', .pressed = true, .modifiers = .{ .control = true } } });
     _ = try fixture.draw();
-    try equal(@as(usize, 4), fixture.clipboard.copied);
+    try equal(@as(usize, 2), fixture.clipboard.copied);
     _ = try fixture.event(.{ .key = .{ .key = .character, .codepoint = 'v', .pressed = true, .modifiers = .{ .control = true } } });
     _ = try fixture.draw();
     try equal(@as(usize, 1), fixture.clipboard.pasted);
-    try key(&fixture, .tab, .{});
-    _ = try fixture.event(.{ .key = .{ .key = .character, .codepoint = ' ', .pressed = true } });
-    _ = try fixture.draw();
-    try expect(gallery.reconciled);
-    try std.testing.expectEqualStrings("caixa marcada", gallery.said);
-    try fixture.click(actions.child("clear"));
-    try std.testing.expectEqualStrings("", gallery.description.slice());
 }
 
 test "without a host the clipboard's requests are dropped" {
     var fixture: Fixture = undefined;
     try fixture.init();
     defer fixture.deinit();
-    try fixture.application.gallery.description.set("x");
+    try fixture.application.preferences.seconds.set("9");
     _ = try fixture.draw();
-    fixture.application.ui.focus = form.child("description");
+    fixture.application.ui.focus = notices.child("seconds");
     try fixture.application.ui.feed(.{ .key = .{ .key = .character, .codepoint = 'a', .modifiers = .{ .control = true } } });
     try fixture.application.ui.feed(.{ .key = .{ .key = .character, .codepoint = 'c', .modifiers = .{ .control = true } } });
     _ = try fixture.draw();
     try equal(@as(usize, 0), fixture.clipboard.copied);
-}
-
-test "the list and the table pages; a row chosen by a click" {
-    var fixture: Fixture = undefined;
-    try fixture.init();
-    defer fixture.deinit();
-    _ = try fixture.draw();
-    const tabs = screen.child("tabs");
-    try fixture.click(tabs.at(1));
-    try equal(@as(usize, 1), fixture.application.gallery.page);
-    _ = try fixture.draw();
-    try fixture.click(tabs.at(2));
-    _ = try fixture.draw();
-    const rows = screen.child("table").child("rows").child("rows");
-    try fixture.click(rows.at(3));
-    try equal(@as(?usize, 3), fixture.application.gallery.chosen);
-}
-
-test "the dialog: Cancel, Escape and Save close it" {
-    var fixture: Fixture = undefined;
-    try fixture.init();
-    defer fixture.deinit();
-    const gallery = &fixture.application.gallery;
-    const card = uis.Id.root.child("dialog").child("card");
-    _ = try fixture.draw();
-    gallery.dialog.open = true;
-    _ = try fixture.draw();
-    try fixture.click(card.child("actions").child("cancel"));
-    try expect(!gallery.dialog.open);
-    gallery.dialog.open = true;
-    _ = try fixture.draw();
-    try key(&fixture, .escape, .{});
-    try expect(!gallery.dialog.open);
-    gallery.dialog.open = true;
-    _ = try fixture.draw();
-    try fixture.click(card.child("actions").child("ok"));
-    try expect(!gallery.dialog.open);
-    try equal(@as(u32, 1), gallery.saved);
 }
 
 test "the host reaches the clipboard" {
@@ -241,22 +198,6 @@ test "the host reaches the clipboard" {
     try host.paste();
     try equal(@as(usize, 3), clipboard.copied);
     try equal(@as(usize, 1), clipboard.pasted);
-}
-
-test "the money page: the date field opens its calendar over the screen, and a day picks" {
-    var fixture: Fixture = undefined;
-    try fixture.init();
-    defer fixture.deinit();
-    const finances = &fixture.application.gallery.finances;
-    _ = try fixture.draw();
-    try fixture.click(screen.child("tabs").at(3));
-    _ = try fixture.draw();
-    try fixture.click(screen.child("finances").child("entry").child("date"));
-    try expect(finances.picker.open);
-    _ = try fixture.draw();
-    try fixture.click(uis.Id.root.child("calendar").child("card").child("days").at(1).at(8));
-    try expect(!finances.picker.open);
-    try equal(@as(u8, 8), finances.date.day);
 }
 
 test "the menu's foot switches between light, dark and the system's, by icons" {

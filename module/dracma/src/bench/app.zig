@@ -126,7 +126,6 @@ pub fn main(init: std.process.Init) !void {
     for ([_]shells.Choice{ .light, .dark }) |scheme| {
         application.shell.choice = scheme;
         for (std.enums.values(shells.Screen)) |screen| {
-            if (screen == .gallery) continue;
             application.shell.screen = screen;
             var label: [64]u8 = undefined;
             try bench.frame(try std.fmt.bufPrint(&label, "{t} {t} (first)", .{ scheme, screen }));
@@ -153,7 +152,6 @@ pub fn main(init: std.process.Init) !void {
         try bench.frame(try std.fmt.bufPrint(&label, "click {s}: after", .{name}));
     }
     for (std.enums.values(shells.Screen)) |screen| {
-        if (screen == .gallery) continue;
         application.shell.screen = screen;
         try bench.frame("screen");
         var label: [64]u8 = undefined;

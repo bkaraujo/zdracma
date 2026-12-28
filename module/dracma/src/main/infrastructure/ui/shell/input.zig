@@ -9,14 +9,31 @@ const inputs = @import("infrastructure/ui/toolkit/input.zig");
 pub const Carry = struct {
     x: i32 = 0,
     y: i32 = 0,
+    /// How many times farther than the platform says the wheel moves (Configuração).
+    factor: u8 = 1,
+    /// What a swipe with Control moved short of a step of the font.
+    swiped: i32 = 0,
+
+    /// How far a swipe goes for each step of the font, in 1/64 of a pixel.
+    const swipe = 24 * 64;
 
     /// The whole pixels of `wheel` with what was left before; the rest is kept.
     fn take(self: *Carry, wheel: events.Scroll) ?inputs.Event {
-        const x = self.x +| wheel.dx;
-        const y = self.y +| wheel.dy;
-        self.* = .{ .x = @rem(x, 64), .y = @rem(y, 64) };
+        const x = self.x +| wheel.dx *| self.factor;
+        const y = self.y +| wheel.dy *| self.factor;
+        self.x = @rem(x, 64);
+        self.y = @rem(y, 64);
         const moved: [2]i32 = .{ @divTrunc(x, 64), @divTrunc(y, 64) };
         return if (moved[0] == 0 and moved[1] == 0) null else .{ .scroll = moved };
+    }
+
+    /// The steps `wheel` with Control makes the font grow, up is larger: one for each notch, or for each `swipe` of a
+    /// touchpad.
+    pub fn grown(self: *Carry, wheel: events.Scroll) i32 {
+        if (wheel.steps_y != 0) return 0 -| wheel.steps_y;
+        const moved = self.swiped -| wheel.dy;
+        self.swiped = @rem(moved, swipe);
+        return @divTrunc(moved, swipe);
     }
 };
 

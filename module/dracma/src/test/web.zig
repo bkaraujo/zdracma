@@ -126,7 +126,7 @@ const groups = [_]struct { []const u8, []const u8, []const struct { []const u8, 
     .{ "records", "Cadastro", &.{ .{ "chart", "Plano de contas" }, .{ "projects", "Projetos" }, .{ "budget", "Orçamento" } } },
     .{ "entries", "Lançamentos", &.{ .{ "statement", "Extrato" }, .{ "installments", "Parcelamentos" }, .{ "importing", "Importação" } } },
 };
-const foot = "Conflitos|Livro e membros|Configuração|Sair|Sobre|Componentes";
+const foot = "Conflitos|Livro e membros|Configuração|Sair|Sobre";
 
 /// The tools of each screen: period, search and action.
 const tools = [_]struct { []const u8, []const u8, bool, ?[]const u8 }{
@@ -142,7 +142,6 @@ const tools = [_]struct { []const u8, []const u8, bool, ?[]const u8 }{
     .{ "conflicts", "none", true, null },
     .{ "settings", "none", false, null },
     .{ "about", "none", false, null },
-    .{ "gallery", "none", false, null },
 };
 
 const groups_script =
@@ -1190,7 +1189,59 @@ test "Configuração: the time refused by the server is said; what is saved is k
     try b.waitText(".settings .said", "");
 }
 
-test "Sobre and Componentes: what the program is; the pieces of the screens, the list that filters, a notice and a dialog" {
+/// The font of the body text as shown in the side bar and in the screens, by its zoom, and what is kept of both.
+const fonts_script =
+    \\const shown = (name) => Math.round(Number(getComputedStyle(document.querySelector(name)).zoom) * 14);
+    \\return [shown(".side"), shown(".main"), localStorage.getItem("dracma.settings.FONT_SIDE"), localStorage.getItem("dracma.settings.FONT_SCREENS")].join("|");
+;
+
+/// The wheel over the part arguments[0], by arguments[1], with Control or not; whether the browser was kept from its own.
+const wheel_script =
+    \\const event = new WheelEvent("wheel", {deltaY: arguments[1], ctrlKey: arguments[2], bubbles: true, cancelable: true});
+    \\document.querySelector(arguments[0]).dispatchEvent(event);
+    \\return String(event.defaultPrevented);
+;
+
+test "Configuração: Control and the wheel change the font under the pointer; the numbers of the display are checked and used" {
+    var setup: Setup = undefined;
+    try setup.init();
+    defer setup.deinit();
+    const b = &setup.browser;
+    var arena = std.heap.ArenaAllocator.init(gpa);
+    defer arena.deinit();
+    const a = arena.allocator();
+    try setup.open();
+    try b.go("/configuracao");
+    try b.waitSelector("[data-display]");
+    try equalText("14|14||", try b.text(a, fonts_script, .{}));
+    try equalText("false", try b.text(a, wheel_script, .{ ".main .screen", 120, false }));
+    try equalText("true", try b.text(a, wheel_script, .{ ".main .screen", -120, true }));
+    try equalText("true", try b.text(a, wheel_script, .{ ".side .menu", 120, true }));
+    try equalText("13|15|13|15", try b.text(a, fonts_script, .{}));
+    try equalText("1|13|15", try b.text(a, "return [...document.querySelectorAll('[data-display] input')].map((one) => one.value).join('|');", .{}));
+    try b.fill("input[name=FONT_SIDE]", "25");
+    try b.click("[data-display] [data-action=save]");
+    try b.waitText("[data-display] .said", "A fonte da barra lateral deve ser de 10 a 24 px inteiros");
+    try b.fill("input[name=FONT_SIDE]", "18");
+    try b.fill("input[name=SCROLL_FACTOR]", "3");
+    try b.click("[data-display] [data-action=save]");
+    try b.waitText(".toast:last-child .text", "Configuração salva");
+    try equalText("18|15|18|15", try b.text(a, fonts_script, .{}));
+    // The part under the wheel goes three times as far.
+    const table =
+        \\const box = document.createElement("div");
+        \\box.id = "tall";
+        \\box.style = "height: 100px; overflow-y: auto";
+        \\box.append(document.createElement("div"));
+        \\box.firstChild.style.height = "5000px";
+        \\document.querySelector(".main .screen").append(box);
+        \\box.firstChild.dispatchEvent(new WheelEvent("wheel", {deltaY: 100, bubbles: true, cancelable: true}));
+        \\return String(Math.round(box.scrollTop));
+    ;
+    try equalText("300", try b.text(a, table, .{}));
+}
+
+test "Sobre: what the program is" {
     var setup: Setup = undefined;
     try setup.init();
     defer setup.deinit();
@@ -1202,16 +1253,6 @@ test "Sobre and Componentes: what the program is; the pieces of the screens, the
     try b.go("/sobre");
     try b.waitSelector("[data-about]");
     try equalText("Programa|Dados|Fonte|Ícones|Valores", try b.text(a, "return [...document.querySelectorAll('[data-about]')].map((one) => one.dataset.about).join('|');", .{}));
-    try b.go("/componentes");
-    try b.waitSelector("[data-gallery]");
-    try b.fill("[data-combo=sample] input", "sa");
-    try b.wait("[...document.querySelectorAll('[data-combo=sample] .option')].map((one) => one.textContent).join('|') === 'Saúde'");
-    try b.click("[data-action=toast]");
-    try b.waitText(".toast:last-child .text", "Aviso de exemplo");
-    try b.click("[data-action=dialog]");
-    try b.waitText(".dialog .heading", "Diálogo de exemplo");
-    try b.click(".dialog [data-action=confirm]");
-    try b.wait("!document.querySelector('.dialog')");
 }
 
 test "Administração: in the menu of an administrator; the password typed again, the mode with its health, and Sair do modo" {
@@ -1225,7 +1266,7 @@ test "Administração: in the menu of an administrator; the password typed again
     setup.served.api.routes.admins = &Api.admins;
     try setup.open();
     const feet = "return [...document.querySelectorAll('.foot .nav-item')].map((item) => item.textContent).join('|');";
-    try equalText("Conflitos|Livro e membros|Configuração|Administração|Sair|Sobre|Componentes", try b.text(a, feet, .{}));
+    try equalText("Conflitos|Livro e membros|Configuração|Administração|Sair|Sobre", try b.text(a, feet, .{}));
 
     try b.click(".foot [data-nav=admin]");
     try b.waitText(".bar .title", "Administração");

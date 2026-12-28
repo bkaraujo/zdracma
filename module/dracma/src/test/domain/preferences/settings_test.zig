@@ -42,3 +42,15 @@ test "the notices' place and how many show at once have ranges of their own" {
     try equalText("settings.TOAST_LIMIT.range", settings.set(&all, "TOAST_LIMIT", "6").refused.key);
     try equal(@as(u8, 1), all.of(.TOAST_POSITION));
 }
+
+test "the scroll and the fonts: their defaults and ranges; a step stops at the end of the range" {
+    var all: settings.Settings = .{};
+    for ([_]settings.Setting{ .SCROLL_FACTOR, .FONT_SIDE, .FONT_SCREENS }, [_]u8{ 1, 14, 14 }) |setting, value| try equal(value, all.of(setting));
+    try equal(@as(u8, 10), settings.set(&all, "SCROLL_FACTOR", "10").done);
+    try equalText("settings.SCROLL_FACTOR.range", settings.set(&all, "SCROLL_FACTOR", "11").refused.key);
+    try equalText("settings.FONT_SIDE.range", settings.set(&all, "FONT_SIDE", "9").refused.key);
+    try equalText("settings.FONT_SCREENS.range", settings.set(&all, "FONT_SCREENS", "25").refused.key);
+    try equal(@as(u8, 16), all.stepped(.FONT_SIDE, 2));
+    try equal(@as(u8, 10), all.stepped(.FONT_SIDE, -9));
+    try equal(@as(u8, 24), all.stepped(.FONT_SIDE, std.math.maxInt(i32)));
+}

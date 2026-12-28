@@ -140,5 +140,5 @@ Projeto é um planejamento simples, sem a formalidade do orçamento: sem datas. 
 
 ### Configurações
 
-- `DURATION_TOAST` (3) e `DURATION_HIGHLIGHT` (5): segundos inteiros de 1 a 60; `TOAST_POSITION` (6): onde os avisos aparecem, 1 a 3 no alto e 4 a 6 embaixo, da esquerda para a direita; `TOAST_LIMIT` (3): quantos avisos ao mesmo tempo, 1 a 5. Ausente ou inválido usa o padrão; nome desconhecido é recusado.
+- `DURATION_TOAST` (3) e `DURATION_HIGHLIGHT` (5): segundos inteiros de 1 a 60; `TOAST_POSITION` (6): onde os avisos aparecem, 1 a 3 no alto e 4 a 6 embaixo, da esquerda para a direita; `TOAST_LIMIT` (3): quantos avisos ao mesmo tempo, 1 a 5; `SCROLL_FACTOR` (1): quantas vezes mais a roda do mouse rola, 1 a 10; `FONT_SIDE` e `FONT_SCREENS` (14): a fonte da barra lateral e a das telas, em px, 10 a 24. Ausente ou inválido usa o padrão; nome desconhecido é recusado.
 - Regra do dono: toda ação feita mostra um aviso (toast) configurável em posição, tempo e quantidade (as três chaves acima).

@@ -1,7 +1,8 @@
 /*
  * Configuração, after the prototype: Avisos, with how long a notice shows (1 to 60 seconds), where on the window and how
- * many at once. They are of this device, as on the desktop: the server checks them by the rule of the desktop and gives
- * them back as kept (POST /settings), and this browser keeps them; the screen only draws and sends what is typed.
+ * many at once; and Exibição, with how fast the wheel scrolls and the fonts of the side bar and of the screens. They are of
+ * this device, as on the desktop: the server checks them by the rule of the desktop and gives them back as kept
+ * (POST /settings), and this browser keeps them; the screen only draws and sends what is typed.
  */
 (() => {
     "use strict";
@@ -25,16 +26,19 @@
         return root;
     };
 
-    const draw = (body) => {
-        const seconds = App.labeled({name: "seconds", caption: App.t("settings.ui.seconds"), value: String(Toast.setting("DURATION_TOAST"))});
-        seconds.querySelector("input").setAttribute("inputmode", "numeric");
-        const place = choices("position", App.t("settings.ui.place"), places.map((label, index) => ({label, value: index + 1})), Toast.setting("TOAST_POSITION"));
-        const limit = choices("limit", App.t("settings.ui.limit"), [1, 2, 3, 4, 5].map((n) => ({label: String(n), value: n})), Toast.setting("TOAST_LIMIT"));
+    /** A whole number typed: the setting `setting`, in the field `name`. */
+    const number = (name, setting, caption) => {
+        const root = App.labeled({name, caption, value: String(Toast.setting(setting))});
+        root.querySelector("input").setAttribute("inputmode", "numeric");
+        return root;
+    };
+
+    /** The line of what was refused, and Salvar: `typed` gives the settings to keep, as [name, value]. */
+    const saving = (typed) => {
         const said = App.saidLine();
         const save = h("button.primary", {type: "button", "data-action": "save"}, App.t("ui.common.save"));
         save.addEventListener("click", () => App.busy(save, async () => {
-            const settings = [["DURATION_TOAST", seconds.querySelector("input").value], ["TOAST_POSITION", String(place.value)],
-                ["TOAST_LIMIT", String(limit.value)]].map(([name, value]) => ({name, value}));
+            const settings = typed().map(([name, value]) => ({name, value}));
             const done = await App.api("POST", "/settings", {send: "access.Settings", body: {settings}, as: "access.Settings"});
             if (!done.ok) {
                 said.textContent = App.said(done.refused);
@@ -42,14 +46,31 @@
             }
             said.textContent = "";
             done.value.settings.forEach((setting) => localStorage.setItem(`dracma.settings.${setting.name}`, setting.value));
+            Display.apply();
             Toast.show(App.t("settings.ui.saved"));
         }, () => {
             said.textContent = App.said({key: "server.unreachable"});
         }));
-        App.fill(body, h("section.card.settings", {"aria-labelledby": "avisos"},
-            h("div", h("h2.heading#avisos", App.t("settings.ui.title")), h("p.muted", App.t("settings.ui.text"))),
-            seconds, place, limit, said, h("div.row", save)));
+        return [said, h("div.row", save)];
     };
 
-    Shell.body("settings", {draw});
+    const notices = () => {
+        const seconds = number("seconds", "DURATION_TOAST", App.t("settings.ui.seconds"));
+        const place = choices("position", App.t("settings.ui.place"), places.map((label, index) => ({label, value: index + 1})), Toast.setting("TOAST_POSITION"));
+        const limit = choices("limit", App.t("settings.ui.limit"), [1, 2, 3, 4, 5].map((n) => ({label: String(n), value: n})), Toast.setting("TOAST_LIMIT"));
+        return h("section.card.settings", {"aria-labelledby": "avisos"},
+            h("div", h("h2.heading#avisos", App.t("settings.ui.title")), h("p.muted", App.t("settings.ui.text"))),
+            seconds, place, limit, ...saving(() => [["DURATION_TOAST", seconds.querySelector("input").value],
+                ["TOAST_POSITION", String(place.value)], ["TOAST_LIMIT", String(limit.value)]]));
+    };
+
+    const display = () => {
+        const fields = [["SCROLL_FACTOR", App.t("settings.ui.scroll")], ["FONT_SIDE", App.t("settings.ui.font.side")],
+            ["FONT_SCREENS", App.t("settings.ui.font.screens")]].map(([name, caption]) => number(name, name, caption));
+        return h("section.card.settings", {"aria-labelledby": "exibicao", "data-display": ""},
+            h("div", h("h2.heading#exibicao", App.t("settings.ui.display.title")), h("p.muted", App.t("settings.ui.display.text"))),
+            h("div.row.form", fields), ...saving(() => fields.map((field) => field.querySelector("input")).map((input) => [input.name, input.value])));
+    };
+
+    Shell.body("settings", {draw: (body) => App.fill(body, notices(), display())});
 })();

@@ -2,6 +2,8 @@
  * What every screen shares, by the rules of the owner (AGENTS.md, "Interface: protótipo e condutores"):
  * - Toast: every action done shows a notice, at the position, for the time and as many at once as Configuração says
  *   (kept on this device, as the desktop keeps them: DURATION_TOAST 1 to 60 s, TOAST_POSITION 1 to 6, TOAST_LIMIT 1 to 5).
+ * - Display: the font of the side bar and that of the screens (FONT_SIDE and FONT_SCREENS, 10 to 24 px), which Control and
+ *   the wheel change at once, and how fast the wheel scrolls (SCROLL_FACTOR, 1 to 10); kept on this device too.
  * - Money: every amount and every percentage with 2 places (1.234,56, R$ 1.234,56 and 49,50%), and an amount typed.
  * - Days: the days and months the server sends (days since 1970-01-01), as the screens write them.
  * - Combo: every list of choice filters while something is typed.
@@ -13,6 +15,9 @@ const Toast = (() => {
         DURATION_TOAST: {fallback: 3, range: [1, 60]},
         TOAST_POSITION: {fallback: 6, range: [1, 6]},
         TOAST_LIMIT: {fallback: 3, range: [1, 5]},
+        SCROLL_FACTOR: {fallback: 1, range: [1, 10]},
+        FONT_SIDE: {fallback: 14, range: [10, 24]},
+        FONT_SCREENS: {fallback: 14, range: [10, 24]},
     };
 
     /** The setting in use: what this device keeps, or the default when it keeps nothing valid. */
@@ -44,7 +49,85 @@ const Toast = (() => {
         setTimeout(() => toast.remove(), setting("DURATION_TOAST") * 1000);
     };
 
-    return Object.freeze({show, setting});
+    /** The setting `by` away from the one in use, up to the end of its range, kept on this device. */
+    const step = (name, by) => {
+        const [least, most] = settings[name].range;
+        const value = Math.min(Math.max(setting(name) + by, least), most);
+        localStorage.setItem(`dracma.settings.${name}`, String(value));
+        return value;
+    };
+
+    return Object.freeze({show, setting, step});
+})();
+
+const Display = (() => {
+    "use strict";
+    /** The body text of app.css, in px: at this size nothing is zoomed. */
+    const body = 14;
+    /** The pixels of a line, where the browser tells the wheel in lines. */
+    const line = 40;
+    /** The pixels a touchpad moves for each step of the font; a wheel's notch is a step by itself. */
+    const swipe = 50;
+    let swiped = 0;
+
+    /** The page takes the fonts kept. */
+    const apply = () => {
+        const root = document.documentElement.style;
+        root.setProperty("--side-zoom", String(Toast.setting("FONT_SIDE") / body));
+        root.setProperty("--screens-zoom", String(Toast.setting("FONT_SCREENS") / body));
+    };
+
+    /** The steps the wheel makes the font grow: up is larger. */
+    const steps = (event) => {
+        if (event.deltaMode !== 0 || Math.abs(event.deltaY) >= swipe) return -Math.sign(event.deltaY);
+        swiped -= event.deltaY;
+        const whole = Math.trunc(swiped / swipe);
+        swiped -= whole * swipe;
+        return whole;
+    };
+
+    /** Control and the wheel: the font of what is under the pointer, in place of the zoom of the browser. */
+    const resize = (event) => {
+        event.preventDefault();
+        const by = steps(event);
+        if (by === 0) return;
+        const name = event.target.closest(".side") ? "FONT_SIDE" : "FONT_SCREENS";
+        const value = Toast.step(name, by);
+        apply();
+        const field = document.querySelector(`.settings input[name=${name}]`);
+        if (field) field.value = String(value);
+    };
+
+    const scrolls = (style) => style === "auto" || style === "scroll";
+    /** Whether `element` still goes `by` pixels that way, of `size` in all, `seen` in sight and `at` gone. */
+    const goes = (by, at, seen, size) => by < 0 ? at > 0 : by > 0 && at + seen < size - 1;
+
+    /** What the wheel over `target` scrolls: the nearest part that still goes that way, or the page. */
+    const scrolled = (target, x, y) => {
+        for (let at = target; at && at !== document.body; at = at.parentElement) {
+            const style = getComputedStyle(at);
+            if (scrolls(style.overflowY) && goes(y, at.scrollTop, at.clientHeight, at.scrollHeight)) return at;
+            if (scrolls(style.overflowX) && goes(x, at.scrollLeft, at.clientWidth, at.scrollWidth)) return at;
+        }
+        return document.scrollingElement;
+    };
+
+    document.addEventListener("wheel", (event) => {
+        if (event.ctrlKey) return resize(event);
+        const factor = Toast.setting("SCROLL_FACTOR");
+        // As the browser does it.
+        if (factor === 1 || event.defaultPrevented) return;
+        event.preventDefault();
+        const unit = factor * (event.deltaMode === 0 ? 1 : event.deltaMode === 1 ? line : window.innerHeight);
+        // Shift turns the wheel sideways, where the browser did not already.
+        const sideways = event.shiftKey && event.deltaX === 0;
+        const x = (sideways ? event.deltaY : event.deltaX) * unit;
+        const y = sideways ? 0 : event.deltaY * unit;
+        scrolled(event.target, x, y).scrollBy(x, y);
+    }, {passive: false});
+
+    apply();
+    return Object.freeze({apply});
 })();
 
 const Money = (() => {

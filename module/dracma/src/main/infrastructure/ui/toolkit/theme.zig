@@ -69,6 +69,13 @@ pub fn style(font: commands.FontId, points: u16, scale: u16) texts.Style {
     return .{ .font = font, .size = points *| 64, .scale = scale };
 }
 
+/// The scale (1/120) that makes the body text `points` high where it would be `Sizes.body` at `scale`: what is
+/// described with it, its texts, rows and widths, grows alike.
+pub fn scaled(scale: u16, points: u8) u16 {
+    const body: u32 = (Sizes{}).body;
+    return @intCast((@as(u32, scale) * points + body / 2) / body);
+}
+
 fn rgb(value: u24) Color {
     return .{ .r = @truncate(value >> 16), .g = @truncate(value >> 8), .b = @truncate(value), .a = 255 };
 }
