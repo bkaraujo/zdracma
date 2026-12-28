@@ -47,7 +47,7 @@ test "the fixed columns of a table follow the scale of the window, also where th
         try desk.init(true);
         defer desk.deinit();
         try doubled(&desk, .statement);
-        try columnOf(&desk, screen.child("columns").child("main").child("entries"), 3, 280);
+        try columnOf(&desk, screen.child("columns").child("main").child("entries"), 3, 240);
         try columnOf(&desk, screen.child("columns").child("main").child("entries"), 4, 160);
     }
     {

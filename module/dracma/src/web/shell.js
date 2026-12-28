@@ -67,7 +67,7 @@ const Shell = (() => {
         const button = h("button.brand", {type: "button", "data-action": "choose", title: App.t("shell.change_ledger")},
             h("img", {src: "/static/favicon.png", alt: ""}),
             h("span.names", h("span.title", "dracma"), h("span.caption", {"data-signed": ""}, App.t("shell.signed", {ledger: ledger.name, user: Access.firstName(signed.name)}))),
-            h("span.change", "›"));
+            h("span.change", Screens.icon("change", 10)));
         button.addEventListener("click", () => App.go("/livros"));
         return button;
     };
@@ -75,7 +75,7 @@ const Shell = (() => {
     const menu = (current) => h("nav.menu", groups.map((group) => {
         const open = opened === group.name;
         const head = h("button.group-head", {type: "button", "aria-expanded": String(open), "data-group-head": group.name},
-            group.title, h("span.count", String(group.screens.length)));
+            group.title, h("span.chevron", Screens.icon(open ? "down" : "right", 12)), h("span.count", String(group.screens.length)));
         head.addEventListener("click", () => {
             opened = open ? null : group.name;
             redraw();
@@ -90,11 +90,29 @@ const Shell = (() => {
         return out;
     }));
 
+    /** The icons of the schemes, of Font Awesome Free (CC BY 4.0), as on the desktop. */
+    const marks = {
+        light: "M320 32C328.4 32 336.3 36.4 340.6 43.7L396.1 136.3L500.9 110C509.1 108 517.8 110.4 523.7 116.3C529.6 122.2 532 131 530 139.1L503.7 243.8L596.4 299.3C603.6 303.6 608.1 311.5 608.1 319.9C608.1 328.3 603.7 336.2 596.4 340.5L503.7 396.1L530 500.8C532 509 529.6 517.7 523.7 523.6C517.8 529.5 509 532 500.9 530L396.2 503.7L340.7 596.4C336.4 603.6 328.5 608.1 320.1 608.1C311.7 608.1 303.8 603.7 299.5 596.4L243.9 503.7L139.2 530C131 532 122.4 529.6 116.4 523.7C110.4 517.8 108 509 110 500.8L136.2 396.1L43.6 340.6C36.4 336.2 32 328.4 32 320C32 311.6 36.4 303.7 43.7 299.4L136.3 243.9L110 139.1C108 130.9 110.3 122.3 116.3 116.3C122.3 110.3 131 108 139.2 110L243.9 136.2L299.4 43.6L301.2 41C305.7 35.3 312.6 31.9 320 31.9zM320 176C240.5 176 176 240.5 176 320C176 399.5 240.5 464 320 464C399.5 464 464 399.5 464 320C464 240.5 399.5 176 320 176zM320 416C267 416 224 373 224 320C224 267 267 224 320 224C373 224 416 267 416 320C416 373 373 416 320 416z",
+        dark: "M320 64C178.6 64 64 178.6 64 320C64 461.4 178.6 576 320 576C388.8 576 451.3 548.8 497.3 504.6C504.6 497.6 506.7 486.7 502.6 477.5C498.5 468.3 488.9 462.6 478.8 463.4C473.9 463.8 469 464 464 464C362.4 464 280 381.6 280 280C280 207.9 321.5 145.4 382.1 115.2C391.2 110.7 396.4 100.9 395.2 90.8C394 80.7 386.6 72.5 376.7 70.3C358.4 66.2 339.4 64 320 64z",
+        system: "M128 96C92.7 96 64 124.7 64 160L64 416C64 451.3 92.7 480 128 480L272 480L256 528L184 528C170.7 528 160 538.7 160 552C160 565.3 170.7 576 184 576L456 576C469.3 576 480 565.3 480 552C480 538.7 469.3 528 456 528L384 528L368 480L512 480C547.3 480 576 451.3 576 416L576 160C576 124.7 547.3 96 512 96L128 96zM160 160L480 160C497.7 160 512 174.3 512 192L512 352C512 369.7 497.7 384 480 384L160 384C142.3 384 128 369.7 128 352L128 192C128 174.3 142.3 160 160 160z",
+    };
+
+    const markOf = (choice) => {
+        const space = "http://www.w3.org/2000/svg";
+        const svg = document.createElementNS(space, "svg");
+        svg.setAttribute("viewBox", "0 0 640 640");
+        svg.setAttribute("aria-hidden", "true");
+        const path = document.createElementNS(space, "path");
+        path.setAttribute("d", marks[choice]);
+        svg.append(path);
+        return svg;
+    };
+
     const schemeChoices = () => {
-        const choices = [["light", App.t("shell.scheme.light"), "☀"], ["dark", App.t("shell.scheme.dark"), "☾"], ["system", App.t("shell.scheme.system"), "▭"]];
-        return h("div.scheme", choices.map(([choice, label, mark]) => {
+        const choices = ["light", "dark", "system"].map((choice) => [choice, App.t(`shell.scheme.${choice}`)]);
+        return h("div.scheme", choices.map(([choice, label]) => {
             const button = h("button", {type: "button", title: label, "aria-label": label, "data-scheme": choice,
-                class: App.scheme.get() === choice ? "current" : ""}, mark);
+                class: App.scheme.get() === choice ? "current" : ""}, markOf(choice));
             button.addEventListener("click", () => {
                 App.scheme.set(choice);
                 redraw();
@@ -116,7 +134,7 @@ const Shell = (() => {
         return line;
     };
 
-    const side = (current) => h("aside.side", brand(), menu(current), h("div.space"), footNav(current), h("div.footer", closedLine(), schemeChoices()));
+    const side = (current) => h("aside.side", brand(), h("div.nav.wheels", menu(current), h("div.space"), footNav(current)), h("div.footer", closedLine(), schemeChoices()));
 
     /** The tools of the screen, at the top of its content; none when it has none. */
     const tools = (screen) => {
@@ -127,14 +145,8 @@ const Shell = (() => {
             const step = spec.period === "year" ? 12 : 1;
             const previous = h("button", {type: "button", "data-action": "previous", "aria-label": App.t("shell.period.previous")}, "<");
             const next = h("button", {type: "button", "data-action": "next", "aria-label": App.t("shell.period.next")}, ">");
-            previous.addEventListener("click", () => {
-                move(-step);
-                redraw();
-            });
-            next.addEventListener("click", () => {
-                move(step);
-                redraw();
-            });
+            previous.addEventListener("click", () => movePeriod(-step));
+            next.addEventListener("click", () => movePeriod(step));
             row.append(h("div.period", {"data-period": spec.period}, previous, h("span.shown", periodText(spec.period)), next));
         }
         row.append(h("div.grow"));
@@ -191,7 +203,7 @@ const Shell = (() => {
     const fillBody = (body, screen) => {
         const draws = bodies[screen]?.draw;
         if (draws) draws(body, {period: {...period}, search: query});
-        else body.append(h("p.muted", {"data-coming": ""}, App.t("shell.coming")));
+        else App.fill(body, h("p.muted", {"data-coming": ""}, App.t("shell.coming")));
     };
 
     const redraw = () => {
@@ -202,8 +214,18 @@ const Shell = (() => {
     const refresh = () => {
         const body = drawn?.content.querySelector(".screen[data-body]");
         if (!body) return;
-        body.replaceChildren();
+        // What is there stays until the answer comes: nothing flickers.
         fillBody(body, drawn.screen);
+    };
+
+    /** Another period: only its text and the body change, so the button keeps the keyboard. */
+    const movePeriod = (months) => {
+        move(months);
+        const row = $(drawn.content).find(".tools[data-tools]");
+        row.find(".period .shown").text(periodText(screens[drawn.screen].period));
+        // The buttons of the screen in the tools may depend on the period.
+        if (bodies[drawn.screen]?.tools) return redraw();
+        refresh();
     };
 
     Object.entries(screens).forEach(([name, spec]) => App.screen({name, path: spec.path, needs: "ledger", draw: (content) => draw(content, name)}));
@@ -223,8 +245,7 @@ const Shell = (() => {
         else if (event.key === "ArrowDown" && at >= 0 && at + 1 < order.length) App.go(screens[order[at + 1]].path);
         else if (sideways) {
             if (spec.period !== "none") {
-                move(event.key === "ArrowLeft" ? -step : step);
-                redraw();
+                movePeriod(event.key === "ArrowLeft" ? -step : step);
             }
         } else return;
         event.preventDefault();

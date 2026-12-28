@@ -74,6 +74,42 @@ test "a row shares the room left by weight; the last that grows takes what round
     try equal(r(93, 0, 58, 0), t.rect(two));
 }
 
+test "a child that grows stops at its max, and what it leaves goes to the others that grow" {
+    var t: Tree = .{};
+    defer t.deinit();
+    const wide = std.math.maxInt(i32);
+    const root = try t.add(none, .{ .axis = .row, .gap = 10 });
+    const space = try t.add(root, .{ .width = .{ .grow = 1 } });
+    const find = try t.add(root, .{ .width = .{ .grow = 1 }, .max = .{ 320, wide } });
+    const small = try t.add(root, .{ .width = .{ .grow = 1 }, .max = .{ 40, wide } });
+    const action = try t.add(root, .{ .width = .{ .fixed = 100 } });
+    t.arrange(r(0, 0, 1130, 20));
+    // 1130 − 100 − 30 of gaps = 1000 left: 40 and 320 to the ones that stop, the rest to the first.
+    try equal(r(0, 0, 640, 0), t.rect(space));
+    try equal(r(650, 0, 320, 0), t.rect(find));
+    try equal(r(980, 0, 40, 0), t.rect(small));
+    try equal(r(1030, 0, 100, 0), t.rect(action));
+    // With room for none of the maxes but the smallest, the others share what is left.
+    t.arrange(r(0, 0, 430, 20));
+    try equal(r(0, 0, 130, 0), t.rect(space));
+    try equal(r(140, 0, 130, 0), t.rect(find));
+    try equal(r(280, 0, 40, 0), t.rect(small));
+}
+
+test "a child up to a size grows to it, and gives room up where there is little" {
+    var t: Tree = .{};
+    defer t.deinit();
+    const root = try t.add(none, .{ .axis = .row });
+    const main = try t.add(root, .{ .width = .{ .grow = 64 } });
+    const panel = try t.add(root, .{ .width = .{ .upto = .{ .most = 360, .weight = 36 } }, .height = .{ .upto = .{ .most = 50 } } });
+    t.arrange(r(0, 0, 1100, 80));
+    try equal(r(0, 0, 740, 0), t.rect(main));
+    try equal(r(740, 0, 360, 50), t.rect(panel));
+    t.arrange(r(0, 0, 500, 20));
+    try equal(r(0, 0, 320, 0), t.rect(main));
+    try equal(r(320, 0, 180, 20), t.rect(panel));
+}
+
 test "a weight of zero grows nothing" {
     var t: Tree = .{};
     defer t.deinit();

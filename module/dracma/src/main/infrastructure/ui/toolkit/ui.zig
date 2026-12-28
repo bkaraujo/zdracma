@@ -118,13 +118,14 @@ const Placed = struct { rect: Rect, end: u32 };
 /// says so as it is described: in this frame, and in the one before. The shortcuts of the shell, which come first, wait.
 const Holding = struct { now: bool = false, before: bool = false };
 
-// fields: 19
+// fields: 21
 pub const Ui = struct {
     gpa: Allocator,
     fonts: []const fonts.Font,
     /// Of the frame: the arena, the screen's scale (1/120) and the area.
     scratch: Allocator = undefined,
     scale: u16 = 120,
+    area: ?Rect = null,
     nodes: std.ArrayList(layouts.Node) = .empty,
     marks: std.ArrayList(Mark) = .empty,
     paints: std.ArrayList(Painted) = .empty,
@@ -142,6 +143,9 @@ pub const Ui = struct {
     clipboard: Clipboard = .{},
     holding: Holding = .{},
     arrival: Arrival = .{},
+    /// A part of this frame was described before it knew its size, which it needs to show what it has: the app describes
+    /// the frame again, once laid out.
+    unmeasured: bool = false,
 
     pub fn init(gpa: Allocator, font_list: []const fonts.Font) Ui {
         return .{ .gpa = gpa, .fonts = font_list };
@@ -165,6 +169,9 @@ pub const Ui = struct {
 
     /// Starts a frame in `area`: the root is a column that fills it.
     pub fn begin(self: *Ui, scratch: Allocator, area: Rect, scale: u16) Error!void {
+        // In another size, the parts know only where they were in the size before.
+        self.unmeasured = if (self.area) |before| !std.meta.eql(before, area) or self.scale != scale else false;
+        self.area = area;
         self.scratch = scratch;
         self.scale = scale;
         self.nodes.clearRetainingCapacity();

@@ -71,6 +71,22 @@ pub fn link(ui: *Ui, theme: *const themes.Theme, key: uis.Key, text: []const u8)
     const style = themes.style(themes.regular, theme.sizes.caption, ui.scale);
     const size = try ui.measure(text, style);
     _ = try ui.leaf(key, .{ .content = .{ size[0], size[1] +| ui.px(3) } });
+    return linked(ui, theme, text, style);
+}
+
+/// A `link` cut to the width of its parent, where it does not fit.
+pub fn cutLink(ui: *Ui, theme: *const themes.Theme, key: uis.Key, text: []const u8) !bool {
+    const style = themes.style(themes.regular, theme.sizes.caption, ui.scale);
+    const size = try ui.measure(text, style);
+    _ = try ui.open(key, .{ .axis = .row, .width = .{ .grow = 1 } });
+    _ = try ui.leaf(.{ .name = "text" }, .{ .width = .{ .upto = .{ .most = size[0] } }, .content = .{ 0, size[1] +| ui.px(3) } });
+    const pressed = try linked(ui, theme, text, style);
+    try ui.close();
+    return pressed;
+}
+
+/// The last part made as a link of `text`.
+fn linked(ui: *Ui, theme: *const themes.Theme, text: []const u8, style: uis.Style) !bool {
     const state = try ui.interact(.{ .focusable = true });
     if (state.focused) try ui.paint(.{ .border = .{ .color = theme.palette.focus, .width = ring(ui, 2), .radius = 2 } });
     const color = if (state.hovered) theme.palette.text else theme.palette.accent;
@@ -92,9 +108,18 @@ fn darker(color: Color) Color {
 
 /// True when the user flipped it.
 pub fn checkbox(ui: *Ui, theme: *const themes.Theme, key: uis.Key, checked: *bool, text: []const u8) !bool {
+    return checkboxOf(ui, theme, key, checked, .{ .text = text });
+}
+
+/// A box to check and its text; `width`: of the two, the text cut to it.
+pub const Check = struct { text: []const u8, width: uis.Size = .fit };
+
+pub fn checkboxOf(ui: *Ui, theme: *const themes.Theme, key: uis.Key, checked: *bool, shown: Check) !bool {
+    const text = shown.text;
     const style = themes.style(themes.regular, theme.sizes.body, ui.scale);
     const side = ui.px(18);
-    _ = try ui.open(key, .{ .axis = .row, .gap = ui.px(theme.space.medium), .cross = .center, .height = .{ .fixed = ui.px(theme.row) } });
+    const height: uis.Size = .{ .fixed = ui.px(theme.row) };
+    _ = try ui.open(key, .{ .axis = .row, .width = shown.width, .gap = ui.px(theme.space.medium), .cross = .center, .height = height });
     const state = try ui.interact(.{ .focusable = true });
     const flipped = activated(ui, state);
     if (flipped) checked.* = !checked.*;
@@ -107,7 +132,10 @@ pub fn checkbox(ui: *Ui, theme: *const themes.Theme, key: uis.Key, checked: *boo
         try ui.paint(.{ .fill = .{ .color = theme.palette.on_primary, .radius = 2 } });
     }
     try ui.close();
-    _ = try ui.leaf(.{ .name = "label" }, .{ .content = try ui.measure(text, style) });
+    const size = try ui.measure(text, style);
+    const free = shown.width == .fit;
+    const width: uis.Size = if (free) .fit else .{ .upto = .{ .most = size[0] } };
+    _ = try ui.leaf(.{ .name = "label" }, .{ .width = width, .content = .{ if (free) size[0] else 0, size[1] } });
     try ui.paint(.{ .text = .{ .text = text, .style = style, .color = theme.palette.text } });
     try ui.close();
     return flipped;

@@ -292,13 +292,11 @@ pub fn remaining(scratch: Allocator, ms: i64) ![]const u8 {
 fn tools(self: *Administration, here: Here) !void {
     const ui = here.ui;
     const theme = here.theme;
-    const report = self.report;
     _ = try ui.open(.{ .name = "tools" }, .{ .axis = .row, .width = .{ .grow = 1 }, .cross = .center, .gap = ui.px(16) });
-    try texts.label(ui, theme, .{ .name = "source" }, if (report) |found| found.source else "", .{ .kind = .muted });
-    _ = try ui.leaf(.{ .name = "space" }, .{ .width = .{ .grow = 1 } });
-    const updated = if (report) |found| found.updated else "--:--:--";
+    const source, const updated = if (self.report) |found| .{ found.source, found.updated } else .{ "", "--:--:--" };
+    try texts.label(ui, theme, .{ .name = "source" }, source, .{ .kind = .muted, .width = .{ .grow = 1 } });
     const when = try messages.fill(here.scratch, "admin.ui.updated", &.{.{ .name = "time", .value = .{ .text = updated } }});
-    try texts.label(ui, theme, .{ .name = "updated" }, when, .{ .kind = .muted });
+    try texts.label(ui, theme, .{ .name = "updated" }, when, .{ .kind = .muted, .yields = true });
     if (try buttons.button(ui, theme, .{ .name = "refresh" }, messages.text("admin.ui.refresh"), .{ .kind = .primary })) self.asked = true;
     try ui.close();
 }
@@ -327,7 +325,9 @@ fn cardOf(here: Here, index: usize, card: health.Card) !void {
     for (card.lines, 0..) |line, at| {
         _ = try ui.open(.{ .index = at }, .{ .axis = .row, .width = .{ .grow = 1 }, .gap = ui.px(16) });
         try texts.label(ui, theme, .{ .name = "label" }, line.label, .{ .kind = .muted, .width = .{ .grow = 1 } });
-        try texts.label(ui, theme, .{ .name = "value" }, line.value, .{ .kind = .strong, .color = colorOf(here, line.level) });
+        const needed = (try ui.measure(line.value, texts.styleOf(ui, theme, .strong)))[0];
+        const first: uis.Size = .{ .upto = .{ .most = needed, .weight = 1000 } }; // what it needs, before the label
+        try texts.label(ui, theme, .{ .name = "value" }, line.value, .{ .kind = .strong, .width = first, .color = colorOf(here, line.level) });
         try ui.close();
     }
     try card_widgets.end(ui);

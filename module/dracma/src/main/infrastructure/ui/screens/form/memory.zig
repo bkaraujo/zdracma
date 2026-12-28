@@ -21,14 +21,21 @@ pub const Line = struct { label: []const u8, value: []const u8, strong: bool = f
 /// What a memory shows.
 pub const View = struct { title: []const u8, lines: []const Line, entries: []const overview.Entry };
 
-/// The width of the side panel, logical pixels.
-pub const width = 360;
+/// The most the side panel is wide, in logical pixels, and its part of a narrow screen, in hundredths.
+const width = 360;
+const part = 37;
+
+/// How wide the panel is where it and what is beside it have `room` physical pixels.
+pub fn widthIn(ui: *const Ui, room: i32) i32 {
+    return @min(ui.px(width), @divFloor(room * part, 100));
+}
 
 /// Opens the side panel of detail: a column at the right, its title and, when `closable`, a button to close it
 /// (true when pressed). Its content goes before `end`.
 pub fn begin(ui: *Ui, theme: *const themes.Theme, key: uis.Key, title: []const u8, closable: bool) !bool {
     const padding: uis.Insets = .symmetric(ui.px(theme.space.large), ui.px(14));
-    const box: uis.Box = .{ .width = .{ .fixed = ui.px(width) }, .height = .{ .grow = 1 }, .padding = padding, .gap = ui.px(theme.space.medium) };
+    const wide: uis.Size = .{ .upto = .{ .most = ui.px(width), .weight = part } };
+    const box: uis.Box = .{ .width = wide, .height = .{ .grow = 1 }, .padding = padding, .gap = ui.px(theme.space.medium) };
     _ = try ui.open(key, box);
     const radius = theme.radius +| 2;
     try ui.paint(.{ .fill = .{ .color = theme.palette.surface, .radius = radius } });
@@ -69,9 +76,9 @@ pub fn lines(ui: *Ui, theme: *const themes.Theme, found: []const Line) !void {
 }
 
 const columns = [_]tables.Column{
-    .{ .title = messages.text("entry.ui.date"), .width = .{ .fixed = 88 } },
-    .{ .title = messages.text("entry.ui.description") },
-    .{ .title = messages.text("entry.ui.value"), .width = .{ .fixed = 104 }, .alignment = .right },
+    .{ .title = messages.text("entry.ui.date"), .width = .{ .upto = .{ .most = 88, .weight = 88 } } },
+    .{ .title = messages.text("entry.ui.description"), .width = .{ .grow = 44 } },
+    .{ .title = messages.text("entry.ui.value"), .width = .{ .upto = .{ .most = 104, .weight = 78 } }, .alignment = .right },
 };
 
 /// The transactions, the latest first, on the day each counts; "Nenhum lançamento" when there is none.

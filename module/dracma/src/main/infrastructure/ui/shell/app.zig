@@ -173,7 +173,8 @@ pub const Application = struct {
     /// The screen is described once for each part of what came (`Queue.take`), so what is typed after a key that moves
     /// the keyboard goes to where it went, and once more when the last of them acted: what the act changed (the theme, the screen, a dialog) is read
     /// before the part that took the act is reached, so its pass shows the state before it; the last, with no input
-    /// left, shows it at once (else only the next event, a move of the pointer, would).
+    /// left, shows it at once (else only the next event, a move of the pointer, would). So does a part that only now
+    /// knows its size.
     fn onDraw(context: *anyopaque, scratch: Allocator, frame: platforms.Frame) anyerror![]const commands.Command {
         const self: *Application = @ptrCast(@alignCast(context));
         self.ui.fonts = frame.fonts;
@@ -197,10 +198,12 @@ pub const Application = struct {
             try self.clipboard();
             if (self.queue.empty()) break;
         }
-        if (acted or landed) {
+        if (acted or landed or self.ui.unmeasured) {
             list = try self.pass(scratch, frame);
             watch.trace(module_name, "act on screen {s} drawn", .{@tagName(self.shell.screen)});
         }
+        // What the pass after an act opened (another screen) may have a part that only now knows its size.
+        if (self.ui.unmeasured) list = try self.pass(scratch, frame);
         return list.finish();
     }
 

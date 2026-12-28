@@ -4,8 +4,11 @@ Os condutores do leiaute do Dracma, no desktop e na web. O protótipo aprovado (
 verdade: cada condutor aqui descreve o que ele desenha e diz onde o código o testa. Mudar um condutor é decisão do
 protótipo: muda primeiro o protótipo, ele é aprovado de novo, e só então o código e o teste.
 
-Medidas em pixels lógicos. As do desktop estão em `module/dracma/src/main/infrastructure/ui/toolkit/theme.zig`
-(`Layout`, `Space`, `Sizes`); as da web em `module/dracma/src/web/app.css` (`:root`).
+Entre as versões a referência é a nativa (decisão do dono, 28/12/2026): `client` e `standalone` são o mesmo desenho, e a
+web copia as medidas, os textos e a posição deles. Só a suavização das letras muda, que é do navegador.
+
+Medidas em pixels lógicos. Cores, espaços, tamanhos de texto e o quadro da tela ficam num lugar só,
+`module/dracma/src/web/theme.css`: a web o liga na página e o desktop o lê na compilação (`toolkit/theme.zig`).
 Valem para a fonte padrão (14 px); com outra na Configuração, as da barra lateral e as das telas crescem ou diminuem na
 proporção da fonte de cada uma (`display_test.zig`).
 
@@ -17,6 +20,8 @@ proporção da fonte de cada uma (`display_test.zig`).
 | Barra do título | Altura fixa (`layout.topbar`) no alto do conteúdo. | `drivers_test.zig`: "the frame…" |
 | Conteúdo | Ocupa o resto da janela, até a borda direita e a de baixo. | `drivers_test.zig`: "the frame…" |
 | Tabelas e cartões de números | Acompanham a largura da janela; os cartões de uma linha têm o mesmo tamanho. | `drivers_test.zig`: "tables and the cards…" |
+| Janela estreita | A janela abre em metade do monitor (960×540 num Full HD) e nada sai dela: colunas e painéis têm um máximo e um peso (`Size.upto`) e cedem juntos, texto que não cabe é cortado com reticências, e o número de um cartão usa a maior letra que cabe. Na web, os mesmos pesos em `flex`. | `ui_layout_test.zig`: "a child up to a size…"; `widgets_more_test.zig`: "a figure takes…", "a label that yields…" |
+| Tela mais alta que a janela | Rola dentro do conteúdo, sem barra; o menu e o título ficam (web: `.content > .screen`). | — |
 | Diálogos (desktop) | Nunca mais altos que a janela: o miolo rola; o título, a linha do erro e os botões ficam sempre à vista. Com espaço, o diálogo tem a altura do conteúdo. | `drivers_test.zig`: "a dialog taller than the window…", "Tab brings…" |
 | Valores | Dinheiro e percentuais sempre com 2 casas (`1.234,56`, `49,50%`). | `drivers_test.zig`: "money and percents…"; `web.zig`: "values and percentages…" |
 
@@ -31,7 +36,7 @@ Onde a pessoa digita e grava, o erro aparece numa linha própria, logo acima dos
 
 - A linha existe sempre, vazia enquanto nada foi recusado. Quando um erro aparece ou some, nada se mexe.
 - Uma linha só, na cor de erro (`negative` no desktop, `--negative` na web), 12 px, altura de uma linha
-  (18 px na web e no protótipo; a altura de uma linha do texto do corpo no desktop).
+  (a de uma linha do texto do corpo: 17 px).
 - Texto mais longo que a linha é cortado com reticências. Na web o texto inteiro fica no `title` (aparece ao passar o
   mouse).
 - Some (fica vazia) assim que a pessoa muda o que digitou ou a ação dá certo.
@@ -48,7 +53,7 @@ grade) e o painel do lançamento no Extrato (acima dos números).
 | `drivers_test.zig`: "Orçamento keeps its grid…" | a grade do Orçamento não desce |
 | `access_screen_test.zig` | o cartão de Entrar não muda com "Informe o usuário e a senha." |
 | `statement_screen_test.zig` | as linhas do painel do lançamento ficam onde estavam com a recusa do estorno |
-| `web.zig`: "leiaute: Entrar, Criar usuário and Novo livro…" | a linha vazia tem 18 px; formulário e botão não se mexem; o `title` traz o texto inteiro |
+| `web.zig`: "leiaute: Entrar, Criar usuário and Novo livro…" | a linha vazia tem 17 px; formulário e botão não se mexem; o `title` traz o texto inteiro |
 | `web.zig`: "leiaute: a dialog keeps…" | o diálogo e o botão de confirmar não se mexem |
 | `web.zig`: "leiaute: Configuração…" e "leiaute: Orçamento…" | o botão Salvar e a grade não se mexem |
 

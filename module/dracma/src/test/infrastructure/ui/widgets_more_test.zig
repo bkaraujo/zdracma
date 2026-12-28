@@ -211,3 +211,81 @@ test "a grid whose columns fit has no bar to scroll them" {
     }
     try equal(@as(i32, 0), screen.rect(uis.Id.root.child("grid").child("track")).w);
 }
+
+test "a figure takes the largest type that fits its card, and the card asks for another frame until it has a width" {
+    const cards = @import("infrastructure/ui/widgets/card.zig");
+    const texts = @import("infrastructure/ui/widgets/text.zig");
+    const card = uis.Id.root.child("card");
+    for ([_]struct { i32, texts.Kind }{ .{ 400, .heading }, .{ 130, .title }, .{ 105, .strong }, .{ 60, .tag } }) |each| {
+        var screen: Screen = undefined;
+        try screen.init(each[0], 200);
+        defer screen.deinit();
+        for ([_]bool{ true, false }) |unmeasured| {
+            try screen.begin();
+            try cards.stat(&screen.ui, &screen.theme, .{ .name = "card" }, .{ .label = "Ativo", .value = "560.705,39" });
+            _ = try screen.end();
+            try equal(unmeasured, screen.ui.unmeasured);
+        }
+        const expected = try screen.ui.measure("560.705,39", texts.styleOf(&screen.ui, &screen.theme, each[1]));
+        const highest = try screen.ui.measure("560.705,39", texts.styleOf(&screen.ui, &screen.theme, .heading));
+        try equal(expected[1], screen.rect(card.child("figure").child("value")).h);
+        try equal(highest[1], screen.rect(card.child("figure")).h);
+    }
+}
+
+test "a window in another size asks for another frame" {
+    var screen: Screen = undefined;
+    try screen.init(100, 100);
+    defer screen.deinit();
+    var arena: std.heap.ArenaAllocator = .init(std.testing.allocator);
+    defer arena.deinit();
+    const areas = [_]struct { i32, u16, bool }{ .{ 100, 120, false }, .{ 100, 120, false }, .{ 200, 120, true }, .{ 200, 180, true }, .{ 200, 180, false } };
+    for (areas) |each| {
+        try screen.ui.begin(arena.allocator(), .{ .x = 0, .y = 0, .w = each[0], .h = 100 }, each[1]);
+        try equal(each[2], screen.ui.unmeasured);
+        _ = try screen.end();
+    }
+}
+
+test "a label that yields, a link and a box to check are cut where they do not fit, and no wider than their text" {
+    const texts = @import("infrastructure/ui/widgets/text.zig");
+    const buttons = @import("infrastructure/ui/widgets/button.zig");
+    const words = "Despesas do mês";
+    for ([_]i32{ 400, 60 }) |wide| {
+        var screen: Screen = undefined;
+        try screen.init(wide, 100);
+        defer screen.deinit();
+        const ui = &screen.ui;
+        var on = false;
+        try screen.begin();
+        _ = try ui.open(.{ .name = "row" }, .{ .axis = .row, .width = .{ .grow = 1 } });
+        try texts.label(ui, &screen.theme, .{ .name = "label" }, words, .{ .yields = true });
+        try ui.close();
+        try expect(!try buttons.cutLink(ui, &screen.theme, .{ .name = "link" }, words));
+        try expect(!try buttons.checkboxOf(ui, &screen.theme, .{ .name = "check" }, &on, .{ .text = words, .width = .{ .grow = 1 } }));
+        _ = try screen.end();
+        const long = (try ui.measure(words, texts.styleOf(ui, &screen.theme, .body)))[0];
+        try equal(@min(long, wide), screen.rect(uis.Id.root.child("row").child("label")).w);
+        try expect(screen.rect(uis.Id.root.child("link").child("text")).w <= wide);
+        // Beside the box, 18 wide, and the gap of 8.
+        try equal(@min(long, wide - 26), screen.rect(uis.Id.root.child("check").child("label")).w);
+    }
+}
+
+test "a grid scrolled to the end asks for another frame until it has a size, and then shows its last columns" {
+    const grids = @import("infrastructure/ui/widgets/grid.zig");
+    var screen: Screen = undefined;
+    try screen.init(600, 200);
+    defer screen.deinit();
+    var scroll: grids.Scroll = .{ .left = 1 << 30 };
+    const cells: [6]grids.Cell = @splat(.{ .text = "1" });
+    const rows = [_]grids.Row{.{ .name = "a", .cells = &cells }};
+    for ([_]bool{ true, false }) |unmeasured| {
+        try screen.begin();
+        _ = try grids.grid(&screen.ui, &screen.theme, .{ .name = "grid" }, &scroll, .{ .head = "x", .titles = &@as([6][]const u8, @splat("y")) }, &rows);
+        _ = try screen.end();
+        try equal(unmeasured, screen.ui.unmeasured);
+    }
+    // Six columns of 104 in the 380 beside the names.
+    try equal(@as(i32, 6 * 104 - 380), scroll.left);
+}

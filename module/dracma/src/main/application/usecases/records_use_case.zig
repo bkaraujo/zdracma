@@ -87,6 +87,8 @@ pub const Project = struct {
     progress: u32,
     /// Its items with transactions.
     touched: u32,
+    /// The transactions on its items, each once.
+    transactions: u32,
     spends: []const Spend,
     items: []const Item,
 };
@@ -203,6 +205,7 @@ pub const RecordsUseCase = struct {
             .used = used,
             .progress = progressOf(used, report.expected),
             .touched = touched,
+            .transactions = report.transactions,
             .spends = spends,
             .items = listed,
         };

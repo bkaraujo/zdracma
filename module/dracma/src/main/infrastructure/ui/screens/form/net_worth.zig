@@ -61,7 +61,7 @@ pub const NetWorth = struct {
                 return ui.close();
             },
         };
-        _ = try ui.open(.{ .name = "main" }, .{ .width = .{ .grow = 1 }, .height = .{ .grow = 1 }, .gap = gap });
+        _ = try ui.open(.{ .name = "main" }, .{ .width = .{ .grow = 63 }, .height = .{ .grow = 1 }, .gap = gap });
         try figures(ui, theme, context, report);
         try worth(ui, theme, context, report);
         const charted = watch.lap();

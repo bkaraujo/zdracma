@@ -13,7 +13,8 @@ pub const none: u32 = std.math.maxInt(u32);
 pub const Axis = enum { row, column };
 
 /// `grow`: the weight of the room left it takes along its parent's axis; across, any weight fills the parent.
-pub const Size = union(enum) { fit, fixed: i32, grow: u16 };
+/// `upto`: grows by its weight, but to `most` pixels: it gives room up where its parent is narrow.
+pub const Size = union(enum) { fit, fixed: i32, grow: u16, upto: struct { most: i32, weight: u16 = 1 } };
 
 /// Where the children go along the axis when they leave room (no child grows).
 pub const Justify = enum { start, center, end, between };
@@ -78,12 +79,26 @@ pub const Node = struct {
 /// Adds `box` as the last child of `parent` (none: a root); its index.
 pub fn add(nodes: *std.ArrayList(Node), gpa: std.mem.Allocator, parent: u32, box: Box) !u32 {
     const index: u32 = @intCast(nodes.items.len);
-    try nodes.append(gpa, .{ .box = box, .parent = parent });
+    try nodes.append(gpa, .{ .box = settled(box), .parent = parent });
     if (parent == none) return index;
     const owner = &nodes.items[parent];
     if (owner.last == none) owner.first = index else nodes.items[owner.last].next = index;
     owner.last = index;
     return index;
+}
+
+/// `box` with what grows up to a size said as the rest of the layout reads it: a weight and a `max`.
+fn settled(box: Box) Box {
+    var made = box;
+    if (box.width == .upto) {
+        made.max[0] = @min(box.max[0], box.width.upto.most);
+        made.width = .{ .grow = box.width.upto.weight };
+    }
+    if (box.height == .upto) {
+        made.max[1] = @min(box.max[1], box.height.upto.most);
+        made.height = .{ .grow = box.height.upto.weight };
+    }
+    return made;
 }
 
 /// Lays out the tree under `root` in `area`.
@@ -119,7 +134,7 @@ fn measure(nodes: []Node, index: u32) void {
         const fixed = switch (sizeOf(node.box, dimension)) {
             .fixed => |value| value,
             .fit => wanted[dimension],
-            .grow => if (node.box.whole) wanted[dimension] else node.box.min[dimension],
+            .grow, .upto => if (node.box.whole) wanted[dimension] else node.box.min[dimension],
         };
         node.need[dimension] = clampTo(node.box, dimension, fixed);
     }
@@ -193,7 +208,8 @@ fn placeChildren(nodes: []Node, index: u32, inner: Rect) void {
     const count = childCount(nodes, index);
     const start = spacing(if (left.weights > 0) .start else box.justify, left.left, count);
     var pen: i32 = (if (main == 0) inner.x else inner.y) +| start[0];
-    var share: Share = .{ .left = left.left, .weights = left.weights };
+    const uncapped = uncappedShare(nodes, index, main, left);
+    var share = uncapped;
     var over = left.over;
     var child = nodes[index].first;
     while (child != none) : (child = nodes[child].next) {
@@ -204,7 +220,7 @@ fn placeChildren(nodes: []Node, index: u32, inner: Rect) void {
         const need = nodes[child].need[main];
         const given = if (nodes[child].box.shrinks) @min(over, need) else 0;
         over -= given;
-        const along = need - given +| share.take(sizeOf(nodes[child].box, main));
+        const along = need - given +| (uncapped.capped(nodes[child], main) orelse share.take(sizeOf(nodes[child].box, main)));
         place(nodes, child, oriented(main, .{ pen, along }, crossOf(nodes[child], box.cross, main, inner)));
         pen +|= along +| box.gap +| start[1];
     }
@@ -236,7 +252,33 @@ const Share = struct {
         self.weights -= weight;
         return part;
     }
+
+    /// What `node` takes when its share would make it bigger than its `max`: the room up to it; none when it is not.
+    fn capped(self: Share, node: Node, main: usize) ?i32 {
+        const size = sizeOf(node.box, main);
+        if (size != .grow) return null;
+        const most = @max(node.box.max[main] -| node.need[main], 0);
+        return if (@as(i64, most) * self.weights < @as(i64, self.left) * size.grow) most else null;
+    }
 };
+
+/// The room for the children that grow freely, once those that stop at their `max` took theirs: what these leave goes to
+/// the others, which may stop at their own too.
+fn uncappedShare(nodes: []const Node, index: u32, main: usize, whole: Room) Share {
+    var found: Share = .{ .left = whole.left, .weights = whole.weights };
+    while (true) {
+        var next: Share = .{ .left = whole.left, .weights = whole.weights };
+        var child = nodes[index].first;
+        while (child != none) : (child = nodes[child].next) {
+            if (nodes[child].box.layer) continue;
+            const most = found.capped(nodes[child], main) orelse continue;
+            next.left -= most;
+            next.weights -= sizeOf(nodes[child].box, main).grow;
+        }
+        if (next.weights == found.weights) return next;
+        found = next;
+    }
+}
 
 /// Start and length of `node` across its parent's axis.
 fn crossOf(node: Node, alignment: Align, main: usize, inner: Rect) [2]i32 {

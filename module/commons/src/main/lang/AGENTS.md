@@ -10,6 +10,8 @@ with an emitter (text → events), writes with a printer (events → text), and 
 | `lang/xml.zig` | `Emitter`, `Printer(a, root, pretty)`, `parse` (irmãos repetidos viram lista), `write`; DTD recusado |
 | `lang/html.zig` | DSL: `Builder` (elementos/`text`/`each`/`when`/`raw`), atributos, `Dialect`; escapa tudo, nomes validados |
 | `lang/htmx.zig` | atributos `hx-*`, `HxSwap`/`SwapSpec`/`HxSync`, `Request` e `Response` dos headers `HX-*` |
+| `lang/css.zig` | só leitura, sem alocar: `rule` (regra pelo seletor), `Declarations`, `property`, `color`, `pixels`; `properties` preenche uma struct na compilação com as variáveis `--nome` (faltou ou não se lê: erro de compilação). Sem `var()`, `calc()` nem regra dentro de `@media` |
+| `lang/scss.zig` (+ `scss_text`, `scss_parser`, `scss_value`, `scss_functions`, `scss_expression`, `scss_evaluator`, `sass`) | SCSS e Sass como camada sobre o CSS: `compile` devolve CSS; `Sheets` decora uma `Source` de folhas: pedido `app.css`, responde o arquivo ou, sem ele, o CSS de `app.scss`/`app.sass` |
 
 ```zig
 const doc = try json.parse(arena, text);                // ?tree.Value
@@ -24,5 +26,10 @@ const page = try b.document(.html5, b.html(.{ b.body(.{ b.p(.{ b.text(user_data)
   é recursiva, e um documento de fora não pode esgotar a pilha).
 - Aspas do YAML: `\"` e `''` são texto e não fecham as aspas; ` #` dentro delas não é comentário.
 - Formatos não se enxergam; só usam `serializer/`.
+  Exceção: `scss*` e `sass` são uma camada sobre o CSS e usam `css.zig`; `css.zig` não sabe deles.
+- SCSS por padrão GoF: Decorator (`Sheets`), Composite (a árvore de `scss_parser`), Interpreter (`scss_expression`, `scss_evaluator`)
+  e Adapter (`sass.zig`: a sintaxe indentada vira SCSS, com as mesmas linhas). O que há e o que é recusado (`error.Unsupported`)
+  está no topo de `scss.zig`; erro sai com arquivo e linha (`Position`). `fixtures/scss/features.css` foi conferido com o
+  Sass oficial 2.3.0: ao mudar a folha de teste, compare de novo.
 - Erros do `Builder` são guardados (o primeiro) e saem em `render`/`document`: `error.InvalidName` (tag/atributo/`script` com `</script`).
 - Fora desta versão (existem no Java): formulários e validação (`Field`, `Validation`), `HtmxScript`, binding para tipos.

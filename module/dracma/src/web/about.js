@@ -13,5 +13,5 @@
     ];
 
     Shell.body("about", {draw: (body) => App.fill(body, h("section.card.about", lines.map(([label, text]) =>
-        h("div.about-line", {"data-about": label}, h("span.caption.strong", label), h("span", text)))))});
+        h("div.about-line", {"data-about": label}, h("span.tag", label), h("span", text)))))});
 })();

@@ -24,11 +24,11 @@ const tables = @import("infrastructure/ui/widgets/table.zig");
 const texts = @import("infrastructure/ui/widgets/text.zig");
 
 const columns = [_]tables.Column{
-    .{ .title = messages.text("installments.column.purchase") },
-    .{ .title = messages.text("installments.column.card"), .width = .{ .fixed = 180 } },
-    .{ .title = messages.text("installments.column.installment"), .width = .{ .fixed = 200 } },
-    .{ .title = messages.text("entry.ui.value"), .width = .{ .fixed = 130 }, .alignment = .right },
-    .{ .title = messages.text("installments.column.remaining"), .width = .{ .fixed = 130 }, .alignment = .right },
+    .{ .title = messages.text("installments.column.purchase"), .width = .{ .grow = 200 } },
+    .{ .title = messages.text("installments.column.card"), .width = .{ .upto = .{ .most = 180, .weight = 150 } } },
+    .{ .title = messages.text("installments.column.installment"), .width = .{ .upto = .{ .most = 200, .weight = 170 } } },
+    .{ .title = messages.text("entry.ui.value"), .width = .{ .upto = .{ .most = 130, .weight = 130 } }, .alignment = .right },
+    .{ .title = messages.text("installments.column.remaining"), .width = .{ .upto = .{ .most = 130, .weight = 130 } }, .alignment = .right },
 };
 
 /// How many months the bars show, the month of the top bar first.

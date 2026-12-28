@@ -40,22 +40,34 @@ pub const Pick = struct { row: usize, column: usize };
 
 // parameters: 6
 pub fn grid(ui: *Ui, theme: *const themes.Theme, key: uis.Key, scroll: *Scroll, spec: Spec, rows: []const Row) !?Pick {
-    const id = try ui.open(key, .{ .width = .{ .grow = 1 }, .height = .{ .grow = 1 } });
+    // Beside a panel of detail, it takes what the panel (`memory.zig`) leaves.
+    const id = try ui.open(key, .{ .width = .{ .grow = 63 }, .height = .{ .grow = 1 } });
     try ui.paint(.{ .border = .{ .color = theme.palette.border, .radius = theme.radius } });
     ui.clip();
     const seen = seenOf(ui, id);
     const wide: i32 = @intCast(spec.titles.len);
     const high: i32 = @intCast(rows.len);
     const content: [2]i32 = .{ wide * ui.px(spec.cell_width), high * ui.px(theme.row) };
-    if (spec.edit) |editing| reveal(ui, theme, scroll, spec, editing, seen);
-    const wheel = ui.takeScroll(id);
-    scroll.left = std.math.clamp(scroll.left +| wheel[0], 0, @max(content[0] - seen[0], 0));
-    scroll.top = std.math.clamp(scroll.top +| wheel[1], 0, @max(content[1] - seen[1], 0));
-    try header(ui, theme, scroll.left, spec);
-    const picked = try body(ui, theme, scroll.*, spec, visibleOf(ui, theme, scroll.top, seen[1], rows));
-    if (content[0] > seen[0]) try track(ui, theme, scroll, content[0], seen[0]);
+    // Without a size (its first frame) how far it scrolls can't be told: where it is stays for the next one.
+    const sized = seen[0] > 0;
+    if (sized) move(ui, theme, id, .{ .scroll = scroll, .spec = spec, .content = content, .seen = seen }) else ui.unmeasured = true;
+    const at: Scroll = if (sized) scroll.* else .{};
+    try header(ui, theme, at.left, spec);
+    const picked = try body(ui, theme, at, spec, visibleOf(ui, theme, at.top, seen[1], rows));
+    if (sized and content[0] > seen[0]) try track(ui, theme, scroll, content[0], seen[0]);
     try ui.close();
     return picked;
+}
+
+/// Where the grid is scrolled, what it shows, and the sizes of its content and of the part in sight.
+const Moving = struct { scroll: *Scroll, spec: Spec, content: [2]i32, seen: [2]i32 };
+
+/// Scrolls to the cell being edited, then by the wheel, no further than the content.
+fn move(ui: *Ui, theme: *const themes.Theme, id: uis.Id, it: Moving) void {
+    if (it.spec.edit) |editing| reveal(ui, theme, it.scroll, it.spec, editing, it.seen);
+    const wheel = ui.takeScroll(id);
+    it.scroll.left = std.math.clamp(it.scroll.left +| wheel[0], 0, @max(it.content[0] - it.seen[0], 0));
+    it.scroll.top = std.math.clamp(it.scroll.top +| wheel[1], 0, @max(it.content[1] - it.seen[1], 0));
 }
 
 /// The cell being edited in sight, once when it opens or moves (when the columns scroll, each is `cell_width` wide).

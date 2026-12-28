@@ -36,9 +36,9 @@ const texts = @import("infrastructure/ui/widgets/text.zig");
 
 const columns = [_]tables.Column{
     .{ .title = messages.text("entry.ui.date"), .width = .{ .fixed = 100 } },
-    .{ .title = messages.text("statement.ui.column.account"), .width = .{ .fixed = 180 } },
-    .{ .title = messages.text("entry.ui.description") },
-    .{ .title = messages.text("entry.ui.value"), .width = .{ .fixed = 140 }, .alignment = .right },
+    .{ .title = messages.text("statement.ui.column.account"), .width = .{ .upto = .{ .most = 170, .weight = 170 } } },
+    .{ .title = messages.text("entry.ui.description"), .width = .{ .grow = 250 } },
+    .{ .title = messages.text("entry.ui.value"), .width = .{ .upto = .{ .most = 120, .weight = 190 } }, .alignment = .right },
     .{ .title = messages.text("statement.ui.column.actions"), .width = .{ .fixed = 80 }, .alignment = .right },
 };
 
@@ -234,7 +234,7 @@ pub const Statement = struct {
         const box: uis.Box = .{ .axis = .row, .width = .{ .grow = 1 }, .height = height, .cross = .center, .gap = ui.px(theme.space.small) };
         _ = try ui.open(.{ .index = member.index }, box);
         var on = self.isChecked(context, id);
-        if (try buttons.checkbox(ui, theme, .{ .name = "box" }, &on, context.name(id))) {
+        if (try buttons.checkboxOf(ui, theme, .{ .name = "box" }, &on, .{ .text = context.name(id), .width = .{ .grow = 1 } })) {
             try self.checked.put(self.gpa, id, on);
             self.picks +%= 1;
         }
@@ -316,14 +316,14 @@ pub const Statement = struct {
         const tx = it.line.tx;
         _ = try ui.open(.{ .index = 2 }, .{ .width = columns[2].size(ui), .gap = ui.px(2) });
         _ = try ui.open(.{ .name = "top" }, .{ .axis = .row, .width = .{ .grow = 1 }, .cross = .center, .gap = ui.px(theme.space.small) });
-        try texts.label(ui, theme, .{ .name = "path" }, try pathOf(context, it), .{ .kind = .strong });
+        try texts.label(ui, theme, .{ .name = "path" }, try pathOf(context, it), .{ .kind = .strong, .yields = true });
         if (!it.line.realized()) try badges.badge(ui, theme, .{ .name = "planned" }, messages.text("statement.ui.show.planned"), .warning);
         if (tx.installed()) {
             const text = try std.fmt.allocPrint(context.scratch, "{d}/{d}", .{ it.line.legs[0].number(), tx.installments });
             try badges.badge(ui, theme, .{ .name = "installment" }, text, .neutral);
         }
         try ui.close();
-        if (try buttons.link(ui, theme, .{ .name = "name" }, tx.name orelse tx.shown())) try self.drawer.show(context, tx, false);
+        if (try buttons.cutLink(ui, theme, .{ .name = "name" }, tx.name orelse tx.shown())) try self.drawer.show(context, tx, false);
         try ui.close();
     }
 };

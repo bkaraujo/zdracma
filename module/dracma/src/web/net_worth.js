@@ -9,8 +9,6 @@
 (() => {
     "use strict";
     const h = App.h;
-    const colors = ["#3B82F6", "#14B8A6", "#A855F7", "#F59E0B", "#22C55E", "#EC4899", "#EAB308", "#EF4444"];
-
     /** The value whose memory is open: {year, row, column, account}. */
     const state = {chosen: null};
     let asked = 0;
@@ -21,94 +19,60 @@
 
     const ledgerId = () => App.ledger.get().id;
     const keyOf = (row) => row.id ? Protobuf.idText(row.id) : "total";
-    const colorOf = (color) => colors[(color - 1) % colors.length];
+    /** What is owed, as it is said: a debt positive. */
+    const owed = (cents) => String(-BigInt(cents));
 
-    const card = (name, caption, value, note, kind = "") => h("div.figure", {"data-figure": name},
-        h("span.caption", caption), h(`span.value${kind}`, value), h("span.caption", note));
-
-    const figures = (found, year) => {
-        const growth = found.growth === undefined || found.growth === null ? null : found.growth;
-        return h("div.figures.four",
-            card("assets", App.t("networth.assets"), Money.real(found.assets), App.t("networth.assets.change", {value: Money.real(found.assets_change, {signed: true})})),
-            card("liabilities", App.t("networth.liabilities"), Money.real(found.liabilities), App.t("networth.liabilities.note"), BigInt(found.liabilities) < 0n ? ".neg" : ""),
-            card("worth", App.t("networth.worth"), Money.real(found.worth[found.last]), App.t("networth.worth.change", {value: Money.real(found.month_change, {signed: true})})),
-            card("growth", App.t("networth.growth.year", {year}), growth === null ? Money.real(found.grown, {signed: true}) : Money.hundredths(growth),
-                growth === null ? App.t("networth.growth.none") : App.t("networth.growth.from", {value: Money.real(found.previous)})));
+    const figures = (found) => {
+        const growth = found.growth === undefined || found.growth === null ? "" : Money.hundredths(found.growth);
+        return Screens.figures(
+            Screens.figure("assets", App.t("networth.assets"), Money.format(found.assets)),
+            Screens.figure("liabilities", App.t("networth.liabilities"), Money.format(owed(found.liabilities))),
+            Screens.figure("worth", App.t("networth.worth"), Money.format(found.worth[found.last])),
+            Screens.figure("growth", App.t("networth.growth"), Money.format(found.grown), {tone: Screens.toneOf(found.grown), note: growth}));
     };
 
-    const bars = (found, year) => {
-        const top = found.worth.reduce((most, value) => {
-            const size = BigInt(value) < 0n ? -BigInt(value) : BigInt(value);
-            return size > most ? size : most;
-        }, 0n);
-        return h("section.panel.worth-bars", {"aria-label": App.t("networth.worth.monthly")},
-            h("div.panel-head", h("h2", App.t("networth.worth.monthly"))),
-            h("div.bars", found.worth.map((value, index) => {
-                const size = BigInt(value) < 0n ? -BigInt(value) : BigInt(value);
-                const bar = h("div.bar", {class: [index === found.last ? "current" : "", BigInt(value) < 0n ? "neg" : ""].join(" ")});
-                bar.style.height = `${top === 0n ? 0 : Number((size * 120n) / top)}px`;
-                const month = Days.month({year, month: index + 1});
-                return h("div.column", {"data-month": month}, h("span.caption", Money.format(value)), bar, h("span.label.caption", month));
-            })));
-    };
+    const bars = (found, year) => h("section.panel.worth-bars", {"aria-label": App.t("networth.worth.monthly")},
+        h("span.caption", App.t("networth.worth.monthly")),
+        Screens.bars(found.worth.map((value, index) => ({label: App.t(`widgets.month.short.${index + 1}`), value, tone: BigInt(value) < 0n ? "neg" : "pos"})),
+            (column) => ({"data-month": column.label})));
 
     const cellOf = (year, row, value, column) => {
         const chosen = state.chosen && state.chosen.year === year && state.chosen.row === keyOf(row) && state.chosen.column === column;
         const when = column < 12 ? Days.month({year, month: column + 1}) : App.t("networth.cell.variation");
         const button = h("button.value", {type: "button", "aria-label": App.t("networth.cell", {row: row.name, period: when, value: Money.real(value)})},
-            column < 12 ? Money.format(value) : Money.real(value, {signed: true}));
+            Money.format(value));
         button.addEventListener("click", () => {
             state.chosen = {year, row: keyOf(row), column, account: row.id ? Protobuf.idText(row.id) : null};
             Shell.refresh();
         });
-        return h("td", {class: [BigInt(value) < 0n ? "neg" : "", chosen ? "chosen" : ""].join(" ")}, button);
+        return h("td.pick", {class: [chosen ? "chosen" : ""].join(" ")}, button);
     };
 
     const rowOf = (year, row) => {
-        const name = h("span.name", row.color > 0 ? h("span.dot") : null, row.name);
-        if (row.color > 0) name.firstChild.style.background = colorOf(row.color);
-        name.style.paddingLeft = `${row.kind === "account" ? 16 * row.depth : 0}px`;
-        return h(`tr.${row.kind}`, {"data-row": row.name}, h("th", {scope: "row"}, name),
-            row.balances.map((value, column) => cellOf(year, row, value, column)), cellOf(year, row, row.variation, 12));
+        const said = (cents) => row.liability ? owed(cents) : cents;
+        return {name: row.name, depth: row.depth, strong: row.depth === 0, attributes: {"data-row": row.name},
+            cells: [...row.balances, row.variation].map((value, column) => cellOf(year, row, said(value), column))};
     };
 
-    const composition = (found) => {
-        const month = Days.name(found.last + 1);
-        return h("aside.detail", {"aria-label": App.t("web.common.detail")},
-            h("h2", App.t("networth.composition.month", {month})),
-            found.parts.map((part) => {
-                const fill = h("span.fill");
-                fill.style.width = `${Math.max(0, Math.min(100, Number(part.share) / 100))}%`;
-                fill.style.background = colorOf(part.color);
-                const mark = h("span.dot");
-                mark.style.background = colorOf(part.color);
-                return h("div.part", {"data-part": part.name},
-                    h("div.row", mark, h("span.grow", part.name), h("span.caption", Money.hundredths(part.share)), h("strong", Money.real(part.balance))),
-                    h("span.track", fill));
-            }),
-            h("div.row.total", h("span.grow", App.t("networth.assets")), h("strong", Money.real(found.assets))));
-    };
+    const composition = (found) => Screens.detail(App.t("networth.composition"), null, h("div.wheels.parts", found.parts.map((part) =>
+        h("div.part.row", {"data-part": part.name}, h("span.grow.cut", {title: part.name}, part.name), h("span.muted", Money.hundredths(part.share)),
+            h("strong", Money.format(part.balance))))));
 
     const memory = (year) => {
         const chosen = state.chosen;
-        const panel = h("aside.detail", {"aria-label": App.t("web.common.detail")}, h("p.muted", App.t("widgets.loading")));
+        const shut = () => {
+            state.chosen = null;
+            Shell.refresh();
+        };
+        const panel = Screens.detail("", shut, h("p.muted", App.t("widgets.loading")));
         const params = new URLSearchParams({year: String(year), column: String(chosen.column)});
         if (chosen.account) params.set("account", chosen.account);
         Screens.load(panel, () => App.api("GET", `/ledgers/${ledgerId()}/net-worth/memory?${params}`, {as: "report.Memory"}), (done) => {
             if (!done.ok) return App.fill(panel, h("p.said", App.said(done.refused)));
             const found = done.value;
-            const close = h("button", {type: "button", "data-action": "close"}, App.t("ui.common.close"));
-            close.addEventListener("click", () => {
-                state.chosen = null;
-                Shell.refresh();
-            });
-            App.fill(panel, h("div.panel-head", h("h2", found.title), close),
-                found.lines.map((line) => h(`div.row.memory-line${line.strong ? ".strong" : ""}`, h("span.grow", line.label), h("span", Money.real(line.value)))),
-                found.entries.length === 0 ? null : h("div.entries",
-                    h("div.head", h("span", App.t("widgets.column.date")), h("span", App.t("widgets.column.description")), h("span.amount", App.t("widgets.column.value"))),
-                    h("div.scroll", found.entries.map((entry) => h("div.line", {"data-entry": entry.description},
-                        h("span", Days.day(entry.day)), h("span", entry.description),
-                        h(`span.amount${BigInt(entry.value) < 0n ? ".neg" : ""}`, Money.real(entry.value, {signed: true})))))));
+            panel.replaceWith(Screens.detail(found.title, shut,
+                found.lines.map((line) => h(`div.row.memory-line${line.strong ? ".strong" : ""}`, h("span.grow", line.label), h("span", Money.format(line.value)))),
+                Screens.entries(found.entries)));
         });
         return panel;
     };
@@ -123,16 +87,11 @@
             if (mine !== asked) return;
             if (!done.ok) return App.fill(body, h("p.said", App.said(done.refused)));
             const found = done.value;
-            const months = found.worth.map((_, index) => h("th.amount", {scope: "col"}, Days.month({year, month: index + 1})));
-            App.fill(body, h("div.report",
-                h("div.report-main",
-                    figures(found, year),
-                    bars(found, year),
-                    h("section.panel", h("div.scroll-x", h("table.grid.worth",
-                        h("thead", h("tr", h("th", {scope: "col"}, App.t("widgets.column.account")), months, h("th.amount", {scope: "col"}, App.t("networth.variation.year")))),
-                        h("tbody", found.rows.filter((row) => row.kind !== "total").map((row) => rowOf(year, row)))))),
-                    h("p.caption", App.t("networth.note"))),
-                state.chosen ? memory(year) : composition(found)));
+            const months = found.worth.map((_, index) => App.t(`widgets.month.short.${index + 1}`));
+            App.fill(body, h("div.report", h("div.report-main", figures(found), bars(found, year),
+                Screens.grid({name: "worth", kind: "worth", end: true, titles: [App.t("widgets.column.account"), ...months, App.t("networth.variation")],
+                    rows: found.rows.filter((row) => row.kind !== "total").map((row) => rowOf(year, row))})),
+            state.chosen ? memory(year) : composition(found)));
         });
     };
 

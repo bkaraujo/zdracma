@@ -30,19 +30,19 @@ pub const Pressed = union(enum) { none, archive, reopen, edit, add, item: stores
 pub const Shown = struct { project: stores.Project, report: Report };
 
 const group_columns = [_]tables.Column{
-    .{ .title = messages.text("projects.ui.group") },
-    .{ .title = messages.text("projects.ui.expected"), .width = .{ .fixed = 140 }, .alignment = .right },
-    .{ .title = messages.text("projects.ui.used"), .width = .{ .fixed = 140 }, .alignment = .right },
-    .{ .title = messages.text("projects.ui.balance"), .width = .{ .fixed = 140 }, .alignment = .right },
-    .{ .title = messages.text("projects.ui.progress"), .width = .{ .fixed = 110 }, .alignment = .right },
+    .{ .title = messages.text("projects.ui.group"), .width = .{ .grow = 100 } },
+    .{ .title = messages.text("projects.ui.expected"), .width = .{ .upto = .{ .most = 140, .weight = 140 } }, .alignment = .right },
+    .{ .title = messages.text("projects.ui.used"), .width = .{ .upto = .{ .most = 140, .weight = 140 } }, .alignment = .right },
+    .{ .title = messages.text("projects.ui.balance"), .width = .{ .upto = .{ .most = 140, .weight = 140 } }, .alignment = .right },
+    .{ .title = messages.text("projects.ui.progress"), .width = .{ .upto = .{ .most = 110, .weight = 110 } }, .alignment = .right },
 };
 
 const item_columns = [_]tables.Column{
-    .{ .title = messages.text("projects.ui.item.description") },
-    .{ .title = messages.text("projects.ui.item.category") },
-    .{ .title = messages.text("projects.ui.item.expected"), .width = .{ .fixed = 140 }, .alignment = .right },
-    .{ .title = messages.text("projects.ui.item.used"), .width = .{ .fixed = 140 }, .alignment = .right },
-    .{ .title = messages.text("projects.ui.item.entries"), .width = .{ .fixed = 120 }, .alignment = .right },
+    .{ .title = messages.text("projects.ui.item.description"), .width = .{ .grow = 100 } },
+    .{ .title = messages.text("projects.ui.item.category"), .width = .{ .grow = 100 } },
+    .{ .title = messages.text("projects.ui.item.expected"), .width = .{ .upto = .{ .most = 140, .weight = 140 } }, .alignment = .right },
+    .{ .title = messages.text("projects.ui.item.used"), .width = .{ .upto = .{ .most = 140, .weight = 140 } }, .alignment = .right },
+    .{ .title = messages.text("projects.ui.item.entries"), .width = .{ .upto = .{ .most = 120, .weight = 120 } }, .alignment = .right },
 };
 
 pub const Summary = reports.Summary;
@@ -72,7 +72,7 @@ pub const View = struct {
         const project = shown.project;
         const found = shown.report;
         const archived = context.book.ledger().projects.archived.get(project.id);
-        _ = try ui.open(.{ .name = "detail" }, .{ .width = .{ .grow = 1 }, .height = .{ .grow = 1 }, .gap = ui.px(theme.space.large) });
+        _ = try ui.open(.{ .name = "detail" }, .{ .width = .{ .grow = 69 }, .height = .{ .grow = 1 }, .gap = ui.px(theme.space.large) });
         var pressed = try head(ui, theme, context, project, archived);
         if (archived) |day| try banner(ui, theme, context, day);
         try figuresOf(ui, theme, context, found);
@@ -149,7 +149,7 @@ fn head(ui: *Ui, theme: *const Theme, context: *Context, project: stores.Project
     _ = try ui.open(.{ .name = "head" }, .{ .axis = .row, .width = .{ .grow = 1 }, .cross = .center, .gap = ui.px(theme.space.medium) });
     _ = try ui.open(.{ .name = "names" }, .{ .width = .{ .grow = 1 } });
     try texts.label(ui, theme, .{ .name = "group" }, try captionOf(context, project), .{ .kind = .caption });
-    try texts.label(ui, theme, .{ .name = "name" }, project.name, .{ .kind = .title });
+    try texts.label(ui, theme, .{ .name = "name" }, project.name, .{ .kind = .title, .width = .{ .grow = 1 } });
     try ui.close();
     const pressed = try tools(ui, theme, archived != null);
     try ui.close();

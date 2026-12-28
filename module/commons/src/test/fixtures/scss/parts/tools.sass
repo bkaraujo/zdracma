@@ -1,0 +1,26 @@
+// The indented syntax
+   and its comment, gone
+/* this
+   one too */
+@use "look"
+
+@function half($n)
+    @return $n * 0.5
+
+=flag($on: true)
+    @if $on
+        flag: look.$radius /* on */
+    @content
+
+.tools,
+.more
+    a: 1px // one
+
+    &:hover
+        a: 2px
+    b: 3px
+.with
+    +flag
+.sibling
+    + .next
+        d: 5px

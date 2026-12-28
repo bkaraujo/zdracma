@@ -1,0 +1,74 @@
+/*
+ * The tokens of the look, of the web client and of the native interface: the one place of the colors, the spaces, the
+ * sizes of the text and the frame of the screen. The page links this file; the desktop reads it while compiling
+ * (theme.zig, by commons/lang/css.zig), each property the field of its name, and one missing is a compile error.
+ * Only `#RGB`, `#RRGGBB`, `#RRGGBBAA` and whole `px` here: what only the page needs goes in app.css.
+ */
+:root {
+    /* Behind everything. */
+    --background: #F8FAFC;
+    /* The side bar. */
+    --side: #F1F5F9;
+    /* Fields, cards, lists. */
+    --surface: #FFFFFF;
+    /* Over the screen: dialogs. */
+    --raised: #FFFFFF;
+    --text: #0F172A;
+    /* Labels, hints, placeholders. */
+    --muted: #64748B;
+    /* The primary button. */
+    --primary: #2563EB;
+    --on-primary: #FFFFFF;
+    /* Links, quiet buttons, the chosen item of the menu. */
+    --accent: #2563EB;
+    --border: #E2E8F0;
+    /* The ring of the part that has the keyboard. */
+    --focus: #3B82F6;
+    --hover: #E9EEF5;
+    --pressed: #E2E8F0;
+    --selection: #DBEAFE;
+    /* Money in and out, warnings; the tints are the backgrounds of badges and cells. */
+    --positive: #047857;
+    --negative: #DC2626;
+    --warning: #B45309;
+    --positive-tint: #ECFDF5;
+    --negative-tint: #FEF2F2;
+    --warning-tint: #FFFBEB;
+    --accent-tint: #EFF6FF;
+    /* Dims the screen behind a dialog. */
+    --scrim: #0F172A60;
+    /* A row every other. */
+    --stripe: #F8FAFC;
+    /* The same in both schemes. */
+    --space-small: 4px; --space-medium: 8px; --space-large: 16px; --space-huge: 24px;
+    --size-caption: 12px; --size-body: 14px; --size-title: 18px; --size-heading: 24px; --size-display: 36px;
+    /* The corners of buttons, fields and cards; the height of a row, a button and a field. */
+    --radius: 6px; --row: 32px;
+    --layout-sidebar: 220px; --layout-sidebar-collapsed: 64px; --layout-topbar: 48px; --layout-panel: 380px;
+}
+:root[data-scheme="dark"] {
+    --background: #111216;
+    --side: #14161B;
+    --surface: #181A20;
+    --raised: #1E2128;
+    --text: #F3F4F6;
+    --muted: #9CA3AF;
+    /* The blue of the light scheme, for contrast. */
+    --primary: #2563EB;
+    --on-primary: #FFFFFF;
+    --accent: #60A5FA;
+    --border: #22262F;
+    --focus: #60A5FA;
+    --hover: #20232B;
+    --pressed: #2C313C;
+    --selection: #1B2740;
+    --positive: #10B981;
+    --negative: #F87171;
+    --warning: #F59E0B;
+    --positive-tint: #0F2A22;
+    --negative-tint: #2E1719;
+    --warning-tint: #2D2210;
+    --accent-tint: #1B2740;
+    --scrim: #000000A0;
+    --stripe: #15171C;
+}

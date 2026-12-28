@@ -43,7 +43,7 @@ const Toast = (() => {
     const show = (text) => {
         const box = stack();
         const toast = App.h("div.toast", {role: "status"}, App.h("span.text", text),
-            App.h("button.close", {type: "button", "aria-label": App.t("ui.common.close"), on: {click: () => toast.remove()}}, "×"));
+            App.h("button.close", {type: "button", "aria-label": App.t("ui.common.close"), on: {click: () => toast.remove()}}, Screens.icon("close", 20)));
         box.append(toast);
         while (box.children.length > setting("TOAST_LIMIT")) box.firstElementChild.remove();
         setTimeout(() => toast.remove(), setting("DURATION_TOAST") * 1000);
@@ -181,7 +181,18 @@ const Money = (() => {
         return found[1] ? -kept : kept;
     };
 
-    return Object.freeze({format, percent, hundredths, real, element, parse});
+    /** A field of money, at the right, with its symbol: what is typed is read with `parse`. */
+    const field = (name, cents = 0n) => {
+        const input = App.h("input.money-field", {name, value: real(cents), inputmode: "decimal", autocomplete: "off"});
+        input.addEventListener("focus", () => input.select());
+        input.addEventListener("blur", () => {
+            const typed = input.value.trim() === "" ? 0n : parse(input.value);
+            if (typed !== null) input.value = real(typed);
+        });
+        return input;
+    };
+
+    return Object.freeze({format, percent, hundredths, real, element, parse, field});
 })();
 
 const Days = (() => {
@@ -202,8 +213,8 @@ const Days = (() => {
         return `${date.getUTCDate()} ${short(date.getUTCMonth() + 1)}`;
     };
 
-    /** A month {year, month} as dez/26, or as ago/2027 when `full`. */
-    const month = ({year, month}, {full = false} = {}) => `${short(month)}/${full ? year : String(year).slice(-2)}`;
+    /** A month {year, month} as Dez/26. */
+    const month = ({year, month}) => `${App.t(`widgets.month.short.${month}`)}/${String(year).slice(-2)}`;
 
     /** The name of a month, 1 to 12. */
     const name = (month) => App.t(`format.month.${month}`);
@@ -236,35 +247,37 @@ const Combo = (() => {
 
     /**
      * A list of choice: {name, options: [{value, label}], chosen, placeholder, none, onPick}. Typing filters the options
-     * that have what was typed; arrows move, Enter picks, Escape closes. The element has `value` of what is picked.
+     * that have what was typed; arrows move, Enter picks, Escape closes. The element has `value` of what is picked. With
+     * `inline`, the list is always in sight under the field, which only filters it, and the option picked is marked in it.
      */
-    const create = ({name, options, chosen = null, placeholder = App.t("web.common.combo.placeholder"), none = App.t("web.common.combo.none"), onPick}) => {
+    const create = ({name, options, chosen = null, placeholder = App.t("web.common.combo.placeholder"), none = App.t("web.common.combo.none"), onPick, inline = false}) => {
         const h = App.h;
         const input = h("input", {name, placeholder, autocomplete: "off", role: "combobox", "aria-expanded": "false", spellcheck: "false"});
         const list = h("div.options.hidden", {role: "listbox"});
-        const root = h("div.combo", {"data-combo": name}, input, list);
+        const root = h(inline ? "div.combo.inline" : "div.combo", {"data-combo": name}, input, inline ? null : Screens.icon("down", 10), list);
         let picked = options.find((option) => option.value === chosen) ?? null;
         let shown = [];
         let active = 0;
 
         const show = (open) => {
-            list.classList.toggle("hidden", !open);
-            input.setAttribute("aria-expanded", String(open));
+            list.classList.toggle("hidden", !open && !inline);
+            input.setAttribute("aria-expanded", String(open || inline));
         };
 
         const fill = () => {
             const typed = plain(input.value.trim());
-            const all = picked && input.value === picked.label;
+            const all = !inline && picked && input.value === picked.label.trim();
             shown = options.filter((option) => all || plain(option.label).includes(typed));
             active = Math.min(active, Math.max(shown.length - 1, 0));
             list.replaceChildren(...(shown.length === 0 ? [h("div.none", none)] : shown.map((option, index) =>
-                h("div.option", {role: "option", class: index === active ? "active" : "", "data-value": option.value,
+                h("div.option", {role: "option", class: (inline ? option === picked : index === active) ? "active" : "", "data-value": option.value,
                     on: {mousedown: (event) => event.preventDefault(), click: () => pick(option)}}, option.label))));
         };
 
         const pick = (option) => {
             picked = option;
-            input.value = option.label;
+            if (inline) fill();
+            else input.value = option.label.trim();
             show(false);
             onPick?.(option.value);
         };
@@ -281,7 +294,7 @@ const Combo = (() => {
         });
         input.addEventListener("blur", () => {
             show(false);
-            input.value = picked ? picked.label : "";
+            if (!inline) input.value = picked ? picked.label.trim() : "";
         });
         input.addEventListener("keydown", (event) => {
             if (event.key === "ArrowDown" || event.key === "ArrowUp") {
@@ -294,22 +307,40 @@ const Combo = (() => {
                     event.preventDefault();
                     pick(shown[active]);
                 }
-            } else if (event.key === "Escape" && !list.classList.contains("hidden")) {
+            } else if (event.key === "Escape" && !inline && !list.classList.contains("hidden")) {
                 // The list alone: the dialog it is in takes the next one.
                 event.stopPropagation();
                 show(false);
             }
         });
-        if (picked) input.value = picked.label;
+        if (inline) {
+            fill();
+            show(true);
+        } else if (picked) input.value = picked.label.trim();
         Object.defineProperty(root, "value", {get: () => picked?.value ?? null});
         root.reset = (value) => {
             picked = options.find((option) => option.value === value) ?? null;
-            input.value = picked ? picked.label : "";
+            input.value = picked ? picked.label.trim() : "";
         };
         return root;
     };
 
-    return Object.freeze({create, plain});
+    /**
+     * The accounts with no subaccounts of `types` among the `rows` of the chart, as options: `{id, name, depth, path}`, the
+     * path with the groups over it.
+     */
+    const leaves = (rows, types) => {
+        const over = [];
+        const found = [];
+        for (const row of rows) {
+            over.length = row.depth;
+            over.push(row.name);
+            if (!row.groups && types.includes(row.type)) found.push({...row, path: over.join(" › ")});
+        }
+        return found;
+    };
+
+    return Object.freeze({create, plain, leaves});
 })();
 
 const Dialog = (() => {
@@ -320,17 +351,18 @@ const Dialog = (() => {
     App.on("screen", () => opened.forEach((dialog) => dialog.close()));
 
     /**
-     * Opens a dialog: {title, lines, field, button, danger, confirm}. `confirm(dialog)` runs on the button (and on Enter in
+     * Opens a dialog, `width` pixels wide: {title, lines, field, button, danger, confirm, width, quiet, line}. `confirm(dialog)` runs on the button (and on Enter in
      * the field); it shows a refusal with dialog.said(text) and closes it with dialog.close(). The button is red unless
-     * `danger` is false. Closed while it sends, the dialog has no line to say it in: the refusal is a notice.
+     * `danger` is false; Cancelar has no border when `quiet`. With no `line`, or closed while it sends, the refusal is a notice.
      */
-    const open = ({title, lines = [], field = null, button, danger = true, confirm}) => {
+    const open = ({title, lines = [], field = null, button, danger = true, confirm, width = 560, quiet = false, line = true}) => {
         const h = App.h;
         const said = App.saidLine();
         const action = h(danger ? "button.danger" : "button.primary", {type: "button", "data-action": "confirm"}, button);
-        const cancel = h("button", {type: "button", "data-action": "cancel"}, App.t("ui.common.cancel"));
-        const box = h("div.dialog", {role: "dialog", "aria-modal": "true"}, h("h2.heading", title),
-            lines.map((line) => line instanceof Node ? line : h(line[1] === "muted" ? "p.muted" : "p", line[0])), field, said, h("div.row.end", cancel, action));
+        const cancel = h(quiet ? "button.quiet" : "button", {type: "button", "data-action": "cancel"}, App.t("ui.common.cancel"));
+        const box = h("div.dialog", {role: "dialog", "aria-modal": "true"}, h("h2.heading.title", title), h("div.dialog-body",
+            lines.map((line) => line instanceof Node ? line : h(line[1] === "muted" ? "p.muted" : "p", line[0])), field), line ? said : null, h("div.row.end", cancel, action));
+        box.style.width = `${width}px`;
         const scrim = h("div.scrim", box);
         const dialog = {
             close: () => {
@@ -339,7 +371,7 @@ const Dialog = (() => {
                 document.removeEventListener("keydown", escape);
             },
             said: (text) => {
-                if (opened.has(dialog)) said.textContent = text;
+                if (line && opened.has(dialog)) said.textContent = text;
                 else Toast.show(text);
             },
             root: box,
@@ -373,7 +405,12 @@ const Dialog = (() => {
         return dialog;
     };
 
-    return Object.freeze({open});
+    /** Excluir lançamento, in its three lines; `remove(dialog)` runs on Excluir. */
+    const removeEntry = ({name, day, amount, remove}) => open({title: App.t("entry.ui.removal.title"), width: 460, quiet: true,
+        lines: [[App.t("entry.ui.removal.what", {name})], [App.t("entry.ui.removal.when", {day: Days.day(day), amount: Money.format(amount)})],
+            [App.t("entry.ui.removal.then")]], button: App.t("ui.common.delete"), confirm: remove});
+
+    return Object.freeze({open, removeEntry});
 })();
 
 const Screens = (() => {
@@ -396,13 +433,158 @@ const Screens = (() => {
         show(done);
     };
 
-    /** The trash can of Excluir, as the prototype draws it. */
-    const trash = '<svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" ' +
-        'stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg>';
+    /** The icons drawn in lines, as the desktop's (widgets/icon.zig): the points of each stroke, in hundredths of the side. */
+    const strokes = {
+        add: [[50, 26, 50, 74], [26, 50, 74, 50]],
+        edit: [[30, 62, 62, 30], [38, 70, 70, 38], [62, 30, 70, 38], [30, 62, 27, 73], [27, 73, 38, 70]],
+        lock: [[30, 48, 70, 48, 70, 76, 30, 76, 30, 48], [50, 58, 50, 66], [38, 48, 38, 36, 44, 28, 56, 28, 62, 36, 62, 48]],
+        unlock: [[30, 48, 70, 48, 70, 76, 30, 76, 30, 48], [50, 58, 50, 66], [38, 40, 38, 36, 44, 28, 56, 28, 62, 36, 62, 48]],
+        trash: [[26, 32, 74, 32], [42, 32, 42, 25, 58, 25, 58, 32], [32, 32, 36, 76, 64, 76, 68, 32], [46, 42, 46, 66], [54, 42, 54, 66]],
+        link: [[28, 56, 40, 44, 50, 54, 38, 66, 28, 56], [50, 46, 62, 34, 72, 44, 60, 56, 50, 46], [42, 58, 58, 42]],
+        reverse: [[40, 28, 28, 40, 40, 52], [28, 40, 60, 40, 72, 50, 72, 60, 60, 72, 46, 72]],
+        close: [[32, 32, 68, 68], [68, 32, 32, 68]],
+        down: [[20, 35, 50, 65, 80, 35]],
+        right: [[35, 20, 65, 50, 35, 80]],
+        change: [[30, 10, 70, 50, 30, 90]],
+    };
 
-    /** The pencil of Editar, drawn as the trash can. */
-    const pencil = '<svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" ' +
-        'stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4L19 9l-4-4L4 16v4zM13 7l4 4"/></svg>';
+    /** The icon `name` for a square of `side` pixels: the strokes stay 2 pixels wide. */
+    const icon = (name, side = 26) => {
+        const space = "http://www.w3.org/2000/svg";
+        const svg = document.createElementNS(space, "svg");
+        svg.setAttribute("viewBox", `0 0 ${side} ${side}`);
+        svg.setAttribute("aria-hidden", "true");
+        svg.setAttribute("class", "strokes");
+        const path = document.createElementNS(space, "path");
+        path.setAttribute("d", strokes[name].map((points) => points.map((at, index) =>
+            `${index === 0 ? "M" : index % 2 === 0 ? "L" : " "}${(at * side / 100).toFixed(2)}`).join("")).join(""));
+        svg.append(path);
+        return svg;
+    };
+
+    /** The value of a card in the largest type that fits it: 24, 18, 14 or 12 px. */
+    const fitted = new ResizeObserver((entries) => entries.forEach(({target}) => {
+        const value = target.querySelector(".value");
+        value.classList.remove("medium", "small", "tiny");
+        const text = document.createRange();
+        text.selectNodeContents(value);
+        const fits = () => Math.ceil(text.getBoundingClientRect().width) <= Math.floor(value.getBoundingClientRect().width);
+        for (const type of ["medium", "small", "tiny"]) {
+            if (fits()) break;
+            value.classList.remove("medium", "small");
+            value.classList.add(type);
+        }
+        value.title = fits() ? "" : value.textContent;
+    }));
+
+    /** The card of a figure: its caption, the value in large type (tone "pos" or "neg") and a note, when it has one. */
+    const figure = (name, caption, value, {tone = "", note = "", highlight = false} = {}) => {
+        const card = App.h(`div.figure${highlight ? ".highlight" : ""}`, {"data-figure": name}, App.h("span.caption", caption),
+            App.h("span.value", {class: tone}, value), note === "" ? null : App.h("span.caption", note));
+        fitted.observe(card);
+        return card;
+    };
+
+    /** Figures side by side, that wrap when they have no room. */
+    const figures = (...cards) => App.h("div.figures-box", App.h("div.figures", {class: ["", "", "two", "three", "four"][cards.length]}, cards));
+
+    /** "pos" or "neg", for the color of an amount; zero has none. */
+    const toneOf = (cents) => BigInt(cents) > 0n ? "pos" : BigInt(cents) < 0n ? "neg" : "";
+
+    /** A bar for each of `columns` ({label, value, tone}), as high as the largest; the attributes of each by `attributes`. */
+    const bars = (columns, attributes = () => ({})) => {
+        const size = (value) => BigInt(value) < 0n ? -BigInt(value) : BigInt(value);
+        const top = columns.reduce((most, column) => size(column.value) > most ? size(column.value) : most, 0n);
+        return App.h("div.bars", columns.map((column) => {
+            const bar = App.h("div.bar", {class: column.tone ?? "", title: Money.format(column.value)});
+            bar.style.height = `${top === 0n ? 0 : Number((size(column.value) * 160n) / top)}px`;
+            return App.h("div.column", attributes(column), App.h("div.plot", bar), App.h("span.label.caption", column.label));
+        }));
+    };
+
+    /** Where each list is scrolled, by its name, while its screen is shown: drawn again, it stays there. */
+    const places = new Map();
+    App.on("screen", () => places.clear());
+    App.on("owner", () => places.clear());
+
+    /** Keeps `element` where the list `name` was scrolled; `placed` runs when it has a size, and on each scroll. */
+    const keep = (name, element, {end = false, placed = () => {}} = {}) => {
+        let ready = false;
+        new ResizeObserver(() => {
+            if (!element.isConnected || element.clientHeight === 0) return;
+            if (!ready) {
+                ready = true;
+                const place = places.get(name) ?? {left: end ? element.scrollWidth : 0, top: 0};
+                element.scrollLeft = place.left;
+                element.scrollTop = place.top;
+            }
+            placed();
+        }).observe(element);
+        element.addEventListener("scroll", () => {
+            if (!ready || !element.isConnected) return;
+            places.set(name, {left: element.scrollLeft, top: element.scrollTop});
+            placed();
+        });
+        return element;
+    };
+
+    /** A table of `kind`: its titles (a text, or [text, "amount"]) over `rows`, which scroll in the room left. */
+    const table = (kind, titles, rows, after = null) => App.h(`div.table.list.${kind}`,
+        App.h("div.head", titles.map((title) => Array.isArray(title) ? App.h(`span.${title[1]}`, title[0]) : App.h("span", title))),
+        keep(`${kind} table`, App.h("div.rows.scrolls", rows)), after);
+
+    /**
+     * The grid of a year: `titles` over the columns, the first the names'. `rows` are {name, depth, strong, attributes,
+     * cells}, each cell a td. The names stay in sight; the columns share the room, 104 pixels at least, and go sideways
+     * under a bar as thin as the desktop's. With `end`, it opens at its last columns.
+     */
+    const grid = ({name, kind, titles, rows, end = false}) => {
+        const h = App.h;
+        const thumb = h("div.thumb");
+        const bar = h("div.grid-bar", thumb);
+        const names = 220;
+        const lines = rows.map((row) => {
+            const title = h("th", {scope: "row", title: row.name}, row.name);
+            title.style.paddingLeft = `${8 + 16 * (row.depth ?? 0)}px`;
+            return h("tr", {class: row.strong ? "strong" : "", ...row.attributes}, title, row.cells);
+        });
+        const made = h(`table.grid.${kind}`, h("thead", h("tr", titles.map((title) => h("th", {scope: "col"}, title)))), h("tbody", lines));
+        made.style.minWidth = `${names + 104 * (titles.length - 1)}px`;
+        const scroller = h("div.grid-scroll", made);
+        const placed = () => {
+            const whole = scroller.scrollWidth - names;
+            const seen = scroller.clientWidth - names;
+            bar.classList.toggle("hidden", whole <= seen);
+            thumb.style.left = `${100 * scroller.scrollLeft / whole}%`;
+            thumb.style.width = `${100 * Math.max(seen, 0) / whole}%`;
+        };
+        const drag = (event) => {
+            if (event.buttons !== 1) return;
+            const box = bar.getBoundingClientRect();
+            const whole = scroller.scrollWidth - names;
+            scroller.scrollLeft = (event.clientX - box.left) / box.width * whole - (scroller.clientWidth - names) / 2;
+        };
+        bar.addEventListener("pointerdown", (event) => {
+            bar.setPointerCapture(event.pointerId);
+            drag(event);
+        });
+        bar.addEventListener("pointermove", drag);
+        keep(`${name} grid`, scroller, {end, placed});
+        return h("div.grid-box", scroller, bar);
+    };
+
+    /** The side panel of what a value is made of: its title, with Fechar when `close` is given, and `children`. */
+    const detail = (title, close, ...children) => {
+        const h = App.h;
+        const shut = close ? h("button.quiet.dense", {type: "button", "data-action": "close", on: {click: close}}, App.t("ui.common.close")) : null;
+        return h("aside.panel.detail", {"aria-label": App.t("web.common.detail")}, h("div.panel-head", h("h2", {title}, title), shut), children);
+    };
+
+    /** The transactions of a value, in its panel. */
+    const entries = (list) => list.length === 0 ? App.h("p.muted.empty", App.t("entry.ui.memory.none"))
+        : table("entries", [App.t("entry.ui.date"), App.t("entry.ui.description"), [App.t("entry.ui.value"), "amount"]],
+            list.map((entry) => App.h("div.line", {"data-entry": entry.description}, App.h("span", Days.day(entry.day)),
+                App.h("span", {title: entry.description}, entry.description), App.h("span.amount", Money.format(entry.value)))));
 
     /**
      * A field of a CSV: quoted when it has what divides fields or lines. A spreadsheet runs a text that starts as a formula;
@@ -425,5 +607,5 @@ const Screens = (() => {
         setTimeout(() => URL.revokeObjectURL(link.href), 1000);
     };
 
-    return Object.freeze({load, trash, pencil, csv, save});
+    return Object.freeze({load, icon, figure, figures, toneOf, bars, table, grid, keep, detail, entries, csv, save});
 })();

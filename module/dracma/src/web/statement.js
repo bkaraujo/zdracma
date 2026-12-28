@@ -32,11 +32,10 @@
         return params.toString();
     };
 
-    const figure = (name, caption, cents, {signed = false, highlight = false} = {}) => {
+    /** "+ 1.234,56" or "− 1.234,56", as the desktop writes what comes in and goes out. */
+    const signed = (cents) => {
         const value = BigInt(cents);
-        const kind = signed ? (value > 0n ? ".pos" : value < 0n ? ".neg" : "") : "";
-        return h(`div.figure${highlight ? ".highlight" : ""}`, {"data-figure": name},
-            h("span.caption", caption), h(`span.value${kind}`, Money.real(value, {signed})));
+        return `${value < 0n ? "\u2212" : "+"} ${Money.format(value < 0n ? -value : value)}`;
     };
 
     const modes = (ctx) => h("div.modes", {role: "group", "aria-label": App.t("entry.ui.status")}, shows.map(([show, label]) => {
@@ -51,7 +50,7 @@
 
     const accountsOf = (accounts) => {
         const checked = accounts.filter((account) => account.checked).map((account) => Protobuf.idText(account.id));
-        return h("aside.accounts", {"aria-label": App.t("statement.ui.accounts")}, groups.map(([group, title]) => {
+        return h("aside.accounts.card", {"aria-label": App.t("statement.ui.accounts")}, Screens.keep("accounts", h("div.scrolls", groups.map(([group, title]) => {
             const members = accounts.filter((account) => account.group === group);
             if (members.length === 0) return null;
             return h("fieldset", {"data-group": group}, h("legend", title), members.map((account) => {
@@ -61,35 +60,27 @@
                     state.checked = box.checked ? [...checked, id] : checked.filter((other) => other !== id);
                     Shell.refresh();
                 });
-                const dot = h("span.dot");
-                dot.style.background = colors[accounts.indexOf(account) % colors.length];
-                return h("label.account", {"data-account": account.name}, box, dot, h("span", account.name));
+                return h("label.account", {"data-account": account.name}, box, h("span.cut", {title: account.name}, account.name));
             }));
-        }), h("span.caption.count", App.t("statement.ui.accounts.counted", {checked: checked.length, total: accounts.length})));
+        }))));
     };
 
-    const valueOf = (line) => {
-        const value = BigInt(line.value);
-        if (value === 0n) return h("span.value.zero", Money.real(line.gross));
-        return h(`span.value${value < 0n ? ".neg" : ".pos"}`, Money.real(value, {signed: true}));
-    };
+    const valueOf = (line) => h("span.value", {class: Screens.toneOf(line.value)}, signed(line.value));
 
     const lineOf = (line, year) => {
         const title = line.name;
         const remove = h("button.icon.danger-text", {type: "button", "data-action": "delete",
-            "aria-label": App.t("entry.ui.removal.action", {name: title}), title: App.t("ui.common.delete")});
-        remove.innerHTML = Screens.trash;
+            "aria-label": App.t("entry.ui.removal.action", {name: title}), title: App.t("ui.common.delete")}, Screens.icon("trash"));
         remove.addEventListener("click", () => confirmDelete(line));
         const change = h("button.icon", {type: "button", "data-action": "edit",
-            "aria-label": `${App.t("entry.ui.edit")} ${title}`, title: App.t("entry.ui.edit")});
-        change.innerHTML = Screens.pencil;
+            "aria-label": `${App.t("entry.ui.edit")} ${title}`, title: App.t("entry.ui.edit")}, Screens.icon("edit"));
         change.addEventListener("click", () => Entry.open(line.transaction, {editing: true, year}));
         const badges = [
             line.planned ? h("span.badge.warning", App.t("statement.ui.show.planned")) : null,
             line.count > 0 ? h("span.badge", `${line.number}/${line.count}`) : null,
         ];
         const row = h("div.line", {"data-line": title},
-            h("span.muted", Days.day(line.day)), h("span.muted", line.accounts),
+            h("span", Days.day(line.day)), h("span", {title: line.accounts}, line.accounts),
             h("span.description", h("span.top", h("span.strong.path", line.path), badges), h("span.name", title)),
             h("span.amount", valueOf(line)), h("span.actions", change, remove));
         row.addEventListener("click", (event) => {
@@ -100,15 +91,11 @@
 
     const table = (found, {month, year}) => {
         const count = found.lines.length;
-        const empty = count === 0;
         const counted = App.t(count === 1 ? "statement.ui.foot.one" : "statement.ui.foot.many", {count, month: Days.name(month)});
-        return h("div.lines", h("div.table.statement",
-            h("div.head", h("span", App.t("entry.ui.date")), h("span", App.t("statement.ui.column.account")),
-                h("span", App.t("entry.ui.description")), h("span.amount", App.t("entry.ui.value")),
-                h("span.actions", App.t("statement.ui.column.actions"))),
-            found.lines.map((line) => lineOf(line, year))),
-        empty ? h("p.muted.empty", {"data-empty": ""}, App.t("statement.ui.empty")) : null,
-        h("div.foot.caption", h("span", `${counted} · ${App.t("statement.ui.newest_first")}`)));
+        return [count === 0 ? h("p.muted.empty.grow", {"data-empty": ""}, App.t("statement.ui.empty")) : Screens.table("statement",
+            [App.t("entry.ui.date"), App.t("statement.ui.column.account"), App.t("entry.ui.description"), [App.t("entry.ui.value"), "amount"],
+                [App.t("statement.ui.column.actions"), "amount"]], found.lines.map((line) => lineOf(line, year))),
+        h("p.foot.muted", `${counted} · ${App.t("statement.ui.newest_first")}`)];
     };
 
     const draw = (body, ctx) => {
@@ -119,25 +106,21 @@
             const found = done.value;
             if (found.accounts.length === 0) return App.fill(body, h("p.muted", {"data-empty": ""}, App.t("statement.ui.none")));
             const figures = found.figures ?? null;
-            App.fill(body, h("div.statement", modes(ctx),
-                figures ? h("div.figures", {"aria-label": App.t("statement.ui.figures")},
-                    figure("opening", App.t("statement.ui.opening"), figures.opening),
-                    figure("increases", App.t("statement.ui.increases"), figures.increases, {signed: true}),
-                    figure("decreases", App.t("statement.ui.decreases"), figures.decreases, {signed: true}),
-                    figure("closing", App.t("statement.ui.closing"), figures.closing, {highlight: true}))
-                    : h("p.muted.figures", {"data-empty": ""}, App.t("statement.ui.unchecked")),
-                accountsOf(found.accounts),
-                figures ? table(found, ctx.period) : h("div.lines")));
+            App.fill(body, h("div.statement-screen",
+                h("div.statement-side", modes(ctx), accountsOf(found.accounts)),
+                h("div.statement-main", figures ? [Screens.figures(
+                    Screens.figure("opening", App.t("statement.ui.opening"), Money.format(figures.opening)),
+                    Screens.figure("increases", App.t("statement.ui.increases"), signed(figures.increases), {tone: "pos"}),
+                    Screens.figure("decreases", App.t("statement.ui.decreases"), signed(figures.decreases), {tone: "neg"}),
+                    Screens.figure("closing", App.t("statement.ui.closing"), Money.format(figures.closing), {highlight: true})),
+                table(found, ctx.period)] : h("p.muted", {"data-empty": ""}, App.t("statement.ui.unchecked")))));
         });
     };
 
     const confirmDelete = (line) => {
         const value = BigInt(line.value);
         const amount = value === 0n ? BigInt(line.gross) : (value < 0n ? -value : value);
-        const parts = {name: h("strong", `“${line.name}”`), day: Days.day(line.day), amount: h("strong", Money.real(amount))};
-        // The odd pieces are the names of the placeholders, two of them in bold.
-        const text = h("p", App.t("entry.ui.removal.text").split(/\{(\w+)\}/).map((piece, at) => at % 2 === 1 ? parts[piece] : piece));
-        Dialog.open({title: App.t("entry.ui.removal.title"), lines: [text], button: App.t("ui.common.delete"), confirm: async (dialog) => {
+        Dialog.removeEntry({name: line.name, day: line.day, amount, remove: async (dialog) => {
             const done = await App.api("DELETE", `/ledgers/${ledgerId()}/transactions/${Protobuf.idText(line.transaction)}`);
             if (!done.ok) return dialog.said(App.said(done.refused));
             dialog.close();
@@ -153,27 +136,31 @@
         if (!done.ok) return Toast.show(App.said(done.refused));
         const options = done.value.accounts.map((choice) => ({value: Protobuf.idText(choice.id),
             label: `${"  ".repeat(choice.depth)}${choice.name}`.replace(/^ +/, (spaces) => "\u00a0".repeat(spaces.length))}));
-        const day = App.labeled({name: "day", caption: App.t("entry.ui.date"), value: Days.day(Days.today())});
-        const amount = App.labeled({name: "amount", caption: App.t("entry.ui.value")});
-        amount.querySelector("input").setAttribute("inputmode", "decimal");
-        amount.querySelector("input").setAttribute("placeholder", "0,00");
-        const description = App.labeled({name: "description", caption: App.t("entry.ui.description")});
-        const filter = {options, placeholder: App.t("entry.ui.combo.filter"), none: App.t("entry.ui.combo.none")};
+        const typed = (name, value) => h("input", {name, value, autocomplete: "off", spellcheck: "false"});
+        const day = App.titled("day", App.t("entry.ui.date"), typed("day", Days.day(Days.today())));
+        const amount = App.titled("amount", App.t("entry.ui.value"), Money.field("amount"));
+        const plan = App.titled("installments", App.t("entry.ui.installments"), typed("installments", "1"));
+        plan.querySelector("input").setAttribute("inputmode", "numeric");
+        const description = App.titled("description", App.t("entry.ui.description"), typed("description", ""));
+        const filter = {options, placeholder: App.t("entry.ui.choose"), none: App.t("entry.ui.combo.none")};
         const from = Combo.create({name: "from", ...filter});
         const to = Combo.create({name: "to", ...filter});
-        const side = (caption, combo) => h("div.labeled", {"data-field": combo.dataset.combo}, h("span.caption", caption), combo);
-        const form = h("div.form-grid", h("div.pair", day, amount), description,
+        const side = (caption, combo) => App.titled(combo.dataset.combo, caption, combo);
+        const form = h("div.form-grid", h("div.pair", day, amount, plan), description,
             h("div.pair", side(App.t("entry.ui.side.from"), from), side(App.t("entry.ui.side.to"), to)));
         Dialog.open({title: App.t("entry.ui.new"), field: form, button: App.t("ui.common.save"), danger: false, confirm: async (dialog) => {
             const serial = Days.parse(day.querySelector("input").value);
-            const typed = Money.parse(amount.querySelector("input").value) ?? 0n;
+            const value = Money.parse(amount.querySelector("input").value) ?? 0n;
+            const count = plan.querySelector("input").value.trim();
             // The two accounts say which way it goes: an amount with a sign is none, which the server refuses.
-            const cents = typed < 0n ? 0n : typed;
+            const cents = value < 0n ? 0n : value;
             const body = {
                 description: description.querySelector("input").value,
                 cents,
                 day: serial ?? 9_000_000,
                 realized: true,
+                // What is no number of installments goes as one too large, which the server refuses.
+                installments: /^\d{1,4}$/.test(count) && count > 0 ? Number(count) : 65_535,
                 account: from.value ? Protobuf.idBytes(from.value) : null,
                 category: to.value ? Protobuf.idBytes(to.value) : null,
             };

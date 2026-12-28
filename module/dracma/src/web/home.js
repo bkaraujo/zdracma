@@ -40,7 +40,7 @@
             made.addEventListener("click", () => choose("kind", kind));
             return made;
         });
-        const eye = h("button.link", {type: "button", "data-action": "eye"}, state.hidden ? App.t("home.values.show") : App.t("home.values.hide"));
+        const eye = h("button.quiet", {type: "button", "data-action": "eye"}, state.hidden ? App.t("home.values.show") : App.t("home.values.hide"));
         eye.addEventListener("click", () => choose("hidden", !state.hidden));
         return h("div.row.home-head", tabs, h("div.grow"), eye);
     };
@@ -56,17 +56,17 @@
         }, 0n);
         const bar = (cents, kind) => {
             const made = h(`div.bar.${kind}`);
-            made.style.height = `${top === 0n ? 0 : Number((BigInt(cents) * 160n) / top)}px`;
+            made.style.height = `${top === 0n ? 0 : Number((BigInt(cents) * 100000n) / top) / 1000}%`;
             made.title = amount(cents, false);
-            return made;
+            return h("div.slot", made);
         };
         return h("div.flow-bars", found.months.map((month) => h("div.column", {"data-month": `${month.year}-${month.month}`},
-            h("div.pair", state.kind !== "outgoing" ? bar(month.incoming, "in") : null, state.kind !== "incoming" ? bar(month.outgoing, "out") : null),
+            h("div.plot", state.kind !== "outgoing" ? bar(month.incoming, "in") : null, state.kind !== "incoming" ? bar(month.outgoing, "out") : null),
             h("span.label.caption", App.t(`widgets.month.short.${month.month}`).toUpperCase()))));
     };
 
     const period = () => h("div.spans", spans.map(([span, label]) => {
-        const made = h(state.span === span ? "button.primary" : "button", {type: "button", "data-span": String(span), "aria-pressed": String(state.span === span)}, label);
+        const made = h(state.span === span ? "button.primary" : "button.quiet", {type: "button", "data-span": String(span), "aria-pressed": String(state.span === span)}, label);
         made.addEventListener("click", () => choose("span", span));
         return made;
     }));
@@ -79,15 +79,15 @@
             if (!done.ok) return App.fill(body, h("p.said", App.said(done.refused)));
             const found = done.value;
             const figure = {all: [found.net, true], incoming: [found.incoming, false], outgoing: [found.outgoing, false]}[state.kind];
-            App.fill(body, h("div.home",
+            App.fill(body,
                 head(),
                 h("section.panel.summary",
-                    h("span.caption", `${what[state.kind]} ${App.t(`home.when.${state.span}`)}`),
+                    h("span.muted", `${what[state.kind]} ${App.t(`home.when.${state.span}`)}`),
                     h("span.display", {"data-figure": "flow"}, amount(figure[0], figure[1])),
                     legend(found),
                     h("span.caption.note", App.t("home.note")),
                     bars(found)),
-                period()));
+                period());
         });
     };
 

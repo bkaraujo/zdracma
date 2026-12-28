@@ -21,7 +21,7 @@
             return button;
         });
         const group = h("div.choices", {role: "group", "aria-label": caption}, buttons);
-        const root = h("div.labeled", {"data-field": name}, h("span.caption", caption), group);
+        const root = h("div.labeled", {"data-field": name}, h("span.tag", caption), group);
         Object.defineProperty(root, "value", {get: () => value});
         return root;
     };
@@ -30,6 +30,7 @@
     const number = (name, setting, caption) => {
         const root = App.labeled({name, caption, value: String(Toast.setting(setting))});
         root.querySelector("input").setAttribute("inputmode", "numeric");
+        root.querySelector(".caption").className = "tag";
         return root;
     };
 
@@ -51,7 +52,7 @@
         }, () => {
             said.textContent = App.said({key: "server.unreachable"});
         }));
-        return [said, h("div.row", save)];
+        return [said, h("div.row.end", save)];
     };
 
     /** Enter in a field of `section` is its Salvar. */
@@ -67,7 +68,7 @@
         const place = choices("position", App.t("settings.ui.place"), places.map((label, index) => ({label, value: index + 1})), Toast.setting("TOAST_POSITION"));
         const limit = choices("limit", App.t("settings.ui.limit"), [1, 2, 3, 4, 5].map((n) => ({label: String(n), value: n})), Toast.setting("TOAST_LIMIT"));
         return entered(h("section.card.settings", {"aria-labelledby": "avisos"},
-            h("div", h("h2.heading#avisos", App.t("settings.ui.title")), h("p.muted", App.t("settings.ui.text"))),
+            h("h2.heading#avisos", App.t("settings.ui.title")), h("p.muted", App.t("settings.ui.text")),
             seconds, place, limit, ...saving(() => [["DURATION_TOAST", seconds.querySelector("input").value],
                 ["TOAST_POSITION", String(place.value)], ["TOAST_LIMIT", String(limit.value)]])));
     };
@@ -76,8 +77,8 @@
         const fields = [["SCROLL_FACTOR", App.t("settings.ui.scroll")], ["FONT_SIDE", App.t("settings.ui.font.side")],
             ["FONT_SCREENS", App.t("settings.ui.font.screens")]].map(([name, caption]) => number(name, name, caption));
         return entered(h("section.card.settings", {"aria-labelledby": "exibicao", "data-display": ""},
-            h("div", h("h2.heading#exibicao", App.t("settings.ui.display.title")), h("p.muted", App.t("settings.ui.display.text"))),
-            h("div.row.form", fields), ...saving(() => fields.map((field) => field.querySelector("input")).map((input) => [input.name, input.value]))));
+            h("h2.heading#exibicao", App.t("settings.ui.display.title")), h("p.muted", App.t("settings.ui.display.text")),
+            h("div.fields", fields), ...saving(() => fields.map((field) => field.querySelector("input")).map((input) => [input.name, input.value]))));
     };
 
     Shell.body("settings", {draw: (body) => App.fill(body, notices(), display())});

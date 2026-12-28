@@ -1,0 +1,100 @@
+// The whole subset, compiled to features.css: the same CSS the official Sass 2.3.0 writes, spaces aside.
+@use "sass:math";
+@use "sass:color" as c;
+@use "sass:list";
+@use "sass:map";
+@use "sass:string";
+@use "parts/look";
+@use "parts/tools" as t;
+@use "parts/open" as *;
+
+$gap: 8px;
+$gap: 99px !default;
+$undeclared: 1 !default;
+$fresh: null;
+$fresh: 3px !default;
+$tones: (ok: #047857, "bad": #DC2626);
+$sizes: 12px 14px 18px;
+
+/* gone */
+:root { --row: 32px; --made: #{$gap * 2}; --json: {"a": $gap}; }
+
+.card {
+    padding: $gap ($gap * 2); // twice
+    margin: -$gap 0 (-$gap) - 1px;
+    font: 14px/17px "Dracma Sans", Arial, sans-serif;
+    width: calc(100% - #{$gap} - $gap);
+    height: math.div(100px, 3);
+    border-radius: look.$radius + 2;
+    background: url(http://a.b/c.png) center / 8px no-repeat var(--x, #FFF);
+    transform: translateX(-50%) scale(.5);
+    grid-template-columns: [full-start] minmax(0, 1fr) [full-end];
+    unicode-range: U+0025-00FF, u+4??;
+    content: "it's #{$gap} \" $gap";
+    color: null;
+    &:hover, &.on { color: red !important; }
+    &-head { color: blue; .dark & { color: #FFF; } }
+    > .a, + .b { top: 0; }
+    @media (max-width: $gap * 100) and (min-width: 1px) {
+        padding: 0;
+        .x { left: 1px; }
+        @supports (display: grid) { display: grid; }
+    }
+    @container side (max-width: 391px) { gap: 1px; }
+    bottom: 1e2px;
+}
+@media screen and ((width >= $gap) or (color)) { .q { color: black; } }
+@media print { .p { color: black; } }
+@font-face { font-family: "A"; src: url("a.ttf"); }
+@font-face { font-family: "B"; src: url("b.ttf"); }
+@keyframes drawer-in { from { transform: translateX(100%); } 50% { opacity: 1; } }
+@layer base, more;
+
+@mixin box($width, $color: $gap, $_line: 1px) { width: $width; border: $-line solid $color; @content; }
+.m1 { @include box(1px); }
+.m2 { @include box($color: red, $width: 2px,) { height: $gap; &:focus { height: 2px; } } }
+.m3 { @include t.flag; @include t.flag { color: $gap; } }
+@mixin outer { @include box(3px) { @content; } }
+.m4 { @include outer { left: 4px; } }
+
+@function double($n) { @if $n > 100 { @return 100; } @else if $n == 50 { @return 50px; } @return $n * 2; }
+@function first($list) { @each $one in $list { @return $one; } }
+@function low($n) { @for $i from 1 through 9 { @if $i * $i >= $n { @return $i; } } }
+.f { a: double(4px); b: double(200); c: double(50); d: first(7 8); e: low(10); f: t.half(9px); g: opened(1); h: plain(1px, $gap); }
+
+@each $name, $tone in $tones { .tone-#{$name} { color: $tone; background: rgba($tone, .1); } }
+@each $a, $b, $c in (1 2, 3 4) { .p#{$a} { v: $b; w: $c; } }
+@each $k in $tones { .k { v: $k; } }
+@for $i from 1 to 3 { .to-#{$i} { width: percentage(math.div($i, 4)); } }
+@for $i from 3 through 2 { .down-#{$i} { z-index: $i; } }
+
+$count: 0;
+$gone: 0;
+@if $gap == 8px { $count: 1; } @else { $count: 2; }
+@if false { .no { a: b; } } @else if null { .no { a: b; } } @else if true { .yes { count: $count; } } @else { .no { a: b; } }
+.scope { $count: 5; $mine: 1; @if true { $mine: 2; $only: 3; } count: $count $mine; $gone: 9 !global; }
+.after { count: $count $gone; }
+
+.logic {
+    a: 1 < 2 and 2 <= 2; b: not (1 > 2); c: 1 >= 2 or false or 3; d: null and 1; e: 1 != 1; f: "a" == a; g: 1px == 1em;
+    h: (1 2) == (1 2); i: (1 2) == (1 3); j: (1 2) == (1 2 3); k: (a: 1) == (a: 1); l: (a: 1) == (a: 2); m: (a: 1) == (b: 1);
+    n: (a: 1) == (a: 1, b: 2); o: #FFF == #FFFFFF; p: true == true; q: null == null; r: 1 == a; s: #FFF == #FFE;
+    t: false or 2 or 3; u: null;
+}
+.math {
+    a: 7 % 3; b: -7px % 3; c: 1 + 2 * 3 - 4; d: (1 + 2) * 3; e: 10px*2; f: 5-3; g: +4px; h: 1 -1; i: -(3px); j: - 2;
+    k: math.round(2.5px) math.floor(2.7) math.ceil(2.1) math.abs(-3%); l: 0.1 + 0.2; m: 1 / 3; n: 16 / 9; o: -.5em; p: 2 * 3px;
+}
+.text { a: "x" + y; b: x + 1px; c: 1 + "z"; d: string.unquote("u v"); e: string.quote(q); f: quote("r"); g: 'one'; h: a-#{b}-c; i: #{"q"}z; }
+.color {
+    a: c.mix(#000, #FFF); b: mix(#F00, #00F, 25%); e: rgba(1, 2, 3, .5);
+    f: rgba(#0F172A, 38%); g: mix(rgba(#F00, 0), #00F); i: #0F172A60; j: #abcd;
+    l: mix(rgba(#F00, 0), #00F, 100%);
+}
+.lists {
+    a: list.length($sizes) length(a) length(()) length($tones); b: list.nth($sizes, 2) nth($sizes, -1); c: (1, 2,); d: if(true, 1, 2) if(false, 1, 2);
+    e: map.get($tones, ok) map-get($tones, none); f: map.has-key($tones, bad) map-has-key((), a); g: map.keys($tones); h: map.values((a: 1, b: 2));
+    i: map-get(map.merge((a: 1, b: 2), (b: 3, c: 4)), b) length(map.merge((a: 1, b: 2), (b: 3, c: 4))); j: 1 null 2; k: a, b c;
+}
+.merged { a: $open; @include opened; }
+#{".made"}-it { #{"pad" + "ding"}: 1px; }

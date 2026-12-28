@@ -80,6 +80,26 @@ fn idOf(desk: *Desk, name: []const u8) ids.Id {
     unreachable;
 }
 
+test "the accounts that do not fit a row go to the next" {
+    const uis = @import("infrastructure/ui/toolkit/ui.zig");
+    const screens = @import("support/screen.zig");
+    var shown: screens.Screen = undefined;
+    try shown.init(100, 100);
+    defer shown.deinit();
+    try shown.begin();
+    var fitting: reviewing.Fitting = .{ .room = 100, .gap = 10 };
+    try fitting.begin(&shown.ui);
+    // The third would end at 130; the last is alone however wide.
+    for ([_]i32{ 40, 40, 40, 200 }, [_]usize{ 0, 0, 1, 2 }, 0..) |wide, row, index| {
+        try fitting.place(&shown.ui, wide);
+        try equal(row, fitting.row);
+        _ = try shown.ui.leaf(.{ .index = index }, .{ .width = .{ .fixed = wide }, .height = .{ .fixed = 10 } });
+    }
+    try shown.ui.close();
+    _ = try shown.end();
+    try equal(@as(i32, 200), shown.rect(uis.Id.root.at(2).at(3)).w);
+}
+
 test "the names of the issuers and of the situations" {
     try std.testing.expectEqualStrings("BTG", reviewing.issuerName(.btg));
     try std.testing.expectEqualStrings("Sicoob", reviewing.issuerName(.sicoob));
@@ -145,7 +165,7 @@ test "another account is chosen; the search keeps the lines with it; Trocar arqu
     try desk.example(.importing);
     try read(&desk, flash);
     const before = chosen(&desk).account;
-    try desk.click(accounts.at(1));
+    try desk.click(accounts.at(0).at(1));
     try expect(!ids.eql(before, chosen(&desk).account));
     try desk.click(desks.tools.child("find").child("search"));
     try desk.write("Farm");
