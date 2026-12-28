@@ -142,14 +142,16 @@ No CI (`-Dimports=check`) ele não reescreve: falha se algum arquivo não estive
   minúscula: `"<coisa> <verbo em -ing>"`, com números entre parênteses quando ajudam (`"pool initializing"`,
   `"journal creating (generation {d})"`, `"server starting on port {d}"`).
 - Níveis:
-  - `verbose`: passo de protocolo de baixo nível (abrir, autenticar, encerrar uma conexão do driver);
-  - `trace`: ciclo de vida de componente e decisões internas (o pool reusou ou abriu conexão, um worker começou);
+  - `verbose`: passo de protocolo de baixo nível (abrir, autenticar, encerrar uma conexão do driver) e cada instrução SQL com os seus parâmetros;
+  - `trace`: ciclo de vida de componente e decisões internas (o pool reusou ou abriu conexão, um worker começou) e cada instrução SQL, sem os parâmetros;
   - `debug`: marcos do processo (janela criada, conectado ao compositor) e o fechamento de recurso compartilhado (pool,
     servidor, reator, pool de threads), com o que ele ainda tinha (`"pool {s} closing ({d} idle, {d} lent)"`);
   - `info`: o que se quer ver por padrão (servidor ouvindo na porta);
   - `warn` e `error`: anomalia, com o nome do erro (`{t}`).
 - Nunca logar dado financeiro ou pessoal: valores, descrições, contas, nomes, conteúdo de arquivo importado, senha ou DSN.
   Pode: contagens, tamanhos, portas, gerações, nomes de erro.
+  Exceção (pedido do dono, 28/12/2026): em `verbose`, os parâmetros das instruções SQL, que têm dado financeiro e pessoal; senha e hash
+  continuam fora (`commons/persistence/driver/statement_log.zig`). Não ligar `verbose` em produção.
 - Nada de log em caminho quente: por quadro (desenho, layout, rasterização, glifo), por tecla ou evento de ponteiro, por linha
   importada, por byte do protocolo. Cada chamada consulta o nível do escopo sob uma trava, mesmo com o nível desligado.
 - `domain/` não loga: é puro; quem o chama loga.
