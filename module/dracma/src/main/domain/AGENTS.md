@@ -32,7 +32,7 @@ Leitores:
 
 ## Regras de negócio
 
-Levantadas do dracma Java (`br.comunidade.dracma._0_context`, `_1_application` e a persistência). O código Java é a fonte da verdade: onde `docs/PLANO.md` divergir dele, vale o código.
+Levantadas do dracma Java (`br.comunidade.dracma._0_context`, `_1_application` e a persistência). O código Java é a fonte da verdade.
 
 ### Geral
 

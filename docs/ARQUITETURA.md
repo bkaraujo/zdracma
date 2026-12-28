@@ -77,4 +77,3 @@ Detalhe em `build/AGENTS.md`.
 
 - **Cálculo no `client`:** Extrato, Parcelamentos, Projetos e Plano de contas ainda são calculados no aparelho, sobre o
   livro recebido (`GET .../state`). Os relatórios vêm do servidor.
-- **`PLANO.md`:** a "Estrutura alvo" (`module/domain`, `server`, `client`) é antiga; vale a deste documento.
