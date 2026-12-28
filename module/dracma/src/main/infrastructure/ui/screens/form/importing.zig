@@ -14,7 +14,6 @@ const messages = @import("domain/shared/messages.zig");
 const Refusal = @import("domain/shared/refusal.zig").Refusal;
 const contexts = @import("infrastructure/ui/screens/context.zig");
 const Context = contexts.Context;
-const line_dialogs = @import("infrastructure/ui/screens/dialog/importing_line.zig");
 const reviewing = @import("infrastructure/ui/screens/form/importing_review.zig");
 const Chosen = reviewing.Chosen;
 const waits = @import("infrastructure/ui/screens/wait.zig");
@@ -56,17 +55,19 @@ pub const Importing = struct {
     /// What is on its way to be written.
     sent: Done = .{ .count = 0, .account = @splat(0) },
     scroll: lists.Scroll = .{},
-    line: line_dialogs.LineDialog,
+    edits: reviewing.Edits,
 
     pub fn init(gpa: std.mem.Allocator) Importing {
-        return .{ .arena = .init(gpa), .path = .init(gpa), .password = .init(gpa), .line = .init(gpa), .reading = .init(gpa) };
+        const edits: reviewing.Edits = .{ .category = .init(gpa) };
+        return .{ .arena = .init(gpa), .path = .init(gpa), .password = .init(gpa), .edits = edits, .reading = .init(gpa) };
     }
 
     pub fn deinit(self: *Importing) void {
         self.arena.deinit();
         self.path.deinit();
         self.password.deinit();
-        self.line.deinit();
+        self.untype();
+        self.edits.category.deinit();
         self.reading.deinit();
     }
 
@@ -79,14 +80,16 @@ pub const Importing = struct {
         if (self.done) |done| {
             try self.finished(ui, theme, context, done);
         } else if (self.read) |*found| {
-            const shown: reviewing.Shown = .{ .document = found.document, .file = found.file, .chosen = found.chosen, .accept = &self.accept };
+            const shown: reviewing.Shown = .{
+                .document = found.document,
+                .file = found.file,
+                .chosen = found.chosen,
+                .accept = &self.accept,
+                .edits = &self.edits,
+            };
             try self.act(context, found, try reviewing.build(ui, theme, context, shown, &self.scroll));
         } else if (try self.pick(ui, theme)) try self.load(context);
         try ui.close();
-    }
-
-    pub fn overlays(self: *Importing, ui: *Ui, theme: *const Theme, context: *Context) !void {
-        try self.line.build(ui, theme, context);
     }
 
     /// The path of the file and the password of the PDF; true when Ler arquivo was pressed or a field submitted.
@@ -158,6 +161,26 @@ pub const Importing = struct {
         const choices = try a.alloc(reviewing.Choice, review.lines.len);
         for (choices, review.lines) |*choice, line| choice.* = .{ .include = line.status == .new, .category = line.category };
         found.chosen = .{ .account = account, .review = review, .choices = choices };
+        try self.typeAhead(review);
+    }
+
+    /// A field of description for each line, with the one suggested.
+    fn typeAhead(self: *Importing, review: reviews.Review) !void {
+        self.untype();
+        const gpa = self.path.gpa;
+        const typed = try gpa.alloc(editors.Editor, review.lines.len);
+        for (typed) |*editor| editor.* = .init(gpa);
+        self.edits.descriptions = typed;
+        for (typed, review.lines) |*editor, line| {
+            if (line.suggestion.descriptions.len > 0) try editor.set(line.suggestion.descriptions[0]);
+        }
+    }
+
+    fn untype(self: *Importing) void {
+        for (self.edits.descriptions) |*editor| editor.deinit();
+        self.path.gpa.free(self.edits.descriptions);
+        self.edits.descriptions = &.{};
+        self.edits.category.open = false;
     }
 
     // coverage: off
@@ -179,7 +202,6 @@ pub const Importing = struct {
             .none => {},
             .change => self.forget(),
             .account => |id| try self.choose(context, found, id),
-            .line => |line| self.line.open(line),
             .import => |chosen| try self.write(context, found.document, chosen),
         }
     }
@@ -189,7 +211,7 @@ pub const Importing = struct {
         self.read = null;
         self.accept = false;
         self.said = .{};
-        self.line.editing = null;
+        self.edits.category.open = false;
         self.scroll = .{};
     }
 
@@ -199,7 +221,11 @@ pub const Importing = struct {
         var entries: std.ArrayList(pending.Entry) = .empty;
         for (chosen.review.lines, chosen.choices, 0..) |line, choice, index| {
             if (line.status != .new or !choice.include) continue;
-            try entries.append(context.scratch, .{ .index = @intCast(index), .category = choice.category });
+            try entries.append(context.scratch, .{
+                .index = @intCast(index),
+                .category = choice.category,
+                .description = self.edits.descriptions[index].slice(),
+            });
         }
         const source: ids.Source = .{ .random = context.book.io };
         const spec: confirm.Spec = .{

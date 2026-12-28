@@ -118,7 +118,6 @@ pub const Screens = struct {
             .statement => try self.statement.overlays(ui, theme, book),
             .installments => try self.installments.overlays(ui, theme, book),
             .projects => try self.projects.overlays(ui, theme, book),
-            .importing => try self.importing.overlays(ui, theme, book),
             .conflicts => try self.conflicts.overlays(ui, theme, book),
             .budget => try self.budget.overlays(ui, theme, book),
             else => {},
