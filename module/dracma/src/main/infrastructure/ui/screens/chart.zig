@@ -1,4 +1,3 @@
-// imports: 21
 //! Plano de contas: the tree of the five roots, each account with its type, and no balance (so it needs the accounts
 //! alone, never the transactions); open and close the groups; the tools of a row are icons: a green "+" adds under it
 //! (a root has only this one), a pencil changes it, a padlock inactivates or reactivates it, a red trash can deletes it.

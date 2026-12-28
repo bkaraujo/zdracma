@@ -1,4 +1,3 @@
-// imports: 14
 //! The HTTP/1.1 server, with no thread of its own: the listener and every connection waiting for its next request are
 //! parked in the `Reactor`, and a thread of the shared `ThreadPool` is taken only to accept, and to read and answer a
 //! request that has started to arrive. Each request goes through a chain of filters and then the handler, in the

@@ -1,4 +1,3 @@
-// imports: 15
 //! A ledger of example, for a first look at the screens: accounts like the prototype's, and the movements of the last
 //! five months up to `today` (later days of this month and the next month, planned), with purchases in installments.
 const std = @import("std");

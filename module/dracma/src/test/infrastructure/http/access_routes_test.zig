@@ -1,4 +1,3 @@
-// imports: 11
 const std = @import("std");
 const equal = std.testing.expectEqual;
 const equalText = std.testing.expectEqualStrings;

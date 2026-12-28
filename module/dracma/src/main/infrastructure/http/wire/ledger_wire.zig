@@ -1,4 +1,3 @@
-// imports: 13
 //! The messages of the API of a ledger between the client and the server, in Protocol Buffers (`commons/protobuf.zig`):
 //! one message for each thing of the ledger, and the payloads of the events that change it, with the numbers of the
 //! oneof of a payload those of the tags of `domain/replication/event.zig`. The server and the client both import it; neither imports the

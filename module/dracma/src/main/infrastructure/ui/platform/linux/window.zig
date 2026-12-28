@@ -1,4 +1,3 @@
-// imports: 11
 //! Draws the window: the decoration of the session (when the client draws it) and the app's commands, with the CPU
 //! backend, only where they differ from the frame before, in a buffer the compositor then shows.
 const std = @import("std");

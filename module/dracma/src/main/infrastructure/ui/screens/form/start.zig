@@ -1,4 +1,3 @@
-// imports: 13
 //! Início: the money that came into and went out of the accounts of money (bank and cash) in the last months. Geral,
 //! Entradas or Saídas; the figure of the period in large type, with what came in and went out; a pair of bars for
 //! each month; and the period (this month, 3, 6 or 12 months). A card's purchase counts when its invoice is paid. The

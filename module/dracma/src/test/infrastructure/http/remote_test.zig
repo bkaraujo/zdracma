@@ -1,4 +1,3 @@
-// imports: 12
 //! The adapters of the client mode over the routes of the server, as the server answers them (`api.zig`), through a
 //! transport that can also be down, fail, or answer what the test says.
 const std = @import("std");

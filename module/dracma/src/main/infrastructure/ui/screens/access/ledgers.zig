@@ -1,4 +1,3 @@
-// imports: 12
 //! Escolher livro, after the prototype: a header with the logo, who is in and Sair; then the invitations to the user
 //! (Recusar, Aceitar), its ledgers (a card each, that opens it) and Novo livro, whose owner the user is.
 const std = @import("std");

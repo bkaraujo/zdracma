@@ -1,4 +1,3 @@
-// imports: 11
 //! The dialog that deletes an account: an account with entries asks where they go.
 const std = @import("std");
 
