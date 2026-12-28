@@ -123,7 +123,8 @@ fn guarded(init: std.process.Init, settings: config.Config, shared: Shared, pool
     const backends = @import("infrastructure/http/server/backend.zig");
     var gate = try backends.Postgres.gateFor(init.gpa, init.io, shared.threads.options.size);
     defer gate.deinit();
-    var postgres: backends.Postgres = .{ .gpa = init.gpa, .io = init.io, .pool = pool, .gate = &gate };
+    const roles = settings.database.options("");
+    var postgres: backends.Postgres = .{ .gpa = init.gpa, .io = init.io, .pool = pool, .gate = &gate, .roles = roles };
     const guards = @import("infrastructure/http/server/guard.zig");
     var guard: guards.Guard = .{ .sessions = &open, .backend = postgres.backend(), .claim = shared.claim };
     const AccessRoutes = @import("infrastructure/http/server/access_routes.zig").AccessRoutes;
@@ -230,6 +231,9 @@ fn serve(init: std.process.Init, http: config.Http, reactor: *reactor_module.Rea
     try server.start(http.port, reactor);
     defer server.stop();
     logger.info(module_name, "listening on {s} port {d}, up to {d} connections", .{ http.address, server.port(), http.max_connections });
+    var address: [128]u8 = undefined;
+    const url = try @import("infrastructure/http/server/web_client.zig").url(&address, http.address, server.port());
+    logger.info(module_name, "interface web disponível em: {s}", .{url});
     if (while_running) |body| return body(init);
     logger.info(module_name, "{s} received, shutting down", .{signals.wait()});
 }

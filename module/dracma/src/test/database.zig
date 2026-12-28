@@ -164,7 +164,7 @@ test "a user sees and writes only the ledgers it is in, as its role says" {
     defer people.drop(owner);
 
     const provisioning = @import("infrastructure/persistence/schema/provisioning.zig");
-    for (0..3) |at| try provisioning.createUser(owner, io, people.login(at), "Someone", "pencil");
+    for (0..3) |at| try provisioning.createUser(gpa, io, owner, .{ .login = people.login(at), .name = "Someone", .password = "pencil" });
 
     const alice = try server.as(people.login(0), "pencil");
     defer alice.close();
@@ -721,6 +721,53 @@ test "the server keeps each user to its own ledgers, over one shared pool logged
     try answered(.unauthorized, api.call(.get, p ++ "/ledgers", alice, ""));
 }
 
+test "a user of the standalone signs in on the server: with its hash, or the first time as its role" {
+    var arena: std.heap.ArenaAllocator = .init(gpa);
+    defer arena.deinit();
+    const server: Server = try .init(arena.allocator());
+    const owner = try server.owner();
+    defer owner.close();
+    _ = try migrator.migrate(gpa, owner);
+    const people: People = try .init();
+    defer people.drop(owner);
+
+    const provisioning = @import("infrastructure/persistence/schema/provisioning.zig");
+    for (0..2) |at| {
+        try provisioning.createUser(gpa, io, owner, .{ .login = people.login(at), .name = "Someone", .password = "pencil12" });
+    }
+    // Bob was made before the standalone kept the hash.
+    const directory = @import("infrastructure/persistence/server_access_directory.zig");
+    try owner.exec(directory.sql.block_user, &.{people.login(1)});
+
+    var source = pg_driver.Source{ .gpa = gpa, .io = io, .options = server.options };
+    var pool = try pg_driver.Pool.init(gpa, io, "test", pg_driver.factory(&source), .{});
+    defer pool.deinit();
+    var postgres: backends.Postgres = .{ .gpa = gpa, .io = io, .pool = &pool };
+    var api: Api = undefined;
+    try api.init();
+    defer api.deinit();
+    api.use(postgres.backend());
+    const entry = guards.prefix ++ "/sessions";
+    _ = try session(&api, people.login(0));
+
+    const bob = try api.encoded(wire.Credentials{ .login = people.login(1), .password = "pencil12" });
+    const wrong = try api.encoded(wire.Credentials{ .login = people.login(1), .password = "wrong123" });
+    const kept = "select count(txt_password) from app.app_user where txt_cpf = $1";
+    try answered(.unauthorized, api.call(.post, entry, null, bob));
+    postgres.roles = server.options;
+    try answered(.unauthorized, api.call(.post, entry, null, wrong));
+    try std.testing.expectEqual(0, try count(owner, kept, &.{people.login(1)}));
+    // Two wrong passwords in a row make the CPF wait here.
+    api.open.succeeded(people.login(1));
+    _ = try session(&api, people.login(1));
+    try std.testing.expectEqual(1, try count(owner, kept, &.{people.login(1)}));
+
+    // From then on the hash is enough.
+    postgres.roles = null;
+    try answered(.unauthorized, api.call(.post, entry, null, wrong));
+    _ = try session(&api, people.login(1));
+}
+
 /// Keeps the code of the CPF, as an administrator would, and gives what Criar usuário types.
 fn codeFor(owner: *pg.Connection, login: []const u8) ![]const u8 {
     const signup_code = @import("domain/access/signup_code.zig");
@@ -1220,7 +1267,7 @@ test "removing a ledger waits for a change on its way, with no deadlock" {
     defer people.drop(owner);
 
     const provisioning = @import("infrastructure/persistence/schema/provisioning.zig");
-    try provisioning.createUser(owner, io, people.login(0), "Someone", "pencil");
+    try provisioning.createUser(gpa, io, owner, .{ .login = people.login(0), .name = "Someone", .password = "pencil" });
     const alice = try server.as(people.login(0), "pencil");
     defer alice.close();
     const ids = @import("domain/shared/id.zig");
@@ -1402,7 +1449,7 @@ test "stress: a server with room for fewer connections than the pool wants serve
     defer people.drop(owner);
 
     const provisioning = @import("infrastructure/persistence/schema/provisioning.zig");
-    try provisioning.createUser(owner, io, people.login(0), "Someone", "pencil");
+    try provisioning.createUser(gpa, io, owner, .{ .login = people.login(0), .name = "Someone", .password = "pencil" });
     var sql: [96]u8 = undefined;
     try owner.exec(try std.fmt.bufPrint(&sql, "alter role \"{s}\" connection limit 2", .{people.login(0)}), &.{});
 

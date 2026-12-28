@@ -147,6 +147,7 @@ test "opens with a clear text password and ignores the status messages" {
     const fake = try Fake.start(clearText);
     defer fake.stop();
     const connection = try fake.open();
+    try std.testing.expect(connection.password_checked);
     connection.close();
 }
 
@@ -176,6 +177,15 @@ test "opens with SCRAM-SHA-256" {
     const fake = try Fake.start(scram);
     defer fake.stop();
     const connection = try fake.open();
+    try std.testing.expect(connection.password_checked);
+    connection.close();
+}
+
+test "a server that asks no password opens, and the password is not taken as checked" {
+    const fake = try Fake.start(welcomeOnly);
+    defer fake.stop();
+    const connection = try fake.open();
+    try std.testing.expect(!connection.password_checked);
     connection.close();
 }
 

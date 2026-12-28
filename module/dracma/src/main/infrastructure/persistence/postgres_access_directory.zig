@@ -179,7 +179,7 @@ pub const PostgresAccessDirectory = struct {
         try self.claimed();
         const owner = try pg.Connection.open(self.gpa, self.io, self.options);
         defer owner.close();
-        provisioning.createUser(owner, self.io, user.login, user.name, user.password) catch |err| return settled(owner, err);
+        provisioning.createUser(self.gpa, self.io, owner, user) catch |err| return settled(owner, err);
         logger.info(module_name, "user created", .{});
     }
 
