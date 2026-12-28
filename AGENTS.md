@@ -237,5 +237,6 @@ Antes de criar branch ou editar o primeiro arquivo, sempre:
 ## Encerrar um worktree
 
 Somente após o merge na `master`, e a pedido do usuário: `build/worktree/teardown.sh <branch>`, a partir do checkout principal.
-Remove worktree, banco e branch; recusa se a branch não estiver na `master` ou houver alteração não commitada. Não contorne a
+Remove worktree, banco e branch; recusa se a branch não estiver na `master` local (vale o merge por squash; atualize a `master`
+antes) ou houver alteração não commitada. Não contorne a
 recusa nem remova manualmente.
