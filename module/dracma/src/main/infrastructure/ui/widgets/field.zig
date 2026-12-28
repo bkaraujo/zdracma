@@ -56,7 +56,7 @@ pub fn field(ui: *Ui, theme: *const themes.Theme, key: uis.Key, editor: *Editor,
     const inset: uis.Insets = .symmetric(padding, 0);
     const box: uis.Box = .{ .axis = .row, .width = options.width, .height = height, .padding = inset, .cross = .center, .justify = options.justify };
     const id = try ui.open(key, box);
-    const state = try ui.interact(.{ .focusable = true });
+    const state = try ui.interact(.{ .focusable = true, .lead = .field });
     var result: Result = .{ .focused = state.focused };
     if (state.focused) try edit(ui, editor, &result, options.secret);
     const style = themes.style(themes.regular, theme.sizes.body, ui.scale);

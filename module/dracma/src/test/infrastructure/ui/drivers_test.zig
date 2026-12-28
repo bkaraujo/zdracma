@@ -67,9 +67,6 @@ test "a dialog keeps its size when what was refused shows" {
     try equal(before.y, after.y);
 }
 
-/// What is described last in the dialog of a new entry.
-const entry = uis.Id.root.child("entry").child("card");
-
 /// The card in the window, and its title and foot in the card.
 fn expectWhole(desk: *const Desk, card: uis.Id) !void {
     const rect = desk.rect(card);
@@ -99,70 +96,34 @@ test "a dialog taller than the window fits it: its middle scrolls, the title, th
     var desk: Desk = undefined;
     try desk.init(true);
     defer desk.deinit();
-    try desk.example(.statement);
+    try desk.example(.chart);
     try desk.click(desks.tools.child("action"));
-    const whole = desk.rect(entry);
-    try expect(whole.h > 720);
-    for ([_][2]i32{ .{ 1280, 720 }, .{ 960, 540 }, .{ 960, 300 } }) |size| {
+    const form = uis.Id.root.child("account").child("card");
+    const whole = desk.rect(form);
+    for ([_][2]i32{ .{ 1280, 320 }, .{ 960, 260 } }) |size| {
         desk.size = size;
         try desk.draw();
         try desk.draw();
-        try expectWhole(&desk, entry);
+        try expectWhole(&desk, form);
     }
-    desk.size = .{ 960, 540 };
-    try desk.draw();
-    const body = entry.child("body");
-    try expect(!within(&desk, entry.child("realized"), body));
-    try wheel(&desk, entry.child("description"), 5000);
-    try expect(within(&desk, entry.child("realized"), body));
-    // A list in it takes the wheel over it.
-    const list = entry.child("sides").at(0).child("list");
-    const before = desk.rect(list);
-    try wheel(&desk, list, 40);
-    try expect(desk.application.screens.statement.entry.lists[0].scroll.offset > 0);
-    try equal(before, desk.rect(list));
+    // Tab brings what it goes to into sight; the foot is out of what scrolls.
+    const body = form.child("body");
+    try desk.click(form.child("name"));
+    const ui = &desk.application.ui;
+    for (0..3) |_| {
+        try desk.key(.tab);
+        if (ui.focus == form.child("actions").child("cancel")) break;
+        try expect(within(&desk, ui.focus, body));
+    }
     // The buttons work, and what they refuse moves nothing.
-    try desk.click(entry.child("actions").child("save"));
-    try expect(desk.application.screens.statement.entry.said.len > 0);
-    try equal(before, desk.rect(list));
+    const before = desk.rect(form);
+    try desk.click(form.child("actions").child("save"));
+    try expect(desk.application.screens.chart.form.said.len > 0);
+    try equal(before, desk.rect(form));
     // With room again, it is as it was.
     desk.size = .{ desks.width, desks.height };
     try desk.draw();
-    try equal(whole, desk.rect(entry));
-}
-
-test "Tab brings the part it goes to into sight, down and up; the calendar opens over the dialog scrolled" {
-    var desk: Desk = undefined;
-    try desk.init(true);
-    defer desk.deinit();
-    try desk.example(.statement);
-    desk.size = .{ 960, 540 };
-    try desk.draw();
-    try desk.click(desks.tools.child("action"));
-    const body = entry.child("body");
-    try desk.click(entry.child("description"));
-    const ui = &desk.application.ui;
-    while (ui.focus != entry.child("realized")) {
-        try desk.key(.tab);
-        try expect(within(&desk, ui.focus, body));
-    }
-    try expect(!within(&desk, entry.child("description"), body));
-    // The foot is out of what scrolls.
-    const still = desk.rect(entry.child("realized"));
-    try desk.key(.tab);
-    try equal(entry.child("actions").child("cancel"), ui.focus);
-    try equal(still, desk.rect(entry.child("realized")));
-    const day = entry.child("figures").child("day_column").child("day");
-    while (ui.focus != day) {
-        try desk.press(.tab, .{ .shift = true });
-    }
-    try expect(within(&desk, day, body));
-    try desk.key(.enter);
-    const calendar = uis.Id.root.child("calendar").child("card");
-    try expect(desk.rect(calendar).h > 0 and desk.rect(calendar).bottom() <= 540);
-    try desk.key(.escape);
-    try equal(@as(i32, 0), desk.rect(calendar).h);
-    try expect(desk.rect(entry).h > 0);
+    try equal(whole, desk.rect(form));
 }
 
 test "the list of a dropdown opens at its field in a dialog that scrolled" {

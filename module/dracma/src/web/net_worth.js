@@ -3,7 +3,7 @@
  * Ativo, Passivo, Patrimônio líquido and how much it grew in the year, at the end of the last month gone by; the net
  * worth of each month in bars; and the balance of every account month by month (a debt negative), with how much it
  * changed in the year. At the right, what the assets are made of, or, after a click on a value, its memória de cálculo:
- * the balance before, what raised and lowered it, the balance after and the transactions. Exportar saves the table.
+ * the balance before, what raised and lowered it, the balance after and the transactions.
  * The server computes everything (GET /net-worth and /net-worth/memory): the screen only draws what comes.
  */
 (() => {
@@ -14,12 +14,9 @@
     /** The value whose memory is open: {year, row, column, account}. */
     const state = {chosen: null};
     let asked = 0;
-    /** What the table shows ({year, worth, rows}); none while it is read, so Exportar never saves another year, or another ledger. */
-    let shown = null;
     App.on("owner", () => {
         asked += 1;
         state.chosen = null;
-        shown = null;
     });
 
     const ledgerId = () => App.ledger.get().id;
@@ -118,7 +115,6 @@
 
     const draw = (body, ctx) => {
         const mine = ++asked;
-        shown = null;
         const year = ctx.period.year;
         if (state.chosen && state.chosen.year !== year) state.chosen = null;
         const params = new URLSearchParams({year: String(year), day: String(Days.today())});
@@ -127,7 +123,6 @@
             if (mine !== asked) return;
             if (!done.ok) return App.fill(body, h("p.said", App.said(done.refused)));
             const found = done.value;
-            shown = {year, worth: found.worth, rows: found.rows};
             const months = found.worth.map((_, index) => h("th.amount", {scope: "col"}, Days.month({year, month: index + 1})));
             App.fill(body, h("div.report",
                 h("div.report-main",
@@ -135,26 +130,11 @@
                     bars(found, year),
                     h("section.panel", h("div.scroll-x", h("table.grid.worth",
                         h("thead", h("tr", h("th", {scope: "col"}, App.t("widgets.column.account")), months, h("th.amount", {scope: "col"}, App.t("networth.variation.year")))),
-                        h("tbody", found.rows.map((row) => rowOf(year, row)))))),
+                        h("tbody", found.rows.filter((row) => row.kind !== "total").map((row) => rowOf(year, row)))))),
                     h("p.caption", App.t("networth.note"))),
                 state.chosen ? memory(year) : composition(found)));
         });
     };
 
-    const exported = () => {
-        if (!shown) return Toast.show(App.t("web.common.export.empty"));
-        const year = shown.year;
-        const head = [App.t("widgets.column.account"), ...shown.worth.map((_, index) => Days.month({year, month: index + 1})), App.t("networth.variation.year")];
-        const lines = shown.rows.map((row) => [row.name, ...row.balances.map((value) => Money.format(value)), Money.format(row.variation)]);
-        Screens.save(App.t("networth.file", {year}), [head, ...lines]);
-        Toast.show(App.t("web.common.exported"));
-    };
-
-    const tools = () => {
-        const exporting = h("button", {type: "button", "data-action": "export"}, App.t("web.common.export"));
-        exporting.addEventListener("click", exported);
-        return [exporting];
-    };
-
-    Shell.body("net_worth", {draw, tools});
+    Shell.body("net_worth", {draw});
 })();

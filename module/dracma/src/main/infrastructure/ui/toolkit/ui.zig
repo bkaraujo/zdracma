@@ -82,7 +82,13 @@ pub const Interaction = struct {
     focused: bool = false,
 };
 
-pub const Options = struct { focusable: bool = false };
+/// What a part is to a surface that just showed (`arrive`): its first field takes the keyboard, or else its action.
+pub const Lead = enum { none, field, action };
+pub const Options = struct { focusable: bool = false, lead: Lead = .none };
+
+/// The surface that takes the keyboard when it shows (a dialog, Entrar): which one, in this frame and in the one
+/// before, and the first field and action described in it.
+const Arrival = struct { now: Id = nobody, before: Id = nobody, field: Id = nobody, action: Id = nobody };
 
 /// What the app is asked to do with the system's clipboard once the frame ends.
 pub const Clipboard = struct { copy: ?[]const u8 = null, paste: bool = false };
@@ -112,7 +118,7 @@ const Placed = struct { rect: Rect, end: u32 };
 /// says so as it is described: in this frame, and in the one before. The shortcuts of the shell, which come first, wait.
 const Holding = struct { now: bool = false, before: bool = false };
 
-// fields: 18
+// fields: 19
 pub const Ui = struct {
     gpa: Allocator,
     fonts: []const fonts.Font,
@@ -135,6 +141,7 @@ pub const Ui = struct {
     focus: Id = nobody,
     clipboard: Clipboard = .{},
     holding: Holding = .{},
+    arrival: Arrival = .{},
 
     pub fn init(gpa: Allocator, font_list: []const fonts.Font) Ui {
         return .{ .gpa = gpa, .fonts = font_list };
@@ -168,6 +175,7 @@ pub const Ui = struct {
         self.focusables.clearRetainingCapacity();
         self.clipboard = .{};
         self.holding = .{ .before = self.holding.now };
+        self.arrival = .{ .before = self.arrival.now };
         const root = try self.addNode(none, nobody, .{ .width = .{ .fixed = area.w }, .height = .{ .fixed = area.h } });
         self.nodes.items[root].rect = area;
         try self.open_nodes.append(self.gpa, root);
@@ -275,7 +283,10 @@ pub const Ui = struct {
     pub fn interact(self: *Ui, options: Options) Error!Interaction {
         const mark = &self.marks.items[self.last()];
         mark.options = options;
-        if (options.focusable) try self.focusables.append(self.gpa, mark.id);
+        if (options.focusable) {
+            try self.focusables.append(self.gpa, mark.id);
+            self.lead(mark.id, options.lead);
+        }
         const id = mark.id;
         const held = self.active == id and self.active != nobody;
         return .{
@@ -310,10 +321,34 @@ pub const Ui = struct {
         return by;
     }
 
-    /// Only the parts described from now on take the focus by Tab (a dialog over the screen).
-    pub fn trapFocus(self: *Ui) void {
+    /// Only the parts described from now on take the focus by Tab (a dialog over the screen). A surface given by
+    /// `name` that was not there in the frame before also takes the keyboard at the end of the frame: its first field,
+    /// or else its action.
+    pub fn trapFocus(self: *Ui, name: ?[]const u8) void {
+        if (name) |shown| self.arrival = .{ .now = nobody.child(shown), .before = self.arrival.before };
         self.focusables.clearRetainingCapacity();
         self.holding.now = true;
+    }
+
+    fn lead(self: *Ui, id: Id, as: Lead) void {
+        if (self.arrival.now == nobody) return;
+        switch (as) {
+            .none => {},
+            .field => if (self.arrival.field == nobody) {
+                self.arrival.field = id;
+            },
+            .action => if (self.arrival.action == nobody) {
+                self.arrival.action = id;
+            },
+        }
+    }
+
+    /// The keyboard goes to what leads the surface that just showed.
+    fn land(self: *Ui) void {
+        const arrival = self.arrival;
+        if (arrival.now == nobody or arrival.now == arrival.before) return;
+        const found = if (arrival.field != nobody) arrival.field else arrival.action;
+        if (found != nobody) self.focus = found;
     }
 
     /// Where the part was in the frame before.
@@ -340,6 +375,7 @@ pub const Ui = struct {
         try self.emit(list, 0, self.nodes.items[0].rect);
         try self.remember();
         self.traverse();
+        self.land();
         if (self.input.released or !self.input.down) self.active = nobody;
         self.input.next();
     }

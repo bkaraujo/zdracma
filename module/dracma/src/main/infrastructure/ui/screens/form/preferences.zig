@@ -78,6 +78,18 @@ pub const Preferences = struct {
         try self.applyDisplay();
     }
 
+    /// The theme kept in the folder, by its name; null without one. `scratch` is an arena.
+    pub fn keptTheme(self: *const Preferences, scratch: Allocator) !?[]const u8 {
+        const found = self.folder orelse return null;
+        return stores.loadTheme(found.io, found.dir, scratch);
+    }
+
+    /// Keeps the theme chosen; what can't be written stays only in this window.
+    pub fn keepTheme(self: *const Preferences, name: []const u8) void {
+        const found = self.folder orelse return;
+        stores.saveTheme(found.io, found.dir, name) catch {};
+    }
+
     /// The notices take the settings, and the screen shows them.
     fn applyNotices(self: *Preferences) !void {
         const settings = &self.settings;

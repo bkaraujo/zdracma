@@ -1,6 +1,8 @@
 # Parcelamentos
 
-Compras de 2 a 999 parcelas. A sobra da divisão vai na primeira. O vencimento é a data da compra mais os meses da parcela.
+Compras de 2 a 999 parcelas, lançadas pelo campo Parcelas do Lançar do desktop (a web não o tem). A sobra da divisão vai na primeira. O vencimento é a data da compra mais os meses da parcela.
+
+A tela mostra o total do mês, o que falta pagar depois dele, as parcelas dos meses à frente e as compras do mês (conta, parcela, valor do mês e restante). Uma compra abre o painel do lançamento.
 
 ## Código
 
@@ -9,3 +11,4 @@ Compras de 2 a 999 parcelas. A sobra da divisão vai na primeira. O vencimento �
 - `module/dracma/src/main/infrastructure/ui/screens/form/installments.zig`
 - `module/dracma/src/main/infrastructure/http/server/screen_routes.zig`
 - `module/dracma/src/web/installments.js`
+- `module/dracma/src/web/entry.js` (o painel que uma compra abre)

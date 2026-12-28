@@ -17,14 +17,11 @@ const worths = @import("infrastructure/ui/screens/form/net_worth.zig");
 const projects = @import("infrastructure/ui/screens/form/projects.zig");
 const starts = @import("infrastructure/ui/screens/form/start.zig");
 const statements = @import("infrastructure/ui/screens/form/statement.zig");
-const waits = @import("infrastructure/ui/screens/wait.zig");
 const shells = @import("infrastructure/ui/shell/shell.zig");
 const Screen = shells.Screen;
 const themes = @import("infrastructure/ui/toolkit/theme.zig");
 const uis = @import("infrastructure/ui/toolkit/ui.zig");
 const Ui = uis.Ui;
-const cards = @import("infrastructure/ui/widgets/card.zig");
-const texts = @import("infrastructure/ui/widgets/text.zig");
 
 /// The tools of each screen, at the top of its content.
 pub fn top(screen: Screen) shells.Top {
@@ -32,7 +29,9 @@ pub fn top(screen: Screen) shells.Top {
         .home, .ledger, .settings, .about, .admin => .{ .period = .none, .search = false },
         .statement => .{ .action = messages.text("shell.action.statement") },
         .installments => .{},
-        .budget, .evolution, .net_worth => .{ .period = .year },
+        .budget => .{ .period = .year, .tools = .budget },
+        .evolution => .{ .period = .year, .tools = .evolution },
+        .net_worth => .{ .period = .year },
         .chart => .{ .period = .none, .action = messages.text("shell.action.chart") },
         .projects => .{ .period = .none, .search = false, .action = messages.text("shell.action.projects") },
         .importing, .conflicts => .{ .period = .none },
@@ -40,10 +39,6 @@ pub fn top(screen: Screen) shells.Top {
 }
 
 pub const Screens = struct {
-    /// What the last try to load the example said.
-    said: []const u8 = "",
-    /// The example on its way to be kept.
-    wait: waits.Wait = .{},
     /// Why there is no book, where there is none.
     missing: []const u8 = unopened,
     /// The screen whose opening was already timed (trace); the first frame of a screen is the one that opens it.
@@ -98,22 +93,14 @@ pub const Screens = struct {
         const abouts = @import("infrastructure/ui/screens/form/about.zig");
         if (screen == .about) return abouts.build(ui, theme);
         const book = context orelse return missing(ui, theme, self.missing);
-        if (self.wait.take(book)) |answer| {
-            if (answer.refusal == null) book.book.say(loaded) else {
-                self.said = failed;
-                book.warn(self.said);
-            }
-        }
         if (self.opened != screen) self.visit +%= 1;
         book.visit = self.visit;
         if (screen == .chart) return self.chart.build(ui, theme, book);
         if (screen == .importing) return self.importing.build(ui, theme, book);
         if (screen == .conflicts) return self.conflicts.build(ui, theme, book);
-        // Where something is written, an empty book is where it starts: its action, its cells.
         if (screen == .statement) return self.statement.build(ui, theme, book);
         if (screen == .projects) return self.projects.build(ui, theme, book);
         if (screen == .budget) return self.budget.build(ui, theme, book);
-        if (book.book.ledger().transactions.all().len == 0) return self.empty(ui, theme, book);
         return switch (screen) {
             .home => self.start.build(ui, theme, book),
             .installments => self.installments.build(ui, theme, book),
@@ -133,6 +120,7 @@ pub const Screens = struct {
             .projects => try self.projects.overlays(ui, theme, book),
             .importing => try self.importing.overlays(ui, theme, book),
             .conflicts => try self.conflicts.overlays(ui, theme, book),
+            .budget => try self.budget.overlays(ui, theme, book),
             else => {},
         }
     }
@@ -145,26 +133,7 @@ pub const Screens = struct {
             else => null,
         };
     }
-
-    fn empty(self: *Screens, ui: *Ui, theme: *const themes.Theme, context: *Context) !void {
-        try cards.begin(ui, theme, .{ .name = "empty" }, .{ .width = .fit });
-        try texts.label(ui, theme, .{ .name = "title" }, messages.text("shell.empty.title"), .{ .kind = .title });
-        const text = messages.text("shell.empty.text");
-        try texts.label(ui, theme, .{ .name = "text" }, text, .{ .kind = .muted });
-
-        const buttons = @import("infrastructure/ui/widgets/button.zig");
-
-        const samples = @import("infrastructure/ui/shell/sample.zig");
-        if (try buttons.button(ui, theme, .{ .name = "sample" }, messages.text("shell.empty.load"), .{ .kind = .primary })) {
-            self.said = if (samples.fill(context.book, context.scratch, context.today)) "" else |_| failed;
-            if (self.said.len > 0) context.warn(self.said) else if (!self.wait.hold(context, null)) context.book.notice.set(loaded);
-        }
-        try cards.end(ui);
-    }
 };
-
-const loaded = messages.text("shell.empty.loaded");
-const failed = messages.text("shell.empty.failed");
 
 /// The book of the device could not be opened.
 pub const unopened = messages.text("shell.missing.unopened");
@@ -172,7 +141,10 @@ pub const unopened = messages.text("shell.missing.unopened");
 pub const in_use = messages.text("shell.missing.in_use");
 
 fn missing(ui: *Ui, theme: *const themes.Theme, text: []const u8) !void {
+    const cards = @import("infrastructure/ui/widgets/card.zig");
     try cards.begin(ui, theme, .{ .name = "missing" }, .{ .width = .fit });
+
+    const texts = @import("infrastructure/ui/widgets/text.zig");
     try texts.label(ui, theme, .{ .name = "title" }, messages.text("shell.missing.title"), .{ .kind = .title });
     try texts.label(ui, theme, .{ .name = "text" }, text, .{ .kind = .muted });
     try cards.end(ui);

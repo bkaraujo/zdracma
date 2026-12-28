@@ -6,8 +6,8 @@
 //! (`entry_edit.zig`); Excluir asks first (`entry_removal.zig`).
 const std = @import("std");
 
+const drawers = @import("application/usecases/drawer_use_case.zig");
 const lines = @import("domain/ledger/lines.zig");
-const reversals = @import("domain/ledger/reversal.zig");
 const model = @import("domain/ledger/transaction.zig");
 const Transaction = model.Transaction;
 const ids = @import("domain/shared/id.zig");
@@ -121,7 +121,7 @@ pub const Drawer = struct {
         _ = try ui.open(.{ .name = "drawer" }, .{ .layer = true, .axis = .row, .justify = .end, .scroll = .{ -offset, 0 } });
         try shade(ui, theme, seen, area.w - width + offset);
         const outside = try ui.interact(.{});
-        ui.trapFocus();
+        ui.trapFocus(null);
         const busy = removal.open() or dropdowns.dismiss(ui, &self.years) or self.edit.dismiss(ui);
         if (outside.clicked or (!busy and ui.input.take(.escape, .{}))) self.close();
         _ = try ui.open(.{ .name = "panel" }, .{ .width = .{ .fixed = width }, .height = .{ .grow = 1 } });
@@ -219,7 +219,7 @@ pub const Drawer = struct {
     const Shown = struct {
         found: *const Transaction,
         lines: []const lines.Line,
-        years: []const Year,
+        years: []const drawers.Year,
         labels: []const dropdowns.Option,
         at: usize,
         year: u16,
@@ -227,7 +227,7 @@ pub const Drawer = struct {
 
     fn shownOf(self: *const Drawer, context: *const Context, found: *const Transaction) !Shown {
         const purchase = try lines.of(context.scratch, found.*, .purchase);
-        const years = try yearsOf(context, found, purchase);
+        const years = try drawers.yearsOf(context.scratch, found, purchase);
         var at: usize = 0;
         for (years, 0..) |each, index| {
             if (each.year == self.year) at = index;
@@ -334,9 +334,9 @@ pub const Drawer = struct {
 
     /// Reverses installment `number` (zero: what is paid at once) today, keeping the reversals and refunds there are.
     fn reverse(self: *Drawer, context: *Context, found: *const Transaction, number: u16) !void {
-        const kept = try reversals.kept(context.scratch, found.*);
-        const days = try std.mem.concat(context.scratch, reversals.Day, &.{ kept.days, &.{.{ .installment = number, .day = context.today }} });
-        const spec: reversals.ReverseSpec = .{ .id = found.id, .days = days, .refunds = kept.refunds, .source = .{ .random = context.book.io } };
+        const reversals = @import("domain/ledger/reversal.zig");
+        const day: reversals.Day = .{ .installment = number, .day = context.today };
+        const spec = try drawers.reversing(context.scratch, found, day, .{ .random = context.book.io });
         try self.answer(context, try writes.reverse(context, spec), messages.text("entry.ui.reversal.saved"));
     }
 
@@ -369,20 +369,7 @@ pub const Drawer = struct {
 
     /// Takes back the reversal or refund of `line`, keeping the others.
     fn undo(self: *Drawer, context: *Context, found: *const Transaction, line: lines.Line) !void {
-        const kept = try reversals.kept(context.scratch, found.*);
-        var days: std.ArrayList(reversals.Day) = .empty;
-        for (kept.days) |day| {
-            if (line.kind != .reversal or day.installment != (line.installment orelse 0)) try days.append(context.scratch, day);
-        }
-        var refunds: std.ArrayList(reversals.Refund) = .empty;
-        var gone = line.kind != .refund;
-        for (kept.refunds) |refund| {
-            if (!gone and sameRefund(found.*, line, refund)) {
-                gone = true;
-            } else try refunds.append(context.scratch, refund);
-        }
-        const source: ids.Source = .{ .random = context.book.io };
-        const spec: reversals.ReverseSpec = .{ .id = found.id, .days = days.items, .refunds = refunds.items, .source = source };
+        const spec = try drawers.undoing(context.scratch, found, line, .{ .random = context.book.io });
         try self.answer(context, try writes.reverse(context, spec), messages.text("entry.ui.reversal.removed"));
     }
 
@@ -407,12 +394,6 @@ pub const Drawer = struct {
     }
 };
 
-/// Whether `refund` is that of `line`: the same item (none in one written without its memo), value and day.
-fn sameRefund(found: Transaction, line: lines.Line, refund: reversals.Refund) bool {
-    const same = std.mem.eql(u8, refund.item, line.memo orelse "") and refund.amount.eql(line.amount);
-    return same and std.meta.eql(refund.day, lines.day(found, line));
-}
-
 /// The screen darkened by how much of the drawer is in sight, only the `width` pixels at its left: the panel, opaque,
 /// covers the rest, and blending is what costs most in a frame.
 fn shade(ui: *Ui, theme: *const themes.Theme, seen: f32, width: i32) !void {
@@ -422,29 +403,8 @@ fn shade(ui: *Ui, theme: *const themes.Theme, seen: f32, width: i32) !void {
     try ui.paint(.{ .patch = .{ .span = .{ .left = 0, .top = 0, .right = right, .bottom = 1 }, .color = scrim } });
 }
 
-/// A year the lines of the purchase fall in: how many, and what they move.
-const Year = struct { year: u16, count: usize = 0, cents: i64 = 0 };
-
-/// The years of `purchase`, the lines of the entry, in order.
-fn yearsOf(context: *const Context, found: *const Transaction, purchase: []const lines.Line) ![]const Year {
-    var years: std.array_hash_map.Auto(u16, Year) = .empty;
-    for (purchase) |line| {
-        const year = lines.day(found.*, line).year;
-        const entry = try years.getOrPutValue(context.scratch, year, .{ .year = year });
-        entry.value_ptr.count += 1;
-        entry.value_ptr.cents += line.amount.cents;
-    }
-    const result = years.values();
-    std.mem.sort(Year, result, {}, struct {
-        fn before(_: void, a: Year, b: Year) bool {
-            return a.year < b.year;
-        }
-    }.before);
-    return result;
-}
-
 /// "2026 · 3 parcelas · R$ 1.169,70": the year, its installments and what they move.
-fn yearLabels(context: *const Context, found: *const Transaction, years: []const Year) ![]const dropdowns.Option {
+fn yearLabels(context: *const Context, found: *const Transaction, years: []const drawers.Year) ![]const dropdowns.Option {
     const options = try context.scratch.alloc(dropdowns.Option, years.len);
     for (years, options) |year, *option| {
         const nouns: [2][]const u8 = if (found.installed())
@@ -509,16 +469,7 @@ fn lineCells(ui: *Ui, theme: *const themes.Theme, context: *const Context, line:
     try texts.label(ui, theme, .{ .name = "to" }, context.name(line.to), .{ .width = .{ .grow = 1 } });
     try texts.label(ui, theme, .{ .name = "memo" }, line.memo orelse "—", .{ .kind = .muted, .width = .{ .fixed = ui.px(widths.memo) } });
     const project: texts.Options = .{ .kind = .muted, .width = .{ .fixed = ui.px(widths.project) } };
-    try texts.label(ui, theme, .{ .name = "project" }, try itemName(context, line.item), project);
+    try texts.label(ui, theme, .{ .name = "project" }, try drawers.itemName(context.scratch, context.ledger(), line.item), project);
     const value: texts.Options = .{ .kind = .strong, .width = .{ .fixed = ui.px(widths.value) }, .alignment = .right };
     try texts.label(ui, theme, .{ .name = "value" }, try context.amount(line.amount), value);
-}
-
-// coverage: off
-/// "Projeto · Item", or a dash.
-fn itemName(context: *const Context, item: ?Id) ![]const u8 {
-    const projects = &context.ledger().projects;
-    const found = projects.items.get(item orelse return "—") orelse return "—";
-    const project = projects.projects.get(found.project) orelse return found.description;
-    return std.fmt.allocPrint(context.scratch, "{s} · {s}", .{ project.name, found.description });
 }

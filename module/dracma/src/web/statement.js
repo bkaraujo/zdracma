@@ -1,7 +1,7 @@
 /*
  * Extrato, after the prototype, in the shell: what is counted (Realizado, Realizado + planejado, Planejado), the figures
  * of the month (Saldo inicial, Entradas, Saídas, Saldo final), the accounts with a statement by group, each with its box,
- * and the lines of the month, newest first, with Excluir. Lançar (the action of the screen) writes a new one: from the
+ * and the lines of the month, newest first, with Editar and Excluir; a line opens its drawer (entry.js). Lançar (the action of the screen) writes a new one: from the
  * account it leaves (Sai de) to the one it enters (Entra em).
  * The server computes everything (GET /statement and /accounts): the screen only draws what comes and sends what is
  * typed, and what the server refuses is said as it comes.
@@ -74,23 +74,31 @@
         return h(`span.value${value < 0n ? ".neg" : ".pos"}`, Money.real(value, {signed: true}));
     };
 
-    const lineOf = (line) => {
+    const lineOf = (line, year) => {
         const title = line.name;
         const remove = h("button.icon.danger-text", {type: "button", "data-action": "delete",
             "aria-label": App.t("entry.ui.removal.action", {name: title}), title: App.t("ui.common.delete")});
         remove.innerHTML = Screens.trash;
         remove.addEventListener("click", () => confirmDelete(line));
+        const change = h("button.icon", {type: "button", "data-action": "edit",
+            "aria-label": `${App.t("entry.ui.edit")} ${title}`, title: App.t("entry.ui.edit")});
+        change.innerHTML = Screens.pencil;
+        change.addEventListener("click", () => Entry.open(line.transaction, {editing: true, year}));
         const badges = [
             line.planned ? h("span.badge.warning", App.t("statement.ui.show.planned")) : null,
             line.count > 0 ? h("span.badge", `${line.number}/${line.count}`) : null,
         ];
-        return h("div.line", {"data-line": title},
+        const row = h("div.line", {"data-line": title},
             h("span.muted", Days.day(line.day)), h("span.muted", line.accounts),
             h("span.description", h("span.top", h("span.strong.path", line.path), badges), h("span.name", title)),
-            h("span.amount", valueOf(line)), h("span.actions", remove));
+            h("span.amount", valueOf(line)), h("span.actions", change, remove));
+        row.addEventListener("click", (event) => {
+            if (!event.target.closest("button")) Entry.open(line.transaction, {year});
+        });
+        return row;
     };
 
-    const table = (found, month) => {
+    const table = (found, {month, year}) => {
         const count = found.lines.length;
         const empty = count === 0;
         const counted = App.t(count === 1 ? "statement.ui.foot.one" : "statement.ui.foot.many", {count, month: Days.name(month)});
@@ -98,7 +106,7 @@
             h("div.head", h("span", App.t("entry.ui.date")), h("span", App.t("statement.ui.column.account")),
                 h("span", App.t("entry.ui.description")), h("span.amount", App.t("entry.ui.value")),
                 h("span.actions", App.t("statement.ui.column.actions"))),
-            found.lines.map(lineOf)),
+            found.lines.map((line) => lineOf(line, year))),
         empty ? h("p.muted.empty", {"data-empty": ""}, App.t("statement.ui.empty")) : null,
         h("div.foot.caption", h("span", `${counted} · ${App.t("statement.ui.newest_first")}`)));
     };
@@ -119,7 +127,7 @@
                     figure("closing", App.t("statement.ui.closing"), figures.closing, {highlight: true}))
                     : h("p.muted.figures", {"data-empty": ""}, App.t("statement.ui.unchecked")),
                 accountsOf(found.accounts),
-                figures ? table(found, ctx.period.month) : h("div.lines")));
+                figures ? table(found, ctx.period) : h("div.lines")));
         });
     };
 

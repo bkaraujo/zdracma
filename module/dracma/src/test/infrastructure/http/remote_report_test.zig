@@ -92,8 +92,12 @@ fn yearly() reports.Yearly {
     return .{ .year = 2026, .today = today };
 }
 
+fn counted() reports.Planned {
+    return .{ .year = 2026, .today = today, .planned = false };
+}
+
 fn valueOf(account: Id, column: u8) reports.Request {
-    return .{ .value = .{ .year = 2026, .today = today, .account = account, .column = column } };
+    return .{ .value = .{ .year = 2026, .today = today, .account = account, .column = column, .planned = false } };
 }
 
 fn memoryOf(account: Id, column: u8) reports.Request {
@@ -105,7 +109,10 @@ test "each report of the client mode is the one computed here on the ledger of t
     try setup.init();
     defer setup.deinit();
     for ([_]u16{ 1, 3, 6, 12 }) |span| try setup.same(.{ .home = .{ .today = today, .span = span } });
-    try setup.same(.{ .evolution = yearly() });
+    try setup.same(.{ .evolution = counted() });
+    try setup.same(.{ .evolution = .{ .year = 2026, .today = today, .planned = true } });
+    // The result: no account.
+    try setup.same(.{ .value = .{ .year = 2026, .today = today, .account = null, .column = 12, .planned = true } });
     try setup.same(.{ .net_worth = yearly() });
     try setup.same(.{ .budget = yearly() });
     for ([_]Id{ fixture.expense, fixture.moradia, fixture.aluguel, fixture.mercado, fixture.salario }) |account| {
@@ -146,7 +153,7 @@ test "what the server sends that is not of the sizes of a report is refused" {
     try setup.can(report_wire.Home{ .months = &.{.{ .year = 70_000, .month = 1 }} });
     try setup.failed(home);
 
-    const evolution: reports.Request = .{ .evolution = yearly() };
+    const evolution: reports.Request = .{ .evolution = counted() };
     const cells: [14]report_wire.EvolutionCell = @splat(.{});
     try setup.can(report_wire.Evolution{ .year = 2026, .rows = &.{.{ .name = "a", .cells = cells[0..3] }} });
     try setup.failed(evolution);

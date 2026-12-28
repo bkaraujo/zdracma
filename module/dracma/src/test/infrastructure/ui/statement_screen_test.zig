@@ -480,7 +480,7 @@ test "in a closed month a line stays as it is and Excluir says why it can't; an 
     try expect(!state(&desk).removal.open());
 }
 
-test "Lançar: what is missing, then a saída; an entrada in installments; the refusal of the ledger" {
+test "Lançar: what is missing, then from one account into another, and a date that is none" {
     var desk: Desk = undefined;
     try desk.init(true);
     defer desk.deinit();
@@ -492,47 +492,40 @@ test "Lançar: what is missing, then a saída; an entrada in installments; the r
     try desk.click(entry.child("actions").child("save"));
     try expect(form.said.len > 0);
     try desk.check("statement_entry", canvas.surface());
-    try desk.click(entry.child("sides").at(1).child("list").at(1));
-    try desk.click(entry.child("actions").child("save"));
-    form.other = named(&desk, "Supermercado");
-    form.account = null;
-    try desk.click(entry.child("actions").child("save"));
-    try desk.click(entry.child("sides").at(0).child("list").at(4));
-    try equal(named(&desk, "Nubank"), form.account.?);
+    const sides = entry.child("sides");
+    try desk.click(sides.at(0).child("side"));
+    try desk.write("Nubank");
+    try desk.key(.enter);
+    try equal(named(&desk, "Nubank"), form.from.?);
+    try desk.click(sides.at(1).child("side"));
+    try desk.write("Supermercado");
+    try desk.key(.enter);
+    try equal(named(&desk, "Supermercado"), form.to.?);
     try desk.click(entry.child("description"));
     try desk.write("Feira");
     try desk.click(entry.child("figures").child("value_column").child("value"));
     try desk.write("12345");
+    try form.day.set("31/02/2026");
     try desk.click(entry.child("actions").child("save"));
-    try equal(before + 1, desk.application.book.?.ledger().transactions.all().len);
-    try equal(@as(i64, 12345), entryOf(&desk, "Feira").?.amount().cents);
-    try desk.click(desks.tools.child("action"));
-    try desk.click(entry.child("actions").child("cancel"));
-    try expect(!form.open);
-    try desk.click(desks.tools.child("action"));
-    try desk.click(entry.child("kind").at(1));
-    form.other = named(&desk, "Salário");
-    try desk.click(entry.child("sides").at(0).child("list").at(4));
-    try desk.click(entry.child("description"));
-    try desk.write("Bônus");
-    try desk.click(entry.child("figures").child("plan_column").child("installments"));
+    try expect(form.open and form.said.len > 0);
+    try form.day.set("01/12/2026");
+    const plan = entry.child("figures").child("plan_column").child("installments");
+    try desk.click(plan);
     try desk.write("x");
     try desk.click(entry.child("actions").child("save"));
-    try expect(form.open);
+    try expect(form.open and form.said.len > 0);
     try form.installments.set("0");
     try desk.click(entry.child("actions").child("save"));
     try expect(form.open);
     try form.installments.set("3");
-    try desk.click(entry.child("realized"));
     try desk.click(entry.child("actions").child("save"));
-    try expect(form.said.len > 0);
-    try desk.click(entry.child("figures").child("value_column").child("value"));
-    try desk.write("900");
-    try desk.click(entry.child("figures").child("day_column").child("day"));
-    try desk.key(.enter);
-    try desk.click(entry.child("actions").child("save"));
+    try equal(before + 1, desk.application.book.?.ledger().transactions.all().len);
+    try equal(@as(u16, 3), entryOf(&desk, "Feira").?.installments);
+    try equal(@as(i64, 12345), entryOf(&desk, "Feira").?.amount().cents);
+    try desk.click(desks.tools.child("action"));
+    try std.testing.expectEqualStrings("1", form.installments.slice());
+    try desk.click(entry.child("actions").child("cancel"));
     try expect(!form.open);
-    try equal(@as(u16, 3), entryOf(&desk, "Bônus").?.installments);
 }
 
 test "with no account with a statement, the statement says how to start" {
@@ -550,7 +543,7 @@ test "with no account with a statement, the statement says how to start" {
     try expect(desk.rect(screen.child("none")).w > 0);
     try desk.click(desks.tools.child("action"));
     try expect(state(&desk).entry.open);
-    try equal(@as(?ids.Id, null), state(&desk).entry.account);
+    try equal(@as(?ids.Id, null), state(&desk).entry.from);
 }
 
 /// The wheel goes down over the middle of `part`.
@@ -582,12 +575,12 @@ test "behind a dialog the statement does not scroll, nor does its period move" {
     try equal(month, desk.application.shell.period);
     try equal(.statement, desk.application.shell.screen);
 
-    // Escape closes the calendar first, then Lançar.
+    // Escape closes an open list first, then Lançar.
     const form = &state(&desk).entry;
-    try desk.click(entry.child("figures").child("day_column").child("day"));
-    try expect(form.picker.open);
+    try desk.click(entry.child("sides").at(0).child("side"));
+    try expect(form.sides[0].open);
     try desk.key(.escape);
-    try expect(!form.picker.open and form.open);
+    try expect(!form.sides[0].open and form.open);
     try desk.key(.escape);
     try expect(!form.open);
     try desk.press(.right, .{ .alt = true });
@@ -646,8 +639,8 @@ test "Lançar sent again after an answer that was lost writes the same entry" {
     try desk.click(desks.tools.child("action"));
     const form = &state(&desk).entry;
     const id = form.id;
-    form.account = named(&desk, "Nubank");
-    form.other = named(&desk, "Supermercado");
+    form.from = named(&desk, "Nubank");
+    form.to = named(&desk, "Supermercado");
     form.cents = 500;
     try form.description.set("Feira");
     try desk.click(entry.child("actions").child("save"));

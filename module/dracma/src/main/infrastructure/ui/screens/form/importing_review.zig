@@ -1,4 +1,4 @@
-// imports: 18
+// imports: 14
 //! The review of a document read on Importação: the file and what it is, the account it goes into, whether its lines
 //! add up to the total it declares, each line with where it goes and whether it is imported, and the foot with how
 //! many lines go and the button that writes them. Nothing is written before that button.
@@ -18,6 +18,8 @@ const uis = @import("infrastructure/ui/toolkit/ui.zig");
 const Ui = uis.Ui;
 const buttons = @import("infrastructure/ui/widgets/button.zig");
 const cards = @import("infrastructure/ui/widgets/card.zig");
+const dropdowns = @import("infrastructure/ui/widgets/dropdown.zig");
+const editors = @import("infrastructure/ui/widgets/editor.zig");
 const lists = @import("infrastructure/ui/widgets/list.zig");
 const tables = @import("infrastructure/ui/widgets/table.zig");
 const texts = @import("infrastructure/ui/widgets/text.zig");
@@ -29,10 +31,17 @@ pub const Choice = struct { include: bool, category: ?Id };
 pub const Chosen = struct { account: Id, review: reviews.Review, choices: []Choice };
 
 /// A line pressed, still to be imported: what it is and the choice to change.
-pub const Line = struct { line: reviews.Line, choice: *Choice };
+/// What is typed and chosen on the lines themselves: each line's description, and the list of categories of the line
+/// whose field is open.
+pub const Edits = struct {
+    descriptions: []editors.Editor = &.{},
+    category: dropdowns.Dropdown,
+    /// The line (its place in the review) whose list is open.
+    open: usize = 0,
+};
 
 /// What was pressed on the review.
-pub const Pressed = union(enum) { none, change, import: Chosen, account: Id, line: Line };
+pub const Pressed = union(enum) { none, change, import: Chosen, account: Id };
 
 /// What the review shows: the document, its file and the account chosen, when one is.
 pub const Shown = struct {
@@ -40,14 +49,17 @@ pub const Shown = struct {
     file: []const u8,
     chosen: ?Chosen,
     accept: *bool,
+    edits: *Edits,
 };
 
 const columns = [_]tables.Column{
-    .{ .title = messages.text("importing.ui.day"), .width = .{ .fixed = 120 } },
+    .{ .title = "", .width = .{ .fixed = 36 } },
+    .{ .title = messages.text("importing.ui.day"), .width = .{ .fixed = 100 } },
     .{ .title = messages.text("importing.ui.name") },
-    .{ .title = messages.text("importing.ui.category") },
-    .{ .title = messages.text("importing.ui.situation"), .width = .{ .fixed = 130 } },
-    .{ .title = messages.text("importing.ui.amount"), .width = .{ .fixed = 130 }, .alignment = .right },
+    .{ .title = messages.text("importing.ui.description") },
+    .{ .title = messages.text("importing.ui.category"), .width = .{ .fixed = 260 } },
+    .{ .title = messages.text("importing.ui.situation"), .width = .{ .fixed = 110 } },
+    .{ .title = messages.text("importing.ui.amount"), .width = .{ .fixed = 110 }, .alignment = .right },
 };
 
 pub fn issuerName(issuer: documents.Issuer) []const u8 {
@@ -68,8 +80,13 @@ pub fn build(ui: *Ui, theme: *const Theme, context: *Context, shown: Shown, scro
     try total(ui, theme, context, shown);
     try ui.close();
     if (shown.chosen) |chosen| {
-        if (try table(ui, theme, context, chosen, scroll)) |line| pressed = .{ .line = line };
-        if (try foot(ui, theme, context, chosen)) pressed = .{ .import = chosen };
+        const offered = try categories(context);
+        try table(ui, theme, context, .{ .chosen = chosen, .edits = shown.edits, .offered = offered }, scroll);
+        switch (try foot(ui, theme, context, chosen)) {
+            .none => {},
+            .cancel => pressed = .change,
+            .import => pressed = .{ .import = chosen },
+        }
     }
     try ui.close();
     return pressed;
@@ -156,59 +173,153 @@ fn total(ui: *Ui, theme: *const Theme, context: *Context, shown: Shown) !void {
     try cards.end(ui);
 }
 
-/// The lines the search finds; the one clicked, when it is still to be imported.
-fn table(ui: *Ui, theme: *const Theme, context: *Context, chosen: Chosen, scroll: *lists.Scroll) !?Line {
-    var found: std.ArrayList(usize) = .empty;
-    for (chosen.review.lines, 0..) |line, index| {
-        if (context.matches(line.parsed.name)) try found.append(context.scratch, index);
+/// The accounts of income and expense without subaccounts that are not frozen, in the order of the chart, and their
+/// paths as options of a list.
+const Offered = struct { ids: []const Id, options: []const dropdowns.Option };
+
+fn categories(context: *Context) !Offered {
+    const chart = context.chart();
+    var found: std.ArrayList(Id) = .empty;
+    var options: std.ArrayList(dropdowns.Option) = .empty;
+
+    const kinds = @import("domain/ledger/kind.zig");
+    const entries = @import("application/usecases/entries_use_case.zig");
+    const names: entries.EntriesUseCase = .{ .ledger = context.book.ledger() };
+    for (try chart.rootIds(context.scratch)) |root| {
+        if (!kinds.flags(chart.get(root).type).evolution) continue;
+        for ((try chart.subtree(context.scratch, root))[1..]) |id| {
+            if (chart.hasChildren(id) or chart.frozen(id)) continue;
+            try found.append(context.scratch, id);
+            try options.append(context.scratch, .{ .text = try names.path(context.scratch, id) });
+        }
     }
-    var clicked: ?Line = null;
-    const range = try tables.begin(ui, theme, .{ .name = "lines" }, &columns, scroll, found.items.len);
+    return .{ .ids = found.items, .options = options.items };
+}
+
+const Lines = struct { chosen: Chosen, edits: *Edits, offered: Offered };
+
+/// The lines the search finds, each with its box, description and category.
+fn table(ui: *Ui, theme: *const Theme, context: *Context, lines: Lines, scroll: *lists.Scroll) !void {
+    const chosen = lines.chosen;
+    var found: std.ArrayList(usize) = .empty;
+    for (chosen.review.lines, lines.edits.descriptions, 0..) |line, *typed, index| {
+        if (context.matches(line.parsed.name) or context.matches(typed.slice())) try found.append(context.scratch, index);
+    }
+    const height = ui.px(theme.row + 8);
+    const range = try tables.tall(ui, theme, .{ .name = "lines" }, &columns, scroll, .{ .count = found.items.len, .height = height });
     for (found.items[range.first..range.end], range.first..) |index, row| {
-        const line = chosen.review.lines[index];
-        const pressed = (try tables.row(ui, theme, row, false)).clicked;
-        if (pressed and line.status == .new) clicked = .{ .line = line, .choice = &chosen.choices[index] };
-        try cells(ui, theme, context, line, chosen.choices[index]);
+        _ = try tables.rowOf(ui, theme, row, false, height);
+        try cells(ui, theme, context, lines, index);
         try tables.endRow(ui);
     }
     try tables.end(ui);
-    return clicked;
 }
 
-fn cells(ui: *Ui, theme: *const Theme, context: *Context, line: reviews.Line, choice: Choice) !void {
+fn cells(ui: *Ui, theme: *const Theme, context: *Context, lines: Lines, index: usize) !void {
     const p = theme.palette;
-    try tables.cell(ui, theme, &columns, 0, try contexts.day(context.scratch, line.parsed.date));
-    try tables.cell(ui, theme, &columns, 1, line.parsed.name);
-    const category = if (choice.category) |id| context.name(id) else messages.text("importing.ui.choose");
-    try tables.coloredCell(ui, theme, &columns, 2, category, if (choice.category == null) p.muted else p.text);
-    const state = situation(line.status, choice.include);
-    try tables.coloredCell(ui, theme, &columns, 3, state, if (line.status == .new and choice.include) p.positive else p.muted);
+    const line = lines.chosen.review.lines[index];
+    const choice = &lines.chosen.choices[index];
+    const fresh = line.status == .new;
+
+    _ = try ui.open(.{ .index = 0 }, .{ .width = columns[0].size(ui) });
+    if (fresh) _ = try buttons.checkbox(ui, theme, .{ .name = "include" }, &choice.include, "");
+    try ui.close();
+    try tables.cell(ui, theme, &columns, 1, try contexts.day(context.scratch, line.parsed.date));
+    try tables.cell(ui, theme, &columns, 2, line.parsed.name);
+
+    _ = try ui.open(.{ .index = 3 }, .{ .width = columns[3].size(ui) });
+    if (fresh) {
+        const fields = @import("infrastructure/ui/widgets/field.zig");
+        const options: fields.Options = .{ .placeholder = messages.text("importing.ui.description.optional"), .width = .{ .grow = 1 } };
+        _ = try fields.field(ui, theme, .{ .name = "description" }, &lines.edits.descriptions[index], options);
+    }
+    try ui.close();
+
+    _ = try ui.open(.{ .index = 4 }, .{ .width = columns[4].size(ui) });
+    if (fresh) try category(ui, theme, lines, index);
+    try ui.close();
+
+    const state = situation(line.status);
+    try tables.coloredCell(ui, theme, &columns, 5, state, if (fresh) p.positive else p.muted);
     const color = if (line.parsed.amount.isPositive()) p.positive else p.text;
-    try tables.coloredCell(ui, theme, &columns, 4, try context.amount(line.parsed.amount), color);
+    try tables.coloredCell(ui, theme, &columns, 6, try context.amount(line.parsed.amount), color);
 }
 
-pub fn situation(status: reviews.Status, include: bool) []const u8 {
+/// The field of the category of a line; pressed, its list opens.
+fn category(ui: *Ui, theme: *const Theme, lines: Lines, index: usize) !void {
+    const edits = lines.edits;
+    const picked = lines.chosen.choices[index].category;
+    const shown: dropdowns.Shown = .{
+        .chosen = if (picked) |id| placeOf(lines.offered.ids, id) else null,
+        .options = lines.offered.options,
+        .placeholder = messages.text("importing.ui.choose"),
+    };
+    // The list is one: a field that is not the one open looks closed.
+    var closed: dropdowns.Dropdown = edits.category;
+    closed.open = false;
+    const own = edits.category.open and edits.open == index;
+    const state = if (own) &edits.category else &closed;
+    if (!try dropdowns.field(ui, theme, .{ .name = "category" }, state, shown)) return;
+    edits.category = state.*;
+    edits.open = index;
+}
+
+fn placeOf(all: []const Id, wanted: Id) ?usize {
+    for (all, 0..) |id, index| {
+        if (ids.eql(id, wanted)) return index;
+    }
+    return null;
+}
+
+/// The list of the categories, while a line has it open: over the whole screen, from which its place is reckoned.
+pub fn popup(ui: *Ui, theme: *const Theme, context: *Context, chosen: Chosen, edits: *Edits) !void {
+    if (!edits.category.open or edits.open >= chosen.choices.len) return;
+    const offered = try categories(context);
+    const offer: dropdowns.Offer = .{ .options = offered.options, .none = messages.text("chart.ui.none") };
+    const picked = try dropdowns.popup(ui, theme, .{ .name = "categories" }, &edits.category, offer) orelse return;
+    chosen.choices[edits.open].category = offered.ids[picked];
+}
+
+pub fn situation(status: reviews.Status) []const u8 {
     return switch (status) {
         .duplicate => messages.text("importing.ui.situation.in_book"),
         .closed => messages.text("importing.ui.situation.closed"),
-        .new => if (include) messages.text("importing.ui.import") else messages.text("importing.ui.ignore"),
+        .new => messages.text("importing.ui.situation.new"),
     };
 }
 
-/// How many lines go and their total, how many are in the book already; Importar, true when pressed.
-fn foot(ui: *Ui, theme: *const Theme, context: *Context, chosen: Chosen) !bool {
+/// What the foot was pressed for.
+const Foot = enum { none, cancel, import };
+
+/// How many lines go and their total, how many are in the book already, why they can't go yet; Cancelar and Importar.
+fn foot(ui: *Ui, theme: *const Theme, context: *Context, chosen: Chosen) !Foot {
     const totals = @import("domain/importing/totals.zig");
     const found = totals.of(chosen.review.lines, chosen.choices);
     const count = found.count;
+    var missing: u32 = 0;
+    for (chosen.review.lines, chosen.choices) |line, choice| {
+        missing += @intFromBool(line.status == .new and choice.include and choice.category == null);
+    }
+    const reviewing = @import("application/usecases/review_use_case.zig");
+    const warning = try reviewing.warningOf(context.scratch, @intCast(count), missing);
+
     _ = try ui.open(.{ .name = "foot" }, .{ .axis = .row, .width = .{ .grow = 1 }, .cross = .center, .gap = ui.px(theme.space.medium) });
     const text = try messages.fill(context.scratch, "importing.ui.foot", &.{
         .{ .name = "count", .value = .{ .plain = @intCast(count) } },
         .{ .name = "total", .value = .{ .text = try context.amount(found.sum) } },
         .{ .name = "seen", .value = .{ .plain = @intCast(found.seen) } },
     });
+    _ = try ui.open(.{ .name = "names" }, .{ .width = .{ .grow = 1 } });
     try texts.label(ui, theme, .{ .name = "count" }, text, .{ .kind = .muted, .width = .{ .grow = 1 } });
-    const title = try messages.fill(context.scratch, "importing.ui.import_lines", &.{.{ .name = "count", .value = .{ .plain = @intCast(count) } }});
-    const pressed = try buttons.button(ui, theme, .{ .name = "import" }, title, .{ .kind = .primary });
+    // The line is always there, so the table keeps its height.
+    const dialogs = @import("infrastructure/ui/widgets/dialog.zig");
+    try dialogs.said(ui, theme, warning);
     try ui.close();
-    return pressed;
+    const cancel = try buttons.button(ui, theme, .{ .name = "cancel" }, messages.text("ui.common.cancel"), .{});
+    const title = try messages.fill(context.scratch, "importing.ui.import_lines", &.{.{ .name = "count", .value = .{ .plain = @intCast(count) } }});
+    const how: buttons.Options = .{ .kind = .primary, .off = warning.len > 0 };
+    const pressed = try buttons.button(ui, theme, .{ .name = "import" }, title, how);
+    try ui.close();
+    if (cancel) return .cancel;
+    return if (pressed) .import else .none;
 }

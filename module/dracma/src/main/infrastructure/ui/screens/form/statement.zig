@@ -108,8 +108,7 @@ pub const Statement = struct {
         var watch: clock.Stopwatch = .start();
         const computed = try self.compute(context);
         const ready = watch.lap();
-        const scope = computed.scope;
-        if (context.acted) try self.entry.create(context, if (scope.len > 0) scope[0] else null);
+        if (context.acted) try self.entry.create(context);
         const gap = ui.px(theme.space.large);
         _ = try ui.open(.{ .name = "screen" }, .{ .width = .{ .grow = 1 }, .height = .{ .grow = 1 }, .gap = gap });
         if (computed.accounts.len == 0) return none(ui, theme);
@@ -126,6 +125,7 @@ pub const Statement = struct {
             const summed = watch.lap();
             const shown = try self.visible(context, found);
             try self.table(ui, theme, context, .{ .statement = found, .lines = shown });
+            if (shown.len == 0) try texts.label(ui, theme, .{ .name = "empty" }, messages.text("statement.ui.empty"), .{ .kind = .muted });
             try foot(ui, theme, context, shown.len);
             const times = .{ ready, listed, summed, shown.len };
             watch.verbose(module_name, "statement: computed in {d} us, accounts in {d} us, figures in {d} us, table of {d} lines", times);
@@ -366,7 +366,8 @@ fn foot(ui: *Ui, theme: *const themes.Theme, context: *const Context, count: usi
         try messages.fill(context.scratch, "statement.ui.foot.one", &args)
     else
         try messages.fill(context.scratch, "statement.ui.foot.many", &args);
-    try texts.label(ui, theme, .{ .name = "foot" }, text, .{ .kind = .muted });
+    const line = try std.fmt.allocPrint(context.scratch, "{s} · {s}", .{ text, messages.text("statement.ui.newest_first") });
+    try texts.label(ui, theme, .{ .name = "foot" }, line, .{ .kind = .muted });
 }
 
 /// The accounts with a statement and in use, in the tree's order.

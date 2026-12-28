@@ -65,7 +65,7 @@ test "the day turns with the app open, which wakes for it, and Lançar opens on 
     try desk.wait(1000);
     try equal(christmas, application.today);
     try desk.click(desks.tools.child("action"));
-    try equal(@as(u8, 25), application.screens.statement.entry.day.day);
+    try std.testing.expectEqualStrings("25/12/2026", application.screens.statement.entry.day.slice());
 
     const shells = @import("infrastructure/ui/shell/shell.zig");
     try equal(shells.Screen.statement, application.shell.screen);

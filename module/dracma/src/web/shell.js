@@ -103,7 +103,20 @@ const Shell = (() => {
         }));
     };
 
-    const side = (current) => h("aside.side", brand(), menu(current), h("div.space"), footNav(current), h("div.footer", schemeChoices()));
+    /** "Fechada até 11/2026", or that no month is closed; read from the server each time the shell is drawn. */
+    let closedText = "";
+    const closedLine = () => {
+        const line = h("span.caption.muted", {"data-closed": ""}, closedText);
+        App.api("GET", `/ledgers/${App.ledger.get().id}/closed`, {as: "screen.Closed"}).then((done) => {
+            if (!done.ok) return;
+            const month = String(done.value.month).padStart(2, "0");
+            closedText = done.value.month ? App.t("shell.closed", {month, year: done.value.year}) : App.t("shell.closed.none");
+            line.textContent = closedText;
+        }, () => {});
+        return line;
+    };
+
+    const side = (current) => h("aside.side", brand(), menu(current), h("div.space"), footNav(current), h("div.footer", closedLine(), schemeChoices()));
 
     /** The tools of the screen, at the top of its content; none when it has none. */
     const tools = (screen) => {
@@ -152,6 +165,7 @@ const Shell = (() => {
         clearTimeout(typing);
         shownScreen = null;
         query = "";
+        closedText = "";
     });
 
     /** What the screen shows is of before the change of another person: read again. */
@@ -159,7 +173,7 @@ const Shell = (() => {
 
     /** Draws the shell around `screen` in `content`. */
     const draw = (content, screen) => {
-        if (screen === "admin" && !App.session.get()?.admin) return App.go(screens.home.path, {replace: true});
+        if (screen === "admin" && !App.session.get()?.admin) return App.go(screens.home.path);
         if (shownScreen !== screen) {
             shownScreen = screen;
             opened = groupOf(screen);
@@ -196,14 +210,22 @@ const Shell = (() => {
 
     document.addEventListener("keydown", (event) => {
         if (!event.altKey || !drawn || !document.contains(drawn.content.querySelector(".shell"))) return;
+        // As on the desktop: with a dialog open the arrows do nothing, and they are never the browser's back and forward.
+        const sideways = event.key === "ArrowLeft" || event.key === "ArrowRight";
+        if (document.querySelector(".scrim")) {
+            if (sideways || event.key === "ArrowUp" || event.key === "ArrowDown") event.preventDefault();
+            return;
+        }
         const spec = screens[drawn.screen];
         const at = order.indexOf(drawn.screen);
         const step = spec.period === "year" ? 12 : 1;
         if (event.key === "ArrowUp" && at > 0) App.go(screens[order[at - 1]].path);
         else if (event.key === "ArrowDown" && at >= 0 && at + 1 < order.length) App.go(screens[order[at + 1]].path);
-        else if ((event.key === "ArrowLeft" || event.key === "ArrowRight") && spec.period !== "none") {
-            move(event.key === "ArrowLeft" ? -step : step);
-            redraw();
+        else if (sideways) {
+            if (spec.period !== "none") {
+                move(event.key === "ArrowLeft" ? -step : step);
+                redraw();
+            }
         } else return;
         event.preventDefault();
     });

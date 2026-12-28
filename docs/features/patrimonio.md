@@ -2,6 +2,8 @@
 
 Saldos de ativo e passivo por mês (só o realizado), composição do ativo e memória de cálculo de cada valor. Patrimônio líquido = ativo − passivo.
 
+A tela não exporta, e a tabela não repete o patrimônio líquido numa linha: ele está nos cartões e nas barras.
+
 No modo `client` o cálculo vem pronto do servidor; o desktop só desenha.
 
 ## Código

@@ -80,8 +80,8 @@ test "Lançar refused stays open with what was typed and why; kept once it can b
     try desk.click(desks.tools.child("action"));
     try form.description.set("Feira");
     form.cents = 12345;
-    form.account = setup.named("Nubank");
-    form.other = setup.named("Supermercado");
+    form.from = setup.named("Nubank");
+    form.to = setup.named("Supermercado");
 
     setup.store.fails = error.Denied;
     try desk.click(save);

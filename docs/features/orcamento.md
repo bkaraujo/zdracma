@@ -4,6 +4,8 @@ Um por ano e livro: valor previsto por conta de receita ou despesa (folha) e mê
 
 No modo `client` o cálculo vem pronto do servidor; o desktop só desenha.
 
+Copiar realizado e Limpar escrevem o ano inteiro e perguntam antes, no desktop e na web.
+
 ## Código
 
 - `module/dracma/src/main/domain/budget/budget.zig`

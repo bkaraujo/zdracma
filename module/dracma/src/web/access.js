@@ -120,7 +120,7 @@
         name: "sign_in",
         path: "/entrar",
         draw: (content) => {
-            if (App.session.get()) return App.go("/livros", {replace: true});
+            if (App.session.get()) return App.go("/livros");
             const column = h("div.column");
             content.replaceChildren(h("div.access", column));
             draw(column, "sign_in");

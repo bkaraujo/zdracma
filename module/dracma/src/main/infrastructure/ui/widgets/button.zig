@@ -8,7 +8,13 @@ const Ui = uis.Ui;
 pub const Kind = enum { primary, secondary, quiet, danger };
 
 /// `dense` is smaller, for the tools on a table's row.
-pub const Options = struct { kind: Kind = .secondary, width: uis.Size = .fit, dense: bool = false };
+pub const Options = struct {
+    kind: Kind = .secondary,
+    width: uis.Size = .fit,
+    dense: bool = false,
+    /// What can't be done yet: drawn faded, it takes no click and no keyboard.
+    off: bool = false,
+};
 
 /// True when it was pressed.
 pub fn button(ui: *Ui, theme: *const themes.Theme, key: uis.Key, text: []const u8, options: Options) !bool {
@@ -17,7 +23,12 @@ pub fn button(ui: *Ui, theme: *const themes.Theme, key: uis.Key, text: []const u
     const padding: uis.Insets = .symmetric(ui.px(if (options.dense) theme.space.medium else theme.space.large), 0);
     const height = if (options.dense) theme.row - 6 else theme.row;
     _ = try ui.leaf(key, .{ .width = options.width, .height = .{ .fixed = ui.px(height) }, .padding = padding, .content = size });
-    const state = try ui.interact(.{ .focusable = true });
+    if (options.off) {
+        try ui.paint(.{ .border = .{ .color = theme.palette.border, .width = ring(ui, 1), .radius = theme.radius } });
+        try ui.paint(.{ .text = .{ .text = text, .style = style, .color = theme.palette.muted, .alignment = .center } });
+        return false;
+    }
+    const state = try ui.interact(.{ .focusable = true, .lead = if (options.kind == .primary or options.kind == .danger) .action else .none });
     const colors = paletteOf(theme, options.kind, state);
     if (colors[0].a > 0) try ui.paint(.{ .fill = .{ .color = colors[0], .radius = theme.radius } });
     if (options.kind == .secondary) try ui.paint(.{ .border = .{ .color = theme.palette.border, .width = ring(ui, 1), .radius = theme.radius } });

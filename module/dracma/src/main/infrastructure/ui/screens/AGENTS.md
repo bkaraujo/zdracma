@@ -6,7 +6,7 @@
 
 **Textos.** Nenhum texto visível no código: `messages.text`/`messages.fill` (`domain/shared/messages.zig`) com a chave `<área>.ui.*` dos `src/resources/*.properties`, a mesma do cliente web quando o texto é o mesmo.
 
-**Livro sem lançamentos.** O cartão "Seu livro está vazio" (com o exemplo) só aparece nas telas que só leem (Início, Parcelamentos, Evolução, Patrimônio); Extrato, Projetos e Orçamento se constroem sempre, senão Lançar e Novo projeto não teriam quem os atendesse e o livro não poderia começar por elas. O exemplo não troca o orçamento que o ano já tem.
+**Livro sem lançamentos.** As telas mostram zeros, como na web; não há cartão de livro vazio.
 
 **Encaixe na arquitetura.** Camada de apresentação (adaptador de entrada). Cadeia: UI → `facade/` → `application/usecases` → `domain`. A navegação não muda sem o protótipo mudar (`navigation_test.zig`).
 
@@ -31,4 +31,4 @@ Regras: toda ação mostra toast; recusas aparecem na linha do formulário, pelo
 uma tela. Diálogo que grava no livro usa `wait.zig`: fica aberto enquanto `Book.writing()` e fecha ou mostra a recusa
 quando a resposta chega (ver `shell/AGENTS.md`).
 
-**Tela burra (`of_business`).** Soma de dinheiro e limite de número digitado vêm do domínio; as parcelas digitadas passam por `entry_writes.installments` (1, ou de 2 a 999).
+**Tela burra (`of_business`).** Soma de dinheiro e limite de número digitado vêm do domínio.

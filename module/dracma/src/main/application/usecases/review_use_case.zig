@@ -98,7 +98,7 @@ pub const ReviewUseCase = struct {
             result.missing += @intFromBool(slot.category == null);
         }
         result.lines = lines;
-        result.warning = try warningOf(scratch, result);
+        result.warning = try warningOf(scratch, result.count, result.missing);
         return .{ .done = result };
     }
 
@@ -185,13 +185,14 @@ fn choiceOf(choices: []const Choice, index: u32) ?Choice {
     return null;
 }
 
-fn warningOf(scratch: Allocator, found: Review) Allocator.Error![]const u8 {
+/// Why Importar can't go yet: nothing chosen, or a line chosen without a category; empty when it can.
+pub fn warningOf(scratch: Allocator, chosen: u32, missing: u32) Allocator.Error![]const u8 {
     const messages = @import("domain/shared/messages.zig");
-    if (found.count == 0) return messages.text("import.warning.none");
-    if (found.missing == 0) return "";
+    if (chosen == 0) return messages.text("import.warning.none");
+    if (missing == 0) return "";
     const i18n = @import("commons/i18n.zig");
-    const count = [_]i18n.Arg{.{ .name = "count", .value = .{ .plain = found.missing } }};
-    if (found.missing == 1) return messages.fill(scratch, "import.warning.uncategorized.one", &count);
+    const count = [_]i18n.Arg{.{ .name = "count", .value = .{ .plain = missing } }};
+    if (missing == 1) return messages.fill(scratch, "import.warning.uncategorized.one", &count);
     return messages.fill(scratch, "import.warning.uncategorized.many", &count);
 }
 

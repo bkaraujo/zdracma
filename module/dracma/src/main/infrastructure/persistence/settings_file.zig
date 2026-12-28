@@ -7,6 +7,8 @@ const domain = @import("domain/preferences/settings.zig");
 
 const module_name: []const u8 = "dracma.infrastructure.persistence";
 pub const file_name = "settings.txt";
+/// The theme chosen at the foot of the menu, by its name.
+pub const theme_file = "theme.txt";
 
 /// What can't be understood is left at its default. `scratch` is an arena.
 pub fn load(io: Io, dir: Io.Dir, scratch: Allocator) !domain.Settings {
@@ -36,5 +38,20 @@ pub fn save(io: Io, dir: Io.Dir, settings: *const domain.Settings) !void {
 
     const journals = @import("infrastructure/persistence/journal.zig");
     const file = try journals.replace(io, dir, file_name, &.{out.buffered()});
+    file.close(io);
+}
+
+/// The theme kept, by its name; null without one. `scratch` is an arena.
+pub fn loadTheme(io: Io, dir: Io.Dir, scratch: Allocator) !?[]const u8 {
+    const bytes = dir.readFileAlloc(io, theme_file, scratch, .limited(64)) catch |err| switch (err) {
+        error.FileNotFound => return null,
+        else => return err,
+    };
+    return std.mem.trim(u8, bytes, " \r\n");
+}
+
+pub fn saveTheme(io: Io, dir: Io.Dir, name: []const u8) !void {
+    const journals = @import("infrastructure/persistence/journal.zig");
+    const file = try journals.replace(io, dir, theme_file, &.{name});
     file.close(io);
 }

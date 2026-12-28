@@ -1,9 +1,9 @@
 /*
- * Plano de contas, after the prototype, in the shell: the tree of the five roots, each account with its type and, for an
- * account of money, its balance at the end of today; at its side Ativos, Passivos and Patrimônio líquido. The groups open
- * and close (Patrimônio líquido and Receitas start closed); the search opens them all. Each row has Nova subconta and,
- * apart from the roots, Editar, Inativar (or Reativar) and Excluir. Nova conta (the action of the screen) asks the name,
- * the type and the group, which lists only the accounts that hold the type.
+ * Plano de contas, after the prototype, in the shell: the tree of the five roots, each account with its type. The groups
+ * of the second level start closed; a click on the row of a group opens and closes it, and leaving the screen forgets
+ * which were open; the search opens them all. Each row has Nova subconta and, apart from the roots, Editar, Inativar (or
+ * Reativar) and Excluir, which asks where the entries go. Nova conta (the action of the screen) asks the name, the type
+ * and the group, which lists only the accounts that hold the type.
  * The server computes everything (GET /chart) and decides every change: the screen only draws and sends what is typed.
  */
 (() => {
@@ -32,7 +32,7 @@
     const svg = (paths) => `<svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" ` +
         `stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${paths}</svg>`;
 
-    /** The groups closed, by id; the roots of Patrimônio líquido and Receitas start closed. */
+    /** The groups closed, by id; those of the second level start closed. */
     const closed = new Set();
     let seeded = false;
     let asked = 0;
@@ -43,6 +43,10 @@
         closed.clear();
         seeded = false;
         rows = [];
+    });
+    App.on("screen", () => {
+        closed.clear();
+        seeded = false;
     });
 
     const ledgerId = () => App.ledger.get().id;
@@ -74,19 +78,12 @@
         let toggle = h("span.spacer");
         if (row.groups && !searching) {
             toggle = h("button.toggle", {type: "button", "aria-expanded": String(open), "aria-label": App.t(open ? "chart.ui.row.close" : "chart.ui.row.open", {name: row.name})}, open ? "▾" : "▸");
-            toggle.addEventListener("click", () => {
-                if (open) closed.add(id);
-                else closed.delete(id);
-                Shell.refresh();
-            });
         }
         const dot = row.color > 0 ? h("span.dot") : null;
         if (dot) dot.style.background = colors[(row.color - 1) % colors.length];
         const name = h("span.tree", toggle, dot, h(row.root || row.groups ? "span.strong" : "span", row.name),
             row.inactive ? h("span.badge.quiet", App.t("chart.ui.row.inactive")) : null);
         name.style.paddingLeft = `${row.depth * 22}px`;
-        const balance = row.balance === undefined || row.balance === null ? h("span.amount") :
-            h(`span.amount${BigInt(row.balance) < 0n ? ".neg" : ""}`, Money.real(row.balance));
         const actions = [button("add", App.t("chart.ui.row.add", {name: row.name}), "add", () => form({parent: id, type: typeUnder(row)}), ".ok-text")];
         if (!row.root) {
             actions.push(button("edit", App.t("chart.ui.row.edit", {name: row.name}), "edit", () => form({edit: row})));
@@ -94,8 +91,17 @@
             actions.push(button("freeze", padlock, row.inactive ? "unlock" : "lock", () => freeze(row)));
             actions.push(button("delete", App.t("chart.ui.row.delete", {name: row.name}), "trash", () => remove(row), ".danger-text"));
         }
-        return h("div.line", {"data-row": row.name, class: row.inactive ? "inactive" : ""},
-            name, h("span.muted", shown[row.type]), balance, h("span.actions", actions));
+        const groups = row.groups && !searching;
+        const line = h("div.line", {"data-row": row.name, class: [row.inactive ? "inactive" : "", groups ? "groups" : ""].join(" ")},
+            name, h("span.muted", shown[row.type]), h("span.actions", actions));
+        // The whole row of a group, but for its other tools; the arrow is one more way, by the keyboard.
+        if (groups) line.addEventListener("click", (event) => {
+            if (event.target.closest(".actions")) return;
+            if (open) closed.add(id);
+            else closed.delete(id);
+            Shell.refresh();
+        });
+        return line;
     };
 
     /** The type a new account under `row` starts with: its own when it holds it, else the first it holds. */
@@ -103,11 +109,6 @@
         if ((row.holds >> bits[row.type]) & 1) return row.type;
         return types.map(([type]) => type).find((type) => (row.holds >> bits[type]) & 1) ?? "expense";
     };
-
-    const side = (name, caption, cents, note, kind = "") => h("div.figure", {"data-figure": name},
-        h("span.caption", caption), h(`span.value${kind}`, Money.real(cents)), h("span.caption", note));
-
-    const plural = (count, one, many) => App.t(count === 1 ? one : many, {count});
 
     const draw = (body, ctx) => {
         const mine = ++asked;
@@ -123,25 +124,15 @@
             rows = answers.at(-1).value.rows;
             if (!seeded) {
                 seeded = true;
-                found.rows.filter((row) => row.root && (row.type === "equity" || row.type === "income")).forEach((row) => closed.add(idOf(row)));
+                found.rows.filter((row) => row.depth === 1 && row.groups).forEach((row) => closed.add(idOf(row)));
             }
             const searching = search !== "";
-            const assets = found.assets ?? {total: 0, count: 0, inactive: 0};
-            const liabilities = found.liabilities ?? {total: 0, count: 0, inactive: 0};
             App.fill(body, h("div.chart",
                 h("span.caption.hint", App.t("chart.ui.hint")),
-                h("div.chart-columns",
-                    h("div.lines", h("div.table.tree",
-                        h("div.head", h("span", App.t("chart.ui.column.account")), h("span", App.t("chart.ui.type")),
-                            h("span.amount", App.t("chart.ui.column.balance", {day: Days.day(found.day)})), h("span.actions", App.t("chart.ui.column.actions"))),
-                        visible(found.rows, searching).map((row) => rowOf(row, searching))),
-                    found.rows.length === 0 ? h("p.muted.empty", {"data-empty": ""}, App.t("chart.ui.none")) : null),
-                    h("aside.sides",
-                        side("assets", App.t("chart.ui.assets"), assets.total, [plural(assets.count, "chart.ui.assets.one", "chart.ui.assets.many"),
-                            assets.inactive > 0 ? plural(assets.inactive, "chart.ui.inactive.one", "chart.ui.inactive.many") : null].filter(Boolean).join(", "), ".pos"),
-                        side("liabilities", App.t("chart.ui.liabilities"), liabilities.total,
-                            plural(liabilities.count, "chart.ui.liabilities.one", "chart.ui.liabilities.many"), ".neg"),
-                        side("net", App.t("chart.ui.net"), found.net, App.t("chart.ui.net.note"))))));
+                h("div.lines", h("div.table.tree",
+                    h("div.head", h("span", App.t("chart.ui.column.account")), h("span", App.t("chart.ui.type")), h("span.actions", App.t("chart.ui.column.actions"))),
+                    visible(found.rows, searching).map((row) => rowOf(row, searching))),
+                found.rows.length === 0 ? h("p.muted.empty", {"data-empty": ""}, App.t("chart.ui.none")) : null)));
         });
     };
 
@@ -214,7 +205,7 @@
         let target = null;
         const others = rows.filter((other) => !within(idOf(row)).has(idOf(other)))
             .map((other) => ({value: idOf(other), label: `${"\u00a0\u00a0".repeat(other.depth)}${other.name}`}));
-        const move = h("div.labeled.hidden", {"data-field": "rebase"}, h("span.caption", App.t("chart.ui.removal.rebase")),
+        const move = h("div.labeled", {"data-field": "rebase"}, h("span.caption", App.t("chart.ui.removal.rebase")),
             Combo.create({name: "rebase", options: others, placeholder: App.t("chart.ui.removal.choose"), none: App.t("chart.ui.none"), onPick: (value) => {
                 target = value;
             }}));
@@ -223,10 +214,7 @@
             confirm: async (dialog) => {
                 const rebase = target ? `?rebase=${target}` : "";
                 const done = await App.api("DELETE", `/ledgers/${ledgerId()}/chart/accounts/${idOf(row)}${rebase}`, {as: "screen.Done"});
-                if (!done.ok) {
-                    if (done.refused.key === "account.rebase.required") move.classList.remove("hidden");
-                    return dialog.said(App.said(done.refused));
-                }
+                if (!done.ok) return dialog.said(App.said(done.refused));
                 dialog.close();
                 Toast.show(App.t("chart.ui.removed"));
                 Shell.refresh();

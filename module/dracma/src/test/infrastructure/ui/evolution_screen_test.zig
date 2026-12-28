@@ -48,7 +48,9 @@ test "evolution: only the table, every account month by month; scrolled both way
     try desk.click(desks.tools.child("find").child("search"));
     try desk.write("Moradia");
     try expect(desk.rect(grid.child("body").child("names").at(0)).w > 0);
-    try expect(desk.rect(grid.child("body").child("names").at(1)).w == 0);
+    // The result stays under what the search finds.
+    try expect(desk.rect(grid.child("body").child("names").at(1)).w > 0);
+    try expect(desk.rect(grid.child("body").child("names").at(2)).w == 0);
 }
 
 test "a click on a value marks it and opens the panel at the right: the path of the account and its transactions" {

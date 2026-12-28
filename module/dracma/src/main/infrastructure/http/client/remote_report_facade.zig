@@ -52,13 +52,16 @@ pub const RemoteReportFacade = struct {
                 return self.get(.home, scratch, where);
             },
             .evolution => |of| {
-                const where = try path.of("/evolution?year={d}&day={d}&all=true", .{ of.year, date.serial(of.today) });
+                const found = .{ of.year, date.serial(of.today), of.planned };
+                const where = try path.of("/evolution?year={d}&day={d}&all=true&planned={}", found);
                 return self.get(.evolution, scratch, where);
             },
             .value => |of| {
                 var text: [36]u8 = undefined;
-                const where = try path.of("/evolution/detail?year={d}&day={d}&all=true&account={s}&column={d}", .{
-                    of.year, date.serial(of.today), ids.text(of.account, &text), of.column,
+                // The result has no account.
+                const account = if (of.account) |id| try std.fmt.allocPrint(scratch, "&account={s}", .{ids.text(id, &text)}) else "";
+                const where = try path.of("/evolution/detail?year={d}&day={d}&all=true&column={d}&planned={}{s}", .{
+                    of.year, date.serial(of.today), of.column, of.planned, account,
                 });
                 return self.get(.value, scratch, where);
             },

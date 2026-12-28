@@ -1,4 +1,4 @@
-// imports: 19
+// imports: 14
 //! The client mode of `dracma`: the entry point of the platform being compiled.
 const std = @import("std");
 const builtin = @import("builtin");
@@ -93,6 +93,15 @@ pub fn runWith(init: std.process.Init, facades: Facades) void {
     // The standalone mode reads the ledger chosen; the others, the book of this device.
     if (facades.ledgers == null) application.adopt(if (placed) |found| open(init, found) else |err| err);
     application.preferences.load(folder, init.arena.allocator()) catch {};
+    application.recall(init.arena.allocator()) catch {};
+    // Where Exportar saves and the file to import is chosen from.
+    const exports = @import("infrastructure/persistence/export_file.zig");
+    const env = init.environ_map;
+    application.downloads = exports.downloads(init.io, init.arena.allocator(), .{
+        .download = env.get("XDG_DOWNLOAD_DIR"),
+        .config = env.get("XDG_CONFIG_HOME"),
+        .home = env.get("HOME"),
+    });
     application.catalog = messages.load(init.arena.allocator(), init.io, init.environ_map.get("DRACMA_CONFIG")) catch null;
 
     const backgrounds = @import("infrastructure/ui/shell/background.zig");

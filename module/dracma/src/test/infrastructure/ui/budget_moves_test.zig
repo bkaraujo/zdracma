@@ -103,8 +103,10 @@ test "what is typed between two frames goes where each key left the keyboard" {
     try desk.draw();
     try desk.draw();
     const file = screen.child("file");
-    try desk.click(file.child("path"));
+    try desk.click(file.child("chosen").child("path"));
     try typed(&desk, "fatura.pdf");
+    try desk.event(.{ .key = .{ .key = .tab, .pressed = true } });
+    // Escolher arquivo comes between the path and the password.
     try desk.event(.{ .key = .{ .key = .tab, .pressed = true } });
     try typed(&desk, "segredo");
     try desk.draw();

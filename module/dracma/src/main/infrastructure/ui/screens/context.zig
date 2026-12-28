@@ -28,6 +28,11 @@ pub const Context = struct {
     /// move of the pointer) would flood it.
     timed: bool = false,
     search: []const u8 = "",
+    /// Considerar planejados, and the tool of the screen pressed on this frame.
+    planned: bool = true,
+    tool: ?@import("infrastructure/ui/shell/shell.zig").Tool = null,
+    /// Where Exportar saves; none where there is no folder of downloads.
+    downloads: ?@import("infrastructure/persistence/export_file.zig").Folder = null,
     /// Where the reports come from in the client mode; none in the others, which compute them.
     reports: ?@import("infrastructure/ui/screens/form/reported.zig").Source = null,
     /// Which opening of a screen this is: a report of the server is asked again each time.

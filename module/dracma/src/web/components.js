@@ -346,6 +346,16 @@ const Dialog = (() => {
         };
         const escape = (event) => {
             if (event.key === "Escape") dialog.close();
+            if (event.key === "Tab") keep(event);
+        };
+        /** Tab stays inside the dialog. */
+        const keep = (event) => {
+            const parts = [...box.querySelectorAll("input, button, select, textarea, a[href]")].filter((one) => !one.disabled && one.offsetParent !== null);
+            if (parts.length === 0) return;
+            const at = parts.indexOf(document.activeElement);
+            const next = event.shiftKey ? (at <= 0 ? parts.length - 1 : at - 1) : (at < 0 || at === parts.length - 1 ? 0 : at + 1);
+            parts[next].focus();
+            event.preventDefault();
         };
         const run = () => App.busy(action, () => confirm(dialog), () => dialog.said(App.said({key: "server.unreachable"})));
         scrim.addEventListener("mousedown", (event) => {
@@ -390,6 +400,10 @@ const Screens = (() => {
     const trash = '<svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" ' +
         'stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg>';
 
+    /** The pencil of Editar, drawn as the trash can. */
+    const pencil = '<svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" ' +
+        'stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4L19 9l-4-4L4 16v4zM13 7l4 4"/></svg>';
+
     /**
      * A field of a CSV: quoted when it has what divides fields or lines. A spreadsheet runs a text that starts as a formula;
      * an apostrophe makes it a text again. An amount ("-1.234,56") is no formula.
@@ -411,5 +425,5 @@ const Screens = (() => {
         setTimeout(() => URL.revokeObjectURL(link.href), 1000);
     };
 
-    return Object.freeze({load, trash, csv, save});
+    return Object.freeze({load, trash, pencil, csv, save});
 })();

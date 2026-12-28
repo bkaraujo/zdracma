@@ -44,6 +44,7 @@ test {
     _ = @import("infrastructure/ui/access_offline_test.zig");
     _ = @import("application/access_facade_test.zig");
     _ = @import("infrastructure/ui/access_screen_test.zig");
+    _ = @import("infrastructure/ui/parity_test.zig");
     _ = @import("infrastructure/ui/admin_screen_test.zig");
     _ = @import("domain/importing/importing_test.zig");
     _ = @import("infrastructure/importing/importing_layout_test.zig");
@@ -148,6 +149,7 @@ test {
     _ = @import("application/settings_facade_test.zig");
     _ = @import("application/use_cases_test.zig");
     _ = @import("application/entries_use_case_test.zig");
+    _ = @import("infrastructure/http/entry_routes_test.zig");
     _ = @import("domain/ledger/kind_code_test.zig");
     _ = @import("infrastructure/persistence/chart_rows_test.zig");
     _ = @import("infrastructure/persistence/transaction_rows_test.zig");

@@ -35,13 +35,6 @@ pub fn field(ui: *Ui, theme: *const themes.Theme, key: uis.Key, value: Date, pic
     return true;
 }
 
-/// Escape closes the calendar, when open, before the dialog under it takes it. True when it did.
-pub fn dismiss(ui: *Ui, picker: *Picker) bool {
-    if (!picker.open or !ui.input.take(.escape, .{})) return false;
-    picker.open = false;
-    return true;
-}
-
 /// True when the user picked a day into `value`.
 pub fn calendar(ui: *Ui, theme: *const themes.Theme, key: uis.Key, value: *Date, picker: *Picker) !bool {
     if (!picker.open) return false;

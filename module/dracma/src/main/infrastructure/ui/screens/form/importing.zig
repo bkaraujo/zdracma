@@ -1,5 +1,6 @@
-// imports: 24
-//! Importação: the file to read, typed as its path, with the password of the PDF when it asks; then the review of the
+// imports: 18
+//! Importação, in the steps Arquivo, Revisão and Importado: the file to read, chosen or typed as its
+//! path, with the password of the PDF when it asks; then the review of the
 //! document read, into the account most likely; and, once imported, how many lines were written. Nothing is written
 //! before Importar.
 const std = @import("std");
@@ -14,7 +15,7 @@ const messages = @import("domain/shared/messages.zig");
 const Refusal = @import("domain/shared/refusal.zig").Refusal;
 const contexts = @import("infrastructure/ui/screens/context.zig");
 const Context = contexts.Context;
-const line_dialogs = @import("infrastructure/ui/screens/dialog/importing_line.zig");
+const choosers = @import("infrastructure/ui/screens/dialog/file_pick.zig");
 const reviewing = @import("infrastructure/ui/screens/form/importing_review.zig");
 const Chosen = reviewing.Chosen;
 const waits = @import("infrastructure/ui/screens/wait.zig");
@@ -56,17 +57,21 @@ pub const Importing = struct {
     /// What is on its way to be written.
     sent: Done = .{ .count = 0, .account = @splat(0) },
     scroll: lists.Scroll = .{},
-    line: line_dialogs.LineDialog,
+    edits: reviewing.Edits,
+    chooser: choosers.FilePick,
 
     pub fn init(gpa: std.mem.Allocator) Importing {
-        return .{ .arena = .init(gpa), .path = .init(gpa), .password = .init(gpa), .line = .init(gpa), .reading = .init(gpa) };
+        const edits: reviewing.Edits = .{ .category = .init(gpa) };
+        return .{ .arena = .init(gpa), .path = .init(gpa), .password = .init(gpa), .edits = edits, .chooser = .init(gpa), .reading = .init(gpa) };
     }
 
     pub fn deinit(self: *Importing) void {
         self.arena.deinit();
         self.path.deinit();
         self.password.deinit();
-        self.line.deinit();
+        self.untype();
+        self.edits.category.deinit();
+        self.chooser.deinit();
         self.reading.deinit();
     }
 
@@ -76,21 +81,33 @@ pub const Importing = struct {
             if (answer.refusal) |found| try self.refuse(context, .{ .refusal = found, .index = null }) else self.written();
         }
         try self.arrived(context);
+        const at: usize = if (self.done != null) 2 else if (self.read != null) 1 else 0;
+        try steps(ui, theme, at);
         if (self.done) |done| {
             try self.finished(ui, theme, context, done);
         } else if (self.read) |*found| {
-            const shown: reviewing.Shown = .{ .document = found.document, .file = found.file, .chosen = found.chosen, .accept = &self.accept };
+            const shown: reviewing.Shown = .{
+                .document = found.document,
+                .file = found.file,
+                .chosen = found.chosen,
+                .accept = &self.accept,
+                .edits = &self.edits,
+            };
             try self.act(context, found, try reviewing.build(ui, theme, context, shown, &self.scroll));
-        } else if (try self.pick(ui, theme)) try self.load(context);
+        } else if (try self.pick(ui, theme, context)) try self.load(context);
         try ui.close();
     }
 
     pub fn overlays(self: *Importing, ui: *Ui, theme: *const Theme, context: *Context) !void {
-        try self.line.build(ui, theme, context);
+        if (self.read) |found| if (found.chosen) |chosen| try reviewing.popup(ui, theme, context, chosen, &self.edits);
+        const path = try self.chooser.build(ui, theme, context.book.io, context.scratch) orelse return;
+        try self.path.set(path);
+        self.said = .{};
     }
 
-    /// The path of the file and the password of the PDF; true when Ler arquivo was pressed or a field submitted.
-    fn pick(self: *Importing, ui: *Ui, theme: *const Theme) !bool {
+    /// The path of the file, typed or chosen, and the password of the PDF; true when Ler arquivo was pressed or a field
+    /// submitted.
+    fn pick(self: *Importing, ui: *Ui, theme: *const Theme, context: *const Context) !bool {
         try cards.begin(ui, theme, .{ .name = "file" }, .{ .width = .{ .grow = 1 } });
         try texts.label(ui, theme, .{ .name = "title" }, messages.text("importing.ui.file"), .{ .kind = .strong });
         const accepted = messages.text("importing.ui.accepted.short");
@@ -99,7 +116,14 @@ pub const Importing = struct {
 
         const fields = @import("infrastructure/ui/widgets/field.zig");
         const options: fields.Options = .{ .placeholder = messages.text("importing.ui.path.example"), .width = .{ .grow = 1 } };
+        _ = try ui.open(.{ .name = "chosen" }, .{ .axis = .row, .width = .{ .grow = 1 }, .cross = .center, .gap = ui.px(theme.space.medium) });
         const typed = try fields.field(ui, theme, .{ .name = "path" }, &self.path, options);
+        const choose_file = messages.text("importing.ui.choose_file");
+        if (try buttons.button(ui, theme, .{ .name = "choose" }, choose_file, .{})) {
+            const start = if (context.downloads) |found| found.path else ".";
+            try self.chooser.show(context.book.io, start);
+        }
+        try ui.close();
         try texts.label(ui, theme, .{ .name = "password_label" }, messages.text("importing.ui.password"), .{ .kind = .tag });
         const secret: fields.Options = .{ .secret = true, .width = .{ .fixed = ui.px(320) } };
         const unlocked = try fields.field(ui, theme, .{ .name = "password" }, &self.password, secret);
@@ -158,6 +182,26 @@ pub const Importing = struct {
         const choices = try a.alloc(reviewing.Choice, review.lines.len);
         for (choices, review.lines) |*choice, line| choice.* = .{ .include = line.status == .new, .category = line.category };
         found.chosen = .{ .account = account, .review = review, .choices = choices };
+        try self.typeAhead(review);
+    }
+
+    /// A field of description for each line, with the one suggested.
+    fn typeAhead(self: *Importing, review: reviews.Review) !void {
+        self.untype();
+        const gpa = self.path.gpa;
+        const typed = try gpa.alloc(editors.Editor, review.lines.len);
+        for (typed) |*editor| editor.* = .init(gpa);
+        self.edits.descriptions = typed;
+        for (typed, review.lines) |*editor, line| {
+            if (line.suggestion.descriptions.len > 0) try editor.set(line.suggestion.descriptions[0]);
+        }
+    }
+
+    fn untype(self: *Importing) void {
+        for (self.edits.descriptions) |*editor| editor.deinit();
+        self.path.gpa.free(self.edits.descriptions);
+        self.edits.descriptions = &.{};
+        self.edits.category.open = false;
     }
 
     // coverage: off
@@ -179,7 +223,6 @@ pub const Importing = struct {
             .none => {},
             .change => self.forget(),
             .account => |id| try self.choose(context, found, id),
-            .line => |line| self.line.open(line),
             .import => |chosen| try self.write(context, found.document, chosen),
         }
     }
@@ -189,7 +232,7 @@ pub const Importing = struct {
         self.read = null;
         self.accept = false;
         self.said = .{};
-        self.line.editing = null;
+        self.edits.category.open = false;
         self.scroll = .{};
     }
 
@@ -199,7 +242,11 @@ pub const Importing = struct {
         var entries: std.ArrayList(pending.Entry) = .empty;
         for (chosen.review.lines, chosen.choices, 0..) |line, choice, index| {
             if (line.status != .new or !choice.include) continue;
-            try entries.append(context.scratch, .{ .index = @intCast(index), .category = choice.category });
+            try entries.append(context.scratch, .{
+                .index = @intCast(index),
+                .category = choice.category,
+                .description = self.edits.descriptions[index].slice(),
+            });
         }
         const source: ids.Source = .{ .random = context.book.io };
         const spec: confirm.Spec = .{
@@ -247,6 +294,17 @@ pub const Importing = struct {
         try cards.end(ui);
     }
 };
+
+/// Arquivo, Revisão and Importado, the one at `at` marked.
+fn steps(ui: *Ui, theme: *const Theme, at: usize) !void {
+    _ = try ui.open(.{ .name = "steps" }, .{ .axis = .row, .width = .{ .grow = 1 }, .gap = ui.px(theme.space.huge) });
+    const names = [_][]const u8{ messages.text("importing.ui.file"), messages.text("importing.ui.review"), messages.text("importing.ui.done") };
+    for (names, 1..) |name, number| {
+        const text = try std.fmt.allocPrint(ui.scratch, "{d}. {s}", .{ number, name });
+        try texts.label(ui, theme, .{ .index = number }, text, .{ .kind = if (number == at + 1) .strong else .muted });
+    }
+    try ui.close();
+}
 
 /// Reads the file of `request`: its bytes, up to one past the most the reader takes, and what they say.
 fn readFile(source: Source, a: std.mem.Allocator, request: Request) Loaded {

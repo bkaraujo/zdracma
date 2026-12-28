@@ -1,7 +1,7 @@
 /*
- * Parcelamentos, after the prototype, in the shell: the total of the month and what is left after it, the invoice of each
- * card; the installments of the months ahead in bars; and the purchases with an installment in the month (which one, how
- * far it went, what it cost, what is left, its months and the day it is due), with their sums.
+ * Parcelamentos, after the prototype, in the shell: the total of the month and what is left after it; the installments of
+ * the months ahead in bars; and the purchases with an installment in the month (account, which one and how far it went,
+ * the value of the month and what is left). A purchase opens its drawer (entry.js).
  * The server computes everything (GET /installments): the screen only draws what comes.
  */
 (() => {
@@ -20,13 +20,7 @@
         const until = found.last ? App.t("installments.until", {month: Days.month(found.last, {full: true})}) : App.t("installments.until.none");
         return h("div.figures.four",
             card("total", App.t("installments.total"), found.total, purchases),
-            card("after", App.t("installments.after.month", {month: Days.name(period.month)}), found.remaining, until),
-            found.cards.map((invoice) => {
-                const installments = App.t(invoice.count === 1 ? "installments.invoice.one" : "installments.invoice.many", {count: invoice.count});
-                const ends = App.t(invoice.ending === 1 ? "installments.ending.one" : "installments.ending.many", {count: invoice.ending});
-                const ending = invoice.ending > 0 ? `${installments}, ${ends}` : App.t("installments.invoice.all", {installments});
-                return card("card", App.t("installments.invoice", {card: invoice.card, day: Days.dayMonth(invoice.due)}), invoice.total, ending);
-            }));
+            card("after", App.t("installments.after.month", {month: Days.name(period.month)}), found.remaining, until));
     };
 
     const bars = (months) => {
@@ -51,34 +45,29 @@
         return h("span.progress", h("span.track", fill), h("span.caption", Money.hundredths(purchase.progress)));
     };
 
-    const row = (purchase) => {
+    const row = (purchase, year) => {
         const last = purchase.number === purchase.count ? h("span.badge.warning", App.t("installments.last")) : null;
-        return h("div.line", {"data-purchase": purchase.name},
+        const line = h("div.line", {"data-purchase": purchase.name, tabindex: "0"},
             h("span.strong", purchase.name), h("span.muted", purchase.card),
-            h("span", `${two(purchase.number)}/${two(purchase.count)}`, last ? " " : null, last), progress(purchase),
-            h("span.amount.strong", Money.real(purchase.value)), h("span.amount", Money.real(purchase.total)),
-            h("span.amount", Money.real(purchase.remaining)),
-            h("span.muted", App.t("installments.period", {first: Days.month(purchase.first), last: Days.month(purchase.last)})),
-            h("span", Days.dayMonth(purchase.due)));
+            h("span.part", `${two(purchase.number)}/${two(purchase.count)}`, last ? " " : null, last, progress(purchase)),
+            h("span.amount.strong", Money.real(purchase.value)), h("span.amount", Money.real(purchase.remaining)));
+        line.addEventListener("click", () => Entry.open(purchase.transaction, {year}));
+        line.addEventListener("keydown", (event) => {
+            if (event.key === "Enter") Entry.open(purchase.transaction, {year});
+        });
+        return line;
     };
 
     const table = (found, period) => {
         const titles = [App.t("installments.column.purchase"), App.t("entry.ui.account"), App.t("installments.column.installment"),
-            App.t("installments.column.progress"), App.t("installments.column.month_value"),
-            App.t("installments.column.purchase_total"), App.t("installments.column.remaining"), App.t("installments.column.period"),
-            App.t("installments.column.due")];
-        const sums = found.sums ?? {value: 0, total: 0, remaining: 0};
+            App.t("installments.column.month_value"), App.t("installments.column.remaining")];
         const empty = found.purchases.length === 0;
         return h("section.panel.plans", {"aria-label": App.t("installments.plans")},
             h("div.panel-head", h("h2", App.t("installments.plans.month", {month: Days.name(period.month), year: period.year})),
                 h("span.caption", App.t("installments.plans.hint"))),
             empty ? h("p.muted.empty", {"data-empty": ""}, App.t("installments.none")) : h("div.table.installments",
-                h("div.head", titles.map((title, index) => h(index >= 4 && index <= 6 ? "span.amount" : "span", title))),
-                found.purchases.map(row),
-                h("div.line.total", h("span.strong", App.t("installments.sum")), h("span"), h("span"), h("span"),
-                    h("span.amount.strong", {"data-sum": "value"}, Money.real(sums.value)),
-                    h("span.amount", {"data-sum": "total"}, Money.real(sums.total)),
-                    h("span.amount.strong", {"data-sum": "remaining"}, Money.real(sums.remaining)), h("span"), h("span"))));
+                h("div.head", titles.map((title, index) => h(index >= 3 ? "span.amount" : "span", title))),
+                found.purchases.map((purchase) => row(purchase, period.year))));
     };
 
     const draw = (body, ctx) => {
