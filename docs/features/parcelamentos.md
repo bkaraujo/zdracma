@@ -9,4 +9,3 @@ Compras de 2 a 999 parcelas. A sobra da divis√£o vai na primeira. O vencimento √
 - `module/dracma/src/main/infrastructure/ui/screens/form/installments.zig`
 - `module/dracma/src/main/infrastructure/http/server/screen_routes.zig`
 - `module/dracma/src/web/installments.js`
-- `module/dracma/src/web/entry.js` (o painel que uma compra abre)

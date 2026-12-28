@@ -1,5 +1,5 @@
 /*
- * The drawer of an entry, over Extrato and Parcelamentos, as the desktop's: at its top the title, Editar and Excluir
+ * The drawer of an entry, over Extrato, as the desktop's: at its top the title, Editar and Excluir
  * (Salvar and Cancelar while editing); then Data, Valor, Situação, Parcelas and the year whose lines show; the lines
  * (Pernas), each with Vincular, Estornar and Excluir; the reversals and refunds (Estornos), each with Excluir; and the
  * note (Anotação). The server computes everything (GET /transactions/{id}): the drawer only draws what comes and sends

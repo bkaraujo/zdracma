@@ -2,7 +2,6 @@
  * Parcelamentos, after the prototype, in the shell: the total of the month and what is left after it, the invoice of each
  * card; the installments of the months ahead in bars; and the purchases with an installment in the month (which one, how
  * far it went, what it cost, what is left, its months and the day it is due), with their sums.
- * A purchase opens its drawer (entry.js).
  * The server computes everything (GET /installments): the screen only draws what comes.
  */
 (() => {
@@ -52,20 +51,15 @@
         return h("span.progress", h("span.track", fill), h("span.caption", Money.hundredths(purchase.progress)));
     };
 
-    const row = (purchase, year) => {
+    const row = (purchase) => {
         const last = purchase.number === purchase.count ? h("span.badge.warning", App.t("installments.last")) : null;
-        const line = h("div.line", {"data-purchase": purchase.name, tabindex: "0"},
+        return h("div.line", {"data-purchase": purchase.name},
             h("span.strong", purchase.name), h("span.muted", purchase.card),
             h("span", `${two(purchase.number)}/${two(purchase.count)}`, last ? " " : null, last), progress(purchase),
             h("span.amount.strong", Money.real(purchase.value)), h("span.amount", Money.real(purchase.total)),
             h("span.amount", Money.real(purchase.remaining)),
             h("span.muted", App.t("installments.period", {first: Days.month(purchase.first), last: Days.month(purchase.last)})),
             h("span", Days.dayMonth(purchase.due)));
-        line.addEventListener("click", () => Entry.open(purchase.transaction, {year}));
-        line.addEventListener("keydown", (event) => {
-            if (event.key === "Enter") Entry.open(purchase.transaction, {year});
-        });
-        return line;
     };
 
     const table = (found, period) => {
@@ -80,7 +74,7 @@
                 h("span.caption", App.t("installments.plans.hint"))),
             empty ? h("p.muted.empty", {"data-empty": ""}, App.t("installments.none")) : h("div.table.installments",
                 h("div.head", titles.map((title, index) => h(index >= 4 && index <= 6 ? "span.amount" : "span", title))),
-                found.purchases.map((purchase) => row(purchase, period.year)),
+                found.purchases.map(row),
                 h("div.line.total", h("span.strong", App.t("installments.sum")), h("span"), h("span"), h("span"),
                     h("span.amount.strong", {"data-sum": "value"}, Money.real(sums.value)),
                     h("span.amount", {"data-sum": "total"}, Money.real(sums.total)),

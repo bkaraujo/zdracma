@@ -456,4 +456,4 @@ table.import-lines .combo { min-width: 200px; }
 .table.legs-table.undone .line { grid-template-columns: 90px 96px 56px minmax(0, 1fr) minmax(0, 1fr) 100px 130px 120px 90px; }
 .legs-table input, .legs-table .combo input { width: 100%; min-width: 0; }
 .legs-table .actions { display: flex; justify-content: flex-end; gap: 4px; }
-.table.statement .line, .table.installments .line:not(.total) { cursor: pointer; }
+.table.statement .line { cursor: pointer; }
