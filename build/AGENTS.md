@@ -23,7 +23,8 @@ Cada arquivo de `src/main` é um módulo Zig com o nome do seu caminho a partir 
 | `zig build musl` | compila o `dracma` inteiro (server, standalone e client) linkado estático ao musl, para x86_64 e aarch64, em `zig-out/musl/<alvo>` com as mensagens e o `application.yaml` ao lado; não carrega biblioteca nenhuma (o teclado é lido em Zig) e roda em qualquer Linux da CPU, glibc ou musl |
 | `zig build appimage` | `zig-out/appimage/dracma-<cpu>.AppImage` (x86_64 e aarch64) do binário do `zig build musl`: `usr/bin/` como o `zig-out/bin`, `dracma.desktop` (`build/appimage/`), o ícone `dracma.png` (o `favicon.png` do cliente web) e `AppRun` apontando para `usr/bin/dracma`. O runtime type2 é baixado do release fixado no `build.zig` e recusado se o SHA-256 não for o de lá (troca-se o runtime só mudando versão e hashes ali); `-Dappimage-runtime=<dir>` lê `runtime-<cpu>` de um diretório (sem rede, ou atrás de proxy que o `std.http` não atravessa), `-Dappimage-cpu=x86_64\|aarch64` faz só um. Use `-Doptimize=ReleaseSafe` para distribuir. Um `DRACMA_CONFIG` próprio precisa de `i18n.directory` absoluto: o relativo resolve a partir do arquivo dele, não do AppImage |
 | `zig build docker` | `zig-out/docker/dracma-<imagem>-<cpu>.tar` (`server` e `desktop`, x86_64 e aarch64): as imagens `dracma-server:latest` e `dracma-desktop:latest` do binário do `zig build musl`, escritas em Zig (`module/docker.zig`, `tools/oci.zig`), para `docker load -i`. `-Ddocker-cpu=x86_64\|aarch64` faz só as de uma CPU. Como rodar: `build/docker/AGENTS.md` |
-| `zig build test` | checks, testes dos projetos, testes dos próprios checks e coverage |
+| `zig build test` | checks, testes dos projetos e testes dos próprios checks; sem o coverage, para ser rápido na máquina de quem desenvolve |
+| `zig build test -Dcoverage=true` | idem, mais o coverage de todo projeto que tenha testes: é o que o CI roda |
 | `zig build bench` | tempo de um quadro 1920×1080 do renderizador do client, sempre em ReleaseSafe; fora do `test` e do CI |
 | `zig build bench-app` | tempo da troca de tela e de tema da app inteira |
 | `zig build <grupo>` | roda só um grupo de checks: `of_file`, `of_function`, `of_complexity`, `of_architecture`, `of_correctness`, `of_standards`, `of_business` |
@@ -113,7 +114,7 @@ Os testes de cada projeto ficam em `module/<projeto>/src/test/`:
 - Um arquivo `<assunto>_test.zig` por unidade testada. Dentro de `src/test` os imports são pelo nome do módulo do código (`@import("uuid.zig")`, `@import("logger/types.zig")`) e, nos outros projetos, `commons/<caminho>`.
 - O que o teste chama precisa ser `pub`. Para `std.Io` use `std.testing.io`, e `std.testing.failing_allocator` para o caminho de falta de memória.
 
-`zig build test` roda os testes, os dos próprios checks e o coverage de todo projeto que tenha testes. Os testes rodam com o diretório de trabalho na raiz do repositório (`setCwd`), como o coverage: os de desenho leem e escrevem imagens de referência por caminho.
+`zig build test` roda os testes e os dos próprios checks; o coverage só entra com `-Dcoverage=true` (o CI passa), porque compila e roda tudo uma segunda vez. Os testes rodam com o diretório de trabalho na raiz do repositório (`setCwd`), como o coverage: os de desenho leem e escrevem imagens de referência por caminho.
 `zig build coverage-<projeto>` roda só o coverage; em sucesso não imprime nada, em falha lista por arquivo as linhas dos ramos não tomados.
 Para ver o número, suba `coverage` em `build.conf` temporariamente (ex.: 100).
 

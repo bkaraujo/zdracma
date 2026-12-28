@@ -1,8 +1,8 @@
 //! The web client the server hands to the browser: the files of `module/dracma/src/web`, which `build.zig` builds into
 //! the binary as `web_files`, under `/static/`, and `index.html` at the address of any screen. The API (`/api`) stays
-//! out of it. Two more files are written at compile time: `wire.js`, the messages of the API from the structs of
-//! `http/wire`, and `messages.js`, the messages of the business. In development, the directory of
-//! `dracma.server.web.directory` is read in their place, so a change shows without a build; the two written here still
+//! out of it. Two more files are not on disk: `wire.js`, the messages of the API, written at compile time from the structs
+//! of `http/wire`, and `messages.js`, the messages of the business, written by `build.zig`. In development, the directory of
+//! `dracma.server.web.directory` is read in their place, so a change shows without a build; those two still
 //! come from the binary.
 const std = @import("std");
 
@@ -17,11 +17,9 @@ const wire_js = web_schema.script("Wire", .{
     .import = @import("infrastructure/http/wire/import_wire.zig"),
     .admin = @import("infrastructure/http/wire/admin_wire.zig"),
 });
-const messages_js = web_schema.properties("Messages", @import("domain/shared/messages.zig").portuguese);
 
-/// The files written at compile time.
+/// The file written at compile time.
 pub const generated = [_]static_files.File{
-    .{ .name = "messages.js", .bytes = messages_js, .etag = web_schema.etag(messages_js) },
     .{ .name = "wire.js", .bytes = wire_js, .etag = web_schema.etag(wire_js) },
 };
 

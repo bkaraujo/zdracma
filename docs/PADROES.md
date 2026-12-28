@@ -70,7 +70,7 @@ Exceção só por comentário `// <chave>: N` no lugar (não existe para camadas
 
 - `module/<projeto>/src/test/`, um `<assunto>_test.zig` por unidade, reunidos em `all.zig`.
 - O que precisa de servidor, sistema ou janela fica em função fina com `// coverage: off` e é testado à parte.
-- Antes de fechar: `zig build test` verde.
+- Antes de fechar: `zig build test` verde; o coverage é cobrado no CI (`zig build coverage-<projeto>` mede localmente).
 
 ## O que o build barra (grupo `of_standards` e `layer`, testado em 25/12/2026)
 
