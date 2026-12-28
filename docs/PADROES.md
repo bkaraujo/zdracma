@@ -28,7 +28,8 @@ Exceção só por comentário `// <chave>: N` no lugar (não existe para camadas
 
 - **Imports:** caminho a partir da raiz do projeto, nunca relativo. O usado só numa função vai para dentro dela. O `zig build`
   organiza; não se organiza à mão. Dono; check (`AGENTS.md`, "Imports").
-- **Logging:** `module_name` por arquivo como escopo; mensagem curta em inglês minúsculo; nunca dado financeiro ou pessoal;
+- **Logging:** `module_name` por arquivo como escopo; mensagem curta em inglês minúsculo; nunca dado financeiro ou pessoal
+  (exceção: parâmetros SQL em `verbose`);
   nada em caminho quente; `domain/` não loga. Dono (`AGENTS.md`, "Logging").
 - **Alocação:** `Allocator` explícito; GPA para vida própria, arena para o que morre junto (`AGENTS.md`, "Alocação").
 - **Erros:** `!T`; recusa de negócio é valor (chave de mensagem e parâmetros), nunca texto pronto no domínio.
@@ -70,7 +71,7 @@ Exceção só por comentário `// <chave>: N` no lugar (não existe para camadas
 
 - `module/<projeto>/src/test/`, um `<assunto>_test.zig` por unidade, reunidos em `all.zig`.
 - O que precisa de servidor, sistema ou janela fica em função fina com `// coverage: off` e é testado à parte.
-- Antes de fechar: `zig build test` verde.
+- Antes de fechar: `zig build test` verde; o coverage é cobrado no CI (`zig build coverage-<projeto>` mede localmente).
 
 ## O que o build barra (grupo `of_standards` e `layer`, testado em 25/12/2026)
 

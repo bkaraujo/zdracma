@@ -1,4 +1,3 @@
-// imports: 17
 //! Importação as the server computes it, so that a client only draws it: a document read from a file of a bank, seen
 //! against the account it goes into (the one asked, or the most likely), each line with whether it is new, where it
 //! goes and why, and what the client chose for it (imported or not, into which category); and what the choices come to

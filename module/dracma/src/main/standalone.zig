@@ -1,4 +1,3 @@
-// imports: 12
 //! The standalone mode: the interface calls the use cases directly, with no HTTP service. This is the composition root:
 //! it claims the database (watched while the mode runs: a claim that is lost stops the writes until it is taken again)
 //! and builds the access context (who signs in, the ledgers and who is in them), whose session logs in with the user's

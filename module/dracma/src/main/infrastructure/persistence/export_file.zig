@@ -17,6 +17,12 @@ pub fn path(a: Allocator, download: ?[]const u8, home: ?[]const u8) Allocator.Er
     return try std.fs.path.join(a, &.{ user, "Downloads" });
 }
 
+/// The folder of downloads in `io`; none without one. `a` is an arena.
+pub fn downloads(io: Io, a: Allocator, download: ?[]const u8, home: ?[]const u8) ?Folder {
+    const where = path(a, download, home) catch return null;
+    return .{ .io = io, .path = where orelse return null };
+}
+
 /// Writes `rows` as the file `name` of the folder, made when missing. `scratch` is an arena.
 pub fn save(scratch: Allocator, folder: Folder, name: []const u8, rows: []const []const []const u8) !void {
     var out: std.ArrayList(u8) = .empty;

@@ -45,7 +45,7 @@ test "Orçamento: Copiar realizado and Limpar ask first; Salvar says it is saved
     try expect(planned(&desk, 2027) > 0);
     const toasts = &desk.application.preferences.toasts;
     toasts.count = 0;
-    try desk.click(desks.tools.child("keep"));
+    try desk.click(desks.tools.child("save"));
     try strings("Orçamento salvo", toasts.text(toasts.count - 1));
 }
 
@@ -88,13 +88,13 @@ test "Evolução: planned or not, the result opens with no transactions, and Exp
     var buffer: [128]u8 = undefined;
     const toasts = &desk.application.preferences.toasts;
     // Without a folder of downloads, and with one that is a file, it says it could not.
-    try desk.click(desks.tools.child("export"));
+    try desk.click(desks.tools.child("exporting"));
     try strings("Não foi possível salvar o arquivo", toasts.text(toasts.count - 1));
     desk.application.downloads = .{ .io = io, .path = "build.zig" };
-    try desk.click(desks.tools.child("export"));
+    try desk.click(desks.tools.child("exporting"));
     try strings("Não foi possível salvar o arquivo", toasts.text(toasts.count - 1));
     desk.application.downloads = .{ .io = io, .path = try folderOf(&tmp, &buffer) };
-    try desk.click(desks.tools.child("export"));
+    try desk.click(desks.tools.child("exporting"));
     try strings("Arquivo exportado", toasts.text(toasts.count - 1));
     const written = try tmp.dir.readFileAlloc(io, "evolucao-2026.csv", gpa, .limited(1 << 20));
     defer gpa.free(written);
@@ -124,6 +124,9 @@ test "the CSV quotes what divides and turns formulas into text; the folder of do
     try strings("/h/Downloads", (try exports.path(a, null, "/h")).?);
     try equal(@as(?[]const u8, null), try exports.path(a, null, ""));
     try equal(@as(?[]const u8, null), try exports.path(a, null, null));
+    try strings("/h/Downloads", exports.downloads(io, a, null, "/h").?.path);
+    try expect(exports.downloads(io, a, null, null) == null);
+    try expect(exports.downloads(io, std.testing.failing_allocator, null, "/h") == null);
 }
 
 test "the theme chosen is kept and comes back; what can't be read or understood changes nothing" {

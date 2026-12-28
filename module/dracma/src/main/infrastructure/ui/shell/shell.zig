@@ -1,4 +1,3 @@
-// imports: 13
 //! The screen's frame, after the prototype: the side menu (the logo and the name, the screens in groups that open and
 //! close, the month closed, light, dark or the system's), the top bar (only the name of the screen, as in the menu, in
 //! its middle) and the content: the screen's tools (period, search and its action) on a row at its top, then the
@@ -348,21 +347,20 @@ pub const Shell = struct {
                 _ = try ui.open(.{ .name = "planned" }, .{ .axis = .row, .cross = .center, .gap = ui.px(theme.space.small) });
                 if (try buttons.checkbox(ui, theme, .{ .name = "box" }, &on, label)) self.planned = on;
                 try ui.close();
-                try self.button(ui, theme, "export", messages.text("web.common.export"), .exporting);
+                try self.button(ui, theme, messages.text("web.common.export"), .exporting);
             },
             .budget => {
                 const args = [_]@import("commons/i18n.zig").Arg{.{ .name = "year", .value = .{ .plain = self.period.year - 1 } }};
-                try self.button(ui, theme, "copy", try messages.fill(ui.scratch, "budget.ui.copy.year", &args), .copy);
-                try self.button(ui, theme, "clear", messages.text("budget.ui.clear"), .clear);
-                try self.button(ui, theme, "keep", messages.text("ui.common.save"), .save);
+                try self.button(ui, theme, try messages.fill(ui.scratch, "budget.ui.copy.year", &args), .copy);
+                try self.button(ui, theme, messages.text("budget.ui.clear"), .clear);
+                try self.button(ui, theme, messages.text("ui.common.save"), .save);
             },
         }
     }
 
-    // parameters: 6
-    fn button(self: *Shell, ui: *Ui, theme: *const Theme, name: []const u8, label: []const u8, tool: Tool) !void {
+    fn button(self: *Shell, ui: *Ui, theme: *const Theme, label: []const u8, tool: Tool) !void {
         const kind: buttons.Kind = if (tool == .save) .primary else .secondary;
-        if (try buttons.button(ui, theme, .{ .name = name }, label, .{ .kind = kind })) self.tool = tool;
+        if (try buttons.button(ui, theme, .{ .name = @tagName(tool) }, label, .{ .kind = kind })) self.tool = tool;
     }
 
     /// Alt and an arrow, not taken by a part of the screen: Left and Right move the period of a screen that has one;

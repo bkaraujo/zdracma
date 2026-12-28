@@ -1,4 +1,3 @@
-// imports: 17
 //! Orçamento: what each income and expense account plans month by month in the year of the top bar, the groups adding
 //! up their accounts, with the year's total and what was realized the year before; the result (income less expense)
 //! at the foot. Previsto and realizado in cards. A month of an account without subaccounts is edited in its own cell,
@@ -11,12 +10,10 @@ const Plan = planning.Budget;
 const ids = @import("domain/shared/id.zig");
 const Id = ids.Id;
 const messages = @import("domain/shared/messages.zig");
-const money = @import("domain/shared/money.zig");
-const Money = money.Money;
+
+const Money = @FieldType(Plan, "total");
 const contexts = @import("infrastructure/ui/screens/context.zig");
 const Context = contexts.Context;
-const writes = @import("infrastructure/ui/screens/dialog/budget_write.zig");
-const reporteds = @import("infrastructure/ui/screens/form/reported.zig");
 const themes = @import("infrastructure/ui/toolkit/theme.zig");
 const uis = @import("infrastructure/ui/toolkit/ui.zig");
 const Ui = uis.Ui;
@@ -34,9 +31,9 @@ pub const Budget = struct {
     /// Why a click or an edit set nothing.
     said: contexts.Note = .{},
     /// The plan of the year and what was realized.
-    report: reporteds.Reported,
+    report: @import("infrastructure/ui/screens/form/reported.zig").Reported,
     /// Copiar realizado and Limpar ask first.
-    write: writes.Write = .{},
+    write: @import("infrastructure/ui/screens/dialog/budget_write.zig").Write = .{},
 
     pub fn init(gpa: std.mem.Allocator) Budget {
         return .{ .report = .init(gpa) };
@@ -61,6 +58,7 @@ pub const Budget = struct {
         const plan = switch (found) {
             .ready => |ready| &ready.budget,
             else => {
+                const reporteds = @import("infrastructure/ui/screens/form/reported.zig");
                 try reporteds.placeholder(ui, theme, found);
                 return ui.close();
             },

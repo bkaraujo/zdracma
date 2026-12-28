@@ -1,4 +1,3 @@
-// imports: 13
 //! Adapter of the port `LedgerStore` over the ledger chosen in the standalone mode: read and written on the connection of
 //! the user of the session (`PostgresAccessDirectory`), so the policies of the database see who writes. A change is kept
 //! as what its events changed in the ledger in memory, in one transaction: the entity of each event is written as it is

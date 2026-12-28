@@ -1,4 +1,3 @@
-// imports: 12
 //! A client of one server over plain HTTP (the TLS, where there is one, is the reverse proxy's in front of the server).
 //! One call at a time, on one connection kept open between calls. With `Protocol.auto` the first connection speaks
 //! HTTP/2 by prior knowledge; a server that does not answer with its SETTINGS gets a new connection in HTTP/1.1, and the

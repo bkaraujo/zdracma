@@ -1,4 +1,3 @@
-// imports: 15
 //! Reads the ledger chosen in the standalone mode whole, from the schema `finance`, into a `Replica`: the chart, the
 //! transactions with their legs, the month closed, the budgets, the projects with their groups and items, and the rules.
 //! Needs a live server: tested in `test/database.zig`.

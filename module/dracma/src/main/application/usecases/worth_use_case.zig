@@ -1,4 +1,3 @@
-// imports: 14
 //! Patrimônio as the server computes it, so that a client only draws it: what is owned and owed in a year, only the
 //! realized, every value as it adds to the net worth (a debt is negative). The balance of each account of Ativo and
 //! Passivo at the end of each month, with how much it changed in the year; the net worth of each month; the figures at

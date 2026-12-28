@@ -1,4 +1,4 @@
-// imports: 15
+// imports: 13
 //! What every screen gets on each frame: the book, the period of the top bar, today, the top bar's action and the
 //! search; and small helpers to show money and names.
 const std = @import("std");

@@ -1,4 +1,3 @@
-// imports: 13
 //! Componentes: the widgets on one screen, to see and try them in a real window.
 const std = @import("std");
 

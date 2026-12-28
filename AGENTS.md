@@ -79,7 +79,8 @@ Um arquivo por feature em `docs/features/` (pedido do dono, 24/12/2026). Mudou a
 - Pilha de thread com pelo menos `thread_pool.min_stack_kb`: builds com checagem guardam 256 KiB de pilha de sinal no TLS de
   cada thread, e o glibc recusa a thread cuja pilha não cabe o TLS.
 - Erros com `!T`; alocação com `std.mem.Allocator` explícito.
-- Cobertura de ramos em 100% (`coverage` do `build.conf`): toda mudança fecha com `zig build test` verde.
+- Cobertura de ramos em 100% (`coverage` do `build.conf`): toda mudança fecha com `zig build test` verde; o coverage é
+  medido no CI (`-Dcoverage=true`) ou, localmente, por `zig build coverage-<projeto>`.
 
 ## Rede e banco
 
@@ -125,7 +126,7 @@ No CI (`-Dimports=check`) ele não reescreve: falha se algum arquivo não estive
 - O organizador não sobe para o topo um import que está dentro de uma função: se passar a ser usado em outra, suba à mão.
 - Não muda desempenho: o `@import` é resolvido na compilação. Medido no `dracma`: em ReleaseFast, as mesmas 7.928 funções com
   os mesmos tamanhos; em Debug, `.text` idêntico byte a byte. Só a informação de depuração muda (números de linha).
-- O check `imports` conta também os `@import` de dentro das funções.
+- O check `imports` conta só os `@import` do topo (tipos de campo e assinaturas incluídos), nunca os de dentro do corpo de uma função ou de um bloco `test` (pedido do dono, 28/12/2026).
 
 ## Logging
 
@@ -141,14 +142,16 @@ No CI (`-Dimports=check`) ele não reescreve: falha se algum arquivo não estive
   minúscula: `"<coisa> <verbo em -ing>"`, com números entre parênteses quando ajudam (`"pool initializing"`,
   `"journal creating (generation {d})"`, `"server starting on port {d}"`).
 - Níveis:
-  - `verbose`: passo de protocolo de baixo nível (abrir, autenticar, encerrar uma conexão do driver);
-  - `trace`: ciclo de vida de componente e decisões internas (o pool reusou ou abriu conexão, um worker começou);
+  - `verbose`: passo de protocolo de baixo nível (abrir, autenticar, encerrar uma conexão do driver) e os parâmetros de cada instrução SQL, em linha própria;
+  - `trace`: ciclo de vida de componente e decisões internas (o pool reusou ou abriu conexão, um worker começou) e cada instrução SQL, sem os parâmetros;
   - `debug`: marcos do processo (janela criada, conectado ao compositor) e o fechamento de recurso compartilhado (pool,
     servidor, reator, pool de threads), com o que ele ainda tinha (`"pool {s} closing ({d} idle, {d} lent)"`);
   - `info`: o que se quer ver por padrão (servidor ouvindo na porta);
   - `warn` e `error`: anomalia, com o nome do erro (`{t}`).
 - Nunca logar dado financeiro ou pessoal: valores, descrições, contas, nomes, conteúdo de arquivo importado, senha ou DSN.
   Pode: contagens, tamanhos, portas, gerações, nomes de erro.
+  Exceção (pedido do dono, 28/12/2026): em `verbose`, os parâmetros das instruções SQL, que têm dado financeiro e pessoal; senha e hash
+  continuam fora (`commons/persistence/driver/statement_log.zig`). Não ligar `verbose` em produção.
 - Nada de log em caminho quente: por quadro (desenho, layout, rasterização, glifo), por tecla ou evento de ponteiro, por linha
   importada, por byte do protocolo. Cada chamada consulta o nível do escopo sob uma trava, mesmo com o nível desligado.
 - `domain/` não loga: é puro; quem o chama loga.

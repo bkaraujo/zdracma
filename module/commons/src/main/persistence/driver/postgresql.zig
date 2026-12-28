@@ -15,6 +15,7 @@ const fiber = @import("concurrency/fiber.zig");
 const Socket = @import("concurrency/socket.zig").Socket;
 const scram = @import("cripto/scram.zig");
 const logger = @import("logger.zig");
+const statement_log = @import("persistence/driver/statement_log.zig");
 
 const protocol_version = 196608;
 const module_name: []const u8 = "persistence.driver";
@@ -220,11 +221,7 @@ pub const Connection = struct {
     pub fn query(self: *Connection, sql: []const u8, params: []const Param) !Rows {
         const started: clock.Stopwatch = .start();
         self.send(sql, params) catch return self.lost();
-        var rows: Rows = .{ .connection = self, .started = started };
-        const label = labelOf(sql);
-        rows.label_len = label.len;
-        @memcpy(rows.label[0..label.len], label);
-        return rows;
+        return .{ .connection = self, .started = started };
     }
 
     pub fn exec(self: *Connection, sql: []const u8, params: []const Param) !void {
@@ -244,6 +241,7 @@ pub const Connection = struct {
 
     fn sendScript(self: *Connection, sql: []const u8) !void {
         if (self.broken) return Error.ConnectionLost;
+        statement_log.sent(sql, &.{});
         const w = &self.transport.writer.interface;
         try header(w, 'Q', sql.len + 1);
         try w.writeAll(sql);
@@ -271,6 +269,7 @@ pub const Connection = struct {
     /// On a broken connection nothing goes out: its answer would be waited for in vain, or be of an older query.
     fn send(self: *Connection, sql: []const u8, params: []const Param) !void {
         if (self.broken) return Error.ConnectionLost;
+        statement_log.sent(sql, params);
         const w = &self.transport.writer.interface;
         try header(w, 'P', 1 + sql.len + 1 + 2);
         try w.writeByte(0);
@@ -427,10 +426,8 @@ pub const Connection = struct {
 pub const Rows = struct {
     connection: *Connection,
     done: bool = false,
-    /// When the query was sent, and the start of its SQL, for the timing log.
+    /// When the query was sent, for the timing log.
     started: clock.Stopwatch,
-    label: [label_max]u8 = undefined,
-    label_len: usize = 0,
 
     pub fn next(self: *Rows) !?Row {
         while (!self.done) {
@@ -461,7 +458,7 @@ pub const Rows = struct {
     }
 
     fn logElapsed(self: *const Rows) void {
-        self.started.verbose(module_name, "query {s}", .{self.label[0..self.label_len]});
+        self.started.verbose(module_name, "query", .{});
     }
 
     fn fail(self: *Rows, body: []const u8) anyerror {
@@ -492,15 +489,6 @@ pub const Row = struct {
         return self.get(column) orelse "";
     }
 };
-
-const label_max = 64;
-
-/// What the log says of a statement: its start, up to the first quote. What is quoted may be the name of a user (the role
-/// of a CPF) or a password.
-pub fn labelOf(sql: []const u8) []const u8 {
-    const end = std.mem.findAny(u8, sql, "\"'") orelse sql.len;
-    return sql[0..@min(end, label_max)];
-}
 
 /// Whether `host` is this machine, by its loopback address.
 pub fn onThisMachine(host: []const u8) bool {

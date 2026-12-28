@@ -1,4 +1,3 @@
-// imports: 13
 //! Configuração: the notices (toasts) of what was done, where on the window they show, how long each stays and how
 //! many show at once. Kept in `settings.txt`, beside the book; saving shows a notice, already as it was set.
 const std = @import("std");

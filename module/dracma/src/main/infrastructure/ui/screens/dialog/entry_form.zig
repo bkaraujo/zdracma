@@ -1,4 +1,4 @@
-// imports: 19
+// imports: 13
 //! The dialog that writes a new entry (Lançar), as the web does: the date, the value, the description and the two
 //! accounts it moves between, always realized; an entry is edited in its drawer (`statement_drawer.zig`).
 const std = @import("std");

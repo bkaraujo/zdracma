@@ -1,4 +1,3 @@
-// imports: 11
 //! Adapter of the port `AccessDirectory` for the server mode: the database does not know who asks. The connection is one
 //! of the shared pool, logged in as the owner of the database (whom the policies do not hold), taken by the transaction
 //! of the request at its first statement (`Link`); the user is the actor the guard of the route found, and every query

@@ -1,4 +1,4 @@
-// imports: 20
+// imports: 14
 //! The client mode of `dracma`: the entry point of the platform being compiled.
 const std = @import("std");
 const builtin = @import("builtin");
@@ -94,7 +94,10 @@ pub fn runWith(init: std.process.Init, facades: Facades) void {
     if (facades.ledgers == null) application.adopt(if (placed) |found| open(init, found) else |err| err);
     application.preferences.load(folder, init.arena.allocator()) catch {};
     application.recall(init.arena.allocator()) catch {};
-    application.downloads = downloads(init) catch null;
+    // Where Exportar saves and the file to import is chosen from.
+    const exports = @import("infrastructure/persistence/export_file.zig");
+    const env = init.environ_map;
+    application.downloads = exports.downloads(init.io, init.arena.allocator(), env.get("XDG_DOWNLOAD_DIR"), env.get("HOME"));
     application.catalog = messages.load(init.arena.allocator(), init.io, init.environ_map.get("DRACMA_CONFIG")) catch null;
 
     const backgrounds = @import("infrastructure/ui/shell/background.zig");
@@ -143,15 +146,6 @@ fn place(init: std.process.Init) !preferences.Folder {
     const arena = init.arena.allocator();
     const where = try homes.path(arena, init.environ_map.get("XDG_DATA_HOME"), init.environ_map.get("HOME")) orelse return error.NoHome;
     return .{ .io = init.io, .dir = try std.Io.Dir.cwd().createDirPathOpen(init.io, where, .{}) };
-}
-
-/// The folder of downloads of the user: `XDG_DOWNLOAD_DIR`, or `Downloads` at home.
-// coverage: off
-fn downloads(init: std.process.Init) !?@import("infrastructure/persistence/export_file.zig").Folder {
-    const exports = @import("infrastructure/persistence/export_file.zig");
-    const arena = init.arena.allocator();
-    const where = try exports.path(arena, init.environ_map.get("XDG_DOWNLOAD_DIR"), init.environ_map.get("HOME")) orelse return null;
-    return .{ .io = init.io, .path = where };
 }
 
 /// The book of this device, in its folder.
