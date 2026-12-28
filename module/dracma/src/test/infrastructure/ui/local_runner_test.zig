@@ -100,7 +100,8 @@ test "a file is read on the runner, once however much it is asked, and no memory
         try desk.draw();
         try desk.draw();
         try importing.path.set("module/dracma/src/test/fixtures/flash-statement-2026-10.csv");
-        var failing: std.testing.FailingAllocator = .init(gpa, .{ .fail_index = at });
+        // No block grows in place: whether it can depends on the layout of the memory, and with it how many are asked for.
+        var failing: std.testing.FailingAllocator = .init(gpa, .{ .fail_index = at, .resize_fail_index = 0 });
         importing.reading.gpa = failing.allocator();
         desk.click(read_button) catch {
             importing.reading.drop();

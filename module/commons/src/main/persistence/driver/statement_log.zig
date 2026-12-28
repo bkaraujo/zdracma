@@ -16,17 +16,14 @@ pub fn sent(sql: []const u8, params: []const ?[]const u8) void {
     if (params.len > 0) logger.verbose(module_name, "{f}", .{Params{ .sql = sql, .values = params }});
 }
 
-fn beforeQuote(sql: []const u8) []const u8 {
-    return sql[0 .. std.mem.findAny(u8, sql, "\"'") orelse sql.len];
-}
-
 /// The SQL in one line; one that quotes a password stops at its first quote.
 const Sql = struct {
     text: []const u8,
 
     pub fn format(self: Sql, w: *Writer) Writer.Error!void {
         if (std.ascii.findIgnoreCase(self.text, "password '") == null) return flat(w, self.text);
-        try flat(w, beforeQuote(self.text));
+        var pieces = std.mem.splitAny(u8, self.text, "\"'");
+        try flat(w, pieces.first());
         try w.writeAll("***");
     }
 };
