@@ -81,7 +81,8 @@
         remove.innerHTML = Screens.trash;
         remove.addEventListener("click", () => confirmDelete(line));
         const change = h("button.icon", {type: "button", "data-action": "edit",
-            "aria-label": `${App.t("entry.ui.edit")} ${title}`, title: App.t("entry.ui.edit")}, "✎");
+            "aria-label": `${App.t("entry.ui.edit")} ${title}`, title: App.t("entry.ui.edit")});
+        change.innerHTML = Screens.pencil;
         change.addEventListener("click", () => Entry.open(line.transaction, {editing: true, year}));
         const badges = [
             line.planned ? h("span.badge.warning", App.t("statement.ui.show.planned")) : null,
