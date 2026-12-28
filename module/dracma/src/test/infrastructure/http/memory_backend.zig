@@ -23,6 +23,8 @@ pub const MemoryBackend = struct {
     /// The ledger of Casa as it is kept, made at the first `load`, and its version.
     kept: ?replicas.Replica = null,
     version: u64 = 0,
+    /// Held over `kept` and `version`: the page asks for more than one screen at a time.
+    guard: std.atomic.Mutex = .unlocked,
     /// What `load` and `keep` answer, when set.
     load_fails: ?anyerror = null,
     keep_fails: ?anyerror = null,
@@ -42,6 +44,10 @@ pub const MemoryBackend = struct {
     /// Transactions begun and not yet finished.
     pub fn open(self: *const MemoryBackend, begun: u32) u32 {
         return begun - self.commits - self.rollbacks;
+    }
+
+    fn lock(self: *MemoryBackend) void {
+        while (!self.guard.tryLock()) std.atomic.spinLoopHint();
     }
 
     fn of(context: *anyopaque) *MemoryBackend {
@@ -78,6 +84,8 @@ pub const MemoryBackend = struct {
 fn load(context: *anyopaque, gpa: Allocator, ledger: Id) anyerror!shared.Loaded {
     const self: *MemoryBackend = @ptrCast(@alignCast(context));
     if (self.load_fails) |err| return err;
+    self.lock();
+    defer self.guard.unlock();
     if (self.kept == null) self.kept = try replicas.Replica.init(std.testing.allocator, ledger, .{ @splat(11), @splat(12), @splat(13), @splat(14), @splat(15) });
     return .{ .replica = try copy(gpa, &self.kept.?), .version = self.version };
 }
@@ -85,6 +93,8 @@ fn load(context: *anyopaque, gpa: Allocator, ledger: Id) anyerror!shared.Loaded 
 fn keep(context: *anyopaque, _: Allocator, replica: *const replicas.Replica, _: []const events.Payload, version: u64) anyerror!u64 {
     const self: *MemoryBackend = @ptrCast(@alignCast(context));
     if (self.keep_fails) |err| return err;
+    self.lock();
+    defer self.guard.unlock();
     if (version != self.version) return error.Conflict;
     const fresh = try copy(std.testing.allocator, replica);
     self.kept.?.deinit();
