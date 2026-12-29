@@ -67,6 +67,7 @@ Levantadas do dracma Java (`br.comunidade.dracma._0_context`, `_1_application` e
 - Perna: conta, direção (entra/sai), valor **positivo**, parcela, vencimento, realizada, memo (item de compra, 2+ caracteres).
 - 2+ pernas; entra = sai; ao menos uma em ASSET/LIABILITY (pelo tipo contábil); a mesma conta não é origem e destino.
 - Criar exige descrição; nome (texto original) é opcional e nunca muda. Editar aceita sem descrição se houver nome.
+- **Nome efetivo** = descrição, ou o nome (texto original) se não houver descrição: `Transaction.shown()`. É o que toda tela mostra, nos três modos (pedido do dono, 29/12/2026); a busca do extrato também acha pelo nome original.
 - Data da compra é a exibida no extrato. **Data efetiva** da perna = vencimento, ou data da compra se à vista; vale para saldo, período, relatórios e fechamento.
 - Não realizada = planejada: aparece no extrato, não entra em saldo. A marca pode ser por perna; mudar a da transação prevalece.
 

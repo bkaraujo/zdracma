@@ -2,7 +2,7 @@
 //! Extrato: the month of the accounts with a statement that are checked, at once. At the left, what the figures and
 //! the table count (realized, both, planned) and the accounts, with a box each, by group (Banco, Cartão de crédito,
 //! Corretora) and their balance. At the right, saldo inicial, entradas, saídas and saldo final, and the entries: the
-//! day, the accounts checked it moves, the category's path with the bank's name under it, the value, and a pencil and
+//! day, the accounts checked it moves, the category's path with the entry's title under it, the value, and a pencil and
 //! a trash can. The name, or a click on the row, opens the drawer of the entry; the pencil opens it editing; the trash
 //! can asks before it deletes. Lançar, in the top bar, writes a new one.
 const std = @import("std");
@@ -311,7 +311,7 @@ pub const Statement = struct {
         try ui.close();
     }
 
-    /// The category's path, with Planejado and the installment beside it, and the bank's name under it.
+    /// The category's path, with Planejado and the installment beside it, and the title of the drawer under it.
     fn description(self: *Statement, ui: *Ui, theme: *const themes.Theme, context: *Context, it: Row) !void {
         const tx = it.line.tx;
         _ = try ui.open(.{ .index = 2 }, .{ .width = columns[2].size(ui), .gap = ui.px(2) });
@@ -323,7 +323,7 @@ pub const Statement = struct {
             try badges.badge(ui, theme, .{ .name = "installment" }, text, .neutral);
         }
         try ui.close();
-        if (try buttons.cutLink(ui, theme, .{ .name = "name" }, tx.name orelse tx.shown())) try self.drawer.show(context, tx, false);
+        if (try buttons.cutLink(ui, theme, .{ .name = "name" }, tx.shown())) try self.drawer.show(context, tx, false);
         try ui.close();
     }
 };

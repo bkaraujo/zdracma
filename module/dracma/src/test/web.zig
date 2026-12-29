@@ -553,7 +553,7 @@ test "Extrato: the figures, the accounts by group and the lines of the month, as
     try equalText(
         \\05/12/2026|Nubank|Despesas › Moradia › Aluguel Aluguel|− 1.500,00|
         \\03/12/2026|Nubank|Ativo › Carteira Saque|− 200,00|
-        \\02/12/2026|Nubank|Despesas › Mercado PIX PADARIA|− 12,50|
+        \\02/12/2026|Nubank|Despesas › Mercado Café|− 12,50|
         \\01/12/2026|Nubank|Receitas › Salário Salário de dezembro|+ 8.000,00|
     , lines);
     try equalText("4 lançamentos em dezembro · mais recentes primeiro", try b.text(a, "return document.querySelector('.statement-main > .foot').textContent;", .{}));
@@ -589,7 +589,7 @@ test "Extrato: what is counted, the accounts checked and the search change the l
 
     try b.fill("input[name=search]", "padaria");
     try b.wait("document.querySelectorAll('.table.statement .line').length === 1");
-    try b.waitSelector("[data-line='PIX PADARIA']");
+    try b.waitSelector("[data-line='Café']");
     try b.fill("input[name=search]", "nada");
     try b.waitText("[data-empty]", "Nenhum lançamento nas contas marcadas.");
     try b.fill("input[name=search]", "");
