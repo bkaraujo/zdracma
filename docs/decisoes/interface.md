@@ -1,0 +1,36 @@
+# Interface
+
+Os condutores em vigor estão em [`LEIAUTE.md`](../LEIAUTE.md).
+
+## Protótipo
+
+| Data | Decisão |
+|---|---|
+| 15/12/2026 | O protótipo aprovado é a fonte da verdade: muda primeiro ele, depois o código. |
+| 15/12/2026 | Condutores de interface testados em código. "Testes de navegação jamais devem ser alterados após o protótipo ser aprovado." |
+| 15/12/2026 | Telas do Java e do protótipo em Rust/GTK4 são só referência. |
+| 28/12/2026 | Entre as versões, a nativa é a referência; a web copia medidas, textos e posições. |
+
+## Comportamento
+
+| Data | Decisão |
+|---|---|
+| 15/12/2026 | Todo dropdown filtra ao vivo. |
+| 15/12/2026 | Toda ação mostra um toast; posição, tempo e quantidade são configuráveis. |
+| 15/12/2026 | O cabeçalho de cada tela tem só o nome do item de menu. |
+| 15/12/2026 | Na Evolução, só a tabela, sem gráfico de barras; clicar num valor mostra a memória de cálculo. No Patrimônio, painel "Composição do ativo". No Plano de contas, ícones de +, lápis, cadeado e lixeira vermelha. |
+| 16/12/2026 | A janela abre centralizada, em metade do monitor até Full HD e em 1920×1080 acima disso; no Wayland a posição é do compositor (PR #16). Duplo clique no título maximiza. |
+| 16/12/2026 | A repetição de tecla começa no mínimo 200 ms depois de apertada (PR #14). |
+| 16/12/2026 | Conta nova: tipo e conta-pai em dropdowns com filtro (PR #20). Logo do Java (`coin.png`). |
+| 16/12/2026 | Alt+←/→ muda o período e Alt+↑/↓ a tela; Extrato e Parcelamentos no mesmo mês. Menu em grupos sanfona; tema claro, escuro ou sistema. |
+| 16/12/2026 | Orçamento editado na própria célula, como numa planilha. |
+| 16/12/2026 | Na Evolução, o valor clicado abre os lançamentos num painel, com o caminho completo da conta e barra de rolagem visível, "como é feito na tela de patrimônio" (PR #22). |
+| 20/12/2026 | Copiar realizado e Limpar pedem confirmação. |
+| 21/12/2026 | Mensagem de erro nunca redimensiona o leiaute: linha reservada, aviso ou faixa no alto. |
+| 25/12/2026 | No `client`, a tela mostra "Carregando…" enquanto o relatório não chega. |
+| 28/12/2026 | Patrimônio, Evolução e Orçamento com a lista de contas recolhível, como no Plano de contas, abrindo fechada até o 2º nível; abrir um nível não redimensiona a tela (PR #75). |
+| 28/12/2026 | Sem as bolinhas de cor ao lado das contas: não há cadastro dessa informação (PR #75). |
+| 28/12/2026 | Web e nativa: o Lançar do desktop segue o da web, mantido o campo Parcelas; a gaveta do desktop vai para a web; o botão de dados de exemplo sai (PR #73). |
+| 28/12/2026 | Cores e tamanhos das duas interfaces num só `theme.css` (PR #74). |
+| 28/12/2026 | A web não tem endereço por tela nem voltar, como a nativa (31 diferenças alinhadas, PR #73). |
+| 28/12/2026 | Configuração ganha aceleração do scroll e tamanho das fontes; a tela Componentes sai. |
