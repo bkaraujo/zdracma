@@ -185,6 +185,12 @@ No CI (`-Dimports=check`) ele não reescreve: falha se algum arquivo não estive
   enquanto se digita; toda ação feita mostra um aviso (toast), com posição, tempo e quantidade configuráveis na tela Configuração.
 - Tela burra (desktop e web): a validação e a regra de negócio ficam no caso de uso; a tela só mostra o que recebe e a recusa
   que volta. Os cálculos ficam no servidor: o cliente recebe pronto, para não haver diferença entre os dois lados.
+- Web e nativa escrevem o mesmo (pedido do dono, 29/12/2026): `module/dracma/src/test/screens_match.zig` (`zig build test-web`,
+  job `web` do CI) abre o mesmo livro do mesmo servidor na nativa (relatórios do servidor e do aparelho) e no navegador, e
+  compara os textos de cada tela, com os diálogos de Nova conta, Novo projeto e Lançar. Compara o que está escrito, quantas
+  vezes aparece; não a ordem, os tamanhos, as cores, os ícones nem o protótipo. Diferença nova falha, e a declarada em `known`
+  que sumir também. Declarar uma diferença é decisão do dono. Tela, aba ou diálogo novo entra nesse teste (observado: nada o
+  cobra sozinho).
 - Client web (`module/dracma/src/web`): segue o mesmo protótipo. Os cálculos ficam no servidor; o navegador recebe pronto e só
   exibe (tela burra). Fala protobuf com o `wire.js` que o servidor escreve em compile time a partir de `http/wire`
   (`web_schema.zig`), nunca uma cópia à mão; sem API JSON (regra do dono). A navegação web é testada num navegador

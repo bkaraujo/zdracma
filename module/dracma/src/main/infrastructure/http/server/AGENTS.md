@@ -54,7 +54,7 @@ O cliente web do `dracma`: uma página (`index.html`) em HTML5, jQuery (`jquery-
 - Erro nunca mexe no leiaute (`docs/LEIAUTE.md`): a linha do erro existe sempre, vazia até a recusa (`App.saidLine()`); avisos flutuam por cima.
 - Só HTTP até o proxy reverso, que dá o HTTPS.
 
-**Testes.** `module/dracma/src/test/web.zig` num navegador (`zig build test-web`, job `web` do CI, `DRACMA_WEBDRIVER`): a navegação com as mesmas tabelas do `navigation_test.zig` do desktop, que não muda depois do protótipo aprovado, e os condutores de leiaute (testes `leiaute:`). Os scripts não têm coverage de Zig.
+**Testes.** `screens_match.zig` compara os textos de cada tela da web com os da nativa: texto novo ou trocado numa tela muda nas duas. `module/dracma/src/test/web.zig` num navegador (`zig build test-web`, job `web` do CI, `DRACMA_WEBDRIVER`): a navegação com as mesmas tabelas do `navigation_test.zig` do desktop, que não muda depois do protótipo aprovado, e os condutores de leiaute (testes `leiaute:`). Os scripts não têm coverage de Zig.
 
 Administrador inicial (pedido do dono, 24/12/2026): o login `00000000000`, que não é CPF e por isso ninguém cadastra, é administrador sem estar em `dracma.admin.cpfs`. Ao subir, o servidor grava o hash de `dracma.admin.password` nele (`Holder.keepInitialAdmin`); vazia ou ausente, apaga o hash e ninguém entra. Só no modo `server`. Com vários servidores no mesmo banco, vale o último que subiu (observado).
 
