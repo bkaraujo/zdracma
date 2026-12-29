@@ -126,6 +126,8 @@ test {
     _ = @import("infrastructure/ui/chart_screen_test.zig");
     _ = @import("infrastructure/ui/search_test.zig");
     _ = @import("infrastructure/ui/tree_test.zig");
+    _ = @import("infrastructure/ui/folding_test.zig");
+    _ = @import("infrastructure/ui/levels_layout_test.zig");
     _ = @import("infrastructure/ui/chart_form_test.zig");
     _ = @import("infrastructure/ui/chart_filter_test.zig");
     _ = @import("infrastructure/ui/chart_removal_test.zig");

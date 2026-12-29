@@ -12,6 +12,7 @@
     /** The value whose memory is open: {year, row, column, account}. */
     const state = {chosen: null};
     let asked = 0;
+    const folded = Screens.folding();
     App.on("owner", () => {
         asked += 1;
         state.chosen = null;
@@ -90,7 +91,7 @@
             const months = found.worth.map((_, index) => App.t(`widgets.month.short.${index + 1}`));
             App.fill(body, h("div.report", h("div.report-main", figures(found), bars(found, year),
                 Screens.grid({name: "worth", kind: "worth", end: true, titles: [App.t("widgets.column.account"), ...months, App.t("networth.variation")],
-                    rows: found.rows.filter((row) => row.kind !== "total").map((row) => rowOf(year, row))})),
+                    rows: folded(found.rows.filter((row) => row.kind !== "total"), ctx.search.trim() !== "", (row) => rowOf(year, row))})),
             state.chosen ? memory(year) : composition(found)));
         });
     };

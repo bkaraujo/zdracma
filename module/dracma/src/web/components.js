@@ -534,20 +534,69 @@ const Screens = (() => {
         keep(`${kind} table`, App.h("div.rows.scrolls", rows)), after);
 
     /**
+     * Which accounts of a grid are closed, as in the Plano de contas: the groups right under the roots start closed, a
+     * click on the name of a group opens and closes it, a search shows every row, and leaving the screen forgets it.
+     */
+    const folding = () => {
+        /** The groups the person changed from how they start, by id. */
+        const flipped = new Set();
+        App.on("screen", () => flipped.clear());
+        App.on("owner", () => flipped.clear());
+        /**
+         * The rows of the server (in the tree's order, with id and depth) as `made` makes them for the grid, without
+         * those under closed groups, each told its branch: "leaf", "open" or "closed".
+         */
+        return (rows, searching, made) => {
+            const result = [];
+            let shut = null;
+            rows.forEach((row, index) => {
+                if (shut !== null && row.depth > shut) return;
+                shut = null;
+                if (searching || !row.id || !((rows[index + 1]?.depth ?? 0) > row.depth)) return result.push({...made(row), branch: "leaf"});
+                const id = Protobuf.idText(row.id);
+                const closed = (row.depth === 1) !== flipped.has(id);
+                if (closed) shut = row.depth;
+                const flip = () => {
+                    if (!flipped.delete(id)) flipped.add(id);
+                    Shell.refresh();
+                };
+                result.push({...made(row), branch: closed ? "closed" : "open", flip});
+            });
+            return result;
+        };
+    };
+
+    /** The name of a row of a grid: with `branch`, the "+" or "−" of a group (or its room) before it. */
+    const nameOf = (row) => {
+        const h = App.h;
+        const title = h("th", {scope: "row", title: row.name});
+        title.style.paddingLeft = `${8 + 16 * (row.depth ?? 0)}px`;
+        if (!row.branch) return App.fill(title, row.name), title;
+        const group = row.branch !== "leaf";
+        const open = row.branch === "open";
+        const toggle = group
+            ? h("button.toggle", {type: "button", "aria-expanded": String(open), "aria-label": App.t(open ? "chart.ui.row.close" : "chart.ui.row.open", {name: row.name})}, open ? "\u2212" : "+")
+            : h("span.spacer");
+        App.fill(title, h("span.branch", toggle, h("span.cut", row.name)));
+        if (group) {
+            title.classList.add("groups");
+            title.addEventListener("click", row.flip);
+        }
+        return title;
+    };
+
+    /**
      * The grid of a year: `titles` over the columns, the first the names'. `rows` are {name, depth, strong, attributes,
-     * cells}, each cell a td. The names stay in sight; the columns share the room, 104 pixels at least, and go sideways
-     * under a bar as thin as the desktop's. With `end`, it opens at its last columns.
+     * cells}, each cell a td, and of a tree also `branch` and `flip` (`folding`). The names stay in sight; the columns
+     * share the room, 104 pixels at least, and go sideways under a bar as thin as the desktop's. With `end`, it opens at
+     * its last columns.
      */
     const grid = ({name, kind, titles, rows, end = false}) => {
         const h = App.h;
         const thumb = h("div.thumb");
         const bar = h("div.grid-bar", thumb);
         const names = 220;
-        const lines = rows.map((row) => {
-            const title = h("th", {scope: "row", title: row.name}, row.name);
-            title.style.paddingLeft = `${8 + 16 * (row.depth ?? 0)}px`;
-            return h("tr", {class: row.strong ? "strong" : "", ...row.attributes}, title, row.cells);
-        });
+        const lines = rows.map((row) => h("tr", {class: row.strong ? "strong" : "", ...row.attributes}, nameOf(row), row.cells));
         const made = h(`table.grid.${kind}`, h("thead", h("tr", titles.map((title) => h("th", {scope: "col"}, title)))), h("tbody", lines));
         made.style.minWidth = `${names + 104 * (titles.length - 1)}px`;
         const scroller = h("div.grid-scroll", made);
@@ -607,5 +656,5 @@ const Screens = (() => {
         setTimeout(() => URL.revokeObjectURL(link.href), 1000);
     };
 
-    return Object.freeze({load, icon, figure, figures, toneOf, bars, table, grid, keep, detail, entries, csv, save});
+    return Object.freeze({load, icon, figure, figures, toneOf, bars, table, grid, folding, keep, detail, entries, csv, save});
 })();

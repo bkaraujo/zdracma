@@ -17,6 +17,7 @@
     /** The cell being edited ({year, account, month 0 to 11}), what was typed in it, and why it was refused. */
     const state = {editing: null, typed: null, said: ""};
     let asked = 0;
+    const folded = Screens.folding();
     /** The rows last drawn: the accounts without subaccounts in order, and the months of each, to move and to compare. */
     let leaves = [];
     let pending = null;
@@ -168,7 +169,7 @@
 
     const resultOf = (found) => {
         const cells = [...found.result, found.total, found.before].map((cents) => h("td.cell.amount", {class: Screens.toneOf(cents)}, Money.format(cents)));
-        return {name: App.t("budget.ui.result"), depth: 0, attributes: {"data-row": App.t("budget.ui.result"), class: "line result strong"}, cells};
+        return {name: App.t("budget.ui.result"), depth: 0, attributes: {"data-row": App.t("budget.ui.result"), class: "line result strong"}, cells, branch: "leaf"};
     };
 
     const draw = (body, ctx) => {
@@ -181,8 +182,11 @@
             if (mine !== asked) return;
             if (!done.ok) return App.fill(body, h("p.said", App.said(done.refused)));
             const found = done.value;
-            leaves = found.rows.filter((row) => row.kind === "leaf").map((row) => ({id: idText(row.id), months: row.months.map((cents) => BigInt(cents))}));
-            const grid = Screens.grid({name: "budget", kind: "table.budget", rows: [...found.rows.map((row) => rowOf(year, row)), resultOf(found)],
+            const rows = folded(found.rows, ctx.search.trim() !== "", (row) => ({...rowOf(year, row), source: row}));
+            // The keys move over the months in sight: those of the accounts under closed groups are not.
+            leaves = rows.map((row) => row.source).filter((row) => row.kind === "leaf")
+                .map((row) => ({id: idText(row.id), months: row.months.map((cents) => BigInt(cents))}));
+            const grid = Screens.grid({name: "budget", kind: "table.budget", rows: [...rows, resultOf(found)],
                 titles: [App.t("budget.ui.column.account"), ...short, App.t("budget.ui.column.total"), App.t("budget.ui.column.before", {year: year - 1})]});
             grid.querySelector("table").setAttribute("aria-label", App.t("budget.ui.table", {year}));
             App.fill(body, h("div.stack.budget",

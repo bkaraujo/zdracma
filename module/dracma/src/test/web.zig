@@ -970,6 +970,8 @@ test "Orçamento: a month edited in its cell, Tab and Enter move, what is refuse
     try equalText("Salário|1.000,00|0,00|0,00|0,00|0,00|0,00|0,00|0,00|0,00|0,00|0,00|0,00|1.000,00|8.000,00", try b.text(a, rows_script, .{"[data-row=Salário]"}));
     try equalText("Receitas previstas 1.000,00", try b.text(a, "return document.querySelector('[data-figure=income]').innerText.replace(/\\s+/g, ' ').trim();", .{}));
 
+    // Moradia starts closed: opened, the keys move to its account too.
+    try b.click("[data-row=Moradia] .toggle");
     try b.click("[data-row=Mercado] button[aria-label='Mercado, março']");
     try b.fill("[data-editing] input", "1.600");
     try b.press("[data-editing] input", "Enter", false);
@@ -1506,6 +1508,32 @@ test "leiaute: Orçamento keeps its grid where it is when a value is refused" {
     try b.press("[data-editing] input", "Enter", false);
     try b.waitText(".budget .said", "Valor inválido: use números como 1.234,56.");
     try equalText(grid, try box(b, a, ".grid-scroll"));
+}
+
+test "leiaute: opening a level of a list moves nothing else: Orçamento and Evolução" {
+    var setup: Setup = undefined;
+    try setup.init();
+    defer setup.deinit();
+    const b = &setup.browser;
+    var arena = std.heap.ArenaAllocator.init(gpa);
+    defer arena.deinit();
+    const a = arena.allocator();
+    try setup.seed();
+    try setup.open();
+    // In a window too low for the open list: it scrolls inside, the rest stays.
+    for ([_][]const u8{ "/orcamento", "/evolucao" }) |path| {
+        try b.go(path);
+        try b.waitSelector("[data-row=Moradia] .toggle");
+        const parts = [_][]const u8{ ".grid-box", ".grid-scroll", "table.grid thead th:first-child", "table.grid thead th:nth-child(2)" };
+        var before: [parts.len][]const u8 = undefined;
+        for (parts, &before) |part, *rect| rect.* = try box(b, a, part);
+        try b.click("[data-row=Moradia] .toggle");
+        try b.waitSelector("[data-row=Aluguel]");
+        for (parts, before) |part, rect| try equalText(rect, try box(b, a, part));
+        try b.click("[data-row=Moradia] .toggle");
+        try b.wait("!document.querySelector('[data-row=Aluguel]')");
+        for (parts, before) |part, rect| try equalText(rect, try box(b, a, part));
+    }
 }
 
 // Fora da navegação: o que não passa de um livro, de um usuário ou de uma tela para outra.

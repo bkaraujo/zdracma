@@ -18,6 +18,7 @@ test "Tab and the arrows move the cell, past the groups, and end at the edges" {
     try desk.init(true);
     defer desk.deinit();
     try desk.example(.budget);
+    try desk.unfold();
     try desk.click(values.at(2).at(0));
     try at(&desk, "Rendimentos", 2, 0);
     try desk.key(.tab);
@@ -49,6 +50,7 @@ test "a refused figure keeps the cell open with the reason; a new year or a hidd
     try desk.init(true);
     defer desk.deinit();
     try desk.example(.budget);
+    try desk.unfold();
     try budgets.search(&desk, "Aluguel");
     try desk.click(values.at(0).at(0));
     state(&desk).editing.?.cell.cents = -500;
@@ -87,6 +89,7 @@ test "what is typed between two frames goes where each key left the keyboard" {
     try desk.init(true);
     defer desk.deinit();
     try desk.example(.budget);
+    try desk.unfold();
     try desk.click(values.at(6).at(0));
     try at(&desk, "Restaurantes", 6, 0);
     try typed(&desk, "25000");
@@ -120,6 +123,7 @@ test "Alt and an arrow leave the year alone while a cell is edited" {
     try desk.init(true);
     defer desk.deinit();
     try desk.example(.budget);
+    try desk.unfold();
     const year = desk.application.shell.period.year;
     try desk.click(values.at(2).at(0));
     try desk.press(.right, .{ .alt = true });

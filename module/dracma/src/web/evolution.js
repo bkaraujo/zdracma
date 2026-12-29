@@ -14,6 +14,7 @@
     /** The value open at the right ({year, row, column}), and whether the planned count. */
     const state = {chosen: null, planned: true};
     let asked = 0;
+    const folded = Screens.folding();
     /** What the table shows ({year, rows}); none while it is read, so Exportar never saves another year, or another ledger. */
     let shown = null;
     App.on("owner", () => {
@@ -76,7 +77,7 @@
             shown = {year, rows: done.value.rows};
             App.fill(body, h("div.report", Screens.grid({name: "evolution", kind: "evolution", end: true,
                 titles: [App.t("widgets.column.account"), ...short, App.t("widgets.column.total"), App.t("widgets.column.average")],
-                rows: shown.rows.map((row) => rowOf(year, row))}), state.chosen ? detail(year) : null));
+                rows: folded(shown.rows, ctx.search.trim() !== "", (row) => rowOf(year, row))}), state.chosen ? detail(year) : null));
         });
     };
 

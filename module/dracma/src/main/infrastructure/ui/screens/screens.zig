@@ -70,6 +70,14 @@ pub const Screens = struct {
         };
     }
 
+    /// Leaving a screen with a tree of accounts forgets its open groups: it opens again with the second level closed.
+    pub fn leave(self: *Screens, shown: Screen) void {
+        if (shown != .chart) self.chart.reset();
+        if (shown != .budget) self.budget.folding.reset();
+        if (shown != .evolution) self.evolution.folding.reset();
+        if (shown != .net_worth) self.net_worth.folding.reset();
+    }
+
     pub fn deinit(self: *Screens) void {
         self.chart.deinit();
         self.statement.deinit();

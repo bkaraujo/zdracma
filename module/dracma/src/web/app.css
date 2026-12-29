@@ -240,6 +240,11 @@ table.grid tbody tr:nth-child(even) th, table.grid tbody tr:nth-child(even) td {
 table.grid thead th { position: sticky; top: 0; z-index: 1; background: var(--stripe); font-size: var(--size-caption); line-height: 15px; color: var(--muted); }
 table.grid th:first-child { width: 220px; position: sticky; left: 0; z-index: 1; text-align: left; }
 table.grid thead th:first-child { z-index: 2; }
+table.grid th.groups { cursor: pointer; }
+table.grid .branch { display: flex; align-items: center; gap: 6px; }
+table.grid .branch > .cut { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+table.grid .toggle, table.grid .spacer { width: 24px; flex: none; }
+table.grid .toggle { height: 24px; padding: 0 0 1px; border: none; background: none; color: var(--accent); }
 table.grid tr.strong th, table.grid tr.strong td { font-weight: 700; }
 table.grid td.pos, table.grid td.pos button { color: var(--positive); }
 table.grid td.neg, table.grid td.neg button { color: var(--negative); }

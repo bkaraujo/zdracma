@@ -24,6 +24,7 @@ test "budget: previsto month by month, the groups adding up, and the result at t
     defer desk.deinit();
     try desk.example(.budget);
     try desk.check("budget", canvas.surface());
+    try desk.unfold();
     try expect(desk.rect(screen.child("figures").child("realized")).w > 0);
     try desk.click(values.at(0).at(0));
     try expect(state(&desk).said.len > 0);

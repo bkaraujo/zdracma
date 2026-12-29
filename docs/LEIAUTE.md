@@ -91,3 +91,18 @@ lugar do conteúdo. Não é um erro que aparece sobre uma tela já desenhada, en
 - Os avisos ficam por cima de tudo, inclusive de um diálogo aberto, e não recebem foco nem cliques (o × da web é a
   exceção: fecha o aviso).
 - Teste: `drivers_test.zig`: "the notices show over a dialog…"; `web.zig`: "Configuração…".
+
+## 4. Abrir e fechar um nível de uma lista
+
+Regra geral (pedido do dono, 28/12/2026): **abrir ou fechar um nível de uma lista nunca muda o tamanho nem a posição de
+outro elemento da tela.** Cartões, gráfico, a própria lista, o cabeçalho, as colunas e o painel do lado ficam onde estavam;
+só as linhas mudam, e o que não cabe rola dentro da lista. Vale para Plano de contas, Patrimônio, Evolução, Orçamento e
+para toda lista em níveis que vier depois: tela nova com níveis entra no teste abaixo no mesmo PR.
+
+- Colunas de largura fixa ou por peso, nunca pelo conteúdo das linhas (web: `table-layout: fixed`).
+- A barra de rolagem não toma largura quando aparece: ou está sempre lá, ou não ocupa espaço.
+
+| Teste | O que garante |
+|---|---|
+| `levels_layout_test.zig` | desktop: Plano de contas, Patrimônio, Evolução e Orçamento, numa janela baixa |
+| `web.zig`: "leiaute: opening a level of a list…" | web: a grade e as colunas de Orçamento e Evolução |
