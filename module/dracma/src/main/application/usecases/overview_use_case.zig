@@ -60,7 +60,8 @@ const Span = struct { year: u16, first: u8, last: u8 };
 /// With `all`, of any account, and the average lists only the months it is of.
 pub const Asked = struct { year: u16, account: ?Id, column: u8, planned: bool, all: bool = false };
 
-pub const Entry = struct { day: date.Date, description: []const u8, value: Money };
+/// A transaction of a value: which one it is, the day it counts, what it says and how much of it is in the value.
+pub const Entry = struct { transaction: Id, day: date.Date, description: []const u8, value: Money };
 
 /// What a value is: the path of its account ("Despesas › Moradia"), the value, and its transactions, the latest first.
 pub const Detail = struct { title: []const u8, value: Money, entries: []const Entry };
@@ -176,7 +177,8 @@ pub fn described(scratch: Allocator, found: []const @import("domain/reporting/su
             try std.fmt.allocPrint(scratch, "{s} ({d}/{d})", .{ shown, installment, entry.transaction.installments })
         else
             shown;
-        slot.* = .{ .day = entry.transaction.effective(leg), .description = description, .value = entry.value };
+        const day = entry.transaction.effective(leg);
+        slot.* = .{ .transaction = entry.transaction.id, .day = day, .description = description, .value = entry.value };
     }
     return result;
 }

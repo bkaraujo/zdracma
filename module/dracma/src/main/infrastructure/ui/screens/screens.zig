@@ -114,6 +114,8 @@ pub const Screens = struct {
             .chart => try self.chart.overlays(ui, theme, book),
             .statement => try self.statement.overlays(ui, theme, book),
             .installments => try self.installments.overlays(ui, theme, book),
+            .evolution => try self.evolution.listed.overlays(ui, theme, book),
+            .net_worth => try self.net_worth.listed.overlays(ui, theme, book),
             .projects => try self.projects.overlays(ui, theme, book),
             .importing => try self.importing.overlays(ui, theme, book),
             .conflicts => try self.conflicts.overlays(ui, theme, book),
@@ -127,6 +129,8 @@ pub const Screens = struct {
         return switch (screen) {
             .statement => self.statement.wake(now),
             .installments => self.installments.wake(now),
+            .evolution => self.evolution.listed.wake(now),
+            .net_worth => self.net_worth.listed.wake(now),
             else => null,
         };
     }

@@ -45,3 +45,24 @@ test "a click on a value shows its memória de cálculo in the panel at the side
     try expect(desk.application.screens.net_worth.memory == null);
     try expect(desk.rect(detail.at(0)).w > 0);
 }
+
+test "a click on a transaction of the memória opens its drawer" {
+    var desk: Desk = undefined;
+    try desk.init(true);
+    defer desk.deinit();
+    try desk.example(.net_worth);
+    const screens = &desk.application.screens;
+    try expect(screens.wake(.net_worth, 0) == null);
+    try desk.click(values.at(0).at(11));
+    try desk.click(detail.child("entries").child("rows").child("rows").at(0).at(1));
+    try expect(screens.net_worth.listed.drawer.shown != null);
+    try expect(screens.wake(.net_worth, desk.now) != null);
+
+    const drawers = @import("infrastructure/ui/screens/dialog/statement_drawer.zig");
+    const uis = @import("infrastructure/ui/toolkit/ui.zig");
+    try desk.draw();
+    try desk.wait(drawers.coming + 40);
+    try desk.draw();
+    try desk.draw();
+    try expect(desk.rect(uis.Id.root.child("drawer").child("panel")).w > 0);
+}

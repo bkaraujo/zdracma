@@ -414,6 +414,7 @@ aside.detail { width: min(360px, 37% - 6px); }
 aside.detail .panel-head { display: flex; align-items: center; gap: var(--space-medium); }
 aside.detail h2 { font-weight: 700; flex: 1; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 aside.detail .table.entries :is(.head, .line) { display: flex; }
+aside.detail .table.entries .line { cursor: pointer; }
 aside.detail .table.entries :is(.head, .line) > :nth-child(1) { flex: 88 1 0; max-width: 88px; }
 aside.detail .table.entries :is(.head, .line) > :nth-child(2) { flex: 44 1 0; }
 aside.detail .table.entries :is(.head, .line) > :nth-child(3) { flex: 78 1 0; max-width: 104px; }

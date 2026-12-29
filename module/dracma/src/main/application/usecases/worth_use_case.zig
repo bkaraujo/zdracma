@@ -259,7 +259,8 @@ fn entriesOf(ledger: *const Ledger, scratch: Allocator, account: Id, range: peri
     const found = try sums.entries(ledger, scratch, .{ .account = account, .range = range });
     const result = try scratch.alloc(overview.Entry, found.len);
     for (result, found) |*slot, entry| {
-        slot.* = .{ .day = entry.transaction.effective(entry.legs[0]), .description = entry.transaction.shown(), .value = entry.value };
+        const day = entry.transaction.effective(entry.legs[0]);
+        slot.* = .{ .transaction = entry.transaction.id, .day = day, .description = entry.transaction.shown(), .value = entry.value };
     }
     return result;
 }
