@@ -207,11 +207,11 @@ pub const Application = struct {
         return list.finish();
     }
 
-    /// When the oldest notice goes, or sooner the next frame of what moves on the screen (a drawer coming in) or the
-    /// turn of the day.
+    /// The next frame of the notices (the line of their time moves, or one goes), or sooner that of what moves on the
+    /// screen (a drawer coming in) or the turn of the day.
     fn onWake(context: *anyopaque) ?i64 {
         const self: *Application = @ptrCast(@alignCast(context));
-        const notice = self.preferences.toasts.due();
+        const notice = self.preferences.toasts.wake(self.now);
         const moving = self.screens.wake(self.shell.screen, self.now) orelse self.watching();
         const day = self.turn();
         const soonest = @min(notice orelse never, moving orelse never, day orelse never, self.preferences.save_at orelse never);
@@ -277,7 +277,7 @@ pub const Application = struct {
         if (!gate.signed()) if (self.administration) |administration| try administration.reset();
         self.theme = themes.of(self.shell.scheme()).*;
         try gate.build(self.here(scratch));
-        try self.preferences.toasts.describe(&self.ui, &self.theme);
+        try self.preferences.toasts.describe(&self.ui, &self.theme, self.now);
         // A ledger just opened: the shell starts on Início.
         if (gate.opened()) self.shell.screen = .home;
         return true;
@@ -411,7 +411,7 @@ pub const Application = struct {
         try self.session(scratch);
         self.tell();
         try self.tellRefused(scratch);
-        try self.preferences.toasts.describe(&self.ui, &self.theme);
+        try self.preferences.toasts.describe(&self.ui, &self.theme, self.now);
         if (watch) |started| {
             self.screens.opened = screen;
             started.trace(module_name, "screen {s} opened", .{@tagName(screen)});

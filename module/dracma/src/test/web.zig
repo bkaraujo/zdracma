@@ -495,6 +495,8 @@ test "the toast: at the position, as many at once and for the time Configuraçã
         \\return stack.className + " " + [...stack.querySelectorAll(".toast .text")].map((one) => one.textContent).join(",");
     ;
     try equalText("toasts pos-1 c,d", try b.text(a, script, .{}));
+    const line = "const line = getComputedStyle(document.querySelector('.toast'), '::after'); return line.animationName + ' ' + line.animationDuration;";
+    try equalText("toast-time 1s", try b.text(a, line, .{}));
     try b.wait("document.querySelectorAll('.toast').length === 0");
     try equalText("6", try b.text(a, "localStorage.setItem('dracma.settings.TOAST_POSITION', '9'); return String(Toast.setting('TOAST_POSITION'));", .{}));
 }

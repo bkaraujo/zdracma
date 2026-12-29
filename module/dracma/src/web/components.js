@@ -39,11 +39,13 @@ const Toast = (() => {
         return found;
     };
 
-    /** Shows `text` as a notice: the oldest go beyond the limit; each goes after its time, or when closed. */
+    /** Shows `text` as a notice: the oldest go beyond the limit; each goes after its time (the line at its foot shows how
+     *  much is left), or when closed. */
     const show = (text) => {
         const box = stack();
         const toast = App.h("div.toast", {role: "status"}, App.h("span.text", text),
             App.h("button.close", {type: "button", "aria-label": App.t("ui.common.close"), on: {click: () => toast.remove()}}, Screens.icon("close", 20)));
+        toast.style.setProperty("--time", `${setting("DURATION_TOAST")}s`);
         box.append(toast);
         while (box.children.length > setting("TOAST_LIMIT")) box.firstElementChild.remove();
         setTimeout(() => toast.remove(), setting("DURATION_TOAST") * 1000);
