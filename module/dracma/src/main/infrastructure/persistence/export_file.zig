@@ -60,7 +60,7 @@ pub fn save(scratch: Allocator, folder: Folder, name: []const u8, rows: []const 
             try field(scratch, &out, value);
         }
     }
-    var dir = try Io.Dir.cwd().createDirPathOpen(folder.io, folder.path, .{});
+    const dir = try Io.Dir.cwd().createDirPathOpen(folder.io, folder.path, .{});
     defer dir.close(folder.io);
     const extension = std.fs.path.extension(name);
     const stem = name[0 .. name.len - extension.len];

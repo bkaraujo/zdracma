@@ -127,7 +127,7 @@ test "a list of monitors cut short keeps the monitors that came whole" {
     xserver.put32(&bytes, 12, 2);
     @memcpy(bytes[32..], list[0 .. bytes.len - 32]);
     try equal(@as(?@import("infrastructure/ui/platform/placement.zig").Rect, .{ .width = 1280, .height = 1024 }), randr.pick(&bytes));
-    var none: [32]u8 = @splat(0);
+    const none: [32]u8 = @splat(0);
     try equal(@as(?@import("infrastructure/ui/platform/placement.zig").Rect, null), randr.pick(&none));
 }
 

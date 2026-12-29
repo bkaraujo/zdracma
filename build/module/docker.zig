@@ -16,7 +16,7 @@ pub fn main(init: std.process.Init) !void {
 
     const architecture = oci.architecture(args[3]) orelse std.process.fatal("no image for the CPU {s}", .{args[3]});
     var entries: std.ArrayList(oci.Entry) = .empty;
-    var root = try std.Io.Dir.cwd().openDir(io, args[4], .{ .iterate = true });
+    const root = try std.Io.Dir.cwd().openDir(io, args[4], .{ .iterate = true });
     defer root.close(io);
     try oci.fromNodes(arena, &entries, std.mem.trim(u8, args[5], "/"), try directory.nodes(arena, io, root));
     const image = parse(arena, args[2], architecture, args[6..], &entries) catch |err| std.process.fatal("{t}", .{err});

@@ -70,8 +70,8 @@ pub const Connection = struct {
         var sent: usize = 0;
         while (sent < bytes.len) {
             const first = sent == 0 and fds.len > 0;
-            var iov: [1]std.posix.iovec_const = .{.{ .base = bytes[sent..].ptr, .len = bytes.len - sent }};
-            var message: linux.msghdr_const = .{
+            const iov: [1]std.posix.iovec_const = .{.{ .base = bytes[sent..].ptr, .len = bytes.len - sent }};
+            const message: linux.msghdr_const = .{
                 .name = null,
                 .namelen = 0,
                 .iov = &iov,

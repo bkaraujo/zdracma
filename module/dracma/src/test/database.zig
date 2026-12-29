@@ -1590,7 +1590,7 @@ test "stress: the health of Administração, with the pool held by slow queries,
     try http.start(0, &reactor);
     defer http.stop();
     const process = @import("infrastructure/health/process.zig").Process.begin(io, null);
-    var meter: @import("commons/protocol/http/meter.zig").Meter = .{};
+    const meter: @import("commons/protocol/http/meter.zig").Meter = .{};
     var open = sessions.Sessions.init(gpa, io, .{});
     defer open.deinit();
     var probe: ServerProbe = .{ .process = &process, .pool = &pool, .threads = &threads, .meter = &meter, .sessions = &open, .max_connections = 256 };

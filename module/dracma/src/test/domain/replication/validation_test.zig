@@ -331,7 +331,7 @@ test "the server refuses what gives back more than was paid, and an installment 
     sent.note = "Conferir";
     try equalText("", key(try validation.check(&replica, scratch, .{ .transaction_written = sent })));
 
-    var parcels = [_]kits.Leg{ kits.numbered(legs[0], 3, null), kits.numbered(legs[1], 3, null) };
+    const parcels = [_]kits.Leg{ kits.numbered(legs[0], 3, null), kits.numbered(legs[1], 3, null) };
     new.legs = &parcels;
     try equalText("transaction.installments.splits", key(try validation.check(&replica, scratch, .{ .transaction_written = new })));
 }

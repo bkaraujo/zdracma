@@ -51,7 +51,7 @@ test "a file that is not a theme's, or is cut short or broken, has no image" {
     const a = arena.allocator();
     const good = try file(a, &.{.{ .size = 24 }});
     try equal(@as(?cursors.Image, null), try xcursor.parse(a, good[0..10], 24));
-    var other = try a.dupe(u8, good);
+    const other = try a.dupe(u8, good);
     other[0] = 'Y';
     try equal(@as(?cursors.Image, null), try xcursor.parse(a, other, 24));
     // Cut in the table: at an entry's kind, its size and where it is; then in the header of the image and its pixels.
@@ -59,7 +59,7 @@ test "a file that is not a theme's, or is cut short or broken, has no image" {
     try equal(@as(?cursors.Image, null), try xcursor.parse(a, try file(a, &.{}), 24));
     const sides = [_][2]u32{ .{ 0, 1 }, .{ 1, 0 }, .{ 0x8000, 1 }, .{ 1, 0x8000 } };
     for (sides) |side| {
-        var broken = try file(a, &.{.{ .size = 24, .width = 1, .height = 1 }});
+        const broken = try file(a, &.{.{ .size = 24, .width = 1, .height = 1 }});
         std.mem.writeInt(u32, broken[40 + 16 ..][0..4], side[0], .little);
         std.mem.writeInt(u32, broken[40 + 20 ..][0..4], side[1], .little);
         try equal(@as(?cursors.Image, null), try xcursor.parse(a, broken, 24));

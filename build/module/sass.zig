@@ -10,7 +10,7 @@ pub fn main(init: std.process.Init) !void {
     const io = init.io;
     const args = try init.minimal.args.toSlice(arena);
     if (args.len != 4) std.process.fatal("usage: {s} <directory> <name> <output>", .{args[0]});
-    var dir = try std.Io.Dir.cwd().openDir(io, args[1], .{});
+    const dir = try std.Io.Dir.cwd().openDir(io, args[1], .{});
     defer dir.close(io);
 
     var position: scss.Position = .{};

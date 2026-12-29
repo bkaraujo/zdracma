@@ -137,7 +137,7 @@ test "skips the entries free and of kinds unknown" {
     try equal(.null, try file.resolve(.{ .ref = .{ .number = 9 } }));
     try equal(true, (try file.resolve(.{ .boolean = true })).boolean);
     const rows = "1 0 obj << /Length 2 /W [0 1 0] /Size 2 >> stream\n\x09\x00\nendstream startxref\n0";
-    var streamed = try files.File.open(try budgetOf(a), rows, "");
+    const streamed = try files.File.open(try budgetOf(a), rows, "");
     try equal(2, streamed.table.entries.count());
 }
 
@@ -190,7 +190,7 @@ test "takes any end of line after the word of a stream" {
         var file = try files.File.open(try budgetOf(a), try builder.build(a, &.{body}, .{}), "");
         try equalText("ok", try file.content(.{ .ref = .{ .number = 1 } }));
         const rows = try std.fmt.allocPrint(a, "1 0 obj << /Length 2 /W [0 1 0] /Size 2 >> stream{s}\x09\x00\nendstream startxref\n0", .{end});
-        var streamed = try files.File.open(try budgetOf(a), rows, "");
+        const streamed = try files.File.open(try budgetOf(a), rows, "");
         try equal(2, streamed.table.entries.count());
     }
 }

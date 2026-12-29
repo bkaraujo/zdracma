@@ -107,7 +107,7 @@ test "keeps the due day of each installment when rewriting" {
     defer book.deinit();
     const id = try book.buy(30000, .{ .total = 3 }, day);
     const early = d(2026, 11, 25);
-    var legs = try book.scratch().dupe(t.Leg, book.get(id).legs);
+    const legs = try book.scratch().dupe(t.Leg, book.get(id).legs);
     legs[2].due = early;
     try t.expectKey(splits, try book.update(id, legs));
     legs[3].due = early;
@@ -159,15 +159,15 @@ test "adds installments only after the last, in sequence" {
 test "does not rewrite a purchase stored without numbered legs" {
     var book: Book = try .init(gpa);
     defer book.deinit();
-    var legs = [_]t.Leg{ out(card, 100), in(market, 100) };
+    const legs = [_]t.Leg{ out(card, 100), in(market, 100) };
     try book.ledger.transactions.put(.{ .id = fixture.id(500), .date = day, .description = "Antiga", .installments = 2, .legs = &legs });
     try t.expectKey(splits, try book.update(fixture.id(500), &legs));
-    var mixed = [_]t.Leg{ out(card, 100), in(market, 100), n(out(card, 100), 2, null), n(in(market, 100), 2, null) };
+    const mixed = [_]t.Leg{ out(card, 100), in(market, 100), n(out(card, 100), 2, null), n(in(market, 100), 2, null) };
     try book.ledger.transactions.put(.{ .id = fixture.id(501), .date = day, .description = "Mista", .installments = 2, .legs = &mixed });
     try book.ledger.transactions.put(.{ .id = fixture.id(501), .date = day, .description = "Mista", .installments = 2, .legs = &mixed });
     try t.expectDone(try book.update(fixture.id(501), &.{ n(out(card, 100), 2, null), n(in(market, 100), 2, null) }));
     try t.expectDone(try book.update(fixture.id(501), &.{ out(card, 100), in(market, 100) }));
-    var gap = [_]t.Leg{ n(out(card, 100), 1, null), n(out(card, 100), 2, null) };
+    const gap = [_]t.Leg{ n(out(card, 100), 1, null), n(out(card, 100), 2, null) };
     try book.ledger.transactions.put(.{ .id = fixture.id(502), .date = day, .description = "Manca", .installments = 2, .legs = &gap });
     try t.expectDone(try book.update(fixture.id(502), &.{ out(card, 0 + 2), in(market, 2) }));
 }

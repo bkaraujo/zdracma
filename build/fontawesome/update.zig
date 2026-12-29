@@ -15,9 +15,9 @@ pub fn main(init: std.process.Init) !void {
     const args = try init.minimal.args.toSlice(arena);
     if (args.len != 3) std.process.fatal("usage: {s} <package directory> <output directory>", .{args[0]});
 
-    var package = try std.Io.Dir.cwd().openDir(io, args[1], .{});
+    const package = try std.Io.Dir.cwd().openDir(io, args[1], .{});
     defer package.close(io);
-    var out = try std.Io.Dir.cwd().createDirPathOpen(io, args[2], .{});
+    const out = try std.Io.Dir.cwd().createDirPathOpen(io, args[2], .{});
     defer out.close(io);
 
     var aliases: Aliases = .empty;
@@ -33,7 +33,7 @@ pub fn main(init: std.process.Init) !void {
 const Aliases = std.StringHashMapUnmanaged(void);
 
 fn styleLines(arena: std.mem.Allocator, io: std.Io, package: std.Io.Dir, style: []const u8, aliases: Aliases) ![]const u8 {
-    var dir = try package.openDir(io, try std.fmt.allocPrint(arena, "svgs-full/{s}", .{style}), .{ .iterate = true });
+    const dir = try package.openDir(io, try std.fmt.allocPrint(arena, "svgs-full/{s}", .{style}), .{ .iterate = true });
     defer dir.close(io);
     var lines: std.ArrayList([]const u8) = .empty;
     var iterator = dir.iterate();

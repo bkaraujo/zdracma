@@ -134,7 +134,7 @@ test "running out of memory is reported" {
     var d = Builder.init(std.testing.failing_allocator);
     _ = d.concat("a", "b");
     try std.testing.expectError(error.OutOfMemory, d.render(d.text("x")));
-    var e = Builder.init(std.testing.allocator);
+    const e = Builder.init(std.testing.allocator);
     var out: @import("serializer/printing.zig").Output = .{ .a = std.testing.failing_allocator };
     try std.testing.expectError(error.OutOfMemory, (html.Node{ .text = "x" }).into(&out));
     _ = &e;

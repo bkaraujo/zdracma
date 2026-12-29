@@ -84,7 +84,7 @@ test "legs of nothing and legs of one side only make no line" {
     const nothing = try lines.of(book.scratch(), empty, .purchase);
     try equal(@as(usize, 1), nothing.len);
     try equal(fixture.id(9), nothing[0].item.?);
-    var two = [_]t.Leg{ out(fixture.card, 3), out(fixture.bank_a, 2), in(fixture.market, 5) };
+    const two = [_]t.Leg{ out(fixture.card, 3), out(fixture.bank_a, 2), in(fixture.market, 5) };
     const joined: @import("domain/ledger/transaction.zig").Transaction = .{ .id = fixture.id(4), .date = d(2026, 1, 1), .legs = &two };
     const parts = try lines.of(book.scratch(), joined, .purchase);
     try equal(@as(usize, 2), parts.len);

@@ -69,7 +69,7 @@ test "keeps the reversals when the purchase is edited, and refuses to change the
     try t.expectKey(changed, try book.update(id, &.{ out(card, 60000), in(market, 60000) }));
     try t.expectKey(changed, try book.resend(id, 2, 100));
     try t.expectDone(try book.resend(id, 1, 100));
-    var legs = try book.scratch().dupe(t.Leg, try book.get(id).only(book.scratch(), .purchase));
+    const legs = try book.scratch().dupe(t.Leg, try book.get(id).only(book.scratch(), .purchase));
     legs[2].account = fixture.bank_a;
     legs[3].account = fixture.rent;
     try t.expectKey("transaction.installments.accounts", try book.update(id, legs));
@@ -124,7 +124,7 @@ test "returns the item to who paid for it" {
 test "has no payer but the fallback in a transaction without legs out" {
     var book: Book = try .init(gpa);
     defer book.deinit();
-    var legs = [_]t.Leg{t.item(in(market, 10), "Fone")};
+    const legs = [_]t.Leg{t.item(in(market, 10), "Fone")};
     try book.ledger.transactions.put(.{ .id = fixture.id(500), .date = bought, .legs = &legs });
     try t.expectDone(try book.reverse(fixture.id(500), &.{}, &.{.{ .item = "Fone", .amount = .of(10), .day = credited }}));
 }

@@ -230,7 +230,7 @@ test "the keyboard's focus is told when it changes, not for the pointer's" {
     var f: Fixture = undefined;
     try ready(&f);
     defer f.deinit();
-    var in = xserver.event(.focus_in);
+    const in = xserver.event(.focus_in);
     try f.feed(&in);
     try f.feed(&in);
     var out = xserver.event(.focus_out);
@@ -320,7 +320,7 @@ test "a text too long for a request is refused" {
     defer f.deinit();
     f.answers.screens.max_request = 100;
     try f.boot();
-    var long: [1000]u8 = @splat('x');
+    const long: [1000]u8 = @splat('x');
     _ = try f.session.copy(&long);
     _ = try f.requests();
     try request(&f, xserver.atomOf(.utf8_string), 0x50, xserver.atomOf(.clipboard));

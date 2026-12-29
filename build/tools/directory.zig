@@ -13,7 +13,7 @@ pub fn nodes(arena: std.mem.Allocator, io: std.Io, dir: std.Io.Dir) ![]squashfs.
         const name = try arena.dupe(u8, item.name);
         switch (item.kind) {
             .directory => {
-                var sub = try dir.openDir(io, item.name, .{ .iterate = true });
+                const sub = try dir.openDir(io, item.name, .{ .iterate = true });
                 defer sub.close(io);
                 try list.append(arena, .{ .name = name, .kind = .{ .directory = try nodes(arena, io, sub) } });
             },

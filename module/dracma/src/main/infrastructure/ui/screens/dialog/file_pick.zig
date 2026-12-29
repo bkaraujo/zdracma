@@ -119,7 +119,7 @@ pub const FilePick = struct {
 
 /// The folders, then the PDF and CSV files, each by name; what is hidden is left out.
 fn read(io: std.Io, a: Allocator, folder: []const u8) ![]const Entry {
-    var dir = try std.Io.Dir.cwd().openDir(io, folder, .{ .iterate = true });
+    const dir = try std.Io.Dir.cwd().openDir(io, folder, .{ .iterate = true });
     defer dir.close(io);
     var found: std.ArrayList(Entry) = .empty;
     var all = dir.iterate();
