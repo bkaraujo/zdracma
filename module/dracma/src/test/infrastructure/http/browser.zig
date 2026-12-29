@@ -46,6 +46,16 @@ pub const Browser = struct {
         self.gpa.free(self.origin);
     }
 
+    /// `script` runs on every page opened from now on, before the scripts of the page (chromedriver only).
+    pub fn onEveryPage(self: *Browser, script: []const u8) !void {
+        var arena = std.heap.ArenaAllocator.init(self.gpa);
+        defer arena.deinit();
+        const a = arena.allocator();
+        const command = .{ .cmd = "Page.addScriptToEvaluateOnNewDocument", .params = .{ .source = script } };
+        const body = try std.json.Stringify.valueAlloc(a, command, .{});
+        _ = try call(&self.driver, a, .post, try self.at(a, "/goog/cdp/execute"), body);
+    }
+
     /// Opens `path` of the server, and waits for the page to have drawn its screen.
     pub fn go(self: *Browser, path: []const u8) !void {
         var arena = std.heap.ArenaAllocator.init(self.gpa);

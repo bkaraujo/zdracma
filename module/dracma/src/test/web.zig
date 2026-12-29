@@ -13,7 +13,7 @@ const Api = @import("infrastructure/http/api.zig").Api;
 const Browser = @import("infrastructure/http/browser.zig").Browser;
 
 /// The server of the tests, listening on a port of its own, with the files of the web client built in.
-const Served = struct {
+pub const Served = struct {
     pool: @import("commons/concurrency/thread_pool.zig").ThreadPool,
     reactor: @import("commons/concurrency/reactor.zig").Reactor,
     api: Api,
@@ -52,11 +52,11 @@ const Served = struct {
 };
 
 /// The server and a browser on it, signed out.
-const Setup = struct {
+pub const Setup = struct {
     served: Served,
     browser: Browser,
 
-    fn init(self: *Setup) !void {
+    pub fn init(self: *Setup) !void {
         const driver = std.testing.environ.getAlloc(gpa, "DRACMA_WEBDRIVER") catch return error.SkipZigTest;
         defer gpa.free(driver);
         try self.served.start();
@@ -64,13 +64,13 @@ const Setup = struct {
         self.browser = try Browser.open(gpa, io, driver, self.served.server.port());
     }
 
-    fn deinit(self: *Setup) void {
+    pub fn deinit(self: *Setup) void {
         self.browser.close();
         self.served.stop();
     }
 
     /// Entrar as Bruno: Escolher livro.
-    fn signIn(self: *Setup) !void {
+    pub fn signIn(self: *Setup) !void {
         const b = &self.browser;
         try b.go("/");
         try b.fill("[data-form=sign_in] input[name=login]", "52998224725");
@@ -80,7 +80,7 @@ const Setup = struct {
     }
 
     /// Writes in Casa what the screens of the entries show (`screens_fixture.zig`), as Bruno.
-    fn seed(self: *Setup) !void {
+    pub fn seed(self: *Setup) !void {
         const api = &self.served.api;
         const sessions = @import("infrastructure/http/server/sessions.zig");
         const memory = @import("application/memory_access.zig");
@@ -89,7 +89,7 @@ const Setup = struct {
     }
 
     /// Moves the period of the screen shown to `month` of `year`, by its buttons.
-    fn month(self: *Setup, a: std.mem.Allocator, year: u32, number: u32, name: []const u8) !void {
+    pub fn month(self: *Setup, a: std.mem.Allocator, year: u32, number: u32, name: []const u8) !void {
         const b = &self.browser;
         const script =
             \\const names = ["janeiro", "fevereiro", "março", "abril", "maio", "junho", "julho", "agosto", "setembro", "outubro",
@@ -103,7 +103,7 @@ const Setup = struct {
     }
 
     /// Moves the period of the screen shown, by year, to `year`, by its buttons.
-    fn toYear(self: *Setup, a: std.mem.Allocator, number: u32) !void {
+    pub fn toYear(self: *Setup, a: std.mem.Allocator, number: u32) !void {
         const b = &self.browser;
         const script = "return String(arguments[0] - Number(document.querySelector('.period .shown').textContent));";
         const steps = try std.fmt.parseInt(i32, try b.text(a, script, .{number}), 10);
@@ -112,7 +112,7 @@ const Setup = struct {
     }
 
     /// Opens Casa: Início, in the shell.
-    fn open(self: *Setup) !void {
+    pub fn open(self: *Setup) !void {
         try self.signIn();
         try self.browser.click("[data-ledger=Casa]");
         try self.browser.waitText(".bar .title", "Início");
@@ -1842,4 +1842,8 @@ test "Plano de contas: with a search, the lists of the dialogs have the accounts
     try b.click("[data-action=screen_action]");
     try b.fill("[data-combo=parent] input", "de carro");
     try b.wait("[...document.querySelectorAll('[data-combo=parent] .options:not(.hidden) .option')].map((one) => one.textContent.trim()).join('|') === 'Aluguel de carro'");
+}
+
+test {
+    _ = @import("screens_match.zig");
 }

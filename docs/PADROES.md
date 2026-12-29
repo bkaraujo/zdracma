@@ -60,6 +60,7 @@ Exceção só por comentário `// <chave>: N` no lugar (não existe para camadas
 
 - O protótipo aprovado é a fonte da verdade: muda primeiro o protótipo, depois o código. Dono.
 - Condutores de arquitetura de interface testados em código (`drivers_test.zig`, `web.zig`; [`LEIAUTE.md`](LEIAUTE.md)). Dono.
+- Web e nativa escrevem os mesmos textos em cada tela (`screens_match.zig`, job `web` do CI). Dono.
 - Testes de navegação não mudam depois do protótipo aprovado. Dono.
 - Tela burra: validação e regra no caso de uso. Cálculos no servidor. Dono.
 - Dinheiro e percentual com 2 casas. Dono.

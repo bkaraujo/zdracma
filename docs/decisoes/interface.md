@@ -36,3 +36,4 @@ Os condutores em vigor estão em [`LEIAUTE.md`](../LEIAUTE.md).
 | 28/12/2026 | Configuração ganha aceleração do scroll e tamanho das fontes; a tela Componentes sai. |
 | 29/12/2026 | Sobre sai do menu e vira uma aba de Configuração (abas Geral e Sobre), nos três modos; o protótipo passa a mostrar os menus do app (Conflitos e Administração). Protótipo aprovado no mesmo dia. |
 | 29/12/2026 | No menu, Configuração e Sair viram ícones na linha do tema, no rodapé. Pedido do dono; protótipo aprovado no mesmo dia. |
+| 29/12/2026 | "Certifique-se que o processo de build completo faz a verificação de igualdade entre as telas": o job `web` do CI compara os textos de cada tela na web e na nativa e falha quando diferem (`module/dracma/src/test/screens_match.zig`). As diferenças que já existiam ficam declaradas ali (Plano de contas e Sobre), sem mudar as telas. |

@@ -31,7 +31,7 @@ Cada arquivo de `src/main` é um módulo Zig com o nome do seu caminho a partir 
 | `zig build <grupo>` | roda só um grupo de checks: `of_file`, `of_function`, `of_complexity`, `of_architecture`, `of_correctness`, `of_standards`, `of_business` |
 | `zig build coverage-<projeto>` | só o coverage de um projeto |
 | `zig build test-database` | testes contra um PostgreSQL vivo (`module/dracma/src/test/database.zig`): migrações, trava, isolamento entre livros e o teste de stress do pool; `DRACMA_TEST_DB_PASSWORD` liga, fora do `test`; job `database` do CI |
-| `zig build test-web` | o cliente web num navegador (`module/dracma/src/test/web.zig`: navegação do protótipo e condutores de leiaute); `DRACMA_WEBDRIVER` (`host:porta` do chromedriver) liga, fora do `test`; job `web` do CI |
+| `zig build test-web` | o cliente web num navegador (`module/dracma/src/test/web.zig`: navegação do protótipo, condutores de leiaute e textos iguais aos da nativa (`screens_match.zig`)); `DRACMA_WEBDRIVER` (`host:porta` do chromedriver) liga, fora do `test`; job `web` do CI |
 
 Backend: **o próprio do Zig em x86_64** (compila mais rápido), **LLVM nas outras CPUs** (em aarch64 o do Zig não termina de compilar o `dracma`). `-Dllvm=true|false` força: `true` dá debug info completo e, com `-Doptimize=ReleaseSafe`, o executável mais rápido.
 
