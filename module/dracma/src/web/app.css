@@ -68,11 +68,16 @@ input::placeholder { color: var(--muted); opacity: 1; }
 input::-webkit-search-cancel-button { display: none; }
 input:focus-visible { border-color: var(--focus); outline-offset: -2px; }
 input:disabled { color: var(--muted); }
-/* A box to check: on, filled with the primary color and a white mark in the middle. */
+/* A box to check: on, filled with the primary color and a white check (of Font Awesome Free, CC BY 4.0) in the middle. */
 input[type=checkbox] {
     appearance: none; width: 18px; height: 18px; flex: none; padding: 0; border-radius: 4px; cursor: pointer; background: var(--surface);
+    display: inline-grid; place-content: center;
 }
-input[type=checkbox]:checked { background: radial-gradient(var(--on-primary), var(--on-primary)) center / 8px 8px no-repeat var(--primary); background-origin: border-box; }
+input[type=checkbox]:checked { background: var(--primary); }
+input[type=checkbox]:checked::before {
+    content: ""; width: 12px; height: 12px; background: var(--on-primary);
+    mask: center / 12px 12px no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 640 640'%3E%3Cpath d='M530.8 134.1C545.1 144.5 548.3 164.5 537.9 178.8L281.9 530.8C276.4 538.4 267.9 543.1 258.5 543.9C249.1 544.7 240 541.2 233.4 534.6L105.4 406.6C92.9 394.1 92.9 373.8 105.4 361.3C117.9 348.8 138.2 348.8 150.7 361.3L252.2 462.8L486.2 141.1C496.6 126.8 516.6 123.6 530.9 134z'/%3E%3C/svg%3E");
+}
 input[type=checkbox]:hover:not(:checked):not(:disabled) { background: var(--hover); }
 label.check { display: inline-flex; align-items: center; gap: var(--space-medium); white-space: nowrap; height: var(--row); cursor: pointer; }
 /* What was refused: in the color of an error. Under a form, the line is always there, empty until something is
@@ -100,6 +105,18 @@ label.check { display: inline-flex; align-items: center; gap: var(--space-medium
 .badge.warning { background: var(--warning-tint); color: var(--warning); }
 .badge.failure { background: var(--negative-tint); color: var(--negative); }
 .badge.quiet { background: var(--hover); color: var(--muted); }
+/* The state of an entry, the same wherever it shows: a badge with an icon; where it can change, both side by side. */
+.badge.state { display: inline-flex; align-items: center; gap: var(--space-small); }
+:is(.badge.state, .states) svg { width: 12px; height: 12px; flex: none; fill: currentColor; }
+.situation { display: flex; align-items: center; height: var(--row); min-width: 0; }
+.states { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); height: var(--row); padding: 2px; min-width: 0;
+    border: 1px solid var(--border); border-radius: var(--radius); }
+.states button { display: flex; align-items: center; justify-content: flex-start; gap: var(--space-small); height: auto; min-width: 0; padding: 0 8px;
+    border: none; border-radius: 4px; background: none; color: var(--muted); font-size: var(--size-caption); font-weight: 700; }
+.states button:hover { background: var(--hover); }
+.states button > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.states button.ok[aria-pressed=true] { background: var(--positive-tint); color: var(--positive); }
+.states button.warning[aria-pressed=true] { background: var(--warning-tint); color: var(--warning); }
 .row { display: flex; align-items: center; gap: var(--space-medium); }
 .panel-head { display: flex; align-items: center; gap: var(--space-medium); }
 .row.end { justify-content: flex-end; }
@@ -514,7 +531,7 @@ input[type=file]::file-selector-button { font: inherit; height: 30px; margin-rig
 .drawer-head > input { flex: 1; }
 .drawer-scroll { flex: 1; min-height: 0; overflow: auto; scrollbar-width: none; padding: 24px; display: flex; flex-direction: column; gap: var(--space-large); }
 .drawer-body { flex: none; display: flex; flex-direction: column; gap: var(--space-large); }
-.facts { grid-auto-flow: row; grid-template-columns: repeat(4, minmax(0, 1fr)) minmax(0, 2fr); gap: var(--space-medium); }
+.facts { grid-auto-flow: row; grid-template-columns: repeat(2, minmax(0, 4fr)) minmax(0, 7fr) minmax(0, 4fr) minmax(0, 9fr); gap: var(--space-medium); }
 .facts .figure > .strong { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .facts .combo { width: 100%; }
 .legs .panel-head { min-height: 17px; }

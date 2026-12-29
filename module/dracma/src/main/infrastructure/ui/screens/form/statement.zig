@@ -1,4 +1,4 @@
-// imports: 24
+// imports: 25
 //! Extrato: the month of the accounts with a statement that are checked, at once. At the left, what the figures and
 //! the table count (realized, both, planned) and the accounts, with a box each, by group (Banco, Cartão de crédito,
 //! Corretora) and their balance. At the right, saldo inicial, entradas, saídas and saldo final, and the entries: the
@@ -15,6 +15,7 @@ const Context = contexts.Context;
 const entries = @import("infrastructure/ui/screens/dialog/entry_form.zig");
 const removals = @import("infrastructure/ui/screens/dialog/entry_removal.zig");
 const drawers = @import("infrastructure/ui/screens/dialog/statement_drawer.zig");
+const states = @import("infrastructure/ui/screens/status.zig");
 const kinds = @import("domain/ledger/kind.zig");
 const statements = @import("domain/ledger/statement.zig");
 const Line = statements.Line;
@@ -317,7 +318,7 @@ pub const Statement = struct {
         _ = try ui.open(.{ .index = 2 }, .{ .width = columns[2].size(ui), .gap = ui.px(2) });
         _ = try ui.open(.{ .name = "top" }, .{ .axis = .row, .width = .{ .grow = 1 }, .cross = .center, .gap = ui.px(theme.space.small) });
         try texts.label(ui, theme, .{ .name = "path" }, try pathOf(context, it), .{ .kind = .strong, .yields = true });
-        if (!it.line.realized()) try badges.badge(ui, theme, .{ .name = "planned" }, messages.text("statement.ui.show.planned"), .warning);
+        if (!it.line.realized()) try states.badge(ui, theme, .{ .name = "planned" }, false);
         if (tx.installed()) {
             const text = try std.fmt.allocPrint(context.scratch, "{d}/{d}", .{ it.line.legs[0].number(), tx.installments });
             try badges.badge(ui, theme, .{ .name = "installment" }, text, .neutral);

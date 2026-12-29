@@ -123,13 +123,13 @@ pub fn checkboxOf(ui: *Ui, theme: *const themes.Theme, key: uis.Key, checked: *b
     const state = try ui.interact(.{ .focusable = true });
     const flipped = activated(ui, state);
     if (flipped) checked.* = !checked.*;
-    _ = try ui.open(.{ .name = "box" }, .{ .width = .{ .fixed = side }, .height = .{ .fixed = side }, .padding = .all(ui.px(5)) });
+    _ = try ui.open(.{ .name = "box" }, .{ .width = .{ .fixed = side }, .height = .{ .fixed = side }, .padding = .all(ui.px(3)) });
     const fill = if (checked.*) theme.palette.primary else shade(theme, state, theme.palette.surface);
     try ui.paint(.{ .fill = .{ .color = fill, .radius = 4 } });
     try outline(ui, theme, state.focused, 4);
     if (checked.*) {
         _ = try ui.leaf(.{ .name = "mark" }, .{ .width = .{ .grow = 1 }, .height = .{ .grow = 1 } });
-        try ui.paint(.{ .fill = .{ .color = theme.palette.on_primary, .radius = 2 } });
+        try ui.paint(.{ .icon = .{ .icon = .check, .color = theme.palette.on_primary } });
     }
     try ui.close();
     const size = try ui.measure(text, style);

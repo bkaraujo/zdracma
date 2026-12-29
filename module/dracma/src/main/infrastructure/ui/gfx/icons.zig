@@ -1,5 +1,5 @@
-//! The icons of Font Awesome Free the app shows, from `commons/icons.zig` (`attribution` there: CC BY 4.0): `sun`,
-//! `moon` and `desktop` of its style solid, turned into quadratic contours, y up, in a square of `units_per_em`, so the
+//! The icons of Font Awesome Free the app shows, from `commons/icons.zig` (`attribution` there: CC BY 4.0), those of
+//! `Icon`, of its style solid, turned into quadratic contours, y up, in a square of `units_per_em`, so the
 //! glyph cache rasterizes them as glyphs of the font `font`, in the color of the command.
 const std = @import("std");
 
@@ -12,7 +12,7 @@ const outlines = @import("infrastructure/ui/gfx/font/outline.zig");
 /// The `FontId` of the icons; no font of the platform has it.
 pub const font: commands.FontId = @fromBackingInt(@intCast(255));
 /// The glyph of each, as `GlyphKey.glyph`; its name is the icon's in Font Awesome.
-pub const Icon = enum(u16) { sun, moon, desktop, gear, @"right-from-bracket" };
+pub const Icon = enum(u16) { sun, moon, desktop, gear, @"right-from-bracket", check, @"circle-check", clock };
 
 pub const Error = error{UnknownIcon} || shapes.Error;
 
