@@ -18,6 +18,11 @@ Pedido do dono (24/12/2026): estes dois documentos regem o código e são lidos 
 - Mudou a arquitetura ou um padrão, o documento muda junto, como o `AGENTS.md` do diretório.
 - Divergência entre eles e um `AGENTS.md`: vale o código conferido e a decisão mais recente do dono; corrija o que ficou falso.
 
+## Memória de decisões
+
+Pedido do dono (28/12/2026): [`docs/decisoes/`](docs/decisoes/README.md) guarda as decisões de arquitetura e de negócio, com
+data e motivo. Leia antes de propor mudança de rumo; decisão nova ou trocada é registrada lá no mesmo PR.
+
 ## Índice de features
 
 Um arquivo por feature em `docs/features/` (pedido do dono, 24/12/2026). Mudou a feature, o arquivo dela muda junto.
