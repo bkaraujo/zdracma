@@ -24,6 +24,7 @@ const form = uis.Id.root.child("account").child("card");
 test "the notices: past the limit the oldest goes; each goes when its time is over" {
     var list: toasts.Toasts = .{};
     try equal(@as(?i64, null), list.due());
+    try equal(@as(?i64, null), list.wake(0));
     list.configure(2, 2, 9);
     try equal(toasts.Place.bottom_right, list.place);
     list.push("um", 0);
@@ -32,6 +33,9 @@ test "the notices: past the limit the oldest goes; each goes when its time is ov
     try equal(@as(u8, 2), list.count);
     try strings("dois", list.text(0));
     try equal(@as(?i64, 2500), list.due());
+    // The line of the time moves until then; the last frame is when it goes.
+    try equal(@as(?i64, 1033), list.wake(1000));
+    try equal(@as(?i64, 2500), list.wake(2490));
     list.expire(2500);
     try equal(@as(u8, 1), list.count);
     try strings("três", list.text(0));
@@ -41,6 +45,48 @@ test "the notices: past the limit the oldest goes; each goes when its time is ov
     try strings("quatro", list.text(0));
     list.expire(5000);
     try equal(@as(u8, 0), list.count);
+    // A long time takes no more frames than a short one needs.
+    list.configure(60, 1, 1);
+    list.push("cinco", 0);
+    try equal(@as(?i64, 300), list.wake(0));
+}
+
+/// How wide the line of the time of the first notice is drawn, and the part it is drawn in.
+fn lineOf(desk: *Desk) ![2]i32 {
+    var arena = std.heap.ArenaAllocator.init(gpa);
+    defer arena.deinit();
+    const themes = @import("infrastructure/ui/toolkit/theme.zig");
+    const ui = &desk.application.ui;
+    const area = ui.area.?;
+    try ui.begin(arena.allocator(), area, ui.scale);
+    try desk.application.preferences.toasts.describe(ui, themes.of(.light), desk.now);
+    var list: @import("infrastructure/ui/gfx/commands.zig").List = .empty;
+    try ui.end(&list);
+    const part = desk.rect(shown.at(0).child("time").child("left"));
+    for (try list.finish()) |command| {
+        if (command == .fill and command.fill.rect.x == part.x and command.fill.rect.y == part.y) return .{ command.fill.rect.w, part.w };
+    }
+    return .{ 0, part.w };
+}
+
+test "the line of a notice goes from its whole width to none as its time goes, and takes no room" {
+    var desk: Desk = undefined;
+    try desk.init(true);
+    defer desk.deinit();
+    desk.application.preferences.toasts.push("Conta criada", desk.now);
+    try desk.draw();
+    const card = desk.rect(shown.at(0));
+    const whole = try lineOf(&desk);
+    try expect(whole[1] > 0);
+    try equal(whole[1], whole[0]);
+    try desk.wait(1500);
+    const half = try lineOf(&desk);
+    try expect(@abs(half[0] * 2 - half[1]) <= 1);
+    try equal(card, desk.rect(shown.at(0)));
+    const line = desk.rect(shown.at(0).child("time").child("left"));
+    try expect(line.x > card.x and line.right() < card.right() and line.bottom() < card.bottom());
+    try desk.wait(1499);
+    try equal(@as(i32, 0), (try lineOf(&desk))[0]);
 }
 
 test "a notice keeps up to its room, without cutting a character in two" {
@@ -99,7 +145,8 @@ test "a new account shows its notice over the screen, until its time is over" {
     try strings("Conta criada", desk.application.preferences.toasts.text(0));
     try expect(desk.rect(shown.at(0)).w > 0);
     try desk.check("toast_action", canvas.surface());
-    try equal(@as(?i64, 3000), desk.application.app().wake());
+    try equal(@as(?i64, 3000), desk.application.preferences.toasts.due());
+    try equal(@as(?i64, 33), desk.application.app().wake());
     // The "x" of a notice closes it before its time.
     desk.application.preferences.toasts.push("outro", 0);
     try desk.draw();

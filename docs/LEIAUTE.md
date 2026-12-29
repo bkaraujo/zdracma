@@ -88,9 +88,12 @@ lugar do conteúdo. Não é um erro que aparece sobre uma tela já desenhada, en
 ## 3. Avisos (toasts)
 
 - Toda ação feita mostra um aviso; posição, tempo e quantidade vêm da Configuração.
+- Uma linha no rodapé do aviso (3 px, cor de destaque) encolhe para a esquerda e marca o tempo que ele ainda fica
+  visível (pedido do dono, 29/12/2026). Fica por cima do cartão, entre os cantos, e não muda o tamanho dele.
 - Os avisos ficam por cima de tudo, inclusive de um diálogo aberto, e não recebem foco nem cliques (o × da web é a
   exceção: fecha o aviso).
-- Teste: `drivers_test.zig`: "the notices show over a dialog…"; `web.zig`: "Configuração…".
+- Teste: `drivers_test.zig`: "the notices show over a dialog…"; `toast_test.zig`: "the line of a notice…"; `web.zig`:
+  "the toast…" e "Configuração…".
 
 ## 4. Abrir e fechar um nível de uma lista
 

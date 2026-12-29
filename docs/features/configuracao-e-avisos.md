@@ -4,7 +4,7 @@ A tela Configuração tem duas abas: Geral, onde ela abre (cartões Avisos e Exi
 
 Configuração abre pelo ícone de engrenagem ao lado do tema, no rodapé do menu; com sessão, o ícone de Sair fica depois dele (pedido do dono, 29/12/2026).
 
-Toda ação mostra um aviso, que some no tempo configurado ou no clique do "×". A tela Configuração define posição, tempo e quantos aparecem. No desktop fica no aparelho; na web, no navegador.
+Toda ação mostra um aviso, que some no tempo configurado ou no clique do "×"; a linha no rodapé dele encolhe e marca o tempo que ainda fica visível (pedido do dono, 29/12/2026). A tela Configuração define posição, tempo e quantos aparecem. No desktop fica no aparelho; na web, no navegador.
 
 O tema escolhido no rodapé também fica guardado: no desktop em `theme.txt`, na web no navegador.
 
