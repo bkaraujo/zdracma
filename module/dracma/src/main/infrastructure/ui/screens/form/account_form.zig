@@ -1,6 +1,6 @@
 // imports: 17
 //! The dialog of an account: new or changed. Name, then its type and the group it goes under, each a dropdown with a
-//! filter. The groups offered are the accounting accounts whose root takes the type (`chart_edit.takes`), in the
+//! filter. The groups offered are the accounting accounts whose root takes the type (`chart_edit.accepts`), in the
 //! chart's order, indented; picking a type the group does not take leaves the group to be chosen again.
 const std = @import("std");
 
@@ -51,7 +51,7 @@ pub const Form = struct {
         const id = parent orelse return;
         const chart = context.chart();
         self.type = chart.get(id).type;
-        if (!chart_edit.takes(chart, chart.get(id), self.type)) self.parent = null;
+        if (!chart_edit.accepts(chart, chart.get(id), self.type)) self.parent = null;
     }
 
     pub fn change(self: *Form, context: *const Context, id: Id) !void {
@@ -123,11 +123,14 @@ pub const Form = struct {
         return .{ .types = kinds, .groups = groups.items, .accounts = accounts.items };
     }
 
-    /// Whether the group `id` takes the type, and is not the account changed or under it.
+    /// Whether the group `id` takes the type, and is not the account changed or under it. The group it is already in
+    /// stays, even past the levels a new account may be at.
     fn takes(self: *const Form, context: *const Context, id: Id) bool {
         const chart = context.chart();
         if (self.editing) |editing| if (chart.within(id, editing)) return false;
-        return chart_edit.takes(chart, chart.get(id), self.type);
+        const stored = if (self.editing) |editing| chart.get(editing).parent else null;
+        if (stored) |parent| if (ids.eql(parent, id)) return chart_edit.takes(chart, chart.get(id), self.type);
+        return chart_edit.accepts(chart, chart.get(id), self.type);
     }
 
     /// Type and group, side by side, and what the groups take.

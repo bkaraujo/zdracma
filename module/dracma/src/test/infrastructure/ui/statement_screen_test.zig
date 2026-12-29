@@ -276,11 +276,14 @@ test "the lines while editing: one added, one taken out, what is missing; a day,
     try expect(drawer.shown != null);
     try desk.click(legs.at(0).child("from"));
     try desk.write("Nubank");
-    try desk.click(option(uis.Id.root.at(0).child("from"), 0));
+    // Under Ativo and Contas bancárias, which only show where it is.
+    try desk.click(option(uis.Id.root.at(0).child("from"), 1));
+    try expect(drawer.edit.rows.items[0].lists[0].open);
+    try desk.click(option(uis.Id.root.at(0).child("from"), 2));
     try equal(named(&desk, "Nubank"), drawer.edit.rows.items[0].from.?);
     try desk.click(legs.at(0).child("to"));
     try desk.write("Supermercado");
-    try desk.click(option(uis.Id.root.at(0).child("to"), 0));
+    try desk.click(option(uis.Id.root.at(0).child("to"), 2));
     try equal(named(&desk, "Supermercado"), drawer.edit.rows.items[0].to.?);
     try desk.click(legs.at(0).child("project").child("list"));
     try desk.click(option(uis.Id.root.at(0).child("project"), 1));

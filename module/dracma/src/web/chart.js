@@ -1,7 +1,7 @@
 /*
  * Plano de contas, after the prototype, in the shell: the tree of the five roots, each account with its type. The groups
  * of the second level start closed; a click on the row of a group opens and closes it, and leaving the screen forgets
- * which were open; the search opens them all. Each row has Nova subconta and, apart from the roots, Editar, Inativar (or
+ * which were open; the search opens them all. Each row has Nova subconta (but those of the last level) and, apart from the roots, Editar, Inativar (or
  * Reativar) and Excluir, which asks where the entries go. Nova conta (the action of the screen) asks the name, the type
  * and the group, which lists only the accounts that hold the type.
  * The server computes everything (GET /chart) and decides every change: the screen only draws and sends what is typed.
@@ -71,7 +71,8 @@
         const name = h("span.leaf", toggle, h(row.root ? "span.strong.cut" : "span.cut", {title: row.name}, row.name),
             row.inactive ? h("span.badge.quiet", App.t("chart.ui.row.inactive")) : null);
         name.style.paddingLeft = `${row.depth * 20}px`;
-        const actions = [button("add", App.t("chart.ui.row.add", {name: row.name}), "add", () => form({parent: id, type: typeUnder(row)}), ".ok-text")];
+        const actions = row.room
+            ? [button("add", App.t("chart.ui.row.add", {name: row.name}), "add", () => form({parent: id, type: typeUnder(row)}), ".ok-text")] : [];
         if (!row.root) {
             actions.push(button("edit", App.t("chart.ui.row.edit", {name: row.name}), "edit", () => form({edit: row})));
             const padlock = App.t(row.inactive ? "chart.ui.row.reactivate" : "chart.ui.row.inactivate", {name: row.name});
@@ -131,14 +132,19 @@
 
     const parents = (type, editing) => {
         const out = editing ? within(idOf(editing)) : new Set();
-        return rows.filter((row) => (row.holds >> bits[type]) & 1 && !out.has(idOf(row)))
+        // The group it is already in stays, even past the levels a new account may be at.
+        const now = editing && type === editing.type ? parentOf(editing) : null;
+        return rows.filter((row) => ((row.holds >> bits[type]) & 1 || row === now) && !out.has(idOf(row)))
             .map((row) => ({value: idOf(row), label: `${"\u00a0\u00a0".repeat(row.depth)}${row.name}`}));
     };
+
+    /** The row of the group `account` is in; null for a root. */
+    const parentOf = (account) => rows.find((row) => row.depth === account.depth - 1 && within(idOf(row)).has(idOf(account))) ?? null;
 
     /** Nova conta (under `parent`, of `type`) or Editar conta (`edit`). */
     const form = ({parent = null, type = "expense", edit = null} = {}) => {
         let chosen = edit ? edit.type : type;
-        let group = edit ? (rows.find((row) => within(idOf(row)).has(idOf(edit)) && row.depth === edit.depth - 1) ?? null) : null;
+        let group = edit ? parentOf(edit) : null;
         group = group ? idOf(group) : parent;
         const name = App.titled("name", App.t("chart.ui.name"),
             h("input", {name: "name", value: edit ? edit.name : "", placeholder: App.t("chart.ui.name.example"), autocomplete: "off", spellcheck: "false"}));

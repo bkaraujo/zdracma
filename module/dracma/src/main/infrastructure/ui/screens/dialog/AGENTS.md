@@ -6,6 +6,8 @@
 
 Entre os campos e o pé, chame `dialog.foot`: numa janela baixa os campos rolam e o pé (erro e botões) fica à vista.
 
+As contas de `entry_form` e `entry_edit` são a árvore toda (`Offer.levels`); só as do 3º nível (`Chart.pickable`) podem ser escolhidas.
+
 Esc fecha primeiro o que está mais em cima: antes de `dialog.begin`, chame `dismiss` do dropdown e do calendário que o diálogo abre. Na edição, uma linha fica no ano em que começou (`Row.year`), mesmo que o dia dela mude de ano.
 
 **Encaixe na arquitetura.** Parte de `screens/`; cada diálogo pertence a uma tela de `../form/` (ou a `../chart.zig`) e é aberto por ela.

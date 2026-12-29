@@ -14,7 +14,7 @@ pub const Scroll = struct { offset: i32 = 0 };
 /// The rows to describe, `first` to before `end`.
 pub const Range = struct { first: usize, end: usize };
 
-pub const Options = struct { height: uis.Size = .{ .grow = 1 }, width: uis.Size = .{ .grow = 1 }, bar: bool = false };
+pub const Options = struct { height: uis.Size = .{ .grow = 1 }, width: uis.Size = .{ .grow = 1 }, bar: bool = false, border: bool = false };
 
 /// The width of the scroll bar, logical pixels.
 pub const bar_width = 10;
@@ -24,6 +24,7 @@ pub fn begin(ui: *Ui, theme: *const themes.Theme, key: uis.Key, scroll: *Scroll,
     if (options.bar) return barred(ui, theme, key, scroll, rows, options);
     const id = try ui.open(key, .{ .width = options.width, .height = options.height });
     try ui.paint(.{ .fill = .{ .color = theme.palette.surface } });
+    if (options.border) try ui.paint(.{ .border = .{ .color = theme.palette.border, .radius = theme.radius } });
     ui.clip();
     const seen = if (ui.rectOf(id)) |rect| rect.h else ui.bounds().h;
     return range(ui, id, scroll, rows, seen);
@@ -36,6 +37,7 @@ fn barred(ui: *Ui, theme: *const themes.Theme, key: uis.Key, scroll: *Scroll, ro
     const room: uis.Insets = .{ .right = ui.px(bar_width) };
     const id = try ui.open(key, .{ .width = options.width, .height = options.height, .padding = room });
     try ui.paint(.{ .fill = .{ .color = theme.palette.surface } });
+    if (options.border) try ui.paint(.{ .border = .{ .color = theme.palette.border, .radius = theme.radius } });
     ui.clip();
     const seen = if (ui.rectOf(id)) |rect| rect.h else ui.bounds().h;
     try bar(ui, theme, scroll, rows, seen);

@@ -33,7 +33,7 @@ pub const mudanca: Id = @splat(54);
 pub const armario: Id = @splat(55);
 pub const pintura: Id = @splat(56);
 
-fn account(id: Id, name: []const u8, t: ledger_wire.Type, parent: Id) ledger_wire.Payload {
+pub fn account(id: Id, name: []const u8, t: ledger_wire.Type, parent: Id) ledger_wire.Payload {
     return .{ .change = .{ .account_created = .{ .id = id, .name = name, .type = t, .parent = parent } } };
 }
 

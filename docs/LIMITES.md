@@ -8,7 +8,7 @@ O build (`build/rules/limits.zig`) falha se esta tabela e o código divergirem. 
 | `access.ledger.name` | - | 60 |
 | `access.name` | - | 80 |
 | `access.password` | 8 | - |
-| `account.depth` | - | 32 |
+| `account.depth` | - | 2 |
 | `account.name` | 2 | 60 |
 | `budget.year` | 1900 | 9999 |
 | `project.item.description` | 2 | 80 |

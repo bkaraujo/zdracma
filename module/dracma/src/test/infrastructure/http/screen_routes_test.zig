@@ -221,6 +221,7 @@ test "the accounts to pick: all of them in the tree's order, the roots by their 
     var roots: u32 = 0;
     for (found.accounts) |choice| {
         if (choice.depth == 0) roots += 1;
+        try equal(choice.depth == 2, choice.pickable);
         if (std.mem.eql(u8, choice.name, "Aluguel")) try equal(@as(u32, 2), choice.depth);
     }
     try equal(@as(u32, 5), roots);
@@ -360,6 +361,9 @@ test "Plano de contas: the tree, the balances of the accounts of money at the en
     try expect(rowNamed(found, "Banco Antigo").?.inactive);
     try expect(rowNamed(found, "Aluguel").?.balance == null);
     try equal(@as(u32, 2), rowNamed(found, "Aluguel").?.depth);
+    try expect(!rowNamed(found, "Aluguel").?.room);
+    try equal(@as(u32, 0), rowNamed(found, "Aluguel").?.holds);
+    try expect(rowNamed(found, "Moradia").?.room);
     try equal(@as(u32, 1), rowNamed(found, "Moradia").?.color);
     try expect(rowNamed(found, "Moradia").?.groups);
     try equal(@as(u32, 0), rowNamed(found, "Mercado").?.color);
