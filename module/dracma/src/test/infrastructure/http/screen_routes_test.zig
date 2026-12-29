@@ -85,7 +85,9 @@ test "Extrato: the accounts with a statement by group, the banks checked; the fi
     try equal(@as(i64, -150_000), found.lines[0].value);
     try equal(fixture.day(2026, 12, 5), found.lines[0].day);
     try expect(!found.lines[0].planned);
-    const imported = lineNamed(found, "PIX PADARIA").?;
+    // By its description, as the drawer titles it, and not by the name the bank gave it.
+    try expect(lineNamed(found, "PIX PADARIA") == null);
+    const imported = lineNamed(found, "Café").?;
     try equalText("Despesas › Mercado", imported.path);
     try equal(@as(i64, -1250), imported.value);
     try equalText("Receitas › Salário", lineNamed(found, "Salário de dezembro").?.path);
