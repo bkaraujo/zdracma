@@ -22,7 +22,7 @@ pub const Browser = struct {
     pub fn open(gpa: Allocator, io: std.Io, driver: []const u8, port: u16) !Browser {
         const colon = std.mem.findScalarLast(u8, driver, ':') orelse return error.InvalidDriver;
         const driver_port = try std.fmt.parseInt(u16, driver[colon + 1 ..], 10);
-        var client: Driver = .{ .io = io, .address = try std.Io.net.IpAddress.parse(driver[0..colon], driver_port) };
+        const client: Driver = .{ .io = io, .address = try std.Io.net.IpAddress.parse(driver[0..colon], driver_port) };
         var arena = std.heap.ArenaAllocator.init(gpa);
         defer arena.deinit();
         const capabilities =

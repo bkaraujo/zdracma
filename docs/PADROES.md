@@ -32,6 +32,7 @@ Exceção só por comentário `// <chave>: N` no lugar (não existe para camadas
   (exceção: parâmetros SQL em `verbose`);
   nada em caminho quente; `domain/` não loga. Dono (`AGENTS.md`, "Logging").
 - **Alocação:** `Allocator` explícito; GPA para vida própria, arena para o que morre junto (`AGENTS.md`, "Alocação").
+- **`const`:** variável que não sofre mutação é `const`, também nos testes e no build; sem exceção. Dono; check (`of_mutability`).
 - **Erros:** `!T`; recusa de negócio é valor (chave de mensagem e parâmetros), nunca texto pronto no domínio.
 - **Dinheiro:** `Money` em centavos, nunca `f64` nem inteiro solto.
 - **Texto visível e mensagem de erro:** chave em `resources/pt_BR.properties` e `en_US.properties`, lida por `messages.text`/`messages.fill`
@@ -101,6 +102,7 @@ Chaves em `build.conf`; detalhe em `build/AGENTS.md`. Nenhuma tem exceção por 
 
 ## O que o build não cobra
 
+- `var` que podia ser `const` quando o tipo não é seguido pela regra (`build/AGENTS.md`, "`never_mutated`"), ou `pub` de container.
 - Dado financeiro ou pessoal no texto do log, onde o cálculo é feito, `f64` para dinheiro fora do domínio.
 - Tela burra além do acima: outra validação na tela, o JavaScript da web, somas em centavos inteiros.
 - Isolamento por usuário (rota, caso de uso, SQL) e texto pronto no código.

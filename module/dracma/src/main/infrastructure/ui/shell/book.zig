@@ -209,7 +209,7 @@ pub const Book = struct {
     /// What is said of the change asked while the ledger had to be read first, now that it was: that the one in doubt
     /// was kept, so that it is not made twice, or that this one is to be asked again.
     fn settle(self: *Book, scratch: Allocator) !Refusal {
-        var doubt = self.doubt orelse return again;
+        const doubt = self.doubt orelse return again;
         self.doubt = null;
         defer doubt.arena.deinit();
         return if (try self.holds(doubt.arena.child_allocator, scratch, doubt.payloads)) saved else again;

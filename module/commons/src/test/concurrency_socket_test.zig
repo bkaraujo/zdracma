@@ -250,7 +250,7 @@ test "a write waits no longer than the timeout for room" {
     var socket, const peer = try pair(20);
     defer socket.close();
     defer _ = linux.close(peer);
-    var chunk: [64 * 1024]u8 = @splat('w');
+    const chunk: [64 * 1024]u8 = @splat('w');
     while (socket.send(&chunk)) |_| {} else |err| try std.testing.expectEqual(error.WriteFailed, err);
     try std.testing.expectEqual(.timeout, socket.failure);
 }

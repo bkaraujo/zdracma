@@ -78,7 +78,7 @@ test "a ledger of the leanest transactions fits the memory its bytes allow, howe
     defer arena.deinit();
     const a = arena.allocator();
     const lean = [_]wire.Leg{ .{ .id = id(1), .account = id(2) }, .{ .id = id(3), .account = id(4) } };
-    var payloads_sent: [1000]wire.Payload = @splat(.{ .change = .{ .transaction_written = .{ .id = id(5), .legs = &lean } } });
+    const payloads_sent: [1000]wire.Payload = @splat(.{ .change = .{ .transaction_written = .{ .id = id(5), .legs = &lean } } });
     const state: wire.State = .{ .version = 1, .payloads = &payloads_sent };
     const bytes = try a.alloc(u8, protobuf.encodedSize(state));
     var out = std.Io.Writer.fixed(bytes);

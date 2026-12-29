@@ -64,7 +64,7 @@ pub const Wire = struct {
     /// Writes at most `chunk` bytes of `bytes`: the timeout bounds the wait for room, and a write of more could block
     /// longer than it.
     fn send(self: *Wire, bytes: []const u8) Writer.Error!usize {
-        var pieces = [1][]const u8{bytes[0..@min(bytes.len, chunk)]};
+        const pieces = [1][]const u8{bytes[0..@min(bytes.len, chunk)]};
         const result = self.operate(.{ .net_write = .{ .socket_handle = self.stream.socket.handle, .data = &pieces } }) orelse
             return error.WriteFailed;
         return result.net_write catch |err| {

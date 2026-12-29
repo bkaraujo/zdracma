@@ -18,9 +18,9 @@ pub fn main(init: std.process.Init) !void {
     const args = try init.minimal.args.toSlice(arena);
     if (args.len != 3) std.process.fatal("usage: {s} <source directory> <output directory>", .{args[0]});
 
-    var from = try std.Io.Dir.cwd().openDir(io, args[1], .{ .iterate = true });
+    const from = try std.Io.Dir.cwd().openDir(io, args[1], .{ .iterate = true });
     defer from.close(io);
-    var to = try std.Io.Dir.cwd().createDirPathOpen(io, args[2], .{});
+    const to = try std.Io.Dir.cwd().createDirPathOpen(io, args[2], .{});
     defer to.close(io);
 
     var branches: std.Io.Writer.Allocating = .init(arena);

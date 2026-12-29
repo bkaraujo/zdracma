@@ -85,7 +85,7 @@ pub const AccessUseCase = struct {
     pub fn issueCode(self: AccessUseCase, io: std.Io, login: []const u8) !Outcome(IssuedCode) {
         var digits: [access.cpf_len]u8 = undefined;
         const cpf = access.validCpfText(&digits, login) orelse return .{ .refused = Refusal.validation("access.login.invalid") };
-        var source: std.Random.IoSource = .{ .io = io };
+        const source: std.Random.IoSource = .{ .io = io };
         const code = signup_code.made(source.interface());
         const hash = signup_code.hash(code);
         try self.directory.keepCode(.{ .login = cpf, .hash = &hash, .lasts_ms = signup_code.lasts_ms });

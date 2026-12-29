@@ -17,7 +17,7 @@ pub fn main(init: std.process.Init) !void {
     const sum = try hexOf(arena, runtime);
     if (!std.mem.eql(u8, sum, args[1])) std.process.fatal("{s}: SHA-256 {s}, not {s}", .{ args[2], sum, args[1] });
 
-    var dir = try std.Io.Dir.cwd().openDir(io, args[3], .{ .iterate = true });
+    const dir = try std.Io.Dir.cwd().openDir(io, args[3], .{ .iterate = true });
     defer dir.close(io);
     var root: std.ArrayList(squashfs.Node) = .empty;
     try root.appendSlice(arena, try directory.nodes(arena, io, dir));

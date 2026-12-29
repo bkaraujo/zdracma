@@ -150,7 +150,7 @@ test "replies to nothing asked and events not handled are ignored; a key's layou
     defer f.deinit();
     try f.boot();
     _ = try f.drain();
-    var fields: [24]u8 = @splat(0);
+    const fields: [24]u8 = @splat(0);
     try f.feed(try xserver.reply(f.arena.allocator(), 999, 0, &fields, "more"));
     var generic: [36]u8 = @splat(0);
     generic[0] = protocol.generic_event;

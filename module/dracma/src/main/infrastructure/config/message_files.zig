@@ -15,7 +15,7 @@ pub fn load(a: std.mem.Allocator, io: std.Io, config: ?[]const u8) !i18n.Catalog
     const text = try std.Io.Dir.cwd().readFileAlloc(io, path, arena.allocator(), .limited(1 << 20));
     const directory = try directoryOf(arena.allocator(), text);
     const full = try std.fs.path.resolve(arena.allocator(), &.{ std.fs.path.dirname(path) orelse ".", directory });
-    var dir = try std.Io.Dir.cwd().openDir(io, full, .{});
+    const dir = try std.Io.Dir.cwd().openDir(io, full, .{});
     defer dir.close(io);
     return i18n.Catalog.load(a, io, dir);
 }

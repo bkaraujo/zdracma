@@ -62,7 +62,7 @@ fn fail(tally: *Tally, path: []const u8, why: []const u8) void {
 }
 
 test "reads the real documents of the machine" {
-    var dir = std.Io.Dir.cwd().openDir(io, root, .{ .iterate = true }) catch |err| switch (err) {
+    const dir = std.Io.Dir.cwd().openDir(io, root, .{ .iterate = true }) catch |err| switch (err) {
         error.FileNotFound => return error.SkipZigTest,
         else => return err,
     };

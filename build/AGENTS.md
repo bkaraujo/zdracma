@@ -28,7 +28,7 @@ Cada arquivo de `src/main` é um módulo Zig com o nome do seu caminho a partir 
 | `-Dtest-shards=N` | em quantos processos os testes de cada projeto rodam ao mesmo tempo (padrão: o número de CPUs); os testes de um arquivo ficam juntos e em ordem no mesmo processo (`build/test_runner.zig`) |
 | `zig build bench` | tempo de um quadro 1920×1080 do renderizador do client, sempre em ReleaseSafe; fora do `test` e do CI |
 | `zig build bench-app` | tempo da troca de tela e de tema da app inteira |
-| `zig build <grupo>` | roda só um grupo de checks: `of_file`, `of_function`, `of_complexity`, `of_architecture`, `of_correctness`, `of_standards`, `of_business` |
+| `zig build <grupo>` | roda só um grupo de checks: `of_file`, `of_function`, `of_complexity`, `of_architecture`, `of_correctness`, `of_mutability`, `of_standards`, `of_business` |
 | `zig build coverage-<projeto>` | só o coverage de um projeto |
 | `zig build test-database` | testes contra um PostgreSQL vivo (`module/dracma/src/test/database.zig`): migrações, trava, isolamento entre livros e o teste de stress do pool; `DRACMA_TEST_DB_PASSWORD` liga, fora do `test`; job `database` do CI |
 | `zig build test-web` | o cliente web num navegador (`module/dracma/src/test/web.zig`: navegação do protótipo, condutores de leiaute e textos iguais aos da nativa (`screens_match.zig`)); `DRACMA_WEBDRIVER` (`host:porta` do chromedriver) liga, fora do `test`; job `web` do CI |
@@ -39,7 +39,7 @@ Backend: **o próprio do Zig em x86_64** (compila mais rápido), **LLVM nas outr
 
 - `module/`: programas executados durante o build: o organizador de imports (`organize_imports.zig`), os grupos de checks (`build.of_<grupo>.zig`), o coverage (`coverage.zig`, `coverage_instrument.zig`), os empacotadores do AppImage (`appimage.zig`) e das imagens Docker (`docker.zig`) e o compilador das folhas do cliente web (`sass.zig`: cada `.scss` ou `.sass` de `src/web`, menos os `_nome`, vira `/static/<nome>.css` no binário; usa `commons/lang/scss.zig`).
 - `rules/`: uma regra por arquivo (`cyclomatic.zig`, `layers.zig`...), sem `main`; cada grupo de `module/` lista as suas.
-- `tools/`: apoio importado pelos de `module/` e `rules/` (`conf.zig`, `source.zig`, `group.zig`, `flow.zig`, `containers.zig`, `coverage_probe.zig`).
+- `tools/`: apoio importado pelos de `module/` e `rules/` (`conf.zig`, `source.zig`, `group.zig`, `flow.zig`, `containers.zig`, `source_index.zig`, `types.zig`, `coverage_probe.zig`).
   Cada arquivo é um módulo que importa os outros pelo caminho a partir da raiz do projeto (`@import("build/tools/source.zig")`, `@import("build/rules/layers.zig")`); `module/` importa todos eles do mesmo jeito. Não use caminhos relativos (`../tools/...`): o Zig os recusa fora da raiz do módulo.
 - `test_runner.zig`: o executor dos testes dos projetos, o da biblioteca do Zig (sem fuzzing) mais `--shard=<k>/<n>`, que roda só uma parte dos arquivos.
 - `docker/`: o que as imagens Docker levam além do binário (o `application.yaml` de cada uma, `server.yaml` e `desktop.yaml`), o `compose.yaml` do server com o PostgreSQL e o `desktop.sh` que abre o desktop na tela do host (`docker/AGENTS.md`); o empacotador é `module/docker.zig`.
@@ -95,6 +95,7 @@ Alguns limites aceitam um comentário `// <chave>: N` acima da função (ou abri
 | | `dumb_screen` | `screen`, `screen_debt` | tela que põe limite em número digitado ou soma dinheiro; o que já existe é contado por arquivo |
 | `of_correctness` | `errdefer` | `errdefer` | alocações sem `errdefer` antes da próxima; `arenas` lista alocadores que são arenas |
 | | `unwraps` | `unwraps` | `.?` e `unreachable` por função (testes fora) |
+| `of_mutability` | `never_mutated` | — | `var` que nunca é mutada e devia ser `const`; **sem exceção** |
 
 `layer = <arquivos>: <módulos proibidos>`: nomes como `<projeto>/<caminho>`, separados por espaço; terminar em `/` é um diretório.
 Em `layers`, imports sem prefixo contam como do próprio projeto (`dracma/domain/...`); `commons/...` é sempre a biblioteca.
@@ -103,9 +104,17 @@ Em `layers`, imports sem prefixo contam como do próprio projeto (`dracma/domain
 - `module/<projeto>/src/main`: a partir do `src/main` do projeto (`lang/json.zig`), ou `commons/<caminho>` para a biblioteca;
 - `build/module`, `build/rules` e `build/tools`: a partir da raiz do projeto (`build/tools/source.zig`).
 
-Recusa `./x.zig`, `../x.zig` e nomes que não são arquivo a partir dessa raiz (`json.zig` dentro de `lang/`). Só esta regra também olha `build/` (`reads_build = true`; o `of_architecture` passa os diretórios do build depois de `--`); as demais olham só os `src/main`.
+Recusa `./x.zig`, `../x.zig` e nomes que não são arquivo a partir dessa raiz (`json.zig` dentro de `lang/`). Esta regra também olha `build/` (`reads_build = true`; o `of_architecture` passa os diretórios do build depois de `--`), e a `never_mutated` olha tudo; as demais, só os `src/main`.
 
-Ferramentas de `tools/`: `conf.zig` (lê `build.conf`), `source.zig` (acha funções e os comentários `// chave: N`), `group.zig` (lê os fontes uma vez e roda as regras de um grupo; `Unit` guarda o parse e o fluxo),
+**`never_mutated`:** o compilador já recusa a `var` local que só é lida, mas conta como mutação qualquer `&x` e qualquer chamada de método, e não olha as de container. A regra pega o que ele deixa passar:
+- `&x` ou `x[a..b]` entregue a um `*const T` ou `[]const T`, e `_ = &x`;
+- método que recebe `self: T` ou `self: *const T` (o `close` de `std.Io.Dir`);
+- slice ou ponteiro nunca reatribuído: muda o que ele aponta, não ele;
+- `var` de container ou do arquivo que ninguém muda (as `pub`, `extern` e `export` ficam de fora).
+
+Olha `src/main`, `src/test` e `src/bench` dos projetos, `build/module`, `build/rules`, `build/tools` e os arquivos de `loose_sources` do `build.zig` (ele mesmo, o `test_runner.zig` e os geradores). Os tipos vêm de `tools/types.zig`, só pela sintaxe, e entram no `std` do Zig (`--std=<lib>`, só para este grupo). O que ele não consegue seguir conta como mutação: a regra não acusa errado, mas pode deixar passar (argumento de `anytype`, item de tupla, tipo vindo de desestruturação).
+
+Ferramentas de `tools/`: `conf.zig` (lê `build.conf`), `source.zig` (acha funções e os comentários `// chave: N`), `group.zig` (lê os fontes uma vez e roda as regras de um grupo; `Unit` guarda o parse e o fluxo), `source_index.zig` (declarações por nome e imports resolvidos, cada arquivo lido uma vez) e `types.zig` (o tipo de uma expressão, até onde a sintaxe diz),
 `flow.zig` (fluxo de controle: nesting e cognitive), `containers.zig` (structs: fields e public_functions), `unit_path.zig` (o nome `<projeto>/<caminho>` das regras), `coverage_probe.zig` (usado pelo coverage), `directory.zig` (os arquivos de um diretório como os nós do `squashfs.zig`, lidos pelos dois empacotadores), `oci.zig` (imagem OCI de uma camada, no arquivo que o `docker load` lê: layout OCI 1.0 e o `manifest.json` do `docker save`; tar ustar sem compressão, tudo de root salvo o que a entrada diz, data 0 e ordenado, para a mesma entrada dar os mesmos digests), `squashfs.zig` (imagem squashfs 4.0 do AppImage: blocos em zlib quando encolhem, sem fragmentos, metadados sem compressão, tudo de root e com a mesma data, para a mesma entrada dar a mesma imagem).
 O `build.zig` também roda os `test` de **todo** `.zig` de `module/`, `rules/` e `tools/`.
 

@@ -333,7 +333,7 @@ const Echo = struct {
 test "a question asked at once or on the runner; one dropped, or with no memory for its answer, is not taken" {
     var asking: Echo.Asking = .init(gpa);
     defer asking.deinit();
-    var password = "segredo".*;
+    const password = "segredo".*;
     try asking.ask(null, .{}, .{ .text = "um", .password = &password });
     try strings("um", asking.take().?.result.text);
     try expect(asking.take() == null);

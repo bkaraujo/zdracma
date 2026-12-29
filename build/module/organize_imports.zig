@@ -46,7 +46,7 @@ fn organizeRoot(init: std.process.Init, general: []const u8, root: []const u8, c
         .line_length = settings.number("line_length"),
         .file_length = settings.number("file_length"),
     };
-    var dir = try std.Io.Dir.cwd().openDir(io, root, .{ .iterate = true });
+    const dir = try std.Io.Dir.cwd().openDir(io, root, .{ .iterate = true });
     defer dir.close(io);
     var walker = try dir.walk(arena);
     defer walker.deinit();
@@ -263,7 +263,7 @@ const File = struct {
     fn findMoves(self: *const File, limits: Limits) ![]const Move {
         const bodies = try self.findBodies();
         const lengths = try self.functionLengths(limits);
-        var added = try self.arena.alloc(u32, lengths.len);
+        const added = try self.arena.alloc(u32, lengths.len);
         @memset(added, 0);
         var moves: std.ArrayList(Move) = .empty;
         for (self.decls, 0..) |decl, index| {
@@ -320,7 +320,7 @@ const File = struct {
     /// The body where every use of the import `owner` and of its aliases is, when there is only one.
     fn onlyBody(self: *const File, owner: usize, bodies: []const Body) !?Body {
         const tree = self.tree;
-        var uses = try self.arena.alloc(usize, self.decls.len);
+        const uses = try self.arena.alloc(usize, self.decls.len);
         @memset(uses, 0);
         var found: ?Body = null;
         for (self.decls) |decl| {

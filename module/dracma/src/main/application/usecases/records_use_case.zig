@@ -144,7 +144,7 @@ pub const RecordsUseCase = struct {
         var archived: std.ArrayList(ArchivedProject) = .empty;
         for (groups) |group| try result.append(scratch, .{ .id = group.id, .name = group.name, .projects = &.{} });
         try result.append(scratch, .{ .id = null, .name = messages.text("report.project.no_group"), .projects = &.{} });
-        var cards = try scratch.alloc(std.ArrayList(ProjectCard), result.items.len);
+        const cards = try scratch.alloc(std.ArrayList(ProjectCard), result.items.len);
         for (cards) |*each| each.* = .empty;
         for (listed) |listed_project| {
             if (std.mem.indexOf(u8, try texts.normalize(scratch, listed_project.name), wanted) == null) continue;

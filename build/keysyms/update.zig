@@ -15,9 +15,9 @@ pub fn main(init: std.process.Init) !void {
     const args = try init.minimal.args.toSlice(arena);
     if (args.len != 3) std.process.fatal("usage: {s} <X11 include directory> <output directory>", .{args[0]});
 
-    var include = try std.Io.Dir.cwd().openDir(io, args[1], .{});
+    const include = try std.Io.Dir.cwd().openDir(io, args[1], .{});
     defer include.close(io);
-    var out = try std.Io.Dir.cwd().createDirPathOpen(io, args[2], .{});
+    const out = try std.Io.Dir.cwd().createDirPathOpen(io, args[2], .{});
     defer out.close(io);
 
     var keysyms: std.ArrayList(Keysym) = .empty;

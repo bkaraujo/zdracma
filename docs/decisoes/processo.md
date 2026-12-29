@@ -21,3 +21,4 @@
 | 28/12/2026 | Cobertura medida só no CI, para o `zig build test` local ser rápido. |
 | 28/12/2026 | Testes não escrevem log no console; em `verbose`, o log traz os parâmetros SQL. |
 | 28/12/2026 | O limite de imports conta só os do topo do arquivo. |
+| 29/12/2026 | "Variável que não sofre mutação deve ser const": o build barra, no código, nos testes e no próprio build (`of_mutability`). |

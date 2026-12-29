@@ -12,6 +12,8 @@ const tools_dir = "build/tools";
 /// Runs the tests of a binary in parallel processes, each with its share of the files: `--shard=<k>/<n>`.
 const test_runner = "build/test_runner.zig";
 const conf_file = "build.conf";
+/// The code of the build out of the directories above, held only to `of_mutability`.
+const loose_sources = [_][]const u8{ "build.zig", test_runner, "build/fontawesome/update.zig", "build/keysyms/update.zig" };
 /// Organizes the `@import`s of the sources before the checks and the compilation: `organize_imports.zig` in `checks_dir`.
 const organizer_file = "organize_imports.zig";
 /// `-Dimports=check` (the CI) only checks that the imports are organized, without rewriting them.
@@ -478,7 +480,7 @@ const passwords_key = "DRACMA_PDF_PASSWORDS";
 /// into. The build is configured again when a folder changes, so a new file is seen.
 fn treeFiles(b: *std.Build, dir_path: []const u8) []const std.Build.LazyPath {
     const io = b.graph.io;
-    var dir = b.root.openDir(io, dir_path, .{ .iterate = true }) catch |err| std.debug.panic("{s}: {t}", .{ dir_path, err });
+    const dir = b.root.openDir(io, dir_path, .{ .iterate = true }) catch |err| std.debug.panic("{s}: {t}", .{ dir_path, err });
     defer dir.close(io);
     b.dependOnDirectoryContents(b.path(dir_path));
 
@@ -630,7 +632,7 @@ fn sheetsOf(b: *std.Build, names: []const []const u8) Sheets {
     var sources: std.Io.Writer.Allocating = .init(b.allocator);
     for (paths.items) |path| {
         b.dependOnFileContents(b.path(path));
-        var dir = b.root.openDir(io, std.fs.path.dirname(path).?, .{}) catch |err| std.debug.panic("{s}: {t}", .{ path, err });
+        const dir = b.root.openDir(io, std.fs.path.dirname(path).?, .{}) catch |err| std.debug.panic("{s}: {t}", .{ path, err });
         defer dir.close(io);
         const bytes = dir.readFileAlloc(io, std.fs.path.basename(path), b.allocator, .limited(16 << 20)) catch |err| std.debug.panic("{s}: {t}", .{ path, err });
         sources.writer.print("{s}\x00{s}\x00", .{ path, bytes }) catch @panic("OOM");
@@ -657,7 +659,7 @@ const web_fonts = [_][]const u8{ "LiberationSans-Regular.ttf", "LiberationSans-B
 fn addWebFiles(into: *std.Build.Module, commons: Modules) void {
     const b = into.owner;
     const io = b.graph.io;
-    var dir = b.root.openDir(io, web_dir, .{ .iterate = true }) catch |err| std.debug.panic("{s}: {t}", .{ web_dir, err });
+    const dir = b.root.openDir(io, web_dir, .{ .iterate = true }) catch |err| std.debug.panic("{s}: {t}", .{ web_dir, err });
     defer dir.close(io);
     b.dependOnDirectoryContents(b.path(web_dir));
 
@@ -698,7 +700,7 @@ fn addWebFiles(into: *std.Build.Module, commons: Modules) void {
         writeWebFile(out, name, bytes) catch @panic("OOM");
     }
     const messages = messagesScript(b);
-    var fonts = b.root.openDir(io, web_fonts_dir, .{}) catch |err| std.debug.panic("{s}: {t}", .{ web_fonts_dir, err });
+    const fonts = b.root.openDir(io, web_fonts_dir, .{}) catch |err| std.debug.panic("{s}: {t}", .{ web_fonts_dir, err });
     defer fonts.close(io);
     for (web_fonts) |name| {
         const path = b.fmt("{s}/{s}", .{ web_fonts_dir, name });
@@ -738,7 +740,7 @@ fn messagesScript(b: *std.Build) []const u8 {
     const name = messages_files[0];
     const path = messages_dir ++ "/" ++ name;
     b.dependOnFileContents(b.path(path));
-    var dir = b.root.openDir(io, messages_dir, .{}) catch |err| std.debug.panic("{s}: {t}", .{ messages_dir, err });
+    const dir = b.root.openDir(io, messages_dir, .{}) catch |err| std.debug.panic("{s}: {t}", .{ messages_dir, err });
     defer dir.close(io);
     const text = dir.readFileAlloc(io, name, b.allocator, .limited(1 << 20)) catch |err| std.debug.panic("{s}: {t}", .{ path, err });
     var script: std.Io.Writer.Allocating = .init(b.allocator);
@@ -796,7 +798,7 @@ fn rules(b: *std.Build, shared: Modules) Modules {
 /// The `.zig` files of `dir_path` as modules named by their path, each importing the others and all of `base`.
 fn directoryModules(b: *std.Build, dir_path: []const u8, base: Modules) Modules {
     const io = b.graph.io;
-    var dir = b.root.openDir(io, dir_path, .{ .iterate = true }) catch |err| std.debug.panic("{s}: {t}", .{ dir_path, err });
+    const dir = b.root.openDir(io, dir_path, .{ .iterate = true }) catch |err| std.debug.panic("{s}: {t}", .{ dir_path, err });
     defer dir.close(io);
     b.dependOnDirectoryContents(b.path(dir_path));
 
@@ -825,7 +827,7 @@ fn checks(b: *std.Build, imports: ImportsMode) Checks {
     const io = b.graph.io;
     const shared = tools(b);
     const ruleset = rules(b, shared);
-    var dir = b.root.openDir(io, checks_dir, .{ .iterate = true }) catch |err| std.debug.panic("{s}: {t}", .{ checks_dir, err });
+    const dir = b.root.openDir(io, checks_dir, .{ .iterate = true }) catch |err| std.debug.panic("{s}: {t}", .{ checks_dir, err });
     defer dir.close(io);
     b.dependOnDirectoryContents(b.path(checks_dir));
 
@@ -859,6 +861,9 @@ fn checks(b: *std.Build, imports: ImportsMode) Checks {
         if (!std.mem.startsWith(u8, item.name, "build.")) continue;
         const name = b.dupe(item.name["build.".len .. item.name.len - ".zig".len]);
         const check = b.addRunArtifact(b.addExecutable(.{ .name = name, .root_module = checker }));
+        const mutability = std.mem.eql(u8, name, "of_mutability");
+        // It follows the types into Zig's `std`.
+        if (mutability) check.addPrefixedDirectoryArg("--std=", .zig_lib);
         check.addFileArg(b.path(conf_file));
         // Only the application's own code: not the tests, the build tools or the dependencies.
         for (projects) |project| {
@@ -866,6 +871,7 @@ fn checks(b: *std.Build, imports: ImportsMode) Checks {
             addOwnConf(b, check, project);
         }
         addInputs(check, sources.items);
+        if (mutability) addEverySource(b, check, build_sources);
         // The imports of the build itself are held to the same rule, and only to it: its code has other limits.
         if (std.mem.eql(u8, name, "of_architecture")) {
             check.addArg("--");
@@ -882,6 +888,24 @@ fn checks(b: *std.Build, imports: ImportsMode) Checks {
     for (run.items) |step| step.dependOn(organized);
     for (tests.items) |step| step.dependOn(organized);
     return .{ .run = run.items, .tests = tests.items, .organized = organized };
+}
+
+/// Gives `check` also the tests and the benches of the projects and the build itself: a `var` is held to the same rule everywhere.
+fn addEverySource(b: *std.Build, check: *std.Build.Step.Run, build_sources: []const std.Build.LazyPath) void {
+    for (projects) |project| {
+        for ([_][]const u8{ "test", "bench" }) |kind| {
+            const dir = b.fmt("module/{s}/src/{s}", .{ project.name, kind });
+            b.root.access(b.graph.io, dir, .{}) catch |err| switch (err) {
+                error.FileNotFound => continue,
+                else => std.debug.panic("{s}: {t}", .{ dir, err }),
+            };
+            check.addDirectoryArg(b.path(dir));
+            addInputs(check, treeFiles(b, dir));
+        }
+    }
+    addInputs(check, build_sources);
+    for ([_][]const u8{ checks_dir, rules_dir, tools_dir }) |dir| check.addDirectoryArg(b.path(dir));
+    for (loose_sources) |file| check.addFileArg(b.path(file));
 }
 
 /// `build/module/organize_imports.zig` over the sources of every project (`src/main`, `src/test`, `src/bench`) and of
@@ -934,7 +958,7 @@ fn sourceModulesFrom(
     const source_dir = b.fmt("module/{s}/src/main", .{project.name});
     var result: Modules = .empty;
 
-    var dir = b.root.openDir(io, source_dir, .{ .iterate = true }) catch |err| std.debug.panic("{s}: {t}", .{ source_dir, err });
+    const dir = b.root.openDir(io, source_dir, .{ .iterate = true }) catch |err| std.debug.panic("{s}: {t}", .{ source_dir, err });
     defer dir.close(io);
     b.dependOnDirectoryContents(b.path(source_dir));
 
