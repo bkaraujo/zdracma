@@ -8,8 +8,10 @@ O desenho atual está em [`ARQUITETURA.md`](../ARQUITETURA.md); aqui ficam as es
 |---|---|
 | 13/12/2026 | Zig, sem framework e só com a `std`; construído por agentes de programação. |
 | 13/12/2026 | Renderização única: primitivas próprias desenhadas pelo projeto, sem GTK. |
+| 15/12/2026 | O desenho não usa emoji, rosca, sombra nem degradê; a letra é a Liberation Sans. |
+| 16/12/2026 | Ícones do Font Awesome Free (SVG, não fonte), guardados no `commons`, com crédito na tela Sobre. |
 | 16/12/2026 | X11 como reserva onde não há Wayland. |
-| 22/12/2026 | Binário musl estático; por isso o teclado (XKB, teclas mortas, Compose) é lido em Zig, sem `libxkbcommon`. |
+| 22/12/2026 | Binário musl estático; por isso o teclado (XKB, teclas mortas, Compose) é lido em Zig, sem `libxkbcommon`. Escolhido no lugar do musl dinâmico. |
 | 25/12/2026 | Sem Vulkan: "Relatórios no servidor, só CPU". |
 | 25/12/2026 | Texto visível e mensagens de erro em `resources`, nunca no código. |
 | 25/12/2026 | Regras de negócio e de arquitetura declaradas no código, lidas pelo build e pelo próprio negócio; o build barra o desvio. |
@@ -25,17 +27,22 @@ Observado no código (sem decisão dele): Wayland, X11 e D-Bus são falados dire
 | 19/12/2026 | Conexão de banco por transação, pool compartilhado com o mínimo de conexões. Teste de stress do pool "é de absoluta importância". |
 | 19/12/2026 | No `server` o isolamento sobe para o sistema: o banco não sabe quem pede; o filtro HTTP e o caso de uso garantem o usuário. |
 | 19/12/2026 | Senha conferida pela aplicação no `server`. |
+| 19/12/2026 | `client` e `server` falam só HTTP; o `client` usa HTTPS apenas com HTTP/1.1 (a `std` não negocia o protocolo). A aplicação aceita o estado "servidor fora do ar", aprovado no protótipo. |
+| 19/12/2026 | O servidor confere cada mudança recebida; a inválida é recusada (`422`). |
 | 19/12/2026 | Gravação do livro com versão (lock otimista): quem chega depois relê. |
 | 19/12/2026 | API em Protocol Buffers completo, com protobuf próprio no `commons`: struct anotada, campo desconhecido descartado. |
 | 20/12/2026 | Driver de banco que não prende a thread: quem espera IO fica de lado (fibras próprias). |
 | 20/12/2026 | O binário do `server` entrega o cliente web, como no Java. |
-| 20/12/2026 | Web em jQuery falando o próprio protobuf, sem API JSON. |
+| 20/12/2026 | Web em jQuery falando o próprio protobuf, sem API JSON. O `wire.js` é gerado na compilação a partir das estruturas em Zig. |
+| 24/12/2026 | Gravação sem resposta é conferida relendo o livro, para não ser feita duas vezes. |
+| 24/12/2026 | Entrar e Criar usuário só aceitam corpo protobuf; `chunk` malformado é recusado. Versão mínima do PostgreSQL elevada para as com correções de segurança (15.20, 16.16, 17.12, 18.7). |
+| 25/12/2026 | Os relatórios (Início, Evolução, Patrimônio e Orçamento) vêm calculados do servidor também para o desktop; ele desenha as próprias telas. |
 
 ## Banco
 
 | Data | Decisão |
 |---|---|
-| 19/12/2026 | Tudo em PostgreSQL. Esquemas próprios `app` e `finance`; o `public` do Java não muda. |
+| 19/12/2026 | Tudo em PostgreSQL. Esquemas próprios `app` e `finance`; o `public` do Java não muda. O `zdracma` tem as próprias migrações, só para a frente; pede PostgreSQL 15+ e um dono com `createrole`. |
 | 19/12/2026 | `standalone`: um papel do PostgreSQL por usuário e trava de uso exclusivo do banco. |
 
 ## Concorrência
@@ -43,14 +50,17 @@ Observado no código (sem decisão dele): Wayland, X11 e D-Bus são falados dire
 | Data | Decisão |
 |---|---|
 | 16/12/2026 | Pool genérico de objetos e um pool de threads compartilhado. "De preferência a locks otimistas". Prioridade: estabilidade, desempenho, memória. |
+| 20/12/2026 | Fibras próprias para o driver, porque a `std` do Zig 0.17.1 não tem rede assíncrona (PRs #32 a #34). |
+| 24/12/2026 | "As conexões http, o pool db, o a interface gtk devem cada uma rodar em threads próprias... não devem congelar a aplicação". "Fluidez e acertividade são prioridade antes do desempenho". |
 | 24/12/2026 | Desktop não trava esperando rede, banco ou disco: três filas próprias (exceção à regra de não criar threads). |
 
 ## Entrega
 
 | Data | Decisão |
 |---|---|
-| 22/12/2026 | AppImage com o binário musl estático. |
-| 22/12/2026 | Imagens Docker do desktop e do `server` geradas em Zig, sem Dockerfile. |
+| 22/12/2026 | AppImage com o binário musl estático, o runtime oficial do projeto AppImage fixado por versão e o squashfs escrito em Zig; distribuição em `ReleaseSafe`. |
+| 22/12/2026 | Imagens Docker do desktop e do `server` geradas em Zig, sem Dockerfile: sem shell nem libc, usuário sem privilégio, compose com PostgreSQL; nada é publicado em registro. |
+| 28/12/2026 | O log leva no nome o modo e a hora de início; o do `standalone` é reiniciado a cada execução (commit). |
 
 ## Substituídas
 
@@ -59,5 +69,7 @@ Observado no código (sem decisão dele): Wayland, X11 e D-Bus são falados dire
 | 13/12/2026 | Portar para Rust. | Zig (corrigido no mesmo dia). |
 | 13/12/2026 | Vulkan, com CPU quando não houver. | Só CPU (25/12). |
 | 19/12/2026 | Isolamento pelo PostgreSQL também no `server`. | No `server`, pela aplicação (19/12); o RLS vale no `standalone`. |
+| 16/12/2026 | Sem fibras por enquanto. | Fibras próprias no driver (20/12). |
+| 21/12/2026 | Alterar as migrações do Java só depois da primeira versão. | Nada é alterado no projeto Java (21/12). |
 | 21/12/2026 | Administradores por login (`dracma.admin.logins`). | Por CPF, `dracma.admin.cpfs` (23/12). |
 | 28/12/2026 | Plano por etapas em `docs/PLANO.md`. | Removido; vale `ARQUITETURA.md`. |

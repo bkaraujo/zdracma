@@ -17,7 +17,7 @@ Esta pasta é histórico e motivo. A regra em vigor continua em [`ARQUITETURA.md
 
 - Decisão nova entra no mesmo PR da mudança: data, o que foi decidido, o motivo quando dito e, se houver, o que ela substitui.
 - Só entra o que o dono decidiu ou aprovou. Pergunta sem resposta vai em "Em aberto"; o que só se lê no código vai marcado
-  como observado.
+  como observado. "(commit)" marca o que vem só do histórico do Git, sem conversa registrada.
 - Decisão trocada não é apagada: passa para "Substituídas", no fim do arquivo, apontando a que vale.
 
 "Palavras do dono" aparecem entre aspas, como foram escritas.
