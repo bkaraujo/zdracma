@@ -970,6 +970,8 @@ test "Orçamento: a month edited in its cell, Tab and Enter move, what is refuse
     try equalText("Salário|1.000,00|0,00|0,00|0,00|0,00|0,00|0,00|0,00|0,00|0,00|0,00|0,00|1.000,00|8.000,00", try b.text(a, rows_script, .{"[data-row=Salário]"}));
     try equalText("Receitas previstas 1.000,00", try b.text(a, "return document.querySelector('[data-figure=income]').innerText.replace(/\\s+/g, ' ').trim();", .{}));
 
+    // Moradia starts closed: opened, the keys move to its account too.
+    try b.click("[data-row=Moradia] .toggle");
     try b.click("[data-row=Mercado] button[aria-label='Mercado, março']");
     try b.fill("[data-editing] input", "1.600");
     try b.press("[data-editing] input", "Enter", false);
