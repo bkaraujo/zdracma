@@ -64,7 +64,7 @@ pub const Entry = struct {
     day: i32 = 0,
     description: []const u8 = "",
     value: i64 = 0,
-    transaction: ids.Id = @splat(0),
+    transaction: Id = @splat(0),
     pub const protobuf = .{ .day = .{ 1, .sint }, .description = .{ 2, .string }, .value = .{ 3, .sint }, .transaction = 4 };
 };
 
