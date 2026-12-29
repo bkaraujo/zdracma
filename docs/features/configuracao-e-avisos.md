@@ -1,5 +1,7 @@
 # Configuração e avisos
 
+A tela Configuração tem duas abas: Geral, onde ela abre (cartões Avisos e Exibição), e Sobre (programa, dados, fonte, ícones e valores). Sobre não é item do menu (pedido do dono, 29/12/2026).
+
 Toda ação mostra um aviso, que some no tempo configurado ou no clique do "×". A tela Configuração define posição, tempo e quantos aparecem. No desktop fica no aparelho; na web, no navegador.
 
 O tema escolhido no rodapé também fica guardado: no desktop em `theme.txt`, na web no navegador.
@@ -16,5 +18,7 @@ No cartão Exibição (pedido do dono, 28/12/2026):
 - `module/dracma/src/main/infrastructure/ui/screens/form/preferences.zig`
 - `module/dracma/src/main/infrastructure/ui/shell/input.zig` e `app.zig` (`resize`)
 - `module/dracma/src/main/infrastructure/ui/widgets/toast.zig`
+- `module/dracma/src/main/infrastructure/ui/screens/form/about.zig`
 - `module/dracma/src/web/settings.js`
+- `module/dracma/src/web/about.js`
 - `module/dracma/src/web/components.js` (`Toast`, `Display`)

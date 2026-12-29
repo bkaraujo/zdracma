@@ -126,7 +126,7 @@ const groups = [_]struct { []const u8, []const u8, []const struct { []const u8, 
     .{ "records", "Cadastro", &.{ .{ "chart", "Plano de contas" }, .{ "projects", "Projetos" }, .{ "budget", "Orçamento" } } },
     .{ "entries", "Lançamentos", &.{ .{ "statement", "Extrato" }, .{ "installments", "Parcelamentos" }, .{ "importing", "Importação" } } },
 };
-const foot = "Conflitos|Livro e membros|Configuração|Sair|Sobre";
+const foot = "Conflitos|Livro e membros|Configuração|Sair";
 
 /// The tools of each screen: period, search and action.
 const tools = [_]struct { []const u8, []const u8, bool, ?[]const u8 }{
@@ -141,7 +141,6 @@ const tools = [_]struct { []const u8, []const u8, bool, ?[]const u8 }{
     .{ "chart", "none", true, "Nova conta" },
     .{ "conflicts", "none", true, null },
     .{ "settings", "none", false, null },
-    .{ "about", "none", false, null },
 };
 
 const groups_script =
@@ -1320,7 +1319,7 @@ test "Configuração: Control and the wheel change the font under the pointer; t
     try equalText("300", try b.text(a, table, .{}));
 }
 
-test "Sobre: what the program is" {
+test "Configuração: the tab Sobre says what the program is; the screen opens on Geral" {
     var setup: Setup = undefined;
     try setup.init();
     defer setup.deinit();
@@ -1329,9 +1328,18 @@ test "Sobre: what the program is" {
     defer arena.deinit();
     const a = arena.allocator();
     try setup.open();
-    try b.go("/sobre");
-    try b.waitSelector("[data-about]");
+    try b.go("/configuracao");
+    const chosen = "return [...document.querySelectorAll('[role=tab]')].map((tab) => tab.textContent + ':' + tab.ariaSelected).join('|') + '|' + document.querySelectorAll('.tab-page:not([hidden]) [data-about]').length;";
+    try b.waitSelector("[role=tab]");
+    try equalText("Geral:true|Sobre:false|0", try b.text(a, chosen, .{}));
+    try b.click("[data-tab='1']");
+    try equalText("Geral:false|Sobre:true|5", try b.text(a, chosen, .{}));
     try equalText("Programa|Dados|Fonte|Ícones|Valores", try b.text(a, "return [...document.querySelectorAll('[data-about]')].map((one) => one.dataset.about).join('|');", .{}));
+    try b.click(".foot [data-nav=ledger]");
+    try b.waitText(".bar .title", "Livro e membros");
+    try b.click(".foot [data-nav=settings]");
+    try b.waitSelector("[role=tab]");
+    try equalText("Geral:true|Sobre:false|0", try b.text(a, chosen, .{}));
 }
 
 test "Administração: in the menu of an administrator; the password typed again, the mode with its health, and Sair do modo" {
@@ -1345,7 +1353,7 @@ test "Administração: in the menu of an administrator; the password typed again
     setup.served.api.routes.admins = &Api.admins;
     try setup.open();
     const feet = "return [...document.querySelectorAll('.foot .nav-item')].map((item) => item.textContent).join('|');";
-    try equalText("Conflitos|Livro e membros|Configuração|Administração|Sair|Sobre", try b.text(a, feet, .{}));
+    try equalText("Conflitos|Livro e membros|Configuração|Administração|Sair", try b.text(a, feet, .{}));
 
     try b.click(".foot [data-nav=admin]");
     try b.waitText(".bar .title", "Administração");

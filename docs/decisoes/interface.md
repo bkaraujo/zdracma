@@ -34,3 +34,4 @@ Os condutores em vigor estão em [`LEIAUTE.md`](../LEIAUTE.md).
 | 28/12/2026 | Cores e tamanhos das duas interfaces num só `theme.css` (PR #74). |
 | 28/12/2026 | A web não tem endereço por tela nem voltar, como a nativa (31 diferenças alinhadas, PR #73). |
 | 28/12/2026 | Configuração ganha aceleração do scroll e tamanho das fontes; a tela Componentes sai. |
+| 29/12/2026 | Sobre sai do menu e vira uma aba de Configuração (abas Geral e Sobre), nos três modos; o protótipo passa a mostrar os menus do app (Conflitos e Administração). Protótipo aprovado no mesmo dia. |

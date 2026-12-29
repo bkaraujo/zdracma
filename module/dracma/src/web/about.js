@@ -1,7 +1,7 @@
 /*
- * Sobre, as on the desktop: what the program is, where its data are, its font and icons, and how values are shown.
+ * Sobre, a tab of Configuração (settings.js), as on the desktop: what the program is, where its data are, its font and icons, and how values are shown.
  */
-(() => {
+const About = (() => {
     "use strict";
     const h = App.h;
     const lines = [
@@ -12,6 +12,8 @@
         [App.t("about.values"), App.t("about.values.web")],
     ];
 
-    Shell.body("about", {draw: (body) => App.fill(body, h("section.card.about", lines.map(([label, text]) =>
-        h("div.about-line", {"data-about": label}, h("span.tag", label), h("span", text)))))});
+    return Object.freeze({
+        card: () => h("section.card.about", lines.map(([label, text]) =>
+            h("div.about-line", {"data-about": label}, h("span.tag", label), h("span", text)))),
+    });
 })();

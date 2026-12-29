@@ -1,6 +1,6 @@
 /*
  * The shell of an open ledger, after the prototype: the menu on the side (Relatórios, Cadastro, Lançamentos, one group open
- * at a time, then Conflitos, Livro e membros, Configuração, Administração for an administrator, Sair and Sobre), the name of the screen alone in
+ * at a time, then Conflitos, Livro e membros, Configuração, Administração for an administrator, and Sair), the name of the screen alone in
  * the middle of the top bar, and under it the tools of the screen (period, search and action) and the screen itself.
  * Alt+Up and Alt+Down go through the screens of the menu; Alt+Left and Alt+Right move the period.
  * The names, the order and the tools are those of the desktop (navigation_test.zig), checked by the web's own test.
@@ -24,7 +24,6 @@ const Shell = (() => {
         ledger: {title: App.t("shell.screen.ledger"), path: "/livro", period: "none", search: false, action: null},
         settings: {title: App.t("shell.screen.settings"), path: "/configuracao", period: "none", search: false, action: null},
         admin: {title: App.t("shell.screen.admin"), path: "/administracao", period: "none", search: false, action: null},
-        about: {title: App.t("shell.screen.about"), path: "/sobre", period: "none", search: false, action: null},
     };
     const groups = [
         {name: "reports", title: App.t("shell.group.reports"), screens: ["home", "evolution", "net_worth"]},
@@ -32,7 +31,7 @@ const Shell = (() => {
         {name: "entries", title: App.t("shell.group.entries"), screens: ["statement", "installments", "importing"]},
     ];
     const order = groups.flatMap((group) => group.screens);
-    const foot = ["conflicts", "ledger", "settings", "sign_out", "about"];
+    const foot = ["conflicts", "ledger", "settings", "sign_out"];
     /** The foot of the session: Administração, after Configuração, only for an administrator. */
     const footOf = () => App.session.get()?.admin ? foot.flatMap((name) => name === "settings" ? [name, "admin"] : [name]) : foot;
 
@@ -190,6 +189,7 @@ const Shell = (() => {
             shownScreen = screen;
             opened = groupOf(screen);
             query = "";
+            bodies[screen]?.entered?.();
         }
         drawn = {content, screen};
         const body = h("div.screen", {"data-body": screen});
@@ -253,7 +253,7 @@ const Shell = (() => {
 
     return Object.freeze({
         /** The body of a screen: draw(body, {period, search}), for its action action(), and tools({period}) for the buttons of
-         * its own in the tools, before the action. */
+         * its own in the tools, before the action; entered() is called when the screen is opened from another. */
         body: (screen, spec) => {
             bodies[screen] = spec;
         },

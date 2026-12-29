@@ -34,18 +34,26 @@ test "each screen's top bar" {
     try equal(shells.Period.month, screens.top(.installments).period);
     try equal(shells.Period.year, screens.top(.budget).period);
     try equal(shells.Period.none, screens.top(.chart).period);
-    try equal(shells.Period.none, screens.top(.about).period);
+    try equal(shells.Period.none, screens.top(.settings).period);
 }
 
-test "without a book: the screens say so, Sobre still shows" {
+test "without a book: the screens say so, Configuração and its tab Sobre still show" {
     var desk: Desk = undefined;
     try desk.init(false);
     defer desk.deinit();
     try desk.draw();
     try expect(desk.rect(desks.content.child("missing")).w > 0);
-    try desk.click(desks.side.child("foot").child("about"));
-    try equal(shells.Screen.about, desk.application.shell.screen);
-    try expect(desk.rect(desks.content.child("about")).w > 0);
+    try desk.click(desks.side.child("foot").child("settings"));
+    try equal(shells.Screen.settings, desk.application.shell.screen);
+    const tabs = desks.content.child("tabs");
+    const bar = desk.rect(tabs);
+    try desk.click(tabs.at(1));
+    try equal(@as(usize, 1), desk.application.preferences.tab);
+    // Another tab moves nothing above its cards.
+    try equal(bar, desk.rect(tabs));
+    desk.application.shell.screen = .home;
+    try desk.draw();
+    try equal(@as(usize, 0), desk.application.preferences.tab);
 }
 
 test "an empty book shows zeros; the menu, the period and the search" {

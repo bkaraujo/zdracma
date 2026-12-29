@@ -396,6 +396,7 @@ pub const Application = struct {
         self.theme = themes.of(self.shell.scheme()).*;
         const screen = self.shell.screen;
         self.screens.leave(screen);
+        if (screen != .settings) self.preferences.tab = 0;
         const top = screens.top(screen);
         const closed = if (self.book) |*book| book.ledger().closed else null;
         const acted = try self.shell.begin(&self.ui, &self.theme, top, closed);

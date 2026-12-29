@@ -140,7 +140,7 @@ test "the menu of an administrator: Administração between Configuração and S
     defer setup.deinit();
     const desk = &setup.desk;
     var y: i32 = 0;
-    for ([_][]const u8{ "conflicts", "ledger", "settings", "admin", "sign_out", "about" }) |name| {
+    for ([_][]const u8{ "conflicts", "ledger", "settings", "admin", "sign_out" }) |name| {
         const where = desk.rect(foot.child(name));
         try expect(where.w > 0 and where.y > y);
         y = where.y;

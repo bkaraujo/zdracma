@@ -21,7 +21,6 @@ const groups = [_]struct { shells.Group, []const u8, []const struct { Screen, []
 const foot = [_]struct { Screen, []const u8 }{
     .{ .conflicts, "Conflitos" },
     .{ .settings, "Configuração" },
-    .{ .about, "Sobre" },
 };
 
 /// The tools of each screen: period, search and action.
@@ -37,7 +36,6 @@ const tools = [_]struct { Screen, shells.Period, bool, ?[]const u8 }{
     .{ .chart, .none, true, "Nova conta" },
     .{ .conflicts, .none, true, null },
     .{ .settings, .none, false, null },
-    .{ .about, .none, false, null },
 };
 
 test "the menu: its groups in the prototype's order, each with its screens and their names, one open at a time; the app opens on Início" {

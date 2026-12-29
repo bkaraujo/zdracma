@@ -1,5 +1,5 @@
 /*
- * Configuração, after the prototype: Avisos, with how long a notice shows (1 to 60 seconds), where on the window and how
+ * Configuração, after the prototype, in two tabs: Geral and Sobre (about.js). Geral has Avisos, with how long a notice shows (1 to 60 seconds), where on the window and how
  * many at once; and Exibição, with how fast the wheel scrolls and the fonts of the side bar and of the screens. They are of
  * this device, as on the desktop: the server checks them by the rule of the desktop and gives them back as kept
  * (POST /settings), and this browser keeps them; the screen only draws and sends what is typed.
@@ -81,5 +81,31 @@
             h("div.fields", fields), ...saving(() => fields.map((field) => field.querySelector("input")).map((input) => [input.name, input.value]))));
     };
 
-    Shell.body("settings", {draw: (body) => App.fill(body, notices(), display())});
+    /** The tab shown: the screen opens on the first. */
+    let shown = 0;
+
+    /** Both tabs stay drawn, so what was typed and not saved stays; only the chosen one shows. */
+    const draw = (body) => {
+        const panels = [[notices(), display()], [About.card()]].map((cards, index) => h("div.tab-page", {role: "tabpanel", hidden: index !== shown}, cards));
+        const names = [App.t("settings.ui.tab.general"), App.t("settings.ui.tab.about")];
+        const tabs = names.map((name, index) => h("button", {type: "button", role: "tab", "data-tab": index, "aria-selected": String(index === shown)}, name));
+        const choose = (chosen) => {
+            shown = chosen;
+            tabs.forEach((tab, index) => tab.setAttribute("aria-selected", String(index === shown)));
+            panels.forEach((panel, index) => panel.hidden = index !== shown);
+        };
+        tabs.forEach((tab, index) => {
+            tab.addEventListener("click", () => choose(index));
+            tab.addEventListener("keydown", (event) => {
+                const step = {ArrowLeft: -1, ArrowRight: 1}[event.key];
+                if (!step || event.altKey || !tabs[index + step]) return;
+                event.preventDefault();
+                choose(index + step);
+                tabs[index + step].focus();
+            });
+        });
+        App.fill(body, h("div.tabs", {role: "tablist"}, tabs), panels);
+    };
+
+    Shell.body("settings", {draw, entered: () => shown = 0});
 })();

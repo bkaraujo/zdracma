@@ -30,7 +30,6 @@ pub const Screen = enum {
     conflicts,
     ledger,
     settings,
-    about,
     admin,
 };
 
@@ -47,7 +46,6 @@ pub const titles = std.enums.EnumArray(Screen, []const u8).init(.{
     .conflicts = messages.text("shell.screen.conflicts"),
     .ledger = messages.text("shell.screen.ledger"),
     .settings = messages.text("shell.screen.settings"),
-    .about = messages.text("shell.screen.about"),
     .admin = messages.text("shell.screen.admin"),
 });
 
@@ -82,9 +80,8 @@ pub const Choice = enum { light, dark, system };
 
 /// The rest of the screens, at the foot of the menu. With a session (the standalone mode), Livro e membros comes before
 /// Configuração, and Sair after it; for an administrator, Administração between Configuração and Sair.
-const foot = [_]Screen{ .conflicts, .settings, .about };
+const foot = [_]Screen{ .conflicts, .settings };
 const signed_foot = [_]Screen{ .conflicts, .ledger, .settings };
-const signed_rest = [_]Screen{.about};
 
 /// The side bar's part.
 pub const side_id = uis.Id.root.child("shell").child("side");
@@ -263,9 +260,6 @@ pub const Shell = struct {
             if (try navs.item(ui, theme, .{ .name = "admin" }, titles.get(.admin), self.screen == .admin)) self.screen = .admin;
         }
         if (try navs.item(ui, theme, .{ .name = "sign_out" }, messages.text("shell.sign_out"), false)) self.asked = .sign_out;
-        for (signed_rest) |screen| {
-            if (try navs.item(ui, theme, .{ .name = @tagName(screen) }, titles.get(screen), self.screen == screen)) self.screen = screen;
-        }
         try ui.close();
     }
 
