@@ -255,7 +255,7 @@ pub const Application = struct {
         try self.ui.begin(scratch, frame.area, themes.scaled(frame.scale, settings.of(.FONT_SCREENS)));
         const choice = self.shell.choice;
         try self.describe(scratch);
-        if (self.shell.choice != choice) self.preferences.keepTheme(@tagName(self.shell.choice));
+        if (self.shell.choice != choice) self.preferences.keepTheme(@tagName(self.shell.choice), self.now);
         const described = watch.lap();
         var list: commands.List = .empty;
         try self.ui.end(&list);
