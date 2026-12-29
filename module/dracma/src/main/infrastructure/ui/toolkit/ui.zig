@@ -363,7 +363,7 @@ pub const Ui = struct {
         return if (self.rects.get(id)) |placed| placed.rect else null;
     }
 
-    /// The size of `text` on one line.
+    /// The size of `text` on one line; the spaces at its end do not count (`penAfter` counts them).
     pub fn measure(self: *const Ui, text: []const u8, style: Style) Error![2]i32 {
         const laid = try texts.layout(self.scratch, try self.font(style), style, text, .{ .ellipsis = false });
         return .{ laid.width, laid.height };
@@ -494,6 +494,12 @@ pub const Ui = struct {
 
 fn inside(rect: Rect, at: [2]i32) bool {
     return at[0] >= rect.x and at[1] >= rect.y and at[0] < rect.right() and at[1] < rect.bottom();
+}
+
+/// Where the pen is after `text` on one line, the spaces at its end included: where a caret goes.
+pub fn penAfter(ui: *const Ui, text: []const u8, style: Style) Error!i32 {
+    const measures = @import("infrastructure/ui/gfx/text/measure.zig");
+    return measures.measure(try ui.font(style), style, text);
 }
 
 /// Whether the pointer going to `at` (null: out of the area) changes what is shown: the button is held (a drag), or the
