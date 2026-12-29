@@ -37,14 +37,17 @@ pub const NetWorth = struct {
     /// The report of the year, and the value whose memory is open.
     report: reporteds.Reported,
     value: reporteds.Reported,
+    /// The groups closed in the table.
+    folding: grids.Folding,
 
     pub fn init(gpa: std.mem.Allocator) NetWorth {
-        return .{ .report = .init(gpa), .value = .init(gpa) };
+        return .{ .report = .init(gpa), .value = .init(gpa), .folding = .init(gpa) };
     }
 
     pub fn deinit(self: *NetWorth) void {
         self.report.deinit();
         self.value.deinit();
+        self.folding.deinit();
     }
 
     pub fn build(self: *NetWorth, ui: *Ui, theme: *const themes.Theme, context: *Context) !void {
@@ -65,14 +68,16 @@ pub const NetWorth = struct {
         try figures(ui, theme, context, report);
         try worth(ui, theme, context, report);
         const charted = watch.lap();
-        var accounts: std.ArrayList(ids.Id) = .empty;
-        const spec: grids.Spec = .{ .head = messages.text("widgets.column.account"), .titles = &titles };
-        const rows = try rowsOf(context, report, &accounts);
+        var accounts: std.ArrayList(?ids.Id) = .empty;
+        var toggled: ?usize = null;
+        const head = messages.text("widgets.column.account");
+        const spec: grids.Spec = .{ .head = head, .titles = &titles, .toggled = &toggled };
+        var found_rows = try rowsOf(context, report, &accounts);
+        self.folding.fold(&found_rows, &accounts, context.search.len > 0);
+        const rows = found_rows.items;
         const listed = watch.lap();
-        if (try grids.grid(ui, theme, .{ .name = "grid" }, &self.scroll, spec, rows)) |pick| {
-            self.memory = .{ .account = accounts.items[pick.row], .column = pick.column };
-            self.lines = .{};
-        }
+        if (try grids.grid(ui, theme, .{ .name = "grid" }, &self.scroll, spec, rows)) |pick| self.ask(accounts.items[pick.row], pick.column);
+        if (toggled) |row| try self.folding.flip(accounts.items[row]);
         const drawn = watch.lap();
         try ui.close();
         try self.detail(ui, theme, context, report);
@@ -80,6 +85,13 @@ pub const NetWorth = struct {
         const shown = .{ reported, charted, rows.len, listed, drawn };
         const said = "net worth: report in {d} us, figures in {d} us, {d} rows in {d} us, grid in {d} us, detail";
         if (context.timed) watch.trace(module_name, said, shown);
+    }
+
+    /// Opens the memória de cálculo of the value clicked.
+    fn ask(self: *NetWorth, row: ?ids.Id, column: usize) void {
+        const account = row orelse return;
+        self.memory = .{ .account = account, .column = column };
+        self.lines = .{};
     }
 
     fn detail(self: *NetWorth, ui: *Ui, theme: *const themes.Theme, context: *Context, report: *const Report) !void {
@@ -176,7 +188,7 @@ fn composition(ui: *Ui, theme: *const themes.Theme, context: *Context, report: *
 
 /// The rows of the accounts that have the search, the net worth left out, a debt as it is owed; the account of each in
 /// `accounts`.
-fn rowsOf(context: *Context, report: *const Report, accounts: *std.ArrayList(ids.Id)) ![]const grids.Row {
+fn rowsOf(context: *Context, report: *const Report, accounts: *std.ArrayList(?ids.Id)) !std.ArrayList(grids.Row) {
     var rows: std.ArrayList(grids.Row) = .empty;
     for (report.rows) |row| {
         const account = row.id orelse continue;
@@ -187,7 +199,7 @@ fn rowsOf(context: *Context, report: *const Report, accounts: *std.ArrayList(ids
         cells[12] = .{ .text = try context.amount(owed(row, row.variation)) };
         try rows.append(context.scratch, .{ .name = row.name, .depth = row.depth, .strong = row.depth == 0, .cells = cells });
     }
-    return rows.items;
+    return rows;
 }
 
 /// The report has a debt as it adds to the net worth, below zero; the table shows what is owed.

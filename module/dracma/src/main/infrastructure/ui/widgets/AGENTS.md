@@ -15,3 +15,5 @@ As colunas da tabela (`table.zig`) têm largura fixa em pixels lógicos; o leiau
 O texto do campo (`field.zig`) é copiado para o quadro ao ser pintado: o leiaute só acontece no fim, e a tela pode ter liberado o `Editor` até lá.
 
 **Encaixe na arquitetura.** Vocabulário visual de `screens/`. `budget.zig` hoje só é usado pelos testes (a tela Componentes, que o mostrava, saiu em 28/12/2026).
+
+As grades de Patrimônio, Evolução e Orçamento são árvores (pedido do dono, 28/12/2026): `folding.zig` guarda o que está fechado (os grupos logo abaixo das raízes começam fechados, como no Plano de contas) e tira das linhas o que está escondido; `grid.zig` desenha o +/− e diz em `Spec.toggled` o grupo clicado. Na web é o mesmo em `Screens.folding` (`web/components.js`).

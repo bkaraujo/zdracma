@@ -36,6 +36,7 @@ test "evolution: only the table, every account month by month; scrolled both way
     defer desk.deinit();
     try desk.example(.evolution);
     try desk.check("evolution", canvas.surface());
+    try desk.unfold();
     try expect(desk.rect(screen.child("groups")).w == 0);
     try expect(desk.rect(grid.child("track")).w > 0);
     try wheel(&desk, 400, 300);
@@ -58,6 +59,7 @@ test "a click on a value marks it and opens the panel at the right: the path of 
     try desk.init(true);
     defer desk.deinit();
     try desk.example(.evolution);
+    try desk.unfold();
     try equal(@as(i32, 0), desk.rect(detail).w);
     try desk.click(cells.at(6).at(11));
     try equal(@as(usize, 11), state(&desk).memory.?.column);
@@ -84,6 +86,7 @@ test "the bar of the panel: a click on it moves the transactions, the wheel too"
     try desk.init(true);
     defer desk.deinit();
     try desk.example(.evolution);
+    try desk.unfold();
     try desk.click(cells.at(4).at(12));
     const track = desk.rect(bar);
     const x = track.x + 1;

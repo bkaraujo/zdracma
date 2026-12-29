@@ -36,14 +36,17 @@ pub const Evolution = struct {
     /// The report of the year, and the value whose memory is open.
     report: reporteds.Reported,
     value: reporteds.Reported,
+    /// The groups closed in the table.
+    folding: grids.Folding,
 
     pub fn init(gpa: std.mem.Allocator) Evolution {
-        return .{ .report = .init(gpa), .value = .init(gpa) };
+        return .{ .report = .init(gpa), .value = .init(gpa), .folding = .init(gpa) };
     }
 
     pub fn deinit(self: *Evolution) void {
         self.report.deinit();
         self.value.deinit();
+        self.folding.deinit();
     }
 
     pub fn build(self: *Evolution, ui: *Ui, theme: *const themes.Theme, context: *Context) !void {
@@ -65,14 +68,19 @@ pub const Evolution = struct {
             },
         };
         var accounts: std.ArrayList(?ids.Id) = .empty;
-        const rows = try rowsOf(theme, context, report, &accounts, self.memory);
+        var found_rows = try rowsOf(theme, context, report, &accounts, self.memory);
+        self.folding.fold(&found_rows, &accounts, context.search.len > 0);
+        const rows = found_rows.items;
         const listed = watch.lap();
-        const spec: grids.Spec = .{ .head = messages.text("widgets.column.account"), .titles = &titles };
+        var toggled: ?usize = null;
+        const head = messages.text("widgets.column.account");
+        const spec: grids.Spec = .{ .head = head, .titles = &titles, .toggled = &toggled };
         if (try grids.grid(ui, theme, .{ .name = "grid" }, &self.scroll, spec, rows)) |pick| {
             if (self.memory == null) self.keep(ui, screen.child("grid"), gap, spec.cell_width);
             self.memory = .{ .account = accounts.items[pick.row], .column = pick.column };
             self.lines = .{};
         }
+        if (toggled) |row| try self.folding.flip(accounts.items[row]);
         const drawn = watch.lap();
         try self.detail(ui, theme, context, report);
         try ui.close();
@@ -171,7 +179,7 @@ fn rowsOf(
     report: *const Report,
     accounts: *std.ArrayList(?ids.Id),
     asked: ?Asked,
-) ![]const grids.Row {
+) !std.ArrayList(grids.Row) {
     var rows: std.ArrayList(grids.Row) = .empty;
 
     for (report.rows) |row| {
@@ -180,7 +188,7 @@ fn rowsOf(
         const cells = try cellsOf(theme, context, row, chosenOf(asked, row.id));
         try rows.append(context.scratch, .{ .name = row.name, .depth = row.depth, .strong = row.depth == 0, .cells = cells });
     }
-    return rows.items;
+    return rows;
 }
 
 /// The column of the value asked when it is in the row of `account`.

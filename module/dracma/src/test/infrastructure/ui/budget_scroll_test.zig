@@ -11,6 +11,7 @@ test "a click elsewhere saves the cell, and a cell out of sight comes into view"
     try desk.init(true);
     defer desk.deinit();
     try desk.example(.budget);
+    try desk.unfold();
 
     const budgets = @import("support/budget.zig");
     const at = budgets.at;
