@@ -1508,6 +1508,32 @@ test "leiaute: Orçamento keeps its grid where it is when a value is refused" {
     try equalText(grid, try box(b, a, ".grid-scroll"));
 }
 
+test "leiaute: opening a level of a list moves nothing else: Orçamento and Evolução" {
+    var setup: Setup = undefined;
+    try setup.init();
+    defer setup.deinit();
+    const b = &setup.browser;
+    var arena = std.heap.ArenaAllocator.init(gpa);
+    defer arena.deinit();
+    const a = arena.allocator();
+    try setup.seed();
+    try setup.open();
+    // In a window too low for the open list: it scrolls inside, the rest stays.
+    for ([_][]const u8{ "/orcamento", "/evolucao" }) |path| {
+        try b.go(path);
+        try b.waitSelector("[data-row=Moradia] .toggle");
+        const parts = [_][]const u8{ ".grid-box", ".grid-scroll", "table.grid thead th:first-child", "table.grid thead th:nth-child(2)" };
+        var before: [parts.len][]const u8 = undefined;
+        for (parts, &before) |part, *rect| rect.* = try box(b, a, part);
+        try b.click("[data-row=Moradia] .toggle");
+        try b.waitSelector("[data-row=Aluguel]");
+        for (parts, before) |part, rect| try equalText(rect, try box(b, a, part));
+        try b.click("[data-row=Moradia] .toggle");
+        try b.wait("!document.querySelector('[data-row=Aluguel]')");
+        for (parts, before) |part, rect| try equalText(rect, try box(b, a, part));
+    }
+}
+
 // Fora da navegação: o que não passa de um livro, de um usuário ou de uma tela para outra.
 
 test "nothing a screen keeps passes to the ledger opened next: the accounts checked, the file being imported, the search" {

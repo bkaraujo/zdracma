@@ -168,6 +168,8 @@ No CI (`-Dimports=check`) ele não reescreve: falha se algum arquivo não estive
   `module/dracma/src/test/infrastructure/ui/drivers_test.zig` (quadro da tela, tabelas e cartões na largura da janela, diálogos e formulários que
   guardam a linha do erro, recusas fora de formulário como aviso, avisos por cima de tudo, valores com 2 casas) e os testes `leiaute:` do
   `web.zig`.
+- Abrir ou fechar um nível de uma lista nunca redimensiona a tela (`docs/LEIAUTE.md`, seção 4; pedido do dono, 28/12/2026):
+  toda lista em níveis entra em `levels_layout_test.zig`.
 - Erro nunca mexe no leiaute (`docs/LEIAUTE.md`, seção 2): em formulário, diálogo e painel, a linha do erro existe sempre, vazia
   até a recusa (`dialogs.said` no desktop, `App.saidLine()` na web); fora de formulário, a recusa é aviso (`Context.warn`,
   `Toast.show`); o aviso de servidor fora do ar ou banco em uso flutua no alto da janela.
