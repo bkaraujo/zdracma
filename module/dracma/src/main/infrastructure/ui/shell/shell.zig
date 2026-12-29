@@ -78,10 +78,10 @@ pub fn groupOf(screen: Screen) ?Group {
 /// Light, dark, or as the system is (`Shell.system`).
 pub const Choice = enum { light, dark, system };
 
-/// The rest of the screens, at the foot of the menu. With a session (the standalone mode), Livro e membros comes before
-/// Configuração, and Sair after it; for an administrator, Administração between Configuração and Sair.
-const foot = [_]Screen{ .conflicts, .settings };
-const signed_foot = [_]Screen{ .conflicts, .ledger, .settings };
+/// The rest of the screens, at the foot of the menu. With a session (the standalone mode), Livro e membros comes after
+/// Conflitos; for an administrator, Administração after it. Configuração and Sair are icons beside the theme (`footer`).
+const foot = [_]Screen{.conflicts};
+const signed_foot = [_]Screen{ .conflicts, .ledger };
 
 /// The side bar's part.
 pub const side_id = uis.Id.root.child("shell").child("side");
@@ -250,7 +250,7 @@ pub const Shell = struct {
         }
     }
 
-    /// The foot with a session: Livro e membros before Configuração, Administração for an administrator, Sair after.
+    /// The foot with a session: Livro e membros, then Administração for an administrator.
     fn signedFoot(self: *Shell, ui: *Ui, theme: *const Theme) !void {
         _ = try ui.open(.{ .name = "foot" }, .{ .width = .{ .grow = 1 }, .gap = ui.px(2) });
         for (signed_foot) |screen| {
@@ -259,7 +259,6 @@ pub const Shell = struct {
         if (self.admin) {
             if (try navs.item(ui, theme, .{ .name = "admin" }, titles.get(.admin), self.screen == .admin)) self.screen = .admin;
         }
-        if (try navs.item(ui, theme, .{ .name = "sign_out" }, messages.text("shell.sign_out"), false)) self.asked = .sign_out;
         try ui.close();
     }
 
@@ -291,17 +290,23 @@ pub const Shell = struct {
         try ui.close();
     }
 
-    /// The month closed, and light, dark or the system's, by icons.
+    /// The month closed; then one row of icons: light, dark or the system's, and at its end Configuração and, with a
+    /// session, Sair.
     fn footer(self: *Shell, ui: *Ui, theme: *const Theme, closed: ?date.YearMonth) !void {
         const padding: uis.Insets = .{ .left = ui.px(12), .top = ui.px(theme.space.medium) };
         _ = try ui.open(.{ .name = "footer" }, .{ .width = .{ .grow = 1 }, .padding = padding, .gap = ui.px(theme.space.medium) });
         try texts.label(ui, theme, .{ .name = "closed" }, try closedText(ui.scratch, closed), .{ .kind = .caption });
-        _ = try ui.open(.{ .name = "scheme" }, .{ .axis = .row, .gap = ui.px(theme.space.small) });
+        _ = try ui.open(.{ .name = "scheme" }, .{ .axis = .row, .width = .{ .grow = 1 }, .gap = ui.px(theme.space.small) });
 
         const icons = @import("infrastructure/ui/gfx/icons.zig");
         const choices = [_]struct { Choice, icons.Icon }{ .{ .light, .sun }, .{ .dark, .moon }, .{ .system, .desktop } };
         for (choices) |item| {
             if (try navs.choice(ui, theme, .{ .name = @tagName(item[0]) }, item[1], self.choice == item[0])) self.choice = item[0];
+        }
+        _ = try ui.leaf(.{ .name = "space" }, .{ .width = .{ .grow = 1 } });
+        if (try navs.choice(ui, theme, .{ .name = "settings" }, .gear, self.screen == .settings)) self.screen = .settings;
+        if (self.signed != null) {
+            if (try navs.choice(ui, theme, .{ .name = "sign_out" }, .@"right-from-bracket", false)) self.asked = .sign_out;
         }
         try ui.close();
         try ui.close();

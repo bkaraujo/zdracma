@@ -153,7 +153,7 @@ test "in a low window the menu scrolls between the brand and the theme, which st
     defer desk.deinit();
     try desk.example(.statement);
     const footer = desks.side.child("footer");
-    const last = desks.side.child("foot").child("settings");
+    const last = desks.side.child("foot").child("conflicts");
     const gap = desk.rect(footer).y - desk.rect(last).bottom();
     desk.size = .{ 960, 384 };
     try desk.draw();
@@ -165,7 +165,7 @@ test "in a low window the menu scrolls between the brand and the theme, which st
     try wheel(&desk, desks.side.child("menu").child("reports"), 5000);
     try expect(within(&desk, last, body));
     try desk.click(last);
-    try equal(.settings, desk.application.shell.screen);
+    try equal(.conflicts, desk.application.shell.screen);
     // With room, the foot of the menu is at the bottom again.
     desk.size = .{ desks.width, desks.height };
     try desk.draw();

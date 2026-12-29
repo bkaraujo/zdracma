@@ -120,7 +120,7 @@ test "Configuração: a time out of range is refused; saved, the notice shows wh
     const messages = @import("infrastructure/config/message_files.zig");
     desk.application.catalog = try messages.load(desk.keep.allocator(), io, "application.yaml");
     try desk.draw();
-    try desk.click(desks.side.child("foot").child("settings"));
+    try desk.click(desks.side.child("footer").child("scheme").child("settings"));
     try strings("3", desk.application.preferences.seconds.slice());
     try desk.click(page.child("seconds"));
     try desk.key(.delete);
