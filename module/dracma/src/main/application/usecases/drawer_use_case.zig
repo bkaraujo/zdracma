@@ -14,6 +14,7 @@ const updates = @import("domain/ledger/update.zig");
 const date = @import("domain/shared/date.zig");
 const ids = @import("domain/shared/id.zig");
 const Id = ids.Id;
+const Money = @import("domain/shared/money.zig").Money;
 
 /// A line with the day it counts, the names of what it moves, and what can be done to it.
 pub const Row = struct {
@@ -63,6 +64,72 @@ pub const Edit = struct {
     lines: []const EditedLine,
     source: ids.Source,
 };
+
+/// A line of the drawer as it shows: the names of what it moves, not their ids.
+pub const Seen = struct {
+    /// Zero for what is paid at once.
+    installment: u16 = 0,
+    day: date.Date,
+    from: []const u8,
+    to: []const u8,
+    memo: ?[]const u8 = null,
+    item: []const u8,
+    value: Money,
+    locked: bool = false,
+    reversible: bool = false,
+    refund: bool = false,
+};
+
+/// What the drawer of an entry shows, apart from the lists it picks from.
+pub const Sheet = struct {
+    title: []const u8,
+    note: ?[]const u8 = null,
+    day: date.Date,
+    value: Money,
+    realized: bool,
+    installments: u16,
+    lines: []const Seen,
+    undoings: []const Seen,
+    years: []const Year,
+};
+
+/// The entry `id` as the drawer shows it, or null when there is none.
+pub fn sheet(scratch: Allocator, ledger: *const Ledger, id: Id) Allocator.Error!?Sheet {
+    const found = try of(scratch, ledger, id) orelse return null;
+    return .{
+        .title = found.found.shown(),
+        .note = found.found.note,
+        .day = found.found.date,
+        .value = found.found.amount(),
+        .realized = found.found.realized,
+        .installments = found.found.installments,
+        .lines = try seen(scratch, found.rows),
+        .undoings = try seen(scratch, found.undoings),
+        .years = found.years,
+    };
+}
+
+fn seen(scratch: Allocator, rows: []const Row) Allocator.Error![]const Seen {
+    const result = try scratch.alloc(Seen, rows.len);
+    for (result, rows) |*slot, row| slot.* = seenRow(row);
+    return result;
+}
+
+/// The row as it shows.
+pub fn seenRow(row: Row) Seen {
+    return .{
+        .installment = row.line.installment orelse 0,
+        .day = row.day,
+        .from = row.from,
+        .to = row.to,
+        .memo = row.line.memo,
+        .item = row.item,
+        .value = row.line.amount,
+        .locked = row.locked,
+        .reversible = row.reversible,
+        .refund = row.line.kind == .refund,
+    };
+}
 
 /// The entry `id`, or null when there is none.
 pub fn of(scratch: Allocator, ledger: *const Ledger, id: Id) Allocator.Error!?Drawer {
@@ -161,7 +228,6 @@ pub fn edited(scratch: Allocator, ledger: *const Ledger, edit: Edit) Allocator.E
 
 /// `each` over the line it was, or a new one; the line it was when that one is of a closed month.
 fn saved(ledger: *const Ledger, found: *const Transaction, kept: ?lines.Line, each: EditedLine) Saved {
-    const Money = @import("domain/shared/money.zig").Money;
     const Refusal = @import("domain/shared/refusal.zig").Refusal;
 
     if (kept) |line| {

@@ -63,7 +63,17 @@ pub const Projects = struct {
 };
 
 /// What a project spent under a group of Despesas, and what it expected there.
-pub const Spend = struct { name: []const u8, color: u32, expected: Money, used: Money, progress: u32 };
+pub const Spend = struct {
+    name: []const u8,
+    color: u32,
+    expected: Money,
+    used: Money,
+    progress: u32,
+
+    pub fn balance(self: Spend) Money {
+        return self.expected.minus(self.used);
+    }
+};
 
 /// An item with its account and what was used of it.
 pub const Item = struct {
@@ -75,6 +85,10 @@ pub const Item = struct {
     expected: Money,
     used: Money,
     entries: u32,
+
+    pub fn balance(self: Item) Money {
+        return self.expected.minus(self.used);
+    }
 };
 
 /// A project: its figures, what it spent by group of Despesas and its items.
@@ -93,6 +107,10 @@ pub const Project = struct {
     transactions: u32,
     spends: []const Spend,
     items: []const Item,
+
+    pub fn balance(self: Project) Money {
+        return self.expected.minus(self.used);
+    }
 };
 
 pub const RecordsUseCase = struct {

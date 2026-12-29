@@ -6,6 +6,8 @@ No máximo 3 níveis, contando a raiz (limite `account.depth`, 2 abaixo dela): c
 
 A tela não mostra saldos. Os grupos do segundo nível começam fechados; o clique na linha abre e fecha; ao sair da tela isso é esquecido. O diálogo de excluir sempre mostra o campo da conta de destino.
 
+No modo `client` o cálculo vem pronto do servidor; o desktop só desenha.
+
 ## Código
 
 - `module/dracma/src/main/domain/ledger/chart.zig`
@@ -14,3 +16,5 @@ A tela não mostra saldos. Os grupos do segundo nível começam fechados; o cliq
 - `module/dracma/src/main/infrastructure/ui/screens/chart.zig`
 - `module/dracma/src/main/infrastructure/http/server/screen_routes.zig`
 - `module/dracma/src/web/chart.js`
+- `module/dracma/src/main/infrastructure/ui/screens/form/reported.zig`
+- `module/dracma/src/main/infrastructure/http/client/remote_report_facade.zig`

@@ -8,4 +8,4 @@
 
 `access_facade.zig` e `admin_facade.zig` são portas de entrada das telas de acesso e da Administração: ficam aqui porque a UI (local) e `infrastructure/http/client/` as implementam, e `http/` não importa `ui/`.
 
-`report_facade.zig` é a porta de entrada dos relatórios das telas no modo `client` (só `infrastructure/http/client/` a implementa; nos outros modos a tela calcula sobre o próprio livro). Ela fala nos tipos de `usecases/screen_reports_use_case.zig`, a única porta que importa `usecases`.
+`report_facade.zig` é a porta de entrada do que as telas mostram no modo `client` (só `infrastructure/http/client/` a implementa; nos outros modos a tela calcula sobre o próprio livro). Ela fala nos tipos de `usecases/screen_reports_use_case.zig`, a única porta que importa `usecases`.

@@ -50,9 +50,11 @@ pub const Line = struct {
     count: u32 = 0,
     /// What the legs of the month move, shown when `value` is 0.
     gross: i64 = 0,
+    /// The name the file of the bank gave it, for the search of the desktop.
+    original: []const u8 = "",
     pub const protobuf = .{
         .transaction = 1, .day = .{ 2, .sint }, .accounts = .{ 3, .string }, .path = .{ 4, .string }, .name = .{ 5, .string },
-        .value = .{ 6, .sint }, .planned = 7, .number = 8, .count = 9, .gross = .{ 10, .sint },
+        .value = .{ 6, .sint }, .planned = 7, .number = 8, .count = 9, .gross = .{ 10, .sint }, .original = .{ 11, .string },
     };
 };
 
@@ -517,6 +519,7 @@ pub fn statementOf(scratch: Allocator, found: entries.Statement) Allocator.Error
         .number = line.number,
         .count = line.count,
         .gross = line.gross.cents,
+        .original = line.original,
     };
     const figures: ?Figures = if (found.figures) |sums| .{
         .opening = sums.opening.cents,
@@ -664,4 +667,173 @@ pub fn launchFrom(launch: Launch, id: Id) error{Invalid}!entries.Launch {
         .account = launch.account,
         .category = launch.category,
     };
+}
+
+/// Extrato as the client draws it; `error.Invalid` for what is not of the sizes it has. Every one of these `From`
+/// copies no text: it borrows from what was sent.
+pub fn statementFrom(scratch: Allocator, sent: Statement) FromError!entries.Statement {
+    const accounts = try scratch.alloc(entries.StatementAccount, sent.accounts.len);
+    for (accounts, sent.accounts) |*slot, account| slot.* = .{
+        .id = account.id,
+        .name = account.name,
+        .group = @enumFromInt(@intFromEnum(account.group)),
+        .checked = account.checked,
+    };
+    const lines = try scratch.alloc(entries.Line, sent.lines.len);
+    for (lines, sent.lines) |*slot, line| slot.* = .{
+        .transaction = line.transaction,
+        .day = try dayFrom(line.day),
+        .accounts = line.accounts,
+        .path = line.path,
+        .name = line.name,
+        .value = .of(line.value),
+        .gross = .of(line.gross),
+        .planned = line.planned,
+        .number = try narrow(u16, line.number),
+        .count = try narrow(u16, line.count),
+        .original = line.original,
+    };
+    const figures: ?statements.Figures = if (sent.figures) |sums| .{
+        .opening = .of(sums.opening),
+        .increases = .of(sums.increases),
+        .decreases = .of(sums.decreases),
+    } else null;
+    return .{ .accounts = accounts, .figures = figures, .lines = lines };
+}
+
+pub fn installmentsFrom(scratch: Allocator, sent: Installments) FromError!entries.Installments {
+    const cards = try scratch.alloc(entries.CardTotal, sent.cards.len);
+    for (cards, sent.cards) |*slot, card| slot.* = .{
+        .card = card.card,
+        .total = .of(card.total),
+        .count = try narrow(u16, card.count),
+        .ending = try narrow(u16, card.ending),
+        .due = try dayFrom(card.due),
+    };
+    var months: [entries.ahead]entries.MonthTotal = undefined;
+    if (sent.months.len != months.len) return error.Invalid;
+    for (&months, sent.months) |*slot, month| slot.* = .{ .month = try monthFrom(month.year, month.month), .total = .of(month.total) };
+    const purchases = try scratch.alloc(entries.Purchase, sent.purchases.len);
+    for (purchases, sent.purchases) |*slot, purchase| slot.* = .{
+        .transaction = purchase.transaction,
+        .name = purchase.name,
+        .card = purchase.card,
+        .number = try narrow(u16, purchase.number),
+        .count = try narrow(u16, purchase.count),
+        .progress = purchase.progress,
+        .value = .of(purchase.value),
+        .total = .of(purchase.total),
+        .remaining = .of(purchase.remaining),
+        .first = try givenMonth(purchase.first orelse return error.Invalid),
+        .last = try givenMonth(purchase.last orelse return error.Invalid),
+        .due = try dayFrom(purchase.due),
+    };
+    const sums = sent.sums orelse Sums{};
+    return .{
+        .total = .of(sent.total),
+        .remaining = .of(sent.remaining),
+        .count = try narrow(u16, sent.count),
+        .last = if (sent.last) |last| try givenMonth(last) else null,
+        .cards = cards,
+        .months = months,
+        .purchases = purchases,
+        .sums = .{ .value = .of(sums.value), .total = .of(sums.total), .remaining = .of(sums.remaining) },
+    };
+}
+
+pub fn chartFrom(scratch: Allocator, sent: Chart) FromError!records.Chart {
+    const kinds = @import("domain/ledger/kind.zig");
+    const rows = try scratch.alloc(records.Row, sent.rows.len);
+    for (rows, sent.rows) |*slot, row| slot.* = .{
+        .id = row.id,
+        .name = row.name,
+        .depth = try narrow(u8, row.depth),
+        .type = @as(kinds.Type, @enumFromInt(@intFromEnum(row.type))),
+        .root = row.root,
+        .inactive = row.inactive,
+        .groups = row.groups,
+        .balance = if (row.balance) |balance| .of(balance) else null,
+        .holds = row.holds,
+        .color = row.color,
+        .room = row.room,
+    };
+    return .{ .day = try dayFrom(sent.day), .rows = rows, .assets = sideFrom(sent.assets), .liabilities = sideFrom(sent.liabilities) };
+}
+
+fn sideFrom(sent: ?Side) records.Side {
+    const side = sent orelse return .{};
+    return .{ .total = .of(side.total), .count = side.count, .inactive = side.inactive };
+}
+
+pub fn projectsFrom(scratch: Allocator, sent: Projects) FromError!records.Projects {
+    const stores = @import("domain/projects/store.zig");
+    const groups = try scratch.alloc(records.ProjectGroup, sent.groups.len);
+    for (groups, sent.groups) |*slot, group| {
+        const cards = try scratch.alloc(records.ProjectCard, group.projects.len);
+        for (cards, group.projects) |*card, each| card.* = .{ .id = each.id, .name = each.name, .progress = each.progress };
+        slot.* = .{ .id = group.id, .name = group.name, .projects = cards };
+    }
+    const archived = try scratch.alloc(records.ArchivedProject, sent.archived.len);
+    for (archived, sent.archived) |*slot, each| {
+        slot.* = .{ .id = each.id, .name = each.name, .group = each.group, .on = try dayFrom(each.on) };
+    }
+    const choices = try scratch.alloc(stores.Group, sent.choices.len);
+    for (choices, sent.choices) |*slot, choice| slot.* = .{ .id = choice.id, .name = choice.name };
+    return .{ .groups = groups, .archived = archived, .all_groups = choices };
+}
+
+pub fn projectFrom(scratch: Allocator, sent: Project) FromError!records.Project {
+    const spends = try scratch.alloc(records.Spend, sent.spends.len);
+    for (spends, sent.spends) |*slot, each| slot.* = .{
+        .name = each.name,
+        .color = each.color,
+        .expected = .of(each.expected),
+        .used = .of(each.used),
+        .progress = each.progress,
+    };
+    const items = try scratch.alloc(records.Item, sent.items.len);
+    for (items, sent.items) |*slot, each| slot.* = .{
+        .id = each.id,
+        .account = each.account,
+        .description = each.description,
+        .category = each.category,
+        .color = each.color,
+        .expected = .of(each.expected),
+        .used = .of(each.used),
+        .entries = each.entries,
+    };
+    return .{
+        .id = sent.id,
+        .name = sent.name,
+        .group = sent.group,
+        .group_name = sent.group_name,
+        .archived = if (sent.archived) |on| try dayFrom(on) else null,
+        .expected = .of(sent.expected),
+        .used = .of(sent.used),
+        .progress = sent.progress,
+        .touched = sent.touched,
+        .transactions = sent.transactions,
+        .spends = spends,
+        .items = items,
+    };
+}
+
+pub const FromError = Allocator.Error || error{Invalid};
+
+fn narrow(comptime T: type, value: u32) error{Invalid}!T {
+    return std.math.cast(T, value) orelse error.Invalid;
+}
+
+fn dayFrom(value: i32) error{Invalid}!date.Date {
+    const ledger_wire = @import("infrastructure/http/wire/ledger_wire.zig");
+    return ledger_wire.day(value) catch error.Invalid;
+}
+
+fn monthFrom(year: u32, month: u32) error{Invalid}!date.YearMonth {
+    if (month < 1 or month > 12) return error.Invalid;
+    return .{ .year = try narrow(u16, year), .month = @intCast(month) };
+}
+
+fn givenMonth(sent: Month) error{Invalid}!date.YearMonth {
+    return monthFrom(sent.year, sent.month);
 }

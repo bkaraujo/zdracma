@@ -37,6 +37,7 @@ Observado no código (sem decisão dele): Wayland, X11 e D-Bus são falados dire
 | 24/12/2026 | Gravação sem resposta é conferida relendo o livro, para não ser feita duas vezes. |
 | 24/12/2026 | Entrar e Criar usuário só aceitam corpo protobuf; `chunk` malformado é recusado. Versão mínima do PostgreSQL elevada para as com correções de segurança (15.20, 16.16, 17.12, 18.7). |
 | 25/12/2026 | Os relatórios (Início, Evolução, Patrimônio e Orçamento) vêm calculados do servidor também para o desktop; ele desenha as próprias telas. |
+| 29/12/2026 | Extrato (com a gaveta do lançamento), Parcelamentos, Projetos e Plano de contas também vêm calculados do servidor no `client`: "fazendo o calculo ocorrer somente no servidor usando a tela para visualização". |
 
 ## Banco
 

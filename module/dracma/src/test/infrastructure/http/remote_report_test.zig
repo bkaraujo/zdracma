@@ -11,6 +11,7 @@ const apis = @import("api.zig");
 const facades = @import("application/ports/report_facade.zig");
 const reports = @import("application/usecases/screen_reports_use_case.zig");
 const calls = @import("commons/protocol/http/call.zig");
+const statements = @import("domain/ledger/statement.zig");
 const Id = @import("domain/shared/id.zig").Id;
 const remotes = @import("infrastructure/http/client/remote.zig");
 const RemoteAccessFacade = @import("infrastructure/http/client/remote_access_facade.zig").RemoteAccessFacade;
@@ -121,6 +122,106 @@ test "each report of the client mode is the one computed here on the ledger of t
     for ([_]Id{ fixture.asset, fixture.nubank, fixture.liability, fixture.btg }) |account| {
         for ([_]u8{ 0, 10, 11, 12 }) |column| try setup.same(memoryOf(account, column));
     }
+}
+
+/// The transaction of the ledger the server keeps that shows as `name`.
+fn written(setup: *Setup, name: []const u8) Id {
+    for (setup.api.memory.kept.?.ledger.transactions.all()) |transaction| {
+        if (std.mem.eql(u8, transaction.shown(), name)) return transaction.id;
+    }
+    unreachable;
+}
+
+fn extract(show: statements.Show, checked: ?[]const Id) reports.Request {
+    return .{ .statement = .{ .month = .{ .year = 2026, .month = 12 }, .show = show, .checked = checked } };
+}
+
+test "Extrato, Parcelamentos, Plano de contas, Projetos and the drawer of the client mode are those computed on the server" {
+    var setup: Setup = undefined;
+    try setup.init();
+    defer setup.deinit();
+    for ([_]statements.Show{ .both, .realized, .planned }) |show| try setup.same(extract(show, null));
+    try setup.same(extract(.both, &.{}));
+    try setup.same(extract(.both, &.{ fixture.nubank, fixture.btg }));
+    for ([_]u8{ 1, 12 }) |month| try setup.same(.{ .installments = .{ .year = 2026, .month = month } });
+    try setup.same(.{ .installments = .{ .year = 2030, .month = 1 } });
+    try setup.same(.{ .chart = today });
+    try setup.same(.projects);
+    for ([_]Id{ fixture.cozinha, fixture.viagem, fixture.mudanca }) |project| try setup.same(.{ .project = project });
+    for ([_][]const u8{ "Café", "Feira do mês", "Notebook", "Tinta" }) |name| try setup.same(.{ .entry = written(&setup, name) });
+
+    // Reversed, the entry has a reversal to show.
+    const entry_wire = @import("infrastructure/http/wire/entry_wire.zig");
+    const rent = written(&setup, "Aluguel");
+    var text: [36]u8 = undefined;
+    const ids = @import("domain/shared/id.zig");
+    const route = try std.fmt.allocPrint(setup.api.allocator(), "{s}/{s}/reversals", .{
+        try setup.api.route("/ledgers/{s}/transactions", memory.casa), ids.text(rent, &text),
+    });
+    const reversal: entry_wire.EntryReversal = .{ .version = setup.api.memory.version, .day = fixture.day(2026, 12, 21) };
+    const answered = try setup.api.call(.post, route, setup.remote.token.items, try setup.api.encoded(reversal));
+    try equal(.ok, answered.status);
+    try setup.same(.{ .entry = rent });
+
+    // What is not there is none.
+    try expect(setup.read(.{ .entry = @splat(99) }).report.entry == null);
+    try expect(setup.read(.{ .project = @splat(99) }).report.project == null);
+    const ledger = &setup.api.memory.kept.?.ledger;
+    try expect((try reports.answer(ledger, setup.api.allocator(), .{ .entry = @splat(99) })).entry == null);
+}
+
+test "what the server sends of a screen that is not of its sizes is refused" {
+    var setup: Setup = undefined;
+    try setup.init();
+    defer setup.deinit();
+    const screen_wire = @import("infrastructure/http/wire/screen_wire.zig");
+    const entry_wire = @import("infrastructure/http/wire/entry_wire.zig");
+    const far = std.math.maxInt(i32);
+
+    const statement = extract(.both, null);
+    try setup.can(screen_wire.Statement{ .lines = &.{.{ .day = far }} });
+    try setup.failed(statement);
+    try setup.can(screen_wire.Statement{ .lines = &.{.{ .number = 70_000 }} });
+    try setup.failed(statement);
+
+    const installments: reports.Request = .{ .installments = .{ .year = 2026, .month = 12 } };
+    const months: [9]screen_wire.MonthTotal = @splat(.{ .year = 2026, .month = 1 });
+    var wrong = months;
+    wrong[0].month = 13;
+    try setup.can(screen_wire.Installments{ .months = months[0..2] });
+    try setup.failed(installments);
+    try setup.can(screen_wire.Installments{ .months = &wrong });
+    try setup.failed(installments);
+    const month: screen_wire.Month = .{ .year = 2026, .month = 1 };
+    try setup.can(screen_wire.Installments{ .months = &months, .purchases = &.{.{ .last = month }} });
+    try setup.failed(installments);
+    try setup.can(screen_wire.Installments{ .months = &months, .purchases = &.{.{ .first = month }} });
+    try setup.failed(installments);
+
+    try setup.can(screen_wire.Chart{ .rows = &.{.{ .depth = 300 }} });
+    try setup.failed(.{ .chart = today });
+    try setup.can(screen_wire.Projects{ .archived = &.{.{ .on = far }} });
+    try setup.failed(.projects);
+    try setup.can(screen_wire.Project{ .archived = far });
+    try setup.failed(.{ .project = fixture.cozinha });
+
+    // What the server leaves out is none: no sums, no sides.
+    try setup.can(screen_wire.Installments{ .months = &months });
+    try equal(0, setup.read(installments).report.installments.sums.value.cents);
+    try setup.can(screen_wire.Chart{});
+    try equal(0, setup.read(.{ .chart = today }).report.chart.assets.count);
+
+    const entry: reports.Request = .{ .entry = fixture.imported };
+    try setup.can(entry_wire.Entry{ .lines = &.{.{ .memo = "nota" }} });
+    try equalText("nota", setup.read(entry).report.entry.?.lines[0].memo.?);
+    try setup.can(entry_wire.Entry{ .day = far });
+    try setup.failed(entry);
+    try setup.can(entry_wire.Entry{ .years = &.{.{ .year = 70_000 }} });
+    try setup.failed(entry);
+    try setup.can(entry_wire.Entry{ .installments = 70_000 });
+    try setup.failed(entry);
+    try setup.can(entry_wire.Entry{ .lines = &.{.{ .installment = 70_000 }} });
+    try setup.failed(entry);
 }
 
 test "a server down or failing is refused as the client says it; a session ended is told apart" {
