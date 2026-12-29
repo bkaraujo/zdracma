@@ -178,9 +178,10 @@ label.check { display: inline-flex; align-items: center; gap: var(--space-medium
 .side .space { flex: 1; }
 .side .footer { padding: 8px 0 0 12px; display: flex; flex-direction: column; gap: var(--space-medium); flex: none; }
 .scheme { display: flex; gap: var(--space-small); }
-.scheme button { height: 28px; width: 36px; padding: 0; border: none; background: none; color: var(--muted); display: flex; align-items: center; justify-content: center; }
-.scheme button:hover { background: var(--hover); }
-.scheme button.current { background: var(--accent-tint); color: var(--accent); }
+.scheme :is(button, a) { height: 28px; width: 32px; padding: 0; border: none; border-radius: var(--radius); background: none; color: var(--muted); display: flex; align-items: center; justify-content: center; }
+.scheme :is(button, a):hover { background: var(--hover); }
+.scheme :is(button, a).current { background: var(--accent-tint); color: var(--accent); }
+.scheme .push { margin-left: auto; }
 .scheme svg { width: 16px; height: 16px; fill: currentColor; }
 .main { flex: 1; min-width: 0; height: calc(100vh / var(--screens-zoom)); display: flex; flex-direction: column; }
 header.bar { flex: none; min-height: calc(var(--layout-topbar) + 1px); display: flex; justify-content: center; align-items: center; border-bottom: 1px solid var(--border); padding: 8px 24px; }
