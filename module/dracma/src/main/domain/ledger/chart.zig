@@ -21,7 +21,7 @@ pub const Account = struct {
 
 /// The most levels an account may be under its root: what `chart_edit` lets be made. What was written before the limit
 /// is read as it is.
-pub const account_depth = Limit.of(.{ .id = "account.depth", .max = 32 });
+pub const account_depth = Limit.of(.{ .id = "account.depth", .max = 2 });
 pub const depth_max = account_depth.max;
 
 pub const Chart = struct {
@@ -111,6 +111,11 @@ pub const Chart = struct {
         var current = account;
         while (self.parentOf(current)) |parent| : (levels += 1) current = parent;
         return levels;
+    }
+
+    /// Whether the user may pick the account for an entry: only one of the last level, the third counting the root.
+    pub fn pickable(self: *const Chart, account: *const Account) bool {
+        return self.depth(account) == depth_max;
     }
 
     /// The account of first level it is or hangs from; a root has none.

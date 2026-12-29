@@ -1,6 +1,7 @@
 //! Plano de contas: the tree of the five roots, each account with its type, and no balance (so it needs the accounts
 //! alone, never the transactions); open and close the groups; the tools of a row are icons: a green "+" adds under it
-//! (a root has only this one), a pencil changes it, a padlock inactivates or reactivates it, a red trash can deletes it.
+//! (a root has only this one, an account of the last level does not have it), a pencil changes it, a padlock inactivates
+//! or reactivates it, a red trash can deletes it.
 const std = @import("std");
 
 const ids = @import("domain/shared/id.zig");
@@ -157,10 +158,14 @@ pub const Chart = struct {
 
     // parameters: 6
     fn tools(self: *Chart, context: *Context, ui: *Ui, theme: *const themes.Theme, id: Id, root: bool) !void {
-        const icons = @import("infrastructure/ui/widgets/icon.zig");
-        if (try icons.button(ui, theme, .{ .name = "add" }, .add)) try self.form.create(context, id);
-        if (root) return;
         const account = context.chart().get(id);
+
+        const chart_edit = @import("domain/ledger/chart_edit.zig");
+        const icons = @import("infrastructure/ui/widgets/icon.zig");
+        if (chart_edit.hasRoom(context.chart(), account)) {
+            if (try icons.button(ui, theme, .{ .name = "add" }, .add)) try self.form.create(context, id);
+        }
+        if (root) return;
         if (try icons.button(ui, theme, .{ .name = "edit" }, .edit)) try self.form.change(context, id);
         const padlock: icons.Icon = if (account.inactive) .unlock else .lock;
         if (try icons.button(ui, theme, .{ .name = "freeze" }, padlock)) try self.freeze(context, id, !account.inactive);

@@ -16,4 +16,6 @@ O texto do campo (`field.zig`) é copiado para o quadro ao ser pintado: o leiaut
 
 **Encaixe na arquitetura.** Vocabulário visual de `screens/`. `budget.zig` hoje só é usado pelos testes (a tela Componentes, que o mostrava, saiu em 28/12/2026).
 
+O dropdown (`dropdown.zig`) mostra a barra de rolagem quando há mais opções do que cabem, e só rola sozinho quando o cursor do teclado anda: a roda e a barra ficam onde foram deixadas. Com `Offer.levels` as opções são uma árvore (pedido do dono, 29/12/2026): o filtro mantém os grupos acima do que achou, e a opção sem `pickable` só aparece, apagada. Na web é o `Combo` com `levels` (`web/components.js`).
+
 As grades de Patrimônio, Evolução e Orçamento são árvores (pedido do dono, 28/12/2026): `folding.zig` guarda o que está fechado (os grupos logo abaixo das raízes começam fechados, como no Plano de contas) e tira das linhas o que está escondido; `grid.zig` desenha o +/− e diz em `Spec.toggled` o grupo clicado. Na web é o mesmo em `Screens.folding` (`web/components.js`).

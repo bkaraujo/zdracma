@@ -24,13 +24,13 @@ test "the lists of a dialog are filtered as it is typed, ignoring case; Enter ta
     const parent_field = charts.parent_field;
     const parent_rows = charts.parent_rows;
     try desk.click(parent_field);
-    try desk.write("sAúde");
+    try desk.write("AÇao");
     try expect(desk.rect(parent_rows.at(1)).w > 0);
     try equal(@as(i32, 0), desk.rect(parent_rows.at(2)).w);
     try desk.check("chart_filter", canvas.surface());
     const ledger = desk.application.book.?.ledger();
     try desk.click(parent_rows.at(1));
-    try strings("Plano de saúde", ledger.chart.get(chart(&desk).form.parent.?).name);
+    try strings("Educação", ledger.chart.get(chart(&desk).form.parent.?).name);
     try desk.click(parent_field);
     try desk.write("saude");
     try desk.key(.enter);

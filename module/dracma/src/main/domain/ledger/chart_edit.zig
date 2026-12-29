@@ -31,7 +31,7 @@ pub fn create(chart: *const Chart, scratch: Allocator, spec: CreateSpec) Allocat
     const parent = chart.find(parent_id) orelse return .{ .refused = missing(parent_id) };
     if (isFinance(parent.type)) return .{ .refused = Refusal.rule("account.parent.not_accounting") };
     if (!fits(spec.type, chart.rootOf(parent).type)) return .{ .refused = Refusal.rule("account.type.mismatch") };
-    if (charts.account_depth.over(chart.depth(parent) + 1)) return .{ .refused = tooDeep() };
+    if (!hasRoom(chart, parent)) return .{ .refused = tooDeep() };
     if (try namesake(chart, scratch, spec, parent_id, name)) return .{ .refused = duplicate(name) };
     return .{ .done = written(spec, name) };
 }
@@ -94,18 +94,23 @@ fn tooDeep() Refusal {
     return Refusal.rule("account.depth.max").with("max", .{ .plain = charts.depth_max });
 }
 
-/// Whether an account of type `t` can go under `parent`: an accounting account whose root takes the type (the groups
-/// a form offers).
+/// Whether an account of type `t` suits `parent`: an accounting account whose root takes the type, however deep.
 pub fn takes(chart: *const Chart, parent: *const Account, t: kind.Type) bool {
     return !isFinance(parent.type) and fits(t, chart.rootOf(parent).type);
 }
 
-/// An accounting type is the one of the root; a financial one hangs from a root of the balance sheet.
-/// Whether an account of type `t` can go under `parent`: as `create` decides it, apart from its name.
+/// Whether an account of type `t` can go under `parent`: as `create` decides it, apart from its name (the groups a
+/// form offers).
 pub fn accepts(chart: *const Chart, parent: *const Account, t: kind.Type) bool {
-    return !isFinance(parent.type) and fits(t, chart.rootOf(parent).type);
+    return takes(chart, parent, t) and hasRoom(chart, parent);
 }
 
+/// Whether an account under `parent` would still be within the limit of levels.
+pub fn hasRoom(chart: *const Chart, parent: *const Account) bool {
+    return !charts.account_depth.over(chart.depth(parent) + 1);
+}
+
+/// An accounting type is the one of the root; a financial one hangs from a root of the balance sheet.
 fn fits(t: kind.Type, root: kind.Type) bool {
     if (isFinance(t)) return kind.flags(root).balance_sheet;
     return t == root;

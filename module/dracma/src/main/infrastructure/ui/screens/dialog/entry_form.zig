@@ -129,7 +129,7 @@ pub const Entry = struct {
     }
 
     fn popups(self: *Entry, ui: *Ui, theme: *const themes.Theme, offered: Offered) !void {
-        const offer: dropdowns.Offer = .{ .options = offered.options, .none = messages.text("entry.ui.combo.none") };
+        const offer: dropdowns.Offer = .{ .options = offered.options, .none = messages.text("entry.ui.combo.none"), .levels = true };
         if (try dropdowns.popup(ui, theme, .{ .name = "from" }, &self.sides[0], offer)) |picked| self.from = offered.ids[picked];
         if (try dropdowns.popup(ui, theme, .{ .name = "to" }, &self.sides[1], offer)) |picked| self.to = offered.ids[picked];
     }
@@ -182,7 +182,7 @@ fn offeredOf(context: *const Context) !Offered {
     const options = try context.scratch.alloc(dropdowns.Option, choices.len);
     for (found, options, choices) |*id, *option, choice| {
         id.* = choice.id;
-        option.* = .{ .text = choice.name, .depth = choice.depth };
+        option.* = .{ .text = choice.name, .depth = choice.depth, .pickable = choice.pickable };
     }
     return .{ .ids = found, .options = options };
 }

@@ -82,10 +82,31 @@ pub const Setup = struct {
     /// Writes in Casa what the screens of the entries show (`screens_fixture.zig`), as Bruno.
     pub fn seed(self: *Setup) !void {
         const api = &self.served.api;
+        try @import("infrastructure/http/screens_fixture.zig").seed(api, try self.session());
+    }
+
+    /// A session of Bruno over the API, apart from the one of the browser.
+    fn session(self: *Setup) ![]const u8 {
+        const api = &self.served.api;
         const sessions = @import("infrastructure/http/server/sessions.zig");
         const memory = @import("application/memory_access.zig");
         const opened = try api.open.open(.of(memory.bruno, .{ .login = "bruno", .name = "Bruno" }, sessions.nowMs(api.open.io)));
-        try @import("infrastructure/http/screens_fixture.zig").seed(api, try api.allocator().dupe(u8, &opened));
+        return api.allocator().dupe(u8, &opened);
+    }
+
+    /// Writes in Casa a bank of the third level, Ativo › Bancos › Inter: those of `seed` are of the second.
+    fn seedBank(self: *Setup) !void {
+        const api = &self.served.api;
+        const memory = @import("application/memory_access.zig");
+        const fixture = @import("infrastructure/http/screens_fixture.zig");
+        const wire = @import("infrastructure/http/wire/ledger_wire.zig");
+        const payloads = [_]wire.Payload{
+            fixture.account(@splat(71), "Bancos", .asset, fixture.asset),
+            fixture.account(@splat(72), "Inter", .bank, @splat(71)),
+        };
+        const changes = try api.route("/ledgers/{s}/changes", memory.casa);
+        const kept = try api.call(.post, changes, try self.session(), try api.encoded(wire.Change{ .version = api.memory.version, .payloads = &payloads }));
+        if (kept.status != .ok) return error.NotSeeded;
     }
 
     /// Moves the period of the screen shown to `month` of `year`, by its buttons.
@@ -610,6 +631,7 @@ test "Lançar: from an account to another, both picked from lists that filter; E
     defer arena.deinit();
     const a = arena.allocator();
     try setup.seed();
+    try setup.seedBank();
     try setup.open();
     try b.go("/extrato");
     try setup.month(a, 2026, 12, "dezembro");
@@ -622,16 +644,21 @@ test "Lançar: from an account to another, both picked from lists that filter; E
     try b.fill(".dialog [data-field=day] input", "10/12/2026");
     try b.fill(".dialog [data-field=amount] input", "219,90");
     try b.fill(".dialog [data-field=description] input", "Conta de luz");
+    // The groups over what is found show, but only an account of the third level may be picked.
     try b.fill("[data-combo=from] input", "nub");
     try b.press("[data-combo=from] input", "Enter", false);
+    try equalText("nub", try b.text(a, "return document.querySelector('[data-combo=from] input').value;", .{}));
+    try b.fill("[data-combo=from] input", "inter");
+    const options = "return [...document.querySelectorAll(`[data-combo=${arguments[0]}] .options:not(.hidden) .option`)].map((one) => one.textContent.trim()).join('|');";
+    try equalText("Ativo|Bancos|Inter", try b.text(a, options, .{"from"}));
+    try b.press("[data-combo=from] input", "Enter", false);
     try b.fill("[data-combo=to] input", "alug");
-    const options = "return [...document.querySelectorAll('[data-combo=to] .options:not(.hidden) .option')].map((one) => one.textContent.trim()).join('|');";
-    try equalText("Aluguel", try b.text(a, options, .{}));
+    try equalText("Despesas|Moradia|Aluguel", try b.text(a, options, .{"to"}));
     try b.press("[data-combo=to] input", "Enter", false);
     try b.click(".dialog [data-action=confirm]");
     try b.waitText(".toast:last-child .text", "Lançamento salvo");
     try b.waitSelector("[data-line='Conta de luz']");
-    try equalText("10/12/2026|Nubank|Despesas › Moradia › Aluguel Conta de luz|− 219,90|", try b.text(a, rows_script, .{"[data-line='Conta de luz']"}));
+    try equalText("10/12/2026|Inter|Despesas › Moradia › Aluguel Conta de luz|− 219,90|", try b.text(a, rows_script, .{"[data-line='Conta de luz']"}));
 
     try b.click("[data-line='Conta de luz'] [data-action=delete]");
     try b.waitText(".dialog .heading", "Excluir lançamento");
@@ -659,6 +686,21 @@ test "the drawer of an entry: a line opens it; Editar and Salvar change it; Esto
     try b.waitText("[data-drawer] .heading", "Aluguel");
     try b.waitText("[data-fact=value] .strong", "1.500,00");
     try b.click("[data-drawer] [data-action=edit]");
+    // The accounts show whole, with a scroll bar, inside the drawer; the groups can't be picked.
+    for ([_][]const u8{ "from", "to" }) |side| {
+        const script =
+            \\const combo = document.querySelector(`[data-drawer] [data-combo=${arguments[0]}]`);
+            \\combo.querySelector("input").focus();
+            \\const list = combo.querySelector(".options");
+            \\const [at, over] = [list.getBoundingClientRect(), document.querySelector(".drawer-scroll").getBoundingClientRect()];
+            \\const group = [...list.children].find((one) => one.textContent.trim() === "Moradia");
+            \\group.click();
+            \\return [list.children.length, list.scrollHeight > list.clientHeight, list.offsetWidth - list.clientWidth > 4, at.width >= 340,
+            \\    at.left >= over.left && at.right <= over.right, group.matches(".group"), combo.querySelector(".active").textContent.trim(),
+            \\    list.classList.contains("hidden")].join("|");
+        ;
+        try equalText("13|true|true|true|true|true|Aluguel|false", try b.text(arena.allocator(), script, .{side}));
+    }
     try b.fill("[data-drawer] input[name=title]", "Aluguel de dezembro");
     try b.click("[data-drawer] [data-action=save]");
     try b.waitText(".toast:last-child .text", "Lançamento salvo");
@@ -1841,6 +1883,8 @@ test "Plano de contas: with a search, the lists of the dialogs have the accounts
     try b.waitSelector("[data-row=Mercado]");
     try b.fill("input[name=search]", "alug");
     try b.wait("document.querySelectorAll('.table.tree .line').length === 3");
+    // An account of the third level takes none under it.
+    try b.wait("document.querySelector('[data-row=Moradia] [data-action=add]') && !document.querySelector('[data-row=Aluguel] [data-action=add]')");
     try b.click("[data-action=screen_action]");
     try b.fill(".dialog [data-field=name] input", "Aluguel de carro");
     try b.fill("[data-combo=parent] input", "desp");

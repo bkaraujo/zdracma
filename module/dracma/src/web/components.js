@@ -249,15 +249,28 @@ const Combo = (() => {
      * A list of choice: {name, options: [{value, label}], chosen, placeholder, none, onPick}. Typing filters the options
      * that have what was typed; arrows move, Enter picks, Escape closes. The element has `value` of what is picked. With
      * `inline`, the list is always in sight under the field, which only filters it, and the option picked is marked in it.
+     * With `levels`, the options are a tree in its order, each with its `depth`: what is typed keeps the groups over what
+     * it finds, and one that is not `pickable` only shows where the others are.
      */
-    const create = ({name, options, chosen = null, placeholder = App.t("web.common.combo.placeholder"), none = App.t("web.common.combo.none"), onPick, inline = false}) => {
+    const create = ({name, options, chosen = null, placeholder = App.t("web.common.combo.placeholder"), none = App.t("web.common.combo.none"), onPick, inline = false,
+        levels = false}) => {
         const h = App.h;
         const input = h("input", {name, placeholder, autocomplete: "off", role: "combobox", "aria-expanded": "false", spellcheck: "false"});
         const list = h("div.options.hidden", {role: "listbox"});
-        const root = h(inline ? "div.combo.inline" : "div.combo", {"data-combo": name}, input, inline ? null : Screens.icon("down", 10), list);
+        const root = h(`div.combo${inline ? ".inline" : ""}${levels ? ".levels" : ""}`, {"data-combo": name}, input,
+            inline ? null : Screens.icon("down", 10), list);
         let picked = options.find((option) => option.value === chosen) ?? null;
         let shown = [];
         let active = 0;
+        /** The field was just entered: the click that did it leaves what is in it selected, for the typing to replace. */
+        let entered = false;
+
+        const pickable = (option) => option !== undefined && option.pickable !== false;
+        /** The nearest option that may be picked from `at` on, a `step` at a time; -1 when none is. */
+        const next = (at, step) => {
+            while (at >= 0 && at < shown.length && !pickable(shown[at])) at += step;
+            return at < shown.length ? at : -1;
+        };
 
         const show = (open) => {
             list.classList.toggle("hidden", !open && !inline);
@@ -267,11 +280,23 @@ const Combo = (() => {
         const fill = () => {
             const typed = plain(input.value.trim());
             const all = !inline && picked && input.value === picked.label.trim();
-            shown = options.filter((option) => all || plain(option.label).includes(typed));
-            active = Math.min(active, Math.max(shown.length - 1, 0));
+            const has = (option) => all || plain(option.label).includes(typed);
+            shown = levels ? leveled(options, has) : options.filter(has);
+            active = Math.max(next(Math.min(active, Math.max(shown.length - 1, 0)), 1), 0);
             list.replaceChildren(...(shown.length === 0 ? [h("div.none", none)] : shown.map((option, index) =>
-                h("div.option", {role: "option", class: (inline ? option === picked : index === active) ? "active" : "", "data-value": option.value,
-                    on: {mousedown: (event) => event.preventDefault(), click: () => pick(option)}}, option.label))));
+                pickable(option)
+                    ? h("div.option", {role: "option", class: (inline ? option === picked : index === active) ? "active" : "", "data-value": option.value,
+                        on: {mousedown: (event) => event.preventDefault(), click: () => pick(option)}}, option.label)
+                    : h("div.option.group", {role: "option", "aria-disabled": "true", on: {mousedown: (event) => event.preventDefault()}}, option.label))));
+        };
+
+        /** Brings the option the keyboard is on into sight, moving only the list. */
+        const reveal = () => {
+            const row = list.children[active];
+            if (inline || !row) return;
+            if (row.offsetTop < list.scrollTop) list.scrollTop = row.offsetTop;
+            const over = row.offsetTop + row.offsetHeight - list.clientHeight;
+            if (over > list.scrollTop) list.scrollTop = over;
         };
 
         const pick = (option) => {
@@ -283,15 +308,29 @@ const Combo = (() => {
         };
 
         input.addEventListener("focus", () => {
-            active = 0;
+            if (!inline) {
+                entered = true;
+                input.select();
+            }
+            active = levels ? Math.max(options.indexOf(picked), 0) : 0;
             fill();
             show(true);
+            reveal();
+        });
+        input.addEventListener("click", () => {
+            if (entered) input.select();
+            entered = false;
         });
         input.addEventListener("input", () => {
+            entered = false;
             active = 0;
             fill();
             show(true);
+            list.scrollTop = 0;
+            reveal();
         });
+        // The scroll bar of the list is not a way out of the field.
+        list.addEventListener("mousedown", (event) => event.preventDefault());
         input.addEventListener("blur", () => {
             show(false);
             if (!inline) input.value = picked ? picked.label.trim() : "";
@@ -299,11 +338,14 @@ const Combo = (() => {
         input.addEventListener("keydown", (event) => {
             if (event.key === "ArrowDown" || event.key === "ArrowUp") {
                 event.preventDefault();
-                active = Math.max(0, Math.min(shown.length - 1, active + (event.key === "ArrowDown" ? 1 : -1)));
+                const step = event.key === "ArrowDown" ? 1 : -1;
+                const to = next(active + step, step);
+                if (to >= 0) active = to;
                 fill();
                 show(true);
+                reveal();
             } else if (event.key === "Enter") {
-                if (!list.classList.contains("hidden") && shown[active]) {
+                if (!list.classList.contains("hidden") && pickable(shown[active])) {
                     event.preventDefault();
                     pick(shown[active]);
                 }
@@ -325,6 +367,22 @@ const Combo = (() => {
         return root;
     };
 
+    /** The `options` of a tree, in its order, that `has` takes or that are under one it takes, and the groups over them. */
+    const leveled = (options, has) => {
+        const kept = new Set();
+        const over = [];
+        for (const option of options) {
+            while (over.length > 0 && over.at(-1).option.depth >= option.depth) over.pop();
+            over.push({option, found: has(option) || (over.at(-1)?.found ?? false)});
+            if (over.at(-1).found) over.forEach((each) => kept.add(each.option));
+        }
+        return options.filter((option) => kept.has(option));
+    };
+
+    /** The accounts of a list of choice the server sent, as the options of one with `levels`. */
+    const accounts = (choices) => choices.map((choice) => ({value: Protobuf.idText(choice.id), depth: choice.depth, pickable: choice.pickable,
+        label: `${"\u00a0\u00a0".repeat(choice.depth)}${choice.name}`}));
+
     /**
      * The accounts with no subaccounts of `types` among the `rows` of the chart, as options: `{id, name, depth, path}`, the
      * path with the groups over it.
@@ -340,7 +398,7 @@ const Combo = (() => {
         return found;
     };
 
-    return Object.freeze({create, plain, leaves});
+    return Object.freeze({create, plain, leaves, accounts});
 })();
 
 const Dialog = (() => {

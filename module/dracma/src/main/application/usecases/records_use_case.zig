@@ -29,6 +29,8 @@ pub const Row = struct {
     groups: bool,
     balance: ?Money,
     holds: u32,
+    /// Whether an account under it would still be within the levels a chart may have.
+    room: bool,
     /// 1 and up for the groups right under Despesas, which the screens tell apart by color; 0 for the others.
     color: u32,
 };
@@ -125,6 +127,7 @@ pub const RecordsUseCase = struct {
                 .groups = tree.hasChildren(id),
                 .balance = balance,
                 .holds = holdsOf(tree, account),
+                .room = roomUnder(tree, account),
                 .color = if (colored) colors else 0,
             });
         }
@@ -292,6 +295,11 @@ fn depthOf(tree: anytype, account: anytype) u8 {
     var each = account;
     while (tree.parentOf(each)) |parent| : (depth +|= 1) each = parent;
     return depth;
+}
+
+fn roomUnder(tree: anytype, account: anytype) bool {
+    const chart_edit = @import("domain/ledger/chart_edit.zig");
+    return chart_edit.hasRoom(tree, account);
 }
 
 /// A bit for each type of account `account` can hold.

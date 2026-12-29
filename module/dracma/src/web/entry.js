@@ -247,12 +247,12 @@ const Entry = (() => {
                 draw();
             }, ".danger-text")));
 
+        /** A list of accounts, or of the items of projects (`none`: no item is a choice too). */
         const choose = (name, label, list, chosen, set, none) => {
-            const options = list.map((choice) => ({value: Protobuf.idText(choice.id),
-                label: `${"  ".repeat(choice.depth)}${choice.name}`.replace(/^ +/, (spaces) => "\u00a0".repeat(spaces.length))}));
+            const options = Combo.accounts(list);
             if (none) options.unshift({value: "", label: "—"});
             const combo = Combo.create({name, options, chosen, placeholder: App.t("entry.ui.choose"), none: App.t("entry.ui.choose.none"),
-                onPick: set});
+                levels: !none, onPick: set});
             combo.querySelector("input").setAttribute("aria-label", label);
             return combo;
         };

@@ -264,10 +264,10 @@ pub const Edit = struct {
 };
 
 /// What a list offers: the options and the id of each.
-const Choices = struct { options: []const dropdowns.Option, ids: []const ?Id };
+const Choices = struct { options: []const dropdowns.Option, ids: []const ?Id, levels: bool = false };
 
 fn offer(choices: Choices) dropdowns.Offer {
-    return .{ .options = choices.options, .none = messages.text("entry.ui.choose.none") };
+    return .{ .options = choices.options, .none = messages.text("entry.ui.choose.none"), .levels = choices.levels };
 }
 
 // parameters: 6
@@ -285,7 +285,7 @@ fn indexOf(choices: Choices, chosen: ?Id) ?usize {
     return null;
 }
 
-/// The accounts under the roots, in the tree's order, indented by depth.
+/// The accounts, in the tree's order, indented by depth; only those of the third level may be picked.
 fn accountsOf(context: *const Context) !Choices {
     const chart = context.chart();
     var options: std.ArrayList(dropdowns.Option) = .empty;
@@ -293,10 +293,10 @@ fn accountsOf(context: *const Context) !Choices {
     for (try chart.ordered(context.scratch, try chart.rootIds(context.scratch))) |id| {
         const account = chart.get(id);
         if (account.inactive) continue;
-        try options.append(context.scratch, .{ .text = context.name(id), .depth = context.depth(id) });
+        try options.append(context.scratch, .{ .text = context.name(id), .depth = context.depth(id), .pickable = chart.pickable(account) });
         try found.append(context.scratch, id);
     }
-    return .{ .options = options.items, .ids = found.items };
+    return .{ .options = options.items, .ids = found.items, .levels = true };
 }
 
 // coverage: off

@@ -110,8 +110,9 @@ pub const Installments = struct {
     sums: Sums,
 };
 
-/// An account to pick, as the lists show it: its name, under its groups by `depth`.
-pub const Choice = struct { id: Id, name: []const u8, depth: u8 };
+/// An account to pick, as the lists show it: its name, under its groups by `depth`; one that is not `pickable` only
+/// shows where the others are.
+pub const Choice = struct { id: Id, name: []const u8, depth: u8, pickable: bool = true };
 
 /// What Lançar sends: a saída leaves `account` for `category`, an entrada comes from `category` into `account`.
 pub const Launch = struct {
@@ -268,7 +269,7 @@ pub const EntriesUseCase = struct {
         };
     }
 
-    /// Every account to pick from, in the tree's order, the roots included.
+    /// Every account, in the tree's order, the roots included; only those of the third level may be picked.
     pub fn choices(self: EntriesUseCase, scratch: Allocator) Allocator.Error![]const Choice {
         const chart = &self.ledger.chart;
         const all = try chart.ordered(scratch, try chart.rootIds(scratch));
@@ -277,7 +278,7 @@ pub const EntriesUseCase = struct {
             var account = chart.get(id);
             var depth: u8 = 0;
             while (chart.parentOf(account)) |parent| : (depth +|= 1) account = parent;
-            slot.* = .{ .id = id, .name = self.name(id), .depth = depth };
+            slot.* = .{ .id = id, .name = self.name(id), .depth = depth, .pickable = chart.pickable(chart.get(id)) };
         }
         return result;
     }

@@ -14,6 +14,9 @@ pub const type_field = form.child("choices").child("type").child("field");
 pub const parent_field = form.child("choices").child("parent").child("field");
 pub const type_rows = dialog.child("type_list").child("box").child("options");
 pub const parent_rows = dialog.child("parent_list").child("box").child("options");
+/// The same, while there are more than fit: beside the scroll bar.
+pub const long_type_rows = type_rows.child("rows");
+pub const long_parent_rows = parent_rows.child("rows");
 pub const removal = uis.Id.root.child("removal").child("card");
 
 pub fn chart(desk: *Desk) *@import("infrastructure/ui/screens/chart.zig").Chart {

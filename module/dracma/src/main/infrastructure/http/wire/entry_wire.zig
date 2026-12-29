@@ -44,7 +44,8 @@ pub const EntryChoice = struct {
     id: Id = @splat(0),
     name: []const u8 = "",
     depth: u32 = 0,
-    pub const protobuf = .{ .id = 1, .name = .{ 2, .string }, .depth = 3 };
+    pickable: bool = false,
+    pub const protobuf = .{ .id = 1, .name = .{ 2, .string }, .depth = 3, .pickable = 4 };
 };
 
 pub const Entry = struct {
@@ -142,7 +143,9 @@ fn linesOf(scratch: Allocator, rows: []const drawers.Row) Allocator.Error![]cons
 
 fn choicesOf(scratch: Allocator, list: anytype) Allocator.Error![]const EntryChoice {
     const result = try scratch.alloc(EntryChoice, list.len);
-    for (result, list) |*slot, choice| slot.* = .{ .id = choice.id, .name = choice.name, .depth = choice.depth };
+    for (result, list) |*slot, choice| {
+        slot.* = .{ .id = choice.id, .name = choice.name, .depth = choice.depth, .pickable = choice.pickable };
+    }
     return result;
 }
 

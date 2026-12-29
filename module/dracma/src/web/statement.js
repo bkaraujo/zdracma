@@ -133,15 +133,14 @@
         const done = await App.api("GET", `/ledgers/${ledgerId()}/accounts`, {as: "screen.Choices"});
         if (!here()) return;
         if (!done.ok) return Toast.show(App.said(done.refused));
-        const options = done.value.accounts.map((choice) => ({value: Protobuf.idText(choice.id),
-            label: `${"  ".repeat(choice.depth)}${choice.name}`.replace(/^ +/, (spaces) => "\u00a0".repeat(spaces.length))}));
+        const options = Combo.accounts(done.value.accounts);
         const typed = (name, value) => h("input", {name, value, autocomplete: "off", spellcheck: "false"});
         const day = App.titled("day", App.t("entry.ui.date"), typed("day", Days.day(Days.today())));
         const amount = App.titled("amount", App.t("entry.ui.value"), Money.field("amount"));
         const plan = App.titled("installments", App.t("entry.ui.installments"), typed("installments", "1"));
         plan.querySelector("input").setAttribute("inputmode", "numeric");
         const description = App.titled("description", App.t("entry.ui.description"), typed("description", ""));
-        const filter = {options, placeholder: App.t("entry.ui.choose"), none: App.t("entry.ui.combo.none")};
+        const filter = {options, levels: true, placeholder: App.t("entry.ui.choose"), none: App.t("entry.ui.combo.none")};
         const from = Combo.create({name: "from", ...filter});
         const to = Combo.create({name: "to", ...filter});
         const side = (caption, combo) => App.titled(combo.dataset.combo, caption, combo);

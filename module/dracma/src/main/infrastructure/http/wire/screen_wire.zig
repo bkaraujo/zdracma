@@ -141,7 +141,8 @@ pub const Choice = struct {
     id: Id = @splat(0),
     name: []const u8 = "",
     depth: u32 = 0,
-    pub const protobuf = .{ .id = 1, .name = .{ 2, .string }, .depth = 3 };
+    pickable: bool = false,
+    pub const protobuf = .{ .id = 1, .name = .{ 2, .string }, .depth = 3, .pickable = 4 };
 };
 
 pub const Choices = struct {
@@ -176,7 +177,8 @@ pub const Launched = struct {
 /// The type of an account, in the order of the domain's: a bit of `ChartRow.holds` each.
 pub const AccountType = enum(u32) { bank = 0, cash = 1, credit = 2, broker = 3, asset = 4, liability = 5, equity = 6, expense = 7, income = 8 };
 
-/// A row of Plano de contas; `balance` only for an account of money; `holds` the types it can hold, a bit each.
+/// A row of Plano de contas; `balance` only for an account of money; `holds` the types it can hold, a bit each; `room`
+/// when the levels let an account go under it.
 pub const ChartRow = struct {
     id: Id = @splat(0),
     name: []const u8 = "",
@@ -188,9 +190,10 @@ pub const ChartRow = struct {
     balance: ?i64 = null,
     holds: u32 = 0,
     color: u32 = 0,
+    room: bool = false,
     pub const protobuf = .{
         .id = 1, .name = .{ 2, .string }, .depth = 3, .type = 4, .root = 5, .inactive = 6, .groups = 7, .balance = .{ 8, .sint },
-        .holds = 9, .color = 10,
+        .holds = 9, .color = 10, .room = 11,
     };
 };
 
@@ -474,6 +477,7 @@ pub fn chartOf(scratch: Allocator, found: records.Chart) Allocator.Error!Chart {
         .balance = if (row.balance) |balance| balance.cents else null,
         .holds = row.holds,
         .color = row.color,
+        .room = row.room,
     };
     return .{
         .day = date.serial(found.day),
@@ -567,7 +571,9 @@ pub fn installmentsOf(scratch: Allocator, found: entries.Installments) Allocator
 
 pub fn choicesOf(scratch: Allocator, found: []const entries.Choice) Allocator.Error!Choices {
     const accounts = try scratch.alloc(Choice, found.len);
-    for (accounts, found) |*slot, choice| slot.* = .{ .id = choice.id, .name = choice.name, .depth = choice.depth };
+    for (accounts, found) |*slot, choice| {
+        slot.* = .{ .id = choice.id, .name = choice.name, .depth = choice.depth, .pickable = choice.pickable };
+    }
     return .{ .accounts = accounts };
 }
 
