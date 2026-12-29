@@ -163,7 +163,7 @@ label.check { display: inline-flex; align-items: center; gap: var(--space-medium
 [data-form=create_user] > div:first-child { display: flex; flex-direction: column; gap: 4px; }
 [data-form=create_user] .row.end { gap: var(--space-large); }
 .chooser section[data-section=ledgers] { display: flex; flex-direction: column; gap: 10px; }
-.ledgers { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 10px 12px; }
+.ledgers { display: flex; flex-direction: column; gap: 10px; }
 .card.ledger { cursor: pointer; }
 .card.ledger .strong { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .card.ledger:hover { background: var(--hover); }

@@ -224,7 +224,7 @@ fn compare(reports_of: Reports) !void {
 
     try b.click("[data-ledger=Casa]");
     try b.waitText(".bar .title", "Início");
-    try desk.click(window.child("scroll").child("inner").child("ledgers").at(0).at(0));
+    try desk.click(window.child("scroll").child("inner").child("ledgers").at(0));
 
     const shells = @import("infrastructure/ui/shell/shell.zig");
     const Screen = shells.Screen;

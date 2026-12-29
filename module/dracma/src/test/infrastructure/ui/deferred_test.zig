@@ -439,7 +439,7 @@ test "a ledger is read while Escolher livro stays on the window; one that is not
     try desk.draw();
     try desk.draw();
 
-    const first = main.child("ledgers").at(0).at(0);
+    const first = main.child("ledgers").at(0);
     store.unreadable = error.Unreachable;
     try desk.click(first);
     try expect(desk.application.book == null);

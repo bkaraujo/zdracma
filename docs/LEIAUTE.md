@@ -20,6 +20,7 @@ proporção da fonte de cada uma (`display_test.zig`).
 | Barra do título | Altura fixa (`layout.topbar`) no alto do conteúdo. | `drivers_test.zig`: "the frame…" |
 | Conteúdo | Ocupa o resto da janela, até a borda direita e a de baixo. | `drivers_test.zig`: "the frame…" |
 | Tabelas e cartões de números | Acompanham a largura da janela; os cartões de uma linha têm o mesmo tamanho. | `drivers_test.zig`: "tables and the cards…" |
+| Cartões de Escolher livro | Um livro por linha, na mesma largura do cartão Novo livro (pedido do dono, 29/12/2026). | `access_screen_test.zig`; `web.zig`: "Escolher livro…" |
 | Janela estreita | A janela abre em metade do monitor (960×540 num Full HD) e nada sai dela: colunas e painéis têm um máximo e um peso (`Size.upto`) e cedem juntos, texto que não cabe é cortado com reticências, e o número de um cartão usa a maior letra que cabe. Na web, os mesmos pesos em `flex`. | `ui_layout_test.zig`: "a child up to a size…"; `widgets_more_test.zig`: "a figure takes…", "a label that yields…" |
 | Tela mais alta que a janela | Rola dentro do conteúdo, sem barra; o menu e o título ficam (web: `.content > .screen`). | — |
 | Diálogos (desktop) | Nunca mais altos que a janela: o miolo rola; o título, a linha do erro e os botões ficam sempre à vista. Com espaço, o diálogo tem a altura do conteúdo. | `drivers_test.zig`: "a dialog taller than the window…", "Tab brings…" |
