@@ -21,12 +21,22 @@ const Ui = uis.Ui;
 pub const Source = struct { facade: facades.ReportFacade, runner: ?*runners.Runner = null };
 
 /// What a report depends on; `visit` is which opening of the screen it was asked at.
-const Key = struct { book: books.Stamp, visit: u32, request: reports.Request };
+const Key = struct {
+    ledger: Id,
+    book: books.Stamp,
+    visit: u32,
+    request: reports.Request,
 
-const Args = struct { ledger: Id, request: reports.Request };
+    /// Whether both are the same report of the same ledger, whatever changed in it since.
+    fn same(self: Key, other: Key) bool {
+        return std.mem.eql(u8, &self.ledger, &other.ledger) and std.meta.eql(self.request, other.request);
+    }
+};
+
+const Args = struct { ledger: Id, asked: facades.Asked };
 
 fn perform(facade: facades.ReportFacade, scratch: Allocator, args: Args) facades.Answer {
-    return facade.read(scratch, args.ledger, args.request);
+    return facade.read(scratch, args.ledger, args.asked);
 }
 
 const Asking = runners.Ask(facades.ReportFacade, Args, facades.Answer, perform);
@@ -54,26 +64,27 @@ pub const Reported = struct {
     }
 
     /// The report asked. While a change of the ledger or a new opening of the screen is read again, the one there was
-    /// stays.
+    /// stays: a change that was kept never puts the screen back to loading.
     pub fn get(self: *Reported, context: *Context, request: reports.Request) !Found {
         const source = context.reports orelse return self.computed(context, request);
-        const key: Key = .{ .book = context.book.stamp(), .visit = context.visit, .request = request };
+        const ledger = context.book.ledger().id;
+        const key: Key = .{ .ledger = ledger, .book = context.book.stamp(), .visit = context.visit, .request = request };
         try self.settle(context);
         if (!std.meta.eql(self.asked, @as(?Key, key))) {
             self.asking.drop();
-            try self.asking.ask(source.runner, source.facade, .{ .ledger = context.book.ledger().id, .request = request });
+            const again = if (self.asked) |last| last.visit == key.visit and last.same(key) else false;
+            try self.asking.ask(source.runner, source.facade, .{ .ledger = ledger, .asked = .{ .request = request, .again = again } });
             self.asked = key;
             try self.settle(context);
         }
         if (self.held) |held| {
-            const same = std.meta.eql(held.request, request) and std.meta.eql(held.book.reading, key.book.reading);
-            if (same) return .{ .ready = &self.value };
+            if (held.same(key)) return .{ .ready = &self.value };
         }
         return if (self.asking.waiting) .loading else .failed;
     }
 
     fn computed(self: *Reported, context: *Context, request: reports.Request) !Found {
-        const key: Key = .{ .book = context.book.stamp(), .visit = 0, .request = request };
+        const key: Key = .{ .ledger = context.book.ledger().id, .book = context.book.stamp(), .visit = 0, .request = request };
         if (self.held) |held| {
             if (std.meta.eql(held, key)) return .{ .ready = &self.value };
         }

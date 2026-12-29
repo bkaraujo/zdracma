@@ -22,6 +22,8 @@ const Loop = struct {
     api: *apis.Api,
     down: bool = false,
     canned: ?calls.Reply = null,
+    /// How many calls reached the server.
+    calls: u32 = 0,
 
     fn transport(self: *Loop) remotes.Transport {
         return .{ .context = self, .send_fn = send };
@@ -30,11 +32,15 @@ const Loop = struct {
     fn send(context: *anyopaque, arena: std.mem.Allocator, call: calls.Call) remotes.Error!calls.Reply {
         const self: *Loop = @ptrCast(@alignCast(context));
         if (self.down) return error.Unreachable;
+        self.calls += 1;
         if (self.canned) |reply| return reply;
         var token: ?[]const u8 = null;
+        self.api.views = "";
         for (call.headers) |field| {
             if (std.mem.eql(u8, field.name, "authorization")) token = field.value["Bearer ".len..];
+            if (std.mem.eql(u8, field.name, @import("infrastructure/http/wire/view_wire.zig").field)) self.api.views = field.value;
         }
+        defer self.api.views = "";
         const response = self.api.callIn(arena, call.method, call.path, token, call.body) catch return error.Failed;
         return .{ .status = response.status, .body = response.body.bytes };
     }
@@ -68,7 +74,7 @@ const Setup = struct {
     }
 
     fn read(self: *Setup, request: reports.Request) facades.Answer {
-        return self.reports.facade().read(self.api.allocator(), memory.casa, request);
+        return self.reports.facade().read(self.api.allocator(), memory.casa, .{ .request = request });
     }
 
     /// What the server answers is what is computed here on the ledger it keeps.
@@ -168,6 +174,44 @@ test "Extrato, Parcelamentos, Plano de contas, Projetos and the drawer of the cl
     try expect(setup.read(.{ .project = @splat(99) }).report.project == null);
     const ledger = &setup.api.memory.kept.?.ledger;
     try expect((try reports.answer(ledger, setup.api.allocator(), .{ .entry = @splat(99) })).entry == null);
+}
+
+test "a report on the screen takes what the change made here brought, without asking the server" {
+    var setup: Setup = undefined;
+    try setup.init();
+    defer setup.deinit();
+    const a = setup.api.allocator();
+    var views: @import("infrastructure/http/client/screen_views.zig").ScreenViews = .{ .gpa = gpa };
+    defer views.deinit();
+    var store: @import("infrastructure/http/client/remote_ledger_store.zig").RemoteLedgerStore = .{ .remote = &setup.remote, .views = &views };
+    defer store.deinit();
+    setup.reports.views = &views;
+    const facade = setup.reports.facade();
+    const wanted = [_]reports.Request{ .{ .evolution = counted() }, valueOf(fixture.mercado, 11), .{ .entry = fixture.imported } };
+    for (wanted) |request| _ = facade.read(a, memory.casa, .{ .request = request }).report;
+
+    var replica = try store.store().load(gpa, memory.casa);
+    defer replica.deinit();
+    const before = setup.loop.calls;
+    const group: @import("domain/replication/event.zig").Payload = .{ .group_saved = .{ .id = @splat(60), .name = "Obras" } };
+    try store.store().persist(a, &replica, &.{group});
+    try equalText("", setup.remote.views);
+    const ledger = &setup.api.memory.kept.?.ledger;
+    for (wanted) |request| {
+        const here = try reports.answer(ledger, a, request);
+        try std.testing.expectEqualDeep(here, facade.read(a, memory.casa, .{ .request = request, .again = true }).report);
+    }
+    try equal(before + 1, setup.loop.calls);
+    // Taken, the next reading asks again.
+    _ = facade.read(a, memory.casa, .{ .request = wanted[0], .again = true }).report;
+    try equal(before + 2, setup.loop.calls);
+
+    // Kept, but with no memory here for what it brought: asked for too.
+    views.gpa = std.testing.failing_allocator;
+    try store.store().persist(a, &replica, &.{group});
+    views.gpa = gpa;
+    _ = facade.read(a, memory.casa, .{ .request = wanted[0], .again = true }).report;
+    try equal(before + 4, setup.loop.calls);
 }
 
 test "what the server sends of a screen that is not of its sizes is refused" {

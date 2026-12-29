@@ -26,6 +26,8 @@ pub const RemoteLedgerStore = struct {
     of: ?*RemoteLedgerStore = null,
     /// Held while `versions` is read or written: the two connections are on different threads.
     guard: std.atomic.Mutex = .unlocked,
+    /// What the screens show, which a change asks of the server with it; none, the screens ask after.
+    views: ?*@import("infrastructure/http/client/screen_views.zig").ScreenViews = null,
 
     pub fn deinit(self: *RemoteLedgerStore) void {
         self.versions.deinit(self.remote.gpa);
@@ -97,11 +99,15 @@ pub const RemoteLedgerStore = struct {
         for (sent, payloads) |*slot, payload| slot.* = try wire.payloadOf(scratch, payload);
         const version = self.versionOf(id);
         const path = try remotes.route(scratch, "/ledgers/{s}/changes", id);
+        if (self.views) |views| self.remote.views = try views.names(scratch, id);
+        defer self.remote.views = "";
         const kept = switch (try self.remote.call(wire.Kept, scratch, .post, path, wire.Change{ .version = version, .payloads = sent })) {
             .done => |kept| kept,
             .refused => |refused| return refusedAs(refused.status.code(), refused.refusal.key),
         };
         try self.note(id, kept.version);
+        // Kept already: what does not fit in memory here is asked of the server.
+        if (self.views) |views| views.give(id, kept.views) catch {};
     }
 };
 

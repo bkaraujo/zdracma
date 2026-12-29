@@ -120,7 +120,7 @@
         const value = BigInt(line.value);
         const amount = value === 0n ? BigInt(line.gross) : (value < 0n ? -value : value);
         Dialog.removeEntry({name: line.name, day: line.day, amount, remove: async (dialog) => {
-            const done = await App.api("DELETE", `/ledgers/${ledgerId()}/transactions/${Protobuf.idText(line.transaction)}`);
+            const done = await App.api("DELETE", `/ledgers/${ledgerId()}/transactions/${Protobuf.idText(line.transaction)}`, {as: "screen.Launched"});
             if (!done.ok) return dialog.said(App.said(done.refused));
             dialog.close();
             Toast.show(App.t("entry.ui.removed"));

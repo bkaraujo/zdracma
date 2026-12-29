@@ -217,10 +217,13 @@ pub const Change = struct {
     pub const protobuf = .{ .version = 1, .payloads = 2 };
 };
 
-/// The version after a change was kept.
+pub const View = @import("infrastructure/http/wire/view_wire.zig").View;
+
+/// The version after a change was kept, and what the screens the client named show with it (`http/server/kept_views.zig`).
 pub const Kept = struct {
     version: u64 = 0,
-    pub const protobuf = .{ .version = 1 };
+    views: []const View = &.{},
+    pub const protobuf = .{ .version = 1, .views = 2 };
 };
 
 // To the wire.

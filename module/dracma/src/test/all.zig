@@ -35,6 +35,7 @@ test {
     _ = @import("infrastructure/http/remote_admin_test.zig");
     _ = @import("infrastructure/http/remote_report_test.zig");
     _ = @import("infrastructure/http/ledger_routes_test.zig");
+    _ = @import("infrastructure/http/kept_views_test.zig");
     _ = @import("infrastructure/http/screen_routes_test.zig");
     _ = @import("infrastructure/http/report_routes_test.zig");
     _ = @import("infrastructure/http/import_routes_test.zig");

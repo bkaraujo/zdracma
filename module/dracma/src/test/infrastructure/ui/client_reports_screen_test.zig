@@ -9,7 +9,6 @@ const io = std.testing.io;
 
 const ledgers = @import("../../application/memory_ledgers.zig");
 const facades = @import("application/ports/report_facade.zig");
-const reports = @import("application/usecases/screen_reports_use_case.zig");
 const Id = @import("domain/shared/id.zig").Id;
 const books = @import("infrastructure/ui/shell/book.zig");
 const runners = @import("infrastructure/ui/shell/runner.zig");
@@ -30,17 +29,23 @@ const Server = struct {
     /// The server has no such entry.
     lost: bool = false,
     asked: u32 = 0,
+    /// Whether the last one asked was already on the screen.
+    again: bool = false,
 
     fn facade(self: *Server) facades.ReportFacade {
         return .{ .context = self, .read_fn = read };
     }
 
-    fn read(context: *anyopaque, scratch: Allocator, _: Id, request: reports.Request) facades.Answer {
+    fn read(context: *anyopaque, scratch: Allocator, _: Id, wanted: facades.Asked) facades.Answer {
         const self: *Server = @ptrCast(@alignCast(context));
         self.asked += 1;
+        self.again = wanted.again;
+        const request = wanted.request;
 
         if (self.lost and request == .entry) return .{ .report = .{ .entry = null } };
         const remotes = @import("infrastructure/http/client/remote.zig");
+
+        const reports = @import("application/usecases/screen_reports_use_case.zig");
         return switch (self.mode) {
             .ready => .{ .report = reports.answer(self.book.ledger(), scratch, request) catch return .expired },
             .refused => .{ .refused = remotes.failed_refusal },
@@ -196,6 +201,41 @@ test "client mode: a report refused says so in a notice and in its place; a sess
 }
 
 const rows_of_statement = screen.child("columns").child("main").child("entries").child("rows").child("rows");
+
+test "client mode: a change kept draws the screen again as it is, never loading, and tells what was already there" {
+    var setup: Setup = undefined;
+    try setup.init(.read);
+    defer setup.deinit();
+    const desk = &setup.desk;
+    const book = &desk.application.book.?;
+    try setup.open(.evolution);
+    try expect(!setup.server.again);
+    try desk.click(evolution_value);
+    try setup.land();
+    try expect(!setup.server.again);
+
+    // What landing a change kept by the server does: the ledger with it takes the place of the one there was.
+    const before = setup.server.asked;
+    book.pending = try setup.store.store().load(gpa, book.ledger().id);
+    try desk.draw();
+    try setup.lacks(waiting);
+    try setup.lacks(detail.child("waiting"));
+    try setup.shows(screen.child("grid"));
+    try setup.shows(detail.child("entries"));
+    try setup.land();
+    try equal(before + 2, setup.server.asked);
+    try expect(setup.server.again);
+
+    // The Extrato, with the accounts checked.
+    try desk.visit(.statement);
+    try setup.land();
+    book.pending = try setup.store.store().load(gpa, book.ledger().id);
+    try desk.draw();
+    try setup.lacks(waiting);
+    try setup.land();
+    try expect(setup.server.again);
+}
+
 const panel = uis.Id.root.child("drawer").child("panel");
 const legs_body = panel.child("body").child("content");
 
