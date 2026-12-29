@@ -432,7 +432,7 @@ test "nothing the screens kept of a ledger passes to the next one, nor to who en
     try expect(kept.projects.reports.key != null and kept.projects.chosen != null);
     try kept.importing.path.set("/home/bruno/extrato.pdf");
 
-    try desk.click(desks.side.child("foot").child("sign_out"));
+    try desk.click(desks.side.child("footer").child("scheme").child("sign_out"));
     try equal(gates.Phase.sign_in, setup.gate.phase);
     try expect(application.book == null);
     try expect(kept.evolution.report.held == null and kept.statement.computed.key == null);
@@ -508,7 +508,7 @@ test "Sair leaves nothing of who left: the search, the period and what was typed
     try setup.gate.forms.new_name.set("Bruno");
     try setup.gate.forms.ledger.set("Viagem");
     try setup.gate.membership.login.set("111");
-    try desk.click(desks.side.child("foot").child("sign_out"));
+    try desk.click(desks.side.child("footer").child("scheme").child("sign_out"));
     try equal(@as(usize, 0), shell.search.slice().len);
     try equal(desk.application.today.year, shell.period.year);
     const forms = &setup.gate.forms;

@@ -127,6 +127,7 @@ pub const Desk = struct {
     /// (the layout of the screen it led to).
     /// Through the menu to `screen`: its group opened first, if closed; a screen of the foot directly.
     pub fn visit(self: *Desk, screen: shells.Screen) !void {
+        if (screen == .settings) return self.click(side.child("footer").child("scheme").child("settings"));
         const group = shells.groupOf(screen) orelse return self.click(side.child("foot").child(@tagName(screen)));
         const menu = side.child("menu").child(@tagName(group));
         if (self.application.shell.opened != group) try self.click(menu.child("head"));
