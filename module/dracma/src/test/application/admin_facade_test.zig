@@ -100,6 +100,13 @@ test "the mode lasts its time from the right password, and the health is shown o
 }
 
 test "wrong passwords make it wait; a login not listed and a database that fails are refused" {
+    const logger = @import("commons/logger.zig");
+    const memory_channel = @import("commons/logger/memory_channel.zig");
+    var sink = memory_channel.MemoryChannel.init(std.testing.allocator);
+    defer sink.deinit();
+    logger.setChannel(sink.channel());
+    defer logger.deinit();
+    logger.setLevel(.info);
     var arena: std.heap.ArenaAllocator = .init(std.testing.allocator);
     defer arena.deinit();
     const scratch = arena.allocator();
@@ -113,6 +120,9 @@ test "wrong passwords make it wait; a login not listed and a database that fails
     fakes.now += 1_000;
     try equal(@as(i64, 15 * 60_000), facade.enter(scratch, "segredo123").done.remaining_ms);
     try equal(@as(u32, 0), local.failures);
+    try equal(3, sink.count());
+    try std.testing.expect(std.mem.endsWith(u8, sink.line(1), " - administrator mode refused"));
+    try std.testing.expect(std.mem.endsWith(u8, sink.line(2), " - administrator mode entered for 900000 ms"));
     fakes.broken = true;
     try strings("storage.unavailable", facade.enter(scratch, "segredo123").refused.key);
     fakes.login = "11144477735";

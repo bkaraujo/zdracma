@@ -11,7 +11,7 @@ const Reactor = reactor_module.Reactor;
 const Task = @import("concurrency/thread_pool.zig").Task;
 const logger = @import("logger.zig");
 
-const module_name: []const u8 = "concurrency";
+const module_name: []const u8 = "commons.concurrency";
 
 /// The longest pause before asking a full reactor again.
 const retry_ms = 100;
@@ -42,6 +42,7 @@ pub const Periodic = struct {
         self.holds.store(1, .seq_cst);
         errdefer self.holds.store(0, .seq_cst);
         try self.reactor.park(&self.wait, null, self.interval_ms);
+        logger.debug(module_name, "periodic job started (every {d} ms)", .{self.interval_ms});
     }
 
     pub fn stop(self: *Periodic) void {
@@ -50,7 +51,7 @@ pub const Periodic = struct {
         _ = self.reactor.cancel(&self.wait);
         while (true) {
             const left = self.holds.load(.acquire);
-            if (left == 0) return;
+            if (left == 0) return logger.debug(module_name, "periodic job stopped", .{});
             self.io.futexWaitUncancelable(u32, &self.holds.raw, left);
         }
     }

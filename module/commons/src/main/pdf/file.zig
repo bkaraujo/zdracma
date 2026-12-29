@@ -13,7 +13,7 @@ const Ref = objects.Ref;
 const Value = objects.Value;
 const xref = @import("pdf/xref.zig");
 
-const module_name: []const u8 = "pdf";
+const module_name: []const u8 = "commons.pdf";
 
 /// An object stream, decoded once for all of its objects: where each one starts, from `data`.
 const Holder = struct { data: []const u8, starts: []const usize };

@@ -18,7 +18,7 @@ const logger = @import("logger.zig");
 const statement_log = @import("persistence/driver/statement_log.zig");
 
 const protocol_version = 196608;
-const module_name: []const u8 = "persistence.driver";
+const module_name: []const u8 = "commons.persistence.driver";
 
 pub const Options = struct {
     host: []const u8 = "localhost",
@@ -173,6 +173,7 @@ pub const Connection = struct {
             return if (std.mem.eql(u8, self.lastCode(), "53300")) Error.TooManyConnections else err;
         };
         self.transport.patience(self.timeouts.response_ms);
+        logger.debug(module_name, "connection opened", .{});
         return self;
     }
 
@@ -206,6 +207,7 @@ pub const Connection = struct {
         if (!self.broken) self.terminate() catch {};
         self.transport.close(self.io);
         self.gpa.destroy(self);
+        logger.debug(module_name, "connection closed", .{});
     }
 
     pub fn lastMessage(self: *const Connection) []const u8 {

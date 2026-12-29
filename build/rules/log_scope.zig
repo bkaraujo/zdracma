@@ -1,6 +1,6 @@
 //! Build rule: fails when a file logs with a scope other than its `module_name`, or names it after something other
-//! than its directory (`AGENTS.md`, "Logging"): in `commons` the dotted directory (the file name at the root), in another
-//! project its name before it. Test blocks aside. Run by `build.of_standards.zig`. The files of `log_forward` of
+//! than its directory (`docs/ARQUITETURA.md`, "Logging"): the name of the project and the dotted directory; at the root,
+//! the project alone, but in `commons` the file name after it. Test blocks aside. Run by `build.of_standards.zig`. The files of `log_forward` of
 //! `build.conf` pass on a scope they are given; there is no comment that allows an exception.
 const std = @import("std");
 const Ast = std.zig.Ast;
@@ -79,19 +79,20 @@ fn foreignScope(tree: *const Ast, index: Ast.TokenIndex) bool {
 }
 
 fn scopeOf(arena: std.mem.Allocator, project: []const u8, path: []const u8) ![]const u8 {
-    const library = std.mem.eql(u8, project, "commons");
-    const dir = std.fs.path.dirname(path) orelse
-        return if (library) path[0 .. path.len - ".zig".len] else project;
+    const dir = std.fs.path.dirname(path) orelse {
+        if (!std.mem.eql(u8, project, "commons")) return project;
+        return std.fmt.allocPrint(arena, "{s}.{s}", .{ project, path[0 .. path.len - ".zig".len] });
+    };
     const dotted = try std.mem.replaceOwned(u8, arena, dir, "/", ".");
-    return if (library) dotted else std.fmt.allocPrint(arena, "{s}.{s}", .{ project, dotted });
+    return std.fmt.allocPrint(arena, "{s}.{s}", .{ project, dotted });
 }
 
 test "names the scope after the directory" {
     var arena: std.heap.ArenaAllocator = .init(std.testing.allocator);
     defer arena.deinit();
     const a = arena.allocator();
-    try std.testing.expectEqualStrings("clock", try scopeOf(a, "commons", "clock.zig"));
-    try std.testing.expectEqualStrings("protocol.http", try scopeOf(a, "commons", "protocol/http/client.zig"));
+    try std.testing.expectEqualStrings("commons.clock", try scopeOf(a, "commons", "clock.zig"));
+    try std.testing.expectEqualStrings("commons.protocol.http", try scopeOf(a, "commons", "protocol/http/client.zig"));
     try std.testing.expectEqualStrings("dracma", try scopeOf(a, "dracma", "main.zig"));
     try std.testing.expectEqualStrings("dracma.infrastructure.config", try scopeOf(a, "dracma", "infrastructure/config/config.zig"));
 }

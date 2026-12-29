@@ -9,6 +9,8 @@ const HealthProbe = @import("application/ports/health_probe.zig").HealthProbe;
 const admin = @import("domain/admin/admin.zig");
 const health = @import("domain/admin/health.zig");
 
+const module_name: []const u8 = "dracma.application.usecases";
+
 pub const AdminUseCase = struct {
     /// `dracma.admin.cpfs`.
     admins: []const []const u8,
@@ -23,6 +25,14 @@ pub const AdminUseCase = struct {
     /// When the mode entered at `now_ms` ends.
     pub fn until(self: AdminUseCase, now_ms: i64) i64 {
         return admin.until(now_ms, self.sudo_ms);
+    }
+
+    /// Says in the log how asking for the mode ended, for whoever keeps it: entered, or the password refused.
+    pub fn answered(self: AdminUseCase, entered: bool) void {
+        const logger = @import("commons/logger.zig");
+        if (entered) {
+            logger.info(module_name, "administrator mode entered for {d} ms", .{self.sudo_ms});
+        } else logger.info(module_name, "administrator mode refused", .{});
     }
 
     /// The health now, ready to show; its texts live in `scratch`.

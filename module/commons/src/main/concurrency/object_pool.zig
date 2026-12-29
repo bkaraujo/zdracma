@@ -28,7 +28,7 @@ const settings_module = @import("concurrency/settings.zig");
 pub const Settings = settings_module.Settings;
 const logger = @import("logger.zig");
 
-const module_name: []const u8 = "concurrency";
+const module_name: []const u8 = "commons.concurrency";
 
 pub const Error = error{ Timeout, Closed, CreateFailed };
 
@@ -186,6 +186,7 @@ pub fn ObjectPool(comptime T: type) type {
             };
             var index = settings.max_size;
             while (index > 0) : (index -= 1) self.free.push(links, index - 1);
+            logger.debug(module_name, "pool {s} opened (up to {d})", .{ name, settings.max_size });
             return self;
         }
 

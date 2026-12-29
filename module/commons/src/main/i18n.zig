@@ -10,7 +10,7 @@ pub const Locale = @import("i18n/locale.zig").Locale;
 const logger = @import("logger.zig");
 const Money = @import("money.zig").Money;
 
-const module_name: []const u8 = "i18n";
+const module_name: []const u8 = "commons.i18n";
 /// What fills a placeholder. `plain` is a number without separator of thousands, `code` also with two digits at
 /// least; `amount` is money without symbol.
 pub const Value = union(enum) {

@@ -16,7 +16,7 @@ const translate = @import("protocol/http2/fields.zig");
 const frame = @import("protocol/http2/frame.zig");
 const hpack = @import("protocol/http2/hpack.zig");
 
-const module_name: []const u8 = "protocol.http2";
+const module_name: []const u8 = "commons.protocol.http2";
 
 /// Answers one request; the response lives in `arena`.
 pub const Respond = struct {

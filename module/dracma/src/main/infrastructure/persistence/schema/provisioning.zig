@@ -46,7 +46,6 @@ pub fn createUser(gpa: std.mem.Allocator, io: std.Io, connection: *pg.Connection
     try connection.exec("begin", &.{});
     created(connection, statement, &.{ user.login, user.name, hash }) catch |err| {
         connection.exec("rollback", &.{}) catch {};
-        logger.warn(module_name, "user not created: {t}", .{err});
         return err;
     };
     try connection.exec("commit", &.{});

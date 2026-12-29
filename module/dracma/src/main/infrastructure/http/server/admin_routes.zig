@@ -86,15 +86,17 @@ fn enter(context: ?*anyopaque, req: *WebRequest) anyerror!Response {
     const unit = try self.backend.begin(req.arena, null);
     errdefer unit.abandon();
     const checked: AccessUseCase = .{ .directory = unit.directory };
-    const outcome = try checked.signIn(login, body.password);
+    const outcome = try checked.authenticate(login, body.password);
     wrong = outcome == .refused;
     try unit.finish(false);
-    if (wrong) return answers.refused(req.arena, admin.refused_password, .forbidden);
+    if (wrong) {
+        self.use_case.answered(false);
+        return answers.refused(req.arena, admin.refused_password, .forbidden);
+    }
     self.sessions.succeeded(login);
     const until = self.use_case.until(now);
     if (!self.sessions.elevate(ticket.token, until)) return Response.init(.unauthorized, "");
-    const logger = @import("commons/logger.zig");
-    logger.info(module_name, "administrator mode entered for {d} ms", .{self.use_case.sudo_ms});
+    self.use_case.answered(true);
     return sudo(self, req, until - now);
 }
 

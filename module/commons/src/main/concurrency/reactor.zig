@@ -25,7 +25,7 @@ pub const Task = thread_pool.Task;
 const ThreadPool = thread_pool.ThreadPool;
 const logger = @import("logger.zig");
 
-const module_name: []const u8 = "concurrency";
+const module_name: []const u8 = "commons.concurrency";
 
 pub const Outcome = enum(u8) { ready, timeout, canceled };
 
@@ -145,6 +145,7 @@ pub const Reactor = struct {
     pub fn start(self: *Reactor) std.Thread.SpawnError!void {
         logger.trace(module_name, "reactor starting", .{});
         self.thread = try std.Thread.spawn(.{ .stack_size = thread_pool.min_stack_kb * 1024 }, loop, .{self});
+        logger.debug(module_name, "reactor started ({d} slots)", .{self.slots.len});
     }
 
     /// Cancels every wait (their tasks run, with `.canceled`), ends the thread and frees. The pool must still be open.

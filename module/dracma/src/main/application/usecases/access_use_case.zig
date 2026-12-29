@@ -8,12 +8,15 @@ const Allocator = std.mem.Allocator;
 
 const directories = @import("application/ports/access_directory.zig");
 const AccessDirectory = directories.AccessDirectory;
+const logger = @import("commons/logger.zig");
 const access = @import("domain/access/access.zig");
 const signup_code = @import("domain/access/signup_code.zig");
 const Id = @import("domain/shared/id.zig").Id;
 const refusals = @import("domain/shared/refusal.zig");
 const Outcome = refusals.Outcome;
 const Refusal = refusals.Refusal;
+
+const module_name: []const u8 = "dracma.application.usecases";
 
 /// The keys of what the directory refuses, by what was asked.
 const Keys = struct { not_found: []const u8, exists: []const u8 = "access.denied" };
@@ -47,9 +50,25 @@ pub const AccessUseCase = struct {
         return .{ .done = cpf };
     }
 
-    /// The session of the user, if the CPF (with its dots and dash or without them) and the password match; the user
-    /// comes with its CPF as the screens show it.
+    /// Entrar, for every interface: the session of the user, if the CPF and the password match (`authenticate`). The log
+    /// says who signed in, and that a password was refused; a form not filled, or what is no CPF, is not said.
     pub fn signIn(self: AccessUseCase, login: []const u8, password: []const u8) !Outcome(access.User) {
+        var digits: [access.cpf_len]u8 = undefined;
+        switch (signingIn(&digits, login, password)) {
+            .done => {},
+            .refused => |refused| return .{ .refused = refused },
+        }
+        const outcome = try self.authenticate(login, password);
+        switch (outcome) {
+            .done => |user| logger.info(module_name, "usuário autenticado {s}", .{user.shown.text()}),
+            .refused => logger.info(module_name, "sign in refused", .{}),
+        }
+        return outcome;
+    }
+
+    /// The user, if the CPF (with its dots and dash or without them) and the password match, with its CPF as the screens
+    /// show it. By itself, for who is already in and types the password again (the administrator mode): it is no sign in.
+    pub fn authenticate(self: AccessUseCase, login: []const u8, password: []const u8) !Outcome(access.User) {
         var digits: [access.cpf_len]u8 = undefined;
         const cpf = switch (signingIn(&digits, login, password)) {
             .done => |cpf| cpf,
@@ -63,6 +82,7 @@ pub const AccessUseCase = struct {
 
     pub fn signOut(self: AccessUseCase) void {
         self.directory.signOut();
+        logger.debug(module_name, "signed out", .{});
     }
 
     pub fn createUser(self: AccessUseCase, user: access.NewUser) !?Refusal {
@@ -77,7 +97,8 @@ pub const AccessUseCase = struct {
             hash = signup_code.hash(code);
             spec.code = &hash;
         }
-        return settled(self.directory.createUser(spec), .{ .not_found = "access.denied", .exists = "access.user.exists" });
+        const keys: Keys = .{ .not_found = "access.denied", .exists = "access.user.exists" };
+        return settled(self.directory.createUser(spec), keys, "user created");
     }
 
     /// A new code for the CPF typed, in place of the one it had: drawn from the secure source of `io`, kept by its hash
@@ -107,11 +128,13 @@ pub const AccessUseCase = struct {
         for (taken, owned) |*slot, ledger| slot.* = ledger.name;
         if (access.checkLedgerName(name, taken)) |refused| return refused;
         _ = self.directory.createLedger(access.trimmed(name)) catch |err| return refusal(err, .{ .not_found = "access.denied" });
+        logger.info(module_name, "ledger created", .{});
         return null;
     }
 
     pub fn answer(self: AccessUseCase, invitation: Id, accept: bool) !?Refusal {
-        return settled(self.directory.answer(invitation, accept), .{ .not_found = "access.invitation.gone", .exists = "access.invitation.gone" });
+        const keys: Keys = .{ .not_found = "access.invitation.gone", .exists = "access.invitation.gone" };
+        return settled(self.directory.answer(invitation, accept), keys, "invitation answered");
     }
 
     /// The members, each CPF as the screens show it: whole for the user of the session, masked for the others.
@@ -145,7 +168,8 @@ pub const AccessUseCase = struct {
         var digits: [access.cpf_len]u8 = undefined;
         const cpf = access.validCpfText(&digits, login) orelse return Refusal.validation("access.login.invalid");
         const spec: directories.Invite = .{ .ledger = ledger, .login = cpf, .role = chosen };
-        return settled(self.directory.invite(spec), .{ .not_found = "access.invite.no_user", .exists = "access.invite.exists" });
+        const keys: Keys = .{ .not_found = "access.invite.no_user", .exists = "access.invite.exists" };
+        return settled(self.directory.invite(spec), keys, "user invited");
     }
 
     /// In the server, only in the ledger of the actor, which owns it.
@@ -153,14 +177,14 @@ pub const AccessUseCase = struct {
         if (self.actor) |actor| {
             if (actor.check(actor.ledger orelse return Refusal.notFound("access.denied"), .manage)) |refused| return refused;
         }
-        return settled(self.directory.revoke(invitation), .{ .not_found = "access.invitation.gone" });
+        return settled(self.directory.revoke(invitation), .{ .not_found = "access.invitation.gone" }, "invitation revoked");
     }
 
     /// Takes `user` out of `ledger`; the user of the session itself leaves.
     pub fn removeMember(self: AccessUseCase, ledger: Id, user: Id) !?Refusal {
         const leaving = if (self.actor) |actor| std.mem.eql(u8, &actor.user, &user) else true;
         if (self.anchored(ledger, if (leaving) .read else .manage)) |refused| return refused;
-        return settled(self.directory.removeMember(ledger, user), .{ .not_found = "access.member.gone" });
+        return settled(self.directory.removeMember(ledger, user), .{ .not_found = "access.member.gone" }, "member removed");
     }
 
     /// Another name for the ledger, which none of the others of the user has.
@@ -171,13 +195,15 @@ pub const AccessUseCase = struct {
             if (!std.mem.eql(u8, &each.id, &ledger)) try taken.append(scratch, each.name);
         }
         if (access.checkLedgerName(name, taken.items)) |refused| return refused;
-        return settled(self.directory.rename(ledger, access.trimmed(name)), .{ .not_found = "access.denied" });
+        return settled(self.directory.rename(ledger, access.trimmed(name)), .{ .not_found = "access.denied" }, "ledger renamed");
     }
 
     /// The data of the Java dracma, on the first sign in to this database, as a ledger of the user of the session: true
     /// when this one brought them.
     pub fn importLegacy(self: AccessUseCase) !bool {
-        return self.directory.importLegacy(access.legacy_ledger);
+        const brought = try self.directory.importLegacy(access.legacy_ledger);
+        if (brought) logger.info(module_name, "data of the Java imported", .{});
+        return brought;
     }
 
     /// Removes the ledger once its name, as the directory has it now, is typed again.
@@ -187,13 +213,14 @@ pub const AccessUseCase = struct {
             if (std.mem.eql(u8, &each.id, &ledger)) break each.name;
         } else return Refusal.notFound("access.denied");
         if (access.checkRemoval(name, typed)) |refused| return refused;
-        return settled(self.directory.removeLedger(ledger), .{ .not_found = "access.denied" });
+        return settled(self.directory.removeLedger(ledger), .{ .not_found = "access.denied" }, "ledger removed");
     }
 };
 
-/// What the directory answered: nothing, a refusal, or the error of the storage.
-fn settled(answer: anyerror!void, keys: Keys) !?Refusal {
+/// What the directory answered: nothing, and then the log says what was `done`; a refusal, or the error of the storage.
+fn settled(answer: anyerror!void, keys: Keys, comptime done: []const u8) !?Refusal {
     answer catch |err| return refusal(err, keys);
+    logger.info(module_name, done, .{});
     return null;
 }
 

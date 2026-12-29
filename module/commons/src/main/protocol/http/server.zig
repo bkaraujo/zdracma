@@ -25,7 +25,7 @@ const parser = @import("protocol/http/parser.zig");
 const Socket = @import("protocol/http/socket.zig").Socket;
 const sessions = @import("protocol/http2/session.zig");
 
-const module_name: []const u8 = "protocol.http";
+const module_name: []const u8 = "commons.protocol.http";
 /// The end of the chain. `context` is yours; return an error and `Config.on_failure` answers.
 pub const Handler = struct {
     context: ?*anyopaque = null,
@@ -157,6 +157,7 @@ pub const Server = struct {
         self.live.store(1, .seq_cst);
         errdefer self.live.store(0, .seq_cst);
         try reactor.park(&self.accepting, self.listen_handle, 0);
+        logger.debug(module_name, "server started on port {d}", .{self.port_number});
     }
 
     pub fn port(self: *const Server) u16 {
@@ -376,6 +377,7 @@ pub const Server = struct {
         accepted.socket.init(handle, self.config.request_timeout_ms, &accepted.in, &accepted.out);
         self.enter();
         self.open_connections[lease.index].store(accepted, .release);
+        logger.debug(module_name, "connection opened", .{});
         self.park(accepted);
     }
 
@@ -437,6 +439,7 @@ pub const Server = struct {
         }
         self.open_connections[open_connection.index].store(null, .release);
         _ = linux.close(open_connection.handle);
+        logger.debug(module_name, "connection closed", .{});
         self.connections.release(.{ .index = open_connection.index, .object = open_connection });
         self.leave();
     }

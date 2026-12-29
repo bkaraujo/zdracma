@@ -217,7 +217,7 @@ pub const Core = struct {
         const config = @import("logger/config.zig");
         if (config.entry(&self.filter, name, value) != .invalid) return;
         var buffer: [message_capacity]u8 = undefined;
-        self.deliverLine(.warn, "logger", render(&buffer, "invalid log level in {s}: {s}", .{ name, value }));
+        self.deliverLine(.warn, "commons.logger", render(&buffer, "invalid log level in {s}: {s}", .{ name, value }));
     }
 
     /// Formats the line of a message and hands it to every channel.

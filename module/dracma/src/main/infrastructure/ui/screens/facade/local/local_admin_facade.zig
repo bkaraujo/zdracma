@@ -6,7 +6,6 @@ const Allocator = std.mem.Allocator;
 
 const facades = @import("application/ports/admin_facade.zig");
 const AdminUseCase = @import("application/usecases/admin_use_case.zig").AdminUseCase;
-const logger = @import("commons/logger.zig");
 const admin = @import("domain/admin/admin.zig");
 const health = @import("domain/admin/health.zig");
 const refusals = @import("domain/shared/refusal.zig");
@@ -74,12 +73,13 @@ pub const LocalAdminFacade = struct {
         if (!right) {
             self.failures += 1;
             self.wait_until_ms = at + admin.waitAfter(self.failures, self.max_failures);
+            self.use_case.answered(false);
             return .{ .refused = admin.refused_password };
         }
         self.failures = 0;
         self.wait_until_ms = 0;
         self.until_ms = self.use_case.until(at);
-        logger.info(module_name, "administrator mode entered for {d} ms", .{self.use_case.sudo_ms});
+        self.use_case.answered(true);
         return self.sudo(scratch);
     }
 
@@ -95,6 +95,7 @@ pub const LocalAdminFacade = struct {
 };
 
 fn unavailable(err: anyerror) Refusal {
+    const logger = @import("commons/logger.zig");
     logger.warn(module_name, "administration failed: {t}", .{err});
     return Refusal.rule("storage.unavailable");
 }

@@ -7,7 +7,7 @@ const linux = std.os.linux;
 
 const logger = @import("logger.zig");
 
-const module_name: []const u8 = "process";
+const module_name: []const u8 = "commons.process";
 
 pub const Error = error{SystemResources};
 

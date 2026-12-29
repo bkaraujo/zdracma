@@ -49,4 +49,5 @@ pub fn take(connection: *pg.Connection, kind: Kind) !void {
         logger.trace(module_name, "claim refused: {t}", .{err});
         return err;
     };
+    logger.debug(module_name, "claim taken ({t})", .{kind});
 }

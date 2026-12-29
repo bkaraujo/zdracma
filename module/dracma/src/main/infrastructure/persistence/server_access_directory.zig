@@ -125,16 +125,15 @@ pub const ServerAccessDirectory = struct {
             defer self.leave(pass);
             const right = try matches(self.gpa, self.io, known orelse no_hash, credentials.password);
             if (known == null) {
-                if (kept == null or !try self.asRole(credentials)) return refusedSignIn();
+                if (kept == null or !try self.asRole(credentials)) return null;
                 made = try hashOf(self.gpa, self.io, credentials.password, &hash);
-            } else if (!right) return refusedSignIn();
+            } else if (!right) return null;
         }
-        const found = kept orelse return refusedSignIn();
+        const found = kept orelse return null;
         if (made) |new| self.keepHash(credentials.login, new);
         self.me = found.user;
         self.login_len = @min(credentials.login.len, self.login.len);
         @memcpy(self.login[0..self.login_len], credentials.login[0..self.login_len]);
-        logger.info(module_name, "signed in", .{});
         return .{ .login = self.login[0..self.login_len], .name = self.name[0..self.name_len] };
     }
 
@@ -163,7 +162,7 @@ pub const ServerAccessDirectory = struct {
             logger.warn(module_name, "password hash not kept: {t}", .{err});
             return self.link.release();
         };
-        logger.info(module_name, "password hash kept for a user of the standalone mode", .{});
+        logger.trace(module_name, "password hash kept for a user of the standalone mode", .{});
     }
 
     // coverage: off
@@ -216,7 +215,6 @@ pub const ServerAccessDirectory = struct {
         var used: [36]u8 = undefined;
         if (try self.single(sql.use_code, &.{ spec.login, spec.code }, &used) == null) return error.BadCode;
         try self.call(sql.create_user, &.{ spec.login, spec.name, hash });
-        logger.info(module_name, "user created", .{});
     }
 
     // coverage: off
@@ -265,7 +263,6 @@ pub const ServerAccessDirectory = struct {
         const made = try self.single(sql.create_ledger, &.{name}, &out) orelse return error.BadRow;
         try self.call(sql.add_owner, &.{ made, try self.user(&me) });
         try self.call(sql.add_roots, &.{made});
-        logger.info(module_name, "ledger created", .{});
         return rows.id(made);
     }
 
@@ -279,7 +276,6 @@ pub const ServerAccessDirectory = struct {
         const ledger = try self.single(sql.answer, &.{ ids.text(invitation, &text), try self.user(&me), choice }, &out) orelse
             return error.NotFound;
         if (accept) try self.call(sql.join, &.{ ids.text(invitation, &text), ledger });
-        logger.info(module_name, "invitation answered", .{});
     }
 
     // coverage: off
@@ -293,7 +289,6 @@ pub const ServerAccessDirectory = struct {
         const params = [_]pg.Param{ ids.text(spec.ledger, &in), found, try self.user(&me), spec.role.code() };
         if (try self.single(sql.is_member, params[0..2], &out) != null) return error.AlreadyExists;
         _ = try self.single(sql.invite, &params, &out) orelse return error.Denied;
-        logger.info(module_name, "user invited", .{});
     }
 
     // coverage: off
@@ -305,7 +300,6 @@ pub const ServerAccessDirectory = struct {
         var out: [36]u8 = undefined;
         const ledger = ids.text(self.ledger orelse return error.NotFound, &in);
         _ = try self.single(sql.revoke, &.{ ids.text(invitation, &text), ledger, try self.user(&me) }, &out) orelse return error.NotFound;
-        logger.info(module_name, "invitation revoked", .{});
     }
 
     // coverage: off
@@ -317,7 +311,6 @@ pub const ServerAccessDirectory = struct {
         var out: [36]u8 = undefined;
         const params = [_]pg.Param{ ids.text(ledger, &in), ids.text(member, &who), try self.user(&me) };
         _ = try self.single(sql.remove_member, &params, &out) orelse return error.NotFound;
-        logger.info(module_name, "member removed", .{});
     }
 
     // coverage: off
@@ -327,7 +320,6 @@ pub const ServerAccessDirectory = struct {
         var in: [36]u8 = undefined;
         var out: [36]u8 = undefined;
         _ = try self.single(sql.rename, &.{ ids.text(ledger, &in), name, try self.user(&me) }, &out) orelse return error.NotFound;
-        logger.info(module_name, "ledger renamed", .{});
     }
 
     // coverage: off
@@ -340,7 +332,6 @@ pub const ServerAccessDirectory = struct {
         _ = try self.single(sql.owned, &params, &out) orelse return error.Denied;
         try self.call(sql.remove_legs, params[0..1]);
         try self.call(sql.remove_ledger, params[0..1]);
-        logger.info(module_name, "ledger removed", .{});
     }
 
     /// The data of the Java dracma belong to the standalone mode: the server never brings them.
@@ -394,11 +385,6 @@ pub const ServerAccessDirectory = struct {
         return found.items;
     }
 };
-
-fn refusedSignIn() ?access.User {
-    logger.info(module_name, "sign in refused", .{});
-    return null;
-}
 
 /// The error of the port for what the server refused, or `err` as it is.
 // coverage: off

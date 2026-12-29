@@ -15,7 +15,7 @@ const atomics = @import("concurrency/atomics.zig");
 const Ring = @import("concurrency/ring.zig").Ring;
 const logger = @import("logger.zig");
 
-const module_name: []const u8 = "concurrency";
+const module_name: []const u8 = "commons.concurrency";
 
 /// The smallest stack of a thread here: safe builds keep a 256 KiB signal stack in each thread's TLS, and glibc refuses
 /// a thread whose stack does not hold its TLS.
@@ -84,6 +84,7 @@ pub const ThreadPool = struct {
         while (self.started < self.threads.len) : (self.started += 1) {
             self.threads[self.started] = try spawn(config, self);
         }
+        logger.debug(module_name, "thread pool started ({d} threads)", .{self.started});
     }
 
     /// Refuses new tasks, waits for the ones submitted (reporting them every few seconds), ends the threads and frees.

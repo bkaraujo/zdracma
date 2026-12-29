@@ -80,6 +80,35 @@ const Setup = struct {
     }
 };
 
+test "each screen opened is said once in the log, at debug, those of the gate too" {
+    const logger = @import("commons/logger.zig");
+    const memory_channel = @import("commons/logger/memory_channel.zig");
+    var sink = memory_channel.MemoryChannel.init(gpa);
+    defer sink.deinit();
+    var setup: Setup = undefined;
+    try setup.init(true);
+    defer setup.deinit();
+    setup.desk.application.said_open = "";
+    logger.setChannel(sink.channel());
+    defer logger.deinit();
+    logger.setLevel(.debug);
+
+    try setup.desk.draw();
+    try setup.desk.draw();
+    try setup.open();
+    try setup.desk.draw();
+    var said: usize = 0;
+    for (0..sink.count()) |index| {
+        const at = std.mem.find(u8, sink.line(index), " - screen ") orelse continue;
+        const expected = [_][]const u8{ "sign_in", "choose", "home" };
+        try expect(said < expected.len);
+        const rest = sink.line(index)[at + " - screen ".len ..];
+        try expect(std.mem.startsWith(u8, rest, expected[said]));
+        said += 1;
+    }
+    try equal(@as(usize, 3), said);
+}
+
 test "the window opens on Entrar, no shell; a wrong password is said, the right one goes to Escolher livro" {
     var setup: Setup = undefined;
     try setup.init(true);

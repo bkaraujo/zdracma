@@ -7,6 +7,8 @@ const logger = @import("commons/logger.zig");
 const FileChannel = @import("commons/logger/file_channel.zig").FileChannel;
 const modes = @import("mode.zig");
 
+const module_name: []const u8 = "dracma";
+
 /// The server needs libc and POSIX sockets; elsewhere, and in `zig build cross`, there is only the client.
 const has_server = builtin.os.tag == .linux and !builtin.abi.isAndroid() and builtin.link_libc;
 
@@ -71,7 +73,9 @@ fn openLog(init: std.process.Init, mode: modes.Mode, file: *?FileChannel) void {
     const path = init.environ_map.get("DRACMA_LOG_FILE") orelse name;
     if (std.mem.eql(u8, path, "-")) return;
     file.* = FileChannel.open(init.io, std.Io.Dir.cwd(), path) catch return;
-    if (file.*) |*opened| logger.setChannel(opened.channel());
+    const opened = &(file.* orelse return);
+    logger.setChannel(opened.channel());
+    logger.debug(module_name, "log file opened", .{});
 }
 
 // coverage: off

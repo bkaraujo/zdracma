@@ -27,17 +27,17 @@ pub fn main(init: std.process.Init, app: apps.App) void {
 var shm_context: u8 = 0;
 
 fn run(init: std.process.Init, app: apps.App) !void {
-    logger.debug(module_name, "starting", .{});
+    logger.trace(module_name, "starting", .{});
     const runtime = init.environ_map.get("XDG_RUNTIME_DIR") orelse return error.NoRuntimeDir;
     const display = init.environ_map.get("WAYLAND_DISPLAY") orelse "wayland-0";
-    logger.debug(module_name, "connecting to {s}/{s}", .{ runtime, display });
+    logger.trace(module_name, "connecting to {s}/{s}", .{ runtime, display });
     var connection = try system.Connection.open(runtime, display);
     connection.woken = app.woken;
     defer {
         connection.close();
         logger.debug(module_name, "wayland socket closed", .{});
     }
-    logger.debug(module_name, "wayland socket open", .{});
+    logger.debug(module_name, "wayland socket opened", .{});
 
     const buffers = @import("infrastructure/ui/platform/linux/buffers.zig");
     const source: buffers.ShmSource = .{ .context = &shm_context, .createFn = system.createShm, .destroyFn = system.destroyShm };
@@ -100,7 +100,7 @@ fn serve(gpa: Allocator, connection: system.Connection, session: *sessions.Sessi
         .presented = &presented,
     };
     try loop(round, run_as.once);
-    logger.debug(module_name, "shutting down, releasing resources", .{});
+    logger.trace(module_name, "shutting down, releasing resources", .{});
 }
 
 /// One round: the time for the key held, what the session has for the app, a frame if it asks for one, the requests

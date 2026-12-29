@@ -10,7 +10,7 @@ const problem_mod = @import("web/problem.zig");
 const Problem = problem_mod.Problem;
 const router_mod = @import("web/router.zig");
 
-const module_name: []const u8 = "web";
+const module_name: []const u8 = "commons.web";
 
 pub const Dispatcher = struct {
     router: *const router_mod.Router,

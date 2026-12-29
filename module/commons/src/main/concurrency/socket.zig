@@ -9,7 +9,7 @@ const net = std.Io.net;
 const fiber = @import("concurrency/fiber.zig");
 const logger = @import("logger.zig");
 
-const module_name: []const u8 = "concurrency";
+const module_name: []const u8 = "commons.concurrency";
 
 /// Why the last read or write failed.
 pub const Failure = enum {

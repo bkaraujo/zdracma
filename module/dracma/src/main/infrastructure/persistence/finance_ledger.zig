@@ -64,7 +64,7 @@ pub const FinanceLedger = struct {
         const noted = self.of orelse self;
         noted.writable = rows.flagOf(try reading.first(arena.allocator(), conn, rows.writes, &.{key}));
         noted.claimed = claimed;
-        logger.info(module_name, "ledger read ({d} transactions)", .{replica.ledger.transactions.all().len});
+        logger.debug(module_name, "ledger read ({d} transactions)", .{replica.ledger.transactions.all().len});
         return replica;
     }
 

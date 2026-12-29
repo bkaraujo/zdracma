@@ -4,7 +4,7 @@
 const std = @import("std");
 const Writer = std.Io.Writer;
 
-const module_name: []const u8 = "persistence.driver";
+const module_name: []const u8 = "commons.persistence.driver";
 
 /// Bytes shown of a parameter: one of kilobytes (a list, a document) must not take the line from the others.
 const param_max = 128;

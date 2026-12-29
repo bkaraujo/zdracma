@@ -102,6 +102,8 @@ pub const Application = struct {
     loaded: ?Loaded = null,
     /// Administração, for an administrator of the session; none in the modes without one.
     administration: ?*@import("infrastructure/ui/screens/admin/admin.zig").Administration = null,
+    /// The screen last said open in the log, by its name: of the gate or of the shell.
+    said_open: []const u8 = "",
 
     pub fn init(gpa: Allocator) Application {
         logger.trace(module_name, "application initializing", .{});
@@ -276,8 +278,12 @@ pub const Application = struct {
         // Whichever way the session ended: Sair of the menu, of Escolher livro, or the server.
         if (!gate.signed()) if (self.administration) |administration| try administration.reset();
         self.theme = themes.of(self.shell.scheme()).*;
+        const watch: clock.Stopwatch = .start();
+        const phase = gate.phase;
         try gate.build(self.here(scratch));
         try self.preferences.toasts.describe(&self.ui, &self.theme, self.now);
+        // On a ledger still being read there is no screen yet: the shell says its own.
+        if (phase != .open) self.sayOpen(@tagName(phase), watch);
         // A ledger just opened: the shell starts on Início.
         if (gate.opened()) self.shell.screen = .home;
         return true;
@@ -392,7 +398,7 @@ pub const Application = struct {
         if (try self.gated(scratch)) return;
         self.shell.signed = if (self.gate) |gate| try gate.brand(scratch) else null;
         self.administered();
-        const watch: ?clock.Stopwatch = if (self.screens.opened == self.shell.screen) null else .start();
+        const watch: clock.Stopwatch = .start();
         self.theme = themes.of(self.shell.scheme()).*;
         const screen = self.shell.screen;
         self.screens.leave(screen);
@@ -412,10 +418,16 @@ pub const Application = struct {
         self.tell();
         try self.tellRefused(scratch);
         try self.preferences.toasts.describe(&self.ui, &self.theme, self.now);
-        if (watch) |started| {
-            self.screens.opened = screen;
-            started.trace(module_name, "screen {s} opened", .{@tagName(screen)});
-        }
+        self.screens.opened = screen;
+        self.sayOpen(@tagName(screen), watch);
+    }
+
+    /// Says in the log that the screen `name` opened, in the time since `watch`: once, not at each pass. The web client
+    /// says the same, by the same names, in the console of the browser (`app.js`).
+    fn sayOpen(self: *Application, name: []const u8, watch: clock.Stopwatch) void {
+        if (std.mem.eql(u8, self.said_open, name)) return;
+        self.said_open = name;
+        watch.debug(module_name, "screen {s} opened", .{name});
     }
 
     /// Administração only for an administrator of the session: another one leaves it for Início.

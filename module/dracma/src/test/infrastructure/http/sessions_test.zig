@@ -29,6 +29,8 @@ test "a session is found by its token until it is idle too long or closed" {
 
     const other = try open.open(session(0));
     open.close(&other);
+    // Closed already: nothing to end.
+    open.close(&other);
     try expect(open.find(&other, 1) == null);
 }
 

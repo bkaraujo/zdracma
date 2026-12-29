@@ -20,7 +20,7 @@ const message = @import("protocol/http/message.zig");
 const Method = @import("protocol/http/method.zig").Method;
 const server = @import("protocol/http/server.zig");
 
-const module_name: []const u8 = "web";
+const module_name: []const u8 = "commons.web";
 
 /// One file of the list built into the binary.
 pub const File = struct {

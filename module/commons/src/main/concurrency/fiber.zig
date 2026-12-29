@@ -15,7 +15,7 @@ const reactor_module = @import("concurrency/reactor.zig");
 const Reactor = reactor_module.Reactor;
 const thread_pool = @import("concurrency/thread_pool.zig");
 
-const module_name: []const u8 = "concurrency";
+const module_name: []const u8 = "commons.concurrency";
 
 /// Whether fibers run on this target: Linux, on an architecture `std.Io.fiber` switches.
 pub const supported = builtin.os.tag == .linux and switching.supported;

@@ -78,6 +78,7 @@ pub const Book = struct {
                 .reading = ids.random(io),
             };
             if (loaded.discarded > 0) book.say(damaged);
+            logger.debug(module_name, "book opened", .{});
             return book;
         }
         errdefer loaded.journal.close();
@@ -93,6 +94,7 @@ pub const Book = struct {
         };
         errdefer book.replica.deinit();
         try book.apply(scratch, &.{.{ .ledger_created = .{ .roots = roots } }});
+        logger.debug(module_name, "book created", .{});
         return book;
     }
 
@@ -122,6 +124,7 @@ pub const Book = struct {
         if (self.pending) |*fresh| fresh.deinit();
         if (self.doubt) |*doubt| doubt.arena.deinit();
         self.replica.deinit();
+        logger.debug(module_name, "book closed", .{});
     }
 
     pub fn ledger(self: *const Book) *const ledgers.Ledger {
@@ -476,6 +479,7 @@ pub const Library = struct {
     pub fn open(self: Library, id: Id) !Book {
         logger.trace(module_name, "book attaching", .{});
         const replica = try (self.reads orelse self.store).load(self.gpa, id);
+        logger.debug(module_name, "book attached", .{});
         return Book.fromStore(self.gpa, self.io, self.store, replica);
     }
 };

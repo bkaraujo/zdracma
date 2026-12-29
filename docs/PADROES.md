@@ -28,9 +28,8 @@ Exceção só por comentário `// <chave>: N` no lugar (não existe para camadas
 
 - **Imports:** caminho a partir da raiz do projeto, nunca relativo. O usado só numa função vai para dentro dela. O `zig build`
   organiza; não se organiza à mão. Dono; check (`AGENTS.md`, "Imports").
-- **Logging:** `module_name` por arquivo como escopo; mensagem curta em inglês minúsculo; nunca dado financeiro ou pessoal
-  (exceção: parâmetros SQL em `verbose`);
-  nada em caminho quente; `domain/` não loga. Dono (`AGENTS.md`, "Logging").
+- **Logging:** `module_name` por arquivo como escopo; quem é dono do fato loga, uma vez só (fato de negócio, no caso de uso).
+  Dono (`ARQUITETURA.md`, "Logging").
 - **Alocação:** `Allocator` explícito; GPA para vida própria, arena para o que morre junto (`AGENTS.md`, "Alocação").
 - **`const`:** variável que não sofre mutação é `const`, também nos testes e no build; sem exceção. Dono; check (`of_mutability`).
 - **Erros:** `!T`; recusa de negócio é valor (chave de mensagem e parâmetros), nunca texto pronto no domínio.

@@ -77,6 +77,27 @@ test "Entrar opens a session that Sair ends; wrong passwords make the CPF wait" 
     try refusedWith(&api, .too_many_requests, "access.sign_in.wait", api.call(.post, p, null, right));
 }
 
+test "Entrar logs the CPF of who signed in, at info, and of a wrong password only that it was refused" {
+    const logger = @import("commons/logger.zig");
+    const memory_channel = @import("commons/logger/memory_channel.zig");
+    var sink = memory_channel.MemoryChannel.init(std.testing.allocator);
+    defer sink.deinit();
+    logger.setChannel(sink.channel());
+    defer logger.deinit();
+    logger.setLevel(.info);
+    var api: Api = undefined;
+    try api.init();
+    defer api.deinit();
+
+    const wrong = try api.encoded(wire.Credentials{ .login = "52998224725", .password = "errada" });
+    try status(.unauthorized, api.call(.post, guards.prefix ++ "/sessions", null, wrong));
+    try equal(1, sink.count());
+    try expect(std.mem.endsWith(u8, sink.line(0), " - sign in refused"));
+    _ = try signIn(&api);
+    try equal(2, sink.count());
+    try expect(std.mem.endsWith(u8, sink.line(1), " - usuário autenticado 529.982.247-25"));
+}
+
 test "Criar usuário is open unless the server closed it" {
     var api: Api = undefined;
     try api.init();

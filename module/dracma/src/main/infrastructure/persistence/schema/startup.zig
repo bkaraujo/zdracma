@@ -138,8 +138,10 @@ pub const Holder = struct {
     // coverage: off
     pub fn release(self: *Holder) void {
         self.held.store(false, .release);
-        if (self.connection) |open| open.close();
+        const open = self.connection orelse return;
+        open.close();
         self.connection = null;
+        logger.debug(module_name, "claim released ({t})", .{self.kind});
     }
 
     /// The claim held for sure, or why not. With the turn.

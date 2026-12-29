@@ -135,35 +135,9 @@ No CI (`-Dimports=check`) ele não reescreve: falha se algum arquivo não estive
 
 ## Logging
 
-- Todo arquivo que loga declara no topo `const module_name: []const u8 = "<escopo>";` e passa `module_name` como escopo de
-  toda chamada, nunca o texto literal.
-- Escopo: o diretório do arquivo a partir de `src/main`, com pontos. Em `commons`, sem prefixo
-  (`concurrency/object_pool.zig` → `concurrency`); em `dracma`, o mesmo diretório com o nome do projeto na frente
-  (`infrastructure/persistence/journal.zig` → `dracma.infrastructure.persistence`; `infrastructure/http/server/run.zig` →
-  `dracma.infrastructure.http.server`; `infrastructure/config/config.zig` → `dracma.infrastructure.config`); arquivo na raiz de `src/main` usa só o nome do projeto (`dracma`).
-  Assim `DRACMA_LOG_LEVEL_DRACMA=trace` liga o dracma inteiro.
-- Recurso de vida longa (conexão, pool, servidor, roteador, catálogo, livro, diário, janela, cache de glifos) loga o próprio
-  ciclo de vida na primeira linha de `init`/`open`/`start`/`load` e de `deinit`/`close`/`stop`. Mensagem curta, em inglês,
-  minúscula: `"<coisa> <verbo em -ing>"`, com números entre parênteses quando ajudam (`"pool initializing"`,
-  `"journal creating (generation {d})"`, `"server starting on port {d}"`).
-- Níveis:
-  - `verbose`: passo de protocolo de baixo nível (abrir, autenticar, encerrar uma conexão do driver) e os parâmetros de cada instrução SQL, em linha própria;
-  - `trace`: ciclo de vida de componente e decisões internas (o pool reusou ou abriu conexão, um worker começou) e cada instrução SQL, sem os parâmetros, e o tempo dela;
-  - `debug`: marcos do processo (janela criada, conectado ao compositor), a criação do pool de conexões, do servidor HTTP e das
-    sessões (`"pool {s} initializing"`), e o fechamento de recurso compartilhado (pool,
-    servidor, reator, pool de threads), com o que ele ainda tinha (`"pool {s} closing ({d} idle, {d} lent)"`);
-  - `info`: o que se quer ver por padrão (servidor ouvindo na porta);
-  - `warn` e `error`: anomalia, com o nome do erro (`{t}`).
-- Nunca logar dado financeiro ou pessoal: valores, descrições, contas, nomes, conteúdo de arquivo importado, senha ou DSN.
-  Pode: contagens, tamanhos, portas, gerações, nomes de erro.
-  Exceção (pedido do dono, 28/12/2026): em `verbose`, os parâmetros das instruções SQL, que têm dado financeiro e pessoal; senha e hash
-  continuam fora (`commons/persistence/driver/statement_log.zig`). Não ligar `verbose` em produção.
-- Nada de log em caminho quente: por quadro (desenho, layout, rasterização, glifo), por tecla ou evento de ponteiro, por linha
-  importada, por byte do protocolo. Cada chamada consulta o nível do escopo sob uma trava, mesmo com o nível desligado.
-- `domain/` não loga: é puro; quem o chama loga.
-- Só o `main` de `dracma` chama `logger.init`/`useEnvironment`/`deinit` e abre o arquivo de log. Nenhum modo (servidor,
-  cliente, standalone, plataforma) fecha o logger: o `main` o fecha depois que o modo retorna, quando o desligamento
-  (pool, reator, servidor) já foi logado.
+Onde logar, em que nível e como escrever a mensagem: [`docs/ARQUITETURA.md`, "Logging"](docs/ARQUITETURA.md#logging), a única cópia da
+regra. Em resumo: quem é dono do fato loga, uma vez só; fato de negócio, no caso de uso; recurso, nele mesmo; nunca na rota nem na
+fachada; nunca dado financeiro ou pessoal.
 
 ## Interface: protótipo e condutores
 

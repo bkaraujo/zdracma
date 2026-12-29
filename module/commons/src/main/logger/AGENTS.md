@@ -25,9 +25,9 @@ if (logger.enabled(.trace, module_name)) { ...expensive argument... }
 - Functions: `verbose trace debug info warn error fatal` (`logger.@"error"`), all `(scope, format, args)`.
 - Arguments are formatted only when the message passes the level. Messages over 2048 bytes are cut.
 - Scope is explicit (no stack walking): always the file's `module_name`, never a literal. The scope, the levels, the
-  messages and what never goes in a log follow the "Logging" section of the root `AGENTS.md` (the owner's standard for
-  all the code): in `commons`, the directory with no prefix (`concurrency`, `protocol.http`); in `dracma`, `dracma.` plus
-  the directory (`dracma.infrastructure.persistence`).
+  messages and what never goes in a log follow the "Logging" section of `docs/ARQUITETURA.md` (the owner's standard for
+  all the code): the name of the module plus the directory (`commons.concurrency`, `commons.protocol.http`,
+  `dracma.infrastructure.persistence`).
 
 ## Memory and lifetime
 

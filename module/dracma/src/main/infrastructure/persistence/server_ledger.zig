@@ -47,7 +47,7 @@ pub const ServerLedger = struct {
         const found = try reading.first(arena.allocator(), conn, sql.version, &.{key}) orelse return error.NotFound;
         const version = try std.fmt.parseInt(u64, found, 10);
         const replica = try reading.read(gpa, arena.allocator(), conn, ledger, key);
-        logger.info(module_name, "ledger read ({d} transactions)", .{replica.ledger.transactions.all().len});
+        logger.debug(module_name, "ledger read ({d} transactions)", .{replica.ledger.transactions.all().len});
         return .{ .replica = replica, .version = version };
     }
 

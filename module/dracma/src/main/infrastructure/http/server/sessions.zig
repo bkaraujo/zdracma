@@ -93,6 +93,7 @@ pub const Sessions = struct {
         self.mutex.lockUncancelable(self.io);
         defer self.mutex.unlock(self.io);
         try self.open_sessions.put(self.gpa, keyOf(&token), session);
+        logger.debug(module_name, "session opened", .{});
         return token;
     }
 
@@ -114,7 +115,7 @@ pub const Sessions = struct {
     pub fn close(self: *Sessions, token: []const u8) void {
         self.mutex.lockUncancelable(self.io);
         defer self.mutex.unlock(self.io);
-        _ = self.open_sessions.remove(keyOf(token));
+        if (self.open_sessions.remove(keyOf(token))) logger.debug(module_name, "session closed", .{});
     }
 
     /// Ends the sessions idle too long, and forgets the wrong passwords of long ago; how many sessions ended.
@@ -142,7 +143,7 @@ pub const Sessions = struct {
     pub fn lookAfter(context: *anyopaque) void {
         const self: *Sessions = @ptrCast(@alignCast(context));
         const ended = self.sweep(nowMs(self.io));
-        if (ended > 0) logger.trace(module_name, "sessions ended idle ({d})", .{ended});
+        if (ended > 0) logger.debug(module_name, "sessions closed idle ({d})", .{ended});
     }
 
     /// Enters the administrator mode in the session of `token`, until `until_ms`; false when there is no such session.

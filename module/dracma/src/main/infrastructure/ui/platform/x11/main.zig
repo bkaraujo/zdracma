@@ -18,12 +18,16 @@ pub fn run(init: std.process.Init, app: apps.App) !void {
 
     const setups = @import("infrastructure/ui/platform/x11/setup.zig");
     const address = setups.parseDisplay(display) orelse return error.UnsupportedDisplay;
-    logger.debug(module_name, "connecting to the X server {s}", .{display});
+    logger.trace(module_name, "connecting to the X server {s}", .{display});
 
     const x_system = @import("infrastructure/ui/platform/x11/system.zig");
     var connection = try x_system.connect(address.number);
     connection.woken = app.woken;
-    defer connection.close();
+    logger.debug(module_name, "x11 socket opened", .{});
+    defer {
+        connection.close();
+        logger.debug(module_name, "x11 socket closed", .{});
+    }
 
     const layouts = @import("infrastructure/ui/platform/xkb/layout.zig");
     var locales: [5][]const u8 = undefined;
@@ -42,7 +46,11 @@ pub fn run(init: std.process.Init, app: apps.App) !void {
         .cookie = x_system.cookie(init.arena.allocator(), init.environ_map, address.number),
     };
     var session: sessions.Session = .init(init.gpa, services, options);
-    defer session.deinit();
+    logger.debug(module_name, "session created", .{});
+    defer {
+        session.deinit();
+        logger.debug(module_name, "session released", .{});
+    }
     const once = init.environ_map.get("DRACMA_EXIT_AFTER_FRAME") != null;
     try serve(init.gpa, connection, &session, .{ .app = app, .once = once });
 }
@@ -53,7 +61,11 @@ const RunAs = struct { app: apps.App, once: bool };
 fn serve(gpa: Allocator, connection: system.Connection, session: *sessions.Session, run_as: RunAs) !void {
     var window: windows.Window = undefined;
     try window.init(gpa);
-    defer window.deinit();
+    logger.debug(module_name, "window created", .{});
+    defer {
+        window.deinit();
+        logger.debug(module_name, "window released", .{});
+    }
     try session.start();
     var scratch: std.heap.ArenaAllocator = .init(gpa);
     defer scratch.deinit();
@@ -67,7 +79,7 @@ fn serve(gpa: Allocator, connection: system.Connection, session: *sessions.Sessi
         .presented = &presented,
     };
     try loop(round, run_as.once);
-    logger.debug(module_name, "window closed", .{});
+    logger.trace(module_name, "shutting down, releasing resources", .{});
 }
 
 /// The rounds until the window closes; with `once`, until the first frame, then what the server says of it in half a

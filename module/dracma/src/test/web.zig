@@ -461,6 +461,24 @@ test "the server out of reach: Entrar says so, and Tentar de novo finds it again
     try b.waitText(".toast:last-child .text", "Conectado ao servidor");
 }
 
+test "each screen opened is said once in the console, at debug, by its name" {
+    var setup: Setup = undefined;
+    try setup.init();
+    defer setup.deinit();
+    var arena: std.heap.ArenaAllocator = .init(gpa);
+    defer arena.deinit();
+    const a = arena.allocator();
+    const b = &setup.browser;
+    try setup.signIn();
+    _ = try b.run(a, "window.said = []; console.debug = (line) => window.said.push(line); return null;", .{});
+    try b.click("[data-ledger=Casa]");
+    try b.waitText(".bar .title", "Início");
+    _ = try b.run(a, "App.render(); App.go('/extrato'); App.render(); return null;", .{});
+    try b.waitText(".bar .title", "Extrato");
+    const said = "return window.said.map((line) => line.replace(/ in \\d+ us$/, '')).join('|');";
+    try equalText("screen home opened|screen statement opened", try b.text(a, said, .{}));
+}
+
 test "values and percentages with 2 places" {
     var setup: Setup = undefined;
     try setup.init();

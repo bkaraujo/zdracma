@@ -205,6 +205,9 @@ const App = (() => {
     /** How many times a screen was drawn. */
     let draws = 0;
 
+    /** The screen last said open in the console. */
+    let opened = null;
+
     /** Taken before a call, says after it whether the screen is still the same: what it would open is not of another one. */
     const still = () => {
         const mine = draws;
@@ -213,6 +216,7 @@ const App = (() => {
 
     /** Draws the current screen. */
     const render = () => {
+        const began = performance.now();
         let path = current.replace(/\/+$/, "") || "/";
         if (path === "/") path = session.get() ? (ledger.get() ? "/inicio" : "/livros") : "/entrar";
         const found = screens.find((one) => one.path === path) ?? screens.find((one) => one.path === "/inicio");
@@ -226,6 +230,10 @@ const App = (() => {
         const main = content();
         main.setAttribute("data-screen", found.name);
         found.draw(main);
+        // As the log of the desktop says it: once when it opens, not at each draw; one that led elsewhere did not open.
+        if (opened === found.name || main.getAttribute("data-screen") !== found.name) return;
+        opened = found.name;
+        console.debug(`screen ${found.name} opened in ${Math.round((performance.now() - began) * 1000)} us`);
     };
 
     /** A field of a dialog of the ledger: its caption, in bold, over `control`. */

@@ -97,10 +97,7 @@ pub const PostgresAccessDirectory = struct {
         options.user = credentials.login;
         options.password = credentials.password;
         const opened = pg.Connection.open(self.gpa, self.io, options) catch |err| switch (err) {
-            error.AuthenticationFailed => {
-                logger.info(module_name, "sign in refused", .{});
-                return null;
-            },
+            error.AuthenticationFailed => return null,
             else => return err,
         };
         var out: [4 * access.name_max]u8 = undefined;
@@ -108,7 +105,7 @@ pub const PostgresAccessDirectory = struct {
             opened.close();
             return err;
         } orelse {
-            logger.info(module_name, "sign in refused: not a user of dracma", .{});
+            logger.debug(module_name, "the role is not a user of dracma", .{});
             opened.close();
             return null;
         };
@@ -121,7 +118,6 @@ pub const PostgresAccessDirectory = struct {
         @memcpy(self.login[0..self.login_len], credentials.login[0..self.login_len]);
         self.name_len = name.len;
         @memcpy(self.name[0..name.len], name);
-        logger.info(module_name, "signed in", .{});
         return .{ .login = self.login[0..self.login_len], .name = self.name[0..self.name_len] };
     }
 
@@ -168,7 +164,6 @@ pub const PostgresAccessDirectory = struct {
         if (self.session) |open| {
             open.close();
             self.session = null;
-            logger.info(module_name, "signed out", .{});
         }
     }
 
@@ -180,7 +175,6 @@ pub const PostgresAccessDirectory = struct {
         const owner = try pg.Connection.open(self.gpa, self.io, self.options);
         defer owner.close();
         provisioning.createUser(self.gpa, self.io, owner, user) catch |err| return settled(owner, err);
-        logger.info(module_name, "user created", .{});
     }
 
     // coverage: off
@@ -210,7 +204,6 @@ pub const PostgresAccessDirectory = struct {
         const self = of(context);
         var out: [36]u8 = undefined;
         const made = try single(self, rows.create_ledger, &.{name}, &out) orelse return error.BadRow;
-        logger.info(module_name, "ledger created", .{});
         return rows.id(made);
     }
 
@@ -219,21 +212,18 @@ pub const PostgresAccessDirectory = struct {
         var text: [36]u8 = undefined;
         const choice: []const u8 = if (accept) "true" else "false";
         try call(of(context), rows.answer, &.{ ids.text(invitation, &text), choice });
-        logger.info(module_name, "invitation answered", .{});
     }
 
     // coverage: off
     fn invite(context: *anyopaque, spec: directories.Invite) anyerror!void {
         var text: [36]u8 = undefined;
         try call(of(context), rows.invite, &.{ ids.text(spec.ledger, &text), spec.login, spec.role.code() });
-        logger.info(module_name, "user invited", .{});
     }
 
     // coverage: off
     fn revoke(context: *anyopaque, invitation: ids.Id) anyerror!void {
         var text: [36]u8 = undefined;
         try call(of(context), rows.revoke, &.{ids.text(invitation, &text)});
-        logger.info(module_name, "invitation revoked", .{});
     }
 
     // coverage: off
@@ -241,7 +231,6 @@ pub const PostgresAccessDirectory = struct {
         var ledger_text: [36]u8 = undefined;
         var user_text: [36]u8 = undefined;
         try call(of(context), rows.remove_member, &.{ ids.text(ledger, &ledger_text), ids.text(user, &user_text) });
-        logger.info(module_name, "member removed", .{});
     }
 
     // coverage: off
@@ -249,7 +238,6 @@ pub const PostgresAccessDirectory = struct {
         var text: [36]u8 = undefined;
         var out: [36]u8 = undefined;
         _ = try single(of(context), rows.rename, &.{ ids.text(ledger, &text), name }, &out) orelse return error.NotFound;
-        logger.info(module_name, "ledger renamed", .{});
     }
 
     // coverage: off
@@ -262,16 +250,13 @@ pub const PostgresAccessDirectory = struct {
         try conn.setTimeouts(usual.unlimited());
         defer conn.setTimeouts(usual) catch {};
         const made = try single(self, rows.import_legacy, &.{name}, &out) orelse return false;
-        if (made.len == 0) return false;
-        logger.info(module_name, "data of the Java imported", .{});
-        return true;
+        return made.len > 0;
     }
 
     // coverage: off
     fn removeLedger(context: *anyopaque, ledger: ids.Id) anyerror!void {
         var text: [36]u8 = undefined;
         try call(of(context), rows.remove_ledger, &.{ids.text(ledger, &text)});
-        logger.info(module_name, "ledger removed", .{});
     }
 };
 

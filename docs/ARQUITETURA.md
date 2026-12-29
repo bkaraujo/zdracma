@@ -68,8 +68,59 @@ Cálculos no servidor; o navegador só exibe, e o desktop no `client` também: o
 `concurrency`, `protocol/http` e `http2`, `web` (rotas), `persistence` (driver PostgreSQL, pool, repositório), `protobuf`,
 `logger`, `i18n`, `lang`, `serializer`, `pdf`, `cripto`, `process`. Cada um com o seu `AGENTS.md` ou a linha em `module/commons/AGENTS.md`.
 
+## Logging
+
+Regra única de como e onde criar mensagem de log (pedido do dono, 29/12/2026).
+
+### Onde: quem é dono do fato loga, uma vez só
+
+| O que aconteceu | Quem loga | Exemplo |
+|---|---|---|
+| Fato de negócio (entrou, criou, removeu) | o caso de uso, em `application/usecases/`, por onde toda interface passa | `AccessUseCase.signIn` |
+| Recurso aberto ou fechado | o próprio recurso, em `init`/`open`/`start` e `deinit`/`close`/`stop` | `postgresql.zig`, `object_pool.zig`, `journal.zig` |
+| Tela aberta | a casca de cada interface, porque trocar de tela não passa por caso de uso | `Application.sayOpen` (nativa), `render` do `app.js` (web, no console do navegador) |
+| Requisição HTTP | o filtro do servidor, nunca cada rota | `request_log.zig` |
+| Instrução SQL | o driver, nunca quem consulta | `statement_log.zig` |
+| Falha | quem a trata e não a devolve; quem repassa o erro (`try`) não loga. Quem o troca por outro mais genérico loga antes o detalhe que se perde (SQLSTATE, linha do arquivo, número da migração) | `answers.unavailable`; `settled` dos diretórios de acesso |
+| Modo e configuração escolhidos | a raiz de composição | `standalone.zig`, `client_mode.zig`, `run.zig` |
+
+- `domain/` não loga: é puro; quem o chama loga.
+- Rota, fachada e adaptador de persistência não logam fato de negócio: a mensagem se repetiria, ou faltaria, conforme a interface.
+- A mesma ação com outro sentido é outra função do caso de uso: `authenticate` confere a senha sem logar, `signIn` confere e loga.
+- Só o `main` do `dracma` abre e fecha o logger e o arquivo; nenhum modo o fecha, para o desligamento ainda ser logado.
+
+### Nível: quem precisa ler
+
+| Nível | Uso | Exemplo |
+|---|---|---|
+| `error` | o processo ou o modo não segue, ou falha inesperada que pede ação (resposta 500, gravação incerta) | `database in use by a standalone dracma` |
+| `warn` | anomalia, e o programa segue | `connections cannot be opened: {t}` |
+| `info` | o que se quer ver por padrão: servidor no ar, modo escolhido, fato de negócio, fim de uma anomalia avisada em `warn` | `listening on {s} port {d}` |
+| `debug` | recurso aberto e fechado (sessão inclusive), tela aberta, URL pedida, o detalhe de uma falha que outro relata, saída do usuário (`signed out`) | `connection opened` |
+| `trace` | início de cada etapa, decisão interna, SQL sem parâmetros | `journal opening` |
+| `verbose` | passo de protocolo e parâmetros do SQL; nunca em produção | `conn authentication` |
+
+### Como: a mensagem
+
+- Escopo: `const module_name` no topo do arquivo, com o diretório dele em pontos (o build confere, regra `log_scope`); nunca o texto literal
+  na chamada. Começa sempre pelo nome do módulo (`commons.concurrency`, `dracma.infrastructure.persistence`); arquivo na raiz de
+  `src/main`, só `dracma` ou, em `commons`, o nome dele (`commons.i18n`). Assim `DRACMA_LOG_LEVEL_COMMONS=trace` liga a biblioteca
+  inteira, e `DRACMA_LOG_LEVEL_DRACMA=trace`, o dracma.
+- Curta, em inglês, minúscula, `"<coisa> <verbo>"`, com números entre parênteses: `"pool {s} opened (up to {d})"`.
+- O verbo diz o momento: em `-ing` antes de fazer (`trace`), no particípio depois de dar certo (`debug`). O que falhou não aparece como
+  aberto. Exceção: pool, servidor, sessões, reator e pool de threads logam em `debug` também o `-ing` do fechamento, com o que ainda
+  tinham (`"pool {s} closing ({d} idle, {d} lent)"`); pool, servidor e sessões, o da criação.
+- Erro entra pelo nome (`{t}`). Duração, por `clock.Stopwatch` (`watch.trace`, `watch.debug`), que só mede em build de depuração.
+- Nunca dado financeiro ou pessoal: valores, descrições, contas, nomes, conteúdo de arquivo importado, senha, hash ou DSN.
+  Pode: contagens, tamanhos, portas, gerações, nomes de erro. Exceções, só do dono:
+  - o CPF de quem entra, em `info`: `"usuário autenticado {s}"`, em português como ele pediu (29/12/2026);
+  - os parâmetros do SQL, em `verbose`, menos senha e hash (28/12/2026).
+- Nunca em caminho quente: por quadro, tecla, ponteiro, linha importada ou byte. Mesmo desligada, a chamada consulta o nível sob uma trava.
+- Mensagem que é requisito tem teste, com o `MemoryChannel`: que sai, no nível certo e uma vez só.
+
 ## Build e entrega
 
 `zig build` organiza imports, roda os checks (inclusive os de negócio, que leem os limites do domínio) e compila; `zig build test` cobre testes e cobertura. Alvos: `cross`, `musl`
 (estático), `appimage`, `docker`, `test-database`, `test-web`. O CI (`.github/workflows/ci.yml`) roda em PR e no `master`.
 Detalhe em `build/AGENTS.md`.
+- O caso de uso loga quando a porta confirma. No servidor o `commit` vem depois: se ele falhar, a linha seguinte é o `warn` do `backend.zig`.

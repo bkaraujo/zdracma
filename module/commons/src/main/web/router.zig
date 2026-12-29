@@ -9,7 +9,7 @@ const Method = method_mod.Method;
 const route_mod = @import("web/route.zig");
 const Route = route_mod.Route;
 
-const module_name: []const u8 = "web";
+const module_name: []const u8 = "commons.web";
 pub const RegisterError = route_mod.TemplateError || error{ OptionsReserved, OutOfMemory };
 
 pub const Found = struct { route: *const Route, params: []const message.Param };

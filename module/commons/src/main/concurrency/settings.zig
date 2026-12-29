@@ -8,7 +8,7 @@
 //! An invalid value is reported as a warning and ignored.
 const std = @import("std");
 
-const module_name: []const u8 = "concurrency";
+const module_name: []const u8 = "commons.concurrency";
 
 pub const prefix = "DRACMA_POOL_";
 

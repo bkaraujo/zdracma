@@ -5,7 +5,7 @@ const std = @import("std");
 const object_pool = @import("concurrency/object_pool.zig");
 const pg = @import("persistence/driver/postgresql.zig");
 
-const module_name: []const u8 = "persistence.pooling";
+const module_name: []const u8 = "commons.persistence.pooling";
 
 /// The pool of PostgreSQL connections.
 pub const Pool = object_pool.ObjectPool(pg.Connection);

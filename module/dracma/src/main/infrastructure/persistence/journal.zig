@@ -70,6 +70,7 @@ pub const Journal = struct {
         logger.trace(module_name, "journal closing", .{});
         self.file.close(self.io);
         if (self.lock) |held| held.close(self.io);
+        logger.debug(module_name, "journal closed", .{});
     }
 
     /// Writes the events of one command, with one `sync`. An error means that none of them is kept: what got to the file
@@ -144,6 +145,7 @@ pub fn open(io: Io, dir: Io.Dir, scratch: Allocator, ledger: ids.Id) !Opened {
     try file.setLength(io, end);
     try sync(io, file);
     const journal: Journal = .{ .io = io, .file = file, .ledger = ledger, .generation = generation, .end = end };
+    logger.debug(module_name, "journal opened (generation {d})", .{generation});
     return .{ .journal = journal, .payloads = found.payloads, .discarded = bytes.len - end };
 }
 
@@ -198,6 +200,7 @@ pub fn create(io: Io, dir: Io.Dir, ledger: ids.Id, generation: u64) !Journal {
     header[8..24].* = ledger;
     std.mem.writeInt(u64, header[24..32], generation, .little);
     const file = try replace(io, dir, file_name, &.{&header});
+    logger.debug(module_name, "journal created (generation {d})", .{generation});
     return .{ .io = io, .file = file, .ledger = ledger, .generation = generation, .end = header_size };
 }
 

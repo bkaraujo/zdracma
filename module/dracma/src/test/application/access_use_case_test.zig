@@ -30,6 +30,70 @@ test "signing in checks the form, then asks the directory" {
     try std.testing.expectError(error.NoDatabase, use_case.signIn(memory.bruno_cpf, "segredo123"));
 }
 
+test "signing in logs the CPF, at info; a wrong password, that it was refused; a password typed again, nothing" {
+    const logger = @import("commons/logger.zig");
+    const memory_channel = @import("commons/logger/memory_channel.zig");
+    var sink = memory_channel.MemoryChannel.init(gpa);
+    defer sink.deinit();
+    logger.setChannel(sink.channel());
+    defer logger.deinit();
+    logger.setLevel(.info);
+
+    var store: memory.MemoryAccess = .{};
+    const use_case: AccessUseCase = .{ .directory = store.directory() };
+    try expect(try use_case.authenticate(memory.bruno_cpf, "segredo123") == .done);
+    try expect(try use_case.authenticate("bruno", "segredo123") == .refused);
+    try expect(try use_case.signIn("bruno", "segredo123") == .refused);
+    try equal(0, sink.count());
+    try expect(try use_case.signIn(memory.bruno_cpf, "errada") == .refused);
+    try expect(std.mem.endsWith(u8, sink.line(0), " - sign in refused"));
+    try expect(try use_case.signIn(memory.bruno_cpf, "segredo123") == .done);
+    try equal(2, sink.count());
+    try expect(std.mem.endsWith(u8, sink.line(1), " - usuário autenticado 529.982.247-25"));
+}
+
+test "what is done of the users and the ledgers is said in the log once, and what is refused is not" {
+    const logger = @import("commons/logger.zig");
+    const memory_channel = @import("commons/logger/memory_channel.zig");
+    var sink = memory_channel.MemoryChannel.init(gpa);
+    defer sink.deinit();
+    logger.setChannel(sink.channel());
+    defer logger.deinit();
+    logger.setLevel(.debug);
+    var arena: std.heap.ArenaAllocator = .init(gpa);
+    defer arena.deinit();
+    const scratch = arena.allocator();
+
+    var store: memory.MemoryAccess = .{ .legacy = true };
+    const use_case: AccessUseCase = .{ .directory = store.directory() };
+    const ana: @import("domain/access/access.zig").NewUser = .{
+        .login = memory.ana_cpf,
+        .name = "Ana",
+        .password = "segredo123",
+        .repeat = "segredo123",
+    };
+    try equal(null, try use_case.createUser(ana));
+    try equal(null, try use_case.createLedger(scratch, "Viagem"));
+    try equal(null, try use_case.answer(memory.casa, true));
+    try equal(null, try use_case.invite(memory.casa, memory.ana_cpf, .reader));
+    try equal(null, try use_case.revoke(memory.casa));
+    try equal(null, try use_case.removeMember(memory.casa, memory.ana));
+    try equal(null, try use_case.rename(scratch, memory.casa, "Casa"));
+    try expect(try use_case.importLegacy());
+    try expect(!try use_case.importLegacy());
+    try equal(null, try use_case.removeLedger(scratch, memory.casa, "Casa"));
+    use_case.signOut();
+    store.fails = error.AlreadyExists;
+    try expect(try use_case.createUser(ana) != null);
+
+    const said = [_][]const u8{
+        "user created",   "ledger created", "invitation answered",       "user invited",   "invitation revoked",
+        "member removed", "ledger renamed", "data of the Java imported", "ledger removed", "signed out",
+    };
+    try equal(said.len, sink.count());
+    for (said, 0..) |one, index| try expect(std.mem.endsWith(u8, sink.line(index), one));
+}
+
 test "creating a user maps what the directory refuses" {
     var store: memory.MemoryAccess = .{};
     const use_case: AccessUseCase = .{ .directory = store.directory() };

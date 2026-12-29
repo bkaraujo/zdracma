@@ -18,7 +18,7 @@ const parser = @import("protocol/http/parser.zig");
 const Wire = @import("protocol/http/wire.zig").Wire;
 const http2 = @import("protocol/http2/client.zig");
 
-const module_name: []const u8 = "protocol.http";
+const module_name: []const u8 = "commons.protocol.http";
 
 pub const Protocol = enum { auto, http1 };
 
@@ -85,7 +85,7 @@ pub const Client = struct {
             // A call that changes something may have run with its reply late or lost: only one the server left is sent again.
             const reads = call.method == .get or call.method == .head or call.method == .options;
             if (!reads and !self.untaken) return err;
-            logger.debug(module_name, "connection closed while idle: calling again", .{});
+            logger.trace(module_name, "connection closed while idle: calling again", .{});
             return self.attempt(arena, call);
         };
     }
@@ -97,6 +97,7 @@ pub const Client = struct {
         link.wire.close();
         self.gpa.destroy(link);
         self.link = null;
+        logger.debug(module_name, "connection to {s}:{d} closed", .{ self.config.host, self.config.port });
     }
 
     fn attempt(self: *Client, arena: Allocator, call: Call) Error!Reply {
@@ -138,7 +139,7 @@ pub const Client = struct {
             if (err != error.NotHttp2) return fromHttp2(err);
         }
         // No SETTINGS came back: the server speaks HTTP/1.1, on a new connection.
-        logger.info(module_name, "{s}:{d} does not speak HTTP/2: falling back to HTTP/1.1", .{ self.config.host, self.config.port });
+        logger.debug(module_name, "{s}:{d} does not speak HTTP/2: falling back to HTTP/1.1", .{ self.config.host, self.config.port });
         self.spoken = .http1;
         return self.dial();
     }
@@ -151,6 +152,7 @@ pub const Client = struct {
         link.* = .{ .wire = undefined, .in = undefined, .out = undefined };
         link.wire.init(self.io, stream, self.config.timeout_ms, &link.in, &link.out);
         self.link = link;
+        logger.debug(module_name, "connection to {s}:{d} opened", .{ self.config.host, self.config.port });
         return link;
     }
 

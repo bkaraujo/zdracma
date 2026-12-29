@@ -57,4 +57,9 @@ pub const Stopwatch = struct {
     pub fn verbose(self: Stopwatch, scope: []const u8, comptime fmt: []const u8, args: anytype) void {
         if (enabled) logger.verbose(scope, fmt ++ " in {d} us", args ++ .{self.elapsed()});
     }
+
+    /// As `trace`, at the debug level, which is said even where it does not measure: then without the time.
+    pub fn debug(self: Stopwatch, scope: []const u8, comptime fmt: []const u8, args: anytype) void {
+        if (enabled) logger.debug(scope, fmt ++ " in {d} us", args ++ .{self.elapsed()}) else logger.debug(scope, fmt, args);
+    }
 };
