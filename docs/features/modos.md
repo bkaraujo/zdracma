@@ -6,7 +6,7 @@ Um binário só.
 - `server`: API em Protocol Buffers sob `/api/v1` e o cliente web. Só HTTP; o HTTPS é do proxy reverso.
 - `client`: interface nativa sobre a API do servidor (HTTP/2, com volta para 1.1). Sem `dracma.client.api`, usa o livro do aparelho.
 
-No `client`, Início, Evolução, Patrimônio e Orçamento vêm calculados do servidor; as demais telas calculam no aparelho sobre o livro recebido.
+No `client`, o que as telas mostram do livro vem calculado do servidor (Início, Evolução, Patrimônio, Orçamento, Extrato, Parcelamentos, Plano de contas e Projetos). O livro recebido serve ao que grava (lançamentos, Importação, Conflitos) e às listas dos formulários.
 
 Log no diretório de trabalho: `dracma-standalone.log`, ou `dracma-<server|client>-YYYYmmdd-HHMMSS.log` com o início do processo. `DRACMA_LOG_FILE` troca o arquivo.
 

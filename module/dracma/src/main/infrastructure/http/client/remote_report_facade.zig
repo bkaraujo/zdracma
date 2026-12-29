@@ -80,6 +80,34 @@ pub const RemoteReportFacade = struct {
                 const where = try path.of("/budget?year={d}&day={d}", .{ of.year, date.serial(of.today) });
                 return self.get(.budget, scratch, where);
             },
+            .statement => |of| {
+                const found = .{ of.month.year, of.month.month, @tagName(of.show) };
+                var where = try path.of("/statement?year={d}&month={d}&show={s}", found);
+                if (of.checked) |checked| {
+                    var list: std.ArrayList(u8) = .empty;
+                    for (checked) |id| {
+                        var text: [36]u8 = undefined;
+                        if (list.items.len > 0) try list.append(scratch, ',');
+                        try list.appendSlice(scratch, ids.text(id, &text));
+                    }
+                    where = try std.fmt.allocPrint(scratch, "{s}&accounts={s}", .{ where, list.items });
+                }
+                return self.get(.statement, scratch, where);
+            },
+            .installments => |month| {
+                const where = try path.of("/installments?year={d}&month={d}", .{ month.year, month.month });
+                return self.get(.installments, scratch, where);
+            },
+            .chart => |day| return self.get(.chart, scratch, try path.of("/chart?day={d}", .{date.serial(day)})),
+            .projects => return self.get(.projects, scratch, try path.of("/projects", .{})),
+            .project => |id| {
+                var text: [36]u8 = undefined;
+                return self.get(.project, scratch, try path.of("/projects/{s}", .{ids.text(id, &text)}));
+            },
+            .entry => |id| {
+                var text: [36]u8 = undefined;
+                return self.get(.entry, scratch, try path.of("/transactions/{s}", .{ids.text(id, &text)}));
+            },
         }
     }
 
@@ -87,7 +115,15 @@ pub const RemoteReportFacade = struct {
     fn get(self: *RemoteReportFacade, comptime tag: Tag, scratch: Allocator, path: []const u8) !facades.Answer {
         return switch (try self.remote.call(Read(tag).Sent, scratch, .get, path, null)) {
             .done => |sent| .{ .report = @unionInit(reports.Report, @tagName(tag), try Read(tag).from(scratch, sent)) },
-            .refused => |refused| if (refused.status.code() == 401) .expired else .{ .refused = refused.refusal },
+            .refused => |refused| switch (refused.status.code()) {
+                401 => .expired,
+                // A project or an entry that is no longer there.
+                404 => switch (tag) {
+                    .project, .entry => .{ .report = @unionInit(reports.Report, @tagName(tag), null) },
+                    else => .{ .refused = refused.refusal },
+                },
+                else => .{ .refused = refused.refusal },
+            },
         };
     }
 };
@@ -98,6 +134,7 @@ const Tag = std.meta.Tag(reports.Report);
 fn Read(comptime tag: Tag) type {
     const report_wire = @import("infrastructure/http/wire/report_wire.zig");
     const screen_wire = @import("infrastructure/http/wire/screen_wire.zig");
+    const entry_wire = @import("infrastructure/http/wire/entry_wire.zig");
     return switch (tag) {
         .home => struct {
             const Sent = report_wire.Home;
@@ -122,6 +159,30 @@ fn Read(comptime tag: Tag) type {
         .budget => struct {
             const Sent = screen_wire.Budget;
             const from = screen_wire.budgetFrom;
+        },
+        .statement => struct {
+            const Sent = screen_wire.Statement;
+            const from = screen_wire.statementFrom;
+        },
+        .installments => struct {
+            const Sent = screen_wire.Installments;
+            const from = screen_wire.installmentsFrom;
+        },
+        .chart => struct {
+            const Sent = screen_wire.Chart;
+            const from = screen_wire.chartFrom;
+        },
+        .projects => struct {
+            const Sent = screen_wire.Projects;
+            const from = screen_wire.projectsFrom;
+        },
+        .project => struct {
+            const Sent = screen_wire.Project;
+            const from = screen_wire.projectFrom;
+        },
+        .entry => struct {
+            const Sent = entry_wire.Entry;
+            const from = entry_wire.sheetFrom;
         },
     };
 }

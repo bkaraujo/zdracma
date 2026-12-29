@@ -53,8 +53,9 @@ UI → Facade → UseCase → regra de domínio → evento
 - Um `ThreadPool` compartilhado; quem espera IO estaciona no `Reactor` (fibras), liberando a thread.
 - Conexão de banco por transação (`repeatable read`), de um pool do dono do banco. Gravação concorrente é barrada por versão do livro (`409`).
 - Isolamento entre usuários no app: filtro HTTP, caso de uso e o usuário em todo SQL. No `standalone`, o isolamento é o RLS do PostgreSQL.
-- Cálculos no servidor; o navegador só exibe, e o desktop no `client` também nos relatórios (Início, Evolução, Patrimônio e
-  Orçamento), pela porta `application/ports/report_facade.zig`.
+Cálculos no servidor; o navegador só exibe, e o desktop no `client` também: o que as telas mostram do livro (Início, Evolução,
+  Patrimônio, Orçamento, Extrato, a gaveta do lançamento, Parcelamentos, Plano de contas e Projetos) vem pela porta
+  `application/ports/report_facade.zig`. O livro recebido (`GET .../state`) serve ao que grava e às listas dos formulários.
 
 ## Interface nativa
 
@@ -72,8 +73,3 @@ UI → Facade → UseCase → regra de domínio → evento
 `zig build` organiza imports, roda os checks (inclusive os de negócio, que leem os limites do domínio) e compila; `zig build test` cobre testes e cobertura. Alvos: `cross`, `musl`
 (estático), `appimage`, `docker`, `test-database`, `test-web`. O CI (`.github/workflows/ci.yml`) roda em PR e no `master`.
 Detalhe em `build/AGENTS.md`.
-
-## Divergências conhecidas (conferidas no código em 25/12/2026)
-
-- **Cálculo no `client`:** Extrato, Parcelamentos, Projetos e Plano de contas ainda são calculados no aparelho, sobre o
-  livro recebido (`GET .../state`). Os relatórios vêm do servidor.

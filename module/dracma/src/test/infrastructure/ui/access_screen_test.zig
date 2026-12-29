@@ -428,15 +428,15 @@ test "nothing the screens kept of a ledger passes to the next one, nor to who en
         try desk.draw();
     }
     const kept = &application.screens;
-    try expect(kept.evolution.report.held != null and kept.statement.computed.key != null);
-    try expect(kept.projects.reports.key != null and kept.projects.chosen != null);
+    try expect(kept.evolution.report.held != null and kept.statement.report.held != null);
+    try expect(kept.projects.list.held != null and kept.projects.chosen != null);
     try kept.importing.path.set("/home/bruno/extrato.pdf");
 
     try desk.click(desks.side.child("footer").child("scheme").child("sign_out"));
     try equal(gates.Phase.sign_in, setup.gate.phase);
     try expect(application.book == null);
-    try expect(kept.evolution.report.held == null and kept.statement.computed.key == null);
-    try expect(kept.projects.reports.key == null and kept.projects.chosen == null);
+    try expect(kept.evolution.report.held == null and kept.statement.report.held == null);
+    try expect(kept.projects.list.held == null and kept.projects.chosen == null);
     try equal(@as(usize, 0), kept.importing.path.slice().len);
 }
 

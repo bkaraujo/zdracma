@@ -113,8 +113,10 @@ const Shell = (() => {
             const button = h("button", {type: "button", title: label, "aria-label": label, "data-scheme": choice,
                 class: App.scheme.get() === choice ? "current" : ""}, markOf(choice));
             button.addEventListener("click", () => {
+                if (App.scheme.get() === choice) return;
                 App.scheme.set(choice);
                 redraw();
+                Toast.show(App.t("shell.scheme.changed"));
             });
             return button;
         }), actions(current));

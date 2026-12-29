@@ -476,6 +476,19 @@ test "values and percentages with 2 places" {
     try equalText("1.234,56 -0,05 0,00 1.000.000.000,00 49,50% 100,00% money neg +12,50", try b.text(arena.allocator(), script, .{}));
 }
 
+test "changing the theme at the foot of the menu says it, by a toast" {
+    var setup: Setup = undefined;
+    try setup.init();
+    defer setup.deinit();
+    try setup.open();
+    const b = &setup.browser;
+    var arena = std.heap.ArenaAllocator.init(gpa);
+    defer arena.deinit();
+    const click = "document.querySelector('.scheme [data-scheme=dark]').click(); return document.documentElement.dataset.scheme;";
+    try equalText("dark", try b.text(arena.allocator(), click, .{}));
+    try b.waitText(".toast:last-child .text", "Tema alterado");
+}
+
 test "the toast: at the position, as many at once and for the time Configuração keeps" {
     var setup: Setup = undefined;
     try setup.init();

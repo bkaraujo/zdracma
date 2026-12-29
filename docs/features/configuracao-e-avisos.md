@@ -6,7 +6,7 @@ Configuração abre pelo ícone de engrenagem ao lado do tema, no rodapé do men
 
 Toda ação mostra um aviso, que some no tempo configurado ou no clique do "×"; a linha no rodapé dele encolhe e marca o tempo que ainda fica visível (pedido do dono, 29/12/2026). A tela Configuração define posição, tempo e quantos aparecem. No desktop fica no aparelho; na web, no navegador.
 
-O tema escolhido no rodapé também fica guardado: no desktop em `theme.txt`, na web no navegador.
+O tema escolhido no rodapé também fica guardado: no desktop em `theme.txt`, na web no navegador. Trocar o tema mostra o aviso "Tema alterado"; se o desktop não conseguir gravar, o aviso diz isso.
 
 No cartão Exibição (pedido do dono, 28/12/2026):
 

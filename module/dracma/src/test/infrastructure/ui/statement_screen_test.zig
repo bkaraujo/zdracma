@@ -52,21 +52,36 @@ fn groupOf(desk: *Desk, id: ids.Id) usize {
 /// The box of account `name`, in group `group` (0 Banco, 1 Cartão de crédito, 2 Corretora): the list has a row for the
 /// title of each group that has accounts, then one for each of them.
 fn box(desk: *Desk, group: usize, name: []const u8) !uis.Id {
-    var arena: std.heap.ArenaAllocator = .init(std.testing.allocator);
-    defer arena.deinit();
-    const context = contextOf(desk, arena.allocator());
-    const accounts = try statements.statementAccounts(&context);
+    const accounts = state(desk).report.value.statement.accounts;
     var place: usize = 0;
     for (0..group + 1) |each| {
         var count: usize = 0;
-        for (accounts) |id| {
-            if (groupOf(desk, id) != each) continue;
-            if (each == group and ids.eql(id, named(desk, name))) return side.child("accounts").child("list").child("rows").at(place + 1 + count).child("box");
+        for (accounts) |account| {
+            if (@intFromEnum(account.group) != each) continue;
+            if (each == group and std.mem.eql(u8, account.name, name)) {
+                return side.child("accounts").child("list").child("rows").at(place + 1 + count).child("box");
+            }
             count += 1;
         }
         if (count > 0) place += 1 + count;
     }
     return error.NotFound;
+}
+
+/// The first account the report counts.
+fn firstCounted(desk: *Desk) ids.Id {
+    for (state(desk).report.value.statement.accounts) |account| {
+        if (account.checked) return account.id;
+    }
+    unreachable;
+}
+
+/// Whether the boxes checked by hand count account `name`.
+fn countedIn(desk: *Desk, name: []const u8) bool {
+    for (state(desk).chosen orelse return false) |id| {
+        if (ids.eql(id, named(desk, name))) return true;
+    }
+    return false;
 }
 
 /// The first transaction whose description is `name`.
@@ -133,7 +148,7 @@ test "the statement: the banks checked; what is counted, by click and by keyboar
     try expect(desk.rect(rows.at(0)).w > 0);
     try desk.check("statement", canvas.surface());
     try desk.click(try box(&desk, 1, "Cartão BTG"));
-    try equal(@as(?bool, true), state(&desk).checked.get(named(&desk, "Cartão BTG")));
+    try expect(countedIn(&desk, "Cartão BTG"));
     try desk.click(side.child("show").at(0));
     try desk.key(.down);
     try equal(@as(usize, 1), state(&desk).show);
@@ -634,6 +649,7 @@ test "a line added in a year with no 29th of February is of its 28th" {
     }
     moved.legs = parcels;
     try book.replica.ledger.transactions.put(moved);
+    book.version +%= 1;
     try desk.draw();
     try desk.click(head.child("edit"));
     try desk.click(body.child("legs").child("top").child("add"));
@@ -680,7 +696,7 @@ test "the search finds an entry by the original text of the bank, not only by it
         .description = "Feira",
         .date = .{ .year = 2026, .month = 12, .day = 1 },
         .legs = &.{
-            .{ .id = ids.random(book.io), .account = state(&desk).computed.scope[0], .direction = .outgoing, .amount = .of(5000) },
+            .{ .id = ids.random(book.io), .account = firstCounted(&desk), .direction = .outgoing, .amount = .of(5000) },
             .{ .id = ids.random(book.io), .account = named(&desk, "Supermercado"), .direction = .incoming, .amount = .of(5000) },
         },
         .source = .{ .random = book.io },

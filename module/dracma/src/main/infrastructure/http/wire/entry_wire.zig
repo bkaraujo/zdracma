@@ -165,3 +165,46 @@ pub fn editFrom(scratch: Allocator, body: EntryEdit, id: Id, source: ids.Source)
     };
     return .{ .id = id, .title = body.title, .note = body.note, .realized = body.realized, .lines = sent, .source = source };
 }
+
+/// The drawer as the client draws it (the lists it picks from stay out); `error.Invalid` for what is not of its sizes.
+pub fn sheetFrom(scratch: Allocator, sent: Entry) (Allocator.Error || error{Invalid})!drawers.Sheet {
+    const years = try scratch.alloc(drawers.Year, sent.years.len);
+    for (years, sent.years) |*slot, year| slot.* = .{
+        .year = std.math.cast(u16, year.year) orelse return error.Invalid,
+        .count = year.count,
+        .cents = year.cents,
+    };
+    return .{
+        .title = sent.title,
+        .note = if (sent.note.len == 0) null else sent.note,
+        .day = try dayFrom(sent.day),
+        .value = .of(sent.value),
+        .realized = sent.realized,
+        .installments = std.math.cast(u16, sent.installments) orelse return error.Invalid,
+        .lines = try seenFrom(scratch, sent.lines),
+        .undoings = try seenFrom(scratch, sent.undoings),
+        .years = years,
+    };
+}
+
+fn seenFrom(scratch: Allocator, sent: []const EntryLine) (Allocator.Error || error{Invalid})![]const drawers.Seen {
+    const result = try scratch.alloc(drawers.Seen, sent.len);
+    for (result, sent) |*slot, line| slot.* = .{
+        .installment = std.math.cast(u16, line.installment) orelse return error.Invalid,
+        .day = try dayFrom(line.day),
+        .from = line.from_name,
+        .to = line.to_name,
+        .memo = if (line.memo.len == 0) null else line.memo,
+        .item = line.item_name,
+        .value = .of(line.cents),
+        .locked = line.locked,
+        .reversible = line.reversible,
+        .refund = line.refund,
+    };
+    return result;
+}
+
+fn dayFrom(value: i32) error{Invalid}!date.Date {
+    const ledger_wire = @import("infrastructure/http/wire/ledger_wire.zig");
+    return ledger_wire.day(value) catch error.Invalid;
+}

@@ -4,6 +4,8 @@ Planejamento sem datas: projetos, grupos e itens com valor esperado. O vínculo 
 
 O clique num item o edita. Arquivar pergunta num diálogo. O grupo do projeto é escolhido numa fileira de botões.
 
+No modo `client` o cálculo vem pronto do servidor; o desktop só desenha.
+
 ## Código
 
 - `module/dracma/src/main/domain/projects/`
@@ -11,3 +13,5 @@ O clique num item o edita. Arquivar pergunta num diálogo. O grupo do projeto é
 - `module/dracma/src/main/infrastructure/ui/screens/form/projects.zig`
 - `module/dracma/src/main/infrastructure/http/server/screen_routes.zig`
 - `module/dracma/src/web/projects.js`
+- `module/dracma/src/main/infrastructure/ui/screens/form/reported.zig`
+- `module/dracma/src/main/infrastructure/http/client/remote_report_facade.zig`

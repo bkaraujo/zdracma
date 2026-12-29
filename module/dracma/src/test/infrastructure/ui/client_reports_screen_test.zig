@@ -27,6 +27,8 @@ const close = detail.child("head").child("close");
 const Server = struct {
     book: *books.Book,
     mode: enum { ready, refused, expired } = .ready,
+    /// The server has no such entry.
+    lost: bool = false,
     asked: u32 = 0,
 
     fn facade(self: *Server) facades.ReportFacade {
@@ -37,6 +39,7 @@ const Server = struct {
         const self: *Server = @ptrCast(@alignCast(context));
         self.asked += 1;
 
+        if (self.lost and request == .entry) return .{ .report = .{ .entry = null } };
         const remotes = @import("infrastructure/http/client/remote.zig");
         return switch (self.mode) {
             .ready => .{ .report = reports.answer(self.book.ledger(), scratch, request) catch return .expired },
@@ -112,8 +115,9 @@ test "client mode: each report screen says it is loading, then draws what the se
     try setup.open(.home);
     try setup.lacks(waiting);
     try setup.shows(screen.child("summary"));
+    const once = setup.server.asked;
     try desk.draw();
-    try equal(@as(u32, 1), setup.server.asked);
+    try equal(once, setup.server.asked);
     // Another period is another report: there is none of it until it lands.
     desk.application.screens.start.span = .year;
     try desk.draw();
@@ -189,4 +193,125 @@ test "client mode: a report refused says so in a notice and in its place; a sess
     setup.server.mode = .expired;
     try setup.open(.budget);
     try expect(setup.desk.application.book.?.expired);
+}
+
+const rows_of_statement = screen.child("columns").child("main").child("entries").child("rows").child("rows");
+const panel = uis.Id.root.child("drawer").child("panel");
+const legs_body = panel.child("body").child("content");
+
+/// The first entry of the Extrato opened, its drawer landed.
+fn drawn(setup: *Setup) !void {
+    try setup.desk.visit(.statement);
+    try setup.land();
+    try setup.desk.click(rows_of_statement.at(0));
+    try setup.shows(panel.child("waiting"));
+    try setup.land();
+    const drawers = @import("infrastructure/ui/screens/dialog/statement_drawer.zig");
+    try setup.desk.wait(drawers.coming + 40);
+}
+
+test "client mode: Extrato, Parcelamentos, Plano de contas and Projetos wait for what the server computes, then draw it" {
+    var setup: Setup = undefined;
+    try setup.init(.read);
+    defer setup.deinit();
+    const desk = &setup.desk;
+
+    for ([_]shells.Screen{ .installments, .chart, .projects, .statement }) |each| {
+        try desk.visit(each);
+        try setup.land();
+        try setup.lacks(waiting);
+    }
+    // Another month is another report.
+    for ([_]shells.Screen{ .statement, .installments }) |each| {
+        try desk.visit(each);
+        try setup.land();
+        desk.application.shell.period.month = if (desk.application.shell.period.month == 1) 2 else 1;
+        try desk.draw();
+        try setup.shows(waiting);
+        try setup.land();
+        try setup.lacks(waiting);
+    }
+    // The project chosen is asked of the server too.
+    try desk.visit(.projects);
+    try setup.land();
+    const projects = &desk.application.screens.projects;
+    projects.chosen = null;
+    projects.one.asking.drop();
+    projects.one.asked = null;
+    projects.one.held = null;
+    try desk.draw();
+    try setup.shows(screen.child("body").child("waiting"));
+    try setup.land();
+    try setup.lacks(screen.child("body").child("waiting"));
+    // Arquivar waits for the balance; one that is no longer there closes the dialog.
+    projects.archive.confirming = @splat(9);
+    try desk.draw();
+    try setup.land();
+    try expect(projects.archive.confirming == null);
+    // A project gone is chosen no more.
+    projects.chosen = @splat(9);
+    try desk.draw();
+    try setup.land();
+    try expect(projects.chosen == null or !std.mem.eql(u8, &projects.chosen.?, &@as(Id, @splat(9))));
+}
+
+test "client mode: the drawer waits for the entry, and leaves what is older than the ledger alone" {
+    var setup: Setup = undefined;
+    try setup.init(.read);
+    defer setup.deinit();
+    const desk = &setup.desk;
+    const statement = &desk.application.screens.statement;
+    try drawn(&setup);
+    try setup.shows(legs_body.child("legs"));
+    try setup.lacks(panel.child("waiting"));
+
+    // Estornar, then take it back on a report older than the ledger: nothing is left to take.
+    const book = &desk.application.book.?;
+    const id = statement.drawer.shown.?;
+    const rows = legs_body.child("legs").child("rows");
+    try desk.click(rows.at(0).child("tools").child("reverse"));
+    try setup.land();
+    var found = book.replica.ledger.transactions.find(id).?.*;
+    var kept: std.ArrayList(@import("domain/ledger/transaction.zig").Leg) = .empty;
+    for (found.legs) |leg| {
+        if (leg.kind == .purchase) try kept.append(desk.keep.allocator(), leg);
+    }
+    found.legs = kept.items;
+    try book.replica.ledger.transactions.put(found);
+    const before = book.version;
+    try desk.click(legs_body.child("reversals").at(0).child("tools").child("delete"));
+    try equal(before, book.version);
+
+    // Gone from the ledger, but not yet from the report: a click opens nothing.
+    const drawers = @import("infrastructure/ui/screens/dialog/statement_drawer.zig");
+    statement.drawer.close();
+    try desk.draw();
+    try desk.wait(drawers.going + 40);
+    try expect(statement.drawer.shown == null);
+    const listed = statement.report.value.statement.lines[0].transaction;
+    book.replica.ledger.transactions.remove(listed);
+    try desk.click(rows_of_statement.at(0));
+    try expect(statement.drawer.shown == null);
+}
+
+test "client mode: an entry the server no longer has closes the drawer, and one on its way can be closed" {
+    var setup: Setup = undefined;
+    try setup.init(.read);
+    defer setup.deinit();
+    const desk = &setup.desk;
+    const statement = &desk.application.screens.statement;
+    try desk.visit(.statement);
+    try setup.land();
+    setup.server.lost = true;
+    try desk.click(rows_of_statement.at(0));
+    try setup.land();
+    try expect(statement.drawer.shown == null);
+
+    try desk.click(rows_of_statement.at(1));
+    const drawers = @import("infrastructure/ui/screens/dialog/statement_drawer.zig");
+    try desk.wait(drawers.coming + 40);
+    try desk.click(panel.child("close"));
+    try desk.draw();
+    try desk.wait(drawers.going + 40);
+    try expect(statement.drawer.shown == null);
 }

@@ -208,6 +208,7 @@ test "the menu's foot switches between light, dark and the system's, by icons" {
     _ = try fixture.draw();
     try fixture.click(scheme.child("dark"));
     try equal(themes.Scheme.dark, fixture.application.shell.scheme());
+    try std.testing.expectEqualStrings("Tema alterado", fixture.application.preferences.toasts.text(0));
     _ = try fixture.draw();
     try equal(@as(u8, 0x11), fixture.application.theme.palette.background.r);
     try fixture.click(scheme.child("light"));

@@ -58,32 +58,26 @@ test "a click on a purchase opens the drawer of its entry, and deleting it there
     try expect(desk.application.book.?.ledger().transactions.find(shown) == null);
 }
 
-test "the plans are kept between frames, and computed again when the month or the ledger changes" {
+test "the report is kept between frames, and computed again when the month or the ledger changes" {
     var desk: Desk = undefined;
     try desk.init(true);
     defer desk.deinit();
     try desk.example(.installments);
-    const computed = &desk.application.screens.installments.computed;
-    const first = computed.month.plans;
+    const report = &desk.application.screens.installments.report;
+    const first = report.value.installments.purchases;
     try expect(first.len > 0);
-    try std.testing.expectEqual(computed.month.total.cents, computed.totals[0]);
-    // A mark that a new computation would write over.
-    computed.totals[0] = -1;
     try desk.draw();
-    try std.testing.expectEqual(@as(i64, -1), computed.totals[0]);
-    try std.testing.expectEqual(first.ptr, computed.month.plans.ptr);
-    const next = computed.totals[1];
+    try std.testing.expectEqual(first.ptr, report.value.installments.purchases.ptr);
+    const next = report.value.installments.months[1].total.cents;
     desk.application.shell.period = .{ .year = 2027, .month = 1 };
     try desk.draw();
-    try std.testing.expectEqual(next, computed.totals[0]);
-    try equal("Jan/27", computed.labels[0]);
-    const count = computed.month.plans.len;
-    const removed = computed.month.plans[0].transaction.id;
+    try std.testing.expectEqual(next, report.value.installments.months[0].total.cents);
+    const count = report.value.installments.purchases.len;
+    const removed = report.value.installments.purchases[0].transaction;
     desk.application.screens.installments.removal.ask(removed);
     try desk.draw();
     try desk.click(uis.Id.root.child("removal").child("card").child("actions").child("delete"));
-    try std.testing.expectEqual(count - 1, computed.month.plans.len);
-    try std.testing.expectEqual(computed.month.total.cents, computed.totals[0]);
+    try std.testing.expectEqual(count - 1, report.value.installments.purchases.len);
 }
 
 test "short month names" {

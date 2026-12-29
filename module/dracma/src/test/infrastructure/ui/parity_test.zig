@@ -156,7 +156,8 @@ test "the theme chosen is kept and comes back; what can't be read or understood 
     const a = arena.allocator();
     // With no folder nothing is read nor written.
     try application.recall(a);
-    application.preferences.keepTheme("dark");
+    application.preferences.keepTheme("dark", 0);
+    try strings("Tema alterado", application.preferences.toasts.text(0));
 
     application.preferences.folder = .{ .io = io, .dir = tmp.dir };
     try application.recall(a);
@@ -176,7 +177,8 @@ test "the theme chosen is kept and comes back; what can't be read or understood 
     try tmp.dir.deleteFile(io, stores.theme_file);
     try tmp.dir.createDirPath(io, stores.theme_file);
     try expect(std.meta.isError(stores.loadTheme(io, tmp.dir, a)));
-    application.preferences.keepTheme("light");
+    application.preferences.keepTheme("light", 0);
+    try strings("Não foi possível gravar a configuração.", application.preferences.toasts.text(application.preferences.toasts.count - 1));
 }
 
 test "the file chooser: a folder that is none, the root, Escape, a long path, many files" {

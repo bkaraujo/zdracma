@@ -52,6 +52,8 @@ pub const Line = struct {
     /// Of the installment of the month, and of all; 0 when it is no purchase in installments.
     number: u16 = 0,
     count: u16 = 0,
+    /// The name the file of the bank gave it, which the search finds too; empty when typed.
+    original: []const u8 = "",
 };
 
 /// The accounts with a statement, by group; the figures of those checked (none when none is); the lines counted that
@@ -199,6 +201,7 @@ pub const EntriesUseCase = struct {
             .planned = !line.realized(),
             .number = if (tx.installed()) line.legs[0].number() else 0,
             .count = if (tx.installed()) tx.installments else 0,
+            .original = tx.name orelse "",
         };
     }
 

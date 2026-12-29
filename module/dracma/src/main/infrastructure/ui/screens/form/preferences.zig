@@ -89,10 +89,12 @@ pub const Preferences = struct {
         return stores.loadTheme(found.io, found.dir, scratch);
     }
 
-    /// Keeps the theme chosen; what can't be written stays only in this window.
-    pub fn keepTheme(self: *const Preferences, name: []const u8) void {
-        const found = self.folder orelse return;
-        stores.saveTheme(found.io, found.dir, name) catch {};
+    /// Keeps the theme chosen and says it; what can't be written stays only in this window, and that is said instead.
+    pub fn keepTheme(self: *Preferences, name: []const u8, now: i64) void {
+        if (self.folder) |found| stores.saveTheme(found.io, found.dir, name) catch {
+            return self.toasts.push(messages.text("settings.ui.save_failed"), now);
+        };
+        self.toasts.push(messages.text("shell.scheme.changed"), now);
     }
 
     /// The notices take the settings, and the screen shows them.

@@ -2,6 +2,7 @@
 //! says the balance the project ends with.
 const std = @import("std");
 
+const Project = @import("application/usecases/records_use_case.zig").Project;
 const ids = @import("domain/shared/id.zig");
 const Id = ids.Id;
 const Context = @import("infrastructure/ui/screens/context.zig").Context;
@@ -12,13 +13,9 @@ pub const Archive = struct {
     /// The project whose Arquivar was pressed: the dialog asks first.
     confirming: ?Id = null,
 
-    /// The project to archive, once Arquivar was confirmed.
-    pub fn build(self: *Archive, ui: *Ui, theme: *const Theme, context: *const Context) !?Id {
-        const id = self.confirming orelse return null;
-        const project = context.book.ledger().projects.projects.get(id) orelse {
-            self.confirming = null;
-            return null;
-        };
+    /// The project to archive, once Arquivar was confirmed; `project` is that of `confirming`, as its report came.
+    pub fn build(self: *Archive, ui: *Ui, theme: *const Theme, context: *const Context, project: Project) !?Id {
+        const id = project.id;
 
         const messages = @import("domain/shared/messages.zig");
         const title = try messages.fill(context.scratch, "projects.ui.archive.title", &.{.{ .name = "name", .value = .{ .text = project.name } }});
@@ -26,9 +23,7 @@ pub const Archive = struct {
         const dialogs = @import("infrastructure/ui/widgets/dialog.zig");
         if (try dialogs.begin(ui, theme, .{ .name = "archive" }, title, 480)) self.confirming = null;
 
-        const reports = @import("domain/projects/report.zig");
-        const figures = (try reports.report(context.book.ledger(), context.scratch, id)).summary();
-        const left = try context.amount(figures.balance());
+        const left = try context.amount(project.balance());
         const first = messages.text("projects.ui.archive.first");
 
         const texts = @import("infrastructure/ui/widgets/text.zig");

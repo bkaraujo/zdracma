@@ -1,16 +1,20 @@
 //! Plano de contas: the tree of the five roots, each account with its type, and no balance (so it needs the accounts
 //! alone, never the transactions); open and close the groups; the tools of a row are icons: a green "+" adds under it
 //! (a root has only this one, an account of the last level does not have it), a pencil changes it, a padlock inactivates
-//! or reactivates it, a red trash can deletes it.
+//! or reactivates it, a red trash can deletes it. The rows come from the report of Plano de contas
+//! (`form/reported.zig`): in the client mode the server computes them.
 const std = @import("std");
 
-const ids = @import("domain/shared/id.zig");
-const Id = ids.Id;
+const records = @import("application/usecases/records_use_case.zig");
+const Row = records.Row;
+
+const Id = @FieldType(Row, "id");
 const messages = @import("domain/shared/messages.zig");
 const contexts = @import("infrastructure/ui/screens/context.zig");
 const Context = contexts.Context;
 const removals = @import("infrastructure/ui/screens/dialog/account_removal.zig");
 const forms = @import("infrastructure/ui/screens/form/account_form.zig");
+const reported = @import("infrastructure/ui/screens/form/reported.zig");
 const themes = @import("infrastructure/ui/toolkit/theme.zig");
 const uis = @import("infrastructure/ui/toolkit/ui.zig");
 const Ui = uis.Ui;
@@ -30,15 +34,17 @@ pub const Chart = struct {
     form: forms.Form,
     removal: removals.Removal,
     said: contexts.Note = .{},
+    report: reported.Reported,
 
     pub fn init(gpa: std.mem.Allocator) Chart {
-        return .{ .gpa = gpa, .tree = .init(gpa), .form = .init(gpa), .removal = .init(gpa) };
+        return .{ .gpa = gpa, .tree = .init(gpa), .form = .init(gpa), .removal = .init(gpa), .report = .init(gpa) };
     }
 
     pub fn deinit(self: *Chart) void {
         self.tree.deinit();
         self.form.deinit();
         self.removal.deinit();
+        self.report.deinit();
     }
 
     /// Forgets which groups are closed: the next time the screen shows, the second level starts closed again.
@@ -47,12 +53,15 @@ pub const Chart = struct {
     }
 
     pub fn build(self: *Chart, ui: *Ui, theme: *const themes.Theme, context: *Context) !void {
-        try self.seed(context);
+        const found = try self.report.get(context, .{ .chart = context.today });
         self.tree.searching = context.search.len > 0;
         if (context.acted) try self.form.create(context, null);
         _ = try ui.open(.{ .name = "screen" }, .{ .axis = .row, .width = .{ .grow = 1 }, .height = .{ .grow = 1 }, .gap = ui.px(theme.space.large) });
         _ = try ui.open(.{ .name = "tree" }, .{ .width = .{ .grow = 1 }, .height = .{ .grow = 1 }, .gap = ui.px(theme.space.medium) });
-        try self.table(ui, theme, context);
+        switch (found) {
+            .ready => |report| try self.table(ui, theme, context, report.chart.rows),
+            else => try reported.placeholder(ui, theme, found),
+        }
         try ui.close();
         try ui.close();
     }
@@ -63,113 +72,97 @@ pub const Chart = struct {
     }
 
     /// Closes, once, the groups right under the roots.
-    fn seed(self: *Chart, context: *const Context) !void {
+    fn seed(self: *Chart, context: *const Context, rows: []const Row) !void {
         if (self.tree.seeded) return;
-        const pickers = @import("infrastructure/ui/screens/account_list.zig");
-        const chart = context.chart();
         var groups: std.ArrayList(Id) = .empty;
-        for (try chart.ordered(context.scratch, try chart.rootIds(context.scratch))) |id| {
-            if (pickers.depthOf(context, id) == 1 and chart.hasChildren(id)) try groups.append(context.scratch, id);
+        for (rows) |each| {
+            if (each.depth == 1 and each.groups) try groups.append(context.scratch, each.id);
         }
         try self.tree.seed(groups.items);
     }
 
-    fn table(self: *Chart, ui: *Ui, theme: *const themes.Theme, context: *Context) !void {
-        const shown = try self.visible(context);
+    fn table(self: *Chart, ui: *Ui, theme: *const themes.Theme, context: *Context, rows: []const Row) !void {
+        try self.seed(context, rows);
+        const shown = try self.visible(context, rows);
         const range = try tables.begin(ui, theme, .{ .name = "accounts" }, &columns, &self.tree.scroll, shown.len);
-        for (shown[range.first..range.end], range.first..) |id, index| {
+        for (shown[range.first..range.end], range.first..) |each, index| {
             const state = try tables.row(ui, theme, index, false);
-            try self.row(ui, theme, context, id);
+            try self.row(ui, theme, context, each);
             try tables.endRow(ui);
-            try self.tree.rowClicked(state, id, context.chart().hasChildren(id));
+            try self.tree.rowClicked(state, each.id, each.groups);
         }
         try tables.end(ui);
     }
 
-    /// The accounts whose groups are all open, in the tree's order.
-    fn visible(self: *const Chart, context: *const Context) ![]const Id {
-        const chart = context.chart();
-        var result: std.ArrayList(Id) = .empty;
-        const ordered = try chart.ordered(context.scratch, try chart.rootIds(context.scratch));
-        if (context.search.len == 0) {
-            for (ordered) |id| {
-                if (!self.hidden(context, id)) try result.append(context.scratch, id);
-            }
-            return result.items;
-        }
-        // Searching: the matches show even under closed groups, and so do their parents.
-        var wanted: std.AutoHashMapUnmanaged(Id, void) = .empty;
-        for (ordered) |id| {
-            // The name on the screen: a root has one of its own.
-            if (!context.matches(context.name(id))) continue;
-            var account = chart.get(id);
-            try wanted.put(context.scratch, id, {});
-            while (chart.parentOf(account)) |parent| : (account = parent) try wanted.put(context.scratch, parent.id, {});
-        }
-        for (ordered) |id| {
-            if (wanted.contains(id)) try result.append(context.scratch, id);
+    /// The rows, in the tree's order, whose groups are all open. Searching: the matches show even under closed groups,
+    /// and so do the groups they are in.
+    fn visible(self: *const Chart, context: *const Context, rows: []const Row) ![]const Row {
+        if (context.search.len > 0) return matching(context, rows);
+        var result: std.ArrayList(Row) = .empty;
+        var closed: u32 = std.math.maxInt(u32);
+        for (rows) |each| {
+            if (each.depth > closed) continue;
+            closed = if (self.tree.isClosed(each.id)) each.depth else std.math.maxInt(u32);
+            try result.append(context.scratch, each);
         }
         return result.items;
     }
 
-    fn hidden(self: *const Chart, context: *const Context, id: Id) bool {
-        const chart = context.chart();
-        var account = chart.get(id);
-        while (chart.parentOf(account)) |parent| : (account = parent) {
-            if (self.tree.isClosed(parent.id)) return true;
+    /// The rows that have the search, and their groups: from the last row up, a group is wanted when a match comes
+    /// under it.
+    fn matching(context: *const Context, rows: []const Row) ![]const Row {
+        var result: std.ArrayList(Row) = .empty;
+        var below: u32 = 0;
+        var index = rows.len;
+        while (index > 0) {
+            index -= 1;
+            const each = rows[index];
+            if (each.depth >= below and !context.matches(each.name)) continue;
+            below = each.depth;
+            try result.append(context.scratch, each);
         }
-        return false;
+        std.mem.reverse(Row, result.items);
+        return result.items;
     }
 
-    fn row(self: *Chart, ui: *Ui, theme: *const themes.Theme, context: *Context, id: Id) !void {
-        const chart = context.chart();
-        const account = chart.get(id);
-        try self.nameCell(ui, theme, context, id);
-        const root = chart.parentOf(account) == null;
+    fn row(self: *Chart, ui: *Ui, theme: *const themes.Theme, context: *Context, shown: Row) !void {
+        try self.nameCell(ui, theme, shown);
 
         const names = @import("infrastructure/ui/screens/names.zig");
-        try tables.cell(ui, theme, &columns, 1, if (root) "" else names.types.get(account.type));
+        try tables.cell(ui, theme, &columns, 1, if (shown.root) "" else names.types.get(shown.type));
         const gap = ui.px(theme.space.small);
         _ = try ui.open(.{ .index = 2 }, .{ .axis = .row, .width = columns[2].size(ui), .justify = .end, .cross = .center, .gap = gap });
-        try self.tools(context, ui, theme, id, root);
+        try self.tools(context, ui, theme, shown);
+        try ui.close();
+    }
+
+    fn nameCell(self: *Chart, ui: *Ui, theme: *const themes.Theme, shown: Row) !void {
+        const depth: i32 = shown.depth;
+        const padding: uis.Insets = .{ .left = ui.px(depth * 20) };
+        _ = try ui.open(.{ .index = 0 }, .{ .axis = .row, .width = .{ .grow = 1 }, .padding = padding, .cross = .center, .gap = ui.px(6) });
+        if (shown.groups and !self.tree.searching) try self.tree.toggle(ui, theme, shown.id) else try trees.Tree(Id).spacer(ui);
+
+        const texts = @import("infrastructure/ui/widgets/text.zig");
+        const kind_: texts.Kind = if (shown.root) .strong else .body;
+        const color = if (shown.inactive) theme.palette.muted else null;
+        try texts.label(ui, theme, .{ .name = "name" }, shown.name, .{ .kind = kind_, .color = color, .yields = true });
+
+        const badges = @import("infrastructure/ui/widgets/badge.zig");
+        if (shown.inactive) try badges.badge(ui, theme, .{ .name = "inactive" }, messages.text("chart.ui.inactive"), .neutral);
         try ui.close();
     }
 
     // parameters: 5
-    fn nameCell(self: *Chart, ui: *Ui, theme: *const themes.Theme, context: *const Context, id: Id) !void {
-        const chart = context.chart();
-        const account = chart.get(id);
-
-        const pickers = @import("infrastructure/ui/screens/account_list.zig");
-        const depth: i32 = @intCast(pickers.depthOf(context, id));
-        const padding: uis.Insets = .{ .left = ui.px(depth * 20) };
-        _ = try ui.open(.{ .index = 0 }, .{ .axis = .row, .width = .{ .grow = 1 }, .padding = padding, .cross = .center, .gap = ui.px(6) });
-        if (chart.hasChildren(id) and !self.tree.searching) try self.tree.toggle(ui, theme, id) else try trees.Tree(Id).spacer(ui);
-
-        const texts = @import("infrastructure/ui/widgets/text.zig");
-        const kind_: texts.Kind = if (chart.parentOf(account) == null) .strong else .body;
-        const color = if (account.inactive) theme.palette.muted else null;
-        try texts.label(ui, theme, .{ .name = "name" }, context.name(id), .{ .kind = kind_, .color = color, .yields = true });
-
-        const badges = @import("infrastructure/ui/widgets/badge.zig");
-        if (account.inactive) try badges.badge(ui, theme, .{ .name = "inactive" }, messages.text("chart.ui.inactive"), .neutral);
-        try ui.close();
-    }
-
-    // parameters: 6
-    fn tools(self: *Chart, context: *Context, ui: *Ui, theme: *const themes.Theme, id: Id, root: bool) !void {
-        const account = context.chart().get(id);
-
-        const chart_edit = @import("domain/ledger/chart_edit.zig");
+    fn tools(self: *Chart, context: *Context, ui: *Ui, theme: *const themes.Theme, shown: Row) !void {
         const icons = @import("infrastructure/ui/widgets/icon.zig");
-        if (chart_edit.hasRoom(context.chart(), account)) {
-            if (try icons.button(ui, theme, .{ .name = "add" }, .add)) try self.form.create(context, id);
+        if (shown.room) {
+            if (try icons.button(ui, theme, .{ .name = "add" }, .add)) try self.form.create(context, shown.id);
         }
-        if (root) return;
-        if (try icons.button(ui, theme, .{ .name = "edit" }, .edit)) try self.form.change(context, id);
-        const padlock: icons.Icon = if (account.inactive) .unlock else .lock;
-        if (try icons.button(ui, theme, .{ .name = "freeze" }, padlock)) try self.freeze(context, id, !account.inactive);
-        if (try icons.button(ui, theme, .{ .name = "delete" }, .delete)) self.removal.ask(id);
+        if (shown.root) return;
+        if (try icons.button(ui, theme, .{ .name = "edit" }, .edit)) try self.form.change(context, shown.id);
+        const padlock: icons.Icon = if (shown.inactive) .unlock else .lock;
+        if (try icons.button(ui, theme, .{ .name = "freeze" }, padlock)) try self.freeze(context, shown.id, !shown.inactive);
+        if (try icons.button(ui, theme, .{ .name = "delete" }, .delete)) self.removal.ask(shown.id);
     }
 
     pub fn freeze(self: *Chart, context: *Context, id: Id, inactive: bool) !void {

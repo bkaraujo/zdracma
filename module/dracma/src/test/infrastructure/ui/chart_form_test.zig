@@ -93,6 +93,8 @@ test "an account of money takes none under it; one already past the third level 
     try accounts.put(.{ .id = fixture.id(2000), .parent = assets, .type = .bank, .name = "Agência" });
     const rent = charts.accountNamed(accounts, "Aluguel");
     try accounts.put(.{ .id = fixture.id(2001), .parent = rent, .type = .expense, .name = "Garagem" });
+    desk.application.book.?.version +%= 1;
+    try desk.draw();
     try desk.expand();
     try desk.click(charts.rows.at(1).at(2).child("add"));
     try equal(.bank, chart(&desk).form.type);

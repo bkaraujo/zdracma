@@ -234,7 +234,7 @@ fn serve(init: std.process.Init, http: config.Http, reactor: *reactor_module.Rea
     logger.info(module_name, "listening on {s} port {d}, up to {d} connections", .{ http.address, server.port(), http.max_connections });
     var address: [128]u8 = undefined;
     const url = try @import("infrastructure/http/server/web_client.zig").url(&address, http.address, server.port());
-    logger.info(module_name, "interface web disponível em: {s}", .{url});
+    logger.info(module_name, "web interface available at: {s}", .{url});
     if (while_running) |body| return body(init);
     logger.info(module_name, "{s} received, shutting down", .{signals.wait()});
 }
