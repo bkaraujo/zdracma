@@ -11,7 +11,6 @@
     const h = App.h;
     const shows = ["realized", "both", "planned"].map((show) => [show, App.t(`statement.ui.show.${show}`)]);
     const groups = ["bank", "credit", "broker"].map((group) => [group, App.t(`statement.ui.group.${group}`)]);
-    const colors = ["#F97316", "#14B8A6", "#A855F7", "#FB923C", "#3B82F6", "#22C55E", "#EC4899", "#EAB308"];
 
     /** What is counted, and the accounts checked (null until the user changes them: those of their type). */
     const state = {show: "both", checked: null};
