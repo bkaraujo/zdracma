@@ -63,10 +63,15 @@ pub const Drawer = struct {
 
     /// Opens on `found`, its fields free when `editing`.
     pub fn show(self: *Drawer, context: *const Context, found: *const Transaction, editing: bool) !void {
-        self.forget();
-        self.shown = found.id;
-        self.year = context.period.year;
+        self.open(context, found.id);
         if (editing) try self.edit.start(context, found);
+    }
+
+    /// Opens on the entry `id`, only shown; it closes by itself when the ledger has none such.
+    pub fn open(self: *Drawer, context: *const Context, id: Id) void {
+        self.forget();
+        self.shown = id;
+        self.year = context.period.year;
     }
 
     /// Goes back to the right; gone when it gets there.

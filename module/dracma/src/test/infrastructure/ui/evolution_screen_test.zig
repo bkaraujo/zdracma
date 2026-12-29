@@ -81,6 +81,34 @@ test "a click on a value marks it and opens the panel at the right: the path of 
     try desk.check("evolution_average", canvas.surface());
 }
 
+test "a click on a transaction of the panel opens its drawer, and deleting it there takes it off the list" {
+    var desk: Desk = undefined;
+    try desk.init(true);
+    defer desk.deinit();
+    try desk.example(.evolution);
+    try desk.unfold();
+    const screens = &desk.application.screens;
+    const listed = &state(&desk).listed;
+    try expect(screens.wake(.evolution, 0) == null);
+    try desk.click(cells.at(4).at(12));
+    try desk.click(entries.child("rows").child("rows").at(0).at(1));
+    const shown = listed.drawer.shown orelse return error.NotShown;
+    try expect(screens.wake(.evolution, desk.now) != null);
+
+    const drawers = @import("infrastructure/ui/screens/dialog/statement_drawer.zig");
+    const uis = @import("infrastructure/ui/toolkit/ui.zig");
+    try desk.draw();
+    try desk.wait(drawers.coming + 40);
+    try desk.draw();
+    try desk.draw();
+    try expect(desk.rect(uis.Id.root.child("drawer").child("panel")).w > 0);
+    listed.removal.ask(shown);
+    try desk.draw();
+    try desk.click(uis.Id.root.child("removal").child("card").child("actions").child("delete"));
+    try expect(!listed.removal.open());
+    try expect(desk.application.book.?.ledger().transactions.find(shown) == null);
+}
+
 test "the bar of the panel: a click on it moves the transactions, the wheel too" {
     var desk: Desk = undefined;
     try desk.init(true);
@@ -95,12 +123,12 @@ test "the bar of the panel: a click on it moves the transactions, the wheel too"
     try desk.event(.{ .button = .{ .button = .left, .pressed = true, .x = x, .y = y, .modifiers = .{} } });
     try desk.draw();
     try desk.draw();
-    try expect(state(&desk).lines.offset > 0);
+    try expect(state(&desk).listed.scroll.offset > 0);
     try desk.event(.{ .button = .{ .button = .left, .pressed = false, .x = x, .y = y, .modifiers = .{} } });
     try desk.event(.{ .pointer_motion = .{ .x = track.x - 40, .y = track.y + 20 } });
     try desk.event(.{ .scroll = .{ .dx = 0, .dy = -64 * 5000 } });
     try desk.draw();
-    try equal(@as(i32, 0), state(&desk).lines.offset);
+    try equal(@as(i32, 0), state(&desk).listed.scroll.offset);
 }
 
 test "the panel of a year with nothing: no transactions, an average of no month" {

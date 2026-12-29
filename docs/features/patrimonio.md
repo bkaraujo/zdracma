@@ -2,6 +2,8 @@
 
 Saldos de ativo e passivo por mês (só o realizado), composição do ativo e memória de cálculo de cada valor. Patrimônio líquido = ativo − passivo.
 
+No painel do valor clicado, clicar num lançamento abre a mesma gaveta do Extrato.
+
 Os grupos do segundo nível começam fechados, como no Plano de contas; o clique no nome do grupo (ou no + / −) abre e fecha, a busca mostra tudo e sair da tela esquece o que foi aberto.
 
 A tela não exporta, e a tabela não repete o patrimônio líquido numa linha: ele está nos cartões e nas barras.

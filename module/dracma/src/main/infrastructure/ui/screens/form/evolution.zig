@@ -1,4 +1,4 @@
-// imports: 16
+// imports: 15
 //! Evolução: income and expense month by month in the year of the top bar, only the table: every account in a grid
 //! (the months share the width and scroll sideways when they don't fit) with its total and average, an expense month
 //! well above its average tinted as bad and well below as good. The average is of the months gone by since the first
@@ -21,7 +21,6 @@ const themes = @import("infrastructure/ui/toolkit/theme.zig");
 const uis = @import("infrastructure/ui/toolkit/ui.zig");
 const Ui = uis.Ui;
 const grids = @import("infrastructure/ui/widgets/grid.zig");
-const lists = @import("infrastructure/ui/widgets/list.zig");
 
 const module_name: []const u8 = "dracma.infrastructure.ui.screens.form";
 
@@ -32,7 +31,7 @@ pub const Evolution = struct {
     scroll: grids.Scroll = .{ .left = 1 << 30 },
     /// The value whose memory is open.
     memory: ?Asked = null,
-    lines: lists.Scroll = .{},
+    listed: memories.Listed,
     /// The report of the year, and the value whose memory is open.
     report: reporteds.Reported,
     value: reporteds.Reported,
@@ -40,13 +39,14 @@ pub const Evolution = struct {
     folding: grids.Folding,
 
     pub fn init(gpa: std.mem.Allocator) Evolution {
-        return .{ .report = .init(gpa), .value = .init(gpa), .folding = .init(gpa) };
+        return .{ .listed = .init(gpa), .report = .init(gpa), .value = .init(gpa), .folding = .init(gpa) };
     }
 
     pub fn deinit(self: *Evolution) void {
         self.report.deinit();
         self.value.deinit();
         self.folding.deinit();
+        self.listed.deinit();
     }
 
     pub fn build(self: *Evolution, ui: *Ui, theme: *const themes.Theme, context: *Context) !void {
@@ -78,7 +78,7 @@ pub const Evolution = struct {
         if (try grids.grid(ui, theme, .{ .name = "grid" }, &self.scroll, spec, rows)) |pick| {
             if (self.memory == null) self.keep(ui, screen.child("grid"), gap, spec.cell_width);
             self.memory = .{ .account = accounts.items[pick.row], .column = pick.column };
-            self.lines = .{};
+            self.listed.scroll = .{};
         }
         if (toggled) |row| try self.folding.flip(accounts.items[row]);
         const drawn = watch.lap();
@@ -128,7 +128,7 @@ pub const Evolution = struct {
         if (asked.account == null) {
             const none = messages.text("evolution.ui.none.result");
             try texts.label(ui, theme, .{ .name = "none" }, none, .{ .kind = .muted, .width = .{ .grow = 1 } });
-        } else try memories.entries(ui, theme, context, value.entries, &self.lines);
+        } else try memories.entries(ui, theme, context, value.entries, &self.listed);
         try memories.end(ui);
     }
 };

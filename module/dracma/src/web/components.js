@@ -629,11 +629,22 @@ const Screens = (() => {
         return h("aside.panel.detail", {"aria-label": App.t("web.common.detail")}, h("div.panel-head", h("h2", {title}, title), shut), children);
     };
 
+    /** A transaction of a value: a click, or Enter, opens its drawer (entry.js), as on the statement. */
+    const entryLine = (entry) => {
+        const line = App.h("div.line", {"data-entry": entry.description, tabindex: "0"}, App.h("span", Days.day(entry.day)),
+            App.h("span", {title: entry.description}, entry.description), App.h("span.amount", Money.format(entry.value)));
+        const open = () => Entry.open(entry.transaction, {year: new Date(entry.day * 86_400_000).getUTCFullYear()});
+        line.addEventListener("click", open);
+        line.addEventListener("keydown", (event) => {
+            if (event.key === "Enter") open();
+        });
+        return line;
+    };
+
     /** The transactions of a value, in its panel. */
     const entries = (list) => list.length === 0 ? App.h("p.muted.empty", App.t("entry.ui.memory.none"))
         : table("entries", [App.t("entry.ui.date"), App.t("entry.ui.description"), [App.t("entry.ui.value"), "amount"]],
-            list.map((entry) => App.h("div.line", {"data-entry": entry.description}, App.h("span", Days.day(entry.day)),
-                App.h("span", {title: entry.description}, entry.description), App.h("span.amount", Money.format(entry.value)))));
+            list.map(entryLine));
 
     /**
      * A field of a CSV: quoted when it has what divides fields or lines. A spreadsheet runs a text that starts as a formula;
