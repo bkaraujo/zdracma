@@ -206,8 +206,8 @@ const Entry = (() => {
         };
 
         const facts = () => {
-            const mark = h("input", {type: "checkbox", name: "realized", checked: draft ? draft.realized : entry.realized, disabled: !draft});
-            mark.addEventListener("change", () => draft.realized = mark.checked);
+            const situation = draft ? Screens.statusChoice(draft.realized, (realized) => draft.realized = realized)
+                : Screens.status(entry.realized);
             const years = Combo.create({name: "year", options: entry.years.map((each) => ({value: String(each.year), label: yearLabel(each)})),
                 chosen: String(year), none: App.t("entry.ui.year.none"), onPick: (value) => {
                     year = Number(value);
@@ -218,7 +218,7 @@ const Entry = (() => {
             return h("div.figures.facts",
                 fact("day", App.t("entry.ui.date"), h("span.strong", Days.day(entry.day))),
                 fact("value", App.t("entry.ui.value"), h("span.strong", Money.format(entry.value))),
-                fact("status", App.t("entry.ui.status"), h("label.check", mark, h("span", App.t("entry.ui.realized")))),
+                fact("status", App.t("entry.ui.status"), h("div.situation", situation)),
                 fact("plan", App.t("entry.ui.installments"), h("span.strong", String(entry.installments))),
                 fact("year", App.t("entry.ui.year"), entry.years.length > 1 ? years : h("span.strong", only ? yearLabel(only) : "—")));
         };

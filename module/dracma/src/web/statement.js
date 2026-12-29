@@ -75,7 +75,7 @@
             "aria-label": `${App.t("entry.ui.edit")} ${title}`, title: App.t("entry.ui.edit")}, Screens.icon("edit"));
         change.addEventListener("click", () => Entry.open(line.transaction, {editing: true, year}));
         const badges = [
-            line.planned ? h("span.badge.warning", App.t("statement.ui.show.planned")) : null,
+            line.planned ? Screens.status(false) : null,
             line.count > 0 ? h("span.badge", `${line.number}/${line.count}`) : null,
         ];
         const row = h("div.line", {"data-line": title},
