@@ -82,7 +82,7 @@ fn content(ui: *Ui, theme: *const themes.Theme, editor: *const Editor, style: ui
     // The frame is laid out after the caller acts, and what it does may free the editor (a line taken out).
     const shown = if (text.len == 0) how.options.placeholder else try ui.scratch.dupe(u8, text);
     const size = try ui.measure(shown, style);
-    _ = try ui.leaf(.{ .name = "text" }, .{ .content = .{ size[0] +| ui.px(1), size[1] } });
+    _ = try ui.leaf(.{ .name = "text" }, .{ .content = .{ try width(ui, shown, style) +| ui.px(1), size[1] } });
     if (how.focused and editor.cursor != editor.anchor) {
         const range = editor.selection();
         const from = try width(ui, text[0..shownAt(editor, range[0], how.options.secret)], style);
@@ -96,8 +96,9 @@ fn content(ui: *Ui, theme: *const themes.Theme, editor: *const Editor, style: ui
     try ui.paint(.{ .bar = .{ .x = caret, .width = @max(ui.px(1), 1), .color = theme.palette.text } });
 }
 
+/// Counts the spaces at the end, or the caret would stay still as they are typed.
 fn width(ui: *Ui, text: []const u8, style: uis.Style) !i32 {
-    return (try ui.measure(text, style))[0];
+    return uis.penAfter(ui, text, style);
 }
 
 /// The keys, typed text and pasted text, while the field has the keyboard.

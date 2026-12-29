@@ -12,4 +12,6 @@
 
 **O que está por cima fica com a entrada (observado).** A roda do mouse só rola a parte que está à vista sob o ponteiro (`takeScroll`): o que um diálogo, a gaveta ou uma lista aberta cobre não rola. O que abre por cima da tela segura o teclado (`Ui.holding.now`; `trapFocus` já o faz) e os atalhos do shell (Alt+setas), que vêm antes, esperam (`holding.before`).
 
+**Largura do texto.** `Ui.measure` é a do leiaute e não conta os espaços do fim; `penAfter` conta, e é a que diz onde fica o cursor de um campo (com a outra ele não anda ao digitar espaço).
+
 **Encaixe na arquitetura.** Base de `widgets/` e `screens/`; a saída (`gfx/commands`) é desenhada pelo backend.

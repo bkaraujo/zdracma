@@ -136,6 +136,47 @@ test "a long text scrolls to keep the caret in sight" {
     try equal(end, editor.offset);
 }
 
+/// Where the caret was drawn, from the start of the text.
+fn caretOf(screen: *const Screen) ?i32 {
+    const text = screen.rect(text_id);
+    for (screen.last) |command| switch (command) {
+        .fill => |fill| if (fill.rect.w == 1 and fill.rect.h == text.h) return fill.rect.x - text.x,
+        else => {},
+    };
+    return null;
+}
+
+test "the caret goes past each space, and a press lands between two of them" {
+    var screen: Screen = undefined;
+    try screen.init(300, 60);
+    defer screen.deinit();
+    var editor: editors.Editor = .init(gpa);
+    defer editor.deinit();
+    try editor.set("e");
+    try focusField(&screen, &editor);
+    _ = try editFrame(&screen, &editor, .{});
+    var carets: [3]i32 = undefined;
+    carets[0] = caretOf(&screen).?;
+    for (carets[1..]) |*caret| {
+        try screen.feed(.{ .text = " " });
+        _ = try editFrame(&screen, &editor, .{});
+        caret.* = caretOf(&screen).?;
+    }
+    try expect(carets[0] < carets[1] and carets[1] < carets[2]);
+    try screen.feed(.{ .text = "Ótica" });
+    _ = try editFrame(&screen, &editor, .{});
+    for (carets, 1..) |caret, at| {
+        try screen.press(screen.at(text_id, caret));
+        _ = try editFrame(&screen, &editor, .{});
+        try screen.release(screen.at(text_id, caret));
+        _ = try editFrame(&screen, &editor, .{});
+        try equal(at, editor.cursor);
+    }
+    try screen.key(.backspace, .{});
+    _ = try editFrame(&screen, &editor, .{});
+    try same("e Ótica", editor.slice());
+}
+
 var form_canvas: fake.Canvas(320, 140, 320) = .{};
 
 fn form(screen: *Screen, editor: *editors.Editor, checked: *bool) !void {
