@@ -93,6 +93,22 @@ test "character boundaries" {
     try equal(@as(usize, 0), editors.following("", 0));
 }
 
+test "word boundaries: spaces and signs are skipped, accents stay in the word" {
+    const text = "ação à vista, 12_a";
+    try equal(text.len, editors.wordAfter(text, text.len));
+    try equal(@as(usize, 6), editors.wordAfter(text, 0));
+    try equal(@as(usize, 9), editors.wordAfter(text, 6));
+    try equal(@as(usize, 15), editors.wordAfter(text, 9));
+    try equal(text.len, editors.wordAfter(text, 15));
+    try equal(@as(usize, 17), editors.wordBefore(text, text.len));
+    try equal(@as(usize, 10), editors.wordBefore(text, 17));
+    try equal(@as(usize, 7), editors.wordBefore(text, 10));
+    try equal(@as(usize, 0), editors.wordBefore(text, 7));
+    try equal(@as(usize, 0), editors.wordBefore(text, 0));
+    try equal(@as(usize, 3), editors.wordAfter("...", 0));
+    try equal(@as(usize, 0), editors.wordBefore("...", 3));
+}
+
 test "a text far longer than a field takes is cut" {
     var editor: editors.Editor = .init(gpa);
     defer editor.deinit();

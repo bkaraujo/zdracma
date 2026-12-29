@@ -1,6 +1,6 @@
 //! A one-line text field over an `Editor`: click or drag to place the caret and select, arrows, Home/End (Shift
-//! extends), Backspace/Delete, Control+A/C/X/V with the system's clipboard, Enter submits. The text scrolls sideways to
-//! keep the caret in sight.
+//! extends), Backspace/Delete, all but Home/End by word with Control, Control+A/C/X/V with the system's clipboard, Enter
+//! submits. The text scrolls sideways to keep the caret in sight.
 const std = @import("std");
 
 const inputs = @import("infrastructure/ui/toolkit/input.zig");
@@ -120,6 +120,7 @@ const Keyed = struct { result: *Result, secret: bool };
 fn apply(ui: *Ui, editor: *Editor, press: inputs.KeyPress, keyed: Keyed) !bool {
     const result = keyed.result;
     const extend = press.modifiers.shift;
+    if (press.modifiers.control and byWord(editor, press, keyed)) return true;
     switch (press.key) {
         .left => editor.left(extend),
         .right => editor.right(extend),
@@ -130,6 +131,23 @@ fn apply(ui: *Ui, editor: *Editor, press: inputs.KeyPress, keyed: Keyed) !bool {
         .enter => result.submitted = true,
         .character => return shortcut(ui, editor, press, keyed),
         else => return false,
+    }
+    return true;
+}
+
+/// The arrows, Backspace and Delete with Control; false for any other key. A secret is one word: where its words are is
+/// not shown.
+fn byWord(editor: *Editor, press: inputs.KeyPress, keyed: Keyed) bool {
+    const text = editor.slice();
+    const to = switch (press.key) {
+        .left, .backspace => if (keyed.secret) 0 else editors.wordBefore(text, editor.cursor),
+        .right, .delete => if (keyed.secret) text.len else editors.wordAfter(text, editor.cursor),
+        else => return false,
+    };
+    if (press.key == .left or press.key == .right) {
+        editor.moveTo(to, press.modifiers.shift);
+    } else {
+        keyed.result.changed = editor.deleteTo(to) or keyed.result.changed;
     }
     return true;
 }

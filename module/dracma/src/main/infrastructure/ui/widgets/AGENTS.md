@@ -14,6 +14,8 @@ As colunas da tabela (`table.zig`) têm largura fixa em pixels lógicos; o leiau
 
 O texto do campo (`field.zig`) é copiado para o quadro ao ser pintado: o leiaute só acontece no fim, e a tela pode ter liberado o `Editor` até lá.
 
+Atalhos do campo por palavra (pedido do dono, 29/12/2026): Ctrl+←/→ pula palavra (com Shift seleciona) e Ctrl+Backspace/Delete apaga palavra. Palavra é letra, dígito, `_` ou qualquer caractere fora do ASCII. Campo secreto conta como uma palavra só, para não mostrar onde ficam os espaços.
+
 **Encaixe na arquitetura.** Vocabulário visual de `screens/`. `budget.zig` hoje só é usado pelos testes (a tela Componentes, que o mostrava, saiu em 28/12/2026).
 
 O dropdown (`dropdown.zig`) mostra a barra de rolagem quando há mais opções do que cabem, e só rola sozinho quando o cursor do teclado anda: a roda e a barra ficam onde foram deixadas. Com `Offer.levels` as opções são uma árvore (pedido do dono, 29/12/2026): o filtro mantém os grupos acima do que achou, e a opção sem `pickable` só aparece, apagada. Na web é o `Combo` com `levels` (`web/components.js`).
