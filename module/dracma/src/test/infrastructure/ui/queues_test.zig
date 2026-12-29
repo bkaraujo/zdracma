@@ -13,7 +13,7 @@ const Desk = desks.Desk;
 
 const window = uis.Id.root.child("access");
 const sign_in = window.child("column").child("sign_in");
-const first = window.child("scroll").child("inner").child("ledgers").at(0).at(0);
+const first = window.child("scroll").child("inner").child("ledgers").at(0);
 
 fn made(runner: *runners.Runner, desk: *Desk) !void {
     while (runner.step()) {}

@@ -13,9 +13,6 @@ const uis = @import("infrastructure/ui/toolkit/ui.zig");
 const buttons = @import("infrastructure/ui/widgets/button.zig");
 const texts = @import("infrastructure/ui/widgets/text.zig");
 
-/// Cards of ledgers on a row.
-const per_row = 3;
-
 pub fn build(gate: *Gate, here: Here) !void {
     const ui = here.ui;
     const theme = here.theme;
@@ -110,7 +107,7 @@ pub fn answered(gate: *Gate, here: Here, ledger: []const u8, accept: bool, why: 
     try here.told("access.ui.invitation.accepted", &.{.{ .name = "ledger", .value = .{ .text = ledger } }});
 }
 
-/// The ledgers of the user, a card each; the one clicked.
+/// The ledgers of the user, a card each, one under the other and as wide as Novo livro; the one clicked.
 fn ledgers(here: Here, list: []const access.Ledger) !?access.Ledger {
     const ui = here.ui;
     const theme = here.theme;
@@ -119,17 +116,8 @@ fn ledgers(here: Here, list: []const access.Ledger) !?access.Ledger {
     const none = messages.text("access.ui.choose.none");
     if (list.len == 0) try texts.label(ui, theme, .{ .name = "none" }, none, .{ .kind = .muted });
     var chosen: ?access.Ledger = null;
-    var start: usize = 0;
-    while (start < list.len) : (start += per_row) {
-        _ = try ui.open(.{ .index = start / per_row }, .{ .axis = .row, .width = .{ .grow = 1 }, .gap = ui.px(12) });
-        for (start..start + per_row) |index| {
-            if (index >= list.len) {
-                _ = try ui.leaf(.{ .index = index }, .{ .width = .{ .grow = 1 } });
-                continue;
-            }
-            if (try card(here, index, list[index])) chosen = list[index];
-        }
-        try ui.close();
+    for (list, 0..) |ledger, index| {
+        if (try card(here, index, ledger)) chosen = ledger;
     }
     try ui.close();
     return chosen;

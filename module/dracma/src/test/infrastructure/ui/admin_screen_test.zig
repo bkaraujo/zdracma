@@ -107,7 +107,7 @@ const Setup = struct {
         try self.type_(sign_in.child("login"), "52998224725");
         try self.type_(sign_in.child("password"), "segredo123");
         try self.desk.click(sign_in.child("enter"));
-        try self.desk.click(choose.child("ledgers").at(0).at(0));
+        try self.desk.click(choose.child("ledgers").at(0));
     }
 
     fn deinit(self: *Setup) void {
@@ -343,7 +343,7 @@ test "Sair ends the mode where it is kept, also from Escolher livro" {
     try setup.type_(sign_in.child("login"), "52998224725");
     try setup.type_(sign_in.child("password"), "segredo123");
     try desk.click(sign_in.child("enter"));
-    try desk.click(choose.child("ledgers").at(0).at(0));
+    try desk.click(choose.child("ledgers").at(0));
     try setup.enter();
     try expect(setup.fake.until > 0);
     try desk.click(desks.side.child("brand"));
@@ -379,7 +379,7 @@ test "a session that ended is known by the answers of the mode too, and goes bac
         if (at > 0) {
             try setup.type_(sign_in.child("password"), "segredo123");
             try desk.click(sign_in.child("enter"));
-            try desk.click(choose.child("ledgers").at(0).at(0));
+            try desk.click(choose.child("ledgers").at(0));
         }
         setup.fake.over = at == 0;
         // The state that is asked on the way in, the password, then the health read.

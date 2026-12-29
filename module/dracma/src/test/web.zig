@@ -243,6 +243,10 @@ test "Escolher livro: the invitation, the ledgers as cards, Novo livro refused w
     try b.waitText("[data-section=invitations] [data-invitation] span", "Ana convidou você para o livro Viagem, como editor.");
     const cards = "return [...document.querySelectorAll('[data-ledger]')].map((card) => card.innerText.replace(/\\s+/g, ' ')).join('|');";
     try equalText("Casa Dono 2 membros Abrir|Reforma Editor 1 membro Abrir", try b.text(arena.allocator(), cards, .{}));
+    const as_wide = "const side = (e) => { const r = e.getBoundingClientRect(); return [r.x, r.width].map(Math.round).join(','); }; " ++
+        "const novel = side(document.querySelector('[data-section=new]')); " ++
+        "return String([...document.querySelectorAll('[data-ledger]')].every((card) => side(card) === novel));";
+    try equalText("true", try b.text(arena.allocator(), as_wide, .{}));
     try b.click("[data-section=new] [data-action=create]");
     try b.waitText("[data-section=new] .said", "Informe o nome do livro.");
     try b.click("[data-ledger=Casa]");

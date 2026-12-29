@@ -71,7 +71,7 @@ const Setup = struct {
     /// The ledger Casa open, the shell on it.
     fn open(self: *Setup) !void {
         try self.signIn();
-        try self.desk.click(main.child("ledgers").at(0).at(0));
+        try self.desk.click(main.child("ledgers").at(0));
     }
 
     fn toast(self: *Setup) []const u8 {
@@ -216,7 +216,15 @@ test "Escolher livro: the invitations answered, a new ledger, and a ledger that 
     try equal(@as(u32, 3), setup.store.writes);
 
     desk.application.shell.screen = .chart;
-    try desk.click(main.child("ledgers").at(0).at(0));
+    const cards = main.child("ledgers");
+    const novel = desk.rect(main.child("new"));
+    for (0..2) |index| {
+        const card = desk.rect(cards.at(index));
+        try equal(novel.x, card.x);
+        try equal(novel.w, card.w);
+    }
+    try expect(desk.rect(cards.at(1)).y > desk.rect(cards.at(0)).y);
+    try desk.click(cards.at(0));
     try expect(setup.gate.opened());
     try equal(shells.Screen.home, desk.application.shell.screen);
     try strings("Livro Casa aberto", setup.toast());
@@ -252,7 +260,7 @@ test "the menu of a session: the brand goes to Escolher livro, Livro e membros a
     try desk.click(desks.side.child("brand"));
     try equal(gates.Phase.choose, setup.gate.phase);
     try expect(desk.rect(main).w > 0);
-    try setup.desk.click(main.child("ledgers").at(0).at(0));
+    try setup.desk.click(main.child("ledgers").at(0));
     try desk.click(desks.side.child("footer").child("scheme").child("sign_out"));
     try equal(gates.Phase.sign_in, setup.gate.phase);
     try expect(!setup.store.signed);
@@ -427,7 +435,7 @@ test "in the standalone mode the book is the ledger open: read when it opens, cl
     try expect(desk.application.book == null);
 
     store.unreadable = error.NoDatabase;
-    try desk.click(main.child("ledgers").at(0).at(0));
+    try desk.click(main.child("ledgers").at(0));
     try equal(gates.Phase.choose, setup.gate.phase);
     try expect(desk.application.book == null);
     try strings("Não foi possível abrir o livro no banco de dados.", setup.toast());
@@ -490,7 +498,7 @@ test "a session that ended on the server goes back to Entrar, which says so" {
     try setup.type_(sign_in.child("password"), "segredo123");
     try desk.click(sign_in.child("enter"));
     try equal(gates.Phase.choose, setup.gate.phase);
-    try desk.click(main.child("ledgers").at(0).at(0));
+    try desk.click(main.child("ledgers").at(0));
     try equal(gates.Phase.sign_in, setup.gate.phase);
     try strings("A sessão terminou. Entre de novo.", setup.gate.said.text());
 }
@@ -563,7 +571,7 @@ test "a session that ended is known by what the forms are answered, and goes bac
     setup.store.fails = null;
     try setup.type_(sign_in.child("password"), "segredo123");
     try desk.click(sign_in.child("enter"));
-    try desk.click(main.child("ledgers").at(0).at(0));
+    try desk.click(main.child("ledgers").at(0));
     try desk.visit(.ledger);
     try desk.click(page.child("members").at(1).child("actions").child("remove"));
     setup.store.fails = error.Expired;
