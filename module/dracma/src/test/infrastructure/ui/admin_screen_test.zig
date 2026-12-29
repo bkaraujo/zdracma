@@ -1,4 +1,4 @@
-//! Administração, after the approved prototype: in the menu of an administrator between Configuração and Sair; the
+//! Administração, after the approved prototype: in the menu of an administrator after Livro e membros; the
 //! password typed again (Confirme sua senha); in the mode, the warning with Sair do modo administrador, the cards, the
 //! requests by minute and the recent warnings filtered by level; the reading every 5 s and on Atualizar; the end of
 //! the mode. Over the screens of access with a directory in memory, and a facade of the mode the test drives.
@@ -134,13 +134,13 @@ const Setup = struct {
     }
 };
 
-test "the menu of an administrator: Administração between Configuração and Sair, only for an administrator" {
+test "the menu of an administrator: Administração after Livro e membros, only for an administrator" {
     var setup: Setup = undefined;
     try setup.init(true);
     defer setup.deinit();
     const desk = &setup.desk;
     var y: i32 = 0;
-    for ([_][]const u8{ "conflicts", "ledger", "settings", "admin", "sign_out" }) |name| {
+    for ([_][]const u8{ "conflicts", "ledger", "admin" }) |name| {
         const where = desk.rect(foot.child(name));
         try expect(where.w > 0 and where.y > y);
         y = where.y;
@@ -263,7 +263,7 @@ test "the end of the mode, Sair do modo administrador, and Sair of the session" 
     try desk.key(.enter);
     try equal(admins.Phase.on, setup.administration.phase);
 
-    try desk.click(foot.child("sign_out"));
+    try desk.click(desks.side.child("footer").child("scheme").child("sign_out"));
     try equal(admins.Phase.unknown, setup.administration.phase);
 }
 
@@ -337,7 +337,7 @@ test "Sair ends the mode where it is kept, also from Escolher livro" {
     defer setup.deinit();
     const desk = &setup.desk;
     try setup.enter();
-    try desk.click(foot.child("sign_out"));
+    try desk.click(desks.side.child("footer").child("scheme").child("sign_out"));
     try equal(@as(i64, 0), setup.fake.until);
 
     try setup.type_(sign_in.child("login"), "52998224725");

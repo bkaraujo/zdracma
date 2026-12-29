@@ -43,7 +43,7 @@ test "without a book: the screens say so, Configuração and its tab Sobre still
     defer desk.deinit();
     try desk.draw();
     try expect(desk.rect(desks.content.child("missing")).w > 0);
-    try desk.click(desks.side.child("foot").child("settings"));
+    try desk.click(desks.side.child("footer").child("scheme").child("settings"));
     try equal(shells.Screen.settings, desk.application.shell.screen);
     const tabs = desks.content.child("tabs");
     const bar = desk.rect(tabs);

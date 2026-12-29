@@ -12,7 +12,7 @@ const desks = @import("support/desk.zig");
 const Desk = desks.Desk;
 
 /// The groups of the menu, top to bottom, each with its screens and their names as the prototype has them; then its
-/// foot. One group is open at a time (a sanfona).
+/// foot; Configuração is an icon beside the theme. One group is open at a time (a sanfona).
 const groups = [_]struct { shells.Group, []const u8, []const struct { Screen, []const u8 } }{
     .{ .reports, "Relatórios", &.{ .{ .home, "Início" }, .{ .evolution, "Evolução" }, .{ .net_worth, "Patrimônio" } } },
     .{ .records, "Cadastro", &.{ .{ .chart, "Plano de contas" }, .{ .projects, "Projetos" }, .{ .budget, "Orçamento" } } },
@@ -20,8 +20,9 @@ const groups = [_]struct { shells.Group, []const u8, []const struct { Screen, []
 };
 const foot = [_]struct { Screen, []const u8 }{
     .{ .conflicts, "Conflitos" },
-    .{ .settings, "Configuração" },
 };
+
+const settings = desks.side.child("footer").child("scheme").child("settings");
 
 /// The tools of each screen: period, search and action.
 const tools = [_]struct { Screen, shells.Period, bool, ?[]const u8 }{
@@ -69,6 +70,10 @@ test "the menu: its groups in the prototype's order, each with its screens and t
         try expect(where.w > 0 and where.y > y);
         y = where.y;
     }
+    try strings("Configuração", shells.titles.get(.settings));
+    const gear = desk.rect(settings);
+    const system = desk.rect(desks.side.child("footer").child("scheme").child("system"));
+    try expect(gear.w > 0 and gear.y == system.y and gear.x > system.right());
     const head = desks.side.child("menu").child("entries").child("head");
     try desk.click(head);
     try equal(@as(?shells.Group, null), desk.application.shell.opened);
@@ -93,6 +98,10 @@ test "each item of the menu opens its screen, its group open; the top bar has on
         try equal(@as(?shells.Group, null), desk.application.shell.opened);
         try centered(&desk);
     }
+    try desk.click(settings);
+    try equal(Screen.settings, desk.application.shell.screen);
+    try equal(@as(?shells.Group, null), desk.application.shell.opened);
+    try centered(&desk);
 }
 
 /// The name of the screen alone in the top bar, in its middle.

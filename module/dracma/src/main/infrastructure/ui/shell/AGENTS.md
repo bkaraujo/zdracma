@@ -18,7 +18,7 @@ Numa janela baixa, as telas do menu rolam (`nav.begin`/`end`) entre a marca e o 
 
 **Encaixe na arquitetura.** Cola do adaptador de entrada: `ui/run.zig` cria a `Application` e a entrega à plataforma.
 
-**Sessão (standalone e client com servidor).** Com `Application.gate`, a janela é da `Gate` até um livro abrir (sem shell); aberto, o shell começa em Início, a marca mostra `Livro <nome> · <primeiro nome>` e leva a Escolher livro, e o pé do menu ganha Livro e membros antes de Configuração e Sair depois dela (`Shell.signed`, `Shell.asked`). Sem `gate` o menu é o de sempre.
+**Sessão (standalone e client com servidor).** Com `Application.gate`, a janela é da `Gate` até um livro abrir (sem shell); aberto, o shell começa em Início, a marca mostra `Livro <nome> · <primeiro nome>` e leva a Escolher livro, e o pé do menu ganha Livro e membros depois de Conflitos, e a linha do tema ganha o ícone de Sair depois do de Configuração (`Shell.signed`, `Shell.asked`); Configuração e Sair são só ícones (decisão do dono, 29/12/2026). Sem `gate` o menu é o de sempre.
 
 **Chamadas que esperam (rede e banco).** Decisão do dono (24/12/2026): no `client` e no `standalone` elas saem da thread
 da janela, para ela não travar. `runner.zig` é uma fila em ordem sobre um `ThreadPool` de **uma** thread: um job faz a

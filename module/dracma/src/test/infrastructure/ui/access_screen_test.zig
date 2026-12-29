@@ -1,5 +1,5 @@
 //! The screens of access over the use case and a directory in memory: Entrar, Criar usuário and Escolher livro before
-//! the shell; the brand, Livro e membros and Sair in the menu once a ledger is open (the approved prototype).
+//! the shell; the brand, Livro e membros in the menu and Sair beside the theme once a ledger is open (the approved prototype).
 const std = @import("std");
 const equal = std.testing.expectEqual;
 const expect = std.testing.expect;
@@ -198,7 +198,7 @@ test "Escolher livro: the invitations answered, a new ledger, and a ledger that 
     try equal(gates.Phase.sign_in, setup.gate.phase);
 }
 
-test "the menu of a session: the brand goes to Escolher livro, Livro e membros before Configuração and Sair after it" {
+test "the menu of a session: the brand goes to Escolher livro, Livro e membros at the foot and Sair after Configuração" {
     var setup: Setup = undefined;
     try setup.init(true);
     defer setup.deinit();
@@ -206,11 +206,15 @@ test "the menu of a session: the brand goes to Escolher livro, Livro e membros b
     try setup.open();
     const foot = desks.side.child("foot");
     var y: i32 = 0;
-    for ([_][]const u8{ "conflicts", "ledger", "settings", "sign_out" }) |name| {
+    for ([_][]const u8{ "conflicts", "ledger" }) |name| {
         const where = desk.rect(foot.child(name));
         try expect(where.w > 0 and where.y > y);
         y = where.y;
     }
+    const icons = desks.side.child("footer").child("scheme");
+    const gear = desk.rect(icons.child("settings"));
+    const out = desk.rect(icons.child("sign_out"));
+    try expect(gear.w > 0 and gear.y > y and out.y == gear.y and out.x > gear.x and out.right() <= desk.rect(desks.side).right());
     try desk.click(foot.child("ledger"));
     try equal(shells.Screen.ledger, desk.application.shell.screen);
     try strings("Livro e membros", shells.titles.get(.ledger));
@@ -220,7 +224,7 @@ test "the menu of a session: the brand goes to Escolher livro, Livro e membros b
     try equal(gates.Phase.choose, setup.gate.phase);
     try expect(desk.rect(main).w > 0);
     try setup.desk.click(main.child("ledgers").at(0).at(0));
-    try desk.click(foot.child("sign_out"));
+    try desk.click(desks.side.child("footer").child("scheme").child("sign_out"));
     try equal(gates.Phase.sign_in, setup.gate.phase);
     try expect(!setup.store.signed);
     try strings("Sessão de 529.982.247-25 encerrada", setup.toast());
@@ -428,7 +432,7 @@ test "nothing the screens kept of a ledger passes to the next one, nor to who en
     try expect(kept.projects.reports.key != null and kept.projects.chosen != null);
     try kept.importing.path.set("/home/bruno/extrato.pdf");
 
-    try desk.click(desks.side.child("foot").child("sign_out"));
+    try desk.click(desks.side.child("footer").child("scheme").child("sign_out"));
     try equal(gates.Phase.sign_in, setup.gate.phase);
     try expect(application.book == null);
     try expect(kept.evolution.report.held == null and kept.statement.computed.key == null);
@@ -504,7 +508,7 @@ test "Sair leaves nothing of who left: the search, the period and what was typed
     try setup.gate.forms.new_name.set("Bruno");
     try setup.gate.forms.ledger.set("Viagem");
     try setup.gate.membership.login.set("111");
-    try desk.click(desks.side.child("foot").child("sign_out"));
+    try desk.click(desks.side.child("footer").child("scheme").child("sign_out"));
     try equal(@as(usize, 0), shell.search.slice().len);
     try equal(desk.application.today.year, shell.period.year);
     const forms = &setup.gate.forms;

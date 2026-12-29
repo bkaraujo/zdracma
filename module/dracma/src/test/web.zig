@@ -126,7 +126,7 @@ const groups = [_]struct { []const u8, []const u8, []const struct { []const u8, 
     .{ "records", "Cadastro", &.{ .{ "chart", "Plano de contas" }, .{ "projects", "Projetos" }, .{ "budget", "Orçamento" } } },
     .{ "entries", "Lançamentos", &.{ .{ "statement", "Extrato" }, .{ "installments", "Parcelamentos" }, .{ "importing", "Importação" } } },
 };
-const foot = "Conflitos|Livro e membros|Configuração|Sair";
+const foot = "Conflitos|Livro e membros";
 
 /// The tools of each screen: period, search and action.
 const tools = [_]struct { []const u8, []const u8, bool, ?[]const u8 }{
@@ -248,6 +248,9 @@ test "the menu: its groups in the prototype's order, each with its screens and t
     try equalText(try menuWith(a, null), try b.text(a, groups_script, .{}));
     const feet = "return [...document.querySelectorAll('.foot .nav-item')].map((item) => item.textContent).join('|');";
     try equalText(foot, try b.text(a, feet, .{}));
+    // Configuração and Sair are icons beside the theme, named by their titles.
+    const icons = "return [...document.querySelectorAll('.footer [data-nav=settings], .footer [data-action=sign_out]')].map((item) => item.title).join('|');";
+    try equalText("Configuração|Sair", try b.text(a, icons, .{}));
 }
 
 test "each item of the menu opens its screen, its group open; the top bar has only its name" {
@@ -328,7 +331,7 @@ test "Alt+Up and Alt+Down go through the screens of the menu, in its order, open
     try b.waitText(".bar .title", "Importação");
     try b.press("", "ArrowUp", true);
     try b.waitText(".bar .title", "Parcelamentos");
-    try b.click(".foot [data-nav=settings]");
+    try b.click(".footer [data-nav=settings]");
     try b.waitText(".bar .title", "Configuração");
     try b.press("", "ArrowUp", true);
     try b.waitText(".bar .title", "Configuração");
@@ -413,7 +416,7 @@ test "Sair closes the session: Entrar again, with its toast" {
     defer setup.deinit();
     const b = &setup.browser;
     try setup.open();
-    try b.click(".foot [data-action=sign_out]");
+    try b.click(".footer [data-action=sign_out]");
     try b.waitText("[data-form=sign_in] h1", "Entrar");
     try b.waitText(".toast:last-child .text", "Sessão de 529.982.247-25 encerrada");
 }
@@ -1337,7 +1340,7 @@ test "Configuração: the tab Sobre says what the program is; the screen opens o
     try equalText("Programa|Dados|Fonte|Ícones|Valores", try b.text(a, "return [...document.querySelectorAll('[data-about]')].map((one) => one.dataset.about).join('|');", .{}));
     try b.click(".foot [data-nav=ledger]");
     try b.waitText(".bar .title", "Livro e membros");
-    try b.click(".foot [data-nav=settings]");
+    try b.click(".footer [data-nav=settings]");
     try b.waitSelector("[role=tab]");
     try equalText("Geral:true|Sobre:false|0", try b.text(a, chosen, .{}));
 }
@@ -1353,7 +1356,7 @@ test "Administração: in the menu of an administrator; the password typed again
     setup.served.api.routes.admins = &Api.admins;
     try setup.open();
     const feet = "return [...document.querySelectorAll('.foot .nav-item')].map((item) => item.textContent).join('|');";
-    try equalText("Conflitos|Livro e membros|Configuração|Administração|Sair", try b.text(a, feet, .{}));
+    try equalText("Conflitos|Livro e membros|Administração", try b.text(a, feet, .{}));
 
     try b.click(".foot [data-nav=admin]");
     try b.waitText(".bar .title", "Administração");
@@ -1534,14 +1537,22 @@ test "leiaute: opening a level of a list moves nothing else: Orçamento and Evol
     for ([_][]const u8{ "/orcamento", "/evolucao" }) |path| {
         try b.go(path);
         try b.waitSelector("[data-row=Moradia] .toggle");
+        // Evolução opens at its last columns, placed only after it is drawn: measured before, they would seem to move.
+        const placed = if (std.mem.eql(u8, path, "/evolucao"))
+            "(() => { const s = document.querySelector('.grid-scroll'); return s.scrollLeft + s.clientWidth >= s.scrollWidth - 1; })()"
+        else
+            "true";
+        try b.wait(placed);
         const parts = [_][]const u8{ ".grid-box", ".grid-scroll", "table.grid thead th:first-child", "table.grid thead th:nth-child(2)" };
         var before: [parts.len][]const u8 = undefined;
         for (parts, &before) |part, *rect| rect.* = try box(b, a, part);
         try b.click("[data-row=Moradia] .toggle");
         try b.waitSelector("[data-row=Aluguel]");
+        try b.wait(placed);
         for (parts, before) |part, rect| try equalText(rect, try box(b, a, part));
         try b.click("[data-row=Moradia] .toggle");
         try b.wait("!document.querySelector('[data-row=Aluguel]')");
+        try b.wait(placed);
         for (parts, before) |part, rect| try equalText(rect, try box(b, a, part));
     }
 }

@@ -57,10 +57,10 @@ pub fn group(ui: *Ui, theme: *const themes.Theme, key: uis.Key, value: Group) !b
 const down = [_][2][2]f32{ .{ .{ 0.2, 0.35 }, .{ 0.5, 0.65 } }, .{ .{ 0.5, 0.65 }, .{ 0.8, 0.35 } } };
 const right = [_][2][2]f32{ .{ .{ 0.35, 0.2 }, .{ 0.65, 0.5 } }, .{ .{ 0.65, 0.5 }, .{ 0.35, 0.8 } } };
 
-/// One of a row of choices shown by an icon (light, dark, the system's): 36 by 28, the chosen one in the accent's
-/// tint, its icon 16 square. True when pressed.
+/// One of a row shown by an icon (light, dark, the system's, Configuração, Sair): 32 by 28, the chosen one in the
+/// accent's tint, its icon 16 square. True when pressed.
 pub fn choice(ui: *Ui, theme: *const themes.Theme, key: uis.Key, icon: icons.Icon, chosen: bool) !bool {
-    const box: uis.Box = .{ .width = .{ .fixed = ui.px(36) }, .height = .{ .fixed = ui.px(28) }, .justify = .center, .cross = .center };
+    const box: uis.Box = .{ .width = .{ .fixed = ui.px(32) }, .height = .{ .fixed = ui.px(28) }, .justify = .center, .cross = .center };
     _ = try ui.open(key, box);
     const state = try ui.interact(.{ .focusable = true });
     const p = theme.palette;

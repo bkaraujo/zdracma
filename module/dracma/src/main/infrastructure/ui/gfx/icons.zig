@@ -12,7 +12,7 @@ const outlines = @import("infrastructure/ui/gfx/font/outline.zig");
 /// The `FontId` of the icons; no font of the platform has it.
 pub const font: commands.FontId = @fromBackingInt(@intCast(255));
 /// The glyph of each, as `GlyphKey.glyph`; its name is the icon's in Font Awesome.
-pub const Icon = enum(u16) { sun, moon, desktop };
+pub const Icon = enum(u16) { sun, moon, desktop, gear, @"right-from-bracket" };
 
 pub const Error = error{UnknownIcon} || shapes.Error;
 
