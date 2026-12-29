@@ -1,5 +1,5 @@
-//! The text of a field and where the caret is, edited without a window: moves by character (UTF-8 aware), selection
-//! between `anchor` and `cursor`, insert, delete. The field widget feeds it the keys; tests drive it directly.
+//! The text of a field and where the caret is, edited without a window: moves by character (UTF-8 aware) or word,
+//! selection between `anchor` and `cursor`, insert, delete. The field widget feeds it the keys; tests drive it directly.
 const std = @import("std");
 const Allocator = std.mem.Allocator;
 
@@ -87,17 +87,18 @@ pub const Editor = struct {
 
     /// Backspace: the selection, or the character before the caret.
     pub fn backspace(self: *Editor) bool {
-        if (self.removeSelection()) return true;
-        if (self.cursor == 0) return false;
-        self.anchor = previous(self.text.items, self.cursor);
-        return self.removeSelection();
+        return self.deleteTo(previous(self.text.items, self.cursor));
     }
 
     /// Delete: the selection, or the character after the caret.
     pub fn delete(self: *Editor) bool {
+        return self.deleteTo(following(self.text.items, self.cursor));
+    }
+
+    /// The selection, or what is between the caret and `at`. True when it changed.
+    pub fn deleteTo(self: *Editor, at: usize) bool {
         if (self.removeSelection()) return true;
-        if (self.cursor == self.text.items.len) return false;
-        self.anchor = following(self.text.items, self.cursor);
+        self.anchor = at;
         return self.removeSelection();
     }
 
@@ -125,6 +126,27 @@ pub fn previous(text: []const u8, at: usize) usize {
 pub fn following(text: []const u8, at: usize) usize {
     var index = @min(at + 1, text.len);
     while (index < text.len and isContinuation(text[index])) index += 1;
+    return index;
+}
+
+/// Letters, digits and `_`; every character outside ASCII counts, so an accent never splits a word.
+fn isWord(byte: u8) bool {
+    return std.ascii.isAlphanumeric(byte) or byte == '_' or byte >= 0x80;
+}
+
+/// The start of the word at or before `at`, past the spaces and signs between them.
+pub fn wordBefore(text: []const u8, at: usize) usize {
+    var index = at;
+    while (index > 0 and !isWord(text[index - 1])) index -= 1;
+    while (index > 0 and isWord(text[index - 1])) index -= 1;
+    return index;
+}
+
+/// The end of the word at or after `at`, past the spaces and signs between them.
+pub fn wordAfter(text: []const u8, at: usize) usize {
+    var index = at;
+    while (index < text.len and !isWord(text[index])) index += 1;
+    while (index < text.len and isWord(text[index])) index += 1;
     return index;
 }
 

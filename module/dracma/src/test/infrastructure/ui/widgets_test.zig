@@ -92,6 +92,43 @@ test "Control+A, C, X and V go through the clipboard; other shortcuts are left" 
     try expect(screen.ui.clipboard.paste);
 }
 
+test "Control with the arrows, Backspace and Delete goes by word; a secret is one word" {
+    var screen: Screen = undefined;
+    try screen.init(300, 60);
+    defer screen.deinit();
+    var editor: editors.Editor = .init(gpa);
+    defer editor.deinit();
+    try editor.set("conta de luz");
+    try focusField(&screen, &editor);
+    try screen.key(.left, .{ .control = true });
+    var result = try editFrame(&screen, &editor, .{});
+    try expect(!result.changed);
+    try equal([2]usize{ 9, 9 }, editor.selection());
+    try screen.key(.left, .{ .control = true, .shift = true });
+    _ = try editFrame(&screen, &editor, .{});
+    try same("de ", editor.selected());
+    try screen.key(.right, .{ .control = true });
+    _ = try editFrame(&screen, &editor, .{});
+    try equal([2]usize{ 8, 8 }, editor.selection());
+    try screen.key(.backspace, .{ .control = true });
+    result = try editFrame(&screen, &editor, .{});
+    try expect(result.changed);
+    try same("conta  luz", editor.slice());
+    try screen.key(.delete, .{ .control = true });
+    try screen.key(.delete, .{ .control = true });
+    try screen.key(.home, .{ .control = true });
+    _ = try editFrame(&screen, &editor, .{});
+    try same("conta ", editor.slice());
+    try equal(@as(usize, 0), editor.cursor);
+    try editor.set("uma senha");
+    try screen.key(.left, .{ .control = true });
+    _ = try editFrame(&screen, &editor, .{ .secret = true });
+    try equal(@as(usize, 0), editor.cursor);
+    try screen.key(.right, .{ .control = true });
+    _ = try editFrame(&screen, &editor, .{ .secret = true });
+    try equal(editor.slice().len, editor.cursor);
+}
+
 test "a press puts the caret under the pointer and dragging selects" {
     var screen: Screen = undefined;
     try screen.init(300, 60);
