@@ -1,4 +1,4 @@
-// imports: 22
+// imports: 23
 //! The drawer of an entry: it comes in from the right over the statement, and goes back the same way. At its top the
 //! title, Editar and Excluir (Salvar and Cancelar while editing); then Data, Valor, Situação, Parcelas and the year whose
 //! lines show; the lines (Pernas), each with Vincular, Estornar and Excluir; the reversals and refunds (Estornos), each
@@ -241,21 +241,23 @@ pub const Drawer = struct {
         return .{ .found = found, .lines = purchase, .years = years, .labels = labels, .at = at, .year = years[at].year };
     }
 
-    /// Data, Valor, Situação, Parcelas and Ano.
+    /// Data, Valor, Situação, Parcelas and Ano; Situação is wide enough for the choice between its two states.
     fn facts(self: *Drawer, ui: *Ui, theme: *const themes.Theme, context: *const Context, it: Shown) !void {
         const found = it.found;
         _ = try ui.open(.{ .name = "facts" }, .{ .axis = .row, .width = .{ .grow = 1 }, .gap = ui.px(theme.space.medium), .cross = .stretch });
         try fact(ui, theme, "day", messages.text("entry.ui.date"), try contexts.day(context.scratch, found.date));
         try fact(ui, theme, "value", messages.text("entry.ui.value"), try context.amount(found.amount()));
-        try cards.begin(ui, theme, .{ .name = "status" }, .{});
+        try cards.begin(ui, theme, .{ .name = "status" }, .{ .width = .{ .grow = 7 } });
         try texts.label(ui, theme, .{ .name = "label" }, messages.text("entry.ui.status"), .{ .kind = .caption });
-        var mark = found.realized;
-        const flag = if (self.edit.editing()) &self.edit.realized else &mark;
-        _ = try buttons.checkbox(ui, theme, .{ .name = "realized" }, flag, messages.text("entry.ui.realized"));
+        const editing = self.edit.editing();
+        var kept = found.realized;
+
+        const states = @import("infrastructure/ui/screens/status.zig");
+        try states.field(ui, theme, .{ .name = "realized" }, if (editing) &self.edit.realized else &kept, editing);
         try cards.end(ui);
         const count = try std.fmt.allocPrint(context.scratch, "{d}", .{found.installments});
         try fact(ui, theme, "plan", messages.text("entry.ui.installments"), count);
-        try cards.begin(ui, theme, .{ .name = "year" }, .{ .width = .{ .grow = 2 } });
+        try cards.begin(ui, theme, .{ .name = "year" }, .{ .width = .{ .grow = 9 } });
         try texts.label(ui, theme, .{ .name = "label" }, messages.text("entry.ui.year"), .{ .kind = .caption });
         const shown: dropdowns.Shown = .{ .chosen = it.at, .options = it.labels, .placeholder = "—" };
         if (it.years.len > 1) {
@@ -424,7 +426,7 @@ fn yearLabels(context: *const Context, found: *const Transaction, years: []const
 }
 
 fn fact(ui: *Ui, theme: *const themes.Theme, comptime name: []const u8, title: []const u8, value: []const u8) !void {
-    try cards.begin(ui, theme, .{ .name = name }, .{});
+    try cards.begin(ui, theme, .{ .name = name }, .{ .width = .{ .grow = 4 } });
     try texts.label(ui, theme, .{ .name = "label" }, title, .{ .kind = .caption });
     try texts.label(ui, theme, .{ .name = "value" }, value, .{ .kind = .strong, .width = .{ .grow = 1 } });
     try cards.end(ui);

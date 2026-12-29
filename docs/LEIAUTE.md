@@ -106,3 +106,27 @@ para toda lista em níveis que vier depois: tela nova com níveis entra no teste
 |---|---|
 | `levels_layout_test.zig` | desktop: Plano de contas, Patrimônio, Evolução e Orçamento, numa janela baixa |
 | `web.zig`: "leiaute: opening a level of a list…" | web: a grade e as colunas de Orçamento e Evolução |
+
+## 5. Situação do lançamento e caixas de marcar
+
+Padrão (pedido do dono, 29/12/2026): **a situação de um lançamento é sempre o selo com ícone**, nunca uma caixa de marcar
+nem só a palavra. Vale para a gaveta, o Extrato e toda tela que vier a mostrá-la.
+
+| Situação | Ícone (Font Awesome, sólido) | Tom |
+|---|---|---|
+| Realizado | `circle-check` | `positive` sobre `positive-tint` |
+| Planejado | `clock` | `warning` sobre `warning-tint` |
+
+- Só lendo: o selo; ícone de 12 px, 4 px antes da palavra. Nas linhas do Extrato só aparece o Planejado.
+- Editando: as duas situações lado a lado, na altura de um campo; a escolhida no tom dela, a outra apagada. Passar de uma
+  forma à outra não mexe no leiaute.
+- Desktop: `screens/status.zig` (`badge`, `field`), sobre `badges.marked` e `badges.choice`. Web: `Screens.status` e
+  `Screens.statusChoice`.
+- Caixa de marcar é para ligar ou incluir algo (contas do Extrato, Considerar planejados, linhas da Importação): 18 px,
+  marcada na cor `primary` com o ✓ (`check`) de 12 px em `on-primary`. Desktop: `buttons.checkbox`. Web:
+  `input[type=checkbox]`.
+
+| Teste | O que garante |
+|---|---|
+| `statement_screen_test.zig`: "Editar in the drawer…" | desktop: a escolha muda a situação; imagens `statement_edit` e `statement_planned` |
+| `web.zig`, o teste da gaveta do Extrato | web: o selo lendo e a escolha editando |

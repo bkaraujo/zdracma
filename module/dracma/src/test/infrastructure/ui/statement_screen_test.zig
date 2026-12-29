@@ -227,7 +227,15 @@ test "Editar in the drawer: the title, the mark, the note, a line's value; Cance
     try equal(@as(i64, 150000), find(&desk, rent).amount().cents);
 
     try desk.click(head.child("edit"));
-    try desk.click(body.child("facts").child("status").child("realized"));
+    const situation = body.child("facts").child("status").child("realized").child("choice");
+    try desk.click(situation.at(1));
+    try expect(!state(&desk).drawer.edit.realized);
+    try desk.check("statement_planned", canvas.surface());
+    try desk.click(situation.at(1));
+    try expect(!state(&desk).drawer.edit.realized);
+    try desk.click(situation.at(0));
+    try expect(state(&desk).drawer.edit.realized);
+    try desk.click(situation.at(1));
     try desk.click(head.child("cancel"));
     try expect(!state(&desk).drawer.edit.editing());
     try expect(find(&desk, rent).realized);

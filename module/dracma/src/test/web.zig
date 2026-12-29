@@ -685,6 +685,7 @@ test "the drawer of an entry: a line opens it; Editar and Salvar change it; Esto
     try b.click("[data-line=Aluguel] .description");
     try b.waitText("[data-drawer] .heading", "Aluguel");
     try b.waitText("[data-fact=value] .strong", "1.500,00");
+    try b.waitText("[data-fact=status] .badge.state.ok", "Realizado");
     try b.click("[data-drawer] [data-action=edit]");
     // The accounts show whole, with a scroll bar, inside the drawer; the groups can't be picked.
     for ([_][]const u8{ "from", "to" }) |side| {
@@ -701,6 +702,11 @@ test "the drawer of an entry: a line opens it; Editar and Salvar change it; Esto
         ;
         try equalText("13|true|true|true|true|true|Aluguel|false", try b.text(arena.allocator(), script, .{side}));
     }
+    try b.waitText("[data-fact=status] [aria-pressed=true]", "Realizado");
+    try b.click("[data-fact=status] [data-state=planned]");
+    try b.waitText("[data-fact=status] [aria-pressed=true]", "Planejado");
+    try b.click("[data-fact=status] [data-state=realized]");
+    try b.waitText("[data-fact=status] [aria-pressed=true]", "Realizado");
     try b.fill("[data-drawer] input[name=title]", "Aluguel de dezembro");
     try b.click("[data-drawer] [data-action=save]");
     try b.waitText(".toast:last-child .text", "Lançamento salvo");

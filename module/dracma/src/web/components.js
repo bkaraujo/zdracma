@@ -520,6 +520,46 @@ const Screens = (() => {
         return svg;
     };
 
+    /** An icon of Font Awesome Free (CC BY 4.0), of the contour `path`, filled with the color of the text. */
+    const solid = (path) => {
+        const space = "http://www.w3.org/2000/svg";
+        const svg = document.createElementNS(space, "svg");
+        svg.setAttribute("viewBox", "0 0 640 640");
+        svg.setAttribute("aria-hidden", "true");
+        const contour = document.createElementNS(space, "path");
+        contour.setAttribute("d", path);
+        svg.append(contour);
+        return svg;
+    };
+
+    /** The states of an entry, as the desktop's (screens/status.zig): its icon, its word and its tone. */
+    const states = {
+        realized: {tone: "ok", word: "entry.ui.realized", path: "M320 576C178.6 576 64 461.4 64 320C64 178.6 178.6 64 320 64C461.4 64 576 178.6 576 320C576 461.4 461.4 576 320 576zM438 209.7C427.3 201.9 412.3 204.3 404.5 215L285.1 379.2L233 327.1C223.6 317.7 208.4 317.7 199.1 327.1C189.8 336.5 189.7 351.7 199.1 361L271.1 433C276.1 438 282.9 440.5 289.9 440C296.9 439.5 303.3 435.9 307.4 430.2L443.3 243.2C451.1 232.5 448.7 217.5 438 209.7z"},
+        planned: {tone: "warning", word: "statement.ui.show.planned", path: "M320 64C461.4 64 576 178.6 576 320C576 461.4 461.4 576 320 576C178.6 576 64 461.4 64 320C64 178.6 178.6 64 320 64zM296 184L296 320C296 328 300 335.5 306.7 340L402.7 404C413.7 411.4 428.6 408.4 436 397.3C443.4 386.2 440.4 371.4 429.3 364L344 307.2L344 184C344 170.7 333.3 160 320 160C306.7 160 296 170.7 296 184z"},
+    };
+
+    const faceOf = (state) => [solid(state.path), App.h("span", App.t(state.word))];
+
+    /** The state of an entry, as a badge. */
+    const status = (realized) => {
+        const state = realized ? states.realized : states.planned;
+        return App.h(`span.badge.state.${state.tone}`, faceOf(state));
+    };
+
+    /** The state of an entry, to choose: `onPick` gets whether it is realized. */
+    const statusChoice = (realized, onPick) => {
+        const buttons = Object.entries(states).map(([name, state]) => {
+            const button = App.h(`button.${state.tone}`, {type: "button", "data-state": name,
+                "aria-pressed": String((name === "realized") === realized)}, faceOf(state));
+            button.addEventListener("click", () => {
+                buttons.forEach((each) => each.setAttribute("aria-pressed", String(each === button)));
+                onPick(name === "realized");
+            });
+            return button;
+        });
+        return App.h("div.states", {role: "group", "aria-label": App.t("entry.ui.status")}, buttons);
+    };
+
     /** The value of a card in the largest type that fits it: 24, 18, 14 or 12 px. */
     const fitted = new ResizeObserver((entries) => entries.forEach(({target}) => {
         const value = target.querySelector(".value");
@@ -725,5 +765,5 @@ const Screens = (() => {
         setTimeout(() => URL.revokeObjectURL(link.href), 1000);
     };
 
-    return Object.freeze({load, icon, figure, figures, toneOf, bars, table, grid, folding, keep, detail, entries, csv, save});
+    return Object.freeze({load, icon, solid, status, statusChoice, figure, figures, toneOf, bars, table, grid, folding, keep, detail, entries, csv, save});
 })();

@@ -37,7 +37,7 @@ Pixels físicos, origem no topo à esquerda, y para baixo; inteiros `i32`, subpi
 - `font/hint/`: interpretador das instruções TrueType (`fpgm`, `prep`, `cvt `) como o FreeType v40 em compatibilidade retroativa: os pontos só se movem em y. `hinter.zig` (programa da fonte, `prep` por tamanho), `load.zig` (glifo simples e composto), `interpreter.zig` (laço e despacho) e `ops_*.zig` por grupo. Qualquer erro deixa o glifo sem hinting.
 - `atlas.zig`: cobertura dos glifos em prateleiras numa textura de um canal; descarta o menos usado de quadros anteriores.
 - `glyphs.zig`: o cache de glifos, `GlyphSource` do backend: do atlas, ou rasterizado (com hinting quando a fonte tem) e posto nele.
-- `icons.zig` (sol, lua e monitor do Font Awesome, de `commons/icons.zig`, rasterizados como glifos) e `images.zig` (o logo, `logo.rgba`; a `ImageSource` do backend).
+- `icons.zig` (os ícones do Font Awesome em `Icon`, de `commons/icons.zig`, rasterizados como glifos) e `images.zig` (o logo, `logo.rgba`; a `ImageSource` do backend).
 - `text/`: `measure.zig` (UTF-8, avanço e kerning, métricas de linha) e `layout.zig` (quebra, reticências, alinhamento, glifos em quartos de pixel, `emit` dos comandos).
 
 `zig build bench` mede um quadro 1920×1080 em ReleaseSafe (fora do `test` e do CI); `zig build bench-app` mede a troca de tela e de tema da app inteira. `damage.zig` funde os retângulos sujos de forma incremental (antes era O(n³)).
@@ -67,7 +67,8 @@ Cada widget recebe `(ui, theme, chave, …)`; o estado que precisa durar fica co
 - `tree.zig`: o estado de uma tabela em árvore (grupos fechados, abrir e fechar), usado pelo Plano de contas. `search.zig`: a caixa de busca (Esc limpa). `scroller.zig`: parte que rola com a roda (ver `widgets/AGENTS.md`).
 - `dialog.zig`: camada com fundo escurecido e cartão; prende o foco, fecha por clique fora ou Esc; `actions` abre a linha de botões.
 - `field.zig` aceita `secret` (mostra um `*` por caractere e não copia nem recorta).
-- `card.zig` (cartão e `stat`), `badge.zig` (selo com tom), `nav.zig` (itens da barra lateral) e `grid.zig` (grade de meses com coluna fixa e arrasto) vieram com a E3.7. A grade e as tabelas crescem com a janela.
+- `card.zig` (cartão e `stat`), `badge.zig` (selo com tom; `marked`, o selo com ícone; `choice`, a escolha entre situações), `nav.zig` (itens da barra lateral) e `grid.zig` (grade de meses com coluna fixa e arrasto) vieram com a E3.7. A grade e as tabelas crescem com a janela.
+- A situação do lançamento (Realizado, Planejado) é sempre o selo com ícone de `screens/status.zig`, nunca uma caixa de marcar (`docs/LEIAUTE.md`, seção 5).
 - `cell.zig`: o valor editado na própria célula da grade, como numa planilha (valor marcado: o primeiro dígito o substitui; depois digita como o campo `money`). Enter desce, Shift+Enter sobe, Tab/Shift+Tab e as setas andam, Control+Enter repete nos meses seguintes, Esc desfaz, clique fora confirma. A tela guarda o `Editing` e decide o que gravar.
 - `dialog.zig`: `said` é a linha do erro, sempre reservada, para o diálogo não mudar de tamanho quando a recusa aparece.
 - `icon.zig`: botões de um ícone desenhado em traços (`add` verde, `edit`, `lock`/`unlock`, `delete` vermelho, `link`, `reverse`, `close`), do Plano de contas, do Extrato, da gaveta e do toast.
