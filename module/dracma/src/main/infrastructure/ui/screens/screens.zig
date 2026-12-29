@@ -26,7 +26,7 @@ const Ui = uis.Ui;
 /// The tools of each screen, at the top of its content.
 pub fn top(screen: Screen) shells.Top {
     return switch (screen) {
-        .home, .ledger, .settings, .about, .admin => .{ .period = .none, .search = false },
+        .home, .ledger, .settings, .admin => .{ .period = .none, .search = false },
         .statement => .{ .action = messages.text("shell.action.statement") },
         .installments => .{},
         .budget => .{ .period = .year, .tools = .budget },
@@ -98,8 +98,6 @@ pub const Screens = struct {
 
     /// The content of `screen`, inside the shell.
     pub fn build(self: *Screens, ui: *Ui, theme: *const themes.Theme, screen: Screen, context: ?*Context) !void {
-        const abouts = @import("infrastructure/ui/screens/form/about.zig");
-        if (screen == .about) return abouts.build(ui, theme);
         const book = context orelse return missing(ui, theme, self.missing);
         if (self.opened != screen) self.visit +%= 1;
         book.visit = self.visit;

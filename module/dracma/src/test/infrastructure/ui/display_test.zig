@@ -43,7 +43,7 @@ test "Control and the wheel change the font of what is under the pointer, in the
     try desk.example(.evolution);
     const settings = &desk.application.preferences.settings;
     const grid = desks.content.child("screen").child("grid");
-    const item = desks.side.child("foot").child("about");
+    const item = desks.side.child("foot").child("settings");
     const side = desk.rect(desks.side);
     const bar = desk.rect(desks.bar);
     const row = desk.rect(item).h;

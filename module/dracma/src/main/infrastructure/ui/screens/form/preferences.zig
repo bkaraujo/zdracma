@@ -1,7 +1,7 @@
-//! Configuração: the notices (toasts) of what was done, where on the window they show, how long each stays and how
-//! many show at once; and the display: how fast the wheel scrolls and the fonts of the side bar and of the screens, which
-//! Control and the wheel also change, at once (`step`). Kept in `settings.txt`, beside the book; saving shows a notice,
-//! already as it was set.
+//! Configuração, in two tabs: Geral and Sobre (`about.zig`). Geral has the notices (toasts) of what was done, where on
+//! the window they show, how long each stays and how many show at once; and the display: how fast the wheel scrolls
+//! and the fonts of the side bar and of the screens, which Control and the wheel also change, at once (`step`). Kept in
+//! `settings.txt`, beside the book; saving shows a notice, already as it was set.
 const std = @import("std");
 const Allocator = std.mem.Allocator;
 const Io = std.Io;
@@ -40,6 +40,9 @@ const numbers = [_]struct { domain.Setting, []const u8 }{
     .{ .FONT_SCREENS, messages.text("settings.ui.font.screens") },
 };
 
+/// The tabs of the screen, as `Preferences.tab` numbers them.
+pub const tabs = [_][]const u8{ messages.text("settings.ui.tab.general"), messages.text("settings.ui.tab.about") };
+
 /// What the screen gets on a frame, besides the UI.
 pub const Frame = struct { scratch: Allocator, catalog: ?i18n.Catalog, now: i64 };
 
@@ -47,6 +50,8 @@ pub const Preferences = struct {
     settings: domain.Settings = .{},
     toasts: toasts.Toasts = .{},
     folder: ?Folder = null,
+    /// The tab shown; the screen opens on the first.
+    tab: usize = 0,
     /// What the screen edits, until it is saved.
     seconds: editors.Editor,
     place: u8 = 6,
@@ -147,10 +152,17 @@ pub const Preferences = struct {
 
     pub fn build(self: *Preferences, ui: *Ui, theme: *const Theme, frame: Frame) !void {
         const scrollers = @import("infrastructure/ui/widgets/scroller.zig");
-        // In a low window, or with a large font, the cards scroll.
+        const tab_bars = @import("infrastructure/ui/widgets/tabs.zig");
+        _ = try tab_bars.tabs(ui, theme, .{ .name = "tabs" }, &tabs, &self.tab);
+        // In a low window, or with a large font, the cards scroll under the tabs.
         try scrollers.shrinking(ui, ui.px(theme.space.large), .fit);
-        try self.noticesCard(ui, theme, frame);
-        try self.displayCard(ui, theme, frame);
+        if (self.tab == 0) {
+            try self.noticesCard(ui, theme, frame);
+            try self.displayCard(ui, theme, frame);
+        } else {
+            const abouts = @import("infrastructure/ui/screens/form/about.zig");
+            try abouts.build(ui, theme);
+        }
         try scrollers.endShrinking(ui);
     }
 
