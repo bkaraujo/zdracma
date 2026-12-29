@@ -1,4 +1,4 @@
-// imports: 18
+// imports: 17
 //! Patrimônio: what is owned and owed in the year of the top bar, only the realized. Ativo, passivo, patrimônio
 //! líquido and how much it grew, at the end of the last month gone by; the net worth of each month in bars as wide as
 //! the table under them; and the balance of every account month by month, with how much it changed in the year. At
@@ -21,7 +21,6 @@ const uis = @import("infrastructure/ui/toolkit/ui.zig");
 const Ui = uis.Ui;
 const cards = @import("infrastructure/ui/widgets/card.zig");
 const grids = @import("infrastructure/ui/widgets/grid.zig");
-const lists = @import("infrastructure/ui/widgets/list.zig");
 const texts = @import("infrastructure/ui/widgets/text.zig");
 
 const titles = contexts.months ++ [_][]const u8{messages.text("networth.variation")};
@@ -33,7 +32,7 @@ pub const NetWorth = struct {
     scroll: grids.Scroll = .{ .left = 1 << 30 },
     /// The value whose memory is in the panel; none shows the make-up of the assets.
     memory: ?Asked = null,
-    lines: lists.Scroll = .{},
+    listed: memories.Listed,
     /// The report of the year, and the value whose memory is open.
     report: reporteds.Reported,
     value: reporteds.Reported,
@@ -41,13 +40,14 @@ pub const NetWorth = struct {
     folding: grids.Folding,
 
     pub fn init(gpa: std.mem.Allocator) NetWorth {
-        return .{ .report = .init(gpa), .value = .init(gpa), .folding = .init(gpa) };
+        return .{ .listed = .init(gpa), .report = .init(gpa), .value = .init(gpa), .folding = .init(gpa) };
     }
 
     pub fn deinit(self: *NetWorth) void {
         self.report.deinit();
         self.value.deinit();
         self.folding.deinit();
+        self.listed.deinit();
     }
 
     pub fn build(self: *NetWorth, ui: *Ui, theme: *const themes.Theme, context: *Context) !void {
@@ -78,7 +78,7 @@ pub const NetWorth = struct {
         const listed = watch.lap();
         if (try grids.grid(ui, theme, .{ .name = "grid" }, &self.scroll, spec, rows)) |pick| {
             self.memory = .{ .account = accounts.items[pick.row], .column = pick.column };
-            self.lines = .{};
+            self.listed.scroll = .{};
         }
         if (toggled) |row| try self.folding.flip(accounts.items[row]);
         const drawn = watch.lap();
@@ -101,7 +101,7 @@ pub const NetWorth = struct {
         switch (found) {
             .ready => |ready| {
                 const view = try viewOf(context, &ready.memory);
-                if (try memories.panel(ui, theme, context, view, &self.lines)) self.memory = null;
+                if (try memories.panel(ui, theme, context, view, &self.listed)) self.memory = null;
             },
             else => {
                 if (try memories.begin(ui, theme, .{ .name = "detail" }, nameOf(report, asked.account), true)) self.memory = null;

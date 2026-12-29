@@ -2,6 +2,8 @@
 
 **Papel.** A tela que cada opção do menu abre, uma por arquivo: Início (`start`), Extrato (`statement`), Parcelamentos (`installments`), Orçamento (`budget`), Projetos (`projects`), Importação (`importing`), Evolução (`evolution`), Patrimônio (`net_worth`), Conflitos (`conflicts`) e Configuração (`preferences`), de que Sobre (`about`) é uma aba. Também as partes de uma tela: `project_view` (Projetos), `importing_review` (Importação) e `memory` (painel Memória de cálculo de Evolução e Patrimônio).
 
+Toda lista de transações abre no clique a gaveta do Extrato (pedido do dono, 29/12/2026): tela nova que liste transações faz o mesmo (nos painéis, `memory.Listed`; `screens.zig` chama `overlays` e `wake`).
+
 Numa janela baixa, a lateral de Projetos não passa da tela: os grupos, os projetos soltos e os arquivados rolam sob a busca.
 
 **Restrições.** Seguem o protótipo aprovado: a navegação e os identificadores `navigation_test`/`drivers_test` não mudam sem o protótipo mudar. Sem regra de negócio: o domínio decide via `actions`/facade. O que aparece por cima da tela vai em `../dialog/`.

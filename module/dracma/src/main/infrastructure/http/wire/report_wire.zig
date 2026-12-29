@@ -64,7 +64,8 @@ pub const Entry = struct {
     day: i32 = 0,
     description: []const u8 = "",
     value: i64 = 0,
-    pub const protobuf = .{ .day = .{ 1, .sint }, .description = .{ 2, .string }, .value = .{ 3, .sint } };
+    transaction: Id = @splat(0),
+    pub const protobuf = .{ .day = .{ 1, .sint }, .description = .{ 2, .string }, .value = .{ 3, .sint }, .transaction = 4 };
 };
 
 /// What a value of Evolução is: the path of its account, the value and its transactions, the latest first.
@@ -208,7 +209,12 @@ fn entriesOf(scratch: Allocator, found: []const overview.Entry) Allocator.Error!
     const result = try scratch.alloc(Entry, found.len);
 
     const date = @import("domain/shared/date.zig");
-    for (result, found) |*slot, entry| slot.* = .{ .day = date.serial(entry.day), .description = entry.description, .value = entry.value.cents };
+    for (result, found) |*slot, entry| slot.* = .{
+        .transaction = entry.transaction,
+        .day = date.serial(entry.day),
+        .description = entry.description,
+        .value = entry.value.cents,
+    };
     return result;
 }
 
@@ -302,7 +308,12 @@ fn entriesFrom(scratch: Allocator, sent: []const Entry) Allocator.Error![]const 
     const result = try scratch.alloc(overview.Entry, sent.len);
 
     const date = @import("domain/shared/date.zig");
-    for (result, sent) |*slot, entry| slot.* = .{ .day = date.fromSerial(entry.day), .description = entry.description, .value = .of(entry.value) };
+    for (result, sent) |*slot, entry| slot.* = .{
+        .transaction = entry.transaction,
+        .day = date.fromSerial(entry.day),
+        .description = entry.description,
+        .value = .of(entry.value),
+    };
     return result;
 }
 

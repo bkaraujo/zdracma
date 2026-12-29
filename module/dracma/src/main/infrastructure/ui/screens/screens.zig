@@ -5,23 +5,14 @@
 const std = @import("std");
 
 const messages = @import("domain/shared/messages.zig");
-const charts = @import("infrastructure/ui/screens/chart.zig");
-const contexts = @import("infrastructure/ui/screens/context.zig");
-pub const Context = contexts.Context;
-const budgets = @import("infrastructure/ui/screens/form/budget.zig");
+pub const Context = @import("infrastructure/ui/screens/context.zig").Context;
 const conflicts = @import("infrastructure/ui/screens/form/conflicts.zig");
-const evolutions = @import("infrastructure/ui/screens/form/evolution.zig");
-const importings = @import("infrastructure/ui/screens/form/importing.zig");
 const installments = @import("infrastructure/ui/screens/form/installments.zig");
-const worths = @import("infrastructure/ui/screens/form/net_worth.zig");
 const projects = @import("infrastructure/ui/screens/form/projects.zig");
-const starts = @import("infrastructure/ui/screens/form/start.zig");
-const statements = @import("infrastructure/ui/screens/form/statement.zig");
 const shells = @import("infrastructure/ui/shell/shell.zig");
 const Screen = shells.Screen;
 const themes = @import("infrastructure/ui/toolkit/theme.zig");
-const uis = @import("infrastructure/ui/toolkit/ui.zig");
-const Ui = uis.Ui;
+const Ui = @import("infrastructure/ui/toolkit/ui.zig").Ui;
 
 /// The tools of each screen, at the top of its content.
 pub fn top(screen: Screen) shells.Top {
@@ -45,16 +36,16 @@ pub const Screens = struct {
     opened: ?Screen = null,
     /// Counts the openings of screens: a report of the server is asked again at each.
     visit: u32 = 0,
-    chart: charts.Chart,
-    statement: statements.Statement,
+    chart: @import("infrastructure/ui/screens/chart.zig").Chart,
+    statement: @import("infrastructure/ui/screens/form/statement.zig").Statement,
     installments: installments.Installments,
-    evolution: evolutions.Evolution,
-    net_worth: worths.NetWorth,
-    budget: budgets.Budget,
+    evolution: @import("infrastructure/ui/screens/form/evolution.zig").Evolution,
+    net_worth: @import("infrastructure/ui/screens/form/net_worth.zig").NetWorth,
+    budget: @import("infrastructure/ui/screens/form/budget.zig").Budget,
     projects: projects.Projects,
-    importing: importings.Importing,
+    importing: @import("infrastructure/ui/screens/form/importing.zig").Importing,
     conflicts: conflicts.Conflicts = .{},
-    start: starts.Start,
+    start: @import("infrastructure/ui/screens/form/start.zig").Start,
 
     pub fn init(gpa: std.mem.Allocator) Screens {
         return .{
@@ -123,6 +114,8 @@ pub const Screens = struct {
             .chart => try self.chart.overlays(ui, theme, book),
             .statement => try self.statement.overlays(ui, theme, book),
             .installments => try self.installments.overlays(ui, theme, book),
+            .evolution => try self.evolution.listed.overlays(ui, theme, book),
+            .net_worth => try self.net_worth.listed.overlays(ui, theme, book),
             .projects => try self.projects.overlays(ui, theme, book),
             .importing => try self.importing.overlays(ui, theme, book),
             .conflicts => try self.conflicts.overlays(ui, theme, book),
@@ -136,6 +129,8 @@ pub const Screens = struct {
         return switch (screen) {
             .statement => self.statement.wake(now),
             .installments => self.installments.wake(now),
+            .evolution => self.evolution.listed.wake(now),
+            .net_worth => self.net_worth.listed.wake(now),
             else => null,
         };
     }

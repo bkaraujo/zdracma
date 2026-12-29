@@ -1,13 +1,15 @@
 //! Memória de cálculo: what a value of a report is made of. Its figures, one per line down to the value itself, and
 //! the transactions behind it. Shown in the side panel of detail (`panel`), the one style every screen uses to detail
 //! a value at the right; a screen that shows only the transactions (Evolução) builds the panel with `begin`, `entries`
-//! and `end`.
+//! and `end`. A click on a transaction opens its drawer, the same as the statement's.
 const std = @import("std");
 
 const overview = @import("application/usecases/overview_use_case.zig");
 const messages = @import("domain/shared/messages.zig");
 const contexts = @import("infrastructure/ui/screens/context.zig");
 const Context = contexts.Context;
+const removals = @import("infrastructure/ui/screens/dialog/entry_removal.zig");
+const drawers = @import("infrastructure/ui/screens/dialog/statement_drawer.zig");
 const themes = @import("infrastructure/ui/toolkit/theme.zig");
 const uis = @import("infrastructure/ui/toolkit/ui.zig");
 const Ui = uis.Ui;
@@ -24,6 +26,35 @@ pub const View = struct { title: []const u8, lines: []const Line, entries: []con
 /// The most the side panel is wide, in logical pixels, and its part of a narrow screen, in hundredths.
 const width = 360;
 const part = 37;
+
+/// What the panel of detail keeps: how far its list is scrolled, and the drawer of the transaction clicked in it.
+pub const Listed = struct {
+    scroll: lists.Scroll = .{},
+    drawer: drawers.Drawer,
+    removal: removals.Removal = .{},
+
+    pub fn init(gpa: std.mem.Allocator) Listed {
+        return .{ .drawer = .init(gpa) };
+    }
+
+    pub fn deinit(self: *Listed) void {
+        self.drawer.deinit();
+    }
+
+    /// When the drawer wants its next frame while it moves.
+    pub fn wake(self: *const Listed, now: i64) ?i64 {
+        return self.drawer.wake(now);
+    }
+
+    /// The drawer, over the shell, and the question of Excluir.
+    pub fn overlays(self: *Listed, ui: *Ui, theme: *const themes.Theme, context: *Context) !void {
+        try self.drawer.build(ui, theme, context, &self.removal);
+        if (try self.removal.build(ui, theme, context)) {
+            self.drawer.close();
+            context.book.say(messages.text("entry.ui.removed"));
+        }
+    }
+};
 
 /// How wide the panel is where it and what is beside it have `room` physical pixels.
 pub fn widthIn(ui: *const Ui, room: i32) i32 {
@@ -56,10 +87,10 @@ pub fn end(ui: *Ui) !void {
 
 /// The memory in the side panel: the figures, then the transactions under them.
 // parameters: 5
-pub fn panel(ui: *Ui, theme: *const themes.Theme, context: *const Context, view: View, scroll: *lists.Scroll) !bool {
+pub fn panel(ui: *Ui, theme: *const themes.Theme, context: *const Context, view: View, listed: *Listed) !bool {
     const closed = try begin(ui, theme, .{ .name = "detail" }, view.title, true);
     try lines(ui, theme, view.lines);
-    try entries(ui, theme, context, view.entries, scroll);
+    try entries(ui, theme, context, view.entries, listed);
     try end(ui);
     return closed;
 }
@@ -81,19 +112,24 @@ const columns = [_]tables.Column{
     .{ .title = messages.text("entry.ui.value"), .width = .{ .upto = .{ .most = 104, .weight = 78 } }, .alignment = .right },
 };
 
-/// The transactions, the latest first, on the day each counts; "Nenhum lançamento" when there is none.
+/// The transactions, the latest first, on the day each counts; "Nenhum lançamento" when there is none. A click on one
+/// opens its drawer.
 // parameters: 5
-pub fn entries(ui: *Ui, theme: *const themes.Theme, context: *const Context, found: []const overview.Entry, scroll: *lists.Scroll) !void {
+pub fn entries(ui: *Ui, theme: *const themes.Theme, context: *const Context, found: []const overview.Entry, listed: *Listed) !void {
     const none = messages.text("entry.ui.memory.none");
     if (found.len == 0) return texts.label(ui, theme, .{ .name = "none" }, none, .{ .kind = .muted, .width = .{ .grow = 1 } });
     const key: uis.Key = .{ .name = "entries" };
-    const range = try tables.begin(ui, theme, key, &columns, scroll, found.len);
+    const range = try tables.begin(ui, theme, key, &columns, &listed.scroll, found.len);
+
+    const ids = @import("domain/shared/id.zig");
     for (found[range.first..range.end], range.first..) |entry, index| {
-        _ = try tables.row(ui, theme, index, false);
+        const open = if (listed.drawer.shown) |id| ids.eql(id, entry.transaction) else false;
+        const state = try tables.row(ui, theme, index, open);
         try tables.cell(ui, theme, &columns, 0, try contexts.day(context.scratch, entry.day));
         try tables.cell(ui, theme, &columns, 1, entry.description);
         try tables.cell(ui, theme, &columns, 2, try context.amount(entry.value));
         try tables.endRow(ui);
+        if (state.clicked) listed.drawer.open(context, entry.transaction);
     }
     try tables.end(ui);
 }

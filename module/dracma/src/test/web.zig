@@ -553,7 +553,7 @@ test "Extrato: the figures, the accounts by group and the lines of the month, as
     try equalText(
         \\05/12/2026|Nubank|Despesas › Moradia › Aluguel Aluguel|− 1.500,00|
         \\03/12/2026|Nubank|Ativo › Carteira Saque|− 200,00|
-        \\02/12/2026|Nubank|Despesas › Mercado PIX PADARIA|− 12,50|
+        \\02/12/2026|Nubank|Despesas › Mercado Café|− 12,50|
         \\01/12/2026|Nubank|Receitas › Salário Salário de dezembro|+ 8.000,00|
     , lines);
     try equalText("4 lançamentos em dezembro · mais recentes primeiro", try b.text(a, "return document.querySelector('.statement-main > .foot').textContent;", .{}));
@@ -589,7 +589,7 @@ test "Extrato: what is counted, the accounts checked and the search change the l
 
     try b.fill("input[name=search]", "padaria");
     try b.wait("document.querySelectorAll('.table.statement .line').length === 1");
-    try b.waitSelector("[data-line='PIX PADARIA']");
+    try b.waitSelector("[data-line='Café']");
     try b.fill("input[name=search]", "nada");
     try b.waitText("[data-empty]", "Nenhum lançamento nas contas marcadas.");
     try b.fill("input[name=search]", "");
@@ -1088,6 +1088,10 @@ test "Evolução: a value opens what it is made of at the right, Fechar closes i
     try b.waitText("aside.detail > .muted", "Dez/26 · 5 lançamentos · 1.187,90");
     try equalText("5", try b.text(a, "return String(document.querySelectorAll('aside.detail [data-entry]').length);", .{}));
     try b.waitSelector("tr[data-row=Mercado] td.chosen");
+    try b.click("aside.detail [data-entry]");
+    try b.waitSelector("aside.drawer [data-action=edit]");
+    try b.click("aside.drawer [data-action=close]");
+    try b.wait("!document.querySelector('aside.drawer')");
     try b.click("aside.detail [data-action=close]");
     try b.wait("!document.querySelector('aside.detail')");
     try b.click("tr[data-row=Resultado] td:nth-child(14) button");
@@ -1136,6 +1140,10 @@ test "Patrimônio: a value opens its memória de cálculo at the right, Fechar b
     const lines = "return [...document.querySelectorAll('aside.detail .memory-line')].map((one) => one.innerText.replace(/\\s+/g, ' ').trim()).join('|');";
     try equalText("Saldo anterior 0,00|+ Acréscimos 8.000,00|− Reduções 1.712,50|= Saldo final 6.287,50", try b.text(a, lines, .{}));
     try equalText("4", try b.text(a, "return String(document.querySelectorAll('aside.detail [data-entry]').length);", .{}));
+    try b.click("aside.detail [data-entry]");
+    try b.waitSelector("aside.drawer [data-action=edit]");
+    try b.click("aside.drawer [data-action=close]");
+    try b.wait("!document.querySelector('aside.drawer')");
     try b.click("aside.detail [data-action=close]");
     try b.waitText("aside.detail h2", "Composição do ativo");
 }

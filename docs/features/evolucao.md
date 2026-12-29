@@ -1,6 +1,6 @@
 # Evolução
 
-Receitas, despesas e resultado mês a mês, com total, média e percentual da receita. Clicar num valor abre os lançamentos dele.
+Receitas, despesas e resultado mês a mês, com total, média e percentual da receita. Clicar num valor abre os lançamentos dele, e clicar num lançamento abre a mesma gaveta do Extrato.
 
 Os grupos do segundo nível começam fechados, como no Plano de contas; o clique no nome do grupo (ou no + / −) abre e fecha, a busca mostra tudo e sair da tela esquece o que foi aberto. Exportar leva todas as contas, abertas ou não.
 
@@ -18,4 +18,6 @@ Considerar planejados (marcado ao abrir) conta o planejado; Exportar grava um CS
 - `module/dracma/src/web/evolution.js`
 - `module/dracma/src/main/application/usecases/screen_reports_use_case.zig`
 - `module/dracma/src/main/infrastructure/ui/screens/form/reported.zig`
+- `module/dracma/src/main/infrastructure/ui/screens/form/memory.zig`
+- `module/dracma/src/main/infrastructure/ui/screens/dialog/statement_drawer.zig`
 - `module/dracma/src/main/infrastructure/http/client/remote_report_facade.zig`
