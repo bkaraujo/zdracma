@@ -1537,14 +1537,22 @@ test "leiaute: opening a level of a list moves nothing else: Orçamento and Evol
     for ([_][]const u8{ "/orcamento", "/evolucao" }) |path| {
         try b.go(path);
         try b.waitSelector("[data-row=Moradia] .toggle");
+        // Evolução opens at its last columns, placed only after it is drawn: measured before, they would seem to move.
+        const placed = if (std.mem.eql(u8, path, "/evolucao"))
+            "(() => { const s = document.querySelector('.grid-scroll'); return s.scrollLeft + s.clientWidth >= s.scrollWidth - 1; })()"
+        else
+            "true";
+        try b.wait(placed);
         const parts = [_][]const u8{ ".grid-box", ".grid-scroll", "table.grid thead th:first-child", "table.grid thead th:nth-child(2)" };
         var before: [parts.len][]const u8 = undefined;
         for (parts, &before) |part, *rect| rect.* = try box(b, a, part);
         try b.click("[data-row=Moradia] .toggle");
         try b.waitSelector("[data-row=Aluguel]");
+        try b.wait(placed);
         for (parts, before) |part, rect| try equalText(rect, try box(b, a, part));
         try b.click("[data-row=Moradia] .toggle");
         try b.wait("!document.querySelector('[data-row=Aluguel]')");
+        try b.wait(placed);
         for (parts, before) |part, rect| try equalText(rect, try box(b, a, part));
     }
 }
