@@ -206,7 +206,8 @@ test "a grid whose columns fit has no bar to scroll them" {
     const rows = [_]grids.Row{.{ .name = "a", .cells = &.{.{ .text = "1" }} }};
     for (0..2) |_| {
         try screen.begin();
-        _ = try grids.grid(&screen.ui, &screen.theme, .{ .name = "grid" }, &scroll, .{ .head = "x", .titles = &.{"y"} }, &rows);
+        var toggled: ?usize = null;
+        _ = try grids.grid(&screen.ui, &screen.theme, .{ .name = "grid" }, &scroll, .{ .head = "x", .toggled = &toggled, .titles = &.{"y"} }, &rows);
         _ = try screen.end();
     }
     try equal(@as(i32, 0), screen.rect(uis.Id.root.child("grid").child("track")).w);
@@ -282,7 +283,8 @@ test "a grid scrolled to the end asks for another frame until it has a size, and
     const rows = [_]grids.Row{.{ .name = "a", .cells = &cells }};
     for ([_]bool{ true, false }) |unmeasured| {
         try screen.begin();
-        _ = try grids.grid(&screen.ui, &screen.theme, .{ .name = "grid" }, &scroll, .{ .head = "x", .titles = &@as([6][]const u8, @splat("y")) }, &rows);
+        var toggled: ?usize = null;
+        _ = try grids.grid(&screen.ui, &screen.theme, .{ .name = "grid" }, &scroll, .{ .head = "x", .toggled = &toggled, .titles = &@as([6][]const u8, @splat("y")) }, &rows);
         _ = try screen.end();
         try equal(unmeasured, screen.ui.unmeasured);
     }

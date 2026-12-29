@@ -36,8 +36,8 @@ pub const Spec = struct {
     name_width: i32 = 220,
     cell_width: i32 = 104,
     edit: ?*cells.Editing = null,
-    /// Told the group whose name or button was clicked.
-    toggled: ?*?usize = null,
+    /// Told the row of the group whose name or button was clicked.
+    toggled: *?usize,
 };
 
 /// How far it is scrolled, physical pixels; the app keeps it.
@@ -140,7 +140,7 @@ fn body(ui: *Ui, theme: *const themes.Theme, scroll: Scroll, spec: Spec, visible
     _ = try ui.leaf(.{ .name = "above" }, .{ .width = .{ .grow = 1 }, .height = above });
     for (visible.rows, visible.first..) |row, index| {
         if (!try name(ui, theme, row, index)) continue;
-        if (spec.toggled) |toggled| toggled.* = index;
+        spec.toggled.* = index;
     }
     try ui.close();
     _ = try ui.open(.{ .name = "values" }, .{ .width = .{ .grow = 1 }, .height = .{ .grow = 1 } });
