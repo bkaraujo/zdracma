@@ -20,7 +20,6 @@ const themes = @import("infrastructure/ui/toolkit/theme.zig");
 const uis = @import("infrastructure/ui/toolkit/ui.zig");
 const Ui = uis.Ui;
 const cards = @import("infrastructure/ui/widgets/card.zig");
-const foldings = @import("infrastructure/ui/widgets/folding.zig");
 const grids = @import("infrastructure/ui/widgets/grid.zig");
 const lists = @import("infrastructure/ui/widgets/list.zig");
 const texts = @import("infrastructure/ui/widgets/text.zig");
@@ -39,7 +38,7 @@ pub const NetWorth = struct {
     report: reporteds.Reported,
     value: reporteds.Reported,
     /// The groups closed in the table.
-    folding: foldings.Folding,
+    folding: grids.Folding,
 
     pub fn init(gpa: std.mem.Allocator) NetWorth {
         return .{ .report = .init(gpa), .value = .init(gpa), .folding = .init(gpa) };
@@ -77,11 +76,8 @@ pub const NetWorth = struct {
         self.folding.fold(&found_rows, &accounts, context.search.len > 0);
         const rows = found_rows.items;
         const listed = watch.lap();
-        if (try grids.grid(ui, theme, .{ .name = "grid" }, &self.scroll, spec, rows)) |pick| {
-            self.memory = .{ .account = accounts.items[pick.row].?, .column = pick.column };
-            self.lines = .{};
-        }
-        if (toggled) |row| try self.folding.flip(accounts.items[row].?);
+        if (try grids.grid(ui, theme, .{ .name = "grid" }, &self.scroll, spec, rows)) |pick| self.ask(accounts.items[pick.row], pick.column);
+        if (toggled) |row| try self.folding.flip(accounts.items[row]);
         const drawn = watch.lap();
         try ui.close();
         try self.detail(ui, theme, context, report);
@@ -89,6 +85,13 @@ pub const NetWorth = struct {
         const shown = .{ reported, charted, rows.len, listed, drawn };
         const said = "net worth: report in {d} us, figures in {d} us, {d} rows in {d} us, grid in {d} us, detail";
         if (context.timed) watch.trace(module_name, said, shown);
+    }
+
+    /// Opens the memória de cálculo of the value clicked.
+    fn ask(self: *NetWorth, row: ?ids.Id, column: usize) void {
+        const account = row orelse return;
+        self.memory = .{ .account = account, .column = column };
+        self.lines = .{};
     }
 
     fn detail(self: *NetWorth, ui: *Ui, theme: *const themes.Theme, context: *Context, report: *const Report) !void {

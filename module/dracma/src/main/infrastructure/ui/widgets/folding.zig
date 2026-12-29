@@ -25,8 +25,9 @@ pub const Folding = struct {
         self.flipped.clearRetainingCapacity();
     }
 
-    /// Opens a closed group, closes an open one.
-    pub fn flip(self: *Folding, key: Id) !void {
+    /// Opens a closed group, closes an open one; a row with no key is no group.
+    pub fn flip(self: *Folding, row: ?Id) !void {
+        const key = row orelse return;
         if (!self.flipped.remove(key)) try self.flipped.put(self.gpa, key, {});
     }
 
@@ -39,10 +40,11 @@ pub const Folding = struct {
             if (shut) |depth| if (found.depth > depth) continue;
             shut = null;
             var row = found;
-            const group = !searching and key != null and index + 1 < rows.items.len and rows.items[index + 1].depth > row.depth;
+            const under = !searching and index + 1 < rows.items.len and rows.items[index + 1].depth > row.depth;
+            const group: ?Id = if (under) key else null;
             row.branch = .leaf;
-            if (group) {
-                const closed = (row.depth == 1) != self.flipped.contains(key.?);
+            if (group) |id| {
+                const closed = (row.depth == 1) != self.flipped.contains(id);
                 row.branch = if (closed) .closed else .open;
                 if (closed) shut = row.depth;
             }

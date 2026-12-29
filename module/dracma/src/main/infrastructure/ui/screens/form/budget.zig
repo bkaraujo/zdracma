@@ -18,7 +18,6 @@ const themes = @import("infrastructure/ui/toolkit/theme.zig");
 const uis = @import("infrastructure/ui/toolkit/ui.zig");
 const Ui = uis.Ui;
 const cell = @import("infrastructure/ui/widgets/cell.zig");
-const foldings = @import("infrastructure/ui/widgets/folding.zig");
 const grids = @import("infrastructure/ui/widgets/grid.zig");
 
 /// The month of an account being edited, in the year it was opened in.
@@ -36,7 +35,7 @@ pub const Budget = struct {
     /// Copiar realizado and Limpar ask first.
     write: @import("infrastructure/ui/screens/dialog/budget_write.zig").Write = .{},
     /// The groups closed in the table.
-    folding: foldings.Folding,
+    folding: grids.Folding,
 
     pub fn init(gpa: std.mem.Allocator) Budget {
         return .{ .report = .init(gpa), .folding = .init(gpa) };
@@ -94,7 +93,7 @@ pub const Budget = struct {
             context.book.say(messages.text("budget.ui.saved"));
         }
         if (picked) |at| if (self.editing == null) self.pick(context, shown.items, at);
-        if (toggled) |row| try self.folding.flip(shown.items[row].?);
+        if (toggled) |row| try self.folding.flip(shown.items[row]);
         try ui.close();
         const timed = .{ planned_in, rows.len, listed, drawn };
         if (context.timed) watch.trace(module_name, "budget: plan in {d} us, {d} rows in {d} us, grid in {d} us, saved", timed);

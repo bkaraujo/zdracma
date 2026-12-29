@@ -93,6 +93,22 @@ pub const Desk = struct {
     }
 
 
+    /// Opens every group of the grids of Patrimônio, Evolução and Orçamento (the second level starts closed), then
+    /// the frames.
+    pub fn unfold(self: *Desk) !void {
+        const chart = &self.application.book.?.ledger().chart;
+        for (chart.accounts.values()) |*account| {
+            const parent = chart.parentOf(account) orelse continue;
+            if (chart.parentOf(parent) != null or !chart.hasChildren(account.id)) continue;
+            const screens_ = &self.application.screens;
+            for ([_]@TypeOf(&screens_.budget.folding){ &screens_.budget.folding, &screens_.evolution.folding, &screens_.net_worth.folding }) |folding| {
+                try folding.flip(account.id);
+            }
+        }
+        try self.draw();
+        try self.draw();
+    }
+
     /// `ms` go by, then a frame.
     pub fn wait(self: *Desk, ms: i64) !void {
         self.now += ms;

@@ -9,6 +9,7 @@ const themes = @import("infrastructure/ui/toolkit/theme.zig");
 const uis = @import("infrastructure/ui/toolkit/ui.zig");
 const Ui = uis.Ui;
 const cells = @import("infrastructure/ui/widgets/cell.zig");
+pub const Folding = @import("infrastructure/ui/widgets/folding.zig").Folding;
 const texts = @import("infrastructure/ui/widgets/text.zig");
 
 /// `tint` fills the cell (a figure out of the usual).

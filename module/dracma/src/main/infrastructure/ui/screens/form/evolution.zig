@@ -20,7 +20,6 @@ const reporteds = @import("infrastructure/ui/screens/form/reported.zig");
 const themes = @import("infrastructure/ui/toolkit/theme.zig");
 const uis = @import("infrastructure/ui/toolkit/ui.zig");
 const Ui = uis.Ui;
-const foldings = @import("infrastructure/ui/widgets/folding.zig");
 const grids = @import("infrastructure/ui/widgets/grid.zig");
 const lists = @import("infrastructure/ui/widgets/list.zig");
 
@@ -38,7 +37,7 @@ pub const Evolution = struct {
     report: reporteds.Reported,
     value: reporteds.Reported,
     /// The groups closed in the table.
-    folding: foldings.Folding,
+    folding: grids.Folding,
 
     pub fn init(gpa: std.mem.Allocator) Evolution {
         return .{ .report = .init(gpa), .value = .init(gpa), .folding = .init(gpa) };
@@ -81,7 +80,7 @@ pub const Evolution = struct {
             self.memory = .{ .account = accounts.items[pick.row], .column = pick.column };
             self.lines = .{};
         }
-        if (toggled) |row| try self.folding.flip(accounts.items[row].?);
+        if (toggled) |row| try self.folding.flip(accounts.items[row]);
         const drawn = watch.lap();
         try self.detail(ui, theme, context, report);
         try ui.close();
