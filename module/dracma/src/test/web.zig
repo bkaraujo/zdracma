@@ -524,7 +524,7 @@ test "the codec of the browser reads the bytes of the server and writes them aga
 /// The cells of each row of `selector`, by "|", one row a line.
 const rows_script =
     \\return [...document.querySelectorAll(arguments[0])].map((row) => [...row.children]
-    \\    .map((cell) => cell.innerText.replace(/\s+/g, " ").trim()).join("|")).join("\n");
+    \\    .map((cell) => (cell.querySelector(".branch > .cut") ?? cell).innerText.replace(/\s+/g, " ").trim()).join("|")).join("\n");
 ;
 
 test "Extrato: the figures, the accounts by group and the lines of the month, as the server computes them" {
@@ -1003,6 +1003,8 @@ test "Orçamento: Salvar with the cell being edited hidden by the search leaves 
     try setup.open();
     try b.go("/orcamento");
     try setup.toYear(a, 2027);
+    // Moradia starts closed: opened, Enter goes on to its account.
+    try b.click("[data-row=Moradia] .toggle");
     try b.click("[data-row=Mercado] button[aria-label='Mercado, março']");
     try b.fill("[data-editing] input", "1.600");
     try b.press("[data-editing] input", "Enter", false);

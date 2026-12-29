@@ -34,6 +34,8 @@ test "the groups under the roots start closed; a flip opens or closes one; a sea
     try folding.flip(keys_of[0].?);
     try expectEqual(2, try Case.shown(&folding, &depths, &keys_of, false));
     try expectEqual(6, try Case.shown(&folding, &depths, &keys_of, true));
+    // The result has no key: nothing to flip.
+    try folding.flip(null);
     folding.reset();
     try expect(try Case.shown(&folding, &depths, &keys_of, false) == 4);
 }

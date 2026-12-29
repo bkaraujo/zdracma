@@ -10,21 +10,37 @@ const Desk = desks.Desk;
 
 const screen = desks.content.child("screen");
 const main = screen.child("main");
+var closed_at_start: u32 = 0;
+
+/// Whether a group of the screen `shown` is not as it started.
+fn changed(desk: *const Desk, shown: @import("infrastructure/ui/shell/shell.zig").Screen) bool {
+    const screens_ = &desk.application.screens;
+    return switch (shown) {
+        .chart => screens_.chart.tree.closed.count() < closed_at_start,
+        .net_worth => screens_.net_worth.folding.flipped.count() > 0,
+        .evolution => screens_.evolution.folding.flipped.count() > 0,
+        else => screens_.budget.folding.flipped.count() > 0,
+    };
+}
 
 /// In a window too low for the open list: opens the level and closes it, the `parts` still.
 fn expectStill(shown: @import("infrastructure/ui/shell/shell.zig").Screen, toggle: uis.Id, parts: []const uis.Id) !void {
     var desk: Desk = undefined;
     try desk.init(true);
     defer desk.deinit();
-    desk.size = .{ 1280, 500 };
+    // Patrimônio has its cards and its chart over the grid: it needs more height to have rows in sight.
+    desk.size = .{ 1280, if (shown == .net_worth) 700 else 500 };
     try desk.example(shown);
+    closed_at_start = desk.application.screens.chart.tree.closed.count();
     var before: [8]@TypeOf(desk.rect(screen)) = undefined;
     for (parts, before[0..parts.len]) |part, *rect| {
         rect.* = desk.rect(part);
         try expect(rect.w > 0 and rect.h > 0);
     }
-    for (0..2) |_| {
+    for (0..2) |turn| {
         try desk.click(toggle);
+        // The level did open, then close: the parts compared are of two different lists.
+        try expect(changed(&desk, shown) == (turn == 0));
         for (parts, before[0..parts.len]) |part, rect| try equal(rect, desk.rect(part));
     }
 }

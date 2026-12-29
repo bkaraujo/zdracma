@@ -32,8 +32,8 @@ pub const Folding = struct {
     }
 
     /// Takes the rows under closed groups out of `rows` (in the tree's order), and their keys out of `keys` with them,
-    /// and marks what each row left is. A row with no key is no group. While `searching` nothing closes.
-    pub fn fold(self: *const Folding, rows: *std.ArrayList(grids.Row), keys: *std.ArrayList(?Id), searching: bool) void {
+    /// (ids, or optional ids) and marks what each row left is. A row with no key is no group. While `searching` nothing closes.
+    pub fn fold(self: *const Folding, rows: *std.ArrayList(grids.Row), keys: anytype, searching: bool) void {
         var shut: ?u8 = null;
         var kept: usize = 0;
         for (rows.items, keys.items, 0..) |found, key, index| {

@@ -68,7 +68,7 @@ pub const NetWorth = struct {
         try figures(ui, theme, context, report);
         try worth(ui, theme, context, report);
         const charted = watch.lap();
-        var accounts: std.ArrayList(?ids.Id) = .empty;
+        var accounts: std.ArrayList(ids.Id) = .empty;
         var toggled: ?usize = null;
         const head = messages.text("widgets.column.account");
         const spec: grids.Spec = .{ .head = head, .titles = &titles, .toggled = &toggled };
@@ -76,7 +76,10 @@ pub const NetWorth = struct {
         self.folding.fold(&found_rows, &accounts, context.search.len > 0);
         const rows = found_rows.items;
         const listed = watch.lap();
-        if (try grids.grid(ui, theme, .{ .name = "grid" }, &self.scroll, spec, rows)) |pick| self.ask(accounts.items[pick.row], pick.column);
+        if (try grids.grid(ui, theme, .{ .name = "grid" }, &self.scroll, spec, rows)) |pick| {
+            self.memory = .{ .account = accounts.items[pick.row], .column = pick.column };
+            self.lines = .{};
+        }
         if (toggled) |row| try self.folding.flip(accounts.items[row]);
         const drawn = watch.lap();
         try ui.close();
@@ -85,13 +88,6 @@ pub const NetWorth = struct {
         const shown = .{ reported, charted, rows.len, listed, drawn };
         const said = "net worth: report in {d} us, figures in {d} us, {d} rows in {d} us, grid in {d} us, detail";
         if (context.timed) watch.trace(module_name, said, shown);
-    }
-
-    /// Opens the memória de cálculo of the value clicked.
-    fn ask(self: *NetWorth, row: ?ids.Id, column: usize) void {
-        const account = row orelse return;
-        self.memory = .{ .account = account, .column = column };
-        self.lines = .{};
     }
 
     fn detail(self: *NetWorth, ui: *Ui, theme: *const themes.Theme, context: *Context, report: *const Report) !void {
@@ -188,7 +184,7 @@ fn composition(ui: *Ui, theme: *const themes.Theme, context: *Context, report: *
 
 /// The rows of the accounts that have the search, the net worth left out, a debt as it is owed; the account of each in
 /// `accounts`.
-fn rowsOf(context: *Context, report: *const Report, accounts: *std.ArrayList(?ids.Id)) !std.ArrayList(grids.Row) {
+fn rowsOf(context: *Context, report: *const Report, accounts: *std.ArrayList(ids.Id)) !std.ArrayList(grids.Row) {
     var rows: std.ArrayList(grids.Row) = .empty;
     for (report.rows) |row| {
         const account = row.id orelse continue;
