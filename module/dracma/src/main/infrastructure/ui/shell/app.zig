@@ -59,7 +59,7 @@ const Load = struct {
     }
 };
 
-// fields: 25
+// fields: 26
 pub const Application = struct {
     ui: uis.Ui,
     /// What came since the last frame, in order: each pass takes a part of it.
@@ -102,18 +102,21 @@ pub const Application = struct {
     loaded: ?Loaded = null,
     /// Administração, for an administrator of the session; none in the modes without one.
     administration: ?*@import("infrastructure/ui/screens/admin/admin.zig").Administration = null,
+    /// F5 asked of the server, which has a pause between two (client mode).
+    reloading: @import("infrastructure/ui/screens/access/requests.zig").Asking,
     /// The screen last said open in the log, by its name: of the gate or of the shell.
     said_open: []const u8 = "",
 
     pub fn init(gpa: Allocator) Application {
         logger.trace(module_name, "application initializing", .{});
-        return .{ .ui = .init(gpa, &.{}), .shell = .init(gpa), .screens = .init(gpa), .preferences = .init(gpa) };
+        return .{ .ui = .init(gpa, &.{}), .shell = .init(gpa), .screens = .init(gpa), .preferences = .init(gpa), .reloading = .init(gpa) };
     }
 
     pub fn deinit(self: *Application) void {
         logger.trace(module_name, "application closing", .{});
         if (self.book) |*book| book.close();
         self.forgetLoaded();
+        self.reloading.deinit();
         self.preferences.deinit();
         self.screens.deinit();
         self.shell.deinit();
@@ -257,7 +260,7 @@ pub const Application = struct {
         try self.ui.begin(scratch, frame.area, themes.scaled(frame.scale, settings.of(.FONT_SCREENS)));
         const choice = self.shell.choice;
         try self.describe(scratch);
-        try self.reload();
+        try self.reload(scratch);
         if (self.shell.choice != choice) self.preferences.keepTheme(@tagName(self.shell.choice), self.now);
         const described = watch.lap();
         var list: commands.List = .empty;
@@ -266,10 +269,29 @@ pub const Application = struct {
         return list;
     }
 
-    /// F5 reads again what the window shows: the lists of access, the health in Administração, or the ledger, whose
-    /// screens then ask their reports again. After the frame is described, when what landed was already taken.
-    fn reload(self: *Application) !void {
-        if (!self.ui.input.take(.f5, .{})) return;
+    /// F5. The server, where it is one that answers (client mode), says first whether its pause since the last one is
+    /// over; until then what is shown stays, and a notice says how long to wait. After the frame is described, when what
+    /// landed was already taken.
+    fn reload(self: *Application, scratch: Allocator) !void {
+        const pressed = self.ui.input.take(.f5, .{});
+        const gate = self.gate orelse return if (pressed) self.again();
+        // Nothing to read before Entrar, nor for who left meanwhile.
+        if (!gate.signed()) return self.reloading.drop();
+        const facade = gate.reader orelse gate.facade;
+        if (facade.reload_fn == null) return if (pressed) self.again();
+        if (pressed) try self.reloading.ask(gate.reads orelse gate.runner, facade, .{ .request = .reload });
+        const answer = self.reloading.take() orelse return;
+        const why = answer.result.written orelse return self.again();
+        if (std.mem.eql(u8, why.key, gates.expired_key)) {
+            gate.lists.expired = true;
+            return;
+        }
+        self.preferences.toasts.push(try self.here(scratch).said(why), self.now);
+    }
+
+    /// Reads again what the window shows: the lists of access, the health in Administração, or the ledger, whose screens
+    /// then ask their reports again.
+    fn again(self: *Application) !void {
         if (self.gate) |gate| gate.reload();
         if (self.administering(self.shell.screen)) |shown| {
             shown.administration.asked = true;

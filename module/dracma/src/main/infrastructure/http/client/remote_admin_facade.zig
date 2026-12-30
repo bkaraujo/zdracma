@@ -25,8 +25,9 @@ pub const RemoteAdminFacade = struct {
             .enter_fn = enter,
             .leave_fn = leave,
             .report_fn = report,
-            .recount_fn = recount,
             .code_fn = signupCode,
+            .reload_pause_fn = reloadPause,
+            .recount_fn = recount,
         };
     }
 
@@ -70,6 +71,16 @@ pub const RemoteAdminFacade = struct {
         };
     }
 
+    fn reloadPause(context: *anyopaque, scratch: Allocator, seconds: []const u8) refusals.Outcome(u32) {
+        const typed: wire.PauseTyped = .{ .seconds = seconds };
+        const outcome = of(context).remote.call(wire.Pause, scratch, .put, "/api/v1/admin/reload-pause", typed) catch |err|
+            return .{ .refused = refusalOf(err) };
+        return switch (outcome) {
+            .done => |kept| .{ .done = kept.seconds },
+            .refused => |refused| .{ .refused = refused.refusal },
+        };
+    }
+
     fn recount(context: *anyopaque, scratch: Allocator) refusals.Outcome(@import("domain/admin/totals.zig").Recount) {
         const outcome = of(context).remote.call(wire.Recount, scratch, .post, "/api/v1/admin/totals", null) catch |err| return .{
             .refused = if (err == error.Failed) @import("domain/admin/admin.zig").recount_failed else refusalOf(err),
@@ -88,6 +99,7 @@ fn sudoOf(answered: (remotes.Error || Allocator.Error)!remotes.Outcome(wire.Sudo
             .remaining_ms = @intCast(@min(sudo.remaining_ms, std.math.maxInt(i64))),
             .until = sudo.until,
             .lasts_ms = sudo.lasts_ms,
+            .reload_pause_s = sudo.reload_pause_s,
         } },
         .refused => |refused| .{ .refused = refused.refusal },
     };

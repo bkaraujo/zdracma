@@ -113,6 +113,18 @@ pub const AccessUseCase = struct {
         return .{ .done = .{ .code = signup_code.shown(code), .login = access.shownCpf(cpf), .lasts_ms = signup_code.lasts_ms } };
     }
 
+    /// Keeps the pause typed between two reloads (F5) of a session: the seconds, or why not. For an administrator, whom
+    /// the caller has checked.
+    pub fn keepReloadPause(self: AccessUseCase, text: []const u8) !Outcome(u32) {
+        const reload = @import("domain/access/reload.zig");
+        const typed = reload.typed(text);
+        if (typed == .done) {
+            try self.directory.keepReloadPause(typed.done);
+            logger.info(module_name, "pause between reloads changed to {d} s", .{typed.done});
+        }
+        return typed;
+    }
+
     pub fn ledgers(self: AccessUseCase, scratch: Allocator) ![]const access.Ledger {
         return self.directory.ledgers(scratch);
     }

@@ -82,6 +82,12 @@ test "the sessions of the server: idle time, sign up and wrong passwords" {
     try std.testing.expectEqual(60000, found.session.idle_timeout_ms);
     try std.testing.expect(!found.session.signup);
     try std.testing.expectEqual(5, found.session.max_failures);
+    try std.testing.expectEqual(5, found.session.reload_pause_s);
+    const session = "dracma:\n  server:\n    session:\n      reload_pause_s: ";
+    try std.testing.expectEqual(12, (try parse(&arena, session ++ "12\n")).session.reload_pause_s);
+    for ([_][]const u8{ session ++ "0\n", session ++ "61\n" }) |text| {
+        try std.testing.expectError(error.InvalidSetting, parse(&arena, text));
+    }
 }
 
 test "the web client is the one built in unless a folder is named, for development" {

@@ -1,5 +1,5 @@
 // imports: 20
-// file_length: 500
+// file_length: 506
 //! Administração, after the prototype: the health of the server (or of this computer, in the standalone mode), for an
 //! administrator in the administrator mode, a kind of sudo. Opening it asks the password again (Confirme sua senha);
 //! the mode then lasts its time, never renewed by use, with a warning at the top and Sair do modo administrador. The
@@ -39,7 +39,7 @@ const levels = [_]dropdowns.Option{
     .{ .text = messages.text("admin.ui.level.failure") },
 };
 
-// fields: 24
+// fields: 25
 pub const Administration = struct {
     facade: facades.AdminFacade,
     lanes: requests.Lanes = .{},
@@ -76,6 +76,7 @@ pub const Administration = struct {
     chosen: usize = 0,
     offset: i32 = 0,
     signup: @import("infrastructure/ui/screens/admin/signup.zig").Signup,
+    pause: @import("infrastructure/ui/screens/admin/pause.zig").Pause,
     maintenance: maintenances.Maintenance,
 
     pub fn init(gpa: Allocator, facade: facades.AdminFacade) Administration {
@@ -88,6 +89,7 @@ pub const Administration = struct {
             .arena = .init(gpa),
             .level = .init(gpa),
             .signup = .init(gpa),
+            .pause = .init(gpa),
             .maintenance = .init(gpa),
         };
     }
@@ -98,6 +100,7 @@ pub const Administration = struct {
         self.coding.deinit();
         self.level.deinit();
         self.signup.deinit();
+        self.pause.deinit();
         self.maintenance.deinit();
         self.arena.deinit();
         self.password.deinit();
@@ -143,8 +146,9 @@ pub const Administration = struct {
     }
 
     /// The mode as the facade tells it.
-    pub fn kept(self: *Administration, sudo: facades.Sudo, now: i64) void {
+    pub fn kept(self: *Administration, sudo: facades.Sudo, now: i64) !void {
         self.lasts_ms = sudo.lasts_ms;
+        try self.pause.show(sudo.reload_pause_s);
         if (sudo.remaining_ms <= 0) return;
         self.phase = .on;
         self.until_ms = now + sudo.remaining_ms;
@@ -156,6 +160,7 @@ pub const Administration = struct {
     fn leave(self: *Administration) !void {
         self.asking.drop();
         self.coding.drop();
+        self.pause.asking.drop();
         self.leaving.drop();
         try self.leaving.ask(self.lanes.write, self.facade, .{ .request = .leave });
     }
@@ -176,7 +181,7 @@ pub const Administration = struct {
         const copies = @import("infrastructure/ui/shell/copy.zig");
         switch (answer.args.request) {
             .state => switch (answer.result.sudo) {
-                .done => |sudo| self.kept(sudo, here.now),
+                .done => |sudo| try self.kept(sudo, here.now),
                 .refused => |why| if (!self.ended(why)) self.said.set(try here.said(why)),
             },
             .enter => switch (answer.result.sudo) {
@@ -184,7 +189,7 @@ pub const Administration = struct {
                 .done => |sudo| {
                     self.said = .{};
                     self.phase = .locked;
-                    self.kept(sudo, here.now);
+                    try self.kept(sudo, here.now);
                     if (self.phase == .on) try here.told("admin.ui.mode.entered", &.{.{ .name = "until", .value = .{ .text = self.until.text() } }});
                 },
             },
@@ -200,8 +205,9 @@ pub const Administration = struct {
                     .refused => |why| try self.refused(here, why),
                 }
             },
-            // Asked by `leaving`, whose answer is not taken; the code, by `coding`; the totals, by `maintenance`.
-            .leave, .code, .recount => unreachable,
+            // Asked by `leaving`, whose answer is not taken; the code, by `coding`; the pause, by its card; the totals, by
+            // `maintenance`.
+            .leave, .code, .pause, .recount => unreachable,
         }
     }
 
@@ -265,6 +271,7 @@ fn shown(self: *Administration, here: Here) !void {
     if (self.maintenance.tab == 1) return maintenances.build(self, here);
     try tools(self, here);
     if (self.facade.code_fn != null) try @import("infrastructure/ui/screens/admin/signup.zig").build(self, here);
+    if (self.facade.reload_pause_fn != null) try @import("infrastructure/ui/screens/admin/pause.zig").build(self, here);
     const report = self.report orelse return;
     try cards(here, report.cards);
     if (report.minutes.len > 0) try minutes(here, report.minutes);

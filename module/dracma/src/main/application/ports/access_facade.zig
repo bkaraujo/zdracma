@@ -41,6 +41,8 @@ pub const AccessFacade = struct {
     rename_fn: *const fn (*anyopaque, Id, []const u8) ?Refusal,
     remove_ledger_fn: *const fn (*anyopaque, Id, Removal) ?Refusal,
     import_legacy_fn: *const fn (*anyopaque) bool,
+    /// Only where a reload (F5) has a pause (client mode).
+    reload_fn: ?*const fn (*anyopaque) ?Refusal = null,
 
     /// Takes the database for this app, or reaches the server: what stops the screens, if anything.
     pub fn claim(self: AccessFacade) Reach {
@@ -110,6 +112,12 @@ pub const AccessFacade = struct {
     /// when they came now. One that fails is logged, and they come on the next sign in.
     pub fn importLegacy(self: AccessFacade) bool {
         return self.import_legacy_fn(self.context);
+    }
+
+    /// Whether what the window shows may be read again now (F5): null, or how long to wait.
+    pub fn reload(self: AccessFacade) ?Refusal {
+        const ask = self.reload_fn orelse return null;
+        return ask(self.context);
     }
 };
 

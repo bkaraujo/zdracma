@@ -8,6 +8,7 @@ const pool = @import("commons/concurrency/settings.zig");
 const thread_pool = @import("commons/concurrency/thread_pool.zig");
 const pg = @import("commons/persistence/driver/postgresql.zig");
 const tree = @import("commons/serializer/tree.zig");
+const reload = @import("domain/access/reload.zig");
 
 const module_name: []const u8 = "dracma.infrastructure.config";
 
@@ -69,6 +70,9 @@ pub const Session = struct {
     signup: bool = true,
     /// Wrong passwords in a row before a login waits; each one more doubles the wait.
     max_failures: u32 = 5,
+    /// Seconds between two reloads (F5) of a session (`domain/access/reload.zig`); what an administrator keeps in
+    /// Administração comes before it.
+    reload_pause_s: u32 = reload.default_s,
 };
 
 /// The web client the server hands to the browser, under `dracma.server.web`.
@@ -163,6 +167,7 @@ pub fn parse(arena: std.mem.Allocator, text: []const u8) !Config {
     try fill(arena, thread_pool.Options, &out.threads, server.get("threads"));
     try fill(arena, Http, &out.http, server.get("http"));
     try fill(arena, Session, &out.session, server.get("session"));
+    if (!reload.pause.holds(out.session.reload_pause_s)) return error.InvalidSetting;
     try fill(arena, Web, &out.web, server.get("web"));
     warnRetired(server.get("http"));
     return out;

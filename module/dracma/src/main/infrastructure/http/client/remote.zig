@@ -63,7 +63,8 @@ pub const Remote = struct {
     transport: Transport,
     /// The token of the open session; empty while none is.
     token: std.ArrayList(u8) = .empty,
-    /// The key of the last refusal of the server, which outlives the arena of its call until the next one.
+    /// The texts of the last refusal of the server (its key and parameters), which outlive the arena of its call until
+    /// the next one.
     said: std.ArrayList(u8) = .empty,
     /// The session of another `Remote`, over another connection, which this one calls with; none, its own.
     of: ?*Remote = null,
@@ -136,11 +137,7 @@ pub const Remote = struct {
         const wire = @import("infrastructure/http/wire/access_wire.zig");
         const refused = protobuf.decode(wire.Refused, arena, reply.body, .{}) catch return failed(path, code);
         if (refused.key.len > 0) {
-            self.said.clearRetainingCapacity();
-            try self.said.appendSlice(self.gpa, refused.key);
-            var refusal = refused.refusal();
-            refusal.key = self.said.items;
-            return .{ .refused = .{ .status = reply.status, .refusal = refusal } };
+            return .{ .refused = .{ .status = reply.status, .refusal = try self.told(refused) } };
         }
         // The guard refuses with no body: no session, a role that does not allow it, or what the user is not in.
         const refusal = switch (code) {
@@ -150,6 +147,28 @@ pub const Remote = struct {
             else => failed_refusal,
         };
         return .{ .refused = .{ .status = reply.status, .refusal = refusal } };
+    }
+
+    /// The refusal with its texts kept in `said`.
+    fn told(self: *Remote, refused: @import("infrastructure/http/wire/access_wire.zig").Refused) Allocator.Error!Refusal {
+        var refusal = refused.refusal();
+        // What a refusal takes: the server sends no more.
+        const params = refused.params[0..@min(refused.params.len, refusal.params.len)];
+        var size = refused.key.len;
+        for (params) |param| size += param.name.len + param.value.len;
+        self.said.clearRetainingCapacity();
+        // At once: what is already kept must not move.
+        try self.said.ensureTotalCapacity(self.gpa, size);
+        refusal.key = self.kept(refused.key);
+        for (params) |param| refusal = refusal.with(self.kept(param.name), .{ .text = self.kept(param.value) });
+        return refusal;
+    }
+
+    /// `text` at the end of `said`, which has room for it.
+    fn kept(self: *Remote, text: []const u8) []const u8 {
+        const start = self.said.items.len;
+        self.said.appendSliceAssumeCapacity(text);
+        return self.said.items[start..];
     }
 };
 

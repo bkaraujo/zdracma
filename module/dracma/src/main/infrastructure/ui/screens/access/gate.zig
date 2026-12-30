@@ -214,8 +214,8 @@ pub const Gate = struct {
             .import_legacy => if (answer.result.imported) try here.told("access.ui.ledger.imported", &.{
                 .{ .name = "name", .value = .{ .text = access.legacy_ledger } },
             }),
-            // Asked by `leaving`, whose answer is not taken.
-            .sign_out => unreachable,
+            // Asked by `leaving`, whose answer is not taken; the reload, by the app.
+            .sign_out, .reload => unreachable,
             .answer => |sent| try ledgers.answered(self, here, sent.ledger, sent.accept, answer.result.written),
             .create_ledger => |sent| try ledgers.created(self, here, sent.name, answer.result.written),
             .rename => |sent| try members.renamed(self, here, sent.ledger, sent.name, answer.result.written),

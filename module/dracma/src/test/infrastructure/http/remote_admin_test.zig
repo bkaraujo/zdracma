@@ -133,6 +133,32 @@ test "the code of a CPF is generated on the server; refused or out of reach, it 
     try equalText("server.unreachable", issue(facade.context, scratch, "11144477735").refused.key);
 }
 
+test "the pause between reloads is kept on the server, which refuses the next F5 for that long" {
+    var setup: Setup = undefined;
+    try setup.init();
+    defer setup.deinit();
+    const scratch = setup.api.allocator();
+    const access = setup.access.facade();
+    _ = access.signIn("529.982.247-25", "segredo123").done;
+    const facade = setup.admin.facade();
+    const keep = facade.reload_pause_fn.?;
+    try equalText("admin.sudo.required", keep(facade.context, scratch, "9").refused.key);
+    try equal(@as(u32, 5), facade.enter(scratch, "segredo123").done.reload_pause_s);
+    try equal(@as(u32, 60), keep(facade.context, scratch, "60").done);
+    try expect(access.reload() == null);
+    const why = access.reload().?;
+    try equalText("shell.reload.wait", why.key);
+    try equal(@as(u2, 1), why.count);
+    try equalText("seconds", why.names[0]);
+    try expect(try std.fmt.parseInt(u32, why.params[0].text, 10) > 5);
+    const long = keep(facade.context, scratch, "61").refused;
+    try equalText("min", long.names[0]);
+    try equalText("60", long.params[1].text);
+    setup.loop.down = true;
+    try equalText("server.unreachable", keep(facade.context, scratch, "9").refused.key);
+    try equalText("server.unreachable", access.reload().?.key);
+}
+
 test "the totals are recalculated on the server; refused, failing or out of reach, it is said" {
     var setup: Setup = undefined;
     try setup.init();

@@ -186,3 +186,53 @@ test "an administrator in the mode generates the code of a CPF, shown once, whic
     };
     try equal(Status.created, (try api.call(.post, guards.prefix ++ "/users", null, try api.encoded(user))).status);
 }
+
+test "F5: a session goes on once in each pause, and is told how long to wait; it costs no transaction" {
+    var api: Api = undefined;
+    try api.init();
+    defer api.deinit();
+    const token = try signIn(&api);
+    const done = api.memory.commits + api.memory.rollbacks;
+    try equal(Status.no_content, (try api.call(.post, guards.reload_path, token, "")).status);
+    const refused = try api.call(.post, guards.reload_path, token, "");
+    try equal(Status.too_many_requests, refused.status);
+    const why = try api.decoded(access_wire.Refused, refused);
+    try equalText("shell.reload.wait", why.key);
+    try equalText("seconds", why.params[0].name);
+    try expect(try std.fmt.parseInt(u32, why.params[0].value, 10) <= 5);
+    try equal(done, api.memory.commits + api.memory.rollbacks);
+    // What is not a reload does not wait, nor another session.
+    try equal(Status.ok, (try api.call(.get, guards.prefix ++ "/ledgers", token, "")).status);
+    try equal(Status.no_content, (try api.call(.post, guards.reload_path, try signIn(&api), "")).status);
+    try equal(Status.unauthorized, (try api.call(.post, guards.reload_path, null, "")).status);
+    try equal(Status.unauthorized, (try api.bypass(.post, guards.reload_path, null, "")).status);
+}
+
+test "an administrator in the mode changes the pause between reloads, kept and in force at once" {
+    var api: Api = undefined;
+    try api.init();
+    defer api.deinit();
+    const token = try signIn(&api);
+    const typed = try api.encoded(wire.PauseTyped{ .seconds = "12" });
+    try refusedWith(&api, .forbidden, "admin.sudo.required", api.call(.put, guards.pause_path, token, typed));
+    try equal(Status.unauthorized, (try api.bypass(.put, guards.pause_path, null, typed)).status);
+    var session: sessions.Session = .of(memory.ana, .{ .login = "ana", .name = "Ana Souza" }, 0);
+    session.admin = true;
+    const outside: guards.Ticket = .{ .actor = .{ .user = memory.ana }, .session = session, .token = "x" };
+    try equal(Status.forbidden, (try api.bypass(.put, guards.pause_path, &outside, typed)).status);
+
+    const entered = try api.decoded(wire.Sudo, try api.call(.post, guards.sudo_path, token, try password(&api, "segredo123")));
+    try equal(@as(u32, 5), entered.reload_pause_s);
+    try equal(Status.bad_request, (try api.call(.put, guards.pause_path, token, "\xff")).status);
+    const long = try api.encoded(wire.PauseTyped{ .seconds = "61" });
+    try refusedWith(&api, .unprocessable_content, "admin.reload.pause.invalid", api.call(.put, guards.pause_path, token, long));
+    try equal(@as(u32, 5), api.open.reloadPause());
+    // One that is not kept is not in force.
+    api.memory.commit_fails = error.NoDatabase;
+    try equal(Status.internal_server_error, (try api.call(.put, guards.pause_path, token, typed)).status);
+    try equal(@as(u32, 5), api.open.reloadPause());
+    api.memory.commit_fails = null;
+    try equal(@as(u32, 12), (try api.decoded(wire.Pause, try api.call(.put, guards.pause_path, token, typed))).seconds);
+    try equal(@as(?u32, 12), api.memory.store.reload_pause_s);
+    try equal(@as(u32, 12), (try api.decoded(wire.Sudo, try api.call(.get, guards.sudo_path, token, ""))).reload_pause_s);
+}

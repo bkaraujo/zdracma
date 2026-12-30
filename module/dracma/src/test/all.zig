@@ -20,6 +20,7 @@ test {
     _ = @import("domain/preferences/settings_test.zig");
     _ = @import("domain/access/access_test.zig");
     _ = @import("domain/access/signup_code_test.zig");
+    _ = @import("domain/access/reload_test.zig");
     _ = @import("domain/admin/admin_test.zig");
     _ = @import("domain/admin/health_test.zig");
     _ = @import("domain/admin/totals_test.zig");

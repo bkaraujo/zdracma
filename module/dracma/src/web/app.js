@@ -368,6 +368,30 @@ const App = (() => {
         },
     };
 
+    /**
+     * The page loaded with a session open is a reload (F5): the server says first whether its pause since the last one is
+     * over. Until it is, the page only counts the seconds left, and asks nothing else; then it goes on by itself.
+     */
+    const reload = async () => {
+        let done;
+        try {
+            done = await api("POST", "/reloads");
+        } catch (error) {
+            // The session that ended is already on Entrar; without the server, the screen says so.
+            if (error instanceof Expired) return;
+            if (!(error instanceof Offline)) throw error;
+        }
+        if (done?.refused?.key !== "shell.reload.wait") return render();
+        let seconds = Number(done.refused.params.find((param) => param.name === "seconds").value);
+        const line = h("p.muted.reload-wait", {role: "status"});
+        fill(content(), line);
+        for (; seconds > 0; seconds -= 1) {
+            line.textContent = t("shell.reload.wait", {seconds});
+            await new Promise((resolve) => setTimeout(resolve, 1000));
+        }
+        return reload();
+    };
+
     // Not jQuery's ready: with the scripts deferred, it can run before the last of them has registered its screens.
     // DOMContentLoaded comes once every deferred script has run.
     const start = () => {
@@ -378,7 +402,8 @@ const App = (() => {
             event.preventDefault();
             go(event.currentTarget.getAttribute("href"));
         });
-        render();
+        if (session.get()) reload();
+        else render();
     };
     // A deferred script runs while readyState is still "interactive", before DOMContentLoaded.
     if (document.readyState === "complete") start();

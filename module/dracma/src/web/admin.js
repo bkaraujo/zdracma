@@ -16,7 +16,7 @@
 
     /** The mode: unknown until asked; locked, on or expired. */
     const state = {token: null, phase: "unknown", untilMs: 0, until: "", lastsMs: 900_000, report: null, failed: "", level: "all",
-        asked: "", code: null, codeSaid: "", tab: 0, running: false};
+        asked: "", code: null, codeSaid: "", pause: "", pauseSaid: "", tab: 0, running: false};
     let timer = null;
     let drawn = null;
 
@@ -28,6 +28,8 @@
 
     const kept = (sudo) => {
         state.lastsMs = Number(sudo.lasts_ms) || state.lastsMs;
+        state.pause = String(sudo.reload_pause_s ?? "");
+        state.pauseSaid = "";
         if (Number(sudo.remaining_ms) <= 0) return false;
         state.phase = "on";
         state.untilMs = Date.now() + Number(sudo.remaining_ms);
@@ -215,6 +217,40 @@
                 h("span.caption", made ? App.t("admin.ui.signup.note", {login: made.login, until: made.until}) : "")));
     };
 
+    /** The pause between two reloads (F5) of a session, for everyone; what is typed is kept as the screen is drawn again. */
+    const pauseCard = () => {
+        const field = App.labeled({name: "reload-pause", caption: App.t("admin.ui.reload.seconds"), value: state.pause});
+        const button = h("button.primary", {type: "submit", "data-action": "save_pause"}, App.t("ui.common.save"));
+        const said = App.saidLine();
+        said.textContent = state.pauseSaid;
+        const input = field.querySelector("input");
+        input.setAttribute("inputmode", "numeric");
+        input.addEventListener("input", () => {
+            state.pause = input.value;
+            state.pauseSaid = said.textContent = "";
+        });
+        const form = h("form.admin-signup-form", {novalidate: true}, field, button);
+        form.addEventListener("submit", (event) => {
+            event.preventDefault();
+            App.busy(button, async () => {
+                const done = await App.api("PUT", "/admin/reload-pause",
+                    {send: "admin.PauseTyped", body: {seconds: input.value}, as: "admin.Pause"});
+                if (!done.ok && done.refused.key === "admin.sudo.required") {
+                    state.phase = "expired";
+                } else if (!done.ok) {
+                    state.pauseSaid = App.said(done.refused);
+                } else {
+                    state.pause = String(done.value.seconds);
+                    state.pauseSaid = "";
+                    Toast.show(App.t("admin.ui.reload.saved", {seconds: state.pause}));
+                }
+                again();
+            }, () => Toast.show(App.said({key: "server.unreachable"})));
+        });
+        return h("section.card.admin-pause", {"data-pause": ""},
+            h("strong", App.t("admin.ui.reload.title")), h("div.caption", App.t("admin.ui.reload.text")), form, said);
+    };
+
     /** Whether the token of the session is still the one of `state`: an answer of another session changes nothing. */
     const mine = (token) => state.token === token;
 
@@ -297,7 +333,7 @@
     const health = () => {
         if (state.tab === 1) return h("div.admin", banner(), tabs(), maintenance());
         const report = state.report;
-        return h("div.admin", banner(), tabs(), tools(), signupCard(),
+        return h("div.admin", banner(), tabs(), tools(), signupCard(), pauseCard(),
             report ? h("div.admin-cards", report.cards.map(card)) : null,
             report && report.minutes.length > 0 ? minutes(report.minutes) : null,
             report ? notices(report.notices) : null);

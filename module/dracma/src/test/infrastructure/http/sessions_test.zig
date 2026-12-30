@@ -151,3 +151,22 @@ test "the administrator mode of a session: entered until a time, left, and count
     try equal(@as(i64, 0), open.find(&admin, 1).?.sudo_until_ms);
     try equal(sessions.Sessions.Stats{ .open = 2, .waiting = 0, .sudo = 0 }, open.stats(5_000));
 }
+
+test "a session reloads once in each pause; one refused does not make it longer, and another session does not wait" {
+    var open: sessions.Sessions = .init(gpa, io, .{});
+    defer open.deinit();
+    const one = try open.open(session(0));
+    const other = try open.open(session(0));
+    try equal(@as(i64, 0), open.reload(&one, 1000));
+    try equal(@as(i64, 4000), open.reload(&one, 2000));
+    try equal(@as(i64, 0), open.reload(&other, 2000));
+    try equal(@as(i64, 1), open.reload(&one, 5999));
+    try equal(@as(i64, 0), open.reload(&one, 6000));
+    try equal(@as(i64, 5000), open.reload(&one, 6000));
+    try equal(@as(i64, 0), open.reload("x", 6000));
+
+    try equal(@as(u32, 5), open.reloadPause());
+    open.setReloadPause(2);
+    try equal(@as(u32, 2), open.reloadPause());
+    try equal(@as(i64, 0), open.reload(&one, 8000));
+}

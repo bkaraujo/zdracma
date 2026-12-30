@@ -39,6 +39,8 @@ dracma:
       idle_timeout_ms: 1800000
       signup: true
       max_failures: 5
+      # Seconds between two reloads (F5) of a session, 1 to 60. The pause saved on the screen Administração comes before it.
+      reload_pause_s: 5
 
     persistence:
       # The owner of the database: runs the migrations of the schemas `app` and `finance` and creates the users, so it

@@ -13,12 +13,25 @@ pub const Password = struct {
 };
 
 /// How long the mode still lasts (0 is off), when it ends (`HH:MM` in the time of the server), and how long an entry
-/// lasts (`dracma.admin.sudo_ms`).
+/// lasts (`dracma.admin.sudo_ms`). With it, the pause between two reloads (F5) as it is now, in seconds.
 pub const Sudo = struct {
     remaining_ms: u64 = 0,
     until: []const u8 = "",
     lasts_ms: u64 = 0,
-    pub const protobuf = .{ .remaining_ms = 1, .until = .{ 2, .string }, .lasts_ms = 3 };
+    reload_pause_s: u32 = 0,
+    pub const protobuf = .{ .remaining_ms = 1, .until = .{ 2, .string }, .lasts_ms = 3, .reload_pause_s = 4 };
+};
+
+/// The pause between two reloads as an administrator typed it: the server checks it.
+pub const PauseTyped = struct {
+    seconds: []const u8 = "",
+    pub const protobuf = .{ .seconds = .{ 1, .string } };
+};
+
+/// The pause as it was kept.
+pub const Pause = struct {
+    seconds: u32 = 0,
+    pub const protobuf = .{ .seconds = 1 };
 };
 
 /// The CPF an administrator asks a code of Criar usuário for.

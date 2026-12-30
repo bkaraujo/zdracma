@@ -34,6 +34,8 @@ pub const MemoryAccess = struct {
     /// The hash and the CPF of the last code of Criar usuário kept; a user of the routes must give it.
     code_hash: [64]u8 = @splat(0),
     code_login: [access.cpf_len]u8 = @splat(0),
+    /// The pause between reloads kept, in seconds.
+    reload_pause_s: ?u32 = null,
 
     pub fn directory(self: *MemoryAccess) directories.AccessDirectory {
         return .{
@@ -54,6 +56,7 @@ pub const MemoryAccess = struct {
             .remove_ledger_fn = removeLedger,
             .import_legacy_fn = importLegacy,
             .keep_code_fn = keepCode,
+            .keep_reload_pause_fn = keepReloadPause,
         };
     }
 
@@ -95,6 +98,11 @@ pub const MemoryAccess = struct {
 
     fn keep(self: *MemoryAccess, login: []const u8) void {
         @memcpy(self.last_login[0..login.len], login);
+    }
+
+    fn keepReloadPause(context: *anyopaque, seconds: u32) anyerror!void {
+        try write(context);
+        of(context).reload_pause_s = seconds;
     }
 
     fn ledgers(context: *anyopaque, scratch: Allocator) anyerror![]const access.Ledger {

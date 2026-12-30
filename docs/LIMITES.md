@@ -14,6 +14,7 @@ O build (`build/rules/limits.zig`) falha se esta tabela e o código divergirem. 
 | `project.item.description` | 2 | 80 |
 | `project.name` | - | 60 |
 | `rule.prefix` | 3 | 80 |
+| `session.reload_pause` | 1 | 60 |
 | `transaction.description` | - | 80 |
 | `transaction.installments` | 2 | 999 |
 | `transaction.legs` | 2 | 10000 |

@@ -181,7 +181,7 @@ pub const Refused = struct {
         return .{ .kind = @enumFromInt(@intFromEnum(given.kind)), .key = given.key };
     }
 
-    /// The refusal again, without its parameters (the client shows them in the text, and the ones of access have none).
+    /// The refusal again, without its parameters, which `client/remote.zig` keeps.
     pub fn refusal(self: Refused) refusals.Refusal {
         return .{ .kind = @enumFromInt(@intFromEnum(self.kind)), .key = self.key };
     }

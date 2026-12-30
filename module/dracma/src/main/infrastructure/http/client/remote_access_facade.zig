@@ -48,6 +48,7 @@ pub const RemoteAccessFacade = struct {
             .rename_fn = rename,
             .remove_ledger_fn = removeLedger,
             .import_legacy_fn = importLegacy,
+            .reload_fn = reload,
         };
     }
 
@@ -167,6 +168,10 @@ pub const RemoteAccessFacade = struct {
 
     fn importLegacy(_: *anyopaque) bool {
         return false;
+    }
+
+    fn reload(context: *anyopaque) ?Refusal {
+        return of(context).write(.post, "/api/v1/reloads", null);
     }
 
     /// A write: null when the server took it, else why not.
