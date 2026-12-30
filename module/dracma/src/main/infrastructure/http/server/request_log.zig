@@ -1,6 +1,7 @@
-//! The filter that says in the log, at `debug`, each URL asked of the server: the page, its files and the API. It comes
-//! first in the chain, so what the other filters refuse shows too. The URL is written encoded again, so what comes from
-//! outside cannot break the line, and what was typed in a search (names, descriptions) is left out.
+//! The filter that says in the log, at `debug`, each URL asked of the server (the page, its files and the API) and how
+//! long its answer took, so the line comes once it is ready, or failed. It comes first in the chain, so what the other
+//! filters refuse shows too. The URL is written encoded again, so what comes from outside cannot break the line, and
+//! what was typed in a search (names, descriptions) is left out.
 const std = @import("std");
 
 const message = @import("commons/protocol/http/message.zig");
@@ -13,16 +14,19 @@ const module_name: []const u8 = "dracma.infrastructure.http.server";
 pub const filter: server.Filter = .{ .call = run };
 
 fn run(_: ?*anyopaque, arena: std.mem.Allocator, request: *message.Request, next: server.Next) anyerror!message.Response {
-    const logger = @import("commons/logger.zig");
-    logger.debug(module_name, "{t} {f}", .{ request.method, Url{ .request = request } });
+    const watch: @import("commons/clock.zig").Stopwatch = .start();
+    defer watch.debug(module_name, "{f}", .{URL{ .request = request }});
     return next.run(arena, request);
 }
 
-/// The path and the query of a request, for `{f}`.
-const Url = struct {
+/// The method of a request, in upper case, its path and its query, for `{f}`.
+const URL = struct {
     request: *const message.Request,
 
-    pub fn format(self: Url, out: *std.Io.Writer) std.Io.Writer.Error!void {
+    pub fn format(self: URL, out: *std.Io.Writer) std.Io.Writer.Error!void {
+        for (@tagName(self.request.method)) |letter| try out.writeByte(std.ascii.toUpper(letter));
+        try out.writeByte(' ');
+
         const encode = std.Uri.Component.percentEncode;
         try encode(out, self.request.path, plain);
         for (self.request.query, 0..) |param, index| {

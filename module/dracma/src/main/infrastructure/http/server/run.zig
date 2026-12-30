@@ -217,8 +217,12 @@ fn serve(init: std.process.Init, http: config.Http, reactor: *reactor_module.Rea
     try api.ledgers.register(&router);
     try api.screens.register(&router);
     try api.admin.register(&router);
-    const asked = @import("infrastructure/http/server/request_log.zig").filter;
-    const filters = [_]@import("commons/protocol/http/server.zig").Filter{ asked, api.meter.filter(), api.web.filter(), api.guard.filter() };
+    const filters = [_]@import("commons/protocol/http/server.zig").Filter{
+        @import("infrastructure/http/server/request_log.zig").filter,
+        api.meter.filter(),
+        api.web.filter(),
+        api.guard.filter()
+    };
 
     const Dispatcher = @import("commons/web/dispatcher.zig").Dispatcher;
     var dispatcher = Dispatcher{ .router = &router };
