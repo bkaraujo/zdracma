@@ -43,6 +43,8 @@ pub const Listed = union(enum) {
     account: struct { id: Id, days: Range },
     /// The purchases in installments that have one in the days.
     installments: Range,
+    /// Those with a leg in the days.
+    days: Range,
 };
 const Range = @import("domain/ledger/period.zig").Range;
 

@@ -105,6 +105,29 @@ test "what an account held as a month begins is in the last total before it, in 
     try equal(periods.Balances{}, periods.heldBefore(&totals, bank, .{ .year = 2026, .month = 2 }));
 }
 
+test "what the accounts held before a day is the same from the totals and from every leg" {
+    const parts = @import("../../infrastructure/http/memory_parts.zig");
+    const periods = @import("domain/ledger/period.zig");
+    var b: Book = try .init(gpa);
+    defer b.deinit();
+    const a = b.scratch();
+    try move(&b, fixture.salary, fixture.bank_a, 100000, d(2026, 11, 5), true);
+    try move(&b, fixture.bank_a, fixture.market, 700, d(2026, 12, 3), true);
+    try move(&b, fixture.bank_b, fixture.market, 50, d(2026, 12, 9), false);
+    try move(&b, fixture.bank_a, fixture.card, 9000, d(2026, 12, 20), true);
+    const totals = try parts.totalsOf(&b.ledger, a);
+    const days = [_]@import("domain/shared/date.zig").Date{ d(2026, 11, 1), d(2026, 12, 1), d(2026, 12, 10), d(2027, 1, 1) };
+    for ([_]book.Id{ fixture.banks, fixture.salary, fixture.card, fixture.expense }) |account| {
+        const members = try periods.membersOf(a, &b.ledger.chart, &.{account});
+        for (days) |day| {
+            b.ledger.totals = null;
+            const expected = periods.openingOf(&b.ledger, &members, day);
+            b.ledger.totals = totals;
+            try equal(expected, periods.openingOf(&b.ledger, &members, day));
+        }
+    }
+}
+
 test "a month with nothing but planned legs is no flow until the planned count" {
     var b: Book = try .init(gpa);
     defer b.deinit();

@@ -69,6 +69,9 @@ pub const read_totals = "select " ++ joined(&total_columns) ++
 /// The transactions with a leg of the accounts `$4` from the day `$2` to the day `$3`.
 pub const of_accounts = "select cod_transaction from finance.transaction_split where cod_ledger = $1 " ++
     "and dat_effective between $2::date and $3::date and cod_account = any ($4::uuid[])";
+/// The transactions with a leg from the day `$2` to the day `$3`.
+pub const of_days = "select cod_transaction from finance.transaction_split where cod_ledger = $1 " ++
+    "and dat_effective between $2::date and $3::date";
 /// The purchases in installments that have one from the day `$2` to the day `$3`, reversed or not.
 pub const of_installments = "select s.cod_transaction from finance.transaction_split s join finance.transaction t " ++
     "on t.cod_ledger = s.cod_ledger and t.id_transaction = s.cod_transaction where s.cod_ledger = $1 " ++

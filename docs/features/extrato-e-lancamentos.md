@@ -9,6 +9,8 @@ Partidas dobradas: 2 ou mais pernas, entra = sai. O extrato mostra as contas com
 
 No modo `client` o cálculo vem pronto do servidor; o desktop só desenha. Salvar, Estornar e Excluir trazem na resposta a tela e a gaveta recalculadas (desktop e web), sem recarregar.
 
+No `server`, o Extrato tira o saldo inicial do resumo por conta e mês (`finance.account_month`) e lê só as transações do mês.
+
 ## Código
 
 - `module/dracma/src/main/domain/ledger/`

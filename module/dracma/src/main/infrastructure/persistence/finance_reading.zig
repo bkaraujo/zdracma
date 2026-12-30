@@ -136,6 +136,10 @@ pub fn part(gpa: Allocator, scratch: Allocator, conn: *pg.Connection, asked: Ask
             const days = try daysOf(scratch, range);
             try fill(scratch, conn, &.{ asked.key, days[0], days[1] }, kept, listed(rows.of_installments));
         },
+        .days => |range| {
+            const days = try daysOf(scratch, range);
+            try fill(scratch, conn, &.{ asked.key, days[0], days[1] }, kept, listed(rows.of_days));
+        },
     }
     return replica;
 }

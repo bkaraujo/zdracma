@@ -295,6 +295,12 @@ pub const EntriesUseCase = struct {
 };
 
 /// The transaction Lançar asks for: the value leaves one side for the other, in installments when more than one.
+/// What the Extrato of `month` reads of the ledger: the balances before it in the totals, and the transactions of it.
+pub fn statementPart(month: date.YearMonth) shared.Part {
+    const only: shared.Months = .{ .first = month, .last = month };
+    return .{ .totals = only, .listed = .{ .days = only.days() } };
+}
+
 /// What Parcelamentos of `month` reads of the ledger.
 pub fn installmentsPart(month: date.YearMonth) shared.Part {
     const month_only: shared.Months = .{ .first = month, .last = month };
