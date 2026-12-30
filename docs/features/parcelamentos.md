@@ -6,6 +6,8 @@ A tela mostra o total do mês, o que falta pagar depois dele, as parcelas dos me
 
 No modo `client` o cálculo vem pronto do servidor; o desktop só desenha.
 
+No `server`, a tela lê do resumo por conta e mês (`finance.account_month`) o total dos meses à frente, e das transações só as compras com parcela no mês, das quais sai o restante.
+
 ## Código
 
 - `module/dracma/src/main/domain/ledger/installments.zig`

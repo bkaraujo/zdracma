@@ -232,7 +232,7 @@ fn statement(context: ?*anyopaque, req: *WebRequest) anyerror!Response {
 fn installments(context: ?*anyopaque, req: *WebRequest) anyerror!Response {
     const self = of(context);
     const month = monthOf(req) orelse return answers.refused(req.arena, no_month, .unprocessable_content);
-    const loaded = switch (try viewed(self, req)) {
+    const loaded = switch (try partly(self, req, entries.installmentsPart(month))) {
         .answer => |answer| return answer,
         .ledger => |value| value,
     };
