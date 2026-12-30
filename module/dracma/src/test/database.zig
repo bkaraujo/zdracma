@@ -388,6 +388,7 @@ fn expectTotals(connection: *pg.Connection, scratch: std.mem.Allocator, whole: *
     try screens.budgets();
     try screens.statements();
     try screens.home();
+    try screens.chart();
 }
 
 /// Each screen, worked out on what it reads of the ledger and on the ledger whole.
@@ -497,6 +498,20 @@ const Screens = struct {
             }
         }
         try std.testing.expect(moved > 0);
+    }
+
+    /// Plano de contas, on days in the middle and at the end of a month.
+    fn chart(self: Screens) !void {
+        const records = @import("application/usecases/records_use_case.zig");
+        var held: usize = 0;
+        for ([_]@TypeOf(day){ .{ .year = 2026, .month = 6, .day = 30 }, .{ .year = 2026, .month = 11, .day = 12 }, day, .{ .year = 2026, .month = 12, .day = 31 } }) |at| {
+            var part = try self.read(records.chartPart(at));
+            defer part.deinit();
+            const expected = try (records.RecordsUseCase{ .ledger = self.whole }).chart(self.scratch, at, "");
+            try std.testing.expectEqualDeep(expected, try (records.RecordsUseCase{ .ledger = &part.ledger }).chart(self.scratch, at, ""));
+            held += @intFromBool(!expected.assets.total.isZero());
+        }
+        try std.testing.expect(held > 0);
     }
 
     /// Parcelamentos, month by month.

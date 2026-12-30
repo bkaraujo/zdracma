@@ -8,6 +8,8 @@ A tela não mostra saldos. Os grupos do segundo nível começam fechados; o cliq
 
 No modo `client` o cálculo vem pronto do servidor; o desktop só desenha.
 
+No `server`, os saldos vêm do resumo por conta e mês (`finance.account_month`), mais as transações do mês até o dia pedido.
+
 ## Código
 
 - `module/dracma/src/main/domain/ledger/chart.zig`

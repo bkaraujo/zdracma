@@ -1,3 +1,4 @@
+// imports: 11
 //! Use cases of the screens of the records (Plano de contas, and next Projetos and Orçamento) as the server computes
 //! them: what each screen shows of the ledger comes ready, so that a client only draws it. The results live in
 //! `scratch` and borrow from the ledger: valid until it changes.
@@ -281,6 +282,13 @@ pub const RecordsUseCase = struct {
         return periods.openingOf(self.ledger, &members, day).realized;
     }
 };
+
+/// What Plano de contas at the end of `day` reads of the ledger: the balances as the month of the day after begins, and
+/// the transactions of that month up to `day` (none when it is the last of its month).
+pub fn chartPart(day: date.Date) @import("application/ports/shared_ledger.zig").Part {
+    const month = date.monthOf(date.fromSerial(date.serial(day) + 1));
+    return .{ .totals = .{ .first = month, .last = month }, .listed = .{ .days = .{ .first = date.first(month), .last = day } } };
+}
 
 fn usedOf(lines: []const reports.Line) Money {
     var total: Money = .zero;

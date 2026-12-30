@@ -313,11 +313,11 @@ fn reversal(context: ?*anyopaque, req: *WebRequest) anyerror!Response {
 fn chart(context: ?*anyopaque, req: *WebRequest) anyerror!Response {
     const self = of(context);
     const day = dayOf(self, req) orelse return answers.refused(req.arena, no_day, .unprocessable_content);
-    const loaded = switch (try viewed(self, req)) {
+    const records = @import("application/usecases/records_use_case.zig");
+    const loaded = switch (try partly(self, req, records.chartPart(day))) {
         .answer => |answer| return answer,
         .ledger => |value| value,
     };
-    const records = @import("application/usecases/records_use_case.zig");
     const use_case: records.RecordsUseCase = .{ .ledger = &loaded.replica.ledger };
     const computed = try use_case.chart(req.arena, day, req.http.parameter("search") orelse "");
     return try answers.encode(req.arena, .ok, try wire.chartOf(req.arena, computed));
