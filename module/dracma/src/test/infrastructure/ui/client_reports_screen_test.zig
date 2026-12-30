@@ -245,6 +245,33 @@ test "client mode: a change kept draws the screen again as it is, never loading,
 const panel = uis.Id.root.child("drawer").child("panel");
 const legs_body = panel.child("body").child("content");
 
+test "standalone mode: a change kept is worked out on the ledger in memory, and only F5 or another opening reads again" {
+    var setup: Setup = undefined;
+    try setup.init(.read);
+    defer setup.deinit();
+    const desk = &setup.desk;
+    const book = &desk.application.book.?;
+    desk.application.library.?.reports.?.kept_here = true;
+    try setup.open(.evolution);
+    const before = setup.server.asked;
+
+    book.pending = try setup.store.store().load(gpa, book.ledger().id);
+    book.version += 1;
+    try desk.draw();
+    try setup.shows(screen.child("grid"));
+    try setup.land();
+    try equal(before, setup.server.asked);
+
+    book.pending = try setup.store.store().load(gpa, book.ledger().id);
+    try desk.draw();
+    try setup.lacks(waiting);
+    try setup.land();
+    try equal(before + 1, setup.server.asked);
+
+    try setup.open(.home);
+    try equal(before + 2, setup.server.asked);
+}
+
 /// The first entry of the Extrato opened, its drawer landed.
 fn drawn(setup: *Setup) !void {
     try setup.desk.visit(.statement);

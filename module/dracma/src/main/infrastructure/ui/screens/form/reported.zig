@@ -1,8 +1,9 @@
 //! A report a screen draws, kept between frames: each event (a move of the pointer) draws a frame, and the report reads
-//! the whole ledger. In the client mode it is asked of the server, which computes it, on the queue of the reads, and the
-//! screen draws what came or that it is on its way; in the others it is computed here from the ledger. It is asked or
-//! computed again only when what it depends on changes: the ledger read (never told by its address, which another ledger
-//! takes), its version, what is asked and, in the client mode, the screen being opened again.
+//! the ledger. In the client mode it is asked of the server, which computes it, and in the standalone mode of the facade
+//! that reads its part of the database (`local_report_facade.zig`), both on the queue of the reads: the screen draws
+//! what came or that it is on its way. The book of this device is computed here. It is asked or computed again only
+//! when what it depends on changes: the ledger read (never told by its address, which another ledger takes), its
+//! version, what is asked and, where it is asked of a facade, the screen being opened again.
 const std = @import("std");
 const Allocator = std.mem.Allocator;
 
@@ -17,7 +18,7 @@ const themes = @import("infrastructure/ui/toolkit/theme.zig");
 const uis = @import("infrastructure/ui/toolkit/ui.zig");
 const Ui = uis.Ui;
 
-/// Where the reports of the client mode come from, and the queue they are asked on (none: asked at once).
+/// Where the reports of the client and standalone modes come from, and the queue they are asked on (none: at once).
 pub const Source = struct { facade: facades.ReportFacade, runner: ?*runners.Runner = null };
 
 /// What a report depends on; `visit` is which opening of the screen it was asked at.
@@ -76,6 +77,14 @@ pub const Reported = struct {
         if (!std.meta.eql(self.asked, @as(?Key, key))) {
             self.asking.drop();
             const again = if (self.asked) |last| last.visit == key.visit and last.same(key) else false;
+            // The version only goes up with a change kept: a ledger read again (F5) is another reading of the same one.
+            const changed = if (self.asked) |last| again and last.book.version != key.book.version else false;
+            if (changed and source.facade.kept_here) {
+                const found = try reports.answer(context.book.ledger(), context.scratch, request);
+                self.asked = key;
+                try self.keep(found);
+                return .{ .ready = &self.value };
+            }
             try self.asking.ask(source.runner, source.facade, .{ .ledger = ledger, .asked = .{ .request = request, .again = again } });
             self.asked = key;
             try self.settle(context);
@@ -102,17 +111,20 @@ pub const Reported = struct {
     fn settle(self: *Reported, context: *Context) !void {
         const answer = self.asking.take() orelse return;
         switch (answer.result) {
-            .report => |found| {
-                self.held = null;
-                _ = self.arena.reset(.retain_capacity);
-                const copies = @import("infrastructure/ui/shell/copy.zig");
-                self.value = try copies.deep(self.arena.allocator(), found);
-                self.held = self.asked;
-            },
+            .report => |found| try self.keep(found),
             .refused => |refusal| context.warn(try context.refusal(refusal)),
             // The window goes back to Entrar.
             .expired => context.book.expired = true,
         }
+    }
+
+    /// `found`, what was last asked, takes the place of the report there was; copied, so that it outlives the ledger.
+    fn keep(self: *Reported, found: reports.Report) !void {
+        self.held = null;
+        _ = self.arena.reset(.retain_capacity);
+        const copies = @import("infrastructure/ui/shell/copy.zig");
+        self.value = try copies.deep(self.arena.allocator(), found);
+        self.held = self.asked;
     }
 };
 

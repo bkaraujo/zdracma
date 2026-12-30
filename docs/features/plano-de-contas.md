@@ -6,7 +6,7 @@ No máximo 3 níveis, contando a raiz (limite `account.depth`, 2 abaixo dela): c
 
 A tela não mostra saldos. Os grupos do segundo nível começam fechados; o clique na linha abre e fecha; ao sair da tela isso é esquecido. O diálogo de excluir sempre mostra o campo da conta de destino.
 
-No modo `client` o cálculo vem pronto do servidor; o desktop só desenha.
+No modo `client` o cálculo vem pronto do servidor; o desktop só desenha. O `standalone` lê e calcula o mesmo, sem HTTP.
 
 No `server`, os saldos vêm do resumo por conta e mês (`finance.account_month`), mais as transações do mês até o dia pedido.
 
@@ -24,7 +24,7 @@ Na ordem em que as funções rodam: cada passo é chamado pelo anterior, pela me
 
 **Desktop**
 
-- **Ver o plano:** `screens/chart.zig:build` → `reported.zig:get` → no `client`, `remote_report_facade.zig:read`; nos outros modos, `screen_reports_use_case.zig:answer` → `records_use_case.zig:chart`
+- **Ver o plano:** `screens/chart.zig:build` → `reported.zig:get` → no `client`, `remote_report_facade.zig:read`; no `standalone`, `local_report_facade.zig:read` → `screen_reading_use_case.zig:read` → `screen_reports_use_case.zig:answer` → `records_use_case.zig:chart`
 - **Criar ou editar conta:** `account_form.zig:save` → `actions.zig:createAccount` ou `actions.zig:changeAccount`
 - **Inativar ou reativar:** `screens/chart.zig:freeze` → `actions.zig:freezeAccount`
 - **Excluir:** `account_removal.zig:delete` → `actions.zig:deleteAccount`

@@ -709,6 +709,13 @@ test "the ledger chosen is read from and kept in the database, as its user; a re
     defer apart.close();
     try std.testing.expect(alice_ledger.writable);
     try std.testing.expectEqualDeep(kept, Print.of(&apart));
+    // The screens read their part over it, in a transaction that ends: read twice, the same as computed on the whole.
+    const LocalReportFacade = @import("infrastructure/ui/screens/facade/local/local_report_facade.zig").LocalReportFacade;
+    var local: LocalReportFacade = .{ .use_case = .{ .parts = reader_ledger.parts() } };
+    const reports = @import("application/usecases/screen_reports_use_case.zig");
+    const asked: reports.Request = .{ .statement = .{ .month = date.monthOf(today), .show = .both } };
+    const computed = try reports.answer(apart.ledger(), scratch, asked);
+    for (0..2) |_| try std.testing.expectEqualDeep(computed, local.facade().read(scratch, ledger.id, .{ .request = asked }).report);
     // What the database gives back is what was written: writing all of it once more would change nothing.
     const confirm = @import("infrastructure/ui/shell/confirm.zig");
     const snapshot = @import("domain/replication/snapshot.zig");

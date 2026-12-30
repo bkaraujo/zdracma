@@ -4,7 +4,7 @@ O que espera rede, banco ou disco sai da thread que desenha, em três filas: gra
 
 Gravação sem resposta é conferida no livro relido, para não ser feita duas vezes.
 
-No modo `client`, salvar não põe a tela em "Carregando": a resposta traz recalculado o que ela mostra, e até lá fica o que havia.
+No modo `client`, salvar não põe a tela em "Carregando": a resposta traz recalculado o que ela mostra, e até lá fica o que havia. No `standalone`, o mesmo: a tela é recalculada sobre o livro gravado, que está em memória, sem reler o banco.
 
 F5 (`standalone` e `client`) relê o que a janela mostra: o livro e os relatórios da tela, as listas de Escolher livro e de Livro e membros, ou a saúde na Administração. O que havia fica na tela até a resposta, e um aviso diz "Dados atualizados" ou por que não deu. Enquanto o livro é relido, gravar é recusado. No `client`, o servidor impõe uma pausa entre dois F5 ([`servidor-sob-carga.md`](servidor-sob-carga.md)): antes do fim dela nada é relido, e o aviso diz quanto falta.
 

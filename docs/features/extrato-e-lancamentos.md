@@ -7,7 +7,7 @@ Partidas dobradas: 2 ou mais pernas, entra = sai. O extrato mostra as contas com
 - No painel e no Lançar, a lista de contas é a árvore toda; só conta do 3º nível (raiz › grupo › conta) pode ser escolhida. O que se digita filtra ao vivo e mantém os grupos acima do que achou; achar um grupo mostra o que está nele. A conta de outro nível já gravada num lançamento continua nele enquanto não for trocada.
 - Mês fechado recusa criar, alterar ou remover o que tem data efetiva até o fim dele.
 
-No modo `client` o cálculo vem pronto do servidor; o desktop só desenha. Salvar, Estornar e Excluir trazem na resposta a tela e a gaveta recalculadas (desktop e web), sem recarregar.
+No modo `client` o cálculo vem pronto do servidor; o desktop só desenha. O `standalone` lê e calcula o mesmo, sem HTTP. Salvar, Estornar e Excluir trazem na resposta a tela e a gaveta recalculadas (desktop e web), sem recarregar.
 
 No `server`, o Extrato tira o saldo inicial do resumo por conta e mês (`finance.account_month`) e lê só as transações do mês; o painel do lançamento lê só ele, as contas e os projetos.
 
@@ -27,7 +27,7 @@ Do pedido até o banco, na ordem das chamadas. O build confere que cada `arquivo
 
 **Desktop**
 
-- **Ver o Extrato:** `form/statement.zig:build` → `reported.zig:get` → no `client`, `remote_report_facade.zig:read`; nos outros modos, `screen_reports_use_case.zig:answer` → `entries_use_case.zig:statement`
+- **Ver o Extrato:** `form/statement.zig:build` → `reported.zig:get` → no `client`, `remote_report_facade.zig:read`; no `standalone`, `local_report_facade.zig:read` → `screen_reading_use_case.zig:read` → `screen_reports_use_case.zig:answer` → `entries_use_case.zig:statement`
 - **Lançar:** `entry_form.zig:save` → `entries_use_case.zig:launched` → `entry_writes.zig:create`
 - **Salvar:** `statement_drawer.zig:save` → `entry_edit.zig:save` → `entry_writes.zig:change`
 - **Estornar e desfazer:** `statement_drawer.zig:reverse` ou `statement_drawer.zig:undo` → `drawer_use_case.zig:reversing` ou `drawer_use_case.zig:undoing` → `entry_writes.zig:reverse`

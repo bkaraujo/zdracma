@@ -1,3 +1,4 @@
+// coverage: off
 //! Adapter of the port `LedgerStore` over the ledger chosen in the standalone mode: read and written on the connection of
 //! the user of the session (`PostgresAccessDirectory`), so the policies of the database see who writes. A change is kept
 //! as what its events changed in the ledger in memory, in one transaction: the entity of each event is written as it is
@@ -5,11 +6,13 @@
 //! rules. A ledger the user only reads refuses every change (`Denied`); so does a database that is no
 //! longer claimed (`Unclaimed`), and one claimed again since the ledger was read asks for another reading (`Changed`). The
 //! connection of the session does not come back once it fell: `Expired`, and the window goes back to Entrar.
+//! It is the adapter of the port `LedgerParts` too: what a screen shows, read as the server reads it.
 const std = @import("std");
 const Allocator = std.mem.Allocator;
 
+const LedgerParts = @import("application/ports/ledger_parts.zig").LedgerParts;
 const stores = @import("application/ports/ledger_store.zig");
-const logger = @import("commons/logger.zig");
+const Part = @import("application/ports/shared_ledger.zig").Part;
 const persistence = @import("commons/persistence.zig");
 const events = @import("domain/replication/event.zig");
 const replicas = @import("domain/replication/replica.zig");
@@ -37,9 +40,13 @@ pub const FinanceLedger = struct {
         return .{ .context = self, .load_fn = load, .persist_fn = persist };
     }
 
+    /// Valid while `self` is.
+    pub fn parts(self: *FinanceLedger) LedgerParts {
+        return .{ .context = self, .read_fn = readPart };
+    }
+
     // Everything below needs a live server: the SQL and the rows are tested apart, the whole in `test/database.zig`.
 
-    // coverage: off
     fn load(context: *anyopaque, gpa: Allocator, ledger: Id) anyerror!replicas.Replica {
         const self: *FinanceLedger = @ptrCast(@alignCast(context));
         const guard = &self.directory.guard;
@@ -49,7 +56,29 @@ pub const FinanceLedger = struct {
         return self.read(conn, gpa, ledger) catch |err| if (conn.broken) error.Expired else err;
     }
 
-    // coverage: off
+    fn readPart(context: *anyopaque, gpa: Allocator, ledger: Id, wanted: Part) anyerror!replicas.Replica {
+        const self: *FinanceLedger = @ptrCast(@alignCast(context));
+        const guard = &self.directory.guard;
+        guard.lockUncancelable(self.directory.io);
+        defer guard.unlock(self.directory.io);
+        const conn = try self.directory.connection();
+        return partOf(conn, gpa, ledger, wanted) catch |err| if (conn.broken) error.Expired else err;
+    }
+
+    /// In one transaction, so that its selects see one instant: a change may be kept meanwhile on the other session.
+    fn partOf(conn: *persistence.Connection, gpa: Allocator, ledger: Id, wanted: Part) !replicas.Replica {
+        var arena: std.heap.ArenaAllocator = .init(gpa);
+        defer arena.deinit();
+        var text: [36]u8 = undefined;
+        const reading = @import("infrastructure/persistence/finance_reading.zig");
+        try conn.exec("begin isolation level repeatable read read only", &.{});
+        errdefer conn.exec("rollback", &.{}) catch {};
+        var replica = try reading.part(gpa, arena.allocator(), conn, .{ .ledger = ledger, .key = ids.text(ledger, &text), .part = wanted });
+        errdefer replica.deinit();
+        try conn.exec("commit", &.{});
+        return replica;
+    }
+
     fn read(self: *FinanceLedger, conn: *persistence.Connection, gpa: Allocator, ledger: Id) !replicas.Replica {
         var arena: std.heap.ArenaAllocator = .init(gpa);
         defer arena.deinit();
@@ -66,11 +95,9 @@ pub const FinanceLedger = struct {
         const noted = self.of orelse self;
         noted.writable = rows.flagOf(try reading.first(arena.allocator(), conn, rows.writes, &.{key}));
         noted.claimed = claimed;
-        logger.debug(module_name, "ledger read ({d} transactions)", .{replica.ledger.transactions.all().len});
         return replica;
     }
 
-    // coverage: off
     fn persist(context: *anyopaque, scratch: Allocator, replica: *const replicas.Replica, payloads: []const events.Payload) anyerror!void {
         const self: *FinanceLedger = @ptrCast(@alignCast(context));
         if (!self.writable) return error.Denied;
@@ -81,11 +108,12 @@ pub const FinanceLedger = struct {
             if (holder.taken.load(.acquire) != self.claimed) return error.Changed;
         }
         keep(conn, scratch, replica, payloads) catch |err| return if (conn.broken) error.Expired else err;
+
+        const logger = @import("commons/logger.zig");
         logger.trace(module_name, "change kept ({d} events)", .{payloads.len});
     }
 
     /// One transaction.
-    // coverage: off
     fn keep(conn: *persistence.Connection, scratch: Allocator, replica: *const replicas.Replica, payloads: []const events.Payload) !void {
         var text: [36]u8 = undefined;
         try conn.exec("begin", &.{});
@@ -100,7 +128,6 @@ pub const FinanceLedger = struct {
 
     /// The version first, as the server does: a client of the server that read the ledger before has to read it again, and
     /// the row of the ledger is held before any other.
-    // coverage: off
     fn changed(
         conn: *persistence.Connection,
         scratch: Allocator,

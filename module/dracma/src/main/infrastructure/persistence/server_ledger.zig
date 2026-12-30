@@ -9,7 +9,6 @@ const std = @import("std");
 const Allocator = std.mem.Allocator;
 
 const shared = @import("application/ports/shared_ledger.zig");
-const logger = @import("commons/logger.zig");
 const persistence = @import("commons/persistence.zig");
 const events = @import("domain/replication/event.zig");
 const replicas = @import("domain/replication/replica.zig");
@@ -65,14 +64,6 @@ pub const ServerLedger = struct {
             .whole => try reading.read(gpa, arena.allocator(), conn, ledger, key),
             .part => |part| try reading.part(gpa, arena.allocator(), conn, .{ .ledger = ledger, .key = key, .part = part }),
         };
-        const transactions = replica.ledger.transactions.all().len;
-        switch (what) {
-            .whole => logger.debug(module_name, "ledger read ({d} transactions)", .{transactions}),
-            .part => {
-                const totals = if (replica.ledger.totals) |kept| kept.len else 0;
-                logger.debug(module_name, "part read ({d} totals, {d} transactions)", .{ totals, transactions });
-            },
-        }
         return .{ .replica = replica, .version = version };
     }
 
@@ -103,6 +94,8 @@ pub const ServerLedger = struct {
         const moved = try reading.first(scratch, conn, sql.advance, &params) orelse return error.Conflict;
         const writing = @import("infrastructure/persistence/finance_writing.zig");
         try writing.write(scratch, conn, replica, payloads);
+
+        const logger = @import("commons/logger.zig");
         logger.trace(module_name, "change kept ({d} events)", .{payloads.len});
         return std.fmt.parseInt(u64, moved, 10);
     }

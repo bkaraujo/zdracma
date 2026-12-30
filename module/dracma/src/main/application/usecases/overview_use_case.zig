@@ -163,6 +163,13 @@ pub fn homePart(today: date.Date, span: u16) @import("application/ports/shared_l
     return .{ .listed = .{ .money = .{ .first = date.first(date.plus(last, 1 - @as(i32, span))), .last = date.last(last) } } };
 }
 
+/// What Evolução and Patrimônio of `year` read of the ledger: the totals of it; with `account`, whose value is opened,
+/// the transactions of it in the year too.
+pub fn yearPart(year: u16, account: ?Id) @import("application/ports/shared_ledger.zig").Part {
+    const months: @import("application/ports/shared_ledger.zig").Months = .ofYear(year);
+    return .{ .totals = months, .listed = if (account) |id| .{ .account = .{ .id = id, .days = months.days() } } else .none };
+}
+
 /// The transactions of the row in the months of `span`; none for the result.
 fn entriesOf(ledger: *const Ledger, scratch: Allocator, account: ?Id, span: ?Span, planned: bool) Allocator.Error![]const Entry {
     const id = account orelse return &.{};

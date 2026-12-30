@@ -15,6 +15,9 @@ pub const Answer = union(enum) { report: reports.Report, refused: Refusal, expir
 pub const ReportFacade = struct {
     context: *anyopaque,
     read_fn: *const fn (*anyopaque, Allocator, Id, Asked) Answer,
+    /// A change kept is worked out here for the report on the screen, on the ledger it was made on, still in memory
+    /// (standalone): nothing is read after it. In the client mode the answer of the server to the change brings that.
+    kept_here: bool = false,
 
     /// The report asked of `ledger`; its texts live in `scratch`.
     pub fn read(self: ReportFacade, scratch: Allocator, ledger: Id, asked: Asked) Answer {

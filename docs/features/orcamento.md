@@ -4,7 +4,7 @@ Um por ano e livro: valor previsto por conta de receita ou despesa (folha) e mê
 
 Os grupos do segundo nível começam fechados, como no Plano de contas; o clique no nome do grupo (ou no + / −) abre e fecha (o clique num valor de grupo segue avisando que o grupo soma as contas), a busca mostra tudo e sair da tela esquece o que foi aberto. As teclas andam só pelos meses das contas à vista.
 
-No modo `client` o cálculo vem pronto do servidor; o desktop só desenha.
+No modo `client` o cálculo vem pronto do servidor; o desktop só desenha. O `standalone` lê e calcula o mesmo, sem HTTP.
 
 No `server`, a tela lê o realizado do ano e do anterior no resumo por conta e mês (`finance.account_month`), e nenhuma transação.
 
@@ -23,7 +23,7 @@ Na ordem em que as funções rodam: cada passo é chamado pelo anterior, pela me
 
 **Desktop**
 
-- **Ver o Orçamento:** `form/budget.zig:build` → `reported.zig:get` → no `client`, `remote_report_facade.zig:read`; nos outros modos, `screen_reports_use_case.zig:answer` → `planning_use_case.zig:budget`
+- **Ver o Orçamento:** `form/budget.zig:build` → `reported.zig:get` → no `client`, `remote_report_facade.zig:read`; no `standalone`, `local_report_facade.zig:read` → `screen_reading_use_case.zig:read` → `screen_reports_use_case.zig:answer` → `planning_use_case.zig:budget`
 - **Salvar uma célula:** `form/budget.zig:save` → `actions.zig:saveBudget`
 - **Copiar ou limpar:** `form/budget.zig:overlays` → `budget_write.zig:build` (confirma) → `actions.zig:saveBudget` (a cópia vem de `planning_use_case.zig:copied`)
 

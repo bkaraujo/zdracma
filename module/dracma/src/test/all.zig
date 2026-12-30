@@ -26,6 +26,7 @@ test {
     _ = @import("domain/admin/totals_test.zig");
     _ = @import("application/access_use_case_test.zig");
     _ = @import("application/admin_facade_test.zig");
+    _ = @import("application/report_facade_test.zig");
     _ = @import("infrastructure/http/sessions_test.zig");
     _ = @import("infrastructure/health/process_test.zig");
     _ = @import("infrastructure/http/guard_test.zig");

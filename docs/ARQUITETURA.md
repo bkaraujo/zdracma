@@ -56,6 +56,7 @@ UI → Facade → UseCase → regra de domínio → evento
 Cálculos no servidor; o navegador só exibe, e o desktop no `client` também: o que as telas mostram do livro (Início, Evolução,
   Patrimônio, Orçamento, Extrato, a gaveta do lançamento, Parcelamentos, Plano de contas e Projetos) vem pela porta
   `application/ports/report_facade.zig`. O livro recebido (`GET .../state`) serve ao que grava e às listas dos formulários.
+- O `standalone` implementa a mesma porta (`local_report_facade.zig`): cada tela lê do banco só a parte dela, como as rotas do servidor.
 - Gravar não relê: o cliente diz no cabeçalho `x-dracma-views` o que tem na tela (até 4 caminhos sob o livro), e a resposta da
   gravação traz cada um recalculado sobre o livro que já está em memória (`http/server/kept_views.zig`). O que não vier é
   pedido como ao abrir a tela.

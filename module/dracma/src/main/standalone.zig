@@ -2,9 +2,9 @@
 //! it claims the database (watched while the mode runs: a claim that is lost stops the writes until it is taken again)
 //! and builds the access context (who signs in, the ledgers and who is in them), whose session logs in with the user's
 //! own role, and the store of the ledger chosen (the schema `finance`), read and written on that same session: every
-//! screen reads and writes that ledger. The password of the database comes from `DRACMA_DB_PASSWORD`, never from the
-//! file. Administração, for the logins of `dracma.admin.cpfs`, shows the health of this process and of the database
-//! (`persistence/standalone_probe.zig`).
+//! screen writes that ledger, and shows only the part of it that it reads, as the server does. The password of the
+//! database comes from `DRACMA_DB_PASSWORD`, never from the file. Administração, for the logins of `dracma.admin.cpfs`,
+//! shows the health of this process and of the database (`persistence/standalone_probe.zig`).
 const std = @import("std");
 
 const logger = @import("commons/logger.zig");
@@ -48,6 +48,9 @@ pub fn run(init: std.process.Init, text: []const u8) !void {
     var ledgers: @import("infrastructure/persistence/finance_ledger.zig").FinanceLedger = .{ .directory = &directory };
     var reading_access: locals.LocalAccessFacade = .{ .use_case = .{ .directory = reader.directory() } };
     var reading_ledgers: @TypeOf(ledgers) = .{ .directory = &reader, .of = &ledgers };
+    var reports: @import("infrastructure/ui/screens/facade/local/local_report_facade.zig").LocalReportFacade = .{
+        .use_case = .{ .parts = reading_ledgers.parts() },
+    };
 
     var recent: logger.RecentChannel = .{};
     try logger.addChannel(recent.channel());
@@ -75,6 +78,7 @@ pub fn run(init: std.process.Init, text: []const u8) !void {
         .ledgers = ledgers.store(),
         .admin = admin.facade(),
         .admin_target = @import("domain/shared/messages.zig").text("app.admin.target.standalone"),
+        .reports = reports.facade(),
         // Administração stays with the changes: the mode it keeps is read and written by the same facade.
         .reading = .{ .access = reading_access.facade(), .ledgers = reading_ledgers.store() },
     });

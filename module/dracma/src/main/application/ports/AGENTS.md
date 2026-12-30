@@ -12,4 +12,6 @@
 
 `access_facade.zig` e `admin_facade.zig` são portas de entrada das telas de acesso e da Administração: ficam aqui porque a UI (local) e `infrastructure/http/client/` as implementam, e `http/` não importa `ui/`.
 
-`report_facade.zig` é a porta de entrada do que as telas mostram no modo `client` (só `infrastructure/http/client/` a implementa; nos outros modos a tela calcula sobre o próprio livro). Ela fala nos tipos de `usecases/screen_reports_use_case.zig`, a única porta que importa `usecases`. Em `Asked`, `again` diz que a tela já mostra o relatório e só o livro mudou.
+`report_facade.zig` é a porta de entrada do que as telas mostram: `infrastructure/http/client/` a implementa no `client` e `ui/screens/facade/local/` no `standalone`; só o livro do aparelho é calculado pela tela. `kept_here` diz que, depois de uma gravação, a tela é recalculada aqui, sobre o livro em memória (`standalone`). Ela fala nos tipos de `usecases/screen_reports_use_case.zig`, a única porta que importa `usecases`. Em `Asked`, `again` diz que a tela já mostra o relatório e só o livro mudou.
+
+`ledger_parts.zig` é a porta de saída do que uma tela do `standalone` lê do livro (`Part`, de `shared_ledger.zig`), nunca o livro inteiro; o adaptador é o `FinanceLedger.parts`.

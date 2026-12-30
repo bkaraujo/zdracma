@@ -4,7 +4,7 @@ Compras de 2 a 999 parcelas, lançadas pelo campo Parcelas do Lançar do desktop
 
 A tela mostra o total do mês, o que falta pagar depois dele, as parcelas dos meses à frente e as compras do mês (conta, parcela, valor do mês e restante). Uma compra abre o painel do lançamento.
 
-No modo `client` o cálculo vem pronto do servidor; o desktop só desenha.
+No modo `client` o cálculo vem pronto do servidor; o desktop só desenha. O `standalone` lê e calcula o mesmo, sem HTTP.
 
 No `server`, a tela lê do resumo por conta e mês (`finance.account_month`) o total dos meses à frente, e das transações só as compras com parcela no mês, das quais sai o restante.
 
@@ -19,7 +19,7 @@ Na ordem em que as funções rodam: cada passo é chamado pelo anterior, pela me
 
 **Desktop**
 
-- **Ver os Parcelamentos:** `form/installments.zig:build` → `reported.zig:get` → no `client`, `remote_report_facade.zig:read`; nos outros modos, `screen_reports_use_case.zig:answer` → `entries_use_case.zig:installments`
+- **Ver os Parcelamentos:** `form/installments.zig:build` → `reported.zig:get` → no `client`, `remote_report_facade.zig:read`; no `standalone`, `local_report_facade.zig:read` → `screen_reading_use_case.zig:read` → `screen_reports_use_case.zig:answer` → `entries_use_case.zig:installments`
 - **Abrir a compra:** `form/installments.zig:table` → `statement_drawer.zig:open`
 
 **Lançar em parcelas** segue o caminho de Lançar do extrato; as parcelas nascem em `ledger/create.zig:create`.

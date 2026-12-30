@@ -8,6 +8,8 @@ Um binário só.
 
 No `client`, o que as telas mostram do livro vem calculado do servidor (Início, Evolução, Patrimônio, Orçamento, Extrato, Parcelamentos, Plano de contas e Projetos). O livro recebido serve ao que grava (lançamentos, Importação, Conflitos) e às listas dos formulários.
 
+O `standalone` se comporta como o `client`, sem HTTP: ao abrir, cada tela lê do banco só a parte dela (os totais de `finance.account_month` e os lançamentos que lista), e o log diz quanto (`part read (N totals, M transactions)`, em `finance_reading.zig`, o mesmo do `server`). Depois de gravar nada é relido: a tela é recalculada sobre o livro em memória. Só o livro do aparelho (`client` sem `dracma.client.api`) é calculado todo da memória.
+
 A interface nativa no Linux grava ao iniciar o seu `.desktop` e o ícone em `~/.local/share` (menos com `DRACMA_CONFIG`), para a barra de tarefas mostrar o ícone.
 
 Log no diretório de trabalho: `dracma-standalone.log`, ou `dracma-<server|client>-YYYYmmdd-HHMMSS.log` com o início do processo. `DRACMA_LOG_FILE` troca o arquivo.

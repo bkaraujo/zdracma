@@ -2,11 +2,13 @@
 //! Reads a ledger whole, from the schema `finance`, into a `Replica`: the chart, the transactions with their legs, the
 //! month closed, the budgets, the projects with their groups and items, and the rules; or only what a screen shows
 //! (`part`): the chart, the month closed, the totals of its months and the transactions it lists.
+//! How much was read is said in the log here, for both the modes that read the database.
 //! Needs a live server: tested in `test/database.zig`.
 const std = @import("std");
 const Allocator = std.mem.Allocator;
 
 const shared = @import("application/ports/shared_ledger.zig");
+const logger = @import("commons/logger.zig");
 const persistence = @import("commons/persistence.zig");
 const ledgers = @import("domain/ledger/ledger.zig");
 const Ledger = ledgers.Ledger;
@@ -15,6 +17,9 @@ const replicas = @import("domain/replication/replica.zig");
 const Id = @import("domain/shared/id.zig").Id;
 const texts = @import("infrastructure/persistence/cell_text.zig");
 const rows = @import("infrastructure/persistence/finance_rows.zig");
+
+/// Scope of the log lines of this file.
+const module_name: []const u8 = "dracma.infrastructure.persistence";
 
 /// The cells of the first `width` columns of `row`.
 fn cellsOf(comptime width: usize, row: persistence.Row) [width]?[]const u8 {
@@ -64,6 +69,7 @@ pub fn read(gpa: Allocator, scratch: Allocator, conn: *persistence.Connection, l
     try budgeted(scratch, conn, key, kept);
     try projected(scratch, conn, key, kept);
     for (try all(scratch, conn, key, Read(@import("domain/importing/rule.zig").Rule, 4, rows.rule, rows.read_rules))) |rule| try kept.rules.put(rule);
+    logger.debug(module_name, "ledger read ({d} transactions)", .{kept.transactions.all().len});
     return replica;
 }
 
@@ -166,6 +172,8 @@ pub fn part(gpa: Allocator, scratch: Allocator, conn: *persistence.Connection, a
             try fill(scratch, conn, &.{ asked.key, days[0], days[1], try rows.array(scratch, accounts.items) }, kept, listed(rows.of_accounts));
         },
     }
+    const totals = if (kept.totals) |found| found.len else 0;
+    logger.debug(module_name, "part read ({d} totals, {d} transactions)", .{ totals, kept.transactions.all().len });
     return replica;
 }
 

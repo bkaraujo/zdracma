@@ -1,6 +1,6 @@
 # infrastructure/ui/screens/facade/local
 
-**Papel.** Implementações das facades sem HTTP (`Local*Facade`: acesso, Administração, Configuração): chamam o caso de uso direto.
+**Papel.** Implementações das facades sem HTTP (`Local*Facade`: acesso, Administração, Configuração e os relatórios das telas, `local_report_facade.zig`): chamam o caso de uso direto.
 
 **Restrições.** Importam `application` (casos de uso, portas) e `domain`; não importam HTTP.
 

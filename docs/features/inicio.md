@@ -2,7 +2,7 @@
 
 Entradas e saídas das contas de banco e dinheiro por mês. Cartão entra quando a fatura é paga; transferência entre contas de dinheiro não conta.
 
-No modo `client` o cálculo vem pronto do servidor; o desktop só desenha.
+No modo `client` o cálculo vem pronto do servidor; o desktop só desenha. O `standalone` lê e calcula o mesmo, sem HTTP.
 
 No `server`, a tela lê só as transações das contas de banco e dinheiro nos meses mostrados. O resumo por conta e mês não serve aqui: não diz qual movimento é transferência entre contas de dinheiro.
 
@@ -16,7 +16,7 @@ Na ordem em que as funções rodam: cada passo é chamado pelo anterior, pela me
 
 **Desktop**
 
-- **Ver o Início:** `start.zig:build` → `reported.zig:get` → no `client`, `remote_report_facade.zig:read`; nos outros modos, `screen_reports_use_case.zig:answer` → `overview_use_case.zig:home`
+- **Ver o Início:** `start.zig:build` → `reported.zig:get` → no `client`, `remote_report_facade.zig:read`; no `standalone`, `local_report_facade.zig:read` → `screen_reading_use_case.zig:read` → `screen_reports_use_case.zig:answer` → `overview_use_case.zig:home`
 
 ## Código
 

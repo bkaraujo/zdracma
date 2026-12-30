@@ -4,7 +4,7 @@ Planejamento sem datas: projetos, grupos e itens com valor esperado. O vínculo 
 
 O clique num item o edita. Arquivar pergunta num diálogo. O grupo do projeto é escolhido numa fileira de botões.
 
-No modo `client` o cálculo vem pronto do servidor; o desktop só desenha.
+No modo `client` o cálculo vem pronto do servidor; o desktop só desenha. O `standalone` lê e calcula o mesmo, sem HTTP.
 
 No `server`, a tela lê só as transações ligadas aos itens (do projeto aberto, ou de todos na lista). O resumo por conta e mês não separa por item.
 
@@ -22,7 +22,7 @@ Na ordem em que as funções rodam: cada passo é chamado pelo anterior, pela me
 
 **Desktop**
 
-- **Ver os Projetos:** `projects.zig:build` (a lista) e `projects.zig:shownProject` (o escolhido) → `reported.zig:get` → no `client`, `remote_report_facade.zig:read`; nos outros modos, `screen_reports_use_case.zig:answer`
+- **Ver os Projetos:** `projects.zig:build` (a lista) e `projects.zig:shownProject` (o escolhido) → `reported.zig:get` → no `client`, `remote_report_facade.zig:read`; no `standalone`, `local_report_facade.zig:read` → `screen_reading_use_case.zig:read` → `screen_reports_use_case.zig:answer`
 - **Salvar projeto, grupo ou item:** `projects.zig:overlays` → `project_form.zig:build` → `actions.zig:saveProject`, `actions.zig:saveGroup` ou `actions.zig:saveItem`
 - **Arquivar:** `projects.zig:overlays` → `projects.zig:confirmed` → `project_archive.zig:build`; confirmado, `actions.zig:archiveProject`
 - **Reabrir:** `projects.zig:act` → `actions.zig:archiveProject`

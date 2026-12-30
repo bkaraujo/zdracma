@@ -146,8 +146,7 @@ fn partly(self: *ScreenRoutes, req: *web.WebRequest, part: shared.Part) !Viewed 
 
 /// The totals of `year`; with `account`, the transactions of it in the year come too.
 fn reported(self: *ScreenRoutes, req: *web.WebRequest, account: ?ids.Id, year: u16) !Viewed {
-    const months: shared.Months = .ofYear(year);
-    return partly(self, req, .{ .totals = months, .listed = if (account) |id| .{ .account = .{ .id = id, .days = months.days() } } else .none });
+    return partly(self, req, overview.yearPart(year, account));
 }
 
 fn finished(found: Begun) !Loaded {

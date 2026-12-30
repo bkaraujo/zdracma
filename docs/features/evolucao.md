@@ -4,11 +4,11 @@ Receitas, despesas e resultado mês a mês, com total, média e percentual da re
 
 Os grupos do segundo nível começam fechados, como no Plano de contas; o clique no nome do grupo (ou no + / −) abre e fecha, a busca mostra tudo e sair da tela esquece o que foi aberto. Exportar leva todas as contas, abertas ou não.
 
-No modo `client` o cálculo vem pronto do servidor; o desktop só desenha. O que é salvo na gaveta traz na resposta a tabela, o painel e a gaveta recalculados (desktop e web), sem recarregar.
+No modo `client` o cálculo vem pronto do servidor; o desktop só desenha. O `standalone` lê e calcula o mesmo, sem HTTP. O que é salvo na gaveta traz na resposta a tabela, o painel e a gaveta recalculados (desktop e web), sem recarregar.
 
 Considerar planejados (marcado ao abrir) conta o planejado; Exportar grava um CSV, no desktop na pasta de Downloads (a do ambiente ou a de `user-dirs.dirs`), sem escrever por cima de um que já exista: o novo ganha `(1)`, `(2)`… A linha Resultado abre sem lançamentos próprios.
 
-No `server`, a tela lê os totais por conta e mês do banco (`finance.account_month`), só do ano mostrado, não os lançamentos; o painel de um valor lê só os lançamentos da conta no ano. No `standalone`, o livro já está na memória.
+No `server`, a tela lê os totais por conta e mês do banco (`finance.account_month`), só do ano mostrado, não os lançamentos; o painel de um valor lê só os lançamentos da conta no ano. No `standalone`, a mesma leitura, sem HTTP.
 
 ## Caminhos
 
@@ -22,7 +22,7 @@ Na ordem em que as funções rodam: cada passo é chamado pelo anterior, pela me
 
 **Desktop**
 
-- **Ver a Evolução:** `form/evolution.zig:build` → `reported.zig:get` → no `client`, `remote_report_facade.zig:read`; nos outros modos, `screen_reports_use_case.zig:answer` → `overview_use_case.zig:evolution`
+- **Ver a Evolução:** `form/evolution.zig:build` → `reported.zig:get` → no `client`, `remote_report_facade.zig:read`; no `standalone`, `local_report_facade.zig:read` → `screen_reading_use_case.zig:read` → `screen_reports_use_case.zig:answer` → `overview_use_case.zig:evolution`
 - **Abrir um valor:** `form/evolution.zig:detail` → `reported.zig:get` → como acima, até `overview_use_case.zig:detail`
 - **Exportar:** `form/evolution.zig:exportTable` → `export_file.zig:save`
 
