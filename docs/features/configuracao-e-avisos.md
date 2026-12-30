@@ -14,6 +14,24 @@ No cartão Exibição (pedido do dono, 28/12/2026):
 - Fonte da barra lateral e fonte das telas (`FONT_SIDE`, `FONT_SCREENS`, 10 a 24 px, padrão 14): o tamanho do texto do corpo. Títulos, linhas e larguras daquela parte acompanham na mesma proporção, para nada ser cortado.
 - Ctrl + scroll muda na hora a fonte do que está sob o mouse (barra lateral ou telas), 1 px por passo, sem aviso, e fica guardado. Na web substitui o zoom do navegador pelo mouse (Ctrl e `+`/`-` seguem do navegador).
 
+## Caminhos
+
+Na ordem em que as funções rodam: cada passo é chamado pelo anterior, pela mesma função que chamou o anterior ou por uma fila. O build confere que cada `arquivo:função` existe (regra `code_paths`), não a ordem.
+
+**Web**
+
+- **Salvar:** `settings.js:saving` → `POST /api/v1/settings` → `access_routes.zig:settings` → `preferences_use_case.zig:set` → `preferences/settings.zig:set` (só confere; quem guarda é o navegador)
+- **Mudar a fonte com Ctrl+roda:** `components.js:resize` → `components.js:step` → `components.js:apply`
+- **Mostrar aviso:** `components.js:show`
+
+**Desktop**
+
+- **Abrir o app:** `ui/run.zig:runWith` → `preferences.zig:load` → `settings_file.zig:load`
+- **Salvar:** `preferences.zig:saveNotices` ou `preferences.zig:saveDisplay` → `preferences/settings.zig:set` → `preferences.zig:keep` → `preferences.zig:store` → `settings_file.zig:save`
+- **Mudar a fonte com Ctrl+roda:** `shell/app.zig:onEvent` → `shell/app.zig:resize` → `preferences.zig:step`; parada a roda, `preferences.zig:settle` → `preferences.zig:store`
+- **Trocar o tema:** `preferences.zig:keepTheme` → `settings_file.zig:saveTheme`
+- **Mostrar aviso:** `toast.zig:push` guarda; a cada quadro, `toast.zig:describe` desenha e `toast.zig:expire` tira os vencidos
+
 ## Código
 
 - `module/dracma/src/main/domain/preferences/settings.zig`

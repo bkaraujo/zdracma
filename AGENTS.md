@@ -26,6 +26,7 @@ data e motivo. Leia antes de propor mudança de rumo; decisão nova ou trocada �
 ## Índice de features
 
 Um arquivo por feature em `docs/features/` (pedido do dono, 24/12/2026). Mudou a feature, o arquivo dela muda junto.
+A seção "Caminhos" diz por onde cada ação passa, em passos `arquivo:função` que o build confere; a ordem dos passos o build não confere: quem muda o fluxo revê a seção.
 
 - [acesso](docs/features/acesso.md): Entrar e Criar usuário
 - [livros-e-membros](docs/features/livros-e-membros.md): Livros, papéis e convites

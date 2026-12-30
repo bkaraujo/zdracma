@@ -10,6 +10,22 @@ Considerar planejados (marcado ao abrir) conta o planejado; Exportar grava um CS
 
 No `server`, a tela lê os totais por conta e mês do banco (`finance.account_month`), só do ano mostrado, não os lançamentos; o painel de um valor lê só os lançamentos da conta no ano. No `standalone`, o livro já está na memória.
 
+## Caminhos
+
+Na ordem em que as funções rodam: cada passo é chamado pelo anterior, pela mesma função que chamou o anterior ou por uma fila. O build confere que cada `arquivo:função` existe (regra `code_paths`), não a ordem.
+
+**Web** (sob `/api/v1/ledgers/{ledger}`)
+
+- **Ver a Evolução:** `evolution.js:draw` → `GET /evolution` → `screen_routes.zig:evolution` → `overview_use_case.zig:evolution` → `overview_use_case.zig:reportOf` → `reporting/evolution.zig:evolution`
+- **Abrir um valor:** `evolution.js:detail` → `GET /evolution/detail` → `screen_routes.zig:evolutionDetail` → `overview_use_case.zig:detail` → `overview_use_case.zig:entriesOf` → `sums.zig:entries`
+- **Exportar:** `evolution.js:exported` → `components.js:save` → `components.js:csv` (sem pedido ao servidor)
+
+**Desktop**
+
+- **Ver a Evolução:** `form/evolution.zig:build` → `reported.zig:get` → no `client`, `remote_report_facade.zig:read`; nos outros modos, `screen_reports_use_case.zig:answer` → `overview_use_case.zig:evolution`
+- **Abrir um valor:** `form/evolution.zig:detail` → `reported.zig:get` → como acima, até `overview_use_case.zig:detail`
+- **Exportar:** `form/evolution.zig:exportTable` → `export_file.zig:save`
+
 ## Código
 
 - `module/dracma/src/main/infrastructure/ui/widgets/folding.zig`

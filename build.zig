@@ -879,6 +879,11 @@ fn checks(b: *std.Build, imports: ImportsMode) Checks {
             addOwnConf(b, check, project);
         }
         addInputs(check, sources.items);
+        // `code_paths` also reads the documents of the features and the web client.
+        if (std.mem.eql(u8, name, "of_business")) {
+            addInputs(check, treeFiles(b, "docs/features"));
+            addInputs(check, treeFiles(b, web_dir));
+        }
         if (mutability) addEverySource(b, check, build_sources);
         // The imports of the build itself are held to the same rule, and only to it: its code has other limits.
         if (std.mem.eql(u8, name, "of_architecture")) {

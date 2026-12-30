@@ -8,6 +8,22 @@ No modo `client` o cálculo vem pronto do servidor; o desktop só desenha.
 
 No `server`, a tela lê do resumo por conta e mês (`finance.account_month`) o total dos meses à frente, e das transações só as compras com parcela no mês, das quais sai o restante.
 
+## Caminhos
+
+Na ordem em que as funções rodam: cada passo é chamado pelo anterior, pela mesma função que chamou o anterior ou por uma fila. O build confere que cada `arquivo:função` existe (regra `code_paths`), não a ordem. *Gravar* e o fim das escritas do desktop estão nos [caminhos do extrato](extrato-e-lancamentos.md#caminhos).
+
+**Web** (sob `/api/v1/ledgers/{ledger}`)
+
+- **Ver os Parcelamentos:** `installments.js:draw` → `GET /installments` → `screen_routes.zig:installments` → `screen_routes.zig:partly` (lê só `entries_use_case.zig:installmentsPart`) → `entries_use_case.zig:installments` → `installment_plan.zig:of`
+- **Abrir a compra:** `installments.js:row` → `entry.js:open`
+
+**Desktop**
+
+- **Ver os Parcelamentos:** `form/installments.zig:build` → `reported.zig:get` → no `client`, `remote_report_facade.zig:read`; nos outros modos, `screen_reports_use_case.zig:answer` → `entries_use_case.zig:installments`
+- **Abrir a compra:** `form/installments.zig:table` → `statement_drawer.zig:open`
+
+**Lançar em parcelas** segue o caminho de Lançar do extrato; as parcelas nascem em `ledger/create.zig:create`.
+
 ## Código
 
 - `module/dracma/src/main/domain/ledger/installments.zig`

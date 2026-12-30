@@ -28,6 +28,21 @@ Inferência, não medido: que PDFs reais, maiores que os de teste, também sejam
 
 Passos Arquivo, Revisão e Importado. Na revisão, caixa, descrição e categoria ficam na própria linha; Importar só vale com toda linha marcada com categoria. No desktop o arquivo é escolhido nas pastas (a partir de Downloads) ou digitado.
 
+## Caminhos
+
+Na ordem em que as funções rodam: cada passo é chamado pelo anterior, pela mesma função que chamou o anterior ou por uma fila. O build confere que cada `arquivo:função` existe (regra `code_paths`), não a ordem. *Gravar* e o fim das escritas do desktop estão nos [caminhos do extrato](extrato-e-lancamentos.md#caminhos).
+
+**Web** (sob `/api/v1/ledgers/{ledger}`)
+
+- **Ler o arquivo e conferir:** `import.js:review` → `POST /import/review` → `screen_routes.zig:importReview` → `screen_routes.zig:readFile` → `reader.zig:read`; depois `review_use_case.zig:review` → `importing/review.zig:likely` (a conta) e `importing/review.zig:review` (as linhas)
+- **Importar:** `import.js:importLines` → `POST /import/confirm` → `screen_routes.zig:importConfirm` → *gravar* com `screen_routes.zig:importSaved` → `review_use_case.zig:specOf` → `change_use_case.zig:importLines` → `importing/confirm.zig:confirm`
+
+**Desktop**
+
+- **Ler o arquivo:** `importing.zig:load` → `runner.zig:ask` (fila local) → `importing.zig:readFile` → `reader.zig:read`
+- **Conferir:** `importing.zig:arrived` → `importing.zig:guess` → `importing.zig:choose` → `importing.zig:reviewed` → `importing/review.zig:review`
+- **Importar:** `importing.zig:act` → `importing.zig:write` → `actions.zig:importLines`
+
 ## Código
 
 - `module/dracma/src/main/infrastructure/importing/reader.zig`

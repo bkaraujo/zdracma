@@ -12,6 +12,17 @@ A interface nativa no Linux grava ao iniciar o seu `.desktop` e o ícone em `~/.
 
 Log no diretório de trabalho: `dracma-standalone.log`, ou `dracma-<server|client>-YYYYmmdd-HHMMSS.log` com o início do processo. `DRACMA_LOG_FILE` troca o arquivo.
 
+## Caminhos
+
+Na ordem em que as funções rodam: cada passo é chamado pelo anterior, pela mesma função que chamou o anterior ou por uma fila. O build confere que cada `arquivo:função` existe (regra `code_paths`), não a ordem.
+
+- **Escolher o modo:** `main/main.zig:main` → `main/main.zig:choose` → um dos três abaixo
+- **`client`:** `client_mode.zig:run` → `ui/run.zig:runWith`
+- **`standalone`:** `standalone.zig:run` → `startup.zig:take` (a posse do banco) → `ui/run.zig:runWith`
+- **`server`:** `server/run.zig:run` → `server/run.zig:persist` → `startup.zig:take` → `server/run.zig:guarded` → `server/run.zig:serve`, que registra as rotas com `access_routes.zig:register`, `ledger_routes.zig:register`, `screen_routes.zig:register` e `admin_routes.zig:register`
+- **Preparar o banco, nos dois modos que o abrem:** `startup.zig:take` → `startup.zig:renew` → `startup.zig:prepare` → `migrator.zig:migrate`
+- **Atalho do Linux:** `linux/main.zig:main` → `linux/main.zig:list` → `launcher.zig:install` → `launcher.zig:entry`
+
 ## Código
 
 - `module/dracma/src/main/infrastructure/ui/platform/linux/launcher.zig`

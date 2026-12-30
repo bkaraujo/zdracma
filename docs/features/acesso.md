@@ -9,6 +9,23 @@ O login é o CPF, guardado só com os 11 dígitos. A tela o mostra formatado.
 - O contrário não vale: usuário criado no `server` não tem papel e não entra no `standalone`.
 - Senhas erradas seguidas fazem o CPF esperar (`429`).
 
+## Caminhos
+
+Na ordem em que as funções rodam: cada passo é chamado pelo anterior, pela mesma função que chamou o anterior ou por uma fila. O build confere que cada `arquivo:função` existe (regra `code_paths`), não a ordem.
+
+**Web** (sob `/api/v1`)
+
+- **Entrar:** `access.js:signIn` → `POST /sessions` → `access_routes.zig:signIn` → `sessions.zig:attempt` (espera depois de senhas erradas) → `access_use_case.zig:signIn` → `access_use_case.zig:authenticate` → `server_access_directory.zig:signIn` → `sessions.zig:open`
+- **Criar usuário:** `access.js:creating` → `POST /users` → `access_routes.zig:createUser` → `access_use_case.zig:createUser` → `server_access_directory.zig:createUser`
+- **Sair:** `access.js:signOut` → `DELETE /sessions` → `access_routes.zig:signOut` → `sessions.zig:close`
+- **Gerar código de cadastro:** `admin.js:signupCard` → `POST /admin/signup-codes` → `admin_routes.zig:signupCode` → `access_use_case.zig:issueCode`
+
+**Desktop**
+
+- **Entrar ou criar usuário:** `access/entry.zig:signing` ou `access/entry.zig:made` → `access/gate.zig:ask` → `access/requests.zig:perform` → no `client`, `remote_access_facade.zig:signIn` ou `remote_access_facade.zig:createUser`; no `standalone`, `local_access_facade.zig:signIn` ou `local_access_facade.zig:createUser`
+- **A resposta:** `access/gate.zig:settle` → `access/entry.zig:signed` ou `access/entry.zig:created`
+- **Sair:** `access/gate.zig:signOut`
+
 ## Código
 
 - `module/dracma/src/main/domain/access/`
