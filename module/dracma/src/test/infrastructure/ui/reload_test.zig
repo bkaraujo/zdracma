@@ -270,6 +270,7 @@ test "in the client mode F5 waits for the word of the server: read again, told t
     // On the runner, one question at a time, and nothing is read before its answer.
     Pause.refuse = null;
     gate.runner = &setup.runner;
+    gate.reads = &setup.runner;
     setup.desk.application.queues.write = &setup.runner;
     try setup.desk.key(.f5);
     try setup.desk.key(.f5);
@@ -278,6 +279,7 @@ test "in the client mode F5 waits for the word of the server: read again, told t
     try equal(@as(u32, 3), Pause.asked);
     try equal(loads + 2, setup.store.loads);
     gate.runner = null;
+    gate.reads = null;
 
     Pause.refuse = refusals.Refusal.rule(gates.expired_key);
     try setup.desk.key(.f5);
