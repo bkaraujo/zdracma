@@ -123,6 +123,12 @@ test "client mode: each report screen says it is loading, then draws what the se
     const once = setup.server.asked;
     try desk.draw();
     try equal(once, setup.server.asked);
+    // A notice with nothing written asks nothing.
+    desk.application.book.?.say("Exportado");
+    try desk.draw();
+    try desk.draw();
+    try equal(once, setup.server.asked);
+    try std.testing.expectEqualStrings("Exportado", desk.notice());
     // Another period is another report: there is none of it until it lands.
     desk.application.screens.start.span = .year;
     try desk.draw();

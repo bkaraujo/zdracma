@@ -56,10 +56,10 @@ pub const Preferences = struct {
     seconds: editors.Editor,
     place: u8 = 6,
     limit: u8 = 3,
-    said: Line = .{},
+    said: toasts.Note = .{},
     /// The display, as typed, in the order of `numbers`.
     display: [numbers.len]editors.Editor,
-    display_said: Line = .{},
+    display_said: toasts.Note = .{},
     /// A font changed by the wheel since the last frame, and when it is to be kept.
     resized: bool = false,
     save_at: ?i64 = null,
@@ -227,10 +227,7 @@ pub const Preferences = struct {
                 const number: u8 = @intCast(row * 3 + column + 1);
                 const text = places[number - 1];
                 const width: uis.Size = .{ .fixed = ui.px(170) };
-                if (try choice(ui, theme, number, text, self.place == number, width)) {
-                    self.place = number;
-                    ui.input.edits +%= 1;
-                }
+                if (try choice(ui, theme, number, text, self.place == number, width)) self.place = number;
             }
             try ui.close();
         }
@@ -243,10 +240,7 @@ pub const Preferences = struct {
         for (range[0]..range[1] + 1) |count| {
             const number: u8 = @intCast(count);
             const text = "12345"[number - 1 .. number];
-            if (try choice(ui, theme, number, text, self.limit == number, .{ .fixed = ui.px(theme.row + 8) })) {
-                self.limit = number;
-                ui.input.edits +%= 1;
-            }
+            if (try choice(ui, theme, number, text, self.limit == number, .{ .fixed = ui.px(theme.row + 8) })) self.limit = number;
         }
         try ui.close();
     }
@@ -299,7 +293,9 @@ fn caption(ui: *Ui, theme: *const Theme, name: []const u8, text: []const u8) !vo
 // parameters: 6
 fn choice(ui: *Ui, theme: *const Theme, number: u8, text: []const u8, chosen: bool, width: uis.Size) !bool {
     const kind: buttons.Kind = if (chosen) .primary else .secondary;
-    return buttons.button(ui, theme, .{ .index = number }, text, .{ .kind = kind, .width = width });
+    const pressed = try buttons.button(ui, theme, .{ .index = number }, text, .{ .kind = kind, .width = width });
+    if (pressed) ui.input.edited();
+    return pressed;
 }
 
 fn said(frame: Frame, refused: anytype) ![]const u8 {
@@ -308,6 +304,3 @@ fn said(frame: Frame, refused: anytype) ![]const u8 {
     try refused.render(&out.writer, found, .pt_BR);
     return out.written();
 }
-
-/// The line of a refusal, as the screens that take `preferences` for it name it.
-pub const Line = toasts.Note;

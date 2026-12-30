@@ -63,7 +63,7 @@ pub fn calendar(ui: *Ui, theme: *const themes.Theme, key: uis.Key, value: *Date,
     picker.open = false;
     defer value.* = day;
     const changed = day.serial() != value.serial();
-    if (changed) ui.input.edits +%= 1;
+    if (changed) ui.input.edited();
     return changed;
 }
 

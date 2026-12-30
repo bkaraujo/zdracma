@@ -74,6 +74,11 @@ pub const Frame = struct {
         self.paste.deinit(gpa);
     }
 
+    /// The person changed what a screen holds.
+    pub fn edited(self: *Frame) void {
+        self.edits +%= 1;
+    }
+
     pub fn add(self: *Frame, gpa: std.mem.Allocator, event: Event) !void {
         switch (event) {
             .pointer => |at| self.pointer = at,

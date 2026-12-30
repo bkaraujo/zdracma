@@ -48,9 +48,7 @@
             said, enter, h("div.row", {class: "end"}, h("div.grow"), create, h("div.grow")));
         const told = App.takeNotice();
         if (told) said.textContent = told;
-        form.addEventListener("input", () => {
-            said.textContent = "";
-        });
+        App.unsaid(form);
         create.addEventListener("click", () => {
             if (!offline.classList.contains("hidden")) return;
             draw(column, "create");
@@ -86,9 +84,7 @@
             App.labeled({name: "password", caption: App.t("access.ui.password"), hint: App.t("access.ui.user.password.hint"), type: "password"}),
             App.labeled({name: "repeat", caption: App.t("access.ui.user.repeat"), type: "password"}),
             said, h("div.row.end", back, create));
-        form.addEventListener("input", () => {
-            said.textContent = "";
-        });
+        App.unsaid(form);
         back.addEventListener("click", () => draw(column, "sign_in"));
         form.addEventListener("submit", (event) => {
             event.preventDefault();
@@ -210,9 +206,7 @@
         const form = h("form.card", {"data-section": "new", novalidate: true}, h("div.strong", App.t("access.ui.ledger.new")),
             h("div.muted", App.t("access.ui.ledger.new.text")),
             h("div.row.form", App.labeled({name: "name", caption: App.t("access.ui.ledger.name")}), create), said);
-        form.addEventListener("input", () => {
-            said.textContent = "";
-        });
+        App.unsaid(form);
         form.addEventListener("submit", (event) => {
             event.preventDefault();
             App.busy(create, async () => {

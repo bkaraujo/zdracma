@@ -34,7 +34,10 @@ var shm_context: u8 = 0;
 fn list(init: std.process.Init) !void {
     const environment = init.environ_map;
     if (environment.get("DRACMA_CONFIG") != null) return;
-    const arena = init.arena.allocator();
+    // Closed at once: the icon read to be compared would stay as long as the app.
+    var kept: std.heap.ArenaAllocator = .init(init.gpa);
+    defer kept.deinit();
+    const arena = kept.allocator();
     const where = try launcher.dataHome(arena, environment.get("XDG_DATA_HOME"), environment.get("HOME")) orelse return error.NoHome;
     const args = try init.minimal.args.toSlice(arena);
     const executable = try std.process.executablePathAlloc(init.io, arena);

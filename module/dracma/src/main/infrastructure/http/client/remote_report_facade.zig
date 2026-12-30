@@ -13,18 +13,14 @@ const remotes = @import("infrastructure/http/client/remote.zig");
 
 const module_name: []const u8 = "dracma.infrastructure.http.client";
 
-/// The path of a request under its ledger.
+/// A request: what comes under its ledger is made by `of`.
 const Path = struct {
     arena: Allocator,
     ledger: Id,
     again: bool,
 
-    /// What comes before the ledger.
-    const root = "/api/v1/ledgers/";
-
     fn of(self: Path, comptime rest: []const u8, args: anytype) Allocator.Error![]const u8 {
-        var text: [36]u8 = undefined;
-        return std.fmt.allocPrint(self.arena, root ++ "{s}" ++ rest, .{ids.text(self.ledger, &text)} ++ args);
+        return std.fmt.allocPrint(self.arena, rest, args);
     }
 };
 
@@ -117,17 +113,18 @@ pub const RemoteReportFacade = struct {
         }
     }
 
-    /// The report `tag`, made of what the last change brought of `where`, or else of what the server answers there.
+    /// The report `tag`, made of what the last change brought of `where` (under the ledger), or else of what the server
+    /// answers there.
     fn get(self: *RemoteReportFacade, comptime tag: Tag, path: Path, where: []const u8) !facades.Answer {
         const scratch = path.arena;
         if (self.views) |views| {
-            const under = where[Path.root.len + 36 ..];
-            if (try views.take(scratch, tag, .{ .ledger = path.ledger, .path = under, .again = path.again })) |body| {
+            if (try views.take(scratch, tag, .{ .ledger = path.ledger, .path = where, .again = path.again })) |body| {
                 const protobuf = @import("commons/protobuf.zig");
                 return made(tag, scratch, try protobuf.decode(Read(tag).Sent, scratch, body, .{}));
             }
         }
-        return switch (try self.remote.call(Read(tag).Sent, scratch, .get, where, null)) {
+        const whole = try std.mem.concat(scratch, u8, &.{ try remotes.route(scratch, "/ledgers/{s}", path.ledger), where });
+        return switch (try self.remote.call(Read(tag).Sent, scratch, .get, whole, null)) {
             .done => |sent| made(tag, scratch, sent),
             .refused => |refused| switch (refused.status.code()) {
                 401 => .expired,

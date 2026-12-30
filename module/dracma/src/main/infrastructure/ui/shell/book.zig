@@ -34,6 +34,9 @@ pub const Book = struct {
     clock: hlcs.Clock,
     /// Goes up on every change, so that a screen knows when what it computed of the ledger is old.
     version: u64 = 0,
+    /// Goes up on every notice, so that the window tells it once: one that comes with nothing written (`say`) leaves
+    /// `version`, and what the screens computed, as it is.
+    said: u64 = 0,
     /// Which reading of the ledger this is, made at random: another ledger, or this one read again, has another.
     reading: Id,
     /// What the last change was, for its notice.
@@ -344,6 +347,7 @@ pub const Book = struct {
         const reduce = @import("domain/replication/reduce.zig");
         for (list) |event| _ = try reduce.receive(&self.replica, scratch, event);
         self.version +%= 1;
+        self.said +%= 1;
         self.notice = try .of(payloads);
         if (self.record) |record| for (payloads) |payload| try record.list.append(record.arena, try copies.deep(record.arena, payload));
     }
@@ -378,7 +382,7 @@ pub const Book = struct {
     /// Shows `text` as the notice of this frame, with nothing written: what the screen did (a line added to an
     /// entry being edited), or a write through the facades, which the book doesn't see.
     pub fn say(self: *Book, text: []const u8) void {
-        self.version +%= 1;
+        self.said +%= 1;
         self.notice.set(text);
     }
 };
@@ -459,6 +463,7 @@ const Change = struct {
             self.next = null;
             book.notice = self.notice;
             book.version +%= 1;
+            book.said +%= 1;
             return book.answered(self.ticket, null);
         }
         const found = self.found orelse return book.answered(self.ticket, .rule("ledger.write.disk"));

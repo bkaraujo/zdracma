@@ -252,7 +252,7 @@
         search = view.search;
         if (categories) return render();
         const here = App.still();
-        Screens.load(body, () => App.api("GET", `/ledgers/${ledgerId()}/chart`, {as: "screen.Chart"}), (done) => {
+        Screens.load(body, () => App.api("GET", `/ledgers/${ledgerId()}/chart`, {as: "screen.Chart", shown: false}), (done) => {
             if (!here()) return;
             if (!done.ok) return App.fill(body, h("p.said", App.said(done.refused)));
             categories = Combo.leaves(done.value.rows, ["income", "expense"]).filter((row) => !row.root && !row.inactive)
