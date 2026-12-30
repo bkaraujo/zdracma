@@ -385,6 +385,7 @@ fn expectTotals(connection: *pg.Connection, scratch: std.mem.Allocator, whole: *
     const screens: Screens = .{ .connection = connection, .scratch = scratch, .whole = whole, .key = key_text };
     try screens.reports();
     try screens.installments();
+    try screens.budgets();
 }
 
 /// Each screen, worked out on what it reads of the ledger and on the ledger whole.
@@ -437,6 +438,21 @@ const Screens = struct {
             }
         }
         try std.testing.expect(listed > 0);
+    }
+
+    /// Orçamento, which reads no transaction.
+    fn budgets(self: Screens) !void {
+        const planning = @import("application/usecases/planning_use_case.zig");
+        var planned: usize = 0;
+        for ([_]u16{ 2025, 2026, 2027 }) |year| {
+            var part = try self.read(planning.budgetPart(year));
+            defer part.deinit();
+            const expected = try (planning.PlanningUseCase{ .ledger = self.whole }).budget(self.scratch, year, "");
+            try std.testing.expectEqualDeep(expected, try (planning.PlanningUseCase{ .ledger = &part.ledger }).budget(self.scratch, year, ""));
+            try std.testing.expectEqual(0, part.ledger.transactions.all().len);
+            planned += @intFromBool(!expected.expense.isZero());
+        }
+        try std.testing.expect(planned > 0);
     }
 
     /// Parcelamentos, month by month.

@@ -161,6 +161,11 @@ fn planned(flags: kinds.Flags) bool {
     return flags.evolution;
 }
 
+/// What Orçamento of `year` reads of the ledger: the totals of it and of the year before, and no transaction.
+pub fn budgetPart(year: u16) @import("application/ports/shared_ledger.zig").Part {
+    return .{ .totals = .{ .first = .{ .year = year -| 1, .month = 1 }, .last = .{ .year = year, .month = 12 } }, .budgets = true };
+}
+
 // coverage: off
 /// What each account (as `evolutions.accountsUnder` orders them) realized in each month of `year`: twelve months are
 /// never refused.

@@ -19,6 +19,8 @@ pub const Part = struct {
     totals: ?Months = null,
     /// The transactions, each with all its legs.
     listed: Listed = .none,
+    /// Whether the budgets come too.
+    budgets: bool = false,
 };
 
 /// Both ends in.
