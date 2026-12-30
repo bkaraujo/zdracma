@@ -462,7 +462,7 @@ fn budget(context: ?*anyopaque, req: *WebRequest) anyerror!Response {
     const self = of(context);
     const day = dayOf(self, req) orelse return answers.refused(req.arena, no_day, .unprocessable_content);
     const shown = reportYear(req, day) orelse return answers.refused(req.arena, no_year, .unprocessable_content);
-    const loaded = switch (try viewed(self, req)) {
+    const loaded = switch (try partly(self, req, planning.budgetPart(shown))) {
         .answer => |answer| return answer,
         .ledger => |value| value,
     };

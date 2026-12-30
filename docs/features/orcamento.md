@@ -6,6 +6,8 @@ Os grupos do segundo nível começam fechados, como no Plano de contas; o clique
 
 No modo `client` o cálculo vem pronto do servidor; o desktop só desenha.
 
+No `server`, a tela lê o realizado do ano e do anterior no resumo por conta e mês (`finance.account_month`), e nenhuma transação.
+
 Copiar realizado e Limpar escrevem o ano inteiro e perguntam antes, no desktop e na web.
 
 ## Código

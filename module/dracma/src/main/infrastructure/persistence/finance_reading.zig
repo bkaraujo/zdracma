@@ -61,8 +61,7 @@ pub fn read(gpa: Allocator, scratch: Allocator, conn: *pg.Connection, ledger: Id
     errdefer replica.deinit();
     const kept = &replica.ledger;
     try fill(scratch, conn, &.{key}, kept, .{ .transactions = rows.read_transactions, .splits = rows.read_splits });
-    const planned = try all(scratch, conn, key, Read(rows.Planned, 4, plannedOf, rows.read_budgets));
-    for (try rows.budgetsOf(scratch, planned)) |budget| try kept.budgets.put(budget);
+    try budgeted(scratch, conn, key, kept);
 
     const projects = @import("domain/projects/store.zig");
     for (try all(scratch, conn, key, Read(projects.Group, 2, rows.group, rows.read_groups))) |group| try kept.projects.putGroup(group);
@@ -73,6 +72,12 @@ pub fn read(gpa: Allocator, scratch: Allocator, conn: *pg.Connection, ledger: Id
     for (try all(scratch, conn, key, Read(projects.Item, 5, rows.item, rows.read_items))) |item| try kept.projects.putItem(item);
     for (try all(scratch, conn, key, Read(@import("domain/importing/rule.zig").Rule, 4, rows.rule, rows.read_rules))) |rule| try kept.rules.put(rule);
     return replica;
+}
+
+/// The budgets, into `kept`.
+fn budgeted(scratch: Allocator, conn: *pg.Connection, key: []const u8, kept: *Ledger) !void {
+    const planned = try all(scratch, conn, key, Read(rows.Planned, 4, plannedOf, rows.read_budgets));
+    for (try rows.budgetsOf(scratch, planned)) |budget| try kept.budgets.put(budget);
 }
 
 /// The ledger with its chart and its month closed, and nothing else yet.
@@ -116,6 +121,7 @@ pub fn part(gpa: Allocator, scratch: Allocator, conn: *pg.Connection, asked: Ask
         const totals = try every(scratch, conn, &params, Read(MonthTotal, rows.total_columns.len, rows.total, rows.read_totals));
         kept.totals = try replica.arena.allocator().dupe(MonthTotal, totals);
     }
+    if (asked.part.budgets) try budgeted(scratch, conn, asked.key, kept);
     switch (asked.part.listed) {
         .none => {},
         .account => |of| {
