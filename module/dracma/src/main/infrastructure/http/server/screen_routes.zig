@@ -369,11 +369,11 @@ fn deleteAccount(context: ?*anyopaque, req: *WebRequest) anyerror!Response {
 
 fn projectList(context: ?*anyopaque, req: *WebRequest) anyerror!Response {
     const self = of(context);
-    const loaded = switch (try viewed(self, req)) {
+    const records = @import("application/usecases/records_use_case.zig");
+    const loaded = switch (try partly(self, req, records.projectsPart(null))) {
         .answer => |answer| return answer,
         .ledger => |value| value,
     };
-    const records = @import("application/usecases/records_use_case.zig");
     const use_case: records.RecordsUseCase = .{ .ledger = &loaded.replica.ledger };
     const computed = try use_case.projects(req.arena, req.http.parameter("search") orelse "");
     return try answers.encode(req.arena, .ok, try wire.projectsOf(req.arena, computed));
@@ -382,11 +382,11 @@ fn projectList(context: ?*anyopaque, req: *WebRequest) anyerror!Response {
 fn projectOne(context: ?*anyopaque, req: *WebRequest) anyerror!Response {
     const self = of(context);
     const id = answers.idParam(req, "project") orelse return Response.init(.not_found, "");
-    const loaded = switch (try viewed(self, req)) {
+    const records = @import("application/usecases/records_use_case.zig");
+    const loaded = switch (try partly(self, req, records.projectsPart(id))) {
         .answer => |answer| return answer,
         .ledger => |value| value,
     };
-    const records = @import("application/usecases/records_use_case.zig");
     const use_case: records.RecordsUseCase = .{ .ledger = &loaded.replica.ledger };
     const computed = try use_case.project(req.arena, id) orelse {
         const missing = @import("domain/projects/project.zig").missing(id);

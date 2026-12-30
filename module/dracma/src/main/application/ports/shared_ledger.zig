@@ -21,6 +21,8 @@ pub const Part = struct {
     listed: Listed = .none,
     /// Whether the budgets come too.
     budgets: bool = false,
+    /// Whether the projects come too, with their groups and items.
+    projects: bool = false,
 };
 
 /// Both ends in.
@@ -47,6 +49,8 @@ pub const Listed = union(enum) {
     days: Range,
     /// Those with a leg of an account of money (bank or cash) in the days.
     money: Range,
+    /// Those with a leg on an item of the project; without one, of any project.
+    items: ?Id,
 };
 const Range = @import("domain/ledger/period.zig").Range;
 

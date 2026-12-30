@@ -290,6 +290,12 @@ pub fn chartPart(day: date.Date) @import("application/ports/shared_ledger.zig").
     return .{ .totals = .{ .first = month, .last = month }, .listed = .{ .days = .{ .first = date.first(month), .last = day } } };
 }
 
+/// What Projetos reads of the ledger, all of them or one: the projects and the transactions on their items. Not the
+/// totals, which are of the accounts and tell no item.
+pub fn projectsPart(project: ?Id) @import("application/ports/shared_ledger.zig").Part {
+    return .{ .projects = true, .listed = .{ .items = project } };
+}
+
 fn usedOf(lines: []const reports.Line) Money {
     var total: Money = .zero;
     for (lines) |line| total = total.plus(line.used);

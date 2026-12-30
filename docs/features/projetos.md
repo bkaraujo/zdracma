@@ -6,6 +6,8 @@ O clique num item o edita. Arquivar pergunta num diálogo. O grupo do projeto é
 
 No modo `client` o cálculo vem pronto do servidor; o desktop só desenha.
 
+No `server`, a tela lê só as transações ligadas aos itens (do projeto aberto, ou de todos na lista). O resumo por conta e mês não separa por item.
+
 ## Código
 
 - `module/dracma/src/main/domain/projects/`
