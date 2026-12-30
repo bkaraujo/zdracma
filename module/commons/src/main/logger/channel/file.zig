@@ -1,40 +1,34 @@
-//! `FileChannel`: writes the lines to a file, without the colors of the console. Opening empties it.
+//! The functions of `FileChannel`, which writes the lines to a file, without the colors of the console. Opening empties it.
 //!
 //! On Linux the file is open to append: a second program started in the same directory empties it and goes on in it with
 //! the first, each line whole, instead of the two writing over each other.
 //!
 //! The lines go by plain `write`, never positional: the `pwrite` of musl asks the kernel to ignore the append flag.
-//! Must not move while the logger holds `channel()`; close it after `logger.removeChannel`.
 
 const std = @import("std");
 const builtin = @import("builtin");
 
-const log_channel = @import("logger/channel.zig");
-
-/// The open file and the `io` it is written with; `close` ends it.
-pub const FileChannel = struct {
-    io: std.Io,
-    file: std.Io.File,
-
-    /// Creates `path` in `dir`, or empties it when it exists: each run starts a log of its own.
-    pub fn open(io: std.Io, dir: std.Io.Dir, path: []const u8) !FileChannel {
-        const file = try dir.createFile(io, path, .{});
-        errdefer file.close(io);
-        appending(file);
-        return .{ .io = io, .file = file };
-    }
-
-    pub fn close(self: *FileChannel) void {
-        self.file.close(self.io);
-    }
-
-    pub fn channel(self: *FileChannel) log_channel.Channel {
-        return .{ .context = self, .write_fn = &write };
-    }
-};
+const types = @import("logger/channel/types.zig");
 
 /// Bytes of the longest line written, its line feed included; the rest of a longer one is cut.
 const capacity = 4096;
+
+/// Creates `path` in `dir`, or empties it when it exists: each run starts a log of its own.
+pub fn open(io: std.Io, dir: std.Io.Dir, path: []const u8) !types.FileChannel {
+    const file = try dir.createFile(io, path, .{});
+    errdefer file.close(io);
+    appending(file);
+    return .{ .io = io, .file = file };
+}
+
+pub fn close(self: *types.FileChannel) void {
+    self.file.close(self.io);
+}
+
+/// The channel to give to the logger; `self` must not move while the logger holds it.
+pub fn channel(self: *types.FileChannel) types.Channel {
+    return .{ .context = self, .write_fn = &write };
+}
 
 /// Every write goes to the end of the file, whatever the position it asks for.
 // coverage: off
@@ -50,7 +44,7 @@ fn appending(file: std.Io.File) void {
 /// A line that cannot be written is dropped: the log must not fail the program.
 // coverage: off
 fn write(context: ?*anyopaque, line: []const u8) void {
-    const self: *FileChannel = @ptrCast(@alignCast(context));
+    const self: *types.FileChannel = @ptrCast(@alignCast(context));
     var buffer: [capacity]u8 = undefined;
     const text = plain(&buffer, line);
     self.file.writeStreamingAll(self.io, text) catch return;

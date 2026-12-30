@@ -104,8 +104,7 @@ test "the mode lasts its time from the right password, and the health is shown o
 
 test "wrong passwords make it wait; a login not listed and a database that fails are refused" {
     const logger = @import("commons/logger.zig");
-    const memory_channel = @import("commons/logger/memory_channel.zig");
-    var sink = memory_channel.MemoryChannel.init(std.testing.allocator);
+    var sink = logger.MemoryChannel.init(std.testing.allocator);
     defer sink.deinit();
     logger.setChannel(sink.channel());
     defer logger.deinit();
@@ -145,8 +144,7 @@ test "a time that cannot be told for lack of memory is refused as unavailable" {
 
 test "the totals are recalculated only in the mode; what it found is in the health, and a wrong sum is a warning" {
     const logger = @import("commons/logger.zig");
-    const memory_channel = @import("commons/logger/memory_channel.zig");
-    var sink = memory_channel.MemoryChannel.init(std.testing.allocator);
+    var sink = logger.MemoryChannel.init(std.testing.allocator);
     defer sink.deinit();
     logger.setChannel(sink.channel());
     defer logger.deinit();

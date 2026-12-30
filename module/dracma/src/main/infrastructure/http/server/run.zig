@@ -42,8 +42,7 @@ pub fn run(init: std.process.Init, text: []const u8, while_running: Hook) !void 
     defer reactor.deinit();
     try reactor.start();
 
-    const recents = @import("commons/logger/recent_channel.zig");
-    var recent: recents.RecentChannel = .{};
+    var recent: logger.RecentChannel = .{};
     try logger.addChannel(recent.channel());
     defer logger.removeChannel(recent.channel());
     const process = @import("infrastructure/health/process.zig").Process.begin(init.io, &recent);

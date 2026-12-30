@@ -3,10 +3,10 @@
 const std = @import("std");
 const builtin = @import("builtin");
 
-const channel = @import("logger/channel.zig");
+const types = @import("logger/channel/types.zig");
 
 /// The channel the logger starts with; it has no state.
-pub const console: channel.Channel = .{ .write_fn = &writeLine };
+pub const console: types.Channel = .{ .write_fn = &writeLine };
 
 fn writeLine(_: ?*anyopaque, line: []const u8) void {
     if (comptime builtin.is_test) return;

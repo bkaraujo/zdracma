@@ -171,7 +171,7 @@ test "an administrator in the mode generates the code of a CPF, shown once, whic
     try equalText("111.444.777-35", made.login);
     try equalText("", made.until);
     // With the clock of the process, when it ends.
-    var recent: @import("commons/logger/recent_channel.zig").RecentChannel = .{};
+    var recent: @import("commons/logger.zig").RecentChannel = .{};
     const process = @import("infrastructure/health/process.zig").Process.begin(std.testing.io, &recent);
     api.admin.process = &process;
     const again = try api.decoded(wire.Code, try api.call(.post, path, token, asked));

@@ -35,6 +35,7 @@ test {
     _ = @import("pg_test.zig");
     _ = @import("persistence_repository_test.zig");
     _ = @import("concurrency_atomics_test.zig");
+    _ = @import("concurrency_lock_test.zig");
     _ = @import("concurrency_ring_test.zig");
     _ = @import("concurrency_thread_pool_test.zig");
     _ = @import("concurrency_settings_test.zig");

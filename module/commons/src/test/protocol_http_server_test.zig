@@ -270,8 +270,7 @@ test "a refused accept is tried again" {
     defer server.stop();
 
     const logger = @import("logger.zig");
-    const memory_channel = @import("logger/memory_channel.zig");
-    var sink = memory_channel.MemoryChannel.init(std.testing.allocator);
+    var sink = logger.MemoryChannel.init(std.testing.allocator);
     defer sink.deinit();
     logger.setChannel(sink.channel());
     defer logger.deinit();

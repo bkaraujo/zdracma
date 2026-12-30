@@ -41,8 +41,7 @@ fn expectTimed(line: []const u8, said: []const u8) !void {
 }
 
 test "each URL asked goes to the log at debug, on one line, with its time and without what was searched" {
-    const memory_channel = @import("logger/memory_channel.zig");
-    var sink = memory_channel.MemoryChannel.init(std.testing.allocator);
+    var sink = logger.MemoryChannel.init(std.testing.allocator);
     defer sink.deinit();
     logger.setChannel(sink.channel());
     defer logger.deinit();
@@ -67,8 +66,7 @@ test "each URL asked goes to the log at debug, on one line, with its time and wi
 }
 
 test "a request that fails goes to the log too, with its time" {
-    const memory_channel = @import("logger/memory_channel.zig");
-    var sink = memory_channel.MemoryChannel.init(std.testing.allocator);
+    var sink = logger.MemoryChannel.init(std.testing.allocator);
     defer sink.deinit();
     logger.setChannel(sink.channel());
     defer logger.deinit();
@@ -78,8 +76,7 @@ test "a request that fails goes to the log too, with its time" {
 }
 
 test "above debug the URLs stay out of the log" {
-    const memory_channel = @import("logger/memory_channel.zig");
-    var sink = memory_channel.MemoryChannel.init(std.testing.allocator);
+    var sink = logger.MemoryChannel.init(std.testing.allocator);
     defer sink.deinit();
     logger.setChannel(sink.channel());
     defer logger.deinit();

@@ -551,8 +551,7 @@ fn crowded(peer: *Peer) !void {
 
 /// Logs a statement with the driver at `level`, and expects one line for each of `expected`, ending as it.
 fn expectLogged(level: logger.LogLevel, sql: []const u8, params: []const persistence.Param, expected: []const []const u8) !void {
-    const MemoryChannel = @import("logger/memory_channel.zig").MemoryChannel;
-    var sink = MemoryChannel.init(gpa);
+    var sink = logger.MemoryChannel.init(gpa);
     defer sink.deinit();
     const before = logger.level();
     logger.setChannel(sink.channel());

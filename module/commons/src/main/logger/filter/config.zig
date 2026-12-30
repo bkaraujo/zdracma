@@ -7,16 +7,11 @@
 
 const std = @import("std");
 
-const filter_module = @import("logger/filter.zig");
-const types = @import("logger/types.zig");
-const LogLevel = types.LogLevel;
+const types = @import("logger/filter/types.zig");
+const LogLevel = @import("logger/level/types.zig").LogLevel;
 
 /// The variable of the global level; with `_` and a scope after it, the one of that scope.
-pub const prefix = "DRACMA_LOG_LEVEL";
-
-/// What became of an environment variable. `ignored`: it is not of the logger; `invalid`: it is, but its level is
-/// unknown or its scope can't be set.
-pub const Outcome = enum { ignored, applied, invalid };
+const prefix = "DRACMA_LOG_LEVEL";
 
 pub fn parseLevel(text: []const u8) ?LogLevel {
     var buffer: [16]u8 = undefined;
@@ -36,7 +31,7 @@ pub fn scopeOf(suffix: []const u8, out: []u8) []const u8 {
 }
 
 /// Applies one environment variable to the filter, if it is one of the logger's.
-pub fn entry(filter: *filter_module.LogFilter, name: []const u8, value: []const u8) Outcome {
+pub fn entry(filter: *types.LogFilter, name: []const u8, value: []const u8) types.Outcome {
     if (!std.mem.startsWith(u8, name, prefix)) return .ignored;
     const rest = name[prefix.len..];
     if (rest.len != 0 and rest[0] != '_') return .ignored;

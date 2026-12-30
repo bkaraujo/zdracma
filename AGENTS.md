@@ -68,7 +68,7 @@ A seção "Caminhos" diz por onde cada ação passa, em passos `arquivo:função
 - AppImage (pedido do dono, 22/12/2026): `zig build appimage` (`build/AGENTS.md`) empacota esse binário com o runtime oficial do projeto AppImage, fixado por versão e SHA-256 no `build.zig`; o squashfs é escrito em Zig (`build/tools/squashfs.zig`), sem `appimagetool` nem `mksquashfs`. O renderizador é só o da CPU. O CI abre a janela do AppImage com FUSE nos desktops e, extraído (`APPIMAGE_EXTRACT_AND_RUN`), no labwc do Arch (x86_64) e do Debian (aarch64).
 - Docker (pedido do dono, 22/12/2026, imagem "em Zig"): `zig build docker` (`build/docker/AGENTS.md`) escreve as imagens do server e do desktop em Zig (`build/tools/oci.zig`), sem Dockerfile nem `docker build`: o binário musl sobre nada (sem shell nem libc), usuário 65532, carregadas com `docker load`. Nada é publicado em registro. O CI sobe o server no compose com o PostgreSQL e abre a janela do desktop pelo socket do host.
 - Ponto de extensão = struct com vtable (`{ context, fn }`), como o `Channel` do logger e a `Factory` do `ObjectPool`.
-- Sincronização com `std.Io.Mutex` / `std.Io.Condition` (recebe `io`), ou o `Lock` de `commons/logger/core.zig` (gira um pouco e dorme num futex) quando não há `io`.
+- Sincronização com `std.Io.Mutex` / `std.Io.Condition` (recebe `io`), ou o `Lock` de `commons/concurrency.zig` (gira um pouco e dorme num futex) quando não há `io`.
 
 ## Concorrência (`commons/concurrency.zig`)
 

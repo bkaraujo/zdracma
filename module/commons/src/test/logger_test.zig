@@ -1,12 +1,10 @@
 const std = @import("std");
 
 const logger = @import("logger.zig");
-const memory_channel = @import("logger/memory_channel.zig");
-const MemoryChannel = memory_channel.MemoryChannel;
 
 /// The logger is shared: each test starts it from the same state, writing to a fresh memory channel.
-fn begin(sink: *MemoryChannel) void {
-    sink.* = MemoryChannel.init(std.testing.allocator);
+fn begin(sink: *logger.MemoryChannel) void {
+    sink.* = logger.MemoryChannel.init(std.testing.allocator);
     logger.init(std.testing.allocator);
     logger.setChannel(sink.channel());
     logger.setLevel(.info);
@@ -14,7 +12,7 @@ fn begin(sink: *MemoryChannel) void {
 }
 
 /// Frees the logger, which gives it the console back before the channel goes away.
-fn end(sink: *MemoryChannel) void {
+fn end(sink: *logger.MemoryChannel) void {
     logger.deinit();
     sink.deinit();
 }
@@ -22,7 +20,7 @@ fn end(sink: *MemoryChannel) void {
 test "without memory the global level works and a scope level is refused" {
     logger.deinit();
     defer logger.deinit();
-    var sink = MemoryChannel.init(std.testing.allocator);
+    var sink = logger.MemoryChannel.init(std.testing.allocator);
     defer sink.deinit();
     logger.setChannel(sink.channel());
     try std.testing.expectError(error.OutOfMemory, logger.setScopeLevel("test.a", .debug));
@@ -34,7 +32,7 @@ test "without memory the global level works and a scope level is refused" {
 }
 
 test "init takes over the level and drops the scopes; deinit returns to the defaults" {
-    var sink: MemoryChannel = undefined;
+    var sink: logger.MemoryChannel = undefined;
     begin(&sink);
     defer end(&sink);
     try logger.setScopeLevel("test.a", .debug);
@@ -52,7 +50,7 @@ test "init takes over the level and drops the scopes; deinit returns to the defa
 }
 
 test "emits the messages that reach the level" {
-    var sink: MemoryChannel = undefined;
+    var sink: logger.MemoryChannel = undefined;
     begin(&sink);
     defer end(&sink);
     logger.debug("test.a", "hidden {d}", .{1});
@@ -65,7 +63,7 @@ test "emits the messages that reach the level" {
 }
 
 test "a scope overrides the global level" {
-    var sink: MemoryChannel = undefined;
+    var sink: logger.MemoryChannel = undefined;
     begin(&sink);
     defer end(&sink);
     try logger.setScopeLevel("test.noisy", .verbose);
@@ -80,7 +78,7 @@ test "a scope overrides the global level" {
 }
 
 test "off silences everything and the level is readable" {
-    var sink: MemoryChannel = undefined;
+    var sink: logger.MemoryChannel = undefined;
     begin(&sink);
     defer end(&sink);
     logger.setLevel(.off);
@@ -90,7 +88,7 @@ test "off silences everything and the level is readable" {
 }
 
 test "every level has a function" {
-    var sink: MemoryChannel = undefined;
+    var sink: logger.MemoryChannel = undefined;
     begin(&sink);
     defer end(&sink);
     logger.setLevel(.verbose);
@@ -105,10 +103,10 @@ test "every level has a function" {
 }
 
 test "long messages are cut, and every channel gets the line" {
-    var sink: MemoryChannel = undefined;
+    var sink: logger.MemoryChannel = undefined;
     begin(&sink);
     defer end(&sink);
-    var extra = MemoryChannel.init(std.testing.allocator);
+    var extra = logger.MemoryChannel.init(std.testing.allocator);
     defer extra.deinit();
     try logger.addChannel(extra.channel());
     defer logger.removeChannel(extra.channel());
@@ -123,10 +121,10 @@ test "long messages are cut, and every channel gets the line" {
 }
 
 test "a removed channel gets nothing; removing one that is not there changes nothing" {
-    var sink: MemoryChannel = undefined;
+    var sink: logger.MemoryChannel = undefined;
     begin(&sink);
     defer end(&sink);
-    var extra = MemoryChannel.init(std.testing.allocator);
+    var extra = logger.MemoryChannel.init(std.testing.allocator);
     defer extra.deinit();
     try logger.addChannel(extra.channel());
     logger.removeChannel(extra.channel());
@@ -137,21 +135,19 @@ test "a removed channel gets nothing; removing one that is not there changes not
 }
 
 test "there is a limit of channels" {
-    var sink: MemoryChannel = undefined;
+    var sink: logger.MemoryChannel = undefined;
     begin(&sink);
     defer end(&sink);
-    var extra = MemoryChannel.init(std.testing.allocator);
+    var extra = logger.MemoryChannel.init(std.testing.allocator);
     defer extra.deinit();
     var added: usize = 1;
-
-    const core = @import("logger/core.zig");
-    while (added < core.max_channels) : (added += 1) try logger.addChannel(extra.channel());
+    while (added < logger.max_channels) : (added += 1) try logger.addChannel(extra.channel());
     try std.testing.expectError(error.TooManyChannels, logger.addChannel(extra.channel()));
 }
 
 test "a memory channel keeps no line it has no memory for" {
     var failing = std.testing.FailingAllocator.init(std.testing.allocator, .{ .fail_index = 0 });
-    var sink = MemoryChannel.init(failing.allocator());
+    var sink = logger.MemoryChannel.init(failing.allocator());
     defer sink.deinit();
     sink.channel().write("lost: no memory for the copy");
     try std.testing.expectEqual(0, sink.count());
@@ -159,7 +155,7 @@ test "a memory channel keeps no line it has no memory for" {
 
 test "a memory channel frees the copy of a line it cannot list" {
     var failing = std.testing.FailingAllocator.init(std.testing.allocator, .{ .fail_index = 1 });
-    var sink = MemoryChannel.init(failing.allocator());
+    var sink = logger.MemoryChannel.init(failing.allocator());
     defer sink.deinit();
     sink.channel().write("lost: no memory for the list");
     try std.testing.expectEqual(0, sink.count());

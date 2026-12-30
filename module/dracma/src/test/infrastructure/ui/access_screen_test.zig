@@ -82,8 +82,7 @@ const Setup = struct {
 
 test "each screen opened is said once in the log, at debug, those of the gate too" {
     const logger = @import("commons/logger.zig");
-    const memory_channel = @import("commons/logger/memory_channel.zig");
-    var sink = memory_channel.MemoryChannel.init(gpa);
+    var sink = logger.MemoryChannel.init(gpa);
     defer sink.deinit();
     var setup: Setup = undefined;
     try setup.init(true);

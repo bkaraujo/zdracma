@@ -1,6 +1,7 @@
 //! Threads, waits and pools: work goes to the one `ThreadPool`, and what would wait for I/O or for time parks on the
 //! `Reactor`, as a `Wait` or as a whole `Fiber`, so its thread goes on with other tasks. Over them, `Socket`, the jobs
-//! of `Periodic`, the lending of an `ObjectPool` and the `Gate`. See `concurrency/AGENTS.md` for how they are used.
+//! of `Periodic`, the lending of an `ObjectPool` and the `Gate`; and the `Lock` of who has no `Io`. See
+//! `concurrency/AGENTS.md` for how they are used.
 //!
 //! This file is the public API; the files of `concurrency/`, a directory for each structure, are private, and the build
 //! refuses them to the rest of the code (`layer`).
@@ -22,6 +23,8 @@ pub const FiberOptions = fibers.FiberOptions;
 pub const fibers_supported = fibers.fibers_supported;
 const gates = @import("concurrency/gate/types.zig");
 pub const Gate = gates.Gate;
+const locks = @import("concurrency/lock/types.zig");
+pub const Lock = locks.Lock;
 const pools = @import("concurrency/object_pool/types.zig");
 pub const Factory = pools.Factory;
 pub const ObjectPool = pools.ObjectPool;

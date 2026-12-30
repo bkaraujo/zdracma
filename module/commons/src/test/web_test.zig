@@ -136,8 +136,7 @@ test "a handler error is logged with the template of its route, never the path" 
     try router.register(.{ .method = .get, .template = "/people/{id}", .handler = .{ .call = broken } });
 
     const logger = @import("logger.zig");
-    const memory_channel = @import("logger/memory_channel.zig");
-    var sink = memory_channel.MemoryChannel.init(std.testing.allocator);
+    var sink = logger.MemoryChannel.init(std.testing.allocator);
     defer sink.deinit();
     logger.setChannel(sink.channel());
     defer logger.deinit();

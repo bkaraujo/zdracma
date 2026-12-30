@@ -1,7 +1,7 @@
 const std = @import("std");
 
-const config = @import("logger/config.zig");
-const filter_module = @import("logger/filter.zig");
+const config = @import("logger/filter/config.zig");
+const filters = @import("logger/filter/types.zig");
 
 extern "c" fn setenv(name: [*:0]const u8, value: [*:0]const u8, overwrite: c_int) c_int;
 extern "c" fn unsetenv(name: [*:0]const u8) c_int;
@@ -21,7 +21,7 @@ test "underscores in a scope become dots" {
 }
 
 test "entries set the global level or a scope" {
-    var filter = filter_module.LogFilter.init(std.testing.allocator, .info);
+    var filter = filters.LogFilter.init(std.testing.allocator, .info);
     defer filter.deinit();
     try std.testing.expectEqual(.applied, config.entry(&filter, "DRACMA_LOG_LEVEL", "warn"));
     try std.testing.expectEqual(.applied, config.entry(&filter, "DRACMA_LOG_LEVEL_COMMONS_UUID", "trace"));
@@ -30,7 +30,7 @@ test "entries set the global level or a scope" {
 }
 
 test "other variables are ignored and bad ones are invalid" {
-    var filter = filter_module.LogFilter.init(std.testing.allocator, .info);
+    var filter = filters.LogFilter.init(std.testing.allocator, .info);
     defer filter.deinit();
     try std.testing.expectEqual(.ignored, config.entry(&filter, "HOME", "debug"));
     try std.testing.expectEqual(.ignored, config.entry(&filter, "DRACMA_LOG_LEVELS", "debug"));
@@ -40,11 +40,9 @@ test "other variables are ignored and bad ones are invalid" {
 }
 
 test "the logger reads its variables from the environment" {
-    const memory_channel = @import("logger/memory_channel.zig");
-    var sink = memory_channel.MemoryChannel.init(std.testing.allocator);
-    defer sink.deinit();
-
     const logger = @import("logger.zig");
+    var sink = logger.MemoryChannel.init(std.testing.allocator);
+    defer sink.deinit();
     defer logger.deinit();
     logger.setChannel(sink.channel());
     _ = setenv("DRACMA_LOG_LEVEL_ENVTEST_NOISY", "verbose", 1);

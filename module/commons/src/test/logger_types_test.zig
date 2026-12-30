@@ -1,7 +1,6 @@
 const std = @import("std");
 
-const types = @import("logger/types.zig");
-const LogLevel = types.LogLevel;
+const LogLevel = @import("logger.zig").LogLevel;
 
 test "every level has a label of the same width" {
     for (std.enums.values(LogLevel)) |level| {

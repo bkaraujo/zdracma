@@ -4,7 +4,6 @@ const std = @import("std");
 const builtin = @import("builtin");
 
 const logger = @import("commons/logger.zig");
-const FileChannel = @import("commons/logger/file_channel.zig").FileChannel;
 const modes = @import("mode.zig");
 
 /// Scope of the log lines of this file.
@@ -22,7 +21,7 @@ pub fn main(init: std.process.Init) !void {
     logger.init(init.gpa);
     logger.useEnvironment(init.environ_map);
     defer logger.deinit();
-    var file: ?FileChannel = null;
+    var file: ?logger.FileChannel = null;
     openLog(init, start.mode, &file);
     defer closeLog(&file);
 
@@ -67,21 +66,20 @@ fn choose(init: std.process.Init, argument: ?[]const u8) !Start {
 /// the one `DRACMA_LOG_FILE` names. Without the file (a read-only directory) the console stays, and `DRACMA_LOG_FILE=-`
 /// keeps it, as the Docker images do (`docker logs`). `file` stays where it is while the logger holds it.
 // coverage: off
-fn openLog(init: std.process.Init, mode: modes.Mode, file: *?FileChannel) void {
-    const core = @import("commons/logger/core.zig");
-    var stamp: [core.timestamp_length]u8 = undefined;
-    const moment = core.formatMoment(std.Io.Clock.real.now(init.io).toSeconds(), 0, &stamp);
+fn openLog(init: std.process.Init, mode: modes.Mode, file: *?logger.FileChannel) void {
+    var stamp: [logger.timestamp_length]u8 = undefined;
+    const moment = logger.formatMoment(std.Io.Clock.real.now(init.io).toSeconds(), 0, &stamp);
     const name = modes.logName(init.arena.allocator(), mode, moment) catch return;
     const path = init.environ_map.get("DRACMA_LOG_FILE") orelse name;
     if (std.mem.eql(u8, path, "-")) return;
-    file.* = FileChannel.open(init.io, std.Io.Dir.cwd(), path) catch return;
+    file.* = logger.FileChannel.open(init.io, std.Io.Dir.cwd(), path) catch return;
     const opened = &(file.* orelse return);
     logger.setChannel(opened.channel());
     logger.debug(module_name, "log file opened", .{});
 }
 
 // coverage: off
-fn closeLog(file: *?FileChannel) void {
+fn closeLog(file: *?logger.FileChannel) void {
     const opened = &(file.* orelse return);
     logger.removeChannel(opened.channel());
     opened.close();

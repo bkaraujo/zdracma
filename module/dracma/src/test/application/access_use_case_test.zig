@@ -32,8 +32,7 @@ test "signing in checks the form, then asks the directory" {
 
 test "signing in logs the CPF, at info; a wrong password, that it was refused; a password typed again, nothing" {
     const logger = @import("commons/logger.zig");
-    const memory_channel = @import("commons/logger/memory_channel.zig");
-    var sink = memory_channel.MemoryChannel.init(gpa);
+    var sink = logger.MemoryChannel.init(gpa);
     defer sink.deinit();
     logger.setChannel(sink.channel());
     defer logger.deinit();
@@ -54,8 +53,7 @@ test "signing in logs the CPF, at info; a wrong password, that it was refused; a
 
 test "what is done of the users and the ledgers is said in the log once, and what is refused is not" {
     const logger = @import("commons/logger.zig");
-    const memory_channel = @import("commons/logger/memory_channel.zig");
-    var sink = memory_channel.MemoryChannel.init(gpa);
+    var sink = logger.MemoryChannel.init(gpa);
     defer sink.deinit();
     logger.setChannel(sink.channel());
     defer logger.deinit();

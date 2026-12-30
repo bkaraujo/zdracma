@@ -79,8 +79,7 @@ test "Entrar opens a session that Sair ends; wrong passwords make the CPF wait" 
 
 test "Entrar logs the CPF of who signed in, at info, and of a wrong password only that it was refused" {
     const logger = @import("commons/logger.zig");
-    const memory_channel = @import("commons/logger/memory_channel.zig");
-    var sink = memory_channel.MemoryChannel.init(std.testing.allocator);
+    var sink = logger.MemoryChannel.init(std.testing.allocator);
     defer sink.deinit();
     logger.setChannel(sink.channel());
     defer logger.deinit();

@@ -9,7 +9,7 @@ Zig **0.17.1** de `~/.local/share/zig/0.17.1` (o `build.zig` recusa outra versã
 
 Cada arquivo de `src/main` é um módulo Zig com o nome do seu caminho a partir de `src/main` e importa todos os outros do projeto:
 `@import("lang/json.zig")` vale de qualquer arquivo do projeto. Nenhum pacote Zig nem biblioteca linkada além do libc (só no build nativo): o client não carrega nenhuma hoje (o que precisar do sistema será por `std.DynLib`), nem para o teclado (`platform/xkb/`).
-De `commons`, `dracma` só recebe os públicos: a pasta `<nome>/` ao lado de um `<nome>.zig` é privada (`isPrivate` no `build.zig`; exceções em `open_dirs`: `icons/`, `logger/`). A lista de nomes que cada módulo importa vai ao compilador num arquivo que ele recusa acima de 10 MiB.
+De `commons`, `dracma` só recebe os públicos: a pasta `<nome>/` ao lado de um `<nome>.zig` é privada (`isPrivate` no `build.zig`; exceção em `open_dirs`: `icons/`). A lista de nomes que cada módulo importa vai ao compilador num arquivo que ele recusa acima de 10 MiB.
 
 ## Comandos
 
@@ -124,7 +124,7 @@ O `build.zig` também roda os `test` de **todo** `.zig` de `module/`, `rules/` e
 
 Os testes de cada projeto ficam em `module/<projeto>/src/test/`:
 - `all.zig` é a raiz: só reúne os arquivos, `test { _ = @import("uuid_test.zig"); }`. Sem `all.zig` o projeto não tem testes nem coverage (hoje todos têm).
-- Um arquivo `<assunto>_test.zig` por unidade testada. Dentro de `src/test` os imports são pelo nome do módulo do código (`@import("uuid.zig")`, `@import("logger/types.zig")`) e, nos outros projetos, `commons/<caminho>`.
+- Um arquivo `<assunto>_test.zig` por unidade testada. Dentro de `src/test` os imports são pelo nome do módulo do código (`@import("uuid.zig")`, `@import("logger.zig")`) e, nos outros projetos, `commons/<caminho>`.
 - O que o teste chama precisa ser `pub`. Para `std.Io` use `std.testing.io`, e `std.testing.failing_allocator` para o caminho de falta de memória.
 
 `zig build test` roda os testes e os dos próprios checks; o coverage só entra com `-Dcoverage=true` (o CI passa), porque compila e roda tudo uma segunda vez. Os testes rodam com o diretório de trabalho na raiz do repositório (`setCwd`), como o coverage: os de desenho leem e escrevem imagens de referência por caminho.

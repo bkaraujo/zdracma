@@ -8,8 +8,7 @@ test "the recent warnings of the log, the newest first; none without the ring" {
     var arena: std.heap.ArenaAllocator = .init(std.testing.allocator);
     defer arena.deinit();
 
-    const recents = @import("commons/logger/recent_channel.zig");
-    var recent: recents.RecentChannel = .{};
+    var recent: @import("commons/logger.zig").RecentChannel = .{};
     recent.channel().write("2026-12-21 10:41:57.123456 \x1b[1mWARN   \x1b[0m concurrency - pool main: lent");
     recent.channel().write("2026-12-21 10:41:58.123456 \x1b[1mERROR  \x1b[0m dracma - failed: Broken");
     var process: processes.Process = .{ .io = std.testing.io, .started_ms = 0, .started_text = @splat(' '), .recent = &recent };

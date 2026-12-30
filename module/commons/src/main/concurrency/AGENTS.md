@@ -22,6 +22,7 @@ of `Ring(T)` and `ObjectPool(T)`, as `init`, is written in the type.
 | `object_pool/index_stack.zig` | `IndexStack`: the lock-free stack (Treiber, with a tag) of the slots of an `ObjectPool` |
 | `object_pool/` | `ObjectPool(T)` + `Factory(T)`: lends objects (connections, buffers); lock-free stacks of idle and free slots; `maintain` closes an expired object where it lies in the idle stack (its slot `held`, then `hollow`), so the others are lent all along; `release` closes what is not `sound` (`Factory`); a maker with no room (`Factory.crowded`) makes `acquire` wait for one lent; `stats()` (max, idle, lent, waiting, timeouts of acquire, stuck past the lease) |
 | `gate/` | `Gate`: how many may do something costly at once (`enter`, `leave`), an `ObjectPool` of nothing: a fiber waits parked, up to a patience |
+| `lock/` | `Lock`: for who has no `Io` to give a `std.Io.Mutex` (the logger): spins a little, then sleeps on a futex |
 | `object_pool/settings.zig` | `PoolSettings` of an `ObjectPool`, from `application.yaml` and `DRACMA_POOL_*` |
 
 ```zig

@@ -1,11 +1,11 @@
 //! What every probe of the health measures of the process itself (`domain/admin/health.zig`): the version the build
 //! wrote into the binary (`git describe`), when it started and for how long it runs, the memory it holds (the RSS of
-//! `/proc/self/statm`) and the recent warnings and errors of the log (`commons/logger/recent_channel.zig`). The times
+//! `/proc/self/statm`) and the recent warnings and errors of the log (`RecentChannel` of `commons/logger.zig`). The times
 //! are told in local time, as the log tells them.
 const std = @import("std");
 const Allocator = std.mem.Allocator;
 
-const recents = @import("commons/logger/recent_channel.zig");
+const logger = @import("commons/logger.zig");
 const health = @import("domain/admin/health.zig");
 
 /// What is known of the process since it started; the probe of each mode adds the rest to its `sample`.
@@ -16,11 +16,11 @@ pub const Process = struct {
     /// `DD/MM/YYYY HH:MM`.
     started_text: [16]u8,
     /// The warnings and errors of the log, where the mode keeps them.
-    recent: ?*recents.RecentChannel = null,
+    recent: ?*logger.RecentChannel = null,
 
     /// The process, started now.
     // coverage: off
-    pub fn begin(io: std.Io, recent: ?*recents.RecentChannel) Process {
+    pub fn begin(io: std.Io, recent: ?*logger.RecentChannel) Process {
         var made: Process = .{ .io = io, .started_ms = monotonicMs(io), .started_text = undefined, .recent = recent };
         const moment = localMoment(io, 0);
         made.started_text = startedText(&moment);
@@ -45,7 +45,7 @@ pub const Process = struct {
     /// The recent warnings and errors, the newest first.
     pub fn notices(self: *const Process, scratch: Allocator) Allocator.Error![]const health.Notice {
         const recent = self.recent orelse return &.{};
-        const entries = try scratch.create([recents.capacity]recents.Entry);
+        const entries = try scratch.create([logger.recent_capacity]logger.RecentEntry);
         const kept = recent.recent(entries);
         const out = try scratch.alloc(health.Notice, kept);
         for (out, entries[0..kept]) |*notice, *entry| notice.* = .{
@@ -98,11 +98,10 @@ pub fn monotonicMs(io: std.Io) i64 {
 /// The local time `ms_ago` milliseconds before now, as the log writes it.
 // coverage: off
 fn localMoment(io: std.Io, ms_ago: i64) [26]u8 {
-    const core = @import("commons/logger/core.zig");
     const now = std.Io.Clock.real.now(io).nanoseconds - @as(i96, ms_ago) * std.time.ns_per_ms;
     const seconds: i64 = @intCast(@divFloor(now, std.time.ns_per_s));
     var out: [26]u8 = @splat('0');
-    const written = core.formatMoment(seconds, 0, &out);
+    const written = logger.formatMoment(seconds, 0, &out);
     if (written.len < out.len) @memset(out[written.len..], '0');
     return out;
 }

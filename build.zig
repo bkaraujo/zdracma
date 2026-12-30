@@ -596,7 +596,7 @@ fn addAll(into: *std.Build.Module, prefix: []const u8, modules: Modules) void {
 
 /// The directories of a library whose files the other projects import too. Any other `<name>/` beside a `<name>.zig` is
 /// private to the library: the others see only `<name>.zig`.
-const open_dirs = [_][]const u8{ "icons/", "logger/" };
+const open_dirs = [_][]const u8{"icons/"};
 
 /// The modules of a library the other projects see. The private ones stay out, also because the names each module can
 /// import go to the compiler in a file it refuses over 10 MiB.
