@@ -4,6 +4,7 @@ const std = @import("std");
 const Allocator = std.mem.Allocator;
 
 const access = @import("domain/access/access.zig");
+const Named = @import("domain/preferences/settings.zig").Named;
 const ids = @import("domain/shared/id.zig");
 const cell_text = @import("infrastructure/persistence/cell_text.zig");
 
@@ -48,6 +49,13 @@ pub const rename =
     \\where id_ledger = $1 and id_ledger in (select finance.writable_ledgers())
     \\returning id_ledger
 ;
+/// The preferences of the user of the session: name and value.
+pub const settings = "select txt_name, txt_value from app.user_preference where cod_user = app.current_user_id() order by txt_name";
+/// The preference `$1` of the user of the session is `$2`.
+pub const keep_setting =
+    \\insert into app.user_preference (cod_user, txt_name, txt_value) values (app.current_user_id(), $1, $2)
+    \\on conflict (cod_user, txt_name) do update set txt_value = excluded.txt_value, tms_updated_at = now()
+;
 
 /// The error of the port for an SQLSTATE; null when it is an error of the storage.
 pub fn refused(code: []const u8) ?anyerror {
@@ -85,6 +93,10 @@ pub fn ledger(scratch: Allocator, cells: [4][]const u8) Error!access.Ledger {
         .role = try role(cells[2]),
         .members = try cell_text.whole(u32, cells[3]),
     };
+}
+
+pub fn setting(scratch: Allocator, cells: [2][]const u8) Error!Named {
+    return .{ .name = try scratch.dupe(u8, cells[0]), .value = try scratch.dupe(u8, cells[1]) };
 }
 
 pub fn invitation(scratch: Allocator, cells: [4][]const u8) Error!access.Invitation {

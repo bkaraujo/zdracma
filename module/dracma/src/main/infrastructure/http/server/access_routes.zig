@@ -56,7 +56,8 @@ pub const AccessRoutes = struct {
             .{ .get, p ++ "/ledgers/{ledger}/invitations", pending },
             .{ .post, p ++ "/ledgers/{ledger}/invitations", invite },
             .{ .delete, p ++ "/ledgers/{ledger}/invitations/{invitation}", revoke },
-            .{ .post, p ++ "/settings", settings },
+            .{ .get, p ++ "/settings", settings },
+            .{ .post, p ++ "/settings", keepSettings },
             .{ .post, guards.reload_path, reload },
         };
         inline for (table) |row| {
@@ -161,25 +162,34 @@ fn reload(context: ?*anyopaque, req: *WebRequest) anyerror!Response {
     return refused(req.arena, @import("domain/access/reload.zig").wait(left), .too_many_requests);
 }
 
-/// Configuração of the web: the settings of the device as typed, checked by the rule of the desktop and given back as
-/// they are kept; the browser keeps them, as the desktop keeps its own. The first one refused is said.
-fn settings(_: ?*anyopaque, req: *WebRequest) anyerror!Response {
-    const preferences = @import("application/usecases/preferences_use_case.zig");
-    const body = decode(wire.Settings, req) orelse return Response.init(.bad_request, "");
-    var use_case: preferences.PreferencesUseCase = .{ .store = .{ .context = req, .save_fn = kept } };
-    const result = try req.arena.alloc(wire.Setting, body.settings.len);
-    for (result, body.settings) |*slot, setting| {
-        const value = switch (try use_case.set(setting.name, setting.value)) {
-            .done => |value| value,
-            .refused => |refusal| return refused(req.arena, refusal, statusOf(refusal, .conflict)),
-        };
-        slot.* = .{ .name = setting.name, .value = try std.fmt.allocPrint(req.arena, "{d}", .{value}) };
-    }
-    return encode(req.arena, .ok, wire.Settings{ .settings = result });
+/// The preferences the user set, read once it signs in.
+fn settings(context: ?*anyopaque, req: *WebRequest) anyerror!Response {
+    const unit, _ = try begun(context, req) orelse return Response.init(.unauthorized, "");
+    errdefer unit.abandon();
+    const found = try preferencesOf(unit).load(req.arena);
+    const response = try encode(req.arena, .ok, try wire.settingsOf(req.arena, found));
+    try unit.finish(true);
+    return response;
 }
 
-/// The browser keeps the settings: here nothing is.
-fn kept(_: *anyopaque, _: *const @import("domain/preferences/settings.zig").Settings) anyerror!void {}
+/// Configuração and the theme: the preferences as typed, checked and kept with the account of the user, and given back as
+/// they are kept. All of them, or none: the first one refused is said.
+fn keepSettings(context: ?*anyopaque, req: *WebRequest) anyerror!Response {
+    const body = decode(wire.Settings, req) orelse return Response.init(.bad_request, "");
+    const unit, _ = try begun(context, req) orelse return Response.init(.unauthorized, "");
+    errdefer unit.abandon();
+    const outcome = try preferencesOf(unit).keep(req.arena, try wire.settingsFrom(req.arena, body));
+    const response = switch (outcome) {
+        .done => |kept| try encode(req.arena, .ok, try wire.settingsOf(req.arena, kept)),
+        .refused => |refusal| try refused(req.arena, refusal, statusOf(refusal, .conflict)),
+    };
+    try unit.finish(outcome == .done);
+    return response;
+}
+
+fn preferencesOf(unit: backends.Unit) @import("application/usecases/preferences_use_case.zig").AccountPreferencesUseCase {
+    return .{ .store = unit.directory.settings };
+}
 
 fn invitations(context: ?*anyopaque, req: *WebRequest) anyerror!Response {
     return listed(context, req, wire.Invitation, wire.Invitations, wire.invitationOf, AccessUseCase.invitations);

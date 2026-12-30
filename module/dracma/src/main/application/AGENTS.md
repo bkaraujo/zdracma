@@ -33,5 +33,5 @@ Regras do dono que moram aqui: a validação de negócio fica no caso de uso ("T
 
 Hoje (resumo; a lista completa está em `usecases/AGENTS.md` e `ports/AGENTS.md`):
 
-- Configuração: `settings_facade`, `preferences_use_case`, `settings_store`.
+- Configuração: `settings_facade`, `preferences_use_case`, `settings_store` (aparelho) e `account_settings` (conta do usuário).
 - O livro escolhido (standalone e client): porta `ports/ledger_store.zig`; as mudanças das telas passam pelo `change_use_case` e as do servidor pelo `replication_use_case`.

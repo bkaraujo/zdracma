@@ -65,6 +65,7 @@
                 }
                 App.session.set({token: answer.value.token, login: answer.value.login, name: answer.value.name, admin: answer.value.admin});
                 App.ledger.clear();
+                await Account.load();
                 Toast.show(App.t("access.ui.welcome", {name: firstName(answer.value.name)}));
                 App.go("/livros");
             }, () => offline.classList.remove("hidden"));

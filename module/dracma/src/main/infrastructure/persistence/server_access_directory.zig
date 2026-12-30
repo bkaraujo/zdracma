@@ -15,6 +15,7 @@ pub const Gate = @import("commons/concurrency/gate.zig").Gate;
 const logger = @import("commons/logger.zig");
 const pg = @import("commons/persistence/driver/postgresql.zig");
 const access = @import("domain/access/access.zig");
+const Named = @import("domain/preferences/settings.zig").Named;
 const ids = @import("domain/shared/id.zig");
 const Id = ids.Id;
 const rows = @import("infrastructure/persistence/access_rows.zig");
@@ -100,6 +101,7 @@ pub const ServerAccessDirectory = struct {
             .rename_fn = rename,
             .remove_ledger_fn = removeLedger,
             .import_legacy_fn = importLegacy,
+            .settings = .{ .context = self, .load_fn = settings, .keep_fn = keepSettings },
             .keep_code_fn = keepCode,
             .keep_reload_pause_fn = keepReloadPause,
         };
@@ -348,6 +350,21 @@ pub const ServerAccessDirectory = struct {
         return false;
     }
 
+    // coverage: off
+    fn settings(context: *anyopaque, scratch: Allocator) anyerror![]const Named {
+        const self = of(context);
+        var me: [36]u8 = undefined;
+        return self.list(scratch, Named, 2, rows.setting, sql.settings, &.{try self.user(&me)});
+    }
+
+    // coverage: off
+    fn keepSettings(context: *anyopaque, given: []const Named) anyerror!void {
+        const self = of(context);
+        var me: [36]u8 = undefined;
+        const user_id = try self.user(&me);
+        for (given) |one| try self.call(sql.keep_preference, &.{ user_id, one.name, one.value });
+    }
+
     /// Runs `text`, dropping what it answers.
     // coverage: off
     fn call(self: *ServerAccessDirectory, text: []const u8, params: []const pg.Param) !void {
@@ -442,6 +459,11 @@ pub const sql = struct {
         \\on conflict (txt_name) do update set num_value = excluded.num_value
     ;
     pub const find_user = "select id_user, txt_name, txt_password from app.app_user where txt_cpf = $1";
+    pub const settings = "select txt_name, txt_value from app.user_preference where cod_user = $1 order by txt_name";
+    pub const keep_preference =
+        \\insert into app.user_preference (cod_user, txt_name, txt_value) values ($1, $2, $3)
+        \\on conflict (cod_user, txt_name) do update set txt_value = excluded.txt_value, tms_updated_at = now()
+    ;
     pub const block_user = "update app.app_user set txt_password = null where txt_cpf = $1";
     /// Only over none: a hash kept meanwhile stays.
     pub const keep_hash = "update app.app_user set txt_password = $2 where txt_cpf = $1 and txt_password is null";

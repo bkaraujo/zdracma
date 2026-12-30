@@ -1,8 +1,8 @@
 /*
  * Configuração, after the prototype, in two tabs: Geral and Sobre (about.js). Geral has Avisos, with how long a notice shows (1 to 60 seconds), where on the window and how
  * many at once; and Exibição, with how fast the wheel scrolls and the fonts of the side bar and of the screens. They are of
- * this device, as on the desktop: the server checks them by the rule of the desktop and gives them back as kept
- * (POST /settings), and this browser keeps them; the screen only draws and sends what is typed.
+ * the user, as on the desktop: the server checks them, keeps them with its account and gives them back as kept
+ * (POST /settings), and this browser keeps a copy (Account); the screen only draws and sends what is typed.
  */
 (() => {
     "use strict";
@@ -47,8 +47,7 @@
                 return;
             }
             said.textContent = "";
-            done.value.settings.forEach((setting) => localStorage.setItem(`dracma.settings.${setting.name}`, setting.value));
-            Display.apply();
+            Account.take(done.value.settings);
             Toast.show(App.t("settings.ui.saved"));
         }, () => {
             said.textContent = App.said({key: "server.unreachable"});

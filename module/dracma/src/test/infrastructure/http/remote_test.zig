@@ -130,6 +130,29 @@ test "the writes of access go to their routes, and what the server refuses is sa
     try std.testing.expectError(error.Refused, facade.members(scratch, @splat(9)));
 }
 
+test "the preferences of the user are read and kept on the server" {
+    var setup: Setup = undefined;
+    try setup.init();
+    defer setup.deinit();
+    const facade = setup.access.facade();
+    const scratch = setup.api.allocator();
+    try equalText("access.session.expired", key(facade.settings.keep(&.{.{ .name = "THEME", .value = "dark" }})));
+    _ = facade.signIn("529.982.247-25", "segredo123").done;
+    try equal(@as(usize, 0), (try facade.settings.load(scratch)).len);
+    try expect(facade.settings.keep(&.{ .{ .name = "THEME", .value = "dark" }, .{ .name = "FONT_SIDE", .value = "16" } }) == null);
+    const found = try facade.settings.load(scratch);
+    try equalText("THEME", found[0].name);
+    try equalText("16", found[1].value);
+    try equalText("settings.THEME.invalid", key(facade.settings.keep(&.{.{ .name = "THEME", .value = "blue" }})));
+    setup.loop.down = true;
+    try equalText("server.unreachable", key(facade.settings.keep(&.{.{ .name = "THEME", .value = "dark" }})));
+    try std.testing.expectError(error.Unreachable, facade.settings.load(scratch));
+    var tight = std.testing.FailingAllocator.init(gpa, .{ .fail_index = 0 });
+    setup.remote.gpa = tight.allocator();
+    try equalText("server.failed", key(facade.settings.keep(&.{.{ .name = "THEME", .value = "dark" }})));
+    setup.remote.gpa = gpa;
+}
+
 test "a server that cannot be reached or fails is said so, and Entrar knows it is down" {
     var setup: Setup = undefined;
     try setup.init();

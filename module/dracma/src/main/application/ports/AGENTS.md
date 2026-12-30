@@ -6,6 +6,8 @@
 
 **Encaixe na arquitetura.** O caso de uso (`../usecases/`) chama a porta; o adaptador concreto vive em `infrastructure/` (ex.: `persistence/finance_ledger.zig`) e é entregue pela raiz de composição. Testes usam adaptadores em memória (`src/test/application/memory_*.zig`).
 
+`account_settings.zig` são as preferências guardadas com a conta do usuário da sessão: `AccountStore` (saída, campo `settings` do `AccessDirectory`) e `AccountFacade` (entrada, campo `settings` da `AccessFacade`).
+
 `totals_keeper.zig` é a porta de saída que soma de novo os totais por mês e corrige os que diferem, um livro por transação (`infrastructure/persistence/totals_recount.zig`).
 
 `access_facade.zig` e `admin_facade.zig` são portas de entrada das telas de acesso e da Administração: ficam aqui porque a UI (local) e `infrastructure/http/client/` as implementam, e `http/` não importa `ui/`.

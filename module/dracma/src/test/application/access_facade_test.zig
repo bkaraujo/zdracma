@@ -7,6 +7,30 @@ fn key(refused: anytype) []const u8 {
     return if (refused) |found| found.key else "";
 }
 
+test "the local facade keeps the preferences of the user all together, and leaves out what the rule does not take" {
+    var arena: std.heap.ArenaAllocator = .init(gpa);
+    defer arena.deinit();
+    const memory = @import("memory_access.zig");
+    var store: memory.MemoryAccess = .{};
+    const locals = @import("infrastructure/ui/screens/facade/local/local_access_facade.zig");
+    var local: locals.LocalAccessFacade = .{ .use_case = .{ .directory = store.directory() } };
+    const settings = local.facade().settings;
+
+    try expect((try settings.load(arena.allocator())).len == 0);
+    try expect(settings.keep(&.{ .{ .name = "THEME", .value = "dark" }, .{ .name = "FONT_SIDE", .value = "16" } }) == null);
+    try strings("settings.TOAST_LIMIT.range", key(settings.keep(&.{ .{ .name = "THEME", .value = "light" }, .{ .name = "TOAST_LIMIT", .value = "6" } })));
+    try strings("dark", store.preference("THEME"));
+    store.prefer("LANGUAGE", "pt_BR");
+    const found = try settings.load(arena.allocator());
+    try expect(found.len == 2);
+    try strings("16", found[1].value);
+
+    store.fails = error.NoDatabase;
+    try strings("storage.unavailable", key(settings.keep(&.{.{ .name = "THEME", .value = "light" }})));
+    store.fail_preferences = error.NoDatabase;
+    try std.testing.expectError(error.NoDatabase, settings.load(arena.allocator()));
+}
+
 test "the local facade answers by the use case, and says a storage that fails as unavailable" {
     var arena: std.heap.ArenaAllocator = .init(gpa);
     defer arena.deinit();

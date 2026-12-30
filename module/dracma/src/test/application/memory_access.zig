@@ -5,6 +5,7 @@ const Allocator = std.mem.Allocator;
 
 const directories = @import("application/ports/access_directory.zig");
 const access = @import("domain/access/access.zig");
+const Named = @import("domain/preferences/settings.zig").Named;
 const Id = @import("domain/shared/id.zig").Id;
 
 pub const casa: Id = @splat(1);
@@ -36,6 +37,12 @@ pub const MemoryAccess = struct {
     code_login: [access.cpf_len]u8 = @splat(0),
     /// The pause between reloads kept, in seconds.
     reload_pause_s: ?u32 = null,
+    /// The preferences of the user, as the account keeps them: name and value, copied here.
+    preferences: [8]Preference = @splat(.{}),
+    /// The preferences cannot be read.
+    fail_preferences: ?anyerror = null,
+
+    const Preference = struct { name: [40]u8 = undefined, name_len: usize = 0, value: [200]u8 = undefined, value_len: usize = 0 };
 
     pub fn directory(self: *MemoryAccess) directories.AccessDirectory {
         return .{
@@ -55,6 +62,7 @@ pub const MemoryAccess = struct {
             .rename_fn = rename,
             .remove_ledger_fn = removeLedger,
             .import_legacy_fn = importLegacy,
+            .settings = .{ .context = self, .load_fn = settings, .keep_fn = keepSettings },
             .keep_code_fn = keepCode,
             .keep_reload_pause_fn = keepReloadPause,
         };
@@ -162,6 +170,38 @@ pub const MemoryAccess = struct {
 
     fn removeLedger(context: *anyopaque, _: Id) anyerror!void {
         return write(context);
+    }
+
+    /// The value kept of the preference `name`; empty when there is none.
+    pub fn preference(self: *const MemoryAccess, name: []const u8) []const u8 {
+        for (&self.preferences) |*one| if (std.mem.eql(u8, one.name[0..one.name_len], name)) return one.value[0..one.value_len];
+        return "";
+    }
+
+    pub fn prefer(self: *MemoryAccess, name: []const u8, value: []const u8) void {
+        const slot = for (&self.preferences) |*one| {
+            if (one.name_len == 0 or std.mem.eql(u8, one.name[0..one.name_len], name)) break one;
+        } else unreachable;
+        @memcpy(slot.name[0..name.len], name);
+        slot.name_len = name.len;
+        @memcpy(slot.value[0..value.len], value);
+        slot.value_len = value.len;
+    }
+
+    fn settings(context: *anyopaque, scratch: Allocator) anyerror![]const Named {
+        const self = of(context);
+        if (self.fail_preferences) |err| return err;
+        var found: std.ArrayList(Named) = .empty;
+        for (&self.preferences) |*one| {
+            if (one.name_len == 0) break;
+            try found.append(scratch, .{ .name = try scratch.dupe(u8, one.name[0..one.name_len]), .value = try scratch.dupe(u8, one.value[0..one.value_len]) });
+        }
+        return found.items;
+    }
+
+    fn keepSettings(context: *anyopaque, given: []const Named) anyerror!void {
+        try write(context);
+        for (given) |one| of(context).prefer(one.name, one.value);
     }
 
     /// The data of the Java, the first time it is asked.

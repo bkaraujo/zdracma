@@ -46,6 +46,8 @@ pub const AccessDirectory = struct {
     rename_fn: *const fn (*anyopaque, Id, []const u8) anyerror!void,
     remove_ledger_fn: *const fn (*anyopaque, Id) anyerror!void,
     import_legacy_fn: *const fn (*anyopaque, []const u8) anyerror!bool,
+    /// The preferences of the user of the session.
+    settings: @import("application/ports/account_settings.zig").AccountStore,
     /// Only where Criar usuário asks for a code (the server).
     keep_code_fn: ?*const fn (*anyopaque, Code) anyerror!void = null,
     /// Only of the server: the pause between two reloads, in seconds.

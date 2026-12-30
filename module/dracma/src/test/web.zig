@@ -1422,6 +1422,14 @@ test "Configuração: the time refused by the server is said; what is saved is k
     try b.waitText(".toast:last-child .text", "Configuração salva");
     try equalText("5|1|2|toasts pos-1", try b.text(a, "return ['DURATION_TOAST', 'TOAST_POSITION', 'TOAST_LIMIT'].map((name) => localStorage.getItem('dracma.settings.' + name)).join('|') + '|' + document.querySelector('.toasts').className;", .{}));
     try b.waitText(".settings .said", "");
+    // With the account of the user, and not only in this browser.
+    try equalText("5", setup.served.api.memory.store.preference("DURATION_TOAST"));
+    _ = try b.run(a, "localStorage.clear(); return Account.load().then(() => null);", .{});
+    try b.wait("localStorage.getItem('dracma.settings.TOAST_LIMIT') === '2'");
+    try b.click(".footer [data-scheme=dark]");
+    try b.waitText(".toast:last-child .text", "Tema alterado");
+    _ = try b.run(a, "localStorage.removeItem('dracma.scheme');", .{});
+    try b.wait("(Account.load(), localStorage.getItem('dracma.scheme') === 'dark')");
 }
 
 /// The font of the body text as shown in the side bar and in the screens, by its zoom, and what is kept of both.

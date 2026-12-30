@@ -7,6 +7,7 @@ const facades = @import("application/ports/access_facade.zig");
 const use_cases = @import("application/usecases/access_use_case.zig");
 const logger = @import("commons/logger.zig");
 const access = @import("domain/access/access.zig");
+const Named = @import("domain/preferences/settings.zig").Named;
 const Id = @import("domain/shared/id.zig").Id;
 const Refusal = @import("domain/shared/refusal.zig").Refusal;
 
@@ -46,6 +47,7 @@ pub const LocalAccessFacade = struct {
             .rename_fn = rename,
             .remove_ledger_fn = removeLedger,
             .import_legacy_fn = importLegacy,
+            .settings = .{ .context = self, .load_fn = settings, .keep_fn = keepSettings },
         };
     }
 
@@ -121,6 +123,26 @@ pub const LocalAccessFacade = struct {
         return of(context).use_case.removeLedger(arena.allocator(), ledger, removal.typed) catch |err| unavailable(err);
     }
 };
+
+/// The use case of the preferences of the user, over the same directory.
+fn preferencesOf(context: *anyopaque) @import("application/usecases/preferences_use_case.zig").AccountPreferencesUseCase {
+    const self: *LocalAccessFacade = @ptrCast(@alignCast(context));
+    return .{ .store = self.use_case.directory.settings };
+}
+
+fn settings(context: *anyopaque, scratch: Allocator) anyerror![]const Named {
+    return preferencesOf(context).load(scratch);
+}
+
+fn keepSettings(context: *anyopaque, given: []const Named) ?Refusal {
+    var arena: std.heap.ArenaAllocator = .init(std.heap.page_allocator);
+    defer arena.deinit();
+    const outcome = preferencesOf(context).keep(arena.allocator(), given) catch |err| return unavailable(err);
+    return switch (outcome) {
+        .done => null,
+        .refused => |refused| refused,
+    };
+}
 
 fn importLegacy(context: *anyopaque) bool {
     const self: *LocalAccessFacade = @ptrCast(@alignCast(context));

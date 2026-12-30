@@ -43,6 +43,8 @@ pub const AccessFacade = struct {
     rename_fn: *const fn (*anyopaque, Id, []const u8) ?Refusal,
     remove_ledger_fn: *const fn (*anyopaque, Id, Removal) ?Refusal,
     import_legacy_fn: *const fn (*anyopaque) bool,
+    /// The preferences of the user of the session.
+    settings: @import("application/ports/account_settings.zig").AccountFacade,
     /// Only where a reload (F5) has a pause (client mode).
     reload_fn: ?*const fn (*anyopaque) ?Refusal = null,
 

@@ -300,7 +300,7 @@ test "past the guard without its ticket, nothing but Entrar and Criar usuário a
     try equal(@as(u32, 1), api.memory.rollbacks);
 }
 
-test "Configuração: the settings of the device checked by the rule of the desktop and given back as kept" {
+test "Configuração: the preferences checked by the rule of the desktop, kept with the account and given back as kept" {
     var api: Api = undefined;
     try api.init();
     defer api.deinit();
@@ -313,6 +313,17 @@ test "Configuração: the settings of the device checked by the rule of the desk
     const kept = try api.decoded(wire.Settings, answered);
     try std.testing.expectEqualStrings("7", kept.settings[0].value);
     try std.testing.expectEqualStrings("TOAST_LIMIT", kept.settings[2].name);
+    try equalText("7", api.memory.store.preference("DURATION_TOAST"));
+    try equal(@as(u32, 1), api.memory.commits);
+    const read = try api.decoded(wire.Settings, try api.call(.get, path, token, ""));
+    try equal(@as(usize, 3), read.settings.len);
+    try equalText("2", read.settings[1].value);
+    // Refused, none is kept.
+    const mixed = [_]wire.Setting{ .{ .name = "THEME", .value = "dark" }, .{ .name = "THEME", .value = "blue" } };
+    try refusedWith(&api, .unprocessable_content, "settings.THEME.invalid", api.call(.post, path, token, try api.encoded(wire.Settings{ .settings = &mixed })));
+    try equalText("", api.memory.store.preference("THEME"));
+    try equal(@as(u32, 1), api.memory.rollbacks);
+    for ([_]@import("commons/protocol/http/method.zig").Method{ .get, .post }) |method| try status(.unauthorized, api.bypass(method, path, null, ""));
     const bad = [_]wire.Setting{.{ .name = "DURATION_TOAST", .value = "61" }};
     const refused = try api.call(.post, path, token, try api.encoded(wire.Settings{ .settings = &bad }));
     try std.testing.expectEqual(Status.unprocessable_content, refused.status);

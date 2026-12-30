@@ -9,6 +9,7 @@ const directories = @import("application/ports/access_directory.zig");
 const logger = @import("commons/logger.zig");
 const pg = @import("commons/persistence/driver/postgresql.zig");
 const access = @import("domain/access/access.zig");
+const Named = @import("domain/preferences/settings.zig").Named;
 const ids = @import("domain/shared/id.zig");
 const rows = @import("infrastructure/persistence/access_rows.zig");
 const Holder = @import("infrastructure/persistence/schema/startup.zig").Holder;
@@ -56,6 +57,7 @@ pub const PostgresAccessDirectory = struct {
             .rename_fn = rename,
             .remove_ledger_fn = removeLedger,
             .import_legacy_fn = importLegacy,
+            .settings = .{ .context = self, .load_fn = settings, .keep_fn = keepSettings },
         };
     }
 
@@ -259,6 +261,16 @@ pub const PostgresAccessDirectory = struct {
     fn removeLedger(context: *anyopaque, ledger: ids.Id) anyerror!void {
         var text: [36]u8 = undefined;
         try call(of(context), rows.remove_ledger, &.{ids.text(ledger, &text)});
+    }
+
+    // coverage: off
+    fn settings(context: *anyopaque, scratch: Allocator) anyerror![]const Named {
+        return list(of(context), scratch, Listing(Named, 2, rows.setting, rows.settings), &.{});
+    }
+
+    // coverage: off
+    fn keepSettings(context: *anyopaque, given: []const Named) anyerror!void {
+        for (given) |one| try call(of(context), rows.keep_setting, &.{ one.name, one.value });
     }
 };
 

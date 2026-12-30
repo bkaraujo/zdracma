@@ -4,9 +4,15 @@ A tela Configuração tem duas abas: Geral, onde ela abre (cartões Avisos e Exi
 
 Configuração abre pelo ícone de engrenagem ao lado do tema, no rodapé do menu; com sessão, o ícone de Sair fica depois dele (pedido do dono, 29/12/2026).
 
-Toda ação mostra um aviso, que some no tempo configurado ou no clique do "×"; a linha no rodapé dele encolhe e marca o tempo que ainda fica visível (pedido do dono, 29/12/2026). A tela Configuração define posição, tempo e quantos aparecem. No desktop fica no aparelho; na web, no navegador.
+Toda ação mostra um aviso, que some no tempo configurado ou no clique do "×"; a linha no rodapé dele encolhe e marca o tempo que ainda fica visível (pedido do dono, 29/12/2026). A tela Configuração define posição, tempo e quantos aparecem.
 
-O tema escolhido no rodapé também fica guardado: no desktop em `theme.txt`, na web no navegador. Trocar o tema mostra o aviso "Tema alterado"; se o desktop não conseguir gravar, o aviso diz isso.
+Trocar o tema, no rodapé, mostra o aviso "Tema alterado"; se o desktop não conseguir gravar, o aviso diz isso.
+
+**Onde ficam** (pedido do dono, 30/12/2026). As preferências e o tema (`THEME`) são de quem entrou: ficam em `app.user_preference`, no `client`, na web e no `standalone`, e valem em qualquer aparelho.
+
+- Ao entrar, as da conta tomam o lugar das do aparelho. O que a conta não tem fica como está no aparelho.
+- O que muda na sessão é gravado na conta, só o que mudou; a fonte do Ctrl + scroll, 500 ms depois de a roda parar. Se a gravação falhar, um aviso diz o motivo.
+- O aparelho guarda uma cópia, para antes de Entrar e para quando a conta não puder ser lida: `settings.txt` e `theme.txt` no desktop, `localStorage` na web. O `client` sem servidor só tem essa.
 
 No cartão Exibição (pedido do dono, 28/12/2026):
 
@@ -20,13 +26,17 @@ Na ordem em que as funções rodam: cada passo é chamado pelo anterior, pela me
 
 **Web**
 
-- **Salvar:** `settings.js:saving` → `POST /api/v1/settings` → `access_routes.zig:settings` → `preferences_use_case.zig:set` → `preferences/settings.zig:set` (só confere; quem guarda é o navegador)
-- **Mudar a fonte com Ctrl+roda:** `components.js:resize` → `components.js:step` → `components.js:apply`
+- **Entrar:** `components.js:load` → `GET /api/v1/settings` → `access_routes.zig:settings` → `preferences_use_case.zig:load` → `server_access_directory.zig:settings`; na volta, `components.js:take`
+- **Salvar:** `settings.js:saving` → `POST /api/v1/settings` → `access_routes.zig:keepSettings` → `preferences_use_case.zig:keep` → `preferences/settings.zig:checked` → `server_access_directory.zig:keepSettings`; na volta, `components.js:take`
+- **Trocar o tema:** `components.js:keep` → `POST /api/v1/settings`, como em Salvar
+- **Mudar a fonte com Ctrl+roda:** `components.js:resize` → `components.js:step` → `components.js:apply`; parada a roda, `components.js:rest` → `components.js:keep`
 - **Mostrar aviso:** `components.js:show`
 
 **Desktop**
 
 - **Abrir o app:** `ui/run.zig:runWith` → `preferences.zig:load` → `settings_file.zig:load`
+- **Entrar:** `shell/app.zig:pass` → `shell/account.zig:follow` → `local_access_facade.zig:settings` (standalone) ou `remote_access_facade.zig:settings` (client) → `preferences.zig:take`
+- **Gravar na conta o que mudou:** `shell/account.zig:follow` → `preferences.zig:changes` → `local_access_facade.zig:keepSettings` → `postgres_access_directory.zig:keepSettings` (standalone) ou `remote_access_facade.zig:keepSettings` (client)
 - **Salvar:** `preferences.zig:saveNotices` ou `preferences.zig:saveDisplay` → `preferences/settings.zig:set` → `preferences.zig:keep` → `preferences.zig:store` → `settings_file.zig:save`
 - **Mudar a fonte com Ctrl+roda:** `shell/app.zig:onEvent` → `shell/app.zig:resize` → `preferences.zig:step`; parada a roda, `preferences.zig:settle` → `preferences.zig:store`
 - **Trocar o tema:** `preferences.zig:keepTheme` → `settings_file.zig:saveTheme`
@@ -35,10 +45,12 @@ Na ordem em que as funções rodam: cada passo é chamado pelo anterior, pela me
 ## Código
 
 - `module/dracma/src/main/domain/preferences/settings.zig`
+- `module/dracma/src/main/application/ports/account_settings.zig`
+- `module/dracma/src/main/infrastructure/ui/shell/account.zig`
 - `module/dracma/src/main/infrastructure/ui/screens/form/preferences.zig`
 - `module/dracma/src/main/infrastructure/ui/shell/input.zig` e `app.zig` (`resize`)
 - `module/dracma/src/main/infrastructure/ui/widgets/toast.zig`
 - `module/dracma/src/main/infrastructure/ui/screens/form/about.zig`
 - `module/dracma/src/web/settings.js`
 - `module/dracma/src/web/about.js`
-- `module/dracma/src/web/components.js` (`Toast`, `Display`)
+- `module/dracma/src/web/components.js` (`Toast`, `Display`, `Account`)

@@ -115,6 +115,7 @@ const Shell = (() => {
             button.addEventListener("click", () => {
                 if (App.scheme.get() === choice) return;
                 App.scheme.set(choice);
+                Account.keep(["THEME"]);
                 redraw();
                 Toast.show(App.t("shell.scheme.changed"));
             });

@@ -8,6 +8,7 @@ const Allocator = std.mem.Allocator;
 const facades = @import("application/ports/access_facade.zig");
 const logger = @import("commons/logger.zig");
 const access = @import("domain/access/access.zig");
+const Named = @import("domain/preferences/settings.zig").Named;
 const Id = @import("domain/shared/id.zig").Id;
 const Refusal = @import("domain/shared/refusal.zig").Refusal;
 const remotes = @import("infrastructure/http/client/remote.zig");
@@ -50,6 +51,7 @@ pub const RemoteAccessFacade = struct {
             .rename_fn = rename,
             .remove_ledger_fn = removeLedger,
             .import_legacy_fn = importLegacy,
+            .settings = .{ .context = self, .load_fn = settings, .keep_fn = keepSettings },
             .reload_fn = reload,
         };
     }
@@ -174,6 +176,19 @@ pub const RemoteAccessFacade = struct {
 
     fn reload(context: *anyopaque) ?Refusal {
         return of(context).write(.post, "/api/v1/reloads", null);
+    }
+
+    fn settings(context: *anyopaque, scratch: Allocator) anyerror![]const Named {
+        const list = try of(context).read(wire.Settings, scratch, "/api/v1/settings");
+        return wire.settingsFrom(scratch, list);
+    }
+
+    fn keepSettings(context: *anyopaque, given: []const Named) ?Refusal {
+        const self = of(context);
+        var arena = std.heap.ArenaAllocator.init(self.remote.gpa);
+        defer arena.deinit();
+        const body = wire.settingsOf(arena.allocator(), given) catch |err| return refusalOf(err);
+        return self.writeIn(arena.allocator(), .post, "/api/v1/settings", body);
     }
 
     /// A write: null when the server took it, else why not.

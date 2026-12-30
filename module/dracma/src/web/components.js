@@ -1,9 +1,10 @@
 /*
  * What every screen shares, by the rules of the owner (AGENTS.md, "Interface: protótipo e condutores"):
  * - Toast: every action done shows a notice, at the position, for the time and as many at once as Configuração says
- *   (kept on this device, as the desktop keeps them: DURATION_TOAST 1 to 60 s, TOAST_POSITION 1 to 6, TOAST_LIMIT 1 to 5).
+ *   (DURATION_TOAST 1 to 60 s, TOAST_POSITION 1 to 6, TOAST_LIMIT 1 to 5).
  * - Display: the font of the side bar and that of the screens (FONT_SIDE and FONT_SCREENS, 10 to 24 px), which Control and
- *   the wheel change at once, and how fast the wheel scrolls (SCROLL_FACTOR, 1 to 10); kept on this device too.
+ *   the wheel change at once, and how fast the wheel scrolls (SCROLL_FACTOR, 1 to 10).
+ * - Account: the preferences above and the theme, kept with the account of the user and, for before Entrar, in this browser.
  * - Money: every amount and every percentage with 2 places (1.234,56, R$ 1.234,56 and 49,50%), and an amount typed.
  * - Days: the days and months the server sends (days since 1970-01-01), as the screens write them.
  * - Combo: every list of choice filters while something is typed.
@@ -96,6 +97,7 @@ const Display = (() => {
         const name = event.target.closest(".side") ? "FONT_SIDE" : "FONT_SCREENS";
         const value = Toast.step(name, by);
         apply();
+        Account.rest(name);
         const field = document.querySelector(`.settings input[name=${name}]`);
         if (field) field.value = String(value);
     };
@@ -130,6 +132,61 @@ const Display = (() => {
 
     apply();
     return Object.freeze({apply});
+})();
+
+const Account = (() => {
+    "use strict";
+    /** How long the font rests, after Control and the wheel, before it is sent: a turn of the wheel sends once. */
+    const rested = 500;
+    /** The fonts resting, and the session they were changed in. */
+    const resting = new Set();
+    let timer = 0;
+
+    const keyOf = (name) => name === "THEME" ? App.scheme.key : `dracma.settings.${name}`;
+
+    /** The preferences as the server gives them come into use, copied in this browser; the others stay as they are. */
+    const take = (settings) => {
+        settings.forEach(({name, value}) => localStorage.setItem(keyOf(name), value));
+        Display.apply();
+        App.scheme.apply();
+    };
+
+    /** Once signed in: the preferences of the user. When they cannot be read, those of this browser go on. */
+    const load = async () => {
+        try {
+            const done = await App.api("GET", "/settings", {as: "access.Settings"});
+            if (done.ok) take(done.value.settings);
+        } catch (error) {
+            if (!(error instanceof App.Offline)) throw error;
+        }
+    };
+
+    /** Keeps the preferences `names`, as this browser has them, with the account; a notice says when they were not. */
+    const keep = async (names) => {
+        const settings = names.map((name) => ({name, value: localStorage.getItem(keyOf(name)) ?? ""}));
+        try {
+            const done = await App.api("POST", "/settings", {send: "access.Settings", body: {settings}, as: "access.Settings"});
+            if (!done.ok) Toast.show(App.said(done.refused));
+        } catch (error) {
+            if (error instanceof App.Offline) Toast.show(App.said({key: "server.unreachable"}));
+            else if (!(error instanceof App.Expired)) throw error;
+        }
+    };
+
+    /** `keep` of the font `name`, once it rests; nothing without a session, nor in the one of someone else. */
+    const rest = (name) => {
+        const token = App.session.get()?.token;
+        if (!token) return;
+        resting.add(name);
+        clearTimeout(timer);
+        timer = setTimeout(() => {
+            const names = [...resting];
+            resting.clear();
+            if (App.session.get()?.token === token) keep(names);
+        }, rested);
+    };
+
+    return Object.freeze({take, load, keep, rest});
 })();
 
 const Money = (() => {

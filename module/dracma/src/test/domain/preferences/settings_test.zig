@@ -43,6 +43,19 @@ test "the notices' place and how many show at once have ranges of their own" {
     try equal(@as(u8, 1), all.of(.TOAST_POSITION));
 }
 
+test "a preference as the account keeps it: the setting by its rule, and the theme by its name" {
+    var arena: std.heap.ArenaAllocator = .init(std.testing.allocator);
+    defer arena.deinit();
+    const a = arena.allocator();
+    const font = (try settings.checked(a, .{ .name = "FONT_SIDE", .value = " +16 " })).done;
+    try equalText("FONT_SIDE", font.name);
+    try equalText("16", font.value);
+    try equalText("dark", (try settings.checked(a, .{ .name = "THEME", .value = "dark" })).done.value);
+    try equalText("settings.THEME.invalid", (try settings.checked(a, .{ .name = "THEME", .value = "1" })).refused.key);
+    try equalText("settings.FONT_SIDE.range", (try settings.checked(a, .{ .name = "FONT_SIDE", .value = "9" })).refused.key);
+    try equalText("settings.not_found", (try settings.checked(a, .{ .name = "theme", .value = "dark" })).refused.key);
+}
+
 test "the scroll and the fonts: their defaults and ranges; a step stops at the end of the range" {
     var all: settings.Settings = .{};
     for ([_]settings.Setting{ .SCROLL_FACTOR, .FONT_SIDE, .FONT_SCREENS }, [_]u8{ 1, 14, 14 }) |setting, value| try equal(value, all.of(setting));

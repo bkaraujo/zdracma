@@ -1,4 +1,4 @@
-// imports: 23
+// imports: 24
 //! The app the platform runs: it keeps the UI, the book and the screens' state, feeds the UI with the platform's
 //! events, describes the screen on each frame and hands the clipboard's requests to the platform.
 const std = @import("std");
@@ -60,7 +60,7 @@ const Load = struct {
     }
 };
 
-// fields: 26
+// fields: 27
 pub const Application = struct {
     ui: uis.Ui,
     /// What came since the last frame, in order: each pass takes a part of it.
@@ -88,6 +88,8 @@ pub const Application = struct {
     downloads: ?@import("infrastructure/persistence/export_file.zig").Folder = null,
     /// Configuração, and the notices of what was done.
     preferences: preferences.Preferences,
+    /// The preferences of the user of the session, kept with its account.
+    account: @import("infrastructure/ui/shell/account.zig").Account,
     /// The time of the frame (`Frame.now`).
     now: i64 = 0,
     /// The notice of the book already told (`Book.said`).
@@ -110,7 +112,14 @@ pub const Application = struct {
 
     pub fn init(gpa: Allocator) Application {
         logger.trace(module_name, "application initializing", .{});
-        return .{ .ui = .init(gpa, &.{}), .shell = .init(gpa), .screens = .init(gpa), .preferences = .init(gpa), .reloading = .init(gpa) };
+        return .{
+            .ui = .init(gpa, &.{}),
+            .shell = .init(gpa),
+            .screens = .init(gpa),
+            .preferences = .init(gpa),
+            .account = .init(gpa),
+            .reloading = .init(gpa),
+        };
     }
 
     pub fn deinit(self: *Application) void {
@@ -118,6 +127,7 @@ pub const Application = struct {
         if (self.book) |*book| book.close();
         self.forgetLoaded();
         self.reloading.deinit();
+        self.account.deinit();
         self.preferences.deinit();
         self.screens.deinit();
         self.shell.deinit();
@@ -257,6 +267,8 @@ pub const Application = struct {
 
     fn pass(self: *Application, scratch: Allocator, frame: platforms.Frame) !commands.List {
         var watch: clock.Stopwatch = .start();
+        // Before the fonts are taken: the ones of the account show on this pass.
+        if (self.gate) |gate| try self.account.follow(gate, &self.preferences, &self.shell.choice, self.here(scratch));
         const settings = &self.preferences.settings;
         self.shell.side_scale = themes.scaled(frame.scale, settings.of(.FONT_SIDE));
         try self.ui.begin(scratch, frame.area, themes.scaled(frame.scale, settings.of(.FONT_SCREENS)));

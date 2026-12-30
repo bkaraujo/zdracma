@@ -961,6 +961,17 @@ test "the server keeps each user to its own ledgers, over one shared pool logged
     const alice = try session(&api, people.login(0));
     const bob = try session(&api, people.login(1));
 
+    // The preferences are of who asks: each its own, the last one kept in place of the one before.
+    for ([_][]const u8{ "dark", "light" }) |theme| {
+        const sent = [_]wire.Setting{ .{ .name = "THEME", .value = theme }, .{ .name = "FONT_SIDE", .value = "16" } };
+        try answered(.ok, api.call(.post, p ++ "/settings", alice, try api.encoded(wire.Settings{ .settings = &sent })));
+    }
+    const preferred = (try api.decoded(wire.Settings, try api.call(.get, p ++ "/settings", alice, ""))).settings;
+    try std.testing.expectEqual(2, preferred.len);
+    try std.testing.expectEqualStrings("16", preferred[0].value);
+    try std.testing.expectEqualStrings("light", preferred[1].value);
+    try std.testing.expectEqual(0, (try api.decoded(wire.Settings, try api.call(.get, p ++ "/settings", bob, ""))).settings.len);
+
     // The initial administrator: the password of the configuration when the server starts; none, it is blocked.
     const directory = @import("infrastructure/persistence/server_access_directory.zig");
     const admin_login = @import("domain/access/access.zig").initial_admin_cpf;
@@ -2180,6 +2191,13 @@ test "the standalone whose session falls goes back to Entrar, and goes on after 
     alice.signOut();
     _ = try alice.signIn(people.login(0), "pencil12");
     try std.testing.expectEqual(1, (try alice.ledgers(scratch)).len);
+    // The preferences, on the session of the user.
+    const settings = directory.directory().settings;
+    try settings.keep(&.{.{ .name = "THEME", .value = "dark" }});
+    try settings.keep(&.{.{ .name = "THEME", .value = "light" }});
+    const preferred = try settings.load(scratch);
+    try std.testing.expectEqual(1, preferred.len);
+    try std.testing.expectEqualStrings("light", preferred[0].value);
     // Found out by a list, not by a write: the same.
     try killer.exec(cut, &.{});
     try expectError(error.Expired, alice.ledgers(scratch));

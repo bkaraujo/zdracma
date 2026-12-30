@@ -353,7 +353,7 @@ const App = (() => {
         }
     };
 
-    /** The scheme of colors: light, dark or the system's, kept on this device. */
+    /** The scheme of colors: light, dark or the system's, kept in this browser and with the account of the user (Account). */
     const scheme = {
         key: "dracma.scheme",
         get: () => localStorage.getItem("dracma.scheme") ?? "system",

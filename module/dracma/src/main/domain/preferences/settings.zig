@@ -1,10 +1,18 @@
-//! The preferences of the screens: of the device, not of a ledger.
+//! The preferences of the screens: of the user, not of a ledger. The device keeps them too, for before Entrar.
 const std = @import("std");
+const Allocator = std.mem.Allocator;
 
 const refusals = @import("domain/shared/refusal.zig");
 const Refusal = refusals.Refusal;
 
 const Outcome = refusals.Outcome(u8);
+
+/// The colors of the interface: light, dark, or as the system is.
+pub const Scheme = enum { light, dark, system };
+/// How the account names the scheme, beside the names of `Setting`.
+pub const scheme_name = "THEME";
+/// A preference as the account keeps it: one of `Setting` or `scheme_name`, and its value as text.
+pub const Named = struct { name: []const u8, value: []const u8 };
 
 /// The durations are seconds, from 1 to 60, and their names are those of the Java. The notices (toasts) also have
 /// their place on the window (1 to 3 along the top, left to right; 4 to 6 along the bottom) and how many show at once.
@@ -74,6 +82,19 @@ pub fn set(settings: *Settings, name: []const u8, value: []const u8) Outcome {
     const parsed = parse(setting, value) orelse return .{ .refused = outOfRange(setting) };
     settings.values.set(setting, parsed);
     return .{ .done = parsed };
+}
+
+/// `given` as the account keeps it, or why not. The value is written in `scratch`.
+pub fn checked(scratch: Allocator, given: Named) Allocator.Error!refusals.Outcome(Named) {
+    if (std.mem.eql(u8, given.name, scheme_name)) {
+        const scheme = std.meta.stringToEnum(Scheme, given.value) orelse return .{ .refused = Refusal.validation("settings.THEME.invalid") };
+        return .{ .done = .{ .name = scheme_name, .value = @tagName(scheme) } };
+    }
+    var settings: Settings = .{};
+    return switch (set(&settings, given.name, given.value)) {
+        .refused => |refused| .{ .refused = refused },
+        .done => |value| .{ .done = .{ .name = given.name, .value = try std.fmt.allocPrint(scratch, "{d}", .{value}) } },
+    };
 }
 
 /// An integer in the setting's range, with an optional `+` and spaces at the ends.

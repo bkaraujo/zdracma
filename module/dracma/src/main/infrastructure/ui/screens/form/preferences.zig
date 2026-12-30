@@ -1,7 +1,8 @@
 //! Configuração, in two tabs: Geral and Sobre (`about.zig`). Geral has the notices (toasts) of what was done, where on
 //! the window they show, how long each stays and how many show at once; and the display: how fast the wheel scrolls
 //! and the fonts of the side bar and of the screens, which Control and the wheel also change, at once (`step`). Kept in
-//! `settings.txt`, beside the book; saving shows a notice, already as it was set.
+//! `settings.txt`, beside the book, and, with a session, with the account of the user (`shell/account.zig`); saving shows
+//! a notice, already as it was set.
 const std = @import("std");
 const Allocator = std.mem.Allocator;
 const Io = std.Io;
@@ -47,6 +48,9 @@ pub const tabs = [_][]const u8{ messages.text("settings.ui.tab.general"), messag
 /// What the screen gets on a frame, besides the UI.
 pub const Frame = struct { scratch: Allocator, catalog: ?i18n.Catalog, now: i64 };
 
+/// Some of the preferences: settings by their name, and the scheme of colors.
+pub const Names = struct { settings: std.EnumSet(domain.Setting) = .empty, scheme: bool = false };
+
 /// The settings in use, the notices that follow them, and what the screen edits until it is saved.
 pub const Preferences = struct {
     settings: domain.Settings = .{},
@@ -65,6 +69,10 @@ pub const Preferences = struct {
     /// A font changed by the wheel since the last frame, and when it is to be kept.
     resized: bool = false,
     save_at: ?i64 = null,
+    /// What the user set in this session: what the account has of it, read meanwhile, comes too late.
+    chosen: Names = .{},
+    /// What was set and not sent to the account yet.
+    unsent: Names = .{},
 
     pub fn init(gpa: Allocator) Preferences {
         return .{ .seconds = .init(gpa), .display = @splat(.init(gpa)) };
@@ -93,10 +101,55 @@ pub const Preferences = struct {
 
     /// Keeps the theme chosen and says it; what can't be written stays only in this window, and that is said instead.
     pub fn keepTheme(self: *Preferences, name: []const u8, now: i64) void {
+        self.chosen.scheme = true;
+        self.unsent.scheme = true;
         if (self.folder) |found| stores.saveTheme(found.io, found.dir, name) catch {
             return self.toasts.push(messages.text("settings.ui.save_failed"), now);
         };
         self.toasts.push(messages.text("shell.scheme.changed"), now);
+    }
+
+    /// The preferences the account has come into use, but what the user set meanwhile, and the device keeps them; what
+    /// the account has not stays as it is here. The scheme of the account, when it is to be used, is given back.
+    pub fn take(self: *Preferences, found: []const domain.Named) !?domain.Scheme {
+        if (found.len == 0) return null;
+        var scheme: ?domain.Scheme = null;
+        for (found) |one| {
+            if (std.mem.eql(u8, one.name, domain.scheme_name)) {
+                if (!self.chosen.scheme) scheme = std.meta.stringToEnum(domain.Scheme, one.value);
+                continue;
+            }
+            const setting = std.meta.stringToEnum(domain.Setting, one.name) orelse continue;
+            if (!self.chosen.settings.contains(setting)) self.settings.load(setting, one.value);
+        }
+        try self.applyNotices();
+        try self.applyDisplay();
+        const folder = self.folder orelse return scheme;
+        // Only a copy: they are read from the account again on the next sign in.
+        stores.save(folder.io, folder.dir, &self.settings) catch {};
+        if (scheme) |kept| stores.saveTheme(folder.io, folder.dir, @tagName(kept)) catch {};
+        return scheme;
+    }
+
+    /// What was set and not sent to the account yet, as it is now, with the scheme in use: from here on it counts as
+    /// sent. `scratch` is an arena.
+    pub fn changes(self: *Preferences, scratch: Allocator, scheme: domain.Scheme) ![]const domain.Named {
+        var found: std.ArrayList(domain.Named) = .empty;
+        var settings = self.unsent.settings.iterator();
+        while (settings.next()) |setting| {
+            const value = try std.fmt.allocPrint(scratch, "{d}", .{self.settings.of(setting)});
+            try found.append(scratch, .{ .name = @tagName(setting), .value = value });
+        }
+        if (self.unsent.scheme) try found.append(scratch, .{ .name = domain.scheme_name, .value = @tagName(scheme) });
+        self.unsent = .{};
+        return found.items;
+    }
+
+    /// The user set `settings`, to be sent to the account.
+    fn change(self: *Preferences, settings: []const domain.Setting) void {
+        const some: std.EnumSet(domain.Setting) = .initMany(settings);
+        self.chosen.settings.setUnion(some);
+        self.unsent.settings.setUnion(some);
     }
 
     /// The notices take the settings, and the screen shows them.
@@ -128,6 +181,8 @@ pub const Preferences = struct {
         if (size == self.settings.of(font)) return false;
         self.settings.values.set(font, size);
         self.resized = true;
+        // Sent once it rests, as it is written (`store`).
+        self.chosen.settings.insert(font);
         // Only its own field: the others may have something typed and not saved.
         for (numbers, 0..) |number, index| {
             if (number[0] == font) try self.show(index);
@@ -149,6 +204,8 @@ pub const Preferences = struct {
 
     /// Writes the settings in use, where there is a folder.
     fn store(self: *Preferences) !void {
+        // The fonts of the wheel, rested.
+        if (self.save_at != null) self.unsent.settings.setUnion(self.chosen.settings.intersectWith(.initMany(&.{ .FONT_SIDE, .FONT_SCREENS })));
         self.save_at = null;
         const found = self.folder orelse return;
         try stores.save(found.io, found.dir, &self.settings);
@@ -257,6 +314,7 @@ pub const Preferences = struct {
         next.values.set(.TOAST_POSITION, self.place);
         next.values.set(.TOAST_LIMIT, self.limit);
         if (!self.keep(next)) return self.said.set(messages.text("settings.ui.save_failed"));
+        self.change(&.{ .DURATION_TOAST, .TOAST_POSITION, .TOAST_LIMIT });
         try self.applyNotices();
         self.toasts.push(saved, frame.now);
     }
@@ -271,6 +329,7 @@ pub const Preferences = struct {
             }
         }
         if (!self.keep(next)) return self.display_said.set(messages.text("settings.ui.save_failed"));
+        self.change(&.{ .SCROLL_FACTOR, .FONT_SIDE, .FONT_SCREENS });
         try self.applyDisplay();
         self.toasts.push(saved, frame.now);
     }

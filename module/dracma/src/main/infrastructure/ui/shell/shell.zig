@@ -79,8 +79,8 @@ pub fn groupOf(screen: Screen) ?Group {
     return null;
 }
 
-/// Light, dark, or as the system is (`Shell.system`).
-pub const Choice = enum { light, dark, system };
+/// Light, dark, or as the system is (`Shell.system`): the scheme the user prefers.
+pub const Choice = @import("domain/preferences/settings.zig").Scheme;
 
 /// The rest of the screens, at the foot of the menu. With a session (the standalone mode), Livro e membros comes after
 /// Conflitos; for an administrator, Administração after it. Configuração and Sair are icons beside the theme (`footer`).

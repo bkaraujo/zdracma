@@ -1,9 +1,10 @@
 //! The messages of the API of access between the client and the server, in Protocol Buffers (`commons/protobuf.zig`):
 //! what the screens of access send and read. The server and the client both import it; neither imports the other.
 //! Ids travel as their 16 bytes; a date as days since 1970-01-01.
-const std = @import("std");
+const Allocator = @import("std").mem.Allocator;
 
 const access = @import("domain/access/access.zig");
+const Named = @import("domain/preferences/settings.zig").Named;
 const date = @import("domain/shared/date.zig");
 const refusals = @import("domain/shared/refusal.zig");
 
@@ -156,14 +157,14 @@ pub const Removal = struct {
     pub const protobuf = .{ .name = .{ 1, .string }, .typed = .{ 2, .string } };
 };
 
-/// A setting of the device by its name (that of the desktop, as DURATION_TOAST), and its value as typed or as kept.
+/// A preference of the user by its name (as DURATION_TOAST, or THEME), and its value as typed or as kept.
 pub const Setting = struct {
     name: []const u8 = "",
     value: []const u8 = "",
     pub const protobuf = .{ .name = .{ 1, .string }, .value = .{ 2, .string } };
 };
 
-/// The settings of the device, sent together.
+/// Preferences of the user: those it set, or those being kept together.
 pub const Settings = struct {
     settings: []const Setting = &.{},
     pub const protobuf = .{ .settings = 1 };
@@ -203,6 +204,18 @@ pub const Refused = struct {
 
 pub fn ledgerOf(ledger: access.Ledger) Ledger {
     return .{ .id = ledger.id, .name = ledger.name, .role = .of(ledger.role), .members = ledger.members };
+}
+
+pub fn settingsOf(scratch: Allocator, given: []const Named) Allocator.Error!Settings {
+    const out = try scratch.alloc(Setting, given.len);
+    for (out, given) |*slot, one| slot.* = .{ .name = one.name, .value = one.value };
+    return .{ .settings = out };
+}
+
+pub fn settingsFrom(scratch: Allocator, list: Settings) Allocator.Error![]const Named {
+    const out = try scratch.alloc(Named, list.settings.len);
+    for (out, list.settings) |*slot, one| slot.* = .{ .name = one.name, .value = one.value };
+    return out;
 }
 
 pub fn invitationOf(invitation: access.Invitation) Invitation {
