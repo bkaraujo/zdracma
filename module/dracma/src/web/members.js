@@ -42,9 +42,6 @@
         input.readOnly = !writes;
         const save = writes ? h("button.primary", {type: "submit", "data-action": "save"}, App.t("ui.common.save")) : null;
         const form = h("form.row.form", {novalidate: true}, field, save);
-        form.addEventListener("input", () => {
-            said.textContent = "";
-        });
         form.addEventListener("submit", (event) => {
             event.preventDefault();
             if (!writes) return;
@@ -60,7 +57,9 @@
                 Shell.redraw();
             }, offline(said));
         });
-        return section("ledger", App.t("members.ledger.title"), App.t("members.ledger.text"), form, said);
+        const card = section("ledger", App.t("members.ledger.title"), App.t("members.ledger.text"), form, said);
+        App.unsaid(card);
+        return card;
     };
 
     const table = (titles, lines) => h("div.table.four", h("div.head", titles.map((title, index) =>
@@ -138,16 +137,10 @@
             options: invitable.map((role) => ({value: role, label: Access.roleNames[role]})),
             chosen: "reader",
             none: App.t("members.invite.role.none"),
-            onPick: () => {
-                said.textContent = "";
-            },
         });
         const send = h("button.primary", {type: "submit", "data-action": "send"}, App.t("members.invite"));
         const form = h("form.row.form", {novalidate: true}, field,
             h("label.labeled", {"data-field": "role"}, h("span.caption", App.t("members.column.role")), roles), send);
-        form.addEventListener("input", () => {
-            said.textContent = "";
-        });
         form.addEventListener("submit", (event) => {
             event.preventDefault();
             App.busy(send, async () => {
@@ -163,7 +156,9 @@
             }, offline(said));
         });
         const why = App.t("members.invite.text");
-        return section("invite", App.t("members.invite"), why, form, said, pendingOf(ledger, pending, said));
+        const card = section("invite", App.t("members.invite"), why, form, said, pendingOf(ledger, pending, said));
+        App.unsaid(card);
+        return card;
     };
 
     const pendingOf = (ledger, list, said) => h("div", {"data-section": "pending"}, h("div.strong", App.t("members.pending.title")),

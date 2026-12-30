@@ -251,7 +251,7 @@ test "a damaged journal opens up to the damage, and the window says so" {
     defer application.deinit();
     application.adopt(books.Book.open(gpa, io, tmp.dir, arena.allocator(), ledger, device));
     try std.testing.expectEqualStrings(books.damaged, application.book.?.notice.text());
-    try expect(application.book.?.version != application.told);
+    try expect(application.book.?.said != application.told);
 }
 
 test "the example keeps the budget the year already has" {

@@ -62,10 +62,8 @@ const Setup = struct {
         self.store.fails = null;
     }
 
-    /// The only notice shown; empty without one.
     fn notice(self: *Setup) []const u8 {
-        const toasts = &self.desk.application.preferences.toasts;
-        return if (toasts.count == 0) "" else toasts.text(toasts.count - 1);
+        return self.desk.notice();
     }
 };
 
@@ -207,7 +205,7 @@ test "a conflict discarded or written again that is not kept stays held, and say
     var held = setup.book().ledger().transactions.all()[0];
     held.id = @splat(77);
     _ = try setup.book().write(scratch, &.{.{ .transaction_held = held }});
-    desk.application.told = setup.book().version;
+    desk.application.told = setup.book().said;
     try desk.draw();
     try desk.click(screen.child("held").child("rows").child("rows").at(0));
 

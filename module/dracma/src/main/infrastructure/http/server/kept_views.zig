@@ -47,12 +47,14 @@ fn shown(over: *screens.ScreenRoutes, req: *WebRequest, target: []const u8) !?[]
         error.OutOfMemory => return err,
         else => return null,
     };
-    for (screens.readers) |reader| {
-        const rest = if (std.mem.startsWith(u8, http.path, reader.path)) http.path[reader.path.len..] else continue;
-        if ((reader.param == null) != (rest.len == 0)) continue;
-        const params = [_]messages.Param{.{ .name = reader.param orelse "", .value = rest }};
-        var each: WebRequest = .{ .http = &http, .arena = req.arena, .params = &params };
-        const response = try reader.call(over, &each);
+
+    const route = @import("commons/web/route.zig");
+    for (screens.table) |row| {
+        const method, const template, const call = row;
+        if (method != .get) continue;
+        const params = try route.capture(req.arena, template, http.path) orelse continue;
+        var each: WebRequest = .{ .http = &http, .arena = req.arena, .params = params };
+        const response = try call(over, &each);
         return if (response.status == .ok) response.body.bytes else null;
     }
     return null;

@@ -1,4 +1,4 @@
-// imports: 39
+// imports: 40
 //! The routes of the screens the server computes, under `/api/v1/ledgers/{ledger}`, in Protocol Buffers
 //! (`http/wire/screen_wire.zig`, `report_wire.zig`): what Extrato, Parcelamentos, Plano de contas, Projetos, Orçamento,
 //! Início, Evolução and Patrimônio show comes ready, so
@@ -18,6 +18,7 @@ const planning = @import("application/usecases/planning_use_case.zig");
 const reviewing = @import("application/usecases/review_use_case.zig");
 const worth = @import("application/usecases/worth_use_case.zig");
 const Response = @import("commons/protocol/http/message.zig").Response;
+const Method = @import("commons/protocol/http/method.zig").Method;
 const WebRequest = @import("commons/web/request.zig").WebRequest;
 const Router = @import("commons/web/router.zig").Router;
 const access = @import("domain/access/access.zig");
@@ -46,70 +47,55 @@ pub const ScreenRoutes = struct {
 
     /// The routes, in `router`; `self` must outlive it.
     pub fn register(self: *ScreenRoutes, router: *Router) !void {
-        const p = guards.prefix ++ "/ledgers/{ledger}";
-
-        const Method = @import("commons/protocol/http/method.zig").Method;
-        const table = [_]struct { Method, []const u8, Call }{
-            .{ .get, p ++ "/statement", statement },
-            .{ .get, p ++ "/installments", installments },
-            .{ .get, p ++ "/accounts", accounts },
-            .{ .post, p ++ "/transactions", launch },
-            .{ .get, p ++ "/transactions/{transaction}", detail },
-            .{ .put, p ++ "/transactions/{transaction}", edit },
-            .{ .post, p ++ "/transactions/{transaction}/reversals", reversal },
-            .{ .delete, p ++ "/transactions/{transaction}", remove },
-            .{ .get, p ++ "/chart", chart },
-            .{ .post, p ++ "/chart/accounts", createAccount },
-            .{ .put, p ++ "/chart/accounts/{account}", changeAccount },
-            .{ .put, p ++ "/chart/accounts/{account}/inactive", freezeAccount },
-            .{ .delete, p ++ "/chart/accounts/{account}", deleteAccount },
-            .{ .get, p ++ "/projects", projectList },
-            .{ .get, p ++ "/projects/{project}", projectOne },
-            .{ .post, p ++ "/projects", createProject },
-            .{ .put, p ++ "/projects/{project}", changeProject },
-            .{ .put, p ++ "/projects/{project}/archived", archiveProject },
-            .{ .post, p ++ "/projects/{project}/items", createItem },
-            .{ .put, p ++ "/projects/{project}/items/{item}", changeItem },
-            .{ .post, p ++ "/project-groups", createGroup },
-            .{ .get, p ++ "/budget", budget },
-            .{ .put, p ++ "/budget/{year}/cells", budgetCell },
-            .{ .post, p ++ "/budget/{year}/copy", budgetCopy },
-            .{ .delete, p ++ "/budget/{year}", budgetClear },
-            .{ .get, p ++ "/home", home },
-            .{ .get, p ++ "/evolution", evolution },
-            .{ .get, p ++ "/evolution/detail", evolutionDetail },
-            .{ .get, p ++ "/net-worth", netWorth },
-            .{ .get, p ++ "/net-worth/memory", netWorthMemory },
-            .{ .post, p ++ "/import/review", importReview },
-            .{ .post, p ++ "/import/confirm", importConfirm },
-            .{ .get, p ++ "/conflicts", conflicts },
-            .{ .post, p ++ "/conflicts/{transaction}/retry", retryConflict },
-            .{ .delete, p ++ "/conflicts/{transaction}", discardConflict },
-            .{ .get, p ++ "/closed", closed },
-        };
         inline for (table) |row| {
             const handler: @import("commons/web/route.zig").Handler = .{ .context = self, .call = comptime answers.contested(row[2]) };
-            try router.register(.{ .method = row[0], .template = row[1], .produces = .application_protobuf, .handler = handler });
+            const template = guards.prefix ++ "/ledgers/{ledger}" ++ row[1];
+            try router.register(.{ .method = row[0], .template = template, .produces = .application_protobuf, .handler = handler });
         }
     }
 };
 
 const Call = answers.Call;
 
-/// The reads a client may name with a change, by their path under the ledger; one with a `param` ends in it.
-pub const readers = [_]struct { path: []const u8, param: ?[]const u8 = null, call: Call }{
-    .{ .path = "/statement", .call = statement },
-    .{ .path = "/installments", .call = installments },
-    .{ .path = "/chart", .call = chart },
-    .{ .path = "/projects", .call = projectList },
-    .{ .path = "/budget", .call = budget },
-    .{ .path = "/home", .call = home },
-    .{ .path = "/evolution", .call = evolution },
-    .{ .path = "/evolution/detail", .call = evolutionDetail },
-    .{ .path = "/net-worth", .call = netWorth },
-    .{ .path = "/net-worth/memory", .call = netWorthMemory },
-    .{ .path = "/transactions/", .param = "transaction", .call = detail },
-    .{ .path = "/projects/", .param = "project", .call = projectOne },
+/// The routes, by their path under the ledger. The reads are also what a client may name with a change
+/// (`kept_views.zig`).
+pub const table = [_]struct { Method, []const u8, Call }{
+    .{ .get, "/statement", statement },
+    .{ .get, "/installments", installments },
+    .{ .get, "/accounts", accounts },
+    .{ .post, "/transactions", launch },
+    .{ .get, "/transactions/{transaction}", detail },
+    .{ .put, "/transactions/{transaction}", edit },
+    .{ .post, "/transactions/{transaction}/reversals", reversal },
+    .{ .delete, "/transactions/{transaction}", remove },
+    .{ .get, "/chart", chart },
+    .{ .post, "/chart/accounts", createAccount },
+    .{ .put, "/chart/accounts/{account}", changeAccount },
+    .{ .put, "/chart/accounts/{account}/inactive", freezeAccount },
+    .{ .delete, "/chart/accounts/{account}", deleteAccount },
+    .{ .get, "/projects", projectList },
+    .{ .get, "/projects/{project}", projectOne },
+    .{ .post, "/projects", createProject },
+    .{ .put, "/projects/{project}", changeProject },
+    .{ .put, "/projects/{project}/archived", archiveProject },
+    .{ .post, "/projects/{project}/items", createItem },
+    .{ .put, "/projects/{project}/items/{item}", changeItem },
+    .{ .post, "/project-groups", createGroup },
+    .{ .get, "/budget", budget },
+    .{ .put, "/budget/{year}/cells", budgetCell },
+    .{ .post, "/budget/{year}/copy", budgetCopy },
+    .{ .delete, "/budget/{year}", budgetClear },
+    .{ .get, "/home", home },
+    .{ .get, "/evolution", evolution },
+    .{ .get, "/evolution/detail", evolutionDetail },
+    .{ .get, "/net-worth", netWorth },
+    .{ .get, "/net-worth/memory", netWorthMemory },
+    .{ .post, "/import/review", importReview },
+    .{ .post, "/import/confirm", importConfirm },
+    .{ .get, "/conflicts", conflicts },
+    .{ .post, "/conflicts/{transaction}/retry", retryConflict },
+    .{ .delete, "/conflicts/{transaction}", discardConflict },
+    .{ .get, "/closed", closed },
 };
 
 fn of(context: ?*anyopaque) *ScreenRoutes {
@@ -142,17 +128,9 @@ fn begun(self: *ScreenRoutes, req: *WebRequest, may: May, what: What) !Begun {
 }
 
 /// The ledger of the route, for one that only reads it: the transaction is over and its connection back in the pool
-/// before anything is worked out. One lent by the change that has it in memory stays open for the others.
-const Viewed = union(enum) { answer: Response, ledger: Seen };
-const Seen = struct {
-    replica: *replicas.Replica,
-    version: u64,
-    lent: bool,
-
-    fn close(self: Seen) void {
-        if (!self.lent) self.replica.deinit();
-    }
-};
+/// before anything is worked out. The route never closes it: one read here goes with the arena of the request, and one
+/// lent by the change that has it in memory is still of the others.
+const Viewed = union(enum) { answer: Response, ledger: *Loaded };
 
 fn viewed(self: *ScreenRoutes, req: *WebRequest) !Viewed {
     return seen(self, req, .whole);
@@ -165,13 +143,13 @@ fn reported(self: *ScreenRoutes, req: *WebRequest, account: ?ids.Id, year: u16) 
 }
 
 fn seen(self: *ScreenRoutes, req: *WebRequest, what: What) !Viewed {
-    if (self.given) |loaded| return .{ .ledger = .{ .replica = &loaded.replica, .version = loaded.version, .lent = true } };
+    if (self.given) |loaded| return .{ .ledger = loaded };
     const own = try req.arena.create(Loaded);
     own.* = switch (try allowed(req, .read)) {
         .answer => |answer| return .{ .answer = answer },
         .may => |may| try finished(try begun(self, req, may, what)),
     };
-    return .{ .ledger = .{ .replica = &own.replica, .version = own.version, .lent = false } };
+    return .{ .ledger = own };
 }
 
 fn finished(found: Begun) !Loaded {
@@ -234,7 +212,6 @@ fn statement(context: ?*anyopaque, req: *WebRequest) anyerror!Response {
         .answer => |answer| return answer,
         .ledger => |value| value,
     };
-    defer loaded.close();
     const spec: entries.StatementSpec = .{
         .month = month,
         .show = wire.showOf(showOf(req)),
@@ -253,7 +230,6 @@ fn installments(context: ?*anyopaque, req: *WebRequest) anyerror!Response {
         .answer => |answer| return answer,
         .ledger => |value| value,
     };
-    defer loaded.close();
     const use_case: entries.EntriesUseCase = .{ .ledger = &loaded.replica.ledger };
     const computed = try use_case.installments(req.arena, month, req.http.parameter("search") orelse "");
     return try answers.encode(req.arena, .ok, try wire.installmentsOf(req.arena, computed));
@@ -265,7 +241,6 @@ fn accounts(context: ?*anyopaque, req: *WebRequest) anyerror!Response {
         .answer => |answer| return answer,
         .ledger => |value| value,
     };
-    defer loaded.close();
     const use_case: entries.EntriesUseCase = .{ .ledger = &loaded.replica.ledger };
     return try answers.encode(req.arena, .ok, try wire.choicesOf(req.arena, try use_case.choices(req.arena)));
 }
@@ -298,7 +273,6 @@ fn detail(context: ?*anyopaque, req: *WebRequest) anyerror!Response {
         .answer => |answer| return answer,
         .ledger => |value| value,
     };
-    defer loaded.close();
     const found = try drawers.of(req.arena, &loaded.replica.ledger, id) orelse return Response.init(.not_found, "");
     return try answers.encode(req.arena, .ok, try entry_wire.entryOf(req.arena, found, loaded.version));
 }
@@ -337,7 +311,6 @@ fn chart(context: ?*anyopaque, req: *WebRequest) anyerror!Response {
         .answer => |answer| return answer,
         .ledger => |value| value,
     };
-    defer loaded.close();
     const records = @import("application/usecases/records_use_case.zig");
     const use_case: records.RecordsUseCase = .{ .ledger = &loaded.replica.ledger };
     const computed = try use_case.chart(req.arena, day, req.http.parameter("search") orelse "");
@@ -394,7 +367,6 @@ fn projectList(context: ?*anyopaque, req: *WebRequest) anyerror!Response {
         .answer => |answer| return answer,
         .ledger => |value| value,
     };
-    defer loaded.close();
     const records = @import("application/usecases/records_use_case.zig");
     const use_case: records.RecordsUseCase = .{ .ledger = &loaded.replica.ledger };
     const computed = try use_case.projects(req.arena, req.http.parameter("search") orelse "");
@@ -408,7 +380,6 @@ fn projectOne(context: ?*anyopaque, req: *WebRequest) anyerror!Response {
         .answer => |answer| return answer,
         .ledger => |value| value,
     };
-    defer loaded.close();
     const records = @import("application/usecases/records_use_case.zig");
     const use_case: records.RecordsUseCase = .{ .ledger = &loaded.replica.ledger };
     const computed = try use_case.project(req.arena, id) orelse {
@@ -489,7 +460,6 @@ fn budget(context: ?*anyopaque, req: *WebRequest) anyerror!Response {
         .answer => |answer| return answer,
         .ledger => |value| value,
     };
-    defer loaded.close();
     const use_case: planning.PlanningUseCase = .{ .ledger = &loaded.replica.ledger };
     const computed = try use_case.budget(req.arena, shown, req.http.parameter("search") orelse "");
     return try answers.encode(req.arena, .ok, try wire.budgetOf(req.arena, computed));
@@ -564,7 +534,6 @@ fn home(context: ?*anyopaque, req: *WebRequest) anyerror!Response {
         .answer => |answer| return answer,
         .ledger => |value| value,
     };
-    defer loaded.close();
     const use_case: overview.OverviewUseCase = .{ .ledger = &loaded.replica.ledger };
     const computed = try use_case.home(req.arena, day, span);
     return try answers.encode(req.arena, .ok, try report_wire.homeOf(req.arena, computed));
@@ -609,7 +578,6 @@ fn evolution(context: ?*anyopaque, req: *WebRequest) anyerror!Response {
         .answer => |answer| return answer,
         .ledger => |value| value,
     };
-    defer loaded.close();
     const use_case: overview.OverviewUseCase = .{ .ledger = &loaded.replica.ledger };
     const spec: overview.Spec = .{
         .year = year,
@@ -633,7 +601,6 @@ fn evolutionDetail(context: ?*anyopaque, req: *WebRequest) anyerror!Response {
         .answer => |answer| return answer,
         .ledger => |value| value,
     };
-    defer loaded.close();
     const use_case: overview.OverviewUseCase = .{ .ledger = &loaded.replica.ledger };
     const planned = flagOf(req, "planned");
     const asked: overview.Asked = .{ .year = year, .account = account, .column = column, .planned = planned, .all = flagOf(req, "all") };
@@ -651,7 +618,6 @@ fn netWorth(context: ?*anyopaque, req: *WebRequest) anyerror!Response {
         .answer => |answer| return answer,
         .ledger => |value| value,
     };
-    defer loaded.close();
     const use_case: worth.WorthUseCase = .{ .ledger = &loaded.replica.ledger };
     const computed = try use_case.netWorth(req.arena, year, day, req.http.parameter("search") orelse "");
     return try answers.encode(req.arena, .ok, try report_wire.netWorthOf(req.arena, computed));
@@ -669,7 +635,6 @@ fn netWorthMemory(context: ?*anyopaque, req: *WebRequest) anyerror!Response {
         .answer => |answer| return answer,
         .ledger => |value| value,
     };
-    defer loaded.close();
     const use_case: worth.WorthUseCase = .{ .ledger = &loaded.replica.ledger };
     const asked: worth.Asked = .{ .year = year, .account = account, .column = column, .plain = flagOf(req, "plain") };
     const computed = try use_case.memory(req.arena, asked);
@@ -748,7 +713,6 @@ fn conflicts(context: ?*anyopaque, req: *WebRequest) anyerror!Response {
         .answer => |answer| return answer,
         .ledger => |value| value,
     };
-    defer loaded.close();
     const use_case: reviewing.ReviewUseCase = .{ .ledger = &loaded.replica.ledger };
     const held = try use_case.held(req.arena, loaded.replica.held.all());
     return try answers.encode(req.arena, .ok, try import_wire.conflictsOf(req.arena, held));
@@ -775,7 +739,6 @@ fn closed(context: ?*anyopaque, req: *WebRequest) anyerror!Response {
         .answer => |answer| return answer,
         .ledger => |value| value,
     };
-    defer loaded.close();
     const month = loaded.replica.ledger.closed orelse return answers.encode(req.arena, .ok, wire.Closed{});
     return try answers.encode(req.arena, .ok, wire.Closed{ .month = month.month, .year = month.year });
 }
@@ -835,9 +798,8 @@ fn changed(self: *ScreenRoutes, req: *WebRequest, done: anytype, asked: Asked) !
     if (refused) |refusal| {
         return concluded(found.unit, try answers.refused(req.arena, refusal, answers.statusOf(refusal, .unprocessable_content)), false);
     }
-    const version = try found.unit.ledger.keep(req.arena, &loaded.replica, book.written.items, loaded.version);
+    loaded.version = try found.unit.ledger.keep(req.arena, &loaded.replica, book.written.items, loaded.version);
     const plain = try concluded(found.unit, try answers.encode(req.arena, .ok, done), true);
-    loaded.version = version;
 
     const views = @import("infrastructure/http/server/kept_views.zig");
     return views.answer(self.*, req, &loaded, done, plain);

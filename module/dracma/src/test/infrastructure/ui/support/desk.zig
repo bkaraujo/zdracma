@@ -69,7 +69,7 @@ pub const Desk = struct {
         const samples = @import("infrastructure/ui/shell/sample.zig");
         try samples.fill(book, self.keep.allocator(), self.application.today);
         // Loaded by the test, not by the user: no notice.
-        self.application.told = book.version;
+        self.application.told = book.said;
 
         const messages = @import("infrastructure/config/message_files.zig");
         self.application.catalog = try messages.load(self.keep.allocator(), io, "application.yaml");
@@ -121,6 +121,12 @@ pub const Desk = struct {
 
     pub fn rect(self: *const Desk, id: uis.Id) commands.Rect {
         return self.application.ui.rectOf(id) orelse .empty;
+    }
+
+    /// The last notice shown; empty without one.
+    pub fn notice(self: *const Desk) []const u8 {
+        const toasts = &self.application.preferences.toasts;
+        return if (toasts.count == 0) "" else toasts.text(toasts.count - 1);
     }
 
     /// A click inside the part (left, at mid height): a frame after the press, one after the release and one more
