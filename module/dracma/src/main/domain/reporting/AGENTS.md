@@ -1,6 +1,6 @@
 # domain/reporting
 
-**Papel.** Relatórios sobre o ledger: fluxo de caixa, evolução receita/despesa, patrimônio, somas por conta/mês (`sums.zig`).
+**Papel.** Relatórios sobre o ledger: fluxo de caixa, evolução receita/despesa, patrimônio, somas por conta/mês (`sums.zig`: das pernas, ou de `Ledger.totals` quando o livro foi lido só para um relatório, com os totais do banco).
 
 **Restrições.** Somente leitura: não altera o ledger. Puro.
 

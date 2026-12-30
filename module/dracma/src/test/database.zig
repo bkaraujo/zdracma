@@ -361,6 +361,46 @@ fn transactionNamed(book: *const books.Book, name: []const u8) !@import("domain/
     return error.NoTransaction;
 }
 
+/// The totals by month kept in the database are what the legs of `whole` add up to, and a report read with them lists
+/// the same transactions of each account, year by year, as the whole ledger.
+fn expectTotals(connection: *pg.Connection, scratch: std.mem.Allocator, whole: *const @import("domain/ledger/ledger.zig").Ledger) !void {
+    const reading = @import("infrastructure/persistence/finance_reading.zig");
+    const sums = @import("domain/reporting/sums.zig");
+    var text: [36]u8 = undefined;
+    const key_text = @import("domain/shared/id.zig").text(whole.id, &text);
+    for ([_]bool{ false, true }) |planned| {
+        var report = try reading.report(gpa, scratch, connection, .{ .ledger = whole.id, .key = key_text, .listed = null });
+        defer report.deinit();
+        try std.testing.expectEqual(0, report.ledger.transactions.all().len);
+        const legs = try sums.flows(whole, scratch, planned);
+        const kept = try sums.flows(&report.ledger, scratch, planned);
+        try std.testing.expect(legs.count() > 0);
+        try std.testing.expectEqual(legs.count(), kept.count());
+        for (legs.keys(), legs.values()) |month, flow| try std.testing.expectEqual(flow, kept.get(month) orelse return error.NoTotal);
+    }
+    var listed: usize = 0;
+    for (try whole.chart.rootIds(scratch)) |root| {
+        for ([_]u16{ 2025, 2026, 2027 }) |year| {
+            var report = try reading.report(gpa, scratch, connection, .{ .ledger = whole.id, .key = key_text, .listed = .{ .account = root, .year = year } });
+            defer report.deinit();
+            const range: @import("domain/ledger/period.zig").Range = .{
+                .first = .{ .year = year, .month = 1, .day = 1 },
+                .last = .{ .year = year, .month = 12, .day = 31 },
+            };
+            const spec: sums.EntriesSpec = .{ .account = root, .range = range, .planned = true };
+            const expected = try sums.entries(whole, scratch, spec);
+            const found = try sums.entries(&report.ledger, scratch, spec);
+            try std.testing.expectEqual(expected.len, found.len);
+            for (expected, found) |one, other| {
+                try std.testing.expectEqual(one.transaction.id, other.transaction.id);
+                try std.testing.expectEqual(one.value, other.value);
+            }
+            listed += found.len;
+        }
+    }
+    try std.testing.expect(listed > 0);
+}
+
 test "the ledger chosen is read from and kept in the database, as its user; a reader's change is undone" {
     var arena: std.heap.ArenaAllocator = .init(gpa);
     defer arena.deinit();
@@ -401,6 +441,7 @@ test "the ledger chosen is read from and kept in the database, as its user; a re
     const calendars = @import("infrastructure/ui/shell/calendar.zig");
     const today = (calendars.Calendar{ .io = io }).today();
     try @import("infrastructure/ui/shell/sample.zig").fill(&book, scratch, today);
+    try expectTotals(owner, scratch, book.ledger());
 
     const ids = @import("domain/shared/id.zig");
     // From here each change is kept and its answer lost: the ledger read again from the database shows it, and none
@@ -420,6 +461,8 @@ test "the ledger chosen is read from and kept in the database, as its user; a re
     book.renew();
     counting.lose = false;
     try std.testing.expectEqual(0, counting.failures);
+    // After a transaction and an account were deleted, the legs of the account gone to another.
+    try expectTotals(owner, scratch, book.ledger());
 
     const kept: Print = .of(&book);
     try std.testing.expect(kept.transactions > 50 and kept.budget > 0 and kept.items > 0 and kept.rules == 1 and kept.archived == 1);
@@ -458,6 +501,18 @@ test "the ledger chosen is read from and kept in the database, as its user; a re
     try std.testing.expectEqualDeep(kept, Print.of(&intact));
     try std.testing.expectEqual(stored.date, intact.ledger().transactions.find(stored.id).?.date);
 
+    // A transaction that changes month, account and situation leaves the totals of where it was.
+    var moved = stored;
+    moved.date = date.addMonths(today, 1);
+    const legs = try scratch.dupe(@import("domain/ledger/transaction.zig").Leg, stored.legs);
+    for (legs) |*leg| leg.realized = false;
+    legs[1].account = try accountNamed(&book, "Cursos");
+    moved.legs = legs;
+    try std.testing.expect(try book.write(scratch, &.{.{ .transaction_written = moved }}) == null);
+    try expectTotals(owner, scratch, book.ledger());
+    try std.testing.expect(try book.write(scratch, &.{.{ .transaction_written = stored }}) == null);
+    try expectTotals(owner, scratch, book.ledger());
+
     // A month closed past the year 9999, kept once, does not take the ledger down.
     var id_text: [36]u8 = undefined;
     try owner.exec("update finance.ledger set dat_closed_until = '10000-01-31' where id_ledger = $1", &.{ids.text(ledger.id, &id_text)});
@@ -487,6 +542,7 @@ test "the ledger chosen is read from and kept in the database, as its user; a re
     // A ledger with all that in it goes whole when its owner removes it.
     try std.testing.expect(try alice.removeLedger(scratch, ledger.id, "Casa") == null);
     try std.testing.expectEqual(0, try count(owner, "select count(*) from finance.account where cod_ledger = $1", &.{ids.text(ledger.id, &text)}));
+    try std.testing.expectEqual(0, try count(owner, "select count(*) from finance.account_month where cod_ledger = $1", &.{ids.text(ledger.id, &text)}));
 
     // Sair closes both sessions.
     alice.signOut();
@@ -604,6 +660,11 @@ test "the data of the Java become, once, a ledger of the first user that signs i
     try std.testing.expectEqual(30000, print.expected);
     try std.testing.expectEqual(1, print.rules);
     try std.testing.expectEqual(2026, print.closed.?.year);
+
+    // The import writes its legs by itself: the totals by month are taken with it.
+    const totals = "select count(*) from finance.account_month where dat_month = '2026-02-01' and flg_realized = 1 and ";
+    try std.testing.expectEqual(1, try count(owner, totals ++ "dec_incoming = 0 and dec_outgoing = 120.50", &.{}));
+    try std.testing.expectEqual(1, try count(owner, totals ++ "dec_incoming = 120.50 and dec_outgoing = 0", &.{}));
     try std.testing.expectEqual(0, try count(owner, "select count(*) from public.account where txt_name = 'Banco' and num_sequence <> 6", &.{}));
 }
 
