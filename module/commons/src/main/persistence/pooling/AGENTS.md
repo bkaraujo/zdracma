@@ -30,7 +30,7 @@ as do pool, e o desligamento, que espera as emprestadas voltarem, termina.
 ## Teste de stress (regra do dono)
 
 "O uso do pool de conexão com teste de stress é de absoluta importância." Toda mudança no pool (aqui ou em
-`concurrency/object_pool.zig`) roda o teste de stress do pool em `module/dracma/src/test/database.zig` (muitos usuários,
+`concurrency/object_pool/`) roda o teste de stress do pool em `module/dracma/src/test/database.zig` (muitos usuários,
 poucas conexões, nenhum vendo o que é de outro, nenhuma conexão esquecida emprestada; `zig build test-database`, job
 `database` do CI) além dos de `commons` (`pool_pg_test.zig`, `concurrency_object_pool_test.zig`, que também tem uma corrida
 de stress). Prioridade: estabilidade, depois desempenho, por fim memória; atômicos otimistas no lugar de locks.

@@ -2,22 +2,15 @@ const std = @import("std");
 const io = std.testing.io;
 const linux = std.os.linux;
 
-const fiber_module = @import("concurrency/fiber.zig");
-const Fiber = fiber_module.Fiber;
-const reactor_module = @import("concurrency/reactor.zig");
-const Reactor = reactor_module.Reactor;
-const socket_module = @import("concurrency/socket.zig");
-const Socket = socket_module.Socket;
-const thread_pool = @import("concurrency/thread_pool.zig");
-const ThreadPool = thread_pool.ThreadPool;
+const concurrency = @import("concurrency.zig");
 
 const Fixture = struct {
-    pool: ThreadPool,
-    reactor: Reactor,
+    pool: concurrency.ThreadPool,
+    reactor: concurrency.Reactor,
 
     fn init(self: *Fixture, slots: u32) !void {
-        self.pool = try ThreadPool.init(std.testing.allocator, io, .{ .size = 1 });
-        self.reactor = try Reactor.init(std.testing.allocator, io, &self.pool, .{ .slots = slots });
+        self.pool = try concurrency.ThreadPool.init(std.testing.allocator, io, .{ .size = 1 });
+        self.reactor = try concurrency.Reactor.init(std.testing.allocator, io, &self.pool, .{ .slots = slots });
         try self.pool.start();
         try self.reactor.start();
     }
@@ -29,10 +22,10 @@ const Fixture = struct {
 };
 
 /// A connected pair of stream sockets: the first one wrapped, the second one plain.
-fn pair(timeout_ms: u32) !struct { Socket, linux.fd_t } {
+fn pair(timeout_ms: u32) !struct { concurrency.Socket, linux.fd_t } {
     var fds: [2]i32 = undefined;
     if (linux.errno(linux.socketpair(linux.AF.UNIX, linux.SOCK.STREAM | linux.SOCK.CLOEXEC, 0, &fds)) != .SUCCESS) return error.Pair;
-    return .{ try Socket.init(fds[0], timeout_ms), fds[1] };
+    return .{ try concurrency.Socket.init(fds[0], timeout_ms), fds[1] };
 }
 
 fn put(fd: linux.fd_t, bytes: []const u8) void {
@@ -74,8 +67,8 @@ const Drain = struct {
 
 /// A fiber that reads one byte from its socket.
 const Reader = struct {
-    fiber: Fiber = undefined,
-    socket: *Socket,
+    fiber: concurrency.Fiber = undefined,
+    socket: *concurrency.Socket,
     got: ?usize = null,
     done: std.Io.Event = .unset,
 
@@ -83,13 +76,13 @@ const Reader = struct {
         try self.fiber.init(&fixture.reactor, .{ .body = body, .finished = finished }, .{ .stack_kb = 64 });
     }
 
-    fn body(fiber: *Fiber) void {
+    fn body(fiber: *concurrency.Fiber) void {
         const self: *Reader = @fieldParentPtr("fiber", fiber);
         var byte: [1]u8 = undefined;
         self.got = self.socket.receive(&byte) catch null;
     }
 
-    fn finished(fiber: *Fiber) void {
+    fn finished(fiber: *concurrency.Fiber) void {
         const self: *Reader = @fieldParentPtr("fiber", fiber);
         self.done.set(io);
     }
@@ -134,9 +127,9 @@ test "a read waits no longer than the timeout, and a closed peer ends the stream
 test "a descriptor that is no socket fails to read and to write" {
     var fds: [2]linux.fd_t = undefined;
     _ = linux.pipe2(&fds, .{ .CLOEXEC = true });
-    var input = try Socket.init(fds[0], 100);
+    var input = try concurrency.Socket.init(fds[0], 100);
     defer input.close();
-    var output = try Socket.init(fds[1], 100);
+    var output = try concurrency.Socket.init(fds[1], 100);
     defer output.close();
     var byte: [1]u8 = undefined;
     try std.testing.expectError(error.ReadFailed, input.receive(&byte));
@@ -203,8 +196,8 @@ test "in a fiber, a read whose wait is canceled or cannot park fails" {
     try std.testing.expectEqual(null, canceled.got);
     try std.testing.expectEqual(.canceled, socket.failure);
 
-    var holder = reactor_module.Wait{ .task = .{ .run = struct {
-        fn run(_: *thread_pool.Task) void {}
+    var holder = concurrency.Wait{ .task = .{ .run = struct {
+        fn run(_: *concurrency.Task) void {}
     }.run } };
     try fixture.reactor.park(&holder, null, 0);
     var refused = Reader{ .socket = &socket };
@@ -220,12 +213,12 @@ test "connects to an address, and not to a name that cannot be found" {
     var server = try address.listen(io, .{});
     defer server.deinit(io);
     const port = server.socket.address.getPort();
-    var socket = try Socket.connect(io, "localhost", port, 1000);
+    var socket = try concurrency.Socket.connect(io, "localhost", port, 1000);
     defer socket.close();
     const accepted = try server.accept(io);
     defer accepted.close(io);
     try std.testing.expectEqual(3, try socket.send("abc"));
-    try std.testing.expectError(error.Unreachable, Socket.connect(io, "not a host", port, 1000));
+    try std.testing.expectError(error.Unreachable, concurrency.Socket.connect(io, "not a host", port, 1000));
 }
 
 test "a connection is watched by the system, by address or by name" {
@@ -234,7 +227,7 @@ test "a connection is watched by the system, by address or by name" {
     defer server.deinit(io);
     // Only `localhost` as written skips the lookup of the name.
     for ([_][]const u8{ "127.0.0.1", "LocalHost" }) |host| {
-        var socket = try Socket.connect(io, host, server.socket.address.getPort(), 1000);
+        var socket = try concurrency.Socket.connect(io, host, server.socket.address.getPort(), 1000);
         defer socket.close();
         try std.testing.expectEqual(1000, socket.timeout_ms);
         var on: u32 = 0;

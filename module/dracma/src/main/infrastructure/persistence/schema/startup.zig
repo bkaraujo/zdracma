@@ -3,9 +3,7 @@
 //! owner of the database.
 const std = @import("std");
 
-const Periodic = @import("commons/concurrency/periodic.zig").Periodic;
-const Reactor = @import("commons/concurrency/reactor.zig").Reactor;
-const thread_pool = @import("commons/concurrency/thread_pool.zig");
+const concurrency = @import("commons/concurrency.zig");
 const logger = @import("commons/logger.zig");
 const pg = @import("commons/persistence/driver/postgresql.zig");
 const claim = @import("infrastructure/persistence/schema/claim.zig");
@@ -169,8 +167,7 @@ pub const Holder = struct {
 
     // coverage: off
     fn tryEnter(self: *Holder) bool {
-        const atomics = @import("commons/concurrency/atomics.zig");
-        return atomics.swapStrong(u32, &self.turn, 0, 1, .acquire) == null;
+        return concurrency.swapStrong(u32, &self.turn, 0, 1, .acquire) == null;
     }
 
     // coverage: off
@@ -188,9 +185,9 @@ pub const Holder = struct {
 /// The watch of a claim in a mode that has no threads nor reactor of its own (the standalone): one of each, for it
 /// alone. In place: it must not move between `start` and `stop`.
 pub const Watch = struct {
-    threads: thread_pool.ThreadPool,
-    reactor: Reactor,
-    periodic: Periodic,
+    threads: concurrency.ThreadPool,
+    reactor: concurrency.Reactor,
+    periodic: concurrency.Periodic,
 
     // coverage: off
     pub fn start(self: *Watch, holder: *Holder) !void {

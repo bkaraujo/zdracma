@@ -11,7 +11,7 @@ const std = @import("std");
 const Allocator = std.mem.Allocator;
 
 const directories = @import("application/ports/access_directory.zig");
-pub const Gate = @import("commons/concurrency/gate.zig").Gate;
+const concurrency = @import("commons/concurrency.zig");
 const logger = @import("commons/logger.zig");
 const pg = @import("commons/persistence/driver/postgresql.zig");
 const access = @import("domain/access/access.zig");
@@ -68,7 +68,7 @@ pub const ServerAccessDirectory = struct {
     io: std.Io,
     link: Link,
     /// How many work a hash out at once: each takes a thread and 19 MiB. None, all that come.
-    gate: ?*Gate = null,
+    gate: ?*concurrency.Gate = null,
     /// The database where a user with no hash signs in as its role (the user and the password are of who asks); none, it
     /// does not sign in.
     roles: ?pg.Options = null,
@@ -171,13 +171,13 @@ pub const ServerAccessDirectory = struct {
     }
 
     // coverage: off
-    fn enter(self: *ServerAccessDirectory) !?Gate.Pass {
+    fn enter(self: *ServerAccessDirectory) !?concurrency.Gate.Pass {
         const gate = self.gate orelse return null;
         return try gate.enter();
     }
 
     // coverage: off
-    fn leave(self: *ServerAccessDirectory, pass: ?Gate.Pass) void {
+    fn leave(self: *ServerAccessDirectory, pass: ?concurrency.Gate.Pass) void {
         const gate = self.gate orelse return;
         if (pass) |taken| gate.leave(taken);
     }

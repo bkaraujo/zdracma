@@ -6,7 +6,7 @@ const std = @import("std");
 const Allocator = std.mem.Allocator;
 
 const HealthProbe = @import("application/ports/health_probe.zig").HealthProbe;
-const thread_pool = @import("commons/concurrency/thread_pool.zig");
+const concurrency = @import("commons/concurrency.zig");
 const http = @import("commons/protocol/http.zig");
 const health = @import("domain/admin/health.zig");
 const Process = @import("infrastructure/health/process.zig").Process;
@@ -17,7 +17,7 @@ const sessions = @import("infrastructure/http/server/sessions.zig");
 pub const ServerProbe = struct {
     process: *const Process,
     pool: *backends.Postgres.Pool,
-    threads: *thread_pool.ThreadPool,
+    threads: *concurrency.ThreadPool,
     meter: *const http.Meter,
     sessions: *sessions.Sessions,
     max_connections: u32,
@@ -78,7 +78,7 @@ pub fn poolOf(stats: backends.Postgres.Pool.Stats, acquire_timeout_ms: u32, leas
     };
 }
 
-pub fn threadsOf(stats: thread_pool.ThreadPool.Stats, connections: u32, max_connections: u32, fiber_stack_kb: u32) health.Threads {
+pub fn threadsOf(stats: concurrency.ThreadPool.Stats, connections: u32, max_connections: u32, fiber_stack_kb: u32) health.Threads {
     return .{
         .size = stats.threads,
         .busy = stats.busy,

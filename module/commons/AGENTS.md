@@ -5,7 +5,7 @@ Biblioteca de utilitários para os demais módulos, importada como `commons/<cam
 | Caminho em `src/main` | O que faz |
 |---|---|
 | `logger.zig`, `logger/` | log com níveis, filtro por escopo e canais |
-| `concurrency/` | atômicos, fila sem trava, pool de threads, reator (`epoll`), tarefa periódica, pool de objetos |
+| `concurrency.zig`, `concurrency/` | atômicos, pool de threads, reator (`epoll`), fibras, socket, tarefa periódica, pool de objetos; `concurrency.zig` é a API pública, `concurrency/` é privado (regra `layer`) |
 | `process/` | sinais do processo (`signals.zig`: bloquear e esperar SIGINT/SIGTERM) |
 | `lang/` | JSON, XML, YAML, HTML, HTMX, CSS (leitura) e SCSS/Sass (viram CSS) |
 | `serializer/` | documento em árvore, binding e pipeline de leitura e escrita |

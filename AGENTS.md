@@ -70,11 +70,12 @@ A seção "Caminhos" diz por onde cada ação passa, em passos `arquivo:função
 - Ponto de extensão = struct com vtable (`{ context, fn }`), como o `Channel` do logger e a `Factory` do `ObjectPool`.
 - Sincronização com `std.Io.Mutex` / `std.Io.Condition` (recebe `io`), ou o `Lock` de `commons/logger/core.zig` (gira um pouco e dorme num futex) quando não há `io`.
 
-## Concorrência (`commons/concurrency/`)
+## Concorrência (`commons/concurrency.zig`)
 
+- `concurrency.zig` é a API pública; as pastas de `concurrency/`, uma por estrutura, são privadas (regra `layer`).
 - Prioridade do dono: estabilidade, depois desempenho, por fim memória.
-- Prefira atômicos otimistas a locks. Todo compare-and-swap é feito em `atomics.zig` (check `ban`): nos laços `atomics.swap`,
-  para o teste forçar a corrida perdida com `atomics.forced_failures`; numa transição tentada uma vez, `atomics.swapStrong`; esperas com prazo usam `atomics.waitAtMost`.
+- Prefira atômicos otimistas a locks. Todo compare-and-swap é feito em `concurrency/atomics.zig` (check `ban`): nos laços `concurrency.swap`,
+  para o teste forçar a corrida perdida com `atomics.forced_failures`; numa transição tentada uma vez, `concurrency.swapStrong`; esperas com prazo usam `concurrency.waitAtMost`.
 - Nada cria thread própria: trabalho assíncrono vai para o `ThreadPool` compartilhado e o que espera IO ou tempo sai da thread
   e fica no `Reactor` (`park`), para o pool seguir aceitando tarefas. Exceção (decisão do dono, 24/12/2026): o desktop faz as chamadas que esperam em três filas próprias, cada uma um pool de uma thread (`ui/shell/AGENTS.md`). Tarefa repetida é `Periodic`; objeto reaproveitável
   (conexão, buffer) é `ObjectPool(T)`.
@@ -82,7 +83,7 @@ A seção "Caminhos" diz por onde cada ação passa, em passos `arquivo:função
 - Quem estaciona de novo dentro da própria tarefa segura uma referência (contador, como `holds` do `Periodic` e `live` do
   servidor HTTP) até parar de tocar `self`; `stop` espera o contador zerar. Sem isso a espera dispara, `stop` retorna e a
   tarefa ainda usa memória liberada.
-- Pilha de thread com pelo menos `thread_pool.min_stack_kb`: builds com checagem guardam 256 KiB de pilha de sinal no TLS de
+- Pilha de thread com pelo menos `concurrency.min_stack_kb`: builds com checagem guardam 256 KiB de pilha de sinal no TLS de
   cada thread, e o glibc recusa a thread cuja pilha não cabe o TLS.
 - Erros com `!T`; alocação com `std.mem.Allocator` explícito.
 - Cobertura de ramos em 100% (`coverage` do `build.conf`): toda mudança fecha com `zig build test` verde; o coverage é
@@ -93,7 +94,7 @@ A seção "Caminhos" diz por onde cada ação passa, em passos `arquivo:função
 - HTTPS é dado por um proxy reverso externo; a aplicação só fala HTTP (servidor e cliente). Nada de TLS no `dracma`.
 - O servidor ouve em `dracma.server.http.address` (`127.0.0.1` por padrão); a imagem Docker usa `0.0.0.0`, para a porta publicada chegar a ele.
 - O pool de conexões e o seu teste de stress são de absoluta importância (palavras do dono): mudança no pool
-  (`commons/persistence/pooling/`, `commons/concurrency/object_pool.zig`), no backend do servidor ou no isolamento entre
+  (`commons/persistence/pooling/`, `commons/concurrency/object_pool/`), no backend do servidor ou no isolamento entre
   usuários passa pelo teste de stress de `module/dracma/src/test/database.zig` (`zig build test-database`, job `database` do CI).
 - A conexão é tomada por transação, de um pool compartilhado, para servir muitos usuários com poucas conexões. No modo
   `server` o banco não sabe quem pede: o filtro HTTP e o caso de uso garantem que um usuário só toca o que é seu

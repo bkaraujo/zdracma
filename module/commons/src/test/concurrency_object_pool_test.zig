@@ -1,14 +1,12 @@
 const std = @import("std");
 const io = std.testing.io;
 
-const fiber_module = @import("concurrency/fiber.zig");
-const object_pool = @import("concurrency/object_pool.zig");
-const reactor_module = @import("concurrency/reactor.zig");
-const thread_pool = @import("concurrency/thread_pool.zig");
+const concurrency = @import("concurrency.zig");
+const object_pool = @import("concurrency/object_pool/object_pool.zig");
 
 /// What the pool lends in these tests: a number the factory counts.
 const Item = struct { id: u32 };
-const Pool = object_pool.ObjectPool(Item);
+const Pool = concurrency.ObjectPool(Item);
 
 /// A factory that counts what the pool does and can be told to fail.
 const Fake = struct {
@@ -28,7 +26,7 @@ const Fake = struct {
     /// A pool to call `maintain` on from inside `create`, once.
     reenter: ?*Pool = null,
 
-    fn factory(self: *Fake) object_pool.Factory(Item) {
+    fn factory(self: *Fake) concurrency.Factory(Item) {
         return .{ .context = self, .create = &create, .destroy = &destroy, .valid = &valid, .sound = &isSound, .crowded = &isCrowded, .noun = "item" };
     }
 
@@ -83,7 +81,7 @@ fn sleepMs(ms: u32) void {
     std.Io.sleep(io, .fromMilliseconds(ms), .awake) catch {};
 }
 
-fn init(fake: *Fake, settings: object_pool.Settings) !Pool {
+fn init(fake: *Fake, settings: concurrency.PoolSettings) !Pool {
     return Pool.init(std.testing.allocator, io, "test", fake.factory(), settings);
 }
 
@@ -504,7 +502,7 @@ test "many borrowers at once never get the same object twice" {
         used: [4]std.atomic.Value(bool) = @splat(.init(false)),
         next: std.atomic.Value(u32) = .init(0),
 
-        fn factory(self: *@This()) object_pool.Factory(Item) {
+        fn factory(self: *@This()) concurrency.Factory(Item) {
             return .{ .context = self, .create = &create, .destroy = &destroy, .valid = &valid };
         }
         fn create(context: *anyopaque) ?*Item {
@@ -551,12 +549,12 @@ test "many borrowers at once never get the same object twice" {
 
 /// Pools whose borrowers are fibers, on one thread and a reactor.
 const Fibers = struct {
-    threads: thread_pool.ThreadPool,
-    reactor: reactor_module.Reactor,
+    threads: concurrency.ThreadPool,
+    reactor: concurrency.Reactor,
 
     fn init(self: *Fibers, slots: u32) !void {
-        self.threads = try thread_pool.ThreadPool.init(std.testing.allocator, io, .{ .size = 1 });
-        self.reactor = try reactor_module.Reactor.init(std.testing.allocator, io, &self.threads, .{ .slots = slots });
+        self.threads = try concurrency.ThreadPool.init(std.testing.allocator, io, .{ .size = 1 });
+        self.reactor = try concurrency.Reactor.init(std.testing.allocator, io, &self.threads, .{ .slots = slots });
         try self.threads.start();
         try self.reactor.start();
     }
@@ -569,11 +567,11 @@ const Fibers = struct {
 
 /// A fiber that borrows from `pool`, keeps the object until `hold` is readable (if given), and gives it back.
 const FiberBorrower = struct {
-    fiber: fiber_module.Fiber = undefined,
+    fiber: concurrency.Fiber = undefined,
     pool: *Pool,
     hold: ?std.os.linux.fd_t = null,
     got: bool = false,
-    failure: ?object_pool.Error = null,
+    failure: ?concurrency.PoolError = null,
     done: std.Io.Event = .unset,
 
     fn start(self: *FiberBorrower, fibers: *Fibers) !void {
@@ -581,18 +579,18 @@ const FiberBorrower = struct {
         self.fiber.run();
     }
 
-    fn body(fiber: *fiber_module.Fiber) void {
+    fn body(fiber: *concurrency.Fiber) void {
         const self: *FiberBorrower = @fieldParentPtr("fiber", fiber);
         const lease = self.pool.acquire() catch |err| {
             self.failure = err;
             return;
         };
         self.got = true;
-        if (self.hold) |fd| _ = fiber_module.readable(fd, 5000) catch {};
+        if (self.hold) |fd| _ = concurrency.readable(fd, 5000) catch {};
         self.pool.release(lease);
     }
 
-    fn finished(fiber: *fiber_module.Fiber) void {
+    fn finished(fiber: *concurrency.Fiber) void {
         const self: *FiberBorrower = @fieldParentPtr("fiber", fiber);
         self.done.set(io);
     }
@@ -687,9 +685,9 @@ test "a fiber waits by looking again when the queue is full, and on the futex wh
     try std.testing.expectEqual(error.Timeout, refused.failure.?);
 
     const nothing = struct {
-        fn run(_: *thread_pool.Task) void {}
+        fn run(_: *concurrency.Task) void {}
     }.run;
-    var others = [_]reactor_module.Wait{ .{ .task = .{ .run = nothing } }, .{ .task = .{ .run = nothing } } };
+    var others = [_]concurrency.Wait{ .{ .task = .{ .run = nothing } }, .{ .task = .{ .run = nothing } } };
     for (&others) |*other| try fibers.reactor.park(other, null, 0);
     var full = FiberBorrower{ .pool = &p };
     try full.start(&fibers);

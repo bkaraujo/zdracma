@@ -3,8 +3,7 @@ const io = testing.io;
 const net = std.Io.net;
 const testing = std.testing;
 
-const reactor_module = @import("concurrency/reactor.zig");
-const thread_pool = @import("concurrency/thread_pool.zig");
+const concurrency = @import("concurrency.zig");
 const http = @import("protocol/http.zig");
 const frame = @import("protocol/http2/wire/frame.zig");
 const http2 = @import("protocol/http2/wire/types.zig");
@@ -15,13 +14,13 @@ fn echo(_: ?*anyopaque, _: std.mem.Allocator, request: *http.Request) anyerror!h
 
 /// The threads, the reactor and the server of `protocol/http`.
 const Running = struct {
-    pool: thread_pool.ThreadPool,
-    reactor: reactor_module.Reactor,
+    pool: concurrency.ThreadPool,
+    reactor: concurrency.Reactor,
     server: http.Server,
 
     fn start(self: *Running, config: http.ServerConfig) !void {
-        self.pool = try thread_pool.ThreadPool.init(testing.allocator, io, .{ .size = 2 });
-        self.reactor = try reactor_module.Reactor.init(testing.allocator, io, &self.pool, .{ .slots = 16 });
+        self.pool = try concurrency.ThreadPool.init(testing.allocator, io, .{ .size = 2 });
+        self.reactor = try concurrency.Reactor.init(testing.allocator, io, &self.pool, .{ .slots = 16 });
         try self.pool.start();
         try self.reactor.start();
         self.server = http.Server.init(testing.allocator, io, config);

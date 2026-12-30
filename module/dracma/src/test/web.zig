@@ -14,8 +14,8 @@ const Browser = @import("infrastructure/http/browser.zig").Browser;
 
 /// The server of the tests, listening on a port of its own, with the files of the web client built in.
 pub const Served = struct {
-    pool: @import("commons/concurrency/thread_pool.zig").ThreadPool,
-    reactor: @import("commons/concurrency/reactor.zig").Reactor,
+    pool: @import("commons/concurrency.zig").ThreadPool,
+    reactor: @import("commons/concurrency.zig").Reactor,
     api: Api,
     files: @import("commons/web/static_files.zig").StaticFiles,
     filters: [2]@import("commons/protocol/http.zig").Filter,
@@ -23,11 +23,10 @@ pub const Served = struct {
 
     /// Made in place: the server points at it.
     fn start(self: *Served) !void {
-        const thread_pool = @import("commons/concurrency/thread_pool.zig");
-        const reactors = @import("commons/concurrency/reactor.zig");
-        self.pool = try thread_pool.ThreadPool.init(gpa, io, .{ .size = 2 });
+        const concurrency = @import("commons/concurrency.zig");
+        self.pool = try concurrency.ThreadPool.init(gpa, io, .{ .size = 2 });
         try self.pool.start();
-        self.reactor = try reactors.Reactor.init(gpa, io, &self.pool, .{ .slots = 64 });
+        self.reactor = try concurrency.Reactor.init(gpa, io, &self.pool, .{ .slots = 64 });
         try self.reactor.start();
         try self.api.init();
         // Nobody is an administrator but where a test says so: the menu of the others stays the prototype's.

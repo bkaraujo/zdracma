@@ -6,7 +6,7 @@
 //! the log are kept in a ring (`recent`), and the probe reads the rest when asked.
 const std = @import("std");
 
-const reactor_module = @import("commons/concurrency/reactor.zig");
+const concurrency = @import("commons/concurrency.zig");
 const logger = @import("commons/logger.zig");
 const signals = @import("commons/process/signals.zig");
 const static_files = @import("commons/web/static_files.zig");
@@ -33,13 +33,12 @@ pub fn run(init: std.process.Init, text: []const u8, while_running: Hook) !void 
     defer catalog.deinit(init.gpa);
     const settings = try config.parse(init.arena.allocator(), text);
 
-    const thread_pool = @import("commons/concurrency/thread_pool.zig");
-    var threads = try thread_pool.ThreadPool.init(init.gpa, init.io, settings.threads);
+    var threads = try concurrency.ThreadPool.init(init.gpa, init.io, settings.threads);
     defer threads.deinit();
     try threads.start();
 
     const slots = @as(u32, settings.http.max_connections) + spare_slots;
-    var reactor = try reactor_module.Reactor.init(init.gpa, init.io, &threads, .{ .slots = slots });
+    var reactor = try concurrency.Reactor.init(init.gpa, init.io, &threads, .{ .slots = slots });
     defer reactor.deinit();
     try reactor.start();
 
@@ -53,8 +52,8 @@ pub fn run(init: std.process.Init, text: []const u8, while_running: Hook) !void 
 
 /// What the parts of the server share: the reactor, the threads, and the process for the screen Administração.
 const Shared = struct {
-    reactor: *reactor_module.Reactor,
-    threads: *@import("commons/concurrency/thread_pool.zig").ThreadPool,
+    reactor: *concurrency.Reactor,
+    threads: *concurrency.ThreadPool,
     process: *const @import("infrastructure/health/process.zig").Process,
     /// The claim on the database, once taken.
     claim: ?Claim = null,
@@ -84,13 +83,12 @@ fn persist(init: std.process.Init, settings: config.Config, shared: Shared, whil
     var pool = try pg_driver.Pool.init(init.gpa, init.io, "main", pg_driver.factory(&source), settings.pool.overridden("main"));
     defer pool.deinit();
 
-    const Periodic = @import("commons/concurrency/periodic.zig").Periodic;
     const every = pool.settings.maintenance_interval_ms;
-    var upkeep = Periodic.init(shared.reactor, init.io, every, .{ .context = &pool, .run = pg_driver.Pool.lookAfter });
+    var upkeep = concurrency.Periodic.init(shared.reactor, init.io, every, .{ .context = &pool, .run = pg_driver.Pool.lookAfter });
     try upkeep.start();
     defer upkeep.stop();
     // Writes are refused (`guard.zig`) from when the claim is seen lost until it is taken again.
-    var watch = Periodic.init(shared.reactor, init.io, startup.watch_ms, .{ .context = &holder, .run = startup.Holder.watch });
+    var watch = concurrency.Periodic.init(shared.reactor, init.io, startup.watch_ms, .{ .context = &holder, .run = startup.Holder.watch });
     try watch.start();
     defer watch.stop();
     const claim: Claim = .{ .context = &holder, .held_fn = holding };
@@ -120,8 +118,7 @@ fn guarded(init: std.process.Init, settings: config.Config, shared: Shared, pool
     });
     defer open.deinit();
 
-    const Periodic = @import("commons/concurrency/periodic.zig").Periodic;
-    var sweep = Periodic.init(shared.reactor, init.io, sweep_ms, .{ .context = &open, .run = sessions.Sessions.lookAfter });
+    var sweep = concurrency.Periodic.init(shared.reactor, init.io, sweep_ms, .{ .context = &open, .run = sessions.Sessions.lookAfter });
     try sweep.start();
     defer sweep.stop();
 
@@ -208,7 +205,7 @@ const Api = struct {
 
 /// Runs the HTTP server until `while_running` returns, or until SIGINT or SIGTERM without it.
 // coverage: off
-fn serve(init: std.process.Init, http: config.Http, reactor: *reactor_module.Reactor, api: Api, while_running: Hook) !void {
+fn serve(init: std.process.Init, http: config.Http, reactor: *concurrency.Reactor, api: Api, while_running: Hook) !void {
     const Router = @import("commons/web/router.zig").Router;
     var router = Router.init(init.gpa);
     defer router.deinit();

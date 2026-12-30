@@ -6,7 +6,7 @@ const std = @import("std");
 const Allocator = std.mem.Allocator;
 const Io = std.Io;
 
-const thread_pool = @import("commons/concurrency/thread_pool.zig");
+const concurrency = @import("commons/concurrency.zig");
 const copies = @import("infrastructure/ui/shell/copy.zig");
 
 /// What wakes the loop of the window when a job ended.
@@ -17,7 +17,7 @@ pub const Wake = struct {
 
 /// What the runner knows of a job of any type: it is a field of the `Held` that `submit` makes, and is found by it.
 const Job = struct {
-    task: thread_pool.Task,
+    task: concurrency.Task,
     runner: *Runner,
     next: ?*Job = null,
     work_fn: *const fn (job: *Job) void,
@@ -54,7 +54,7 @@ pub const Runner = struct {
     gpa: Allocator,
     io: Io,
     /// One thread; null when the jobs are stepped by hand.
-    pool: ?*thread_pool.ThreadPool = null,
+    pool: ?*concurrency.ThreadPool = null,
     wake: ?Wake = null,
     mutex: Io.Mutex = .init,
     /// Waiting to be stepped, without a pool.
@@ -88,7 +88,7 @@ pub const Runner = struct {
         try pool.submitWait(&held.job.task);
     }
 
-    fn run(task: *thread_pool.Task) void {
+    fn run(task: *concurrency.Task) void {
         const job: *Job = @fieldParentPtr("task", task);
         job.runner.finish(job);
     }

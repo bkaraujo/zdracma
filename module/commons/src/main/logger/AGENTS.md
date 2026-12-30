@@ -12,7 +12,7 @@ without it): with libc, local time comes from `localtime_r` (hand-declared, with
 ```zig
 const logger = @import("logger.zig");
 
-const module_name: []const u8 = "concurrency"; // top of the file: the directory from `src/main`, dotted
+const module_name: []const u8 = "commons.concurrency.reactor"; // top of the file: the directory from `src/main`, dotted
 
 logger.init(init.gpa); // only in the `main` of `dracma`, before the threads that log
 defer logger.deinit();
@@ -26,7 +26,7 @@ if (logger.enabled(.trace, module_name)) { ...expensive argument... }
 - Arguments are formatted only when the message passes the level. Messages over 2048 bytes are cut.
 - Scope is explicit (no stack walking): always the file's `module_name`, never a literal. The scope, the levels, the
   messages and what never goes in a log follow the "Logging" section of `docs/ARQUITETURA.md` (the owner's standard for
-  all the code): the name of the module plus the directory (`commons.concurrency`, `commons.protocol.http`,
+  all the code): the name of the module plus the directory (`commons.concurrency.reactor`, `commons.protocol.http`,
   `dracma.infrastructure.persistence`).
 
 ## Memory and lifetime

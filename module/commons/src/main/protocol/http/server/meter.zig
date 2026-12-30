@@ -82,10 +82,10 @@ fn measure(context: ?*anyopaque, arena: Allocator, request: *http.Request, next:
 fn claim(slot: *types.Slot, minute: i64) bool {
     var held = slot.minute.load(.acquire);
 
-    const atomics = @import("concurrency/atomics.zig");
+    const concurrency = @import("concurrency.zig");
     while (held != minute) {
         if (held > minute) return false;
-        held = atomics.swap(i64, &slot.minute, held, minute, .acq_rel) orelse {
+        held = concurrency.swap(i64, &slot.minute, held, minute, .acq_rel) orelse {
             for (&slot.classes) |*counter| counter.store(0, .monotonic);
             for (&slot.times) |*counter| counter.store(0, .monotonic);
             return true;

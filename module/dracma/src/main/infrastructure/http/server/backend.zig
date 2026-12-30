@@ -64,11 +64,11 @@ pub const Postgres = struct {
     io: std.Io,
     pool: *Pool,
     /// How many passwords are worked out at once (`gateFor`).
-    gate: ?*Gate = null,
+    gate: ?*concurrency.Gate = null,
     /// Where a user made by the standalone mode signs in the first time (`ServerAccessDirectory.roles`).
     roles: ?pg.Options = null,
 
-    const Gate = @import("infrastructure/persistence/server_access_directory.zig").Gate;
+    const concurrency = @import("commons/concurrency.zig");
     const pg_driver = @import("commons/persistence/pooling/pg_driver.zig");
     const pg = @import("commons/persistence/driver/postgresql.zig");
     const Directory = @import("infrastructure/persistence/server_access_directory.zig").ServerAccessDirectory;
@@ -82,8 +82,8 @@ pub const Postgres = struct {
 
     /// A gate for a server of `threads` threads: passwords take half of them at most, and the others go on answering.
     // coverage: off
-    pub fn gateFor(gpa: Allocator, io: std.Io, threads: u32) Allocator.Error!Gate {
-        return Gate.init(gpa, io, "passwords", @max(threads / 2, 1), patience_ms);
+    pub fn gateFor(gpa: Allocator, io: std.Io, threads: u32) Allocator.Error!concurrency.Gate {
+        return concurrency.Gate.init(gpa, io, "passwords", @max(threads / 2, 1), patience_ms);
     }
 
     /// The state of one request, the `context` of its `Unit`; it lives in the arena of the request.

@@ -2,26 +2,23 @@ const std = @import("std");
 const io = std.testing.io;
 const linux = std.os.linux;
 
-const reactor_module = @import("concurrency/reactor.zig");
-const Reactor = reactor_module.Reactor;
-const thread_pool = @import("concurrency/thread_pool.zig");
-const Task = thread_pool.Task;
-const ThreadPool = thread_pool.ThreadPool;
+const concurrency = @import("concurrency.zig");
+const reactor_module = @import("concurrency/reactor/reactor.zig");
 
 /// A wait that records how it ended and signals it.
 const Probe = struct {
-    wait: reactor_module.Wait = .{ .task = .{ .run = run } },
+    wait: concurrency.Wait = .{ .task = .{ .run = run } },
     done: std.Io.Event = .unset,
     runs: std.atomic.Value(u32) = .init(0),
 
-    fn run(task: *Task) void {
-        const wait: *reactor_module.Wait = @fieldParentPtr("task", task);
+    fn run(task: *concurrency.Task) void {
+        const wait: *concurrency.Wait = @fieldParentPtr("task", task);
         const self: *Probe = @fieldParentPtr("wait", wait);
         _ = self.runs.fetchAdd(1, .monotonic);
         self.done.set(io);
     }
 
-    fn outcome(self: *Probe) reactor_module.Outcome {
+    fn outcome(self: *Probe) concurrency.Outcome {
         self.done.waitUncancelable(io);
         return self.wait.outcome;
     }
@@ -29,17 +26,17 @@ const Probe = struct {
 
 /// A task that does nothing, to fill the pool's queue.
 const Idle = struct {
-    task: Task = .{ .run = run },
-    fn run(_: *Task) void {}
+    task: concurrency.Task = .{ .run = run },
+    fn run(_: *concurrency.Task) void {}
 };
 
 const Fixture = struct {
-    pool: ThreadPool,
-    reactor: Reactor,
+    pool: concurrency.ThreadPool,
+    reactor: concurrency.Reactor,
 
-    fn init(self: *Fixture, pool: thread_pool.Options, options: reactor_module.Options, start: bool) !void {
-        self.pool = try ThreadPool.init(std.testing.allocator, io, pool);
-        self.reactor = try Reactor.init(std.testing.allocator, io, &self.pool, options);
+    fn init(self: *Fixture, pool: concurrency.ThreadPoolOptions, options: concurrency.ReactorOptions, start: bool) !void {
+        self.pool = try concurrency.ThreadPool.init(std.testing.allocator, io, pool);
+        self.reactor = try concurrency.Reactor.init(std.testing.allocator, io, &self.pool, options);
         if (start) {
             try self.pool.start();
             try self.reactor.start();
@@ -162,9 +159,9 @@ test "a park that loses its slot to a cancel succeeds, and the task runs" {
     try std.testing.expect(!reactor_module.lose_withdraw);
 }
 
-fn startLater(pool: *ThreadPool, ms: u32) !std.Thread {
+fn startLater(pool: *concurrency.ThreadPool, ms: u32) !std.Thread {
     const Later = struct {
-        fn run(target: *ThreadPool, wait: u32) void {
+        fn run(target: *concurrency.ThreadPool, wait: u32) void {
             std.Io.sleep(io, .fromMilliseconds(wait), .awake) catch {};
             target.start() catch {};
         }
@@ -246,11 +243,11 @@ test "deadlines are rounded up to the millisecond" {
 }
 
 test "init gives back what it took when memory runs out" {
-    var pool = try ThreadPool.init(std.testing.allocator, io, .{ .size = 1 });
+    var pool = try concurrency.ThreadPool.init(std.testing.allocator, io, .{ .size = 1 });
     defer pool.deinit();
     for (0..3) |fail_index| {
         var failing = std.testing.FailingAllocator.init(std.testing.allocator, .{ .fail_index = fail_index });
-        try std.testing.expectError(error.OutOfMemory, Reactor.init(failing.allocator(), io, &pool, .{ .slots = 2 }));
+        try std.testing.expectError(error.OutOfMemory, concurrency.Reactor.init(failing.allocator(), io, &pool, .{ .slots = 2 }));
     }
 }
 
@@ -289,7 +286,7 @@ test "a reserved ticket, once armed, is canceled by its ticket; an older one cha
 
 /// Between the registration of a descriptor and the arming of its slot: the descriptor becomes ready, and the reactor sees it.
 const Hasty = struct {
-    reactor: *Reactor,
+    reactor: *concurrency.Reactor,
     fd: linux.fd_t,
 
     fn run(context: *anyopaque) void {

@@ -11,12 +11,7 @@ const Allocator = std.mem.Allocator;
 const linux = std.os.linux;
 const net = std.Io.net;
 
-const Fiber = @import("concurrency/fiber.zig").Fiber;
-const object_pool = @import("concurrency/object_pool.zig");
-const reactor_module = @import("concurrency/reactor.zig");
-const Reactor = reactor_module.Reactor;
-const Task = reactor_module.Task;
-const Wait = reactor_module.Wait;
+const concurrency = @import("concurrency.zig");
 const logger = @import("logger.zig");
 const http = @import("protocol/http/message/types.zig");
 const types = @import("protocol/http/server/types.zig");
@@ -59,7 +54,7 @@ pub fn init(gpa: Allocator, io: std.Io, config: types.ServerConfig) Server {
 
 /// Listens on `config.address`; `0` picks a free port (read it with `port`). Connections are served by the threads of the
 /// reactor's pool; the server must not move until `stop`.
-pub fn start(self: *Server, port_request: u16, reactor: *Reactor) !void {
+pub fn start(self: *Server, port_request: u16, reactor: *concurrency.Reactor) !void {
     logger.trace(module_name, "server starting on port {d}", .{port_request});
     self.reactor = reactor;
     self.stopping.store(false, .seq_cst);
@@ -114,8 +109,7 @@ fn listen(self: *Server, port_request: u16) !void {
     });
     self.open_connections = open_connections;
 
-    const Periodic = @import("concurrency/periodic.zig").Periodic;
-    self.upkeep = Periodic.init(self.reactor, self.io, 1000, .{ .context = &self.connections, .run = Connections.lookAfter });
+    self.upkeep = concurrency.Periodic.init(self.reactor, self.io, 1000, .{ .context = &self.connections, .run = Connections.lookAfter });
     self.listen_handle = listener.socket.handle;
     self.port_number = listener.socket.address.getPort();
     self.listener = listener;
@@ -234,8 +228,8 @@ fn answer(self: *Server, reader: *std.Io.Reader, out: *std.Io.Writer) bool {
     return self.exchange(arena.allocator(), reader, out) catch false;
 }
 
-pub fn acceptTask(task: *Task) void {
-    const wait: *Wait = @fieldParentPtr("task", task);
+pub fn acceptTask(task: *concurrency.Task) void {
+    const wait: *concurrency.Wait = @fieldParentPtr("task", task);
     const self: *Server = @alignCast(@fieldParentPtr("accepting", wait));
     if (wait.outcome == .canceled or self.stopping.load(.seq_cst)) return leave(self);
     const pause = acceptSome(self);
@@ -296,8 +290,8 @@ fn open(self: *Server, lease: Connections.Lease, handle: linux.fd_t) void {
     park(self, accepted);
 }
 
-fn serveTask(task: *Task) void {
-    const wait: *Wait = @fieldParentPtr("task", task);
+fn serveTask(task: *concurrency.Task) void {
+    const wait: *concurrency.Wait = @fieldParentPtr("task", task);
     const open_connection: *Connection = @fieldParentPtr("wait", wait);
     const self = open_connection.server;
     const resumed = open_connection.unfinished and wait.outcome == .timeout;
@@ -316,13 +310,13 @@ fn serveTask(task: *Task) void {
 }
 
 /// The body of a connection's fiber: what has arrived, answered.
-fn serveFiber(fiber: *Fiber) void {
+fn serveFiber(fiber: *concurrency.Fiber) void {
     const open_connection: *Connection = @fieldParentPtr("fiber", fiber);
     open_connection.alive = serveSome(open_connection.server, open_connection);
 }
 
 /// Once the fiber has answered, on the thread it ended on: the connection waits for its next request, or closes.
-fn answered(fiber: *Fiber) void {
+fn answered(fiber: *concurrency.Fiber) void {
     const open_connection: *Connection = @fieldParentPtr("fiber", fiber);
     const self = open_connection.server;
     if (!open_connection.alive) return hangUp(self, open_connection);
@@ -339,7 +333,7 @@ fn park(self: *Server, open_connection: *Connection) void {
 
 /// Parks `wait` again. Once parked, it may fire and everything end, `stop` included, before this thread is done
 /// with `self`: hence the hold. `stop` may also have run its cancels before the wait was back: hence the check.
-fn repark(self: *Server, wait: *Wait, handle: ?linux.fd_t, timeout_ms: u32) reactor_module.ParkError!void {
+fn repark(self: *Server, wait: *concurrency.Wait, handle: ?linux.fd_t, timeout_ms: u32) concurrency.ParkError!void {
     enter(self);
     defer leave(self);
     try self.reactor.park(wait, handle, timeout_ms);
@@ -371,12 +365,11 @@ fn leave(self: *Server) void {
 
 /// Waits until the accept loop and every connection have ended, warning while some are still being served.
 fn settle(self: *Server) void {
-    const atomics = @import("concurrency/atomics.zig");
     const every: i96 = @as(i96, @max(self.config.report_ms, 1)) * std.time.ns_per_ms;
     while (true) {
         const left = self.live.load(.acquire);
         if (left == 0) return;
-        if (atomics.waitAtMost(self.io, &self.live, left, every)) {
+        if (concurrency.waitAtMost(self.io, &self.live, left, every)) {
             logger.warn(module_name, "server still waiting for {d} connection(s)", .{self.openCount()});
         }
     }
@@ -389,7 +382,7 @@ pub fn openCount(self: *const Server) usize {
     return count;
 }
 
-fn factory(self: *Server) object_pool.Factory(Connection) {
+fn factory(self: *Server) concurrency.Factory(Connection) {
     return .{ .context = self, .create = create, .destroy = destroy, .valid = valid, .noun = "connection buffer" };
 }
 

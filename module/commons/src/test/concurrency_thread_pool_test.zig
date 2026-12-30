@@ -1,18 +1,16 @@
 const std = @import("std");
 const io = std.testing.io;
 
-const pool_module = @import("concurrency/thread_pool.zig");
-const Task = pool_module.Task;
-const ThreadPool = pool_module.ThreadPool;
+const concurrency = @import("concurrency.zig");
 
 /// Counts its runs; when `gate` is given, waits for it first.
 const Count = struct {
-    task: Task = .{ .run = run },
+    task: concurrency.Task = .{ .run = run },
     runs: std.atomic.Value(u32) = .init(0),
     started: std.Io.Event = .unset,
     gate: ?*std.Io.Event = null,
 
-    fn run(task: *Task) void {
+    fn run(task: *concurrency.Task) void {
         const self: *Count = @fieldParentPtr("task", task);
         self.started.set(io);
         if (self.gate) |gate| gate.waitUncancelable(io);
@@ -32,7 +30,7 @@ fn later(event: *std.Io.Event, ms: u32) !std.Thread {
 }
 
 test "runs every task submitted before deinit" {
-    var pool = try ThreadPool.init(std.testing.allocator, io, .{ .size = 3, .queue = 16 });
+    var pool = try concurrency.ThreadPool.init(std.testing.allocator, io, .{ .size = 3, .queue = 16 });
     try pool.start();
     var gate: std.Io.Event = .unset;
     var slow = Count{ .gate = &gate };
@@ -47,7 +45,7 @@ test "runs every task submitted before deinit" {
 }
 
 test "a full queue refuses, a closed pool too, and what was queued still runs" {
-    var pool = try ThreadPool.init(std.testing.allocator, io, .{ .size = 0, .queue = 2, .stack_kb = 0 });
+    var pool = try concurrency.ThreadPool.init(std.testing.allocator, io, .{ .size = 0, .queue = 2, .stack_kb = 0 });
     var counts: [3]Count = @splat(.{});
     try pool.submit(&counts[0].task);
     try pool.submit(&counts[1].task);
@@ -64,8 +62,8 @@ test "a full queue refuses, a closed pool too, and what was queued still runs" {
 }
 
 test "stats: the threads, how many run a task, and the tasks waiting for one" {
-    var pool = try ThreadPool.init(std.testing.allocator, io, .{ .size = 1, .queue = 4 });
-    try std.testing.expectEqual(ThreadPool.Stats{ .threads = 0, .busy = 0, .queued = 0, .queue_capacity = 4 }, pool.stats());
+    var pool = try concurrency.ThreadPool.init(std.testing.allocator, io, .{ .size = 1, .queue = 4 });
+    try std.testing.expectEqual(concurrency.ThreadPool.Stats{ .threads = 0, .busy = 0, .queued = 0, .queue_capacity = 4 }, pool.stats());
     try pool.start();
     var gate: std.Io.Event = .unset;
     var slow = Count{ .gate = &gate };
@@ -73,14 +71,14 @@ test "stats: the threads, how many run a task, and the tasks waiting for one" {
     slow.started.waitUncancelable(io);
     var waiting = Count{};
     try pool.submit(&waiting.task);
-    try std.testing.expectEqual(ThreadPool.Stats{ .threads = 1, .busy = 1, .queued = 1, .queue_capacity = 4 }, pool.stats());
+    try std.testing.expectEqual(concurrency.ThreadPool.Stats{ .threads = 1, .busy = 1, .queued = 1, .queue_capacity = 4 }, pool.stats());
     gate.set(io);
     pool.deinit();
     try std.testing.expectEqual(1, waiting.runs.load(.monotonic));
 }
 
 test "a pool never started drops what was queued" {
-    var pool = try ThreadPool.init(std.testing.allocator, io, .{ .size = 1, .queue = 2 });
+    var pool = try concurrency.ThreadPool.init(std.testing.allocator, io, .{ .size = 1, .queue = 2 });
     var count = Count{};
     try pool.submit(&count.task);
     pool.deinit();
@@ -88,7 +86,7 @@ test "a pool never started drops what was queued" {
 }
 
 test "submitWait waits for room" {
-    var pool = try ThreadPool.init(std.testing.allocator, io, .{ .size = 1, .queue = 2 });
+    var pool = try concurrency.ThreadPool.init(std.testing.allocator, io, .{ .size = 1, .queue = 2 });
     try pool.start();
     defer pool.deinit();
     var gate: std.Io.Event = .unset;
@@ -105,12 +103,12 @@ test "submitWait waits for room" {
 
 /// Runs `inner` through `pool.run`, from inside the pool.
 const Nested = struct {
-    task: Task = .{ .run = run },
-    pool: *ThreadPool,
+    task: concurrency.Task = .{ .run = run },
+    pool: *concurrency.ThreadPool,
     inner: Count = .{},
     owned: bool = false,
 
-    fn run(task: *Task) void {
+    fn run(task: *concurrency.Task) void {
         const self: *Nested = @fieldParentPtr("task", task);
         self.owned = self.pool.owns();
         self.pool.run(&self.inner.task);
@@ -118,7 +116,7 @@ const Nested = struct {
 };
 
 test "run waits for the task, and runs inline on a thread of the pool or once closed" {
-    var pool = try ThreadPool.init(std.testing.allocator, io, .{ .size = 1 });
+    var pool = try concurrency.ThreadPool.init(std.testing.allocator, io, .{ .size = 1 });
     try pool.start();
     var nested = Nested{ .pool = &pool };
     pool.run(&nested.task);
@@ -133,7 +131,7 @@ test "run waits for the task, and runs inline on a thread of the pool or once cl
 }
 
 test "run sleeps until a slow task finishes" {
-    var pool = try ThreadPool.init(std.testing.allocator, io, .{ .size = 1 });
+    var pool = try concurrency.ThreadPool.init(std.testing.allocator, io, .{ .size = 1 });
     defer pool.deinit();
     try pool.start();
     var gate: std.Io.Event = .unset;
@@ -145,7 +143,7 @@ test "run sleeps until a slow task finishes" {
 }
 
 test "deinit reports the tasks it is still waiting for" {
-    var pool = try ThreadPool.init(std.testing.allocator, io, .{ .size = 1, .report_ms = 10 });
+    var pool = try concurrency.ThreadPool.init(std.testing.allocator, io, .{ .size = 1, .report_ms = 10 });
     try pool.start();
     var gate: std.Io.Event = .unset;
     var slow = Count{ .gate = &gate };
@@ -157,7 +155,7 @@ test "deinit reports the tasks it is still waiting for" {
 }
 
 const Flood = struct {
-    pool: *ThreadPool,
+    pool: *concurrency.ThreadPool,
     counts: []Count,
 
     fn submitAll(self: *Flood) void {
@@ -166,7 +164,7 @@ const Flood = struct {
 };
 
 test "many threads submitting at once lose nothing" {
-    var pool = try ThreadPool.init(std.testing.allocator, io, .{ .size = 4, .queue = 8 });
+    var pool = try concurrency.ThreadPool.init(std.testing.allocator, io, .{ .size = 4, .queue = 8 });
     try pool.start();
     const counts = try std.testing.allocator.alloc(Count, 4000);
     defer std.testing.allocator.free(counts);
@@ -183,7 +181,7 @@ test "many threads submitting at once lose nothing" {
 }
 
 test "one wake-up for two tasks still runs both at once" {
-    var pool = try ThreadPool.init(std.testing.allocator, io, .{ .size = 2 });
+    var pool = try concurrency.ThreadPool.init(std.testing.allocator, io, .{ .size = 2 });
     try pool.start();
     defer pool.deinit();
     while (pool.sleepers.load(.seq_cst) < 2) std.Io.sleep(io, .fromMilliseconds(1), .awake) catch {};

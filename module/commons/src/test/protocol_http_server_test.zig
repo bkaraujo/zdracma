@@ -1,8 +1,7 @@
 const std = @import("std");
 const io = std.testing.io;
 
-const reactor_module = @import("concurrency/reactor.zig");
-const thread_pool = @import("concurrency/thread_pool.zig");
+const concurrency = @import("concurrency.zig");
 const http = @import("protocol/http.zig");
 
 fn echo(_: ?*anyopaque, arena: std.mem.Allocator, request: *http.Request) anyerror!http.Response {
@@ -137,12 +136,12 @@ test "a connection ends when the response cannot be written" {
 
 /// The threads and the reactor a running server needs.
 const Fixture = struct {
-    pool: thread_pool.ThreadPool,
-    reactor: reactor_module.Reactor,
+    pool: concurrency.ThreadPool,
+    reactor: concurrency.Reactor,
 
     fn init(self: *Fixture, slots: u32) !void {
-        self.pool = try thread_pool.ThreadPool.init(std.testing.allocator, io, .{ .size = 2 });
-        self.reactor = try reactor_module.Reactor.init(std.testing.allocator, io, &self.pool, .{ .slots = slots });
+        self.pool = try concurrency.ThreadPool.init(std.testing.allocator, io, .{ .size = 2 });
+        self.reactor = try concurrency.Reactor.init(std.testing.allocator, io, &self.pool, .{ .slots = slots });
         try self.pool.start();
         try self.reactor.start();
     }
@@ -299,8 +298,8 @@ test "a refused accept is tried again" {
 
 /// A handler that takes every slot left in the reactor, so the connection cannot be parked again, nor the listener.
 const Hog = struct {
-    reactor: *reactor_module.Reactor,
-    waits: [4]reactor_module.Wait = @splat(.{ .task = .{ .run = idle } }),
+    reactor: *concurrency.Reactor,
+    waits: [4]concurrency.Wait = @splat(.{ .task = .{ .run = idle } }),
 
     fn call(context: ?*anyopaque, _: std.mem.Allocator, _: *http.Request) anyerror!http.Response {
         const self: *Hog = @ptrCast(@alignCast(context.?));
@@ -308,7 +307,7 @@ const Hog = struct {
         return http.Response.init(.ok, "");
     }
 
-    fn idle(_: *thread_pool.Task) void {}
+    fn idle(_: *concurrency.Task) void {}
 };
 
 test "with no room in the reactor the connection closes, and the listener stops" {

@@ -2,20 +2,15 @@ const std = @import("std");
 const io = std.testing.io;
 const linux = std.os.linux;
 
-const fiber_module = @import("concurrency/fiber.zig");
-const Fiber = fiber_module.Fiber;
-const reactor_module = @import("concurrency/reactor.zig");
-const Reactor = reactor_module.Reactor;
-const thread_pool = @import("concurrency/thread_pool.zig");
-const ThreadPool = thread_pool.ThreadPool;
+const concurrency = @import("concurrency.zig");
 
 const Fixture = struct {
-    pool: ThreadPool,
-    reactor: Reactor,
+    pool: concurrency.ThreadPool,
+    reactor: concurrency.Reactor,
 
     fn init(self: *Fixture, threads: u16, slots: u32) !void {
-        self.pool = try ThreadPool.init(std.testing.allocator, io, .{ .size = threads });
-        self.reactor = try Reactor.init(std.testing.allocator, io, &self.pool, .{ .slots = slots });
+        self.pool = try concurrency.ThreadPool.init(std.testing.allocator, io, .{ .size = threads });
+        self.reactor = try concurrency.Reactor.init(std.testing.allocator, io, &self.pool, .{ .slots = slots });
         try self.pool.start();
         try self.reactor.start();
     }
@@ -29,10 +24,10 @@ const Fixture = struct {
 /// A fiber that waits `rounds` times (on `fd` for `interest`, or for `timeout_ms` alone when there is no `fd`) and
 /// records how.
 const Probe = struct {
-    fiber: Fiber = undefined,
-    pool: *const ThreadPool = undefined,
+    fiber: concurrency.Fiber = undefined,
+    pool: *const concurrency.ThreadPool = undefined,
     fd: ?linux.fd_t = null,
-    interest: fiber_module.Interest = .readable,
+    interest: concurrency.Interest = .readable,
     timeout_ms: u32 = 0,
     rounds: u32 = 1,
     /// Another fiber this one runs first, on its own thread.
@@ -40,8 +35,8 @@ const Probe = struct {
     /// Takes the slot of its park first, and keeps the ticket here for the test to cancel.
     holds: bool = false,
     ticket: std.atomic.Value(u64) = .init(0),
-    outcome: ?fiber_module.Outcome = null,
-    failure: ?fiber_module.ParkError = null,
+    outcome: ?concurrency.Outcome = null,
+    failure: ?concurrency.ParkError = null,
     inside: bool = false,
     on_pool: bool = false,
     done: std.Io.Event = .unset,
@@ -51,9 +46,9 @@ const Probe = struct {
         try self.fiber.init(&fixture.reactor, .{ .body = body, .finished = finished }, .{ .stack_kb = 64 });
     }
 
-    fn body(fiber: *Fiber) void {
+    fn body(fiber: *concurrency.Fiber) void {
         const self: *Probe = @fieldParentPtr("fiber", fiber);
-        self.inside = fiber_module.current() == fiber;
+        self.inside = concurrency.currentFiber() == fiber;
         if (self.inner) |inner| inner.fiber.run();
         for (0..self.rounds) |_| {
             if (self.holds) self.ticket.store(fiber.hold() catch unreachable, .release);
@@ -66,15 +61,15 @@ const Probe = struct {
         self.on_pool = self.pool.owns();
     }
 
-    fn wait(self: *Probe, fiber: *Fiber) fiber_module.ParkError!fiber_module.Outcome {
+    fn wait(self: *Probe, fiber: *concurrency.Fiber) concurrency.ParkError!concurrency.Outcome {
         const fd = self.fd orelse return fiber.park(null, .readable, self.timeout_ms);
         return switch (self.interest) {
-            .readable => fiber_module.readable(fd, self.timeout_ms),
-            .writable => fiber_module.writable(fd, self.timeout_ms),
+            .readable => concurrency.readable(fd, self.timeout_ms),
+            .writable => concurrency.writable(fd, self.timeout_ms),
         };
     }
 
-    fn finished(fiber: *Fiber) void {
+    fn finished(fiber: *concurrency.Fiber) void {
         const self: *Probe = @fieldParentPtr("fiber", fiber);
         self.done.set(io);
     }
@@ -87,8 +82,8 @@ const Probe = struct {
 
 /// A reactor wait that does nothing when it ends, to take a slot.
 const Holder = struct {
-    wait: reactor_module.Wait = .{ .task = .{ .run = run } },
-    fn run(_: *thread_pool.Task) void {}
+    wait: concurrency.Wait = .{ .task = .{ .run = run } },
+    fn run(_: *concurrency.Task) void {}
 };
 
 fn pipe() ![2]linux.fd_t {
@@ -120,7 +115,7 @@ test "a fiber that waits for nothing runs to its end on the thread that runs it"
     try std.testing.expect(probe.done.isSet());
     try std.testing.expect(probe.inside);
     try std.testing.expect(!probe.on_pool);
-    try std.testing.expectEqual(null, fiber_module.current());
+    try std.testing.expectEqual(null, concurrency.currentFiber());
     probe.finish();
 }
 
@@ -134,7 +129,7 @@ test "a fiber parked on a descriptor gives its thread back and comes back on the
     try probe.init(&fixture);
     probe.fiber.run();
     try std.testing.expect(!probe.done.isSet());
-    try std.testing.expectEqual(null, fiber_module.current());
+    try std.testing.expectEqual(null, concurrency.currentFiber());
     put(fds[1]);
     probe.finish();
     try std.testing.expectEqual(.ready, probe.outcome);
@@ -175,17 +170,17 @@ test "a park the reactor refuses comes back to the fiber as its error" {
     try probe.init(&fixture);
     probe.fiber.run();
     probe.finish();
-    try std.testing.expectEqual(@as(?fiber_module.ParkError, error.Full), probe.failure);
+    try std.testing.expectEqual(@as(?concurrency.ParkError, error.Full), probe.failure);
     try std.testing.expect(fixture.reactor.cancel(&holder.wait));
 }
 
 test "outside a fiber, readable and writable poll" {
     const fds = try pipe();
     defer closeBoth(fds);
-    try std.testing.expectEqual(.timeout, try fiber_module.readable(fds[0], 10));
+    try std.testing.expectEqual(.timeout, try concurrency.readable(fds[0], 10));
     put(fds[1]);
-    try std.testing.expectEqual(.ready, try fiber_module.readable(fds[0], 0));
-    try std.testing.expectEqual(.ready, try fiber_module.writable(fds[1], 1000));
+    try std.testing.expectEqual(.ready, try concurrency.readable(fds[0], 0));
+    try std.testing.expectEqual(.ready, try concurrency.writable(fds[1], 1000));
 }
 
 test "a fiber runs another one inline, and each goes its own way" {
@@ -243,7 +238,7 @@ test "a park the reactor cannot watch comes back to the fiber as its error" {
     try probe.init(&fixture);
     probe.fiber.run();
     probe.finish();
-    try std.testing.expectEqual(@as(?fiber_module.ParkError, error.Unwatchable), probe.failure);
+    try std.testing.expectEqual(@as(?concurrency.ParkError, error.Unwatchable), probe.failure);
 }
 
 test "a park held ahead ends when its ticket is canceled, before or after it parks" {

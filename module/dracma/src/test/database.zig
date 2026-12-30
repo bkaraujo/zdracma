@@ -9,6 +9,7 @@ const gpa = std.testing.allocator;
 const io = std.testing.io;
 
 const AccessUseCase = @import("application/usecases/access_use_case.zig").AccessUseCase;
+const concurrency = @import("commons/concurrency.zig");
 const pg = @import("commons/persistence/driver/postgresql.zig");
 const PostgresAccessDirectory = @import("infrastructure/persistence/postgres_access_directory.zig").PostgresAccessDirectory;
 const migrator = @import("infrastructure/persistence/schema/migrator.zig");
@@ -1613,7 +1614,7 @@ test "removing a ledger waits for a change on its way, with no deadlock" {
         try owner.exec("begin", &.{});
         try owner.exec("update finance.ledger set num_version = num_version + 1 where id_ledger = $1", &.{key_text});
         const thread = try std.Thread.spawn(.{}, Removal.run, .{removal});
-        @import("commons/concurrency/atomics.zig").nap(io, 200);
+        concurrency.nap(io, 200);
         try owner.exec("update finance.transaction_split set txt_memo = 'x' where cod_ledger = $1", &.{key_text});
         try owner.exec("commit", &.{});
         thread.join();
@@ -1657,7 +1658,7 @@ test "a transaction left open and idle ends on the server, and its connection is
     defer pool.deinit();
     const lease = try pool.acquire();
     try lease.object.exec("begin", &.{});
-    @import("commons/concurrency/atomics.zig").nap(io, 400);
+    concurrency.nap(io, 400);
     try std.testing.expect(std.meta.isError(lease.object.exec("select 1", &.{})));
     pool.release(lease);
     try std.testing.expectEqual(0, pool.size());
@@ -1683,15 +1684,13 @@ test "the legs of a transaction go past 999" {
 
 /// A fiber that runs one slow query on a connection of `pool`, then gives it back.
 const SlowQuery = struct {
-    const Fiber = @import("commons/concurrency/fiber.zig").Fiber;
-
-    fiber: Fiber = undefined,
+    fiber: concurrency.Fiber = undefined,
     pool: *pg_driver.Pool,
     seconds: []const u8,
     ok: bool = false,
     done: std.Io.Event = .unset,
 
-    fn body(fiber: *Fiber) void {
+    fn body(fiber: *concurrency.Fiber) void {
         const self: *SlowQuery = @fieldParentPtr("fiber", fiber);
         const lease = self.pool.acquire() catch return;
         defer self.pool.release(lease);
@@ -1699,7 +1698,7 @@ const SlowQuery = struct {
         self.ok = true;
     }
 
-    fn finished(fiber: *Fiber) void {
+    fn finished(fiber: *concurrency.Fiber) void {
         const self: *SlowQuery = @fieldParentPtr("fiber", fiber);
         self.done.set(io);
     }
@@ -1722,15 +1721,13 @@ const SlowQuery = struct {
 };
 
 test "slow queries in fibers leave their one thread free, and more fibers than connections wait parked" {
-    const thread_pool = @import("commons/concurrency/thread_pool.zig");
-    const Reactor = @import("commons/concurrency/reactor.zig").Reactor;
     var arena: std.heap.ArenaAllocator = .init(gpa);
     defer arena.deinit();
     const server: Server = try .init(arena.allocator());
-    var threads = try thread_pool.ThreadPool.init(gpa, io, .{ .size = 1 });
+    var threads = try concurrency.ThreadPool.init(gpa, io, .{ .size = 1 });
     try threads.start();
     defer threads.deinit();
-    var reactor = try Reactor.init(gpa, io, &threads, .{ .slots = 64 });
+    var reactor = try concurrency.Reactor.init(gpa, io, &threads, .{ .slots = 64 });
     try reactor.start();
     defer reactor.deinit();
     var source = pg_driver.Source{ .gpa = gpa, .io = io, .options = server.options };
@@ -1757,8 +1754,6 @@ test "slow queries in fibers leave their one thread free, and more fibers than c
 }
 
 test "stress: a server with room for fewer connections than the pool wants serves everyone with those it gives" {
-    const thread_pool = @import("commons/concurrency/thread_pool.zig");
-    const Reactor = @import("commons/concurrency/reactor.zig").Reactor;
     var arena: std.heap.ArenaAllocator = .init(gpa);
     defer arena.deinit();
     const server: Server = try .init(arena.allocator());
@@ -1773,10 +1768,10 @@ test "stress: a server with room for fewer connections than the pool wants serve
     var sql: [96]u8 = undefined;
     try owner.exec(try std.fmt.bufPrint(&sql, "alter role \"{s}\" connection limit 2", .{people.login(0)}), &.{});
 
-    var threads = try thread_pool.ThreadPool.init(gpa, io, .{ .size = 2 });
+    var threads = try concurrency.ThreadPool.init(gpa, io, .{ .size = 2 });
     try threads.start();
     defer threads.deinit();
-    var reactor = try Reactor.init(gpa, io, &threads, .{ .slots = 64 });
+    var reactor = try concurrency.Reactor.init(gpa, io, &threads, .{ .slots = 64 });
     try reactor.start();
     defer reactor.deinit();
     var options = server.options;
@@ -1852,15 +1847,13 @@ const SlowRoutes = struct {
 };
 
 test "stress: slow queries hold the database, and a request that needs none still answers at once" {
-    const thread_pool = @import("commons/concurrency/thread_pool.zig");
-    const Reactor = @import("commons/concurrency/reactor.zig").Reactor;
     var arena: std.heap.ArenaAllocator = .init(gpa);
     defer arena.deinit();
     const server: Server = try .init(arena.allocator());
-    var threads = try thread_pool.ThreadPool.init(gpa, io, .{ .size = 2 });
+    var threads = try concurrency.ThreadPool.init(gpa, io, .{ .size = 2 });
     try threads.start();
     defer threads.deinit();
-    var reactor = try Reactor.init(gpa, io, &threads, .{ .slots = 256 });
+    var reactor = try concurrency.Reactor.init(gpa, io, &threads, .{ .slots = 256 });
     try reactor.start();
     defer reactor.deinit();
     var source = pg_driver.Source{ .gpa = gpa, .io = io, .options = server.options };
@@ -1887,18 +1880,16 @@ test "stress: slow queries hold the database, and a request that needs none stil
 }
 
 test "stress: the health of Administração, with the pool held by slow queries, answers at once and says the pool is full" {
-    const thread_pool = @import("commons/concurrency/thread_pool.zig");
-    const Reactor = @import("commons/concurrency/reactor.zig").Reactor;
     const ServerProbe = @import("infrastructure/http/server/server_probe.zig").ServerProbe;
     const sessions = @import("infrastructure/http/server/sessions.zig");
     const health = @import("domain/admin/health.zig");
     var arena: std.heap.ArenaAllocator = .init(gpa);
     defer arena.deinit();
     const server: Server = try .init(arena.allocator());
-    var threads = try thread_pool.ThreadPool.init(gpa, io, .{ .size = 2 });
+    var threads = try concurrency.ThreadPool.init(gpa, io, .{ .size = 2 });
     try threads.start();
     defer threads.deinit();
-    var reactor = try Reactor.init(gpa, io, &threads, .{ .slots = 256 });
+    var reactor = try concurrency.Reactor.init(gpa, io, &threads, .{ .slots = 256 });
     try reactor.start();
     defer reactor.deinit();
     var source = pg_driver.Source{ .gpa = gpa, .io = io, .options = server.options };
@@ -1954,15 +1945,13 @@ fn stalled(port: u16, text: []const u8) !std.Io.net.Stream {
 }
 
 test "stress: slow clients and a pool held by slow queries leave the server answering, and are let go in time" {
-    const thread_pool = @import("commons/concurrency/thread_pool.zig");
-    const Reactor = @import("commons/concurrency/reactor.zig").Reactor;
     var arena: std.heap.ArenaAllocator = .init(gpa);
     defer arena.deinit();
     const server: Server = try .init(arena.allocator());
-    var threads = try thread_pool.ThreadPool.init(gpa, io, .{ .size = 2 });
+    var threads = try concurrency.ThreadPool.init(gpa, io, .{ .size = 2 });
     try threads.start();
     defer threads.deinit();
-    var reactor = try Reactor.init(gpa, io, &threads, .{ .slots = 512 });
+    var reactor = try concurrency.Reactor.init(gpa, io, &threads, .{ .slots = 512 });
     try reactor.start();
     defer reactor.deinit();
     var source = pg_driver.Source{ .gpa = gpa, .io = io, .options = server.options };
@@ -2013,15 +2002,13 @@ test "stress: slow clients and a pool held by slow queries leave the server answ
 }
 
 test "stress: a pool with no room in time refuses the requests over it, and serves again afterwards" {
-    const thread_pool = @import("commons/concurrency/thread_pool.zig");
-    const Reactor = @import("commons/concurrency/reactor.zig").Reactor;
     var arena: std.heap.ArenaAllocator = .init(gpa);
     defer arena.deinit();
     const server: Server = try .init(arena.allocator());
-    var threads = try thread_pool.ThreadPool.init(gpa, io, .{ .size = 2 });
+    var threads = try concurrency.ThreadPool.init(gpa, io, .{ .size = 2 });
     try threads.start();
     defer threads.deinit();
-    var reactor = try Reactor.init(gpa, io, &threads, .{ .slots = 256 });
+    var reactor = try concurrency.Reactor.init(gpa, io, &threads, .{ .slots = 256 });
     try reactor.start();
     defer reactor.deinit();
     var source = pg_driver.Source{ .gpa = gpa, .io = io, .options = server.options };
@@ -2062,10 +2049,9 @@ fn severed(owner: *pg.Connection, holder: *startup.Holder) !void {
 
 /// Waits, 5 s at most, for the watch to see the claim as `held`.
 fn waitFor(holder: *startup.Holder, held: bool) !void {
-    const atomics = @import("commons/concurrency/atomics.zig");
     for (0..500) |_| {
         if (holder.holding() == held) return;
-        atomics.nap(io, 10);
+        concurrency.nap(io, 10);
     }
     return error.TestTimedOut;
 }
@@ -2104,7 +2090,7 @@ test "a claim whose connection falls is seen lost, stops the writes, and is take
     try severed(owner, &holder);
     for (0..500) |_| {
         if (holder.taken.load(.acquire) == 3) break;
-        @import("commons/concurrency/atomics.zig").nap(io, 10);
+        concurrency.nap(io, 10);
     }
     try std.testing.expectEqual(3, holder.taken.load(.acquire));
     try std.testing.expect(holder.confirm());

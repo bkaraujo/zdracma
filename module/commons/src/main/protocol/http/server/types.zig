@@ -7,11 +7,7 @@ const Allocator = std.mem.Allocator;
 const Io = std.Io;
 const linux = std.os.linux;
 
-const Fiber = @import("concurrency/fiber.zig").Fiber;
-const object_pool = @import("concurrency/object_pool.zig");
-const Periodic = @import("concurrency/periodic.zig").Periodic;
-const reactors = @import("concurrency/reactor.zig");
-const links = @import("concurrency/socket.zig");
+const concurrency = @import("concurrency.zig");
 const http = @import("protocol/http/message/types.zig");
 const meters = @import("protocol/http/server/meter.zig");
 const paces = @import("protocol/http/server/pace.zig");
@@ -34,7 +30,7 @@ pub const Pace = struct {
 
 /// The server's end of a connection. It neither owns the handle, which the server closes, nor the buffers.
 pub const Socket = struct {
-    link: links.Socket,
+    link: concurrency.Socket,
     reader: Io.Reader,
     writer: Io.Writer,
     /// Of the request being read; its owner starts it.
@@ -97,7 +93,7 @@ pub const ServerConnection = struct {
     server: *Server,
     index: u32,
     handle: linux.fd_t,
-    wait: reactors.Wait,
+    wait: concurrency.Wait,
     socket: Socket,
     /// Until its first bytes say which protocol the connection speaks.
     protocol: enum { unknown, http1, http2 },
@@ -106,7 +102,7 @@ pub const ServerConnection = struct {
     in: [8192]u8,
     out: [4096]u8,
     /// Where its requests are answered; kept, with its stack, while the connection's buffers are.
-    fiber: Fiber,
+    fiber: concurrency.Fiber,
     /// Whether the connection stays open once the fiber has answered what had arrived.
     alive: bool,
     /// It left requests or frames in its buffer to give the thread to others: it goes on in `turn_ms`.
@@ -114,7 +110,7 @@ pub const ServerConnection = struct {
 };
 
 /// The buffers of the connections, at most `ServerConfig.max_connections`; a lease lasts while its connection is open.
-pub const Connections = object_pool.ObjectPool(ServerConnection);
+pub const Connections = concurrency.ObjectPool(ServerConnection);
 
 /// Stack of the fiber of each connection: handlers, filters and the database driver run on it. Only the pages a request
 /// touches take memory.
@@ -125,15 +121,15 @@ pub const Server = struct {
     gpa: Allocator,
     io: Io,
     config: ServerConfig,
-    reactor: *reactors.Reactor = undefined,
+    reactor: *concurrency.Reactor = undefined,
     /// Set while the server runs; the fields below it are valid only then.
     listener: ?Io.net.Server = null,
     listen_handle: linux.fd_t = -1,
     connections: Connections = undefined,
     /// The connection of each lease, for `stop` to wake those parked.
     open_connections: []std.atomic.Value(?*ServerConnection) = &.{},
-    upkeep: Periodic = undefined,
-    accepting: reactors.Wait = .{ .task = .{ .run = servers.acceptTask } },
+    upkeep: concurrency.Periodic = undefined,
+    accepting: concurrency.Wait = .{ .task = .{ .run = servers.acceptTask } },
     /// The accept loop, each open connection and each thread parking one; `stop` waits for 0.
     live: std.atomic.Value(u32) = .init(0),
     stopping: std.atomic.Value(bool) = .init(false),

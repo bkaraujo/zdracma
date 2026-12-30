@@ -55,9 +55,9 @@ pub const Lock = struct {
 
     // coverage: off
     pub fn acquire(self: *Lock) void {
-        const atomics = @import("concurrency/atomics.zig");
+        const concurrency = @import("concurrency.zig");
         for (0..64) |_| {
-            if (atomics.swapStrong(u32, &self.state, 0, 1, .acquire) == null) return;
+            if (concurrency.swapStrong(u32, &self.state, 0, 1, .acquire) == null) return;
             std.atomic.spinLoopHint();
         }
         while (self.state.swap(2, .acquire) != 0) system().futexWaitUncancelable(u32, &self.state.raw, 2);

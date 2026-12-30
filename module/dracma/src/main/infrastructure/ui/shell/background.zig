@@ -3,7 +3,7 @@
 const std = @import("std");
 const builtin = @import("builtin");
 
-const threads = @import("commons/concurrency/thread_pool.zig");
+const concurrency = @import("commons/concurrency.zig");
 const runners = @import("infrastructure/ui/shell/runner.zig");
 
 /// Scope of the log lines of this file.
@@ -11,12 +11,12 @@ const module_name: []const u8 = "dracma.infrastructure.ui.shell";
 
 /// The thread of one queue.
 const Lane = struct {
-    pool: ?threads.ThreadPool = null,
+    pool: ?concurrency.ThreadPool = null,
     runner: ?runners.Runner = null,
 
     // coverage: off
     fn open(self: *Lane, init: std.process.Init, wake: runners.Wake) !*runners.Runner {
-        self.pool = try threads.ThreadPool.init(init.gpa, init.io, .{ .size = 1, .queue = 64, .stack_kb = 4096 });
+        self.pool = try concurrency.ThreadPool.init(init.gpa, init.io, .{ .size = 1, .queue = 64, .stack_kb = 4096 });
         const pool = &(self.pool orelse return error.NoPool);
         try pool.start();
         self.runner = .{ .gpa = init.gpa, .io = init.io, .pool = pool, .wake = wake };

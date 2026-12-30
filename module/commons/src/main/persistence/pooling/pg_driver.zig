@@ -2,14 +2,14 @@
 
 const std = @import("std");
 
-const object_pool = @import("concurrency/object_pool.zig");
+const concurrency = @import("concurrency.zig");
 const pg = @import("persistence/driver/postgresql.zig");
 
 /// Scope of the log lines of this file.
 const module_name: []const u8 = "commons.persistence.pooling";
 
 /// The pool of PostgreSQL connections.
-pub const Pool = object_pool.ObjectPool(pg.Connection);
+pub const Pool = concurrency.ObjectPool(pg.Connection);
 
 /// What `create` needs; it must outlive the pool.
 pub const Source = struct {
@@ -22,7 +22,7 @@ pub const Source = struct {
     crowded: std.atomic.Value(bool) = .init(false),
 };
 
-pub fn factory(source: *Source) object_pool.Factory(pg.Connection) {
+pub fn factory(source: *Source) concurrency.Factory(pg.Connection) {
     return .{
         .context = source,
         .create = &create,

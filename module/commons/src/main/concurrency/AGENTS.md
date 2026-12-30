@@ -3,24 +3,32 @@
 Lock-free where it can be (optimistic compare-and-swap), Zig `std` only, Linux (`epoll`, `eventfd`) for the reactor.
 Priority of the owner: stability, then speed, then memory.
 
+`commons/concurrency.zig` is the public API: whoever uses this imports it and writes `concurrency.ThreadPool`,
+`concurrency.Reactor`, `concurrency.readable`... The files of this directory are private (`layer` of `build.conf`); only the
+tests of `commons` reach them, for what only a test uses. Each structure has a directory: its types and constants are in
+`types.zig`, and the other files have only functions; a type names the ones that are its methods. What depends on the `T`
+of `Ring(T)` and `ObjectPool(T)`, as `init`, is written in the type.
+
 | File | Role |
 |---|---|
 | `atomics.zig` | `swap` (the compare-and-swap of the loops; tests make it lose with `forced_failures`), `swapStrong` (a transition tried once); the only file allowed to compare-and-swap (`ban`), `lower`, `waitAtMost`, `nap` |
-| `ring.zig` | `Ring(T)`: bounded MPMC queue (Vyukov), no lock, nothing allocated after `init` |
-| `thread_pool.zig` | `ThreadPool`: fixed threads shared by every task; `submit` (never blocks: `Full`/`Closed`), `submitWait`, `run`; `stats()` (threads, busy, queued, capacity) |
-| `reactor.zig` | `Reactor`: one thread on `epoll`; a `Wait` parked on a descriptor and/or a deadline leaves the pool's threads free |
-| `fiber.zig` | `Fiber`: a body on its own stack that parks on the `Reactor` and resumes on any thread of the pool; `readable`, `writable` |
-| `socket.zig` | `Socket`: non-blocking TCP socket with `std.Io` `Reader`/`Writer`; a read or write that would block waits with `fiber.readable`/`writable`, up to `timeout_ms` (with `patient` false it fails instead). `connect` turns on keepalive (30 s idle, 3 probes 10 s apart) and `TCP_USER_TIMEOUT` (60 s), so a peer that vanished is noticed in about a minute |
-| `periodic.zig` | `Periodic`: a job every `interval_ms`, parked on the reactor between runs; with the reactor full it warns once and asks again until there is room (it holds a thread of the pool meanwhile) |
-| `object_pool.zig` | `ObjectPool(T)` + `Factory(T)`: lends objects (connections, buffers); lock-free stacks of idle and free slots; `maintain` closes an expired object where it lies in the idle stack (its slot `held`, then `hollow`), so the others are lent all along; `release` closes what is not `sound` (`Factory`); a maker with no room (`Factory.crowded`) makes `acquire` wait for one lent; `stats()` (max, idle, lent, waiting, timeouts of acquire, stuck past the lease) |
-| `gate.zig` | `Gate`: how many may do something costly at once (`enter`, `leave`), an `ObjectPool` of nothing: a fiber waits parked, up to a patience |
-| `settings.zig` | `Settings` of an `ObjectPool`, from `application.yaml` and `DRACMA_POOL_*` |
+| `ring/` | `Ring(T)`: bounded MPMC queue (Vyukov), no lock, nothing allocated after `init` |
+| `thread_pool/` | `ThreadPool`: fixed threads shared by every task; `submit` (never blocks: `Full`/`Closed`), `submitWait`, `run`; `stats()` (threads, busy, queued, capacity) |
+| `reactor/epoll.zig` | the system calls of the `Reactor` over its epoll set |
+| `reactor/` | `Reactor`: one thread on `epoll`; a `Wait` parked on a descriptor and/or a deadline leaves the pool's threads free |
+| `fiber/` | `Fiber`: a body on its own stack that parks on the `Reactor` and resumes on any thread of the pool; `readable`, `writable` |
+| `socket/` | `Socket`: non-blocking TCP socket with `std.Io` `Reader`/`Writer`; a read or write that would block waits with `readable`/`writable`, up to `timeout_ms` (with `patient` false it fails instead). `connect` turns on keepalive (30 s idle, 3 probes 10 s apart) and `TCP_USER_TIMEOUT` (60 s), so a peer that vanished is noticed in about a minute |
+| `periodic/` | `Periodic`: a job every `interval_ms`, parked on the reactor between runs; with the reactor full it warns once and asks again until there is room (it holds a thread of the pool meanwhile) |
+| `object_pool/index_stack.zig` | `IndexStack`: the lock-free stack (Treiber, with a tag) of the slots of an `ObjectPool` |
+| `object_pool/` | `ObjectPool(T)` + `Factory(T)`: lends objects (connections, buffers); lock-free stacks of idle and free slots; `maintain` closes an expired object where it lies in the idle stack (its slot `held`, then `hollow`), so the others are lent all along; `release` closes what is not `sound` (`Factory`); a maker with no room (`Factory.crowded`) makes `acquire` wait for one lent; `stats()` (max, idle, lent, waiting, timeouts of acquire, stuck past the lease) |
+| `gate/` | `Gate`: how many may do something costly at once (`enter`, `leave`), an `ObjectPool` of nothing: a fiber waits parked, up to a patience |
+| `object_pool/settings.zig` | `PoolSettings` of an `ObjectPool`, from `application.yaml` and `DRACMA_POOL_*` |
 
 ```zig
-var threads = try ThreadPool.init(gpa, io, .{ .size = 10 });   // dracma.server.threads
+var threads = try concurrency.ThreadPool.init(gpa, io, .{ .size = 10 });   // dracma.server.threads
 try threads.start();
 defer threads.deinit();                                        // waits for what was submitted, warns every report_ms
-var reactor = try Reactor.init(gpa, io, &threads, .{ .slots = 320 });
+var reactor = try concurrency.Reactor.init(gpa, io, &threads, .{ .slots = 320 });
 try reactor.start();
 defer reactor.deinit();                                        // cancels every wait: their tasks run with .canceled
 
@@ -34,12 +42,12 @@ try reactor.arm(ticket, &wait, .{ .fd = fd, .interest = .readable, .timeout_ms =
 try job.fiber.init(&reactor, .{ .body = Job.body, .finished = Job.finished }, .{ .stack_kb = 256 });
 try job.fiber.start();                 // or job.fiber.run(): here, until it parks or ends
 // in the body (or anything it calls): parks inside a fiber, `poll` outside one
-const outcome = try fiber.readable(fd, 30_000);   // .ready | .timeout | .canceled; error.Full | Closed | Unwatchable
+const outcome = try concurrency.readable(fd, 30_000);   // .ready | .timeout | .canceled; error.Full | Closed | Unwatchable
 // `finished` runs on the thread that ran the fiber once `body` returned: job.fiber.deinit() there or later
 
-var pool = try ObjectPool(T).init(gpa, io, "main", factory, settings);
+var pool = try concurrency.ObjectPool(T).init(gpa, io, "main", factory, settings);
 defer pool.deinit();                   // debug "pool main closing (N idle, M lent)"; lent leases must be back
-var upkeep = Periodic.init(&reactor, io, settings.maintenance_interval_ms, .{ .context = &pool, .run = ObjectPool(T).lookAfter });
+var upkeep = concurrency.Periodic.init(&reactor, io, settings.maintenance_interval_ms, .{ .context = &pool, .run = concurrency.ObjectPool(T).lookAfter });
 try upkeep.start();
 defer upkeep.stop();
 const lease = try pool.acquire();      // error.Timeout | Closed | CreateFailed; in a fiber, waits parked (frees the thread)
@@ -67,7 +75,7 @@ defer pool.release(lease);             // or pool.discard(lease) when the object
   (`passOn`), because the ring holds back what is behind a push still going on.
 - Order of shutdown: users of the reactor (`Server.stop`, `Periodic.stop`), the pools, then the reactor, then the threads.
 
-## `ObjectPool` settings (`settings.zig`)
+## `ObjectPool` settings (`object_pool/settings.zig`)
 
 | Field | Default | Variable (`DRACMA_POOL_<FIELD>`, or `DRACMA_POOL_<NAME>_<FIELD>` for pool `<NAME>`, which wins) |
 |---|---|---|

@@ -4,8 +4,7 @@
 //! are ignored, and the ones of `http` that are no longer used are warned about.
 const std = @import("std");
 
-const pool = @import("commons/concurrency/settings.zig");
-const thread_pool = @import("commons/concurrency/thread_pool.zig");
+const concurrency = @import("commons/concurrency.zig");
 const pg = @import("commons/persistence/driver/postgresql.zig");
 const tree = @import("commons/serializer/tree.zig");
 const reload = @import("domain/access/reload.zig");
@@ -146,8 +145,8 @@ pub const Config = struct {
     client: Client = .{},
     session: Session = .{},
     database: Database = .{},
-    pool: pool.Settings = .{ .acquire_timeout_ms = 10_000 },
-    threads: thread_pool.Options = .{},
+    pool: concurrency.PoolSettings = .{ .acquire_timeout_ms = 10_000 },
+    threads: concurrency.ThreadPoolOptions = .{},
     http: Http = .{},
     web: Web = .{},
 };
@@ -167,8 +166,8 @@ pub fn parse(arena: std.mem.Allocator, text: []const u8) !Config {
     try fill(arena, Client, &out.client, root.get("client"));
     const persistence = server.get("persistence") orelse tree.Value.null;
     try fill(arena, Database, &out.database, persistence.get("database"));
-    try fill(arena, pool.Settings, &out.pool, persistence.get("pool"));
-    try fill(arena, thread_pool.Options, &out.threads, server.get("threads"));
+    try fill(arena, concurrency.PoolSettings, &out.pool, persistence.get("pool"));
+    try fill(arena, concurrency.ThreadPoolOptions, &out.threads, server.get("threads"));
     try fill(arena, Http, &out.http, server.get("http"));
     try fill(arena, Session, &out.session, server.get("session"));
     if (!reload.pause.holds(out.session.reload_pause_s)) return error.InvalidSetting;

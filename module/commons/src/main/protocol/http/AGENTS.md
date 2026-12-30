@@ -33,7 +33,7 @@ names the ones that are its methods (`pub const start = servers.start;`).
 | `server/writer.zig` | `writeResponse(w, response, keep_alive, head_only)` |
 | `server/meter.zig` | `Meter`: requests by minute in 6 slots of atomic counters (5 minutes shown), by status class and by latency range (bounds 0.5 ms to 10 s); `filter()` measures the rest of the chain, an error counted as 500; `report(now_ms)` gives the minutes, the whole and p50/p95/p99 as range bounds |
 | `server/server.zig` | methods of `Server`, and `Next.run`; detects HTTP/2 by the first bytes; answers in the `Fiber` of each connection |
-| `server/socket.zig` | `Socket`: reader and writer of a socket, each read and write bounded by a timeout (`concurrency/socket.zig`: parked in a fiber, `poll` outside) |
+| `server/socket.zig` | `Socket`: reader and writer of a socket, each read and write bounded by a timeout (`Socket` of `concurrency.zig`: parked in a fiber, `poll` outside) |
 | `client/call.zig` | `Call` (method, path, fields, body) and `Reply` (status, fields, body) of the client |
 | `client/http1.zig` | client side of HTTP/1.1 on one connection: `writeCall`, `readReply`, `exchange` |
 | `client/socket.zig` | `Socket`: a stream of `std.Io.net` with a timeout on each read and write, through `std.Io` (Linux, Windows, Android) |

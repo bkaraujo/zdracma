@@ -1,6 +1,6 @@
 const std = @import("std");
 
-const Ring = @import("concurrency/ring.zig").Ring;
+const Ring = @import("concurrency/ring/types.zig").Ring;
 
 test "keeps the order and refuses past its capacity" {
     var ring = try Ring(u32).init(std.testing.allocator, 3);

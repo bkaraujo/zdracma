@@ -364,8 +364,8 @@ test "a question asked at once or on the runner; one dropped, or with no memory 
 test "a runner with a thread works in order and wakes the window" {
     var woken: std.atomic.Value(u32) = .init(0);
 
-    const thread_pool = @import("commons/concurrency/thread_pool.zig");
-    var pool = try thread_pool.ThreadPool.init(gpa, io, .{ .size = 1 });
+    const concurrency = @import("commons/concurrency.zig");
+    var pool = try concurrency.ThreadPool.init(gpa, io, .{ .size = 1 });
     try pool.start();
     var runner: runners.Runner = .{ .gpa = gpa, .io = io, .pool = &pool, .wake = .{ .context = &woken, .wake_fn = count } };
     var asking: Echo.Asking = .init(gpa);

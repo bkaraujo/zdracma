@@ -11,8 +11,7 @@ const Allocator = std.mem.Allocator;
 const net = std.Io.net;
 
 const clock = @import("clock.zig");
-const fiber = @import("concurrency/fiber.zig");
-const Socket = @import("concurrency/socket.zig").Socket;
+const concurrency = @import("concurrency.zig");
 const scram = @import("cripto/scram.zig");
 const logger = @import("logger.zig");
 const statement_log = @import("persistence/driver/statement_log.zig");
@@ -71,16 +70,16 @@ pub const Error = error{ Postgres, ConnectionLost, Protocol, UnsupportedAuthenti
 const Message = struct { tag: u8, body: []const u8 };
 
 /// How a connection reaches the server: a non-blocking `Socket` where fibers run, a `std.Io` stream elsewhere.
-const Transport = if (fiber.supported) Native else Portable;
+const Transport = if (concurrency.fibers_supported) Native else Portable;
 
 /// Over a `Socket`, which gives up after the patience set.
 const Native = struct {
-    socket: Socket,
-    reader: Socket.Reader = undefined,
-    writer: Socket.Writer = undefined,
+    socket: concurrency.Socket,
+    reader: concurrency.Socket.Reader = undefined,
+    writer: concurrency.Socket.Writer = undefined,
 
     fn open(io: std.Io, options: Options) !Native {
-        return .{ .socket = try Socket.connect(io, options.host, options.port, options.timeouts.connect_ms) };
+        return .{ .socket = try concurrency.Socket.connect(io, options.host, options.port, options.timeouts.connect_ms) };
     }
 
     /// The longest wait from now on, in milliseconds; 0 is no limit.
