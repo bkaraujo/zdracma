@@ -59,6 +59,7 @@ pub fn field(ui: *Ui, theme: *const themes.Theme, key: uis.Key, editor: *Editor,
     const state = try ui.interact(.{ .focusable = true, .lead = .field });
     var result: Result = .{ .focused = state.focused };
     if (state.focused) try edit(ui, editor, &result, options.secret);
+    if (result.changed) ui.input.edits +%= 1;
     const style = themes.style(themes.regular, theme.sizes.body, ui.scale);
     const look: Look = .{ .style = style, .secret = options.secret };
     if (ui.rectOf(id.child("text"))) |rect| try point(ui, editor, look, state, rect.x);

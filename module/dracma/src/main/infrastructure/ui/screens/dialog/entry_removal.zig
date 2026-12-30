@@ -47,7 +47,7 @@ pub const Removal = struct {
         try texts.label(ui, theme, .{ .name = "when" }, second, .{ .width = .{ .grow = 1 } });
         try texts.label(ui, theme, .{ .name = "then" }, messages.text("entry.ui.removal.then"), .{ .width = .{ .grow = 1 } });
         try dialogs.foot(ui);
-        try dialogs.said(ui, theme, self.said.text());
+        try dialogs.said(ui, theme, self.said.shown(ui.input.edits));
         try dialogs.actions(ui, theme);
 
         const buttons = @import("infrastructure/ui/widgets/button.zig");

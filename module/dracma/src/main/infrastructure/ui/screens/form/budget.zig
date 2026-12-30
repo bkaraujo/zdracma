@@ -69,7 +69,7 @@ pub const Budget = struct {
         try figures(ui, theme, context, plan);
 
         const dialogs = @import("infrastructure/ui/widgets/dialog.zig");
-        try dialogs.said(ui, theme, self.said.text());
+        try dialogs.said(ui, theme, self.said.shown(ui.input.edits));
         var shown: std.ArrayList(?Id) = .empty;
         var found_rows = try rowsOf(theme, context, plan, &shown);
         self.folding.fold(&found_rows, &shown, context.search.len > 0);

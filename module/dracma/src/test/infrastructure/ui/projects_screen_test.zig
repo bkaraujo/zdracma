@@ -185,6 +185,7 @@ test "novo projeto, editar, novo grupo and the items of a project, with what eac
     try expect(state(&desk).item.said.len > 0);
     try desk.click(item_dialog.child("description"));
     try desk.write("Piso");
+    try expect(state(&desk).item.said.len == 0);
     try desk.click(item_dialog.child("accounts").at(0));
     try desk.click(item_dialog.child("value"));
     try desk.write("100");

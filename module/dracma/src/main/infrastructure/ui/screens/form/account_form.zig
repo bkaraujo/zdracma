@@ -87,7 +87,7 @@ pub const Form = struct {
         const offered = try self.offers(context);
         try self.choices(ui, theme, offered);
         try dialogs.foot(ui);
-        try dialogs.said(ui, theme, self.said.text());
+        try dialogs.said(ui, theme, self.said.shown(ui.input.edits));
         try dialogs.actions(ui, theme);
 
         const buttons = @import("infrastructure/ui/widgets/button.zig");

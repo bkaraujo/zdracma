@@ -228,7 +228,7 @@ pub const Drawer = struct {
         const padding: uis.Insets = .all(ui.px(theme.space.huge));
         _ = try ui.open(.{ .name = "content" }, .{ .width = .{ .grow = 1 }, .padding = padding, .gap = ui.px(theme.space.large) });
         const dialogs = @import("infrastructure/ui/widgets/dialog.zig");
-        try dialogs.said(ui, theme, self.said.text());
+        try dialogs.said(ui, theme, self.said.shown(ui.input.edits));
         try self.facts(ui, theme, context, it);
         try self.legs(ui, theme, context, it);
         try self.undoings(ui, theme, context, it);

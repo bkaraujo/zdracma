@@ -151,6 +151,7 @@ fn pickedAt(options: []const Option, shown: []const usize, at: usize) ?usize {
 /// elsewhere (Tab), only closes it.
 fn settle(ui: *Ui, state: *Dropdown, picked: ?usize, left: bool) ?usize {
     if (picked) |index| {
+        ui.input.edits +%= 1;
         state.close(ui);
         return index;
     }

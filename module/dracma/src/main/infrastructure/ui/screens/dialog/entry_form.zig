@@ -77,7 +77,7 @@ pub const Entry = struct {
         const offered = try offeredOf(context);
         try self.accounts(ui, theme, offered);
         try dialogs.foot(ui);
-        try dialogs.said(ui, theme, self.said.text());
+        try dialogs.said(ui, theme, self.said.shown(ui.input.edits));
         try dialogs.actions(ui, theme);
 
         const buttons = @import("infrastructure/ui/widgets/button.zig");

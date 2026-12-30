@@ -938,6 +938,9 @@ test "Plano de contas: Nova conta under a group of its type, inactivating, and d
     try b.press("[data-combo=parent] input", "Enter", false);
     try b.click(".dialog [data-action=confirm]");
     try b.waitText(".dialog .said", "Nome deve ter no mínimo 2 caracteres");
+    // Typed again, the line empties (docs/LEIAUTE.md).
+    try b.fill(".dialog [data-field=name] input", "La");
+    try b.waitText(".dialog .said", "");
     try b.fill(".dialog [data-field=name] input", "Lazer");
     try b.click(".dialog [data-action=confirm]");
     try b.waitText(".toast:last-child .text", "Conta criada");
@@ -1408,6 +1411,8 @@ test "Configuração: the time refused by the server is said; what is saved is k
     try b.fill("input[name=seconds]", "61");
     try b.click("[data-action=save]");
     try b.waitText(".settings .said", "O tempo de exibição do aviso deve ser de 1 a 60 segundos inteiros");
+    try b.fill("input[name=seconds]", "6");
+    try b.waitText(".settings .said", "");
     try b.fill("input[name=seconds]", " 5 ");
     try b.click("[data-field=position] [data-choice=\"1\"]");
     try b.click("[data-field=limit] [data-choice=\"2\"]");

@@ -332,6 +332,12 @@ const App = (() => {
         return line;
     };
 
+    /** Empties the lines of refusal in `part` once the person types or picks something there; `then` runs with it. */
+    const unsaid = (part, then) => ["input", "change"].forEach((type) => part.addEventListener(type, () => {
+        part.querySelectorAll(".said.reserved").forEach((line) => line.textContent = "");
+        then?.();
+    }));
+
     /** Runs `call` for a button: busy while it runs, and the server out of reach said by `offline`. */
     const busy = async (button, call, offline) => {
         if (button.disabled) return;
@@ -377,5 +383,5 @@ const App = (() => {
     if (document.readyState === "complete") start();
     else document.addEventListener("DOMContentLoaded", start);
 
-    return Object.freeze({h, fill, api, t, said, session, ledger, on, still, screen, go, render, titled, labeled, cpfField, saidLine, busy, scheme, takeNotice, Offline, Expired});
+    return Object.freeze({h, fill, api, t, said, session, ledger, on, still, screen, go, render, titled, labeled, cpfField, saidLine, unsaid, busy, scheme, takeNotice, Offline, Expired});
 })();
