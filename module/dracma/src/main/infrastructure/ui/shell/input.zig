@@ -44,7 +44,7 @@ pub fn convert(event: *const events.Event, carry: *Carry) ?inputs.Event {
         .pointer_leave => .leave,
         .button => |click| if (click.button == .left) .{ .button = .{ .pressed = click.pressed, .at = .{ click.x, click.y } } } else null,
         .scroll => |wheel| carry.take(wheel),
-        .key => |press| if (press.pressed and !alone(press.key)) .{ .key = key(press) } else null,
+        .key => |press| if (press.pressed and !alone(press.key) and !again(press)) .{ .key = key(press) } else null,
         .text => |*text| .{ .text = text.slice() },
         .paste => |text| .{ .paste = text },
         .focus => |focused| .{ .focus = focused },
@@ -58,6 +58,11 @@ fn alone(which: events.Key) bool {
         .shift, .control, .alt, .super, .caps_lock => true,
         else => false,
     };
+}
+
+/// F5 held reads the data once, not at each repeat.
+fn again(press: events.KeyPress) bool {
+    return press.key == .f5 and press.repeat;
 }
 
 fn key(press: events.KeyPress) inputs.KeyPress {
