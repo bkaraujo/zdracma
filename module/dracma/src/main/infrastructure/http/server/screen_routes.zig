@@ -41,6 +41,8 @@ pub const ScreenRoutes = struct {
     io: std.Io,
     /// The device the server stamps the events of the changes as.
     device: ids.Id,
+    /// The ledger the reads show, when a change just kept has it in memory (`kept_views.zig`); none, it is read.
+    given: ?*Loaded = null,
 
     /// The routes, in `router`; `self` must outlive it.
     pub fn register(self: *ScreenRoutes, router: *Router) !void {
@@ -94,6 +96,22 @@ pub const ScreenRoutes = struct {
 
 const Call = answers.Call;
 
+/// The reads a client may name with a change, by their path under the ledger; one with a `param` ends in it.
+pub const readers = [_]struct { path: []const u8, param: ?[]const u8 = null, call: Call }{
+    .{ .path = "/statement", .call = statement },
+    .{ .path = "/installments", .call = installments },
+    .{ .path = "/chart", .call = chart },
+    .{ .path = "/projects", .call = projectList },
+    .{ .path = "/budget", .call = budget },
+    .{ .path = "/home", .call = home },
+    .{ .path = "/evolution", .call = evolution },
+    .{ .path = "/evolution/detail", .call = evolutionDetail },
+    .{ .path = "/net-worth", .call = netWorth },
+    .{ .path = "/net-worth/memory", .call = netWorthMemory },
+    .{ .path = "/transactions/", .param = "transaction", .call = detail },
+    .{ .path = "/projects/", .param = "project", .call = projectOne },
+};
+
 fn of(context: ?*anyopaque) *ScreenRoutes {
     return @ptrCast(@alignCast(context));
 }
@@ -118,14 +136,26 @@ fn begun(self: *ScreenRoutes, req: *WebRequest, may: May) !Begun {
 }
 
 /// The ledger of the route, for one that only reads it: the transaction is over and its connection back in the pool
-/// before anything is worked out.
-const Viewed = union(enum) { answer: Response, ledger: Loaded };
+/// before anything is worked out. One lent by the change that has it in memory stays open for the others.
+const Viewed = union(enum) { answer: Response, ledger: Seen };
+const Seen = struct {
+    replica: *replicas.Replica,
+    version: u64,
+    lent: bool,
+
+    fn close(self: Seen) void {
+        if (!self.lent) self.replica.deinit();
+    }
+};
 
 fn viewed(self: *ScreenRoutes, req: *WebRequest) !Viewed {
-    return switch (try opened(self, req, .read)) {
-        .answer => |answer| .{ .answer = answer },
-        .ledger => |found| .{ .ledger = try finished(found) },
+    if (self.given) |loaded| return .{ .ledger = .{ .replica = &loaded.replica, .version = loaded.version, .lent = true } };
+    const own = try req.arena.create(Loaded);
+    own.* = switch (try opened(self, req, .read)) {
+        .answer => |answer| return .{ .answer = answer },
+        .ledger => |found| try finished(found),
     };
+    return .{ .ledger = .{ .replica = &own.replica, .version = own.version, .lent = false } };
 }
 
 fn finished(found: Begun) !Loaded {
@@ -184,11 +214,11 @@ fn statement(context: ?*anyopaque, req: *WebRequest) anyerror!Response {
         error.Invalid => return answers.refused(req.arena, Refusal.validation("screen.accounts.invalid"), .unprocessable_content),
         else => return err,
     };
-    var loaded = switch (try viewed(self, req)) {
+    const loaded = switch (try viewed(self, req)) {
         .answer => |answer| return answer,
         .ledger => |value| value,
     };
-    defer loaded.replica.deinit();
+    defer loaded.close();
     const spec: entries.StatementSpec = .{
         .month = month,
         .show = wire.showOf(showOf(req)),
@@ -203,11 +233,11 @@ fn statement(context: ?*anyopaque, req: *WebRequest) anyerror!Response {
 fn installments(context: ?*anyopaque, req: *WebRequest) anyerror!Response {
     const self = of(context);
     const month = monthOf(req) orelse return answers.refused(req.arena, no_month, .unprocessable_content);
-    var loaded = switch (try viewed(self, req)) {
+    const loaded = switch (try viewed(self, req)) {
         .answer => |answer| return answer,
         .ledger => |value| value,
     };
-    defer loaded.replica.deinit();
+    defer loaded.close();
     const use_case: entries.EntriesUseCase = .{ .ledger = &loaded.replica.ledger };
     const computed = try use_case.installments(req.arena, month, req.http.parameter("search") orelse "");
     return try answers.encode(req.arena, .ok, try wire.installmentsOf(req.arena, computed));
@@ -215,11 +245,11 @@ fn installments(context: ?*anyopaque, req: *WebRequest) anyerror!Response {
 
 fn accounts(context: ?*anyopaque, req: *WebRequest) anyerror!Response {
     const self = of(context);
-    var loaded = switch (try viewed(self, req)) {
+    const loaded = switch (try viewed(self, req)) {
         .answer => |answer| return answer,
         .ledger => |value| value,
     };
-    defer loaded.replica.deinit();
+    defer loaded.close();
     const use_case: entries.EntriesUseCase = .{ .ledger = &loaded.replica.ledger };
     return try answers.encode(req.arena, .ok, try wire.choicesOf(req.arena, try use_case.choices(req.arena)));
 }
@@ -248,11 +278,11 @@ fn remove(context: ?*anyopaque, req: *WebRequest) anyerror!Response {
 fn detail(context: ?*anyopaque, req: *WebRequest) anyerror!Response {
     const self = of(context);
     const id = answers.idParam(req, "transaction") orelse return Response.init(.not_found, "");
-    var loaded = switch (try viewed(self, req)) {
+    const loaded = switch (try viewed(self, req)) {
         .answer => |answer| return answer,
         .ledger => |value| value,
     };
-    defer loaded.replica.deinit();
+    defer loaded.close();
     const found = try drawers.of(req.arena, &loaded.replica.ledger, id) orelse return Response.init(.not_found, "");
     return try answers.encode(req.arena, .ok, try entry_wire.entryOf(req.arena, found, loaded.version));
 }
@@ -287,11 +317,11 @@ fn reversal(context: ?*anyopaque, req: *WebRequest) anyerror!Response {
 fn chart(context: ?*anyopaque, req: *WebRequest) anyerror!Response {
     const self = of(context);
     const day = dayOf(self, req) orelse return answers.refused(req.arena, no_day, .unprocessable_content);
-    var loaded = switch (try viewed(self, req)) {
+    const loaded = switch (try viewed(self, req)) {
         .answer => |answer| return answer,
         .ledger => |value| value,
     };
-    defer loaded.replica.deinit();
+    defer loaded.close();
     const records = @import("application/usecases/records_use_case.zig");
     const use_case: records.RecordsUseCase = .{ .ledger = &loaded.replica.ledger };
     const computed = try use_case.chart(req.arena, day, req.http.parameter("search") orelse "");
@@ -344,11 +374,11 @@ fn deleteAccount(context: ?*anyopaque, req: *WebRequest) anyerror!Response {
 
 fn projectList(context: ?*anyopaque, req: *WebRequest) anyerror!Response {
     const self = of(context);
-    var loaded = switch (try viewed(self, req)) {
+    const loaded = switch (try viewed(self, req)) {
         .answer => |answer| return answer,
         .ledger => |value| value,
     };
-    defer loaded.replica.deinit();
+    defer loaded.close();
     const records = @import("application/usecases/records_use_case.zig");
     const use_case: records.RecordsUseCase = .{ .ledger = &loaded.replica.ledger };
     const computed = try use_case.projects(req.arena, req.http.parameter("search") orelse "");
@@ -358,11 +388,11 @@ fn projectList(context: ?*anyopaque, req: *WebRequest) anyerror!Response {
 fn projectOne(context: ?*anyopaque, req: *WebRequest) anyerror!Response {
     const self = of(context);
     const id = answers.idParam(req, "project") orelse return Response.init(.not_found, "");
-    var loaded = switch (try viewed(self, req)) {
+    const loaded = switch (try viewed(self, req)) {
         .answer => |answer| return answer,
         .ledger => |value| value,
     };
-    defer loaded.replica.deinit();
+    defer loaded.close();
     const records = @import("application/usecases/records_use_case.zig");
     const use_case: records.RecordsUseCase = .{ .ledger = &loaded.replica.ledger };
     const computed = try use_case.project(req.arena, id) orelse {
@@ -439,11 +469,11 @@ fn budget(context: ?*anyopaque, req: *WebRequest) anyerror!Response {
     const self = of(context);
     const day = dayOf(self, req) orelse return answers.refused(req.arena, no_day, .unprocessable_content);
     const shown = reportYear(req, day) orelse return answers.refused(req.arena, no_year, .unprocessable_content);
-    var loaded = switch (try viewed(self, req)) {
+    const loaded = switch (try viewed(self, req)) {
         .answer => |answer| return answer,
         .ledger => |value| value,
     };
-    defer loaded.replica.deinit();
+    defer loaded.close();
     const use_case: planning.PlanningUseCase = .{ .ledger = &loaded.replica.ledger };
     const computed = try use_case.budget(req.arena, shown, req.http.parameter("search") orelse "");
     return try answers.encode(req.arena, .ok, try wire.budgetOf(req.arena, computed));
@@ -514,11 +544,11 @@ fn home(context: ?*anyopaque, req: *WebRequest) anyerror!Response {
     const self = of(context);
     const span = spanOf(req) orelse return answers.refused(req.arena, Refusal.validation("screen.span.invalid"), .unprocessable_content);
     const day = dayOf(self, req) orelse return answers.refused(req.arena, no_day, .unprocessable_content);
-    var loaded = switch (try viewed(self, req)) {
+    const loaded = switch (try viewed(self, req)) {
         .answer => |answer| return answer,
         .ledger => |value| value,
     };
-    defer loaded.replica.deinit();
+    defer loaded.close();
     const use_case: overview.OverviewUseCase = .{ .ledger = &loaded.replica.ledger };
     const computed = try use_case.home(req.arena, day, span);
     return try answers.encode(req.arena, .ok, try report_wire.homeOf(req.arena, computed));
@@ -559,11 +589,11 @@ fn evolution(context: ?*anyopaque, req: *WebRequest) anyerror!Response {
     const self = of(context);
     const day = dayOf(self, req) orelse return answers.refused(req.arena, no_day, .unprocessable_content);
     const year = reportYear(req, day) orelse return answers.refused(req.arena, no_year, .unprocessable_content);
-    var loaded = switch (try viewed(self, req)) {
+    const loaded = switch (try viewed(self, req)) {
         .answer => |answer| return answer,
         .ledger => |value| value,
     };
-    defer loaded.replica.deinit();
+    defer loaded.close();
     const use_case: overview.OverviewUseCase = .{ .ledger = &loaded.replica.ledger };
     const spec: overview.Spec = .{
         .year = year,
@@ -583,11 +613,11 @@ fn evolutionDetail(context: ?*anyopaque, req: *WebRequest) anyerror!Response {
     const year = reportYear(req, day) orelse return answers.refused(req.arena, no_year, .unprocessable_content);
     const column = columnOf(req, 13) orelse return answers.refused(req.arena, no_column, .unprocessable_content);
     const account = accountOf(req) catch return answers.refused(req.arena, Refusal.validation("screen.accounts.invalid"), .unprocessable_content);
-    var loaded = switch (try viewed(self, req)) {
+    const loaded = switch (try viewed(self, req)) {
         .answer => |answer| return answer,
         .ledger => |value| value,
     };
-    defer loaded.replica.deinit();
+    defer loaded.close();
     const use_case: overview.OverviewUseCase = .{ .ledger = &loaded.replica.ledger };
     const planned = flagOf(req, "planned");
     const asked: overview.Asked = .{ .year = year, .account = account, .column = column, .planned = planned, .all = flagOf(req, "all") };
@@ -601,11 +631,11 @@ fn netWorth(context: ?*anyopaque, req: *WebRequest) anyerror!Response {
     const self = of(context);
     const day = dayOf(self, req) orelse return answers.refused(req.arena, no_day, .unprocessable_content);
     const year = reportYear(req, day) orelse return answers.refused(req.arena, no_year, .unprocessable_content);
-    var loaded = switch (try viewed(self, req)) {
+    const loaded = switch (try viewed(self, req)) {
         .answer => |answer| return answer,
         .ledger => |value| value,
     };
-    defer loaded.replica.deinit();
+    defer loaded.close();
     const use_case: worth.WorthUseCase = .{ .ledger = &loaded.replica.ledger };
     const computed = try use_case.netWorth(req.arena, year, day, req.http.parameter("search") orelse "");
     return try answers.encode(req.arena, .ok, try report_wire.netWorthOf(req.arena, computed));
@@ -619,11 +649,11 @@ fn netWorthMemory(context: ?*anyopaque, req: *WebRequest) anyerror!Response {
     const year = reportYear(req, day) orelse return answers.refused(req.arena, no_year, .unprocessable_content);
     const column = columnOf(req, 12) orelse return answers.refused(req.arena, no_column, .unprocessable_content);
     const account = accountOf(req) catch return answers.refused(req.arena, Refusal.validation("screen.accounts.invalid"), .unprocessable_content);
-    var loaded = switch (try viewed(self, req)) {
+    const loaded = switch (try viewed(self, req)) {
         .answer => |answer| return answer,
         .ledger => |value| value,
     };
-    defer loaded.replica.deinit();
+    defer loaded.close();
     const use_case: worth.WorthUseCase = .{ .ledger = &loaded.replica.ledger };
     const asked: worth.Asked = .{ .year = year, .account = account, .column = column, .plain = flagOf(req, "plain") };
     const computed = try use_case.memory(req.arena, asked);
@@ -698,11 +728,11 @@ fn importSaved(use_case: anytype, ledger: anytype, arena: Allocator, asked: Impo
 /// Conflitos: the transactions held in the queue.
 fn conflicts(context: ?*anyopaque, req: *WebRequest) anyerror!Response {
     const self = of(context);
-    var loaded = switch (try viewed(self, req)) {
+    const loaded = switch (try viewed(self, req)) {
         .answer => |answer| return answer,
         .ledger => |value| value,
     };
-    defer loaded.replica.deinit();
+    defer loaded.close();
     const use_case: reviewing.ReviewUseCase = .{ .ledger = &loaded.replica.ledger };
     const held = try use_case.held(req.arena, loaded.replica.held.all());
     return try answers.encode(req.arena, .ok, try import_wire.conflictsOf(req.arena, held));
@@ -725,11 +755,11 @@ fn discardConflict(context: ?*anyopaque, req: *WebRequest) anyerror!Response {
 /// The month closed, for the foot of the menu.
 fn closed(context: ?*anyopaque, req: *WebRequest) anyerror!Response {
     const self = of(context);
-    var loaded = switch (try viewed(self, req)) {
+    const loaded = switch (try viewed(self, req)) {
         .answer => |answer| return answer,
         .ledger => |value| value,
     };
-    defer loaded.replica.deinit();
+    defer loaded.close();
     const month = loaded.replica.ledger.closed orelse return answers.encode(req.arena, .ok, wire.Closed{});
     return try answers.encode(req.arena, .ok, wire.Closed{ .month = month.month, .year = month.year });
 }
@@ -757,7 +787,7 @@ const Asked = union(enum) {
     drawer: DrawerAsked,
 };
 
-/// Does what was asked on the ledger and keeps it; `done` is the answer when it was kept.
+/// Does what was asked on the ledger and keeps it; `done` is the answer when it was kept, with the views the client named.
 fn changed(self: *ScreenRoutes, req: *WebRequest, done: anytype, asked: Asked) !Response {
     const found = switch (try opened(self, req, .write)) {
         .answer => |answer| return answer,
@@ -789,8 +819,12 @@ fn changed(self: *ScreenRoutes, req: *WebRequest, done: anytype, asked: Asked) !
     if (refused) |refusal| {
         return concluded(found.unit, try answers.refused(req.arena, refusal, answers.statusOf(refusal, .unprocessable_content)), false);
     }
-    _ = try found.unit.ledger.keep(req.arena, &loaded.replica, book.written.items, loaded.version);
-    return concluded(found.unit, try answers.encode(req.arena, .ok, done), true);
+    const version = try found.unit.ledger.keep(req.arena, &loaded.replica, book.written.items, loaded.version);
+    const plain = try concluded(found.unit, try answers.encode(req.arena, .ok, done), true);
+    loaded.version = version;
+
+    const views = @import("infrastructure/http/server/kept_views.zig");
+    return views.answer(self.*, req, &loaded, done, plain);
 }
 
 /// One no longer held was decided meanwhile: written, there is nothing left to do; discarded, it is gone.

@@ -67,6 +67,8 @@ pub const Remote = struct {
     said: std.ArrayList(u8) = .empty,
     /// The session of another `Remote`, over another connection, which this one calls with; none, its own.
     of: ?*Remote = null,
+    /// What the next calls name to the server of what the screens show (`screen_views.zig`); empty, nothing.
+    views: []const u8 = "",
     /// Held while the token is written or copied: the two connections are on different threads.
     guard: std.atomic.Mutex = .unlocked,
 
@@ -120,6 +122,9 @@ pub const Remote = struct {
         var fields: std.ArrayList(@import("commons/protocol/http/headers.zig").Entry) = .empty;
         try fields.append(arena, .{ .name = "content-type", .value = "application/x-protobuf" });
         if (try self.bearer(arena)) |value| try fields.append(arena, .{ .name = "authorization", .value = value });
+
+        const view_wire = @import("infrastructure/http/wire/view_wire.zig");
+        if (self.views.len > 0) try fields.append(arena, .{ .name = view_wire.field, .value = self.views });
         const reply = try self.transport.send(arena, .{ .method = method, .path = path, .headers = fields.items, .body = bytes });
         const code = reply.status.code();
         if (code >= 200 and code < 300) {

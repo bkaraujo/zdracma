@@ -170,10 +170,13 @@ pub const Launch = struct {
     };
 };
 
-/// The transaction written.
+pub const View = @import("infrastructure/http/wire/view_wire.zig").View;
+
+/// The transaction written, and what the screens the client named show with it (`http/server/kept_views.zig`).
 pub const Launched = struct {
     transaction: Id = @splat(0),
-    pub const protobuf = .{ .transaction = 1 };
+    views: []const View = &.{},
+    pub const protobuf = .{ .transaction = 1, .views = 2 };
 };
 
 /// The type of an account, in the order of the domain's: a bit of `ChartRow.holds` each.
@@ -238,10 +241,11 @@ pub const Closed = struct {
     pub const protobuf = .{ .month = 1, .year = 2 };
 };
 
-/// What was written: its id.
+/// What was written: its id, and the views as in `Launched`.
 pub const Done = struct {
     id: Id = @splat(0),
-    pub const protobuf = .{ .id = 1 };
+    views: []const View = &.{},
+    pub const protobuf = .{ .id = 1, .views = 2 };
 };
 
 pub const ProjectCard = struct {

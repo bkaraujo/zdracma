@@ -13,10 +13,13 @@ pub const Answer = union(enum) { report: reports.Report, refused: Refusal, expir
 
 pub const ReportFacade = struct {
     context: *anyopaque,
-    read_fn: *const fn (*anyopaque, Allocator, Id, reports.Request) Answer,
+    read_fn: *const fn (*anyopaque, Allocator, Id, Asked) Answer,
 
     /// The report asked of `ledger`; its texts live in `scratch`.
-    pub fn read(self: ReportFacade, scratch: Allocator, ledger: Id, request: reports.Request) Answer {
-        return self.read_fn(self.context, scratch, ledger, request);
+    pub fn read(self: ReportFacade, scratch: Allocator, ledger: Id, asked: Asked) Answer {
+        return self.read_fn(self.context, scratch, ledger, asked);
     }
 };
+
+/// `again`: the screen already shows this report, and the ledger changed under it.
+pub const Asked = struct { request: reports.Request, again: bool = false };

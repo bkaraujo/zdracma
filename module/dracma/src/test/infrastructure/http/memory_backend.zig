@@ -23,6 +23,8 @@ pub const MemoryBackend = struct {
     /// The ledger of Casa as it is kept, made at the first `load`, and its version.
     kept: ?replicas.Replica = null,
     version: u64 = 0,
+    /// How many times the ledger was read.
+    loads: u32 = 0,
     /// Held over `kept` and `version`: the page asks for more than one screen at a time.
     guard: std.atomic.Mutex = .unlocked,
     /// What `load` and `keep` answer, when set.
@@ -86,6 +88,7 @@ fn load(context: *anyopaque, gpa: Allocator, ledger: Id) anyerror!shared.Loaded 
     if (self.load_fails) |err| return err;
     self.lock();
     defer self.guard.unlock();
+    self.loads += 1;
     if (self.kept == null) self.kept = try replicas.Replica.init(std.testing.allocator, ledger, .{ @splat(11), @splat(12), @splat(13), @splat(14), @splat(15) });
     return .{ .replica = try copy(gpa, &self.kept.?), .version = self.version };
 }

@@ -114,13 +114,64 @@ const App = (() => {
     class Expired extends Error {}
 
     /**
+     * What the screen drawn asks of the ledger, by kind (its path without ids nor query), and what the last change says it
+     * shows. A change names the paths to the server, which answers each worked out with the change in it: the screen is
+     * drawn again with that, and asks nothing. Each answer is taken once, right after the change; later, it is asked for.
+     */
+    const views = (() => {
+        const viewable = /^(\/ledgers\/[^/]+)(\/(?:statement|installments|chart|projects(?:\/[^/]+)?|budget|home|evolution(?:\/detail)?|net-worth(?:\/memory)?|transactions\/[^/]+))(\?.*)?$/;
+        /** The most the field takes: what does not fit is asked for after. */
+        const LENGTH = 4096;
+        const paths = new Map();
+        const brought = new Map();
+        let ending = 0;
+        const clear = () => {
+            paths.clear();
+            brought.clear();
+        };
+        on("screen", clear);
+        on("owner", clear);
+        return {
+            /** Notes that the screen asks for `path`; what the change just kept says it shows, when it does. */
+            take: (path) => {
+                const found = path.match(viewable);
+                if (!found) return null;
+                paths.set(found[2].replace(/[0-9a-f]{8}-[0-9a-f-]{27}/, "*"), path);
+                const bytes = brought.get(path) ?? null;
+                brought.delete(path);
+                return bytes;
+            },
+            /** What the screen shows of the ledger `path` is under, as the server reads it. */
+            names: (path) => {
+                brought.clear();
+                const root = path.match(/^\/ledgers\/[^/]+(?=\/)/)?.[0];
+                if (!root) return "";
+                return [...paths.values()].filter((one) => one.startsWith(`${root}/`)).map((one) => one.slice(root.length))
+                    .reduce((all, one) => all.length + one.length + 1 > LENGTH ? all : `${all} ${one}`.trim(), "");
+            },
+            give: (path, list) => {
+                const root = path.match(/^\/ledgers\/[^/]+/)[0];
+                const shown = new Set(paths.values());
+                list.filter((view) => shown.has(root + view.path)).forEach((view) => brought.set(root + view.path, view.body));
+                clearTimeout(ending);
+                ending = setTimeout(() => brought.clear(), 1000);
+            },
+        };
+    })();
+
+    /**
      * A call of the API (/api/v1 + path): `send` the type of `body`, `as` the type of the answer, as "access.Session".
      * Answers {status, ok, value, refused}: `value` the answer when ok, `refused` the Refused of the server otherwise.
      * A 401 ends only the session the call was made in: one that comes late says nothing of the session opened since.
      * A change made on what another person changed tells "changed" to the screen that made it, which is read again.
      */
     const api = async (method, path, {send, body, as} = {}) => {
+        const reading = method === "GET";
+        const known = reading && as ? views.take(path) : null;
+        if (known) return {status: 200, ok: true, value: Protobuf.decode(as, known)};
         const headers = {accept: "application/x-protobuf"};
+        const named = reading ? "" : views.names(path);
+        if (named) headers["x-dracma-views"] = named;
         const signed = session.get();
         const here = still();
         if (signed) headers.authorization = `Bearer ${signed.token}`;
@@ -136,7 +187,11 @@ const App = (() => {
             if (session.get()?.token === signed.token) expire();
             throw new Expired();
         }
-        if (response.ok) return {status: response.status, ok: true, value: as ? Protobuf.decode(as, bytes) : null};
+        if (response.ok) {
+            const value = as ? Protobuf.decode(as, bytes) : null;
+            if (named && value?.views && here()) views.give(path, value.views);
+            return {status: response.status, ok: true, value};
+        }
         const refused = refusalOf(bytes, response.status, path);
         if (refused.key === "ledger.changed" && here()) tell("changed");
         return {status: response.status, ok: false, refused};

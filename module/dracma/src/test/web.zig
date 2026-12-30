@@ -795,12 +795,66 @@ test "the drawer of an entry: one not read is closed; a ledger changed is read a
 
     try b.click("[data-drawer] [data-action=edit]");
     try b.fill("[data-drawer] input[name=title]", "Aluguel final");
+    // The answer comes without the views, as when the server could not work them out: the drawer is read.
+    _ = try b.text(a, unnamed_script, .{});
     _ = try b.text(a, hold_script, .{ "GET", "/transactions/", 403 });
     try b.click("[data-drawer] [data-action=save]");
     try b.wait("window.held");
     _ = try b.text(a, release_script, .{});
     try b.wait("!document.querySelector('[data-drawer] input[name=title]')");
     try b.waitSelector("[data-drawer] [data-action=edit]");
+}
+
+const unnamed_script =
+    \\const real = window.fetch;
+    \\window.fetch = (address, options) => {
+    \\    delete options.headers["x-dracma-views"];
+    \\    return real(address, options);
+    \\};
+    \\return "";
+;
+
+const count_script =
+    \\const real = window.fetch;
+    \\window.asked = [];
+    \\window.fetch = (address, options) => {
+    \\    window.asked.push(options.method);
+    \\    return real(address, options);
+    \\};
+    \\return "";
+;
+
+test "a change kept draws the screen and the drawer again with what came in its answer: nothing else is asked" {
+    var setup: Setup = undefined;
+    try setup.init();
+    defer setup.deinit();
+    const b = &setup.browser;
+    var arena = std.heap.ArenaAllocator.init(gpa);
+    defer arena.deinit();
+    const a = arena.allocator();
+    try setup.seed();
+    try setup.open();
+    try b.go("/extrato");
+    try setup.month(a, 2026, 12, "dezembro");
+    try b.click("[data-line=Aluguel] .description");
+    try b.click("[data-drawer] [data-action=edit]");
+    try b.fill("[data-drawer] input[name=title]", "Aluguel novo");
+
+    _ = try b.text(a, count_script, .{});
+    const loads = setup.served.api.memory.loads;
+    try b.click("[data-drawer] [data-action=save]");
+    try b.waitText("[data-drawer] .heading", "Aluguel novo");
+    try b.waitSelector("[data-line='Aluguel novo']");
+    _ = try b.text(a, "setTimeout(() => { window.settled = true; }, 300); return '';", .{});
+    try b.wait("window.settled");
+    try equalText("PUT", try b.text(a, "return window.asked.join();", .{}));
+    try std.testing.expectEqual(loads + 1, setup.served.api.memory.loads);
+
+    // Another month is asked for, as ever.
+    try b.click("[data-drawer] [data-action=close]");
+    try b.wait("!document.querySelector('[data-drawer]')");
+    try setup.month(a, 2026, 11, "novembro");
+    try b.wait("window.asked.includes('GET')");
 }
 
 test "Parcelamentos: the figures, the months ahead and the purchases of the month, as the server computes them" {

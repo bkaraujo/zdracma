@@ -103,8 +103,8 @@ const Entry = (() => {
         };
 
         /**
-         * Sends a change; kept, `notice` says so, and the drawer and the screen under it are read again. Kept but not
-         * read again, the drawer leaves the edit all the same.
+         * Sends a change; kept, `notice` says so, and the drawer and the screen under it are drawn again with what came
+         * with the answer (`views` of app.js), or read again without it. Kept but not read again, the drawer leaves the edit all the same.
          */
         const send = async (method, at, message, value, notice) => {
             const done = await App.api(method, at, {send: message, body: value, as: "screen.Launched"});
@@ -150,7 +150,7 @@ const Entry = (() => {
 
         const remove = () => {
             Dialog.removeEntry({name: entry.title, day: entry.day, amount: entry.value, remove: async (dialog) => {
-                const done = await App.api("DELETE", path);
+                const done = await App.api("DELETE", path, {as: "screen.Launched"});
                 if (!done.ok) return dialog.said(App.said(done.refused));
                 dialog.close();
                 close();

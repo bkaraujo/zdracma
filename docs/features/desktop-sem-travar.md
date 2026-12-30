@@ -4,8 +4,12 @@ O que espera rede, banco ou disco sai da thread que desenha, em três filas: gra
 
 Gravação sem resposta é conferida no livro relido, para não ser feita duas vezes.
 
+No modo `client`, salvar não põe a tela em "Carregando": a resposta traz recalculado o que ela mostra, e até lá fica o que havia.
+
 ## Código
 
+- `module/dracma/src/main/infrastructure/http/client/screen_views.zig`
+- `module/dracma/src/main/infrastructure/http/server/kept_views.zig`
 - `module/dracma/src/main/infrastructure/ui/shell/runner.zig`
 - `module/dracma/src/main/infrastructure/ui/shell/background.zig`
 - `module/dracma/src/main/infrastructure/ui/shell/confirm.zig`

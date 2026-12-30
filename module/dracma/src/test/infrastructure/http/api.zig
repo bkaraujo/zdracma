@@ -32,6 +32,8 @@ pub const Api = struct {
     dispatcher: Dispatcher = undefined,
     /// Transactions begun, as `MemoryBackend` cannot count them.
     begun: u32 = 0,
+    /// What the next calls name of what the screens show; empty, nothing.
+    views: []const u8 = "",
 
     /// Made in place: the routes point at it.
     pub fn init(self: *Api) !void {
@@ -103,6 +105,7 @@ pub const Api = struct {
         try target(arena, &request);
         try request.headers.add(arena, "content-type", "application/x-protobuf");
         if (token) |given| try request.headers.add(arena, "authorization", try std.fmt.allocPrint(arena, "Bearer {s}", .{given}));
+        if (self.views.len > 0) try request.headers.add(arena, @import("infrastructure/http/wire/view_wire.zig").field, self.views);
         const next: server.Next = .{ .filters = &filters, .handler = self.dispatcher.handler() };
         return next.run(arena, &request);
     }
