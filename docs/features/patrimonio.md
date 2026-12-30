@@ -10,7 +10,7 @@ A tela não exporta, e a tabela não repete o patrimônio líquido numa linha: e
 
 No modo `client` o cálculo vem pronto do servidor; o desktop só desenha.
 
-No `server`, a tela lê os totais por conta e mês do banco (`finance.account_month`), não os lançamentos; o painel de um valor lê só os lançamentos da conta no ano. No `standalone`, o livro já está na memória.
+No `server`, a tela lê os totais por conta e mês do banco (`finance.account_month`) só do ano mostrado, e o saldo de antes dele já somado, não os lançamentos; o painel de um valor lê só os lançamentos da conta no ano. No `standalone`, o livro já está na memória.
 
 ## Código
 

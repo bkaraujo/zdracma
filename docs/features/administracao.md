@@ -4,7 +4,7 @@ Saúde do processo (pool, threads, conexões, pedidos, avisos). Só para os CPFs
 
 Pausa entre recargas (web e `client`): os segundos entre dois F5 de uma sessão, para todos. Vale na hora, fica em `app.server_setting` e vem antes do `application.yaml`; outro servidor no mesmo banco a lê ao iniciar.
 
-Duas abas. **Saúde** é o que está acima. **Manutenção** tem Recalcular totalizadores: soma de novo os lançamentos por conta e mês, corrige o que difere em `finance.account_month` e mostra o último recálculo desde que o processo começou (livros conferidos, somas corrigidas, duração). O CRUD já mantém os totais; o botão serve para conferir ou depois de mexer no banco por fora. Soma corrigida vira aviso no log, só com contagens. No `server`, todos os livros; no `standalone`, os que o usuário grava. Uma transação por livro.
+Duas abas. **Saúde** é o que está acima. **Manutenção** tem Recalcular totalizadores: soma de novo os lançamentos por conta e mês (movimento, parcelas e saldos), corrige o que difere em `finance.account_month` e mostra o último recálculo desde que o processo começou (livros conferidos, somas corrigidas, duração). O CRUD já mantém os totais; o botão serve para conferir ou depois de mexer no banco por fora. Soma corrigida vira aviso no log, só com contagens. No `server`, todos os livros; no `standalone`, os que o usuário grava. Uma transação por livro.
 
 ## Código
 

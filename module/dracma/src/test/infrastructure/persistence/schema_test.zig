@@ -48,6 +48,14 @@ test "the totals are behind the wall too, and the view of their sums reads as wh
         "create view finance.account_month_sum with (security_invoker = true)",
         "revoke all on function finance.import_legacy_rows(text) from public, dracma_user",
     }) |needed| try std.testing.expect(std.mem.indexOf(u8, totals, needed) != null);
+    // Made again with more columns: the same wall.
+    const summary = migrations.all[13].script;
+    for ([_][]const u8{
+        "alter table finance.account_month enable row level security",
+        "create policy members_read on finance.account_month for select",
+        "create policy members_write on finance.account_month for all",
+        "create view finance.account_month_sum with (security_invoker = true)",
+    }) |needed| try std.testing.expect(std.mem.indexOf(u8, summary, needed) != null);
 }
 
 test "the checksum is the SHA-256 of the script" {

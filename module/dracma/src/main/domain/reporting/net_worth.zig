@@ -77,6 +77,8 @@ fn movedOf(ledger: *const Ledger, a: Allocator, accounts: []const Id, period: Pe
         for (flows.keys(), flows.values()) |key, flow| {
             if (ids.eql(key.account, account)) place(moved, date.until(period.first, key.month), flow);
         }
+        // Kept by the storage: not all that came before was read.
+        if (ledger.totals) |totals| moved.before = periods.heldBefore(totals, account, period.first).realized;
     }
     return result;
 }

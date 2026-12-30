@@ -361,45 +361,83 @@ fn transactionNamed(book: *const books.Book, name: []const u8) !@import("domain/
     return error.NoTransaction;
 }
 
-/// The totals by month kept in the database are what the legs of `whole` add up to, and a report read with them lists
-/// the same transactions of each account, year by year, as the whole ledger.
+/// The totals by month kept in the database are what the legs of `whole` add up to, and what a screen reads of the ledger
+/// makes it show the same as the ledger whole.
 fn expectTotals(connection: *pg.Connection, scratch: std.mem.Allocator, whole: *const @import("domain/ledger/ledger.zig").Ledger) !void {
     const reading = @import("infrastructure/persistence/finance_reading.zig");
-    const sums = @import("domain/reporting/sums.zig");
+    const parts = @import("infrastructure/http/memory_parts.zig");
     var text: [36]u8 = undefined;
     const key_text = @import("domain/shared/id.zig").text(whole.id, &text);
-    for ([_]bool{ false, true }) |planned| {
-        var report = try reading.report(gpa, scratch, connection, .{ .ledger = whole.id, .key = key_text, .listed = null });
-        defer report.deinit();
-        try std.testing.expectEqual(0, report.ledger.transactions.all().len);
-        const legs = try sums.flows(whole, scratch, planned);
-        const kept = try sums.flows(&report.ledger, scratch, planned);
-        try std.testing.expect(legs.count() > 0);
-        try std.testing.expectEqual(legs.count(), kept.count());
-        for (legs.keys(), legs.values()) |month, flow| try std.testing.expectEqual(flow, kept.get(month) orelse return error.NoTotal);
+    var every = try reading.part(gpa, scratch, connection, .{ .ledger = whole.id, .key = key_text, .part = .{
+        .totals = .{ .first = .{ .year = 1, .month = 1 }, .last = .{ .year = 9999, .month = 12 } },
+    } });
+    defer every.deinit();
+    try std.testing.expectEqual(0, every.ledger.transactions.all().len);
+    const legs = try parts.totalsOf(whole, scratch);
+    try std.testing.expect(legs.len > 0);
+    try std.testing.expectEqual(legs.len, every.ledger.totals.?.len);
+    for (legs) |expected| {
+        const kept = for (every.ledger.totals.?) |each| {
+            if (std.meta.eql(each.account, expected.account) and std.meta.eql(each.month, expected.month)) break each;
+        } else return error.NoTotal;
+        try std.testing.expectEqual(expected, kept);
     }
-    var listed: usize = 0;
-    for (try whole.chart.rootIds(scratch)) |root| {
-        for ([_]u16{ 2025, 2026, 2027 }) |year| {
-            var report = try reading.report(gpa, scratch, connection, .{ .ledger = whole.id, .key = key_text, .listed = .{ .account = root, .year = year } });
-            defer report.deinit();
-            const range: @import("domain/ledger/period.zig").Range = .{
-                .first = .{ .year = year, .month = 1, .day = 1 },
-                .last = .{ .year = year, .month = 12, .day = 31 },
-            };
-            const spec: sums.EntriesSpec = .{ .account = root, .range = range, .planned = true };
-            const expected = try sums.entries(whole, scratch, spec);
-            const found = try sums.entries(&report.ledger, scratch, spec);
-            try std.testing.expectEqual(expected.len, found.len);
-            for (expected, found) |one, other| {
-                try std.testing.expectEqual(one.transaction.id, other.transaction.id);
-                try std.testing.expectEqual(one.value, other.value);
-            }
-            listed += found.len;
-        }
-    }
-    try std.testing.expect(listed > 0);
+    const screens: Screens = .{ .connection = connection, .scratch = scratch, .whole = whole, .key = key_text };
+    try screens.reports();
 }
+
+/// Each screen, worked out on what it reads of the ledger and on the ledger whole.
+const Screens = struct {
+    connection: *pg.Connection,
+    scratch: std.mem.Allocator,
+    whole: *const @import("domain/ledger/ledger.zig").Ledger,
+    key: []const u8,
+
+    const shared = @import("application/ports/shared_ledger.zig");
+    const day: @import("domain/shared/date.zig").Date = .{ .year = 2026, .month = 12, .day = 30 };
+
+    /// The caller closes it.
+    fn read(self: Screens, part: shared.Part) !@import("domain/replication/replica.zig").Replica {
+        const reading = @import("infrastructure/persistence/finance_reading.zig");
+        return reading.part(gpa, self.scratch, self.connection, .{ .ledger = self.whole.id, .key = self.key, .part = part });
+    }
+
+    /// Evolução and Patrimônio, and what their values are made of.
+    fn reports(self: Screens) !void {
+        const overview = @import("application/usecases/overview_use_case.zig");
+        const worth = @import("application/usecases/worth_use_case.zig");
+        var listed: usize = 0;
+        for ([_]u16{ 2025, 2026, 2027 }) |year| {
+            const months: shared.Months = .ofYear(year);
+            var part = try self.read(.{ .totals = months });
+            defer part.deinit();
+            for ([_]bool{ false, true }) |planned| {
+                const spec: overview.Spec = .{ .year = year, .today = day, .planned = planned, .all = true };
+                const expected = try (overview.OverviewUseCase{ .ledger = self.whole }).evolution(self.scratch, spec);
+                const found = try (overview.OverviewUseCase{ .ledger = &part.ledger }).evolution(self.scratch, spec);
+                try std.testing.expectEqualDeep(expected, found);
+            }
+            const expected = try (worth.WorthUseCase{ .ledger = self.whole }).netWorth(self.scratch, year, day, "");
+            const found = try (worth.WorthUseCase{ .ledger = &part.ledger }).netWorth(self.scratch, year, day, "");
+            try std.testing.expectEqualDeep(expected, found);
+            for (try self.whole.chart.rootIds(self.scratch)) |root| {
+                var detailed = try self.read(.{ .totals = months, .listed = .{ .account = .{ .id = root, .days = months.days() } } });
+                defer detailed.deinit();
+                for ([_]u8{ 5, 11, 12 }) |column| {
+                    const asked: overview.Asked = .{ .year = year, .account = root, .column = column, .planned = true, .all = true };
+                    const entries = try (overview.OverviewUseCase{ .ledger = self.whole }).detail(self.scratch, asked, day);
+                    try std.testing.expectEqualDeep(entries, try (overview.OverviewUseCase{ .ledger = &detailed.ledger }).detail(self.scratch, asked, day));
+                    listed += entries.entries.len;
+                    const value: worth.Asked = .{ .year = year, .account = root, .column = column };
+                    const memory = try (worth.WorthUseCase{ .ledger = self.whole }).memory(self.scratch, value);
+                    try std.testing.expectEqualDeep(memory, try (worth.WorthUseCase{ .ledger = &detailed.ledger }).memory(self.scratch, value));
+                    listed += memory.entries.len;
+                }
+            }
+        }
+        try std.testing.expect(listed > 0);
+    }
+};
 
 /// Three sums of the ledger made wrong, as who changes the database from outside does: one of another value, one missing
 /// and one of a month with nothing.
@@ -407,7 +445,7 @@ fn spoil(owner: *pg.Connection, ledger: []const u8) !void {
     try owner.exec("delete from finance.account_month where ctid = (select min(ctid) from finance.account_month where cod_ledger = $1)", &.{ledger});
     try owner.exec("update finance.account_month set dec_incoming = dec_incoming + 1 " ++
         "where ctid = (select min(ctid) from finance.account_month where cod_ledger = $1)", &.{ledger});
-    try owner.exec("insert into finance.account_month select cod_ledger, id_account, date '1990-01-01', 1, 5, 0 " ++
+    try owner.exec("insert into finance.account_month select cod_ledger, id_account, date '1990-01-01', 5, 0, 0, 0, 0, 5, 5 " ++
         "from finance.account where cod_ledger = $1 limit 1", &.{ledger});
 }
 
@@ -715,9 +753,9 @@ test "the data of the Java become, once, a ledger of the first user that signs i
     try std.testing.expectEqual(2026, print.closed.?.year);
 
     // The import writes its legs by itself: the totals by month are taken with it.
-    const totals = "select count(*) from finance.account_month where dat_month = '2026-02-01' and flg_realized = 1 and ";
-    try std.testing.expectEqual(1, try count(owner, totals ++ "dec_incoming = 0 and dec_outgoing = 120.50", &.{}));
-    try std.testing.expectEqual(1, try count(owner, totals ++ "dec_incoming = 120.50 and dec_outgoing = 0", &.{}));
+    const totals = "select count(*) from finance.account_month where dat_month = '2026-02-01' and ";
+    try std.testing.expectEqual(1, try count(owner, totals ++ "dec_incoming = 0 and dec_outgoing = 120.50 and dec_balance = -120.50", &.{}));
+    try std.testing.expectEqual(1, try count(owner, totals ++ "dec_incoming = 120.50 and dec_outgoing = 0 and dec_balance = 120.50", &.{}));
     try std.testing.expectEqual(0, try count(owner, "select count(*) from public.account where txt_name = 'Banco' and num_sequence <> 6", &.{}));
 }
 

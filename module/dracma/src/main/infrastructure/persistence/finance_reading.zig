@@ -1,18 +1,19 @@
 // coverage: off
 //! Reads a ledger whole, from the schema `finance`, into a `Replica`: the chart, the transactions with their legs, the
-//! month closed, the budgets, the projects with their groups and items, and the rules; or only what a report by month
-//! needs (`report`): the chart, the totals and the transactions it lists.
+//! month closed, the budgets, the projects with their groups and items, and the rules; or only what a screen shows
+//! (`part`): the chart, the month closed, the totals of its months and the transactions it lists.
 //! Needs a live server: tested in `test/database.zig`.
 const std = @import("std");
 const Allocator = std.mem.Allocator;
 
-const Listed = @import("application/ports/shared_ledger.zig").Listed;
+const shared = @import("application/ports/shared_ledger.zig");
 const pg = @import("commons/persistence/driver/postgresql.zig");
 const ledgers = @import("domain/ledger/ledger.zig");
 const Ledger = ledgers.Ledger;
 const MonthTotal = ledgers.MonthTotal;
 const replicas = @import("domain/replication/replica.zig");
 const Id = @import("domain/shared/id.zig").Id;
+const texts = @import("infrastructure/persistence/cell_text.zig");
 const rows = @import("infrastructure/persistence/finance_rows.zig");
 
 /// The cells of the first `width` columns of `row`.
@@ -60,11 +61,6 @@ pub fn read(gpa: Allocator, scratch: Allocator, conn: *pg.Connection, ledger: Id
     errdefer replica.deinit();
     const kept = &replica.ledger;
     try fill(scratch, conn, &.{key}, kept, .{ .transactions = rows.read_transactions, .splits = rows.read_splits });
-
-    if (try first(scratch, conn, rows.closed, &.{key})) |last| {
-        const texts = @import("infrastructure/persistence/cell_text.zig");
-        kept.closed = try texts.monthClosed(last);
-    }
     const planned = try all(scratch, conn, key, Read(rows.Planned, 4, plannedOf, rows.read_budgets));
     for (try rows.budgetsOf(scratch, planned)) |budget| try kept.budgets.put(budget);
 
@@ -79,7 +75,7 @@ pub fn read(gpa: Allocator, scratch: Allocator, conn: *pg.Connection, ledger: Id
     return replica;
 }
 
-/// The ledger with its chart, and nothing else yet.
+/// The ledger with its chart and its month closed, and nothing else yet.
 fn charted(gpa: Allocator, scratch: Allocator, conn: *pg.Connection, ledger: Id, key: []const u8) !replicas.Replica {
     const charts = @import("domain/ledger/chart.zig");
     const accounts = @import("infrastructure/persistence/account_row_mapper.zig");
@@ -88,6 +84,7 @@ fn charted(gpa: Allocator, scratch: Allocator, conn: *pg.Connection, ledger: Id,
     var replica = try replicas.Replica.init(gpa, ledger, try assembler.rootsOf(chart_rows));
     errdefer replica.deinit();
     for (chart_rows) |account| try replica.ledger.chart.put(account);
+    if (try first(scratch, conn, rows.closed, &.{key})) |last| replica.ledger.closed = try texts.monthClosed(last);
     return replica;
 }
 
@@ -105,28 +102,41 @@ fn fill(scratch: Allocator, conn: *pg.Connection, params: []const pg.Param, kept
     try transactions.assemble(scratch, &kept.transactions, found, legs);
 }
 
-/// Of which ledger a report is, and the transactions it lists.
-pub const Asked = struct { ledger: Id, key: []const u8, listed: ?Listed };
+/// Of which ledger, and what of it.
+pub const Asked = struct { ledger: Id, key: []const u8, part: shared.Part };
 
-/// What a report by month needs: the chart, the totals of every account and the transactions listed, whole.
-pub fn report(gpa: Allocator, scratch: Allocator, conn: *pg.Connection, asked: Asked) !replicas.Replica {
+/// What a screen shows: the chart, the month closed, and what the part says; a transaction listed comes whole.
+pub fn part(gpa: Allocator, scratch: Allocator, conn: *pg.Connection, asked: Asked) !replicas.Replica {
     var replica = try charted(gpa, scratch, conn, asked.ledger, asked.key);
     errdefer replica.deinit();
     const kept = &replica.ledger;
-    const totals = try all(scratch, conn, asked.key, Read(MonthTotal, 5, rows.total, rows.read_totals));
-    kept.totals = try replica.arena.allocator().dupe(MonthTotal, totals);
-
-    const listed = asked.listed orelse return replica;
-    var under: std.ArrayList(Id) = .empty;
-    for (kept.chart.accounts.keys()) |id| {
-        if (kept.chart.within(id, listed.account)) try under.append(scratch, id);
+    if (asked.part.totals) |months| {
+        const days = try daysOf(scratch, months.days());
+        const params = [_]pg.Param{ asked.key, days[0], days[1] };
+        const totals = try every(scratch, conn, &params, Read(MonthTotal, rows.total_columns.len, rows.total, rows.read_totals));
+        kept.totals = try replica.arena.allocator().dupe(MonthTotal, totals);
     }
-    const texts = @import("infrastructure/persistence/cell_text.zig");
-    const from = try texts.dayText(scratch, .{ .year = listed.year, .month = 1, .day = 1 });
-    const to = try texts.dayText(scratch, .{ .year = listed.year, .month = 12, .day = 31 });
-    const params = [_]pg.Param{ asked.key, try rows.array(scratch, under.items), from, to };
-    try fill(scratch, conn, &params, kept, .{ .transactions = rows.read_listed_transactions, .splits = rows.read_listed_splits });
+    switch (asked.part.listed) {
+        .none => {},
+        .account => |of| {
+            var under: std.ArrayList(Id) = .empty;
+            for (kept.chart.accounts.keys()) |id| {
+                if (kept.chart.within(id, of.id)) try under.append(scratch, id);
+            }
+            const days = try daysOf(scratch, of.days);
+            try fill(scratch, conn, &.{ asked.key, days[0], days[1], try rows.array(scratch, under.items) }, kept, listed(rows.of_accounts));
+        },
+    }
     return replica;
+}
+
+/// The reading of the transactions of `found`, a select of their ids.
+fn listed(comptime found: []const u8) Sources {
+    return comptime .{ .transactions = rows.listedTransactions(found), .splits = rows.listedSplits(found) };
+}
+
+fn daysOf(scratch: Allocator, range: @import("domain/ledger/period.zig").Range) ![2][]const u8 {
+    return .{ try texts.dayText(scratch, range.first), try texts.dayText(scratch, range.last) };
 }
 
 fn plannedOf(_: Allocator, cells: [4]?[]const u8) rows.Error!rows.Planned {

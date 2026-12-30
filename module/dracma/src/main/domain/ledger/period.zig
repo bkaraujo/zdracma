@@ -85,3 +85,15 @@ pub fn within(chart: *const charts.Chart, scope: []const Id, account: Id) bool {
     }
     return false;
 }
+
+/// What `account` held as `month` begins, incoming less outgoing, from the last of `totals` before it.
+pub fn heldBefore(totals: []const ledgers.MonthTotal, account: Id, month: date.YearMonth) Balances {
+    var last: ?ledgers.MonthTotal = null;
+    for (totals) |total| {
+        if (!ids.eql(total.account, account) or date.until(total.month, month) <= 0) continue;
+        if (last) |found| if (date.until(found.month, total.month) < 0) continue;
+        last = total;
+    }
+    const found = last orelse return .{};
+    return .{ .realized = found.balance, .planned = found.balance_planned.minus(found.balance) };
+}
