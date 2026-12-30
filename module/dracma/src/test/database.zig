@@ -401,6 +401,58 @@ fn expectTotals(connection: *pg.Connection, scratch: std.mem.Allocator, whole: *
     try std.testing.expect(listed > 0);
 }
 
+/// Three sums of the ledger made wrong, as who changes the database from outside does: one of another value, one missing
+/// and one of a month with nothing.
+fn spoil(owner: *pg.Connection, ledger: []const u8) !void {
+    try owner.exec("delete from finance.account_month where ctid = (select min(ctid) from finance.account_month where cod_ledger = $1)", &.{ledger});
+    try owner.exec("update finance.account_month set dec_incoming = dec_incoming + 1 " ++
+        "where ctid = (select min(ctid) from finance.account_month where cod_ledger = $1)", &.{ledger});
+    try owner.exec("insert into finance.account_month select cod_ledger, id_account, date '1990-01-01', 1, 5, 0 " ++
+        "from finance.account where cod_ledger = $1 limit 1", &.{ledger});
+}
+
+/// The recalculation of Administração corrects only what is wrong, as the user of the session and as the server; who only
+/// reads the ledger corrects nothing, and a write that read before a correction is a conflict.
+fn expectRecounted(
+    server: Server,
+    owner: *pg.Connection,
+    people: struct { writer: *PostgresAccessDirectory, reader: *PostgresAccessDirectory },
+    scratch: std.mem.Allocator,
+    whole: *const @import("domain/ledger/ledger.zig").Ledger,
+) !void {
+    const recounts = @import("infrastructure/persistence/totals_recount.zig");
+    var text: [36]u8 = undefined;
+    const ledger = @import("domain/shared/id.zig").text(whole.id, &text);
+    const version = "select num_version from finance.ledger where id_ledger = $1";
+    const before = try count(owner, version, &.{ledger});
+    try spoil(owner, ledger);
+    var reader: recounts.SessionTotals = .{ .directory = people.reader };
+    try std.testing.expectEqual(0, (try reader.keeper().recount(scratch)).ledgers);
+    var writer: recounts.SessionTotals = .{ .directory = people.writer };
+    const found = try writer.keeper().recount(scratch);
+    try std.testing.expectEqual(1, found.ledgers);
+    try std.testing.expectEqual(3, found.fixed);
+    try expectTotals(owner, scratch, whole);
+    try std.testing.expectEqual(0, (try writer.keeper().recount(scratch)).fixed);
+
+    try spoil(owner, ledger);
+    var source = pg_driver.Source{ .gpa = gpa, .io = io, .options = server.options };
+    var pool = try pg_driver.Pool.init(gpa, io, "totals", pg_driver.factory(&source), .{ .max_size = 1 });
+    defer pool.deinit();
+    const late = try server.owner();
+    defer late.close();
+    try late.exec("begin isolation level repeatable read", &.{});
+    _ = try count(late, version, &.{ledger});
+    var all: recounts.ServerTotals = .{ .pool = &pool };
+    const every = try all.keeper().recount(scratch);
+    try std.testing.expect(every.ledgers >= 1);
+    try std.testing.expectEqual(3, every.fixed);
+    try expectTotals(owner, scratch, whole);
+    try expectError(error.Postgres, late.exec("update finance.ledger set num_version = num_version + 1 where id_ledger = $1", &.{ledger}));
+    try std.testing.expectEqualStrings("40001", late.lastCode());
+    try std.testing.expectEqual(before, try count(owner, version, &.{ledger}));
+}
+
 test "the ledger chosen is read from and kept in the database, as its user; a reader's change is undone" {
     var arena: std.heap.ArenaAllocator = .init(gpa);
     defer arena.deinit();
@@ -512,6 +564,7 @@ test "the ledger chosen is read from and kept in the database, as its user; a re
     try expectTotals(owner, scratch, book.ledger());
     try std.testing.expect(try book.write(scratch, &.{.{ .transaction_written = stored }}) == null);
     try expectTotals(owner, scratch, book.ledger());
+    try expectRecounted(server, owner, .{ .writer = &alice_directory, .reader = &bob_directory }, scratch, book.ledger());
 
     // A month closed past the year 9999, kept once, does not take the ledger down.
     var id_text: [36]u8 = undefined;

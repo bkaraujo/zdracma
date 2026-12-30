@@ -122,6 +122,31 @@ test "without the guard's ticket, or with a session gone, the routes answer 401"
     try equal(Status.unauthorized, (try api.bypass(.post, guards.sudo_path, &ticket, try password(&api, "segredo123"))).status);
 }
 
+test "the totals are recalculated only by an administrator in the mode, and the health then tells the last one" {
+    var api: Api = undefined;
+    try api.init();
+    defer api.deinit();
+    const token = try signIn(&api);
+    const path = guards.totals_path;
+    try refusedWith(&api, .forbidden, "admin.sudo.required", api.call(.post, path, token, ""));
+    try equal(Status.unauthorized, (try api.bypass(.post, path, null, "")).status);
+    var session: sessions.Session = .of(memory.ana, .{ .login = "ana", .name = "Ana Souza" }, 0);
+    session.admin = true;
+    const outside: guards.Ticket = .{ .actor = .{ .user = memory.ana }, .session = session, .token = "x" };
+    try equal(Status.forbidden, (try api.bypass(.post, path, &outside, "")).status);
+
+    _ = try api.call(.post, guards.sudo_path, token, try password(&api, "segredo123"));
+    api.totals.found.fixed = 4;
+    const found = try api.decoded(wire.Recount, try api.call(.post, path, token, ""));
+    try equal(@as(u32, 3), found.ledgers);
+    try equal(@as(u32, 4), found.fixed);
+    const health = try api.decoded(wire.Health, try api.call(.get, health_path, token, ""));
+    try equalText("hoje, 09:05", health.totals.?.when);
+    try expect(health.totals.?.wrong);
+    api.totals.fails = true;
+    try refusedWith(&api, .service_unavailable, "admin.totals.failed", api.call(.post, path, token, ""));
+}
+
 test "an administrator in the mode generates the code of a CPF, shown once, which Criar usuário takes" {
     var api: Api = undefined;
     try api.init();

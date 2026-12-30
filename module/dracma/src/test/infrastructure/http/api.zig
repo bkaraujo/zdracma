@@ -28,6 +28,8 @@ pub const Api = struct {
     screens: ScreenRoutes = undefined,
     /// Bruno is the administrator; the health is the server at ease of `domain/admin/samples.zig`.
     admin: AdminRoutes = undefined,
+    totals: @import("../../application/memory_totals.zig").MemoryTotals = .{},
+    recounts: @import("application/usecases/recounts.zig").Recounts = undefined,
     guard: guards.Guard = undefined,
     dispatcher: Dispatcher = undefined,
     /// Transactions begun, as `MemoryBackend` cannot count them.
@@ -47,7 +49,12 @@ pub const Api = struct {
         try self.ledgers.register(&self.router);
         try self.screens.register(&self.router);
         const probe: @import("application/ports/health_probe.zig").HealthProbe = .{ .context = self, .sample_fn = sample };
-        self.admin = .{ .sessions = &self.open, .backend = self.memory.backend(), .use_case = .{ .admins = &admins, .probe = probe } };
+        self.recounts = self.totals.recounts();
+        self.admin = .{
+            .sessions = &self.open,
+            .backend = self.memory.backend(),
+            .use_case = .{ .admins = &admins, .probe = probe, .recounts = &self.recounts },
+        };
         try self.admin.register(&self.router);
     }
 

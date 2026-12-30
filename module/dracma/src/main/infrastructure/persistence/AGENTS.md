@@ -33,6 +33,7 @@ Os três últimos precisam de servidor (`// coverage: off`): o SQL e as linhas s
 |---|---|
 | `health_queries.zig` | O que se mede do PostgreSQL numa conexão do dono: tempo de um `select 1`, versão do servidor, tamanho do banco e a última migração. Nunca falha: o que não responde vai como não medido. |
 | `standalone_probe.zig` | A sonda do standalone: o processo, a conexão da sessão (papel do próprio usuário), a trava do banco e o PostgreSQL medido na conexão que segura a trava. Sem pool, threads de servidor nem HTTP. |
+| `totals_recount.zig` | O recálculo dos totais por mês (aba Manutenção): `ServerTotals` (todos os livros, uma conexão do pool por livro) e `SessionTotals` (`standalone`, na sessão do usuário: as políticas dizem quais). Uma transação `read committed` por livro, que segura a linha dele; só muda as linhas que diferem; `num_version` fica. Se corrigiu algo, regrava a linha do livro para uma gravação do servidor com leitura mais antiga virar conflito. |
 
 ## Linhas do plano de contas (`account`)
 

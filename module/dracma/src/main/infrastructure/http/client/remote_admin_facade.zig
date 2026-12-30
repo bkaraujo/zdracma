@@ -19,7 +19,15 @@ pub const RemoteAdminFacade = struct {
 
     /// Valid while `self` is.
     pub fn facade(self: *RemoteAdminFacade) facades.AdminFacade {
-        return .{ .context = self, .state_fn = state, .enter_fn = enter, .leave_fn = leave, .report_fn = report, .code_fn = signupCode };
+        return .{
+            .context = self,
+            .state_fn = state,
+            .enter_fn = enter,
+            .leave_fn = leave,
+            .report_fn = report,
+            .recount_fn = recount,
+            .code_fn = signupCode,
+        };
     }
 
     fn of(context: *anyopaque) *RemoteAdminFacade {
@@ -58,6 +66,16 @@ pub const RemoteAdminFacade = struct {
             return .{ .refused = refusalOf(err) };
         return switch (outcome) {
             .done => |sent| .{ .done = wire.reportOf(scratch, sent) catch |err| return .{ .refused = refusalOf(err) } },
+            .refused => |refused| .{ .refused = refused.refusal },
+        };
+    }
+
+    fn recount(context: *anyopaque, scratch: Allocator) refusals.Outcome(@import("domain/admin/totals.zig").Recount) {
+        const outcome = of(context).remote.call(wire.Recount, scratch, .post, "/api/v1/admin/totals", null) catch |err| return .{
+            .refused = if (err == error.Failed) @import("domain/admin/admin.zig").recount_failed else refusalOf(err),
+        };
+        return switch (outcome) {
+            .done => |sent| .{ .done = .{ .ledgers = sent.ledgers, .fixed = sent.fixed } },
             .refused => |refused| .{ .refused = refused.refusal },
         };
     }

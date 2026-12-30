@@ -31,4 +31,11 @@ test "the report goes on the wire and comes back the same, levels and all" {
     try equal(health.NoticeLevel.failure, notices[0].level);
     try equal(health.NoticeLevel.warning, notices[1].level);
     try strings("route failed: Broken", notices[0].text);
+
+    try equal(null, back.totals);
+    var recalculated = report;
+    recalculated.totals = .{ .when = "hoje, 09:05", .ledgers = "3", .fixed = "4", .duration = "0,42 s", .wrong = true };
+    const last = try @import("api.zig").encode(scratch, try wire.of(scratch, recalculated));
+    const came = (try wire.reportOf(scratch, try protobuf.decode(wire.Health, scratch, last, .{}))).totals.?;
+    try std.testing.expectEqualDeep(recalculated.totals.?, came);
 }

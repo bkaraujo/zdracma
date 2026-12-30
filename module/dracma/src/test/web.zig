@@ -1539,6 +1539,29 @@ test "Administração: in the menu of an administrator; the password typed again
 
     try b.click("[data-action=refresh]");
     try b.waitText(".toast:last-child .text", "Saúde atualizada");
+
+    // Manutenção: the totals recalculated once confirmed, and the last recalculation.
+    try b.click("[role=tab][data-tab='1']");
+    try b.waitText("[data-totals] [data-empty]", "Nenhum recálculo desde que o processo começou.");
+    try b.click("[data-action=recount]");
+    try b.waitText(".dialog h2", "Recalcular totalizadores");
+    try b.click(".dialog [data-action=cancel]");
+    try b.wait("!document.querySelector('.dialog')");
+    try b.click("[data-action=recount]");
+    try b.click(".dialog [data-action=confirm]");
+    try b.waitText(".toast:last-child .text", "Totalizadores recalculados: nada a corrigir");
+    try b.waitText("[data-total=last]", "hoje, 09:05");
+    try b.waitText("[data-total=fixed]", "0");
+    setup.served.api.totals.found.fixed = 4;
+    try b.click("[data-action=recount]");
+    try b.click(".dialog [data-action=confirm]");
+    try b.waitText(".toast:last-child .text", "Totalizadores recalculados: 4 corrigidos");
+    try b.waitText("[data-total=fixed].attention", "4");
+    setup.served.api.totals.fails = true;
+    try b.click("[data-action=recount]");
+    try b.click(".dialog [data-action=confirm]");
+    try b.waitText(".toast:last-child .text", "O recálculo falhou no banco. Os livros já conferidos ficaram certos; tente de novo.");
+    try b.waitText("[data-total=fixed]", "4");
     try b.click("[data-banner] [data-action=leave]");
     try b.waitText(".toast:last-child .text", "Modo administrador encerrado");
     try b.waitSelector("[data-locked]");
