@@ -10,7 +10,7 @@ const Allocator = std.mem.Allocator;
 
 const stores = @import("application/ports/ledger_store.zig");
 const logger = @import("commons/logger.zig");
-const pg = @import("commons/persistence/driver/postgresql.zig");
+const persistence = @import("commons/persistence.zig");
 const events = @import("domain/replication/event.zig");
 const replicas = @import("domain/replication/replica.zig");
 const ids = @import("domain/shared/id.zig");
@@ -50,7 +50,7 @@ pub const FinanceLedger = struct {
     }
 
     // coverage: off
-    fn read(self: *FinanceLedger, conn: *pg.Connection, gpa: Allocator, ledger: Id) !replicas.Replica {
+    fn read(self: *FinanceLedger, conn: *persistence.Connection, gpa: Allocator, ledger: Id) !replicas.Replica {
         var arena: std.heap.ArenaAllocator = .init(gpa);
         defer arena.deinit();
         var text: [36]u8 = undefined;
@@ -86,7 +86,7 @@ pub const FinanceLedger = struct {
 
     /// One transaction.
     // coverage: off
-    fn keep(conn: *pg.Connection, scratch: Allocator, replica: *const replicas.Replica, payloads: []const events.Payload) !void {
+    fn keep(conn: *persistence.Connection, scratch: Allocator, replica: *const replicas.Replica, payloads: []const events.Payload) !void {
         var text: [36]u8 = undefined;
         try conn.exec("begin", &.{});
         changed(conn, scratch, replica, payloads, ids.text(replica.ledger.id, &text)) catch |err| {
@@ -101,7 +101,13 @@ pub const FinanceLedger = struct {
     /// The version first, as the server does: a client of the server that read the ledger before has to read it again, and
     /// the row of the ledger is held before any other.
     // coverage: off
-    fn changed(conn: *pg.Connection, scratch: Allocator, replica: *const replicas.Replica, payloads: []const events.Payload, key: []const u8) !void {
+    fn changed(
+        conn: *persistence.Connection,
+        scratch: Allocator,
+        replica: *const replicas.Replica,
+        payloads: []const events.Payload,
+        key: []const u8,
+    ) !void {
         const rows = @import("infrastructure/persistence/finance_rows.zig");
         try conn.exec(rows.advance, &.{key});
 

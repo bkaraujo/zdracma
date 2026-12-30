@@ -4,7 +4,7 @@
 const std = @import("std");
 const Allocator = std.mem.Allocator;
 
-const pg = @import("commons/persistence/driver/postgresql.zig");
+const persistence = @import("commons/persistence.zig");
 const health = @import("domain/admin/health.zig");
 
 /// The least the server can answer: only its time counts.
@@ -22,7 +22,7 @@ pub const Measured = struct { database: health.Database, lost: bool = false };
 
 /// What `conn` answers; its texts live in `scratch`.
 // coverage: off
-pub fn measure(scratch: Allocator, conn: *pg.Connection) Measured {
+pub fn measure(scratch: Allocator, conn: *persistence.Connection) Measured {
     const clock = @import("commons/clock.zig");
     const start = clock.micros();
     conn.exec(round_trip, &.{}) catch |err| return .{ .database = .{ .unmeasured = .failed }, .lost = err == error.ConnectionLost };

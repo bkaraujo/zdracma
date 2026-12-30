@@ -13,7 +13,8 @@ const Allocator = std.mem.Allocator;
 const directories = @import("application/ports/access_directory.zig");
 const concurrency = @import("commons/concurrency.zig");
 const logger = @import("commons/logger.zig");
-const pg = @import("commons/persistence/driver/postgresql.zig");
+const persistence = @import("commons/persistence.zig");
+const pg = persistence.postgresql;
 const access = @import("domain/access/access.zig");
 const Named = @import("domain/preferences/settings.zig").Named;
 const ids = @import("domain/shared/id.zig");
@@ -50,10 +51,10 @@ pub fn matches(gpa: Allocator, io: std.Io, hash: []const u8, password: []const u
 /// (which ends a transaction that only read) or by the end of the request.
 pub const Link = struct {
     context: *anyopaque,
-    acquire_fn: *const fn (*anyopaque) anyerror!*pg.Connection,
+    acquire_fn: *const fn (*anyopaque) anyerror!*persistence.Connection,
     release_fn: *const fn (*anyopaque) void,
 
-    pub fn acquire(self: Link) !*pg.Connection {
+    pub fn acquire(self: Link) !*persistence.Connection {
         return self.acquire_fn(self.context);
     }
 
@@ -151,7 +152,7 @@ pub const ServerAccessDirectory = struct {
         var options = self.roles orelse return false;
         options.user = credentials.login;
         options.password = credentials.password;
-        const opened = pg.Connection.open(self.gpa, self.io, options) catch |err| switch (err) {
+        const opened = pg.PgConnection.open(self.gpa, self.io, options) catch |err| switch (err) {
             error.AuthenticationFailed => return false,
             else => return err,
         };
@@ -297,7 +298,7 @@ pub const ServerAccessDirectory = struct {
         var guest: [36]u8 = undefined;
         const found = try self.single(sql.find_guest, &.{spec.login}, &guest) orelse return error.NotFound;
         var out: [36]u8 = undefined;
-        const params = [_]pg.Param{ ids.text(spec.ledger, &in), found, try self.user(&me), spec.role.code() };
+        const params = [_]persistence.Param{ ids.text(spec.ledger, &in), found, try self.user(&me), spec.role.code() };
         if (try self.single(sql.is_member, params[0..2], &out) != null) return error.AlreadyExists;
         _ = try self.single(sql.invite, &params, &out) orelse return error.Denied;
     }
@@ -320,7 +321,7 @@ pub const ServerAccessDirectory = struct {
         var in: [36]u8 = undefined;
         var who: [36]u8 = undefined;
         var out: [36]u8 = undefined;
-        const params = [_]pg.Param{ ids.text(ledger, &in), ids.text(member, &who), try self.user(&me) };
+        const params = [_]persistence.Param{ ids.text(ledger, &in), ids.text(member, &who), try self.user(&me) };
         _ = try self.single(sql.remove_member, &params, &out) orelse return error.NotFound;
     }
 
@@ -339,7 +340,7 @@ pub const ServerAccessDirectory = struct {
         var me: [36]u8 = undefined;
         var in: [36]u8 = undefined;
         var out: [36]u8 = undefined;
-        const params = [_]pg.Param{ ids.text(ledger, &in), try self.user(&me) };
+        const params = [_]persistence.Param{ ids.text(ledger, &in), try self.user(&me) };
         _ = try self.single(sql.owned, &params, &out) orelse return error.Denied;
         try self.call(sql.remove_legs, params[0..1]);
         try self.call(sql.remove_ledger, params[0..1]);
@@ -367,14 +368,14 @@ pub const ServerAccessDirectory = struct {
 
     /// Runs `text`, dropping what it answers.
     // coverage: off
-    fn call(self: *ServerAccessDirectory, text: []const u8, params: []const pg.Param) !void {
+    fn call(self: *ServerAccessDirectory, text: []const u8, params: []const persistence.Param) !void {
         const conn = try self.link.acquire();
         conn.exec(text, params) catch |err| return settled(conn, err);
     }
 
     /// The first column of the first row, copied to `out`; null when there is no row.
     // coverage: off
-    fn single(self: *ServerAccessDirectory, text: []const u8, params: []const pg.Param, out: *[36]u8) !?[]const u8 {
+    fn single(self: *ServerAccessDirectory, text: []const u8, params: []const persistence.Param, out: *[36]u8) !?[]const u8 {
         const conn = try self.link.acquire();
         var answered = conn.query(text, params) catch |err| return settled(conn, err);
         defer answered.finish();
@@ -397,7 +398,7 @@ pub const ServerAccessDirectory = struct {
         comptime width: usize,
         comptime map: fn (Allocator, [width][]const u8) rows.Error!T,
         text: []const u8,
-        params: []const pg.Param,
+        params: []const persistence.Param,
     ) ![]const T {
         var found: std.ArrayList(T) = .empty;
         const conn = try self.link.acquire();
@@ -414,7 +415,7 @@ pub const ServerAccessDirectory = struct {
 
 /// The error of the port for what the server refused, or `err` as it is.
 // coverage: off
-fn settled(conn: *pg.Connection, err: anyerror) anyerror {
+fn settled(conn: *persistence.Connection, err: anyerror) anyerror {
     if (err != error.Postgres) return err;
     return rows.refused(conn.lastCode()) orelse {
         logger.warn(module_name, "access refused by the server: {s}", .{conn.lastCode()});
@@ -425,7 +426,7 @@ fn settled(conn: *pg.Connection, err: anyerror) anyerror {
 /// The initial administrator of the server, as the configuration says it when the server starts: with a password, it
 /// signs in with it (the row is made the first time); with none, it has no hash and nobody signs in as it.
 // coverage: off
-pub fn keepInitialAdmin(gpa: Allocator, io: std.Io, conn: *pg.Connection, password: []const u8) !void {
+pub fn keepInitialAdmin(gpa: Allocator, io: std.Io, conn: *persistence.Connection, password: []const u8) !void {
     if (password.len == 0) {
         try conn.exec(sql.block_user, &.{access.initial_admin_cpf});
         return logger.info(module_name, "initial administrator blocked: no password configured", .{});
@@ -441,7 +442,7 @@ const reload_pause_setting = "reload_pause_s";
 
 /// The pause between reloads an administrator kept, in seconds; null when none did, or what is there is no pause.
 // coverage: off
-pub fn reloadPause(conn: *pg.Connection) !?u32 {
+pub fn reloadPause(conn: *persistence.Connection) !?u32 {
     var answered = try conn.query(sql.setting, &.{reload_pause_setting});
     defer answered.finish();
     const row = try answered.next() orelse return null;

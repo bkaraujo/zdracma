@@ -5,7 +5,7 @@
 const std = @import("std");
 
 const concurrency = @import("commons/concurrency.zig");
-const pg = @import("commons/persistence/driver/postgresql.zig");
+const persistence = @import("commons/persistence.zig");
 const tree = @import("commons/serializer/tree.zig");
 const reload = @import("domain/access/reload.zig");
 
@@ -39,15 +39,15 @@ pub const Database = struct {
     user: []const u8 = "dracma",
     /// Longest wait for the server to take a connection, and for each answer until the session is open; also for an idle
     /// connection to prove it still works. 0 is no limit.
-    connect_timeout_ms: u32 = (pg.Timeouts{}).connect_ms,
+    connect_timeout_ms: u32 = (persistence.Timeouts{}).connect_ms,
     /// The server cancels a statement that runs, or waits for a lock, longer than this; 0 is no limit. The migrations and
     /// the import of the Java data have none.
-    statement_timeout_ms: u32 = (pg.Timeouts{}).statement_ms,
+    statement_timeout_ms: u32 = (persistence.Timeouts{}).statement_ms,
     /// A server silent for this long while it owes an answer is gone, and the connection is dropped; 0 is no limit. Above
     /// `statement_timeout_ms`, or it ends the statement first.
-    response_timeout_ms: u32 = (pg.Timeouts{}).response_ms,
+    response_timeout_ms: u32 = (persistence.Timeouts{}).response_ms,
 
-    pub fn options(self: Database, password: []const u8) pg.Options {
+    pub fn options(self: Database, password: []const u8) persistence.postgresql.Options {
         return .{
             .host = self.host,
             .port = self.port,
@@ -164,9 +164,9 @@ pub fn parse(arena: std.mem.Allocator, text: []const u8) !Config {
     const server = root.get("server") orelse tree.Value.null;
     try fill(arena, Admin, &out.admin, root.get("admin"));
     try fill(arena, Client, &out.client, root.get("client"));
-    const persistence = server.get("persistence") orelse tree.Value.null;
-    try fill(arena, Database, &out.database, persistence.get("database"));
-    try fill(arena, concurrency.PoolSettings, &out.pool, persistence.get("pool"));
+    const stored = server.get("persistence") orelse tree.Value.null;
+    try fill(arena, Database, &out.database, stored.get("database"));
+    try fill(arena, concurrency.PoolSettings, &out.pool, stored.get("pool"));
     try fill(arena, concurrency.ThreadPoolOptions, &out.threads, server.get("threads"));
     try fill(arena, Http, &out.http, server.get("http"));
     try fill(arena, Session, &out.session, server.get("session"));

@@ -4,6 +4,8 @@
 const std = @import("std");
 const Writer = std.Io.Writer;
 
+const types = @import("persistence/driver/types.zig");
+
 /// Scope of the log lines of this file.
 const module_name: []const u8 = "commons.persistence.driver";
 
@@ -11,40 +13,29 @@ const module_name: []const u8 = "commons.persistence.driver";
 const param_max = 128;
 
 /// One line for the SQL and another for the parameters, when there are any.
-pub fn sent(sql: []const u8, params: []const ?[]const u8) void {
+pub fn sent(sql: []const u8, params: []const types.Param) void {
     const logger = @import("logger.zig");
-    logger.trace(module_name, "sql: {f}", .{Sql{ .text = sql }});
-    if (params.len > 0) logger.verbose(module_name, "{f}", .{Params{ .sql = sql, .values = params }});
+    logger.trace(module_name, "sql: {f}", .{types.LoggedSql{ .text = sql }});
+    if (params.len > 0) logger.verbose(module_name, "{f}", .{types.LoggedParams{ .sql = sql, .values = params }});
 }
 
-/// The SQL in one line; one that quotes a password stops at its first quote.
-const Sql = struct {
-    text: []const u8,
+pub fn formatSql(self: types.LoggedSql, w: *Writer) Writer.Error!void {
+    if (std.ascii.findIgnoreCase(self.text, "password '") == null) return flat(w, self.text);
+    var pieces = std.mem.splitAny(u8, self.text, "\"'");
+    try flat(w, pieces.first());
+    try w.writeAll("***");
+}
 
-    pub fn format(self: Sql, w: *Writer) Writer.Error!void {
-        if (std.ascii.findIgnoreCase(self.text, "password '") == null) return flat(w, self.text);
-        var pieces = std.mem.splitAny(u8, self.text, "\"'");
-        try flat(w, pieces.first());
-        try w.writeAll("***");
+pub fn formatParams(self: types.LoggedParams, w: *Writer) Writer.Error!void {
+    const secret = std.ascii.findIgnoreCase(self.sql, "password") != null or std.ascii.findIgnoreCase(self.sql, "_hash") != null;
+    for (self.values, 1..) |param, number| {
+        if (number > 1) try w.writeAll(", ");
+        try w.print("${d}=", .{number});
+        if (secret) try w.writeAll("***") else try value(w, param);
     }
-};
+}
 
-/// `$1='a', $2=null`; all hidden in a statement that handles a password or a hash of one.
-const Params = struct {
-    sql: []const u8,
-    values: []const ?[]const u8,
-
-    pub fn format(self: Params, w: *Writer) Writer.Error!void {
-        const secret = std.ascii.findIgnoreCase(self.sql, "password") != null or std.ascii.findIgnoreCase(self.sql, "_hash") != null;
-        for (self.values, 1..) |param, number| {
-            if (number > 1) try w.writeAll(", ");
-            try w.print("${d}=", .{number});
-            if (secret) try w.writeAll("***") else try value(w, param);
-        }
-    }
-};
-
-fn value(w: *Writer, param: ?[]const u8) Writer.Error!void {
+fn value(w: *Writer, param: types.Param) Writer.Error!void {
     const text = param orelse return w.writeAll("null");
     var end = @min(text.len, param_max);
     // Not in the middle of a character.

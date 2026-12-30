@@ -7,7 +7,7 @@ const std = @import("std");
 const Allocator = std.mem.Allocator;
 
 const logger = @import("commons/logger.zig");
-const pg = @import("commons/persistence/driver/postgresql.zig");
+const persistence = @import("commons/persistence.zig");
 const migrations = @import("infrastructure/persistence/schema/migrations.zig");
 const plan = @import("infrastructure/persistence/schema/plan.zig");
 
@@ -37,7 +37,7 @@ pub const key = "6874163303";
 
 /// How many migrations ran now.
 // coverage: off
-pub fn migrate(gpa: Allocator, connection: *pg.Connection) !usize {
+pub fn migrate(gpa: Allocator, connection: *persistence.Connection) !usize {
     logger.trace(module_name, "migrations checking ({d} known)", .{migrations.all.len});
     var arena: std.heap.ArenaAllocator = .init(gpa);
     defer arena.deinit();
@@ -56,7 +56,7 @@ pub fn migrate(gpa: Allocator, connection: *pg.Connection) !usize {
 }
 
 // coverage: off
-fn begun(connection: *pg.Connection) !bool {
+fn begun(connection: *persistence.Connection) !bool {
     var rows = try connection.query(begun_statement, &.{});
     defer rows.finish();
     const row = try rows.next() orelse return false;
@@ -65,7 +65,7 @@ fn begun(connection: *pg.Connection) !bool {
 
 /// Runs what is missing, with the turn.
 // coverage: off
-fn migrateNow(arena: Allocator, connection: *pg.Connection) !usize {
+fn migrateNow(arena: Allocator, connection: *persistence.Connection) !usize {
     try connection.exec("select pg_advisory_lock($1::bigint)", &.{key});
     defer connection.exec("select pg_advisory_unlock($1::bigint)", &.{key}) catch {};
     try connection.script(bootstrap);
@@ -85,7 +85,7 @@ fn migrateNow(arena: Allocator, connection: *pg.Connection) !usize {
 }
 
 // coverage: off
-fn applied(arena: Allocator, connection: *pg.Connection) ![]const plan.Applied {
+fn applied(arena: Allocator, connection: *persistence.Connection) ![]const plan.Applied {
     var list: std.ArrayList(plan.Applied) = .empty;
     var rows = try connection.query(applied_statement, &.{});
     defer rows.finish();
@@ -97,7 +97,7 @@ fn applied(arena: Allocator, connection: *pg.Connection) ![]const plan.Applied {
 }
 
 // coverage: off
-fn run(connection: *pg.Connection, migration: migrations.Migration) !void {
+fn run(connection: *persistence.Connection, migration: migrations.Migration) !void {
     logger.trace(module_name, "migration {d} running", .{migration.version});
     try connection.script(migration.script);
     var version: [10]u8 = undefined;

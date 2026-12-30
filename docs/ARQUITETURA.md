@@ -80,7 +80,7 @@ Regra única de como e onde criar mensagem de log (pedido do dono, 29/12/2026).
 | O que aconteceu | Quem loga | Exemplo |
 |---|---|---|
 | Fato de negócio (entrou, criou, removeu) | o caso de uso, em `application/usecases/`, por onde toda interface passa | `AccessUseCase.signIn` |
-| Recurso aberto ou fechado | o próprio recurso, em `init`/`open`/`start` e `deinit`/`close`/`stop` | `postgresql.zig`, `object_pool.zig`, `journal.zig` |
+| Recurso aberto ou fechado | o próprio recurso, em `init`/`open`/`start` e `deinit`/`close`/`stop` | `persistence/provider/postgresql/driver.zig`, `object_pool.zig`, `journal.zig` |
 | Tela aberta | a casca de cada interface, porque trocar de tela não passa por caso de uso | `Application.sayOpen` (nativa), `render` do `app.js` (web, no console do navegador) |
 | Requisição HTTP | o filtro do servidor, nunca cada rota | `request_log.zig` |
 | Instrução SQL | o driver, nunca quem consulta | `statement_log.zig` |

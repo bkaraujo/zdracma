@@ -4,7 +4,8 @@ const io = std.testing.io;
 const net = std.Io.net;
 
 const logger = @import("logger.zig");
-const pg = @import("persistence/driver/postgresql.zig");
+const persistence = @import("persistence.zig");
+const pg = persistence.postgresql;
 const Reference = @import("scram_reference.zig").Reference;
 
 const Message = struct { tag: u8, body: []const u8 };
@@ -117,8 +118,8 @@ const Fake = struct {
         gpa.destroy(self);
     }
 
-    fn open(self: *const Fake) !*pg.Connection {
-        return pg.Connection.open(gpa, io, .{ .port = self.port, .database = "dracma", .user = "dracma", .password = "pencil" });
+    fn open(self: *const Fake) !*persistence.Connection {
+        return pg.PgConnection.open(gpa, io, .{ .port = self.port, .database = "dracma", .user = "dracma", .password = "pencil" });
     }
 };
 
@@ -313,17 +314,17 @@ test "does not open without a server" {
     var server = try address.listen(io, .{});
     const port = server.socket.address.getPort();
     server.deinit(io);
-    try std.testing.expectError(error.Unreachable, pg.Connection.open(gpa, io, .{ .port = port, .database = "d", .user = "u", .password = "p" }));
+    try std.testing.expectError(error.Unreachable, pg.PgConnection.open(gpa, io, .{ .port = port, .database = "d", .user = "u", .password = "p" }));
 }
 
 test "does not open on a host that is no name" {
-    try std.testing.expectError(error.Unreachable, pg.Connection.open(gpa, io, .{ .host = "not a host", .database = "d", .user = "u", .password = "p" }));
+    try std.testing.expectError(error.Unreachable, pg.PgConnection.open(gpa, io, .{ .host = "not a host", .database = "d", .user = "u", .password = "p" }));
 }
 
 test "opens on an address" {
     const fake = try Fake.start(welcomeOnly);
     defer fake.stop();
-    const connection = try pg.Connection.open(gpa, io, .{ .host = "127.0.0.1", .port = fake.port, .database = "d", .user = "u", .password = "p" });
+    const connection = try pg.PgConnection.open(gpa, io, .{ .host = "127.0.0.1", .port = fake.port, .database = "d", .user = "u", .password = "p" });
     connection.close();
 }
 
@@ -368,7 +369,7 @@ test "reads rows in place, null and empty values apart" {
     try std.testing.expectEqualStrings("y", second.text(2));
     try std.testing.expectEqual(null, try rows.next());
     try std.testing.expectEqual(null, try rows.next());
-    try std.testing.expectEqual('I', connection.status);
+    try std.testing.expectEqual(.none, connection.transaction);
 
     try std.testing.expectError(pg.Error.Postgres, connection.exec("select boom", &.{}));
     try std.testing.expectEqualStrings("boom", connection.lastMessage());
@@ -416,8 +417,8 @@ fn muteAfterWelcome(peer: *Peer) !void {
     try mute(peer);
 }
 
-fn impatient(fake: *const Fake, timeouts: pg.Timeouts) !*pg.Connection {
-    return pg.Connection.open(gpa, io, .{ .port = fake.port, .database = "d", .user = "u", .password = "p", .timeouts = timeouts });
+fn impatient(fake: *const Fake, timeouts: persistence.Timeouts) !*persistence.Connection {
+    return pg.PgConnection.open(gpa, io, .{ .port = fake.port, .database = "d", .user = "u", .password = "p", .timeouts = timeouts });
 }
 
 test "a server that takes the connection and never answers does not hold the open" {
@@ -476,8 +477,8 @@ test "the limit of a statement goes with the session, and changes with it" {
     const connection = try impatient(fake, .{ .statement_ms = 700 });
     defer connection.close();
     try connection.setTimeouts(connection.timeouts.unlimited());
-    try std.testing.expectEqual(pg.Timeouts{ .statement_ms = 0, .response_ms = 0, .idle_transaction_ms = 0 }, connection.timeouts);
-    try std.testing.expectEqual(0, connection.transport.socket.timeout_ms);
+    try std.testing.expectEqual(persistence.Timeouts{ .statement_ms = 0, .response_ms = 0, .idle_transaction_ms = 0 }, connection.timeouts);
+    try std.testing.expectEqual(0, pg.PgConnection.of(connection).transport.socket.timeout_ms);
 }
 
 fn scripts(peer: *Peer) !void {
@@ -494,6 +495,9 @@ fn scripts(peer: *Peer) !void {
     _ = try peer.read();
     try peer.send('C', "SELECT 1\x00");
     try peer.send('Z', "T");
+    _ = try peer.read();
+    try peer.send('E', "SERROR\x00C42601\x00Msyntax error\x00\x00");
+    try peer.send('Z', "E");
     _ = peer.read() catch {};
 }
 
@@ -507,11 +511,13 @@ test "runs a script of many statements, and answers its error after the server i
     try std.testing.expectError(pg.Error.Postgres, connection.script("create schema"));
     try std.testing.expectEqualStrings("syntax error", connection.lastMessage());
     try std.testing.expectEqualStrings("42601", connection.lastCode());
-    try std.testing.expectEqual('I', connection.status);
+    try std.testing.expectEqual(.none, connection.transaction);
     try connection.script("select 1");
-    try std.testing.expectEqual('T', connection.status);
+    try std.testing.expectEqual(.open, connection.transaction);
     try std.testing.expectError(pg.Error.Protocol, connection.script("select 1\x00; drop schema a"));
     try std.testing.expect(!connection.broken);
+    try std.testing.expectError(pg.Error.Postgres, connection.script("selec 1"));
+    try std.testing.expectEqual(.failed, connection.transaction);
 }
 
 test "a script on a server that went away marks the connection broken" {
@@ -535,7 +541,7 @@ test "the password goes in clear only to this machine" {
     defer fake.stop();
     // An address of this machine that does not say so.
     const options: pg.Options = .{ .host = "0.0.0.0", .port = fake.port, .database = "d", .user = "u", .password = "pencil" };
-    try std.testing.expectError(error.UnsupportedAuthentication, pg.Connection.open(gpa, io, options));
+    try std.testing.expectError(error.UnsupportedAuthentication, pg.PgConnection.open(gpa, io, options));
 }
 
 fn crowded(peer: *Peer) !void {
@@ -544,7 +550,7 @@ fn crowded(peer: *Peer) !void {
 }
 
 /// Logs a statement with the driver at `level`, and expects one line for each of `expected`, ending as it.
-fn expectLogged(level: logger.LogLevel, sql: []const u8, params: []const pg.Param, expected: []const []const u8) !void {
+fn expectLogged(level: logger.LogLevel, sql: []const u8, params: []const persistence.Param, expected: []const []const u8) !void {
     const MemoryChannel = @import("logger/memory_channel.zig").MemoryChannel;
     var sink = MemoryChannel.init(gpa);
     defer sink.deinit();
@@ -565,7 +571,7 @@ fn expectLogged(level: logger.LogLevel, sql: []const u8, params: []const pg.Para
 test "the log has the SQL at trace, and its parameters in another line at verbose" {
     const sql = "select a\n    from t where b = $1 and c = $2";
     const shown = " - sql: select a from t where b = $1 and c = $2";
-    const params = [_]pg.Param{ "x\ny", null };
+    const params = [_]persistence.Param{ "x\ny", null };
     try expectLogged(.debug, sql, &params, &.{});
     try expectLogged(.trace, sql, &params, &.{shown});
     try expectLogged(.verbose, sql, &params, &.{ shown, " - $1='x y', $2=null" });

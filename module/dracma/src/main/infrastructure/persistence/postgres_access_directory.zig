@@ -7,7 +7,8 @@ const Allocator = std.mem.Allocator;
 
 const directories = @import("application/ports/access_directory.zig");
 const logger = @import("commons/logger.zig");
-const pg = @import("commons/persistence/driver/postgresql.zig");
+const persistence = @import("commons/persistence.zig");
+const pg = persistence.postgresql;
 const access = @import("domain/access/access.zig");
 const Named = @import("domain/preferences/settings.zig").Named;
 const ids = @import("domain/shared/id.zig");
@@ -26,7 +27,7 @@ pub const PostgresAccessDirectory = struct {
     /// The claim of the mode on the database: without it nothing is written (`error.Unclaimed`). None, it is not asked.
     holder: ?*Holder = null,
     /// The connection of the user of the session; null before signing in.
-    session: ?*pg.Connection = null,
+    session: ?*persistence.Connection = null,
     /// The directory that only reads: its session is opened and closed with this one, so that the lists and the opening
     /// of a ledger never wait for a change. It signs in and writes nothing itself.
     twin: ?*PostgresAccessDirectory = null,
@@ -73,7 +74,7 @@ pub const PostgresAccessDirectory = struct {
     }
 
     // coverage: off
-    pub fn connection(self: *PostgresAccessDirectory) !*pg.Connection {
+    pub fn connection(self: *PostgresAccessDirectory) !*persistence.Connection {
         const session = self.session orelse return error.NotSignedIn;
         // A connection that fell does not come back, and the password was not kept: Entrar again.
         return if (session.broken) error.Expired else session;
@@ -81,7 +82,7 @@ pub const PostgresAccessDirectory = struct {
 
     /// The connection of the session for a write, with the database still of this mode.
     // coverage: off
-    fn writing(self: *PostgresAccessDirectory) !*pg.Connection {
+    fn writing(self: *PostgresAccessDirectory) !*persistence.Connection {
         const conn = try self.connection();
         try self.claimed();
         return conn;
@@ -100,7 +101,7 @@ pub const PostgresAccessDirectory = struct {
         var options = self.options;
         options.user = credentials.login;
         options.password = credentials.password;
-        const opened = pg.Connection.open(self.gpa, self.io, options) catch |err| switch (err) {
+        const opened = pg.PgConnection.open(self.gpa, self.io, options) catch |err| switch (err) {
             error.AuthenticationFailed => return null,
             else => return err,
         };
@@ -129,7 +130,7 @@ pub const PostgresAccessDirectory = struct {
     // coverage: off
     fn pair(self: *PostgresAccessDirectory, options: pg.Options) !void {
         const twin = self.twin orelse return;
-        const opened = try pg.Connection.open(self.gpa, self.io, options);
+        const opened = try pg.PgConnection.open(self.gpa, self.io, options);
         twin.guard.lockUncancelable(twin.io);
         defer twin.guard.unlock(twin.io);
         twin.session = opened;
@@ -142,7 +143,7 @@ pub const PostgresAccessDirectory = struct {
         var options = self.options;
         options.user = login;
         options.password = password;
-        const opened = pg.Connection.open(self.gpa, self.io, options) catch |err| switch (err) {
+        const opened = pg.PgConnection.open(self.gpa, self.io, options) catch |err| switch (err) {
             error.AuthenticationFailed => return false,
             else => return err,
         };
@@ -176,7 +177,7 @@ pub const PostgresAccessDirectory = struct {
         const self = of(context);
         const provisioning = @import("infrastructure/persistence/schema/provisioning.zig");
         try self.claimed();
-        const owner = try pg.Connection.open(self.gpa, self.io, self.options);
+        const owner = try pg.PgConnection.open(self.gpa, self.io, self.options);
         defer owner.close();
         provisioning.createUser(self.gpa, self.io, owner, user) catch |err| return settled(owner, err);
     }
@@ -276,7 +277,7 @@ pub const PostgresAccessDirectory = struct {
 
 /// The name of the user of the connection, copied to `out`; null when it is no user of `dracma`.
 // coverage: off
-fn named(conn: *pg.Connection, out: []u8) !?[]const u8 {
+fn named(conn: *persistence.Connection, out: []u8) !?[]const u8 {
     var answered = try conn.query(rows.who, &.{});
     defer answered.finish();
     const row = try answered.next() orelse return null;
@@ -288,7 +289,7 @@ fn named(conn: *pg.Connection, out: []u8) !?[]const u8 {
 
 /// The error of the port for what the server refused, or `err` as it is.
 // coverage: off
-fn settled(conn: *pg.Connection, err: anyerror) anyerror {
+fn settled(conn: *persistence.Connection, err: anyerror) anyerror {
     if (err != error.Postgres) return err;
     return rows.refused(conn.lastCode()) orelse {
         logger.warn(module_name, "access refused by the server: {s}", .{conn.lastCode()});
@@ -298,20 +299,20 @@ fn settled(conn: *pg.Connection, err: anyerror) anyerror {
 
 /// `settled`, on the connection of the session: once it fell, the session is over.
 // coverage: off
-fn ended(conn: *pg.Connection, err: anyerror) anyerror {
+fn ended(conn: *persistence.Connection, err: anyerror) anyerror {
     return if (conn.broken) error.Expired else settled(conn, err);
 }
 
 /// Writes with `sql`, dropping what it answers.
 // coverage: off
-fn call(self: *PostgresAccessDirectory, sql: []const u8, params: []const pg.Param) !void {
+fn call(self: *PostgresAccessDirectory, sql: []const u8, params: []const persistence.Param) !void {
     const conn = try self.writing();
     conn.exec(sql, params) catch |err| return ended(conn, err);
 }
 
 /// Writes with `sql`: the first column of the first row, copied to `out`; null when there is no row.
 // coverage: off
-fn single(self: *PostgresAccessDirectory, sql: []const u8, params: []const pg.Param, out: *[36]u8) !?[]const u8 {
+fn single(self: *PostgresAccessDirectory, sql: []const u8, params: []const persistence.Param, out: *[36]u8) !?[]const u8 {
     const conn = try self.writing();
     var answered = conn.query(sql, params) catch |err| return ended(conn, err);
     defer answered.finish();
@@ -336,7 +337,7 @@ fn Listing(comptime T: type, comptime width: usize, comptime map: fn (Allocator,
 
 /// Every row of the query `Q`, mapped.
 // coverage: off
-fn list(self: *PostgresAccessDirectory, scratch: Allocator, comptime Q: type, params: []const pg.Param) ![]const Q.Item {
+fn list(self: *PostgresAccessDirectory, scratch: Allocator, comptime Q: type, params: []const persistence.Param) ![]const Q.Item {
     self.guard.lockUncancelable(self.io);
     defer self.guard.unlock(self.io);
     const conn = try self.connection();

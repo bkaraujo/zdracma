@@ -62,8 +62,8 @@ const Shared = struct {
 /// The database pool, looked after on the reactor, while the server runs.
 // coverage: off
 fn persist(init: std.process.Init, settings: config.Config, shared: Shared, while_running: Hook) !void {
-    const pg_driver = @import("commons/persistence/pooling/pg_driver.zig");
-    var source = pg_driver.Source{
+    const pg = @import("commons/persistence.zig").postgresql;
+    var source = pg.PoolSource{
         .gpa = init.gpa,
         .io = init.io,
         .options = settings.database.options(init.environ_map.get("DRACMA_DB_PASSWORD") orelse ""),
@@ -80,11 +80,11 @@ fn persist(init: std.process.Init, settings: config.Config, shared: Shared, whil
     // What an administrator kept on the screen comes before the file.
     var ready = settings;
     if (try holder.reloadPause()) |seconds| ready.session.reload_pause_s = seconds;
-    var pool = try pg_driver.Pool.init(init.gpa, init.io, "main", pg_driver.factory(&source), settings.pool.overridden("main"));
+    var pool = try pg.Pool.init(init.gpa, init.io, "main", pg.poolFactory(&source), settings.pool.overridden("main"));
     defer pool.deinit();
 
     const every = pool.settings.maintenance_interval_ms;
-    var upkeep = concurrency.Periodic.init(shared.reactor, init.io, every, .{ .context = &pool, .run = pg_driver.Pool.lookAfter });
+    var upkeep = concurrency.Periodic.init(shared.reactor, init.io, every, .{ .context = &pool, .run = pg.Pool.lookAfter });
     try upkeep.start();
     defer upkeep.stop();
     // Writes are refused (`guard.zig`) from when the claim is seen lost until it is taken again.

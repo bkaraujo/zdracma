@@ -2,7 +2,7 @@
 //! database, and it opens only when none does. Each `server` shares it with the other servers. PostgreSQL keeps the claim
 //! on the connection that took it (an advisory lock of the session) and lets it go when that connection closes, also when
 //! the process dies: the connection that claims stays open while the process runs.
-const pg = @import("commons/persistence/driver/postgresql.zig");
+const persistence = @import("commons/persistence.zig");
 
 /// Scope of the log lines of this file.
 const module_name: []const u8 = "dracma.infrastructure.persistence.schema";
@@ -41,7 +41,7 @@ pub fn granted(cell: ?[]const u8) Error!void {
 
 /// Claims the database on `connection`, which must stay open while the claim is needed.
 // coverage: off
-pub fn take(connection: *pg.Connection, kind: Kind) !void {
+pub fn take(connection: *persistence.Connection, kind: Kind) !void {
     const logger = @import("commons/logger.zig");
     logger.trace(module_name, "claim taking ({t})", .{kind});
     var rows = try connection.query(statement(kind), &.{key});

@@ -28,7 +28,7 @@ Na ordem em que as funções rodam: cada passo é chamado pelo anterior, pela me
 ## Código
 
 - `module/commons/src/main/protocol/http/server/server.zig`
-- `module/commons/src/main/persistence/pooling/`
+- `module/commons/src/main/persistence/provider/postgresql/`
 - `module/dracma/src/main/infrastructure/http/server/backend.zig`
 - `module/dracma/src/main/domain/access/reload.zig`
 - `module/dracma/src/main/infrastructure/http/server/sessions.zig`

@@ -9,8 +9,7 @@ const std = @import("std");
 const Allocator = std.mem.Allocator;
 
 const TotalsKeeper = @import("application/ports/totals_keeper.zig").TotalsKeeper;
-const pg = @import("commons/persistence/driver/postgresql.zig");
-const Pool = @import("commons/persistence/pooling/pg_driver.zig").Pool;
+const persistence = @import("commons/persistence.zig");
 const Recount = @import("domain/admin/totals.zig").Recount;
 const Directory = @import("infrastructure/persistence/postgres_access_directory.zig").PostgresAccessDirectory;
 
@@ -47,7 +46,7 @@ pub const sql = struct {
 
 /// The server: every ledger, each on a connection of the pool given back before the next.
 pub const ServerTotals = struct {
-    pool: *Pool,
+    pool: *persistence.postgresql.Pool,
 
     pub fn keeper(self: *ServerTotals) TotalsKeeper {
         return .{ .context = self, .recount_fn = recount };
@@ -97,7 +96,7 @@ pub const SessionTotals = struct {
     }
 };
 
-fn listed(scratch: Allocator, conn: *pg.Connection) ![]const []const u8 {
+fn listed(scratch: Allocator, conn: *persistence.Connection) ![]const []const u8 {
     var out: std.ArrayList([]const u8) = .empty;
     var answered = try conn.query(sql.ledgers, &.{});
     defer answered.finish();
@@ -107,7 +106,7 @@ fn listed(scratch: Allocator, conn: *pg.Connection) ![]const []const u8 {
 
 /// One ledger, counted in `out` once it is committed. In `read committed`, what follows the lock sees all that was
 /// written before it.
-fn corrected(scratch: Allocator, conn: *pg.Connection, key: []const u8, out: *Recount) !void {
+fn corrected(scratch: Allocator, conn: *persistence.Connection, key: []const u8, out: *Recount) !void {
     try conn.exec("begin isolation level read committed", &.{});
 
     const reading = @import("infrastructure/persistence/finance_reading.zig");

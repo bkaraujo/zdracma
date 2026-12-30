@@ -62,18 +62,17 @@ pub const Backend = struct {
 pub const Postgres = struct {
     gpa: Allocator,
     io: std.Io,
-    pool: *Pool,
+    pool: *pg.Pool,
     /// How many passwords are worked out at once (`gateFor`).
     gate: ?*concurrency.Gate = null,
     /// Where a user made by the standalone mode signs in the first time (`ServerAccessDirectory.roles`).
     roles: ?pg.Options = null,
 
     const concurrency = @import("commons/concurrency.zig");
-    const pg_driver = @import("commons/persistence/pooling/pg_driver.zig");
-    const pg = @import("commons/persistence/driver/postgresql.zig");
+    const persistence = @import("commons/persistence.zig");
+    const pg = persistence.postgresql;
     const Directory = @import("infrastructure/persistence/server_access_directory.zig").ServerAccessDirectory;
     const rows = @import("infrastructure/persistence/access_rows.zig");
-    pub const Pool = pg_driver.Pool;
 
     const begin_statement = "begin isolation level repeatable read";
 
@@ -90,7 +89,7 @@ pub const Postgres = struct {
     const Open = struct {
         owner: *Postgres,
         /// Taken at the first statement of the request; null until then and once given back.
-        lease: ?Pool.Lease = null,
+        lease: ?pg.Pool.Lease = null,
         directory: Directory,
         ledger: @import("infrastructure/persistence/server_ledger.zig").ServerLedger,
 
@@ -131,7 +130,7 @@ pub const Postgres = struct {
 
     /// The connection of the transaction, taken from the pool and opened the first time.
     // coverage: off
-    fn acquire(context: *anyopaque) anyerror!*pg.Connection {
+    fn acquire(context: *anyopaque) anyerror!*persistence.Connection {
         const open: *Open = @ptrCast(@alignCast(context));
         if (open.lease) |lease| return lease.object;
         const pool = open.owner.pool;
@@ -163,7 +162,7 @@ pub const Postgres = struct {
 
         const logger = @import("commons/logger.zig");
         // PostgreSQL answers the `commit` of a failed transaction with a rollback, and no error.
-        if (lease.object.status == 'E') {
+        if (lease.object.transaction == .failed) {
             logger.warn(module_name, "commit of a failed transaction refused", .{});
             rollBack(pool, lease);
             return error.TransactionFailed;
@@ -179,7 +178,7 @@ pub const Postgres = struct {
     }
 
     // coverage: off
-    fn rollBack(pool: *Pool, lease: Pool.Lease) void {
+    fn rollBack(pool: *pg.Pool, lease: pg.Pool.Lease) void {
         lease.object.exec("rollback", &.{}) catch return pool.discard(lease);
         pool.release(lease);
     }

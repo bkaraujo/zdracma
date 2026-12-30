@@ -5,7 +5,8 @@ const std = @import("std");
 
 const concurrency = @import("commons/concurrency.zig");
 const logger = @import("commons/logger.zig");
-const pg = @import("commons/persistence/driver/postgresql.zig");
+const persistence = @import("commons/persistence.zig");
+const pg = persistence.postgresql;
 const claim = @import("infrastructure/persistence/schema/claim.zig");
 
 /// Scope of the log lines of this file.
@@ -26,9 +27,9 @@ pub fn supported(number: u32) bool {
 /// The connection that holds the claim: close it when the mode ends, which lets the claim go. It keeps to the limits of
 /// `options`, but while a migration runs (`migrator`).
 // coverage: off
-pub fn prepare(gpa: std.mem.Allocator, io: std.Io, options: pg.Options, kind: claim.Kind) !*pg.Connection {
+pub fn prepare(gpa: std.mem.Allocator, io: std.Io, options: pg.Options, kind: claim.Kind) !*persistence.Connection {
     logger.trace(module_name, "database preparing ({t})", .{kind});
-    const connection = try pg.Connection.open(gpa, io, options);
+    const connection = try pg.PgConnection.open(gpa, io, options);
     errdefer connection.close();
     try checkVersion(connection);
     try claim.take(connection, kind);
@@ -40,7 +41,7 @@ pub fn prepare(gpa: std.mem.Allocator, io: std.Io, options: pg.Options, kind: cl
 
 /// `error.DatabaseTooOld` for a server without the security fixes `supported` asks for.
 // coverage: off
-fn checkVersion(connection: *pg.Connection) !void {
+fn checkVersion(connection: *persistence.Connection) !void {
     var rows = try connection.query("select current_setting('server_version_num')", &.{});
     const row = try rows.next() orelse return error.Protocol;
     const number = try std.fmt.parseInt(u32, row.get(0) orelse "", 10);
@@ -63,7 +64,7 @@ pub const Holder = struct {
     options: pg.Options,
     kind: claim.Kind,
     /// Only of who has the turn (`enter`).
-    connection: ?*pg.Connection = null,
+    connection: ?*persistence.Connection = null,
     /// 1 while someone uses `connection`.
     turn: std.atomic.Value(u32) = .init(0),
     held: std.atomic.Value(bool) = .init(false),
@@ -133,7 +134,7 @@ pub const Holder = struct {
 
     /// The connection of the claim, for a query; `giveBack` after, also when it is null (the claim is not held).
     // coverage: off
-    pub fn borrow(self: *Holder) ?*pg.Connection {
+    pub fn borrow(self: *Holder) ?*persistence.Connection {
         self.enter();
         return self.connection;
     }

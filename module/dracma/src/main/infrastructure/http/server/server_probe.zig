@@ -7,6 +7,7 @@ const Allocator = std.mem.Allocator;
 
 const HealthProbe = @import("application/ports/health_probe.zig").HealthProbe;
 const concurrency = @import("commons/concurrency.zig");
+const persistence = @import("commons/persistence.zig");
 const http = @import("commons/protocol/http.zig");
 const health = @import("domain/admin/health.zig");
 const Process = @import("infrastructure/health/process.zig").Process;
@@ -16,7 +17,7 @@ const sessions = @import("infrastructure/http/server/sessions.zig");
 /// What the probe watches, all of it borrowed from the server; `max_connections` is the limit of HTTP, not of the pool.
 pub const ServerProbe = struct {
     process: *const Process,
-    pool: *backends.Postgres.Pool,
+    pool: *persistence.postgresql.Pool,
     threads: *concurrency.ThreadPool,
     meter: *const http.Meter,
     sessions: *sessions.Sessions,
@@ -65,7 +66,7 @@ pub const ServerProbe = struct {
     }
 };
 
-pub fn poolOf(stats: backends.Postgres.Pool.Stats, acquire_timeout_ms: u32, lease_timeout_ms: u32) health.Pool {
+pub fn poolOf(stats: persistence.postgresql.Pool.Stats, acquire_timeout_ms: u32, lease_timeout_ms: u32) health.Pool {
     return .{
         .max = stats.max,
         .idle = stats.idle,

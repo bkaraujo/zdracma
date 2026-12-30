@@ -5,7 +5,7 @@
 const std = @import("std");
 const Allocator = std.mem.Allocator;
 
-const pg = @import("commons/persistence/driver/postgresql.zig");
+const persistence = @import("commons/persistence.zig");
 const events = @import("domain/replication/event.zig");
 const replicas = @import("domain/replication/replica.zig");
 const Replica = replicas.Replica;
@@ -19,10 +19,10 @@ const Moved = std.array_hash_map.Auto(Id, void);
 
 /// What every write needs: the connection, the ledger in memory and its id in text, a scratch arena, and where the
 /// accounts moved are noted.
-const At = struct { scratch: Allocator, conn: *pg.Connection, replica: *const Replica, key: []const u8, moved: *Moved };
+const At = struct { scratch: Allocator, conn: *persistence.Connection, replica: *const Replica, key: []const u8, moved: *Moved };
 
 // coverage: off
-pub fn write(scratch: Allocator, conn: *pg.Connection, replica: *const Replica, payloads: []const events.Payload) !void {
+pub fn write(scratch: Allocator, conn: *persistence.Connection, replica: *const Replica, payloads: []const events.Payload) !void {
     var buffer: [36]u8 = undefined;
     var moved: Moved = .empty;
     const at: At = .{ .scratch = scratch, .conn = conn, .replica = replica, .key = ids.text(replica.ledger.id, &buffer), .moved = &moved };
@@ -91,7 +91,7 @@ fn transactionOf(at: At, id: Id) !void {
 
     const headers = @import("infrastructure/persistence/transaction_row_mapper.zig");
     const header = try headers.values(at.scratch, found.*);
-    var first: [7]pg.Param = undefined;
+    var first: [7]persistence.Param = undefined;
     first[0] = at.key;
     @memcpy(first[1..], header[0..6]);
     try conn.exec(rows.upsert_transaction, &first);
@@ -102,7 +102,7 @@ fn transactionOf(at: At, id: Id) !void {
     const splits = @import("infrastructure/persistence/split_row_mapper.zig");
     for (try assembler.splitsOf(at.scratch, found.*)) |split| {
         const values = try splits.values(at.scratch, split);
-        var params: [12]pg.Param = undefined;
+        var params: [12]persistence.Param = undefined;
         params[0] = at.key;
         @memcpy(params[1..], values[0..11]);
         try conn.exec(rows.insert_split, &params);
@@ -166,7 +166,7 @@ fn groupOf(at: At, id: Id) !void {
 fn itemOf(at: At, id: Id) !void {
     const item = at.replica.ledger.projects.items.get(id) orelse return removed(at, rows.delete_item, id);
     const amount = try texts.centsText(at.scratch, item.expected.cents);
-    const params = [_]pg.Param{ at.key, try text(at, id), try text(at, item.project), try text(at, item.account), item.description, amount };
+    const params = [_]persistence.Param{ at.key, try text(at, id), try text(at, item.project), try text(at, item.account), item.description, amount };
     try at.conn.exec(rows.upsert_item, &params);
 }
 
@@ -174,7 +174,7 @@ fn itemOf(at: At, id: Id) !void {
 fn ruleOf(at: At, id: Id) !void {
     const rule = at.replica.ledger.rules.map.get(id) orelse return removed(at, rows.delete_rule, id);
     const uses = try std.fmt.allocPrint(at.scratch, "{d}", .{rule.uses});
-    const params = [_]pg.Param{ at.key, try text(at, id), rule.prefix, try text(at, rule.category), uses };
+    const params = [_]persistence.Param{ at.key, try text(at, id), rule.prefix, try text(at, rule.category), uses };
     try at.conn.exec(rows.upsert_rule, &params);
 }
 

@@ -10,7 +10,8 @@ const io = std.testing.io;
 
 const AccessUseCase = @import("application/usecases/access_use_case.zig").AccessUseCase;
 const concurrency = @import("commons/concurrency.zig");
-const pg = @import("commons/persistence/driver/postgresql.zig");
+const persistence = @import("commons/persistence.zig");
+const pg = persistence.postgresql;
 const PostgresAccessDirectory = @import("infrastructure/persistence/postgres_access_directory.zig").PostgresAccessDirectory;
 const migrator = @import("infrastructure/persistence/schema/migrator.zig");
 
@@ -27,15 +28,15 @@ const Server = struct {
         } };
     }
 
-    fn owner(self: *const Server) !*pg.Connection {
-        return pg.Connection.open(gpa, io, self.options);
+    fn owner(self: *const Server) !*persistence.Connection {
+        return pg.PgConnection.open(gpa, io, self.options);
     }
 
-    fn as(self: *const Server, login: []const u8, password: []const u8) !*pg.Connection {
+    fn as(self: *const Server, login: []const u8, password: []const u8) !*persistence.Connection {
         var options = self.options;
         options.user = login;
         options.password = password;
-        return pg.Connection.open(gpa, io, options);
+        return pg.PgConnection.open(gpa, io, options);
     }
 };
 
@@ -47,7 +48,7 @@ fn variable(a: std.mem.Allocator, name: []const u8) ![]const u8 {
 }
 
 /// The first column of the first row, as an integer.
-fn count(connection: *pg.Connection, sql: []const u8, params: []const pg.Param) !i64 {
+fn count(connection: *persistence.Connection, sql: []const u8, params: []const persistence.Param) !i64 {
     var rows = try connection.query(sql, params);
     defer rows.finish();
     const row = try rows.next() orelse return error.NoRow;
@@ -55,7 +56,7 @@ fn count(connection: *pg.Connection, sql: []const u8, params: []const pg.Param) 
 }
 
 /// The first column of the first row, copied into `out`.
-fn single(connection: *pg.Connection, sql: []const u8, params: []const pg.Param, out: []u8) ![]const u8 {
+fn single(connection: *persistence.Connection, sql: []const u8, params: []const persistence.Param, out: []u8) ![]const u8 {
     var rows = try connection.query(sql, params);
     defer rows.finish();
     const row = try rows.next() orelse return error.NoRow;
@@ -126,7 +127,7 @@ const People = struct {
         return self.names[at][0..self.lengths[at]];
     }
 
-    fn drop(self: *const People, owner: *pg.Connection) void {
+    fn drop(self: *const People, owner: *persistence.Connection) void {
         for (0..3) |at| {
             const theirs = "(select cod_ledger from finance.ledger_member m join app.app_user u on u.id_user = m.cod_user " ++
                 "where u.txt_cpf = $1)";
@@ -364,7 +365,7 @@ fn transactionNamed(book: *const books.Book, name: []const u8) !@import("domain/
 
 /// The totals by month kept in the database are what the legs of `whole` add up to, and what a screen reads of the ledger
 /// makes it show the same as the ledger whole.
-fn expectTotals(connection: *pg.Connection, scratch: std.mem.Allocator, whole: *const @import("domain/ledger/ledger.zig").Ledger) !void {
+fn expectTotals(connection: *persistence.Connection, scratch: std.mem.Allocator, whole: *const @import("domain/ledger/ledger.zig").Ledger) !void {
     const reading = @import("infrastructure/persistence/finance_reading.zig");
     const parts = @import("infrastructure/http/memory_parts.zig");
     var text: [36]u8 = undefined;
@@ -396,7 +397,7 @@ fn expectTotals(connection: *pg.Connection, scratch: std.mem.Allocator, whole: *
 
 /// Each screen, worked out on what it reads of the ledger and on the ledger whole.
 const Screens = struct {
-    connection: *pg.Connection,
+    connection: *persistence.Connection,
     scratch: std.mem.Allocator,
     whole: *const @import("domain/ledger/ledger.zig").Ledger,
     key: []const u8,
@@ -581,7 +582,7 @@ const Screens = struct {
 
 /// Three sums of the ledger made wrong, as who changes the database from outside does: one of another value, one missing
 /// and one of a month with nothing.
-fn spoil(owner: *pg.Connection, ledger: []const u8) !void {
+fn spoil(owner: *persistence.Connection, ledger: []const u8) !void {
     try owner.exec("delete from finance.account_month where ctid = (select min(ctid) from finance.account_month where cod_ledger = $1)", &.{ledger});
     try owner.exec("update finance.account_month set dec_incoming = dec_incoming + 1 " ++
         "where ctid = (select min(ctid) from finance.account_month where cod_ledger = $1)", &.{ledger});
@@ -593,7 +594,7 @@ fn spoil(owner: *pg.Connection, ledger: []const u8) !void {
 /// reads the ledger corrects nothing, and a write that read before a correction is a conflict.
 fn expectRecounted(
     server: Server,
-    owner: *pg.Connection,
+    owner: *persistence.Connection,
     people: struct { writer: *PostgresAccessDirectory, reader: *PostgresAccessDirectory },
     scratch: std.mem.Allocator,
     whole: *const @import("domain/ledger/ledger.zig").Ledger,
@@ -614,8 +615,8 @@ fn expectRecounted(
     try std.testing.expectEqual(0, (try writer.keeper().recount(scratch)).fixed);
 
     try spoil(owner, ledger);
-    var source = pg_driver.Source{ .gpa = gpa, .io = io, .options = server.options };
-    var pool = try pg_driver.Pool.init(gpa, io, "totals", pg_driver.factory(&source), .{ .max_size = 1 });
+    var source = pg.PoolSource{ .gpa = gpa, .io = io, .options = server.options };
+    var pool = try pg.Pool.init(gpa, io, "totals", pg.poolFactory(&source), .{ .max_size = 1 });
     defer pool.deinit();
     const late = try server.owner();
     defer late.close();
@@ -830,7 +831,7 @@ const java_rows = [_][]const u8{
     "insert into public.category_rule values (" ++ uid(15) ++ ", 'COMPRA', " ++ uid(7) ++ ", 3, now(), now())",
 };
 
-fn dropJava(owner: *pg.Connection) void {
+fn dropJava(owner: *persistence.Connection) void {
     owner.exec("delete from app.legacy_import", &.{}) catch {};
     for (java_tables) |sql| {
         const name = std.mem.sliceTo(sql["create table ".len..], ' ');
@@ -928,8 +929,8 @@ test "the server keeps each user to its own ledgers, over one shared pool logged
     const people: People = try .init();
     defer people.drop(owner);
 
-    var source = pg_driver.Source{ .gpa = gpa, .io = io, .options = server.options };
-    var pool = try pg_driver.Pool.init(gpa, io, "test", pg_driver.factory(&source), .{});
+    var source = pg.PoolSource{ .gpa = gpa, .io = io, .options = server.options };
+    var pool = try pg.Pool.init(gpa, io, "test", pg.poolFactory(&source), .{});
     defer pool.deinit();
     var postgres: backends.Postgres = .{ .gpa = gpa, .io = io, .pool = &pool };
     var api: Api = undefined;
@@ -1055,8 +1056,8 @@ test "a user of the standalone signs in on the server: with its hash, or the fir
     const directory = @import("infrastructure/persistence/server_access_directory.zig");
     try owner.exec(directory.sql.block_user, &.{people.login(1)});
 
-    var source = pg_driver.Source{ .gpa = gpa, .io = io, .options = server.options };
-    var pool = try pg_driver.Pool.init(gpa, io, "test", pg_driver.factory(&source), .{});
+    var source = pg.PoolSource{ .gpa = gpa, .io = io, .options = server.options };
+    var pool = try pg.Pool.init(gpa, io, "test", pg.poolFactory(&source), .{});
     defer pool.deinit();
     var postgres: backends.Postgres = .{ .gpa = gpa, .io = io, .pool = &pool };
     var api: Api = undefined;
@@ -1085,7 +1086,7 @@ test "a user of the standalone signs in on the server: with its hash, or the fir
 }
 
 /// Keeps the code of the CPF, as an administrator would, and gives what Criar usuário types.
-fn codeFor(owner: *pg.Connection, login: []const u8) ![]const u8 {
+fn codeFor(owner: *persistence.Connection, login: []const u8) ![]const u8 {
     const signup_code = @import("domain/access/signup_code.zig");
     const directory = @import("infrastructure/persistence/server_access_directory.zig");
     const hash = signup_code.hash("K7QM4XPD".*);
@@ -1097,14 +1098,13 @@ fn codeFor(owner: *pg.Connection, login: []const u8) ![]const u8 {
 const hash_text = 128;
 
 const backends = @import("infrastructure/http/server/backend.zig");
-const pg_driver = @import("commons/persistence/pooling/pg_driver.zig");
 const Id = @import("domain/shared/id.zig").Id;
 
 /// The backend of the server, counted: transactions begun and finished, queries of the guard, and the most connections
 /// lent at once (seen as each transaction ends, when it still holds its own).
 const Metered = struct {
     inner: backends.Backend,
-    pool: *pg_driver.Pool,
+    pool: *pg.Pool,
     begun: std.atomic.Value(u32) = .init(0),
     finished: std.atomic.Value(u32) = .init(0),
     roles: std.atomic.Value(u32) = .init(0),
@@ -1323,8 +1323,8 @@ test "stress: many users at once over a pool of few connections, none seeing wha
         tenant.* = .{ .login = try scratch.dupe(u8, &cpfOf(first)) };
     }
 
-    var source = pg_driver.Source{ .gpa = gpa, .io = io, .options = server.options };
-    var pool = try pg_driver.Pool.init(gpa, io, "stress", pg_driver.factory(&source), .{ .max_size = connections, .acquire_timeout_ms = 120_000 });
+    var source = pg.PoolSource{ .gpa = gpa, .io = io, .options = server.options };
+    var pool = try pg.Pool.init(gpa, io, "stress", pg.poolFactory(&source), .{ .max_size = connections, .acquire_timeout_ms = 120_000 });
     defer pool.deinit();
     var gate = try backends.Postgres.gateFor(gpa, io, 8);
     defer gate.deinit();
@@ -1393,8 +1393,8 @@ test "a ledger over the server: read with its version, one change per version, a
     const people: People = try .init();
     defer people.drop(owner);
 
-    var source = pg_driver.Source{ .gpa = gpa, .io = io, .options = server.options };
-    var pool = try pg_driver.Pool.init(gpa, io, "test", pg_driver.factory(&source), .{ .max_size = 2 });
+    var source = pg.PoolSource{ .gpa = gpa, .io = io, .options = server.options };
+    var pool = try pg.Pool.init(gpa, io, "test", pg.poolFactory(&source), .{ .max_size = 2 });
     defer pool.deinit();
     var postgres: backends.Postgres = .{ .gpa = gpa, .io = io, .pool = &pool };
     var api: Api = undefined;
@@ -1458,8 +1458,8 @@ test "a commit the database did not do is an error, and its connection is not le
     const owner = try server.owner();
     defer owner.close();
     _ = try migrator.migrate(gpa, owner);
-    var source = pg_driver.Source{ .gpa = gpa, .io = io, .options = server.options };
-    var pool = try pg_driver.Pool.init(gpa, io, "test", pg_driver.factory(&source), .{ .max_size = 1 });
+    var source = pg.PoolSource{ .gpa = gpa, .io = io, .options = server.options };
+    var pool = try pg.Pool.init(gpa, io, "test", pg.poolFactory(&source), .{ .max_size = 1 });
     defer pool.deinit();
     var postgres: backends.Postgres = .{ .gpa = gpa, .io = io, .pool = &pool };
     const user: @import("domain/access/access.zig").Actor = .{ .user = @splat(7) };
@@ -1495,8 +1495,8 @@ test "a request reads the ledger at one instant, and loses to a change kept sinc
     _ = try migrator.migrate(gpa, owner);
     const people: People = try .init();
     defer people.drop(owner);
-    var source = pg_driver.Source{ .gpa = gpa, .io = io, .options = server.options };
-    var pool = try pg_driver.Pool.init(gpa, io, "test", pg_driver.factory(&source), .{ .max_size = 2 });
+    var source = pg.PoolSource{ .gpa = gpa, .io = io, .options = server.options };
+    var pool = try pg.Pool.init(gpa, io, "test", pg.poolFactory(&source), .{ .max_size = 2 });
     defer pool.deinit();
     var postgres: backends.Postgres = .{ .gpa = gpa, .io = io, .pool = &pool };
     const backend = postgres.backend();
@@ -1559,7 +1559,7 @@ test "a request reads the ledger at one instant, and loses to a change kept sinc
 /// Removes the ledger `key` from another thread: as the server does, or as the user of the standalone.
 const Removal = struct {
     unit: ?backends.Unit = null,
-    alice: ?*pg.Connection = null,
+    alice: ?*persistence.Connection = null,
     ledger: @import("domain/shared/id.zig").Id,
     failed: ?anyerror = null,
 
@@ -1602,8 +1602,8 @@ test "removing a ledger waits for a change on its way, with no deadlock" {
     var user_buffer: [36]u8 = undefined;
     const user = ids.parse(try single(alice, "select app.current_user_id()", &.{}, &user_buffer)).?;
 
-    var source = pg_driver.Source{ .gpa = gpa, .io = io, .options = server.options };
-    var pool = try pg_driver.Pool.init(gpa, io, "test", pg_driver.factory(&source), .{ .max_size = 1 });
+    var source = pg.PoolSource{ .gpa = gpa, .io = io, .options = server.options };
+    var pool = try pg.Pool.init(gpa, io, "test", pg.poolFactory(&source), .{ .max_size = 1 });
     defer pool.deinit();
     var postgres: backends.Postgres = .{ .gpa = gpa, .io = io, .pool = &pool };
     const unit = try postgres.backend().begin(scratch, .{ .user = user, .ledger = ledger, .role = .owner });
@@ -1652,9 +1652,9 @@ test "a transaction left open and idle ends on the server, and its connection is
     var arena: std.heap.ArenaAllocator = .init(gpa);
     defer arena.deinit();
     const server: Server = try .init(arena.allocator());
-    var source = pg_driver.Source{ .gpa = gpa, .io = io, .options = server.options };
+    var source = pg.PoolSource{ .gpa = gpa, .io = io, .options = server.options };
     source.options.timeouts.idle_transaction_ms = 100;
-    var pool = try pg_driver.Pool.init(gpa, io, "test", pg_driver.factory(&source), .{ .max_size = 1, .validate_on_acquire = false });
+    var pool = try pg.Pool.init(gpa, io, "test", pg.poolFactory(&source), .{ .max_size = 1, .validate_on_acquire = false });
     defer pool.deinit();
     const lease = try pool.acquire();
     try lease.object.exec("begin", &.{});
@@ -1685,7 +1685,7 @@ test "the legs of a transaction go past 999" {
 /// A fiber that runs one slow query on a connection of `pool`, then gives it back.
 const SlowQuery = struct {
     fiber: concurrency.Fiber = undefined,
-    pool: *pg_driver.Pool,
+    pool: *pg.Pool,
     seconds: []const u8,
     ok: bool = false,
     done: std.Io.Event = .unset,
@@ -1730,8 +1730,8 @@ test "slow queries in fibers leave their one thread free, and more fibers than c
     var reactor = try concurrency.Reactor.init(gpa, io, &threads, .{ .slots = 64 });
     try reactor.start();
     defer reactor.deinit();
-    var source = pg_driver.Source{ .gpa = gpa, .io = io, .options = server.options };
-    var pool = try pg_driver.Pool.init(gpa, io, "fibers", pg_driver.factory(&source), .{ .max_size = 4, .acquire_timeout_ms = 10_000 });
+    var source = pg.PoolSource{ .gpa = gpa, .io = io, .options = server.options };
+    var pool = try pg.Pool.init(gpa, io, "fibers", pg.poolFactory(&source), .{ .max_size = 4, .acquire_timeout_ms = 10_000 });
     defer pool.deinit();
 
     var warm: [4]SlowQuery = @splat(.{ .pool = &pool, .seconds = "0" });
@@ -1777,8 +1777,8 @@ test "stress: a server with room for fewer connections than the pool wants serve
     var options = server.options;
     options.user = people.login(0);
     options.password = "pencil";
-    var source = pg_driver.Source{ .gpa = gpa, .io = io, .options = options };
-    var pool = try pg_driver.Pool.init(gpa, io, "crowded", pg_driver.factory(&source), .{ .max_size = 6, .acquire_timeout_ms = 20_000 });
+    var source = pg.PoolSource{ .gpa = gpa, .io = io, .options = options };
+    var pool = try pg.Pool.init(gpa, io, "crowded", pg.poolFactory(&source), .{ .max_size = 6, .acquire_timeout_ms = 20_000 });
     defer pool.deinit();
     // The first one is open before the others ask: with none of its own to wait for, a pool fails.
     pool.release(try pool.acquire());
@@ -1807,7 +1807,7 @@ const SlowRoutes = struct {
             return http.Response.init(.ok, body);
         }
         if (!std.mem.eql(u8, request.path, "/slow")) return http.Response.init(.ok, "fast");
-        const pool: *pg_driver.Pool = @ptrCast(@alignCast(context));
+        const pool: *pg.Pool = @ptrCast(@alignCast(context));
         const lease = try pool.acquire();
         defer pool.release(lease);
         try lease.object.exec("select pg_sleep(0.5)", &.{});
@@ -1856,8 +1856,8 @@ test "stress: slow queries hold the database, and a request that needs none stil
     var reactor = try concurrency.Reactor.init(gpa, io, &threads, .{ .slots = 256 });
     try reactor.start();
     defer reactor.deinit();
-    var source = pg_driver.Source{ .gpa = gpa, .io = io, .options = server.options };
-    var pool = try pg_driver.Pool.init(gpa, io, "slow", pg_driver.factory(&source), .{ .max_size = 2, .acquire_timeout_ms = 30_000 });
+    var source = pg.PoolSource{ .gpa = gpa, .io = io, .options = server.options };
+    var pool = try pg.Pool.init(gpa, io, "slow", pg.poolFactory(&source), .{ .max_size = 2, .acquire_timeout_ms = 30_000 });
     defer pool.deinit();
     var http = @import("commons/protocol/http.zig").Server.init(gpa, io, .{ .handler = .{ .context = &pool, .call = SlowRoutes.handle } });
     try http.start(0, &reactor);
@@ -1892,8 +1892,8 @@ test "stress: the health of Administração, with the pool held by slow queries,
     var reactor = try concurrency.Reactor.init(gpa, io, &threads, .{ .slots = 256 });
     try reactor.start();
     defer reactor.deinit();
-    var source = pg_driver.Source{ .gpa = gpa, .io = io, .options = server.options };
-    var pool = try pg_driver.Pool.init(gpa, io, "slow", pg_driver.factory(&source), .{ .max_size = 2, .acquire_timeout_ms = 30_000 });
+    var source = pg.PoolSource{ .gpa = gpa, .io = io, .options = server.options };
+    var pool = try pg.Pool.init(gpa, io, "slow", pg.poolFactory(&source), .{ .max_size = 2, .acquire_timeout_ms = 30_000 });
     defer pool.deinit();
     var http = @import("commons/protocol/http.zig").Server.init(gpa, io, .{ .handler = .{ .context = &pool, .call = SlowRoutes.handle } });
     try http.start(0, &reactor);
@@ -1954,8 +1954,8 @@ test "stress: slow clients and a pool held by slow queries leave the server answ
     var reactor = try concurrency.Reactor.init(gpa, io, &threads, .{ .slots = 512 });
     try reactor.start();
     defer reactor.deinit();
-    var source = pg_driver.Source{ .gpa = gpa, .io = io, .options = server.options };
-    var pool = try pg_driver.Pool.init(gpa, io, "slow", pg_driver.factory(&source), .{ .max_size = 2, .acquire_timeout_ms = 30_000 });
+    var source = pg.PoolSource{ .gpa = gpa, .io = io, .options = server.options };
+    var pool = try pg.Pool.init(gpa, io, "slow", pg.poolFactory(&source), .{ .max_size = 2, .acquire_timeout_ms = 30_000 });
     defer pool.deinit();
     var http = @import("commons/protocol/http.zig").Server.init(gpa, io, .{
         .handler = .{ .context = &pool, .call = SlowRoutes.handle },
@@ -2011,8 +2011,8 @@ test "stress: a pool with no room in time refuses the requests over it, and serv
     var reactor = try concurrency.Reactor.init(gpa, io, &threads, .{ .slots = 256 });
     try reactor.start();
     defer reactor.deinit();
-    var source = pg_driver.Source{ .gpa = gpa, .io = io, .options = server.options };
-    var pool = try pg_driver.Pool.init(gpa, io, "short", pg_driver.factory(&source), .{ .max_size = 2, .acquire_timeout_ms = 100 });
+    var source = pg.PoolSource{ .gpa = gpa, .io = io, .options = server.options };
+    var pool = try pg.Pool.init(gpa, io, "short", pg.poolFactory(&source), .{ .max_size = 2, .acquire_timeout_ms = 100 });
     defer pool.deinit();
     var http = @import("commons/protocol/http.zig").Server.init(gpa, io, .{ .handler = .{ .context = &pool, .call = SlowRoutes.handle } });
     try http.start(0, &reactor);
@@ -2035,7 +2035,7 @@ test "stress: a pool with no room in time refuses the requests over it, and serv
 const startup = @import("infrastructure/persistence/schema/startup.zig");
 
 /// Cuts the connection of the claim, as a restart of the server or a network that falls, and waits for it to be gone.
-fn severed(owner: *pg.Connection, holder: *startup.Holder) !void {
+fn severed(owner: *persistence.Connection, holder: *startup.Holder) !void {
     var out: [16]u8 = undefined;
     const pid = try single(holder.borrow().?, "select pg_backend_pid()", &.{}, &out);
     holder.giveBack();

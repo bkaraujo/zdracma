@@ -2,7 +2,7 @@
 const std = @import("std");
 const Allocator = std.mem.Allocator;
 
-const executors = @import("commons/persistence/repository/executor.zig");
+const persistence = @import("commons/persistence.zig");
 const Transaction = @import("domain/ledger/transaction.zig").Transaction;
 const ids = @import("domain/shared/id.zig");
 const texts = @import("infrastructure/persistence/cell_text.zig");
@@ -21,9 +21,9 @@ pub const columns = [_][]const u8{
 };
 
 /// A row read, one cell for each of `columns`.
-pub const Cells = [columns.len]executors.Cell;
+pub const Cells = [columns.len]persistence.Cell;
 /// A row to write, one parameter for each of `columns`.
-pub const Params = [columns.len]executors.Param;
+pub const Params = [columns.len]persistence.Param;
 
 /// `BadRow`: a cell that is missing or that does not read as its column.
 pub const Error = error{BadRow} || Allocator.Error;
@@ -56,11 +56,11 @@ pub fn values(arena: Allocator, transaction: Transaction) Allocator.Error!Params
     };
 }
 
-fn required(cell: executors.Cell) error{BadRow}![]const u8 {
+fn required(cell: persistence.Cell) error{BadRow}![]const u8 {
     return cell orelse error.BadRow;
 }
 
-fn optional(arena: Allocator, cell: executors.Cell) Allocator.Error!?[]const u8 {
+fn optional(arena: Allocator, cell: persistence.Cell) Allocator.Error!?[]const u8 {
     const text = cell orelse return null;
     return try arena.dupe(u8, text);
 }

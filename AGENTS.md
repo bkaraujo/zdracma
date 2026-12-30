@@ -94,7 +94,7 @@ A seção "Caminhos" diz por onde cada ação passa, em passos `arquivo:função
 - HTTPS é dado por um proxy reverso externo; a aplicação só fala HTTP (servidor e cliente). Nada de TLS no `dracma`.
 - O servidor ouve em `dracma.server.http.address` (`127.0.0.1` por padrão); a imagem Docker usa `0.0.0.0`, para a porta publicada chegar a ele.
 - O pool de conexões e o seu teste de stress são de absoluta importância (palavras do dono): mudança no pool
-  (`commons/persistence/pooling/`, `commons/concurrency/object_pool/`), no backend do servidor ou no isolamento entre
+  (`commons/persistence/provider/postgresql/`, `commons/concurrency/object_pool/`), no backend do servidor ou no isolamento entre
   usuários passa pelo teste de stress de `module/dracma/src/test/database.zig` (`zig build test-database`, job `database` do CI).
 - A conexão é tomada por transação, de um pool compartilhado, para servir muitos usuários com poucas conexões. No modo
   `server` o banco não sabe quem pede: o filtro HTTP e o caso de uso garantem que um usuário só toca o que é seu

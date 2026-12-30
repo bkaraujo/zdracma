@@ -5,7 +5,7 @@
 const std = @import("std");
 
 const NewUser = @import("application/ports/access_directory.zig").NewUser;
-const pg = @import("commons/persistence/driver/postgresql.zig");
+const persistence = @import("commons/persistence.zig");
 
 /// Scope of the log lines of this file.
 const module_name: []const u8 = "dracma.infrastructure.persistence.schema";
@@ -31,7 +31,7 @@ pub fn roleStatement(out: []u8, login: []const u8, verifier: []const u8) ![]cons
 }
 
 // coverage: off
-pub fn createUser(gpa: std.mem.Allocator, io: std.Io, connection: *pg.Connection, user: NewUser) !void {
+pub fn createUser(gpa: std.mem.Allocator, io: std.Io, connection: *persistence.Connection, user: NewUser) !void {
     const logger = @import("commons/logger.zig");
     logger.trace(module_name, "user creating", .{});
     var salt: [16]u8 = undefined;
@@ -54,7 +54,7 @@ pub fn createUser(gpa: std.mem.Allocator, io: std.Io, connection: *pg.Connection
 }
 
 // coverage: off
-fn created(connection: *pg.Connection, statement: []const u8, row: []const pg.Param) !void {
+fn created(connection: *persistence.Connection, statement: []const u8, row: []const persistence.Param) !void {
     const sql = @import("infrastructure/persistence/server_access_directory.zig").sql;
     try connection.exec(statement, &.{});
     try connection.exec(sql.create_user, row);

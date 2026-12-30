@@ -7,7 +7,7 @@ const std = @import("std");
 const Allocator = std.mem.Allocator;
 
 const shared = @import("application/ports/shared_ledger.zig");
-const pg = @import("commons/persistence/driver/postgresql.zig");
+const persistence = @import("commons/persistence.zig");
 const ledgers = @import("domain/ledger/ledger.zig");
 const Ledger = ledgers.Ledger;
 const MonthTotal = ledgers.MonthTotal;
@@ -17,7 +17,7 @@ const texts = @import("infrastructure/persistence/cell_text.zig");
 const rows = @import("infrastructure/persistence/finance_rows.zig");
 
 /// The cells of the first `width` columns of `row`.
-fn cellsOf(comptime width: usize, row: pg.Row) [width]?[]const u8 {
+fn cellsOf(comptime width: usize, row: persistence.Row) [width]?[]const u8 {
     var cells: [width]?[]const u8 = undefined;
     for (&cells, 0..) |*cell, at| cell.* = row.get(at);
     return cells;
@@ -34,12 +34,12 @@ fn Read(comptime T: type, comptime width: usize, comptime map: fn (Allocator, [w
 }
 
 /// Every row of the list `Q` of the ledger `key`, into `scratch`.
-fn all(scratch: Allocator, conn: *pg.Connection, key: []const u8, comptime Q: type) ![]const Q.Item {
+fn all(scratch: Allocator, conn: *persistence.Connection, key: []const u8, comptime Q: type) ![]const Q.Item {
     return every(scratch, conn, &.{key}, Q);
 }
 
 /// As `all`, for a list that takes more than the ledger.
-fn every(scratch: Allocator, conn: *pg.Connection, params: []const pg.Param, comptime Q: type) ![]const Q.Item {
+fn every(scratch: Allocator, conn: *persistence.Connection, params: []const persistence.Param, comptime Q: type) ![]const Q.Item {
     var found: std.ArrayList(Q.Item) = .empty;
     var answered = try conn.query(Q.text, params);
     defer answered.finish();
@@ -48,7 +48,7 @@ fn every(scratch: Allocator, conn: *pg.Connection, params: []const pg.Param, com
 }
 
 /// The first column of the first row of `sql`, copied; null for none or `NULL`.
-pub fn first(scratch: Allocator, conn: *pg.Connection, sql: []const u8, params: []const pg.Param) !?[]const u8 {
+pub fn first(scratch: Allocator, conn: *persistence.Connection, sql: []const u8, params: []const persistence.Param) !?[]const u8 {
     var answered = try conn.query(sql, params);
     defer answered.finish();
     const row = try answered.next() orelse return null;
@@ -56,7 +56,7 @@ pub fn first(scratch: Allocator, conn: *pg.Connection, sql: []const u8, params: 
     return try scratch.dupe(u8, value);
 }
 
-pub fn read(gpa: Allocator, scratch: Allocator, conn: *pg.Connection, ledger: Id, key: []const u8) !replicas.Replica {
+pub fn read(gpa: Allocator, scratch: Allocator, conn: *persistence.Connection, ledger: Id, key: []const u8) !replicas.Replica {
     var replica = try charted(gpa, scratch, conn, ledger, key);
     errdefer replica.deinit();
     const kept = &replica.ledger;
@@ -68,7 +68,7 @@ pub fn read(gpa: Allocator, scratch: Allocator, conn: *pg.Connection, ledger: Id
 }
 
 /// The projects, their groups and items, into `kept`.
-fn projected(scratch: Allocator, conn: *pg.Connection, key: []const u8, kept: *Ledger) !void {
+fn projected(scratch: Allocator, conn: *persistence.Connection, key: []const u8, kept: *Ledger) !void {
     const projects = @import("domain/projects/store.zig");
     for (try all(scratch, conn, key, Read(projects.Group, 2, rows.group, rows.read_groups))) |group| try kept.projects.putGroup(group);
     for (try all(scratch, conn, key, Read(rows.Kept, 4, rows.project, rows.read_projects))) |project| {
@@ -79,13 +79,13 @@ fn projected(scratch: Allocator, conn: *pg.Connection, key: []const u8, kept: *L
 }
 
 /// The budgets, into `kept`.
-fn budgeted(scratch: Allocator, conn: *pg.Connection, key: []const u8, kept: *Ledger) !void {
+fn budgeted(scratch: Allocator, conn: *persistence.Connection, key: []const u8, kept: *Ledger) !void {
     const planned = try all(scratch, conn, key, Read(rows.Planned, 4, plannedOf, rows.read_budgets));
     for (try rows.budgetsOf(scratch, planned)) |budget| try kept.budgets.put(budget);
 }
 
 /// The ledger with its chart and its month closed, and nothing else yet.
-fn charted(gpa: Allocator, scratch: Allocator, conn: *pg.Connection, ledger: Id, key: []const u8) !replicas.Replica {
+fn charted(gpa: Allocator, scratch: Allocator, conn: *persistence.Connection, ledger: Id, key: []const u8) !replicas.Replica {
     const charts = @import("domain/ledger/chart.zig");
     const accounts = @import("infrastructure/persistence/account_row_mapper.zig");
     const chart_rows = try all(scratch, conn, key, Read(charts.Account, accounts.columns.len, accounts.map, rows.read_accounts));
@@ -101,7 +101,7 @@ fn charted(gpa: Allocator, scratch: Allocator, conn: *pg.Connection, ledger: Id,
 const Sources = struct { transactions: []const u8, splits: []const u8 };
 
 /// The transactions of `from`, with their legs, into `kept`.
-fn fill(scratch: Allocator, conn: *pg.Connection, params: []const pg.Param, kept: *Ledger, comptime from: Sources) !void {
+fn fill(scratch: Allocator, conn: *persistence.Connection, params: []const persistence.Param, kept: *Ledger, comptime from: Sources) !void {
     const model = @import("domain/ledger/transaction.zig");
     const headers = @import("infrastructure/persistence/transaction_row_mapper.zig");
     const found = try every(scratch, conn, params, Read(model.Transaction, headers.columns.len, headers.map, from.transactions));
@@ -116,13 +116,13 @@ fn fill(scratch: Allocator, conn: *pg.Connection, params: []const pg.Param, kept
 pub const Asked = struct { ledger: Id, key: []const u8, part: shared.Part };
 
 /// What a screen shows: the chart, the month closed, and what the part says; a transaction listed comes whole.
-pub fn part(gpa: Allocator, scratch: Allocator, conn: *pg.Connection, asked: Asked) !replicas.Replica {
+pub fn part(gpa: Allocator, scratch: Allocator, conn: *persistence.Connection, asked: Asked) !replicas.Replica {
     var replica = try charted(gpa, scratch, conn, asked.ledger, asked.key);
     errdefer replica.deinit();
     const kept = &replica.ledger;
     if (asked.part.totals) |months| {
         const days = try daysOf(scratch, months.days());
-        const params = [_]pg.Param{ asked.key, days[0], days[1] };
+        const params = [_]persistence.Param{ asked.key, days[0], days[1] };
         const totals = try every(scratch, conn, &params, Read(MonthTotal, rows.total_columns.len, rows.total, rows.read_totals));
         kept.totals = try replica.arena.allocator().dupe(MonthTotal, totals);
     }

@@ -2,7 +2,7 @@
 const std = @import("std");
 const Allocator = std.mem.Allocator;
 
-const executors = @import("commons/persistence/repository/executor.zig");
+const persistence = @import("commons/persistence.zig");
 const Account = @import("domain/ledger/chart.zig").Account;
 const kind = @import("domain/ledger/kind.zig");
 const ids = @import("domain/shared/id.zig");
@@ -25,9 +25,9 @@ pub const columns = [_][]const u8{
 };
 
 /// A row read, a cell for each of `columns`.
-pub const Cells = [columns.len]executors.Cell;
+pub const Cells = [columns.len]persistence.Cell;
 /// The parameters of a row to write, one for each of `columns`.
-pub const Params = [columns.len]executors.Param;
+pub const Params = [columns.len]persistence.Param;
 
 /// What stops a row from being read: a cell missing or not of its type, or no memory.
 pub const Error = error{BadRow} || Allocator.Error;
@@ -72,12 +72,12 @@ fn identifier(arena: Allocator, id: ids.Id) Allocator.Error![]const u8 {
     return arena.dupe(u8, ids.text(id, &buffer));
 }
 
-fn required(cell: executors.Cell) error{BadRow}![]const u8 {
+fn required(cell: persistence.Cell) error{BadRow}![]const u8 {
     return cell orelse error.BadRow;
 }
 
 /// A whole number of a `numeric` column (the server writes `5`, or `5.0`); null for `NULL`.
-fn number(comptime T: type, cell: executors.Cell) error{BadRow}!?T {
+fn number(comptime T: type, cell: persistence.Cell) error{BadRow}!?T {
     const text = cell orelse return null;
     const whole = text[0 .. std.mem.indexOfScalar(u8, text, '.') orelse text.len];
     return std.fmt.parseInt(T, whole, 10) catch error.BadRow;

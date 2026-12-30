@@ -1,96 +1,83 @@
-//! The repository of one table, generic over its entity (the `JDBCRepository` of the Java): the CRUD comes from the
-//! description of the table, and the entity comes in and out through a `Mapping`, which is a type with:
+//! The functions of `Repository(T, Mapping)`, the repository of one table, generic over its entity (the `JDBCRepository`
+//! of the Java): the CRUD comes from the description of the table, and the entity comes in and out through a `Mapping`,
+//! which is a type with:
 //!
-//! - `table: sql.Table`: the name, the columns, the key and the immutable columns;
+//! - `table: Table`: the name, the columns, the key and the immutable columns;
 //! - `map(arena, cells) !T`: a row, its cells in the order of `table.columns`, into an entity; what it keeps is copied into `arena`;
 //! - `values(arena, entity) ![columns]Param` (optional): the way back, every column as text. Without it the repository only
 //!   reads, and calling a write is a compile error.
 //!
 //! Own SQL, for what the CRUD does not: `findWhere` takes a condition (and an `order by`) built from the constants of the table.
-//! A repository never opens a transaction: the use case does.
+//! A repository never opens a transaction: the use case does. `self` is a pointer to a `Repository` of any type.
 const std = @import("std");
 const Allocator = std.mem.Allocator;
 
-const executors = @import("persistence/repository/executor.zig");
-const Executor = executors.Executor;
-const Param = executors.Param;
+const types = @import("persistence/repository/types.zig");
 
-pub fn Repository(comptime T: type, comptime Mapping: type) type {
-    const sqls = @import("persistence/repository/sql.zig");
-    const table: sqls.Table = Mapping.table;
-    const sql = sqls.Sql(table);
-    const columns = table.columns.len;
-    const keys = table.primary_keys.len;
+pub fn findAll(self: anytype, arena: Allocator) ![]const @TypeOf(self.*).Entity {
+    return read(self, arena, @TypeOf(self.*).sql.select_all, &.{});
+}
 
-    return struct {
-        const Self = @This();
+/// The rows of the table that `tail` bounds: `column ++ " = $1 order by " ++ other`.
+pub fn findWhere(self: anytype, arena: Allocator, comptime tail: []const u8, params: []const types.Param) ![]const @TypeOf(self.*).Entity {
+    return read(self, arena, comptime @TypeOf(self.*).sql.selectWhere(tail), params);
+}
 
-        executor: Executor,
+pub fn findById(self: anytype, arena: Allocator, key: @TypeOf(self.*).Key) !?@TypeOf(self.*).Entity {
+    const found = try read(self, arena, @TypeOf(self.*).sql.select_by_key, &key);
+    return if (found.len == 0) null else found[0];
+}
 
-        pub fn findAll(self: Self, arena: Allocator) ![]const T {
-            return self.read(arena, sql.select_all, &.{});
-        }
+pub fn exists(self: anytype, key: @TypeOf(self.*).Key) !bool {
+    const cursor = try self.executor.query(@TypeOf(self.*).sql.exists_by_key, &key);
+    defer cursor.finish();
+    var cell: [1]types.Cell = undefined;
+    return cursor.next(&cell);
+}
 
-        /// The rows of the table that `tail` bounds: `column ++ " = $1 order by " ++ other`.
-        pub fn findWhere(self: Self, arena: Allocator, comptime tail: []const u8, params: []const Param) ![]const T {
-            return self.read(arena, sql.selectWhere(tail), params);
-        }
+pub fn count(self: anytype) !u64 {
+    const cursor = try self.executor.query(@TypeOf(self.*).sql.count, &.{});
+    defer cursor.finish();
+    var cell: [1]types.Cell = undefined;
+    if (!try cursor.next(&cell)) return 0;
+    return std.fmt.parseInt(u64, cell[0] orelse "0", 10);
+}
 
-        pub fn findById(self: Self, arena: Allocator, key: [keys]Param) !?T {
-            const found = try self.read(arena, sql.select_by_key, &key);
-            return if (found.len == 0) null else found[0];
-        }
+pub fn insert(self: anytype, arena: Allocator, entity: @TypeOf(self.*).Entity) !void {
+    try self.executor.exec(@TypeOf(self.*).sql.insert, &try values(@TypeOf(self.*), arena, entity));
+}
 
-        pub fn exists(self: Self, key: [keys]Param) !bool {
-            const cursor = try self.executor.query(sql.exists_by_key, &key);
-            defer cursor.finish();
-            var cell: [1]executors.Cell = undefined;
-            return cursor.next(&cell);
-        }
+/// Writes the columns that are neither of the key nor immutable, of the row of the key.
+pub fn update(self: anytype, arena: Allocator, entity: @TypeOf(self.*).Entity) !void {
+    const sql = @TypeOf(self.*).sql;
+    if (sql.updatable_index.len == 0) @compileError("the table has nothing to update");
+    const written = try values(@TypeOf(self.*), arena, entity);
+    var params: [sql.updatable_index.len + sql.key_index.len]types.Param = undefined;
+    inline for (sql.updatable_index, 0..) |column, i| params[i] = written[column];
+    inline for (sql.key_index, 0..) |column, i| params[sql.updatable_index.len + i] = written[column];
+    try self.executor.exec(sql.update, &params);
+}
 
-        pub fn count(self: Self) !u64 {
-            const cursor = try self.executor.query(sql.count, &.{});
-            defer cursor.finish();
-            var cell: [1]executors.Cell = undefined;
-            if (!try cursor.next(&cell)) return 0;
-            return std.fmt.parseInt(u64, cell[0] orelse "0", 10);
-        }
+/// Inserts, or updates the row of the same key (`on conflict`).
+pub fn save(self: anytype, arena: Allocator, entity: @TypeOf(self.*).Entity) !void {
+    try self.executor.exec(@TypeOf(self.*).sql.upsert, &try values(@TypeOf(self.*), arena, entity));
+}
 
-        pub fn insert(self: Self, arena: Allocator, entity: T) !void {
-            try self.executor.exec(sql.insert, &try values(arena, entity));
-        }
+pub fn deleteById(self: anytype, key: @TypeOf(self.*).Key) !void {
+    try self.executor.exec(@TypeOf(self.*).sql.delete, &key);
+}
 
-        /// Writes the columns that are neither of the key nor immutable, of the row of the key.
-        pub fn update(self: Self, arena: Allocator, entity: T) !void {
-            if (sql.updatable_index.len == 0) @compileError("the table has nothing to update");
-            const written = try values(arena, entity);
-            var params: [sql.updatable_index.len + keys]Param = undefined;
-            inline for (sql.updatable_index, 0..) |column, i| params[i] = written[column];
-            inline for (sql.key_index, 0..) |column, i| params[sql.updatable_index.len + i] = written[column];
-            try self.executor.exec(sql.update, &params);
-        }
+fn read(self: anytype, arena: Allocator, query: []const u8, params: []const types.Param) ![]const @TypeOf(self.*).Entity {
+    const Repo = @TypeOf(self.*);
+    const cursor = try self.executor.query(query, params);
+    defer cursor.finish();
+    var rows: std.ArrayList(Repo.Entity) = .empty;
+    var cells: Repo.Cells = undefined;
+    while (try cursor.next(&cells)) try rows.append(arena, try Repo.Map.map(arena, cells));
+    return rows.items;
+}
 
-        /// Inserts, or updates the row of the same key (`on conflict`).
-        pub fn save(self: Self, arena: Allocator, entity: T) !void {
-            try self.executor.exec(sql.upsert, &try values(arena, entity));
-        }
-
-        pub fn deleteById(self: Self, key: [keys]Param) !void {
-            try self.executor.exec(sql.delete, &key);
-        }
-
-        fn read(self: Self, arena: Allocator, query: []const u8, params: []const Param) ![]const T {
-            const cursor = try self.executor.query(query, params);
-            defer cursor.finish();
-            var rows: std.ArrayList(T) = .empty;
-            var cells: [columns]executors.Cell = undefined;
-            while (try cursor.next(&cells)) try rows.append(arena, try Mapping.map(arena, cells));
-            return rows.items;
-        }
-
-        fn values(arena: Allocator, entity: T) ![columns]Param {
-            if (!@hasDecl(Mapping, "values")) @compileError("this repository only reads: its Mapping has no `values`");
-            return Mapping.values(arena, entity);
-        }
-    };
+fn values(comptime Repo: type, arena: Allocator, entity: Repo.Entity) !Repo.Values {
+    if (!@hasDecl(Repo.Map, "values")) @compileError("this repository only reads: its Mapping has no `values`");
+    return Repo.Map.values(arena, entity);
 }

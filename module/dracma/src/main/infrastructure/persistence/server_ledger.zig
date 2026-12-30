@@ -10,7 +10,7 @@ const Allocator = std.mem.Allocator;
 
 const shared = @import("application/ports/shared_ledger.zig");
 const logger = @import("commons/logger.zig");
-const pg = @import("commons/persistence/driver/postgresql.zig");
+const persistence = @import("commons/persistence.zig");
 const events = @import("domain/replication/event.zig");
 const replicas = @import("domain/replication/replica.zig");
 const ids = @import("domain/shared/id.zig");
@@ -52,7 +52,7 @@ pub const ServerLedger = struct {
     const What = union(enum) { whole, part: shared.Part };
 
     // coverage: off
-    fn read(conn: *pg.Connection, me: ids.Id, gpa: Allocator, ledger: ids.Id, what: What) !shared.Loaded {
+    fn read(conn: *persistence.Connection, me: ids.Id, gpa: Allocator, ledger: ids.Id, what: What) !shared.Loaded {
         var arena: std.heap.ArenaAllocator = .init(gpa);
         defer arena.deinit();
         var text: [36]u8 = undefined;
@@ -86,7 +86,7 @@ pub const ServerLedger = struct {
     // coverage: off
     // parameters: 6
     fn write(
-        conn: *pg.Connection,
+        conn: *persistence.Connection,
         me: ids.Id,
         scratch: Allocator,
         replica: *const replicas.Replica,
@@ -99,7 +99,7 @@ pub const ServerLedger = struct {
         const reading = @import("infrastructure/persistence/finance_reading.zig");
 
         const from = try std.fmt.bufPrint(&was, "{d}", .{version});
-        const params = [_]pg.Param{ ids.text(replica.ledger.id, &text), from, ids.text(me, &who) };
+        const params = [_]persistence.Param{ ids.text(replica.ledger.id, &text), from, ids.text(me, &who) };
         const moved = try reading.first(scratch, conn, sql.advance, &params) orelse return error.Conflict;
         const writing = @import("infrastructure/persistence/finance_writing.zig");
         try writing.write(scratch, conn, replica, payloads);
@@ -110,7 +110,7 @@ pub const ServerLedger = struct {
 
 /// `error.Conflict` when the transaction lost to another one, or `err` as it is.
 // coverage: off
-fn settled(conn: *pg.Connection, err: anyerror) anyerror {
+fn settled(conn: *persistence.Connection, err: anyerror) anyerror {
     const rows = @import("infrastructure/persistence/access_rows.zig");
     if (err == error.Postgres and rows.contested(conn.lastCode())) return error.Conflict;
     return err;
