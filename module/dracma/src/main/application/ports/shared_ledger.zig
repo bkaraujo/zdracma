@@ -51,6 +51,8 @@ pub const Listed = union(enum) {
     money: Range,
     /// Those with a leg on an item of the project; without one, of any project.
     items: ?Id,
+    /// The one of this id, if there is.
+    one: Id,
 };
 const Range = @import("domain/ledger/period.zig").Range;
 

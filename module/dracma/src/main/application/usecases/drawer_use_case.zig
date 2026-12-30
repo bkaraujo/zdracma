@@ -1,3 +1,4 @@
+// imports: 11
 //! Use case of the drawer of an entry (Extrato and Parcelamentos): what it shows comes ready (lines, names, years,
 //! choices), and what it sends back (Salvar, Estornar, taking a reversal back) is turned into what the ledger decides on.
 //! The results live in `scratch` and borrow from the ledger: valid until it changes.
@@ -92,6 +93,11 @@ pub const Sheet = struct {
     undoings: []const Seen,
     years: []const Year,
 };
+
+/// What the drawer of the entry `id` reads of the ledger: the entry, and the projects it picks an item from.
+pub fn part(id: Id) @import("application/ports/shared_ledger.zig").Part {
+    return .{ .projects = true, .listed = .{ .one = id } };
+}
 
 /// The entry `id` as the drawer shows it, or null when there is none.
 pub fn sheet(scratch: Allocator, ledger: *const Ledger, id: Id) Allocator.Error!?Sheet {

@@ -36,6 +36,7 @@ fn lists(ledger: *const Ledger, listed: shared.Listed, transaction: model.Transa
         .installments => |days| days.contains(day) and transaction.installed() and
             leg.kind == .purchase and leg.installment != null and leg.direction == .incoming,
         .days => |days| days.contains(day),
+        .one => |id| std.mem.eql(u8, &transaction.id, &id),
         .items => |project| if (ledger.projects.items.get(leg.item orelse return false)) |item|
             project == null or std.mem.eql(u8, &item.project, &project.?)
         else

@@ -390,6 +390,7 @@ fn expectTotals(connection: *pg.Connection, scratch: std.mem.Allocator, whole: *
     try screens.home();
     try screens.chart();
     try screens.projects();
+    try screens.drawers();
 }
 
 /// Each screen, worked out on what it reads of the ledger and on the ledger whole.
@@ -532,6 +533,31 @@ const Screens = struct {
             entries += expected.transactions;
         }
         try std.testing.expect(entries > 0);
+    }
+
+    /// The drawer of each entry; what reads only the accounts and the month closed.
+    fn drawers(self: Screens) !void {
+        const drawer = @import("application/usecases/drawer_use_case.zig");
+        for (self.whole.transactions.all(), 0..) |transaction, at| {
+            if (at % 7 != 0 and !self.whole.projects.touchesArchived(transaction)) continue;
+            var part = try self.read(drawer.part(transaction.id));
+            defer part.deinit();
+            const expected = (try drawer.of(self.scratch, self.whole, transaction.id)).?;
+            const found = (try drawer.of(self.scratch, &part.ledger, transaction.id)).?;
+            try std.testing.expectEqual(1, part.ledger.transactions.all().len);
+            try std.testing.expectEqualDeep(expected.rows, found.rows);
+            try std.testing.expectEqualDeep(expected.undoings, found.undoings);
+            try std.testing.expectEqualDeep(expected.years, found.years);
+            try std.testing.expectEqualDeep(expected.accounts, found.accounts);
+            try std.testing.expectEqualDeep(expected.items, found.items);
+        }
+        const screen = @import("application/usecases/entries_use_case.zig");
+        var chart_only = try self.read(.{});
+        defer chart_only.deinit();
+        const expected = try (screen.EntriesUseCase{ .ledger = self.whole }).choices(self.scratch);
+        try std.testing.expectEqualDeep(expected, try (screen.EntriesUseCase{ .ledger = &chart_only.ledger }).choices(self.scratch));
+        try std.testing.expectEqual(self.whole.closed, chart_only.ledger.closed);
+        try std.testing.expectEqual(0, chart_only.ledger.transactions.all().len);
     }
 
     /// Parcelamentos, month by month.
