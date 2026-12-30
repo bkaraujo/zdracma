@@ -2,16 +2,10 @@
 const std = @import("std");
 
 const schema = @import("protobuf/schema.zig");
-const Encoding = schema.Encoding;
+const types = @import("protobuf/types.zig");
+const Encoding = types.Encoding;
+const Error = types.ScalarError;
 const wire = @import("protobuf/wire.zig");
-
-/// Why a number read from the wire is not a value of the field.
-pub const Error = error{
-    /// The number does not fit the Zig type of the field.
-    OutOfRange,
-    /// An enum value the Zig enum does not have.
-    InvalidEnum,
-};
 
 /// What `value` puts on the wire: the varint, or the bits of the 4 or 8 bytes.
 pub fn toBits(comptime T: type, comptime encoding: Encoding, value: T) u64 {
@@ -62,7 +56,7 @@ pub fn isZero(comptime T: type, value: T) bool {
 }
 
 /// Bytes of `bits` on the wire.
-pub fn size(comptime kind: wire.Wire, bits: u64) usize {
+pub fn size(comptime kind: types.Wire, bits: u64) usize {
     return switch (kind) {
         .varint => wire.varintSize(bits),
         .i32 => 4,

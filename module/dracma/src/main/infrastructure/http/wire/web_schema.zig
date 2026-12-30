@@ -13,7 +13,7 @@
 //! `Name: {values: {name: number, ...}}`.
 const std = @import("std");
 
-const schema = @import("commons/protobuf/schema.zig");
+const protobuf = @import("commons/protobuf.zig");
 
 /// `const <name> = {...}`: the messages of each file of `files`, a struct of `.{ .namespace = file }`.
 pub fn script(comptime name: []const u8, comptime files: anytype) []const u8 {
@@ -43,7 +43,7 @@ fn namespace(comptime File: type) []const u8 {
         const value = @field(File, decl);
         if (@TypeOf(value) != type) continue;
         if (@typeInfo(value) == .@"struct" and @hasDecl(value, "protobuf")) {
-            schema.check(value);
+            protobuf.check(value);
             out = out ++ "        " ++ decl ++ ": {fields: [\n" ++ fields(File, value) ++ "        ]},\n";
         } else if (@typeInfo(value) == .@"enum" and usedEnum(File, value)) {
             out = out ++ "        " ++ decl ++ ": {values: {" ++ values(value) ++ "}},\n";
@@ -55,7 +55,7 @@ fn namespace(comptime File: type) []const u8 {
 fn fields(comptime File: type, comptime T: type) []const u8 {
     var out: []const u8 = "";
     const info = @typeInfo(T).@"struct";
-    for (schema.order(T)) |index| {
+    for (protobuf.order(T)) |index| {
         const name = info.field_names[index];
         const spec = @field(T.protobuf, name);
         const V = info.field_types[index];
@@ -65,7 +65,7 @@ fn fields(comptime File: type, comptime T: type) []const u8 {
                 ", members: [\n" ++ members(File, Union, spec) ++ "            ]},\n";
             continue;
         }
-        out = out ++ "            " ++ field(File, name, V, schema.field(spec)) ++ ",\n";
+        out = out ++ "            " ++ field(File, name, V, protobuf.field(spec)) ++ ",\n";
     }
     return out;
 }
@@ -73,14 +73,14 @@ fn fields(comptime File: type, comptime T: type) []const u8 {
 fn members(comptime File: type, comptime U: type, comptime spec: anytype) []const u8 {
     var out: []const u8 = "";
     for (@typeInfo(U).@"union".field_names, @typeInfo(U).@"union".field_types) |name, Member| {
-        out = out ++ "                " ++ field(File, name, Member, schema.field(@field(spec, name))) ++ ",\n";
+        out = out ++ "                " ++ field(File, name, Member, protobuf.field(@field(spec, name))) ++ ",\n";
     }
     return out;
 }
 
 /// `[number, name, type, mode, ref]`.
-fn field(comptime File: type, comptime name: []const u8, comptime V: type, comptime one: schema.Field) []const u8 {
-    const mode, const Single = switch (schema.kindOf(V)) {
+fn field(comptime File: type, comptime name: []const u8, comptime V: type, comptime one: protobuf.Field) []const u8 {
+    const mode, const Single = switch (protobuf.kindOf(V)) {
         .optional => .{ "optional", @typeInfo(V).optional.child },
         .repeated => .{ "repeated", @typeInfo(V).pointer.child },
         else => .{ "", V },
@@ -90,7 +90,7 @@ fn field(comptime File: type, comptime name: []const u8, comptime V: type, compt
 }
 
 /// The type of a single value on the wire, and what it refers to (`null` when nothing).
-fn typeOf(comptime File: type, comptime V: type, comptime encoding: schema.Encoding) struct { []const u8, []const u8 } {
+fn typeOf(comptime File: type, comptime V: type, comptime encoding: protobuf.Encoding) struct { []const u8, []const u8 } {
     if (V == []const u8) return .{ if (encoding == .string) "string" else "bytes", "null" };
     return switch (@typeInfo(V)) {
         .bool => .{ "bool", "null" },
@@ -103,9 +103,9 @@ fn typeOf(comptime File: type, comptime V: type, comptime encoding: schema.Encod
     };
 }
 
-fn integer(comptime V: type, comptime encoding: schema.Encoding) []const u8 {
+fn integer(comptime V: type, comptime encoding: protobuf.Encoding) []const u8 {
     const bits = if (@bitSizeOf(V) <= 32) "32" else "64";
-    const signed = schema.signed(V);
+    const signed = protobuf.signed(V);
     return switch (encoding) {
         .sint => "sint" ++ bits,
         .fixed => (if (signed) "sfixed" else "fixed") ++ bits,

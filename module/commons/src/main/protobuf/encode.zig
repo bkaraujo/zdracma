@@ -7,14 +7,10 @@ const Writer = std.Io.Writer;
 
 const scalar = @import("protobuf/scalar.zig");
 const schema = @import("protobuf/schema.zig");
-const Field = schema.Field;
+const types = @import("protobuf/types.zig");
+const Error = types.EncodeError;
+const Field = types.Field;
 const wire = @import("protobuf/wire.zig");
-
-/// Why a message can't be written.
-pub const Error = Writer.Error || error{
-    /// A `.string` field that is not UTF-8.
-    InvalidUtf8,
-};
 
 /// Writes `message`, a struct with a `protobuf` declaration.
 pub fn write(w: *Writer, message: anytype) Error!void {
@@ -154,7 +150,7 @@ fn oneSize(comptime V: type, comptime field: Field, value: V) usize {
     return wire.tagSize(field.number) + wire.varintSize(content) + content;
 }
 
-fn writeBits(w: *Writer, comptime kind: wire.Wire, bits: u64) Writer.Error!void {
+fn writeBits(w: *Writer, comptime kind: types.Wire, bits: u64) Writer.Error!void {
     switch (kind) {
         .varint => try wire.writeVarint(w, bits),
         .i32 => try w.writeInt(u32, @truncate(bits), .little),

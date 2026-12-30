@@ -5,24 +5,10 @@
 //! field, a number or a tuple of number and `Encoding`; a union field (a `oneof`) takes a struct of its members.
 const std = @import("std");
 
-const wire = @import("protobuf/wire.zig");
-
-/// How a field differs from the default of its Zig type.
-pub const Encoding = enum {
-    default,
-    /// Zigzag varint (`sint32`, `sint64`): signed integers that are often negative.
-    sint,
-    /// 4 or 8 bytes (`fixed32`, `fixed64`, `sfixed32`, `sfixed64`): integers that are often large.
-    fixed,
-    /// Text (`string`): UTF-8, checked both ways; a plain `[]const u8` is `bytes`.
-    string,
-};
-
-/// The entry of a field in the `protobuf` declaration, as `field` reads it.
-pub const Field = struct { number: u32, encoding: Encoding = .default };
-
-/// What a Zig type is on the wire.
-pub const Kind = enum { scalar, bytes, array, message, optional, repeated, oneof };
+const types = @import("protobuf/types.zig");
+const Encoding = types.Encoding;
+const Field = types.Field;
+const Kind = types.Kind;
 
 /// The number and encoding of a field from its entry in the declaration.
 pub fn field(comptime spec: anytype) Field {
@@ -48,7 +34,7 @@ pub fn kindOf(comptime V: type) Kind {
 }
 
 /// How a scalar of type `V` goes on the wire.
-pub fn scalarWire(comptime V: type, comptime encoding: Encoding) wire.Wire {
+pub fn scalarWire(comptime V: type, comptime encoding: Encoding) types.Wire {
     if (V == f32) return .i32;
     if (V == f64) return .i64;
     if (@typeInfo(V) == .int and encoding == .fixed) return if (@bitSizeOf(V) <= 32) .i32 else .i64;
@@ -78,7 +64,7 @@ pub fn order(comptime T: type) [@typeInfo(T).@"struct".field_names.len]usize {
 fn lowest(comptime spec: anytype) u32 {
     const Spec = @TypeOf(spec);
     if (Spec == comptime_int or @typeInfo(Spec).@"struct".is_tuple) return field(spec).number;
-    var result: u32 = wire.max_number;
+    var result: u32 = types.max_number;
     for (@typeInfo(Spec).@"struct".field_names) |name| result = @min(result, field(@field(spec, name)).number);
     return result;
 }
@@ -144,7 +130,7 @@ fn checkOneof(comptime U: type, comptime spec: anytype, comptime where: []const 
 }
 
 fn checkNumber(comptime number: u32, comptime where: []const u8) void {
-    if (number == 0 or number > wire.max_number) @compileError(where ++ ": field numbers go from 1 to 536870911");
+    if (number == 0 or number > types.max_number) @compileError(where ++ ": field numbers go from 1 to 536870911");
     // Reserved by protobuf itself.
     if (number >= 19000 and number <= 19999) @compileError(where ++ ": field numbers 19000 to 19999 are reserved");
 }

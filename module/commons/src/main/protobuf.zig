@@ -21,16 +21,20 @@
 //!
 //! Encoding allocates nothing and gives the same bytes for the same value. Decoding allocates its lists in an arena,
 //! borrows text from the input, passes over unknown fields, and fails with an error, never a panic, on hostile input.
+//!
+//! This file is the public API; the files of `protobuf/` are private, and the build refuses them to `dracma` (`layer`).
 const std = @import("std");
 const Allocator = std.mem.Allocator;
 
-const decoding = @import("protobuf/decode.zig");
-pub const DecodeError = decoding.Error;
-pub const Limits = decoding.Limits;
 const encoding = @import("protobuf/encode.zig");
-pub const EncodeError = encoding.Error;
 const schema = @import("protobuf/schema.zig");
-pub const Encoding = schema.Encoding;
+const types = @import("protobuf/types.zig");
+pub const DecodeError = types.DecodeError;
+pub const EncodeError = types.EncodeError;
+pub const Encoding = types.Encoding;
+pub const Field = types.Field;
+pub const Kind = types.Kind;
+pub const Limits = types.Limits;
 
 /// Writes `message`, a struct with a `protobuf` declaration.
 pub fn encode(w: *std.Io.Writer, message: anytype) EncodeError!void {
@@ -44,5 +48,32 @@ pub fn encodedSize(message: anytype) usize {
 
 /// Reads a `T` from `bytes`: lists in `arena`, text and bytes borrowed from `bytes`.
 pub fn decode(comptime T: type, arena: Allocator, bytes: []const u8, limits: Limits) DecodeError!T {
+    const decoding = @import("protobuf/decode.zig");
     return decoding.read(T, arena, bytes, limits);
+}
+
+/// Refuses, at compile time, a `T` that cannot be a message. This function and the ones below describe a message to
+/// who writes it in another language.
+pub fn check(comptime T: type) void {
+    schema.check(T);
+}
+
+/// The number and encoding of a field from its entry in the `protobuf` declaration.
+pub fn field(comptime spec: anytype) Field {
+    return schema.field(spec);
+}
+
+/// What `V`, the type of a field, is on the wire.
+pub fn kindOf(comptime V: type) Kind {
+    return schema.kindOf(V);
+}
+
+/// The field indexes of `T` in the order of their numbers; a oneof goes at its lowest number.
+pub fn order(comptime T: type) [@typeInfo(T).@"struct".field_names.len]usize {
+    return schema.order(T);
+}
+
+/// Whether `V` is a signed integer.
+pub fn signed(comptime V: type) bool {
+    return schema.signed(V);
 }

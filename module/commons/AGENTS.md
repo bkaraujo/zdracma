@@ -9,7 +9,7 @@ Biblioteca de utilitários para os demais módulos, importada como `commons/<cam
 | `process/` | sinais do processo (`signals.zig`: bloquear e esperar SIGINT/SIGTERM) |
 | `lang/` | JSON, XML, YAML, HTML, HTMX, CSS (leitura) e SCSS/Sass (viram CSS) |
 | `serializer/` | documento em árvore, binding e pipeline de leitura e escrita |
-| `protobuf.zig`, `protobuf/` | Protocol Buffers (proto3, binário) sobre structs Zig anotadas com os números dos campos |
+| `protobuf.zig`, `protobuf/` | Protocol Buffers (proto3, binário) sobre structs Zig anotadas com os números dos campos; `protobuf.zig` é a API pública, `protobuf/` é privado (regra `layer`) |
 | `protocol/http/` | parser, mensagens, servidor e cliente HTTP (1.1, e 2 por conhecimento prévio, com fallback para 1.1 no cliente) |
 | `protocol/http2/` | HTTP/2: HPACK, Huffman, quadros, sessão do servidor e conexão do cliente |
 | `web/` | rotas, requisição, resposta e erros da API, arquivos estáticos do cliente web |

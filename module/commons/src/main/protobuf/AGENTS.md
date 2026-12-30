@@ -1,11 +1,15 @@
 # commons::protobuf — Protocol Buffers (proto3, binário)
 
-Entrada: `protobuf.zig` (`encode`, `encodedSize`, `decode`, `Limits`). Só a `std`, sem gerador de código: a mensagem é uma
+API pública: `protobuf.zig`, com tudo o que um cliente precisa (`encode`, `encodedSize`, `decode`, `Limits`, `Encoding`,
+erros e, para descrever a mensagem em outra linguagem, `check`, `field`, `kindOf`, `order`, `signed`, `Field`, `Kind`). Os
+arquivos de `protobuf/` são privados: o `dracma` não os importa (`layer` do `build.conf`). Os tipos ficam em `types.zig`; os
+demais arquivos têm só funções (pedido do dono, 30/12/2026). Só a `std`, sem gerador de código: a mensagem é uma
 struct Zig com `pub const protobuf = .{ campo = número, ... }` (exemplo e tipos aceitos no comentário de `protobuf.zig`).
 
 | Arquivo | Papel |
 |---|---|
-| `protobuf/wire.zig` | varint, zigzag, tag e `Reader` (cursor que empresta os bytes) |
+| `protobuf/types.zig` | todos os tipos (`Reader`, `Tag`, `Wire`, `Encoding`, `Field`, `Kind`, `Limits`, erros, estado da leitura) e as constantes do fio |
+| `protobuf/wire.zig` | varint, zigzag, tag e a leitura deles de um `Reader` (cursor que empresta os bytes) |
 | `protobuf/schema.zig` | leitura da declaração em compile time: número, `Encoding` (`.sint`, `.fixed`, `.string`), ordem dos campos, `check` que recusa declaração errada no build; fora do coverage (só roda em compile time) |
 | `protobuf/scalar.zig` | escalar ↔ bits do fio, com checagem de faixa e de enum |
 | `protobuf/encode.zig` | escrita sem alocar: campos na ordem dos números, padrão (0, false, vazio) omitido, mesmo valor → mesmos bytes |
