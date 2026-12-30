@@ -79,6 +79,8 @@ pub const Opened = struct { id: Id, name: Kept(4 * access.ledger_name_max) = .{}
 pub const Lists = struct {
     arena: std.heap.ArenaAllocator,
     stale: bool = true,
+    /// F5 on Escolher livro: said once they are read.
+    asked: bool = false,
     /// The lists could not be read: the screen says it, and shows none.
     failed: bool = false,
     /// They could not because the session is over: the window goes back to Entrar.
@@ -299,11 +301,18 @@ pub const Gate = struct {
         self.ledger = null;
         self.lists.stale = true;
         self.lists.expired = false;
+        self.lists.asked = false;
         self.said = .{};
         self.offset = 0;
         self.forms.forget();
         self.forms.ledger.clear();
         self.membership.reset();
+    }
+
+    /// The lists are read again (F5), by the screen that shows them; Escolher livro then says so.
+    pub fn reload(self: *Gate) void {
+        self.lists.stale = true;
+        self.lists.asked = self.phase == .choose;
     }
 
     /// Reads the lists again, when something changed. Those read before stay until the new ones land.
@@ -340,6 +349,7 @@ pub const Gate = struct {
         self.lists.members = &.{};
         self.lists.pending = &.{};
         self.lists.stale = true;
+        self.lists.asked = false;
         self.membership.reset();
         // Read on the runner, the ledger is told as open when it is.
         if (self.runner != null) return;
@@ -352,6 +362,10 @@ pub const Gate = struct {
         // A ledger chosen that is still being read keeps Escolher livro on the window.
         if (self.phase == .choose or self.phase == .open) {
             try self.refresh();
+            if (self.lists.asked and !self.reading.waiting) {
+                self.lists.asked = false;
+                if (!self.lists.failed) try here.told("shell.reloaded", &.{});
+            }
             const choosing = @import("infrastructure/ui/screens/access/ledgers.zig");
             return choosing.build(self, here);
         }

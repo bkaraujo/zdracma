@@ -257,12 +257,25 @@ pub const Application = struct {
         try self.ui.begin(scratch, frame.area, themes.scaled(frame.scale, settings.of(.FONT_SCREENS)));
         const choice = self.shell.choice;
         try self.describe(scratch);
+        try self.reload();
         if (self.shell.choice != choice) self.preferences.keepTheme(@tagName(self.shell.choice), self.now);
         const described = watch.lap();
         var list: commands.List = .empty;
         try self.ui.end(&list);
         watch.verbose(module_name, "pass at {d} ms: described in {d} us, laid out", .{ frame.now, described });
         return list;
+    }
+
+    /// F5 reads again what the window shows: the lists of access, the health in Administração, or the ledger, whose
+    /// screens then ask their reports again. After the frame is described, when what landed was already taken.
+    fn reload(self: *Application) !void {
+        if (!self.ui.input.take(.f5, .{})) return;
+        if (self.gate) |gate| gate.reload();
+        if (self.administering(self.shell.screen)) |shown| {
+            shown.administration.asked = true;
+            return;
+        }
+        if (self.book) |*book| try book.reload();
     }
 
     /// What the screens of access get on this frame.

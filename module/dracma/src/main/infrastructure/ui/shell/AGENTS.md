@@ -42,6 +42,8 @@ guarda é lido e escrito pela mesma facade. Uma fila a mais precisa de conexão 
 Resposta velha é descartada: cada pergunta (`Ask`) tem um número que não se repete, e a leitura de um livro que já não
 é o escolhido é fechada ao chegar. O livro só é aberto ou fechado sem gravação a caminho.
 
+**F5** (pedido do dono, 30/12/2026). `Application.reload`, no fim da passagem, relê o que a janela mostra: `Gate.reload` (listas), `Administration.asked` ou `Book.reload`. Este vai na fila `write` como uma mudança sem conteúdo (`Change.reload`): enquanto não chega, gravar é recusado (`ledger.write.busy`), porque o armazenamento já teria a versão nova e a mudança seria decidida no livro velho. A troca da réplica muda o `stamp`, e os relatórios são pedidos de novo. No livro do aparelho não há o que reler: só o aviso.
+
 Essas threads ficam paradas enquanto esperam (exceção aceita à regra de esperar IO no `Reactor`).
 
 - Sem runner (testes antigos, plataforma sem `eventfd`) tudo é feito na hora, como antes.

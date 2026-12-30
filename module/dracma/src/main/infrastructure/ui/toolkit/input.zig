@@ -19,6 +19,7 @@ pub const Key = enum {
     end,
     page_up,
     page_down,
+    f5,
     /// One that types `codepoint` (with Control, a shortcut such as Control+C).
     character,
     other,

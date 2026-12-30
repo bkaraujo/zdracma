@@ -283,6 +283,25 @@ pub const Book = struct {
         return self.flight != null;
     }
 
+    /// Reads the ledger again as it is kept (F5), in the queue of the changes: until it lands a change is refused, as it
+    /// would be decided on the ledger about to be replaced. Nothing while a change is on its way. The ledger of this
+    /// device, which no one else writes, is already as it is on disk.
+    pub fn reload(self: *Book) !void {
+        if (self.flight != null or self.pending != null) return;
+        const found = self.attached orelse return self.say(reloaded);
+        const gpa = self.replica.arena.child_allocator;
+        const ticket = self.sent +% 1;
+        var change: Change = .{ .ticket = ticket, .book = self, .found = found, .arena = .init(gpa), .payloads = &.{}, .next = null, .reload = true };
+        if (self.runner) |runner| try runner.submit(Change, change);
+        self.sent = ticket;
+        self.flight = ticket;
+        self.answer = null;
+        if (self.runner != null) return;
+        defer change.deinit();
+        change.work();
+        change.land();
+    }
+
     /// How the change `ticket` ended, once: null while it is on its way.
     pub fn take(self: *Book, ticket: u32) ?Answer {
         const answer = self.answer orelse return null;
@@ -348,6 +367,14 @@ pub const Book = struct {
         });
     }
 
+    /// What `err`, of reading the ledger again when asked, says to the user.
+    fn unloaded(self: *Book, err: anyerror) Refusal {
+        return switch (err) {
+            error.Expired, error.Unreachable, error.Unclaimed => self.refused(err),
+            else => .rule("shell.reload.failed"),
+        };
+    }
+
     /// Shows `text` as the notice of this frame, with nothing written: what the screen did (a line added to an
     /// entry being edited), or a write through the facades, which the book doesn't see.
     pub fn say(self: *Book, text: []const u8) void {
@@ -399,6 +426,8 @@ const Change = struct {
     /// The ledger as the store keeps it, read after a failure, and why that failed too.
     read: ?replicas.Replica = null,
     unread: ?anyerror = null,
+    /// No change: the ledger is only read again, as asked (`Book.reload`).
+    reload: bool = false,
 
     // unwraps: 2
     pub fn work(self: *Change) void {
@@ -433,6 +462,7 @@ const Change = struct {
             return book.answered(self.ticket, null);
         }
         const found = self.found orelse return book.answered(self.ticket, .rule("ledger.write.disk"));
+        if (self.reload) return self.landReload();
         book.unread = self.unread != null;
         if (self.read) |fresh| {
             book.pending = fresh;
@@ -453,6 +483,19 @@ const Change = struct {
     /// `Book.settle`; the change is asked again when there is no memory to compare.
     fn settled(self: *Change) Refusal {
         return self.book.settle(self.arena.allocator()) catch again;
+    }
+
+    /// The ledger read takes the place of the one there was, which stays when it could not be read. What came of a change
+    /// in doubt is said instead of the notice.
+    fn landReload(self: *Change) void {
+        const book = self.book;
+        if (self.unread) |err| return book.answered(self.ticket, book.unloaded(err));
+        book.pending = self.read;
+        self.read = null;
+        book.unread = false;
+        if (book.doubt != null) return book.answered(self.ticket, self.settled());
+        book.say(reloaded);
+        book.answered(self.ticket, null);
     }
 
     pub fn deinit(self: *Change) void {
@@ -497,6 +540,8 @@ const saved: Refusal = .rule("ledger.write.saved");
 /// Another change is still on its way.
 const busy: Refusal = .rule("ledger.write.busy");
 pub const unread = messages.text("shell.unread");
+/// The ledger was read again, as asked.
+const reloaded = messages.text("shell.reloaded");
 
 /// A clock whose next stamp comes after every event applied.
 fn clockAfter(replica: replicas.Replica) hlcs.Clock {

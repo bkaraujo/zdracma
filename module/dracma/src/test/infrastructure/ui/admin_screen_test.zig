@@ -207,6 +207,10 @@ test "in the mode: the warning, the cards, the minutes and the warnings by level
     try expect(desk.application.app().wake() != null);
     try desk.wait(admins.refresh_ms);
     try equal(reads + 2, setup.fake.reads);
+    // F5 is Atualizar.
+    try desk.key(.f5);
+    try strings("Saúde atualizada", setup.toast());
+    try equal(reads + 3, setup.fake.reads);
 
     // The list is at the foot of the screen: scrolled to it.
     setup.administration.offset = 10_000;
