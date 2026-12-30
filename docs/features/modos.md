@@ -8,10 +8,13 @@ Um binário só.
 
 No `client`, o que as telas mostram do livro vem calculado do servidor (Início, Evolução, Patrimônio, Orçamento, Extrato, Parcelamentos, Plano de contas e Projetos). O livro recebido serve ao que grava (lançamentos, Importação, Conflitos) e às listas dos formulários.
 
+A interface nativa no Linux grava ao iniciar o seu `.desktop` e o ícone em `~/.local/share` (menos com `DRACMA_CONFIG`), para a barra de tarefas mostrar o ícone.
+
 Log no diretório de trabalho: `dracma-standalone.log`, ou `dracma-<server|client>-YYYYmmdd-HHMMSS.log` com o início do processo. `DRACMA_LOG_FILE` troca o arquivo.
 
 ## Código
 
+- `module/dracma/src/main/infrastructure/ui/platform/linux/launcher.zig`
 - `module/dracma/src/main/main.zig`
 - `module/dracma/src/main/standalone.zig`
 - `module/dracma/src/main/client_mode.zig`

@@ -24,6 +24,8 @@ pub const Options = struct {
     /// All live as long as the session.
     title: []const u8,
     app_id: []const u8,
+    /// `_NET_WM_ICON`: its width, its height and its pixels, straight `0xAARRGGBB`; empty for none.
+    icon: []const u32 = &.{},
     screen: u32 = 0,
     /// The `MIT-MAGIC-COOKIE-1` that lets the client in, when the server asks for one.
     cookie: ?[]const u8 = null,
@@ -358,8 +360,15 @@ pub const Session = struct {
         try clipboards.change(self, .{ self.window, protocol.atom_wm_class, protocol.atom_string }, 8, class.items);
         const delete = [_]u32{self.atom(.wm_delete_window)};
         try clipboards.change(self, .{ self.window, self.atom(.wm_protocols), protocol.atom_atom }, 32, std.mem.sliceAsBytes(&delete));
+        const icon = self.options.icon;
+        // One that does not fit a request is left out: the window opens without it.
+        if (icon.len == 0 or icon.len + change_words > self.setup.max_request) return;
+        try clipboards.change(self, .{ self.window, self.atom(.net_wm_icon), protocol.atom_cardinal }, 32, std.mem.sliceAsBytes(icon));
     }
 };
+
+/// The words of a `ChangeProperty` before its value.
+const change_words = 6;
 
 /// A property reply with nothing in it.
 const empty_reply: [32]u8 = @splat(0);

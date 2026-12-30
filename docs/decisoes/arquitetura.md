@@ -63,6 +63,7 @@ Observado no código (sem decisão dele): Wayland, X11 e D-Bus são falados dire
 | 22/12/2026 | AppImage com o binário musl estático, o runtime oficial do projeto AppImage fixado por versão e o squashfs escrito em Zig; distribuição em `ReleaseSafe`. |
 | 22/12/2026 | Imagens Docker do desktop e do `server` geradas em Zig, sem Dockerfile: sem shell nem libc, usuário sem privilégio, compose com PostgreSQL; nada é publicado em registro. |
 | 28/12/2026 | O log leva no nome o modo e a hora de início; o do `standalone` é reiniciado a cada execução (commit). |
+| 30/12/2026 | O desktop grava o próprio `.desktop` e o ícone em `~/.local/share` ao iniciar, para a barra de tarefas mostrar o ícone: no Wayland ele não vem da janela, e o Mutter não tem `xdg_toplevel_icon`. O ícone é feito do `docs/logo.jpeg`. |
 
 ## Substituídas
 

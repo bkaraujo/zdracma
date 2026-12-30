@@ -26,9 +26,9 @@ test "the setup, the atoms, MIT-SHM, RandR and the resources come first; then th
     f.clear();
     try f.setUp();
     const asked = try f.opcodes();
-    try equal(@as(usize, 13), asked.len);
-    for (asked[0..10]) |code| try equal(op(.intern_atom), code);
-    try equalSlices(u8, &.{ op(.query_extension), op(.query_extension), op(.get_property) }, asked[10..]);
+    try equal(@as(usize, 14), asked.len);
+    for (asked[0..11]) |code| try equal(op(.intern_atom), code);
+    try equalSlices(u8, &.{ op(.query_extension), op(.query_extension), op(.get_property) }, asked[11..]);
     try f.answer();
     try equalSlices(u8, &.{
         xserver.shm_major, op(.open_font),       op(.create_glyph_cursor), op(.create_window), op(.create_gc),
@@ -90,6 +90,39 @@ test "the desktop's scale is told and leaves the window's size to the monitor; a
     try f.answer();
     try equal([2]u32{ 960, 540 }, f.session.size());
     try equal(@as(u16, 180), f.session.pop().?.configure.scale);
+}
+
+test "the window's icon goes with its size and its pixels; one too big for a request is left out" {
+    const icon = [_]u32{ 10, 10 } ++ @as([100]u32, @splat(0x80445566));
+    for ([_]u16{ 0xffff, 100 }, [_]usize{ 6, 5 }) |max_request, properties| {
+        var f: Fixture = undefined;
+        f.initWith(.{ .title = "a", .app_id = "b", .icon = &icon });
+        defer f.deinit();
+        f.answers.screens.max_request = max_request;
+        try f.session.start();
+        f.clear();
+        try f.setUp();
+        f.clear();
+        try f.answer();
+        var changed: usize = 0;
+        var found = false;
+        for (try f.requests()) |request| {
+            if (request.opcode != op(.change_property)) continue;
+            changed += 1;
+            if (get32(request.bytes, 8) != xserver.atomOf(.net_wm_icon)) continue;
+            found = true;
+            try equalSlices(u32, &.{ protocol.atom_cardinal, icon.len }, &.{ get32(request.bytes, 12), get32(request.bytes, 20) });
+            for (icon, 0..) |word, index| try equal(word, get32(request.bytes, 24 + index * 4));
+        }
+        try equal(properties, changed);
+        try equal(properties == 6, found);
+    }
+}
+
+test "the logo is the window's icon: 64 by 64, opaque in the middle" {
+    const logo = @import("infrastructure/ui/gfx/images.zig");
+    try equalSlices(u32, &.{ logo.side, logo.side }, logo.window_icon[0..2]);
+    try equal(@as(u32, 0xff), logo.window_icon[2 + 32 * logo.side + 16] >> 24);
 }
 
 test "MIT-SHM is used only when the server has it in version 1.2 or later" {

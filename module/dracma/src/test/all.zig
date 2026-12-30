@@ -56,6 +56,7 @@ test {
     _ = @import("infrastructure/persistence/postgres_version_test.zig");
     _ = @import("infrastructure/persistence/store_test.zig");
     _ = @import("infrastructure/ui/assets_test.zig");
+    _ = @import("infrastructure/ui/launcher_test.zig");
     _ = @import("infrastructure/ui/dbus_test.zig");
     _ = @import("infrastructure/ui/commands_test.zig");
     _ = @import("infrastructure/ui/surface_test.zig");

@@ -17,6 +17,19 @@ const logo_pixels: [side * side]u32 = pixels: {
     break :pixels into;
 };
 
+/// The logo as X11 takes the icon of a window (`_NET_WM_ICON`): the width, the height and straight `0xAARRGGBB`.
+pub const window_icon: [2 + side * side]u32 = icon: {
+    @setEvalBranchQuota(100_000);
+    const rgba = @embedFile("logo.rgba");
+    var into: [2 + side * side]u32 = undefined;
+    into[0..2].* = .{ side, side };
+    for (into[2..], 0..) |*pixel, index| {
+        const at = rgba[index * 4 ..][0..4];
+        pixel.* = @as(u32, at[3]) << 24 | @as(u32, at[0]) << 16 | @as(u32, at[1]) << 8 | at[2];
+    }
+    break :icon into;
+};
+
 /// Straight RGBA bytes into premultiplied `0xAARRGGBB`, a pixel each four bytes.
 pub fn premultiply(rgba: []const u8, into: []u32) void {
     for (into, 0..) |*pixel, index| {
