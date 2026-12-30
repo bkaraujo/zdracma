@@ -13,6 +13,7 @@
 //!   `dracma.server.session.reload_pause_s`. Another server on the same database takes it when it starts.
 //! - `POST /admin/totals`: sums the totals by month of every ledger again (`application/usecases/recounts.zig`) and
 //!   answers how many were wrong; one that fails is a 503 `admin.totals.failed`.
+//! - `POST /admin/signup-codes`: makes the sign-up code of a CPF, told only in this answer.
 const std = @import("std");
 
 const AdminUseCase = @import("application/usecases/admin_use_case.zig").AdminUseCase;

@@ -148,3 +148,26 @@ test "the answer of a question made again in the same place is not taken for the
     try expect(runner.drain());
     try equal(@as(u32, 4), asking.take().?.result);
 }
+
+const Secret = struct { login: []const u8, password: []const u8 };
+
+fn opens(_: void, _: std.mem.Allocator, secret: Secret) bool {
+    return std.mem.eql(u8, secret.password, "segredo123");
+}
+
+test "a password asked with is used and then wiped, with a runner or without one" {
+    const equalText = std.testing.expectEqualStrings;
+    const Asking = runners.Ask(void, Secret, bool, opens);
+    var runner: runners.Runner = .{ .gpa = gpa, .io = io };
+    defer runner.deinit();
+    var asking: Asking = .init(gpa);
+    defer asking.deinit();
+    for ([_]?*runners.Runner{ null, &runner }) |given| {
+        try asking.ask(given, {}, .{ .login = "x", .password = "segredo123" });
+        if (given) |found| try expect(found.step() and found.drain());
+        const answer = asking.take().?;
+        try expect(answer.result);
+        try equalText("x", answer.args.login);
+        try equalText(&@as([10]u8, @splat(0)), answer.args.password);
+    }
+}

@@ -214,9 +214,11 @@ pub fn Ask(comptime Facade: type, comptime Args: type, comptime Result: type, co
             errdefer arena.deinit();
             const kept = try copies.deep(arena.allocator(), args);
             const found = runner orelse {
+                defer wipe(kept);
                 const result = try copies.deep(arena.allocator(), call(facade, arena.allocator(), kept));
                 return self.hold(arena, .{ .args = kept, .result = result });
             };
+            errdefer wipe(kept);
             try found.submit(Question, .{ .self = self, .turn = self.turn, .facade = facade, .args = kept, .arena = arena });
             self.waiting = true;
         }

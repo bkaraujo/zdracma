@@ -176,7 +176,6 @@ pub const Kind = enum(u32) {
     not_found = 2,
 };
 
-/// Why the server refused: the key of the message, which the client shows in its own language.
 /// A parameter of a refusal, written as the message shows it ("R$ 1.234,56", "999").
 pub const Param = struct {
     name: []const u8 = "",
@@ -184,7 +183,8 @@ pub const Param = struct {
     pub const protobuf = .{ .name = .{ 1, .string }, .value = .{ 2, .string } };
 };
 
-/// A refusal: its kind, the key of its message and the values of its placeholders.
+/// Why the server refused: its kind, the key of its message, which the client shows in its own language, and the
+/// values of its placeholders.
 pub const Refused = struct {
     kind: Kind = .validation,
     key: []const u8 = "",

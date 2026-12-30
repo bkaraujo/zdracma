@@ -306,6 +306,12 @@ test "what the server sends that is not of the sizes of a report is refused" {
     try setup.can(report_wire.Evolution{ .year = 70_000 });
     try setup.failed(evolution);
 
+    const far = std.math.maxInt(i32);
+    try setup.can(report_wire.EvolutionDetail{ .entries = &.{.{ .day = far }} });
+    try setup.failed(valueOf(fixture.mercado, 11));
+    try setup.can(report_wire.Memory{ .entries = &.{.{ .day = -far }} });
+    try setup.failed(memoryOf(fixture.nubank, 11));
+
     const worth: reports.Request = .{ .net_worth = yearly() };
     const months: [12]i64 = @splat(0);
     try setup.can(report_wire.NetWorth{ .year = 2026, .last = 12, .worth = &months });

@@ -80,7 +80,7 @@ test "asks of an item a description, a value and an account of expense" {
     spec.description = "d";
     try refusedItem(&b, spec, "project.item.description.too_short");
     spec.description = &@as([81]u8, @splat('d'));
-    try refusedItem(&b, spec, "transaction.description.too_long");
+    try refusedItem(&b, spec, "project.item.description.too_long");
     spec.description = "ok";
     spec.expected = .of(0);
     try refusedItem(&b, spec, "project.item.expected.invalid");

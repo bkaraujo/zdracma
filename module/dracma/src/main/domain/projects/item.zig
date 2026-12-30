@@ -91,7 +91,7 @@ fn descriptionRefusal(description: []const u8) ?Refusal {
         return Refusal.validation("project.item.description.too_short").with("min", .{ .plain = description_min });
     }
     if (item_description.over(length)) {
-        return Refusal.validation("transaction.description.too_long").with("max", .{ .plain = description_max });
+        return Refusal.validation("project.item.description.too_long").with("max", .{ .plain = description_max });
     }
     return null;
 }

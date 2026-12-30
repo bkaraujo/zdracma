@@ -30,7 +30,6 @@ pub const Choice = struct { include: bool, category: ?Id };
 /// The account chosen, the review of the lines into it and what is done with each.
 pub const Chosen = struct { account: Id, review: reviews.Review, choices: []Choice };
 
-/// A line pressed, still to be imported: what it is and the choice to change.
 /// What is typed and chosen on the lines themselves: each line's description, and the list of categories of the line
 /// whose field is open.
 pub const Edits = struct {

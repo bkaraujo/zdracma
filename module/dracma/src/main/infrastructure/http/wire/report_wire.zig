@@ -311,13 +311,13 @@ pub fn memoryFrom(scratch: Allocator, sent: Memory) Error!worth.Memory {
     return .{ .title = sent.title, .lines = lines, .entries = try entriesFrom(scratch, sent.entries) };
 }
 
-fn entriesFrom(scratch: Allocator, sent: []const Entry) Allocator.Error![]const overview.Entry {
+fn entriesFrom(scratch: Allocator, sent: []const Entry) Error![]const overview.Entry {
     const result = try scratch.alloc(overview.Entry, sent.len);
 
-    const date = @import("domain/shared/date.zig");
+    const days = @import("infrastructure/http/wire/ledger_wire.zig");
     for (result, sent) |*slot, entry| slot.* = .{
         .transaction = entry.transaction,
-        .day = date.fromSerial(entry.day),
+        .day = try days.day(entry.day),
         .description = entry.description,
         .value = .of(entry.value),
     };
