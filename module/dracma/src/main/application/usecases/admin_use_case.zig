@@ -17,6 +17,7 @@ pub const AdminUseCase = struct {
     /// `dracma.admin.sudo_ms`.
     sudo_ms: u64 = admin.default_sudo_ms,
     probe: HealthProbe,
+    recounts: *@import("application/usecases/recounts.zig").Recounts,
 
     pub fn allowed(self: AdminUseCase, login: []const u8) bool {
         return admin.allowed(self.admins, login);
@@ -37,6 +38,8 @@ pub const AdminUseCase = struct {
 
     /// The health now, ready to show; its texts live in `scratch`.
     pub fn report(self: AdminUseCase, scratch: Allocator) !health.Report {
-        return health.report(scratch, try self.probe.sample(scratch));
+        var out = try health.report(scratch, try self.probe.sample(scratch));
+        out.totals = try self.recounts.shown(scratch);
+        return out;
     }
 };

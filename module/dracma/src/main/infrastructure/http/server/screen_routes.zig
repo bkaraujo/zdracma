@@ -111,14 +111,20 @@ const Begun = struct { unit: backends.Unit, loaded: Loaded };
 fn opened(self: *ScreenRoutes, req: *WebRequest, need: Need) !Opened {
     return switch (try allowed(req, need)) {
         .answer => |answer| .{ .answer = answer },
-        .may => |may| .{ .ledger = try begun(self, req, may) },
+        .may => |may| .{ .ledger = try begun(self, req, may, .whole) },
     };
 }
 
-fn begun(self: *ScreenRoutes, req: *WebRequest, may: May) !Begun {
+/// The ledger whole, or only what a report by month needs, with the transactions it lists.
+const What = union(enum) { whole, report: ?@import("application/ports/shared_ledger.zig").Listed };
+
+fn begun(self: *ScreenRoutes, req: *WebRequest, may: May, what: What) !Begun {
     const unit = try self.backend.begin(req.arena, may.actor);
     errdefer unit.abandon();
-    return .{ .unit = unit, .loaded = try unit.ledger.load(req.arena, may.ledger) };
+    return .{ .unit = unit, .loaded = switch (what) {
+        .whole => try unit.ledger.load(req.arena, may.ledger),
+        .report => |listed| try unit.ledger.loadReport(req.arena, may.ledger, listed),
+    } };
 }
 
 /// The ledger of the route, for one that only reads it: the transaction is over and its connection back in the pool
@@ -127,11 +133,21 @@ fn begun(self: *ScreenRoutes, req: *WebRequest, may: May) !Begun {
 const Viewed = union(enum) { answer: Response, ledger: *Loaded };
 
 fn viewed(self: *ScreenRoutes, req: *WebRequest) !Viewed {
+    return seen(self, req, .whole);
+}
+
+/// As `viewed`, for a report by month: what it needs and no more; the ledger lent has it all. With `account`, the
+/// transactions of it in `year` come too.
+fn reported(self: *ScreenRoutes, req: *WebRequest, account: ?ids.Id, year: u16) !Viewed {
+    return seen(self, req, .{ .report = if (account) |id| .{ .account = id, .year = year } else null });
+}
+
+fn seen(self: *ScreenRoutes, req: *WebRequest, what: What) !Viewed {
     if (self.given) |loaded| return .{ .ledger = loaded };
     const own = try req.arena.create(Loaded);
-    own.* = switch (try opened(self, req, .read)) {
+    own.* = switch (try allowed(req, .read)) {
         .answer => |answer| return .{ .answer = answer },
-        .ledger => |found| try finished(found),
+        .may => |may| try finished(try begun(self, req, may, what)),
     };
     return .{ .ledger = own };
 }
@@ -558,7 +574,7 @@ fn evolution(context: ?*anyopaque, req: *WebRequest) anyerror!Response {
     const self = of(context);
     const day = dayOf(self, req) orelse return answers.refused(req.arena, no_day, .unprocessable_content);
     const year = reportYear(req, day) orelse return answers.refused(req.arena, no_year, .unprocessable_content);
-    const loaded = switch (try viewed(self, req)) {
+    const loaded = switch (try reported(self, req, null, year)) {
         .answer => |answer| return answer,
         .ledger => |value| value,
     };
@@ -581,7 +597,7 @@ fn evolutionDetail(context: ?*anyopaque, req: *WebRequest) anyerror!Response {
     const year = reportYear(req, day) orelse return answers.refused(req.arena, no_year, .unprocessable_content);
     const column = columnOf(req, 13) orelse return answers.refused(req.arena, no_column, .unprocessable_content);
     const account = accountOf(req) catch return answers.refused(req.arena, Refusal.validation("screen.accounts.invalid"), .unprocessable_content);
-    const loaded = switch (try viewed(self, req)) {
+    const loaded = switch (try reported(self, req, account, year)) {
         .answer => |answer| return answer,
         .ledger => |value| value,
     };
@@ -598,7 +614,7 @@ fn netWorth(context: ?*anyopaque, req: *WebRequest) anyerror!Response {
     const self = of(context);
     const day = dayOf(self, req) orelse return answers.refused(req.arena, no_day, .unprocessable_content);
     const year = reportYear(req, day) orelse return answers.refused(req.arena, no_year, .unprocessable_content);
-    const loaded = switch (try viewed(self, req)) {
+    const loaded = switch (try reported(self, req, null, year)) {
         .answer => |answer| return answer,
         .ledger => |value| value,
     };
@@ -615,7 +631,7 @@ fn netWorthMemory(context: ?*anyopaque, req: *WebRequest) anyerror!Response {
     const year = reportYear(req, day) orelse return answers.refused(req.arena, no_year, .unprocessable_content);
     const column = columnOf(req, 12) orelse return answers.refused(req.arena, no_column, .unprocessable_content);
     const account = accountOf(req) catch return answers.refused(req.arena, Refusal.validation("screen.accounts.invalid"), .unprocessable_content);
-    const loaded = switch (try viewed(self, req)) {
+    const loaded = switch (try reported(self, req, account, year)) {
         .answer => |answer| return answer,
         .ledger => |value| value,
     };
@@ -653,7 +669,7 @@ fn importReview(context: ?*anyopaque, req: *WebRequest) anyerror!Response {
         .document => |value| value,
     };
     const sent = read.asked;
-    var loaded = try finished(try begun(self, req, read.may));
+    var loaded = try finished(try begun(self, req, read.may, .whole));
     defer loaded.replica.deinit();
     const use_case: reviewing.ReviewUseCase = .{ .ledger = &loaded.replica.ledger };
     const choices = try import_wire.choicesFrom(req.arena, sent.file);

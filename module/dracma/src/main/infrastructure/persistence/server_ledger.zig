@@ -25,7 +25,7 @@ pub const ServerLedger = struct {
 
     /// Valid while `self` is.
     pub fn port(self: *ServerLedger) shared.SharedLedger {
-        return .{ .context = self, .load_fn = load, .keep_fn = keep };
+        return .{ .context = self, .load_fn = load, .report_fn = loadReport, .keep_fn = keep };
     }
 
     // Everything below needs a live server: it is tested in `test/database.zig`.
@@ -35,11 +35,22 @@ pub const ServerLedger = struct {
         const self: *ServerLedger = @ptrCast(@alignCast(context));
         const me = self.me orelse return error.Denied;
         const conn = try self.link.acquire();
-        return read(conn, me, gpa, ledger) catch |err| return settled(conn, err);
+        return read(conn, me, gpa, ledger, .whole) catch |err| return settled(conn, err);
     }
 
     // coverage: off
-    fn read(conn: *pg.Connection, me: ids.Id, gpa: Allocator, ledger: ids.Id) !shared.Loaded {
+    fn loadReport(context: *anyopaque, gpa: Allocator, ledger: ids.Id, listed: ?shared.Listed) anyerror!shared.Loaded {
+        const self: *ServerLedger = @ptrCast(@alignCast(context));
+        const me = self.me orelse return error.Denied;
+        const conn = try self.link.acquire();
+        return read(conn, me, gpa, ledger, .{ .report = listed }) catch |err| return settled(conn, err);
+    }
+
+    /// The ledger whole, or what a report needs of it.
+    const What = union(enum) { whole, report: ?shared.Listed };
+
+    // coverage: off
+    fn read(conn: *pg.Connection, me: ids.Id, gpa: Allocator, ledger: ids.Id, what: What) !shared.Loaded {
         var arena: std.heap.ArenaAllocator = .init(gpa);
         defer arena.deinit();
         var text: [36]u8 = undefined;
@@ -48,8 +59,14 @@ pub const ServerLedger = struct {
         const reading = @import("infrastructure/persistence/finance_reading.zig");
         const found = try reading.first(arena.allocator(), conn, sql.version, &.{ key, ids.text(me, &who) }) orelse return error.NotFound;
         const version = try std.fmt.parseInt(u64, found, 10);
-        const replica = try reading.read(gpa, arena.allocator(), conn, ledger, key);
-        logger.debug(module_name, "ledger read ({d} transactions)", .{replica.ledger.transactions.all().len});
+        const replica = switch (what) {
+            .whole => try reading.read(gpa, arena.allocator(), conn, ledger, key),
+            .report => |listed| try reading.report(gpa, arena.allocator(), conn, .{ .ledger = ledger, .key = key, .listed = listed }),
+        };
+        const transactions = replica.ledger.transactions.all().len;
+        if (replica.ledger.totals) |totals| {
+            logger.debug(module_name, "report read ({d} totals, {d} transactions)", .{ totals.len, transactions });
+        } else logger.debug(module_name, "ledger read ({d} transactions)", .{transactions});
         return .{ .replica = replica, .version = version };
     }
 

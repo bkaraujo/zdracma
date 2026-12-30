@@ -58,7 +58,7 @@ pub const MemoryBackend = struct {
 
     fn begin(context: *anyopaque, _: Allocator, _: ?access.Actor) anyerror!backends.Unit {
         const self = of(context);
-        const ledger: shared.SharedLedger = .{ .context = self, .load_fn = load, .keep_fn = keep };
+        const ledger: shared.SharedLedger = .{ .context = self, .load_fn = load, .report_fn = loadReport, .keep_fn = keep };
         return .{ .directory = self.store.directory(), .ledger = ledger, .context = self, .finish_fn = finish, .signed_fn = signed };
     }
 
@@ -91,6 +91,37 @@ fn load(context: *anyopaque, gpa: Allocator, ledger: Id) anyerror!shared.Loaded 
     self.loads += 1;
     if (self.kept == null) self.kept = try replicas.Replica.init(std.testing.allocator, ledger, .{ @splat(11), @splat(12), @splat(13), @splat(14), @splat(15) });
     return .{ .replica = try copy(gpa, &self.kept.?), .version = self.version };
+}
+
+/// As the database answers it: the legs added up, and no transaction but those listed.
+fn loadReport(context: *anyopaque, gpa: Allocator, id: Id, listed: ?shared.Listed) anyerror!shared.Loaded {
+    var loaded = try load(context, gpa, id);
+    errdefer loaded.replica.deinit();
+    const arena = loaded.replica.arena.allocator();
+    const ledger = &loaded.replica.ledger;
+    const date = @import("domain/shared/date.zig");
+    const periods = @import("domain/ledger/period.zig");
+    var totals: std.ArrayList(@import("domain/ledger/ledger.zig").MonthTotal) = .empty;
+    var out: std.ArrayList(Id) = .empty;
+    for (ledger.transactions.all()) |transaction| {
+        var kept = false;
+        for (transaction.legs) |leg| {
+            const day = transaction.effective(leg);
+            const in = leg.direction == .incoming;
+            try totals.append(arena, .{
+                .account = leg.account,
+                .month = date.monthOf(day),
+                .realized = periods.isRealized(transaction, leg),
+                .incoming = if (in) leg.amount else .zero,
+                .outgoing = if (in) .zero else leg.amount,
+            });
+            if (listed) |asked| kept = kept or (day.year == asked.year and ledger.chart.within(leg.account, asked.account));
+        }
+        if (!kept) try out.append(arena, transaction.id);
+    }
+    for (out.items) |each| ledger.transactions.remove(each);
+    ledger.totals = totals.items;
+    return loaded;
 }
 
 fn keep(context: *anyopaque, _: Allocator, replica: *const replicas.Replica, _: []const events.Payload, version: u64) anyerror!u64 {

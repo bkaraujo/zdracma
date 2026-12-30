@@ -70,10 +70,7 @@ fn settle(self: *Administration, here: Here) !void {
             try here.told("admin.ui.reload.saved", &.{.{ .name = "seconds", .value = .{ .number = seconds } }});
         },
         .refused => |why| {
-            if (std.mem.eql(u8, why.key, "admin.sudo.required")) {
-                self.phase = .expired;
-                return;
-            }
+            if (std.mem.eql(u8, why.key, "admin.sudo.required")) return self.over();
             if (!self.ended(why)) self.pause.said.set(try here.said(why));
         },
     }

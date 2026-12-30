@@ -17,6 +17,22 @@ test "the SQL of the ledger names every column of the Java's, with the ledger" {
     try expect(std.mem.indexOf(u8, rows.insert_split, "(cod_ledger, id_split, cod_transaction") != null);
 }
 
+test "a total by month is of its account, realized or planned; a row that is none is a bad row" {
+    const found = try rows.total(gpa, .{ one, "2026-12-01", "1", "120.50", "0.00" });
+    try std.testing.expectEqualDeep(@TypeOf(found){
+        .account = try rows.id(one),
+        .month = .{ .year = 2026, .month = 12 },
+        .realized = true,
+        .incoming = .of(12050),
+        .outgoing = .zero,
+    }, found);
+    try expect(!(try rows.total(gpa, .{ one, "2026-12-01", "0", "0", "1" })).realized);
+    try failing(error.BadRow, rows.total(gpa, .{ one, null, "1", "0", "0" }));
+    try failing(error.BadRow, rows.total(gpa, .{ one, "2026-12-01", null, "0", "0" }));
+    try failing(error.BadRow, rows.total(gpa, .{ one, "2026-12-01", "1", null, "0" }));
+    try failing(error.BadRow, rows.total(gpa, .{ one, "2026-12-01", "1", "0", null }));
+}
+
 test "ids go as an array of uuid; a boolean of the server is t" {
     var arena: std.heap.ArenaAllocator = .init(gpa);
     defer arena.deinit();

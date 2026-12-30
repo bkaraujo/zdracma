@@ -11,6 +11,8 @@
 //!   administrator and the mode again, whatever let the request in.
 //! - `PUT /admin/reload-pause`: the pause between two reloads (F5) of a session, for everyone, kept in the database over
 //!   `dracma.server.session.reload_pause_s`. Another server on the same database takes it when it starts.
+//! - `POST /admin/totals`: sums the totals by month of every ledger again (`application/usecases/recounts.zig`) and
+//!   answers how many were wrong; one that fails is a 503 `admin.totals.failed`.
 const std = @import("std");
 
 const AdminUseCase = @import("application/usecases/admin_use_case.zig").AdminUseCase;
@@ -42,6 +44,7 @@ pub const AdminRoutes = struct {
             .{ .get, guards.admin_prefix ++ "/health", health },
             .{ .post, guards.admin_prefix ++ "/signup-codes", signupCode },
             .{ .put, guards.pause_path, reloadPause },
+            .{ .post, guards.totals_path, recount },
         };
         inline for (table) |row| {
             const handler: @import("commons/web/route.zig").Handler = .{ .context = self, .call = comptime answers.contested(row[2]) };
@@ -172,4 +175,15 @@ fn reloadPause(context: ?*anyopaque, req: *WebRequest) anyerror!Response {
     try unit.finish(true);
     self.sessions.setReloadPause(seconds);
     return response;
+}
+
+fn recount(context: ?*anyopaque, req: *WebRequest) anyerror!Response {
+    const self = of(context);
+    const ticket = guards.ticketOf(req.http) orelse return Response.init(.unauthorized, "");
+    if (try guards.unfit(req.arena, &ticket.session, sessions.nowMs(self.sessions.io))) |refused| return refused;
+    const found = self.use_case.recounts.run(req.arena) catch |err| {
+        @import("commons/logger.zig").warn(module_name, "totals not recalculated: {t}", .{err});
+        return answers.refused(req.arena, @import("domain/admin/admin.zig").recount_failed, .service_unavailable);
+    };
+    return answers.encode(req.arena, .ok, wire.Recount{ .ledgers = found.ledgers, .fixed = found.fixed });
 }

@@ -1,10 +1,16 @@
-//! Reads the ledger chosen in the standalone mode whole, from the schema `finance`, into a `Replica`: the chart, the
-//! transactions with their legs, the month closed, the budgets, the projects with their groups and items, and the rules.
+// coverage: off
+//! Reads a ledger whole, from the schema `finance`, into a `Replica`: the chart, the transactions with their legs, the
+//! month closed, the budgets, the projects with their groups and items, and the rules; or only what a report by month
+//! needs (`report`): the chart, the totals and the transactions it lists.
 //! Needs a live server: tested in `test/database.zig`.
 const std = @import("std");
 const Allocator = std.mem.Allocator;
 
+const Listed = @import("application/ports/shared_ledger.zig").Listed;
 const pg = @import("commons/persistence/driver/postgresql.zig");
+const ledgers = @import("domain/ledger/ledger.zig");
+const Ledger = ledgers.Ledger;
+const MonthTotal = ledgers.MonthTotal;
 const replicas = @import("domain/replication/replica.zig");
 const Id = @import("domain/shared/id.zig").Id;
 const rows = @import("infrastructure/persistence/finance_rows.zig");
@@ -27,17 +33,20 @@ fn Read(comptime T: type, comptime width: usize, comptime map: fn (Allocator, [w
 }
 
 /// Every row of the list `Q` of the ledger `key`, into `scratch`.
-// coverage: off
 fn all(scratch: Allocator, conn: *pg.Connection, key: []const u8, comptime Q: type) ![]const Q.Item {
+    return every(scratch, conn, &.{key}, Q);
+}
+
+/// As `all`, for a list that takes more than the ledger.
+fn every(scratch: Allocator, conn: *pg.Connection, params: []const pg.Param, comptime Q: type) ![]const Q.Item {
     var found: std.ArrayList(Q.Item) = .empty;
-    var answered = try conn.query(Q.text, &.{key});
+    var answered = try conn.query(Q.text, params);
     defer answered.finish();
     while (try answered.next()) |row| try found.append(scratch, try Q.mapped(scratch, cellsOf(Q.size, row)));
     return found.items;
 }
 
 /// The first column of the first row of `sql`, copied; null for none or `NULL`.
-// coverage: off
 pub fn first(scratch: Allocator, conn: *pg.Connection, sql: []const u8, params: []const pg.Param) !?[]const u8 {
     var answered = try conn.query(sql, params);
     defer answered.finish();
@@ -46,25 +55,11 @@ pub fn first(scratch: Allocator, conn: *pg.Connection, sql: []const u8, params: 
     return try scratch.dupe(u8, value);
 }
 
-// coverage: off
 pub fn read(gpa: Allocator, scratch: Allocator, conn: *pg.Connection, ledger: Id, key: []const u8) !replicas.Replica {
-    const charts = @import("domain/ledger/chart.zig");
-    const accounts = @import("infrastructure/persistence/account_row_mapper.zig");
-    const chart_rows = try all(scratch, conn, key, Read(charts.Account, accounts.columns.len, accounts.map, rows.read_accounts));
-    const assembler = @import("infrastructure/persistence/chart_assembler.zig");
-    var replica = try replicas.Replica.init(gpa, ledger, try assembler.rootsOf(chart_rows));
+    var replica = try charted(gpa, scratch, conn, ledger, key);
     errdefer replica.deinit();
     const kept = &replica.ledger;
-    for (chart_rows) |account| try kept.chart.put(account);
-
-    const model = @import("domain/ledger/transaction.zig");
-    const headers = @import("infrastructure/persistence/transaction_row_mapper.zig");
-    const found = try all(scratch, conn, key, Read(model.Transaction, headers.columns.len, headers.map, rows.read_transactions));
-
-    const splits = @import("infrastructure/persistence/split_row_mapper.zig");
-    const legs = try all(scratch, conn, key, Read(splits.Split, splits.columns.len, splits.map, rows.read_splits));
-    const transactions = @import("infrastructure/persistence/transaction_assembler.zig");
-    try transactions.assemble(scratch, &kept.transactions, found, legs);
+    try fill(scratch, conn, &.{key}, kept, .{ .transactions = rows.read_transactions, .splits = rows.read_splits });
 
     if (try first(scratch, conn, rows.closed, &.{key})) |last| {
         const texts = @import("infrastructure/persistence/cell_text.zig");
@@ -84,7 +79,56 @@ pub fn read(gpa: Allocator, scratch: Allocator, conn: *pg.Connection, ledger: Id
     return replica;
 }
 
-// coverage: off
+/// The ledger with its chart, and nothing else yet.
+fn charted(gpa: Allocator, scratch: Allocator, conn: *pg.Connection, ledger: Id, key: []const u8) !replicas.Replica {
+    const charts = @import("domain/ledger/chart.zig");
+    const accounts = @import("infrastructure/persistence/account_row_mapper.zig");
+    const chart_rows = try all(scratch, conn, key, Read(charts.Account, accounts.columns.len, accounts.map, rows.read_accounts));
+    const assembler = @import("infrastructure/persistence/chart_assembler.zig");
+    var replica = try replicas.Replica.init(gpa, ledger, try assembler.rootsOf(chart_rows));
+    errdefer replica.deinit();
+    for (chart_rows) |account| try replica.ledger.chart.put(account);
+    return replica;
+}
+
+const Sources = struct { transactions: []const u8, splits: []const u8 };
+
+/// The transactions of `from`, with their legs, into `kept`.
+fn fill(scratch: Allocator, conn: *pg.Connection, params: []const pg.Param, kept: *Ledger, comptime from: Sources) !void {
+    const model = @import("domain/ledger/transaction.zig");
+    const headers = @import("infrastructure/persistence/transaction_row_mapper.zig");
+    const found = try every(scratch, conn, params, Read(model.Transaction, headers.columns.len, headers.map, from.transactions));
+
+    const splits = @import("infrastructure/persistence/split_row_mapper.zig");
+    const legs = try every(scratch, conn, params, Read(splits.Split, splits.columns.len, splits.map, from.splits));
+    const transactions = @import("infrastructure/persistence/transaction_assembler.zig");
+    try transactions.assemble(scratch, &kept.transactions, found, legs);
+}
+
+/// Of which ledger a report is, and the transactions it lists.
+pub const Asked = struct { ledger: Id, key: []const u8, listed: ?Listed };
+
+/// What a report by month needs: the chart, the totals of every account and the transactions listed, whole.
+pub fn report(gpa: Allocator, scratch: Allocator, conn: *pg.Connection, asked: Asked) !replicas.Replica {
+    var replica = try charted(gpa, scratch, conn, asked.ledger, asked.key);
+    errdefer replica.deinit();
+    const kept = &replica.ledger;
+    const totals = try all(scratch, conn, asked.key, Read(MonthTotal, 5, rows.total, rows.read_totals));
+    kept.totals = try replica.arena.allocator().dupe(MonthTotal, totals);
+
+    const listed = asked.listed orelse return replica;
+    var under: std.ArrayList(Id) = .empty;
+    for (kept.chart.accounts.keys()) |id| {
+        if (kept.chart.within(id, listed.account)) try under.append(scratch, id);
+    }
+    const texts = @import("infrastructure/persistence/cell_text.zig");
+    const from = try texts.dayText(scratch, .{ .year = listed.year, .month = 1, .day = 1 });
+    const to = try texts.dayText(scratch, .{ .year = listed.year, .month = 12, .day = 31 });
+    const params = [_]pg.Param{ asked.key, try rows.array(scratch, under.items), from, to };
+    try fill(scratch, conn, &params, kept, .{ .transactions = rows.read_listed_transactions, .splits = rows.read_listed_splits });
+    return replica;
+}
+
 fn plannedOf(_: Allocator, cells: [4]?[]const u8) rows.Error!rows.Planned {
     return rows.planned(cells);
 }

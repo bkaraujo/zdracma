@@ -40,6 +40,7 @@ Observado no código (sem decisão dele): Wayland, X11 e D-Bus são falados dire
 | 29/12/2026 | Extrato (com a gaveta do lançamento), Parcelamentos, Projetos e Plano de contas também vêm calculados do servidor no `client`: "fazendo o calculo ocorrer somente no servidor usando a tela para visualização". |
 | 29/12/2026 | A resposta de uma gravação já traz recalculado o que as telas abertas mostram, e o cliente (desktop e web) não relê nada: "espero que a tela não recarregue de forma alguma". O cálculo continua só no servidor; calcular no cliente e ajustar só a linha editada foram descartados. |
 | 30/12/2026 | Pausa de 5 s entre dois F5 da mesma sessão no `server`, para um F5 abusivo não ocupar o servidor; configurável no YAML e em tela. Na web, o F5 adiantado espera e carrega sozinho. |
+| 30/12/2026 | Totalizadores por conta e mês no banco (`finance.account_month`), atualizados na gravação de cada lançamento, para o Patrimônio e a Evolução não lerem todas as transações. O recálculo de tudo é manual, na Administração. |
 
 ## Banco
 

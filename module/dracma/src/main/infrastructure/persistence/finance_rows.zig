@@ -7,6 +7,7 @@ const Allocator = std.mem.Allocator;
 
 const budgets = @import("domain/budget/budget.zig");
 const rules = @import("domain/importing/rule.zig");
+const MonthTotal = @import("domain/ledger/ledger.zig").MonthTotal;
 const projects = @import("domain/projects/store.zig");
 const date = @import("domain/shared/date.zig");
 const ids = @import("domain/shared/id.zig");
@@ -51,6 +52,19 @@ pub const read_items = "select id_item, cod_project, cod_account, txt_descriptio
 pub const read_rules = "select id_rule, txt_prefix, cod_account, num_uses from finance.category_rule where cod_ledger = $1 " ++
     "order by tms_created_at, id_rule";
 
+// The reading of a report of the ledger `$1`: the totals by month in place of the legs, and only the transactions with a
+// leg of the accounts `$2` from the day `$3` to the day `$4`, whole. The day of a leg is that of `account_month_sum`.
+
+pub const read_totals = "select cod_account, dat_month, flg_realized, dec_incoming, dec_outgoing from finance.account_month where cod_ledger = $1";
+const listed = "(select s.cod_transaction from finance.transaction_split s " ++
+    "join finance.transaction t on t.cod_ledger = s.cod_ledger and t.id_transaction = s.cod_transaction " ++
+    "where s.cod_ledger = $1 and s.cod_account = any ($2::uuid[]) and coalesce(s.dat_installment_due::timestamp, " ++
+    "t.dat_posted_on + make_interval(months => coalesce(s.num_installment, 1)::int - 1)) between $3::date and $4::date)";
+pub const read_listed_transactions = "select " ++ joined(&headers.columns) ++
+    " from finance.transaction where cod_ledger = $1 and id_transaction in " ++ listed ++ " order by tms_created_at, id_transaction";
+pub const read_listed_splits = "select " ++ joined(&splits.columns) ++
+    " from finance.transaction_split where cod_ledger = $1 and cod_transaction in " ++ listed ++ " order by cod_transaction, num_split";
+
 // The writing: `$1` is the ledger.
 
 /// The end of an upsert: an id that is of another ledger changes nothing there (the ids are keys of the whole table,
@@ -70,10 +84,16 @@ pub const upsert_transaction = "insert into finance.transaction (cod_ledger, " +
     "on conflict (id_transaction) do update set num_installment_total = excluded.num_installment_total, " ++
     "dat_posted_on = excluded.dat_posted_on, txt_name = excluded.txt_name, txt_description = excluded.txt_description, " ++
     "txt_note = excluded.txt_note, tms_updated_at = now()" ++ same("transaction");
-pub const clear_splits = "delete from finance.transaction_split where cod_ledger = $1 and cod_transaction = $2";
+/// The accounts the legs were of come back: their totals have to be taken again.
+pub const clear_splits = "delete from finance.transaction_split where cod_ledger = $1 and cod_transaction = $2 returning cod_account";
 /// The ledger, then the parameters of `splits.values` without its two times.
 pub const insert_split = "insert into finance.transaction_split (cod_ledger, " ++ joined(splits.columns[0..11]) ++
     ", tms_created_at, tms_updated_at) values (" ++ placeholders(1, 12) ++ ", clock_timestamp(), now())";
+/// The totals by month of the accounts `$2`, taken again from their legs: all the months, so nothing wrong lasts.
+pub const clear_totals = "delete from finance.account_month where cod_ledger = $1 and cod_account = any ($2::uuid[])";
+pub const sum_totals = "insert into finance.account_month (cod_ledger, cod_account, dat_month, flg_realized, dec_incoming, dec_outgoing) " ++
+    "select cod_ledger, cod_account, dat_month, flg_realized, dec_incoming, dec_outgoing from finance.account_month_sum " ++
+    "where cod_ledger = $1 and cod_account = any ($2::uuid[])";
 pub const delete_transaction = "delete from finance.transaction where cod_ledger = $1 and id_transaction = $2";
 /// The version of the ledger one up, whatever it was: the standalone has the database for itself.
 pub const advance = "update finance.ledger set num_version = num_version + 1, tms_updated_at = now() where id_ledger = $1";
@@ -138,6 +158,16 @@ pub fn id(cell: ?[]const u8) Error!Id {
 
 fn optionalId(cell: ?[]const u8) Error!?Id {
     return if (cell) |text| try id(text) else null;
+}
+
+pub fn total(_: Allocator, cells: [5]?[]const u8) Error!MonthTotal {
+    return .{
+        .account = try id(cells[0]),
+        .month = date.monthOf(try texts.keptDay(cells[1] orelse return error.BadRow)),
+        .realized = std.mem.eql(u8, cells[2] orelse return error.BadRow, "1"),
+        .incoming = .of(try texts.cents(cells[3] orelse return error.BadRow)),
+        .outgoing = .of(try texts.cents(cells[4] orelse return error.BadRow)),
+    };
 }
 
 /// A line of a budget: its year, and the item.

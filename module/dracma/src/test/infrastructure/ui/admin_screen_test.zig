@@ -42,9 +42,13 @@ const Fake = struct {
     reads: u32 = 0,
     /// The mode that ends as soon as it begins.
     instant: bool = false,
+    /// What the next recalculation finds, why it is refused, and the last one.
+    fixed: u32 = 0,
+    refuse_recount: []const u8 = "",
+    totals: ?@import("domain/admin/totals.zig").Shown = null,
 
     fn facade(self: *Fake) facades.AdminFacade {
-        return .{ .context = self, .state_fn = state, .enter_fn = enter, .leave_fn = leave, .report_fn = report };
+        return .{ .context = self, .state_fn = state, .enter_fn = enter, .leave_fn = leave, .report_fn = report, .recount_fn = recount };
     }
 
     fn of(context: *anyopaque) *Fake {
@@ -80,7 +84,17 @@ const Fake = struct {
         if (self.over) return .{ .refused = refusals.Refusal.rule("access.session.expired") };
         if (self.refuse_report) return .{ .refused = refusals.Refusal.rule("server.failed") };
         if (self.until <= self.now.*) return .{ .refused = refusals.Refusal.rule("admin.sudo.required") };
-        return .{ .done = health.report(scratch, self.sample) catch unreachable };
+        var out = health.report(scratch, self.sample) catch unreachable;
+        out.totals = self.totals;
+        return .{ .done = out };
+    }
+
+    fn recount(context: *anyopaque, _: Allocator) refusals.Outcome(@import("domain/admin/totals.zig").Recount) {
+        const self = of(context);
+        if (self.refuse_recount.len > 0) return .{ .refused = refusals.Refusal.rule(self.refuse_recount) };
+        const fixed = if (self.fixed == 0) "0" else "4";
+        self.totals = .{ .when = "hoje, 09:05", .ledgers = "3", .fixed = fixed, .duration = "0,42 s", .wrong = self.fixed > 0 };
+        return .{ .done = .{ .ledgers = 3, .fixed = self.fixed } };
     }
 };
 
@@ -309,6 +323,111 @@ test "standalone: no minutes nor warnings; the pool full in attention; a mode th
     try setup.type_(dialog.child("password"), "segredo123");
     try desk.key(.enter);
     try equal(admins.Phase.locked, setup.administration.phase);
+}
+
+const totals_card = page.child("totals");
+const recount_dialog = uis.Id.root.child("recount").child("card");
+
+/// Recalcular totalizadores, confirmed on its dialog.
+fn recalculate(desk: *Desk) !void {
+    try desk.click(totals_card.child("run"));
+    try desk.click(recount_dialog.child("actions").child("confirm"));
+    try desk.draw();
+    try desk.draw();
+}
+
+test "Manutenção: the totals are recalculated once confirmed, and the last recalculation shows" {
+    var setup: Setup = undefined;
+    try setup.init(true);
+    defer setup.deinit();
+    const desk = &setup.desk;
+    const maintenance = &setup.administration.maintenance;
+    try setup.enter();
+    try desk.click(page.child("tabs").at(1));
+    try desk.draw();
+    try equal(@as(i32, 0), desk.rect(page.child("tools")).w);
+    const result = totals_card.child("result");
+    try expect(desk.rect(result.child("none")).w > 0);
+    const height = desk.rect(totals_card).h;
+
+    try desk.click(totals_card.child("run"));
+    try desk.click(recount_dialog.child("actions").child("cancel"));
+    try expect(!maintenance.confirming and setup.fake.totals == null);
+    try desk.click(totals_card.child("run"));
+    try desk.key(.escape);
+    try expect(!maintenance.confirming and setup.fake.totals == null);
+
+    try recalculate(desk);
+    try strings("Totalizadores recalculados: nada a corrigir", setup.toast());
+    try expect(desk.rect(result.at(3)).w > 0);
+    // The place is always there: nothing moves when it fills.
+    try expect(desk.rect(totals_card).h - height <= 8);
+    // While the health was not read, nothing is said of it.
+    setup.administration.report = null;
+    try desk.draw();
+    try equal(@as(i32, 0), desk.rect(result.at(0)).w + desk.rect(result.child("none")).w);
+    setup.fake.fixed = 1;
+    try recalculate(desk);
+    try strings("Totalizadores recalculados: 1 corrigido", setup.toast());
+    setup.fake.fixed = 4;
+    setup.administration.facade.every_ledger = false;
+    try recalculate(desk);
+    try strings("Totalizadores recalculados: 4 corrigidos", setup.toast());
+    try expect(setup.administration.report.?.totals.?.wrong);
+
+    setup.fake.refuse_recount = "admin.totals.failed";
+    try recalculate(desk);
+    try strings("O recálculo falhou no banco. Os livros já conferidos ficaram certos; tente de novo.", setup.toast());
+    setup.fake.refuse_recount = "admin.sudo.required";
+    try recalculate(desk);
+    try equal(admins.Phase.expired, setup.administration.phase);
+    try expect(!setup.administration.expired);
+}
+
+test "Manutenção: a session that ended on the server is known by the recalculation too" {
+    var setup: Setup = undefined;
+    try setup.init(true);
+    defer setup.deinit();
+    try setup.enter();
+    try setup.desk.click(page.child("tabs").at(1));
+    setup.fake.refuse_recount = "access.session.expired";
+    try setup.desk.click(totals_card.child("run"));
+    try setup.desk.click(recount_dialog.child("actions").child("confirm"));
+    try setup.desk.draw();
+    try expect(setup.administration.expired or setup.gate.phase == .sign_in);
+}
+
+test "Manutenção: on the runner, the button waits, and the dialog closes with the mode" {
+    const runners = @import("infrastructure/ui/shell/runner.zig");
+    var runner: runners.Runner = .{ .gpa = gpa, .io = std.testing.io };
+    var setup: Setup = undefined;
+    try setup.init(true);
+    defer setup.deinit();
+    defer runner.deinit();
+    const desk = &setup.desk;
+    const maintenance = &setup.administration.maintenance;
+    try setup.enter();
+    try desk.click(page.child("tabs").at(1));
+    setup.administration.lanes.write = &runner;
+    desk.application.queues.write = &runner;
+    try recalculate(desk);
+    try expect(maintenance.asking.waiting);
+    try desk.click(totals_card.child("run"));
+    try expect(!maintenance.confirming);
+    while (runner.step()) {}
+    try desk.draw();
+    try expect(!maintenance.asking.waiting);
+    // The health that brings it goes on the same queue here.
+    while (runner.step()) {}
+    try desk.draw();
+    try desk.draw();
+    try strings("3", setup.administration.report.?.totals.?.ledgers);
+
+    try desk.click(totals_card.child("run"));
+    try expect(maintenance.confirming);
+    try desk.wait(lasts);
+    try equal(admins.Phase.expired, setup.administration.phase);
+    try expect(!maintenance.confirming);
 }
 
 test "the time left, as the warning says it" {

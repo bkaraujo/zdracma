@@ -33,9 +33,17 @@ pub const Key = struct { account: Id, month: date.YearMonth };
 /// In the order they were first moved.
 pub const Flows = std.array_hash_map.Auto(Key, Flow);
 
-/// Only the realized legs, unless `planned`.
+/// Only the realized legs, unless `planned`; from the totals of the storage when the ledger came with them.
 pub fn flows(ledger: *const Ledger, a: Allocator, planned: bool) Allocator.Error!Flows {
     var result: Flows = .empty;
+    if (ledger.totals) |totals| {
+        for (totals) |total| {
+            if (!planned and !total.realized) continue;
+            const slot = try result.getOrPutValue(a, .{ .account = total.account, .month = total.month }, .{});
+            slot.value_ptr.add(.{ .incoming = total.incoming, .outgoing = total.outgoing });
+        }
+        return result;
+    }
     for (ledger.transactions.all()) |transaction| {
         for (transaction.legs) |leg| {
             if (!planned and !periods.isRealized(transaction, leg)) continue;

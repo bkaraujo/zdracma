@@ -115,13 +115,32 @@ pub const Notice = struct {
     pub const protobuf = .{ .time = .{ 1, .string }, .level = 2, .origin = .{ 3, .string }, .text = .{ 4, .string } };
 };
 
+/// The last recalculation of the totals, ready to show (`domain/admin/totals.zig`).
+pub const Totals = struct {
+    when: []const u8 = "",
+    ledgers: []const u8 = "",
+    fixed: []const u8 = "",
+    duration: []const u8 = "",
+    wrong: bool = false,
+    pub const protobuf = .{ .when = .{ 1, .string }, .ledgers = .{ 2, .string }, .fixed = .{ 3, .string }, .duration = .{ 4, .string }, .wrong = 5 };
+};
+
+/// What a recalculation just asked did.
+pub const Recount = struct {
+    ledgers: u32 = 0,
+    fixed: u32 = 0,
+    pub const protobuf = .{ .ledgers = 1, .fixed = 2 };
+};
+
 pub const Health = struct {
     source: []const u8 = "",
     updated: []const u8 = "",
     cards: []const Card = &.{},
     minutes: []const Row = &.{},
     notices: []const Notice = &.{},
-    pub const protobuf = .{ .source = .{ 1, .string }, .updated = .{ 2, .string }, .cards = 3, .minutes = 4, .notices = 5 };
+    /// None while none ran since the server started.
+    totals: ?Totals = null,
+    pub const protobuf = .{ .source = .{ 1, .string }, .updated = .{ 2, .string }, .cards = 3, .minutes = 4, .notices = 5, .totals = 6 };
 };
 
 /// The report on the wire; its lists live in `arena`, its texts are the report's.
@@ -151,7 +170,11 @@ pub fn of(arena: Allocator, report: health.Report) Allocator.Error!Health {
         .origin = from.origin,
         .text = from.text,
     };
-    return .{ .source = report.source, .updated = report.updated, .cards = cards, .minutes = rows, .notices = notices };
+    const totals: ?Totals = if (report.totals) |last|
+        .{ .when = last.when, .ledgers = last.ledgers, .fixed = last.fixed, .duration = last.duration, .wrong = last.wrong }
+    else
+        null;
+    return .{ .source = report.source, .updated = report.updated, .cards = cards, .minutes = rows, .notices = notices, .totals = totals };
 }
 
 /// The report the server sent; its lists live in `arena`, its texts are the message's.
@@ -181,5 +204,9 @@ pub fn reportOf(arena: Allocator, sent: Health) Allocator.Error!health.Report {
         .origin = from.origin,
         .text = from.text,
     };
-    return .{ .source = sent.source, .updated = sent.updated, .cards = cards, .minutes = rows, .notices = notices };
+    const totals: @FieldType(health.Report, "totals") = if (sent.totals) |last|
+        .{ .when = last.when, .ledgers = last.ledgers, .fixed = last.fixed, .duration = last.duration, .wrong = last.wrong }
+    else
+        null;
+    return .{ .source = sent.source, .updated = sent.updated, .cards = cards, .minutes = rows, .notices = notices, .totals = totals };
 }

@@ -62,6 +62,17 @@ pub const Process = struct {
         const moment = localMoment(self.io, ms_ago);
         return scratch.dupe(u8, moment[11..16]);
     }
+
+    /// The local time, `DD/MM/YYYY HH:MM`, for what tells when it ran.
+    pub fn clock(self: *const Process) @import("application/usecases/recounts.zig").Clock {
+        return .{ .context = self, .now_fn = now };
+    }
+
+    // coverage: off
+    fn now(context: *const anyopaque) [16]u8 {
+        const self: *const Process = @ptrCast(@alignCast(context));
+        return startedText(&localMoment(self.io, 0));
+    }
 };
 
 /// `YYYY-MM-DD HH:MM:SS.uuuuuu` → `DD/MM/YYYY HH:MM`.

@@ -29,6 +29,8 @@ pub const sudo_path = admin_prefix ++ "/sudo";
 /// Where a client says it is about to reload (F5) what it shows.
 pub const reload_path = prefix ++ "/reloads";
 pub const pause_path = admin_prefix ++ "/reload-pause";
+/// The recalculation of the totals: the one route of the mode that writes in the ledgers.
+pub const totals_path = admin_prefix ++ "/totals";
 
 /// What the guard found, for the route.
 pub const Ticket = struct {
@@ -100,10 +102,11 @@ const unclaimed = Refusal.rule("storage.unclaimed");
 
 /// Whether a request writes in the database: not the ones that only read (the review of an import too, which sends the file
 /// and keeps nothing), nor the ones of the sessions, of the reloads, of the
-/// administrator mode (but the pause between reloads) and of Configuração, which the server keeps in memory or nowhere.
+/// administrator mode (but the pause between reloads and the recalculation of the totals) and of Configuração, which the
+/// server keeps in memory or nowhere.
 pub fn writes(method: Method, path: []const u8) bool {
     if (method == .get or method == .head) return false;
-    if (administered(path)) return std.mem.eql(u8, path, pause_path);
+    if (administered(path)) return std.mem.eql(u8, path, pause_path) or std.mem.eql(u8, path, totals_path);
     if (ledgerOf(path)) |route| if (std.mem.eql(u8, route.tail, "/import/review")) return false;
     for ([_][]const u8{ prefix ++ "/sessions", prefix ++ "/settings", reload_path }) |kept| {
         if (std.mem.eql(u8, path, kept)) return false;

@@ -27,6 +27,7 @@ pub const RemoteAdminFacade = struct {
             .report_fn = report,
             .code_fn = signupCode,
             .reload_pause_fn = reloadPause,
+            .recount_fn = recount,
         };
     }
 
@@ -76,6 +77,16 @@ pub const RemoteAdminFacade = struct {
             return .{ .refused = refusalOf(err) };
         return switch (outcome) {
             .done => |kept| .{ .done = kept.seconds },
+            .refused => |refused| .{ .refused = refused.refusal },
+        };
+    }
+
+    fn recount(context: *anyopaque, scratch: Allocator) refusals.Outcome(@import("domain/admin/totals.zig").Recount) {
+        const outcome = of(context).remote.call(wire.Recount, scratch, .post, "/api/v1/admin/totals", null) catch |err| return .{
+            .refused = if (err == error.Failed) @import("domain/admin/admin.zig").recount_failed else refusalOf(err),
+        };
+        return switch (outcome) {
+            .done => |sent| .{ .done = .{ .ledgers = sent.ledgers, .fixed = sent.fixed } },
             .refused => |refused| .{ .refused = refused.refusal },
         };
     }

@@ -159,10 +159,12 @@ fn guarded(init: std.process.Init, settings: config.Config, shared: Shared, pool
         .max_connections = settings.http.max_connections,
     };
     const AdminRoutes = @import("infrastructure/http/server/admin_routes.zig").AdminRoutes;
+    var totals: @import("infrastructure/persistence/totals_recount.zig").ServerTotals = .{ .pool = pool };
+    var recounts: @import("application/usecases/recounts.zig").Recounts = .{ .keeper = totals.keeper(), .clock = shared.process.clock() };
     var admin: AdminRoutes = .{
         .sessions = &open,
         .backend = postgres.backend(),
-        .use_case = .{ .admins = settings.admin.cpfs, .sudo_ms = settings.admin.sudo_ms, .probe = probe.probe() },
+        .use_case = .{ .admins = settings.admin.cpfs, .sudo_ms = settings.admin.sudo_ms, .probe = probe.probe(), .recounts = &recounts },
         .process = shared.process,
     };
     const api: Api = .{

@@ -10,6 +10,10 @@ const projects = @import("domain/projects/store.zig");
 const date = @import("domain/shared/date.zig");
 const ids = @import("domain/shared/id.zig");
 const Id = ids.Id;
+const Money = @import("domain/shared/money.zig").Money;
+
+/// What went into and out of an account in a month, its own legs only, the realized or the planned.
+pub const MonthTotal = struct { account: Id, month: date.YearMonth, realized: bool, incoming: Money, outgoing: Money };
 
 pub const Ledger = struct {
     id: Id,
@@ -20,6 +24,9 @@ pub const Ledger = struct {
     rules: rules.Rules,
     /// The last month closed.
     closed: ?date.YearMonth = null,
+    /// What the storage already added up, in a ledger read only for a report by month (`sums.flows`): its `transactions`
+    /// are then only those the report lists. None in any other, whose legs are added up. Not owned.
+    totals: ?[]const MonthTotal = null,
 
     pub fn init(gpa: Allocator, id: Id, roots: [5]Id) Allocator.Error!Ledger {
         const chart: charts.Chart = try .init(gpa, roots);

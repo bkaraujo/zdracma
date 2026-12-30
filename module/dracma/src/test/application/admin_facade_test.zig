@@ -15,6 +15,8 @@ pub const Fakes = struct {
     password: []const u8 = "segredo123",
     broken: bool = false,
     measured: bool = true,
+    totals: @import("memory_totals.zig").MemoryTotals = .{},
+    recounts: @import("application/usecases/recounts.zig").Recounts = undefined,
 
     pub fn verifier(self: *Fakes) locals.Verifier {
         return .{ .context = self, .login_fn = loginOf, .verify_fn = verify };
@@ -62,8 +64,9 @@ pub const Fakes = struct {
 pub const admins = [_][]const u8{"529.982.247-25"};
 
 fn facadeOf(fakes: *Fakes, local: *locals.LocalAdminFacade) @import("application/ports/admin_facade.zig").AdminFacade {
+    fakes.recounts = fakes.totals.recounts();
     local.* = .{
-        .use_case = .{ .admins = &admins, .probe = fakes.probe() },
+        .use_case = .{ .admins = &admins, .probe = fakes.probe(), .recounts = &fakes.recounts },
         .verifier = fakes.verifier(),
         .clock = fakes.clock(),
         .max_failures = 2,
@@ -138,4 +141,53 @@ test "a time that cannot be told for lack of memory is refused as unavailable" {
     _ = facade.enter(arena.allocator(), "segredo123");
     var failing: std.testing.FailingAllocator = .init(arena.allocator(), .{ .fail_index = 0 });
     try strings("storage.unavailable", facade.state(failing.allocator()).refused.key);
+}
+
+test "the totals are recalculated only in the mode; what it found is in the health, and a wrong sum is a warning" {
+    const logger = @import("commons/logger.zig");
+    const memory_channel = @import("commons/logger/memory_channel.zig");
+    var sink = memory_channel.MemoryChannel.init(std.testing.allocator);
+    defer sink.deinit();
+    logger.setChannel(sink.channel());
+    defer logger.deinit();
+    logger.setLevel(.warn);
+    var arena: std.heap.ArenaAllocator = .init(std.testing.allocator);
+    defer arena.deinit();
+    const scratch = arena.allocator();
+    var fakes: Fakes = .{};
+    var local: locals.LocalAdminFacade = undefined;
+    const facade = facadeOf(&fakes, &local);
+    try expect(!facade.every_ledger);
+    try strings("admin.sudo.required", facade.recount(scratch).refused.key);
+    _ = facade.enter(scratch, "segredo123");
+    try expect(facade.report(scratch).done.totals == null);
+    try equal(@as(u32, 3), facade.recount(scratch).done.ledgers);
+    try equal(0, sink.count());
+    try strings("hoje, 09:05", facade.report(scratch).done.totals.?.when);
+
+    fakes.totals.found.fixed = 2;
+    try equal(@as(u32, 2), facade.recount(scratch).done.fixed);
+    try expect(std.mem.endsWith(u8, sink.line(0), " - totals recalculated: 2 wrong sums corrected in 3 ledgers"));
+    try strings("2", facade.report(scratch).done.totals.?.fixed);
+    // One that fails leaves the last one shown.
+    fakes.totals.fails = true;
+    try strings("admin.totals.failed", facade.recount(scratch).refused.key);
+    try strings("2", facade.report(scratch).done.totals.?.fixed);
+}
+
+test "the last recalculation is read by one at a time: who comes meanwhile waits" {
+    const Asked = struct {
+        fn run(recounts: *@import("application/usecases/recounts.zig").Recounts, none: *bool) void {
+            none.* = (recounts.shown(std.testing.allocator) catch unreachable) == null;
+        }
+    };
+    var fakes: Fakes = .{};
+    var recounts = fakes.totals.recounts();
+    var none = false;
+    try expect(recounts.guard.tryLock());
+    const thread = try std.Thread.spawn(.{}, Asked.run, .{ &recounts, &none });
+    std.Io.sleep(std.testing.io, .fromMilliseconds(20), .awake) catch {};
+    recounts.guard.unlock();
+    thread.join();
+    try expect(none);
 }

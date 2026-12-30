@@ -58,6 +58,8 @@ pub const Report = struct {
     minutes: []const Row,
     /// Newest first.
     notices: []const Notice,
+    /// The last recalculation of the totals since the process started; null while none ran.
+    totals: ?@import("domain/admin/totals.zig").Shown = null,
 };
 
 pub const Mode = enum { server, standalone };

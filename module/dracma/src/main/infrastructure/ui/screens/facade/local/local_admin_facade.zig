@@ -39,7 +39,15 @@ pub const LocalAdminFacade = struct {
 
     /// Valid while `self` is.
     pub fn facade(self: *LocalAdminFacade) facades.AdminFacade {
-        return .{ .context = self, .state_fn = state, .enter_fn = enter, .leave_fn = leave, .report_fn = report };
+        return .{
+            .context = self,
+            .state_fn = state,
+            .enter_fn = enter,
+            .leave_fn = leave,
+            .report_fn = report,
+            .recount_fn = recount,
+            .every_ledger = false,
+        };
     }
 
     fn of(context: *anyopaque) *LocalAdminFacade {
@@ -91,6 +99,15 @@ pub const LocalAdminFacade = struct {
         const self = of(context);
         if (!admin.active(self.until_ms, self.now())) return .{ .refused = admin.required };
         return .{ .done = self.use_case.report(scratch) catch |err| return .{ .refused = unavailable(err) } };
+    }
+
+    fn recount(context: *anyopaque, scratch: Allocator) refusals.Outcome(@import("domain/admin/totals.zig").Recount) {
+        const self = of(context);
+        if (!admin.active(self.until_ms, self.now())) return .{ .refused = admin.required };
+        return .{ .done = self.use_case.recounts.run(scratch) catch |err| {
+            _ = unavailable(err);
+            return .{ .refused = admin.recount_failed };
+        } };
     }
 };
 

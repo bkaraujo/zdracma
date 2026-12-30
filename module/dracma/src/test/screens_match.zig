@@ -195,6 +195,12 @@ fn compare(reports_of: Reports) !void {
     // What Configuração shows before anything was saved.
     try desk.application.preferences.load(null, desk.keep.allocator());
     desk.application.gate = &gate;
+    const admins = @import("infrastructure/ui/screens/admin/admin.zig");
+    var admin: @import("infrastructure/http/client/remote_admin_facade.zig").RemoteAdminFacade = .{ .remote = &remote };
+    var administering: admins.Administration = .init(gpa, admin.facade());
+    defer administering.deinit();
+    desk.application.administration = &administering;
+    setup.served.api.routes.admins = &@import("infrastructure/http/api.zig").Api.admins;
     desk.application.library = .{ .gpa = gpa, .io = io, .store = ledgers.store(), .reports = if (reports_of == .server) reports.facade() else null };
 
     var match: Match = .{ .setup = &setup, .desk = &desk, .arena = .init(gpa) };
@@ -270,7 +276,37 @@ fn compare(reports_of: Reports) !void {
     try b.click("[data-tab='1']");
     try match.check("settings, Sobre");
 
+    try administration(&match);
     try std.testing.expectEqual(@as(usize, 0), match.failed);
+}
+
+/// Manutenção of Administração, its dialog, and the last recalculation. Saúde is left out: what it measures changes from one reading to the next.
+fn administration(match: *Match) !void {
+    const b = &match.setup.browser;
+    const desk = match.desk;
+    const page = desks.content.child("screen").child("inner");
+    try b.click("[data-nav=admin]");
+    try b.waitText(".dialog h2", "Confirme sua senha");
+    try b.fill(".dialog input[name=password]", "segredo123");
+    try b.click(".dialog [data-action=confirm]");
+    try b.waitSelector("[data-banner]");
+    try b.click("[role=tab][data-tab='1']");
+    // The session of the desktop is another one: its mode is entered apart.
+    try desk.visit(.admin);
+    try desk.click(uis.Id.root.child("sudo").child("card").child("password").child("field"));
+    try desk.write("segredo123");
+    try desk.key(.enter);
+    try desk.click(page.child("tabs").at(1));
+    try match.check("admin, Manutenção");
+
+    try b.click("[data-action=recount]");
+    try b.waitSelector(".dialog");
+    try desk.click(page.child("totals").child("run"));
+    try match.check("admin, Recalcular totalizadores");
+    try b.click(".dialog [data-action=confirm]");
+    try b.waitSelector("[data-total=last]");
+    try desk.click(uis.Id.root.child("recount").child("card").child("actions").child("confirm"));
+    try match.check("admin, Último recálculo");
 }
 
 test "the web and the desktop write the same on every screen, the desktop's reports computed by the server" {
