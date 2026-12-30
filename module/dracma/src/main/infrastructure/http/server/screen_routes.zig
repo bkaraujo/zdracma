@@ -133,29 +133,21 @@ fn begun(self: *ScreenRoutes, req: *WebRequest, may: May, what: What) !Begun {
 /// lent by the change that has it in memory is still of the others.
 const Viewed = union(enum) { answer: Response, ledger: *Loaded };
 
-fn viewed(self: *ScreenRoutes, req: *WebRequest) !Viewed {
-    return seen(self, req, .whole);
-}
-
-/// As `viewed`, but only `part` is read; the ledger lent has it all.
+/// Only `part` is read; the ledger lent has it all.
 fn partly(self: *ScreenRoutes, req: *WebRequest, part: shared.Part) !Viewed {
-    return seen(self, req, .{ .part = part });
+    if (self.given) |loaded| return .{ .ledger = loaded };
+    const own = try req.arena.create(Loaded);
+    own.* = switch (try allowed(req, .read)) {
+        .answer => |answer| return .{ .answer = answer },
+        .may => |may| try finished(try begun(self, req, may, .{ .part = part })),
+    };
+    return .{ .ledger = own };
 }
 
 /// The totals of `year`; with `account`, the transactions of it in the year come too.
 fn reported(self: *ScreenRoutes, req: *WebRequest, account: ?ids.Id, year: u16) !Viewed {
     const months: shared.Months = .ofYear(year);
     return partly(self, req, .{ .totals = months, .listed = if (account) |id| .{ .account = .{ .id = id, .days = months.days() } } else .none });
-}
-
-fn seen(self: *ScreenRoutes, req: *WebRequest, what: What) !Viewed {
-    if (self.given) |loaded| return .{ .ledger = loaded };
-    const own = try req.arena.create(Loaded);
-    own.* = switch (try allowed(req, .read)) {
-        .answer => |answer| return .{ .answer = answer },
-        .may => |may| try finished(try begun(self, req, may, what)),
-    };
-    return .{ .ledger = own };
 }
 
 fn finished(found: Begun) !Loaded {
@@ -243,7 +235,7 @@ fn installments(context: ?*anyopaque, req: *WebRequest) anyerror!Response {
 
 fn accounts(context: ?*anyopaque, req: *WebRequest) anyerror!Response {
     const self = of(context);
-    const loaded = switch (try viewed(self, req)) {
+    const loaded = switch (try partly(self, req, .{})) {
         .answer => |answer| return answer,
         .ledger => |value| value,
     };
@@ -275,7 +267,7 @@ fn remove(context: ?*anyopaque, req: *WebRequest) anyerror!Response {
 fn detail(context: ?*anyopaque, req: *WebRequest) anyerror!Response {
     const self = of(context);
     const id = answers.idParam(req, "transaction") orelse return Response.init(.not_found, "");
-    const loaded = switch (try viewed(self, req)) {
+    const loaded = switch (try partly(self, req, drawers.part(id))) {
         .answer => |answer| return answer,
         .ledger => |value| value,
     };
@@ -715,7 +707,7 @@ fn importSaved(use_case: anytype, ledger: anytype, arena: Allocator, asked: Impo
 /// Conflitos: the transactions held in the queue.
 fn conflicts(context: ?*anyopaque, req: *WebRequest) anyerror!Response {
     const self = of(context);
-    const loaded = switch (try viewed(self, req)) {
+    const loaded = switch (try partly(self, req, .{})) {
         .answer => |answer| return answer,
         .ledger => |value| value,
     };
@@ -741,7 +733,7 @@ fn discardConflict(context: ?*anyopaque, req: *WebRequest) anyerror!Response {
 /// The month closed, for the foot of the menu.
 fn closed(context: ?*anyopaque, req: *WebRequest) anyerror!Response {
     const self = of(context);
-    const loaded = switch (try viewed(self, req)) {
+    const loaded = switch (try partly(self, req, .{})) {
         .answer => |answer| return answer,
         .ledger => |value| value,
     };

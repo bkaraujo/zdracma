@@ -69,6 +69,8 @@ pub const read_totals = "select " ++ joined(&total_columns) ++
 /// The transactions with a leg of the accounts `$4` from the day `$2` to the day `$3`.
 pub const of_accounts = "select cod_transaction from finance.transaction_split where cod_ledger = $1 " ++
     "and dat_effective between $2::date and $3::date and cod_account = any ($4::uuid[])";
+/// The transaction `$2`.
+pub const of_one = "select $2::uuid";
 /// The transactions with a leg on an item of a project.
 pub const of_items = "select cod_transaction from finance.transaction_split where cod_ledger = $1 and cod_item is not null";
 /// Those with a leg on an item of the project `$2`.

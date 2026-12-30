@@ -150,6 +150,11 @@ pub fn part(gpa: Allocator, scratch: Allocator, conn: *pg.Connection, asked: Ask
             const one = @import("domain/shared/id.zig").text(id, &buffer);
             try fill(scratch, conn, &.{ asked.key, one }, kept, listed(rows.of_project));
         } else try fill(scratch, conn, &.{asked.key}, kept, listed(rows.of_items)),
+        .one => |id| {
+            var buffer: [36]u8 = undefined;
+            const one = @import("domain/shared/id.zig").text(id, &buffer);
+            try fill(scratch, conn, &.{ asked.key, one }, kept, listed(rows.of_one));
+        },
         .money => |range| {
             const flows = @import("domain/reporting/cash_flow.zig");
             var accounts: std.ArrayList(Id) = .empty;

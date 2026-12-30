@@ -42,6 +42,7 @@ Observado no código (sem decisão dele): Wayland, X11 e D-Bus são falados dire
 | 30/12/2026 | Pausa de 5 s entre dois F5 da mesma sessão no `server`, para um F5 abusivo não ocupar o servidor; configurável no YAML e em tela. Na web, o F5 adiantado espera e carrega sozinho. |
 | 30/12/2026 | Totalizadores por conta e mês no banco (`finance.account_month`), atualizados na gravação de cada lançamento, para o Patrimônio e a Evolução não lerem todas as transações. O recálculo de tudo é manual, na Administração. |
 | 30/12/2026 | `finance.account_month` vira o resumo do livro: uma linha por livro, conta e mês, com o realizado, o planejado, as parcelas e os saldos acumulados. As telas leem dele, e a transação "deveria ser usada somente para informações específicas de transação". O saldo é guardado, e um lançamento antigo regrava os meses seguintes: "queremos otimizar a leitura". Cada perna guarda o dia em que conta, com índice. |
+| 30/12/2026 | Nenhuma tela do servidor lê o livro inteiro. Início e Projetos leem transações filtradas, não o resumo: transferência entre contas de dinheiro e vínculo com item não aparecem num total por conta. Continuam inteiros a gravação, a revisão da importação e o `/state`, a cópia com que o desktop no `client` decide as gravações. |
 
 ## Banco
 
