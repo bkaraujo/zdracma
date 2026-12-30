@@ -33,6 +33,8 @@ fn lists(ledger: *const Ledger, listed: shared.Listed, transaction: model.Transa
     return switch (listed) {
         .none => false,
         .account => |of| of.days.contains(day) and ledger.chart.within(leg.account, of.id),
+        .installments => |days| days.contains(day) and transaction.installed() and
+            leg.kind == .purchase and leg.installment != null and leg.direction == .incoming,
     };
 }
 

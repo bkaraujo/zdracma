@@ -1,4 +1,4 @@
-// imports: 14
+// imports: 15
 //! Use cases of the screens of the entries (Extrato and Parcelamentos) as the server computes them: what each screen
 //! shows of the ledger comes ready (names, paths, values, totals), so that a client only draws it and none differs from
 //! another; and Lançar, what the screen sends turned into the transaction the ledger decides on (`ChangeUseCase`).
@@ -6,6 +6,7 @@
 const std = @import("std");
 const Allocator = std.mem.Allocator;
 
+const shared = @import("application/ports/shared_ledger.zig");
 const texts = @import("commons/text.zig");
 const plans = @import("domain/ledger/installment_plan.zig");
 const kinds = @import("domain/ledger/kind.zig");
@@ -230,7 +231,7 @@ pub const EntriesUseCase = struct {
         var months: [ahead]MonthTotal = undefined;
         for (&months, 0..) |*slot, index| {
             const each = date.plus(month, @intCast(index));
-            slot.* = .{ .month = each, .total = if (index == 0) found.total else (try plans.of(self.ledger, scratch, each)).total };
+            slot.* = .{ .month = each, .total = if (index == 0) found.total else try self.installedIn(scratch, each) };
         }
         return .{
             .total = found.total,
@@ -242,6 +243,12 @@ pub const EntriesUseCase = struct {
             .purchases = purchases.items,
             .sums = sums,
         };
+    }
+
+    /// What the installments of a month ahead add up to.
+    fn installedIn(self: EntriesUseCase, scratch: Allocator, month: date.YearMonth) Allocator.Error!Money {
+        if (self.ledger.totals) |totals| return plans.totalOf(totals, month);
+        return (try plans.of(self.ledger, scratch, month)).total;
     }
 
     fn purchaseOf(self: EntriesUseCase, plan: plans.Plan) Purchase {
@@ -286,6 +293,13 @@ pub const EntriesUseCase = struct {
         return result;
     }
 };
+
+/// The transaction Lançar asks for: the value leaves one side for the other, in installments when more than one.
+/// What Parcelamentos of `month` reads of the ledger.
+pub fn installmentsPart(month: date.YearMonth) shared.Part {
+    const month_only: shared.Months = .{ .first = month, .last = month };
+    return .{ .totals = .{ .first = month, .last = date.plus(month, ahead - 1) }, .listed = .{ .installments = month_only.days() } };
+}
 
 /// The transaction Lançar asks for: the value leaves one side for the other, in installments when more than one.
 /// Refused when a side is missing; the ledger decides the rest.

@@ -98,3 +98,12 @@ fn planOf(transaction: Transaction, month: date.YearMonth) ?Plan {
 fn enters(leg: model.Leg) bool {
     return leg.kind == .purchase and leg.direction == .incoming and leg.installment != null;
 }
+
+/// `Month.total` from the totals by month of the accounts (`Ledger.totals`), without the purchases.
+pub fn totalOf(totals: []const ledgers.MonthTotal, month: date.YearMonth) Money {
+    var result: Money = .zero;
+    for (totals) |total| {
+        if (date.until(total.month, month) == 0) result = result.plus(total.installments);
+    }
+    return result;
+}

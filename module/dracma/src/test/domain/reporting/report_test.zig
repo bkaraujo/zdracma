@@ -105,6 +105,18 @@ test "what an account held as a month begins is in the last total before it, in 
     try equal(periods.Balances{}, periods.heldBefore(&totals, bank, .{ .year = 2026, .month = 2 }));
 }
 
+test "a month with nothing but planned legs is no flow until the planned count" {
+    var b: Book = try .init(gpa);
+    defer b.deinit();
+    const month: @import("domain/shared/date.zig").YearMonth = .{ .year = 2027, .month = 1 };
+    b.ledger.totals = &.{.{ .account = fixture.market, .month = month, .planned_incoming = .of(5) }};
+
+    const sums = @import("domain/reporting/sums.zig");
+    try equal(@as(usize, 0), (try sums.flows(&b.ledger, b.scratch(), false)).count());
+    const planned = try sums.flows(&b.ledger, b.scratch(), true);
+    try equal(@as(i64, 5), planned.get(.{ .account = fixture.market, .month = month }).?.incoming.cents);
+}
+
 test "lists the realized transactions of an account in a period" {
     var b: Book = try .init(gpa);
     defer b.deinit();
