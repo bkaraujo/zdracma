@@ -389,6 +389,7 @@ fn expectTotals(connection: *pg.Connection, scratch: std.mem.Allocator, whole: *
     try screens.statements();
     try screens.home();
     try screens.chart();
+    try screens.projects();
 }
 
 /// Each screen, worked out on what it reads of the ledger and on the ledger whole.
@@ -512,6 +513,25 @@ const Screens = struct {
             held += @intFromBool(!expected.assets.total.isZero());
         }
         try std.testing.expect(held > 0);
+    }
+
+    /// Projetos: the list, and each one.
+    fn projects(self: Screens) !void {
+        const records = @import("application/usecases/records_use_case.zig");
+        const whole: records.RecordsUseCase = .{ .ledger = self.whole };
+        var all = try self.read(records.projectsPart(null));
+        defer all.deinit();
+        try std.testing.expectEqualDeep(try whole.projects(self.scratch, ""), try (records.RecordsUseCase{ .ledger = &all.ledger }).projects(self.scratch, ""));
+        var entries: usize = 0;
+        for (self.whole.projects.projects.keys()) |id| {
+            var part = try self.read(records.projectsPart(id));
+            defer part.deinit();
+            const expected = (try whole.project(self.scratch, id)).?;
+            try std.testing.expectEqualDeep(expected, (try (records.RecordsUseCase{ .ledger = &part.ledger }).project(self.scratch, id)).?);
+            try std.testing.expectEqual(expected.transactions, part.ledger.transactions.all().len);
+            entries += expected.transactions;
+        }
+        try std.testing.expect(entries > 0);
     }
 
     /// Parcelamentos, month by month.

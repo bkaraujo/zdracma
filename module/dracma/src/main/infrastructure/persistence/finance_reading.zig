@@ -62,7 +62,13 @@ pub fn read(gpa: Allocator, scratch: Allocator, conn: *pg.Connection, ledger: Id
     const kept = &replica.ledger;
     try fill(scratch, conn, &.{key}, kept, .{ .transactions = rows.read_transactions, .splits = rows.read_splits });
     try budgeted(scratch, conn, key, kept);
+    try projected(scratch, conn, key, kept);
+    for (try all(scratch, conn, key, Read(@import("domain/importing/rule.zig").Rule, 4, rows.rule, rows.read_rules))) |rule| try kept.rules.put(rule);
+    return replica;
+}
 
+/// The projects, their groups and items, into `kept`.
+fn projected(scratch: Allocator, conn: *pg.Connection, key: []const u8, kept: *Ledger) !void {
     const projects = @import("domain/projects/store.zig");
     for (try all(scratch, conn, key, Read(projects.Group, 2, rows.group, rows.read_groups))) |group| try kept.projects.putGroup(group);
     for (try all(scratch, conn, key, Read(rows.Kept, 4, rows.project, rows.read_projects))) |project| {
@@ -70,8 +76,6 @@ pub fn read(gpa: Allocator, scratch: Allocator, conn: *pg.Connection, ledger: Id
         if (project.archived) |day| try kept.projects.archive(.{ .project = project.project.id, .on = day });
     }
     for (try all(scratch, conn, key, Read(projects.Item, 5, rows.item, rows.read_items))) |item| try kept.projects.putItem(item);
-    for (try all(scratch, conn, key, Read(@import("domain/importing/rule.zig").Rule, 4, rows.rule, rows.read_rules))) |rule| try kept.rules.put(rule);
-    return replica;
 }
 
 /// The budgets, into `kept`.
@@ -122,6 +126,7 @@ pub fn part(gpa: Allocator, scratch: Allocator, conn: *pg.Connection, asked: Ask
         kept.totals = try replica.arena.allocator().dupe(MonthTotal, totals);
     }
     if (asked.part.budgets) try budgeted(scratch, conn, asked.key, kept);
+    if (asked.part.projects) try projected(scratch, conn, asked.key, kept);
     switch (asked.part.listed) {
         .none => {},
         .account => |of| {
@@ -140,6 +145,11 @@ pub fn part(gpa: Allocator, scratch: Allocator, conn: *pg.Connection, asked: Ask
             const days = try daysOf(scratch, range);
             try fill(scratch, conn, &.{ asked.key, days[0], days[1] }, kept, listed(rows.of_days));
         },
+        .items => |project| if (project) |id| {
+            var buffer: [36]u8 = undefined;
+            const one = @import("domain/shared/id.zig").text(id, &buffer);
+            try fill(scratch, conn, &.{ asked.key, one }, kept, listed(rows.of_project));
+        } else try fill(scratch, conn, &.{asked.key}, kept, listed(rows.of_items)),
         .money => |range| {
             const flows = @import("domain/reporting/cash_flow.zig");
             var accounts: std.ArrayList(Id) = .empty;
