@@ -17,20 +17,25 @@ test "the SQL of the ledger names every column of the Java's, with the ledger" {
     try expect(std.mem.indexOf(u8, rows.insert_split, "(cod_ledger, id_split, cod_transaction") != null);
 }
 
-test "a total by month is of its account, realized or planned; a row that is none is a bad row" {
-    const found = try rows.total(gpa, .{ one, "2026-12-01", "1", "120.50", "0.00" });
+test "a total by month has what the account moved and held; a row that is none is a bad row" {
+    const cells: [rows.total_columns.len]?[]const u8 = .{ one, "2026-12-01", "120.50", "0.00", "1", "2", "3", "-4.05", "5" };
+    const found = try rows.total(gpa, cells);
     try std.testing.expectEqualDeep(@TypeOf(found){
         .account = try rows.id(one),
         .month = .{ .year = 2026, .month = 12 },
-        .realized = true,
         .incoming = .of(12050),
         .outgoing = .zero,
+        .planned_incoming = .of(100),
+        .planned_outgoing = .of(200),
+        .installments = .of(300),
+        .balance = .of(-405),
+        .balance_planned = .of(500),
     }, found);
-    try expect(!(try rows.total(gpa, .{ one, "2026-12-01", "0", "0", "1" })).realized);
-    try failing(error.BadRow, rows.total(gpa, .{ one, null, "1", "0", "0" }));
-    try failing(error.BadRow, rows.total(gpa, .{ one, "2026-12-01", null, "0", "0" }));
-    try failing(error.BadRow, rows.total(gpa, .{ one, "2026-12-01", "1", null, "0" }));
-    try failing(error.BadRow, rows.total(gpa, .{ one, "2026-12-01", "1", "0", null }));
+    for (0..cells.len) |at| {
+        var missing = cells;
+        missing[at] = null;
+        try failing(error.BadRow, rows.total(gpa, missing));
+    }
 }
 
 test "ids go as an array of uuid; a boolean of the server is t" {

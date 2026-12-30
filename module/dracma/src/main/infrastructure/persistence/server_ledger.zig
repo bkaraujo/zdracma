@@ -25,7 +25,7 @@ pub const ServerLedger = struct {
 
     /// Valid while `self` is.
     pub fn port(self: *ServerLedger) shared.SharedLedger {
-        return .{ .context = self, .load_fn = load, .report_fn = loadReport, .keep_fn = keep };
+        return .{ .context = self, .load_fn = load, .part_fn = loadPart, .keep_fn = keep };
     }
 
     // Everything below needs a live server: it is tested in `test/database.zig`.
@@ -39,15 +39,15 @@ pub const ServerLedger = struct {
     }
 
     // coverage: off
-    fn loadReport(context: *anyopaque, gpa: Allocator, ledger: ids.Id, listed: ?shared.Listed) anyerror!shared.Loaded {
+    fn loadPart(context: *anyopaque, gpa: Allocator, ledger: ids.Id, part: shared.Part) anyerror!shared.Loaded {
         const self: *ServerLedger = @ptrCast(@alignCast(context));
         const me = self.me orelse return error.Denied;
         const conn = try self.link.acquire();
-        return read(conn, me, gpa, ledger, .{ .report = listed }) catch |err| return settled(conn, err);
+        return read(conn, me, gpa, ledger, .{ .part = part }) catch |err| return settled(conn, err);
     }
 
-    /// The ledger whole, or what a report needs of it.
-    const What = union(enum) { whole, report: ?shared.Listed };
+    /// The ledger whole, or what a screen shows of it.
+    const What = union(enum) { whole, part: shared.Part };
 
     // coverage: off
     fn read(conn: *pg.Connection, me: ids.Id, gpa: Allocator, ledger: ids.Id, what: What) !shared.Loaded {
@@ -61,12 +61,16 @@ pub const ServerLedger = struct {
         const version = try std.fmt.parseInt(u64, found, 10);
         const replica = switch (what) {
             .whole => try reading.read(gpa, arena.allocator(), conn, ledger, key),
-            .report => |listed| try reading.report(gpa, arena.allocator(), conn, .{ .ledger = ledger, .key = key, .listed = listed }),
+            .part => |part| try reading.part(gpa, arena.allocator(), conn, .{ .ledger = ledger, .key = key, .part = part }),
         };
         const transactions = replica.ledger.transactions.all().len;
-        if (replica.ledger.totals) |totals| {
-            logger.debug(module_name, "report read ({d} totals, {d} transactions)", .{ totals.len, transactions });
-        } else logger.debug(module_name, "ledger read ({d} transactions)", .{transactions});
+        switch (what) {
+            .whole => logger.debug(module_name, "ledger read ({d} transactions)", .{transactions}),
+            .part => {
+                const totals = if (replica.ledger.totals) |kept| kept.len else 0;
+                logger.debug(module_name, "part read ({d} totals, {d} transactions)", .{ totals, transactions });
+            },
+        }
         return .{ .replica = replica, .version = version };
     }
 

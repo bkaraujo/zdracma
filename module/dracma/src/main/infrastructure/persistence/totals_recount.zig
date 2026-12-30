@@ -21,19 +21,22 @@ pub const sql = struct {
     /// How many rows were wrong: too many, missing or of another value.
     pub const correct =
         \\with summed as materialized (
-        \\    select cod_ledger, cod_account, dat_month, flg_realized, dec_incoming, dec_outgoing
-        \\    from finance.account_month_sum where cod_ledger = $1
+        \\    select * from finance.account_month_sum where cod_ledger = $1
         \\), gone as (
         \\    delete from finance.account_month m where m.cod_ledger = $1 and not exists (
-        \\        select from summed s
-        \\        where s.cod_account = m.cod_account and s.dat_month = m.dat_month and s.flg_realized = m.flg_realized)
+        \\        select from summed s where s.cod_account = m.cod_account and s.dat_month = m.dat_month)
         \\    returning 1
         \\), kept as (
-        \\    insert into finance.account_month as m (cod_ledger, cod_account, dat_month, flg_realized, dec_incoming, dec_outgoing)
-        \\    select cod_ledger, cod_account, dat_month, flg_realized, dec_incoming, dec_outgoing from summed
-        \\    on conflict (cod_ledger, cod_account, dat_month, flg_realized)
-        \\    do update set dec_incoming = excluded.dec_incoming, dec_outgoing = excluded.dec_outgoing
-        \\    where (m.dec_incoming, m.dec_outgoing) is distinct from (excluded.dec_incoming, excluded.dec_outgoing)
+        \\    insert into finance.account_month as m (cod_ledger, cod_account, dat_month, dec_incoming, dec_outgoing,
+        \\        dec_planned_incoming, dec_planned_outgoing, dec_installments, dec_balance, dec_balance_planned)
+        \\    select cod_ledger, cod_account, dat_month, dec_incoming, dec_outgoing,
+        \\        dec_planned_incoming, dec_planned_outgoing, dec_installments, dec_balance, dec_balance_planned from summed
+        \\    on conflict (cod_ledger, cod_account, dat_month)
+        \\    do update set dec_incoming = excluded.dec_incoming, dec_outgoing = excluded.dec_outgoing,
+        \\        dec_planned_incoming = excluded.dec_planned_incoming, dec_planned_outgoing = excluded.dec_planned_outgoing,
+        \\        dec_installments = excluded.dec_installments, dec_balance = excluded.dec_balance,
+        \\        dec_balance_planned = excluded.dec_balance_planned
+        \\    where m is distinct from excluded
         \\    returning 1
         \\)
         \\select (select count(*) from gone) + (select count(*) from kept)

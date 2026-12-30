@@ -90,6 +90,21 @@ test "adds up the history in assets, debts and worth" {
     try std.testing.expectEqualSlices(u16, &.{ 2025, 2026, 2027 }, try net_worth.years(&b.ledger, a));
 }
 
+test "what an account held as a month begins is in the last total before it, in whatever order they come" {
+    const periods = @import("domain/ledger/period.zig");
+    const MonthTotal = @import("domain/ledger/ledger.zig").MonthTotal;
+    const bank = fixture.bank_a;
+    const totals = [_]MonthTotal{
+        .{ .account = bank, .month = .{ .year = 2026, .month = 5 }, .balance = .of(50), .balance_planned = .of(70) },
+        .{ .account = bank, .month = .{ .year = 2026, .month = 2 }, .balance = .of(20), .balance_planned = .of(20) },
+        .{ .account = fixture.card, .month = .{ .year = 2026, .month = 6 }, .balance = .of(1), .balance_planned = .of(1) },
+        .{ .account = bank, .month = .{ .year = 2026, .month = 6 }, .balance = .of(60), .balance_planned = .of(60) },
+    };
+    try equal(periods.Balances{ .realized = .of(50), .planned = .of(20) }, periods.heldBefore(&totals, bank, .{ .year = 2026, .month = 6 }));
+    try equal(periods.Balances{ .realized = .of(60) }, periods.heldBefore(&totals, bank, .{ .year = 2027, .month = 1 }));
+    try equal(periods.Balances{}, periods.heldBefore(&totals, bank, .{ .year = 2026, .month = 2 }));
+}
+
 test "lists the realized transactions of an account in a period" {
     var b: Book = try .init(gpa);
     defer b.deinit();

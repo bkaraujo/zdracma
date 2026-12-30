@@ -58,7 +58,7 @@ pub const MemoryBackend = struct {
 
     fn begin(context: *anyopaque, _: Allocator, _: ?access.Actor) anyerror!backends.Unit {
         const self = of(context);
-        const ledger: shared.SharedLedger = .{ .context = self, .load_fn = load, .report_fn = loadReport, .keep_fn = keep };
+        const ledger: shared.SharedLedger = .{ .context = self, .load_fn = load, .part_fn = loadPart, .keep_fn = keep };
         return .{ .directory = self.store.directory(), .ledger = ledger, .context = self, .finish_fn = finish, .signed_fn = signed };
     }
 
@@ -93,34 +93,12 @@ fn load(context: *anyopaque, gpa: Allocator, ledger: Id) anyerror!shared.Loaded 
     return .{ .replica = try copy(gpa, &self.kept.?), .version = self.version };
 }
 
-/// As the database answers it: the legs added up, and no transaction but those listed.
-fn loadReport(context: *anyopaque, gpa: Allocator, id: Id, listed: ?shared.Listed) anyerror!shared.Loaded {
+/// As the database answers it: the legs added up, and nothing but what the part says.
+fn loadPart(context: *anyopaque, gpa: Allocator, id: Id, part: shared.Part) anyerror!shared.Loaded {
     var loaded = try load(context, gpa, id);
     errdefer loaded.replica.deinit();
-    const arena = loaded.replica.arena.allocator();
-    const ledger = &loaded.replica.ledger;
-    const date = @import("domain/shared/date.zig");
-    const periods = @import("domain/ledger/period.zig");
-    var totals: std.ArrayList(@import("domain/ledger/ledger.zig").MonthTotal) = .empty;
-    var out: std.ArrayList(Id) = .empty;
-    for (ledger.transactions.all()) |transaction| {
-        var kept = false;
-        for (transaction.legs) |leg| {
-            const day = transaction.effective(leg);
-            const in = leg.direction == .incoming;
-            try totals.append(arena, .{
-                .account = leg.account,
-                .month = date.monthOf(day),
-                .realized = periods.isRealized(transaction, leg),
-                .incoming = if (in) leg.amount else .zero,
-                .outgoing = if (in) .zero else leg.amount,
-            });
-            if (listed) |asked| kept = kept or (day.year == asked.year and ledger.chart.within(leg.account, asked.account));
-        }
-        if (!kept) try out.append(arena, transaction.id);
-    }
-    for (out.items) |each| ledger.transactions.remove(each);
-    ledger.totals = totals.items;
+    const parts = @import("memory_parts.zig");
+    try parts.cut(&loaded.replica, part);
     return loaded;
 }
 

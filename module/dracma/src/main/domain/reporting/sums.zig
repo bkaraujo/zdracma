@@ -38,9 +38,12 @@ pub fn flows(ledger: *const Ledger, a: Allocator, planned: bool) Allocator.Error
     var result: Flows = .empty;
     if (ledger.totals) |totals| {
         for (totals) |total| {
-            if (!planned and !total.realized) continue;
+            var flow: Flow = .{ .incoming = total.incoming, .outgoing = total.outgoing };
+            if (planned) flow.add(.{ .incoming = total.planned_incoming, .outgoing = total.planned_outgoing });
+            // A month with only planned legs.
+            if (flow.incoming.isZero() and flow.outgoing.isZero()) continue;
             const slot = try result.getOrPutValue(a, .{ .account = total.account, .month = total.month }, .{});
-            slot.value_ptr.add(.{ .incoming = total.incoming, .outgoing = total.outgoing });
+            slot.value_ptr.add(flow);
         }
         return result;
     }

@@ -52,18 +52,35 @@ pub const read_items = "select id_item, cod_project, cod_account, txt_descriptio
 pub const read_rules = "select id_rule, txt_prefix, cod_account, num_uses from finance.category_rule where cod_ledger = $1 " ++
     "order by tms_created_at, id_rule";
 
-// The reading of a report of the ledger `$1`: the totals by month in place of the legs, and only the transactions with a
-// leg of the accounts `$2` from the day `$3` to the day `$4`, whole. The day of a leg is that of `account_month_sum`.
+// The reading of what a screen shows of the ledger `$1`: the totals by month in place of the legs, and only the
+// transactions it lists, whole.
 
-pub const read_totals = "select cod_account, dat_month, flg_realized, dec_incoming, dec_outgoing from finance.account_month where cod_ledger = $1";
-const listed = "(select s.cod_transaction from finance.transaction_split s " ++
-    "join finance.transaction t on t.cod_ledger = s.cod_ledger and t.id_transaction = s.cod_transaction " ++
-    "where s.cod_ledger = $1 and s.cod_account = any ($2::uuid[]) and coalesce(s.dat_installment_due::timestamp, " ++
-    "t.dat_posted_on + make_interval(months => coalesce(s.num_installment, 1)::int - 1)) between $3::date and $4::date)";
-pub const read_listed_transactions = "select " ++ joined(&headers.columns) ++
-    " from finance.transaction where cod_ledger = $1 and id_transaction in " ++ listed ++ " order by tms_created_at, id_transaction";
-pub const read_listed_splits = "select " ++ joined(&splits.columns) ++
-    " from finance.transaction_split where cod_ledger = $1 and cod_transaction in " ++ listed ++ " order by cod_transaction, num_split";
+/// The columns of a total by month, as `total` reads them.
+pub const total_columns = [_][]const u8{
+    "cod_account",          "dat_month",        "dec_incoming", "dec_outgoing",        "dec_planned_incoming",
+    "dec_planned_outgoing", "dec_installments", "dec_balance",  "dec_balance_planned",
+};
+/// The totals from the day `$2` to the day `$3`, and of each account the last one before them.
+pub const read_totals = "select " ++ joined(&total_columns) ++
+    " from finance.account_month where cod_ledger = $1 and dat_month between $2::date and $3::date union all " ++
+    "select m.* from finance.account a cross join lateral (select " ++ joined(&total_columns) ++
+    " from finance.account_month where cod_ledger = a.cod_ledger and cod_account = a.id_account and dat_month < $2::date " ++
+    "order by dat_month desc limit 1) m where a.cod_ledger = $1";
+/// The transactions with a leg of the accounts `$4` from the day `$2` to the day `$3`.
+pub const of_accounts = "select cod_transaction from finance.transaction_split where cod_ledger = $1 " ++
+    "and dat_effective between $2::date and $3::date and cod_account = any ($4::uuid[])";
+
+/// The transactions whose ids `found` selects.
+pub fn listedTransactions(comptime found: []const u8) []const u8 {
+    return "select " ++ joined(&headers.columns) ++
+        " from finance.transaction where cod_ledger = $1 and id_transaction in (" ++ found ++ ") order by tms_created_at, id_transaction";
+}
+
+/// The legs of them.
+pub fn listedSplits(comptime found: []const u8) []const u8 {
+    return "select " ++ joined(&splits.columns) ++
+        " from finance.transaction_split where cod_ledger = $1 and cod_transaction in (" ++ found ++ ") order by cod_transaction, num_split";
+}
 
 // The writing: `$1` is the ledger.
 
@@ -91,9 +108,8 @@ pub const insert_split = "insert into finance.transaction_split (cod_ledger, " +
     ", tms_created_at, tms_updated_at) values (" ++ placeholders(1, 12) ++ ", clock_timestamp(), now())";
 /// The totals by month of the accounts `$2`, taken again from their legs: all the months, so nothing wrong lasts.
 pub const clear_totals = "delete from finance.account_month where cod_ledger = $1 and cod_account = any ($2::uuid[])";
-pub const sum_totals = "insert into finance.account_month (cod_ledger, cod_account, dat_month, flg_realized, dec_incoming, dec_outgoing) " ++
-    "select cod_ledger, cod_account, dat_month, flg_realized, dec_incoming, dec_outgoing from finance.account_month_sum " ++
-    "where cod_ledger = $1 and cod_account = any ($2::uuid[])";
+pub const sum_totals = "insert into finance.account_month (cod_ledger, " ++ joined(&total_columns) ++ ") select cod_ledger, " ++
+    joined(&total_columns) ++ " from finance.account_month_sum where cod_ledger = $1 and cod_account = any ($2::uuid[])";
 pub const delete_transaction = "delete from finance.transaction where cod_ledger = $1 and id_transaction = $2";
 /// The version of the ledger one up, whatever it was: the standalone has the database for itself.
 pub const advance = "update finance.ledger set num_version = num_version + 1, tms_updated_at = now() where id_ledger = $1";
@@ -160,14 +176,23 @@ fn optionalId(cell: ?[]const u8) Error!?Id {
     return if (cell) |text| try id(text) else null;
 }
 
-pub fn total(_: Allocator, cells: [5]?[]const u8) Error!MonthTotal {
+pub fn total(_: Allocator, cells: [total_columns.len]?[]const u8) Error!MonthTotal {
     return .{
         .account = try id(cells[0]),
         .month = date.monthOf(try texts.keptDay(cells[1] orelse return error.BadRow)),
-        .realized = std.mem.eql(u8, cells[2] orelse return error.BadRow, "1"),
-        .incoming = .of(try texts.cents(cells[3] orelse return error.BadRow)),
-        .outgoing = .of(try texts.cents(cells[4] orelse return error.BadRow)),
+        .incoming = .of(try amount(cells[2])),
+        .outgoing = .of(try amount(cells[3])),
+        .planned_incoming = .of(try amount(cells[4])),
+        .planned_outgoing = .of(try amount(cells[5])),
+        .installments = .of(try amount(cells[6])),
+        .balance = .of(try amount(cells[7])),
+        .balance_planned = .of(try amount(cells[8])),
     };
+}
+
+/// The cents of a value there must be.
+fn amount(cell: ?[]const u8) Error!i64 {
+    return texts.cents(cell orelse return error.BadRow);
 }
 
 /// A line of a budget: its year, and the item.

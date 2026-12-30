@@ -11,6 +11,7 @@
 const std = @import("std");
 const Allocator = std.mem.Allocator;
 
+const shared = @import("application/ports/shared_ledger.zig");
 const drawers = @import("application/usecases/drawer_use_case.zig");
 const entries = @import("application/usecases/entries_use_case.zig");
 const overview = @import("application/usecases/overview_use_case.zig");
@@ -105,7 +106,7 @@ fn of(context: ?*anyopaque) *ScreenRoutes {
 /// The ledger of the route, read in a transaction of its own, for an actor that may `need` it; or the answer that it
 /// may not.
 const Opened = union(enum) { answer: Response, ledger: Begun };
-const Loaded = @import("application/ports/shared_ledger.zig").Loaded;
+const Loaded = shared.Loaded;
 const Begun = struct { unit: backends.Unit, loaded: Loaded };
 
 fn opened(self: *ScreenRoutes, req: *WebRequest, need: Need) !Opened {
@@ -115,15 +116,15 @@ fn opened(self: *ScreenRoutes, req: *WebRequest, need: Need) !Opened {
     };
 }
 
-/// The ledger whole, or only what a report by month needs, with the transactions it lists.
-const What = union(enum) { whole, report: ?@import("application/ports/shared_ledger.zig").Listed };
+/// The ledger whole, or only what a screen shows of it.
+const What = union(enum) { whole, part: shared.Part };
 
 fn begun(self: *ScreenRoutes, req: *WebRequest, may: May, what: What) !Begun {
     const unit = try self.backend.begin(req.arena, may.actor);
     errdefer unit.abandon();
     return .{ .unit = unit, .loaded = switch (what) {
         .whole => try unit.ledger.load(req.arena, may.ledger),
-        .report => |listed| try unit.ledger.loadReport(req.arena, may.ledger, listed),
+        .part => |part| try unit.ledger.loadPart(req.arena, may.ledger, part),
     } };
 }
 
@@ -136,10 +137,15 @@ fn viewed(self: *ScreenRoutes, req: *WebRequest) !Viewed {
     return seen(self, req, .whole);
 }
 
-/// As `viewed`, for a report by month: what it needs and no more; the ledger lent has it all. With `account`, the
-/// transactions of it in `year` come too.
+/// As `viewed`, but only `part` is read; the ledger lent has it all.
+fn partly(self: *ScreenRoutes, req: *WebRequest, part: shared.Part) !Viewed {
+    return seen(self, req, .{ .part = part });
+}
+
+/// The totals of `year`; with `account`, the transactions of it in the year come too.
 fn reported(self: *ScreenRoutes, req: *WebRequest, account: ?ids.Id, year: u16) !Viewed {
-    return seen(self, req, .{ .report = if (account) |id| .{ .account = id, .year = year } else null });
+    const months: shared.Months = .ofYear(year);
+    return partly(self, req, .{ .totals = months, .listed = if (account) |id| .{ .account = .{ .id = id, .days = months.days() } } else .none });
 }
 
 fn seen(self: *ScreenRoutes, req: *WebRequest, what: What) !Viewed {
