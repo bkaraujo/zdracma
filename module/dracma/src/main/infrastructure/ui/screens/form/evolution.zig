@@ -53,8 +53,8 @@ pub const Evolution = struct {
     }
 
     pub fn build(self: *Evolution, ui: *Ui, theme: *const themes.Theme, context: *Context) !void {
-        const clock = @import("commons/clock.zig");
-        var watch: clock.Stopwatch = .start();
+        const time = @import("commons/time.zig");
+        var watch: time.clock.Stopwatch = .start();
         const found = try self.report.get(context, .{ .evolution = .{
             .year = context.period.year,
             .today = context.today,

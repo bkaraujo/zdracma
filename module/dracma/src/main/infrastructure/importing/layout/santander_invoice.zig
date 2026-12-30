@@ -4,8 +4,7 @@
 const std = @import("std");
 const Allocator = std.mem.Allocator;
 
-const cells = @import("commons/pdf/cells.zig");
-const Line = cells.Line;
+const pdf = @import("commons/pdf.zig");
 const documents = @import("domain/importing/document.zig");
 const date = @import("domain/shared/date.zig");
 const money = @import("domain/shared/money.zig");
@@ -22,7 +21,7 @@ const description: texts.Span = .{ .from = 50, .to = 160 };
 const installment_column: texts.Span = .{ .from = 160, .to = 180 };
 const value_column: texts.Span = .{ .from = 180, .to = 238 };
 
-pub fn accepts(a: Allocator, lines: []const Line) Allocator.Error!bool {
+pub fn accepts(a: Allocator, lines: []const pdf.Line) Allocator.Error!bool {
     return try texts.has(a, lines, "Detalhamento da Fatura") and try texts.has(a, lines, "SANTANDER");
 }
 
@@ -32,7 +31,7 @@ const Entries = struct {
     closing: date.Date,
     list: std.ArrayList(documents.ParsedLine) = .empty,
 
-    fn read(self: *Entries, line: Line) Allocator.Error!void {
+    fn read(self: *Entries, line: pdf.Line) Allocator.Error!void {
         const written = try texts.column(self.a, line, day_column);
         const purchase = texts.dayOfYear(written, self.closing) orelse return self.tax(line);
         const value = try amount.of(self.a, try texts.column(self.a, line, value_column)) orelse return;
@@ -45,7 +44,7 @@ const Entries = struct {
     }
 
     /// The IOF of the purchases abroad is a line without a day: it goes on that of the entry before it.
-    fn tax(self: *Entries, line: Line) Allocator.Error!void {
+    fn tax(self: *Entries, line: pdf.Line) Allocator.Error!void {
         const name = try texts.column(self.a, line, description);
         if (!std.mem.startsWith(u8, name, "IOF") or self.list.items.len == 0) return;
         const value = try amount.of(self.a, try texts.column(self.a, line, value_column)) orelse return;
@@ -54,13 +53,13 @@ const Entries = struct {
 };
 
 /// Where the day of an entry starts: a `dd/mm` with its description right after it.
-fn dayAt(cell: cells.Cell, next: cells.Cell) ?i32 {
+fn dayAt(cell: pdf.Cell, next: pdf.Cell) ?i32 {
     const gap = next.left - cell.left;
     return if (gap > 15 and gap < 25 and texts.shaped(cell.text, "00/00")) cell.left else null;
 }
 
 /// The columns are not as far apart in every invoice: it is the distance between the days of the first entry of each.
-fn columnsOf(lines: []const Line) invoices.Columns {
+fn columnsOf(lines: []const pdf.Line) invoices.Columns {
     var left: ?i32 = null;
     var right: ?i32 = null;
     for (lines) |line| {
@@ -76,14 +75,14 @@ fn columnsOf(lines: []const Line) invoices.Columns {
 }
 
 /// What the detail must add up to: the expenses here and abroad less the credits, leaving the card.
-fn declaredOf(a: Allocator, lines: []const Line) Allocator.Error!?Money {
+fn declaredOf(a: Allocator, lines: []const pdf.Line) Allocator.Error!?Money {
     const home = try invoices.summary(a, lines, "(+) Total Despesas/Débitos no Brasil") orelse return null;
     const abroad = try invoices.summary(a, lines, "(+) Total Despesas/Débitos no Exterior") orelse return null;
     const credits = try invoices.summary(a, lines, "(-) Total de créditos") orelse return null;
     return credits.minus(home).minus(abroad);
 }
 
-fn headingOf(a: Allocator, lines: []const Line) Allocator.Error!?invoices.Heading {
+fn headingOf(a: Allocator, lines: []const pdf.Line) Allocator.Error!?invoices.Heading {
     const due = try dueOf(a, lines) orelse return null;
     const closing = closingOf(lines, due) orelse return null;
     const declared = try declaredOf(a, lines) orelse return null;
@@ -92,7 +91,7 @@ fn headingOf(a: Allocator, lines: []const Line) Allocator.Error!?invoices.Headin
 }
 
 /// "até 09/12.", which ends the sentence of the top of the first page in a line of its own.
-fn closingOf(lines: []const Line, due: date.Date) ?date.Date {
+fn closingOf(lines: []const pdf.Line, due: date.Date) ?date.Date {
     const before = "até ";
     for (lines) |line| {
         const text = line.first().text;
@@ -105,7 +104,7 @@ fn closingOf(lines: []const Line, due: date.Date) ?date.Date {
 }
 
 /// The first full day on a line of its own after the title "Vencimento".
-fn dueOf(a: Allocator, lines: []const Line) Allocator.Error!?date.Date {
+fn dueOf(a: Allocator, lines: []const pdf.Line) Allocator.Error!?date.Date {
     var titled = false;
     for (lines) |line| {
         if (std.mem.find(u8, try line.text(a), "Vencimento") != null) titled = true;
@@ -118,12 +117,12 @@ fn dueOf(a: Allocator, lines: []const Line) Allocator.Error!?date.Date {
 }
 
 /// The end of the number of the card, written as `1234 XXXX XXXX 5678`.
-fn cardOf(a: Allocator, lines: []const Line) Allocator.Error!?[4]u8 {
+fn cardOf(a: Allocator, lines: []const pdf.Line) Allocator.Error!?[4]u8 {
     const found = try texts.after(a, lines, " XXXX XXXX ") orelse return null;
     return texts.accountEnd(a, found, "");
 }
 
-pub fn parse(a: Allocator, lines: []const Line) Allocator.Error!?documents.Document {
+pub fn parse(a: Allocator, lines: []const pdf.Line) Allocator.Error!?documents.Document {
     const heading = try headingOf(a, lines) orelse return null;
     var entries: Entries = .{ .a = a, .closing = heading.closing };
     for (try invoices.halves(a, lines, columnsOf(lines))) |half| {

@@ -34,12 +34,12 @@ Na ordem em que as funções rodam: cada passo é chamado pelo anterior, pela me
 
 **Web** (sob `/api/v1/ledgers/{ledger}`)
 
-- **Ler o arquivo e conferir:** `import.js:review` → `POST /import/review` → `screen_routes.zig:importReview` → `screen_routes.zig:readFile` → `reader.zig:read`; depois `review_use_case.zig:review` → `importing/review.zig:likely` (a conta) e `importing/review.zig:review` (as linhas)
+- **Ler o arquivo e conferir:** `import.js:review` → `POST /import/review` → `screen_routes.zig:importReview` → `screen_routes.zig:readFile` → `importing/reader.zig:read`; depois `review_use_case.zig:review` → `importing/review.zig:likely` (a conta) e `importing/review.zig:review` (as linhas)
 - **Importar:** `import.js:importLines` → `POST /import/confirm` → `screen_routes.zig:importConfirm` → *gravar* com `screen_routes.zig:importSaved` → `review_use_case.zig:specOf` → `change_use_case.zig:importLines` → `importing/confirm.zig:confirm`
 
 **Desktop**
 
-- **Ler o arquivo:** `importing.zig:load` → `runner.zig:ask` (fila local) → `importing.zig:readFile` → `reader.zig:read`
+- **Ler o arquivo:** `importing.zig:load` → `runner.zig:ask` (fila local) → `importing.zig:readFile` → `importing/reader.zig:read`
 - **Conferir:** `importing.zig:arrived` → `importing.zig:guess` → `importing.zig:choose` → `importing.zig:reviewed` → `importing/review.zig:review`
 - **Importar:** `importing.zig:act` → `importing.zig:write` → `actions.zig:importLines`
 

@@ -5,14 +5,13 @@ const equal = std.testing.expectEqual;
 const equalText = std.testing.expectEqualStrings;
 const refuses = std.testing.expectError;
 
-const cells = @import("pdf/cells.zig");
-const text = @import("pdf/text.zig");
+const pdf = @import("pdf.zig");
 const builder = @import("pdf_builder.zig");
 
 /// Each line as its cells, `left text`, apart by `|`.
 fn written(a: Allocator, bytes: []const u8) ![]const u8 {
     var result: std.ArrayList(u8) = .empty;
-    for (try text.read(a, bytes, "")) |line| {
+    for (try pdf.read(a, bytes, "")) |line| {
         for (line.cells, 0..) |cell, i| {
             if (i > 0) try result.append(a, '|');
             try result.print(a, "{d} {s}", .{ cell.left, cell.text });
@@ -95,12 +94,12 @@ test "refuses a tree of pages that is not one" {
     defer arena.deinit();
     const a = arena.allocator();
     const cycle = try document(a, "<< /Kids [2 0 R] >>", "<< >>", &.{});
-    try refuses(error.Unreadable, text.read(a, cycle, ""));
-    try refuses(error.Unreadable, text.read(a, try builder.build(a, &.{"<< /Type /Catalog >>"}, .{}), ""));
+    try refuses(error.Unreadable, pdf.read(a, cycle, ""));
+    try refuses(error.Unreadable, pdf.read(a, try builder.build(a, &.{"<< /Type /Catalog >>"}, .{}), ""));
     var kids: std.ArrayList(u8) = .empty;
     for (0..501) |_| try kids.appendSlice(a, "3 0 R ");
     const many = try std.fmt.allocPrint(a, "<< /Kids [{s}] >>", .{kids.items});
-    try refuses(error.Unreadable, text.read(a, try document(a, many, "<< >>", &.{}), ""));
+    try refuses(error.Unreadable, pdf.read(a, try document(a, many, "<< >>", &.{}), ""));
 }
 
 test "refuses text placed at what is not a number" {
@@ -110,7 +109,7 @@ test "refuses text placed at what is not a number" {
     // A number too long to hold is infinite, and zero times it is not a number.
     const huge: [400]u8 = @splat('9');
     const content = "BT /F1 10 Tf 1 0 0 1 " ++ huge ++ " 0 Tm (x) Tj ET";
-    try refuses(error.Unreadable, text.read(a, try builder.page(a, content, "", &.{}), ""));
+    try refuses(error.Unreadable, pdf.read(a, try builder.page(a, content, "", &.{}), ""));
 }
 
 test "refuses text without its font" {
@@ -118,7 +117,7 @@ test "refuses text without its font" {
     defer arena.deinit();
     const a = arena.allocator();
     for ([_][]const u8{ "BT (x) Tj ET", "BT 10 Tf ET" }) |content| {
-        try refuses(error.Unreadable, text.read(a, try builder.page(a, content, "", &.{}), ""));
+        try refuses(error.Unreadable, pdf.read(a, try builder.page(a, content, "", &.{}), ""));
     }
 }
 
@@ -188,7 +187,7 @@ test "maps the codes of a simple font to their text" {
 }
 
 test "names the glyphs" {
-    const encoding = @import("pdf/encoding.zig");
+    const encoding = @import("pdf/font/encoding.zig");
     try equal(@as(?u21, 'a'), encoding.named("a"));
     try equal(@as(?u21, 0x58), encoding.named("uni0058"));
     try equal(@as(?u21, null), encoding.named("uniXXXX"));
@@ -205,9 +204,9 @@ test "says when there is no room for the map" {
     defer std.testing.allocator.free(room);
     var refused: usize = 0;
 
-    const cmap = @import("pdf/cmap.zig");
+    const cmap = @import("pdf/font/cmap.zig");
 
-    const Budget = @import("pdf/budget.zig").Budget;
+    const Budget = @import("pdf/budget/types.zig").Budget;
     for (0..room.len / 8) |size| {
         var short: std.heap.FixedBufferAllocator = .init(room[0 .. size * 8]);
         var arena: std.heap.ArenaAllocator = .init(short.allocator());

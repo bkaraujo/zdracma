@@ -49,8 +49,8 @@ pub const Budget = struct {
     }
 
     pub fn build(self: *Budget, ui: *Ui, theme: *const themes.Theme, context: *Context) !void {
-        const clock = @import("commons/clock.zig");
-        var watch: clock.Stopwatch = .start();
+        const time = @import("commons/time.zig");
+        var watch: time.clock.Stopwatch = .start();
         const told = context.book.said;
         if (context.tool) |tool| switch (tool) {
             .copy => self.write.confirming = .copy,

@@ -25,11 +25,11 @@ pub const Recounts = struct {
     last: ?totals.Done = null,
 
     pub fn run(self: *Recounts, scratch: Allocator) !totals.Recount {
-        const clock = @import("commons/clock.zig");
+        const time = @import("commons/time.zig");
         const logger = @import("commons/logger.zig");
-        const start = clock.millis();
+        const start = time.clock.millis();
         const found = try self.keeper.recount(scratch);
-        const lasted = clock.millis() - start;
+        const lasted = time.clock.millis() - start;
         if (found.fixed > 0) {
             logger.warn(module_name, "totals recalculated: {d} wrong sums corrected in {d} ledgers", .{ found.fixed, found.ledgers });
         } else logger.info(module_name, "totals recalculated: {d} ledgers, nothing to correct", .{found.ledgers});

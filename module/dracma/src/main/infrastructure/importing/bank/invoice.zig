@@ -3,8 +3,7 @@
 const std = @import("std");
 const Allocator = std.mem.Allocator;
 
-const cells = @import("commons/pdf/cells.zig");
-const Line = cells.Line;
+const pdf = @import("commons/pdf.zig");
 const documents = @import("domain/importing/document.zig");
 const date = @import("domain/shared/date.zig");
 const money = @import("domain/shared/money.zig");
@@ -13,15 +12,15 @@ const money = @import("domain/shared/money.zig");
 pub const Columns = struct { right: i32, offset: i32 };
 
 /// The cells of each column as lines of their own, those of the right one moved onto the left. All of the left come first.
-pub fn halves(a: Allocator, lines: []const Line, columns: Columns) Allocator.Error![2][]const Line {
-    var left: std.ArrayList(Line) = .empty;
-    var right: std.ArrayList(Line) = .empty;
+pub fn halves(a: Allocator, lines: []const pdf.Line, columns: Columns) Allocator.Error![2][]const pdf.Line {
+    var left: std.ArrayList(pdf.Line) = .empty;
+    var right: std.ArrayList(pdf.Line) = .empty;
     for (lines) |line| {
         var at: usize = 0;
         while (at < line.cells.len and line.cells[at].left < columns.right) at += 1;
         if (at > 0) try left.append(a, .{ .cells = line.cells[0..at] });
         if (at == line.cells.len) continue;
-        const moved = try a.dupe(cells.Cell, line.cells[at..]);
+        const moved = try a.dupe(pdf.Cell, line.cells[at..]);
         for (moved) |*cell| cell.left -= columns.offset;
         try right.append(a, .{ .cells = moved });
     }
@@ -48,7 +47,7 @@ pub fn installment(text: []const u8) u8 {
 pub const Heading = struct { from: date.Date, closing: date.Date, due: date.Date, account: ?[4]u8, declared: money.Money };
 
 /// The first money after the cell that starts with `title`, in whichever column the summary of the invoice is.
-pub fn summary(a: Allocator, lines: []const Line, title: []const u8) Allocator.Error!?money.Money {
+pub fn summary(a: Allocator, lines: []const pdf.Line, title: []const u8) Allocator.Error!?money.Money {
     for (lines) |line| {
         for (line.cells, 1..) |cell, next| {
             if (std.mem.startsWith(u8, cell.text, title)) return moneyOf(a, line.cells[next..]);
@@ -57,7 +56,7 @@ pub fn summary(a: Allocator, lines: []const Line, title: []const u8) Allocator.E
     return null;
 }
 
-fn moneyOf(a: Allocator, found: []const cells.Cell) Allocator.Error!?money.Money {
+fn moneyOf(a: Allocator, found: []const pdf.Cell) Allocator.Error!?money.Money {
     const amount = @import("infrastructure/importing/bank/amount.zig");
     for (found) |cell| {
         if (try amount.of(a, cell.text)) |value| return value;

@@ -16,7 +16,7 @@ pub fn filter(_: types.RequestLogger) http.Filter {
 }
 
 fn run(_: ?*anyopaque, arena: std.mem.Allocator, request: *http.Request, next: http.Next) anyerror!http.Response {
-    const watch: @import("clock.zig").Stopwatch = .start();
+    const watch: @import("time.zig").clock.Stopwatch = .start();
     defer watch.debug(module_name, "{f}", .{types.LoggedUrl{ .request = request }});
     return next.run(arena, request);
 }

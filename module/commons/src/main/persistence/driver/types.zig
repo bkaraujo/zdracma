@@ -1,9 +1,9 @@
 //! The types of `persistence/driver`, what every provider shares: the port `Connection`, with its `Rows`, and what the log
 //! shows of a statement. The functions are in the other files of the directory; a type names the ones that are its methods.
-const clock = @import("clock.zig");
 const connections = @import("persistence/driver/connection.zig");
 const row_functions = @import("persistence/driver/rows.zig");
 const statement_log = @import("persistence/driver/statement_log.zig");
+const time = @import("time.zig");
 
 /// A text parameter; null is SQL `NULL`.
 pub const Param = ?[]const u8;
@@ -76,7 +76,7 @@ pub const Rows = struct {
     connection: *Connection,
     done: bool = false,
     /// When the query was sent, for the timing log.
-    started: clock.Stopwatch,
+    started: time.clock.Stopwatch,
 
     pub const next = row_functions.next;
     pub const end = row_functions.end;

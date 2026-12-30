@@ -2,8 +2,8 @@
 //! byte now and then and hold a connection for days; this one gives the request `grace_ms`, and more as its body arrives.
 const std = @import("std");
 
-const clock = @import("clock.zig");
 const Pace = @import("protocol/http/server/types.zig").Pace;
+const time = @import("time.zig");
 
 /// Each of these many bytes that arrived gives the request one millisecond more: a client slower than this, in KB/s, on
 /// average is cut once the grace is over.
@@ -11,7 +11,7 @@ const bytes_per_ms = 8;
 
 /// The request starts to arrive now.
 pub fn start(grace_ms: u32) Pace {
-    return .{ .grace_ms = grace_ms, .began_ms = clock.millis() };
+    return .{ .grace_ms = grace_ms, .began_ms = time.clock.millis() };
 }
 
 pub fn late(self: *const Pace) bool {
@@ -29,5 +29,5 @@ pub fn wait(self: *const Pace, timeout_ms: u32) ?u32 {
 
 fn left(self: *const Pace) u32 {
     const allowed: i64 = @intCast(@min(self.grace_ms + self.received / bytes_per_ms, std.math.maxInt(u32)));
-    return @intCast(@max(allowed - (clock.millis() - self.began_ms), 0));
+    return @intCast(@max(allowed - (time.clock.millis() - self.began_ms), 0));
 }

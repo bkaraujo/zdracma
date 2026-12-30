@@ -54,8 +54,8 @@ pub const NetWorth = struct {
     }
 
     pub fn build(self: *NetWorth, ui: *Ui, theme: *const themes.Theme, context: *Context) !void {
-        const clock = @import("commons/clock.zig");
-        var watch: clock.Stopwatch = .start();
+        const time = @import("commons/time.zig");
+        var watch: time.clock.Stopwatch = .start();
         const found = try self.report.get(context, .{ .net_worth = .{ .year = context.period.year, .today = context.today } });
         const reported = watch.lap();
         const gap = ui.px(theme.space.large);

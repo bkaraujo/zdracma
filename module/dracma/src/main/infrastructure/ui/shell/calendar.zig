@@ -1,14 +1,14 @@
-//! The day of this device: the clock of the system in its time zone (`commons/zone.zig`).
+//! The day of this device: the clock of the system in its time zone (`time.zone` of `commons`).
 const std = @import("std");
 const Io = std.Io;
 
-const zones = @import("commons/zone.zig");
+const time = @import("commons/time.zig");
 const date = @import("domain/shared/date.zig");
 
 /// Tells the day of this device; in UTC unless it is given a `zone`.
 pub const Calendar = struct {
     io: Io,
-    zone: zones.Zone = .utc,
+    zone: time.zone.Zone = .utc,
 
     pub fn today(self: Calendar) date.Date {
         return date.fromSerial(@intCast(@divFloor(self.local(), std.time.s_per_day)));

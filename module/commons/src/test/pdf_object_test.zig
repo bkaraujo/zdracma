@@ -4,7 +4,7 @@ const equal = std.testing.expectEqual;
 const equalText = std.testing.expectEqualStrings;
 const refuses = std.testing.expectError;
 
-const objects = @import("pdf/object.zig");
+const objects = @import("pdf/object/types.zig");
 const Value = objects.Value;
 
 fn parse(a: std.mem.Allocator, source: []const u8) objects.Error!Value {

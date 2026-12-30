@@ -37,9 +37,9 @@ pub fn createUser(gpa: std.mem.Allocator, io: std.Io, connection: *persistence.C
     var salt: [16]u8 = undefined;
     io.random(&salt);
 
-    const scram = @import("commons/cripto/scram.zig");
-    var kept: [scram.verifier_max]u8 = undefined;
-    const verifier = try scram.verifier(&kept, user.password, salt, scram.default_rounds);
+    const cripto = @import("commons/cripto.zig");
+    var kept: [cripto.scram.verifier_max]u8 = undefined;
+    const verifier = try cripto.scram.verifier(&kept, user.password, salt, cripto.scram.default_rounds);
     var buffer: [256]u8 = undefined;
     const statement = try roleStatement(&buffer, user.login, verifier);
     const passwords = @import("infrastructure/persistence/server_access_directory.zig");

@@ -18,8 +18,8 @@ fn calendarOf(vtable: *std.Io.VTable, rule: []const u8) !calendars.Calendar {
     vtable.* = std.testing.io.vtable.*;
     vtable.now = now;
 
-    const zones = @import("commons/zone.zig");
-    return .{ .io = .{ .userdata = std.testing.io.userdata, .vtable = vtable }, .zone = .{ .rule = try zones.parseRule(rule) } };
+    const time = @import("commons/time.zig");
+    return .{ .io = .{ .userdata = std.testing.io.userdata, .vtable = vtable }, .zone = .{ .rule = try time.zone.parseRule(rule) } };
 }
 
 const christmas: date.Date = .{ .year = 2026, .month = 12, .day = 25 };

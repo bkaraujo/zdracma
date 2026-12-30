@@ -142,7 +142,7 @@ Testes de `commons` (`module/commons/src/test/`), um prefixo por pasta de `src/m
 | `protobuf_wire_test`, `protobuf_test` | `protobuf.zig` e `protobuf/` |
 | `pg_test`, `pool_pg_test`, `persistence_repository_test`, `scram_test` | driver PostgreSQL, pool de conexões, repositório genérico, SCRAM |
 | `pdf_*_test.zig` | `pdf/` (com `pdf_builder.zig`) |
-| `process_signals_test`, `i18n_test`, `icons_test`, `money_test`, `text_test`, `uuid_test`, `zone_test` | os demais |
+| `clock_test`, `process_signals_test`, `i18n_test`, `icons_test`, `money_test`, `text_test`, `uuid_test`, `zone_test` | os demais |
 
 O logger é um singleton do processo e os testes de um arquivo rodam em série no mesmo processo: cada teste de `logger_test.zig` recomeça do mesmo estado
 (`begin()`: `logger.init(std.testing.allocator)`, canal novo, nível `info`, escopos limpos) e termina em `end()`: `logger.deinit()`, que devolve o console ao logger, antes de soltar o canal.

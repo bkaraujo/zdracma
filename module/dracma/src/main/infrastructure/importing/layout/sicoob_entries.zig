@@ -4,8 +4,7 @@
 const std = @import("std");
 const Allocator = std.mem.Allocator;
 
-const cells = @import("commons/pdf/cells.zig");
-const Line = cells.Line;
+const pdf = @import("commons/pdf.zig");
 const date = @import("domain/shared/date.zig");
 const money = @import("domain/shared/money.zig");
 const amounts = @import("infrastructure/importing/bank/amount.zig");
@@ -49,7 +48,7 @@ const Reader = struct {
         return if (self.entries.items.len == 0) null else &self.entries.items[self.entries.items.len - 1];
     }
 
-    fn read(self: *Reader, line: Line) Allocator.Error!void {
+    fn read(self: *Reader, line: pdf.Line) Allocator.Error!void {
         const first = line.first().text;
         const alone = line.cells.len == 1;
         if (texts.dayOfYear(first, self.last_day)) |day| return self.dated(line, day);
@@ -59,7 +58,7 @@ const Reader = struct {
         try entry.details.append(self.a, try line.text(self.a));
     }
 
-    fn dated(self: *Reader, line: Line, day: date.Date) Allocator.Error!void {
+    fn dated(self: *Reader, line: pdf.Line, day: date.Date) Allocator.Error!void {
         var entry: Entry = .{ .day = day, .history = try texts.column(self.a, line, history_column) };
         entry.value = try texts.column(self.a, line, value_column);
         if (entry.value.len == 0) {
@@ -90,7 +89,7 @@ fn isSign(text: []const u8) bool {
 }
 
 /// The entries between the title of the movement and the summary.
-pub fn read(a: Allocator, lines: []const Line, last_day: date.Date) Allocator.Error![]const Entry {
+pub fn read(a: Allocator, lines: []const pdf.Line, last_day: date.Date) Allocator.Error![]const Entry {
     var reader: Reader = .{ .a = a, .last_day = last_day };
     var started = false;
     for (lines) |line| {

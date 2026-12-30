@@ -4,8 +4,7 @@
 const std = @import("std");
 const Allocator = std.mem.Allocator;
 
-const cells = @import("commons/pdf/cells.zig");
-const Line = cells.Line;
+const pdf = @import("commons/pdf.zig");
 const documents = @import("domain/importing/document.zig");
 const date = @import("domain/shared/date.zig");
 const money = @import("domain/shared/money.zig");
@@ -29,7 +28,7 @@ const full_months = [_][]const u8{
     "Julho",   "Agosto",    "Setembro", "Outubro", "Novembro", "Dezembro",
 };
 
-pub fn accepts(a: Allocator, lines: []const Line) Allocator.Error!bool {
+pub fn accepts(a: Allocator, lines: []const pdf.Line) Allocator.Error!bool {
     return try texts.has(a, lines, "Período de compras:") and try texts.has(a, lines, "BTG Pactual");
 }
 
@@ -44,7 +43,7 @@ const Entries = struct {
     /// A purchase in dollars waiting for its value in reais.
     waiting: ?Foreign = null,
 
-    fn read(self: *Entries, line: Line) Allocator.Error!void {
+    fn read(self: *Entries, line: pdf.Line) Allocator.Error!void {
         if (std.mem.startsWith(u8, line.first().text, "Conversão para")) return self.convert(line);
         const purchase = dayOf(line.first().text, self.closing) orelse return;
         const name = try texts.column(self.a, line, description);
@@ -59,7 +58,7 @@ const Entries = struct {
         try self.list.append(self.a, .{ .date = day, .name = name, .amount = value.negated() });
     }
 
-    fn convert(self: *Entries, line: Line) Allocator.Error!void {
+    fn convert(self: *Entries, line: pdf.Line) Allocator.Error!void {
         const foreign = self.waiting orelse return;
         const value = try amount.of(self.a, line.last().text) orelse return;
         self.waiting = null;
@@ -86,7 +85,7 @@ fn installmentOf(name: []const u8) u8 {
 }
 
 /// The month and year of "fatura de Janeiro de 2027".
-fn monthOf(a: Allocator, lines: []const Line) Allocator.Error!?date.YearMonth {
+fn monthOf(a: Allocator, lines: []const pdf.Line) Allocator.Error!?date.YearMonth {
     for (full_months, 1..) |name, month| {
         const title = try std.mem.concat(a, u8, &.{ "fatura de ", name, " de " });
         const rest = try texts.after(a, lines, title) orelse continue;
@@ -97,7 +96,7 @@ fn monthOf(a: Allocator, lines: []const Line) Allocator.Error!?date.YearMonth {
 }
 
 /// The first day of the month of the invoice at or after the day written after "Vencimento:".
-fn dueOf(a: Allocator, lines: []const Line) Allocator.Error!?date.Date {
+fn dueOf(a: Allocator, lines: []const pdf.Line) Allocator.Error!?date.Date {
     const month = try monthOf(a, lines) orelse return null;
     const written = try texts.after(a, lines, "Vencimento: ") orelse return null;
     if (written.len < 5) return null;
@@ -108,7 +107,7 @@ fn dueOf(a: Allocator, lines: []const Line) Allocator.Error!?date.Date {
 const Period = struct { from: date.Date, closing: date.Date };
 
 /// "Período de compras: 10/11 até 09/12", of the year of the day of payment.
-fn periodOf(a: Allocator, lines: []const Line, due: date.Date) Allocator.Error!?Period {
+fn periodOf(a: Allocator, lines: []const pdf.Line, due: date.Date) Allocator.Error!?Period {
     const written = try texts.after(a, lines, "Período de compras: ") orelse return null;
     const between = " até ";
     if (written.len < 10 + between.len or !std.mem.eql(u8, written[5..][0..between.len], between)) return null;
@@ -119,13 +118,13 @@ fn periodOf(a: Allocator, lines: []const Line, due: date.Date) Allocator.Error!?
 
 /// What the detail must add up to, leaving the card, as the first page sums it up: what is to be paid less what was
 /// left of before. It does not come from the detail, so a part of it that is not read shows.
-fn declaredOf(a: Allocator, lines: []const Line) Allocator.Error!?Money {
+fn declaredOf(a: Allocator, lines: []const pdf.Line) Allocator.Error!?Money {
     const before = try invoices.summary(a, lines, "Saldo fatura anterior") orelse return null;
     const to_pay = try invoices.summary(a, lines, "Total a pagar") orelse return null;
     return before.minus(to_pay);
 }
 
-fn headingOf(a: Allocator, lines: []const Line) Allocator.Error!?invoices.Heading {
+fn headingOf(a: Allocator, lines: []const pdf.Line) Allocator.Error!?invoices.Heading {
     const due = try dueOf(a, lines) orelse return null;
     const period = try periodOf(a, lines, due) orelse return null;
     const declared = try declaredOf(a, lines) orelse return null;
@@ -133,7 +132,7 @@ fn headingOf(a: Allocator, lines: []const Line) Allocator.Error!?invoices.Headin
     return .{ .from = period.from, .closing = period.closing, .due = due, .account = card, .declared = declared };
 }
 
-pub fn parse(a: Allocator, lines: []const Line) Allocator.Error!?documents.Document {
+pub fn parse(a: Allocator, lines: []const pdf.Line) Allocator.Error!?documents.Document {
     const heading = try headingOf(a, lines) orelse return null;
     var entries: Entries = .{ .a = a, .closing = heading.closing };
     for (try invoices.halves(a, lines, columns)) |half| {

@@ -19,7 +19,7 @@ pub fn read(a: Allocator, bytes: []const u8, password: ?[]u8) Allocator.Error!Ou
     if (bytes.len > size_max) return refused("import.file.too_large");
     if (!std.mem.startsWith(u8, bytes, "%PDF")) return csv(a, bytes);
 
-    const pdf = @import("commons/pdf/text.zig");
+    const pdf = @import("commons/pdf.zig");
     const lines = pdf.read(a, bytes, password orelse "") catch |err| switch (err) {
         error.OutOfMemory => return error.OutOfMemory,
         error.Password => return refused("import.password"),

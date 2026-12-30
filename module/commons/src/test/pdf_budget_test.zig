@@ -5,10 +5,10 @@ const equal = std.testing.expectEqual;
 const equalText = std.testing.expectEqualStrings;
 const refuses = std.testing.expectError;
 
-const text = @import("pdf/text.zig");
+const pdf = @import("pdf.zig");
 const builder = @import("pdf_builder.zig");
 
-const small: text.Limits = .{ .memory = 1 << 20, .work = 1 << 20 };
+const small: pdf.Limits = .{ .memory = 1 << 20, .work = 1 << 20 };
 
 fn repeated(a: Allocator, piece: []const u8, times: usize) ![]const u8 {
     var result: std.ArrayList(u8) = .empty;
@@ -17,7 +17,7 @@ fn repeated(a: Allocator, piece: []const u8, times: usize) ![]const u8 {
 }
 
 fn expectRefused(a: Allocator, bytes: []const u8) !void {
-    try refuses(error.Unreadable, text.readWithin(a, bytes, "", small));
+    try refuses(error.Unreadable, pdf.readWithin(a, bytes, "", small));
 }
 
 /// A page that shows "x" in the font `/F1`, the object 6.
@@ -39,7 +39,7 @@ test "spends the memory asked, and gives back only what was not taken" {
     var room: [256]u8 align(8) = undefined;
     var fixed: std.heap.FixedBufferAllocator = .init(&room);
 
-    const Budget = @import("pdf/budget.zig").Budget;
+    const Budget = @import("pdf/budget/types.zig").Budget;
     var budget: Budget = .init(fixed.allocator(), .{ .memory = 100, .work = 10 });
     const a = budget.allocator();
     const first = try a.alloc(u8, 40);
@@ -68,8 +68,8 @@ test "the system without memory is not a broken document" {
     const bytes = try builder.page(arena.allocator(), shown, "", &.{});
     var room: [512]u8 = undefined;
     var short: std.heap.FixedBufferAllocator = .init(&room);
-    try refuses(error.OutOfMemory, text.read(short.allocator(), bytes, ""));
-    try refuses(error.Unreadable, text.readWithin(arena.allocator(), bytes, "", .{ .memory = 512 }));
+    try refuses(error.OutOfMemory, pdf.read(short.allocator(), bytes, ""));
+    try refuses(error.Unreadable, pdf.readWithin(arena.allocator(), bytes, "", .{ .memory = 512 }));
 }
 
 test "refuses contents that multiply" {
@@ -109,6 +109,6 @@ test "loads once the font that a page takes many times" {
     const map = try std.fmt.allocPrint(a, "<78> <0079> {s} endbfchar", .{try repeated(a, "<01> <0041> ", 500)});
     const content = try std.fmt.allocPrint(a, "{s}{s}/F2 10 Tf (z) Tj", .{ try repeated(a, "/F1 10 Tf ", 300), shown });
     const bytes = try withFont(a, content, "<< /Subtype /Type1 /ToUnicode 7 0 R >>", &.{try builder.stream(a, "", map)});
-    const lines = try text.readWithin(a, bytes, "", small);
+    const lines = try pdf.readWithin(a, bytes, "", small);
     try equalText("yz", try lines[0].text(a));
 }

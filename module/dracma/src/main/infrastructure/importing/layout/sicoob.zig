@@ -4,8 +4,7 @@
 const std = @import("std");
 const Allocator = std.mem.Allocator;
 
-const cells = @import("commons/pdf/cells.zig");
-const Line = cells.Line;
+const pdf = @import("commons/pdf.zig");
 const documents = @import("domain/importing/document.zig");
 const Document = documents.Document;
 const date = @import("domain/shared/date.zig");
@@ -14,14 +13,14 @@ const texts = @import("infrastructure/importing/bank/texts.zig");
 const sicoob_entries = @import("infrastructure/importing/layout/sicoob_entries.zig");
 const Entry = sicoob_entries.Entry;
 
-pub fn accepts(a: Allocator, lines: []const Line) Allocator.Error!bool {
+pub fn accepts(a: Allocator, lines: []const pdf.Line) Allocator.Error!bool {
     return try texts.has(a, lines, "SICOOB") and try texts.has(a, lines, "EXTRATO CONTA CORRENTE");
 }
 
 /// The balances of the statement; null while their line was not found.
 const Balances = struct { opening: ?Money = null, closing: ?Money = null };
 
-pub fn parse(a: Allocator, lines: []const Line) Allocator.Error!?Document {
+pub fn parse(a: Allocator, lines: []const pdf.Line) Allocator.Error!?Document {
     const period = try texts.after(a, lines, "PERÍODO: ") orelse return null;
     const from = texts.day(period) orelse return null;
     const to = lastDay(period) orelse return null;

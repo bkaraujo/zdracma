@@ -131,8 +131,8 @@ fn expire(self: *Session, out: *Writer) Error!void {
 
 /// Counts a frame as one that carries nothing, until `busy` says otherwise.
 fn countIdle(self: *Session) error{EnhanceYourCalm}!void {
-    const clock = @import("clock.zig");
-    const now = clock.millis();
+    const time = @import("time.zig");
+    const now = time.clock.millis();
     if (now - self.idle_since_ms > idle_window_ms) {
         self.idle_since_ms = now;
         self.idle_frames = 0;

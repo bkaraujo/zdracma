@@ -4,8 +4,7 @@
 const std = @import("std");
 const Allocator = std.mem.Allocator;
 
-const cells = @import("commons/pdf/cells.zig");
-const Line = cells.Line;
+const pdf = @import("commons/pdf.zig");
 const documents = @import("domain/importing/document.zig");
 const Document = documents.Document;
 const date = @import("domain/shared/date.zig");
@@ -24,7 +23,7 @@ const transaction: texts.Span = .{ .from = 170, .to = 295 };
 const description: texts.Span = .{ .from = 295, .to = 500 };
 const value_column: texts.Span = .{ .from = 500 };
 
-pub fn accepts(a: Allocator, lines: []const Line) Allocator.Error!bool {
+pub fn accepts(a: Allocator, lines: []const pdf.Line) Allocator.Error!bool {
     return try texts.has(a, lines, "Extrato de conta corrente") and try texts.has(a, lines, "BTG Pactual");
 }
 
@@ -38,9 +37,9 @@ const Movements = struct {
     /// What moved since the last balance.
     moved: Money = .zero,
     /// The line before, when it has no day: the first line of a cell of two.
-    above: ?Line = null,
+    above: ?pdf.Line = null,
 
-    fn read(self: *Movements, line: Line) Allocator.Error!void {
+    fn read(self: *Movements, line: pdf.Line) Allocator.Error!void {
         const day = whenOf(line.first().text) orelse {
             self.above = line;
             return;
@@ -56,7 +55,7 @@ const Movements = struct {
     }
 
     /// The text of the column in the line, or else in the one above it.
-    fn either(self: *Movements, line: Line, above: ?Line, span: texts.Span) Allocator.Error![]const u8 {
+    fn either(self: *Movements, line: pdf.Line, above: ?pdf.Line, span: texts.Span) Allocator.Error![]const u8 {
         const own = try texts.column(self.a, line, span);
         return if (own.len > 0) own else texts.column(self.a, above, span);
     }
@@ -80,7 +79,7 @@ fn whenOf(text: []const u8) ?date.Date {
     return texts.day(text);
 }
 
-pub fn parse(a: Allocator, lines: []const Line) Allocator.Error!?Document {
+pub fn parse(a: Allocator, lines: []const pdf.Line) Allocator.Error!?Document {
     const period = try texts.after(a, lines, "Período do ") orelse return null;
     const from = texts.day(period) orelse return null;
     const to = lastDay(period) orelse return null;
@@ -103,7 +102,7 @@ fn lastDay(period: []const u8) ?date.Date {
     return texts.day(period[13..]);
 }
 
-fn finalBalance(a: Allocator, lines: []const Line) Allocator.Error!?Money {
+fn finalBalance(a: Allocator, lines: []const pdf.Line) Allocator.Error!?Money {
     const found = try texts.after(a, lines, "Saldo final ") orelse try texts.after(a, lines, "Saldo atual ") orelse return null;
     // The sign, `R$` and the figures: up to the second space at most.
     const end = std.mem.findScalarPos(u8, found, @min(found.len, 4), ' ') orelse found.len;

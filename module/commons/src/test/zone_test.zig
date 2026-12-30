@@ -3,7 +3,7 @@ const equal = std.testing.expectEqual;
 const gpa = std.testing.allocator;
 const io = std.testing.io;
 
-const zones = @import("zone.zig");
+const time = @import("time.zig");
 
 const hour = 3600;
 
@@ -16,7 +16,7 @@ fn utc(year: u16, month: u4, day: u5, hours: i64) i64 {
 }
 
 fn ruled(text: []const u8, at: i64) !i32 {
-    const zone: zones.Zone = .{ .rule = try zones.parseRule(text) };
+    const zone: time.zone.Zone = .{ .rule = try time.zone.parseRule(text) };
     return zone.offset(at);
 }
 
@@ -86,7 +86,7 @@ test "what is no rule is refused" {
         "ABC1DEF,M3,J1",  "ABC1DEF,M3.2,J1", "ABC1DEF,M3.6.0,1", "ABC1DEF,M3.2.7,J1", "ABC1DEF,J0,J1",     "ABC1DEF,J1,J2,J3",
         "ABC1DEF,366,J1", "ABC1DEF,J1/x,J2", "ABC1DEF,M.1.1,J2", "ABC1DEF,M1.x.1,J2", "ABC99999999999999", "ABC1DEF99",
     };
-    for (wrong) |text| try std.testing.expectError(error.Invalid, zones.parseRule(text));
+    for (wrong) |text| try std.testing.expectError(error.Invalid, time.zone.parseRule(text));
 }
 
 test "a file: before its first change, between them, after the last by its rule or as it was" {
@@ -95,18 +95,18 @@ test "a file: before its first change, between them, after the last by its rule 
     var out: [512]u8 = undefined;
     const kinds = [_]Kind{ .{ .offset = -11188 }, .{ .offset = -3 * hour }, .{ .offset = -2 * hour, .summer = true } };
     const turns = [_]Turn{ .{ .at = -1000, .kind = 1 }, .{ .at = 1000, .kind = 2 }, .{ .at = 2000, .kind = 1 } };
-    const zone = try zones.parse(arena.allocator(), try file(&out, &kinds, &turns, ""));
+    const zone = try time.zone.parse(arena.allocator(), try file(&out, &kinds, &turns, ""));
     try equal(-11188, zone.offset(-1001));
     try equal(-3 * hour, zone.offset(-1000));
     try equal(-2 * hour, zone.offset(1999));
     try equal(-3 * hour, zone.offset(2000));
-    const york = try zones.parse(arena.allocator(), try file(&out, &kinds, &turns, "EST5EDT,M3.2.0,M11.1.0"));
+    const york = try time.zone.parse(arena.allocator(), try file(&out, &kinds, &turns, "EST5EDT,M3.2.0,M11.1.0"));
     try equal(-2 * hour, york.offset(1500));
     try equal(-4 * hour, york.offset(utc(2026, 7, 1, 0)));
-    const still = try zones.parse(arena.allocator(), try file(&out, kinds[1..2], &.{}, ""));
+    const still = try time.zone.parse(arena.allocator(), try file(&out, kinds[1..2], &.{}, ""));
     try equal(-3 * hour, still.offset(0));
-    try std.testing.expectError(error.Invalid, zones.parse(arena.allocator(), try file(&out, &kinds, &turns, "?")));
-    try std.testing.expectError(error.BadHeader, zones.parse(arena.allocator(), &@as([60]u8, @splat('x'))));
+    try std.testing.expectError(error.Invalid, time.zone.parse(arena.allocator(), try file(&out, &kinds, &turns, "?")));
+    try std.testing.expectError(error.BadHeader, time.zone.parse(arena.allocator(), &@as([60]u8, @splat('x'))));
 }
 
 test "the zone of the device: the file of the system, or what TZ says; UTC when it can't be read" {
@@ -119,12 +119,12 @@ test "the zone of the device: the file of the system, or what TZ says; UTC when 
     try tmp.dir.writeFile(io, .{ .sub_path = "Brasilia", .data = try file(&out, &.{.{ .offset = -3 * hour }}, &.{}, "<-03>3") });
     const folder = try std.fmt.allocPrint(a, ".zig-cache/tmp/{s}", .{&tmp.sub_path});
     const path = try std.fs.path.join(a, &.{ folder, "Brasilia" });
-    try equal(-3 * hour, zones.load(io, a, .{ .local = path }).offset(0));
-    try equal(0, zones.load(io, a, .{ .local = "/nowhere/localtime" }).offset(0));
-    try equal(-3 * hour, zones.load(io, a, .{ .name = "Brasilia", .folder = folder }).offset(0));
-    try equal(-3 * hour, zones.load(io, a, .{ .name = ":Brasilia", .folder = folder }).offset(0));
-    try equal(4 * hour, zones.load(io, a, .{ .name = "<+04>-4", .folder = folder }).offset(0));
-    try equal(0, zones.load(io, a, .{ .name = "", .local = path }).offset(0));
-    try equal(0, zones.load(io, a, .{ .name = "Nowhere/At_All" }).offset(0));
-    try equal(0, zones.load(io, std.testing.failing_allocator, .{ .name = "Brasilia" }).offset(0));
+    try equal(-3 * hour, time.zone.load(io, a, .{ .local = path }).offset(0));
+    try equal(0, time.zone.load(io, a, .{ .local = "/nowhere/localtime" }).offset(0));
+    try equal(-3 * hour, time.zone.load(io, a, .{ .name = "Brasilia", .folder = folder }).offset(0));
+    try equal(-3 * hour, time.zone.load(io, a, .{ .name = ":Brasilia", .folder = folder }).offset(0));
+    try equal(4 * hour, time.zone.load(io, a, .{ .name = "<+04>-4", .folder = folder }).offset(0));
+    try equal(0, time.zone.load(io, a, .{ .name = "", .local = path }).offset(0));
+    try equal(0, time.zone.load(io, a, .{ .name = "Nowhere/At_All" }).offset(0));
+    try equal(0, time.zone.load(io, std.testing.failing_allocator, .{ .name = "Brasilia" }).offset(0));
 }

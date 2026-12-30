@@ -23,10 +23,10 @@ pub const Measured = struct { database: health.Database, lost: bool = false };
 /// What `conn` answers; its texts live in `scratch`.
 // coverage: off
 pub fn measure(scratch: Allocator, conn: *persistence.Connection) Measured {
-    const clock = @import("commons/clock.zig");
-    const start = clock.micros();
+    const time = @import("commons/time.zig");
+    const start = time.clock.micros();
     conn.exec(round_trip, &.{}) catch |err| return .{ .database = .{ .unmeasured = .failed }, .lost = err == error.ConnectionLost };
-    var out: health.Database = .{ .round_trip_us = clock.micros() - start };
+    var out: health.Database = .{ .round_trip_us = time.clock.micros() - start };
     var rows = conn.query(facts, &.{}) catch |err| return .{ .database = out, .lost = err == error.ConnectionLost };
     defer rows.finish();
     const row = (rows.next() catch |err| return .{ .database = out, .lost = err == error.ConnectionLost }) orelse return .{ .database = out };

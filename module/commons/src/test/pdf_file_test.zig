@@ -5,13 +5,13 @@ const equal = std.testing.expectEqual;
 const equalText = std.testing.expectEqualStrings;
 const refuses = std.testing.expectError;
 
-const budgets = @import("pdf/budget.zig");
-const files = @import("pdf/file.zig");
-const text = @import("pdf/text.zig");
+const pdf = @import("pdf.zig");
+const budgets = @import("pdf/budget/types.zig");
+const documents = @import("pdf/document/types.zig");
 const builder = @import("pdf_builder.zig");
 
 fn textOf(a: Allocator, bytes: []const u8) ![]const u8 {
-    const lines = try text.read(a, bytes, "");
+    const lines = try pdf.read(a, bytes, "");
     var result: std.ArrayList(u8) = .empty;
     for (lines) |line| {
         try result.appendSlice(a, try line.text(a));
@@ -72,7 +72,7 @@ test "decodes an object stream once for all of its objects" {
     var arena: std.heap.ArenaAllocator = .init(std.testing.allocator);
     defer arena.deinit();
     const a = arena.allocator();
-    var file = try files.File.open(try budgetOf(a), try packedDocument(a, "/Size 7"), "");
+    var file = try documents.File.open(try budgetOf(a), try packedDocument(a, "/Size 7"), "");
     try equalText("Catalog", (try file.resolve(.{ .ref = .{ .number = 1 } })).asDict().get("Type").asName());
     const left = file.budget.work;
     try equalText("Pages", (try file.resolve(.{ .ref = .{ .number = 2 } })).asDict().get("Type").asName());
@@ -122,10 +122,10 @@ test "refuses a cross reference that is broken" {
         "xref\n0 0\ntrailer\n<< /Root 1 0 R >>\nstartxref\n0",
         "xref\n0 0\ntrailer\n<< /Prev 1 >>\nstartxref\n0",
     }) |source| {
-        try refuses(error.Unreadable, text.read(a, source, ""));
+        try refuses(error.Unreadable, pdf.read(a, source, ""));
     }
     const loop = try sectioned(a, "xref\n0 0\ntrailer\n<< /Root 1 0 R /Prev {at} >>\nstartxref\n{at}\n");
-    try refuses(error.Unreadable, text.read(a, loop, ""));
+    try refuses(error.Unreadable, pdf.read(a, loop, ""));
 }
 
 test "skips the entries free and of kinds unknown" {
@@ -133,11 +133,11 @@ test "skips the entries free and of kinds unknown" {
     defer arena.deinit();
     const a = arena.allocator();
     const free = try builder.build(a, &.{"<< >>"}, .{});
-    var file = try files.File.open(try budgetOf(a), free, "");
+    var file = try documents.File.open(try budgetOf(a), free, "");
     try equal(.null, try file.resolve(.{ .ref = .{ .number = 9 } }));
     try equal(true, (try file.resolve(.{ .boolean = true })).boolean);
     const rows = "1 0 obj << /Length 2 /W [0 1 0] /Size 2 >> stream\n\x09\x00\nendstream startxref\n0";
-    const streamed = try files.File.open(try budgetOf(a), rows, "");
+    const streamed = try documents.File.open(try budgetOf(a), rows, "");
     try equal(2, streamed.table.entries.count());
 }
 
@@ -151,15 +151,15 @@ test "refuses objects that are not what they claim" {
         "<< /Length 999999 >>\nstream\nx",
         "(a string)",
     }, .{});
-    var file = try files.File.open(try budgetOf(a), bytes, "");
+    var file = try documents.File.open(try budgetOf(a), bytes, "");
     try refuses(error.Unreadable, file.resolve(.{ .ref = .{ .number = 1 } }));
     try refuses(error.Unreadable, file.resolve(.{ .ref = .{ .number = 3 } }));
     try refuses(error.Unreadable, file.content(.{ .ref = .{ .number = 4 } }));
     const broken = "xref\n0 2\n0000000000 65535 f\n0000000000 00000 n\ntrailer\n<<>>\nstartxref\n0";
-    var other = try files.File.open(try budgetOf(a), broken, "");
+    var other = try documents.File.open(try budgetOf(a), broken, "");
     try refuses(error.Unreadable, other.resolve(.{ .ref = .{ .number = 1 } }));
     const outside = "xref\n0 2\n0000000000 65535 f\n0000009999 00000 n\ntrailer\n<<>>\nstartxref\n0";
-    var third = try files.File.open(try budgetOf(a), outside, "");
+    var third = try documents.File.open(try budgetOf(a), outside, "");
     try refuses(error.Unreadable, third.resolve(.{ .ref = .{ .number = 1 } }));
 }
 
@@ -175,7 +175,7 @@ test "refuses an object stream that points outside itself" {
     }) |case| {
         const holder = try builder.stream(a, case[0], "1 999 ");
         const bytes = try builder.build(a, &.{holder}, .{});
-        var file = try files.File.open(try budgetOf(a), bytes, "");
+        var file = try documents.File.open(try budgetOf(a), bytes, "");
         try file.table.entries.put(a, 2, .{ .packed_in = .{ .stream = 1, .index = case[1] } });
         try refuses(error.Unreadable, file.resolve(.{ .ref = .{ .number = 2 } }));
     }
@@ -187,10 +187,10 @@ test "takes any end of line after the word of a stream" {
     const a = arena.allocator();
     for ([_][]const u8{ "\r\n", "\r", "\n" }) |end| {
         const body = try std.fmt.allocPrint(a, "<< /Length 2 >>\nstream{s}ok\nendstream", .{end});
-        var file = try files.File.open(try budgetOf(a), try builder.build(a, &.{body}, .{}), "");
+        var file = try documents.File.open(try budgetOf(a), try builder.build(a, &.{body}, .{}), "");
         try equalText("ok", try file.content(.{ .ref = .{ .number = 1 } }));
         const rows = try std.fmt.allocPrint(a, "1 0 obj << /Length 2 /W [0 1 0] /Size 2 >> stream{s}\x09\x00\nendstream startxref\n0", .{end});
-        const streamed = try files.File.open(try budgetOf(a), rows, "");
+        const streamed = try documents.File.open(try budgetOf(a), rows, "");
         try equal(2, streamed.table.entries.count());
     }
 }

@@ -101,12 +101,12 @@ pub const Connection = struct {
     /// forever), or for SIGINT or SIGTERM while the server blocks them: which has it (an `other` that hung up counts as
     /// readable).
     pub fn wait(self: Connection, other: i32, timeout_ms: i32) Error!Ready {
-        const signals = @import("commons/process/signals.zig");
+        const process = @import("commons/process.zig");
         // A negative descriptor is left out by `poll`.
         var fds = [4]linux.pollfd{
             .{ .fd = self.fd, .events = linux.POLL.IN, .revents = 0 },
             .{ .fd = other, .events = linux.POLL.IN, .revents = 0 },
-            .{ .fd = signals.handle(), .events = linux.POLL.IN, .revents = 0 },
+            .{ .fd = process.signals.handle(), .events = linux.POLL.IN, .revents = 0 },
             .{ .fd = self.woken, .events = linux.POLL.IN, .revents = 0 },
         };
         _ = try again(linux.poll, .{ &fds, fds.len, timeout_ms });
@@ -157,7 +157,7 @@ pub const Connection = struct {
 
 /// Milliseconds of a clock that only goes forward.
 pub fn now() i64 {
-    return @import("commons/clock.zig").millis();
+    return @import("commons/time.zig").clock.millis();
 }
 
 /// Reads what the pipe has into `buffer`: 0 at its end; an error is the end too.

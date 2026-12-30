@@ -8,7 +8,7 @@ const std = @import("std");
 
 const concurrency = @import("commons/concurrency.zig");
 const logger = @import("commons/logger.zig");
-const signals = @import("commons/process/signals.zig");
+const process = @import("commons/process.zig");
 const web = @import("commons/web.zig");
 const config = @import("infrastructure/config/config.zig");
 const messages = @import("infrastructure/config/message_files.zig");
@@ -27,8 +27,8 @@ const Hook = ?*const fn (std.process.Init) void;
 
 // coverage: off
 pub fn run(init: std.process.Init, text: []const u8, while_running: Hook) !void {
-    try signals.block();
-    defer signals.unblock();
+    try process.signals.block();
+    defer process.signals.unblock();
     const catalog = try messages.load(init.gpa, init.io, init.environ_map.get("DRACMA_CONFIG"));
     defer catalog.deinit(init.gpa);
     const settings = try config.parse(init.arena.allocator(), text);
@@ -45,8 +45,8 @@ pub fn run(init: std.process.Init, text: []const u8, while_running: Hook) !void 
     var recent: logger.RecentChannel = .{};
     try logger.addChannel(recent.channel());
     defer logger.removeChannel(recent.channel());
-    const process = @import("infrastructure/health/process.zig").Process.begin(init.io, &recent);
-    try persist(init, settings, .{ .reactor = &reactor, .threads = &threads, .process = &process }, while_running);
+    const measured = @import("infrastructure/health/process.zig").Process.begin(init.io, &recent);
+    try persist(init, settings, .{ .reactor = &reactor, .threads = &threads, .process = &measured }, while_running);
 }
 
 /// What the parts of the server share: the reactor, the threads, and the process for the screen Administração.
@@ -239,7 +239,7 @@ fn serve(init: std.process.Init, http: config.Http, reactor: *concurrency.Reacto
     const url = try @import("infrastructure/http/server/web_client.zig").url(&address, http.address, server.port());
     logger.info(module_name, "web interface available at: {s}", .{url});
     if (while_running) |body| return body(init);
-    logger.info(module_name, "{s} received, shutting down", .{signals.wait()});
+    logger.info(module_name, "{s} received, shutting down", .{process.signals.wait()});
 }
 
 // coverage: off

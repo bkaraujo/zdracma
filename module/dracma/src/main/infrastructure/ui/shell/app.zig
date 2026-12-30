@@ -4,9 +4,9 @@
 const std = @import("std");
 const Allocator = std.mem.Allocator;
 
-const clock = @import("commons/clock.zig");
 const i18n = @import("commons/i18n.zig");
 const logger = @import("commons/logger.zig");
+const time = @import("commons/time.zig");
 const date = @import("domain/shared/date.zig");
 const Id = @import("domain/shared/id.zig").Id;
 const commands = @import("infrastructure/ui/gfx/commands.zig");
@@ -200,7 +200,7 @@ pub const Application = struct {
             self.turns = frame.now + calendar.left();
         }
         self.preferences.toasts.expire(frame.now);
-        const watch: clock.Stopwatch = .start();
+        const watch: time.clock.Stopwatch = .start();
         const resized = self.preferences.settle(frame.now);
         const landed = self.drain() or resized;
         self.settled = !landed;
@@ -266,7 +266,7 @@ pub const Application = struct {
     }
 
     fn pass(self: *Application, scratch: Allocator, frame: platforms.Frame) !commands.List {
-        var watch: clock.Stopwatch = .start();
+        var watch: time.clock.Stopwatch = .start();
         // Before the fonts are taken: the ones of the account show on this pass.
         if (self.gate) |gate| try self.account.follow(gate, &self.preferences, &self.shell.choice, self.here(scratch));
         const settings = &self.preferences.settings;
@@ -327,7 +327,7 @@ pub const Application = struct {
         // Whichever way the session ended: Sair of the menu, of Escolher livro, or the server.
         if (!gate.signed()) if (self.administration) |administration| try administration.reset();
         self.theme = themes.of(self.shell.scheme()).*;
-        const watch: clock.Stopwatch = .start();
+        const watch: time.clock.Stopwatch = .start();
         const phase = gate.phase;
         try gate.build(self.here(scratch));
         try self.preferences.toasts.describe(&self.ui, &self.theme, self.now);
@@ -447,7 +447,7 @@ pub const Application = struct {
         if (try self.gated(scratch)) return;
         self.shell.signed = if (self.gate) |gate| try gate.brand(scratch) else null;
         self.administered();
-        const watch: clock.Stopwatch = .start();
+        const watch: time.clock.Stopwatch = .start();
         self.theme = themes.of(self.shell.scheme()).*;
         const screen = self.shell.screen;
         self.screens.leave(screen);
@@ -473,7 +473,7 @@ pub const Application = struct {
 
     /// Says in the log that the screen `name` opened, in the time since `watch`: once, not at each pass. The web client
     /// says the same, by the same names, in the console of the browser (`app.js`).
-    fn sayOpen(self: *Application, name: []const u8, watch: clock.Stopwatch) void {
+    fn sayOpen(self: *Application, name: []const u8, watch: time.clock.Stopwatch) void {
         if (std.mem.eql(u8, self.said_open, name)) return;
         self.said_open = name;
         watch.debug(module_name, "screen {s} opened", .{name});

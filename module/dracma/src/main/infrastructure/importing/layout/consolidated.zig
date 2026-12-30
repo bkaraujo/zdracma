@@ -5,9 +5,7 @@
 const std = @import("std");
 const Allocator = std.mem.Allocator;
 
-const cells = @import("commons/pdf/cells.zig");
-const Cell = cells.Cell;
-const Line = cells.Line;
+const pdf = @import("commons/pdf.zig");
 const documents = @import("domain/importing/document.zig");
 const Document = documents.Document;
 const date = @import("domain/shared/date.zig");
@@ -31,7 +29,7 @@ const month_names = [_][]const u8{
     "julho",   "agosto",    "setembro", "outubro", "novembro", "dezembro",
 };
 
-pub fn accepts(a: Allocator, lines: []const Line) Allocator.Error!bool {
+pub fn accepts(a: Allocator, lines: []const pdf.Line) Allocator.Error!bool {
     return texts.has(a, lines, "EXTRATO CONSOLIDADO INTELIGENTE");
 }
 
@@ -47,7 +45,7 @@ const Movements = struct {
     day: ?date.Date = null,
 
     /// False once the final balance was read.
-    fn read(self: *Movements, line: Line) Allocator.Error!bool {
+    fn read(self: *Movements, line: pdf.Line) Allocator.Error!bool {
         var rest = line.cells;
         if (texts.dayOfYear(rest[0].text, self.last)) |day| {
             self.day = day;
@@ -60,14 +58,14 @@ const Movements = struct {
         return true;
     }
 
-    fn movement(self: *Movements, rest: []const Cell) Allocator.Error!void {
+    fn movement(self: *Movements, rest: []const pdf.Cell) Allocator.Error!void {
         if (rest[0].left < movement_left) return;
         const day = self.day orelse return;
         const value = try valueOf(self.a, rest) orelse return;
         try self.list.append(self.a, .{ .date = day, .name = try texts.join(self.a, &.{rest[0].text}), .amount = value });
     }
 
-    fn detail(self: *Movements, rest: []const Cell) Allocator.Error!bool {
+    fn detail(self: *Movements, rest: []const pdf.Cell) Allocator.Error!bool {
         const text = rest[0].text;
         if (std.mem.startsWith(u8, text, "SALDO EM")) return self.balance(try amount.of(self.a, rest[rest.len - 1].text));
         if (rest.len == 1 and self.list.items.len > 0) {
@@ -88,7 +86,7 @@ const Movements = struct {
 };
 
 /// The first of a cell of two (value and balance), or that of a cell in the column of values.
-fn valueOf(a: Allocator, rest: []const Cell) Allocator.Error!?Money {
+fn valueOf(a: Allocator, rest: []const pdf.Cell) Allocator.Error!?Money {
     for (rest) |cell| {
         if (cell.left < values_left) continue;
         var parts = std.mem.tokenizeScalar(u8, cell.text, ' ');
@@ -100,7 +98,7 @@ fn valueOf(a: Allocator, rest: []const Cell) Allocator.Error!?Money {
 }
 
 /// The month written as `outubro/2026`.
-fn monthOf(a: Allocator, lines: []const Line) Allocator.Error!?date.YearMonth {
+fn monthOf(a: Allocator, lines: []const pdf.Line) Allocator.Error!?date.YearMonth {
     for (month_names, 1..) |name, month| {
         const rest = try texts.after(a, lines, try std.mem.concat(a, u8, &.{ name, "/" })) orelse continue;
         if (rest.len < 4 or !texts.shaped(rest[0..4], "0000")) continue;
@@ -110,7 +108,7 @@ fn monthOf(a: Allocator, lines: []const Line) Allocator.Error!?date.YearMonth {
     return null;
 }
 
-pub fn parse(a: Allocator, lines: []const Line) Allocator.Error!?Document {
+pub fn parse(a: Allocator, lines: []const pdf.Line) Allocator.Error!?Document {
     const month = try monthOf(a, lines) orelse return null;
     var movements: Movements = .{ .a = a, .last = date.last(month) };
     var inside = false;
@@ -132,7 +130,7 @@ pub fn parse(a: Allocator, lines: []const Line) Allocator.Error!?Document {
 }
 
 /// A line that is the branch and the account: `0000 00.000000-0`.
-fn accountOf(a: Allocator, lines: []const Line) Allocator.Error!?[4]u8 {
+fn accountOf(a: Allocator, lines: []const pdf.Line) Allocator.Error!?[4]u8 {
     for (lines) |line| {
         const text = try texts.plain(a, try line.text(a));
         if (texts.shaped(text, "0000 00.000000-0")) return texts.accountEnd(a, text[5..], ".-");

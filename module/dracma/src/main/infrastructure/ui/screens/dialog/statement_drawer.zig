@@ -129,8 +129,8 @@ pub const Drawer = struct {
         const seen = self.presence(context.now);
         if (self.leaving and seen <= 0) return self.forget();
 
-        const clock = @import("commons/clock.zig");
-        var watch: clock.Stopwatch = .start();
+        const time = @import("commons/time.zig");
+        var watch: time.clock.Stopwatch = .start();
         const area = ui.bounds();
         const width = area.w - std.math.clamp(area.w - ui.px(960), 0, ui.px(320));
         const offset: i32 = @intFromFloat(@round(@as(f32, @floatFromInt(width)) * (1 - seen)));

@@ -128,10 +128,10 @@ fn sum(values: []const u32) u32 {
     return total;
 }
 
-/// The clock of `clock.zig`, in microseconds.
+/// The clock of `time.clock`, in microseconds.
 // coverage: off
 pub fn monotonicMicros() i64 {
-    const clock = @import("clock.zig");
+    const time = @import("time.zig");
 
-    return clock.micros();
+    return time.clock.micros();
 }

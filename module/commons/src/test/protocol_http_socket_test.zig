@@ -104,7 +104,7 @@ test "a drain skips empty pieces, and sends nothing for a last piece repeated no
 }
 
 test "a request that takes too long as a whole fails, however soon each piece comes" {
-    const clock = @import("clock.zig");
+    const time = @import("time.zig");
 
     var ends = Ends{ .fds = undefined };
     try ends.open(0);
@@ -113,7 +113,7 @@ test "a request that takes too long as a whole fails, however soon each piece co
     ends.put("a");
     try std.testing.expectEqual('a', try ends.socket.reader.takeByte());
     try std.testing.expectEqual(1, ends.socket.pace.received);
-    ends.socket.pace.began_ms = clock.millis() - 60_001;
+    ends.socket.pace.began_ms = time.clock.millis() - 60_001;
     ends.put("b");
     try std.testing.expectError(error.ReadFailed, ends.socket.reader.takeByte());
     // What came gives the request more time.

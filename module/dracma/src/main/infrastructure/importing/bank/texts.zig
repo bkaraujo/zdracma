@@ -2,8 +2,7 @@
 const std = @import("std");
 const Allocator = std.mem.Allocator;
 
-const cells = @import("commons/pdf/cells.zig");
-const Line = cells.Line;
+const pdf = @import("commons/pdf.zig");
 const date = @import("domain/shared/date.zig");
 
 /// Any run of spaces (a no-break one, a thin one) made one plain space, without those of the ends.
@@ -50,11 +49,11 @@ pub fn join(a: Allocator, parts: []const []const u8) Allocator.Error![]const u8 
     return result.items;
 }
 
-/// A column of the page: from `from` on, before `to`, in the unit of `Cell.left`. Without `to`, to the end of the line.
+/// A column of the page: from `from` on, before `to`, in the unit of `pdf.Cell.left`. Without `to`, to the end of the line.
 pub const Span = struct { from: i32, to: i32 = std.math.maxInt(i32) };
 
 /// The cells of `line` that start in the span, apart by a space.
-pub fn column(a: Allocator, line: ?Line, span: Span) Allocator.Error![]const u8 {
+pub fn column(a: Allocator, line: ?pdf.Line, span: Span) Allocator.Error![]const u8 {
     var parts: std.ArrayList([]const u8) = .empty;
     const found = line orelse return "";
     for (found.cells) |cell| {
@@ -64,12 +63,12 @@ pub fn column(a: Allocator, line: ?Line, span: Span) Allocator.Error![]const u8 
 }
 
 /// Whether a line has `text` in it.
-pub fn has(a: Allocator, lines: []const Line, text: []const u8) Allocator.Error!bool {
+pub fn has(a: Allocator, lines: []const pdf.Line, text: []const u8) Allocator.Error!bool {
     return try after(a, lines, text) != null;
 }
 
 /// What comes after `marker` in the first line that has it, with plain spaces.
-pub fn after(a: Allocator, lines: []const Line, marker: []const u8) Allocator.Error!?[]const u8 {
+pub fn after(a: Allocator, lines: []const pdf.Line, marker: []const u8) Allocator.Error!?[]const u8 {
     for (lines) |line| {
         const text = try plain(a, try line.text(a));
         const at = std.mem.find(u8, text, marker) orelse continue;

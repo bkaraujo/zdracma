@@ -5,8 +5,7 @@ const equalText = std.testing.expectEqualStrings;
 const expect = std.testing.expect;
 const gpa = std.testing.allocator;
 
-const cells = @import("commons/pdf/cells.zig");
-const Line = cells.Line;
+const pdf = @import("commons/pdf.zig");
 const documents = @import("domain/importing/document.zig");
 const btg = @import("infrastructure/importing/layout/btg.zig");
 const consolidated = @import("infrastructure/importing/layout/consolidated.zig");
@@ -14,10 +13,10 @@ const santander = @import("infrastructure/importing/layout/santander.zig");
 const sicoob = @import("infrastructure/importing/layout/sicoob.zig");
 
 /// Each line is cells apart by `|`, each one `left text`.
-pub fn page(a: std.mem.Allocator, written: []const []const u8) ![]const Line {
-    const lines = try a.alloc(Line, written.len);
+pub fn page(a: std.mem.Allocator, written: []const []const u8) ![]const pdf.Line {
+    const lines = try a.alloc(pdf.Line, written.len);
     for (lines, written) |*line, source| {
-        var found: std.ArrayList(cells.Cell) = .empty;
+        var found: std.ArrayList(pdf.Cell) = .empty;
         var parts = std.mem.splitScalar(u8, source, '|');
         while (parts.next()) |part| {
             const space = std.mem.findScalar(u8, part, ' ').?;

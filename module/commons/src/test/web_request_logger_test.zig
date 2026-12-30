@@ -32,7 +32,7 @@ fn ask(target: []const u8) !void {
 
 /// `line` ends in `said` and the time taken; without the time where the stopwatches do not measure.
 fn expectTimed(line: []const u8, said: []const u8) !void {
-    const enabled = @import("clock.zig").enabled;
+    const enabled = @import("time.zig").clock.enabled;
     if (!enabled) return std.testing.expect(std.mem.endsWith(u8, line, said));
     try std.testing.expect(std.mem.endsWith(u8, line, " us"));
     const cut = std.mem.lastIndexOf(u8, line, " in ").?;

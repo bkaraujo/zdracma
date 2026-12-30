@@ -7,14 +7,14 @@ fn raise(signal: linux.SIG) void {
 }
 
 test "a blocked signal is read, by name, until unblocked" {
-    const signals = @import("process/signals.zig");
-    try std.testing.expectEqual(-1, signals.handle());
-    signals.unblock();
-    try signals.block();
-    defer signals.unblock();
-    try std.testing.expect(signals.handle() >= 0);
+    const process = @import("process.zig");
+    try std.testing.expectEqual(-1, process.signals.handle());
+    process.signals.unblock();
+    try process.signals.block();
+    defer process.signals.unblock();
+    try std.testing.expect(process.signals.handle() >= 0);
     raise(.TERM);
-    try std.testing.expectEqualStrings("SIGTERM", signals.wait());
+    try std.testing.expectEqualStrings("SIGTERM", process.signals.wait());
     raise(.INT);
-    try std.testing.expectEqualStrings("SIGINT", signals.wait());
+    try std.testing.expectEqualStrings("SIGINT", process.signals.wait());
 }

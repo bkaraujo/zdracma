@@ -2,7 +2,7 @@
 //! this machine).
 const std = @import("std");
 
-const scram = @import("cripto/scram.zig");
+const cripto = @import("cripto.zig");
 const logger = @import("logger.zig");
 const messages = @import("persistence/provider/postgresql/messages.zig");
 const types = @import("persistence/provider/postgresql/types.zig");
@@ -38,7 +38,7 @@ pub fn authenticate(self: *types.PgConnection, options: types.Options) !void {
     logger.verbose(module_name, "conn authentication", .{});
     var random: [18]u8 = undefined;
     self.io.random(&random);
-    var client = scram.Client.init(random);
+    var client = cripto.scram.Client.init(random);
     var proof: types.Proof = .none;
     while (true) {
         const message = try messages.receive(self);
@@ -95,8 +95,8 @@ fn sendPassword(self: *types.PgConnection, password: []const u8) !void {
 
 fn sendSaslInitial(self: *types.PgConnection, first: []const u8) !void {
     const w = &self.transport.writer.interface;
-    try messages.header(w, 'p', scram.mechanism.len + 1 + 4 + first.len);
-    try w.writeAll(scram.mechanism ++ "\x00");
+    try messages.header(w, 'p', cripto.scram.mechanism.len + 1 + 4 + first.len);
+    try w.writeAll(cripto.scram.mechanism ++ "\x00");
     try w.writeInt(u32, @intCast(first.len), .big);
     try w.writeAll(first);
     try w.flush();
