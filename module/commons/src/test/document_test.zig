@@ -1,17 +1,15 @@
 const std = @import("std");
 
 const json = @import("lang/json.zig");
-const doc_api = @import("serializer/document.zig");
-const Document = doc_api.Document;
-const scalars = @import("serializer/scalars.zig");
+const serializer = @import("serializer.zig");
 
 const sample =
     \\{"server": {"host": " h ", "port": 8080, "ratio": 0.5, "on": "TRUE", "ports": [{"number": 1}, {"number": 2}], "nothing": null},
     \\ "br.commons": {"level": "warn"}, "list": [1, "2", 3.0], "str": "12", "big": 3000000000, "frac": 1.5, "empty": {}, "none": []}
 ;
 
-fn load(arena: *std.heap.ArenaAllocator, policy: scalars.Policy) !Document {
-    return Document.of(try json.parse(arena.allocator(), sample), policy);
+fn load(arena: *std.heap.ArenaAllocator, policy: serializer.Policy) !serializer.Document {
+    return serializer.Document.of(try json.parse(arena.allocator(), sample), policy);
 }
 
 test "paths walk maps and lists, and keys may hold dots" {
@@ -38,12 +36,12 @@ test "emptiness" {
     var arena = std.heap.ArenaAllocator.init(std.testing.allocator);
     defer arena.deinit();
     const d = try load(&arena, .wire);
-    try std.testing.expect(Document.of(null, .wire).isEmpty());
+    try std.testing.expect(serializer.Document.of(null, .wire).isEmpty());
     try std.testing.expect(d.subtree("empty").?.isEmpty());
     try std.testing.expect(d.subtree("none").?.isEmpty());
     try std.testing.expect(!d.isEmpty());
     try std.testing.expect(!d.subtree("str").?.isEmpty());
-    try std.testing.expect(!Document.of(null, .wire).contains("a"));
+    try std.testing.expect(!serializer.Document.of(null, .wire).contains("a"));
 }
 
 test "keys and lists" {
@@ -54,7 +52,7 @@ test "keys and lists" {
     try std.testing.expectEqual(8, (try d.keys(a)).len);
     try std.testing.expectEqualStrings("server", (try d.keys(a))[0]);
     try std.testing.expectEqual(0, (try d.subtree("list").?.keys(a)).len);
-    try std.testing.expectEqual(0, (try Document.of(null, .wire).keys(a)).len);
+    try std.testing.expectEqual(0, (try serializer.Document.of(null, .wire).keys(a)).len);
     const ports = try d.list(a, "server.ports");
     try std.testing.expectEqual(2, ports.len);
     try std.testing.expectEqual(2, try ports[1].asInt(i32, "number", 0));
@@ -152,18 +150,17 @@ test "binding a whole document, lists and values" {
     var arena = std.heap.ArenaAllocator.init(std.testing.allocator);
     defer arena.deinit();
     const a = arena.allocator();
-    const nums = Document.of(try json.parse(a, "[1, \"2\", 3]"), .wire);
+    const nums = serializer.Document.of(try json.parse(a, "[1, \"2\", 3]"), .wire);
     const list = try nums.as([]const i32, a);
     try std.testing.expectEqual(3, list.len);
     try std.testing.expectEqual(2, list[1]);
 
-    const tree = @import("serializer/tree.zig");
-    const raw = try nums.as(tree.Value, a);
+    const raw = try nums.as(serializer.Value, a);
     try std.testing.expectEqual(3, raw.list.len);
-    const point = Document.of(try json.parse(a, "{\"number\": 7}"), .wire);
+    const point = serializer.Document.of(try json.parse(a, "{\"number\": 7}"), .wire);
     try std.testing.expectEqual(7, (try point.as(Port, a)).number);
-    try std.testing.expectEqual(null, try Document.of(null, .wire).as(?u8, a));
-    try std.testing.expectEqual(Level.warn, try (Document.of(try json.parse(a, "\"warn\""), .wire)).as(Level, a));
+    try std.testing.expectEqual(null, try serializer.Document.of(null, .wire).as(?u8, a));
+    try std.testing.expectEqual(Level.warn, try (serializer.Document.of(try json.parse(a, "\"warn\""), .wire)).as(Level, a));
 }
 
 test "binding refuses what does not fit" {
@@ -185,7 +182,7 @@ test "a YAML document queries the same way" {
     const a = arena.allocator();
 
     const yaml = @import("lang/yaml.zig");
-    const d = Document.of(try yaml.parse(a, "server:\n  port: 9090\n  hosts: [a, b]\n"), .config);
+    const d = serializer.Document.of(try yaml.parse(a, "server:\n  port: 9090\n  hosts: [a, b]\n"), .config);
     try std.testing.expectEqual(9090, try d.asInt(u16, "server.port", 0));
     try std.testing.expectEqualStrings("b", (try d.asString(a, "server.hosts.1")).?);
 }
@@ -205,7 +202,8 @@ test "booleans, and numbers that do not fit" {
     var arena = std.heap.ArenaAllocator.init(std.testing.allocator);
     defer arena.deinit();
     const a = arena.allocator();
-    const d = Document.of(try json.parse(a, "{\"t\": true, \"f\": false, \"s\": \"False\", \"w\": 300.0, \"n\": 7, \"nan\": \"x\"}"), .wire);
+    const parsed = try json.parse(a, "{\"t\": true, \"f\": false, \"s\": \"False\", \"w\": 300.0, \"n\": 7, \"nan\": \"x\"}");
+    const d = serializer.Document.of(parsed, .wire);
     try std.testing.expectEqualStrings("true", (try d.asString(a, "t")).?);
     try std.testing.expectEqualStrings("false", (try d.asString(a, "f")).?);
     try std.testing.expect(try d.asBool("t", false));

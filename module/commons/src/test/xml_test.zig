@@ -1,7 +1,7 @@
 const std = @import("std");
 
 const xml = @import("lang/xml.zig");
-const tree = @import("serializer/tree.zig");
+const serializer = @import("serializer.zig");
 
 const Empty = struct {};
 
@@ -28,8 +28,8 @@ test "an element with only text is that text, an empty one is null" {
     defer arena.deinit();
     const a = arena.allocator();
     try std.testing.expectEqualStrings("hi", (try xml.parse(a, "<a>hi</a>")).?.string);
-    try std.testing.expectEqual(tree.Value.null, (try xml.parse(a, "<a/>")).?);
-    try std.testing.expectEqual(tree.Value.null, (try xml.parse(a, "<a></a>")).?);
+    try std.testing.expectEqual(serializer.Value.null, (try xml.parse(a, "<a/>")).?);
+    try std.testing.expectEqual(serializer.Value.null, (try xml.parse(a, "<a></a>")).?);
 }
 
 test "attributes, children and text become keys" {
@@ -49,7 +49,7 @@ test "attributes, children and text become keys" {
     try std.testing.expectEqualStrings("7", doc.get("id").?.string);
     try std.testing.expectEqualStrings("a&b", doc.get("kind").?.string);
     try std.testing.expectEqualStrings("Ana <3 AB", doc.get("name").?.string);
-    try std.testing.expectEqual(tree.Value.null, doc.get("empty").?);
+    try std.testing.expectEqual(serializer.Value.null, doc.get("empty").?);
     try std.testing.expectEqualStrings("raw <b> tail", doc.get("value").?.string);
     try std.testing.expectEqual(null, doc.get("xmlns"));
 }
@@ -127,7 +127,7 @@ test "running out of memory is reported" {
 }
 
 test "elements go only so deep" {
-    const depth = @import("serializer/processor.zig").max_depth;
+    const depth = @import("serializer.zig").max_depth;
     const nested = @import("nested_text.zig").nested;
     var arena = std.heap.ArenaAllocator.init(std.testing.allocator);
     defer arena.deinit();

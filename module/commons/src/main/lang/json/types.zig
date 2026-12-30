@@ -5,8 +5,7 @@ const Allocator = std.mem.Allocator;
 
 const emitters = @import("lang/json/emitter.zig");
 const printers = @import("lang/json/printer.zig");
-const printing = @import("serializer/printing.zig");
-const events = @import("serializer/processor.zig");
+const serializer = @import("serializer.zig");
 
 /// JSON text as events, by recursive descent: one value and nothing but whitespace after it (an empty text is an empty
 /// document). A key repeated in an object is sent again (the processor decides). On `error.Syntax`, `position` is where.
@@ -15,7 +14,7 @@ pub const Emitter = struct {
     position: usize = 0,
     /// Holds the decoded text of strings with escapes; strings without escapes point into `source`.
     a: Allocator,
-    depth: events.Depth = .{},
+    depth: serializer.Depth = .{},
 
     pub const emit = emitters.emit;
 };
@@ -23,7 +22,7 @@ pub const Emitter = struct {
 /// Document events as JSON text: compact, or pretty — indented by two, one member or item per line, `"key": value`,
 /// empty ones as `{}` and `[]`.
 pub const Printer = struct {
-    out: printing.Output,
+    out: serializer.Output,
     pretty: bool,
     /// How many members or items each open container has received so far.
     counts: std.ArrayList(usize) = .empty,

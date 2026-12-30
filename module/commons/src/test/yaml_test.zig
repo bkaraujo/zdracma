@@ -1,11 +1,11 @@
 const std = @import("std");
 
 const yaml = @import("lang/yaml.zig");
-const tree = @import("serializer/tree.zig");
+const serializer = @import("serializer.zig");
 
 const Empty = struct {};
 
-fn parse(arena: *std.heap.ArenaAllocator, text: []const u8) !tree.Value {
+fn parse(arena: *std.heap.ArenaAllocator, text: []const u8) !serializer.Value {
     return (try yaml.parse(arena.allocator(), text)).?;
 }
 
@@ -68,7 +68,7 @@ test "mappings and nesting" {
     try std.testing.expect(doc.get("server").?.get("tls").?.get("enabled").?.boolean);
     try std.testing.expectEqualStrings("a: b # c", doc.get("name").?.string);
     try std.testing.expectEqualStrings("it's", doc.get("other").?.string);
-    try std.testing.expectEqual(tree.Value.null, doc.get("empty").?);
+    try std.testing.expectEqual(serializer.Value.null, doc.get("empty").?);
     try std.testing.expectEqual(1, doc.get("quoted key").?.int);
     try std.testing.expectEqual(2, doc.get("single").?.int);
 }
@@ -101,7 +101,7 @@ test "sequences" {
     try std.testing.expectEqualStrings("ana", deeper[3].get("name").?.string);
     try std.testing.expectEqual(3, deeper[3].get("age").?.int);
     try std.testing.expectEqualStrings("text\n", deeper[4].string);
-    try std.testing.expectEqual(tree.Value.null, deeper[5]);
+    try std.testing.expectEqual(serializer.Value.null, deeper[5]);
     try std.testing.expectEqual(0, doc.get("none").?.list.len);
 }
 
@@ -110,7 +110,7 @@ test "a document can be flow, a sequence or a scalar" {
     defer flow_arena.deinit();
     try std.testing.expectEqual(2, (try parse(&flow_arena, "[1, 2]")).list.len);
     try std.testing.expectEqual(1, (try parse(&flow_arena, "{a: 1}")).get("a").?.int);
-    try std.testing.expectEqual(tree.Value.null, (try parse(&flow_arena, "a:")).get("a").?);
+    try std.testing.expectEqual(serializer.Value.null, (try parse(&flow_arena, "a:")).get("a").?);
     try std.testing.expectEqual(1, (try parse(&flow_arena, "\"a\\\"b\": 1")).get("a\"b").?.int);
     try std.testing.expect((try parse(&flow_arena, "s: 0o9")).get("s").? == .string);
     var arena = std.heap.ArenaAllocator.init(std.testing.allocator);
@@ -146,7 +146,7 @@ test "scalars follow the core schema" {
         \\s6: 99999999999999999999
         \\s7: e
     );
-    try std.testing.expectEqual(tree.Value.null, doc.get("n3").?);
+    try std.testing.expectEqual(serializer.Value.null, doc.get("n3").?);
     try std.testing.expect(doc.get("t1").?.boolean);
     try std.testing.expect(!doc.get("t2").?.boolean);
     try std.testing.expectEqual(-12, doc.get("i1").?.int);
@@ -244,7 +244,7 @@ test "the error says the line" {
     var arena = std.heap.ArenaAllocator.init(std.testing.allocator);
     defer arena.deinit();
     var emitter: yaml.Emitter = .{ .source = "a: 1\nb: 2\nb: 3\n", .a = arena.allocator() };
-    var builder = tree.TreeProcessor.init(arena.allocator(), .replace);
+    var builder = serializer.TreeProcessor.init(arena.allocator(), .replace);
     try std.testing.expectError(error.Syntax, emitter.emit(builder.processor()));
     try std.testing.expectEqual(3, emitter.position);
 }
@@ -352,7 +352,7 @@ test "running out of memory is reported" {
 }
 
 test "blocks and flow collections go only so deep" {
-    const depth = @import("serializer/processor.zig").max_depth;
+    const depth = @import("serializer.zig").max_depth;
     const nested = @import("nested_text.zig").nested;
     var arena = std.heap.ArenaAllocator.init(std.testing.allocator);
     defer arena.deinit();

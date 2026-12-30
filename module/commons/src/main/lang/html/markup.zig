@@ -3,7 +3,7 @@ const std = @import("std");
 const Allocator = std.mem.Allocator;
 
 const Node = @import("lang/html/types.zig").Node;
-const printing = @import("serializer/printing.zig");
+const serializer = @import("serializer.zig");
 
 /// The elements with no children and no closing tag.
 const void_tags = [_][]const u8{
@@ -11,7 +11,7 @@ const void_tags = [_][]const u8{
     "input", "isindex", "link",     "meta", "param", "source", "track", "wbr",
 };
 
-pub fn into(self: Node, out: *printing.Output) Allocator.Error!void {
+pub fn into(self: Node, out: *serializer.Output) Allocator.Error!void {
     switch (self) {
         .text => |t| try escape(out, t),
         .raw => |r| try out.add(r),
@@ -20,7 +20,7 @@ pub fn into(self: Node, out: *printing.Output) Allocator.Error!void {
     }
 }
 
-fn intoElement(out: *printing.Output, e: Node.Element) Allocator.Error!void {
+fn intoElement(out: *serializer.Output, e: Node.Element) Allocator.Error!void {
     try out.print("<{s}", .{e.tag});
     for (e.attributes) |attribute| {
         try out.print(" {s}", .{attribute.name});
@@ -36,7 +36,7 @@ fn intoElement(out: *printing.Output, e: Node.Element) Allocator.Error!void {
 }
 
 /// `& < > " '` as entities, the same for text and (double-quoted) attribute values.
-fn escape(out: *printing.Output, text: []const u8) Allocator.Error!void {
+fn escape(out: *serializer.Output, text: []const u8) Allocator.Error!void {
     for (text) |c| switch (c) {
         '&' => try out.add("&amp;"),
         '<' => try out.add("&lt;"),

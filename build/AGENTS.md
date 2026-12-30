@@ -9,7 +9,7 @@ Zig **0.17.1** de `~/.local/share/zig/0.17.1` (o `build.zig` recusa outra versã
 
 Cada arquivo de `src/main` é um módulo Zig com o nome do seu caminho a partir de `src/main` e importa todos os outros do projeto:
 `@import("lang/json.zig")` vale de qualquer arquivo do projeto. Nenhum pacote Zig nem biblioteca linkada além do libc (só no build nativo): o client não carrega nenhuma hoje (o que precisar do sistema será por `std.DynLib`), nem para o teclado (`platform/xkb/`).
-De `commons`, `dracma` só recebe os públicos: a pasta `<nome>/` ao lado de um `<nome>.zig` é privada (`isPrivate` no `build.zig`; exceção em `open_dirs`: `icons/`). A lista de nomes que cada módulo importa vai ao compilador num arquivo que ele recusa acima de 10 MiB.
+De `commons`, `dracma` só recebe os públicos: a pasta `<nome>/` ao lado de um `<nome>.zig` é privada (`isPrivate` no `build.zig`). A lista de nomes que cada módulo importa vai ao compilador num arquivo que ele recusa acima de 10 MiB.
 
 ## Comandos
 
@@ -47,7 +47,7 @@ Backend: **o próprio do Zig em x86_64** (compila mais rápido), **LLVM nas outr
 - `appimage/`: o `.desktop` do AppImage; o empacotador é `module/appimage.zig` (roda o `squashfs.zig` de `tools/` sobre o AppDir e põe o runtime na frente), com os testes no próprio arquivo.
 - `debug/` e `worktree/`: scripts fora do `zig build` (ver o fim deste arquivo).
 - `keysyms/update.zig`: gera as tabelas de keysyms de `platform/xkb/keysyms/` (nome → keysym, keysym → code point) a partir dos cabeçalhos do x11proto (`zig run build/keysyms/update.zig -- /usr/include/X11 module/dracma/src/main/infrastructure/ui/platform/xkb/keysyms`); fora do `zig build`.
-- `fontawesome/update.zig`: gera os ícones de `commons/icons.zig` a partir do pacote npm do Font Awesome Free (`zig run build/fontawesome/update.zig -- <package> module/commons/src/main/icons`); fora do `zig build`.
+- `fontawesome/update.zig`: gera os ícones de `commons/icons.zig` a partir do pacote npm do Font Awesome Free (`zig run build/fontawesome/update.zig -- <package> module/commons/src/main/icons/catalog`); fora do `zig build`.
 
 ## Organizador de imports (`build/module/organize_imports.zig`)
 

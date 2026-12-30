@@ -8,7 +8,7 @@ Biblioteca de utilitários para os demais módulos, importada como `commons/<cam
 | `concurrency.zig`, `concurrency/` | atômicos, pool de threads, reator (`epoll`), fibras, socket, tarefa periódica, pool de objetos; `concurrency.zig` é a API pública, `concurrency/` é privado (regra `layer`) |
 | `process/` | sinais do processo (`signals.zig`: bloquear e esperar SIGINT/SIGTERM) |
 | `lang/` | JSON, XML, YAML, HTML, HTMX, CSS (leitura) e SCSS/Sass (viram CSS) |
-| `serializer/` | documento em árvore, binding e pipeline de leitura e escrita |
+| `serializer.zig`, `serializer/` | documento em árvore, binding e pipeline de leitura e escrita; `serializer.zig` é a API pública, `serializer/` é privado (regra `layer`) |
 | `protobuf.zig`, `protobuf/` | Protocol Buffers (proto3, binário) sobre structs Zig anotadas com os números dos campos; `protobuf.zig` é a API pública, `protobuf/` é privado (regra `layer`) |
 | `protocol/http.zig`, `protocol/http/` | parser, mensagens, servidor e cliente HTTP (1.1, e 2 por conhecimento prévio, com fallback para 1.1 no cliente); `http.zig` é a API pública, com `http/client.zig`, `http/message.zig` e `http/server.zig` para cada parte; o resto de `http/` é privado (regra `layer`) |
 | `protocol/http2.zig`, `protocol/http2/` | HTTP/2: HPACK, Huffman, quadros, sessão do servidor e conexão do cliente; `http2.zig` é a API que `protocol/http` usa, com `http2/client.zig` e `http2/server.zig` para cada lado; as pastas de `http2/` são privadas |
@@ -21,7 +21,7 @@ Biblioteca de utilitários para os demais módulos, importada como `commons/<cam
 | `zone.zig` | fuso do aparelho em Zig (serve ao musl estático): TZif de `/etc/localtime` ou o que `TZ` diz (nome, arquivo ou regra POSIX), com a regra do rodapé para depois da última mudança; o que não se lê é UTC |
 | `money.zig` | `Money`: centavos com aritmética (`plus`/`minus` para valores já limitados; `add`/`sub` verificados), comparação, rateio, percentual (`shareOf`: centésimos de %, meio para cima; o único arredondamento de percentual das telas), leitura e escrita por idioma |
 | `text.zig`, `latin.zig` | texto digitado: espaços Unicode, comprimento, normalização, composição |
-| `icons.zig`, `icons/` | todos os ícones do Font Awesome Free 7.3.1 (solid, regular, brands), busca por nome ou apelido; `icons/outline.zig` dá o contorno em quadráticas (y para cima, quadrado de 640). Dados gerados por `build/fontawesome/update.zig` do pacote npm; licença em `icons/LICENSE.txt` (ícones CC BY 4.0: quem os mostra dá o crédito `icons.attribution`) |
-| `i18n.zig`, `i18n/` | idiomas (pt-BR, en-US), mensagens `chave=valor` lidas em execução, formatação de número, dinheiro e data |
+| `icons.zig`, `icons/` | todos os ícones do Font Awesome Free 7.3.1 (solid, regular, brands), busca por nome ou apelido; `icons.outline` dá o contorno em quadráticas (y para cima, quadrado de 640). Dados gerados por `build/fontawesome/update.zig` do pacote npm; licença em `icons/catalog/LICENSE.txt` (ícones CC BY 4.0: quem os mostra dá o crédito `icons.attribution`). `icons/` é privado (regra `layer`): `catalog/` (dados e busca) e `outline/` |
+| `i18n.zig`, `i18n/` | idiomas (pt-BR, en-US), mensagens `chave=valor` lidas em execução, formatação de número, dinheiro e data (`i18n.format`). `i18n/` é privado (regra `layer`): `catalog/`, `format/`, `locale/` e `message/` |
 
 Detalhes nos `AGENTS.md` das subpastas.

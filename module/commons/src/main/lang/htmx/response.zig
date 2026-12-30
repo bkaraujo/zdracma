@@ -4,7 +4,7 @@ const std = @import("std");
 const types = @import("lang/htmx/types.zig");
 const Response = types.Response;
 const ResponseError = types.ResponseError;
-const pipeline = @import("serializer/pipeline.zig");
+const serializer = @import("serializer.zig");
 
 pub fn init(a: std.mem.Allocator) Response {
     return .{ .a = a };
@@ -57,9 +57,9 @@ pub fn trigger(self: *Response, event: []const u8) ResponseError!void {
     try self.triggers.append(self.a, .{ .name = event, .detail = null });
 }
 
-/// An event with a detail: any value `pipeline.emitValue` takes.
+/// An event with a detail: any value `serializer.emitValue` takes.
 pub fn triggerWith(self: *Response, event: []const u8, detail: anytype) ResponseError!void {
-    const value = try pipeline.build(self.a, pipeline.valueOf(detail), .replace);
+    const value = try serializer.build(self.a, serializer.valueOf(detail), .replace);
     try self.triggers.append(self.a, .{ .name = event, .detail = value });
 }
 
@@ -101,7 +101,7 @@ fn events(self: *Response, header_name: []const u8, list: []const types.Event) R
     for (list) |event| {
         try names.append(self.a, event.name);
         try p.key(event.name);
-        if (event.detail) |detail| try pipeline.emitTree(p, detail) else try p.scalar(.{ .string = "" });
+        if (event.detail) |detail| try serializer.emitTree(p, detail) else try p.scalar(.{ .string = "" });
         detailed = detailed or event.detail != null;
     }
     try p.endMap();

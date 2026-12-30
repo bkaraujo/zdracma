@@ -1,36 +1,18 @@
-//! Coercion of a scalar `Value` to a Zig type. A `Policy` says how text is read.
+//! Coercion of a scalar `Value` to a Zig type. A `Policy` says how text is read (`read`).
 
 const std = @import("std");
 const Allocator = std.mem.Allocator;
 
-const tree = @import("serializer/tree.zig");
-const Value = tree.Value;
+const types = @import("serializer/document/types.zig");
+const Value = @import("serializer/tree/types.zig").Value;
 
-/// Why a value is not of the type asked; `Document` and the binding of structs return the same.
-pub const Error = error{
-    OutOfMemory,
-    /// Text or a value that is not a number, or does not fit the type.
-    InvalidNumber,
-    /// A boolean, enum name or scalar that is not what was asked for.
-    InvalidValue,
-    /// A struct field that is absent and has no default.
-    MissingField,
-    /// A map where a list was needed, a list where a scalar was, and so on.
-    TypeMismatch,
-};
-
-/// `wire`: text as it came (JSON, XML). `config`: text is trimmed first (YAML).
-pub const Policy = enum {
-    wire,
-    config,
-
-    fn read(self: Policy, source: []const u8) []const u8 {
-        return if (self == .config) std.mem.trim(u8, source, &std.ascii.whitespace) else source;
-    }
-};
+/// `source` as the policy reads it.
+pub fn read(self: types.Policy, source: []const u8) []const u8 {
+    return if (self == .config) std.mem.trim(u8, source, &std.ascii.whitespace) else source;
+}
 
 /// A scalar as text; numbers and booleans are written out.
-pub fn text(a: Allocator, v: Value, policy: Policy) Error![]const u8 {
+pub fn text(a: Allocator, v: Value, policy: types.Policy) types.DocumentError![]const u8 {
     return switch (v) {
         .string => |s| policy.read(s),
         .int => |i| try std.fmt.allocPrint(a, "{d}", .{i}),
@@ -41,7 +23,7 @@ pub fn text(a: Allocator, v: Value, policy: Policy) Error![]const u8 {
 }
 
 /// An integer of type `T`: from an integer, a float with no fraction, or text.
-pub fn int(comptime T: type, v: Value, policy: Policy) Error!T {
+pub fn int(comptime T: type, v: Value, policy: types.Policy) types.DocumentError!T {
     return switch (v) {
         .int => |i| std.math.cast(T, i) orelse error.InvalidNumber,
         .float => |f| try fromFloat(T, f),
@@ -50,14 +32,14 @@ pub fn int(comptime T: type, v: Value, policy: Policy) Error!T {
     };
 }
 
-fn fromFloat(comptime T: type, f: f64) Error!T {
+fn fromFloat(comptime T: type, f: f64) types.DocumentError!T {
     if (!std.math.isFinite(f) or f != @trunc(f)) return error.InvalidNumber;
     const wide: i64 = std.math.lossyCast(i64, f);
     return std.math.cast(T, wide) orelse error.InvalidNumber;
 }
 
 /// A float of type `T`: from a number or text.
-pub fn float(comptime T: type, v: Value, policy: Policy) Error!T {
+pub fn float(comptime T: type, v: Value, policy: types.Policy) types.DocumentError!T {
     return switch (v) {
         .int => |i| @floatFromInt(i),
         .float => |f| @floatCast(f),
@@ -67,7 +49,7 @@ pub fn float(comptime T: type, v: Value, policy: Policy) Error!T {
 }
 
 /// A boolean: a boolean, or the text `true` or `false` in any case.
-pub fn boolean(v: Value, policy: Policy) Error!bool {
+pub fn boolean(v: Value, policy: types.Policy) types.DocumentError!bool {
     switch (v) {
         .boolean => |b| return b,
         .string => |s| {

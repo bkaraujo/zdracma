@@ -2,11 +2,9 @@
 const std = @import("std");
 
 const Emitter = @import("lang/json/types.zig").Emitter;
-const events = @import("serializer/processor.zig");
-const Error = events.Error;
-const Processor = events.Processor;
+const serializer = @import("serializer.zig");
 
-pub fn emit(self: *Emitter, p: Processor) Error!void {
+pub fn emit(self: *Emitter, p: serializer.Processor) serializer.Error!void {
     self.position = 0;
     self.depth = .{};
     skipSpace(self);
@@ -16,7 +14,7 @@ pub fn emit(self: *Emitter, p: Processor) Error!void {
     if (self.position < self.source.len) return error.Syntax;
 }
 
-fn value(self: *Emitter, p: Processor) Error!void {
+fn value(self: *Emitter, p: serializer.Processor) serializer.Error!void {
     skipSpace(self);
     switch (peek(self)) {
         '{' => try object(self, p),
@@ -29,7 +27,7 @@ fn value(self: *Emitter, p: Processor) Error!void {
     }
 }
 
-fn object(self: *Emitter, p: Processor) Error!void {
+fn object(self: *Emitter, p: serializer.Processor) serializer.Error!void {
     try self.depth.enter();
     defer self.depth.leave();
     try p.startMap();
@@ -44,7 +42,7 @@ fn object(self: *Emitter, p: Processor) Error!void {
     }
 }
 
-fn array(self: *Emitter, p: Processor) Error!void {
+fn array(self: *Emitter, p: serializer.Processor) serializer.Error!void {
     try self.depth.enter();
     defer self.depth.leave();
     try p.startList();
@@ -57,7 +55,7 @@ fn array(self: *Emitter, p: Processor) Error!void {
 }
 
 /// At the start of a container (`first`): whether it is empty. After a member: whether it ends or a comma follows.
-fn closes(self: *Emitter, closing: u8, first: bool) Error!bool {
+fn closes(self: *Emitter, closing: u8, first: bool) serializer.Error!bool {
     skipSpace(self);
     const next = peek(self);
     if (next == closing) {
@@ -70,7 +68,7 @@ fn closes(self: *Emitter, closing: u8, first: bool) Error!bool {
     return false;
 }
 
-fn string(self: *Emitter) Error![]const u8 {
+fn string(self: *Emitter) serializer.Error![]const u8 {
     try expect(self, '"');
     const start = self.position;
     while (peek(self) != '"') {
@@ -83,7 +81,7 @@ fn string(self: *Emitter) Error![]const u8 {
 }
 
 /// The rest of a string that has escapes, decoded.
-fn escaped(self: *Emitter, start: usize) Error![]const u8 {
+fn escaped(self: *Emitter, start: usize) serializer.Error![]const u8 {
     var text: std.ArrayList(u8) = .empty;
     try text.appendSlice(self.a, self.source[start..self.position]);
     while (peek(self) != '"') {
@@ -96,7 +94,7 @@ fn escaped(self: *Emitter, start: usize) Error![]const u8 {
     return text.toOwnedSlice(self.a);
 }
 
-fn escape(self: *Emitter, text: *std.ArrayList(u8)) Error!void {
+fn escape(self: *Emitter, text: *std.ArrayList(u8)) serializer.Error!void {
     const code = peek(self);
     self.position += 1;
     const plain: u8 = switch (code) {
@@ -113,7 +111,7 @@ fn escape(self: *Emitter, text: *std.ArrayList(u8)) Error!void {
 }
 
 /// `\uXXXX`, with the low surrogate that must follow a high one.
-fn unicode(self: *Emitter, text: *std.ArrayList(u8)) Error!void {
+fn unicode(self: *Emitter, text: *std.ArrayList(u8)) serializer.Error!void {
     var code = try hex4(self);
     if (code >= 0xD800 and code < 0xDC00) code = try pair(self, code);
     var buffer: [4]u8 = undefined;
@@ -121,7 +119,7 @@ fn unicode(self: *Emitter, text: *std.ArrayList(u8)) Error!void {
     try text.appendSlice(self.a, buffer[0..size]);
 }
 
-fn pair(self: *Emitter, high: u21) Error!u21 {
+fn pair(self: *Emitter, high: u21) serializer.Error!u21 {
     if (!std.mem.startsWith(u8, self.source[self.position..], "\\u")) return error.Syntax;
     self.position += 2;
     const low = try hex4(self);
@@ -129,20 +127,20 @@ fn pair(self: *Emitter, high: u21) Error!u21 {
     return 0x10000 + ((high - 0xD800) << 10) + (low - 0xDC00);
 }
 
-fn hex4(self: *Emitter) Error!u21 {
+fn hex4(self: *Emitter) serializer.Error!u21 {
     if (self.position + 4 > self.source.len) return error.Syntax;
     const digits = self.source[self.position .. self.position + 4];
     self.position += 4;
     return std.fmt.parseInt(u21, digits, 16) catch error.Syntax;
 }
 
-fn literal(self: *Emitter, word: []const u8, p: Processor, scalar: events.Scalar) Error!void {
+fn literal(self: *Emitter, word: []const u8, p: serializer.Processor, scalar: serializer.Scalar) serializer.Error!void {
     if (!std.mem.startsWith(u8, self.source[self.position..], word)) return error.Syntax;
     self.position += word.len;
     try p.scalar(scalar);
 }
 
-fn number(self: *Emitter) Error!events.Scalar {
+fn number(self: *Emitter) serializer.Error!serializer.Scalar {
     const start = self.position;
     var fractional = false;
     while (std.mem.indexOfScalar(u8, "-+.eE0123456789", peek(self)) != null) : (self.position += 1) {
@@ -153,7 +151,7 @@ fn number(self: *Emitter) Error!events.Scalar {
     return .{ .float = std.fmt.parseFloat(f64, text) catch return error.Syntax };
 }
 
-fn expect(self: *Emitter, expected: u8) Error!void {
+fn expect(self: *Emitter, expected: u8) serializer.Error!void {
     skipSpace(self);
     if (peek(self) != expected) return error.Syntax;
     self.position += 1;

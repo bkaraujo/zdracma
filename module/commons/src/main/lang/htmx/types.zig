@@ -5,8 +5,7 @@ const std = @import("std");
 const requests = @import("lang/htmx/request.zig");
 const responses = @import("lang/htmx/response.zig");
 const tokens = @import("lang/htmx/tokens.zig");
-const processor = @import("serializer/processor.zig");
-const tree = @import("serializer/tree.zig");
+const serializer = @import("serializer.zig");
 
 /// The swap styles of `hx-swap`.
 pub const HxSwap = enum {
@@ -93,10 +92,10 @@ pub const Request = struct {
 };
 
 /// `InvalidValue`: a header value with a line break. The others come from writing the detail of an event.
-pub const ResponseError = processor.Error || error{InvalidValue};
+pub const ResponseError = serializer.Error || error{InvalidValue};
 
 /// An event the response fires in the client; a null `detail` is an event without one.
-pub const Event = struct { name: []const u8, detail: ?tree.Value };
+pub const Event = struct { name: []const u8, detail: ?serializer.Value };
 
 /// The `HX-*` headers of a response, built up and then read with `finish`. A value with a line break is refused
 /// (`error.InvalidValue`): it would split the header.

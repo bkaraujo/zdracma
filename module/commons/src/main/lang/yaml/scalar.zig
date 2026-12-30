@@ -3,12 +3,10 @@
 const std = @import("std");
 const Allocator = std.mem.Allocator;
 
-const events = @import("serializer/processor.zig");
-const Error = events.Error;
-const Scalar = events.Scalar;
+const serializer = @import("serializer.zig");
 
 /// A plain scalar as the core schema reads it: null, boolean, integer (decimal, `0x`, `0o`), float, else text.
-pub fn resolve(text: []const u8) Scalar {
+pub fn resolve(text: []const u8) serializer.Scalar {
     if (isOneOf(text, &.{ "", "~", "null", "Null", "NULL" })) return .null;
     if (isOneOf(text, &.{ "true", "True", "TRUE" })) return .{ .boolean = true };
     if (isOneOf(text, &.{ "false", "False", "FALSE" })) return .{ .boolean = false };
@@ -44,7 +42,7 @@ fn isNumeric(text: []const u8) ?f64 {
 }
 
 /// A quoted scalar that starts at `text[0]` (a quote), decoded into `a`; `end` is set past the closing quote.
-pub fn quoted(a: Allocator, text: []const u8, end: *usize) Error![]const u8 {
+pub fn quoted(a: Allocator, text: []const u8, end: *usize) serializer.Error![]const u8 {
     var out: std.ArrayList(u8) = .empty;
     var at: usize = 1;
     while (at < text.len) : (at += 1) {
@@ -64,7 +62,7 @@ fn doubled(text: []const u8, at: usize) bool {
 }
 
 /// The escape at `text[at]` (after the backslash); the index of its last character.
-fn escape(a: Allocator, text: []const u8, at: usize, out: *std.ArrayList(u8)) Error!usize {
+fn escape(a: Allocator, text: []const u8, at: usize, out: *std.ArrayList(u8)) serializer.Error!usize {
     if (at >= text.len) return error.Syntax;
     const plain: u8 = switch (text[at]) {
         '"', '\\', '/' => text[at],
@@ -85,7 +83,7 @@ fn escape(a: Allocator, text: []const u8, at: usize, out: *std.ArrayList(u8)) Er
     return at;
 }
 
-fn unicode(a: Allocator, text: []const u8, at: usize, digits: usize, out: *std.ArrayList(u8)) Error!usize {
+fn unicode(a: Allocator, text: []const u8, at: usize, digits: usize, out: *std.ArrayList(u8)) serializer.Error!usize {
     if (at + digits >= text.len) return error.Syntax;
     const code = std.fmt.parseInt(u21, text[at + 1 .. at + 1 + digits], 16) catch return error.Syntax;
     var buffer: [4]u8 = undefined;

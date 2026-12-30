@@ -4,11 +4,9 @@ const std = @import("std");
 const lines = @import("lang/yaml/lines.zig");
 const types = @import("lang/yaml/types.zig");
 const Emitter = types.Emitter;
-const events = @import("serializer/processor.zig");
-const Error = events.Error;
-const Processor = events.Processor;
+const serializer = @import("serializer.zig");
 
-pub fn emit(self: *Emitter, p: Processor) Error!void {
+pub fn emit(self: *Emitter, p: serializer.Processor) serializer.Error!void {
     self.rows = try lines.split(self.a, self.source, &self.position);
     self.at = 0;
     self.depth = .{};
@@ -20,7 +18,7 @@ pub fn emit(self: *Emitter, p: Processor) Error!void {
     if (next(self) != null) return fail(self);
 }
 
-fn fail(self: *Emitter) Error {
+fn fail(self: *Emitter) serializer.Error {
     self.position = @min(self.at + 1, self.rows.len);
     return error.Syntax;
 }
@@ -34,7 +32,7 @@ fn next(self: *Emitter) ?*types.Line {
 }
 
 /// The block that starts at `line`, the current one.
-fn node(self: *Emitter, p: Processor, line: *types.Line) Error!void {
+fn node(self: *Emitter, p: serializer.Processor, line: *types.Line) serializer.Error!void {
     if (lines.isEntry(line.text)) return sequence(self, p, line.indent);
     if (lines.colon(line.text) != null) return mapping(self, p, line.indent);
     self.at += 1;
@@ -42,19 +40,19 @@ fn node(self: *Emitter, p: Processor, line: *types.Line) Error!void {
 }
 
 /// An inline value found in row `row`: a syntax error is reported there.
-fn inlineAt(self: *Emitter, p: Processor, text: []const u8, row: usize) Error!void {
+fn inlineAt(self: *Emitter, p: serializer.Processor, text: []const u8, row: usize) serializer.Error!void {
     self.position = row + 1;
 
     const flow = @import("lang/yaml/flow.zig");
     try flow.inlineValue(self.a, text, p);
 }
 
-fn failAt(self: *Emitter, row: usize) Error {
+fn failAt(self: *Emitter, row: usize) serializer.Error {
     self.at = row;
     return fail(self);
 }
 
-fn mapping(self: *Emitter, p: Processor, indent: usize) Error!void {
+fn mapping(self: *Emitter, p: serializer.Processor, indent: usize) serializer.Error!void {
     self.depth.enter() catch return fail(self);
     defer self.depth.leave();
     try p.startMap();
@@ -73,7 +71,7 @@ fn mapping(self: *Emitter, p: Processor, indent: usize) Error!void {
     try p.endMap();
 }
 
-fn keyName(self: *Emitter, raw: []const u8) Error![]const u8 {
+fn keyName(self: *Emitter, raw: []const u8) serializer.Error![]const u8 {
     const text = std.mem.trimEnd(u8, raw, " ");
     if (text.len == 0 or text[0] != '"' and text[0] != '\'') {
         if (text.len > 0 and std.mem.indexOfScalar(u8, "&*!%?@`", text[0]) != null) return fail(self);
@@ -89,7 +87,7 @@ fn keyName(self: *Emitter, raw: []const u8) Error![]const u8 {
 }
 
 /// What follows `key:` or `-`: inline text, a block scalar, or a nested block on the next lines.
-fn value(self: *Emitter, p: Processor, parent: usize, rest: []const u8, in_map: bool) Error!void {
+fn value(self: *Emitter, p: serializer.Processor, parent: usize, rest: []const u8, in_map: bool) serializer.Error!void {
     if (rest.len > 0 and (rest[0] == '|' or rest[0] == '>')) return block(self, p, parent, rest);
     if (rest.len > 0) return inlineAt(self, p, rest, self.at - 1);
     const following = next(self) orelse return p.scalar(.null);
@@ -98,7 +96,7 @@ fn value(self: *Emitter, p: Processor, parent: usize, rest: []const u8, in_map: 
     try p.scalar(.null);
 }
 
-fn sequence(self: *Emitter, p: Processor, indent: usize) Error!void {
+fn sequence(self: *Emitter, p: serializer.Processor, indent: usize) serializer.Error!void {
     self.depth.enter() catch return fail(self);
     defer self.depth.leave();
     try p.startList();
@@ -120,7 +118,7 @@ fn sequence(self: *Emitter, p: Processor, indent: usize) Error!void {
 }
 
 /// A `|` (literal) or `>` (folded) block, with `-` (strip) or `+` (keep) chomping, after `header`.
-fn block(self: *Emitter, p: Processor, parent: usize, header: []const u8) Error!void {
+fn block(self: *Emitter, p: serializer.Processor, parent: usize, header: []const u8) serializer.Error!void {
     const folded = header[0] == '>';
     const mode = header[1..];
     if (mode.len > 1 or (mode.len == 1 and mode[0] != '-' and mode[0] != '+')) return failAt(self, self.at - 1);
@@ -150,7 +148,7 @@ fn blockIndent(self: *Emitter, parent: usize) usize {
     return std.math.maxInt(usize);
 }
 
-fn append(self: *Emitter, body: *std.ArrayList(u8), text: []const u8, blanks: usize, folded: bool) Error!void {
+fn append(self: *Emitter, body: *std.ArrayList(u8), text: []const u8, blanks: usize, folded: bool) serializer.Error!void {
     if (body.items.len > 0) {
         const joined = if (folded and blanks == 0) " " else if (folded) "" else "\n";
         try body.appendSlice(self.a, joined);
@@ -159,7 +157,7 @@ fn append(self: *Emitter, body: *std.ArrayList(u8), text: []const u8, blanks: us
     try body.appendSlice(self.a, text);
 }
 
-fn chomp(self: *Emitter, body: *std.ArrayList(u8), mode: []const u8, blanks: usize) Error!void {
+fn chomp(self: *Emitter, body: *std.ArrayList(u8), mode: []const u8, blanks: usize) serializer.Error!void {
     if (mode.len == 1 and mode[0] == '-') return;
     if (body.items.len == 0) return;
     try body.append(self.a, '\n');

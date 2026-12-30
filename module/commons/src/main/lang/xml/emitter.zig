@@ -7,11 +7,9 @@ const Attribute = types.Attribute;
 const Child = types.Child;
 const Element = types.Element;
 const Emitter = types.Emitter;
-const events = @import("serializer/processor.zig");
-const Error = events.Error;
-const Processor = events.Processor;
+const serializer = @import("serializer.zig");
 
-pub fn emit(self: *Emitter, p: Processor) Error!void {
+pub fn emit(self: *Emitter, p: serializer.Processor) serializer.Error!void {
     self.position = 0;
     self.depth = .{};
     try skipMisc(self);
@@ -22,7 +20,7 @@ pub fn emit(self: *Emitter, p: Processor) Error!void {
     try send(p, root);
 }
 
-fn send(p: Processor, node: Element) Error!void {
+fn send(p: serializer.Processor, node: Element) serializer.Error!void {
     if (node.attributes.len == 0 and node.children.len == 0) {
         return p.scalar(if (node.text.len == 0) .null else .{ .string = node.text });
     }
@@ -44,7 +42,7 @@ fn send(p: Processor, node: Element) Error!void {
 }
 
 /// One element, from its `<` to the end of its closing tag.
-fn element(self: *Emitter) Error!Element {
+fn element(self: *Emitter) serializer.Error!Element {
     try self.depth.enter();
     defer self.depth.leave();
     try expect(self, '<');
@@ -59,7 +57,7 @@ fn element(self: *Emitter) Error!Element {
     return finish(self, attributes, children, text);
 }
 
-fn finish(self: *Emitter, attributes: std.ArrayList(Attribute), children: std.ArrayList(Child), text: std.ArrayList(u8)) Error!Element {
+fn finish(self: *Emitter, attributes: std.ArrayList(Attribute), children: std.ArrayList(Child), text: std.ArrayList(u8)) serializer.Error!Element {
     var a = attributes;
     var c = children;
     var t = text;
@@ -71,7 +69,7 @@ fn finish(self: *Emitter, attributes: std.ArrayList(Attribute), children: std.Ar
 }
 
 /// One attribute, if the tag has more: false at its end (`>` or `/>`).
-fn attribute(self: *Emitter, into: *std.ArrayList(Attribute)) Error!bool {
+fn attribute(self: *Emitter, into: *std.ArrayList(Attribute)) serializer.Error!bool {
     skipSpace(self);
     if (peek(self) == '>' or peek(self) == '/') return false;
     const raw = try name(self);
@@ -84,7 +82,7 @@ fn attribute(self: *Emitter, into: *std.ArrayList(Attribute)) Error!bool {
 }
 
 /// What lies between the tags, up to and including the closing tag of `open`.
-fn content(self: *Emitter, open: []const u8, children: *std.ArrayList(Child), text: *std.ArrayList(u8)) Error!void {
+fn content(self: *Emitter, open: []const u8, children: *std.ArrayList(Child), text: *std.ArrayList(u8)) serializer.Error!void {
     while (self.position < self.source.len) {
         if (take(self, "</")) return closing(self, open);
         if (take(self, "<!--")) try skipPast(self, "-->") else if (take(self, "<![CDATA[")) try cdata(self, text) else if (take(self, "<?")) {
@@ -97,27 +95,27 @@ fn content(self: *Emitter, open: []const u8, children: *std.ArrayList(Child), te
     return error.Syntax;
 }
 
-fn closing(self: *Emitter, open: []const u8) Error!void {
+fn closing(self: *Emitter, open: []const u8) serializer.Error!void {
     const raw = try name(self);
     if (!std.mem.eql(u8, raw, open)) return error.Syntax;
     skipSpace(self);
     try expect(self, '>');
 }
 
-fn cdata(self: *Emitter, text: *std.ArrayList(u8)) Error!void {
+fn cdata(self: *Emitter, text: *std.ArrayList(u8)) serializer.Error!void {
     const start = self.position;
     try skipPast(self, "]]>");
     try text.appendSlice(self.a, self.source[start .. self.position - 3]);
 }
 
 /// Text up to the next `<`, with its entities decoded.
-fn chars(self: *Emitter, text: *std.ArrayList(u8)) Error!void {
+fn chars(self: *Emitter, text: *std.ArrayList(u8)) serializer.Error!void {
     const end = std.mem.indexOfScalarPos(u8, self.source, self.position, '<') orelse self.source.len;
     try decode(self, self.source[self.position..end], text);
     self.position = end;
 }
 
-fn quoted(self: *Emitter) Error![]const u8 {
+fn quoted(self: *Emitter) serializer.Error![]const u8 {
     skipSpace(self);
     const quote = peek(self);
     if (quote != '"' and quote != '\'') return error.Syntax;
@@ -129,7 +127,7 @@ fn quoted(self: *Emitter) Error![]const u8 {
     return text.toOwnedSlice(self.a);
 }
 
-fn decode(self: *Emitter, raw: []const u8, into: *std.ArrayList(u8)) Error!void {
+fn decode(self: *Emitter, raw: []const u8, into: *std.ArrayList(u8)) serializer.Error!void {
     var at: usize = 0;
     while (std.mem.indexOfScalarPos(u8, raw, at, '&')) |amp| {
         try into.appendSlice(self.a, raw[at..amp]);
@@ -140,7 +138,7 @@ fn decode(self: *Emitter, raw: []const u8, into: *std.ArrayList(u8)) Error!void 
     try into.appendSlice(self.a, raw[at..]);
 }
 
-fn entity(self: *Emitter, word: []const u8, into: *std.ArrayList(u8)) Error!void {
+fn entity(self: *Emitter, word: []const u8, into: *std.ArrayList(u8)) serializer.Error!void {
     const named = [_][2][]const u8{ .{ "lt", "<" }, .{ "gt", ">" }, .{ "amp", "&" }, .{ "quot", "\"" }, .{ "apos", "'" } };
     for (named) |pair| {
         if (std.mem.eql(u8, word, pair[0])) return into.appendSlice(self.a, pair[1]);
@@ -154,7 +152,7 @@ fn entity(self: *Emitter, word: []const u8, into: *std.ArrayList(u8)) Error!void
 }
 
 /// Whitespace, the XML declaration, processing instructions and comments; a DTD is refused.
-fn skipMisc(self: *Emitter) Error!void {
+fn skipMisc(self: *Emitter) serializer.Error!void {
     while (true) {
         skipSpace(self);
         if (take(self, "<?")) try skipPast(self, "?>") else if (take(self, "<!--")) try skipPast(self, "-->") else if (startsWith(self, "<!")) {
@@ -163,12 +161,12 @@ fn skipMisc(self: *Emitter) Error!void {
     }
 }
 
-fn skipPast(self: *Emitter, end: []const u8) Error!void {
+fn skipPast(self: *Emitter, end: []const u8) serializer.Error!void {
     const at = std.mem.indexOfPos(u8, self.source, self.position, end) orelse return error.Syntax;
     self.position = at + end.len;
 }
 
-fn name(self: *Emitter) Error![]const u8 {
+fn name(self: *Emitter) serializer.Error![]const u8 {
     skipSpace(self);
     const start = self.position;
     while (names.isNameChar(peek(self))) self.position += 1;
@@ -177,14 +175,14 @@ fn name(self: *Emitter) Error![]const u8 {
 }
 
 /// The name of the element that starts after the `<` at the position, without consuming it.
-fn peekName(self: *Emitter) Error![]const u8 {
+fn peekName(self: *Emitter) serializer.Error![]const u8 {
     const before = self.position;
     defer self.position = before;
     self.position += 1;
     return name(self);
 }
 
-fn expect(self: *Emitter, expected: u8) Error!void {
+fn expect(self: *Emitter, expected: u8) serializer.Error!void {
     skipSpace(self);
     if (peek(self) != expected) return error.Syntax;
     self.position += 1;

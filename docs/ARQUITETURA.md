@@ -107,7 +107,7 @@ Regra única de como e onde criar mensagem de log (pedido do dono, 29/12/2026).
 
 - Escopo: `const module_name` no topo do arquivo, com o diretório dele em pontos (o build confere, regra `log_scope`); nunca o texto literal
   na chamada. Começa sempre pelo nome do módulo (`commons.concurrency.reactor`, `dracma.infrastructure.persistence`); arquivo na raiz de
-  `src/main`, só `dracma` ou, em `commons`, o nome dele (`commons.i18n`). Assim `DRACMA_LOG_LEVEL_COMMONS=trace` liga a biblioteca
+  `src/main`, só `dracma` ou, em `commons`, o nome dele (`commons.clock`). Assim `DRACMA_LOG_LEVEL_COMMONS=trace` liga a biblioteca
   inteira, e `DRACMA_LOG_LEVEL_DRACMA=trace`, o dracma.
 - Curta, em inglês, minúscula, `"<coisa> <verbo>"`, com números entre parênteses: `"pool {s} opened (up to {d})"`.
 - O verbo diz o momento: em `-ing` antes de fazer (`trace`), no particípio depois de dar certo (`debug`). O que falhou não aparece como

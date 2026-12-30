@@ -2,7 +2,6 @@ const std = @import("std");
 const testing = std.testing;
 
 const icons = @import("icons.zig");
-const outlines = @import("icons/outline.zig");
 
 test "has every icon of Font Awesome Free 7.3.1" {
     try testing.expectEqualStrings("7.3.1", icons.version);
@@ -43,7 +42,8 @@ test "finds the first and the last icon of each style, and every one in order" {
 }
 
 test "a table without a final new line nor a path" {
-    const table: icons.Table = .{ .text = "a M0 0z\nb" };
+    const Table = @import("icons/catalog/types.zig").Table;
+    const table: Table = .{ .text = "a M0 0z\nb" };
     try testing.expectEqualStrings("", (table.find("b") orelse return error.TestUnexpectedResult).path);
     try testing.expectEqual(null, table.find("c"));
     try testing.expectEqual(null, table.find("0"));
@@ -51,16 +51,16 @@ test "a table without a final new line nor a path" {
     try testing.expectEqualStrings("a", (iterator.next() orelse return error.TestUnexpectedResult).name);
     try testing.expectEqualStrings("b", (iterator.next() orelse return error.TestUnexpectedResult).name);
     try testing.expectEqual(null, iterator.next());
-    try testing.expectEqual(null, (icons.Table{ .text = "" }).find("a"));
+    try testing.expectEqual(null, (Table{ .text = "" }).find("a"));
 }
 
 test "outlines every icon" {
-    var outline: outlines.Outline = .{};
+    var outline: icons.Outline = .{};
     defer outline.deinit(testing.allocator);
     for ([_]icons.Style{ .solid, .regular, .brands }) |style| {
         var iterator = icons.iterator(style);
         while (iterator.next()) |icon| {
-            try outlines.outline(testing.allocator, icon.path, &outline);
+            try icons.outline(testing.allocator, icon.path, &outline);
             try testing.expect(outline.contour_ends.items.len > 0);
             const last = outline.contour_ends.items[outline.contour_ends.items.len - 1];
             try testing.expectEqual(outline.points.items.len - 1, last);
@@ -72,25 +72,25 @@ test "outlines every icon" {
 }
 
 test "lines keep their points, y up" {
-    var outline: outlines.Outline = .{};
+    var outline: icons.Outline = .{};
     defer outline.deinit(testing.allocator);
-    try outlines.outline(testing.allocator, "M0 0L640,640 L-10-20z M1 2 L3 4", &outline);
+    try icons.outline(testing.allocator, "M0 0L640,640 L-10-20z M1 2 L3 4", &outline);
     try expectPoints(&.{ .{ 0, 640, 1 }, .{ 640, 0, 1 }, .{ -10, 660, 1 }, .{ 1, 638, 1 }, .{ 3, 636, 1 } }, outline);
     try testing.expectEqualSlices(u32, &.{ 2, 4 }, outline.contour_ends.items);
 }
 
 test "a cubic that is a quadratic becomes that one quadratic" {
-    var outline: outlines.Outline = .{};
+    var outline: icons.Outline = .{};
     defer outline.deinit(testing.allocator);
     // The quadratic (0, 640), (300, 340), (600, 640), y down: its controls raised to a cubic.
-    try outlines.outline(testing.allocator, "M0 0C200 200 400 200 600 0z", &outline);
+    try icons.outline(testing.allocator, "M0 0C200 200 400 200 600 0z", &outline);
     try expectPoints(&.{ .{ 0, 640, 1 }, .{ 300, 340, 0 }, .{ 600, 640, 1 } }, outline);
 }
 
 test "a cubic is cut into quadratics close to it" {
-    var outline: outlines.Outline = .{};
+    var outline: icons.Outline = .{};
     defer outline.deinit(testing.allocator);
-    try outlines.outline(testing.allocator, "M0 0C0 640 640 640 640 0", &outline);
+    try icons.outline(testing.allocator, "M0 0C0 640 640 640 640 0", &outline);
     const points = outline.points.items;
     try testing.expect(points.len > 3);
     try testing.expectEqual(1, points.len % 2);
@@ -102,29 +102,30 @@ test "a cubic is cut into quadratics close to it" {
         try testing.expect(p0.on and !control.on and p3.on);
         const x = 0.25 * p0.x + 0.5 * control.x + 0.25 * p3.x;
         const y = 0.25 * p0.y + 0.5 * control.y + 0.25 * p3.y;
-        try testing.expect(distanceToCubic(x, y) <= outlines.tolerance);
+        try testing.expect(distanceToCubic(x, y) <= @import("icons/outline/types.zig").tolerance);
     }
 }
 
 test "a huge cubic is cut into at most max_pieces" {
-    var outline: outlines.Outline = .{};
+    const max_pieces = @import("icons/outline/types.zig").max_pieces;
+    var outline: icons.Outline = .{};
     defer outline.deinit(testing.allocator);
-    try outlines.outline(testing.allocator, "M0 0C0 9000000000 9 9 9 0", &outline);
-    try testing.expectEqual(1 + 2 * outlines.max_pieces, outline.points.items.len);
+    try icons.outline(testing.allocator, "M0 0C0 9000000000 9 9 9 0", &outline);
+    try testing.expectEqual(1 + 2 * max_pieces, outline.points.items.len);
 }
 
 test "refuses what is not the path data of an icon" {
-    var outline: outlines.Outline = .{};
+    var outline: icons.Outline = .{};
     defer outline.deinit(testing.allocator);
     for ([_][]const u8{ "L0 0", "C0 0 1 1 2 2", "M0 0z L1 1", "M0", "M- 1", "M0 0 1 1", "m0 0", "M0 0Q1 1 2 2" }) |path| {
-        try testing.expectError(error.InvalidPath, outlines.outline(testing.allocator, path, &outline));
+        try testing.expectError(error.InvalidPath, icons.outline(testing.allocator, path, &outline));
     }
 }
 
 test "an empty path has no contour" {
-    var outline: outlines.Outline = .{};
+    var outline: icons.Outline = .{};
     defer outline.deinit(testing.allocator);
-    try outlines.outline(testing.allocator, " ", &outline);
+    try icons.outline(testing.allocator, " ", &outline);
     try testing.expectEqual(0, outline.points.items.len);
     try testing.expectEqual(0, outline.contour_ends.items.len);
 }
@@ -135,12 +136,12 @@ test "fails without memory" {
 }
 
 fn outlineOf(gpa: std.mem.Allocator, path: []const u8) !void {
-    var outline: outlines.Outline = .{};
+    var outline: icons.Outline = .{};
     defer outline.deinit(gpa);
-    try outlines.outline(gpa, path, &outline);
+    try icons.outline(gpa, path, &outline);
 }
 
-fn expectPoints(expected: []const [3]f32, outline: outlines.Outline) !void {
+fn expectPoints(expected: []const [3]f32, outline: icons.Outline) !void {
     try testing.expectEqual(expected.len, outline.points.items.len);
     for (expected, outline.points.items) |want, point| {
         try testing.expectApproxEqAbs(want[0], point.x, 0.001);

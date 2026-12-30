@@ -5,8 +5,7 @@ const Allocator = std.mem.Allocator;
 
 const emitters = @import("lang/yaml/emitter.zig");
 const printers = @import("lang/yaml/printer.zig");
-const printing = @import("serializer/printing.zig");
-const events = @import("serializer/processor.zig");
+const serializer = @import("serializer.zig");
 
 /// A line of the source, of which it is a slice; `indent` is how many spaces it begins with.
 pub const Line = struct {
@@ -24,7 +23,7 @@ pub const Emitter = struct {
     position: usize = 1,
     rows: []Line = &.{},
     at: usize = 0,
-    depth: events.Depth = .{},
+    depth: serializer.Depth = .{},
 
     pub const emit = emitters.emit;
 };
@@ -34,7 +33,7 @@ pub const Flow = struct {
     a: Allocator,
     text: []const u8,
     at: usize = 0,
-    depth: events.Depth = .{},
+    depth: serializer.Depth = .{},
 };
 
 /// How an open container begins on its first child: at the document start, after `key:`, or after a `- `.
@@ -58,7 +57,7 @@ pub const Frame = struct {
 /// Writes the events it receives, by `processor`, as YAML; `text` gives the result. `started`: the document has its
 /// value, and takes no other at the root.
 pub const Printer = struct {
-    out: printing.Output,
+    out: serializer.Output,
     frames: std.ArrayList(Frame) = .empty,
     /// The cursor already sits where the next child goes (right after `- `, or on the line after `key:`).
     fresh: bool = true,

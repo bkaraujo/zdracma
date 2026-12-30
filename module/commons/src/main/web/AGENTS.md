@@ -73,7 +73,7 @@ var server = http.Server.init(gpa, io, .{ .handler = dispatcher.handler(), .filt
 
 ## 3. Request body
 
-`req.body(T)` parses `req.http.body` as JSON and binds it (`serializer/binding.zig`: structs by field name, missing field =
+`req.body(T)` parses `req.http.body` as JSON and binds it (`serializer/document/binding.zig`: structs by field name, missing field =
 default or `null` for an optional else `error.MissingField`, slices, enums by name, numbers, `Value`). The client's
 `Content-Type` is not consulted. Failures: `error.Syntax` (invalid JSON), `TypeMismatch`, `MissingField`, `InvalidValue`,
 `InvalidNumber` — answer them with a 400/422 `Problem`; an empty body is `TypeMismatch` unless `T` is optional.

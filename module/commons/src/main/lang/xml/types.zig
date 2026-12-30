@@ -5,8 +5,7 @@ const Allocator = std.mem.Allocator;
 
 const emitters = @import("lang/xml/emitter.zig");
 const printers = @import("lang/xml/printer.zig");
-const printing = @import("serializer/printing.zig");
-const events = @import("serializer/processor.zig");
+const serializer = @import("serializer.zig");
 
 /// `name` without its prefix, `value` with its entities decoded.
 pub const Attribute = struct { name: []const u8, value: []const u8 };
@@ -20,7 +19,7 @@ pub const Emitter = struct {
     source: []const u8,
     position: usize = 0,
     a: Allocator,
-    depth: events.Depth = .{},
+    depth: serializer.Depth = .{},
 
     pub const emit = emitters.emit;
 };
@@ -31,7 +30,7 @@ pub const Frame = struct { name: []const u8, is_list: bool, wrapper: ?[]const u8
 /// Document events as XML text: a key is an element (never an attribute), a list under a key repeats the element, a
 /// loose list becomes `<item>`; the document sits in `root`. Pretty: indented by two, a text element on one line.
 pub const Printer = struct {
-    out: printing.Output,
+    out: serializer.Output,
     root: []const u8,
     pretty: bool,
     frames: std.ArrayList(Frame) = .empty,

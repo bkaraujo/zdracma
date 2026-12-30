@@ -29,7 +29,7 @@ const page = try b.document(.html5, b.html(.{ b.body(.{ b.p(.{ b.text(user_data)
 - Profundidade: `processor.max_depth` (64) mapas, listas ou elementos um dentro do outro; além disso, `error.Syntax` (a leitura
   é recursiva, e um documento de fora não pode esgotar a pilha).
 - Aspas do YAML: `\"` e `''` são texto e não fecham as aspas; ` #` dentro delas não é comentário.
-- Formatos não se enxergam; só usam `serializer/`.
+- Formatos não se enxergam; só usam `serializer.zig`.
   Exceções: `scss` (com o Sass, que é outra sintaxe dele) é uma camada sobre o CSS e usa `css.zig`; `htmx` usa `html.zig` e
   `json.zig`. O contrário não.
 - SCSS por padrão GoF: Decorator (`Sheets`), Composite (a árvore de `scss/parser.zig`), Interpreter (`scss/expression.zig`, `scss/evaluator.zig`)

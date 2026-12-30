@@ -7,19 +7,17 @@ const Allocator = std.mem.Allocator;
 const types = @import("lang/json/types.zig");
 pub const Emitter = types.Emitter;
 pub const Printer = types.Printer;
-const pipeline = @import("serializer/pipeline.zig");
-const Error = @import("serializer/processor.zig").Error;
-const tree = @import("serializer/tree.zig");
+const serializer = @import("serializer.zig");
 
 /// The tree of a JSON text, built in `a` (an arena); null for an empty text. `error.Syntax` for invalid JSON.
-pub fn parse(a: Allocator, text: []const u8) Error!?tree.Value {
+pub fn parse(a: Allocator, text: []const u8) serializer.Error!?serializer.Value {
     var emitter: Emitter = .{ .source = text, .a = a };
-    return pipeline.build(a, &emitter, .replace);
+    return serializer.build(a, &emitter, .replace);
 }
 
-/// Any value (`pipeline.emitValue`) as JSON text, owned by the caller.
-pub fn write(a: Allocator, value: anytype, pretty: bool) Error![]u8 {
+/// Any value (`serializer.emitValue`) as JSON text, owned by the caller.
+pub fn write(a: Allocator, value: anytype, pretty: bool) serializer.Error![]u8 {
     var printer = Printer.init(a, pretty);
-    try pipeline.emitValue(printer.processor(), value);
+    try serializer.emitValue(printer.processor(), value);
     return printer.text();
 }

@@ -3,21 +3,19 @@
 const std = @import("std");
 const Allocator = std.mem.Allocator;
 
-const events = @import("serializer/processor.zig");
-const Error = events.Error;
-const Processor = events.Processor;
-const tree = @import("serializer/tree.zig");
-const Value = tree.Value;
+const types = @import("serializer/emission/types.zig");
+const events = @import("serializer/event/types.zig");
+const trees = @import("serializer/tree/types.zig");
 
 /// The document of `emitter` (any type with `emit(self, Processor) Error!void`) as a tree, built in `a` (an arena).
-pub fn build(a: Allocator, emitter: anytype, repeated: tree.Repeated) Error!?Value {
-    var builder = tree.TreeProcessor.init(a, repeated);
+pub fn build(a: Allocator, emitter: anytype, repeated: trees.Repeated) events.Error!?trees.Value {
+    var builder = trees.TreeProcessor.init(a, repeated);
     try emitter.emit(builder.processor());
     return builder.tree();
 }
 
 /// Sends a tree to `p`.
-pub fn emitTree(p: Processor, value: Value) Error!void {
+pub fn emitTree(p: events.Processor, value: trees.Value) events.Error!void {
     switch (value) {
         .null => try p.scalar(.null),
         .boolean => |b| try p.scalar(.{ .boolean = b }),
@@ -42,9 +40,9 @@ pub fn emitTree(p: Processor, value: Value) Error!void {
 
 /// Any Zig value as a document: text, numbers, booleans and null are scalars, an enum its name, a struct a map of
 /// its fields, a slice, array or tuple a list, a `Value` its tree; an optional is its payload or null.
-pub fn emitValue(p: Processor, value: anytype) Error!void {
+pub fn emitValue(p: events.Processor, value: anytype) events.Error!void {
     const T = @TypeOf(value);
-    if (T == Value) return emitTree(p, value);
+    if (T == trees.Value) return emitTree(p, value);
     switch (@typeInfo(T)) {
         .null => try p.scalar(.null),
         .bool => try p.scalar(.{ .boolean = value }),
@@ -59,7 +57,7 @@ pub fn emitValue(p: Processor, value: anytype) Error!void {
     }
 }
 
-fn emitPointer(p: Processor, value: anytype, comptime ptr: std.builtin.Type.Pointer) Error!void {
+fn emitPointer(p: events.Processor, value: anytype, comptime ptr: std.builtin.Type.Pointer) events.Error!void {
     switch (ptr.size) {
         .one => if (comptime isText(ptr.child)) try p.scalar(.{ .string = value }) else try emitValue(p, value.*),
         .slice => if (ptr.child == u8) try p.scalar(.{ .string = value }) else try emitList(p, value),
@@ -72,13 +70,13 @@ fn isText(comptime T: type) bool {
     return @typeInfo(T) == .array and @typeInfo(T).array.child == u8;
 }
 
-fn emitList(p: Processor, items: anytype) Error!void {
+fn emitList(p: events.Processor, items: anytype) events.Error!void {
     try p.startList();
     for (items) |item| try emitValue(p, item);
     try p.endList();
 }
 
-fn emitStruct(p: Processor, value: anytype) Error!void {
+fn emitStruct(p: events.Processor, value: anytype) events.Error!void {
     const info = @typeInfo(@TypeOf(value)).@"struct";
     if (info.is_tuple) {
         try p.startList();
@@ -93,18 +91,7 @@ fn emitStruct(p: Processor, value: anytype) Error!void {
     try p.endMap();
 }
 
-/// A Zig value as an emitter: `build(a, ValueEmitter(@TypeOf(v)){ .value = v }, .replace)`.
-pub fn ValueEmitter(comptime T: type) type {
-    return struct {
-        value: T,
-
-        pub fn emit(self: @This(), p: Processor) Error!void {
-            try emitValue(p, self.value);
-        }
-    };
-}
-
 /// Wraps `value` as an emitter.
-pub fn valueOf(value: anytype) ValueEmitter(@TypeOf(value)) {
+pub fn valueOf(value: anytype) types.ValueEmitter(@TypeOf(value)) {
     return .{ .value = value };
 }

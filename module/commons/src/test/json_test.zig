@@ -1,9 +1,9 @@
 const std = @import("std");
 
 const json = @import("lang/json.zig");
-const tree = @import("serializer/tree.zig");
+const serializer = @import("serializer.zig");
 
-fn parse(arena: *std.heap.ArenaAllocator, text: []const u8) !?tree.Value {
+fn parse(arena: *std.heap.ArenaAllocator, text: []const u8) !?serializer.Value {
     return json.parse(arena.allocator(), text);
 }
 
@@ -33,7 +33,7 @@ test "scalars" {
     try std.testing.expectEqual(1.5e3, (try parse(&arena, " 1.5e3 ")).?.float);
     try std.testing.expect((try parse(&arena, "true")).?.boolean);
     try std.testing.expect(!(try parse(&arena, "false")).?.boolean);
-    try std.testing.expectEqual(tree.Value.null, (try parse(&arena, "null")).?);
+    try std.testing.expectEqual(serializer.Value.null, (try parse(&arena, "null")).?);
     try std.testing.expectEqualStrings("hi", (try parse(&arena, "\"hi\"")).?.string);
 }
 
@@ -95,7 +95,7 @@ test "running out of memory is reported" {
 }
 
 test "maps and lists go only so deep" {
-    const depth = @import("serializer/processor.zig").max_depth;
+    const depth = @import("serializer.zig").max_depth;
     const nested = @import("nested_text.zig").nested;
     var arena = std.heap.ArenaAllocator.init(std.testing.allocator);
     defer arena.deinit();

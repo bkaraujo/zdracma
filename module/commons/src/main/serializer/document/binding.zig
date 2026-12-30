@@ -4,14 +4,12 @@
 const std = @import("std");
 const Allocator = std.mem.Allocator;
 
-const scalars = @import("serializer/scalars.zig");
-const Error = scalars.Error;
-const Policy = scalars.Policy;
-const tree = @import("serializer/tree.zig");
-const Value = tree.Value;
+const scalars = @import("serializer/document/scalars.zig");
+const types = @import("serializer/document/types.zig");
+const Value = @import("serializer/tree/types.zig").Value;
 
 /// `v` as a `T`; slices and text are allocated in `a` (an arena).
-pub fn bind(comptime T: type, a: Allocator, v: Value, policy: Policy) Error!T {
+pub fn bind(comptime T: type, a: Allocator, v: Value, policy: types.Policy) types.DocumentError!T {
     if (T == Value) return v;
     return switch (@typeInfo(T)) {
         .bool => scalars.boolean(v, policy),
@@ -25,11 +23,11 @@ pub fn bind(comptime T: type, a: Allocator, v: Value, policy: Policy) Error!T {
     };
 }
 
-fn enumNamed(comptime T: type, name: []const u8) Error!T {
+fn enumNamed(comptime T: type, name: []const u8) types.DocumentError!T {
     return std.meta.stringToEnum(T, name) orelse error.InvalidValue;
 }
 
-fn bindSlice(comptime Child: type, a: Allocator, v: Value, policy: Policy) Error![]const Child {
+fn bindSlice(comptime Child: type, a: Allocator, v: Value, policy: types.Policy) types.DocumentError![]const Child {
     if (Child == u8) return scalars.text(a, v, policy);
     const items = switch (v) {
         .list => |list| list,
@@ -40,7 +38,7 @@ fn bindSlice(comptime Child: type, a: Allocator, v: Value, policy: Policy) Error
     return out;
 }
 
-fn bindStruct(comptime T: type, a: Allocator, v: Value, policy: Policy) Error!T {
+fn bindStruct(comptime T: type, a: Allocator, v: Value, policy: types.Policy) types.DocumentError!T {
     if (v != .map) return error.TypeMismatch;
     const info = @typeInfo(T).@"struct";
     var out: T = undefined;

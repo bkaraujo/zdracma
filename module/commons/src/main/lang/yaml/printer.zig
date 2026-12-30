@@ -6,8 +6,7 @@ const Allocator = std.mem.Allocator;
 const types = @import("lang/yaml/types.zig");
 const Frame = types.Frame;
 const Printer = types.Printer;
-const events = @import("serializer/processor.zig");
-const Error = events.Error;
+const serializer = @import("serializer.zig");
 
 pub fn init(a: Allocator) Printer {
     return .{ .out = .{ .a = a } };
@@ -19,19 +18,19 @@ pub fn text(self: *Printer) Allocator.Error![]u8 {
     return self.out.text.toOwnedSlice(self.out.a);
 }
 
-pub fn processor(self: *Printer) events.Processor {
+pub fn processor(self: *Printer) serializer.Processor {
     return .from(self);
 }
 
-pub fn startMap(self: *Printer) Error!void {
+pub fn startMap(self: *Printer) serializer.Error!void {
     try begin(self, false);
 }
 
-pub fn startList(self: *Printer) Error!void {
+pub fn startList(self: *Printer) serializer.Error!void {
     try begin(self, true);
 }
 
-pub fn key(self: *Printer, name: []const u8) Error!void {
+pub fn key(self: *Printer, name: []const u8) serializer.Error!void {
     const frame = try top(self);
     if (frame.is_list or frame.awaiting) return error.OutOfOrder;
     try wake(self, frame);
@@ -42,15 +41,15 @@ pub fn key(self: *Printer, name: []const u8) Error!void {
     frame.awaiting = true;
 }
 
-pub fn endMap(self: *Printer) Error!void {
+pub fn endMap(self: *Printer) serializer.Error!void {
     try end(self, false);
 }
 
-pub fn endList(self: *Printer) Error!void {
+pub fn endList(self: *Printer) serializer.Error!void {
     try end(self, true);
 }
 
-pub fn scalar(self: *Printer, value: events.Scalar) Error!void {
+pub fn scalar(self: *Printer, value: serializer.Scalar) serializer.Error!void {
     try place(self);
     switch (value) {
         .null => try self.out.add("null"),
@@ -61,7 +60,7 @@ pub fn scalar(self: *Printer, value: events.Scalar) Error!void {
     }
 }
 
-fn float(self: *Printer, f: f64) Error!void {
+fn float(self: *Printer, f: f64) serializer.Error!void {
     if (std.math.isNan(f)) return self.out.add(".nan");
     if (std.math.isInf(f)) return self.out.add(if (f > 0) ".inf" else "-.inf");
     const digits = try std.fmt.allocPrint(self.out.a, "{d}", .{f});
@@ -69,13 +68,13 @@ fn float(self: *Printer, f: f64) Error!void {
     if (std.mem.indexOfAny(u8, digits, ".e") == null) try self.out.add(".0");
 }
 
-fn top(self: *Printer) Error!*Frame {
+fn top(self: *Printer) serializer.Error!*Frame {
     if (self.frames.items.len == 0) return error.OutOfOrder;
     return &self.frames.items[self.frames.items.len - 1];
 }
 
 /// Opens a container as the next value of the document, of the map (after its key) or of the list.
-fn begin(self: *Printer, is_list: bool) Error!void {
+fn begin(self: *Printer, is_list: bool) serializer.Error!void {
     const parent: ?*Frame = if (self.frames.items.len > 0) try top(self) else null;
     var frame: Frame = .{ .is_list = is_list, .column = 0, .lead = .root };
     if (parent) |holder| {
@@ -93,7 +92,7 @@ fn begin(self: *Printer, is_list: bool) Error!void {
     try self.frames.append(self.out.a, frame);
 }
 
-fn end(self: *Printer, is_list: bool) Error!void {
+fn end(self: *Printer, is_list: bool) serializer.Error!void {
     const frame = try top(self);
     if (frame.is_list != is_list or frame.awaiting) return error.OutOfOrder;
     const done = frame.*;
@@ -104,7 +103,7 @@ fn end(self: *Printer, is_list: bool) Error!void {
 }
 
 /// Where a scalar goes: after its key, or as the next item of a list, or alone.
-fn place(self: *Printer) Error!void {
+fn place(self: *Printer) serializer.Error!void {
     if (self.frames.items.len == 0) {
         if (self.started) return error.OutOfOrder;
         self.started = true;
@@ -123,7 +122,7 @@ fn place(self: *Printer) Error!void {
 }
 
 /// What an empty container writes where its first child would have gone.
-fn lead(self: *Printer, frame: Frame) Error!void {
+fn lead(self: *Printer, frame: Frame) serializer.Error!void {
     switch (frame.lead) {
         .root => {},
         .after_key => try self.out.add(" "),
@@ -135,7 +134,7 @@ fn lead(self: *Printer, frame: Frame) Error!void {
 }
 
 /// Before the first child of a container: the line break (or `- `) that opens it.
-fn wake(self: *Printer, frame: *Frame) Error!void {
+fn wake(self: *Printer, frame: *Frame) serializer.Error!void {
     if (frame.woken) return;
     frame.woken = true;
     switch (frame.lead) {
@@ -150,7 +149,7 @@ fn wake(self: *Printer, frame: *Frame) Error!void {
 }
 
 /// The line break and indentation before a child, unless the cursor is already there.
-fn prefix(self: *Printer, column: usize) Error!void {
+fn prefix(self: *Printer, column: usize) serializer.Error!void {
     if (self.fresh or self.out.text.items.len == 0) {
         self.fresh = false;
         return;
@@ -159,7 +158,7 @@ fn prefix(self: *Printer, column: usize) Error!void {
     try self.out.text.appendNTimes(self.out.a, ' ', column);
 }
 
-fn quote(self: *Printer, value: []const u8) Error!void {
+fn quote(self: *Printer, value: []const u8) serializer.Error!void {
     const scalars = @import("lang/yaml/scalar.zig");
     if (!scalars.needsQuotes(value)) return self.out.add(value);
     try self.out.add("\"");

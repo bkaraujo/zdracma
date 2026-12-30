@@ -1,7 +1,7 @@
 const std = @import("std");
 
 const i18n = @import("i18n.zig");
-const Locale = i18n.Locale;
+const comparison = @import("i18n/message/comparison.zig");
 
 const formats_pt =
     \\format.money={symbol} {amount}
@@ -78,11 +78,11 @@ comptime {
     i18n.check(pt_br, en_us);
 }
 
-fn fileOf(locale: Locale) []const u8 {
+fn fileOf(locale: i18n.Locale) []const u8 {
     return if (locale == .pt_BR) formats_pt else formats_en;
 }
 
-fn expectFilled(expected: []const u8, locale: Locale, template: []const u8, value: i18n.Value) !void {
+fn expectFilled(expected: []const u8, locale: i18n.Locale, template: []const u8, value: i18n.Value) !void {
     var buffer: [128]u8 = undefined;
     var w: std.Io.Writer = .fixed(&buffer);
     try i18n.fill(&w, fileOf(locale), template, &.{.{ .name = "v", .value = value }});
@@ -90,11 +90,11 @@ fn expectFilled(expected: []const u8, locale: Locale, template: []const u8, valu
 }
 
 test "takes the first language spoken, else pt-BR" {
-    try std.testing.expectEqual(Locale.en_US, Locale.from("en_US.UTF-8"));
-    try std.testing.expectEqual(Locale.en_US, Locale.from("fr-FR, EN;q=0.8, pt"));
-    try std.testing.expectEqual(Locale.pt_BR, Locale.from("pt-BR"));
-    try std.testing.expectEqual(Locale.pt_BR, Locale.from("eng"));
-    try std.testing.expectEqual(Locale.pt_BR, Locale.from(""));
+    try std.testing.expectEqual(.en_US, i18n.Locale.from("en_US.UTF-8"));
+    try std.testing.expectEqual(.en_US, i18n.Locale.from("fr-FR, EN;q=0.8, pt"));
+    try std.testing.expectEqual(.pt_BR, i18n.Locale.from("pt-BR"));
+    try std.testing.expectEqual(.pt_BR, i18n.Locale.from("eng"));
+    try std.testing.expectEqual(.pt_BR, i18n.Locale.from(""));
 }
 
 fn loadFrom(second: []const u8) !i18n.Catalog {
@@ -150,14 +150,14 @@ test "writes dates as each language does" {
 
 test "finds the key on which two files differ" {
     const a = std.testing.allocator;
-    try std.testing.expectEqual(null, try i18n.mismatch(a, "a={x} {y}", "a={y} {x}"));
-    try std.testing.expectEqualStrings("b", (try i18n.mismatch(a, "a=1\nb=2", "a=1")).?);
-    try std.testing.expectEqualStrings("b", (try i18n.mismatch(a, "a=1", "a=1\nb=2")).?);
-    try std.testing.expectEqualStrings("a", (try i18n.mismatch(a, "a={x}", "a={y}")).?);
-    try std.testing.expectEqualStrings("a", (try i18n.mismatch(a, "a=1", "a={y}")).?);
-    try std.testing.expectEqualStrings("a", (try i18n.mismatch(a, "a=1\na=2", "a=1")).?);
-    try std.testing.expectEqualStrings("a", (try i18n.mismatch(a, "a=1", "a=1\na=2")).?);
-    try std.testing.expectEqual(null, try i18n.mismatch(a, "a={open", "a=b"));
+    try std.testing.expectEqual(null, try comparison.mismatch(a, "a={x} {y}", "a={y} {x}"));
+    try std.testing.expectEqualStrings("b", (try comparison.mismatch(a, "a=1\nb=2", "a=1")).?);
+    try std.testing.expectEqualStrings("b", (try comparison.mismatch(a, "a=1", "a=1\nb=2")).?);
+    try std.testing.expectEqualStrings("a", (try comparison.mismatch(a, "a={x}", "a={y}")).?);
+    try std.testing.expectEqualStrings("a", (try comparison.mismatch(a, "a=1", "a={y}")).?);
+    try std.testing.expectEqualStrings("a", (try comparison.mismatch(a, "a=1\na=2", "a=1")).?);
+    try std.testing.expectEqualStrings("a", (try comparison.mismatch(a, "a=1", "a=1\na=2")).?);
+    try std.testing.expectEqual(null, try comparison.mismatch(a, "a={open", "a=b"));
 }
 
 test "leaks nothing when the memory ends while comparing" {
@@ -165,14 +165,14 @@ test "leaks nothing when the memory ends while comparing" {
 }
 
 fn expectSame(a: std.mem.Allocator) !void {
-    try std.testing.expectEqual(null, try i18n.invalid(a, pt_br, en_us));
+    try std.testing.expectEqual(null, try comparison.invalid(a, pt_br, en_us));
 }
 
 test "asks every file for the keys that format" {
     const a = std.testing.allocator;
-    try std.testing.expectEqual(null, try i18n.invalid(a, pt_br, en_us));
-    try std.testing.expectEqualStrings("format.money", (try i18n.invalid(a, "a=1", "a=1")).?);
-    try std.testing.expectEqual(null, try i18n.mismatch(a, "format.date={dd}", "format.date={day}"));
+    try std.testing.expectEqual(null, try comparison.invalid(a, pt_br, en_us));
+    try std.testing.expectEqualStrings("format.money", (try comparison.invalid(a, "a=1", "a=1")).?);
+    try std.testing.expectEqual(null, try comparison.mismatch(a, "format.date={dd}", "format.date={day}"));
 }
 
 test "lists the pairs of a file by key" {

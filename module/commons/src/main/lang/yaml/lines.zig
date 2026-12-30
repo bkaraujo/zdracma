@@ -3,11 +3,10 @@ const std = @import("std");
 const Allocator = std.mem.Allocator;
 
 const Line = @import("lang/yaml/types.zig").Line;
-const events = @import("serializer/processor.zig");
-const Error = events.Error;
+const serializer = @import("serializer.zig");
 
 /// The lines of `source`; a tab in the indentation is a syntax error and `position` says the line.
-pub fn split(a: Allocator, source: []const u8, position: *usize) Error![]Line {
+pub fn split(a: Allocator, source: []const u8, position: *usize) serializer.Error![]Line {
     var lines: std.ArrayList(Line) = .empty;
     var parts = std.mem.splitScalar(u8, source, '\n');
     while (parts.next()) |part| {

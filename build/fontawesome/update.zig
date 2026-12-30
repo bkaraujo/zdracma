@@ -1,10 +1,10 @@
 //! Writes the icons of `commons/icons.zig` from the npm package of Font Awesome Free, run from the root as
-//! `zig run build/fontawesome/update.zig -- <package directory> module/commons/src/main/icons`, where the package
+//! `zig run build/fontawesome/update.zig -- <package directory> module/commons/src/main/icons/catalog`, where the package
 //! directory is the `package/` of `@fortawesome/fontawesome-free-<version>.tgz`, untarred.
 //! Each `<style>.txt` has a `<name> <path data>` line per SVG of `svgs-full/<style>`, sorted by name, but for the SVGs
 //! of the aliases, copies of the icon's; `aliases.txt`, a `<alias> <name>` line per alias of
 //! `metadata/icon-families.json`, sorted; `LICENSE.txt` is the package's.
-//! After it, update `version` in `icons.zig` and the counts of its tests.
+//! After it, update `version` in `icons/catalog/types.zig` and the counts of its tests.
 const std = @import("std");
 
 /// The styles of the free package: the directories of `svgs-full`, and the names of the files written.

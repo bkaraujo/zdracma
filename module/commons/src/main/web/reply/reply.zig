@@ -1,4 +1,4 @@
-//! Responses with a JSON body, from any Zig value (see `serializer/pipeline.zig` for what can be written).
+//! Responses with a JSON body, from any Zig value (see `serializer.emitValue` for what can be written).
 
 const std = @import("std");
 const Allocator = std.mem.Allocator;

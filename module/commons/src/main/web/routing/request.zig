@@ -12,13 +12,13 @@ pub fn pathParam(self: *const types.WebRequest, name: []const u8) ?[]const u8 {
     return null;
 }
 
-/// The JSON body as a `T` (see `serializer/binding.zig`). The client's `Content-Type` is not consulted.
+/// The JSON body as a `T` (see `serializer/document/binding.zig`). The client's `Content-Type` is not consulted.
 /// `error.Syntax` for invalid JSON; an empty body binds like `null`, so it fails with `error.TypeMismatch`
 /// unless `T` is optional. Answer these with a `Problem` 400.
 pub fn body(self: *const types.WebRequest, comptime T: type) !T {
     const json = @import("lang/json.zig");
     const root = try json.parse(self.arena, self.http.body);
 
-    const document = @import("serializer/document.zig");
-    return document.Document.of(root, .wire).as(T, self.arena);
+    const serializer = @import("serializer.zig");
+    return serializer.Document.of(root, .wire).as(T, self.arena);
 }

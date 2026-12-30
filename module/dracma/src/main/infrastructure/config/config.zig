@@ -6,7 +6,7 @@ const std = @import("std");
 
 const concurrency = @import("commons/concurrency.zig");
 const persistence = @import("commons/persistence.zig");
-const tree = @import("commons/serializer/tree.zig");
+const serializer = @import("commons/serializer.zig");
 const reload = @import("domain/access/reload.zig");
 
 /// Scope of the log lines of this file.
@@ -160,11 +160,11 @@ pub fn parse(arena: std.mem.Allocator, text: []const u8) !Config {
 
     const yaml = @import("commons/lang/yaml.zig");
     const document = try yaml.parse(arena, text) orelse return out;
-    const root = document.get("dracma") orelse tree.Value.null;
-    const server = root.get("server") orelse tree.Value.null;
+    const root = document.get("dracma") orelse serializer.Value.null;
+    const server = root.get("server") orelse serializer.Value.null;
     try fill(arena, Admin, &out.admin, root.get("admin"));
     try fill(arena, Client, &out.client, root.get("client"));
-    const stored = server.get("persistence") orelse tree.Value.null;
+    const stored = server.get("persistence") orelse serializer.Value.null;
     try fill(arena, Database, &out.database, stored.get("database"));
     try fill(arena, concurrency.PoolSettings, &out.pool, stored.get("pool"));
     try fill(arena, concurrency.ThreadPoolOptions, &out.threads, server.get("threads"));
@@ -176,7 +176,7 @@ pub fn parse(arena: std.mem.Allocator, text: []const u8) !Config {
     return out;
 }
 
-fn warnRetired(section: ?tree.Value) void {
+fn warnRetired(section: ?serializer.Value) void {
     const found = section orelse return;
     const logger = @import("commons/logger.zig");
     for (retired_http) |name| {
@@ -184,7 +184,7 @@ fn warnRetired(section: ?tree.Value) void {
     }
 }
 
-fn fill(arena: std.mem.Allocator, comptime T: type, into: *T, section: ?tree.Value) (Error || std.mem.Allocator.Error)!void {
+fn fill(arena: std.mem.Allocator, comptime T: type, into: *T, section: ?serializer.Value) (Error || std.mem.Allocator.Error)!void {
     const found = section orelse return;
     const info = @typeInfo(T).@"struct";
     inline for (info.field_names, info.field_types) |name, Field| {
@@ -192,7 +192,7 @@ fn fill(arena: std.mem.Allocator, comptime T: type, into: *T, section: ?tree.Val
     }
 }
 
-fn convert(arena: std.mem.Allocator, comptime T: type, value: tree.Value) (Error || std.mem.Allocator.Error)!T {
+fn convert(arena: std.mem.Allocator, comptime T: type, value: serializer.Value) (Error || std.mem.Allocator.Error)!T {
     switch (T) {
         []const []const u8 => {
             if (value != .list) return error.InvalidSetting;

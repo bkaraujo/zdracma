@@ -8,7 +8,7 @@ const Attribute = types.Attribute;
 const Builder = types.Builder;
 const Error = types.Error;
 const Node = types.Node;
-const printing = @import("serializer/printing.zig");
+const serializer = @import("serializer.zig");
 
 pub fn init(memory: Allocator) Builder {
     return .{ .allocator = memory };
@@ -16,17 +16,17 @@ pub fn init(memory: Allocator) Builder {
 
 /// `doctype` and the rendered `root`, owned by the caller (`a` should be an arena).
 pub fn document(self: *Builder, dialect: types.Dialect, root: Node) Error![]u8 {
-    var out: printing.Output = .{ .a = self.allocator };
+    var out: serializer.Output = .{ .a = self.allocator };
     try out.add(dialect.doctype());
     return finish(self, &out, root);
 }
 
 pub fn render(self: *Builder, node: Node) Error![]u8 {
-    var out: printing.Output = .{ .a = self.allocator };
+    var out: serializer.Output = .{ .a = self.allocator };
     return finish(self, &out, node);
 }
 
-fn finish(self: *Builder, out: *printing.Output, node: Node) Error![]u8 {
+fn finish(self: *Builder, out: *serializer.Output, node: Node) Error![]u8 {
     if (self.failed) |err| return err;
     try node.into(out);
     return out.text.toOwnedSlice(self.allocator);

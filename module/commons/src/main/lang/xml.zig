@@ -10,19 +10,17 @@ const Allocator = std.mem.Allocator;
 const types = @import("lang/xml/types.zig");
 pub const Emitter = types.Emitter;
 pub const Printer = types.Printer;
-const pipeline = @import("serializer/pipeline.zig");
-const Error = @import("serializer/processor.zig").Error;
-const tree = @import("serializer/tree.zig");
+const serializer = @import("serializer.zig");
 
 /// The tree of an XML text, built in `a` (an arena); repeated siblings are lists. Null for an empty text.
-pub fn parse(a: Allocator, text: []const u8) Error!?tree.Value {
+pub fn parse(a: Allocator, text: []const u8) serializer.Error!?serializer.Value {
     var emitter: Emitter = .{ .source = text, .a = a };
-    return pipeline.build(a, &emitter, .collect);
+    return serializer.build(a, &emitter, .collect);
 }
 
 /// Any value as XML text in the element `root`, owned by the caller (`a` should be an arena).
-pub fn write(a: Allocator, value: anytype, root: []const u8, pretty: bool) Error![]u8 {
+pub fn write(a: Allocator, value: anytype, root: []const u8, pretty: bool) serializer.Error![]u8 {
     var printer = Printer.init(a, root, pretty);
-    try pipeline.emitValue(printer.processor(), value);
+    try serializer.emitValue(printer.processor(), value);
     return printer.text();
 }
