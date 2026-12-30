@@ -3,18 +3,13 @@
 const std = @import("std");
 const Allocator = std.mem.Allocator;
 
-const Error = @import("lang/scss_text.zig").Error;
-const values = @import("lang/scss_value.zig");
-const Value = values.Value;
-
-/// Null: with these arguments it is the function of CSS.
-const Call = *const fn (a: Allocator, given: []const Value) Error!?Value;
-
-/// A function by its two names, empty when it doesn't have one; it takes from `least` to `most` arguments.
-const Function = struct { module: []const u8, global: []const u8 = "", least: usize, most: usize, call: Call };
+const types = @import("lang/scss/types.zig");
+const Error = types.Error;
+const Value = types.Value;
+const values = @import("lang/scss/value.zig");
 
 /// Every function of Sass this subset has, where `call` looks for them.
-const functions = [_]Function{
+const functions = [_]types.Function{
     .{ .module = "math.div", .least = 2, .most = 2, .call = div },
     .{ .module = "math.round", .least = 1, .most = 1, .call = stepped(.round) },
     .{ .module = "math.floor", .least = 1, .most = 1, .call = stepped(.floor) },
@@ -52,7 +47,7 @@ fn div(_: Allocator, given: []const Value) Error!?Value {
     return try values.divide(given[0], given[1]);
 }
 
-fn stepped(comptime kind: enum { round, floor, ceil, abs }) Call {
+fn stepped(comptime kind: enum { round, floor, ceil, abs }) types.Call {
     return struct {
         fn run(_: Allocator, given: []const Value) Error!?Value {
             const number = try values.numberOf(given[0]);
@@ -73,7 +68,7 @@ fn percentage(_: Allocator, given: []const Value) Error!?Value {
     return .{ .number = .{ .value = number.value * 100, .unit = "%" } };
 }
 
-fn colorOf(value: Value) Error!values.Color {
+fn colorOf(value: Value) Error!types.Color {
     return if (value == .color) value.color else error.WrongType;
 }
 
@@ -131,7 +126,7 @@ fn nth(a: Allocator, given: []const Value) Error!?Value {
 }
 
 /// The entries of a map; `()` is an empty one too.
-fn entriesOf(value: Value) Error![]const values.Entry {
+fn entriesOf(value: Value) Error![]const types.Entry {
     if (value == .map) return value.map;
     return if (value == .list and value.list.items.len == 0) &.{} else error.WrongType;
 }
@@ -144,7 +139,7 @@ fn mapHasKey(_: Allocator, given: []const Value) Error!?Value {
     return .{ .boolean = values.get(try entriesOf(given[0]), given[1]) != null };
 }
 
-fn mapSide(comptime side: std.meta.FieldEnum(values.Entry)) Call {
+fn mapSide(comptime side: std.meta.FieldEnum(types.Entry)) types.Call {
     return struct {
         fn run(a: Allocator, given: []const Value) Error!?Value {
             const entries = try entriesOf(given[0]);
@@ -158,7 +153,7 @@ fn mapSide(comptime side: std.meta.FieldEnum(values.Entry)) Call {
 /// The entries of the first with those of the second, which win.
 fn mapMerge(a: Allocator, given: []const Value) Error!?Value {
     const over = try entriesOf(given[1]);
-    var merged: std.ArrayList(values.Entry) = .empty;
+    var merged: std.ArrayList(types.Entry) = .empty;
     for (try entriesOf(given[0])) |entry| {
         try merged.append(a, .{ .key = entry.key, .value = values.get(over, entry.key) orelse entry.value });
     }

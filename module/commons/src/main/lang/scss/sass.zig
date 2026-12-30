@@ -4,8 +4,7 @@
 const std = @import("std");
 const Allocator = std.mem.Allocator;
 
-const texts = @import("lang/scss_text.zig");
-const Error = texts.Error;
+const Error = @import("lang/scss/types.zig").Error;
 
 /// `source` in SCSS; on an error, `line` is where.
 pub fn braced(a: Allocator, source: []const u8, line: *usize) Error![]const u8 {
@@ -19,6 +18,8 @@ pub fn braced(a: Allocator, source: []const u8, line: *usize) Error![]const u8 {
     var goes_on = false;
     var lines = std.mem.splitScalar(u8, source, '\n');
     line.* = 0;
+
+    const texts = @import("lang/scss/text.zig");
     while (lines.next()) |raw| {
         line.* += 1;
         if (line.* > 1) try out.append(a, '\n');

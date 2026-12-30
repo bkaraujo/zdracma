@@ -3,39 +3,7 @@
 const std = @import("std");
 const Allocator = std.mem.Allocator;
 
-/// What can be wrong in a sheet. The place is in the `Position` the compiler keeps.
-pub const Error = error{
-    OutOfMemory,
-    /// Not closed, or not where it can be.
-    Syntax,
-    /// Sass has it, this subset doesn't.
-    Unsupported,
-    /// A value of another kind was expected.
-    WrongType,
-    IncompatibleUnits,
-    DivisionByZero,
-    UnknownVariable,
-    UnknownFunction,
-    UnknownMixin,
-    /// A namespace no `@use` made.
-    UnknownModule,
-    /// More, fewer or other arguments than the parameters.
-    WrongArguments,
-    OutOfRange,
-    /// Rules or calls too deep one inside the other.
-    TooDeep,
-    /// More statements run than a sheet needs: a loop that doesn't end.
-    TooLong,
-    /// A file that uses itself.
-    CircularUse,
-    FileNotFound,
-    ReadFailed,
-    /// A declaration out of any rule.
-    OutsideRule,
-};
-
-/// Where in the sheets.
-pub const Position = struct { file: []const u8 = "", line: usize = 0 };
+const Error = @import("lang/scss/types.zig").Error;
 
 pub fn trimmed(text: []const u8) []const u8 {
     return std.mem.trim(u8, text, " \t\r\n");

@@ -1,19 +1,10 @@
 //! YAML source split into lines: indentation, and the content with comments and trailing space removed.
-
 const std = @import("std");
 const Allocator = std.mem.Allocator;
 
+const Line = @import("lang/yaml/types.zig").Line;
 const events = @import("serializer/processor.zig");
 const Error = events.Error;
-
-/// A line of the source, of which it is a slice; `indent` is how many spaces it begins with.
-pub const Line = struct {
-    /// The line as written, without its line break.
-    raw: []const u8,
-    indent: usize,
-    /// What the line says: no indentation, no comment, no trailing space; empty for a blank or comment line.
-    text: []const u8,
-};
 
 /// The lines of `source`; a tab in the indentation is a syntax error and `position` says the line.
 pub fn split(a: Allocator, source: []const u8, position: *usize) Error![]Line {

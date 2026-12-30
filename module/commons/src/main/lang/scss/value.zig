@@ -1,62 +1,40 @@
-//! The values of SCSS (numbers with units, colors, texts, lists, maps) and what the operators do with them.
+//! What the operators do with the values of SCSS (numbers with units, colors, texts, lists, maps), how they are written, and
+//! the methods of `Value`.
 const std = @import("std");
 const Allocator = std.mem.Allocator;
 
-const Error = @import("lang/scss_text.zig").Error;
+const types = @import("lang/scss/types.zig");
+const Color = types.Color;
+const Error = types.Error;
+const Number = types.Number;
+const Value = types.Value;
 
-/// A number and its unit, `%` included; empty when it has none.
-pub const Number = struct { value: f64, unit: []const u8 = "" };
+pub fn plain(bytes: []const u8) Value {
+    return .{ .text = .{ .bytes = bytes } };
+}
 
-/// Channels from 0 to 255, `alpha` from 0 to 1. `text` is how it was written, while nothing changes it.
-pub const Color = struct { r: f64, g: f64, b: f64, alpha: f64 = 1, text: []const u8 = "" };
+pub fn truthy(self: Value) bool {
+    return switch (self) {
+        .none => false,
+        .boolean => |value| value,
+        else => true,
+    };
+}
 
-/// `quote` is the mark around it; zero, none. The bytes are as written, escapes included.
-pub const Text = struct { bytes: []const u8, quote: u8 = 0 };
-
-/// Values separated by commas or, with `comma` off, by spaces.
-pub const List = struct { items: []const Value, comma: bool };
-
-/// A key of a map and its value.
-pub const Entry = struct { key: Value, value: Value };
-
-/// What an expression results in. It owns nothing: its slices are of the sheet or of the allocator of the evaluation.
-pub const Value = union(enum) {
-    number: Number,
-    color: Color,
-    text: Text,
-    list: List,
-    map: []const Entry,
-    boolean: bool,
-    /// `null`: a declaration with it is left out.
-    none,
-
-    pub fn plain(bytes: []const u8) Value {
-        return .{ .text = .{ .bytes = bytes } };
+/// What it is a list of: a map, of pairs; any other value, of itself.
+pub fn items(self: Value, a: Allocator) Error![]const Value {
+    switch (self) {
+        .list => |list| return list.items,
+        .map => |entries| {
+            const pairs = try a.alloc(Value, entries.len);
+            for (entries, pairs) |entry, *pair| {
+                pair.* = .{ .list = .{ .items = try a.dupe(Value, &.{ entry.key, entry.value }), .comma = false } };
+            }
+            return pairs;
+        },
+        else => return a.dupe(Value, &.{self}),
     }
-
-    pub fn truthy(self: Value) bool {
-        return switch (self) {
-            .none => false,
-            .boolean => |value| value,
-            else => true,
-        };
-    }
-
-    /// What it is a list of: a map, of pairs; any other value, of itself.
-    pub fn items(self: Value, a: Allocator) Error![]const Value {
-        switch (self) {
-            .list => |list| return list.items,
-            .map => |entries| {
-                const pairs = try a.alloc(Value, entries.len);
-                for (entries, pairs) |entry, *pair| {
-                    pair.* = .{ .list = .{ .items = try a.dupe(Value, &.{ entry.key, entry.value }), .comma = false } };
-                }
-                return pairs;
-            },
-            else => return a.dupe(Value, &.{self}),
-        }
-    }
-};
+}
 
 /// `#…` as a color; null when the digits aren't those of one.
 pub fn hex(text: []const u8) ?Color {
@@ -139,7 +117,7 @@ pub fn equal(left: Value, right: Value) bool {
 }
 
 /// The value of `key` in a map.
-pub fn get(entries: []const Entry, key: Value) ?Value {
+pub fn get(entries: []const types.Entry, key: Value) ?Value {
     for (entries) |entry| {
         if (equal(entry.key, key)) return entry.value;
     }

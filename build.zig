@@ -87,8 +87,9 @@ const sass_file = "sass.zig";
 const sass_dir = "module/commons/src/main/lang";
 /// The files of `sass_dir` the compiler is made of: a change in any of them changes the tags of the compiled sheets.
 const sass_sources = [_][]const u8{
-    "css.zig",          "sass.zig",      "scss.zig",            "scss_evaluator.zig", "scss_expression.zig",
-    "scss_functions.zig", "scss_parser.zig", "scss_text.zig", "scss_value.zig",
+    "css.zig",       "css/properties.zig", "css/rules.zig",       "css/types.zig",      "css/values.zig",
+    "scss.zig",      "scss/evaluator.zig", "scss/expression.zig", "scss/functions.zig", "scss/parser.zig",
+    "scss/sass.zig", "scss/sheets.zig",    "scss/text.zig",       "scss/types.zig",     "scss/value.zig",
 };
 /// The tokens of the look, of the web client and of the native interface: `@embedFile("theme.css")` in `theme_source`.
 const theme_sheet = "theme.css";
@@ -593,6 +594,28 @@ fn addAll(into: *std.Build.Module, prefix: []const u8, modules: Modules) void {
     }
 }
 
+/// The directories of a library whose files the other projects import too. Any other `<name>/` beside a `<name>.zig` is
+/// private to the library: the others see only `<name>.zig`.
+const open_dirs = [_][]const u8{ "icons/", "logger/" };
+
+/// The modules of a library the other projects see. The private ones stay out, also because the names each module can
+/// import go to the compiler in a file it refuses over 10 MiB.
+fn publicOf(b: *std.Build, library: Modules) Modules {
+    var result: Modules = .empty;
+    for (library.keys(), library.values()) |name, module| {
+        if (!isPrivate(b, library, name)) result.put(b.allocator, name, module) catch @panic("OOM");
+    }
+    return result;
+}
+
+fn isPrivate(b: *std.Build, library: Modules, name: []const u8) bool {
+    for (open_dirs) |open| if (std.mem.startsWith(u8, name, open)) return false;
+    for (name, 0..) |char, at| {
+        if (char == '/' and library.contains(b.fmt("{s}.zig", .{name[0..at]}))) return true;
+    }
+    return false;
+}
+
 /// The sources of each library, by the name of its project.
 const Libraries = std.array_hash_map.String(Modules);
 
@@ -786,7 +809,7 @@ fn writeQuoted(out: *std.Io.Writer, text: []const u8) std.Io.Writer.Error!void {
 }
 
 fn addDepsTo(into: *std.Build.Module, project: Project, libraries: Libraries) void {
-    for (project.deps) |dep| addAll(into, into.owner.fmt("{s}/", .{dep}), libraries.get(dep).?);
+    for (project.deps) |dep| addAll(into, into.owner.fmt("{s}/", .{dep}), publicOf(into.owner, libraries.get(dep).?));
 }
 
 /// `organized`: the organizer of the imports, which the checks, their tests and every compilation of the sources wait for.
