@@ -31,6 +31,8 @@ pub const Request = union(enum) {
     leave,
     /// A code of Criar usuário for the CPF.
     code: struct { login: []const u8 },
+    /// The totals by month summed again.
+    recount,
 };
 
 pub const Reply = union(enum) {
@@ -38,6 +40,7 @@ pub const Reply = union(enum) {
     report: refusals.Outcome(health.Report),
     done,
     code: refusals.Outcome(facades.Code),
+    recount: refusals.Outcome(@import("domain/admin/totals.zig").Recount),
 };
 
 pub const Args = struct { request: Request };
@@ -48,6 +51,7 @@ fn perform(facade: Facade, scratch: Allocator, args: Args) Reply {
         .state => .{ .sudo = facade.state(scratch) },
         .enter => |found| .{ .sudo = facade.enter(scratch, found.password) },
         .report => .{ .report = facade.report(scratch) },
+        .recount => .{ .recount = facade.recount(scratch) },
         // Asked only by the card of the code, shown where the facade makes them.
         .code => |found| .{ .code = facade.code_fn.?(facade.context, scratch, found.login) },
         .leave => blk: {

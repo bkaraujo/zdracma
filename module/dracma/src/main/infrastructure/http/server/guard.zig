@@ -26,6 +26,8 @@ pub const admin_prefix = prefix ++ "/admin";
 /// The `on_failure` of the server.
 pub const failure = answers.failure;
 pub const sudo_path = admin_prefix ++ "/sudo";
+/// The recalculation of the totals: the one route of the mode that writes in the ledgers.
+pub const totals_path = admin_prefix ++ "/totals";
 
 /// What the guard found, for the route.
 pub const Ticket = struct {
@@ -97,9 +99,10 @@ const unclaimed = Refusal.rule("storage.unclaimed");
 
 /// Whether a request writes in the database: not the ones that only read (the review of an import too, which sends the file
 /// and keeps nothing), nor the ones of the sessions, of the
-/// administrator mode and of Configuração, which the server keeps in memory or nowhere.
+/// administrator mode (but the recalculation of the totals) and of Configuração, which the server keeps in memory or nowhere.
 pub fn writes(method: Method, path: []const u8) bool {
-    if (method == .get or method == .head or administered(path)) return false;
+    if (method == .get or method == .head) return false;
+    if (administered(path)) return std.mem.eql(u8, path, totals_path);
     if (ledgerOf(path)) |route| if (std.mem.eql(u8, route.tail, "/import/review")) return false;
     return !std.mem.eql(u8, path, prefix ++ "/sessions") and !std.mem.eql(u8, path, prefix ++ "/settings");
 }

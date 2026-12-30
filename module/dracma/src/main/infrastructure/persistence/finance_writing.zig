@@ -1,6 +1,7 @@
 //! Keeps a change of the ledger chosen in the standalone mode: for each event, the entity it touched is written as it is
 //! now in the ledger in memory (applied already), or removed when it is gone. Runs inside the transaction the caller
-//! opened. Needs a live server: tested in `test/database.zig`.
+//! opened. The totals by month of every account whose legs changed, before or after, are taken again once, at the end.
+//! Needs a live server: tested in `test/database.zig`.
 const std = @import("std");
 const Allocator = std.mem.Allocator;
 
@@ -13,14 +14,23 @@ const Id = ids.Id;
 const texts = @import("infrastructure/persistence/cell_text.zig");
 const rows = @import("infrastructure/persistence/finance_rows.zig");
 
-/// What every write needs: the connection, the ledger in memory and its id in text, and a scratch arena.
-const At = struct { scratch: Allocator, conn: *pg.Connection, replica: *const Replica, key: []const u8 };
+/// The accounts whose legs changed.
+const Moved = std.array_hash_map.Auto(Id, void);
+
+/// What every write needs: the connection, the ledger in memory and its id in text, a scratch arena, and where the
+/// accounts moved are noted.
+const At = struct { scratch: Allocator, conn: *pg.Connection, replica: *const Replica, key: []const u8, moved: *Moved };
 
 // coverage: off
 pub fn write(scratch: Allocator, conn: *pg.Connection, replica: *const Replica, payloads: []const events.Payload) !void {
     var buffer: [36]u8 = undefined;
-    const at: At = .{ .scratch = scratch, .conn = conn, .replica = replica, .key = ids.text(replica.ledger.id, &buffer) };
+    var moved: Moved = .empty;
+    const at: At = .{ .scratch = scratch, .conn = conn, .replica = replica, .key = ids.text(replica.ledger.id, &buffer), .moved = &moved };
     for (payloads) |payload| try one(at, payload);
+    if (moved.count() == 0) return;
+    const accounts = try rows.array(scratch, moved.keys());
+    try conn.exec(rows.clear_totals, &.{ at.key, accounts });
+    try conn.exec(rows.sum_totals, &.{ at.key, accounts });
 }
 
 // coverage: off
@@ -73,7 +83,9 @@ fn accountOf(at: At, id: Id) !void {
 fn transactionOf(at: At, id: Id) !void {
     const conn = at.conn;
     const found = at.replica.ledger.transactions.find(id) orelse {
-        if (at.replica.held.find(id) == null) try removed(at, rows.delete_transaction, id);
+        if (at.replica.held.find(id) != null) return;
+        try clearLegs(at, try text(at, id));
+        try removed(at, rows.delete_transaction, id);
         return;
     };
 
@@ -84,7 +96,7 @@ fn transactionOf(at: At, id: Id) !void {
     @memcpy(first[1..], header[0..6]);
     try conn.exec(rows.upsert_transaction, &first);
     const key = try text(at, id);
-    try conn.exec(rows.clear_splits, &.{ at.key, key });
+    try clearLegs(at, key);
     const assembler = @import("infrastructure/persistence/transaction_assembler.zig");
 
     const splits = @import("infrastructure/persistence/split_row_mapper.zig");
@@ -94,7 +106,16 @@ fn transactionOf(at: At, id: Id) !void {
         params[0] = at.key;
         @memcpy(params[1..], values[0..11]);
         try conn.exec(rows.insert_split, &params);
+        try at.moved.put(at.scratch, split.leg.account, {});
     }
+}
+
+/// Takes out the legs of the transaction `key`, their accounts noted.
+// coverage: off
+fn clearLegs(at: At, key: []const u8) !void {
+    var answered = try at.conn.query(rows.clear_splits, &.{ at.key, key });
+    defer answered.finish();
+    while (try answered.next()) |row| try at.moved.put(at.scratch, try rows.id(row.get(0)), {});
 }
 
 // coverage: off

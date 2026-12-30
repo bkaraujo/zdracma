@@ -9,6 +9,8 @@
 //! - `DELETE /admin/sudo`: leaves the mode.
 //! - `GET /admin/health`: the health of the server, ready to show (`domain/admin/health.zig`). The route checks the
 //!   administrator and the mode again, whatever let the request in.
+//! - `POST /admin/totals`: sums the totals by month of every ledger again (`application/usecases/recounts.zig`) and
+//!   answers how many were wrong; one that fails is a 503 `admin.totals.failed`.
 const std = @import("std");
 
 const AdminUseCase = @import("application/usecases/admin_use_case.zig").AdminUseCase;
@@ -39,6 +41,7 @@ pub const AdminRoutes = struct {
             .{ .delete, guards.sudo_path, leave },
             .{ .get, guards.admin_prefix ++ "/health", health },
             .{ .post, guards.admin_prefix ++ "/signup-codes", signupCode },
+            .{ .post, guards.totals_path, recount },
         };
         inline for (table) |row| {
             const handler: @import("commons/web/route.zig").Handler = .{ .context = self, .call = comptime answers.contested(row[2]) };
@@ -140,4 +143,15 @@ fn health(context: ?*anyopaque, req: *WebRequest) anyerror!Response {
     if (try guards.unfit(req.arena, &ticket.session, sessions.nowMs(self.sessions.io))) |refused| return refused;
     const report = try self.use_case.report(req.arena);
     return answers.encode(req.arena, .ok, try wire.of(req.arena, report));
+}
+
+fn recount(context: ?*anyopaque, req: *WebRequest) anyerror!Response {
+    const self = of(context);
+    const ticket = guards.ticketOf(req.http) orelse return Response.init(.unauthorized, "");
+    if (try guards.unfit(req.arena, &ticket.session, sessions.nowMs(self.sessions.io))) |refused| return refused;
+    const found = self.use_case.recounts.run(req.arena) catch |err| {
+        @import("commons/logger.zig").warn(module_name, "totals not recalculated: {t}", .{err});
+        return answers.refused(req.arena, @import("domain/admin/admin.zig").recount_failed, .service_unavailable);
+    };
+    return answers.encode(req.arena, .ok, wire.Recount{ .ledgers = found.ledgers, .fixed = found.fixed });
 }

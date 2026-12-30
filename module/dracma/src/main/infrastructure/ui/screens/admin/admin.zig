@@ -1,11 +1,12 @@
-// imports: 19
-// file_length: 476
+// imports: 20
+// file_length: 500
 //! Administração, after the prototype: the health of the server (or of this computer, in the standalone mode), for an
 //! administrator in the administrator mode, a kind of sudo. Opening it asks the password again (Confirme sua senha);
 //! the mode then lasts its time, never renewed by use, with a warning at the top and Sair do modo administrador. The
 //! screen shows what the facade answers, ready: cards of lines, the requests by minute (server only) and the recent
 //! warnings, filtered by level from a list with a live filter. It reads the health again every 5 s, and on Atualizar.
-//! Out of the mode, a card says why and offers Confirmar senha.
+//! Out of the mode, a card says why and offers Confirmar senha. All that is the tab Saúde; the other is Manutenção
+//! (`maintenance.zig`).
 const std = @import("std");
 const Allocator = std.mem.Allocator;
 
@@ -15,6 +16,7 @@ const messages = @import("domain/shared/messages.zig");
 const Refusal = @import("domain/shared/refusal.zig").Refusal;
 const gates = @import("infrastructure/ui/screens/access/gate.zig");
 const Here = gates.Here;
+const maintenances = @import("infrastructure/ui/screens/admin/maintenance.zig");
 const requests = @import("infrastructure/ui/screens/admin/requests.zig");
 const runners = @import("infrastructure/ui/shell/runner.zig");
 const uis = @import("infrastructure/ui/toolkit/ui.zig");
@@ -37,7 +39,7 @@ const levels = [_]dropdowns.Option{
     .{ .text = messages.text("admin.ui.level.failure") },
 };
 
-// fields: 23
+// fields: 24
 pub const Administration = struct {
     facade: facades.AdminFacade,
     lanes: requests.Lanes = .{},
@@ -74,6 +76,7 @@ pub const Administration = struct {
     chosen: usize = 0,
     offset: i32 = 0,
     signup: @import("infrastructure/ui/screens/admin/signup.zig").Signup,
+    maintenance: maintenances.Maintenance,
 
     pub fn init(gpa: Allocator, facade: facades.AdminFacade) Administration {
         return .{
@@ -85,6 +88,7 @@ pub const Administration = struct {
             .arena = .init(gpa),
             .level = .init(gpa),
             .signup = .init(gpa),
+            .maintenance = .init(gpa),
         };
     }
 
@@ -94,6 +98,7 @@ pub const Administration = struct {
         self.coding.deinit();
         self.level.deinit();
         self.signup.deinit();
+        self.maintenance.deinit();
         self.arena.deinit();
         self.password.deinit();
     }
@@ -113,6 +118,7 @@ pub const Administration = struct {
         self.forget();
         self.chosen = 0;
         self.offset = 0;
+        self.maintenance.clear();
     }
 
     /// When the screen wants its next frame: the next reading, or the end of the mode.
@@ -122,9 +128,18 @@ pub const Administration = struct {
     }
 
     fn forget(self: *Administration) void {
-        if (self.phase != .on) self.signup.clear();
+        if (self.phase != .on) {
+            self.signup.clear();
+            self.maintenance.confirming = false;
+        }
         self.report = null;
         _ = self.arena.reset(.retain_capacity);
+    }
+
+    /// The mode ended: what was shown in it goes.
+    pub fn over(self: *Administration) void {
+        self.phase = .expired;
+        self.forget();
     }
 
     /// The mode as the facade tells it.
@@ -185,8 +200,8 @@ pub const Administration = struct {
                     .refused => |why| try self.refused(here, why),
                 }
             },
-            // Asked by `leaving`, whose answer is not taken; the code, by `coding`.
-            .leave, .code => unreachable,
+            // Asked by `leaving`, whose answer is not taken; the code, by `coding`; the totals, by `maintenance`.
+            .leave, .code, .recount => unreachable,
         }
     }
 
@@ -198,11 +213,7 @@ pub const Administration = struct {
     }
 
     fn refused(self: *Administration, here: Here, why: Refusal) !void {
-        if (std.mem.eql(u8, why.key, "admin.sudo.required")) {
-            self.phase = .expired;
-            self.forget();
-            return;
-        }
+        if (std.mem.eql(u8, why.key, "admin.sudo.required")) return self.over();
         if (self.ended(why)) return;
         // A notice over the window, once until the refusal changes: the health reads again every few seconds.
         const text = try here.said(why);
@@ -227,14 +238,17 @@ pub fn build(self: *Administration, here: Here) !void {
 /// The state of the mode before the frame: asked on the first visit, ended when its time is up, read again when due (failed or not).
 fn prepare(self: *Administration, here: Here) !void {
     try self.settle(here);
+    try maintenances.settle(self, here);
     if (self.phase == .unknown) {
         self.phase = .asking;
         self.back = .locked;
         try self.ask(here, .state);
     }
-    if (self.phase == .on and here.now >= self.until_ms) {
-        self.phase = .expired;
-        self.forget();
+    if (self.phase == .on and here.now >= self.until_ms) self.over();
+    // A health measured before the recalculation ended does not have it: the one asked now does.
+    if (self.maintenance.stale and !self.asking.waiting) {
+        self.maintenance.stale = false;
+        self.read_ms = here.now - refresh_ms;
     }
     const asked = self.asked;
     self.asked = false;
@@ -246,6 +260,9 @@ fn prepare(self: *Administration, here: Here) !void {
 /// In the mode: the warning, the tools, the cards, the requests and the warnings of the log.
 fn shown(self: *Administration, here: Here) !void {
     try banner(self, here);
+    const tab_bars = @import("infrastructure/ui/widgets/tabs.zig");
+    if (try tab_bars.tabs(here.ui, here.theme, .{ .name = "tabs" }, &maintenances.tabs, &self.maintenance.tab)) self.offset = 0;
+    if (self.maintenance.tab == 1) return maintenances.build(self, here);
     try tools(self, here);
     if (self.facade.code_fn != null) try @import("infrastructure/ui/screens/admin/signup.zig").build(self, here);
     const report = self.report orelse return;
@@ -469,6 +486,7 @@ fn locked(self: *Administration, here: Here) !void {
 pub fn overlays(self: *Administration, here: Here, login: []const u8) !void {
     const offer: dropdowns.Offer = .{ .options = &levels, .none = messages.text("admin.ui.level.none") };
     if (try dropdowns.popup(here.ui, here.theme, .{ .name = "levels" }, &self.level, offer)) |picked| self.chosen = picked;
+    try maintenances.overlay(self, here);
     if (self.phase != .asking) return;
 
     const passwords = @import("infrastructure/ui/screens/admin/password.zig");

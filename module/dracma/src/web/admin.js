@@ -3,7 +3,8 @@
  * Configuração and Sair. The password is typed again (Confirme sua senha) to enter the administrator mode, which lasts
  * its minutes and does not renew with use. In the mode: the warning with Sair do modo administrador, the cards of the
  * health, the requests by minute and the recent warnings filtered by level, read again every 5 s and on Atualizar.
- * The server computes and formats every figure (GET /admin/health); the screen only draws it.
+ * The server computes and formats every figure (GET /admin/health); the screen only draws it. All that is the tab Saúde;
+ * the other, Manutenção, recalculates the totals by month (POST /admin/totals) and shows the last recalculation.
  */
 (() => {
     "use strict";
@@ -15,7 +16,7 @@
 
     /** The mode: unknown until asked; locked, on or expired. */
     const state = {token: null, phase: "unknown", untilMs: 0, until: "", lastsMs: 900_000, report: null, failed: "", level: "all",
-        asked: "", code: null, codeSaid: ""};
+        asked: "", code: null, codeSaid: "", tab: 0, running: false};
     let timer = null;
     let drawn = null;
 
@@ -214,9 +215,89 @@
                 h("span.caption", made ? App.t("admin.ui.signup.note", {login: made.login, until: made.until}) : "")));
     };
 
+    /** Whether the token of the session is still the one of `state`: an answer of another session changes nothing. */
+    const mine = (token) => state.token === token;
+
+    const recount = async (dialog) => {
+        dialog.close();
+        const token = state.token;
+        state.running = true;
+        again();
+        let done = null;
+        try {
+            done = await App.api("POST", "/admin/totals", {as: "admin.Recount"});
+        } catch (error) {
+            if (!(error instanceof App.Offline)) throw error;
+            Toast.show(App.said({key: "server.unreachable"}));
+        } finally {
+            if (mine(token)) state.running = false;
+        }
+        if (!mine(token)) return;
+        if (!done) return again();
+        if (!done.ok && done.refused.key === "admin.sudo.required") {
+            state.phase = "expired";
+            state.report = null;
+            return again();
+        }
+        if (!done.ok) {
+            Toast.show(App.said(done.refused));
+            return again();
+        }
+        const fixed = Number(done.value.fixed);
+        Toast.show(fixed === 0 ? App.t("admin.ui.totals.told.none")
+            : fixed === 1 ? App.t("admin.ui.totals.told.one") : App.t("admin.ui.totals.told.many", {n: fixed}));
+        // The health brings what it found.
+        await read();
+    };
+
+    const lastOf = (last) => {
+        if (!last) return h("p.muted", {"data-empty": ""}, App.t("admin.ui.totals.none"));
+        const line = (name, value, tone = "") => h("div.admin-line", h("span.muted", App.t(`admin.ui.totals.${name}`)), h("strong", {class: tone, "data-total": name}, value));
+        return [line("last", last.when), line("ledgers", last.ledgers), line("fixed", last.fixed, last.wrong ? "attention" : ""), line("duration", last.duration),
+            h(last.wrong ? "p" : "p.muted", App.t(last.wrong ? "admin.ui.totals.wrong" : "admin.ui.totals.right"))];
+    };
+
+    const maintenance = () => {
+        const run = h("button.primary", {type: "button", "data-action": "recount"}, App.t(state.running ? "admin.ui.totals.running" : "admin.ui.totals.run"));
+        run.disabled = state.running;
+        run.addEventListener("click", () => Dialog.open({
+            title: App.t("admin.ui.totals.run"),
+            lines: [[App.t("admin.ui.totals.confirm.every"), "muted"], [App.t("admin.ui.totals.confirm.waits"), "muted"]],
+            button: App.t("admin.ui.totals.confirm"),
+            danger: false,
+            width: 460,
+            line: false,
+            confirm: recount,
+        }));
+        return h("section.card", {"data-totals": ""}, h("strong", App.t("admin.ui.totals.title")), h("p.caption", App.t("admin.ui.totals.text")),
+            h("div.row", run), h("div.admin-totals", {"aria-live": "polite"}, state.report ? lastOf(state.report.totals) : null));
+    };
+
+    const tabs = () => {
+        const names = [App.t("admin.ui.tab.health"), App.t("admin.ui.tab.maintenance")];
+        const choose = (chosen) => {
+            state.tab = chosen;
+            again();
+            drawn?.querySelector(`[data-tab="${chosen}"]`)?.focus();
+        };
+        return h("div.tabs", {role: "tablist"}, names.map((name, index) => {
+            const tab = h("button", {type: "button", role: "tab", "data-tab": index, "aria-selected": String(index === state.tab)}, name);
+            tab.addEventListener("click", () => choose(index));
+            tab.addEventListener("keydown", (event) => {
+                const step = {ArrowLeft: -1, ArrowRight: 1}[event.key];
+                if (!step || event.altKey || !names[index + step]) return;
+                event.preventDefault();
+                choose(index + step);
+            });
+            return tab;
+        }));
+    };
+
+    /** In the mode: the warning and the tab chosen. */
     const health = () => {
+        if (state.tab === 1) return h("div.admin", banner(), tabs(), maintenance());
         const report = state.report;
-        return h("div.admin", banner(), tools(), signupCard(),
+        return h("div.admin", banner(), tabs(), tools(), signupCard(),
             report ? h("div.admin-cards", report.cards.map(card)) : null,
             report && report.minutes.length > 0 ? minutes(report.minutes) : null,
             report ? notices(report.notices) : null);
@@ -248,7 +329,7 @@
         drawn = body;
         // Another session (Sair, then Entrar) starts from the state of the server again.
         const token = App.session.get()?.token ?? null;
-        if (state.token !== token) Object.assign(state, {token, phase: "unknown", report: null, failed: "", level: "all", asked: "", code: null, codeSaid: ""});
+        if (state.token !== token) Object.assign(state, {token, phase: "unknown", report: null, failed: "", level: "all", asked: "", code: null, codeSaid: "", tab: 0, running: false});
         watch();
         if (state.phase === "unknown") return start(body);
         if (state.phase === "on" && Date.now() >= state.untilMs) {

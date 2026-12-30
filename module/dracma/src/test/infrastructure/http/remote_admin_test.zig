@@ -132,3 +132,21 @@ test "the code of a CPF is generated on the server; refused or out of reach, it 
     setup.loop.down = true;
     try equalText("server.unreachable", issue(facade.context, scratch, "11144477735").refused.key);
 }
+
+test "the totals are recalculated on the server; refused, failing or out of reach, it is said" {
+    var setup: Setup = undefined;
+    try setup.init();
+    defer setup.deinit();
+    const scratch = setup.api.allocator();
+    _ = setup.access.facade().signIn("529.982.247-25", "segredo123").done;
+    const facade = setup.admin.facade();
+    try expect(facade.every_ledger);
+    try equalText("admin.sudo.required", facade.recount(scratch).refused.key);
+    _ = facade.enter(scratch, "segredo123").done;
+    try equal(@as(u32, 3), facade.recount(scratch).done.ledgers);
+    try equalText("0", facade.report(scratch).done.totals.?.fixed);
+    setup.api.totals.fails = true;
+    try equalText("admin.totals.failed", facade.recount(scratch).refused.key);
+    setup.loop.down = true;
+    try equalText("server.unreachable", facade.recount(scratch).refused.key);
+}

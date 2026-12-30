@@ -39,6 +39,17 @@ test "every table of the ledger is behind the wall" {
     try std.testing.expectEqual(13, walled);
 }
 
+test "the totals are behind the wall too, and the view of their sums reads as who asks" {
+    const totals = migrations.all[11].script;
+    for ([_][]const u8{
+        "alter table finance.account_month enable row level security",
+        "create policy members_read on finance.account_month for select",
+        "create policy members_write on finance.account_month for all",
+        "create view finance.account_month_sum with (security_invoker = true)",
+        "revoke all on function finance.import_legacy_rows(text) from public, dracma_user",
+    }) |needed| try std.testing.expect(std.mem.indexOf(u8, totals, needed) != null);
+}
+
 test "the checksum is the SHA-256 of the script" {
     const sum = migrations.checksum("abc");
     try std.testing.expectEqualStrings("ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad", &sum);

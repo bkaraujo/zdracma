@@ -50,5 +50,7 @@ pub fn waitAfter(count: u32, max: u32) i64 {
 /// The refusals of the mode.
 pub const refused_password = Refusal.rule("admin.password.refused");
 pub const required = Refusal.rule("admin.sudo.required");
+/// The recalculation of the totals stopped: the ledgers already checked are right.
+pub const recount_failed = Refusal.rule("admin.totals.failed");
 pub const wait = Refusal.rule("admin.password.wait");
 pub const not_admin = Refusal.notFound("admin.not_admin");

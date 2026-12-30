@@ -6,6 +6,7 @@ const std = @import("std");
 const Allocator = std.mem.Allocator;
 
 const health = @import("domain/admin/health.zig");
+const Recount = @import("domain/admin/totals.zig").Recount;
 const refusals = @import("domain/shared/refusal.zig");
 const Refusal = refusals.Refusal;
 
@@ -21,6 +22,9 @@ pub const AdminFacade = struct {
     enter_fn: *const fn (*anyopaque, Allocator, []const u8) refusals.Outcome(Sudo),
     leave_fn: *const fn (*anyopaque) void,
     report_fn: *const fn (*anyopaque, Allocator) refusals.Outcome(health.Report),
+    recount_fn: *const fn (*anyopaque, Allocator) refusals.Outcome(Recount),
+    /// Whether the recalculation takes every ledger, or only those the user writes in (standalone).
+    every_ledger: bool = true,
     /// Only where Criar usuário asks for a code (client mode).
     code_fn: ?*const fn (*anyopaque, Allocator, []const u8) refusals.Outcome(Code) = null,
 
@@ -39,5 +43,10 @@ pub const AdminFacade = struct {
     /// The report's texts live in `scratch`.
     pub fn report(self: AdminFacade, scratch: Allocator) refusals.Outcome(health.Report) {
         return self.report_fn(self.context, scratch);
+    }
+
+    /// Sums the totals by month again; one that fails is refused as `admin.totals.failed`.
+    pub fn recount(self: AdminFacade, scratch: Allocator) refusals.Outcome(Recount) {
+        return self.recount_fn(self.context, scratch);
     }
 };
