@@ -35,7 +35,6 @@ const Loop = struct {
         self.calls += 1;
         if (self.canned) |reply| return reply;
         var token: ?[]const u8 = null;
-        self.api.views = "";
         for (call.headers) |field| {
             if (std.mem.eql(u8, field.name, "authorization")) token = field.value["Bearer ".len..];
             if (std.mem.eql(u8, field.name, @import("infrastructure/http/wire/view_wire.zig").field)) self.api.views = field.value;

@@ -9,12 +9,12 @@ const refusals = @import("domain/shared/refusal.zig");
 const gates = @import("infrastructure/ui/screens/access/gate.zig");
 const Here = gates.Here;
 const Administration = @import("infrastructure/ui/screens/admin/admin.zig").Administration;
-const lines = @import("infrastructure/ui/screens/form/preferences.zig");
 const editors = @import("infrastructure/ui/widgets/editor.zig");
+const toasts = @import("infrastructure/ui/widgets/toast.zig");
 
 pub const Signup = struct {
     login: editors.Editor,
-    said: lines.Line = .{},
+    said: toasts.Note = .{},
     /// The code generated and for whom: kept on the screen until another, or until the mode ends.
     code: gates.Kept(16) = .{},
     note: gates.Kept(128) = .{},

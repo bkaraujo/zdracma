@@ -71,8 +71,7 @@ const Setup = struct {
     }
 
     fn notice(self: *Setup) []const u8 {
-        const toasts = &self.desk.application.preferences.toasts;
-        return if (toasts.count == 0) "" else toasts.text(toasts.count - 1);
+        return self.desk.notice();
     }
 
     fn quiet(self: *Setup) void {

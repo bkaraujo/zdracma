@@ -161,13 +161,14 @@ const App = (() => {
 
     /**
      * A call of the API (/api/v1 + path): `send` the type of `body`, `as` the type of the answer, as "access.Session".
+     * `shown` false: a read that fills a form and is not on the screen, which a change need not bring again (`views`).
      * Answers {status, ok, value, refused}: `value` the answer when ok, `refused` the Refused of the server otherwise.
      * A 401 ends only the session the call was made in: one that comes late says nothing of the session opened since.
      * A change made on what another person changed tells "changed" to the screen that made it, which is read again.
      */
-    const api = async (method, path, {send, body, as} = {}) => {
+    const api = async (method, path, {send, body, as, shown = true} = {}) => {
         const reading = method === "GET";
-        const known = reading && as ? views.take(path) : null;
+        const known = reading && as && shown ? views.take(path) : null;
         if (known) return {status: 200, ok: true, value: Protobuf.decode(as, known)};
         const headers = {accept: "application/x-protobuf"};
         const named = reading ? "" : views.names(path);

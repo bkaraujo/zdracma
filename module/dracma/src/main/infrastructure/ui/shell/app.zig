@@ -89,7 +89,7 @@ pub const Application = struct {
     preferences: preferences.Preferences,
     /// The time of the frame (`Frame.now`).
     now: i64 = 0,
-    /// The version of the book whose change was already told.
+    /// The notice of the book already told (`Book.said`).
     told: u64 = 0,
     /// The session of the standalone mode: Entrar and Escolher livro before the shell; none in the other modes.
     gate: ?*gates.Gate = null,
@@ -347,7 +347,7 @@ pub const Application = struct {
         var book = found catch |err| return self.unopened(gate, scratch, err);
         book.runner = self.queues.write;
         book.local = self.queues.local;
-        self.told = book.version;
+        self.told = book.said;
         self.book = book;
         // Read on the runner, the ledger is told as open now that it is. There is one: `wanted` is its id.
         if (self.queues.write == null) return;
@@ -475,11 +475,11 @@ pub const Application = struct {
         return self.preferences.build(&self.ui, &self.theme, .{ .scratch = scratch, .catalog = self.catalog, .now = self.now });
     }
 
-    /// A change of the book on this frame shows its notice.
+    /// What the book said on this frame shows as a notice.
     fn tell(self: *Application) void {
         const book = if (self.book) |*found| found else return;
-        if (book.version == self.told) return;
-        self.told = book.version;
+        if (book.said == self.told) return;
+        self.told = book.said;
         const text = book.notice.text();
         if (text.len > 0) self.preferences.toasts.push(text, self.now);
     }

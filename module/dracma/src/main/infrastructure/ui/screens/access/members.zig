@@ -14,12 +14,12 @@ const entry = @import("infrastructure/ui/screens/access/entry.zig");
 const gates = @import("infrastructure/ui/screens/access/gate.zig");
 const Gate = gates.Gate;
 const Here = gates.Here;
-const lines = @import("infrastructure/ui/screens/form/preferences.zig");
 const uis = @import("infrastructure/ui/toolkit/ui.zig");
 const buttons = @import("infrastructure/ui/widgets/button.zig");
 const dropdowns = @import("infrastructure/ui/widgets/dropdown.zig");
 const editors = @import("infrastructure/ui/widgets/editor.zig");
 const texts = @import("infrastructure/ui/widgets/text.zig");
+const toasts = @import("infrastructure/ui/widgets/toast.zig");
 
 /// The options of the role of an invitation, as the list shows them.
 const roles = [_]dropdowns.Option{ .{ .text = access.invitable[0].name() }, .{ .text = access.invitable[1].name() } };
@@ -39,9 +39,9 @@ pub const Membership = struct {
     confirm: ?Confirm = null,
     /// How far the screen is scrolled.
     offset: i32 = 0,
-    said_name: lines.Line = .{},
-    said_invite: lines.Line = .{},
-    said_confirm: lines.Line = .{},
+    said_name: toasts.Note = .{},
+    said_invite: toasts.Note = .{},
+    said_confirm: toasts.Note = .{},
 
     pub fn init(gpa: Allocator) Membership {
         return .{ .name = .init(gpa), .login = .init(gpa), .list = .init(gpa), .typed = .init(gpa) };

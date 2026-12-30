@@ -225,7 +225,7 @@
         const here = App.still();
         let accounts;
         try {
-            accounts = await App.api("GET", `/ledgers/${ledgerId()}/chart`, {as: "screen.Chart"});
+            accounts = await App.api("GET", `/ledgers/${ledgerId()}/chart`, {as: "screen.Chart", shown: false});
         } catch (error) {
             return failed(error);
         }

@@ -49,7 +49,7 @@ pub const Budget = struct {
     pub fn build(self: *Budget, ui: *Ui, theme: *const themes.Theme, context: *Context) !void {
         const clock = @import("commons/clock.zig");
         var watch: clock.Stopwatch = .start();
-        const version = context.book.version;
+        const told = context.book.said;
         if (context.tool) |tool| switch (tool) {
             .copy => self.write.confirming = .copy,
             .clear => self.write.confirming = .clear,
@@ -89,7 +89,7 @@ pub const Budget = struct {
         try self.settle(context, shown.items);
         // Salvar with nothing left to keep says so all the same.
         // One on its way says it when it is kept.
-        if (context.tool == .save and self.said.len == 0 and context.book.version == version and !context.book.writing()) {
+        if (context.tool == .save and self.said.len == 0 and context.book.said == told and !context.book.writing()) {
             context.book.say(messages.text("budget.ui.saved"));
         }
         if (picked) |at| if (self.editing == null) self.pick(context, shown.items, at);
