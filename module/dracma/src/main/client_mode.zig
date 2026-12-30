@@ -25,17 +25,16 @@ pub fn run(init: std.process.Init, text: []const u8) !void {
         return err;
     };
 
-    const Client = @import("commons/protocol/http/client.zig").Client;
-    const reach: @import("commons/protocol/http/client.zig").Config = .{
+    const reach: @import("commons/protocol/http.zig").ClientConfig = .{
         .host = where.host,
         .port = where.port,
         .timeout_ms = settings.client.timeout_ms,
         .connect_timeout_ms = settings.client.connect_timeout_ms,
     };
     // Two connections: what is changed goes over one, what is only read over the other, so that neither waits.
-    var http = Client.init(init.gpa, init.io, reach);
+    var http = @import("commons/protocol/http.zig").Client.init(init.gpa, init.io, reach);
     defer http.deinit();
-    var other = Client.init(init.gpa, init.io, reach);
+    var other = @import("commons/protocol/http.zig").Client.init(init.gpa, init.io, reach);
     defer other.deinit();
     const remotes = @import("infrastructure/http/client/remote.zig");
     var remote: remotes.Remote = .{ .gpa = init.gpa, .transport = remotes.transportOf(&http) };

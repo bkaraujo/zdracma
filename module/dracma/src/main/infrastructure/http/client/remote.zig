@@ -6,8 +6,7 @@ const std = @import("std");
 const Allocator = std.mem.Allocator;
 
 const logger = @import("commons/logger.zig");
-const calls = @import("commons/protocol/http/call.zig");
-const Method = @import("commons/protocol/http/method.zig").Method;
+const http = @import("commons/protocol/http.zig");
 const Refusal = @import("domain/shared/refusal.zig").Refusal;
 
 /// Scope of the log lines of this file.
@@ -25,22 +24,21 @@ pub const Error = error{
 /// How a call reaches the server.
 pub const Transport = struct {
     context: *anyopaque,
-    send_fn: *const fn (*anyopaque, Allocator, calls.Call) Error!calls.Reply,
+    send_fn: *const fn (*anyopaque, Allocator, http.Call) Error!http.Reply,
 
-    pub fn send(self: Transport, arena: Allocator, call: calls.Call) Error!calls.Reply {
+    pub fn send(self: Transport, arena: Allocator, call: http.Call) Error!http.Reply {
         return self.send_fn(self.context, arena, call);
     }
 };
 
 /// The transport over the HTTP client of `commons`; valid while `client` is.
-pub fn transportOf(client: *@import("commons/protocol/http/client.zig").Client) Transport {
+pub fn transportOf(client: *http.Client) Transport {
     return .{ .context = client, .send_fn = sendHttp };
 }
 
 // coverage: off
-fn sendHttp(context: *anyopaque, arena: Allocator, call: calls.Call) Error!calls.Reply {
-    const Client = @import("commons/protocol/http/client.zig").Client;
-    const client: *Client = @ptrCast(@alignCast(context));
+fn sendHttp(context: *anyopaque, arena: Allocator, call: http.Call) Error!http.Reply {
+    const client: *http.Client = @ptrCast(@alignCast(context));
     return client.send(arena, call) catch |err| switch (err) {
         error.Unreachable => error.Unreachable,
         error.OutOfMemory => error.OutOfMemory,
@@ -53,10 +51,9 @@ fn sendHttp(context: *anyopaque, arena: Allocator, call: calls.Call) Error!calls
 
 /// What the server answered: its status and, when it sent one, the body as a `T`; a refusal comes as `Refused`.
 pub fn Outcome(comptime T: type) type {
-    const Status = @import("commons/protocol/http/status.zig").Status;
     return union(enum) {
         done: T,
-        refused: struct { status: Status, refusal: Refusal },
+        refused: struct { status: http.Status, refusal: Refusal },
     };
 }
 
@@ -120,10 +117,10 @@ pub const Remote = struct {
     /// none). A status of 2xx is `done`; one of 4xx is `refused`, with the refusal of its body (without one: the session
     /// ended for a 401, `access.denied` for a 403, `access.ledger.gone` for a 404, `server.failed` for any other); anything else is `Failed`.
     // parameters: 6
-    pub fn call(self: *Remote, comptime T: type, arena: Allocator, method: Method, path: []const u8, body: anytype) Error!Outcome(T) {
+    pub fn call(self: *Remote, comptime T: type, arena: Allocator, method: http.Method, path: []const u8, body: anytype) Error!Outcome(T) {
         const protobuf = @import("commons/protobuf.zig");
         const bytes = if (@TypeOf(body) == @TypeOf(null)) "" else try encode(arena, body);
-        var fields: std.ArrayList(@import("commons/protocol/http/headers.zig").Entry) = .empty;
+        var fields: std.ArrayList(http.Entry) = .empty;
         try fields.append(arena, .{ .name = "content-type", .value = "application/x-protobuf" });
         if (try self.bearer(arena)) |value| try fields.append(arena, .{ .name = "authorization", .value = value });
 

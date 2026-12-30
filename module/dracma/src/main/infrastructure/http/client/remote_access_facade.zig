@@ -7,6 +7,7 @@ const Allocator = std.mem.Allocator;
 
 const facades = @import("application/ports/access_facade.zig");
 const logger = @import("commons/logger.zig");
+const http = @import("commons/protocol/http.zig");
 const access = @import("domain/access/access.zig");
 const Named = @import("domain/preferences/settings.zig").Named;
 const Id = @import("domain/shared/id.zig").Id;
@@ -192,21 +193,21 @@ pub const RemoteAccessFacade = struct {
     }
 
     /// A write: null when the server took it, else why not.
-    fn write(self: *RemoteAccessFacade, method: Method, path: []const u8, body: anytype) ?Refusal {
+    fn write(self: *RemoteAccessFacade, method: http.Method, path: []const u8, body: anytype) ?Refusal {
         var arena = std.heap.ArenaAllocator.init(self.remote.gpa);
         defer arena.deinit();
         return self.writeIn(arena.allocator(), method, path, body);
     }
 
     /// `write` to a path with an id.
-    fn writeAt(self: *RemoteAccessFacade, method: Method, comptime rest: []const u8, id: Id, body: anytype) ?Refusal {
+    fn writeAt(self: *RemoteAccessFacade, method: http.Method, comptime rest: []const u8, id: Id, body: anytype) ?Refusal {
         var arena = std.heap.ArenaAllocator.init(self.remote.gpa);
         defer arena.deinit();
         const path = remotes.route(arena.allocator(), rest, id) catch |err| return refusalOf(err);
         return self.writeIn(arena.allocator(), method, path, body);
     }
 
-    fn writeIn(self: *RemoteAccessFacade, arena: Allocator, method: Method, path: []const u8, body: anytype) ?Refusal {
+    fn writeIn(self: *RemoteAccessFacade, arena: Allocator, method: http.Method, path: []const u8, body: anytype) ?Refusal {
         const outcome = self.remote.call(void, arena, method, path, body) catch |err| return refusalOf(err);
         return switch (outcome) {
             .done => null,
@@ -225,8 +226,6 @@ pub const RemoteAccessFacade = struct {
         };
     }
 };
-
-const Method = @import("commons/protocol/http/method.zig").Method;
 
 /// The items of the server as the screens take them; one they cannot take fails the list.
 fn converted(comptime T: type, scratch: Allocator, items: anytype, comptime convert: anytype) ![]const T {

@@ -18,8 +18,8 @@ pub const Served = struct {
     reactor: @import("commons/concurrency/reactor.zig").Reactor,
     api: Api,
     files: @import("commons/web/static_files.zig").StaticFiles,
-    filters: [2]@import("commons/protocol/http/server.zig").Filter,
-    server: @import("commons/protocol/http/server.zig").Server,
+    filters: [2]@import("commons/protocol/http.zig").Filter,
+    server: @import("commons/protocol/http.zig").Server,
 
     /// Made in place: the server points at it.
     fn start(self: *Served) !void {
@@ -40,8 +40,8 @@ pub const Served = struct {
     }
 
     fn listen(self: *Served, port: u16) !void {
-        const servers = @import("commons/protocol/http/server.zig");
-        self.server = servers.Server.init(gpa, io, .{ .handler = self.api.dispatcher.handler(), .filters = &self.filters });
+        const http = @import("commons/protocol/http.zig");
+        self.server = http.Server.init(gpa, io, .{ .handler = self.api.dispatcher.handler(), .filters = &self.filters });
         try self.server.start(port, &self.reactor);
     }
 

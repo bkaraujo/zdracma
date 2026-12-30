@@ -1,67 +1,34 @@
 //! Status codes of the responses this layer produces, with their reason phrases.
 
-const std = @import("std");
+const types = @import("protocol/http/message/types.zig");
+const Status = types.Status;
 
-/// Non-exhaustive: any code in 100..599 can be carried with `Status.custom`.
-pub const Status = enum(u16) {
-    ok = 200,
-    created = 201,
-    accepted = 202,
-    no_content = 204,
-    moved_permanently = 301,
-    found = 302,
-    see_other = 303,
-    not_modified = 304,
-    bad_request = 400,
-    unauthorized = 401,
-    forbidden = 403,
-    not_found = 404,
-    method_not_allowed = 405,
-    request_timeout = 408,
-    conflict = 409,
-    length_required = 411,
-    payload_too_large = 413,
-    unsupported_media_type = 415,
-    unprocessable_content = 422,
-    locked = 423,
-    too_many_requests = 429,
-    header_fields_too_large = 431,
-    internal_server_error = 500,
-    not_implemented = 501,
-    bad_gateway = 502,
-    service_unavailable = 503,
-    _,
+/// A status outside the named ones; null when `number` is not in 100..599.
+pub fn custom(number: u16) ?Status {
+    if (number < 100 or number > 599) return null;
+    return @fromBackingInt(@intCast(number));
+}
 
-    /// A status outside the named ones; null when `code` is not in 100..599.
-    pub fn custom(number: u16) ?Status {
-        if (number < 100 or number > 599) return null;
-        return @enumFromInt(number);
+pub fn code(self: Status) u16 {
+    return @backingInt(self);
+}
+
+/// The reason phrase, or an empty string for a custom code.
+pub fn reason(self: Status) []const u8 {
+    for (reasons) |row| {
+        if (row.status == self) return row.text;
     }
+    return "";
+}
 
-    pub fn code(self: Status) u16 {
-        return @intFromEnum(self);
-    }
-
-    /// The reason phrase, or an empty string for a custom code.
-    pub fn reason(self: Status) []const u8 {
-        for (reasons) |row| {
-            if (row.status == self) return row.text;
-        }
-        return "";
-    }
-
-    /// 1xx, 204 and 304 carry no body.
-    pub fn hasBody(self: Status) bool {
-        const value = self.code();
-        return value >= 200 and value != 204 and value != 304;
-    }
-};
-
-/// A named status and its reason phrase.
-const Row = struct { status: Status, text: []const u8 };
+/// 1xx, 204 and 304 carry no body.
+pub fn hasBody(self: Status) bool {
+    const value = self.code();
+    return value >= 200 and value != 204 and value != 304;
+}
 
 /// The phrase of each named status; a custom code has none.
-const reasons = [_]Row{
+const reasons = [_]types.Reason{
     .{ .status = .ok, .text = "OK" },
     .{ .status = .created, .text = "Created" },
     .{ .status = .accepted, .text = "Accepted" },

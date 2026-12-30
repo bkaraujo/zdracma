@@ -4,47 +4,51 @@ const testing = std.testing;
 const Allocator = std.mem.Allocator;
 const Writer = std.Io.Writer;
 
-const frame = @import("protocol/http2/frame.zig");
-const hpack = @import("protocol/http2/hpack.zig");
-const sessions = @import("protocol/http2/session.zig");
-const Session = sessions.Session;
-const message = @import("protocol/http/message.zig");
+const http = @import("protocol/http.zig");
+const http2 = @import("protocol/http2.zig");
+const Session = http2.Session;
+const hpack = @import("protocol/http2/hpack/hpack.zig");
+const hpack_types = @import("protocol/http2/hpack/types.zig");
+const Field = hpack_types.Field;
+const frame = @import("protocol/http2/wire/frame.zig");
+const types = @import("protocol/http2/wire/types.zig");
+const ErrorCode = types.ErrorCode;
 
-fn chunks(_: ?*anyopaque, out: message.Chunked) anyerror!void {
+fn chunks(_: ?*anyopaque, out: http.Chunked) anyerror!void {
     try out.write("one,");
     try out.write("two");
 }
 
-fn broken(_: ?*anyopaque, _: message.Chunked) anyerror!void {
+fn broken(_: ?*anyopaque, _: http.Chunked) anyerror!void {
     return error.Boom;
 }
 
-fn starved(_: ?*anyopaque, _: message.Chunked) anyerror!void {
+fn starved(_: ?*anyopaque, _: http.Chunked) anyerror!void {
     return error.OutOfMemory;
 }
 
 /// The handler of the tests: by path, a stream, a failing stream, a huge field, a big body, no content; else echo.
-fn respond(_: ?*anyopaque, arena: Allocator, request: *message.Request) message.Response {
+fn respond(_: ?*anyopaque, arena: Allocator, request: *http.Request) http.Response {
     const path = request.path;
-    if (std.mem.eql(u8, path, "/stream")) return message.Response.stream(chunks, null);
-    if (std.mem.eql(u8, path, "/broken")) return message.Response.stream(broken, null);
-    if (std.mem.eql(u8, path, "/starved")) return message.Response.stream(starved, null);
-    if (std.mem.eql(u8, path, "/none")) return message.Response.noContent();
+    if (std.mem.eql(u8, path, "/stream")) return http.Response.stream(chunks, null);
+    if (std.mem.eql(u8, path, "/broken")) return http.Response.stream(broken, null);
+    if (std.mem.eql(u8, path, "/starved")) return http.Response.stream(starved, null);
+    if (std.mem.eql(u8, path, "/none")) return http.Response.noContent();
     if (std.mem.eql(u8, path, "/big")) {
-        const body = arena.alloc(u8, 100_000) catch return message.Response.init(.internal_server_error, "");
+        const body = arena.alloc(u8, 100_000) catch return http.Response.init(.internal_server_error, "");
         @memset(body, 'b');
-        return message.Response.init(.ok, body);
+        return http.Response.init(.ok, body);
     }
-    var response = message.Response.init(.ok, request.body);
+    var response = http.Response.init(.ok, request.body);
     if (std.mem.eql(u8, path, "/huge")) {
-        const value = arena.alloc(u8, 20_000) catch return message.Response.init(.internal_server_error, "");
+        const value = arena.alloc(u8, 20_000) catch return http.Response.init(.internal_server_error, "");
         @memset(value, 'X');
         response.header(arena, "x-huge", value) catch {};
     }
     return response;
 }
 
-const handler: sessions.Respond = .{ .call = respond };
+const handler: http2.Respond = .{ .call = respond };
 
 /// What a client writes.
 const Client = struct {
@@ -58,7 +62,7 @@ const Client = struct {
         self.out.deinit();
     }
 
-    fn raw(self: *Client, kind: frame.Type, flags: u8, stream: u31, payload: []const u8) !void {
+    fn raw(self: *Client, kind: types.FrameType, flags: u8, stream: u31, payload: []const u8) !void {
         try frame.write(&self.out.writer, kind, flags, stream, payload);
     }
 
@@ -70,7 +74,7 @@ const Client = struct {
             .{ .name = ":method", .value = method }, .{ .name = ":scheme", .value = "http" },
             .{ .name = ":path", .value = path },     .{ .name = ":authority", .value = "test" },
         });
-        try self.raw(.headers, flags | frame.flags.end_headers, stream, block.written());
+        try self.raw(.headers, flags | types.flags.end_headers, stream, block.written());
     }
 
     /// A POST to `/e` with a field too large for the first chunks of an arena.
@@ -82,14 +86,14 @@ const Client = struct {
             .{ .name = ":method", .value = "POST" }, .{ .name = ":scheme", .value = "http" },
             .{ .name = ":path", .value = "/e" },     .{ .name = "x-heavy", .value = &value },
         });
-        try self.raw(.headers, frame.flags.end_headers | frame.flags.end_stream, stream, block.written());
+        try self.raw(.headers, types.flags.end_headers | types.flags.end_stream, stream, block.written());
     }
 
     fn get(self: *Client, stream: u31, path: []const u8) !void {
-        try self.request(stream, "GET", path, frame.flags.end_stream);
+        try self.request(stream, "GET", path, types.flags.end_stream);
     }
 
-    fn settings(self: *Client, values: []const frame.Setting) !void {
+    fn settings(self: *Client, values: []const types.Setting) !void {
         try frame.writeSettings(&self.out.writer, values);
     }
 
@@ -102,7 +106,7 @@ const Client = struct {
     }
 };
 
-const Seen = struct { header: frame.Header, payload: []const u8 };
+const Seen = struct { header: types.Header, payload: []const u8 };
 
 /// The server's side of a test: the session, what it wrote, and the frames that makes.
 const Server = struct {
@@ -110,7 +114,7 @@ const Server = struct {
     out: Writer.Allocating,
     arena: std.heap.ArenaAllocator,
 
-    fn init(config: sessions.Config) Server {
+    fn init(config: http2.SessionConfig) Server {
         return .{
             .session = .init(testing.allocator, config, handler),
             .out = .init(testing.allocator),
@@ -144,7 +148,7 @@ const Server = struct {
     }
 
     /// The first frame of `kind` on `stream`.
-    fn first(self: *Server, kind: frame.Type, stream: u31) !?Seen {
+    fn first(self: *Server, kind: types.FrameType, stream: u31) !?Seen {
         for (try self.frames()) |seen| {
             if (seen.header.kind == kind and seen.header.stream == stream) return seen;
         }
@@ -152,13 +156,13 @@ const Server = struct {
     }
 
     /// The fields of the answer on `stream`, from its HEADERS and CONTINUATION frames.
-    fn fieldsOf(self: *Server, stream: u31) ![]const hpack.Field {
+    fn fieldsOf(self: *Server, stream: u31) ![]const Field {
         var block: std.ArrayList(u8) = .empty;
         for (try self.frames()) |seen| {
             if (seen.header.stream != stream) continue;
             if (seen.header.kind == .headers or seen.header.kind == .continuation) try block.appendSlice(self.arena.allocator(), seen.payload);
         }
-        var decoder: hpack.Decoder = .init(testing.allocator, 4096);
+        var decoder: hpack_types.Decoder = .init(testing.allocator, 4096);
         defer decoder.deinit();
         return decoder.decode(self.arena.allocator(), block.items, 1 << 20);
     }
@@ -176,18 +180,18 @@ const Server = struct {
         return joined.items;
     }
 
-    fn goaway(self: *Server) !?frame.ErrorCode {
+    fn goaway(self: *Server) !?ErrorCode {
         const seen = try self.first(.goaway, 0) orelse return null;
         return @fromBackingInt(@intCast(std.mem.readInt(u32, seen.payload[4..8], .big)));
     }
 
-    fn resetOf(self: *Server, stream: u31) !?frame.ErrorCode {
+    fn resetOf(self: *Server, stream: u31) !?ErrorCode {
         const seen = try self.first(.rst_stream, stream) orelse return null;
         return @fromBackingInt(@intCast(std.mem.readInt(u32, seen.payload[0..4], .big)));
     }
 };
 
-fn expectGoaway(input: []const u8, code: frame.ErrorCode) !void {
+fn expectGoaway(input: []const u8, code: ErrorCode) !void {
     var server = Server.init(.{});
     defer server.deinit();
     try testing.expect(!server.feed(input));
@@ -199,7 +203,7 @@ test "the server's settings open the connection" {
     defer server.deinit();
     try server.session.open(&server.out.writer);
     const seen = (try server.first(.settings, 0)).?;
-    var settings: frame.Settings = .{};
+    var settings: types.Settings = .{};
     try settings.apply(seen.payload);
     try testing.expectEqual(@as(u32, 7), settings.max_concurrent_streams);
     try testing.expect(!settings.enable_push);
@@ -211,15 +215,15 @@ test "a GET is answered with its fields and body; streams are answered in turn" 
     try client.settings(&.{});
     try client.get(1, "/stream");
     try client.get(3, "/none");
-    try client.request(5, "HEAD", "/x", frame.flags.end_stream);
+    try client.request(5, "HEAD", "/x", types.flags.end_stream);
     var server = Server.init(.{});
     defer server.deinit();
     try testing.expect(server.feed(client.bytes()));
-    try testing.expect((try server.first(.settings, 0)).?.header.has(frame.flags.ack));
+    try testing.expect((try server.first(.settings, 0)).?.header.has(types.flags.ack));
     try testing.expectEqualStrings("200", try server.status(1));
     try testing.expectEqualStrings("one,two", try server.body(1));
     try testing.expectEqualStrings("204", try server.status(3));
-    try testing.expect((try server.first(.headers, 3)).?.header.has(frame.flags.end_stream));
+    try testing.expect((try server.first(.headers, 3)).?.header.has(types.flags.end_stream));
     try testing.expectEqualStrings("0", (try server.fieldsOf(5))[1].value);
     try testing.expectEqual(@as(usize, 0), (try server.body(5)).len);
     try testing.expectEqual(@as(usize, 0), server.session.streams.items.len);
@@ -231,7 +235,7 @@ test "a POST body arrives in DATA frames, padded or not, and the windows come ba
     try client.request(1, "POST", "/echo", 0);
     try client.raw(.data, 0, 1, "hel");
     try client.raw(.data, 0, 1, "");
-    try client.raw(.data, frame.flags.padded | frame.flags.end_stream, 1, &.{ 2, 'l', 'o', 0, 0 });
+    try client.raw(.data, types.flags.padded | types.flags.end_stream, 1, &.{ 2, 'l', 'o', 0, 0 });
     var server = Server.init(.{});
     defer server.deinit();
     try testing.expect(server.feed(client.bytes()));
@@ -252,14 +256,14 @@ test "a header block goes on in CONTINUATION; trailers are read and dropped" {
     var client = Client.init();
     defer client.deinit();
     // Priority, then the first half of the block.
-    try client.raw(.headers, frame.flags.priority, 1, &.{ 0, 0, 0, 0, 16 });
+    try client.raw(.headers, types.flags.priority, 1, &.{ 0, 0, 0, 0, 16 });
     try client.raw(.continuation, 0, 1, block.written()[0..half]);
-    try client.raw(.continuation, frame.flags.end_headers, 1, block.written()[half..]);
+    try client.raw(.continuation, types.flags.end_headers, 1, block.written()[half..]);
     try client.raw(.data, 0, 1, "x");
     var trailer = Writer.Allocating.init(testing.allocator);
     defer trailer.deinit();
     try hpack.encode(&trailer.writer, &.{.{ .name = "x-sum", .value = "1" }});
-    try client.raw(.headers, frame.flags.end_stream | frame.flags.end_headers, 1, trailer.written());
+    try client.raw(.headers, types.flags.end_stream | types.flags.end_headers, 1, trailer.written());
     var server = Server.init(.{});
     defer server.deinit();
     try testing.expect(server.feed(client.bytes()));
@@ -326,7 +330,7 @@ test "a SETTINGS that shrinks the window stops the answer until it grows" {
     defer late.deinit();
     try late.raw(.data, 0, 1, "z");
     try testing.expect(server.feed(late.bytes()));
-    try testing.expectEqual(frame.ErrorCode.stream_closed, (try server.resetOf(1)).?);
+    try testing.expectEqual(ErrorCode.stream_closed, (try server.resetOf(1)).?);
 }
 
 test "a body above the limit is answered 413 and the rest of the stream reset and dropped" {
@@ -334,14 +338,14 @@ test "a body above the limit is answered 413 and the rest of the stream reset an
     defer client.deinit();
     try client.request(1, "POST", "/e", 0);
     try client.raw(.data, 0, 1, "12345");
-    try client.raw(.data, frame.flags.end_stream, 1, "6");
+    try client.raw(.data, types.flags.end_stream, 1, "6");
     try client.request(3, "POST", "/e", 0);
-    try client.raw(.data, frame.flags.end_stream, 3, "123456");
+    try client.raw(.data, types.flags.end_stream, 3, "123456");
     var server = Server.init(.{ .limits = .{ .max_body = 4 } });
     defer server.deinit();
     try testing.expect(server.feed(client.bytes()));
     try testing.expectEqualStrings("413", try server.status(1));
-    try testing.expectEqual(frame.ErrorCode.no_error, (try server.resetOf(1)).?);
+    try testing.expectEqual(ErrorCode.no_error, (try server.resetOf(1)).?);
     try testing.expectEqualStrings("413", try server.status(3));
     try testing.expect((try server.resetOf(3)) == null);
 }
@@ -354,9 +358,9 @@ test "a route may take a body larger than the others" {
     var client = Client.init();
     defer client.deinit();
     try client.request(1, "POST", "/upload?a=1", 0);
-    try client.raw(.data, frame.flags.end_stream, 1, "123456");
+    try client.raw(.data, types.flags.end_stream, 1, "123456");
     try client.request(3, "POST", "/other", 0);
-    try client.raw(.data, frame.flags.end_stream, 3, "123456");
+    try client.raw(.data, types.flags.end_stream, 3, "123456");
     var server = Server.init(.{ .limits = .{ .max_body = 4, .body_of = largeUploads } });
     defer server.deinit();
     try testing.expect(server.feed(client.bytes()));
@@ -387,7 +391,7 @@ test "bodies that never end stop at the memory of the connection, and the rest g
     // The first stream, taken before, ends as if it were alone.
     var rest = Client.init();
     defer rest.deinit();
-    try rest.raw(.data, frame.flags.end_stream, 1, "");
+    try rest.raw(.data, types.flags.end_stream, 1, "");
     try testing.expect(server.feed(rest.bytes()));
     try testing.expectEqualStrings("200", try server.status(1));
 }
@@ -401,7 +405,7 @@ test "answers the client does not take count, and past the memory a new stream i
     defer server.deinit();
     try testing.expect(server.feed(client.bytes()));
     try testing.expectEqualStrings("200", try server.status(1));
-    try testing.expectEqual(frame.ErrorCode.refused_stream, (try server.resetOf(19)).?);
+    try testing.expectEqual(ErrorCode.refused_stream, (try server.resetOf(19)).?);
 
     var taking = Client.init();
     defer taking.deinit();
@@ -416,18 +420,18 @@ test "answers the client does not take count, and past the memory a new stream i
 test "requests the handler never sees: 405, 400, 431, malformed" {
     var client = Client.init();
     defer client.deinit();
-    try client.request(1, "TRACE", "/", frame.flags.end_stream);
+    try client.request(1, "TRACE", "/", types.flags.end_stream);
     try client.get(3, "/%zz");
     var bad = Writer.Allocating.init(testing.allocator);
     defer bad.deinit();
     try hpack.encode(&bad.writer, &.{.{ .name = ":path", .value = "/" }});
-    try client.raw(.headers, frame.flags.end_headers | frame.flags.end_stream, 5, bad.written());
+    try client.raw(.headers, types.flags.end_headers | types.flags.end_stream, 5, bad.written());
     var server = Server.init(.{});
     defer server.deinit();
     try testing.expect(server.feed(client.bytes()));
     try testing.expectEqualStrings("405", try server.status(1));
     try testing.expectEqualStrings("400", try server.status(3));
-    try testing.expectEqual(frame.ErrorCode.protocol_error, (try server.resetOf(5)).?);
+    try testing.expectEqual(ErrorCode.protocol_error, (try server.resetOf(5)).?);
     var many = Client.init();
     defer many.deinit();
     try many.get(1, "/");
@@ -445,10 +449,10 @@ test "a stream that fails is a 500; past the streams allowed, a stream is refuse
     var server = Server.init(.{ .max_concurrent_streams = 1 });
     defer server.deinit();
     try testing.expect(server.feed(client.bytes()));
-    try testing.expectEqual(frame.ErrorCode.refused_stream, (try server.resetOf(3)).?);
+    try testing.expectEqual(ErrorCode.refused_stream, (try server.resetOf(3)).?);
     var next = Client.init();
     defer next.deinit();
-    try next.raw(.data, frame.flags.end_stream, 1, "");
+    try next.raw(.data, types.flags.end_stream, 1, "");
     try next.get(5, "/broken");
     try testing.expect(server.feed(next.bytes()));
     try testing.expectEqualStrings("500", try server.status(5));
@@ -465,7 +469,7 @@ test "PING is answered, its ACK ignored; PRIORITY ignored; RST_STREAM forgets th
     var client = Client.init();
     defer client.deinit();
     try client.raw(.ping, 0, 0, "12345678");
-    try client.raw(.ping, frame.flags.ack, 0, "12345678");
+    try client.raw(.ping, types.flags.ack, 0, "12345678");
     try client.raw(.priority, 0, 1, &.{ 0, 0, 0, 0, 1 });
     try client.raw(.priority, 0, 9, &.{0});
     try client.request(1, "POST", "/e", 0);
@@ -476,16 +480,16 @@ test "PING is answered, its ACK ignored; PRIORITY ignored; RST_STREAM forgets th
     try client.raw(.data, 0, 3, "late");
     try client.window(3, 5);
     try client.raw(@fromBackingInt(@intCast(0x42)), 0, 0, "unknown");
-    try client.raw(.settings, frame.flags.ack, 0, "");
+    try client.raw(.settings, types.flags.ack, 0, "");
     try client.raw(.goaway, 0, 0, &.{ 0, 0, 0, 0, 0, 0, 0, 0 });
     var server = Server.init(.{});
     defer server.deinit();
     try testing.expect(!server.feed(client.bytes()));
     const pong = (try server.first(.ping, 0)).?;
-    try testing.expect(pong.header.has(frame.flags.ack));
-    try testing.expectEqual(frame.ErrorCode.frame_size_error, (try server.resetOf(1)).?);
-    try testing.expectEqual(frame.ErrorCode.frame_size_error, (try server.resetOf(9)).?);
-    try testing.expectEqual(frame.ErrorCode.no_error, (try server.goaway()).?);
+    try testing.expect(pong.header.has(types.flags.ack));
+    try testing.expectEqual(ErrorCode.frame_size_error, (try server.resetOf(1)).?);
+    try testing.expectEqual(ErrorCode.frame_size_error, (try server.resetOf(9)).?);
+    try testing.expectEqual(ErrorCode.no_error, (try server.goaway()).?);
     try testing.expectEqual(@as(usize, 0), server.session.streams.items.len);
 }
 
@@ -499,21 +503,21 @@ test "WINDOW_UPDATE of zero, or past the largest window, resets the stream" {
     var server = Server.init(.{});
     defer server.deinit();
     try testing.expect(server.feed(client.bytes()));
-    try testing.expectEqual(frame.ErrorCode.protocol_error, (try server.resetOf(1)).?);
-    try testing.expectEqual(frame.ErrorCode.flow_control_error, (try server.resetOf(3)).?);
+    try testing.expectEqual(ErrorCode.protocol_error, (try server.resetOf(1)).?);
+    try testing.expectEqual(ErrorCode.flow_control_error, (try server.resetOf(3)).?);
 }
 
-fn headerBlock(fields: []const hpack.Field) ![]u8 {
+fn headerBlock(fields: []const Field) ![]u8 {
     var block = Writer.Allocating.init(testing.allocator);
     errdefer block.deinit();
     try hpack.encode(&block.writer, fields);
     return block.toOwnedSlice();
 }
 
-const get_root = [_]hpack.Field{ .{ .name = ":method", .value = "GET" }, .{ .name = ":scheme", .value = "http" }, .{ .name = ":path", .value = "/" } };
+const get_root = [_]Field{ .{ .name = ":method", .value = "GET" }, .{ .name = ":scheme", .value = "http" }, .{ .name = ":path", .value = "/" } };
 
 /// A connection error from `frames`, written by `build`.
-fn connectionError(build: *const fn (*Client) anyerror!void, code: frame.ErrorCode) !void {
+fn connectionError(build: *const fn (*Client) anyerror!void, code: ErrorCode) !void {
     var client = Client.init();
     defer client.deinit();
     try build(&client);
@@ -522,8 +526,8 @@ fn connectionError(build: *const fn (*Client) anyerror!void, code: frame.ErrorCo
 
 const errors = struct {
     fn oversized(c: *Client) !void {
-        try frame.writeHeader(&c.out.writer, .{ .length = frame.min_frame_size + 1, .kind = .data, .stream = 1 });
-        try c.out.writer.splatByteAll(0, frame.min_frame_size + 1);
+        try frame.writeHeader(&c.out.writer, .{ .length = types.min_frame_size + 1, .kind = .data, .stream = 1 });
+        try c.out.writer.splatByteAll(0, types.min_frame_size + 1);
     }
     fn notContinuation(c: *Client) !void {
         try c.raw(.headers, 0, 1, "");
@@ -540,13 +544,13 @@ const errors = struct {
         try c.raw(.headers, 0, 0, "");
     }
     fn shortPriority(c: *Client) !void {
-        try c.raw(.headers, frame.flags.priority, 1, "abc");
+        try c.raw(.headers, types.flags.priority, 1, "abc");
     }
     fn badPadding(c: *Client) !void {
-        try c.raw(.headers, frame.flags.padded, 1, &.{5});
+        try c.raw(.headers, types.flags.padded, 1, &.{5});
     }
     fn emptyPadded(c: *Client) !void {
-        try c.raw(.data, frame.flags.padded, 1, "");
+        try c.raw(.data, types.flags.padded, 1, "");
     }
     fn evenStream(c: *Client) !void {
         try c.get(2, "/");
@@ -557,7 +561,7 @@ const errors = struct {
     }
     fn trailersOpen(c: *Client) !void {
         try c.request(1, "POST", "/e", 0);
-        try c.raw(.headers, frame.flags.end_headers, 1, "");
+        try c.raw(.headers, types.flags.end_headers, 1, "");
     }
     fn hugeBlock(c: *Client) !void {
         const zeros: [9000]u8 = @splat(0);
@@ -568,10 +572,10 @@ const errors = struct {
     }
     /// A small block that repeats a large entry of the table: 60 kB of fields.
     fn bomb(c: *Client) !void {
-        try c.raw(.headers, frame.flags.end_headers | frame.flags.end_stream, 1, "\x40\x01x\x7f\xb9\x16" ++ @as([3000]u8, @splat('X')) ++ @as([20]u8, @splat(0xbe)));
+        try c.raw(.headers, types.flags.end_headers | types.flags.end_stream, 1, "\x40\x01x\x7f\xb9\x16" ++ @as([3000]u8, @splat('X')) ++ @as([20]u8, @splat(0xbe)));
     }
     fn badBlock(c: *Client) !void {
-        try c.raw(.headers, frame.flags.end_headers, 1, &.{0x80});
+        try c.raw(.headers, types.flags.end_headers, 1, &.{0x80});
     }
     fn dataOnZero(c: *Client) !void {
         try c.raw(.data, 0, 0, "x");
@@ -595,15 +599,15 @@ const errors = struct {
         try c.raw(.settings, 0, 1, "");
     }
     fn settingsAckBody(c: *Client) !void {
-        try c.raw(.settings, frame.flags.ack, 0, &.{ 0, 0, 0, 0, 0, 0 });
+        try c.raw(.settings, types.flags.ack, 0, &.{ 0, 0, 0, 0, 0, 0 });
     }
     fn settingsBad(c: *Client) !void {
         try c.settings(&.{.{ .id = .enable_push, .value = 9 }});
     }
     fn settingsOverflow(c: *Client) !void {
         try c.request(1, "POST", "/e", 0);
-        try c.window(1, std.math.maxInt(u31) - frame.default_window);
-        try c.settings(&.{.{ .id = .initial_window_size, .value = frame.default_window + 1 }});
+        try c.window(1, std.math.maxInt(u31) - types.default_window);
+        try c.settings(&.{.{ .id = .initial_window_size, .value = types.default_window + 1 }});
     }
     fn push(c: *Client) !void {
         try c.raw(.push_promise, 0, 1, "");
@@ -669,14 +673,14 @@ test "connection errors end with GOAWAY and their code" {
 test "trailers after an early answer are read and dropped, the answer sent or not, and the connection goes on" {
     const block = try headerBlock(&.{.{ .name = "x-sum", .value = "1" }});
     defer testing.allocator.free(block);
-    const last = frame.flags.end_stream | frame.flags.end_headers;
+    const last = types.flags.end_stream | types.flags.end_headers;
     var client = Client.init();
     defer client.deinit();
     // A 413 already sent, and the stream reset; its trailers put a field in the table that the next request uses.
     try client.request(1, "POST", "/e", 0);
     try client.raw(.data, 0, 1, "12345");
-    try client.raw(.headers, frame.flags.end_stream, 1, "\x40\x05x-sum\x011");
-    try client.raw(.continuation, frame.flags.end_headers, 1, "");
+    try client.raw(.headers, types.flags.end_stream, 1, "\x40\x05x-sum\x011");
+    try client.raw(.continuation, types.flags.end_headers, 1, "");
     try client.raw(.headers, last, 3, "\x82\x86\x84\xbe");
     var server = Server.init(.{ .limits = .{ .max_body = 4 } });
     defer server.deinit();
@@ -688,7 +692,7 @@ test "trailers after an early answer are read and dropped, the answer sent or no
     defer again.deinit();
     try again.raw(.headers, last, 1, block);
     try testing.expect(!server.feed(again.bytes()));
-    try testing.expectEqual(frame.ErrorCode.stream_closed, (try server.goaway()).?);
+    try testing.expectEqual(ErrorCode.stream_closed, (try server.goaway()).?);
 }
 
 test "trailers of a stream whose early answer waits for a window are dropped, and the answer goes on" {
@@ -706,7 +710,7 @@ test "trailers of a stream whose early answer waits for a window are dropped, an
     stream.pending = "ok";
     var rest = Client.init();
     defer rest.deinit();
-    try rest.raw(.headers, frame.flags.end_stream | frame.flags.end_headers, 1, block);
+    try rest.raw(.headers, types.flags.end_stream | types.flags.end_headers, 1, block);
     try rest.window(1, 1);
     try testing.expect(server.feed(rest.bytes()));
     try testing.expectEqualStrings("ok", try server.body(1));
@@ -734,8 +738,8 @@ test "trailers on a stream the client had ended are a protocol error" {
     defer client.deinit();
     try client.settings(&.{.{ .id = .initial_window_size, .value = 0 }});
     try client.request(1, "POST", "/big", 0);
-    try client.raw(.data, frame.flags.end_stream, 1, "");
-    try client.raw(.headers, frame.flags.end_stream | frame.flags.end_headers, 1, block);
+    try client.raw(.data, types.flags.end_stream, 1, "");
+    try client.raw(.headers, types.flags.end_stream | types.flags.end_headers, 1, block);
     try expectGoaway(client.bytes(), .protocol_error);
 }
 
@@ -795,7 +799,7 @@ test "every allocation failing in turn ends the connection cleanly" {
     var client = Client.init();
     defer client.deinit();
     try client.request(1, "POST", "/e", 0);
-    try client.raw(.data, frame.flags.end_stream, 1, "hello");
+    try client.raw(.data, types.flags.end_stream, 1, "hello");
     try client.get(3, "/stream");
     try client.heavy(5);
     // No path whose handler allocates: a handler that runs out of memory answers 500, the connection goes on.
@@ -820,7 +824,7 @@ test "every allocation failing in turn ends the connection cleanly" {
 }
 
 test "no memory while the request or its answer is built ends the connection" {
-    const echo = [_]hpack.Field{
+    const echo = [_]Field{
         .{ .name = ":method", .value = "POST" }, .{ .name = ":scheme", .value = "http" }, .{ .name = ":path", .value = "/e" },
     };
     var index: usize = 0;
@@ -841,7 +845,7 @@ test "no memory while the request or its answer is built ends the connection" {
         stream.body = .empty;
         var closing = Client.init();
         defer closing.deinit();
-        try closing.raw(.data, frame.flags.end_stream, 1, "");
+        try closing.raw(.data, types.flags.end_stream, 1, "");
         const kept = server.feed(closing.bytes());
         if (!failing.has_induced_failure) {
             try testing.expect(kept);
@@ -854,7 +858,7 @@ test "no memory while the request or its answer is built ends the connection" {
 test "no memory while a header block is decoded ends the connection" {
     // In Huffman, `a` takes 5 bits: the decoded block is far larger than the block, beyond the arena's first chunk.
     const value: [3000]u8 = @splat('a');
-    const block = try headerBlock(&(get_root ++ [_]hpack.Field{.{ .name = "x-long", .value = &value }}));
+    const block = try headerBlock(&(get_root ++ [_]Field{.{ .name = "x-long", .value = &value }}));
     defer testing.allocator.free(block);
     var index: usize = 0;
     while (true) : (index += 1) {
@@ -862,7 +866,7 @@ test "no memory while a header block is decoded ends the connection" {
         defer server.deinit();
         var opening = Client.init();
         defer opening.deinit();
-        try opening.raw(.headers, frame.flags.end_stream, 1, "");
+        try opening.raw(.headers, types.flags.end_stream, 1, "");
         try testing.expect(server.feed(opening.bytes()));
         // No resize either: with large pages the arena would grow its chunk in place, and never ask for another.
         var failing = std.testing.FailingAllocator.init(testing.allocator, .{ .fail_index = index, .resize_fail_index = 0 });
@@ -871,7 +875,7 @@ test "no memory while a header block is decoded ends the connection" {
         stream.arena = .init(failing.allocator());
         var closing = Client.init();
         defer closing.deinit();
-        try closing.raw(.continuation, frame.flags.end_headers, 1, block);
+        try closing.raw(.continuation, types.flags.end_headers, 1, block);
         const kept = server.feed(closing.bytes());
         if (!failing.has_induced_failure) {
             try testing.expect(kept);
@@ -882,7 +886,7 @@ test "no memory while a header block is decoded ends the connection" {
 }
 
 test "frames that carry nothing end the connection past their limit; requests, bodies and answers start the count again" {
-    const kinds = [_]frame.Type{ .ping, .data, .settings, .priority };
+    const kinds = [_]types.FrameType{ .ping, .data, .settings, .priority };
     const payloads = [_][]const u8{ "12345678", "", "", &.{ 0, 0, 0, 0, 1 } };
     for (kinds, payloads) |kind, payload| {
         var client = Client.init();
@@ -892,7 +896,7 @@ test "frames that carry nothing end the connection past their limit; requests, b
         var server = Server.init(.{ .max_idle_frames = 8 });
         defer server.deinit();
         try testing.expect(!server.feed(client.bytes()));
-        try testing.expectEqual(frame.ErrorCode.enhance_your_calm, (try server.goaway()).?);
+        try testing.expectEqual(ErrorCode.enhance_your_calm, (try server.goaway()).?);
     }
     var client = Client.init();
     defer client.deinit();
@@ -918,7 +922,7 @@ test "a request that takes too long to arrive has its stream reset; in the middl
     defer ping.deinit();
     try ping.raw(.ping, 0, 0, "12345678");
     try testing.expect(server.feed(ping.bytes()));
-    try testing.expectEqual(frame.ErrorCode.cancel, (try server.resetOf(1)).?);
+    try testing.expectEqual(ErrorCode.cancel, (try server.resetOf(1)).?);
     try testing.expectEqual(@as(usize, 0), server.session.streams.items.len);
 
     var partial = Client.init();
@@ -930,7 +934,7 @@ test "a request that takes too long to arrive has its stream reset; in the middl
     defer more.deinit();
     try more.raw(.continuation, 0, 3, "");
     try testing.expect(!server.feed(more.bytes()));
-    try testing.expectEqual(frame.ErrorCode.enhance_your_calm, (try server.goaway()).?);
+    try testing.expectEqual(ErrorCode.enhance_your_calm, (try server.goaway()).?);
 }
 
 test "an answer the client takes too long to accept has its stream reset" {
@@ -951,7 +955,7 @@ test "an answer the client takes too long to accept has its stream reset" {
     defer more.deinit();
     try more.raw(.ping, 0, 0, "12345678");
     try testing.expect(server.feed(more.bytes()));
-    try testing.expectEqual(frame.ErrorCode.cancel, (try server.resetOf(1)).?);
+    try testing.expectEqual(ErrorCode.cancel, (try server.resetOf(1)).?);
     try testing.expectEqual(0, server.session.held);
 }
 
@@ -969,19 +973,19 @@ test "a slow answer in the middle of the fields of another stream is reset; of i
     defer more.deinit();
     try more.raw(.continuation, 0, 3, "");
     try testing.expect(server.feed(more.bytes()));
-    try testing.expectEqual(frame.ErrorCode.cancel, (try server.resetOf(1)).?);
+    try testing.expectEqual(ErrorCode.cancel, (try server.resetOf(1)).?);
     server.session.streams.items[0].state = .answering;
     server.session.streams.items[0].drain = .{ .grace_ms = 1, .began_ms = 0 };
     var last = Client.init();
     defer last.deinit();
     try last.raw(.continuation, 0, 3, "");
     try testing.expect(!server.feed(last.bytes()));
-    try testing.expectEqual(frame.ErrorCode.enhance_your_calm, (try server.goaway()).?);
+    try testing.expectEqual(ErrorCode.enhance_your_calm, (try server.goaway()).?);
 }
 
 test "the memory of every connection together has its own limit, given back as the streams end" {
     var total: std.atomic.Value(usize) = .init(0);
-    const config: sessions.Config = .{ .total = &total, .max_total_memory = 150_000 };
+    const config: http2.SessionConfig = .{ .total = &total, .max_total_memory = 150_000 };
     var client = Client.init();
     defer client.deinit();
     try client.settings(&.{.{ .id = .initial_window_size, .value = 0 }});
@@ -996,7 +1000,7 @@ test "the memory of every connection together has its own limit, given back as t
     var second = Server.init(config);
     defer second.deinit();
     try testing.expect(second.feed(other.bytes()));
-    try testing.expectEqual(frame.ErrorCode.refused_stream, (try second.resetOf(1)).?);
+    try testing.expectEqual(ErrorCode.refused_stream, (try second.resetOf(1)).?);
     total.store(first.session.held, .monotonic);
     first.deinit();
     try testing.expectEqual(0, total.load(.monotonic));

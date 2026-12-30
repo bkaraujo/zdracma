@@ -2,10 +2,10 @@
 
 const std = @import("std");
 
-const message = @import("protocol/http/message.zig");
+const types = @import("protocol/http/message/types.zig");
 
 /// `keep_alive` picks the `Connection` field; `head_only` answers a HEAD (fields, no body).
-pub fn writeResponse(w: *std.Io.Writer, response: *const message.Response, keep_alive: bool, head_only: bool) !void {
+pub fn writeResponse(w: *std.Io.Writer, response: *const types.Response, keep_alive: bool, head_only: bool) !void {
     const status = response.status;
     try w.print("HTTP/1.1 {d} {s}\r\n", .{ status.code(), status.reason() });
     for (response.headers.entries.items) |field| try w.print("{s}: {s}\r\n", .{ field.name, field.value });
@@ -14,7 +14,7 @@ pub fn writeResponse(w: *std.Io.Writer, response: *const message.Response, keep_
     try w.flush();
 }
 
-fn writeBody(w: *std.Io.Writer, response: *const message.Response, head_only: bool) !void {
+fn writeBody(w: *std.Io.Writer, response: *const types.Response, head_only: bool) !void {
     switch (response.body) {
         .bytes => |bytes| {
             const sent = response.status.hasBody();
@@ -29,7 +29,7 @@ fn writeBody(w: *std.Io.Writer, response: *const message.Response, head_only: bo
     }
 }
 
-fn writeStream(w: *std.Io.Writer, write: message.StreamFn, context: ?*anyopaque) !void {
+fn writeStream(w: *std.Io.Writer, write: types.StreamFn, context: ?*anyopaque) !void {
     try w.flush();
     try write(context, .{ .out = w });
     try w.writeAll("0\r\n\r\n");

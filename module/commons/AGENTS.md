@@ -10,8 +10,8 @@ Biblioteca de utilitários para os demais módulos, importada como `commons/<cam
 | `lang/` | JSON, XML, YAML, HTML, HTMX, CSS (leitura) e SCSS/Sass (viram CSS) |
 | `serializer/` | documento em árvore, binding e pipeline de leitura e escrita |
 | `protobuf.zig`, `protobuf/` | Protocol Buffers (proto3, binário) sobre structs Zig anotadas com os números dos campos; `protobuf.zig` é a API pública, `protobuf/` é privado (regra `layer`) |
-| `protocol/http/` | parser, mensagens, servidor e cliente HTTP (1.1, e 2 por conhecimento prévio, com fallback para 1.1 no cliente) |
-| `protocol/http2/` | HTTP/2: HPACK, Huffman, quadros, sessão do servidor e conexão do cliente |
+| `protocol/http.zig`, `protocol/http/` | parser, mensagens, servidor e cliente HTTP (1.1, e 2 por conhecimento prévio, com fallback para 1.1 no cliente); `http.zig` é a API pública, com `http/client.zig`, `http/message.zig` e `http/server.zig` para cada parte; o resto de `http/` é privado (regra `layer`) |
+| `protocol/http2.zig`, `protocol/http2/` | HTTP/2: HPACK, Huffman, quadros, sessão do servidor e conexão do cliente; `http2.zig` é a API que `protocol/http` usa, com `http2/client.zig` e `http2/server.zig` para cada lado; as pastas de `http2/` são privadas |
 | `web/` | rotas, requisição, resposta e erros da API, arquivos estáticos do cliente web |
 | `persistence/` | driver PostgreSQL, pool de conexões (com teste de stress obrigatório, ver `pooling/AGENTS.md`) e repositório genérico de uma tabela |
 | `cripto/` | criptografia: SCRAM, AES-CBC, RC4, hash de senha do PDF R6 |

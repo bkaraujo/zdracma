@@ -17,8 +17,8 @@ Testes de estresse (`zig build test-database`): muitos usuários em poucas conex
 
 Na ordem em que as funções rodam: cada passo é chamado pelo anterior, pela mesma função que chamou o anterior ou por uma fila. O build confere que cada `arquivo:função` existe (regra `code_paths`), não a ordem.
 
-- **Aceitar a conexão:** `protocol/http/server.zig:acceptSome` → `protocol/http/server.zig:open`; sem lugar, `protocol/http/server.zig:saturate` deixa as novas esperando
-- **Atender o pedido:** `protocol/http/server.zig:serveTask` → `protocol/http/server.zig:serveFiber` → `protocol/http/server.zig:serveSome` → `guard.zig:run` → a função da rota
+- **Aceitar a conexão:** `protocol/http/server/server.zig:acceptSome` → `protocol/http/server/server.zig:open`; sem lugar, `protocol/http/server/server.zig:saturate` deixa as novas esperando
+- **Atender o pedido:** `protocol/http/server/server.zig:serveTask` → `protocol/http/server/server.zig:serveFiber` → `protocol/http/server/server.zig:serveSome` → `guard.zig:run` → a função da rota
 - **Usar o banco:** `server/backend.zig:begin` não toma conexão; o primeiro comando a toma em `server/backend.zig:acquire`, e `server/backend.zig:finish` a devolve
 - **Sem conexão a tempo:** `answers.zig:contested` → `answers.zig:unavailable`, que responde 503
 - **Conferir senha, poucas por vez:** `server_access_directory.zig:signIn` → `server_access_directory.zig:enter`, e `server_access_directory.zig:leave` devolve a vez; quantas cabem, `server/backend.zig:gateFor`
@@ -27,7 +27,7 @@ Na ordem em que as funções rodam: cada passo é chamado pelo anterior, pela me
 
 ## Código
 
-- `module/commons/src/main/protocol/http/server.zig`
+- `module/commons/src/main/protocol/http/server/server.zig`
 - `module/commons/src/main/persistence/pooling/`
 - `module/dracma/src/main/infrastructure/http/server/backend.zig`
 - `module/dracma/src/main/domain/access/reload.zig`

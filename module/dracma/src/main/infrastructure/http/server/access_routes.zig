@@ -8,9 +8,7 @@ const std = @import("std");
 const Allocator = std.mem.Allocator;
 
 const AccessUseCase = @import("application/usecases/access_use_case.zig").AccessUseCase;
-const message = @import("commons/protocol/http/message.zig");
-const Response = message.Response;
-const Status = @import("commons/protocol/http/status.zig").Status;
+const http = @import("commons/protocol/http.zig");
 const WebRequest = @import("commons/web/request.zig").WebRequest;
 const Router = @import("commons/web/router.zig").Router;
 const access = @import("domain/access/access.zig");
@@ -39,9 +37,8 @@ pub const AccessRoutes = struct {
     pub fn register(self: *AccessRoutes, router: *Router) !void {
         const p = guards.prefix;
 
-        const Method = @import("commons/protocol/http/method.zig").Method;
         // The method, the path and the handler of each route.
-        const table = [_]struct { Method, []const u8, Call }{
+        const table = [_]struct { http.Method, []const u8, Call }{
             .{ .post, p ++ "/sessions", signIn },
             .{ .delete, p ++ "/sessions", signOut },
             .{ .post, p ++ "/users", createUser },
@@ -75,9 +72,9 @@ fn of(context: ?*anyopaque) *AccessRoutes {
 
 /// Entrar: the session, or why not. A CPF with too many wrong passwords waits (429); the waits are kept by its digits,
 /// with its dots and dash or without them. What is no CPF has no password to check: it is refused and never counted.
-fn signIn(context: ?*anyopaque, req: *WebRequest) anyerror!Response {
+fn signIn(context: ?*anyopaque, req: *WebRequest) anyerror!http.Response {
     const self = of(context);
-    const body = decode(wire.Credentials, req) orelse return Response.init(.bad_request, "");
+    const body = decode(wire.Credentials, req) orelse return http.Response.init(.bad_request, "");
     var digits: [access.cpf_len]u8 = undefined;
     const login = switch (AccessUseCase.signingIn(&digits, body.login, body.password)) {
         .done => |cpf| cpf,
@@ -112,17 +109,17 @@ fn signIn(context: ?*anyopaque, req: *WebRequest) anyerror!Response {
 }
 
 /// Sair: the session of the token ends.
-fn signOut(context: ?*anyopaque, req: *WebRequest) anyerror!Response {
+fn signOut(context: ?*anyopaque, req: *WebRequest) anyerror!http.Response {
     const self = of(context);
-    const ticket = guards.ticketOf(req.http) orelse return Response.init(.unauthorized, "");
+    const ticket = guards.ticketOf(req.http) orelse return http.Response.init(.unauthorized, "");
     self.sessions.close(ticket.token);
-    return Response.noContent();
+    return http.Response.noContent();
 }
 
-fn createUser(context: ?*anyopaque, req: *WebRequest) anyerror!Response {
+fn createUser(context: ?*anyopaque, req: *WebRequest) anyerror!http.Response {
     const self = of(context);
     if (!self.signup) return refused(req.arena, Refusal.rule("access.signup.closed"), .forbidden);
-    const body = decode(wire.NewUser, req) orelse return Response.init(.bad_request, "");
+    const body = decode(wire.NewUser, req) orelse return http.Response.init(.bad_request, "");
     const spec: access.NewUser = .{
         .login = body.login,
         .name = body.name,
@@ -148,23 +145,23 @@ fn createUser(context: ?*anyopaque, req: *WebRequest) anyerror!Response {
     return conclude(req.arena, unit, refusal, .created);
 }
 
-fn ledgers(context: ?*anyopaque, req: *WebRequest) anyerror!Response {
+fn ledgers(context: ?*anyopaque, req: *WebRequest) anyerror!http.Response {
     return listed(context, req, wire.Ledger, wire.Ledgers, wire.ledgerOf, AccessUseCase.ledgers);
 }
 
 /// F5: whether the session may reload now what it shows, or how long it waits (429). Only memory is touched, so that who
 /// insists costs no connection of the database.
-fn reload(context: ?*anyopaque, req: *WebRequest) anyerror!Response {
+fn reload(context: ?*anyopaque, req: *WebRequest) anyerror!http.Response {
     const self = of(context);
-    const ticket = guards.ticketOf(req.http) orelse return Response.init(.unauthorized, "");
+    const ticket = guards.ticketOf(req.http) orelse return http.Response.init(.unauthorized, "");
     const left = self.sessions.reload(ticket.token, sessions.nowMs(self.sessions.io));
-    if (left == 0) return Response.noContent();
+    if (left == 0) return http.Response.noContent();
     return refused(req.arena, @import("domain/access/reload.zig").wait(left), .too_many_requests);
 }
 
 /// The preferences the user set, read once it signs in.
-fn settings(context: ?*anyopaque, req: *WebRequest) anyerror!Response {
-    const unit, _ = try begun(context, req) orelse return Response.init(.unauthorized, "");
+fn settings(context: ?*anyopaque, req: *WebRequest) anyerror!http.Response {
+    const unit, _ = try begun(context, req) orelse return http.Response.init(.unauthorized, "");
     errdefer unit.abandon();
     const found = try preferencesOf(unit).load(req.arena);
     const response = try encode(req.arena, .ok, try wire.settingsOf(req.arena, found));
@@ -174,9 +171,9 @@ fn settings(context: ?*anyopaque, req: *WebRequest) anyerror!Response {
 
 /// Configuração and the theme: the preferences as typed, checked and kept with the account of the user, and given back as
 /// they are kept. All of them, or none: the first one refused is said.
-fn keepSettings(context: ?*anyopaque, req: *WebRequest) anyerror!Response {
-    const body = decode(wire.Settings, req) orelse return Response.init(.bad_request, "");
-    const unit, _ = try begun(context, req) orelse return Response.init(.unauthorized, "");
+fn keepSettings(context: ?*anyopaque, req: *WebRequest) anyerror!http.Response {
+    const body = decode(wire.Settings, req) orelse return http.Response.init(.bad_request, "");
+    const unit, _ = try begun(context, req) orelse return http.Response.init(.unauthorized, "");
     errdefer unit.abandon();
     const outcome = try preferencesOf(unit).keep(req.arena, try wire.settingsFrom(req.arena, body));
     const response = switch (outcome) {
@@ -191,68 +188,68 @@ fn preferencesOf(unit: backends.Unit) @import("application/usecases/preferences_
     return .{ .store = unit.directory.settings };
 }
 
-fn invitations(context: ?*anyopaque, req: *WebRequest) anyerror!Response {
+fn invitations(context: ?*anyopaque, req: *WebRequest) anyerror!http.Response {
     return listed(context, req, wire.Invitation, wire.Invitations, wire.invitationOf, AccessUseCase.invitations);
 }
 
-fn createLedger(context: ?*anyopaque, req: *WebRequest) anyerror!Response {
-    const body = decode(wire.Name, req) orelse return Response.init(.bad_request, "");
-    const unit, const ticket = try begun(context, req) orelse return Response.init(.unauthorized, "");
+fn createLedger(context: ?*anyopaque, req: *WebRequest) anyerror!http.Response {
+    const body = decode(wire.Name, req) orelse return http.Response.init(.bad_request, "");
+    const unit, const ticket = try begun(context, req) orelse return http.Response.init(.unauthorized, "");
     errdefer unit.abandon();
     return conclude(req.arena, unit, try useCase(unit, ticket).createLedger(req.arena, body.name), .created);
 }
 
-fn answer(context: ?*anyopaque, req: *WebRequest) anyerror!Response {
-    const invitation = idParam(req, "invitation") orelse return Response.init(.not_found, "");
-    const body = decode(wire.Answer, req) orelse return Response.init(.bad_request, "");
-    const unit, const ticket = try begun(context, req) orelse return Response.init(.unauthorized, "");
+fn answer(context: ?*anyopaque, req: *WebRequest) anyerror!http.Response {
+    const invitation = idParam(req, "invitation") orelse return http.Response.init(.not_found, "");
+    const body = decode(wire.Answer, req) orelse return http.Response.init(.bad_request, "");
+    const unit, const ticket = try begun(context, req) orelse return http.Response.init(.unauthorized, "");
     errdefer unit.abandon();
     return conclude(req.arena, unit, try useCase(unit, ticket).answer(invitation, body.accept), .no_content);
 }
 
-fn rename(context: ?*anyopaque, req: *WebRequest) anyerror!Response {
-    const ledger = idParam(req, "ledger") orelse return Response.init(.not_found, "");
-    const body = decode(wire.Name, req) orelse return Response.init(.bad_request, "");
-    const unit, const ticket = try begun(context, req) orelse return Response.init(.unauthorized, "");
+fn rename(context: ?*anyopaque, req: *WebRequest) anyerror!http.Response {
+    const ledger = idParam(req, "ledger") orelse return http.Response.init(.not_found, "");
+    const body = decode(wire.Name, req) orelse return http.Response.init(.bad_request, "");
+    const unit, const ticket = try begun(context, req) orelse return http.Response.init(.unauthorized, "");
     errdefer unit.abandon();
     return conclude(req.arena, unit, try useCase(unit, ticket).rename(req.arena, ledger, body.name), .no_content);
 }
 
-fn removeLedger(context: ?*anyopaque, req: *WebRequest) anyerror!Response {
-    const ledger = idParam(req, "ledger") orelse return Response.init(.not_found, "");
-    const body = decode(wire.Removal, req) orelse return Response.init(.bad_request, "");
-    const unit, const ticket = try begun(context, req) orelse return Response.init(.unauthorized, "");
+fn removeLedger(context: ?*anyopaque, req: *WebRequest) anyerror!http.Response {
+    const ledger = idParam(req, "ledger") orelse return http.Response.init(.not_found, "");
+    const body = decode(wire.Removal, req) orelse return http.Response.init(.bad_request, "");
+    const unit, const ticket = try begun(context, req) orelse return http.Response.init(.unauthorized, "");
     errdefer unit.abandon();
     return conclude(req.arena, unit, try useCase(unit, ticket).removeLedger(req.arena, ledger, body.typed), .no_content);
 }
 
-fn members(context: ?*anyopaque, req: *WebRequest) anyerror!Response {
+fn members(context: ?*anyopaque, req: *WebRequest) anyerror!http.Response {
     return listedIn(context, req, wire.Member, wire.Members, wire.memberOf, AccessUseCase.members);
 }
 
-fn pending(context: ?*anyopaque, req: *WebRequest) anyerror!Response {
+fn pending(context: ?*anyopaque, req: *WebRequest) anyerror!http.Response {
     return listedIn(context, req, wire.Pending, wire.Pendings, wire.pendingOf, AccessUseCase.pending);
 }
 
-fn removeMember(context: ?*anyopaque, req: *WebRequest) anyerror!Response {
-    const ledger = idParam(req, "ledger") orelse return Response.init(.not_found, "");
-    const member = idParam(req, "user") orelse return Response.init(.not_found, "");
-    const unit, const ticket = try begun(context, req) orelse return Response.init(.unauthorized, "");
+fn removeMember(context: ?*anyopaque, req: *WebRequest) anyerror!http.Response {
+    const ledger = idParam(req, "ledger") orelse return http.Response.init(.not_found, "");
+    const member = idParam(req, "user") orelse return http.Response.init(.not_found, "");
+    const unit, const ticket = try begun(context, req) orelse return http.Response.init(.unauthorized, "");
     errdefer unit.abandon();
     return conclude(req.arena, unit, try useCase(unit, ticket).removeMember(ledger, member), .no_content);
 }
 
-fn invite(context: ?*anyopaque, req: *WebRequest) anyerror!Response {
-    const ledger = idParam(req, "ledger") orelse return Response.init(.not_found, "");
-    const body = decode(wire.Invite, req) orelse return Response.init(.bad_request, "");
-    const unit, const ticket = try begun(context, req) orelse return Response.init(.unauthorized, "");
+fn invite(context: ?*anyopaque, req: *WebRequest) anyerror!http.Response {
+    const ledger = idParam(req, "ledger") orelse return http.Response.init(.not_found, "");
+    const body = decode(wire.Invite, req) orelse return http.Response.init(.bad_request, "");
+    const unit, const ticket = try begun(context, req) orelse return http.Response.init(.unauthorized, "");
     errdefer unit.abandon();
     return conclude(req.arena, unit, try useCase(unit, ticket).invite(ledger, body.login, body.role.role()), .created);
 }
 
-fn revoke(context: ?*anyopaque, req: *WebRequest) anyerror!Response {
-    const invitation = idParam(req, "invitation") orelse return Response.init(.not_found, "");
-    const unit, const ticket = try begun(context, req) orelse return Response.init(.unauthorized, "");
+fn revoke(context: ?*anyopaque, req: *WebRequest) anyerror!http.Response {
+    const invitation = idParam(req, "invitation") orelse return http.Response.init(.not_found, "");
+    const unit, const ticket = try begun(context, req) orelse return http.Response.init(.unauthorized, "");
     errdefer unit.abandon();
     return conclude(req.arena, unit, try useCase(unit, ticket).revoke(invitation), .no_content);
 }
@@ -269,30 +266,44 @@ fn useCase(unit: backends.Unit, ticket: ?*const guards.Ticket) AccessUseCase {
 }
 
 /// Commits when nothing was refused, and answers `ok` or the refusal.
-fn conclude(arena: Allocator, unit: backends.Unit, refusal: ?Refusal, ok: Status) !Response {
-    const response = if (refusal) |found| try refused(arena, found, statusOf(found, .conflict)) else Response.init(ok, "");
+fn conclude(arena: Allocator, unit: backends.Unit, refusal: ?Refusal, ok: http.Status) !http.Response {
+    const response = if (refusal) |found| try refused(arena, found, statusOf(found, .conflict)) else http.Response.init(ok, "");
     try unit.finish(refusal == null);
     return response;
 }
 
 /// A list of the user.
 // parameters: 6
-fn listed(context: ?*anyopaque, req: *WebRequest, comptime W: type, comptime L: type, comptime convert: anytype, comptime read: anytype) !Response {
-    const unit, const ticket = try begun(context, req) orelse return Response.init(.unauthorized, "");
+fn listed(
+    context: ?*anyopaque,
+    req: *WebRequest,
+    comptime W: type,
+    comptime L: type,
+    comptime convert: anytype,
+    comptime read: anytype,
+) !http.Response {
+    const unit, const ticket = try begun(context, req) orelse return http.Response.init(.unauthorized, "");
     errdefer unit.abandon();
     return sent(req.arena, unit, W, L, convert, try read(useCase(unit, ticket), req.arena));
 }
 
 /// A list of one ledger: a ledger the actor may not read it in is not found.
 // parameters: 6
-fn listedIn(context: ?*anyopaque, req: *WebRequest, comptime W: type, comptime L: type, comptime convert: anytype, comptime read: anytype) !Response {
-    const ledger = idParam(req, "ledger") orelse return Response.init(.not_found, "");
-    const unit, const ticket = try begun(context, req) orelse return Response.init(.unauthorized, "");
+fn listedIn(
+    context: ?*anyopaque,
+    req: *WebRequest,
+    comptime W: type,
+    comptime L: type,
+    comptime convert: anytype,
+    comptime read: anytype,
+) !http.Response {
+    const ledger = idParam(req, "ledger") orelse return http.Response.init(.not_found, "");
+    const unit, const ticket = try begun(context, req) orelse return http.Response.init(.unauthorized, "");
     errdefer unit.abandon();
     const items = read(useCase(unit, ticket), req.arena, ledger) catch |err| switch (err) {
         error.NotFound => {
             try unit.finish(false);
-            return Response.init(.not_found, "");
+            return http.Response.init(.not_found, "");
         },
         else => return err,
     };
@@ -301,7 +312,7 @@ fn listedIn(context: ?*anyopaque, req: *WebRequest, comptime W: type, comptime L
 
 /// The list encoded; the transaction committed.
 // parameters: 6
-fn sent(arena: Allocator, unit: backends.Unit, comptime W: type, comptime L: type, comptime convert: anytype, items: anytype) !Response {
+fn sent(arena: Allocator, unit: backends.Unit, comptime W: type, comptime L: type, comptime convert: anytype, items: anytype) !http.Response {
     const out = try arena.alloc(W, items.len);
     for (out, items) |*slot, item| slot.* = convert(item);
     const response = try encode(arena, .ok, L{ .items = out });

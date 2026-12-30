@@ -3,9 +3,7 @@ const std = @import("std");
 const Allocator = std.mem.Allocator;
 
 const logger = @import("logger.zig");
-const message = @import("protocol/http/message.zig");
-const method_mod = @import("protocol/http/method.zig");
-const Method = method_mod.Method;
+const http = @import("protocol/http.zig");
 const route_mod = @import("web/route.zig");
 const Route = route_mod.Route;
 
@@ -15,7 +13,7 @@ const module_name: []const u8 = "commons.web";
 pub const RegisterError = route_mod.TemplateError || error{ OptionsReserved, OutOfMemory };
 
 /// The route that fits, owned by the router, and what the path gave to its parameters, in the arena of the request.
-pub const Found = struct { route: *const Route, params: []const message.Param };
+pub const Found = struct { route: *const Route, params: []const http.Param };
 
 /// What the router says of a method and a path.
 pub const Match = union(enum) {
@@ -48,7 +46,7 @@ pub const Router = struct {
         try self.routes.append(self.gpa, route);
     }
 
-    pub fn match(self: *const Router, arena: Allocator, method: Method, path: []const u8) Allocator.Error!Match {
+    pub fn match(self: *const Router, arena: Allocator, method: http.Method, path: []const u8) Allocator.Error!Match {
         for (self.routes.items) |*route| {
             if (route.method != method) continue;
             if (try route_mod.capture(arena, route.template, path)) |params| return .{ .found = .{ .route = route, .params = params } };
@@ -59,7 +57,7 @@ pub const Router = struct {
 
     /// The `Allow` value for `path`: the methods of every route that fits, then `OPTIONS`; empty when none fits.
     pub fn allow(self: *const Router, arena: Allocator, path: []const u8) Allocator.Error![]const u8 {
-        var seen = std.EnumSet(Method).empty;
+        var seen = std.EnumSet(http.Method).empty;
         var out: std.ArrayList(u8) = .empty;
         for (self.routes.items) |route| {
             if (seen.contains(route.method)) continue;

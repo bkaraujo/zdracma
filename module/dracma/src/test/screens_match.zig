@@ -171,7 +171,7 @@ fn compare(reports_of: Reports) !void {
     const b = &setup.browser;
 
     // The desktop, composed as `client_mode.zig` does, without queues: each call is made at once.
-    var http = @import("commons/protocol/http/client.zig").Client.init(gpa, io, .{ .host = "127.0.0.1", .port = setup.served.server.port() });
+    var http = @import("commons/protocol/http.zig").Client.init(gpa, io, .{ .host = "127.0.0.1", .port = setup.served.server.port() });
     defer http.deinit();
     const remotes = @import("infrastructure/http/client/remote.zig");
     var remote: remotes.Remote = .{ .gpa = gpa, .transport = remotes.transportOf(&http) };

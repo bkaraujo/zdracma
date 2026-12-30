@@ -4,25 +4,23 @@
 const std = @import("std");
 const Allocator = std.mem.Allocator;
 
-const media_type_mod = @import("protocol/http/media_type.zig");
-const message = @import("protocol/http/message.zig");
-const method_mod = @import("protocol/http/method.zig");
+const http = @import("protocol/http.zig");
 const request_mod = @import("web/request.zig");
 
 /// The function that answers a route; `context` is handed back to it as it was given.
 pub const Handler = struct {
     context: ?*anyopaque = null,
     /// An error is logged and answered with a 500 `Problem`; answer expected failures yourself.
-    call: *const fn (context: ?*anyopaque, request: *request_mod.WebRequest) anyerror!message.Response,
+    call: *const fn (context: ?*anyopaque, request: *request_mod.WebRequest) anyerror!http.Response,
 };
 
 /// What the router matches and what runs then.
 pub const Route = struct {
-    method: method_mod.Method,
+    method: http.Method,
     /// Borrowed: it must outlive the router (a literal does).
     template: []const u8,
     /// A 2xx answer with a body is sent with this `Content-Type`.
-    produces: media_type_mod.MediaType = .application_json,
+    produces: http.MediaType = .application_json,
     handler: Handler,
 };
 
@@ -71,9 +69,9 @@ fn occurrences(template: []const u8, name: []const u8) usize {
 
 /// The parameters `path` binds in `template`, or null when it does not match. A path with an empty segment (`//`)
 /// matches nothing: a filter that compares the path as text must see the same route the router does.
-pub fn capture(arena: Allocator, template: []const u8, path: []const u8) Allocator.Error!?[]const message.Param {
+pub fn capture(arena: Allocator, template: []const u8, path: []const u8) Allocator.Error!?[]const http.Param {
     if (std.mem.find(u8, path, "//") != null) return null;
-    var params: std.ArrayList(message.Param) = .empty;
+    var params: std.ArrayList(http.Param) = .empty;
     var wanted = std.mem.tokenizeScalar(u8, template, '/');
     var actual = std.mem.tokenizeScalar(u8, path, '/');
     while (wanted.next()) |expected| {

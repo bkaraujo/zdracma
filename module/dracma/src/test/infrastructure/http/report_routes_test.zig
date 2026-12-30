@@ -6,7 +6,7 @@ const expect = std.testing.expect;
 
 const memory = @import("../../application/memory_access.zig");
 const Api = @import("api.zig").Api;
-const Status = @import("commons/protocol/http/status.zig").Status;
+const http = @import("commons/protocol/http.zig");
 const ids = @import("domain/shared/id.zig");
 const wire = @import("infrastructure/http/wire/report_wire.zig");
 const fixture = @import("screens_fixture.zig");
@@ -31,13 +31,13 @@ fn pathOf(api: *Api, comptime rest: []const u8, args: anytype) ![]const u8 {
 fn read(api: *Api, comptime T: type, bruno: []const u8, comptime rest: []const u8, args: anytype) !T {
     const path = try pathOf(api, rest, args);
     const answered = try api.call(.get, path, bruno, "");
-    try equal(Status.ok, answered.status);
+    try equal(http.Status.ok, answered.status);
     return api.decoded(T, answered);
 }
 
 fn refused(api: *Api, bruno: []const u8, comptime rest: []const u8, key: []const u8) !void {
     const answered = try api.call(.get, try pathOf(api, rest, .{}), bruno, "");
-    try equal(Status.unprocessable_content, answered.status);
+    try equal(http.Status.unprocessable_content, answered.status);
 
     const refusals = @import("infrastructure/http/wire/access_wire.zig");
     try equalText(key, (try api.decoded(refusals.Refused, answered)).key);
@@ -163,7 +163,7 @@ test "Início, Evolução and Patrimônio need a session" {
     _ = try seeded(&api);
     defer api.deinit();
     const paths = [_][]const u8{ "/home", "/evolution", "/evolution/detail?column=1", "/net-worth", "/net-worth/memory?column=1" };
-    inline for (paths) |rest| try equal(Status.unauthorized, (try api.bypass(.get, try pathOf(&api, rest, .{}), null, "")).status);
+    inline for (paths) |rest| try equal(http.Status.unauthorized, (try api.bypass(.get, try pathOf(&api, rest, .{}), null, "")).status);
 }
 
 fn worthRow(found: wire.NetWorth, name: []const u8) ?wire.WorthRow {

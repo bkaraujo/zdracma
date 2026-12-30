@@ -10,7 +10,7 @@ const memory = @import("../../application/memory_access.zig");
 const apis = @import("api.zig");
 const facades = @import("application/ports/report_facade.zig");
 const reports = @import("application/usecases/screen_reports_use_case.zig");
-const calls = @import("commons/protocol/http/call.zig");
+const http = @import("commons/protocol/http.zig");
 const statements = @import("domain/ledger/statement.zig");
 const Id = @import("domain/shared/id.zig").Id;
 const remotes = @import("infrastructure/http/client/remote.zig");
@@ -21,7 +21,7 @@ const fixture = @import("screens_fixture.zig");
 const Loop = struct {
     api: *apis.Api,
     down: bool = false,
-    canned: ?calls.Reply = null,
+    canned: ?http.Reply = null,
     /// How many calls reached the server.
     calls: u32 = 0,
 
@@ -29,7 +29,7 @@ const Loop = struct {
         return .{ .context = self, .send_fn = send };
     }
 
-    fn send(context: *anyopaque, arena: std.mem.Allocator, call: calls.Call) remotes.Error!calls.Reply {
+    fn send(context: *anyopaque, arena: std.mem.Allocator, call: http.Call) remotes.Error!http.Reply {
         const self: *Loop = @ptrCast(@alignCast(context));
         if (self.down) return error.Unreachable;
         self.calls += 1;

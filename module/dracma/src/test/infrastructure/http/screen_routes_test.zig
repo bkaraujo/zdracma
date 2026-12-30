@@ -5,7 +5,7 @@ const expect = std.testing.expect;
 
 const memory = @import("../../application/memory_access.zig");
 const Api = @import("api.zig").Api;
-const Status = @import("commons/protocol/http/status.zig").Status;
+const http = @import("commons/protocol/http.zig");
 const ids = @import("domain/shared/id.zig");
 const refusals = @import("infrastructure/http/wire/access_wire.zig");
 const wire = @import("infrastructure/http/wire/screen_wire.zig");
@@ -25,11 +25,11 @@ fn seeded(api: *Api) ![]const u8 {
     return bruno;
 }
 
-fn status(expected: Status, response: anytype) !void {
+fn status(expected: http.Status, response: anytype) !void {
     try equal(expected, (try response).status);
 }
 
-fn refusedWith(api: *Api, expected: Status, key: []const u8, response: anytype) !void {
+fn refusedWith(api: *Api, expected: http.Status, key: []const u8, response: anytype) !void {
     const answered = try response;
     try equal(expected, answered.status);
     try equalText(key, (try api.decoded(refusals.Refused, answered)).key);
@@ -42,7 +42,7 @@ fn casa(api: *Api, comptime rest: []const u8) ![]const u8 {
 
 fn statementOf(api: *Api, bruno: []const u8, comptime query: []const u8) !wire.Statement {
     const answered = try api.call(.get, try casa(api, "/statement?year=2026&month=12" ++ query), bruno, "");
-    try equal(Status.ok, answered.status);
+    try equal(http.Status.ok, answered.status);
     return api.decoded(wire.Statement, answered);
 }
 
@@ -314,7 +314,7 @@ test "out of memory at any point of a screen or of Lançar, the request fails an
     };
     const transactions = try casa(&api, "/transactions");
     for (paths ++ [_][]const u8{transactions}, 0..) |path, index| {
-        const method: @import("commons/protocol/http/method.zig").Method = if (index < paths.len) .get else .post;
+        const method: http.Method = if (index < paths.len) .get else .post;
         for (0..1500) |fail| {
             var arena: std.heap.ArenaAllocator = .init(std.testing.allocator);
             defer arena.deinit();
@@ -334,7 +334,7 @@ fn rowNamed(found: wire.Chart, name: []const u8) ?wire.ChartRow {
 
 fn chartOf(api: *Api, bruno: []const u8, comptime query: []const u8) !wire.Chart {
     const answered = try api.call(.get, try casa(api, "/chart" ++ query), bruno, "");
-    try equal(Status.ok, answered.status);
+    try equal(http.Status.ok, answered.status);
     return api.decoded(wire.Chart, answered);
 }
 
@@ -391,7 +391,7 @@ test "Plano de contas: Nova conta, its changes, inactivating and deleting go thr
     try expect(ids.eql(created.id, rowNamed(try chartOf(&api, bruno, ""), "Lazer").?.id));
 
     const short = try api.call(.post, accounts, bruno, try api.encoded(wire.AccountSpec{ .name = "a", .type = .expense, .parent = fixture.expense }));
-    try equal(Status.unprocessable_content, short.status);
+    try equal(http.Status.unprocessable_content, short.status);
     const refused = try api.decoded(refusals.Refused, short);
     try equalText("account.name.min_length", refused.key);
     try equalText("min", refused.params[0].name);
@@ -529,7 +529,7 @@ test "Projetos: Novo grupo, Novo projeto, its name and group, Novo item, Arquiva
 
 fn budgetOf(api: *Api, bruno: []const u8, comptime query: []const u8) !wire.Budget {
     const answered = try api.call(.get, try casa(api, "/budget" ++ query), bruno, "");
-    try equal(Status.ok, answered.status);
+    try equal(http.Status.ok, answered.status);
     return api.decoded(wire.Budget, answered);
 }
 

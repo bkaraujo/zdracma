@@ -4,15 +4,12 @@
 const std = @import("std");
 const Writer = std.Io.Writer;
 
-/// The bytes hold no whole text: EOS, or a padding that is too long or not all ones.
-pub const Error = error{InvalidHuffman};
+const types = @import("protocol/http2/hpack/types.zig");
+const longest = types.huffman_longest;
+const symbols = types.huffman_symbols;
 
-/// Symbols with a code: the 256 bytes and `eos`.
-const symbols = 257;
 /// The symbol of the end of a string, which `decode` refuses: only the start of its code is used, as padding.
 const eos = 256;
-/// Bits of the longest code.
-const longest = 30;
 
 /// Bits of the code of each symbol.
 const lengths = [symbols]u8{
@@ -35,25 +32,14 @@ const lengths = [symbols]u8{
     30,
 };
 
-/// The code in the two forms used: by symbol, to encode, and by length, to decode.
-const Table = struct {
-    codes: [symbols]u32,
-    /// The symbols ordered by the length of their code, then by value.
-    sorted: [symbols]u16,
-    /// For each length: its first code, how many codes have it, and where they start in `sorted`.
-    first: [longest + 1]u32,
-    count: [longest + 1]u16,
-    offset: [longest + 1]u16,
-};
-
 /// Built in the compile from `lengths`.
-const table: Table = build();
+const table: types.HuffmanTable = build();
 
 // coverage: off
 // Runs only at compile time: the coverage probe writes nothing there.
-fn build() Table {
+fn build() types.HuffmanTable {
     @setEvalBranchQuota(100_000);
-    var built: Table = .{ .codes = undefined, .sorted = undefined, .first = @splat(0), .count = @splat(0), .offset = @splat(0) };
+    var built: types.HuffmanTable = .{ .codes = undefined, .sorted = undefined, .first = @splat(0), .count = @splat(0), .offset = @splat(0) };
     var code: u32 = 0;
     var next: u16 = 0;
     for (1..longest + 1) |length| {
@@ -100,7 +86,7 @@ pub fn encode(w: *Writer, text: []const u8) Writer.Error!void {
 
 /// Writes the text `input` encodes. Refuses a code longer than any, EOS, and padding that is longer than 7 bits or not
 /// all ones.
-pub fn decode(w: *Writer, input: []const u8) (Error || Writer.Error)!void {
+pub fn decode(w: *Writer, input: []const u8) (types.HuffmanError || Writer.Error)!void {
     var code: u32 = 0;
     var length: usize = 0;
     for (input) |byte| {

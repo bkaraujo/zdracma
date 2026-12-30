@@ -1,19 +1,22 @@
 const std = @import("std");
 const testing = std.testing;
 
-const frame = @import("protocol/http2/frame.zig");
+const frame = @import("protocol/http2/wire/frame.zig");
+const types = @import("protocol/http2/wire/types.zig");
+const ErrorCode = types.ErrorCode;
+const flags = types.flags;
 
 test "a frame header is written and read back; the reserved bit is dropped" {
     var out = std.Io.Writer.Allocating.init(testing.allocator);
     defer out.deinit();
-    try frame.write(&out.writer, .headers, frame.flags.end_headers | frame.flags.end_stream, 5, "abc");
+    try frame.write(&out.writer, .headers, flags.end_headers | flags.end_stream, 5, "abc");
     try testing.expectEqualSlices(u8, &.{ 0, 0, 3, 1, 5, 0, 0, 0, 5, 'a', 'b', 'c' }, out.written());
     var reader = std.Io.Reader.fixed(&.{ 0, 1, 0, 9, 0x4, 0x80, 0, 0, 7 });
     const header = try frame.readHeader(&reader);
     try testing.expectEqual(@as(u24, 256), header.length);
-    try testing.expectEqual(frame.Type.continuation, header.kind);
-    try testing.expect(header.has(frame.flags.end_headers));
-    try testing.expect(!header.has(frame.flags.end_stream));
+    try testing.expectEqual(types.FrameType.continuation, header.kind);
+    try testing.expect(header.has(flags.end_headers));
+    try testing.expect(!header.has(flags.end_stream));
     try testing.expectEqual(@as(u31, 7), header.stream);
 }
 
@@ -40,7 +43,7 @@ fn setting(id: u16, value: u32) [6]u8 {
 }
 
 test "settings are applied, unknown ones ignored" {
-    var settings: frame.Settings = .{};
+    var settings: types.Settings = .{};
     try settings.apply(&(setting(1, 0) ++ setting(2, 0) ++ setting(3, 10) ++ setting(4, 1 << 20) ++ setting(5, 1 << 15) ++
         setting(6, 8192) ++ setting(0x99, 1)));
     try testing.expectEqual(@as(u32, 0), settings.header_table_size);
@@ -54,7 +57,7 @@ test "settings are applied, unknown ones ignored" {
 }
 
 test "a bad setting is the connection error RFC 9113 names" {
-    var settings: frame.Settings = .{};
+    var settings: types.Settings = .{};
     try testing.expectError(error.FrameSizeError, settings.apply("12345"));
     try testing.expectError(error.ProtocolError, settings.apply(&setting(2, 2)));
     try testing.expectError(error.FlowControlError, settings.apply(&setting(4, 1 << 31)));
@@ -63,10 +66,10 @@ test "a bad setting is the connection error RFC 9113 names" {
 }
 
 test "each connection error has its code" {
-    try testing.expectEqual(frame.ErrorCode.protocol_error, frame.codeOf(error.ProtocolError));
-    try testing.expectEqual(frame.ErrorCode.flow_control_error, frame.codeOf(error.FlowControlError));
-    try testing.expectEqual(frame.ErrorCode.frame_size_error, frame.codeOf(error.FrameSizeError));
-    try testing.expectEqual(frame.ErrorCode.compression_error, frame.codeOf(error.CompressionError));
-    try testing.expectEqual(frame.ErrorCode.stream_closed, frame.codeOf(error.StreamClosed));
-    try testing.expectEqual(frame.ErrorCode.enhance_your_calm, frame.codeOf(error.EnhanceYourCalm));
+    try testing.expectEqual(ErrorCode.protocol_error, frame.codeOf(error.ProtocolError));
+    try testing.expectEqual(ErrorCode.flow_control_error, frame.codeOf(error.FlowControlError));
+    try testing.expectEqual(ErrorCode.frame_size_error, frame.codeOf(error.FrameSizeError));
+    try testing.expectEqual(ErrorCode.compression_error, frame.codeOf(error.CompressionError));
+    try testing.expectEqual(ErrorCode.stream_closed, frame.codeOf(error.StreamClosed));
+    try testing.expectEqual(ErrorCode.enhance_your_calm, frame.codeOf(error.EnhanceYourCalm));
 }

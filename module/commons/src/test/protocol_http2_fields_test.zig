@@ -1,14 +1,15 @@
 const std = @import("std");
 const testing = std.testing;
 
-const message = @import("protocol/http/message.zig");
-const translate = @import("protocol/http2/fields.zig");
-const hpack = @import("protocol/http2/hpack.zig");
+const http = @import("protocol/http.zig");
+const Field = @import("protocol/http2/hpack/types.zig").Field;
+const translate = @import("protocol/http2/server/fields.zig");
+const types = @import("protocol/http2/server/types.zig");
 
-const base = [_]hpack.Field{ .{ .name = ":method", .value = "POST" }, .{ .name = ":scheme", .value = "https" }, .{ .name = ":path", .value = "/a/?q=1" } };
+const base = [_]Field{ .{ .name = ":method", .value = "POST" }, .{ .name = ":scheme", .value = "https" }, .{ .name = ":path", .value = "/a/?q=1" } };
 
-fn build(arena: std.mem.Allocator, extra: []const hpack.Field, body: []const u8) translate.Error!message.Request {
-    const all = try std.mem.concat(arena, hpack.Field, &.{ &base, extra });
+fn build(arena: std.mem.Allocator, extra: []const Field, body: []const u8) types.RequestError!http.Request {
+    const all = try std.mem.concat(arena, Field, &.{ &base, extra });
     return translate.request(arena, all, body, .{});
 }
 
@@ -42,7 +43,7 @@ test "malformed requests" {
     var arena = std.heap.ArenaAllocator.init(testing.allocator);
     defer arena.deinit();
     const a = arena.allocator();
-    const malformed = [_][]const hpack.Field{
+    const malformed = [_][]const Field{
         &.{.{ .name = ":status", .value = "200" }},
         &.{.{ .name = ":path", .value = "/b" }},
         &.{ .{ .name = "x", .value = "1" }, .{ .name = ":authority", .value = "a" } },
@@ -65,9 +66,9 @@ test "answers the request gets without the handler" {
     var arena = std.heap.ArenaAllocator.init(testing.allocator);
     defer arena.deinit();
     const a = arena.allocator();
-    const trace = [_]hpack.Field{ .{ .name = ":method", .value = "TRACE" }, base[1], base[2] };
+    const trace = [_]Field{ .{ .name = ":method", .value = "TRACE" }, base[1], base[2] };
     try testing.expectError(error.MethodNotAllowed, translate.request(a, &trace, "", .{}));
-    const bad_path = [_]hpack.Field{ base[0], base[1], .{ .name = ":path", .value = "/%zz" } };
+    const bad_path = [_]Field{ base[0], base[1], .{ .name = ":path", .value = "/%zz" } };
     try testing.expectError(error.BadRequest, translate.request(a, &bad_path, "", .{}));
     try testing.expectError(error.HeadTooLarge, translate.request(a, &base, "", .{ .max_fields = 2 }));
     try testing.expectError(error.HeadTooLarge, translate.request(a, &base, "", .{ .max_head = 50 }));
@@ -80,7 +81,7 @@ test "answers the request gets without the handler" {
 test "the fields of a response: status first, no fields of the connection, the length when there is a body" {
     var arena = std.heap.ArenaAllocator.init(testing.allocator);
     defer arena.deinit();
-    var response = message.Response.init(.created, "abc");
+    var response = http.Response.init(.created, "abc");
     try response.header(arena.allocator(), "connection", "keep-alive");
     try response.header(arena.allocator(), "content-length", "99");
     try response.header(arena.allocator(), "x-a", "1");
@@ -90,6 +91,6 @@ test "the fields of a response: status first, no fields of the connection, the l
     try testing.expectEqualStrings("201", list[0].value);
     try testing.expectEqualStrings("x-a", list[1].name);
     try testing.expectEqualStrings("3", list[2].value);
-    const empty = message.Response.noContent();
+    const empty = http.Response.noContent();
     try testing.expectEqual(@as(usize, 1), (try translate.ofResponse(arena.allocator(), &empty, 0)).len);
 }

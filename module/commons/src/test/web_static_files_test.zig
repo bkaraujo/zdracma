@@ -2,7 +2,7 @@ const std = @import("std");
 const equalText = std.testing.expectEqualStrings;
 const expect = std.testing.expect;
 
-const message = @import("protocol/http/message.zig");
+const http = @import("protocol/http.zig");
 const static_files = @import("web/static_files.zig");
 const StaticFiles = static_files.StaticFiles;
 
@@ -14,15 +14,14 @@ const files = [_]static_files.File{
 };
 
 /// What comes after the files: the API, here a plain 200 with `next`.
-fn rest(_: ?*anyopaque, _: std.mem.Allocator, _: *message.Request) anyerror!message.Response {
-    return message.Response.init(.ok, "next");
+fn rest(_: ?*anyopaque, _: std.mem.Allocator, _: *http.Request) anyerror!http.Response {
+    return http.Response.init(.ok, "next");
 }
 
 /// The whole answer (head and body) of `served` to a raw request.
 fn answer(served: *StaticFiles, text: []const u8, out: *std.Io.Writer.Allocating) !void {
-    const server_mod = @import("protocol/http/server.zig");
-    const filters = [_]server_mod.Filter{served.filter()};
-    var server = server_mod.Server.init(std.testing.allocator, std.testing.io, .{ .handler = .{ .call = rest }, .filters = &filters });
+    const filters = [_]http.Filter{served.filter()};
+    var server = http.Server.init(std.testing.allocator, std.testing.io, .{ .handler = .{ .call = rest }, .filters = &filters });
     var arena = std.heap.ArenaAllocator.init(std.testing.allocator);
     defer arena.deinit();
     var reader = std.Io.Reader.fixed(text);

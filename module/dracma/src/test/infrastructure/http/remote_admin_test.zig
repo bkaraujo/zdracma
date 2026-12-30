@@ -7,7 +7,7 @@ const expect = std.testing.expect;
 const gpa = std.testing.allocator;
 
 const apis = @import("api.zig");
-const calls = @import("commons/protocol/http/call.zig");
+const http = @import("commons/protocol/http.zig");
 const remotes = @import("infrastructure/http/client/remote.zig");
 const RemoteAccessFacade = @import("infrastructure/http/client/remote_access_facade.zig").RemoteAccessFacade;
 const RemoteAdminFacade = @import("infrastructure/http/client/remote_admin_facade.zig").RemoteAdminFacade;
@@ -16,13 +16,13 @@ const Loop = struct {
     api: *apis.Api,
     down: bool = false,
     fail: bool = false,
-    canned: ?calls.Reply = null,
+    canned: ?http.Reply = null,
 
     fn transport(self: *Loop) remotes.Transport {
         return .{ .context = self, .send_fn = send };
     }
 
-    fn send(context: *anyopaque, arena: std.mem.Allocator, call: calls.Call) remotes.Error!calls.Reply {
+    fn send(context: *anyopaque, arena: std.mem.Allocator, call: http.Call) remotes.Error!http.Reply {
         const self: *Loop = @ptrCast(@alignCast(context));
         if (self.down) return error.Unreachable;
         if (self.fail) return error.Failed;

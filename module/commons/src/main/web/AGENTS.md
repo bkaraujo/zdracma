@@ -15,7 +15,7 @@ fala Protocol Buffers (`application/x-protobuf`, em `dracma/infrastructure/http/
 | `request.zig` | `WebRequest`: `http`, `arena`, `pathParam(name)`, `body(T)` |
 | `reply.zig` | `send(arena, status, value)`, `ok`, `created`: any Zig value as a JSON answer |
 | `problem.zig` | `Problem{status, detail, code}.response(arena)`: the uniform error body |
-| `dispatcher.zig` | `Dispatcher.handler()`: the `Config.handler` of `protocol/http/server.zig` |
+| `dispatcher.zig` | `Dispatcher.handler()`: the `ServerConfig.handler` of `protocol/http.zig` |
 | `static_files.zig` | `StaticFiles.filter()`: the files of a browser client under a prefix, built in (`File` list) or read from a directory |
 
 ## 1. Resource and routes

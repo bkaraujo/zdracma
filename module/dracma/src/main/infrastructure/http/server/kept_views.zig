@@ -5,8 +5,7 @@
 const std = @import("std");
 
 const Loaded = @import("application/ports/shared_ledger.zig").Loaded;
-const messages = @import("commons/protocol/http/message.zig");
-const Response = messages.Response;
+const http = @import("commons/protocol/http.zig");
 const WebRequest = @import("commons/web/request.zig").WebRequest;
 const screens = @import("infrastructure/http/server/screen_routes.zig");
 const view_wire = @import("infrastructure/http/wire/view_wire.zig");
@@ -17,7 +16,7 @@ pub const views_max = 4;
 
 /// `done`, which was kept, with what the client shows of `loaded`; `plain`, the answer without it, when that fails: the
 /// change is kept either way.
-pub fn answer(routes: screens.ScreenRoutes, req: *WebRequest, loaded: *Loaded, done: anytype, plain: Response) Response {
+pub fn answer(routes: screens.ScreenRoutes, req: *WebRequest, loaded: *Loaded, done: anytype, plain: http.Response) http.Response {
     var sent = done;
     sent.views = of(routes, req, loaded) catch return plain;
 
@@ -41,9 +40,8 @@ fn of(routes: screens.ScreenRoutes, req: *WebRequest, loaded: *Loaded) ![]const 
 
 /// What the route of `target` answers; null for no screen, or one that has nothing to show.
 fn shown(over: *screens.ScreenRoutes, req: *WebRequest, target: []const u8) !?[]const u8 {
-    const parser = @import("commons/protocol/http/parser.zig");
-    var http: messages.Request = .{ .method = .get, .path = target };
-    parser.splitTarget(req.arena, target, &http) catch |err| switch (err) {
+    var request: http.Request = .{ .method = .get, .path = target };
+    http.splitTarget(req.arena, target, &request) catch |err| switch (err) {
         error.OutOfMemory => return err,
         else => return null,
     };
@@ -52,8 +50,8 @@ fn shown(over: *screens.ScreenRoutes, req: *WebRequest, target: []const u8) !?[]
     for (screens.table) |row| {
         const method, const template, const call = row;
         if (method != .get) continue;
-        const params = try route.capture(req.arena, template, http.path) orelse continue;
-        var each: WebRequest = .{ .http = &http, .arena = req.arena, .params = params };
+        const params = try route.capture(req.arena, template, request.path) orelse continue;
+        var each: WebRequest = .{ .http = &request, .arena = req.arena, .params = params };
         const response = try call(over, &each);
         return if (response.status == .ok) response.body.bytes else null;
     }

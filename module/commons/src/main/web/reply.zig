@@ -3,21 +3,20 @@
 const std = @import("std");
 const Allocator = std.mem.Allocator;
 
-const message = @import("protocol/http/message.zig");
-const status_mod = @import("protocol/http/status.zig");
+const http = @import("protocol/http.zig");
 
 /// `value` as the JSON body of an answer with `status`.
-pub fn send(arena: Allocator, status: status_mod.Status, value: anytype) !message.Response {
+pub fn send(arena: Allocator, status: http.Status, value: anytype) !http.Response {
     const json = @import("lang/json.zig");
-    var out = message.Response.init(status, try json.write(arena, value, false));
+    var out = http.Response.init(status, try json.write(arena, value, false));
     try out.mediaType(arena, .application_json);
     return out;
 }
 
-pub fn ok(arena: Allocator, value: anytype) !message.Response {
+pub fn ok(arena: Allocator, value: anytype) !http.Response {
     return send(arena, .ok, value);
 }
 
-pub fn created(arena: Allocator, value: anytype) !message.Response {
+pub fn created(arena: Allocator, value: anytype) !http.Response {
     return send(arena, .created, value);
 }

@@ -903,7 +903,7 @@ const wire = @import("infrastructure/http/wire/access_wire.zig");
 const guards = @import("infrastructure/http/server/guard.zig");
 
 /// A status the server answered, through the routes and the guard.
-fn answered(expected: @import("commons/protocol/http/status.zig").Status, response: anytype) !void {
+fn answered(expected: @import("commons/protocol/http.zig").Status, response: anytype) !void {
     const got = try response;
     if (got.status != expected) std.debug.print("{t} != {t}: {s}\n", .{ expected, got.status, got.body.bytes });
     try std.testing.expectEqual(expected, got.status);
@@ -1268,13 +1268,13 @@ const Stress = struct {
     }
 
     // parameters: 6
-    fn call(self: *Stress, arena: std.mem.Allocator, method: @import("commons/protocol/http/method.zig").Method, to: []const u8, token: ?*const [64]u8, body: anytype) !@import("commons/protocol/http/message.zig").Response {
+    fn call(self: *Stress, arena: std.mem.Allocator, method: @import("commons/protocol/http.zig").Method, to: []const u8, token: ?*const [64]u8, body: anytype) !@import("commons/protocol/http.zig").Response {
         _ = self.requests.fetchAdd(1, .monotonic);
         const bytes = if (@TypeOf(body) == @TypeOf(null)) "" else try @import("infrastructure/http/api.zig").encode(arena, body);
         return self.api.callIn(arena, method, to, if (token) |given| given else null, bytes);
     }
 
-    fn expect(_: *Stress, status: @import("commons/protocol/http/status.zig").Status, response: anytype) !void {
+    fn expect(_: *Stress, status: @import("commons/protocol/http.zig").Status, response: anytype) !void {
         if (response.status != status) return error.UnexpectedStatus;
     }
 
@@ -1800,23 +1800,23 @@ test "stress: a server with room for fewer connections than the pool wants serve
 /// The server of the stress of slow queries: `/slow` holds a connection for `pg_sleep(0.5)`, any other path answers at
 /// once, without the database.
 const SlowRoutes = struct {
-    const message = @import("commons/protocol/http/message.zig");
+    const http = @import("commons/protocol/http.zig");
 
     /// Of `/big`: more than the buffers of the system hold, so that a client that does not read holds the answer.
     const big = 8 * 1024 * 1024;
 
-    fn handle(context: ?*anyopaque, arena: std.mem.Allocator, request: *message.Request) anyerror!message.Response {
+    fn handle(context: ?*anyopaque, arena: std.mem.Allocator, request: *http.Request) anyerror!http.Response {
         if (std.mem.eql(u8, request.path, "/big")) {
             const body = try arena.alloc(u8, big);
             @memset(body, 'x');
-            return message.Response.init(.ok, body);
+            return http.Response.init(.ok, body);
         }
-        if (!std.mem.eql(u8, request.path, "/slow")) return message.Response.init(.ok, "fast");
+        if (!std.mem.eql(u8, request.path, "/slow")) return http.Response.init(.ok, "fast");
         const pool: *pg_driver.Pool = @ptrCast(@alignCast(context));
         const lease = try pool.acquire();
         defer pool.release(lease);
         try lease.object.exec("select pg_sleep(0.5)", &.{});
-        return message.Response.init(.ok, "slow");
+        return http.Response.init(.ok, "slow");
     }
 
     /// One request on its own connection; whether the answer was 200, and its time in milliseconds.
@@ -1854,7 +1854,6 @@ const SlowRoutes = struct {
 test "stress: slow queries hold the database, and a request that needs none still answers at once" {
     const thread_pool = @import("commons/concurrency/thread_pool.zig");
     const Reactor = @import("commons/concurrency/reactor.zig").Reactor;
-    const HttpServer = @import("commons/protocol/http/server.zig").Server;
     var arena: std.heap.ArenaAllocator = .init(gpa);
     defer arena.deinit();
     const server: Server = try .init(arena.allocator());
@@ -1867,7 +1866,7 @@ test "stress: slow queries hold the database, and a request that needs none stil
     var source = pg_driver.Source{ .gpa = gpa, .io = io, .options = server.options };
     var pool = try pg_driver.Pool.init(gpa, io, "slow", pg_driver.factory(&source), .{ .max_size = 2, .acquire_timeout_ms = 30_000 });
     defer pool.deinit();
-    var http = HttpServer.init(gpa, io, .{ .handler = .{ .context = &pool, .call = SlowRoutes.handle } });
+    var http = @import("commons/protocol/http.zig").Server.init(gpa, io, .{ .handler = .{ .context = &pool, .call = SlowRoutes.handle } });
     try http.start(0, &reactor);
     defer http.stop();
 
@@ -1890,7 +1889,6 @@ test "stress: slow queries hold the database, and a request that needs none stil
 test "stress: the health of Administração, with the pool held by slow queries, answers at once and says the pool is full" {
     const thread_pool = @import("commons/concurrency/thread_pool.zig");
     const Reactor = @import("commons/concurrency/reactor.zig").Reactor;
-    const HttpServer = @import("commons/protocol/http/server.zig").Server;
     const ServerProbe = @import("infrastructure/http/server/server_probe.zig").ServerProbe;
     const sessions = @import("infrastructure/http/server/sessions.zig");
     const health = @import("domain/admin/health.zig");
@@ -1906,11 +1904,11 @@ test "stress: the health of Administração, with the pool held by slow queries,
     var source = pg_driver.Source{ .gpa = gpa, .io = io, .options = server.options };
     var pool = try pg_driver.Pool.init(gpa, io, "slow", pg_driver.factory(&source), .{ .max_size = 2, .acquire_timeout_ms = 30_000 });
     defer pool.deinit();
-    var http = HttpServer.init(gpa, io, .{ .handler = .{ .context = &pool, .call = SlowRoutes.handle } });
+    var http = @import("commons/protocol/http.zig").Server.init(gpa, io, .{ .handler = .{ .context = &pool, .call = SlowRoutes.handle } });
     try http.start(0, &reactor);
     defer http.stop();
     const process = @import("infrastructure/health/process.zig").Process.begin(io, null);
-    const meter: @import("commons/protocol/http/meter.zig").Meter = .{};
+    const meter: @import("commons/protocol/http.zig").Meter = .{};
     var open = sessions.Sessions.init(gpa, io, .{});
     defer open.deinit();
     var probe: ServerProbe = .{ .process = &process, .pool = &pool, .threads = &threads, .meter = &meter, .sessions = &open, .max_connections = 256 };
@@ -1958,7 +1956,6 @@ fn stalled(port: u16, text: []const u8) !std.Io.net.Stream {
 test "stress: slow clients and a pool held by slow queries leave the server answering, and are let go in time" {
     const thread_pool = @import("commons/concurrency/thread_pool.zig");
     const Reactor = @import("commons/concurrency/reactor.zig").Reactor;
-    const HttpServer = @import("commons/protocol/http/server.zig").Server;
     var arena: std.heap.ArenaAllocator = .init(gpa);
     defer arena.deinit();
     const server: Server = try .init(arena.allocator());
@@ -1971,7 +1968,7 @@ test "stress: slow clients and a pool held by slow queries leave the server answ
     var source = pg_driver.Source{ .gpa = gpa, .io = io, .options = server.options };
     var pool = try pg_driver.Pool.init(gpa, io, "slow", pg_driver.factory(&source), .{ .max_size = 2, .acquire_timeout_ms = 30_000 });
     defer pool.deinit();
-    var http = HttpServer.init(gpa, io, .{
+    var http = @import("commons/protocol/http.zig").Server.init(gpa, io, .{
         .handler = .{ .context = &pool, .call = SlowRoutes.handle },
         .request_timeout_ms = 1500,
         .arrival_timeout_ms = 2000,
@@ -2018,7 +2015,6 @@ test "stress: slow clients and a pool held by slow queries leave the server answ
 test "stress: a pool with no room in time refuses the requests over it, and serves again afterwards" {
     const thread_pool = @import("commons/concurrency/thread_pool.zig");
     const Reactor = @import("commons/concurrency/reactor.zig").Reactor;
-    const HttpServer = @import("commons/protocol/http/server.zig").Server;
     var arena: std.heap.ArenaAllocator = .init(gpa);
     defer arena.deinit();
     const server: Server = try .init(arena.allocator());
@@ -2031,7 +2027,7 @@ test "stress: a pool with no room in time refuses the requests over it, and serv
     var source = pg_driver.Source{ .gpa = gpa, .io = io, .options = server.options };
     var pool = try pg_driver.Pool.init(gpa, io, "short", pg_driver.factory(&source), .{ .max_size = 2, .acquire_timeout_ms = 100 });
     defer pool.deinit();
-    var http = HttpServer.init(gpa, io, .{ .handler = .{ .context = &pool, .call = SlowRoutes.handle } });
+    var http = @import("commons/protocol/http.zig").Server.init(gpa, io, .{ .handler = .{ .context = &pool, .call = SlowRoutes.handle } });
     try http.start(0, &reactor);
     defer http.stop();
 

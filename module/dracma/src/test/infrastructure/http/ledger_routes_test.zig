@@ -6,7 +6,7 @@ const expect = std.testing.expect;
 const memory = @import("../../application/memory_access.zig");
 const apis = @import("api.zig");
 const Api = apis.Api;
-const Status = @import("commons/protocol/http/status.zig").Status;
+const http = @import("commons/protocol/http.zig");
 const wire = @import("infrastructure/http/wire/ledger_wire.zig");
 
 fn token(api: *Api, user: [16]u8) ![]const u8 {
@@ -19,11 +19,11 @@ fn group(name: []const u8) wire.Payload {
     return .{ .change = .{ .group_saved = .{ .id = @splat(40), .name = name } } };
 }
 
-fn status(expected: Status, response: anytype) !void {
+fn status(expected: http.Status, response: anytype) !void {
     try equal(expected, (try response).status);
 }
 
-fn refusedWith(api: *Api, expected: Status, key: []const u8, response: anytype) !void {
+fn refusedWith(api: *Api, expected: http.Status, key: []const u8, response: anytype) !void {
     const answered = try response;
     try equal(expected, answered.status);
 

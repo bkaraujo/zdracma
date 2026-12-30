@@ -1,6 +1,6 @@
 const std = @import("std");
 
-const message = @import("protocol/http/message.zig");
+const http = @import("protocol/http.zig");
 const problem_mod = @import("web/problem.zig");
 const Problem = problem_mod.Problem;
 const reply = @import("web/reply.zig");
@@ -12,25 +12,25 @@ const Router = router_mod.Router;
 
 const NewOrder = struct { name: []const u8, quantity: u32 = 1 };
 
-fn find(_: ?*anyopaque, req: *WebRequest) anyerror!message.Response {
+fn find(_: ?*anyopaque, req: *WebRequest) anyerror!http.Response {
     const id = req.pathParam("id") orelse return error.NoId;
     return reply.ok(req.arena, .{ .id = id });
 }
 
-fn create(_: ?*anyopaque, req: *WebRequest) anyerror!message.Response {
+fn create(_: ?*anyopaque, req: *WebRequest) anyerror!http.Response {
     const order = req.body(NewOrder) catch return Problem.of(.bad_request).response(req.arena);
     return reply.created(req.arena, order);
 }
 
-fn remove(_: ?*anyopaque, _: *WebRequest) anyerror!message.Response {
-    return message.Response.noContent();
+fn remove(_: ?*anyopaque, _: *WebRequest) anyerror!http.Response {
+    return http.Response.noContent();
 }
 
-fn broken(_: ?*anyopaque, _: *WebRequest) anyerror!message.Response {
+fn broken(_: ?*anyopaque, _: *WebRequest) anyerror!http.Response {
     return error.Boom;
 }
 
-fn conflict(_: ?*anyopaque, req: *WebRequest) anyerror!message.Response {
+fn conflict(_: ?*anyopaque, req: *WebRequest) anyerror!http.Response {
     return (Problem{ .status = .conflict, .detail = "taken", .code = "order.conflict" }).response(req.arena);
 }
 
@@ -51,8 +51,7 @@ fn answer(router: *const Router, text: []const u8, out: *std.Io.Writer.Allocatin
     const dispatcher_mod = @import("web/dispatcher.zig");
     var dispatcher: dispatcher_mod.Dispatcher = .{ .router = router };
 
-    const server_mod = @import("protocol/http/server.zig");
-    var server = server_mod.Server.init(std.testing.allocator, std.testing.io, .{ .handler = dispatcher.handler() });
+    var server = http.Server.init(std.testing.allocator, std.testing.io, .{ .handler = dispatcher.handler() });
     var arena = std.heap.ArenaAllocator.init(std.testing.allocator);
     defer arena.deinit();
     var reader = std.Io.Reader.fixed(text);
@@ -162,8 +161,8 @@ test "a handler that misses its parameter fails like any error" {
     defer router.deinit();
     var arena = std.heap.ArenaAllocator.init(std.testing.allocator);
     defer arena.deinit();
-    var http: message.Request = .{ .method = .get, .path = "/x" };
-    var web: WebRequest = .{ .http = &http, .arena = arena.allocator() };
+    var request: http.Request = .{ .method = .get, .path = "/x" };
+    var web: WebRequest = .{ .http = &request, .arena = arena.allocator() };
     try std.testing.expectEqual(null, web.pathParam("id"));
     try std.testing.expectError(error.NoId, find(null, &web));
 }
@@ -212,7 +211,7 @@ test "path parameters are found by name among several" {
     var arena = std.heap.ArenaAllocator.init(std.testing.allocator);
     defer arena.deinit();
     const params = (try route_mod.capture(arena.allocator(), "/a/{x}/{y}", "/a/1/2")).?;
-    var http: message.Request = .{ .method = .get, .path = "/a/1/2" };
-    const web: WebRequest = .{ .http = &http, .arena = arena.allocator(), .params = params };
+    var request: http.Request = .{ .method = .get, .path = "/a/1/2" };
+    const web: WebRequest = .{ .http = &request, .arena = arena.allocator(), .params = params };
     try std.testing.expectEqualStrings("2", web.pathParam("y").?);
 }

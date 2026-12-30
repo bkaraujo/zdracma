@@ -3,35 +3,33 @@ const io = std.testing.io;
 
 const reactor_module = @import("concurrency/reactor.zig");
 const thread_pool = @import("concurrency/thread_pool.zig");
-const message = @import("protocol/http/message.zig");
-const server_mod = @import("protocol/http/server.zig");
-const Server = server_mod.Server;
+const http = @import("protocol/http.zig");
 
-fn echo(_: ?*anyopaque, arena: std.mem.Allocator, request: *message.Request) anyerror!message.Response {
+fn echo(_: ?*anyopaque, arena: std.mem.Allocator, request: *http.Request) anyerror!http.Response {
     if (std.mem.eql(u8, request.path, "/fail")) return error.Boom;
-    var response = message.Response.init(.ok, request.body);
+    var response = http.Response.init(.ok, request.body);
     try response.mediaType(arena, .text_plain);
     return response;
 }
 
-fn tag(context: ?*anyopaque, arena: std.mem.Allocator, request: *message.Request, next: server_mod.Next) anyerror!message.Response {
+fn tag(context: ?*anyopaque, arena: std.mem.Allocator, request: *http.Request, next: http.Next) anyerror!http.Response {
     const deny: *bool = @ptrCast(@alignCast(context));
-    if (deny.*) return message.Response.init(.forbidden, "");
+    if (deny.*) return http.Response.init(.forbidden, "");
     var response = try next.run(arena, request);
     try response.header(arena, "x-filter", "seen");
     return response;
 }
 
-fn events(_: ?*anyopaque, chunks: message.Chunked) anyerror!void {
+fn events(_: ?*anyopaque, chunks: http.Chunked) anyerror!void {
     try chunks.write("data: 1\n\n");
     try chunks.write("");
 }
 
-fn streamer(_: ?*anyopaque, _: std.mem.Allocator, _: *message.Request) anyerror!message.Response {
-    return message.Response.stream(events, null);
+fn streamer(_: ?*anyopaque, _: std.mem.Allocator, _: *http.Request) anyerror!http.Response {
+    return http.Response.stream(events, null);
 }
 
-fn exchange(server: *Server, text: []const u8, out: *std.Io.Writer.Allocating) !bool {
+fn exchange(server: *http.Server, text: []const u8, out: *std.Io.Writer.Allocating) !bool {
     var arena = std.heap.ArenaAllocator.init(std.testing.allocator);
     defer arena.deinit();
     var reader = std.Io.Reader.fixed(text);
@@ -43,7 +41,7 @@ fn contains(haystack: []const u8, needle: []const u8) !void {
 }
 
 test "the response is sized, carries the request id and keeps the connection" {
-    var server = Server.init(std.testing.allocator, std.testing.io, .{ .handler = .{ .call = echo } });
+    var server = http.Server.init(std.testing.allocator, std.testing.io, .{ .handler = .{ .call = echo } });
     var out = std.Io.Writer.Allocating.init(std.testing.allocator);
     defer out.deinit();
     try std.testing.expect(try exchange(&server, "POST /e HTTP/1.1\r\nContent-Length: 2\r\n\r\nhi", &out));
@@ -55,7 +53,7 @@ test "the response is sized, carries the request id and keeps the connection" {
 }
 
 test "Connection: close ends it; HEAD sends no body" {
-    var server = Server.init(std.testing.allocator, std.testing.io, .{ .handler = .{ .call = echo } });
+    var server = http.Server.init(std.testing.allocator, std.testing.io, .{ .handler = .{ .call = echo } });
     var out = std.Io.Writer.Allocating.init(std.testing.allocator);
     defer out.deinit();
     try std.testing.expect(!try exchange(&server, "HEAD /e HTTP/1.1\r\nConnection: Close\r\n\r\n", &out));
@@ -65,8 +63,8 @@ test "Connection: close ends it; HEAD sends no body" {
 
 test "filters wrap the handler, in order, and may stop the chain" {
     var deny = false;
-    const filters = [_]server_mod.Filter{.{ .context = &deny, .call = tag }};
-    var server = Server.init(std.testing.allocator, std.testing.io, .{ .handler = .{ .call = echo }, .filters = &filters });
+    const filters = [_]http.Filter{.{ .context = &deny, .call = tag }};
+    var server = http.Server.init(std.testing.allocator, std.testing.io, .{ .handler = .{ .call = echo }, .filters = &filters });
     var out = std.Io.Writer.Allocating.init(std.testing.allocator);
     defer out.deinit();
     _ = try exchange(&server, "GET / HTTP/1.1\r\n\r\n", &out);
@@ -79,7 +77,7 @@ test "filters wrap the handler, in order, and may stop the chain" {
 }
 
 test "a failing handler is a 500 without detail, or whatever on_failure says" {
-    var server = Server.init(std.testing.allocator, std.testing.io, .{ .handler = .{ .call = echo } });
+    var server = http.Server.init(std.testing.allocator, std.testing.io, .{ .handler = .{ .call = echo } });
     var out = std.Io.Writer.Allocating.init(std.testing.allocator);
     defer out.deinit();
     _ = try exchange(&server, "GET /fail HTTP/1.1\r\n\r\n", &out);
@@ -88,7 +86,7 @@ test "a failing handler is a 500 without detail, or whatever on_failure says" {
 }
 
 test "a request that does not parse is answered, or dropped when there is no one to answer" {
-    var server = Server.init(std.testing.allocator, std.testing.io, .{ .handler = .{ .call = echo } });
+    var server = http.Server.init(std.testing.allocator, std.testing.io, .{ .handler = .{ .call = echo } });
     var out = std.Io.Writer.Allocating.init(std.testing.allocator);
     defer out.deinit();
     try std.testing.expect(!try exchange(&server, "TRACE / HTTP/1.1\r\n\r\n", &out));
@@ -100,7 +98,7 @@ test "a request that does not parse is answered, or dropped when there is no one
 }
 
 test "a streamed body goes out in chunks; HEAD gets none" {
-    var server = Server.init(std.testing.allocator, std.testing.io, .{ .handler = .{ .call = streamer } });
+    var server = http.Server.init(std.testing.allocator, std.testing.io, .{ .handler = .{ .call = streamer } });
     var out = std.Io.Writer.Allocating.init(std.testing.allocator);
     defer out.deinit();
     _ = try exchange(&server, "GET / HTTP/1.1\r\n\r\n", &out);
@@ -115,13 +113,13 @@ test "statuses without a body carry no length" {
     var out = std.Io.Writer.Allocating.init(std.testing.allocator);
     defer out.deinit();
 
-    const writer = @import("protocol/http/writer.zig");
-    try writer.writeResponse(&out.writer, &message.Response.noContent(), true, false);
+    const writer = @import("protocol/http/server/writer.zig");
+    try writer.writeResponse(&out.writer, &http.Response.noContent(), true, false);
     try std.testing.expect(std.mem.find(u8, out.written(), "content-length") == null);
 }
 
 test "a connection serves requests until the peer is gone" {
-    var server = Server.init(std.testing.allocator, std.testing.io, .{ .handler = .{ .call = echo } });
+    var server = http.Server.init(std.testing.allocator, std.testing.io, .{ .handler = .{ .call = echo } });
     var reader = std.Io.Reader.fixed("GET /a HTTP/1.1\r\n\r\nGET /b HTTP/1.1\r\n\r\n");
     var out = std.Io.Writer.Allocating.init(std.testing.allocator);
     defer out.deinit();
@@ -130,7 +128,7 @@ test "a connection serves requests until the peer is gone" {
 }
 
 test "a connection ends when the response cannot be written" {
-    var server = Server.init(std.testing.allocator, std.testing.io, .{ .handler = .{ .call = echo } });
+    var server = http.Server.init(std.testing.allocator, std.testing.io, .{ .handler = .{ .call = echo } });
     var reader = std.Io.Reader.fixed("GET /a HTTP/1.1\r\n\r\nGET /b HTTP/1.1\r\n\r\n");
     var small: [8]u8 = undefined;
     var out = std.Io.Writer.fixed(&small);
@@ -193,7 +191,7 @@ test "it serves over a real socket, keeps the connection, takes pipelined reques
     var fixture: Fixture = undefined;
     try fixture.init(16);
     defer fixture.deinit();
-    var server = Server.init(std.testing.allocator, io, .{ .handler = .{ .call = echo } });
+    var server = http.Server.init(std.testing.allocator, io, .{ .handler = .{ .call = echo } });
     try server.start(0, &fixture.reactor);
     defer server.stop();
     try std.testing.expect(server.port() != 0);
@@ -215,7 +213,7 @@ test "it listens on the address of the config, and refuses one that is not an IP
     var fixture: Fixture = undefined;
     try fixture.init(16);
     defer fixture.deinit();
-    var every = Server.init(std.testing.allocator, io, .{ .handler = .{ .call = echo }, .address = "0.0.0.0" });
+    var every = http.Server.init(std.testing.allocator, io, .{ .handler = .{ .call = echo }, .address = "0.0.0.0" });
     try every.start(0, &fixture.reactor);
     defer every.stop();
     const stream = try connect(every.port());
@@ -224,7 +222,7 @@ test "it listens on the address of the config, and refuses one that is not an IP
     var all: [512]u8 = undefined;
     try contains(all[0..try drain(stream, &all)], "HTTP/1.1 200 OK\r\n");
 
-    var wrong = Server.init(std.testing.allocator, io, .{ .handler = .{ .call = echo }, .address = "localhost" });
+    var wrong = http.Server.init(std.testing.allocator, io, .{ .handler = .{ .call = echo }, .address = "localhost" });
     try std.testing.expectError(error.ParseFailed, wrong.start(0, &fixture.reactor));
 }
 
@@ -232,8 +230,8 @@ test "a silent connection is closed after the keep-alive timeout, a stalled requ
     var fixture: Fixture = undefined;
     try fixture.init(16);
     defer fixture.deinit();
-    const config: server_mod.Config = .{ .handler = .{ .call = echo }, .keep_alive_timeout_ms = 20, .request_timeout_ms = 20 };
-    var server = Server.init(std.testing.allocator, io, config);
+    const config: http.ServerConfig = .{ .handler = .{ .call = echo }, .keep_alive_timeout_ms = 20, .request_timeout_ms = 20 };
+    var server = http.Server.init(std.testing.allocator, io, config);
     try server.start(0, &fixture.reactor);
     defer server.stop();
     var all: [256]u8 = undefined;
@@ -250,7 +248,7 @@ test "past max_connections a client waits until a connection closes" {
     var fixture: Fixture = undefined;
     try fixture.init(16);
     defer fixture.deinit();
-    var server = Server.init(std.testing.allocator, io, .{ .handler = .{ .call = echo }, .max_connections = 1 });
+    var server = http.Server.init(std.testing.allocator, io, .{ .handler = .{ .call = echo }, .max_connections = 1 });
     try server.start(0, &fixture.reactor);
     defer server.stop();
     const first = try connect(server.port());
@@ -268,7 +266,7 @@ test "a refused accept is tried again" {
     var fixture: Fixture = undefined;
     try fixture.init(16);
     defer fixture.deinit();
-    var server = Server.init(std.testing.allocator, io, .{ .handler = .{ .call = echo } });
+    var server = http.Server.init(std.testing.allocator, io, .{ .handler = .{ .call = echo } });
     try server.start(0, &fixture.reactor);
     defer server.stop();
 
@@ -304,10 +302,10 @@ const Hog = struct {
     reactor: *reactor_module.Reactor,
     waits: [4]reactor_module.Wait = @splat(.{ .task = .{ .run = idle } }),
 
-    fn call(context: ?*anyopaque, _: std.mem.Allocator, _: *message.Request) anyerror!message.Response {
+    fn call(context: ?*anyopaque, _: std.mem.Allocator, _: *http.Request) anyerror!http.Response {
         const self: *Hog = @ptrCast(@alignCast(context.?));
         for (&self.waits) |*wait| self.reactor.park(wait, null, 60_000) catch break;
-        return message.Response.init(.ok, "");
+        return http.Response.init(.ok, "");
     }
 
     fn idle(_: *thread_pool.Task) void {}
@@ -318,7 +316,7 @@ test "with no room in the reactor the connection closes, and the listener stops"
     try fixture.init(3);
     defer fixture.deinit();
     var hog = Hog{ .reactor = &fixture.reactor };
-    var server = Server.init(std.testing.allocator, io, .{ .handler = .{ .context = &hog, .call = Hog.call } });
+    var server = http.Server.init(std.testing.allocator, io, .{ .handler = .{ .context = &hog, .call = Hog.call } });
     try server.start(0, &fixture.reactor);
     defer server.stop();
     const stream = try connect(server.port());
@@ -333,14 +331,14 @@ test "with no room in the reactor the connection closes, and the listener stops"
 
 /// A handler that stops the server while answering, or holds the request until its gate opens.
 const Stopper = struct {
-    server: *Server = undefined,
+    server: *http.Server = undefined,
     gate: std.Io.Event = .unset,
     hold: bool = false,
 
-    fn call(context: ?*anyopaque, _: std.mem.Allocator, _: *message.Request) anyerror!message.Response {
+    fn call(context: ?*anyopaque, _: std.mem.Allocator, _: *http.Request) anyerror!http.Response {
         const self: *Stopper = @ptrCast(@alignCast(context.?));
         if (self.hold) self.gate.waitUncancelable(io) else self.server.stopping.store(true, .seq_cst);
-        return message.Response.init(.ok, "");
+        return http.Response.init(.ok, "");
     }
 
     fn open(self: *Stopper) void {
@@ -354,7 +352,7 @@ test "a connection parked again as the server stops is closed" {
     try fixture.init(16);
     defer fixture.deinit();
     var stopper = Stopper{};
-    var server = Server.init(std.testing.allocator, io, .{ .handler = .{ .context = &stopper, .call = Stopper.call } });
+    var server = http.Server.init(std.testing.allocator, io, .{ .handler = .{ .context = &stopper, .call = Stopper.call } });
     stopper.server = &server;
     try server.start(0, &fixture.reactor);
     defer server.stop();
@@ -370,8 +368,8 @@ test "stop closes the waiting connections and waits, warning, for the one being 
     try fixture.init(16);
     defer fixture.deinit();
     var stopper = Stopper{ .hold = true };
-    const config: server_mod.Config = .{ .handler = .{ .context = &stopper, .call = Stopper.call }, .report_ms = 5 };
-    var server = Server.init(std.testing.allocator, io, config);
+    const config: http.ServerConfig = .{ .handler = .{ .context = &stopper, .call = Stopper.call }, .report_ms = 5 };
+    var server = http.Server.init(std.testing.allocator, io, config);
     try server.start(0, &fixture.reactor);
     const waiting = try connect(server.port());
     defer waiting.close(io);
@@ -387,33 +385,35 @@ test "stop closes the waiting connections and waits, warning, for the one being 
 }
 
 test "a server that never started stops without a socket, its port is zero" {
-    var server = Server.init(std.testing.allocator, std.testing.io, .{ .handler = .{ .call = echo } });
+    var server = http.Server.init(std.testing.allocator, std.testing.io, .{ .handler = .{ .call = echo } });
     try std.testing.expectEqual(0, server.port());
     server.stop();
 }
 
 fn h2Request(out: *std.Io.Writer) !void {
-    const frame = @import("protocol/http2/frame.zig");
-    const hpack = @import("protocol/http2/hpack.zig");
+    const frame = @import("protocol/http2/wire/frame.zig");
+    const hpack = @import("protocol/http2/hpack/hpack.zig");
+    const types = @import("protocol/http2/wire/types.zig");
 
     var block: [64]u8 = undefined;
     var fields = std.Io.Writer.fixed(&block);
     try hpack.encode(&fields, &.{
         .{ .name = ":method", .value = "POST" }, .{ .name = ":scheme", .value = "http" }, .{ .name = ":path", .value = "/h2" },
     });
-    try out.writeAll(frame.preface);
+    try out.writeAll(types.preface);
     try frame.writeSettings(out, &.{});
-    try frame.write(out, .headers, frame.flags.end_headers, 1, fields.buffered());
-    try frame.write(out, .data, frame.flags.end_stream, 1, "two");
+    try frame.write(out, .headers, types.flags.end_headers, 1, fields.buffered());
+    try frame.write(out, .data, types.flags.end_stream, 1, "two");
 }
 
 test "a connection that opens with the preface of HTTP/2 is served as HTTP/2, and idle it is told GOAWAY" {
-    const frame = @import("protocol/http2/frame.zig");
+    const frame = @import("protocol/http2/wire/frame.zig");
+    const FrameType = @import("protocol/http2/wire/types.zig").FrameType;
 
     var fixture: Fixture = undefined;
     try fixture.init(16);
     defer fixture.deinit();
-    var server = Server.init(std.testing.allocator, io, .{ .handler = .{ .call = echo }, .keep_alive_timeout_ms = 50 });
+    var server = http.Server.init(std.testing.allocator, io, .{ .handler = .{ .call = echo }, .keep_alive_timeout_ms = 50 });
     try server.start(0, &fixture.reactor);
     defer server.stop();
     const stream = try connect(server.port());
@@ -425,7 +425,7 @@ test "a connection that opens with the preface of HTTP/2 is served as HTTP/2, an
     var all: [1024]u8 = undefined;
     const size = try drain(stream, &all);
     var reader = std.Io.Reader.fixed(all[0..size]);
-    var kinds: [8]frame.Type = undefined;
+    var kinds: [8]FrameType = undefined;
     var count: usize = 0;
     var body: []const u8 = "";
     while (reader.bufferedLen() > 0 and count < kinds.len) : (count += 1) {
@@ -434,7 +434,7 @@ test "a connection that opens with the preface of HTTP/2 is served as HTTP/2, an
         kinds[count] = header.kind;
         if (header.kind == .data) body = payload;
     }
-    try std.testing.expectEqualSlices(frame.Type, &.{ .settings, .settings, .window_update, .headers, .data, .goaway }, kinds[0..count]);
+    try std.testing.expectEqualSlices(FrameType, &.{ .settings, .settings, .window_update, .headers, .data, .goaway }, kinds[0..count]);
     try std.testing.expectEqualStrings("two", body);
 }
 
@@ -442,7 +442,7 @@ test "a connection that stops in the middle of the preface is closed" {
     var fixture: Fixture = undefined;
     try fixture.init(16);
     defer fixture.deinit();
-    var server = Server.init(std.testing.allocator, io, .{ .handler = .{ .call = echo } });
+    var server = http.Server.init(std.testing.allocator, io, .{ .handler = .{ .call = echo } });
     try server.start(0, &fixture.reactor);
     defer server.stop();
     const stream = try connect(server.port());
@@ -455,19 +455,19 @@ test "a connection that stops in the middle of the preface is closed" {
 }
 
 test "an HTTP/2 client that says GOAWAY has its connection closed" {
-    const frame = @import("protocol/http2/frame.zig");
+    const frame = @import("protocol/http2/wire/frame.zig");
 
     var fixture: Fixture = undefined;
     try fixture.init(16);
     defer fixture.deinit();
-    var server = Server.init(std.testing.allocator, io, .{ .handler = .{ .call = echo } });
+    var server = http.Server.init(std.testing.allocator, io, .{ .handler = .{ .call = echo } });
     try server.start(0, &fixture.reactor);
     defer server.stop();
     const stream = try connect(server.port());
     defer stream.close(io);
     var request: [64]u8 = undefined;
     var out = std.Io.Writer.fixed(&request);
-    try out.writeAll(frame.preface);
+    try out.writeAll(@import("protocol/http2.zig").preface);
     try frame.writeGoaway(&out, 0, .no_error);
     try send(stream, out.buffered());
     var all: [256]u8 = undefined;
@@ -477,12 +477,12 @@ test "an HTTP/2 client that says GOAWAY has its connection closed" {
 }
 
 test "a connection with much in a row gives the thread to the others and goes on, in HTTP/1.1 and in HTTP/2" {
-    const frame = @import("protocol/http2/frame.zig");
+    const frame = @import("protocol/http2/wire/frame.zig");
 
     var fixture: Fixture = undefined;
     try fixture.init(16);
     defer fixture.deinit();
-    var server = Server.init(std.testing.allocator, io, .{ .handler = .{ .call = echo } });
+    var server = http.Server.init(std.testing.allocator, io, .{ .handler = .{ .call = echo } });
     try server.start(0, &fixture.reactor);
     defer server.stop();
     const many = 200;
@@ -501,7 +501,7 @@ test "a connection with much in a row gives the thread to the others and goes on
     const stream = try connect(server.port());
     defer stream.close(io);
     var out = std.Io.Writer.fixed(&text);
-    try out.writeAll(frame.preface);
+    try out.writeAll(@import("protocol/http2.zig").preface);
     for (0..many) |_| try frame.write(&out, .ping, 0, 0, "12345678");
     try frame.writeGoaway(&out, 0, .no_error);
     try send(stream, out.buffered());

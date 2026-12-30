@@ -1,13 +1,13 @@
 //! The health of the server, for the screen Administração: the process, the pool of connections, PostgreSQL measured on
 //! a connection of the pool that is free now (none free, it is not measured: the screen never waits for the pool it
-//! watches), the threads and the connections of HTTP, the requests of the last minutes (`commons/protocol/http/meter.zig`)
+//! watches), the threads and the connections of HTTP, the requests of the last minutes (`Meter` of `commons/protocol/http.zig`)
 //! and the sessions.
 const std = @import("std");
 const Allocator = std.mem.Allocator;
 
 const HealthProbe = @import("application/ports/health_probe.zig").HealthProbe;
 const thread_pool = @import("commons/concurrency/thread_pool.zig");
-const meters = @import("commons/protocol/http/meter.zig");
+const http = @import("commons/protocol/http.zig");
 const health = @import("domain/admin/health.zig");
 const Process = @import("infrastructure/health/process.zig").Process;
 const backends = @import("infrastructure/http/server/backend.zig");
@@ -18,7 +18,7 @@ pub const ServerProbe = struct {
     process: *const Process,
     pool: *backends.Postgres.Pool,
     threads: *thread_pool.ThreadPool,
-    meter: *const meters.Meter,
+    meter: *const http.Meter,
     sessions: *sessions.Sessions,
     max_connections: u32,
     /// The connections of HTTP open now; null until the server starts.
@@ -42,12 +42,11 @@ pub const ServerProbe = struct {
         out.pool = poolOf(self.pool.stats(), settings.acquire_timeout_ms, settings.lease_timeout_ms);
         out.database = self.database(scratch);
         const open: u32 = if (self.connections) |found| @intCast(found.count_fn(found.context)) else 0;
-        const http_server = @import("commons/protocol/http/server.zig");
-        out.threads = threadsOf(self.threads.stats(), open, self.max_connections, http_server.fiber_stack_kb);
+        out.threads = threadsOf(self.threads.stats(), open, self.max_connections, http.fiber_stack_kb);
         const clock = @import("commons/clock.zig");
         const now_ms = clock.millis();
         const report = self.meter.report(now_ms);
-        var labels: [meters.window][]const u8 = undefined;
+        var labels: [http.report_minutes][]const u8 = undefined;
         for (&labels, report.minutes) |*label, minute| label.* = try self.process.minuteAgo(scratch, now_ms - minute.start_ms);
         out.http = try httpOf(scratch, report, labels);
         const counted = self.sessions.stats(sessions.nowMs(self.sessions.io));
@@ -92,8 +91,8 @@ pub fn threadsOf(stats: thread_pool.ThreadPool.Stats, connections: u32, max_conn
 }
 
 /// The report of the meter, each minute with its time of day in `labels`.
-pub fn httpOf(scratch: Allocator, report: meters.Report, labels: [meters.window][]const u8) Allocator.Error!health.Http {
-    const minutes = try scratch.alloc(health.Minute, meters.window);
+pub fn httpOf(scratch: Allocator, report: http.Report, labels: [http.report_minutes][]const u8) Allocator.Error!health.Http {
+    const minutes = try scratch.alloc(health.Minute, http.report_minutes);
     for (minutes, report.minutes, labels) |*minute, given, label| minute.* = .{
         .time = label,
         .total = given.total,

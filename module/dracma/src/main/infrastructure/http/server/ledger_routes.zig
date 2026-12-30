@@ -6,7 +6,7 @@
 const std = @import("std");
 const Allocator = std.mem.Allocator;
 
-const Response = @import("commons/protocol/http/message.zig").Response;
+const http = @import("commons/protocol/http.zig");
 const WebRequest = @import("commons/web/request.zig").WebRequest;
 const Router = @import("commons/web/router.zig").Router;
 const events = @import("domain/replication/event.zig");
@@ -28,9 +28,8 @@ pub const LedgerRoutes = struct {
     pub fn register(self: *LedgerRoutes, router: *Router) !void {
         const p = guards.prefix;
 
-        const Method = @import("commons/protocol/http/method.zig").Method;
         // The method, the path and the function of each route.
-        const table = [_]struct { Method, []const u8, Call }{
+        const table = [_]struct { http.Method, []const u8, Call }{
             .{ .get, p ++ "/ledgers/{ledger}/state", state },
             .{ .post, p ++ "/ledgers/{ledger}/changes", change },
         };
@@ -47,10 +46,10 @@ fn of(context: ?*anyopaque) *LedgerRoutes {
     return @ptrCast(@alignCast(context));
 }
 
-fn state(context: ?*anyopaque, req: *WebRequest) anyerror!Response {
+fn state(context: ?*anyopaque, req: *WebRequest) anyerror!http.Response {
     const self = of(context);
-    const ledger = answers.idParam(req, "ledger") orelse return Response.init(.not_found, "");
-    const actor = (guards.ticketOf(req.http) orelse return Response.init(.unauthorized, "")).actor;
+    const ledger = answers.idParam(req, "ledger") orelse return http.Response.init(.not_found, "");
+    const actor = (guards.ticketOf(req.http) orelse return http.Response.init(.unauthorized, "")).actor;
     if (actor.check(ledger, .read)) |refusal| return answers.refused(req.arena, refusal, answers.statusOf(refusal, .forbidden));
     const unit = try self.backend.begin(req.arena, actor);
     errdefer unit.abandon();
@@ -66,11 +65,11 @@ fn state(context: ?*anyopaque, req: *WebRequest) anyerror!Response {
     return answers.encode(req.arena, .ok, wire.State{ .version = loaded.version, .payloads = sent });
 }
 
-fn change(context: ?*anyopaque, req: *WebRequest) anyerror!Response {
+fn change(context: ?*anyopaque, req: *WebRequest) anyerror!http.Response {
     const self = of(context);
-    const ledger = answers.idParam(req, "ledger") orelse return Response.init(.not_found, "");
-    const body = answers.decode(wire.Change, req) orelse return Response.init(.bad_request, "");
-    const actor = (guards.ticketOf(req.http) orelse return Response.init(.unauthorized, "")).actor;
+    const ledger = answers.idParam(req, "ledger") orelse return http.Response.init(.not_found, "");
+    const body = answers.decode(wire.Change, req) orelse return http.Response.init(.bad_request, "");
+    const actor = (guards.ticketOf(req.http) orelse return http.Response.init(.unauthorized, "")).actor;
     if (actor.check(ledger, .write)) |refusal| return answers.refused(req.arena, refusal, answers.statusOf(refusal, .forbidden));
     if (tooMany(body.payloads)) |refusal| return answers.refused(req.arena, refusal, .unprocessable_content);
     const payloads = received(req.arena, body.payloads) catch |err| switch (err) {
@@ -138,7 +137,7 @@ fn received(arena: Allocator, payloads: []const wire.Payload) wire.Error![]const
 }
 
 /// `response`, once the transaction ends: committed when `commit`. A commit that fails is an error, never `response`.
-fn concluded(unit: backends.Unit, response: Response, commit: bool) !Response {
+fn concluded(unit: backends.Unit, response: http.Response, commit: bool) !http.Response {
     try unit.finish(commit);
     return response;
 }

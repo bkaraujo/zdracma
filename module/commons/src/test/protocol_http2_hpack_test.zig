@@ -1,8 +1,11 @@
 const std = @import("std");
 const testing = std.testing;
 
-const hpack = @import("protocol/http2/hpack.zig");
-const huffman = @import("protocol/http2/huffman.zig");
+const hpack = @import("protocol/http2/hpack/hpack.zig");
+const huffman = @import("protocol/http2/hpack/huffman.zig");
+const types = @import("protocol/http2/hpack/types.zig");
+const Decoder = types.Decoder;
+const Field = types.Field;
 
 fn hex(comptime text: []const u8) [text.len / 2]u8 {
     var out: [text.len / 2]u8 = undefined;
@@ -69,9 +72,9 @@ test "Huffman: EOS, padding longer than 7 bits and padding with zeros are refuse
     try testing.expectError(error.InvalidHuffman, decodedOf(&hex("18")));
 }
 
-const Expected = []const hpack.Field;
+const Expected = []const Field;
 
-fn expectBlock(decoder: *hpack.Decoder, block: []const u8, expected: Expected) !void {
+fn expectBlock(decoder: *Decoder, block: []const u8, expected: Expected) !void {
     var arena = std.heap.ArenaAllocator.init(testing.allocator);
     defer arena.deinit();
     const fields = try decoder.decode(arena.allocator(), block, 1 << 20);
@@ -82,30 +85,30 @@ fn expectBlock(decoder: *hpack.Decoder, block: []const u8, expected: Expected) !
     }
 }
 
-fn decodeError(decoder: *hpack.Decoder, block: []const u8) !void {
+fn decodeError(decoder: *Decoder, block: []const u8) !void {
     var arena = std.heap.ArenaAllocator.init(testing.allocator);
     defer arena.deinit();
     try testing.expectError(error.CompressionFailed, decoder.decode(arena.allocator(), block, 1 << 20));
 }
 
-const authority: hpack.Field = .{ .name = ":authority", .value = "www.example.com" };
-const get_http = [_]hpack.Field{ .{ .name = ":method", .value = "GET" }, .{ .name = ":scheme", .value = "http" }, .{ .name = ":path", .value = "/" }, authority };
-const with_cache = get_http ++ [_]hpack.Field{.{ .name = "cache-control", .value = "no-cache" }};
-const custom = [_]hpack.Field{
+const authority: Field = .{ .name = ":authority", .value = "www.example.com" };
+const get_http = [_]Field{ .{ .name = ":method", .value = "GET" }, .{ .name = ":scheme", .value = "http" }, .{ .name = ":path", .value = "/" }, authority };
+const with_cache = get_http ++ [_]Field{.{ .name = "cache-control", .value = "no-cache" }};
+const custom = [_]Field{
     .{ .name = ":method", .value = "GET" },             .{ .name = ":scheme", .value = "https" },
     .{ .name = ":path", .value = "/index.html" },       authority,
     .{ .name = "custom-key", .value = "custom-value" },
 };
 
 test "HPACK: the requests of RFC 7541, C.3 and C.4, share one dynamic table" {
-    var plain: hpack.Decoder = .init(testing.allocator, 4096);
+    var plain: Decoder = .init(testing.allocator, 4096);
     defer plain.deinit();
     try expectBlock(&plain, &hex("828684410f7777772e6578616d706c652e636f6d"), &get_http);
     try expectBlock(&plain, &hex("828684be58086e6f2d6361636865"), &with_cache);
     try expectBlock(&plain, &hex("828785bf400a637573746f6d2d6b65790c637573746f6d2d76616c7565"), &custom);
     try testing.expectEqual(@as(usize, 164), plain.table.size);
 
-    var coded: hpack.Decoder = .init(testing.allocator, 4096);
+    var coded: Decoder = .init(testing.allocator, 4096);
     defer coded.deinit();
     try expectBlock(&coded, &hex("828684418cf1e3c2e5f23a6ba0ab90f4ff"), &get_http);
     try expectBlock(&coded, &hex("828684be5886a8eb10649cbf"), &with_cache);
@@ -113,11 +116,11 @@ test "HPACK: the requests of RFC 7541, C.3 and C.4, share one dynamic table" {
 }
 
 test "HPACK: the responses of RFC 7541, C.5, evict from a table of 256" {
-    var decoder: hpack.Decoder = .init(testing.allocator, 256);
+    var decoder: Decoder = .init(testing.allocator, 256);
     defer decoder.deinit();
-    const location: hpack.Field = .{ .name = "location", .value = "https://www.example.com" };
-    const date: hpack.Field = .{ .name = "date", .value = "Mon, 21 Oct 2013 20:13:21 GMT" };
-    const private: hpack.Field = .{ .name = "cache-control", .value = "private" };
+    const location: Field = .{ .name = "location", .value = "https://www.example.com" };
+    const date: Field = .{ .name = "date", .value = "Mon, 21 Oct 2013 20:13:21 GMT" };
+    const private: Field = .{ .name = "cache-control", .value = "private" };
     try expectBlock(&decoder, &hex("4803333032580770726976617465611d4d6f6e2c203231204f637420323031332032303a31333a323120474d54" ++
         "6e1768747470733a2f2f7777772e6578616d706c652e636f6d"), &.{ .{ .name = ":status", .value = "302" }, private, date, location });
     try expectBlock(&decoder, &hex("4803333037c1c0bf"), &.{ .{ .name = ":status", .value = "307" }, private, date, location });
@@ -133,7 +136,7 @@ test "HPACK: the responses of RFC 7541, C.5, evict from a table of 256" {
 }
 
 test "HPACK: literals never indexed, size updates first, and an entry larger than the table empties it" {
-    var decoder: hpack.Decoder = .init(testing.allocator, 4096);
+    var decoder: Decoder = .init(testing.allocator, 4096);
     defer decoder.deinit();
     // Never indexed, new name: password = secret.
     try expectBlock(&decoder, &hex("100870617373776f726406736563726574"), &.{.{ .name = "password", .value = "secret" }});
@@ -151,7 +154,7 @@ test "HPACK: literals never indexed, size updates first, and an entry larger tha
 }
 
 test "HPACK: blocks that do not decode" {
-    var decoder: hpack.Decoder = .init(testing.allocator, 4096);
+    var decoder: Decoder = .init(testing.allocator, 4096);
     defer decoder.deinit();
     try decodeError(&decoder, &hex("80")); // index 0
     try decodeError(&decoder, &hex("be")); // index 62: an empty dynamic table
@@ -166,7 +169,7 @@ test "HPACK: blocks that do not decode" {
 }
 
 test "HPACK: decoding without memory fails as such" {
-    var decoder: hpack.Decoder = .init(testing.allocator, 4096);
+    var decoder: Decoder = .init(testing.allocator, 4096);
     defer decoder.deinit();
     var arena = std.heap.ArenaAllocator.init(testing.allocator);
     defer arena.deinit();
@@ -191,10 +194,10 @@ test "HPACK: a small block that stands for more than the limit is refused, whate
     // Fields literal, with and without indexing, and one of the table: each may be the one past the limit.
     const blocks = [_]struct { []const u8, usize }{ .{ block.written(), size }, .{ &hex("400161" ++ "0162"), 34 }, .{ &hex("000161" ++ "0162"), 34 } };
     for (blocks) |case| {
-        var decoder: hpack.Decoder = .init(testing.allocator, 4096);
+        var decoder: Decoder = .init(testing.allocator, 4096);
         defer decoder.deinit();
         _ = try decoder.decode(a, case[0], case[1]);
-        var other: hpack.Decoder = .init(testing.allocator, 4096);
+        var other: Decoder = .init(testing.allocator, 4096);
         defer other.deinit();
         try testing.expectError(error.TooLarge, other.decode(a, case[0], case[1] - 1));
     }
@@ -205,7 +208,7 @@ const many_a: [240]u8 = @splat('a');
 test "HPACK: the encoder uses the static table and keeps no state" {
     var out = std.Io.Writer.Allocating.init(testing.allocator);
     defer out.deinit();
-    const fields = [_]hpack.Field{
+    const fields = [_]Field{
         .{ .name = ":method", .value = "GET" }, // whole: index 2
         .{ .name = ":path", .value = "/index.html" }, // whole: index 5, after a name-only match
         .{ .name = ":path", .value = "/x" }, // the name of index 4
@@ -214,7 +217,7 @@ test "HPACK: the encoder uses the static table and keeps no state" {
     };
     try hpack.encode(&out.writer, &fields);
     try testing.expectEqual(out.written().len, hpack.encodedLength(&fields));
-    var decoder: hpack.Decoder = .init(testing.allocator, 4096);
+    var decoder: Decoder = .init(testing.allocator, 4096);
     defer decoder.deinit();
     try expectBlock(&decoder, out.written(), &fields);
     try testing.expectEqual(@as(usize, 0), decoder.table.entries.items.len);

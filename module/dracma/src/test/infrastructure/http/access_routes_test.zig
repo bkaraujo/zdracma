@@ -5,7 +5,7 @@ const expect = std.testing.expect;
 
 const memory = @import("../../application/memory_access.zig");
 const Api = @import("api.zig").Api;
-const Status = @import("commons/protocol/http/status.zig").Status;
+const http = @import("commons/protocol/http.zig");
 const guards = @import("infrastructure/http/server/guard.zig");
 const wire = @import("infrastructure/http/wire/access_wire.zig");
 
@@ -15,7 +15,7 @@ const other: [16]u8 = @splat(9);
 fn signIn(api: *Api) ![]const u8 {
     const body = try api.encoded(wire.Credentials{ .login = " 529.982.247-25 ", .password = "segredo123" });
     const response = try api.call(.post, guards.prefix ++ "/sessions", null, body);
-    try equal(Status.created, response.status);
+    try equal(http.Status.created, response.status);
     const session = try api.decoded(wire.Session, response);
     try equalText("Bruno Araújo", session.name);
     return session.token;
@@ -28,11 +28,11 @@ fn ana(api: *Api) ![]const u8 {
     return api.allocator().dupe(u8, &token);
 }
 
-fn status(expected: Status, response: anytype) !void {
+fn status(expected: http.Status, response: anytype) !void {
     try equal(expected, (try response).status);
 }
 
-fn refusedWith(api: *Api, expected: Status, key: []const u8, response: anytype) !void {
+fn refusedWith(api: *Api, expected: http.Status, key: []const u8, response: anytype) !void {
     const answered = try response;
     try equal(expected, answered.status);
     try equalText(key, (try api.decoded(wire.Refused, answered)).key);
@@ -274,8 +274,7 @@ test "past the guard without its ticket, nothing but Entrar and Criar usuário a
     const casa = memory.casa;
     const id = "/00000000-0000-0000-0000-000000000003";
 
-    const Method = @import("commons/protocol/http/method.zig").Method;
-    const calls = [_]struct { Method, []const u8 }{
+    const calls = [_]struct { http.Method, []const u8 }{
         .{ .delete, guards.prefix ++ "/sessions" },
         .{ .get, guards.prefix ++ "/ledgers" },
         .{ .post, guards.prefix ++ "/ledgers" },
@@ -309,7 +308,7 @@ test "Configuração: the preferences checked by the rule of the desktop, kept w
     const path = "/api/v1/settings";
     const sent = [_]wire.Setting{ .{ .name = "DURATION_TOAST", .value = " +7 " }, .{ .name = "TOAST_POSITION", .value = "2" }, .{ .name = "TOAST_LIMIT", .value = "5" } };
     const answered = try api.call(.post, path, token, try api.encoded(wire.Settings{ .settings = &sent }));
-    try std.testing.expectEqual(Status.ok, answered.status);
+    try std.testing.expectEqual(http.Status.ok, answered.status);
     const kept = try api.decoded(wire.Settings, answered);
     try std.testing.expectEqualStrings("7", kept.settings[0].value);
     try std.testing.expectEqualStrings("TOAST_LIMIT", kept.settings[2].name);
@@ -323,17 +322,17 @@ test "Configuração: the preferences checked by the rule of the desktop, kept w
     try refusedWith(&api, .unprocessable_content, "settings.THEME.invalid", api.call(.post, path, token, try api.encoded(wire.Settings{ .settings = &mixed })));
     try equalText("", api.memory.store.preference("THEME"));
     try equal(@as(u32, 1), api.memory.rollbacks);
-    for ([_]@import("commons/protocol/http/method.zig").Method{ .get, .post }) |method| try status(.unauthorized, api.bypass(method, path, null, ""));
+    for ([_]http.Method{ .get, .post }) |method| try status(.unauthorized, api.bypass(method, path, null, ""));
     const bad = [_]wire.Setting{.{ .name = "DURATION_TOAST", .value = "61" }};
     const refused = try api.call(.post, path, token, try api.encoded(wire.Settings{ .settings = &bad }));
-    try std.testing.expectEqual(Status.unprocessable_content, refused.status);
+    try std.testing.expectEqual(http.Status.unprocessable_content, refused.status);
     const said = try api.decoded(wire.Refused, refused);
     try std.testing.expectEqualStrings("settings.DURATION_TOAST.range", said.key);
     try std.testing.expectEqualStrings("60", said.params[1].value);
     const unknown = [_]wire.Setting{.{ .name = "COLOR", .value = "1" }};
-    try std.testing.expectEqual(Status.not_found, (try api.call(.post, path, token, try api.encoded(wire.Settings{ .settings = &unknown }))).status);
-    try std.testing.expectEqual(Status.bad_request, (try api.call(.post, path, token, "\xff")).status);
-    try std.testing.expectEqual(Status.unauthorized, (try api.call(.post, path, null, "")).status);
+    try std.testing.expectEqual(http.Status.not_found, (try api.call(.post, path, token, try api.encoded(wire.Settings{ .settings = &unknown }))).status);
+    try std.testing.expectEqual(http.Status.bad_request, (try api.call(.post, path, token, "\xff")).status);
+    try std.testing.expectEqual(http.Status.unauthorized, (try api.call(.post, path, null, "")).status);
 }
 
 test "without the claim on the database nothing is written; who reads, enters and leaves still does" {
@@ -370,7 +369,7 @@ test "without the database a request is answered 503, from the guard on; what fa
         try status(.service_unavailable, api.call(.get, members, token, ""));
     }
     const answers = @import("infrastructure/http/server/answers.zig");
-    try equal(Status.internal_server_error, answers.failure(error.Boom).status);
+    try equal(http.Status.internal_server_error, answers.failure(error.Boom).status);
 }
 
 test "Criar usuário asks for the code of the CPF, and wrong codes in a row make the CPF wait" {

@@ -1,19 +1,20 @@
 const std = @import("std");
 const testing = std.testing;
 
-const calls = @import("protocol/http/call.zig");
-const http1 = @import("protocol/http/http1_client.zig");
+const http = @import("protocol/http.zig");
+const http1 = @import("protocol/http/client/http1.zig");
+const types = @import("protocol/http/client/types.zig");
 
-const limits: @import("protocol/http/parser.zig").Limits = .{};
+const limits: http.Limits = .{};
 
-fn written(call: calls.Call) ![]u8 {
+fn written(call: http.Call) ![]u8 {
     var out = std.Io.Writer.Allocating.init(testing.allocator);
     errdefer out.deinit();
     try http1.writeCall(&out.writer, "api:8080", call);
     return out.toOwnedSlice();
 }
 
-fn read(arena: std.mem.Allocator, text: []const u8, head_only: bool) http1.Error!http1.Answer {
+fn read(arena: std.mem.Allocator, text: []const u8, head_only: bool) types.ExchangeError!types.Answer {
     var reader = std.Io.Reader.fixed(text);
     return http1.readReply(arena, &reader, limits, head_only);
 }
@@ -45,7 +46,7 @@ test "a path or a field that would break the head is refused" {
     try testing.expectError(error.InvalidCall, http1.writeCall(&out, "h", .{ .method = .get, .path = "me" }));
     try testing.expectError(error.InvalidCall, http1.writeCall(&out, "h", .{ .method = .get, .path = "/a b" }));
     try testing.expectError(error.InvalidCall, http1.writeCall(&out, "h\r\nx: y", .{ .method = .get, .path = "/" }));
-    const bad = [_]@import("protocol/http/headers.zig").Entry{.{ .name = "x", .value = "a\r\nb" }};
+    const bad = [_]http.Entry{.{ .name = "x", .value = "a\r\nb" }};
     try testing.expectError(error.InvalidCall, http1.writeCall(&out, "h", .{ .method = .get, .path = "/", .headers = &bad }));
     var small: [4]u8 = undefined;
     var tight = std.Io.Writer.fixed(&small);

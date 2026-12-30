@@ -7,7 +7,7 @@ const expect = std.testing.expect;
 
 const memory = @import("../../application/memory_access.zig");
 const Api = @import("api.zig").Api;
-const Status = @import("commons/protocol/http/status.zig").Status;
+const http = @import("commons/protocol/http.zig");
 const guards = @import("infrastructure/http/server/guard.zig");
 const sessions = @import("infrastructure/http/server/sessions.zig");
 const refusals = @import("infrastructure/http/wire/access_wire.zig");
@@ -28,17 +28,17 @@ fn bytesOf(api: *Api) ![]const u8 {
     return std.Io.Dir.cwd().readFileAlloc(std.testing.io, flash, api.allocator(), .limited(1 << 20));
 }
 
-fn post(api: *Api, bruno: []const u8, comptime rest: []const u8, file: wire.ImportFile) !@import("commons/protocol/http/message.zig").Response {
+fn post(api: *Api, bruno: []const u8, comptime rest: []const u8, file: wire.ImportFile) !http.Response {
     return api.call(.post, try api.route("/ledgers/{s}" ++ rest, memory.casa), bruno, try api.encoded(file));
 }
 
 fn review(api: *Api, bruno: []const u8, file: wire.ImportFile) !wire.ImportReview {
     const answered = try post(api, bruno, "/import/review", file);
-    try equal(Status.ok, answered.status);
+    try equal(http.Status.ok, answered.status);
     return api.decoded(wire.ImportReview, answered);
 }
 
-fn refused(api: *Api, expected: Status, key: []const u8, response: anytype) !refusals.Refused {
+fn refused(api: *Api, expected: http.Status, key: []const u8, response: anytype) !refusals.Refused {
     const answered = try response;
     try equal(expected, answered.status);
     const found = try api.decoded(refusals.Refused, answered);
@@ -99,7 +99,7 @@ test "Importação: Importar writes the lines chosen; then they are in the book,
     const rule = ledger_wire.Payload{ .change = .{ .rule_saved = .{ .id = @splat(61), .prefix = "POSTO", .category = fixture.mercado } } };
     const changes = try api.route("/ledgers/{s}/changes", memory.casa);
     const kept = try api.call(.post, changes, bruno, try api.encoded(ledger_wire.Change{ .version = api.memory.version, .payloads = &.{rule} }));
-    try equal(Status.ok, kept.status);
+    try equal(http.Status.ok, kept.status);
 
     const named = try api.allocator().dupe(wire.ImportChoice, only(0, fixture.mercado));
     named[0].description = "Remédios";
@@ -107,7 +107,7 @@ test "Importação: Importar writes the lines chosen; then they are in the book,
     try equalText("Remédios", typed.lines[0].description);
     try equalText("", typed.lines[9].description);
     const done = try post(&api, bruno, "/import/confirm", .{ .bytes = bytes, .account = fixture.nubank, .choices = named });
-    try equal(Status.ok, done.status);
+    try equal(http.Status.ok, done.status);
     const after = try review(&api, bruno, .{ .bytes = bytes, .account = fixture.nubank });
     try equal(wire.LineStatus.duplicate, after.lines[0].status);
     try expect(!after.lines[0].include);
@@ -134,10 +134,10 @@ test "Importação: a file or an account that can't be is refused, and a reader 
     _ = try refused(&api, .unprocessable_content, "import.account.invalid", post(&api, bruno, "/import/review", .{ .bytes = bytes, .account = fixture.salario }));
     _ = try refused(&api, .unprocessable_content, "import.account.invalid", post(&api, bruno, "/import/confirm", .{ .bytes = bytes, .account = fixture.salario }));
     const path = try api.route("/ledgers/{s}/import/review", memory.casa);
-    try equal(Status.bad_request, (try api.call(.post, path, bruno, "\xff")).status);
-    try equal(Status.unauthorized, (try api.bypass(.post, path, null, try api.encoded(wire.ImportFile{ .bytes = bytes }))).status);
+    try equal(http.Status.bad_request, (try api.call(.post, path, bruno, "\xff")).status);
+    try equal(http.Status.unauthorized, (try api.bypass(.post, path, null, try api.encoded(wire.ImportFile{ .bytes = bytes }))).status);
     const ana = try api.open.open(.of(memory.ana, .{ .login = "y", .name = "Y" }, sessions.nowMs(api.open.io)));
-    try equal(Status.forbidden, (try api.call(.post, path, try api.allocator().dupe(u8, &ana), try api.encoded(wire.ImportFile{ .bytes = bytes }))).status);
+    try equal(http.Status.forbidden, (try api.call(.post, path, try api.allocator().dupe(u8, &ana), try api.encoded(wire.ImportFile{ .bytes = bytes }))).status);
 }
 
 test "Importação: a file is not read for who has no ledger to import into" {
@@ -148,7 +148,7 @@ test "Importação: a file is not read for who has no ledger to import into" {
     const broken = try api.encoded(wire.ImportFile{ .bytes = "%PDF-1.4 x" });
     for ([_][]const u8{ "review", "confirm" }) |step| {
         const path = try std.fmt.allocPrint(api.allocator(), "/api/v1/ledgers/x/import/{s}", .{step});
-        try equal(Status.not_found, (try api.call(.post, path, bruno, broken)).status);
+        try equal(http.Status.not_found, (try api.call(.post, path, bruno, broken)).status);
     }
 }
 
@@ -158,9 +158,9 @@ test "Conflitos: the queue of the server, empty; a transaction held is shown wit
     defer api.deinit();
     const path = try api.route("/ledgers/{s}/conflicts", memory.casa);
     const answered = try api.call(.get, path, bruno, "");
-    try equal(Status.ok, answered.status);
+    try equal(http.Status.ok, answered.status);
     try equal(@as(usize, 0), (try api.decoded(wire.Conflicts, answered)).held.len);
-    try equal(Status.unauthorized, (try api.bypass(.get, path, null, "")).status);
+    try equal(http.Status.unauthorized, (try api.bypass(.get, path, null, "")).status);
 
     var arena = std.heap.ArenaAllocator.init(std.testing.allocator);
     defer arena.deinit();
@@ -199,7 +199,7 @@ test "Conflitos: a transaction held is written again or discarded; the month clo
 
     const screen_wire = @import("infrastructure/http/wire/screen_wire.zig");
     try equal(@as(u32, 0), (try api.decoded(screen_wire.Closed, try api.call(.get, closed_path, bruno, ""))).month);
-    try equal(Status.unauthorized, (try api.bypass(.get, closed_path, null, "")).status);
+    try equal(http.Status.unauthorized, (try api.bypass(.get, closed_path, null, "")).status);
 
     const model = @import("domain/ledger/transaction.zig");
     const legs = [_]model.Leg{
@@ -220,21 +220,21 @@ test "Conflitos: a transaction held is written again or discarded; the month clo
 
     const ids = @import("domain/shared/id.zig");
     const one = try std.fmt.allocPrint(api.allocator(), "{s}/{s}/retry", .{ queue, ids.text(first, &text) });
-    try equal(Status.ok, (try api.call(.post, one, bruno, "")).status);
+    try equal(http.Status.ok, (try api.call(.post, one, bruno, "")).status);
     // No longer held: nothing left to do.
-    try equal(Status.ok, (try api.call(.post, one, bruno, "")).status);
+    try equal(http.Status.ok, (try api.call(.post, one, bruno, "")).status);
     const second = @as([16]u8, @splat(76));
     const other = try std.fmt.allocPrint(api.allocator(), "{s}/{s}", .{ queue, ids.text(second, &text) });
-    try equal(Status.ok, (try api.call(.delete, other, bruno, "")).status);
+    try equal(http.Status.ok, (try api.call(.delete, other, bruno, "")).status);
     // Discarded meanwhile, it can't be written again: that is said, not that it was kept.
     const gone = try std.fmt.allocPrint(api.allocator(), "{s}/{s}/retry", .{ queue, ids.text(second, &text) });
-    try equal(Status.not_found, (try api.call(.post, gone, bruno, "")).status);
+    try equal(http.Status.not_found, (try api.call(.post, gone, bruno, "")).status);
     try equal(@as(usize, 0), (try api.decoded(wire.Conflicts, try api.call(.get, queue, bruno, ""))).held.len);
 
     const broken = try std.fmt.allocPrint(api.allocator(), "{s}/x", .{queue});
-    try equal(Status.not_found, (try api.call(.delete, broken, bruno, "")).status);
+    try equal(http.Status.not_found, (try api.call(.delete, broken, bruno, "")).status);
     const retried = try std.fmt.allocPrint(api.allocator(), "{s}/x/retry", .{queue});
-    try equal(Status.not_found, (try api.call(.post, retried, bruno, "")).status);
+    try equal(http.Status.not_found, (try api.call(.post, retried, bruno, "")).status);
 }
 
 test "Importação: an invoice goes only to a card, with the last digits of its number; with no account to take it, refused" {
@@ -255,5 +255,5 @@ test "Importação: an invoice goes only to a card, with the last digits of its 
     const opened = try empty.open.open(.of(memory.bruno, .{ .login = "x", .name = "X" }, sessions.nowMs(empty.open.io)));
     const token = try empty.allocator().dupe(u8, &opened);
     const answered = try post(&empty, token, "/import/review", .{ .bytes = try bytesOf(&empty) });
-    try equal(Status.unprocessable_content, answered.status);
+    try equal(http.Status.unprocessable_content, answered.status);
 }

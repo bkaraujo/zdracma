@@ -17,7 +17,7 @@
 const std = @import("std");
 
 const AdminUseCase = @import("application/usecases/admin_use_case.zig").AdminUseCase;
-const Response = @import("commons/protocol/http/message.zig").Response;
+const http = @import("commons/protocol/http.zig");
 const WebRequest = @import("commons/web/request.zig").WebRequest;
 const Router = @import("commons/web/router.zig").Router;
 const answers = @import("infrastructure/http/server/answers.zig");
@@ -39,9 +39,8 @@ pub const AdminRoutes = struct {
 
     /// The routes, in `router`; `self` must outlive it.
     pub fn register(self: *AdminRoutes, router: *Router) !void {
-        const Method = @import("commons/protocol/http/method.zig").Method;
         // The method, the path and the handler of each route.
-        const table = [_]struct { Method, []const u8, Call }{
+        const table = [_]struct { http.Method, []const u8, Call }{
             .{ .get, guards.sudo_path, state },
             .{ .post, guards.sudo_path, enter },
             .{ .delete, guards.sudo_path, leave },
@@ -63,15 +62,15 @@ fn of(context: ?*anyopaque) *AdminRoutes {
     return @ptrCast(@alignCast(context));
 }
 
-fn state(context: ?*anyopaque, req: *WebRequest) anyerror!Response {
+fn state(context: ?*anyopaque, req: *WebRequest) anyerror!http.Response {
     const self = of(context);
-    const ticket = guards.ticketOf(req.http) orelse return Response.init(.unauthorized, "");
+    const ticket = guards.ticketOf(req.http) orelse return http.Response.init(.unauthorized, "");
     const now = sessions.nowMs(self.sessions.io);
     return sudo(self, req, @max(ticket.session.sudo_until_ms - now, 0));
 }
 
 /// How long the mode still lasts, and when it ends.
-fn sudo(self: *AdminRoutes, req: *WebRequest, left_ms: i64) !Response {
+fn sudo(self: *AdminRoutes, req: *WebRequest, left_ms: i64) !http.Response {
     const until = if (self.process) |process| try process.minuteAgo(req.arena, -left_ms) else "";
     const sent: wire.Sudo = .{
         .remaining_ms = @intCast(left_ms),
@@ -83,10 +82,10 @@ fn sudo(self: *AdminRoutes, req: *WebRequest, left_ms: i64) !Response {
 }
 
 /// The password typed again: the mode on, or why not.
-fn enter(context: ?*anyopaque, req: *WebRequest) anyerror!Response {
+fn enter(context: ?*anyopaque, req: *WebRequest) anyerror!http.Response {
     const self = of(context);
-    const ticket = guards.ticketOf(req.http) orelse return Response.init(.unauthorized, "");
-    const body = answers.decode(wire.Password, req) orelse return Response.init(.bad_request, "");
+    const ticket = guards.ticketOf(req.http) orelse return http.Response.init(.unauthorized, "");
+    const body = answers.decode(wire.Password, req) orelse return http.Response.init(.bad_request, "");
 
     const admin = @import("domain/admin/admin.zig");
     if (admin.checkPassword(body.password)) |refusal| return answers.refused(req.arena, refusal, .unprocessable_content);
@@ -110,24 +109,24 @@ fn enter(context: ?*anyopaque, req: *WebRequest) anyerror!Response {
     }
     self.sessions.succeeded(login);
     const until = self.use_case.until(now);
-    if (!self.sessions.elevate(ticket.token, until)) return Response.init(.unauthorized, "");
+    if (!self.sessions.elevate(ticket.token, until)) return http.Response.init(.unauthorized, "");
     self.use_case.answered(true);
     return sudo(self, req, until - now);
 }
 
-fn leave(context: ?*anyopaque, req: *WebRequest) anyerror!Response {
+fn leave(context: ?*anyopaque, req: *WebRequest) anyerror!http.Response {
     const self = of(context);
-    const ticket = guards.ticketOf(req.http) orelse return Response.init(.unauthorized, "");
+    const ticket = guards.ticketOf(req.http) orelse return http.Response.init(.unauthorized, "");
     self.sessions.lower(ticket.token);
-    return Response.noContent();
+    return http.Response.noContent();
 }
 
 /// A new code of Criar usuário for the CPF asked, shown only here.
-fn signupCode(context: ?*anyopaque, req: *WebRequest) anyerror!Response {
+fn signupCode(context: ?*anyopaque, req: *WebRequest) anyerror!http.Response {
     const self = of(context);
-    const ticket = guards.ticketOf(req.http) orelse return Response.init(.unauthorized, "");
+    const ticket = guards.ticketOf(req.http) orelse return http.Response.init(.unauthorized, "");
     if (try guards.unfit(req.arena, &ticket.session, sessions.nowMs(self.sessions.io))) |refused| return refused;
-    const body = answers.decode(wire.CodeRequest, req) orelse return Response.init(.bad_request, "");
+    const body = answers.decode(wire.CodeRequest, req) orelse return http.Response.init(.bad_request, "");
 
     const AccessUseCase = @import("application/usecases/access_use_case.zig").AccessUseCase;
     const unit = try self.backend.begin(req.arena, null);
@@ -149,20 +148,20 @@ fn signupCode(context: ?*anyopaque, req: *WebRequest) anyerror!Response {
     return response;
 }
 
-fn health(context: ?*anyopaque, req: *WebRequest) anyerror!Response {
+fn health(context: ?*anyopaque, req: *WebRequest) anyerror!http.Response {
     const self = of(context);
-    const ticket = guards.ticketOf(req.http) orelse return Response.init(.unauthorized, "");
+    const ticket = guards.ticketOf(req.http) orelse return http.Response.init(.unauthorized, "");
     if (try guards.unfit(req.arena, &ticket.session, sessions.nowMs(self.sessions.io))) |refused| return refused;
     const report = try self.use_case.report(req.arena);
     return answers.encode(req.arena, .ok, try wire.of(req.arena, report));
 }
 
 /// The pause between reloads, kept and then in force; what is no pause is refused, and the one there was stays.
-fn reloadPause(context: ?*anyopaque, req: *WebRequest) anyerror!Response {
+fn reloadPause(context: ?*anyopaque, req: *WebRequest) anyerror!http.Response {
     const self = of(context);
-    const ticket = guards.ticketOf(req.http) orelse return Response.init(.unauthorized, "");
+    const ticket = guards.ticketOf(req.http) orelse return http.Response.init(.unauthorized, "");
     if (try guards.unfit(req.arena, &ticket.session, sessions.nowMs(self.sessions.io))) |refused| return refused;
-    const body = answers.decode(wire.PauseTyped, req) orelse return Response.init(.bad_request, "");
+    const body = answers.decode(wire.PauseTyped, req) orelse return http.Response.init(.bad_request, "");
 
     const AccessUseCase = @import("application/usecases/access_use_case.zig").AccessUseCase;
     const unit = try self.backend.begin(req.arena, null);
@@ -181,9 +180,9 @@ fn reloadPause(context: ?*anyopaque, req: *WebRequest) anyerror!Response {
     return response;
 }
 
-fn recount(context: ?*anyopaque, req: *WebRequest) anyerror!Response {
+fn recount(context: ?*anyopaque, req: *WebRequest) anyerror!http.Response {
     const self = of(context);
-    const ticket = guards.ticketOf(req.http) orelse return Response.init(.unauthorized, "");
+    const ticket = guards.ticketOf(req.http) orelse return http.Response.init(.unauthorized, "");
     if (try guards.unfit(req.arena, &ticket.session, sessions.nowMs(self.sessions.io))) |refused| return refused;
     const found = self.use_case.recounts.run(req.arena) catch |err| {
         @import("commons/logger.zig").warn(module_name, "totals not recalculated: {t}", .{err});

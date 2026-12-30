@@ -10,9 +10,7 @@
 const std = @import("std");
 const Allocator = std.mem.Allocator;
 
-const message = @import("commons/protocol/http/message.zig");
-const Method = @import("commons/protocol/http/method.zig").Method;
-const server = @import("commons/protocol/http/server.zig");
+const http = @import("commons/protocol/http.zig");
 const access = @import("domain/access/access.zig");
 const ids = @import("domain/shared/id.zig");
 const Refusal = @import("domain/shared/refusal.zig").Refusal;
@@ -46,7 +44,7 @@ pub const Ticket = struct {
 };
 
 /// The ticket the guard left on `request`; null on a public route.
-pub fn ticketOf(request: *const message.Request) ?*const Ticket {
+pub fn ticketOf(request: *const http.Request) ?*const Ticket {
     const context = request.context orelse return null;
     return @ptrCast(@alignCast(context));
 }
@@ -64,21 +62,21 @@ pub const Guard = struct {
         held_fn: *const fn (*const anyopaque) bool,
     };
 
-    pub fn filter(self: *Guard) server.Filter {
+    pub fn filter(self: *Guard) http.Filter {
         return .{ .context = self, .call = run };
     }
 
-    fn run(context: ?*anyopaque, arena: Allocator, request: *message.Request, next: server.Next) anyerror!message.Response {
+    fn run(context: ?*anyopaque, arena: Allocator, request: *http.Request, next: http.Next) anyerror!http.Response {
         const self: *Guard = @ptrCast(@alignCast(context));
-        if (!known(request.path)) return message.Response.init(.not_found, "");
+        if (!known(request.path)) return http.Response.init(.not_found, "");
         if (public(request.method, request.path)) {
-            if (!protobuf(request)) return message.Response.init(.unsupported_media_type, "");
+            if (!protobuf(request)) return http.Response.init(.unsupported_media_type, "");
             return self.pass(arena, request, next);
         }
-        const token = bearer(request) orelse return message.Response.init(.unauthorized, "");
-        const session = self.sessions.find(token, sessions.nowMs(self.sessions.io)) orelse return message.Response.init(.unauthorized, "");
+        const token = bearer(request) orelse return http.Response.init(.unauthorized, "");
+        const session = self.sessions.find(token, sessions.nowMs(self.sessions.io)) orelse return http.Response.init(.unauthorized, "");
         if (administered(request.path)) {
-            if (!session.admin) return message.Response.init(.not_found, "");
+            if (!session.admin) return http.Response.init(.not_found, "");
             if (!std.mem.eql(u8, request.path, sudo_path)) {
                 if (try unfit(arena, &session, sessions.nowMs(self.sessions.io))) |refused| return refused;
             }
@@ -87,8 +85,8 @@ pub const Guard = struct {
         ticket.* = .{ .actor = .{ .user = session.user }, .session = session, .token = try arena.dupe(u8, token) };
         if (ledgerOf(request.path)) |route| {
             const found = self.backend.roleOf(session.user, route.ledger) catch |err| return answers.unavailable(err);
-            const role = found orelse return message.Response.init(.not_found, "");
-            if (!role.allows(needOf(request.method, route.tail))) return message.Response.init(.forbidden, "");
+            const role = found orelse return http.Response.init(.not_found, "");
+            if (!role.allows(needOf(request.method, route.tail))) return http.Response.init(.forbidden, "");
             ticket.actor.ledger = route.ledger;
             ticket.actor.role = role;
         }
@@ -97,7 +95,7 @@ pub const Guard = struct {
     }
 
     /// On to the routes, but for a write while the database is not claimed.
-    fn pass(self: *const Guard, arena: Allocator, request: *message.Request, next: server.Next) anyerror!message.Response {
+    fn pass(self: *const Guard, arena: Allocator, request: *http.Request, next: http.Next) anyerror!http.Response {
         if (self.claim) |claim| {
             if (writes(request.method, request.path) and !claim.held_fn(claim.context)) return answers.refused(arena, unclaimed, .locked);
         }
@@ -112,7 +110,7 @@ const unclaimed = Refusal.rule("storage.unclaimed");
 /// and keeps nothing), nor the ones of the sessions, of the reloads, of the
 /// administrator mode (but the pause between reloads and the recalculation of the totals) and of Configuração, which the
 /// server keeps in memory or nowhere.
-pub fn writes(method: Method, path: []const u8) bool {
+pub fn writes(method: http.Method, path: []const u8) bool {
     if (method == .get or method == .head) return false;
     if (administered(path)) return std.mem.eql(u8, path, pause_path) or std.mem.eql(u8, path, totals_path);
     if (ledgerOf(path)) |route| if (std.mem.eql(u8, route.tail, "/import/review")) return false;
@@ -123,8 +121,8 @@ pub fn writes(method: Method, path: []const u8) bool {
 }
 
 /// Why `session` may not use the administrator mode at `now`; null when it may.
-pub fn unfit(arena: Allocator, session: *const sessions.Session, now: i64) !?message.Response {
-    if (!session.admin) return message.Response.init(.not_found, "");
+pub fn unfit(arena: Allocator, session: *const sessions.Session, now: i64) !?http.Response {
+    if (!session.admin) return http.Response.init(.not_found, "");
     const admin = @import("domain/admin/admin.zig");
     if (admin.active(session.sudo_until_ms, now)) return null;
     return try answers.refused(arena, admin.required, .forbidden);
@@ -137,14 +135,14 @@ pub fn known(path: []const u8) bool {
 }
 
 /// Only Entrar and Criar usuário need no session.
-pub fn public(method: Method, path: []const u8) bool {
+pub fn public(method: http.Method, path: []const u8) bool {
     if (method != .post) return false;
     return std.mem.eql(u8, path, prefix ++ "/sessions") or std.mem.eql(u8, path, prefix ++ "/users");
 }
 
 /// Whether the body says it is Protocol Buffers. The public routes ask for it: a page of another site can only send it
 /// after a preflight, which the server does not grant.
-pub fn protobuf(request: *const message.Request) bool {
+pub fn protobuf(request: *const http.Request) bool {
     return request.mediaType() == .application_protobuf;
 }
 
@@ -155,7 +153,7 @@ pub fn administered(path: []const u8) bool {
 }
 
 /// The token of `Authorization: Bearer <token>`.
-pub fn bearer(request: *const message.Request) ?[]const u8 {
+pub fn bearer(request: *const http.Request) ?[]const u8 {
     const value = request.header("authorization") orelse return null;
     const scheme = "bearer ";
     if (value.len <= scheme.len or !std.ascii.eqlIgnoreCase(value[0..scheme.len], scheme)) return null;
@@ -175,7 +173,7 @@ pub fn ledgerOf(path: []const u8) ?LedgerRoute {
 
 /// What a route of a ledger does, by its method and the path after the ledger: managing (invitations, removing the
 /// ledger) is of the owner; renaming writes; leaving reads (the use case asks more to take someone else out).
-pub fn needOf(method: Method, tail: []const u8) access.Need {
+pub fn needOf(method: http.Method, tail: []const u8) access.Need {
     if (std.mem.startsWith(u8, tail, "/invitations")) return .manage;
     if (std.mem.startsWith(u8, tail, "/members")) return .read;
     if (tail.len == 0 and method == .delete) return .manage;

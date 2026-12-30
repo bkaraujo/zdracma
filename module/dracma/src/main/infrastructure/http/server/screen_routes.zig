@@ -18,8 +18,7 @@ const overview = @import("application/usecases/overview_use_case.zig");
 const planning = @import("application/usecases/planning_use_case.zig");
 const reviewing = @import("application/usecases/review_use_case.zig");
 const worth = @import("application/usecases/worth_use_case.zig");
-const Response = @import("commons/protocol/http/message.zig").Response;
-const Method = @import("commons/protocol/http/method.zig").Method;
+const http = @import("commons/protocol/http.zig");
 const WebRequest = @import("commons/web/request.zig").WebRequest;
 const Router = @import("commons/web/router.zig").Router;
 const access = @import("domain/access/access.zig");
@@ -61,7 +60,7 @@ const Call = answers.Call;
 
 /// The routes, by their path under the ledger. The reads are also what a client may name with a change
 /// (`kept_views.zig`).
-pub const table = [_]struct { Method, []const u8, Call }{
+pub const table = [_]struct { http.Method, []const u8, Call }{
     .{ .get, "/statement", statement },
     .{ .get, "/installments", installments },
     .{ .get, "/accounts", accounts },
@@ -106,7 +105,7 @@ fn of(context: ?*anyopaque) *ScreenRoutes {
 
 /// The ledger of the route, read in a transaction of its own, for an actor that may `need` it; or the answer that it
 /// may not.
-const Opened = union(enum) { answer: Response, ledger: Begun };
+const Opened = union(enum) { answer: http.Response, ledger: Begun };
 const Loaded = shared.Loaded;
 /// A transaction begun and the ledger read in it: whoever takes it ends the unit.
 const Begun = struct { unit: backends.Unit, loaded: Loaded };
@@ -133,7 +132,7 @@ fn begun(self: *ScreenRoutes, req: *WebRequest, may: May, what: What) !Begun {
 /// The ledger of the route, for one that only reads it: the transaction is over and its connection back in the pool
 /// before anything is worked out. The route never closes it: one read here goes with the arena of the request, and one
 /// lent by the change that has it in memory is still of the others.
-const Viewed = union(enum) { answer: Response, ledger: *Loaded };
+const Viewed = union(enum) { answer: http.Response, ledger: *Loaded };
 
 /// Only `part` is read; the ledger lent has it all.
 fn partly(self: *ScreenRoutes, req: *WebRequest, part: shared.Part) !Viewed {
@@ -163,13 +162,13 @@ fn finished(found: Begun) !Loaded {
 }
 
 /// The ledger of the route and the actor that may `need` it, with nothing read; or the answer that it may not.
-const Allowed = union(enum) { answer: Response, may: May };
+const Allowed = union(enum) { answer: http.Response, may: May };
 /// Who may do what the route needs, and in which ledger.
 const May = struct { ledger: ids.Id, actor: access.Actor };
 
 fn allowed(req: *WebRequest, need: Need) !Allowed {
-    const ledger = answers.idParam(req, "ledger") orelse return .{ .answer = Response.init(.not_found, "") };
-    const actor = (guards.ticketOf(req.http) orelse return .{ .answer = Response.init(.unauthorized, "") }).actor;
+    const ledger = answers.idParam(req, "ledger") orelse return .{ .answer = http.Response.init(.not_found, "") };
+    const actor = (guards.ticketOf(req.http) orelse return .{ .answer = http.Response.init(.unauthorized, "") }).actor;
     if (actor.check(ledger, need)) |refusal| {
         return .{ .answer = try answers.refused(req.arena, refusal, answers.statusOf(refusal, .forbidden)) };
     }
@@ -203,7 +202,7 @@ fn showOf(req: *const WebRequest) wire.Show {
 /// The refusal of a query without a month, or with one out of range; answered 422.
 const no_month = Refusal.validation("screen.month.invalid");
 
-fn statement(context: ?*anyopaque, req: *WebRequest) anyerror!Response {
+fn statement(context: ?*anyopaque, req: *WebRequest) anyerror!http.Response {
     const self = of(context);
     const month = monthOf(req) orelse return answers.refused(req.arena, no_month, .unprocessable_content);
     const checked = checkedOf(req.arena, req) catch |err| switch (err) {
@@ -225,7 +224,7 @@ fn statement(context: ?*anyopaque, req: *WebRequest) anyerror!Response {
     return try answers.encode(req.arena, .ok, shown);
 }
 
-fn installments(context: ?*anyopaque, req: *WebRequest) anyerror!Response {
+fn installments(context: ?*anyopaque, req: *WebRequest) anyerror!http.Response {
     const self = of(context);
     const month = monthOf(req) orelse return answers.refused(req.arena, no_month, .unprocessable_content);
     const loaded = switch (try partly(self, req, entries.installmentsPart(month))) {
@@ -237,7 +236,7 @@ fn installments(context: ?*anyopaque, req: *WebRequest) anyerror!Response {
     return try answers.encode(req.arena, .ok, try wire.installmentsOf(req.arena, computed));
 }
 
-fn accounts(context: ?*anyopaque, req: *WebRequest) anyerror!Response {
+fn accounts(context: ?*anyopaque, req: *WebRequest) anyerror!http.Response {
     const self = of(context);
     const loaded = switch (try partly(self, req, .{})) {
         .answer => |answer| return answer,
@@ -247,9 +246,9 @@ fn accounts(context: ?*anyopaque, req: *WebRequest) anyerror!Response {
     return try answers.encode(req.arena, .ok, try wire.choicesOf(req.arena, try use_case.choices(req.arena)));
 }
 
-fn launch(context: ?*anyopaque, req: *WebRequest) anyerror!Response {
+fn launch(context: ?*anyopaque, req: *WebRequest) anyerror!http.Response {
     const self = of(context);
-    const body = answers.decode(wire.Launch, req) orelse return Response.init(.bad_request, "");
+    const body = answers.decode(wire.Launch, req) orelse return http.Response.init(.bad_request, "");
     const asked = wire.launchFrom(body, ids.random(self.io)) catch {
         return answers.refused(req.arena, Refusal.validation("ledger.change.invalid"), .unprocessable_content);
     };
@@ -261,29 +260,29 @@ fn launch(context: ?*anyopaque, req: *WebRequest) anyerror!Response {
     return changed(self, req, wire.Launched{ .transaction = asked.id }, .{ .create = spec });
 }
 
-fn remove(context: ?*anyopaque, req: *WebRequest) anyerror!Response {
+fn remove(context: ?*anyopaque, req: *WebRequest) anyerror!http.Response {
     const self = of(context);
-    const id = answers.idParam(req, "transaction") orelse return Response.init(.not_found, "");
+    const id = answers.idParam(req, "transaction") orelse return http.Response.init(.not_found, "");
     return changed(self, req, wire.Launched{ .transaction = id }, .{ .delete = id });
 }
 
 /// The drawer of an entry.
-fn detail(context: ?*anyopaque, req: *WebRequest) anyerror!Response {
+fn detail(context: ?*anyopaque, req: *WebRequest) anyerror!http.Response {
     const self = of(context);
-    const id = answers.idParam(req, "transaction") orelse return Response.init(.not_found, "");
+    const id = answers.idParam(req, "transaction") orelse return http.Response.init(.not_found, "");
     const loaded = switch (try partly(self, req, drawers.part(id))) {
         .answer => |answer| return answer,
         .ledger => |value| value,
     };
-    const found = try drawers.of(req.arena, &loaded.replica.ledger, id) orelse return Response.init(.not_found, "");
+    const found = try drawers.of(req.arena, &loaded.replica.ledger, id) orelse return http.Response.init(.not_found, "");
     return try answers.encode(req.arena, .ok, try entry_wire.entryOf(req.arena, found, loaded.version));
 }
 
 /// Salvar of the drawer; refused as a conflict when the entry was read at another version.
-fn edit(context: ?*anyopaque, req: *WebRequest) anyerror!Response {
+fn edit(context: ?*anyopaque, req: *WebRequest) anyerror!http.Response {
     const self = of(context);
-    const id = answers.idParam(req, "transaction") orelse return Response.init(.not_found, "");
-    const body = answers.decode(entry_wire.EntryEdit, req) orelse return Response.init(.bad_request, "");
+    const id = answers.idParam(req, "transaction") orelse return http.Response.init(.not_found, "");
+    const body = answers.decode(entry_wire.EntryEdit, req) orelse return http.Response.init(.bad_request, "");
     const invalid = Refusal.validation("ledger.change.invalid");
     const sent = entry_wire.editFrom(req.arena, body, id, .{ .random = self.io }) catch |err| switch (err) {
         error.Invalid => return answers.refused(req.arena, invalid, .unprocessable_content),
@@ -294,10 +293,10 @@ fn edit(context: ?*anyopaque, req: *WebRequest) anyerror!Response {
 }
 
 /// Estornar a line of the drawer, or taking a reversal or refund back.
-fn reversal(context: ?*anyopaque, req: *WebRequest) anyerror!Response {
+fn reversal(context: ?*anyopaque, req: *WebRequest) anyerror!http.Response {
     const self = of(context);
-    const id = answers.idParam(req, "transaction") orelse return Response.init(.not_found, "");
-    const body = answers.decode(entry_wire.EntryReversal, req) orelse return Response.init(.bad_request, "");
+    const id = answers.idParam(req, "transaction") orelse return http.Response.init(.not_found, "");
+    const body = answers.decode(entry_wire.EntryReversal, req) orelse return http.Response.init(.bad_request, "");
     return changed(self, req, wire.Launched{ .transaction = id }, .{ .drawer = .{
         .version = body.version,
         .source = .{ .random = self.io },
@@ -306,7 +305,7 @@ fn reversal(context: ?*anyopaque, req: *WebRequest) anyerror!Response {
 }
 
 /// Plano de contas at the end of the day of the query (`day`, days since 1970-01-01; today of the server without it).
-fn chart(context: ?*anyopaque, req: *WebRequest) anyerror!Response {
+fn chart(context: ?*anyopaque, req: *WebRequest) anyerror!http.Response {
     const self = of(context);
     const day = dayOf(self, req) orelse return answers.refused(req.arena, no_day, .unprocessable_content);
     const records = @import("application/usecases/records_use_case.zig");
@@ -331,31 +330,31 @@ fn today(self: *ScreenRoutes) date.Date {
     return date.fromSerial(@intCast(@divFloor(std.Io.Clock.real.now(self.io).toSeconds(), 86_400)));
 }
 
-fn createAccount(context: ?*anyopaque, req: *WebRequest) anyerror!Response {
+fn createAccount(context: ?*anyopaque, req: *WebRequest) anyerror!http.Response {
     const self = of(context);
-    const body = answers.decode(wire.AccountSpec, req) orelse return Response.init(.bad_request, "");
+    const body = answers.decode(wire.AccountSpec, req) orelse return http.Response.init(.bad_request, "");
     const id = ids.random(self.io);
     return changed(self, req, wire.Done{ .id = id }, .{ .account_create = specOf(id, body) });
 }
 
-fn changeAccount(context: ?*anyopaque, req: *WebRequest) anyerror!Response {
+fn changeAccount(context: ?*anyopaque, req: *WebRequest) anyerror!http.Response {
     const self = of(context);
-    const id = answers.idParam(req, "account") orelse return Response.init(.not_found, "");
-    const body = answers.decode(wire.AccountSpec, req) orelse return Response.init(.bad_request, "");
+    const id = answers.idParam(req, "account") orelse return http.Response.init(.not_found, "");
+    const body = answers.decode(wire.AccountSpec, req) orelse return http.Response.init(.bad_request, "");
     return changed(self, req, wire.Done{ .id = id }, .{ .account_change = specOf(id, body) });
 }
 
-fn freezeAccount(context: ?*anyopaque, req: *WebRequest) anyerror!Response {
+fn freezeAccount(context: ?*anyopaque, req: *WebRequest) anyerror!http.Response {
     const self = of(context);
-    const id = answers.idParam(req, "account") orelse return Response.init(.not_found, "");
-    const body = answers.decode(wire.Inactive, req) orelse return Response.init(.bad_request, "");
+    const id = answers.idParam(req, "account") orelse return http.Response.init(.not_found, "");
+    const body = answers.decode(wire.Inactive, req) orelse return http.Response.init(.bad_request, "");
     return changed(self, req, wire.Done{ .id = id }, .{ .account_freeze = .{ id, body.inactive } });
 }
 
 /// `rebase` in the query: where its transactions go.
-fn deleteAccount(context: ?*anyopaque, req: *WebRequest) anyerror!Response {
+fn deleteAccount(context: ?*anyopaque, req: *WebRequest) anyerror!http.Response {
     const self = of(context);
-    const id = answers.idParam(req, "account") orelse return Response.init(.not_found, "");
+    const id = answers.idParam(req, "account") orelse return http.Response.init(.not_found, "");
     const given = req.http.parameter("rebase") orelse "";
     const rebase: ?ids.Id = if (given.len == 0) null else ids.parse(given) orelse {
         return answers.refused(req.arena, Refusal.validation("screen.accounts.invalid"), .unprocessable_content);
@@ -363,7 +362,7 @@ fn deleteAccount(context: ?*anyopaque, req: *WebRequest) anyerror!Response {
     return changed(self, req, wire.Done{ .id = id }, .{ .account_delete = .{ .account = id, .rebase = rebase } });
 }
 
-fn projectList(context: ?*anyopaque, req: *WebRequest) anyerror!Response {
+fn projectList(context: ?*anyopaque, req: *WebRequest) anyerror!http.Response {
     const self = of(context);
     const records = @import("application/usecases/records_use_case.zig");
     const loaded = switch (try partly(self, req, records.projectsPart(null))) {
@@ -375,9 +374,9 @@ fn projectList(context: ?*anyopaque, req: *WebRequest) anyerror!Response {
     return try answers.encode(req.arena, .ok, try wire.projectsOf(req.arena, computed));
 }
 
-fn projectOne(context: ?*anyopaque, req: *WebRequest) anyerror!Response {
+fn projectOne(context: ?*anyopaque, req: *WebRequest) anyerror!http.Response {
     const self = of(context);
-    const id = answers.idParam(req, "project") orelse return Response.init(.not_found, "");
+    const id = answers.idParam(req, "project") orelse return http.Response.init(.not_found, "");
     const records = @import("application/usecases/records_use_case.zig");
     const loaded = switch (try partly(self, req, records.projectsPart(id))) {
         .answer => |answer| return answer,
@@ -391,24 +390,24 @@ fn projectOne(context: ?*anyopaque, req: *WebRequest) anyerror!Response {
     return try answers.encode(req.arena, .ok, try wire.projectOf(req.arena, computed));
 }
 
-fn createProject(context: ?*anyopaque, req: *WebRequest) anyerror!Response {
+fn createProject(context: ?*anyopaque, req: *WebRequest) anyerror!http.Response {
     const self = of(context);
-    const body = answers.decode(wire.ProjectSpec, req) orelse return Response.init(.bad_request, "");
+    const body = answers.decode(wire.ProjectSpec, req) orelse return http.Response.init(.bad_request, "");
     const id = ids.random(self.io);
     return changed(self, req, wire.Done{ .id = id }, .{ .project_save = .{ .id = id, .name = body.name, .group = body.group } });
 }
 
-fn changeProject(context: ?*anyopaque, req: *WebRequest) anyerror!Response {
+fn changeProject(context: ?*anyopaque, req: *WebRequest) anyerror!http.Response {
     const self = of(context);
-    const id = answers.idParam(req, "project") orelse return Response.init(.not_found, "");
-    const body = answers.decode(wire.ProjectSpec, req) orelse return Response.init(.bad_request, "");
+    const id = answers.idParam(req, "project") orelse return http.Response.init(.not_found, "");
+    const body = answers.decode(wire.ProjectSpec, req) orelse return http.Response.init(.bad_request, "");
     return changed(self, req, wire.Done{ .id = id }, .{ .project_save = .{ .id = id, .name = body.name, .group = body.group } });
 }
 
-fn archiveProject(context: ?*anyopaque, req: *WebRequest) anyerror!Response {
+fn archiveProject(context: ?*anyopaque, req: *WebRequest) anyerror!http.Response {
     const self = of(context);
-    const id = answers.idParam(req, "project") orelse return Response.init(.not_found, "");
-    const body = answers.decode(wire.Archive, req) orelse return Response.init(.bad_request, "");
+    const id = answers.idParam(req, "project") orelse return http.Response.init(.not_found, "");
+    const body = answers.decode(wire.Archive, req) orelse return http.Response.init(.bad_request, "");
     const ledger_wire = @import("infrastructure/http/wire/ledger_wire.zig");
     const day: ?date.Date = if (body.archived) ledger_wire.day(body.day) catch {
         return answers.refused(req.arena, no_day, .unprocessable_content);
@@ -416,10 +415,10 @@ fn archiveProject(context: ?*anyopaque, req: *WebRequest) anyerror!Response {
     return changed(self, req, wire.Done{ .id = id }, .{ .project_archive = .{ id, day } });
 }
 
-fn createItem(context: ?*anyopaque, req: *WebRequest) anyerror!Response {
+fn createItem(context: ?*anyopaque, req: *WebRequest) anyerror!http.Response {
     const self = of(context);
-    const project = answers.idParam(req, "project") orelse return Response.init(.not_found, "");
-    const body = answers.decode(wire.ItemSpec, req) orelse return Response.init(.bad_request, "");
+    const project = answers.idParam(req, "project") orelse return http.Response.init(.not_found, "");
+    const body = answers.decode(wire.ItemSpec, req) orelse return http.Response.init(.bad_request, "");
     const id = ids.random(self.io);
     const spec: @import("domain/projects/item.zig").Spec = .{
         .id = id,
@@ -431,11 +430,11 @@ fn createItem(context: ?*anyopaque, req: *WebRequest) anyerror!Response {
     return changed(self, req, wire.Done{ .id = id }, .{ .item_save = .{ .spec = spec, .new = true } });
 }
 
-fn changeItem(context: ?*anyopaque, req: *WebRequest) anyerror!Response {
+fn changeItem(context: ?*anyopaque, req: *WebRequest) anyerror!http.Response {
     const self = of(context);
-    const project = answers.idParam(req, "project") orelse return Response.init(.not_found, "");
-    const id = answers.idParam(req, "item") orelse return Response.init(.not_found, "");
-    const body = answers.decode(wire.ItemSpec, req) orelse return Response.init(.bad_request, "");
+    const project = answers.idParam(req, "project") orelse return http.Response.init(.not_found, "");
+    const id = answers.idParam(req, "item") orelse return http.Response.init(.not_found, "");
+    const body = answers.decode(wire.ItemSpec, req) orelse return http.Response.init(.bad_request, "");
     const spec: @import("domain/projects/item.zig").Spec = .{
         .id = id,
         .project = project,
@@ -446,15 +445,15 @@ fn changeItem(context: ?*anyopaque, req: *WebRequest) anyerror!Response {
     return changed(self, req, wire.Done{ .id = id }, .{ .item_save = .{ .spec = spec, .new = false } });
 }
 
-fn createGroup(context: ?*anyopaque, req: *WebRequest) anyerror!Response {
+fn createGroup(context: ?*anyopaque, req: *WebRequest) anyerror!http.Response {
     const self = of(context);
-    const body = answers.decode(wire.GroupSpec, req) orelse return Response.init(.bad_request, "");
+    const body = answers.decode(wire.GroupSpec, req) orelse return http.Response.init(.bad_request, "");
     const id = ids.random(self.io);
     return changed(self, req, wire.Done{ .id = id }, .{ .group_save = .{ id, body.name } });
 }
 
 /// Orçamento of the year of the query (that of the day of the query without one).
-fn budget(context: ?*anyopaque, req: *WebRequest) anyerror!Response {
+fn budget(context: ?*anyopaque, req: *WebRequest) anyerror!http.Response {
     const self = of(context);
     const day = dayOf(self, req) orelse return answers.refused(req.arena, no_day, .unprocessable_content);
     const shown = reportYear(req, day) orelse return answers.refused(req.arena, no_year, .unprocessable_content);
@@ -485,10 +484,10 @@ fn yearParam(req: *const WebRequest) ?u16 {
     return null;
 }
 
-fn budgetCell(context: ?*anyopaque, req: *WebRequest) anyerror!Response {
+fn budgetCell(context: ?*anyopaque, req: *WebRequest) anyerror!http.Response {
     const self = of(context);
     const year = yearParam(req) orelse return answers.refused(req.arena, no_year, .unprocessable_content);
-    const body = answers.decode(wire.BudgetCell, req) orelse return Response.init(.bad_request, "");
+    const body = answers.decode(wire.BudgetCell, req) orelse return http.Response.init(.bad_request, "");
     const cell: planning.Cell = .{
         .year = year,
         .account = body.account,
@@ -499,13 +498,13 @@ fn budgetCell(context: ?*anyopaque, req: *WebRequest) anyerror!Response {
     return changed(self, req, wire.Done{ .id = body.account }, .{ .budget = .{ .cell = cell } });
 }
 
-fn budgetCopy(context: ?*anyopaque, req: *WebRequest) anyerror!Response {
+fn budgetCopy(context: ?*anyopaque, req: *WebRequest) anyerror!http.Response {
     const self = of(context);
     const year = yearParam(req) orelse return answers.refused(req.arena, no_year, .unprocessable_content);
     return changed(self, req, wire.Done{}, .{ .budget = .{ .copy = year } });
 }
 
-fn budgetClear(context: ?*anyopaque, req: *WebRequest) anyerror!Response {
+fn budgetClear(context: ?*anyopaque, req: *WebRequest) anyerror!http.Response {
     const self = of(context);
     const year = yearParam(req) orelse return answers.refused(req.arena, no_year, .unprocessable_content);
     return changed(self, req, wire.Done{}, .{ .budget = .{ .clear = year } });
@@ -530,7 +529,7 @@ fn budgetSaved(use_case: anytype, ledger: anytype, arena: Allocator, asked: Budg
 
 /// Início: the months up to that of the day of the query (`day`; the server's today without it), `span` of them (1, 3, 6
 /// or 12; 6 without it).
-fn home(context: ?*anyopaque, req: *WebRequest) anyerror!Response {
+fn home(context: ?*anyopaque, req: *WebRequest) anyerror!http.Response {
     const self = of(context);
     const span = spanOf(req) orelse return answers.refused(req.arena, Refusal.validation("screen.span.invalid"), .unprocessable_content);
     const day = dayOf(self, req) orelse return answers.refused(req.arena, no_day, .unprocessable_content);
@@ -574,7 +573,7 @@ fn flagOf(req: *const WebRequest, name: []const u8) bool {
 }
 
 /// Evolução of the year of the query; `planned=true` counts the planned too, `all=true` lists every account.
-fn evolution(context: ?*anyopaque, req: *WebRequest) anyerror!Response {
+fn evolution(context: ?*anyopaque, req: *WebRequest) anyerror!http.Response {
     const self = of(context);
     const day = dayOf(self, req) orelse return answers.refused(req.arena, no_day, .unprocessable_content);
     const year = reportYear(req, day) orelse return answers.refused(req.arena, no_year, .unprocessable_content);
@@ -595,7 +594,7 @@ fn evolution(context: ?*anyopaque, req: *WebRequest) anyerror!Response {
 }
 
 /// What a value of Evolução is: `account` (none for the result) and `column` (0 to 13).
-fn evolutionDetail(context: ?*anyopaque, req: *WebRequest) anyerror!Response {
+fn evolutionDetail(context: ?*anyopaque, req: *WebRequest) anyerror!http.Response {
     const self = of(context);
     const day = dayOf(self, req) orelse return answers.refused(req.arena, no_day, .unprocessable_content);
     const year = reportYear(req, day) orelse return answers.refused(req.arena, no_year, .unprocessable_content);
@@ -615,7 +614,7 @@ fn evolutionDetail(context: ?*anyopaque, req: *WebRequest) anyerror!Response {
 /// The refusal of a `column` of the query that the report does not have.
 const no_column = Refusal.validation("screen.column.invalid");
 
-fn netWorth(context: ?*anyopaque, req: *WebRequest) anyerror!Response {
+fn netWorth(context: ?*anyopaque, req: *WebRequest) anyerror!http.Response {
     const self = of(context);
     const day = dayOf(self, req) orelse return answers.refused(req.arena, no_day, .unprocessable_content);
     const year = reportYear(req, day) orelse return answers.refused(req.arena, no_year, .unprocessable_content);
@@ -630,7 +629,7 @@ fn netWorth(context: ?*anyopaque, req: *WebRequest) anyerror!Response {
 
 /// The memória de cálculo of a value of Patrimônio: `account` (none for the net worth) and `column` (0 to 12);
 /// `plain=true` as the desktop shows it.
-fn netWorthMemory(context: ?*anyopaque, req: *WebRequest) anyerror!Response {
+fn netWorthMemory(context: ?*anyopaque, req: *WebRequest) anyerror!http.Response {
     const self = of(context);
     const day = dayOf(self, req) orelse return answers.refused(req.arena, no_day, .unprocessable_content);
     const year = reportYear(req, day) orelse return answers.refused(req.arena, no_year, .unprocessable_content);
@@ -650,14 +649,14 @@ fn netWorthMemory(context: ?*anyopaque, req: *WebRequest) anyerror!Response {
 /// An ordinary request on a thread of the shared pool: only the reading of the file holds it, with no connection of the
 /// database (measured on 24/12/2026: 1.5 s for a CSV of 10 MiB), so it has no limit of threads of its own
 /// (`docs/features/importacao.md`).
-const Read = union(enum) { answer: Response, document: struct { may: May, asked: ImportAsked } };
+const Read = union(enum) { answer: http.Response, document: struct { may: May, asked: ImportAsked } };
 
 fn readFile(req: *WebRequest) !Read {
     const may = switch (try allowed(req, .write)) {
         .answer => |answer| return .{ .answer = answer },
         .may => |value| value,
     };
-    const file = answers.decode(import_wire.ImportFile, req) orelse return .{ .answer = Response.init(.bad_request, "") };
+    const file = answers.decode(import_wire.ImportFile, req) orelse return .{ .answer = http.Response.init(.bad_request, "") };
     const reader = @import("infrastructure/importing/reader.zig");
     const password: ?[]u8 = if (file.password.len == 0) null else try req.arena.dupe(u8, file.password);
     return switch (try reader.read(req.arena, file.bytes, password)) {
@@ -667,7 +666,7 @@ fn readFile(req: *WebRequest) !Read {
 }
 
 /// Importação: the document of the file against the account asked (the most likely without one), with the choices made.
-fn importReview(context: ?*anyopaque, req: *WebRequest) anyerror!Response {
+fn importReview(context: ?*anyopaque, req: *WebRequest) anyerror!http.Response {
     const self = of(context);
     const read = switch (try readFile(req)) {
         .answer => |answer| return answer,
@@ -686,7 +685,7 @@ fn importReview(context: ?*anyopaque, req: *WebRequest) anyerror!Response {
 }
 
 /// Importar: the lines chosen of the file, all or none; the account they went into.
-fn importConfirm(context: ?*anyopaque, req: *WebRequest) anyerror!Response {
+fn importConfirm(context: ?*anyopaque, req: *WebRequest) anyerror!http.Response {
     const self = of(context);
     const read = switch (try readFile(req)) {
         .answer => |answer| return answer,
@@ -713,7 +712,7 @@ fn importSaved(use_case: anytype, ledger: anytype, arena: Allocator, asked: Impo
 }
 
 /// Conflitos: the transactions held in the queue.
-fn conflicts(context: ?*anyopaque, req: *WebRequest) anyerror!Response {
+fn conflicts(context: ?*anyopaque, req: *WebRequest) anyerror!http.Response {
     const self = of(context);
     const loaded = switch (try partly(self, req, .{})) {
         .answer => |answer| return answer,
@@ -725,21 +724,21 @@ fn conflicts(context: ?*anyopaque, req: *WebRequest) anyerror!Response {
 }
 
 /// Writes a transaction held again, as it was.
-fn retryConflict(context: ?*anyopaque, req: *WebRequest) anyerror!Response {
+fn retryConflict(context: ?*anyopaque, req: *WebRequest) anyerror!http.Response {
     const self = of(context);
-    const id = answers.idParam(req, "transaction") orelse return Response.init(.not_found, "");
+    const id = answers.idParam(req, "transaction") orelse return http.Response.init(.not_found, "");
     return changed(self, req, wire.Done{ .id = id }, .{ .retry = id });
 }
 
 /// Takes a transaction held out of the queue.
-fn discardConflict(context: ?*anyopaque, req: *WebRequest) anyerror!Response {
+fn discardConflict(context: ?*anyopaque, req: *WebRequest) anyerror!http.Response {
     const self = of(context);
-    const id = answers.idParam(req, "transaction") orelse return Response.init(.not_found, "");
+    const id = answers.idParam(req, "transaction") orelse return http.Response.init(.not_found, "");
     return changed(self, req, wire.Done{ .id = id }, .{ .discard = id });
 }
 
 /// The month closed, for the foot of the menu.
-fn closed(context: ?*anyopaque, req: *WebRequest) anyerror!Response {
+fn closed(context: ?*anyopaque, req: *WebRequest) anyerror!http.Response {
     const self = of(context);
     const loaded = switch (try partly(self, req, .{})) {
         .answer => |answer| return answer,
@@ -773,7 +772,7 @@ const Asked = union(enum) {
 };
 
 /// Does what was asked on the ledger and keeps it; `done` is the answer when it was kept, with the views the client named.
-fn changed(self: *ScreenRoutes, req: *WebRequest, done: anytype, asked: Asked) !Response {
+fn changed(self: *ScreenRoutes, req: *WebRequest, done: anytype, asked: Asked) !http.Response {
     const found = switch (try opened(self, req, .write)) {
         .answer => |answer| return answer,
         .ledger => |value| value,
@@ -884,7 +883,7 @@ const Book = struct {
 };
 
 /// `response`, once the transaction ends: committed when `commit`. A commit that fails is an error, never `response`.
-fn concluded(unit: backends.Unit, response: Response, commit: bool) !Response {
+fn concluded(unit: backends.Unit, response: http.Response, commit: bool) !http.Response {
     try unit.finish(commit);
     return response;
 }

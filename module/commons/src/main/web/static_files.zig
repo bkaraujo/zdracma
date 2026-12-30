@@ -1,5 +1,5 @@
 //! The files a browser loads (the page, its scripts, styles and pictures) under a URL prefix, as a filter of
-//! `protocol/http/server.zig`: from a list built into the binary or, in development, from a directory on disk, so a
+//! `protocol/http.zig`: from a list built into the binary or, in development, from a directory on disk, so a
 //! change shows without a build. A filter rather than a route: the router matches one segment per parameter, and the
 //! files may be nested. Counterpart of the Java `br.commons.web.filter.StaticFiles`.
 //!
@@ -16,9 +16,7 @@
 const std = @import("std");
 const Allocator = std.mem.Allocator;
 
-const message = @import("protocol/http/message.zig");
-const Method = @import("protocol/http/method.zig").Method;
-const server = @import("protocol/http/server.zig");
+const http = @import("protocol/http.zig");
 
 /// Scope of the log lines of this file.
 const module_name: []const u8 = "commons.web";
@@ -56,19 +54,19 @@ pub const StaticFiles = struct {
     directory: ?Directory = null,
 
     /// `self` must outlive the server.
-    pub fn filter(self: *StaticFiles) server.Filter {
+    pub fn filter(self: *StaticFiles) http.Filter {
         return .{ .context = self, .call = run };
     }
 
-    fn run(context: ?*anyopaque, arena: Allocator, request: *message.Request, next: server.Next) anyerror!message.Response {
+    fn run(context: ?*anyopaque, arena: Allocator, request: *http.Request, next: http.Next) anyerror!http.Response {
         const self: *StaticFiles = @ptrCast(@alignCast(context));
         const name = self.nameOf(request.method, request.path) orelse return next.run(arena, request);
-        const found = try self.find(arena, name) orelse return message.Response.init(.not_found, "");
+        const found = try self.find(arena, name) orelse return http.Response.init(.not_found, "");
         return answer(arena, request, name, found);
     }
 
     /// The file `path` asks for; null when it is not for this filter.
-    pub fn nameOf(self: *const StaticFiles, method: Method, path: []const u8) ?[]const u8 {
+    pub fn nameOf(self: *const StaticFiles, method: http.Method, path: []const u8) ?[]const u8 {
         if (method != .get and method != .head) return null;
         for (self.passthrough) |kept| {
             if (std.mem.startsWith(u8, path, kept)) return null;
@@ -138,9 +136,9 @@ pub fn tag(arena: Allocator, bytes: []const u8) Allocator.Error![]const u8 {
     return std.fmt.allocPrint(arena, "\"{x:0>16}\"", .{std.hash.Wyhash.hash(0, bytes)});
 }
 
-fn answer(arena: Allocator, request: *const message.Request, name: []const u8, file: File) !message.Response {
+fn answer(arena: Allocator, request: *const http.Request, name: []const u8, file: File) !http.Response {
     const unchanged = matches(request.header("if-none-match"), file.etag);
-    var out = message.Response.init(if (unchanged) .not_modified else .ok, if (unchanged) "" else file.bytes);
+    var out = http.Response.init(if (unchanged) .not_modified else .ok, if (unchanged) "" else file.bytes);
     try out.header(arena, "etag", file.etag);
     try out.header(arena, "cache-control", "no-cache");
     if (unchanged) return out;

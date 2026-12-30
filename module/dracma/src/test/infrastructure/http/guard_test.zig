@@ -21,8 +21,8 @@ test "the token is the one of Authorization: Bearer" {
     var arena: std.heap.ArenaAllocator = .init(std.testing.allocator);
     defer arena.deinit();
 
-    const message = @import("commons/protocol/http/message.zig");
-    var request: message.Request = .{ .method = .get, .path = "/" };
+    const http = @import("commons/protocol/http.zig");
+    var request: http.Request = .{ .method = .get, .path = "/" };
     try expect(guards.bearer(&request) == null);
     try expect(guards.ticketOf(&request) == null);
     try request.headers.set(arena.allocator(), "authorization", "Basic abc");

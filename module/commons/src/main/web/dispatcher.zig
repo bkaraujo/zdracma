@@ -3,9 +3,7 @@
 const std = @import("std");
 const Allocator = std.mem.Allocator;
 
-const message = @import("protocol/http/message.zig");
-const server = @import("protocol/http/server.zig");
-const status_mod = @import("protocol/http/status.zig");
+const http = @import("protocol/http.zig");
 const problem_mod = @import("web/problem.zig");
 const Problem = problem_mod.Problem;
 const router_mod = @import("web/router.zig");
@@ -17,13 +15,13 @@ const module_name: []const u8 = "commons.web";
 pub const Dispatcher = struct {
     router: *const router_mod.Router,
 
-    /// The `Config.handler` of the HTTP server; `self` must outlive it.
-    pub fn handler(self: *Dispatcher) server.Handler {
+    /// The `ServerConfig.handler` of the HTTP server; `self` must outlive it.
+    pub fn handler(self: *Dispatcher) http.Handler {
         return .{ .context = self, .call = dispatch };
     }
 };
 
-fn dispatch(context: ?*anyopaque, arena: Allocator, request: *message.Request) anyerror!message.Response {
+fn dispatch(context: ?*anyopaque, arena: Allocator, request: *http.Request) anyerror!http.Response {
     const self: *Dispatcher = @ptrCast(@alignCast(context));
     if (request.method == .options) return preflight(self.router, arena, request.path);
     return switch (try self.router.match(arena, request.method, request.path)) {
@@ -33,21 +31,21 @@ fn dispatch(context: ?*anyopaque, arena: Allocator, request: *message.Request) a
     };
 }
 
-fn preflight(router: *const router_mod.Router, arena: Allocator, path: []const u8) anyerror!message.Response {
+fn preflight(router: *const router_mod.Router, arena: Allocator, path: []const u8) anyerror!http.Response {
     const methods = try router.allow(arena, path);
     if (methods.len == 0) return Problem.of(.not_found).response(arena);
-    var out = message.Response.noContent();
+    var out = http.Response.noContent();
     try out.header(arena, "allow", methods);
     return out;
 }
 
-fn withAllow(arena: Allocator, status: status_mod.Status, methods: []const u8) anyerror!message.Response {
+fn withAllow(arena: Allocator, status: http.Status, methods: []const u8) anyerror!http.Response {
     var out = try Problem.of(status).response(arena);
     try out.header(arena, "allow", methods);
     return out;
 }
 
-fn run(arena: Allocator, request: *message.Request, found: router_mod.Found) anyerror!message.Response {
+fn run(arena: Allocator, request: *http.Request, found: router_mod.Found) anyerror!http.Response {
     const request_mod = @import("web/request.zig");
     var web: request_mod.WebRequest = .{ .http = request, .arena = arena, .params = found.params };
     const route = found.route;

@@ -4,9 +4,7 @@ const std = @import("std");
 const Allocator = std.mem.Allocator;
 const gpa = std.testing.allocator;
 
-const message = @import("commons/protocol/http/message.zig");
-const Method = @import("commons/protocol/http/method.zig").Method;
-const server = @import("commons/protocol/http/server.zig");
+const http = @import("commons/protocol/http.zig");
 const Dispatcher = @import("commons/web/dispatcher.zig").Dispatcher;
 const Router = @import("commons/web/router.zig").Router;
 const ids = @import("domain/shared/id.zig");
@@ -101,36 +99,36 @@ pub const Api = struct {
     }
 
     /// The answer through the guard; `token` in `Authorization`.
-    pub fn call(self: *Api, method: Method, path: []const u8, token: ?[]const u8, body: []const u8) !message.Response {
+    pub fn call(self: *Api, method: http.Method, path: []const u8, token: ?[]const u8, body: []const u8) !http.Response {
         return self.callIn(self.allocator(), method, path, token, body);
     }
 
     /// `call`, its request and response in `arena` (one per thread, as the server has one per exchange).
-    pub fn callIn(self: *Api, arena: Allocator, method: Method, path: []const u8, token: ?[]const u8, body: []const u8) !message.Response {
-        const filters = [_]server.Filter{self.guard.filter()};
-        var request: message.Request = .{ .method = method, .path = path, .body = body };
+    pub fn callIn(self: *Api, arena: Allocator, method: http.Method, path: []const u8, token: ?[]const u8, body: []const u8) !http.Response {
+        const filters = [_]http.Filter{self.guard.filter()};
+        var request: http.Request = .{ .method = method, .path = path, .body = body };
         try target(arena, &request);
         try request.headers.add(arena, "content-type", "application/x-protobuf");
         if (token) |given| try request.headers.add(arena, "authorization", try std.fmt.allocPrint(arena, "Bearer {s}", .{given}));
         if (self.views.len > 0) try request.headers.add(arena, @import("infrastructure/http/wire/view_wire.zig").field, self.views);
-        const next: server.Next = .{ .filters = &filters, .handler = self.dispatcher.handler() };
+        const next: http.Next = .{ .filters = &filters, .handler = self.dispatcher.handler() };
         return next.run(arena, &request);
     }
 
     /// `call` without a token, its body said to be `content_type` (none: no `Content-Type`).
-    pub fn callAs(self: *Api, path: []const u8, content_type: ?[]const u8, body: []const u8) !message.Response {
-        const filters = [_]server.Filter{self.guard.filter()};
-        var request: message.Request = .{ .method = .post, .path = path, .body = body };
+    pub fn callAs(self: *Api, path: []const u8, content_type: ?[]const u8, body: []const u8) !http.Response {
+        const filters = [_]http.Filter{self.guard.filter()};
+        var request: http.Request = .{ .method = .post, .path = path, .body = body };
         if (content_type) |value| try request.headers.add(self.allocator(), "content-type", value);
-        const next: server.Next = .{ .filters = &filters, .handler = self.dispatcher.handler() };
+        const next: http.Next = .{ .filters = &filters, .handler = self.dispatcher.handler() };
         return next.run(self.allocator(), &request);
     }
 
     /// The answer of the routes alone, with `ticket` as if the guard had left it.
-    pub fn bypass(self: *Api, method: Method, path: []const u8, ticket: ?*const guards.Ticket, body: []const u8) !message.Response {
-        var request: message.Request = .{ .method = method, .path = path, .body = body, .context = @constCast(ticket) };
+    pub fn bypass(self: *Api, method: http.Method, path: []const u8, ticket: ?*const guards.Ticket, body: []const u8) !http.Response {
+        var request: http.Request = .{ .method = method, .path = path, .body = body, .context = @constCast(ticket) };
         try target(self.allocator(), &request);
-        const next: server.Next = .{ .filters = &.{}, .handler = self.dispatcher.handler() };
+        const next: http.Next = .{ .filters = &.{}, .handler = self.dispatcher.handler() };
         return next.run(self.allocator(), &request);
     }
 
@@ -140,7 +138,7 @@ pub const Api = struct {
     }
 
     /// The body of `response` as a `T`.
-    pub fn decoded(self: *Api, comptime T: type, response: message.Response) !T {
+    pub fn decoded(self: *Api, comptime T: type, response: http.Response) !T {
         return decode(T, self.allocator(), response);
     }
 
@@ -152,9 +150,9 @@ pub const Api = struct {
 };
 
 /// The path and the query of `request.path`, as the server parses them.
-fn target(arena: Allocator, request: *message.Request) !void {
+fn target(arena: Allocator, request: *http.Request) !void {
     if (std.mem.indexOfScalar(u8, request.path, '?') == null) return;
-    try @import("commons/protocol/http/parser.zig").splitTarget(arena, request.path, request);
+    try http.splitTarget(arena, request.path, request);
 }
 
 /// `value` in Protocol Buffers, in `arena`.
@@ -167,7 +165,7 @@ pub fn encode(arena: Allocator, value: anytype) ![]const u8 {
 }
 
 /// The body of `response` as a `T`, in `arena`.
-pub fn decode(comptime T: type, arena: Allocator, response: message.Response) !T {
+pub fn decode(comptime T: type, arena: Allocator, response: http.Response) !T {
     const protobuf = @import("commons/protobuf.zig");
     return protobuf.decode(T, arena, response.body.bytes, .{});
 }

@@ -6,24 +6,38 @@ in the layers above, which depend on this one — never the other way).
 
 Reference: https://developer.mozilla.org/en-US/docs/Web/HTTP
 
+The public API is `../http.zig`. Three more files are public, each the interface of its part: `client.zig`,
+`message.zig` and `server.zig`, whose names `http.zig` gives again. Everything else is private, and the build refuses it to `dracma` and to `commons/web`
+(`layer` in `build.conf`). Types are in the `types.zig` of each directory; the other files hold only functions, and a type
+names the ones that are its methods (`pub const start = servers.start;`).
+
 | File | Role |
 |---|---|
-| `status.zig` | `Status` (non-exhaustive enum): `code()`, `reason()`, `hasBody()`, `custom(n)` (null outside 100–599) |
-| `method.zig` | `Method`: `get head post put patch delete options`; `parse` (upper case only) |
-| `media_type.zig` | `MediaType`: `value()`, `contentType()` (charset on text), `fromContentType` |
-| `headers.zig` | `Headers`: lower-case names, `add`/`set`/`get`; CR, LF, NUL and non-token names → `error.InvalidHeader` |
-| `cookie.zig` | `Cookie`: `session`, `expired`, `render`; `find` reads a request `Cookie` header |
-| `message.zig` | `Request`, `Response`, `Body` (bytes or stream), `Chunked` |
-| `parser.zig` | `readRequest(arena, reader, Limits)`; `statusOf(err)`. Recusa (400) LF solto, CR antes do fim de uma linha e, na extensão de um chunk, aspas abertas ou caracteres de controle fora o tab (smuggling atrás de um proxy) |
-| `pace.zig` | `Pace`: how long the bytes of one request may take as a whole (a grace, plus 1 ms for every 8 bytes that came), for `socket.zig` and the streams of HTTP/2 |
-| `writer.zig` | `writeResponse(w, response, keep_alive, head_only)` |
-| `meter.zig` | `Meter`: requests by minute in 6 slots of atomic counters (5 minutes shown), by status class and by latency range (bounds 0.5 ms to 10 s); `filter()` measures the rest of the chain, an error counted as 500; `report(now_ms)` gives the minutes, the whole and p50/p95/p99 as range bounds |
-| `server.zig` | `Server`, `Config`, `Handler`, `Filter`, `Next`; detects HTTP/2 by the first bytes; answers in the `Fiber` of each connection |
-| `socket.zig` | `Socket`: reader and writer of a socket, each read and write bounded by a timeout (`concurrency/socket.zig`: parked in a fiber, `poll` outside) |
-| `call.zig` | `Call` (method, path, fields, body) and `Reply` (status, fields, body) of the client |
-| `http1_client.zig` | client side of HTTP/1.1 on one connection: `writeCall`, `readReply`, `exchange` |
-| `wire.zig` | `Wire`: a stream of `std.Io.net` with a timeout on each read and write, through `std.Io` (Linux, Windows, Android) |
-| `client.zig` | `Client`: one server, HTTP/2 by prior knowledge with fallback to HTTP/1.1, one connection kept between calls |
+| `client.zig`, `message.zig`, `server.zig` | public interface of each part; `message.zig` has `splitTarget` too |
+| `message/types.zig` | types of the messages, shared by the two sides (`Status` to `Response`) |
+| `client/types.zig` | types of the client (`Call`, `Reply`, `Client`, `ClientConfig`...) |
+| `server/types.zig` | types of the server and of its meter, and their constants (`Server`, `Filter`, `Meter`, `fiber_stack_kb`...) |
+| `message/status.zig` | `Status` (non-exhaustive enum): `code()`, `reason()`, `hasBody()`, `custom(n)` (null outside 100–599) |
+| `message/method.zig` | `Method`: `get head post put patch delete options`; `parse` (upper case only) |
+| `message/media_type.zig` | `MediaType`: `value()`, `contentType()` (charset on text), `fromContentType` |
+| `message/headers.zig` | `Headers`: lower-case names, `add`/`set`/`get`; CR, LF, NUL and non-token names → `error.InvalidHeader` |
+| `message/cookie.zig` | `Cookie`: `session`, `expired`, `render`; `find` reads a request `Cookie` header |
+| `message/request.zig` | methods of `Request`: `header`, `parameter`, `cookie`, `mediaType` |
+| `message/response.zig` | methods of `Response` (`init`, `noContent`, `stream`, `header`, `mediaType`, `cookie`) and `Chunked.write` |
+| `message/target.zig` | `splitTarget`, `parseQuery`, `decode`: path and query of a target, decoded |
+| `message/digits.zig` | `number`: digits only, no sign nor `_` (lengths, chunks, escapes) |
+| `wire/types.zig` | `Limits` and `ParseError`, which `http.zig` gives again |
+| `wire/lines.zig` | reading of HTTP/1.1 common to the two sides: `readLine`, `readFields`, `readBody` (fixed or chunked). Recusa (400) LF solto, CR antes do fim de uma linha e, na extensão de um chunk, aspas abertas ou caracteres de controle fora o tab (smuggling atrás de um proxy) |
+| `server/parser.zig` | `readRequest(arena, reader, Limits)`; `statusOf(err)` |
+| `server/pace.zig` | `Pace`: how long the bytes of one request may take as a whole (a grace, plus 1 ms for every 8 bytes that came), for `server/socket.zig` and the streams of HTTP/2 |
+| `server/writer.zig` | `writeResponse(w, response, keep_alive, head_only)` |
+| `server/meter.zig` | `Meter`: requests by minute in 6 slots of atomic counters (5 minutes shown), by status class and by latency range (bounds 0.5 ms to 10 s); `filter()` measures the rest of the chain, an error counted as 500; `report(now_ms)` gives the minutes, the whole and p50/p95/p99 as range bounds |
+| `server/server.zig` | methods of `Server`, and `Next.run`; detects HTTP/2 by the first bytes; answers in the `Fiber` of each connection |
+| `server/socket.zig` | `Socket`: reader and writer of a socket, each read and write bounded by a timeout (`concurrency/socket.zig`: parked in a fiber, `poll` outside) |
+| `client/call.zig` | `Call` (method, path, fields, body) and `Reply` (status, fields, body) of the client |
+| `client/http1.zig` | client side of HTTP/1.1 on one connection: `writeCall`, `readReply`, `exchange` |
+| `client/socket.zig` | `Socket`: a stream of `std.Io.net` with a timeout on each read and write, through `std.Io` (Linux, Windows, Android) |
+| `client/client.zig` | methods of `Client`: one server, HTTP/2 by prior knowledge with fallback to HTTP/1.1, one connection kept between calls |
 
 ## 1. Server
 
@@ -39,21 +53,21 @@ fn log(_: ?*anyopaque, arena: Allocator, req: *Request, next: Next) anyerror!Res
 
 var server = Server.init(gpa, io, .{ .handler = .{ .call = app }, .filters = &.{.{ .call = log }},
                                      .limits = .{ .body_of = largeOf } }); // larger bodies on some routes
-try server.start(8080, &reactor);          // Config.address (127.0.0.1); 0 = free port; see concurrency/AGENTS.md
+try server.start(8080, &reactor);          // ServerConfig.address (127.0.0.1); 0 = free port; see concurrency/AGENTS.md
 // Handlers and filters run in the fiber of the connection (512 KiB of stack): a wait for the client or for the
 // database (pool and driver) parks it and frees the thread; they keep nothing threadlocal across such a wait.
 server.port();
 server.stop();                             // closes the waiting connections, waits for the ones being served
 ```
 
-`Config.address` ("127.0.0.1"; o IP literal ouvido, IPv4 ou IPv6: `0.0.0.0` ou `::` são todas as interfaces; um nome não é IP e `start` o recusa), `Config.max_connections` (256; beyond it new clients wait in the kernel's backlog), `max_streams` (100; streams of one
+`ServerConfig.address` ("127.0.0.1"; o IP literal ouvido, IPv4 ou IPv6: `0.0.0.0` ou `::` são todas as interfaces; um nome não é IP e `start` o recusa), `ServerConfig.max_connections` (256; beyond it new clients wait in the kernel's backlog), `max_streams` (100; streams of one
 HTTP/2 connection at once), `max_stream_memory` (256 MiB; what the HTTP/2 streams of all connections hold together), `keep_alive_timeout_ms` (30000; 0 =
 off), `request_timeout_ms` (30000; bounds each read and write of a request in progress; 0 = off), `arrival_timeout_ms` (60000;
 bounds the arrival of the request as a whole, `pace.zig`; 0 = off), `report_ms` (5000;
 `stop` warns this often while connections are still served). The server reads them from `dracma.server.http` in
 `application.yaml`; its threads are `dracma.server.threads`.
 
-Filters run in list order. A handler or filter error → `Config.on_failure(err)` (default: 500 without body; never leak the error).
+Filters run in list order. A handler or filter error → `ServerConfig.on_failure(err)` (default: 500 without body; never leak the error).
 
 ## 2. Request
 
@@ -132,7 +146,7 @@ reply.status; reply.header("x-request-id"); reply.body;   // everything in `aren
 - `timeout_ms` (10000; 0 = none) bounds each read and write, and connecting unless `connect_timeout_ms` says otherwise; writes go in pieces of 16 KiB so that one
   write cannot outlast it.
 - Errors: `Unreachable` (refused, no route, timed out, closed midway: the server cannot be reached now),
-  `BadResponse` (not HTTP), `InvalidCall`, `HeadTooLarge`, `BodyTooLarge` (`Config.limits`; body 64 MiB), `OutOfMemory`.
+  `BadResponse` (not HTTP), `InvalidCall`, `HeadTooLarge`, `BodyTooLarge` (`ClientConfig.limits`; body 64 MiB), `OutOfMemory`.
   Any error closes the connection.
 - The caller's fields go as given; `host`, `content-length` and the fields of the connection are the client's.
 

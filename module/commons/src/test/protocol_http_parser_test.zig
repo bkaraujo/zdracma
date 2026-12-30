@@ -1,14 +1,14 @@
 const std = @import("std");
 
-const message = @import("protocol/http/message.zig");
-const parser = @import("protocol/http/parser.zig");
+const http = @import("protocol/http.zig");
+const parser = @import("protocol/http/server/parser.zig");
 
-fn parse(arena: *std.heap.ArenaAllocator, text: []const u8, limits: parser.Limits) parser.Error!message.Request {
+fn parse(arena: *std.heap.ArenaAllocator, text: []const u8, limits: http.Limits) http.ParseError!http.Request {
     var reader = std.Io.Reader.fixed(text);
     return parser.readRequest(arena.allocator(), &reader, limits);
 }
 
-fn fails(expected: parser.Error, text: []const u8, limits: parser.Limits) !void {
+fn fails(expected: http.ParseError, text: []const u8, limits: http.Limits) !void {
     var arena = std.heap.ArenaAllocator.init(std.testing.allocator);
     defer arena.deinit();
     try std.testing.expectError(expected, parse(&arena, text, limits));
@@ -161,7 +161,7 @@ fn largeUploads(method: []const u8, path: []const u8) ?usize {
 }
 
 test "a route may take a body larger than the others" {
-    const limits: parser.Limits = .{ .max_body = 3, .body_of = largeUploads };
+    const limits: http.Limits = .{ .max_body = 3, .body_of = largeUploads };
     var arena = std.heap.ArenaAllocator.init(std.testing.allocator);
     defer arena.deinit();
     const request = try parse(&arena, "POST /upload?a=1 HTTP/1.1\r\nContent-Length: 5\r\n\r\nabcde", limits);
@@ -187,22 +187,25 @@ test "every failure maps to its status, or to silence" {
 }
 
 test "reader failures map to parse errors" {
-    try std.testing.expectEqual(error.ConnectionClosed, parser.mapRead(error.EndOfStream));
-    try std.testing.expectEqual(error.ReadFailed, parser.mapRead(error.ReadFailed));
-    try std.testing.expectEqual(error.HeadTooLarge, parser.mapRead(error.StreamTooLong));
-    try std.testing.expectEqual(error.BadRequest, parser.mapBody(error.EndOfStream));
-    try std.testing.expectEqual(error.ReadFailed, parser.mapBody(error.ReadFailed));
-    try std.testing.expectEqual(error.BadRequest, parser.mapHeader(error.InvalidHeader));
-    try std.testing.expectEqual(error.OutOfMemory, parser.mapHeader(error.OutOfMemory));
+    const lines = @import("protocol/http/wire/lines.zig");
+    try std.testing.expectEqual(error.ConnectionClosed, lines.mapRead(error.EndOfStream));
+    try std.testing.expectEqual(error.ReadFailed, lines.mapRead(error.ReadFailed));
+    try std.testing.expectEqual(error.HeadTooLarge, lines.mapRead(error.StreamTooLong));
+    try std.testing.expectEqual(error.BadRequest, lines.mapBody(error.EndOfStream));
+    try std.testing.expectEqual(error.ReadFailed, lines.mapBody(error.ReadFailed));
+    try std.testing.expectEqual(error.BadRequest, lines.mapHeader(error.InvalidHeader));
+    try std.testing.expectEqual(error.OutOfMemory, lines.mapHeader(error.OutOfMemory));
 }
 
 test "query and escapes decode on their own" {
     var arena = std.heap.ArenaAllocator.init(std.testing.allocator);
     defer arena.deinit();
-    const query = try parser.parseQuery(arena.allocator(), "a=1&&b=%7e");
+
+    const targets = @import("protocol/http/message/target.zig");
+    const query = try targets.parseQuery(arena.allocator(), "a=1&&b=%7e");
     try std.testing.expectEqual(2, query.len);
     try std.testing.expectEqualStrings("~", query[1].value);
-    try std.testing.expectEqualStrings("a+b", try parser.decode(arena.allocator(), "a+b", false));
+    try std.testing.expectEqualStrings("a+b", try targets.decode(arena.allocator(), "a+b", false));
 }
 
 test "a length with a sign, an underline or another beside it is refused: a proxy may read it otherwise" {

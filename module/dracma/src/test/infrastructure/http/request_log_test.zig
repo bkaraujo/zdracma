@@ -1,26 +1,24 @@
 const std = @import("std");
 
 const logger = @import("commons/logger.zig");
-const message = @import("commons/protocol/http/message.zig");
+const http = @import("commons/protocol/http.zig");
 
-fn api(_: ?*anyopaque, _: std.mem.Allocator, _: *message.Request) anyerror!message.Response {
-    return message.Response.init(.ok, "api");
+fn api(_: ?*anyopaque, _: std.mem.Allocator, _: *http.Request) anyerror!http.Response {
+    return http.Response.init(.ok, "api");
 }
 
-fn failing(_: ?*anyopaque, _: std.mem.Allocator, _: *message.Request) anyerror!message.Response {
+fn failing(_: ?*anyopaque, _: std.mem.Allocator, _: *http.Request) anyerror!http.Response {
     return error.Broken;
 }
 
 /// Sends a request for `target` through the filter to `call`; what is answered must end in `ending`.
-fn askOf(call: @FieldType(@import("commons/protocol/http/server.zig").Handler, "call"), target: []const u8, ending: []const u8) !void {
+fn askOf(call: @FieldType(http.Handler, "call"), target: []const u8, ending: []const u8) !void {
     var arena = std.heap.ArenaAllocator.init(std.testing.allocator);
     defer arena.deinit();
 
-    const server_mod = @import("commons/protocol/http/server.zig");
-
     const request_log = @import("infrastructure/http/server/request_log.zig");
-    const filters = [_]server_mod.Filter{request_log.filter};
-    var server = server_mod.Server.init(std.testing.allocator, std.testing.io, .{ .handler = .{ .call = call }, .filters = &filters });
+    const filters = [_]http.Filter{request_log.filter};
+    var server = http.Server.init(std.testing.allocator, std.testing.io, .{ .handler = .{ .call = call }, .filters = &filters });
     var out = std.Io.Writer.Allocating.init(arena.allocator());
     var reader = std.Io.Reader.fixed(try std.fmt.allocPrint(arena.allocator(), "GET {s} HTTP/1.1\r\n\r\n", .{target}));
     _ = try server.exchange(arena.allocator(), &reader, &out.writer);

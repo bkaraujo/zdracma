@@ -148,8 +148,7 @@ fn guarded(init: std.process.Init, settings: config.Config, shared: Shared, pool
     var web = try webClient(init, settings.web);
     defer if (web.directory) |from| from.dir.close(init.io);
 
-    const meters = @import("commons/protocol/http/meter.zig");
-    var meter: meters.Meter = .{};
+    var meter: @import("commons/protocol/http.zig").Meter = .{};
     const ServerProbe = @import("infrastructure/http/server/server_probe.zig").ServerProbe;
     var probe: ServerProbe = .{
         .process = shared.process,
@@ -203,7 +202,7 @@ const Api = struct {
     admin: *@import("infrastructure/http/server/admin_routes.zig").AdminRoutes,
     guard: *@import("infrastructure/http/server/guard.zig").Guard,
     web: *static_files.StaticFiles,
-    meter: *@import("commons/protocol/http/meter.zig").Meter,
+    meter: *@import("commons/protocol/http.zig").Meter,
     probe: *@import("infrastructure/http/server/server_probe.zig").ServerProbe,
 };
 
@@ -217,7 +216,7 @@ fn serve(init: std.process.Init, http: config.Http, reactor: *reactor_module.Rea
     try api.ledgers.register(&router);
     try api.screens.register(&router);
     try api.admin.register(&router);
-    const filters = [_]@import("commons/protocol/http/server.zig").Filter{
+    const filters = [_]@import("commons/protocol/http.zig").Filter{
         @import("infrastructure/http/server/request_log.zig").filter,
         api.meter.filter(),
         api.web.filter(),
@@ -227,8 +226,7 @@ fn serve(init: std.process.Init, http: config.Http, reactor: *reactor_module.Rea
     const Dispatcher = @import("commons/web/dispatcher.zig").Dispatcher;
     var dispatcher = Dispatcher{ .router = &router };
 
-    const Server = @import("commons/protocol/http/server.zig").Server;
-    var server = Server.init(init.gpa, init.io, .{
+    var server = @import("commons/protocol/http.zig").Server.init(init.gpa, init.io, .{
         .handler = dispatcher.handler(),
         .on_failure = @import("infrastructure/http/server/guard.zig").failure,
         .filters = &filters,
@@ -252,8 +250,7 @@ fn serve(init: std.process.Init, http: config.Http, reactor: *reactor_module.Rea
 
 // coverage: off
 fn openCount(context: *const anyopaque) usize {
-    const Server = @import("commons/protocol/http/server.zig").Server;
-    const server: *const Server = @ptrCast(@alignCast(context));
+    const server: *const @import("commons/protocol/http.zig").Server = @ptrCast(@alignCast(context));
     return server.openCount();
 }
 

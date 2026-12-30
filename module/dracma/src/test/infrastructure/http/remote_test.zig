@@ -8,8 +8,7 @@ const gpa = std.testing.allocator;
 
 const memory = @import("../../application/memory_access.zig");
 const apis = @import("api.zig");
-const calls = @import("commons/protocol/http/call.zig");
-const Status = @import("commons/protocol/http/status.zig").Status;
+const http = @import("commons/protocol/http.zig");
 const remotes = @import("infrastructure/http/client/remote.zig");
 const RemoteAccessFacade = @import("infrastructure/http/client/remote_access_facade.zig").RemoteAccessFacade;
 const RemoteLedgerStore = @import("infrastructure/http/client/remote_ledger_store.zig").RemoteLedgerStore;
@@ -21,7 +20,7 @@ const Loop = struct {
     down: bool = false,
     fail: bool = false,
     /// Answered in place of the routes.
-    canned: ?calls.Reply = null,
+    canned: ?http.Reply = null,
     /// The path of the last call that reached the server.
     seen: []const u8 = "",
 
@@ -29,7 +28,7 @@ const Loop = struct {
         return .{ .context = self, .send_fn = send };
     }
 
-    fn send(context: *anyopaque, arena: std.mem.Allocator, call: calls.Call) remotes.Error!calls.Reply {
+    fn send(context: *anyopaque, arena: std.mem.Allocator, call: http.Call) remotes.Error!http.Reply {
         const self: *Loop = @ptrCast(@alignCast(context));
         if (self.down) return error.Unreachable;
         if (self.fail) return error.Failed;
@@ -68,7 +67,7 @@ const Setup = struct {
     }
 
     /// The body of a reply the test answers.
-    fn answer(self: *Setup, status: Status, value: anytype) !void {
+    fn answer(self: *Setup, status: http.Status, value: anytype) !void {
         self.loop.canned = .{ .status = status, .body = try apis.encode(self.api.allocator(), value) };
     }
 };

@@ -3,14 +3,14 @@
 const std = @import("std");
 const Allocator = std.mem.Allocator;
 
-const message = @import("protocol/http/message.zig");
+const http = @import("protocol/http.zig");
 
 /// One request on its way to its handler; valid only during the call.
 pub const WebRequest = struct {
-    http: *message.Request,
+    http: *http.Request,
     /// Dies when the response is written.
     arena: Allocator,
-    params: []const message.Param = &.{},
+    params: []const http.Param = &.{},
 
     /// The decoded value captured by `{name}` in the route template.
     pub fn pathParam(self: *const WebRequest, name: []const u8) ?[]const u8 {

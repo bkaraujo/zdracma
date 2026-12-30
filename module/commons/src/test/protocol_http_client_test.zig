@@ -5,28 +5,26 @@ const testing = std.testing;
 
 const reactor_module = @import("concurrency/reactor.zig");
 const thread_pool = @import("concurrency/thread_pool.zig");
-const clients = @import("protocol/http/client.zig");
-const Client = clients.Client;
-const message = @import("protocol/http/message.zig");
-const server_mod = @import("protocol/http/server.zig");
-const frame = @import("protocol/http2/frame.zig");
+const http = @import("protocol/http.zig");
+const frame = @import("protocol/http2/wire/frame.zig");
+const http2 = @import("protocol/http2/wire/types.zig");
 
-fn echo(_: ?*anyopaque, _: std.mem.Allocator, request: *message.Request) anyerror!message.Response {
-    return message.Response.init(.ok, request.body);
+fn echo(_: ?*anyopaque, _: std.mem.Allocator, request: *http.Request) anyerror!http.Response {
+    return http.Response.init(.ok, request.body);
 }
 
 /// The threads, the reactor and the server of `protocol/http`.
 const Running = struct {
     pool: thread_pool.ThreadPool,
     reactor: reactor_module.Reactor,
-    server: server_mod.Server,
+    server: http.Server,
 
-    fn start(self: *Running, config: server_mod.Config) !void {
+    fn start(self: *Running, config: http.ServerConfig) !void {
         self.pool = try thread_pool.ThreadPool.init(testing.allocator, io, .{ .size = 2 });
         self.reactor = try reactor_module.Reactor.init(testing.allocator, io, &self.pool, .{ .slots = 16 });
         try self.pool.start();
         try self.reactor.start();
-        self.server = server_mod.Server.init(testing.allocator, io, config);
+        self.server = http.Server.init(testing.allocator, io, config);
         try self.server.start(0, &self.reactor);
     }
 
@@ -84,7 +82,7 @@ const Fake = struct {
     }
 };
 
-fn call(client: *Client, arena: std.mem.Allocator, path: []const u8, body: []const u8) clients.Error![]const u8 {
+fn call(client: *http.Client, arena: std.mem.Allocator, path: []const u8, body: []const u8) http.ClientError![]const u8 {
     const reply = try client.send(arena, .{ .method = .post, .path = path, .body = body });
     return reply.body;
 }
@@ -93,7 +91,7 @@ test "HTTP/2 to a server that speaks it, on one connection kept between calls" {
     var running: Running = undefined;
     try running.start(.{ .handler = .{ .call = echo } });
     defer running.stop();
-    var client = Client.init(testing.allocator, io, .{ .host = "127.0.0.1", .port = running.server.port(), .timeout_ms = 0 });
+    var client = http.Client.init(testing.allocator, io, .{ .host = "127.0.0.1", .port = running.server.port(), .timeout_ms = 0 });
     defer client.deinit();
     var arena = std.heap.ArenaAllocator.init(testing.allocator);
     defer arena.deinit();
@@ -101,20 +99,20 @@ test "HTTP/2 to a server that speaks it, on one connection kept between calls" {
     const link = client.link;
     try testing.expectEqualStrings("two", try call(&client, arena.allocator(), "/b", "two"));
     try testing.expectEqual(link, client.link);
-    try testing.expectEqual(clients.Spoken.http2, client.spoken.?);
+    try testing.expectEqual(http.Spoken.http2, client.spoken.?);
 }
 
 test "HTTP/1.1 when the configuration says so" {
     var running: Running = undefined;
     try running.start(.{ .handler = .{ .call = echo } });
     defer running.stop();
-    var client = Client.init(testing.allocator, io, .{ .host = "localhost", .port = running.server.port(), .protocol = .http1 });
+    var client = http.Client.init(testing.allocator, io, .{ .host = "localhost", .port = running.server.port(), .protocol = .http1 });
     defer client.deinit();
     var arena = std.heap.ArenaAllocator.init(testing.allocator);
     defer arena.deinit();
     try testing.expectEqualStrings("one", try call(&client, arena.allocator(), "/a", "one"));
     try testing.expectEqualStrings("two", try call(&client, arena.allocator(), "/a", "two"));
-    try testing.expectEqual(clients.Spoken.http1, client.spoken.?);
+    try testing.expectEqual(http.Spoken.http1, client.spoken.?);
 }
 
 test "a connection the server closed while idle is replaced, once" {
@@ -123,8 +121,8 @@ test "a connection the server closed while idle is replaced, once" {
     defer running.stop();
     var arena = std.heap.ArenaAllocator.init(testing.allocator);
     defer arena.deinit();
-    for ([_]clients.Protocol{ .auto, .http1 }) |protocol| {
-        var client = Client.init(testing.allocator, io, .{ .host = "127.0.0.1", .port = running.server.port(), .protocol = protocol });
+    for ([_]http.Protocol{ .auto, .http1 }) |protocol| {
+        var client = http.Client.init(testing.allocator, io, .{ .host = "127.0.0.1", .port = running.server.port(), .protocol = protocol });
         defer client.deinit();
         try testing.expectEqualStrings("a", try call(&client, arena.allocator(), "/a", "a"));
         try std.Io.sleep(io, .fromMilliseconds(400), .awake);
@@ -135,7 +133,7 @@ test "a connection the server closed while idle is replaced, once" {
 }
 
 test "a server that does not speak HTTP/2 is spoken to in HTTP/1.1 from then on" {
-    var fake: Fake = .{ .listener = undefined, .expect = frame.preface.len + 21, .replies = &.{
+    var fake: Fake = .{ .listener = undefined, .expect = http2.preface.len + 21, .replies = &.{
         "HTTP/1.1 400 Bad Request\r\ncontent-length: 0\r\nconnection: close\r\n\r\n",
         "HTTP/1.1 200 OK\r\ncontent-length: 2\r\nconnection: close\r\n\r\nok",
         "HTTP/1.1 200 OK\r\ncontent-length: 1\r\n\r\nx",
@@ -143,12 +141,12 @@ test "a server that does not speak HTTP/2 is spoken to in HTTP/1.1 from then on"
     } };
     try fake.start();
     defer fake.stop();
-    var client = Client.init(testing.allocator, io, .{ .host = "127.0.0.1", .port = fake.port() });
+    var client = http.Client.init(testing.allocator, io, .{ .host = "127.0.0.1", .port = fake.port() });
     defer client.deinit();
     var arena = std.heap.ArenaAllocator.init(testing.allocator);
     defer arena.deinit();
     try testing.expectEqualStrings("ok", try call(&client, arena.allocator(), "/a", ""));
-    try testing.expectEqual(clients.Spoken.http1, client.spoken.?);
+    try testing.expectEqual(http.Spoken.http1, client.spoken.?);
     // Closed by the server: the next call opens another.
     try testing.expectEqual(null, client.link);
     try testing.expectEqualStrings("x", try call(&client, arena.allocator(), "/a", ""));
@@ -167,10 +165,10 @@ fn http2Script(arena: std.mem.Allocator, frames: []const u8) ![]const u8 {
 fn statusFrame(arena: std.mem.Allocator, stream: u31) ![]const u8 {
     var block = std.Io.Writer.Allocating.init(arena);
 
-    const hpack = @import("protocol/http2/hpack.zig");
+    const hpack = @import("protocol/http2/hpack/hpack.zig");
     try hpack.encode(&block.writer, &.{.{ .name = ":status", .value = "200" }});
     var out = std.Io.Writer.Allocating.init(arena);
-    try frame.write(&out.writer, .headers, frame.flags.end_headers | frame.flags.end_stream, stream, block.written());
+    try frame.write(&out.writer, .headers, http2.flags.end_headers | http2.flags.end_stream, stream, block.written());
     return out.written();
 }
 
@@ -186,10 +184,10 @@ test "a server of HTTP/2 that leaves after the call, or breaks the protocol" {
     const broken = try http2Script(a, push.written());
     var bad_settings = std.Io.Writer.Allocating.init(a);
     try frame.writeSettings(&bad_settings.writer, &.{.{ .id = .enable_push, .value = 2 }});
-    var fake: Fake = .{ .listener = undefined, .expect = frame.preface.len + 21, .hold_ms = 100, .replies = &.{ leaving, broken, bad_settings.written() } };
+    var fake: Fake = .{ .listener = undefined, .expect = http2.preface.len + 21, .hold_ms = 100, .replies = &.{ leaving, broken, bad_settings.written() } };
     try fake.start();
     defer fake.stop();
-    var client = Client.init(testing.allocator, io, .{ .host = "127.0.0.1", .port = fake.port() });
+    var client = http.Client.init(testing.allocator, io, .{ .host = "127.0.0.1", .port = fake.port() });
     defer client.deinit();
     const reply = try client.send(a, .{ .method = .get, .path = "/" });
     try testing.expectEqual(200, reply.status.code());
@@ -208,10 +206,10 @@ test "a server that cannot be reached, or stops answering, is Unreachable" {
     var closed = try address.listen(io, .{});
     const port = closed.socket.address.getPort();
     closed.deinit(io);
-    var refused = Client.init(testing.allocator, io, .{ .host = "127.0.0.1", .port = port });
+    var refused = http.Client.init(testing.allocator, io, .{ .host = "127.0.0.1", .port = port });
     defer refused.deinit();
     try testing.expectError(error.Unreachable, refused.send(a, .{ .method = .get, .path = "/" }));
-    var nameless = Client.init(testing.allocator, io, .{ .host = "", .port = port });
+    var nameless = http.Client.init(testing.allocator, io, .{ .host = "", .port = port });
     defer nameless.deinit();
     try testing.expectError(error.Unreachable, nameless.send(a, .{ .method = .get, .path = "/" }));
 
@@ -219,7 +217,7 @@ test "a server that cannot be reached, or stops answering, is Unreachable" {
     var silent: Fake = .{ .listener = undefined, .hold_ms = 400, .replies = &.{ "", "" } };
     try silent.start();
     defer silent.stop();
-    var waiting = Client.init(testing.allocator, io, .{ .host = "127.0.0.1", .port = silent.port(), .timeout_ms = 100 });
+    var waiting = http.Client.init(testing.allocator, io, .{ .host = "127.0.0.1", .port = silent.port(), .timeout_ms = 100 });
     defer waiting.deinit();
     try testing.expectError(error.Unreachable, waiting.send(a, .{ .method = .get, .path = "/" }));
 
@@ -227,7 +225,7 @@ test "a server that cannot be reached, or stops answering, is Unreachable" {
     var reset: Fake = .{ .listener = undefined, .replies = &.{null} };
     try reset.start();
     defer reset.stop();
-    var dropped = Client.init(testing.allocator, io, .{ .host = "127.0.0.1", .port = reset.port(), .protocol = .http1 });
+    var dropped = http.Client.init(testing.allocator, io, .{ .host = "127.0.0.1", .port = reset.port(), .protocol = .http1 });
     defer dropped.deinit();
     try testing.expectError(error.Unreachable, dropped.send(a, .{ .method = .get, .path = "/" }));
 }
@@ -238,7 +236,7 @@ test "a call that writes is not sent again when its reply does not come in time"
     var fake: Fake = .{ .listener = undefined, .hold_ms = 150, .replies = &.{ ok ++ "x", ok ++ "y" } };
     try fake.start();
     defer fake.stop();
-    var client = Client.init(testing.allocator, io, .{ .host = "127.0.0.1", .port = fake.port(), .protocol = .http1, .timeout_ms = 100 });
+    var client = http.Client.init(testing.allocator, io, .{ .host = "127.0.0.1", .port = fake.port(), .protocol = .http1, .timeout_ms = 100 });
     defer client.deinit();
     var arena = std.heap.ArenaAllocator.init(testing.allocator);
     defer arena.deinit();
@@ -259,13 +257,13 @@ test "a body the server does not take times out; one it refuses fails the write"
     var stuck: Fake = .{ .listener = undefined, .hold_ms = 600, .replies = &.{""} };
     try stuck.start();
     defer stuck.stop();
-    var slow = Client.init(testing.allocator, io, .{ .host = "127.0.0.1", .port = stuck.port(), .protocol = .http1, .timeout_ms = 100 });
+    var slow = http.Client.init(testing.allocator, io, .{ .host = "127.0.0.1", .port = stuck.port(), .protocol = .http1, .timeout_ms = 100 });
     defer slow.deinit();
     try testing.expectError(error.Unreachable, slow.send(a, .{ .method = .post, .path = "/", .body = body }));
     var reset: Fake = .{ .listener = undefined, .replies = &.{null} };
     try reset.start();
     defer reset.stop();
-    var refused = Client.init(testing.allocator, io, .{ .host = "127.0.0.1", .port = reset.port(), .protocol = .http1 });
+    var refused = http.Client.init(testing.allocator, io, .{ .host = "127.0.0.1", .port = reset.port(), .protocol = .http1 });
     defer refused.deinit();
     try testing.expectError(error.Unreachable, refused.send(a, .{ .method = .post, .path = "/", .body = body }));
 }
@@ -277,15 +275,15 @@ test "calls the client cannot send, and replies beyond its limits" {
     var arena = std.heap.ArenaAllocator.init(testing.allocator);
     defer arena.deinit();
     const a = arena.allocator();
-    for ([_]clients.Protocol{ .auto, .http1 }) |protocol| {
+    for ([_]http.Protocol{ .auto, .http1 }) |protocol| {
         const port = running.server.port();
-        var client = Client.init(testing.allocator, io, .{ .host = "127.0.0.1", .port = port, .protocol = protocol });
+        var client = http.Client.init(testing.allocator, io, .{ .host = "127.0.0.1", .port = port, .protocol = protocol });
         defer client.deinit();
         try testing.expectError(error.InvalidCall, client.send(a, .{ .method = .get, .path = "nope" }));
-        var tight = Client.init(testing.allocator, io, .{ .host = "127.0.0.1", .port = port, .protocol = protocol, .limits = .{ .max_body = 2 } });
+        var tight = http.Client.init(testing.allocator, io, .{ .host = "127.0.0.1", .port = port, .protocol = protocol, .limits = .{ .max_body = 2 } });
         defer tight.deinit();
         try testing.expectError(error.BodyTooLarge, call(&tight, a, "/", "abc"));
-        var short = Client.init(testing.allocator, io, .{ .host = "127.0.0.1", .port = port, .protocol = protocol, .limits = .{ .max_head = 30 } });
+        var short = http.Client.init(testing.allocator, io, .{ .host = "127.0.0.1", .port = port, .protocol = protocol, .limits = .{ .max_head = 30 } });
         defer short.deinit();
         try testing.expectError(error.HeadTooLarge, call(&short, a, "/", "abc"));
     }
@@ -295,8 +293,8 @@ test "without memory a call fails cleanly, and the next one works" {
     var running: Running = undefined;
     try running.start(.{ .handler = .{ .call = echo } });
     defer running.stop();
-    for ([_]clients.Protocol{ .auto, .http1 }) |protocol| {
-        var client = Client.init(testing.allocator, io, .{ .host = "127.0.0.1", .port = running.server.port(), .protocol = protocol });
+    for ([_]http.Protocol{ .auto, .http1 }) |protocol| {
+        var client = http.Client.init(testing.allocator, io, .{ .host = "127.0.0.1", .port = running.server.port(), .protocol = protocol });
         defer client.deinit();
         var index: usize = 0;
         while (true) : (index += 1) {
@@ -316,6 +314,8 @@ test "without memory a call fails cleanly, and the next one works" {
 test "the authority of an IPv6 address has brackets" {
     var arena = std.heap.ArenaAllocator.init(std.testing.allocator);
     defer arena.deinit();
+
+    const clients = @import("protocol/http/client/client.zig");
     try std.testing.expectEqualStrings("api.local:5000", try clients.authorityOf(arena.allocator(), "api.local", 5000));
     try std.testing.expectEqualStrings("[::1]:5000", try clients.authorityOf(arena.allocator(), "::1", 5000));
 }

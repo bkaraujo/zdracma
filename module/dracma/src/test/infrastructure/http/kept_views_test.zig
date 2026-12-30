@@ -124,14 +124,14 @@ test "a change kept is answered even when there is no memory for what the screen
     var api: Api = undefined;
     _ = try seeded(&api);
     defer api.deinit();
-    const message = @import("commons/protocol/http/message.zig");
+    const http = @import("commons/protocol/http.zig");
     const kept_views = @import("infrastructure/http/server/kept_views.zig");
     var loaded: @import("application/ports/shared_ledger.zig").Loaded = .{ .replica = api.memory.kept.?, .version = api.memory.version };
     for ([_][]const u8{ "", evolution }) |field| {
-        var http: message.Request = .{ .method = .post, .path = "/" };
-        try http.headers.add(api.allocator(), "x-dracma-views", field);
-        var req: @import("commons/web/request.zig").WebRequest = .{ .http = &http, .arena = std.testing.failing_allocator, .params = &.{} };
-        const plain: message.Response = .{ .status = .accepted };
+        var request: http.Request = .{ .method = .post, .path = "/" };
+        try request.headers.add(api.allocator(), "x-dracma-views", field);
+        var req: @import("commons/web/request.zig").WebRequest = .{ .http = &request, .arena = std.testing.failing_allocator, .params = &.{} };
+        const plain: http.Response = .{ .status = .accepted };
         try equal(.accepted, kept_views.answer(api.screens, &req, &loaded, ledger_wire.Kept{ .version = 1 }, plain).status);
     }
 }

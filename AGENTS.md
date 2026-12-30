@@ -185,7 +185,7 @@ GPA (o `gpa` do `main`) para o que tem vida própria e é liberado item a item; 
 | Requisição HTTP | arena por requisição |
 | Sessão do usuário | arena por sessão; o que muda muito é reconstruído em arena nova |
 
-- Cada requisição HTTP abre a sua arena na entrada (`Server.answer`, `commons/protocol/http/server.zig`) e a fecha depois de
+- Cada requisição HTTP abre a sua arena na entrada (`Server.answer`, `commons/protocol/http/server/server.zig`) e a fecha depois de
   escrita a resposta. Tudo o que acontece na requisição (parse, filtros, handler, casos de uso, resposta) aloca nessa arena;
   quem está no caminho não cria outra nem usa o allocator padrão para o que é temporário. Exceção: um laço cujo gasto cresce
   com o que o cliente manda usa uma arena filha, limpa a cada volta (`replication_use_case.change`).

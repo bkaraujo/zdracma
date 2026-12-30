@@ -4,8 +4,7 @@ const std = @import("std");
 const Allocator = std.mem.Allocator;
 
 const logger = @import("commons/logger.zig");
-const Response = @import("commons/protocol/http/message.zig").Response;
-const Status = @import("commons/protocol/http/status.zig").Status;
+const http = @import("commons/protocol/http.zig");
 const WebRequest = @import("commons/web/request.zig").WebRequest;
 const ids = @import("domain/shared/id.zig");
 const Refusal = @import("domain/shared/refusal.zig").Refusal;
@@ -14,13 +13,13 @@ const Refusal = @import("domain/shared/refusal.zig").Refusal;
 const module_name: []const u8 = "dracma.infrastructure.http.server";
 
 /// A route as the router calls it: the context it was registered with (the struct of its routes), then the request.
-pub const Call = *const fn (?*anyopaque, *WebRequest) anyerror!Response;
+pub const Call = *const fn (?*anyopaque, *WebRequest) anyerror!http.Response;
 
 /// `call`, with a change that lost to another one (`error.Conflict`) answered 409 `ledger.changed`: the client reads
 /// again and says so. The transaction was rolled back on the way out. Without the database, 503 (`unavailable`).
 pub fn contested(comptime call: Call) Call {
     return struct {
-        fn run(context: ?*anyopaque, req: *WebRequest) anyerror!Response {
+        fn run(context: ?*anyopaque, req: *WebRequest) anyerror!http.Response {
             return call(context, req) catch |err| switch (err) {
                 error.Conflict => refused(req.arena, Refusal.rule("ledger.changed"), .conflict),
                 else => unavailable(err),
@@ -30,19 +29,19 @@ pub fn contested(comptime call: Call) Call {
 }
 
 /// 503 when `err` says the database cannot be reached now, or has no connection free in time; else `err` again.
-pub fn unavailable(err: anyerror) anyerror!Response {
+pub fn unavailable(err: anyerror) anyerror!http.Response {
     switch (err) {
         error.CreateFailed, error.Timeout, error.Closed, error.ConnectionLost => {},
         else => return err,
     }
     logger.warn(module_name, "a request went without the database: {t}", .{err});
-    return Response.init(.service_unavailable, "");
+    return http.Response.init(.service_unavailable, "");
 }
 
 /// The `on_failure` of the server: what failed before the routes, which log and answer their own errors.
-pub fn failure(err: anyerror) Response {
+pub fn failure(err: anyerror) http.Response {
     logger.@"error"(module_name, "a request failed before its route: {t}", .{err});
-    return Response.init(.internal_server_error, "");
+    return http.Response.init(.internal_server_error, "");
 }
 
 /// The body as a `T`; null when it does not decode.
@@ -53,19 +52,19 @@ pub fn decode(comptime T: type, req: *const WebRequest) ?T {
 }
 
 /// `value` as the body, with `status`.
-pub fn encode(arena: Allocator, status: Status, value: anytype) !Response {
+pub fn encode(arena: Allocator, status: http.Status, value: anytype) !http.Response {
     const protobuf = @import("commons/protobuf.zig");
 
     const bytes = try arena.alloc(u8, protobuf.encodedSize(value));
     var out = std.Io.Writer.fixed(bytes);
     try protobuf.encode(&out, value);
-    var response = Response.init(status, bytes);
+    var response = http.Response.init(status, bytes);
     try response.mediaType(arena, .application_protobuf);
     return response;
 }
 
 /// The refusal with `status`, its parameters written as the message in Portuguese shows them.
-pub fn refused(arena: Allocator, refusal: Refusal, status: Status) !Response {
+pub fn refused(arena: Allocator, refusal: Refusal, status: http.Status) !http.Response {
     const i18n = @import("commons/i18n.zig");
     const messages = @import("domain/shared/messages.zig");
 
@@ -84,7 +83,7 @@ pub fn refused(arena: Allocator, refusal: Refusal, status: Status) !Response {
 }
 
 /// The status of a refusal: 422 for a form, 404 for what is not found, `rule` for the rest.
-pub fn statusOf(refusal: Refusal, rule: Status) Status {
+pub fn statusOf(refusal: Refusal, rule: http.Status) http.Status {
     return switch (refusal.kind) {
         .validation => .unprocessable_content,
         .rule => rule,
