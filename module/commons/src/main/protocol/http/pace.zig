@@ -8,6 +8,7 @@ const clock = @import("clock.zig");
 /// average is cut once the grace is over.
 const bytes_per_ms = 8;
 
+/// The time given to one request: `grace_ms` from `began_ms`, plus what the bytes `received` so far earned.
 pub const Pace = struct {
     /// 0 is no limit.
     grace_ms: u32 = 0,

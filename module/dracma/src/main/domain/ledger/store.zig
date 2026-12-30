@@ -7,10 +7,12 @@ const Transaction = model.Transaction;
 const ids = @import("domain/shared/id.zig");
 const Id = ids.Id;
 
+/// The transactions of a ledger. What `find` and `all` answer is valid until the next `put` or `remove`.
 pub const Transactions = struct {
     /// What is replaced stays until `deinit`.
     arena: std.heap.ArenaAllocator,
     items: std.array_hash_map.Auto(Id, Transaction) = .empty,
+    /// The greatest order given to a transaction (`Transaction.written`).
     writes: u64 = 0,
 
     pub fn init(gpa: Allocator) Transactions {

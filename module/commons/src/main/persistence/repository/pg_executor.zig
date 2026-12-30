@@ -2,6 +2,8 @@
 const pg = @import("persistence/driver/postgresql.zig");
 const executors = @import("persistence/repository/executor.zig");
 
+/// The adapter; `rows` are those of the last `query`, which its cursor walks, so it must not move meanwhile.
+/// It does not own the connection.
 pub const PgExecutor = struct {
     connection: *pg.Connection,
     rows: pg.Rows = undefined,

@@ -7,6 +7,7 @@ const Color = uis.Color;
 const Ui = uis.Ui;
 const texts = @import("infrastructure/ui/widgets/text.zig");
 
+/// What a mark means, told by its colors (`colors`).
 pub const Tone = enum { neutral, accent, positive, negative, warning };
 
 /// Text and background of `tone`.

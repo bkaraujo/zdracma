@@ -12,6 +12,7 @@ const Administration = @import("infrastructure/ui/screens/admin/admin.zig").Admi
 const editors = @import("infrastructure/ui/widgets/editor.zig");
 const toasts = @import("infrastructure/ui/widgets/toast.zig");
 
+/// What the card keeps between frames: the CPF as typed, what was refused and the last code.
 pub const Signup = struct {
     login: editors.Editor,
     said: toasts.Note = .{},

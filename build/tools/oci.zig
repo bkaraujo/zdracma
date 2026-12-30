@@ -15,6 +15,7 @@ pub const Entry = struct {
     uid: u32 = 0,
     kind: Kind,
 
+    /// What the entry is: `file` has its contents and `link` its target.
     pub const Kind = union(enum) { directory, file: []const u8, link: []const u8 };
 };
 
@@ -237,12 +238,14 @@ pub fn tar(arena: Allocator, entries: []Entry) ![]u8 {
     return out.items;
 }
 
+/// Bytes of a block of a tar: a header takes one, and the data of a file is padded to whole ones.
 const block = 512;
 
 fn padding(size: usize) usize {
     return (block - size % block) % block;
 }
 
+/// What the header of ustar has no room for.
 pub const Error = error{ PathTooLong, LinkTooLong };
 
 /// The header block of `entry`: a path past 100 bytes goes, up to a `/`, in the prefix of ustar (155 bytes). The
@@ -281,6 +284,7 @@ fn header(entry: Entry, size: usize) Error![block]u8 {
     return bytes;
 }
 
+/// A path in the two fields of the ustar header, without the `/` between them; `prefix` is empty when `name` is enough.
 const Split = struct { prefix: []const u8, name: []const u8 };
 
 /// `path` as the name (up to 100 bytes) and the prefix (up to 155) of ustar, split at a `/`.

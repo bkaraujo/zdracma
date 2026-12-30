@@ -22,6 +22,7 @@ const Money = @import("domain/shared/money.zig").Money;
 /// A root (Ativo or Passivo), an account under one, or the net worth.
 pub const Kind = enum { group, account, total };
 
+/// A line of the table of Patrimônio.
 pub const Row = struct {
     /// None for the net worth.
     id: ?Id,
@@ -40,6 +41,7 @@ pub const Row = struct {
 /// A part of the assets at the end of the month of the figures; `share` in hundredths of a percent.
 pub const Part = struct { name: []const u8, color: u32, balance: Money, share: i64 };
 
+/// Patrimônio of a year. Only `rows` follows the search; the figures count every account.
 pub const NetWorth = struct {
     year: u16,
     /// The month of the figures, 0 to 11.
@@ -65,10 +67,13 @@ pub const NetWorth = struct {
 /// as the desktop shows it: a debt as it is owed, the months named "Ago/26" and each entry with its installment.
 pub const Asked = struct { year: u16, account: ?Id, column: u8, plain: bool = false };
 
+/// A line of the memória de cálculo; `strong` marks the one the others lead to.
 pub const Line = struct { label: []const u8, value: Money, strong: bool = false };
 
+/// The memória de cálculo of a value: how it is reached, and its transactions (none for the net worth).
 pub const Memory = struct { title: []const u8, lines: []const Line, entries: []const overview.Entry };
 
+/// Reads `ledger` and changes nothing.
 pub const WorthUseCase = struct {
     ledger: *const Ledger,
 

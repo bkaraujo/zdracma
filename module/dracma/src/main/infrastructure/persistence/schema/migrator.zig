@@ -11,6 +11,7 @@ const pg = @import("commons/persistence/driver/postgresql.zig");
 const migrations = @import("infrastructure/persistence/schema/migrations.zig");
 const plan = @import("infrastructure/persistence/schema/plan.zig");
 
+/// Scope of the log lines of this file.
 const module_name: []const u8 = "dracma.infrastructure.persistence.schema";
 
 /// Where the migrations that ran are kept; made before the first one, in the schema of the first.
@@ -26,7 +27,9 @@ pub const bootstrap =
 
 /// Whether any migration ran in this database.
 pub const begun_statement = "select to_regclass('app.migration') is not null";
+/// The migrations that ran, ordered by version as `plan.pending` takes them.
 pub const applied_statement = "select num_version, txt_checksum from app.migration order by num_version";
+/// Keeps a migration as run, in the transaction of its script.
 pub const record_statement = "insert into app.migration (num_version, txt_name, txt_checksum) values ($1, $2, $3)";
 
 /// The key of the turn of the migrations; not the one of `claim`, so a `server` that shares the database still waits.

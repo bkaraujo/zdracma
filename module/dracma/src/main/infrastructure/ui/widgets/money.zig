@@ -11,12 +11,14 @@ const Ui = uis.Ui;
 /// Twelve digits: up to R$ 9.999.999.999,99.
 pub const limit: i64 = 999_999_999_999;
 
+/// How the field is laid out and which amounts it takes.
 pub const Options = struct {
     width: uis.Size = .{ .grow = 1 },
     /// Whether `-` is taken.
     signed: bool = true,
 };
 
+/// What happened to the field on this frame: its amount changed, Enter was pressed, and whether it has the keyboard.
 pub const Result = struct { changed: bool = false, submitted: bool = false, focused: bool = false };
 
 /// Room for the longest amount: sign, 15 digits and dots, comma and cents.

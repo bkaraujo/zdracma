@@ -19,6 +19,7 @@ const refusals = @import("domain/shared/refusal.zig");
 /// `raised` is what made the asset or the debt grow, `amortized` what made it shrink.
 pub const Month = struct { previous: Money, raised: Money, amortized: Money, balance: Money };
 
+/// An asset or a liability month by month, its subaccounts included; what a liability owes is positive.
 pub const Row = struct {
     account: Id,
     liability: bool,
@@ -27,6 +28,7 @@ pub const Row = struct {
     variation: Money,
 };
 
+/// The report: the roots of assets and liabilities, each followed by its descendants.
 pub const NetWorth = struct {
     months: []const date.YearMonth,
     rows: []const Row,
@@ -66,6 +68,7 @@ fn onBalance(flags: kind.Flags) bool {
     return flags.balance_sheet;
 }
 
+/// `span` months from `first`.
 const Period = struct { first: date.YearMonth, span: u16 };
 
 fn movedOf(ledger: *const Ledger, a: Allocator, accounts: []const Id, period: Period) Allocator.Error![]Moved {
@@ -139,6 +142,7 @@ pub const Line = struct {
     counterparts: []const Id,
 };
 
+/// The account, with its subaccounts, and the days whose transactions are listed.
 pub const LinesSpec = struct { account: Id, range: periods.Range };
 
 /// The realized transactions of the account and of its subaccounts in the period, the latest first; a transaction with only

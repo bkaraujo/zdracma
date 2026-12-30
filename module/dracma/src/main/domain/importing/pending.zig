@@ -23,6 +23,7 @@ pub const Entry = struct {
     link: ?new_line.Link = null,
 };
 
+/// The confirmation of one document: what each line adds goes to `changes`, and the ledger is only read.
 pub const Pending = struct {
     ledger: *const ledgers.Ledger,
     a: Allocator,

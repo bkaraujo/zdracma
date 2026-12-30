@@ -29,6 +29,7 @@ pub fn top(screen: Screen) shells.Top {
     };
 }
 
+/// The state of every screen of the ledger, kept while the app moves between them. Configuração is kept by the app.
 pub const Screens = struct {
     /// Why there is no book, where there is none.
     missing: []const u8 = unopened,

@@ -10,8 +10,10 @@ const WebRequest = @import("commons/web/request.zig").WebRequest;
 const ids = @import("domain/shared/id.zig");
 const Refusal = @import("domain/shared/refusal.zig").Refusal;
 
+/// Scope of the log lines of this file.
 const module_name: []const u8 = "dracma.infrastructure.http.server";
 
+/// A route as the router calls it: the context it was registered with (the struct of its routes), then the request.
 pub const Call = *const fn (?*anyopaque, *WebRequest) anyerror!Response;
 
 /// `call`, with a change that lost to another one (`error.Conflict`) answered 409 `ledger.changed`: the client reads

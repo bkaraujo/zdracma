@@ -6,6 +6,7 @@ const Ui = uis.Ui;
 /// `strong`: the body in bold; `tag`: the caption in bold; `display`: the one figure of a screen.
 pub const Kind = enum { body, muted, caption, title, heading, strong, tag, display };
 
+/// How a label looks; without a `color` it has the one of its kind.
 pub const Options = struct {
     kind: Kind = .body,
     /// `.fit`: as wide as the text; otherwise the text is cut to the part.

@@ -30,6 +30,7 @@ pub fn wait(left_ms: i64) Refusal {
     return Refusal.rule("shell.reload.wait").with("seconds", .{ .plain = @intCast(seconds) });
 }
 
+/// The refusal of a pause that is no whole number or is out of `pause`, whose ends it tells.
 const invalid = Refusal.validation("admin.reload.pause.invalid")
     .with("min", .{ .plain = pause.min })
     .with("max", .{ .plain = pause.max });

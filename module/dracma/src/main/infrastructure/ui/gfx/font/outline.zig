@@ -34,6 +34,7 @@ pub const Bitmap = struct { pixels: []const u8, width: u16, height: u16, left: i
 /// `pixel_size`: the em in pixels, 26.6; `subpixel`: quarters of a pixel the pen is to the right.
 pub const Spec = struct { units_per_em: u16, pixel_size: commands.Fixed, subpixel: u2 = 0 };
 
+/// The em is not above 0, or it or the bitmap is past the largest drawn.
 pub const Error = error{InvalidSize};
 
 /// The largest em, in pixels.
@@ -120,6 +121,7 @@ fn contour(accumulator: *raster.Accumulator, points: []const Point, transform: T
     pen.close(start);
 }
 
+/// Draws a contour point by point: `at` is where it is, `control` the point off the curve still without its end.
 const Pen = struct {
     accumulator: *raster.Accumulator,
     at: [2]f32,

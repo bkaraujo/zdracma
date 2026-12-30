@@ -5,6 +5,7 @@ const std = @import("std");
 
 const group = @import("build/tools/group.zig");
 
+/// The lines of a file; `allowed` is the limit in the comments that open it, null when they give none.
 pub const File = struct { length: u32, allowed: ?u32 };
 
 pub const Context = u32;

@@ -6,6 +6,7 @@ const bytes = @import("infrastructure/ui/gfx/font/bytes.zig");
 const outlines = @import("infrastructure/ui/gfx/font/outline.zig");
 const Outline = outlines.Outline;
 
+/// What reading an outline fails with.
 pub const Error = bytes.Error || Allocator.Error;
 
 /// How deep a composite glyph may nest; deeper, as in a cycle, the font is invalid.
@@ -13,6 +14,7 @@ pub const max_depth = 8;
 /// Points of a glyph, its components included.
 pub const max_points = 0xFFFF;
 
+/// The two tables, inside the font's bytes: `long` tells offsets of 32 bits in `loca`, `count` is how many glyphs.
 pub const Tables = struct {
     glyf: []const u8,
     loca: []const u8,
@@ -76,7 +78,9 @@ pub fn simple(gpa: Allocator, data: []const u8, contours: u16, out: *Outline) Er
     _ = try coordinates(data, at, out.flags.items, points, .y);
 }
 
+/// Flag of a point of a simple glyph: it is on the curve, not a control point.
 const on_curve = 1;
+/// Flag of a point of a simple glyph: the next byte says how many more points have the same flags.
 const repeat = 8;
 
 fn readFlags(data: []const u8, start: u64, flags: []u8) bytes.Error!u64 {
@@ -97,6 +101,7 @@ fn readFlags(data: []const u8, start: u64, flags: []u8) bytes.Error!u64 {
     return at;
 }
 
+/// Which coordinate `coordinates` reads; the names are the fields of `Point`.
 const Axis = enum { x, y };
 
 fn coordinates(data: []const u8, start: u64, flags: []const u8, points: []outlines.Point, comptime axis: Axis) bytes.Error!u64 {
@@ -125,14 +130,23 @@ fn delta(data: []const u8, at: *u64, flag: u8, comptime axis: Axis) bytes.Error!
     return try bytes.int(i16, data, start);
 }
 
+/// Flag of a component: its two arguments are of 16 bits, not of 8.
 pub const words = 1;
+/// Flag of a component: its arguments are an offset, not two points to match.
 pub const xy_values = 2;
+/// Flag of a component: its offset, once scaled, is rounded to the grid; the hinting does it only in y.
 pub const round_xy = 4;
+/// Flag of a component: one scale follows, for both axes.
 pub const one_scale = 8;
+/// Flag of a component: another one follows it.
 pub const more = 0x20;
+/// Flag of a component: two scales follow, of x and of y.
 pub const two_scales = 0x40;
+/// Flag of a component: the four values of its matrix follow.
 pub const matrix = 0x80;
+/// Flag of a component: instructions follow the last one.
 pub const with_instructions = 0x100;
+/// Flag of a component: its matrix scales its offset too, which the hinting does not support.
 pub const scaled_offset = 0x800;
 
 /// A component of a composite glyph: another glyph, its flags, its offset (or, without `xy_values`, the points to

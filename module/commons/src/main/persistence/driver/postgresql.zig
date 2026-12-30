@@ -17,9 +17,12 @@ const scram = @import("cripto/scram.zig");
 const logger = @import("logger.zig");
 const statement_log = @import("persistence/driver/statement_log.zig");
 
+/// Protocol 3.0, as the startup message has it: the major version in the high 16 bits, the minor in the low ones.
 const protocol_version = 196608;
+/// Scope of the log lines of this file.
 const module_name: []const u8 = "commons.persistence.driver";
 
+/// Where to connect and as whom; the texts are only read while the connection opens. `schema` is the `search_path`.
 pub const Options = struct {
     host: []const u8 = "localhost",
     port: u16 = 5432,
@@ -64,11 +67,13 @@ pub const Param = ?[]const u8;
 /// (SQLSTATE `53300`).
 pub const Error = error{ Postgres, ConnectionLost, Protocol, UnsupportedAuthentication, AuthenticationFailed, TooManyConnections };
 
+/// A message of the server; `body` is a slice of the read buffer, valid until the next one is read.
 const Message = struct { tag: u8, body: []const u8 };
 
 /// How a connection reaches the server: a non-blocking `Socket` where fibers run, a `std.Io` stream elsewhere.
 const Transport = if (fiber.supported) Native else Portable;
 
+/// Over a `Socket`, which gives up after the patience set.
 const Native = struct {
     socket: Socket,
     reader: Socket.Reader = undefined,
@@ -94,6 +99,7 @@ const Native = struct {
     }
 };
 
+/// Over a stream of `std.Io`, which waits with no limit.
 const Portable = struct {
     stream: net.Stream,
     reader: net.Stream.Reader = undefined,
@@ -139,6 +145,7 @@ const Proof = enum {
     }
 };
 
+/// A session with the server, on the heap from `open` to `close`: the transport reads and writes in its buffers.
 pub const Connection = struct {
     gpa: Allocator,
     io: std.Io,
@@ -425,6 +432,7 @@ pub const Connection = struct {
     }
 };
 
+/// The rows of a query, read from the server as `next` asks for them.
 pub const Rows = struct {
     connection: *Connection,
     done: bool = false,
@@ -471,6 +479,7 @@ pub const Rows = struct {
     }
 };
 
+/// A row in the read buffer: it, and the values taken from it, live until the next call on the connection.
 pub const Row = struct {
     /// The body of a `DataRow`: the column count, then each value after its length.
     data: []const u8,

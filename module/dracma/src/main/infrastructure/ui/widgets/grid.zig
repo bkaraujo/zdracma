@@ -19,6 +19,7 @@ pub const Cell = struct { text: []const u8, color: ?uis.Color = null, tint: ?uis
 /// no room for the button.
 pub const Branch = enum { flat, leaf, open, closed };
 
+/// A row of the grid: its name, in the column that stays, and its figures.
 pub const Row = struct {
     name: []const u8,
     branch: Branch = .flat,

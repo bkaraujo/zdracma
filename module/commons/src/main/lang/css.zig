@@ -6,6 +6,7 @@
 //! numbers of pixels (`12px`, `0`). Not read: `var()`, `calc()`, other units, and rules inside others (`@media`).
 const std = @import("std");
 
+/// Why a style sheet, or one of its values, can't be read.
 pub const Error = error{
     /// A comment, a quoted text or a rule is not closed.
     Syntax,

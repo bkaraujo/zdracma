@@ -12,6 +12,7 @@ const Id = ids.Id;
 /// Who wrote a transaction last.
 pub const Stamp = struct { device: Id, hlc: u64 };
 
+/// The ledger and the memory of the events that made it. Owns all it has.
 pub const Replica = struct {
     ledger: ledgers.Ledger,
     /// Owns the maps.

@@ -5,6 +5,7 @@ const Allocator = @import("std").mem.Allocator;
 
 const Recount = @import("domain/admin/totals.zig").Recount;
 
+/// The keeper as its adapter gives it: `context` is the adapter's and goes back to it in each call.
 pub const TotalsKeeper = struct {
     context: *anyopaque,
     recount_fn: *const fn (*anyopaque, Allocator) anyerror!Recount,

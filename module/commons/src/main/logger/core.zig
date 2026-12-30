@@ -16,9 +16,13 @@ const LogFilter = filter_module.LogFilter;
 const types = @import("logger/types.zig");
 const LogLevel = types.LogLevel;
 
+/// Bytes of the buffer a message is formatted in, its closing NUL included: what does not fit is cut.
 pub const message_capacity = 2048;
+/// Bytes of a whole line: the message, and room for the time, the color, the level and the scope.
 const line_capacity = message_capacity + 512;
+/// Bytes of `YYYY-MM-DD HH:MM:SS.uuuuuu`.
 pub const timestamp_length = 26;
+/// The most channels at once, the console one included: they are kept in the `Core`, with no allocation.
 pub const max_channels = 8;
 /// 9999-12-31 23:59:59: the last moment the line has four digits for.
 const last_utc_second = 253_402_300_799;
@@ -70,6 +74,7 @@ fn system() std.Io {
     return std.Io.Threaded.global_single_threaded.io();
 }
 
+/// The level filter and the channels, with their locks; the functions may be called from any thread.
 pub const Core = struct {
     /// Of the filter and the list of channels: held for an instant, by every message, even one that is not emitted.
     mutex: Lock = .{},
@@ -286,6 +291,7 @@ fn write(out: *[timestamp_length]u8, year: u32, month: u32, rest: [4]u32, micros
     }) catch "";
 }
 
+/// The only `Core` of the program, reached by `shared`.
 var instance: Core = .{};
 
 /// The logger of the process, with a console channel; `init` gives it memory.

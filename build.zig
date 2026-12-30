@@ -11,6 +11,7 @@ const rules_dir = "build/rules";
 const tools_dir = "build/tools";
 /// Runs the tests of a binary in parallel processes, each with its share of the files: `--shard=<k>/<n>`.
 const test_runner = "build/test_runner.zig";
+/// The settings of the checks (`key = value` per line), at the root of the repository.
 const conf_file = "build.conf";
 /// The code of the build out of the directories above, held only to `of_mutability`.
 const loose_sources = [_][]const u8{ "build.zig", test_runner, "build/fontawesome/update.zig", "build/keysyms/update.zig" };
@@ -50,6 +51,7 @@ const appimage_targets = [_]AppImage{
     .{ .query = musl_targets[0], .cpu = "x86_64", .runtime_sha256 = "2fca8b443c92510f1483a883f60061ad09b46b978b2631c807cd873a47ec260d" },
     .{ .query = musl_targets[1], .cpu = "aarch64", .runtime_sha256 = "00cbdfcf917cc6c0ff6d3347d59e0ca1f7f45a6df1a428a0d6d8a78664d87444" },
 };
+/// Where the runtimes are downloaded from, as `runtime-<cpu>`, when `-Dappimage-runtime` gives no directory.
 const appimage_runtime_url = "https://github.com/AppImage/type2-runtime/releases/download/20251108";
 /// What the AppImage has besides `dracma`: its `.desktop`.
 const appimage_dir = "build/appimage";
@@ -65,7 +67,9 @@ const docker_images = [_]DockerImage{
     .{ .name = "server", .mode = "server", .port = 5000 },
     .{ .name = "desktop", .mode = "client" },
 };
+/// Has the `<image>.yaml` of each of `docker_images`, which becomes the `application.yaml` of the image.
 const docker_dir = "build/docker";
+/// Where the files go in the image, and its working directory.
 const docker_prefix = "/opt/dracma";
 
 /// The messages of the business, outside the sources: `application.yaml` says where they are at run time, and
@@ -81,6 +85,7 @@ const web_source = "infrastructure/http/server/web_client.zig";
 /// The compiler of the sheets of `web_dir` in SCSS or Sass: the program in `checks_dir`, and its code in `commons`.
 const sass_file = "sass.zig";
 const sass_dir = "module/commons/src/main/lang";
+/// The files of `sass_dir` the compiler is made of: a change in any of them changes the tags of the compiled sheets.
 const sass_sources = [_][]const u8{
     "css.zig",          "sass.zig",      "scss.zig",            "scss_evaluator.zig", "scss_expression.zig",
     "scss_functions.zig", "scss_parser.zig", "scss_text.zig", "scss_value.zig",
@@ -578,6 +583,7 @@ fn addOwnConf(b: *std.Build, run: *std.Build.Step.Run, project: Project) void {
     run.addFileInput(b.path(own));
 }
 
+/// Modules by the name others import them with; for the sources of a project, the path from its `src/main`.
 const Modules = std.array_hash_map.String(*std.Build.Module);
 
 fn addAll(into: *std.Build.Module, prefix: []const u8, modules: Modules) void {

@@ -33,6 +33,7 @@ pub fn parseDisplay(display: []const u8) ?Address {
     return .{ .number = number, .screen = screen };
 }
 
+/// The one authentication this client knows, as the setup request and the `Xauthority` file name it.
 pub const cookie_name = "MIT-MAGIC-COOKIE-1";
 /// `Xauthority` families: a local socket of a named machine, and any.
 const family_local = 256;
@@ -102,6 +103,7 @@ pub const Setup = struct {
     keycodes: [2]u8 = .{ 8, 255 },
 };
 
+/// Why the setup did not go through: refused, cut short, a visual the app does not draw in, or no screen.
 pub const Error = error{ SetupFailed, SetupTruncated, UnsupportedVisual, NoScreen };
 
 /// Byte offsets in the answer of a successful setup.
@@ -111,7 +113,9 @@ const max_request_at = 26;
 const screens_at = 28;
 const formats_at = 29;
 const image_order_at = 30;
+/// Bytes of the answer before the name of the vendor, which the formats and the screens follow.
 const fixed_part = 40;
+/// Bytes of each format of images: its depth, its bits per pixel and what is not read.
 const format_size = 8;
 
 /// The answer to the setup: anything but success (failed, or authentication asked) is `SetupFailed`. The screen
@@ -145,8 +149,11 @@ fn bitsPerPixel(formats: []const u8, depth: u8) u8 {
     return 0;
 }
 
+/// Bytes of a screen before its depths.
 const screen_size = 40;
+/// Bytes of a depth before its visuals.
 const depth_size = 8;
+/// Bytes of a visual.
 const visual_size = 24;
 
 /// Where the next screen starts.
@@ -181,6 +188,7 @@ fn readScreen(answer: []const u8, start: usize) Error!Setup {
     };
 }
 
+/// A visual as the server lists it: its class (4 is TrueColor) and the mask of each color in a pixel.
 const Visual = struct { class: u8, red: u32, green: u32, blue: u32 };
 
 fn findVisual(depths: []const u8, id: u32) ?Visual {

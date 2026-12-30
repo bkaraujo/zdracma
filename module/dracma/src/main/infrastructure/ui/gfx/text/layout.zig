@@ -11,8 +11,10 @@ const Font = fonts.Font;
 const measures = @import("infrastructure/ui/gfx/text/measure.zig");
 pub const Style = measures.Style;
 
+/// Where a line goes in `max_width`, or in the widest line without one.
 pub const Align = enum { left, center, right };
 
+/// How a text is broken, cut and aligned.
 pub const Options = struct {
     /// Physical pixels; null is one line with no limit. Zero or less: nothing fits, so one line, empty or an ellipsis.
     max_width: ?i32 = null,
@@ -31,12 +33,14 @@ pub const Placed = struct { glyph: u16, x: i32, y: i32, subpixel: u2, bounds: Re
 /// `width`: of the widest line; `height`: of all the lines; `truncated`: text left out or wider than `max_width`.
 pub const Laid = struct { glyphs: []const Placed, width: i32, height: i32, lines: u16, truncated: bool };
 
+/// The width of a line with no limit, 26.6.
 const unlimited = std.math.maxInt(i64);
 
 /// How far above and below its scaled outline the hinting may take a glyph, in pixels: it fits heights to whole pixels
 /// (at 16 px, capitals of 11 become 12) and moves accents apart. In x it moves nothing.
 const hinting_room = 2;
 
+/// What a code point is to the line: a tab is a space, "\r" a newline.
 const Kind = enum { glyph, space, newline };
 
 /// A code point: its glyph, how far it moves the pen and the kerning with the one before it, 26.6.
@@ -171,6 +175,7 @@ fn alignOffset(alignment: Align, reference: i32, width: i32) i32 {
     };
 }
 
+/// The work of one `layout`: it breaks the items into lines, then places the glyphs. Lives in the scratch arena.
 const Builder = struct {
     font: *const Font,
     style: Style,

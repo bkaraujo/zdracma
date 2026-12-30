@@ -8,6 +8,7 @@ const preferences = @import("infrastructure/ui/screens/form/preferences.zig");
 const books = @import("infrastructure/ui/shell/book.zig");
 const homes = @import("infrastructure/ui/shell/home.zig");
 
+/// The driver of the window for the system compiled for: its `main` runs the app until the window closes.
 const platform = switch (builtin.os.tag) {
     .linux => if (builtin.abi.isAndroid())
         @import("infrastructure/ui/platform/android/main.zig")

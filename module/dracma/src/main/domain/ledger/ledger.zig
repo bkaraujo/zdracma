@@ -29,6 +29,7 @@ pub const MonthTotal = struct {
     balance_planned: Money = .zero,
 };
 
+/// A ledger in memory. Owns all it has but `totals`.
 pub const Ledger = struct {
     id: Id,
     chart: charts.Chart,

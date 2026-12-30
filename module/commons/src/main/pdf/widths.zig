@@ -8,6 +8,7 @@ const objects = @import("pdf/object.zig");
 const Dict = objects.Dict;
 const Value = objects.Value;
 
+/// In units of the text space, for a size of one; `other` is that of the codes not in `by_code`.
 pub const Widths = struct {
     by_code: std.array_hash_map.Auto(u32, f64) = .empty,
     other: f64 = 0.5,

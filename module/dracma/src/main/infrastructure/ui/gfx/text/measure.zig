@@ -15,6 +15,7 @@ pub const LineMetrics = struct { ascent: i32, descent: i32, height: i32 };
 /// The largest em the rasterizer draws, 26.6; larger sizes measure as this one.
 const max_pixel_size: i64 = 1024 * 64;
 
+/// U+FFFD, in place of the bytes that are not UTF-8.
 pub const replacement: u21 = 0xFFFD;
 
 /// The em in physical pixels, 26.6.

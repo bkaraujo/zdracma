@@ -12,6 +12,7 @@ const Ui = uis.Ui;
 const editors = @import("infrastructure/ui/widgets/editor.zig");
 const lists = @import("infrastructure/ui/widgets/list.zig");
 
+/// What a list keeps between frames; the account chosen is its caller's.
 pub const List = struct {
     scroll: lists.Scroll = .{},
     /// What is typed over the list.

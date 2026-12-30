@@ -10,6 +10,7 @@ const Rect = commands.Rect;
 
 const Rects = std.ArrayList(Rect);
 
+/// When rectangles are merged, to draw fewer of them.
 pub const Options = struct {
     /// Past this many rectangles, one: their union.
     max_rects: u8 = 8,

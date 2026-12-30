@@ -7,6 +7,7 @@ const ids = @import("domain/shared/id.zig");
 const Id = ids.Id;
 const grids = @import("infrastructure/ui/widgets/grid.zig");
 
+/// The groups opened and closed in one grid, by the id of the account; the screen keeps it between frames.
 pub const Folding = struct {
     gpa: std.mem.Allocator,
     /// The groups the person changed from how they start.

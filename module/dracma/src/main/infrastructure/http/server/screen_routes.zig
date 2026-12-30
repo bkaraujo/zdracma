@@ -38,6 +38,7 @@ const import_wire = @import("infrastructure/http/wire/import_wire.zig");
 const report_wire = @import("infrastructure/http/wire/report_wire.zig");
 const wire = @import("infrastructure/http/wire/screen_wire.zig");
 
+/// What the routes of the screens share: the context of their handlers.
 pub const ScreenRoutes = struct {
     backend: backends.Backend,
     io: std.Io,
@@ -107,6 +108,7 @@ fn of(context: ?*anyopaque) *ScreenRoutes {
 /// may not.
 const Opened = union(enum) { answer: Response, ledger: Begun };
 const Loaded = shared.Loaded;
+/// A transaction begun and the ledger read in it: whoever takes it ends the unit.
 const Begun = struct { unit: backends.Unit, loaded: Loaded };
 
 fn opened(self: *ScreenRoutes, req: *WebRequest, need: Need) !Opened {
@@ -162,6 +164,7 @@ fn finished(found: Begun) !Loaded {
 
 /// The ledger of the route and the actor that may `need` it, with nothing read; or the answer that it may not.
 const Allowed = union(enum) { answer: Response, may: May };
+/// Who may do what the route needs, and in which ledger.
 const May = struct { ledger: ids.Id, actor: access.Actor };
 
 fn allowed(req: *WebRequest, need: Need) !Allowed {
@@ -197,6 +200,7 @@ fn showOf(req: *const WebRequest) wire.Show {
     return .both;
 }
 
+/// The refusal of a query without a month, or with one out of range; answered 422.
 const no_month = Refusal.validation("screen.month.invalid");
 
 fn statement(context: ?*anyopaque, req: *WebRequest) anyerror!Response {
@@ -463,7 +467,9 @@ fn budget(context: ?*anyopaque, req: *WebRequest) anyerror!Response {
     return try answers.encode(req.arena, .ok, try wire.budgetOf(req.arena, computed));
 }
 
+/// The refusal of a year of the query, or of the path, that is not one of the screen; answered 422, as the next.
 const no_year = Refusal.validation("screen.year.invalid");
+/// The refusal of a `day`, of the query or of what was sent, that is no day.
 const no_day = Refusal.validation("screen.day.invalid");
 
 /// A year an Orçamento can be of; null for one that is not.
@@ -606,6 +612,7 @@ fn evolutionDetail(context: ?*anyopaque, req: *WebRequest) anyerror!Response {
     return try answers.encode(req.arena, .ok, try report_wire.detailOf(req.arena, computed));
 }
 
+/// The refusal of a `column` of the query that the report does not have.
 const no_column = Refusal.validation("screen.column.invalid");
 
 fn netWorth(context: ?*anyopaque, req: *WebRequest) anyerror!Response {
@@ -688,6 +695,7 @@ fn importConfirm(context: ?*anyopaque, req: *WebRequest) anyerror!Response {
     return changed(self, req, wire.Done{}, .{ .import_lines = read.asked });
 }
 
+/// A file to import: what was read of it, and the message it came in, with the account and the choices.
 const ImportAsked = struct { document: @import("domain/importing/document.zig").Document, file: import_wire.ImportFile };
 
 /// The lines chosen written by the use case of changes; "Linha N" in the refusal of one of them.
@@ -843,6 +851,7 @@ fn reversed(use_case: anytype, ledger: anytype, arena: Allocator, sent: struct {
     return use_case.reverseTransaction(arena, try drawers.reversing(arena, found, day, source));
 }
 
+/// A reversal to make, or one to take back (`body.undo`), in the transaction `id`.
 const Undoing = struct { id: ids.Id, body: entry_wire.EntryReversal };
 
 /// The ledger read for the request, as the port of the use case of changes: what it writes is stamped as events of the

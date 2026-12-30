@@ -13,12 +13,19 @@ const codec = @import("infrastructure/persistence/codec.zig");
 const journals = @import("infrastructure/persistence/journal.zig");
 const record = @import("infrastructure/persistence/record.zig");
 
+/// Scope of the log lines of this file.
 const module_name: []const u8 = "dracma.infrastructure.persistence";
+/// The snapshot, in the directory of its ledger, beside the journal.
 pub const file_name = "snapshot.bin";
+/// The first bytes of a snapshot.
 const magic = "DRS1";
+/// Bytes before the body: `magic`, version, reserved, ledger, generation, CRC-32 and size of the body.
 const header_size = 40;
+/// Bytes of the key of the last event, at the start of the body: its time (8), device (16) and id (16).
 const key_size = 40;
 
+/// A ledger open in this window: its journal, locked until `deinit`, and its state. `discarded` is how many bytes the
+/// journal had after its last whole record.
 pub const Loaded = struct {
     journal: journals.Journal,
     /// Null until the event that creates the ledger.
@@ -31,6 +38,8 @@ pub const Loaded = struct {
     }
 };
 
+/// What `snapshot.bin` holds: its generation and, after the header, the key and the records; `body` is null without the
+/// file.
 const Snapshot = struct { generation: u64 = 0, body: ?[]const u8 = null };
 
 /// The ledger of `dir`: the snapshot, and then the events of the journal after it. It is this window's until closed:

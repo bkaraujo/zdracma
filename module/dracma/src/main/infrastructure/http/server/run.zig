@@ -13,6 +13,7 @@ const static_files = @import("commons/web/static_files.zig");
 const config = @import("infrastructure/config/config.zig");
 const messages = @import("infrastructure/config/message_files.zig");
 
+/// Scope of the log lines of this file.
 const module_name: []const u8 = "dracma.infrastructure.http.server";
 
 /// Reactor slots beyond one per connection: the listener, the upkeeps and room to spare.

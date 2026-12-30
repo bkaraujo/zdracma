@@ -12,10 +12,13 @@ const conf = @import("build/tools/conf.zig");
 const group = @import("build/tools/group.zig");
 const source = @import("build/tools/source.zig");
 
+/// A function and its unprotected allocations; `allowed` is the limit in the comments above it, null if they give none.
 pub const Function = struct { name: []const u8, line: usize, unprotected: u32, allowed: ?u32 };
 
+/// `arenas` are the lines with the names, separated by spaces, of the allocators that are arenas.
 pub const Context = struct { limit: u32, arenas: []const []const u8 };
 
+/// The functions whose result must be freed; a `try` of any other is not an allocation here.
 const allocations = std.StaticStringMap(void).initComptime(.{
     .{"alloc"},        .{"alignedAlloc"},       .{"allocSentinel"}, .{"create"},
     .{"dupe"},         .{"dupeZ"},              .{"dupeSentinel"},  .{"allocPrint"},

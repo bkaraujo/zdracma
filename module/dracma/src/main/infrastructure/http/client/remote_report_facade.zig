@@ -11,6 +11,7 @@ const ids = @import("domain/shared/id.zig");
 const Id = ids.Id;
 const remotes = @import("infrastructure/http/client/remote.zig");
 
+/// Scope of the log lines of this file.
 const module_name: []const u8 = "dracma.infrastructure.http.client";
 
 /// A request: what comes under its ledger is made by `of`.
@@ -24,6 +25,7 @@ const Path = struct {
     }
 };
 
+/// Owns nothing: the reports are made in the arena of who asks.
 pub const RemoteReportFacade = struct {
     remote: *remotes.Remote,
     /// What the screens show, and what the last change says of it; none, each report is asked for.
@@ -143,6 +145,7 @@ pub const RemoteReportFacade = struct {
     }
 };
 
+/// Which report: what `Read` finds its message by.
 const Tag = std.meta.Tag(reports.Report);
 
 /// What the route of each report sends, and how the report is made of it.

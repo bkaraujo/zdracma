@@ -8,6 +8,7 @@ const drawers = @import("application/usecases/drawer_use_case.zig");
 const date = @import("domain/shared/date.zig");
 const ids = @import("domain/shared/id.zig");
 
+/// An id on the wire: its 16 bytes.
 const Id = [16]u8;
 
 /// A line, or a reversal or refund (`refund`).
@@ -33,6 +34,7 @@ pub const EntryLine = struct {
     };
 };
 
+/// A year the lines of the purchase fall in: how many, and what they move.
 pub const EntryYear = struct {
     year: u32 = 0,
     count: u32 = 0,
@@ -40,6 +42,7 @@ pub const EntryYear = struct {
     pub const protobuf = .{ .year = 1, .count = 2, .cents = .{ 3, .sint } };
 };
 
+/// An account or an item to pick, under its groups by `depth`; one not `pickable` only shows where the others are.
 pub const EntryChoice = struct {
     id: Id = @splat(0),
     name: []const u8 = "",
@@ -48,6 +51,8 @@ pub const EntryChoice = struct {
     pub const protobuf = .{ .id = 1, .name = .{ 2, .string }, .depth = 3, .pickable = 4 };
 };
 
+/// The drawer as it shows a transaction: its lines, its reversals and refunds (`undoings`), the years they fall in,
+/// and the accounts and items to pick from.
 pub const Entry = struct {
     version: u64 = 0,
     title: []const u8 = "",
@@ -83,6 +88,7 @@ pub const EditLine = struct {
     };
 };
 
+/// Salvar: the transaction as it was left in the drawer, with all of its lines, over the `version` the drawer read.
 pub const EntryEdit = struct {
     version: u64 = 0,
     title: []const u8 = "",

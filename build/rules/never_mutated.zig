@@ -22,6 +22,7 @@ const Type = typing.Type;
 /// The rule reads the same for every directory. The allocator is kept for the index of the files.
 pub const Context = *State;
 
+/// `index` is null until the first file, whose unit has the `Io` and the directory of `std` it needs.
 pub const State = struct { arena: std.mem.Allocator, index: ?sources.Index = null };
 
 pub fn read(arena: std.mem.Allocator, _: conf.Conf) !Context {
@@ -44,6 +45,7 @@ pub fn check(unit: *group.Unit, state: Context) !usize {
     return found.len;
 }
 
+/// A variable that must be `const`; `line` counts from 1.
 pub const Found = struct { name: []const u8, line: usize };
 
 /// The variables of `file` never mutated, in order.
@@ -109,6 +111,8 @@ fn hasPointer(tree: *const Ast, first: ?Token) bool {
     };
 }
 
+/// Looks through the uses of a variable of `file` for one that may change it. `written` has, by token, the result of
+/// `writtenPlaces`.
 const Search = struct {
     types: typing.Types,
     file: *const sources.File,

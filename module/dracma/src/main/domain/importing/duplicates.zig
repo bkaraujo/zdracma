@@ -16,9 +16,12 @@ const Id = ids.Id;
 const money = @import("domain/shared/money.zig");
 const Money = money.Money;
 
+/// A transaction in the account, with what its purchase legs did to the balance; one without a name has an empty one.
 const Written = struct { day: date.Date, value: Money, name: []const u8 };
+/// A reversal or refund in the account: a line is matched with it by day and value only.
 const Credit = struct { day: date.Date, value: Money };
 
+/// What the account has that no line of the document took yet.
 pub const Seen = struct {
     written: std.ArrayList(Written) = .empty,
     credits: std.ArrayList(Credit) = .empty,

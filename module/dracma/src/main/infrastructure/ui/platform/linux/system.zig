@@ -9,11 +9,14 @@ const buffers = @import("infrastructure/ui/platform/linux/buffers.zig");
 const clipboard = @import("infrastructure/ui/platform/linux/clipboard.zig");
 const xcursor = @import("infrastructure/ui/platform/linux/xcursor.zig");
 
+/// What the socket calls fail with: `Closed` when the compositor hung up, `SystemError` for any errno.
 pub const Error = error{ SystemError, Closed, TooManyFds, PathTooLong };
 
 /// How many descriptors one send or receive carries (the protocol allows 28).
 pub const max_fds = 16;
+/// The bytes of the header before the descriptors of a control message.
 const cmsg_header = @sizeOf(linux.cmsghdr);
+/// The bytes of a control message that carries `max_fds` descriptors.
 const control_size = cmsg_header + max_fds * @sizeOf(i32);
 
 fn check(rc: usize) Error!usize {
@@ -31,6 +34,7 @@ fn again(comptime call: anytype, args: anytype) Error!usize {
     }
 }
 
+/// The socket to the display server, of Wayland or of X11; whoever opened it closes it.
 pub const Connection = struct {
     fd: i32,
     /// The descriptor of the app (`App.woken`), watched along with the socket.
@@ -110,6 +114,7 @@ pub const Connection = struct {
         return .{ .socket = fds[0].revents != 0, .other = fds[1].revents != 0, .interrupted = fds[2].revents != 0, .woken = fds[3].revents != 0 };
     }
 
+    /// What `wait` found: the socket or `other` readable, a SIGINT or SIGTERM, or the app woken by its descriptor.
     pub const Ready = struct { socket: bool, other: bool, interrupted: bool, woken: bool = false };
 
     /// Empties the event descriptor that woke the loop.
@@ -160,6 +165,7 @@ pub fn readPipe(fd: i32, buffer: []u8) usize {
     return again(linux.read, .{ fd, buffer.ptr, buffer.len }) catch 0;
 }
 
+/// Only gives `files` a context to point to: its functions ignore it.
 var files_context: u8 = 0;
 
 /// The descriptors of the clipboard.
@@ -212,6 +218,7 @@ pub fn destroyShm(_: *anyopaque, pixels: []u32) void {
 
 /// Files bigger than this are not read: a cursor theme's file is far smaller.
 const largest_file = 8 << 20;
+/// Only gives `reader` a context to point to: `readFile` ignores it.
 var reader_context: u8 = 0;
 
 /// The files of the cursor themes.

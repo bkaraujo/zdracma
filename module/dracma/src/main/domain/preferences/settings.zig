@@ -42,6 +42,7 @@ pub const Setting = enum {
     }
 };
 
+/// The preferences the user set; `of` gives the default of the others.
 pub const Settings = struct {
     /// Null when never set, or set to what is not a value.
     values: std.enums.EnumArray(Setting, ?u8) = .initFill(null),

@@ -5,6 +5,7 @@ const std = @import("std");
 const Allocator = std.mem.Allocator;
 const Io = std.Io;
 
+/// The text is not a rule of `TZ`.
 pub const Error = error{Invalid};
 
 /// Where the zone comes from: `TZ` and `TZDIR` of the environment, and the file of the system.
@@ -14,10 +15,12 @@ pub const Settings = struct {
     local: []const u8 = "/etc/localtime",
 };
 
+/// Where the zone database is when `TZDIR` does not say.
 const default_folder = "/usr/share/zoneinfo";
 /// The largest files of the database have a few KiB.
 const largest = 1 << 20;
 
+/// The changes of the clock known so far and the rule for the ones to come; with neither, UTC.
 pub const Zone = struct {
     table: ?std.Tz = null,
     /// After the last change of the table, or alone.
@@ -73,6 +76,7 @@ pub const Rule = struct {
     standard: i32,
     summer: ?Summer = null,
 
+    /// The summer time: its offset from UTC, in seconds, and the changes into it and out of it.
     const Summer = struct { offset: i32, start: Change, end: Change };
 
     fn offset(self: Rule, at: i64) i32 {
@@ -96,6 +100,7 @@ const Change = struct {
     }
 };
 
+/// The three ways POSIX names a day of the year.
 const Day = union(enum) {
     /// A day of the week (0 is Sunday) of the week 1 to 4 of a month; 5 is the last one.
     month: struct { month: u8, week: u8, weekday: u8 },
@@ -163,6 +168,7 @@ pub fn parseRule(text: []const u8) Error!Rule {
     return .{ .standard = standard, .summer = .{ .offset = summer, .start = start, .end = end } };
 }
 
+/// Reads the pieces of a rule of `TZ`, from left to right.
 const Parser = struct {
     text: []const u8,
     at: usize = 0,

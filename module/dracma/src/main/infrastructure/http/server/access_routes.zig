@@ -26,6 +26,7 @@ const guards = @import("infrastructure/http/server/guard.zig");
 const sessions = @import("infrastructure/http/server/sessions.zig");
 const wire = @import("infrastructure/http/wire/access_wire.zig");
 
+/// What the routes of access work with. Each handler gets it back as its context.
 pub const AccessRoutes = struct {
     sessions: *sessions.Sessions,
     backend: backends.Backend,
@@ -39,6 +40,7 @@ pub const AccessRoutes = struct {
         const p = guards.prefix;
 
         const Method = @import("commons/protocol/http/method.zig").Method;
+        // The method, the path and the handler of each route.
         const table = [_]struct { Method, []const u8, Call }{
             .{ .post, p ++ "/sessions", signIn },
             .{ .delete, p ++ "/sessions", signOut },

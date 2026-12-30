@@ -1,6 +1,7 @@
 //! The languages the application speaks.
 const std = @import("std");
 
+/// A language with a message file, which has its name (`pt_BR.properties`).
 pub const Locale = enum {
     pt_BR,
     en_US,

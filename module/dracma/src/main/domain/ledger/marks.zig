@@ -68,6 +68,7 @@ fn claim(before: []const Leg, taken: []bool, leg: Leg) ?usize {
     return null;
 }
 
+/// The account of the leg that looks for the one it replaces, and whether its transaction is in installments.
 const Wanted = struct { account: ids.Id, installed: bool };
 
 /// The stored leg of the same position: of the same account, or any in a purchase in installments.

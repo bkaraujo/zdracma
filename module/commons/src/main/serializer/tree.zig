@@ -7,6 +7,7 @@ const events = @import("serializer/processor.zig");
 const Error = events.Error;
 const Scalar = events.Scalar;
 
+/// One key of a map and its value.
 pub const Entry = struct { key: []const u8, value: Value };
 
 /// Maps keep the order of the source; text lives as long as the allocator (an arena) that built the tree.
@@ -50,10 +51,12 @@ pub const Repeated = enum {
     collect,
 };
 
+/// A map or a list whose end has not come yet.
 const Open = union(enum) {
     map: Map,
     list: std.ArrayList(Value),
 
+    /// The entries so far; `key` is the one waiting for its value.
     const Map = struct {
         entries: std.ArrayList(Entry) = .empty,
         key: ?[]const u8 = null,
@@ -61,6 +64,7 @@ const Open = union(enum) {
         gathered: std.ArrayList(Gathered) = .empty,
     };
 
+    /// The values of a repeated key, and the place of its entry in `entries`.
     const Gathered = struct { index: usize, items: std.ArrayList(Value) };
 };
 

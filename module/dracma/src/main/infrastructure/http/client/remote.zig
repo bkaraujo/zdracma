@@ -10,8 +10,10 @@ const calls = @import("commons/protocol/http/call.zig");
 const Method = @import("commons/protocol/http/method.zig").Method;
 const Refusal = @import("domain/shared/refusal.zig").Refusal;
 
+/// Scope of the log lines of this file.
 const module_name: []const u8 = "dracma.infrastructure.http.client";
 
+/// Why a call has no answer to give: a refusal of the server is none of these, but an `Outcome`.
 pub const Error = error{
     /// The server could not be reached, or stopped answering.
     Unreachable,
@@ -58,6 +60,7 @@ pub fn Outcome(comptime T: type) type {
     };
 }
 
+/// The server as the adapters call it, and the session open there. Owns the token and the texts of `said`.
 pub const Remote = struct {
     gpa: Allocator,
     transport: Transport,

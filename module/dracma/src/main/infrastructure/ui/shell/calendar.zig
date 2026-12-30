@@ -5,6 +5,7 @@ const Io = std.Io;
 const zones = @import("commons/zone.zig");
 const date = @import("domain/shared/date.zig");
 
+/// Tells the day of this device; in UTC unless it is given a `zone`.
 pub const Calendar = struct {
     io: Io,
     zone: zones.Zone = .utc,

@@ -6,6 +6,7 @@ const linux = std.os.linux;
 
 const system = @import("infrastructure/ui/platform/linux/system.zig");
 
+/// Why the server's socket did not open; `SystemError` is any errno.
 pub const Error = error{ SystemError, PathTooLong };
 
 /// The server of display `number`: the abstract socket first (what Xorg and Xwayland listen on), then the file.

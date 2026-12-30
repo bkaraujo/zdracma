@@ -71,11 +71,13 @@ pub const Level = enum(u32) {
     }
 };
 
+/// The level of a line of the log: a warning (Aviso) or an error (Erro).
 pub const NoticeLevel = enum(u32) {
     warning = 0,
     failure = 1,
 };
 
+/// A line of a card: what was measured, its value already written, and whether it deserves a look.
 pub const Line = struct {
     label: []const u8 = "",
     value: []const u8 = "",
@@ -83,6 +85,7 @@ pub const Line = struct {
     pub const protobuf = .{ .label = .{ 1, .string }, .value = .{ 2, .string }, .level = 3 };
 };
 
+/// A card of the screen: its title, what it is about, and its lines.
 pub const Card = struct {
     title: []const u8 = "",
     note: []const u8 = "",
@@ -90,6 +93,8 @@ pub const Card = struct {
     pub const protobuf = .{ .title = .{ 1, .string }, .note = .{ 2, .string }, .lines = 3 };
 };
 
+/// A minute of Requisições por minuto, every value already written: the requests, how many ended well, in 4xx
+/// (`client`) and in 5xx (`server`), and the percentiles of the time they took.
 pub const Row = struct {
     time: []const u8 = "",
     total: []const u8 = "",
@@ -107,6 +112,7 @@ pub const Row = struct {
     };
 };
 
+/// A recent warning or error of the log: when, where it came from and what it says.
 pub const Notice = struct {
     time: []const u8 = "",
     level: NoticeLevel = .warning,
@@ -132,6 +138,8 @@ pub const Recount = struct {
     pub const protobuf = .{ .ledgers = 1, .fixed = 2 };
 };
 
+/// The report of the screen Administração: whose health it is, when it was measured (`HH:MM:SS`), and what it shows.
+/// The minutes come oldest first, the notices newest first.
 pub const Health = struct {
     source: []const u8 = "",
     updated: []const u8 = "",

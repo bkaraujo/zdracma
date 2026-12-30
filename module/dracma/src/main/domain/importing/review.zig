@@ -15,9 +15,12 @@ const ids = @import("domain/shared/id.zig");
 const Id = ids.Id;
 const refusals = @import("domain/shared/refusal.zig");
 
+/// Only a `new` line may be written; a `duplicate` is already in the account, a `closed` one is of a closed month.
 pub const Status = enum { new, duplicate, closed };
+/// Where the category of a line came from; `none` when it has no category.
 pub const Source = enum { rule, history, none };
 
+/// A line of the document, whether it may be imported, and what is proposed for it.
 pub const Line = struct {
     parsed: ParsedLine,
     status: Status,
@@ -28,6 +31,7 @@ pub const Line = struct {
     targets: []const targets.Target,
 };
 
+/// The document against `account`, its lines in the order of the file; `cycle` is null when it shows no days.
 pub const Review = struct { account: Id, lines: []const Line, cycle: ?cycles.Cycle = null };
 
 /// The accounts a document may go into, in the order of the chart.

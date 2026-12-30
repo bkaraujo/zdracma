@@ -11,6 +11,7 @@ const Reply = calls.Reply;
 const parser = @import("protocol/http/parser.zig");
 const Status = @import("protocol/http/status.zig").Status;
 
+/// Why an exchange failed. The connection is then of no more use: `client.zig` drops it.
 pub const Error = error{
     /// A path or a field that would break the request line or the head.
     InvalidCall,
@@ -25,6 +26,7 @@ pub const Error = error{
     OutOfMemory,
 };
 
+/// The reply, and what becomes of the connection it came on.
 pub const Answer = struct {
     reply: Reply,
     /// Whether the connection can carry the next call.

@@ -13,6 +13,7 @@ const machine = @import("infrastructure/ui/gfx/font/hint/interpreter.zig");
 const state = @import("infrastructure/ui/gfx/font/hint/state.zig");
 const outlines = @import("infrastructure/ui/gfx/font/outline.zig");
 
+/// What reading a glyph fails with, or running its instructions.
 pub const Error = glyf.Error || machine.Error;
 
 /// The glyph so far, its points hinted in 26.6, and the memory of the zone being hinted.
@@ -71,6 +72,7 @@ fn load(h: *Hinter, gpa: Allocator, index: u16, depth: u8) Error!void {
     return composite(h, gpa, .{ .index = index, .data = data }, depth);
 }
 
+/// A glyph of the font and its bytes in `glyf`.
 const Glyph = struct { index: u16, data: []const u8 };
 
 /// Scaled, then hinted by its instructions.
@@ -106,6 +108,7 @@ fn phantoms(h: *const Hinter, g: Glyph) Error![4][2]i32 {
     return .{ .{ left, 0 }, .{ left + advance, 0 }, .{ middle, top }, .{ middle, top - h.tables.vertical_advance } };
 }
 
+/// What changes in a run between a simple glyph and a composite one; `point_scale` as in `machine.Metrics`.
 const Run = struct { composite: bool, point_scale: i32 };
 
 /// The glyph's instructions on the zone, the original points where they are now and the phantom points rounded.

@@ -23,6 +23,7 @@ pub const Lanes = struct {
     }
 };
 
+/// One call to the facade and what it takes. `state`, `enter` and `leave` are of the administrator mode.
 pub const Request = union(enum) {
     state,
     enter: struct { password: []const u8 },
@@ -37,6 +38,7 @@ pub const Request = union(enum) {
     recount,
 };
 
+/// The answer to a `Request`: `state` and `enter` give `sudo`, `leave` gives `done`, the others one of their own.
 pub const Reply = union(enum) {
     sudo: refusals.Outcome(facades.Sudo),
     report: refusals.Outcome(health.Report),
@@ -46,6 +48,7 @@ pub const Reply = union(enum) {
     recount: refusals.Outcome(@import("domain/admin/totals.zig").Recount),
 };
 
+/// The question as `Ask` keeps it: a copy that comes back with the answer.
 pub const Args = struct { request: Request };
 
 // unwraps: 2
@@ -66,4 +69,5 @@ fn perform(facade: Facade, scratch: Allocator, args: Args) Reply {
     };
 }
 
+/// One `Request` at a time on a runner, and its answer until it is taken.
 pub const Asking = Ask(Facade, Args, Reply, perform);

@@ -97,6 +97,7 @@ fn charted(gpa: Allocator, scratch: Allocator, conn: *pg.Connection, ledger: Id,
     return replica;
 }
 
+/// The SQL of a list of transactions and that of their legs, both with the same parameters.
 const Sources = struct { transactions: []const u8, splits: []const u8 };
 
 /// The transactions of `from`, with their legs, into `kept`.

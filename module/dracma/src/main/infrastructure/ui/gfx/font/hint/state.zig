@@ -6,9 +6,11 @@ const rounding = @import("infrastructure/ui/gfx/font/hint/round.zig");
 /// A unit vector in 2.14: `0x4000, 0` is the x axis.
 pub const Vector = [2]i32;
 
+/// The two axes, as vectors.
 pub const x_axis: Vector = .{ 0x4000, 0 };
 pub const y_axis: Vector = .{ 0, 0x4000 };
 
+/// What the instructions set for the ones after them, with TrueType's defaults; distances and cut-ins in 26.6.
 pub const GraphicsState = struct {
     /// The reference points `rp0`, `rp1` and `rp2`.
     rp: [3]u16 = .{ 0, 0, 0 },
@@ -35,6 +37,7 @@ pub const GraphicsState = struct {
     scan_type: i32 = 0,
 };
 
+/// Bits of the flags of a point: it is on the curve; an instruction moved it in x; one moved it in y.
 pub const on_curve: u8 = 1;
 pub const touched_x: u8 = 8;
 pub const touched_y: u8 = 16;

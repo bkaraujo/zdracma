@@ -11,6 +11,7 @@ pub const Policy = scalars.Policy;
 const tree = @import("serializer/tree.zig");
 const Value = tree.Value;
 
+/// A tree, or a part of one, and how its text is read; cheap to copy.
 pub const Document = struct {
     root: ?Value,
     policy: Policy,

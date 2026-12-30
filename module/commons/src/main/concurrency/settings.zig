@@ -8,15 +8,19 @@
 //! An invalid value is reported as a warning and ignored.
 const std = @import("std");
 
+/// Scope of the log lines of this file.
 const module_name: []const u8 = "commons.concurrency";
 
+/// What the variables of the pools start with; the name of the pool, if any, and the field follow.
 pub const prefix = "DRACMA_POOL_";
 
+/// The fields of `Settings` that can be set by name; in upper case, the end of their variables.
 const field_names = .{
     "min_idle",            "max_size",         "acquire_timeout_ms",      "idle_timeout_ms", "max_lifetime_ms",
     "validate_on_acquire", "lease_timeout_ms", "maintenance_interval_ms",
 };
 
+/// The limits of a pool, with their defaults; the times are in milliseconds.
 pub const Settings = extern struct {
     /// Objects `maintain` keeps ready while the pool is idle.
     min_idle: u32 = 0,

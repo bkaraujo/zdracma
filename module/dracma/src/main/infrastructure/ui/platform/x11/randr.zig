@@ -7,6 +7,7 @@ const Error = sessions.Error;
 const Session = sessions.Session;
 const wire = @import("infrastructure/ui/platform/x11/wire.zig");
 
+/// The name `QueryExtension` asks the server for.
 pub const extension_name = "RANDR";
 /// Minor opcodes of RandR, under the major opcode the server gives the extension.
 pub const query_version = 0;
@@ -46,7 +47,9 @@ fn ask(session: *Session, minor: u8, fields: []const u32, kind: sessions.Kind) E
     session.waiting += 1;
 }
 
+/// Where the first monitor is in the reply of `RRGetMonitors`.
 const monitors_at = 32;
+/// Bytes of a monitor in that reply, before the 4 of each of its outputs.
 const monitor_size = 24;
 
 /// The monitor of a `RRGetMonitors` reply the window opens on: the primary one, or the first when none is; null when

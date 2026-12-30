@@ -8,6 +8,7 @@ const std = @import("std");
 const group = @import("build/tools/group.zig");
 const source = @import("build/tools/source.zig");
 
+/// The parameters of a function; `allowed` is the limit in the comments above it, null when they give none.
 pub const Function = struct { name: []const u8, line: usize, parameters: u32, allowed: ?u32 };
 
 pub const Context = u32;

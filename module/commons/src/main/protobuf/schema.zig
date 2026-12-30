@@ -18,6 +18,7 @@ pub const Encoding = enum {
     string,
 };
 
+/// The entry of a field in the `protobuf` declaration, as `field` reads it.
 pub const Field = struct { number: u32, encoding: Encoding = .default };
 
 /// What a Zig type is on the wire.

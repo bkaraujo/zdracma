@@ -8,6 +8,7 @@ const Id = ids.Id;
 const money = @import("domain/shared/money.zig");
 const Money = money.Money;
 
+/// Whether the value comes into the account of the leg or goes out of it.
 pub const Direction = enum {
     incoming,
     outgoing,
@@ -20,13 +21,16 @@ pub const Direction = enum {
 /// `flg_reversal` 0, 1 and 2 of the Java.
 pub const LegKind = enum { purchase, reversal, refund };
 
+/// What a transaction does to one account.
 pub const Leg = struct {
     id: Id,
     account: Id,
     direction: Direction,
     /// Positive.
     amount: Money,
+    /// Null for what is paid at once, and for refunds.
     installment: ?u16 = null,
+    /// The day it counts; null follows the date of the transaction and the installment (`Transaction.effective`).
     due: ?Date = null,
     /// Null in what is sent: the mark of the leg it replaces, or of the transaction. Written legs have it.
     realized: ?bool = null,
@@ -60,8 +64,10 @@ pub const Leg = struct {
     }
 };
 
+/// How much was undone: nothing, a part, or every installment reversed.
 pub const Status = enum { none, partial, whole };
 
+/// A purchase or any other move of value between accounts, with the legs that undo it.
 pub const Transaction = struct {
     id: Id,
     /// Order of the first writing.

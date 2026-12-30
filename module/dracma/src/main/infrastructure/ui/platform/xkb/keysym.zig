@@ -12,8 +12,10 @@ pub const no_symbol: u32 = 0;
 const names = @embedFile("keysyms/names.txt");
 /// Lines of 16 bytes `<keysym, 8 hex> <code point, 6 hex>`, sorted by keysym.
 const unicode = @embedFile("keysyms/unicode.txt");
+/// Bytes of a line of `unicode`, its line feed included.
 const record = 16;
 
+/// What a keysym adds to its code point when it is made from one of 0x100 or more.
 const unicode_base: u32 = 0x01000000;
 
 /// The keysym of `name`: a name of x11proto, `U<hex>`, `0x<hex>` or a number; null when it is none of them.
@@ -144,6 +146,7 @@ pub fn isModifier(sym: u32) bool {
 /// The pairs whose upper case is the code point before (`Ā ā`: the even one is upper), in the alphabets with case
 /// by pairs; with `odd`, the odd one is upper (`Ĺ ĺ`).
 const Pairs = struct { first: u21, last: u21, odd: bool = false };
+/// The ranges of `Pairs`: Latin, Greek and Coptic, Cyrillic, and the additional Latin.
 const pairs = [_]Pairs{
     .{ .first = 0x100, .last = 0x12f },
     .{ .first = 0x132, .last = 0x137 },
@@ -161,6 +164,7 @@ const pairs = [_]Pairs{
 
 /// The blocks where lower case is upper case plus `offset`.
 const Shifted = struct { first: u21, last: u21, offset: u21 };
+/// The blocks of `Shifted`, by their upper case: Latin, Greek, Cyrillic, Armenian and the wide Latin.
 const shifted = [_]Shifted{
     .{ .first = 'A', .last = 'Z', .offset = 0x20 },
     .{ .first = 0xc0, .last = 0xd6, .offset = 0x20 },

@@ -4,6 +4,7 @@ const std = @import("std");
 
 const log_channel = @import("logger/channel.zig");
 
+/// Owns a copy of each line, in `gpa`, until `clear` or `deinit`.
 pub const MemoryChannel = struct {
     gpa: std.mem.Allocator,
     lines: std.ArrayList([]u8) = .empty,

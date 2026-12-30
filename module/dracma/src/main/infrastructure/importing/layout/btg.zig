@@ -17,6 +17,7 @@ const texts = @import("infrastructure/importing/bank/texts.zig");
 
 /// The name of the line of the yield of the account.
 pub const yield_name = messages.text("import.yield_name");
+/// The description of the line that brings the balance of a day: it is no movement.
 const balance_name = "Saldo Diário";
 /// Where the columns of the transaction, of the description and of the value start.
 const transaction: texts.Span = .{ .from = 170, .to = 295 };
@@ -27,13 +28,16 @@ pub fn accepts(a: Allocator, lines: []const Line) Allocator.Error!bool {
     return try texts.has(a, lines, "Extrato de conta corrente") and try texts.has(a, lines, "BTG Pactual");
 }
 
+/// The movements read so far, line by line; the list lives in the arena `a`.
 const Movements = struct {
     a: Allocator,
     list: std.ArrayList(documents.ParsedLine) = .empty,
+    /// The balance before the first movement, worked out at the first balance of a day; null until then.
     opening: ?Money = null,
     balance: Money = .zero,
     /// What moved since the last balance.
     moved: Money = .zero,
+    /// The line before, when it has no day: the first line of a cell of two.
     above: ?Line = null,
 
     fn read(self: *Movements, line: Line) Allocator.Error!void {

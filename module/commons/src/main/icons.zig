@@ -5,20 +5,24 @@
 //! `icons/outline.zig` turns the path data into the quadratic contours of a glyph.
 const std = @import("std");
 
+/// The release of Font Awesome Free the files of `icons/` were taken from.
 pub const version = "7.3.1";
 /// The credit the CC BY 4.0 asks of whoever shows the icons; they are changed by `icons/outline.zig`.
 pub const attribution = "Font Awesome Free " ++ version ++ " by Fonticons, Inc. (https://fontawesome.com), CC BY 4.0";
 
+/// A style of Font Awesome: each has a table of icons of its own.
 pub const Style = enum { solid, regular, brands };
 
 /// `path`: the path data of the SVG, in the square `0 0 640 640`, y down.
 pub const Icon = struct { name: []const u8, path: []const u8 };
 
+/// The icons of each style, embedded in the binary.
 const tables = std.enums.EnumArray(Style, Table).init(.{
     .solid = .{ .text = @embedFile("icons/solid.txt") },
     .regular = .{ .text = @embedFile("icons/regular.txt") },
     .brands = .{ .text = @embedFile("icons/brands.txt") },
 });
+/// The other names of the icons, the same for every style.
 const aliases: Table = .{ .text = @embedFile("icons/aliases.txt") };
 
 /// The icon `name` of `style`, by its name or an alias of it.
@@ -66,6 +70,7 @@ pub const Table = struct {
     }
 };
 
+/// Goes through the lines of a `Table`; `rest` is what was not read yet. The icons are slices of its text.
 pub const Iterator = struct {
     rest: []const u8,
 

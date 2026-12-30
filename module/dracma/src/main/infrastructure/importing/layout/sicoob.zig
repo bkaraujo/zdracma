@@ -18,6 +18,7 @@ pub fn accepts(a: Allocator, lines: []const Line) Allocator.Error!bool {
     return try texts.has(a, lines, "SICOOB") and try texts.has(a, lines, "EXTRATO CONTA CORRENTE");
 }
 
+/// The balances of the statement; null while their line was not found.
 const Balances = struct { opening: ?Money = null, closing: ?Money = null };
 
 pub fn parse(a: Allocator, lines: []const Line) Allocator.Error!?Document {

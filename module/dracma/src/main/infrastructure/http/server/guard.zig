@@ -20,14 +20,19 @@ const answers = @import("infrastructure/http/server/answers.zig");
 const Backend = @import("infrastructure/http/server/backend.zig").Backend;
 const sessions = @import("infrastructure/http/server/sessions.zig");
 
+/// Where the API is: what is out of it answers 404 here.
 pub const prefix = "/api/v1";
+/// What comes before the id of the ledger in the routes of one ledger.
 const ledgers_prefix = prefix ++ "/ledgers/";
+/// Where the routes of the administrator mode are.
 pub const admin_prefix = prefix ++ "/admin";
 /// The `on_failure` of the server.
 pub const failure = answers.failure;
+/// Entering and leaving the administrator mode: the one route of it that does not need the mode on.
 pub const sudo_path = admin_prefix ++ "/sudo";
 /// Where a client says it is about to reload (F5) what it shows.
 pub const reload_path = prefix ++ "/reloads";
+/// The pause between two reloads: a route of the mode that writes in the database.
 pub const pause_path = admin_prefix ++ "/reload-pause";
 /// The recalculation of the totals: the one route of the mode that writes in the ledgers.
 pub const totals_path = admin_prefix ++ "/totals";
@@ -46,12 +51,14 @@ pub fn ticketOf(request: *const message.Request) ?*const Ticket {
     return @ptrCast(@alignCast(context));
 }
 
+/// The context of the filter: it borrows the sessions and the backend of the server, and must outlive the filter.
 pub const Guard = struct {
     sessions: *sessions.Sessions,
     backend: Backend,
     /// Whether the database is still of the server; none, it always is.
     claim: ?Claim = null,
 
+    /// The claim of the server on the database, asked at each request that writes: false from `held_fn` refuses it.
     pub const Claim = struct {
         context: *const anyopaque,
         held_fn: *const fn (*const anyopaque) bool,
@@ -98,6 +105,7 @@ pub const Guard = struct {
     }
 };
 
+/// The refusal of a write while the server is without its claim on the database, answered 423.
 const unclaimed = Refusal.rule("storage.unclaimed");
 
 /// Whether a request writes in the database: not the ones that only read (the review of an import too, which sends the file
@@ -154,6 +162,7 @@ pub fn bearer(request: *const message.Request) ?[]const u8 {
     return std.mem.trim(u8, value[scheme.len..], " ");
 }
 
+/// A path under a ledger: its id, and `tail`, what follows it, from the slash on (empty for the ledger itself).
 pub const LedgerRoute = struct { ledger: ids.Id, tail: []const u8 };
 
 /// The ledger a path names, and what follows it; null outside `/api/v1/ledgers/{ledger}`, or with no id there.

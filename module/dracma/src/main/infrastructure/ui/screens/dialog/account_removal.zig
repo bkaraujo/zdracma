@@ -11,6 +11,7 @@ const themes = @import("infrastructure/ui/toolkit/theme.zig");
 const uis = @import("infrastructure/ui/toolkit/ui.zig");
 const Ui = uis.Ui;
 
+/// The dialog between frames: open while `account`, the one to delete, is not null.
 pub const Removal = struct {
     account: ?Id = null,
     /// Where its entries go.

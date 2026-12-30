@@ -89,6 +89,7 @@ pub const Row = struct {
 /// Saída, Entrada and Projeto of a row.
 pub const List = enum(u2) { from, to, project };
 
+/// The edit of the drawer between frames: copies of the entry's fields, written only by Salvar.
 pub const Edit = struct {
     gpa: std.mem.Allocator,
     /// The entry edited; null when the drawer only shows it.

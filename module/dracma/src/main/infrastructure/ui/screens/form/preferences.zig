@@ -28,6 +28,7 @@ pub const places = [_][]const u8{
     messages.text("settings.ui.place.4"), messages.text("settings.ui.place.5"), messages.text("settings.ui.place.6"),
 };
 
+/// The notice shown when either card, of the notices or of the display, is saved.
 pub const saved = messages.text("settings.ui.saved");
 
 /// How long the fonts rest, after Control and the wheel, before they are kept: a turn of the wheel writes once.
@@ -46,6 +47,7 @@ pub const tabs = [_][]const u8{ messages.text("settings.ui.tab.general"), messag
 /// What the screen gets on a frame, besides the UI.
 pub const Frame = struct { scratch: Allocator, catalog: ?i18n.Catalog, now: i64 };
 
+/// The settings in use, the notices that follow them, and what the screen edits until it is saved.
 pub const Preferences = struct {
     settings: domain.Settings = .{},
     toasts: toasts.Toasts = .{},

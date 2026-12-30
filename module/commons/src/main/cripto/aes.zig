@@ -4,6 +4,7 @@ const Aes128 = std.crypto.core.aes.Aes128;
 const Aes256 = std.crypto.core.aes.Aes256;
 const Allocator = std.mem.Allocator;
 
+/// `Unreadable`: the data is not whole blocks after its vector, or its padding is wrong.
 pub const Error = error{Unreadable} || Allocator.Error;
 
 fn blocks(comptime Aes: type, key: *const [Aes.key_bits / 8]u8, iv: [16]u8, data: []const u8, out: []u8) void {

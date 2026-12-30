@@ -11,8 +11,10 @@ const lists = @import("infrastructure/ui/widgets/list.zig");
 /// The most a folder shows.
 const most = 2000;
 
+/// A folder or a file of the folder shown; the name, with no path, is in the arena of the dialog.
 const Entry = struct { name: []const u8, folder: bool };
 
+/// The dialog between frames, with the folder shown as it was read; the arena is emptied at each other folder.
 pub const FilePick = struct {
     open: bool = false,
     /// What the folder holds and its path.

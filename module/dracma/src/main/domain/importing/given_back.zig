@@ -14,6 +14,7 @@ const refusals = @import("domain/shared/refusal.zig");
 
 const Outcome = refusals.Outcome(Transaction);
 
+/// A line of the document and what it gives back.
 pub const Credit = struct { target: targets.Target, line: documents.ParsedLine };
 
 /// `current` is the purchase as it is now.

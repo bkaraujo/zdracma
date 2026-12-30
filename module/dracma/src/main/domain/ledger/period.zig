@@ -15,6 +15,7 @@ const Id = ids.Id;
 const money = @import("domain/shared/money.zig");
 const Money = money.Money;
 
+/// The days from `first` to `last`, both included.
 pub const Range = struct {
     first: Date,
     last: Date,
@@ -24,6 +25,7 @@ pub const Range = struct {
     }
 };
 
+/// What the realized legs add up to and, apart from it, what the ones only planned do.
 pub const Balances = struct { realized: Money = .zero, planned: Money = .zero };
 
 /// What `net`, incoming less outgoing, does to the balance of `account`: inverted in income and equity.

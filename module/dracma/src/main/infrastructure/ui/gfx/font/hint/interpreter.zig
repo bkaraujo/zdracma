@@ -14,6 +14,7 @@ const ops_state = @import("infrastructure/ui/gfx/font/hint/ops_state.zig");
 const state = @import("infrastructure/ui/gfx/font/hint/state.zig");
 const Zone = state.Zone;
 
+/// Any reason to stop a run: the caller only needs to know that the glyph is drawn without hinting.
 pub const Error = error{Hint};
 
 /// Where code comes from: the font program, the control value program or a glyph.
@@ -43,8 +44,10 @@ pub const max_calls = 32;
 /// The most instructions one run executes.
 pub const max_instructions = 1_000_000;
 
+/// A call in progress: where to go back to (`range` and `ip`), the function and how many runs of it remain.
 pub const Call = struct { range: Range, ip: usize, count: i32, def: *const Def };
 
+/// The code and where it is running: `codes` by `Range`, `ip` and `length` in bytes, `depth` the calls in progress.
 pub const Program = struct {
     codes: [3][]const u8 = .{ &.{}, &.{}, &.{} },
     range: Range = .font,
@@ -76,6 +79,7 @@ pub const Stack = struct {
 /// `orus`, 1 for a composite glyph, whose `orus` are its already hinted points.
 pub const Metrics = struct { ppem: i32 = 0, scale: i32 = 0, point_scale: i32 = 0 };
 
+/// How the run treats points: `iup_x` and `iup_y` are set once `IUP` ran on that axis.
 pub const Mode = struct {
     composite: bool = false,
     /// Backward compatibility: x does not move, nor y after both `IUP`.
@@ -95,6 +99,7 @@ pub const Budget = struct {
     limit: u64 = 0,
 };
 
+/// The state of a run. The slices and the functions are the `Hinter`'s; what one glyph changes is a copy.
 pub const Exec = struct {
     program: Program = .{},
     stack: Stack,
@@ -258,6 +263,7 @@ const counts = [256]u8{
     0x20, 0x20, 0x20, 0x20, 0x20, 0x20, 0x20, 0x20, 0x20, 0x20, 0x20, 0x20, 0x20, 0x20, 0x20, 0x20,
 };
 
+/// An instruction: it reads its arguments from the stack of the `Exec` and leaves there what it pushes.
 pub const Op = *const fn (*Exec) Error!void;
 
 /// The instructions from `first` to `last` run `run`.

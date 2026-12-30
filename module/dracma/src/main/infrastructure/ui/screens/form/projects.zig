@@ -33,6 +33,7 @@ const Folder = struct { group: stores.Group, inside: []const records.ProjectCard
 /// A project of the main list and whether it is the one chosen.
 const Listed = struct { project: records.ProjectCard, on: bool };
 
+/// The state of the screen: the project chosen, what is open at the side, the dialogs and the two reports.
 pub const Projects = struct {
     chosen: ?Id = null,
     /// The group shown open: only one at a time.

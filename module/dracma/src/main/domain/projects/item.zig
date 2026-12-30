@@ -17,10 +17,12 @@ const refusals = @import("domain/shared/refusal.zig");
 const Outcome = refusals.Outcome;
 const Refusal = refusals.Refusal;
 
+/// The description of an item, in characters.
 pub const item_description = Limit.of(.{ .id = "project.item.description", .min = 2, .max = 80 });
 pub const description_min = item_description.min;
 pub const description_max = item_description.max;
 
+/// An item as it is asked for: `account` is one of expense, and `expected` what is to be spent on it.
 pub const Spec = struct { id: Id, project: Id, account: Id, description: []const u8, expected: money.Money };
 
 pub fn create(ledger: *const Ledger, a: Allocator, spec: Spec) Allocator.Error!Outcome(Item) {
@@ -127,6 +129,7 @@ pub fn remove(ledger: *Ledger, a: Allocator, gone: []const Id) Allocator.Error!v
     }
 }
 
+/// Whose items `of` looks for.
 pub const Owner = union(enum) { project: Id, accounts: []const Id };
 
 /// The items of a project, or of accounts that go.

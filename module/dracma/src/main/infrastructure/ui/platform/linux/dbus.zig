@@ -3,6 +3,7 @@
 //! endian only (what the bus answers on the machines the client runs on); nothing here touches a socket.
 const std = @import("std");
 
+/// `Overflow`: the message does not fit where it is written; `Invalid`: what was read is not what this file knows.
 pub const Error = error{ Overflow, Invalid };
 
 /// A message of `call`: where it goes and what it calls; `arguments` are strings (signature `s…`).
@@ -34,8 +35,10 @@ pub fn accepted(answer: []const u8) bool {
     return std.mem.startsWith(u8, answer, "OK ");
 }
 
+/// Sent once `accepted`: from here on the connection carries messages.
 pub const begin = "BEGIN\r\n";
 
+/// Writes a message into `bytes`, which is the caller's; alignment counts from its start.
 const Writer = struct {
     bytes: []u8,
     at: usize = 0,
@@ -107,6 +110,7 @@ pub fn methodCall(into: []u8, call: Call) Error![]const u8 {
 /// A message read: its type (2 a return, 3 an error), the serial it answers (0 for none) and its body.
 pub const Message = struct { kind: u8, reply_to: u32, signature: []const u8, body: []const u8, size: usize };
 
+/// Reads a message, or its body, from `bytes`; what it gives as text points into them.
 const Reader = struct {
     bytes: []const u8,
     at: usize = 0,
@@ -145,6 +149,7 @@ const Reader = struct {
     }
 };
 
+/// The value of a field of the header.
 const Value = union(enum) { number: u32, text: []const u8 };
 
 /// The first message in `bytes`; null when it has not all come yet.

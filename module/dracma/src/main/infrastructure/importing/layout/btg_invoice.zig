@@ -14,11 +14,16 @@ const amount = @import("infrastructure/importing/bank/amount.zig");
 const invoices = @import("infrastructure/importing/bank/invoice.zig");
 const texts = @import("infrastructure/importing/bank/texts.zig");
 
+/// Where the two columns of the detail are; the next two are of the left one, as `halves` moves the right one onto it.
 const columns: invoices.Columns = .{ .right = 300, .offset = 272 };
+/// Where the description of an entry is.
 const description: texts.Span = .{ .from = 60, .to = 160 };
+/// Where the value of an entry is, in reais or in dollars.
 const value_column: texts.Span = .{ .from = 160, .to = 300 };
 
+/// The months as the day of an entry writes them, January first.
 const months = [_][]const u8{ "Jan", "Fev", "Mar", "Abr", "Mai", "Jun", "Jul", "Ago", "Set", "Out", "Nov", "Dez" };
+/// The months as the title of the invoice writes them, January first.
 const full_months = [_][]const u8{
     "Janeiro", "Fevereiro", "Março",    "Abril",   "Maio",     "Junho",
     "Julho",   "Agosto",    "Setembro", "Outubro", "Novembro", "Dezembro",
@@ -28,8 +33,10 @@ pub fn accepts(a: Allocator, lines: []const Line) Allocator.Error!bool {
     return try texts.has(a, lines, "Período de compras:") and try texts.has(a, lines, "BTG Pactual");
 }
 
+/// A purchase in dollars, without its value: the one in reais comes in the line of the conversion.
 const Foreign = struct { date: date.Date, name: []const u8 };
 
+/// The entries of the detail read so far, a purchase as a negative amount; the list lives in the arena `a`.
 const Entries = struct {
     a: Allocator,
     closing: date.Date,
@@ -97,6 +104,7 @@ fn dueOf(a: Allocator, lines: []const Line) Allocator.Error!?date.Date {
     return texts.dayOfYear(written[0..5], date.last(month));
 }
 
+/// The days of the purchases of the invoice, both included.
 const Period = struct { from: date.Date, closing: date.Date };
 
 /// "Período de compras: 10/11 até 09/12", of the year of the day of payment.

@@ -20,6 +20,7 @@ pub fn premultiply(color: Color) Premultiplied {
     return a << 24 | div255(color.r * a) << 16 | div255(color.g * a) << 8 | div255(color.b * a);
 }
 
+/// The exponent that stands for the curve of sRGB in `to_linear`.
 const gamma = 2.2;
 
 /// sRGB 8 bits → linear 16 bits.
@@ -87,6 +88,7 @@ pub fn over(dst: Premultiplied, ink: Ink, alpha: u32) Premultiplied {
     const through: u64 = below.a * (255 - alpha);
     const total = @max(top + through, 1);
     const out_alpha: u32 = @intCast((total + 127) / 255);
+    // One channel mixed by the weights (source, destination and their sum), back to sRGB and premultiplied.
     const mix = struct {
         fn channel(src: u32, under: u32, weights: [3]u64, coverage: u32) u32 {
             const value = (src * weights[0] + under * weights[1]) / weights[2];

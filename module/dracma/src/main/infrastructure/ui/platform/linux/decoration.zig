@@ -9,6 +9,7 @@ const Color = commands.Color;
 const Rect = commands.Rect;
 const layouts = @import("infrastructure/ui/gfx/text/layout.zig");
 
+/// Height of the title bar, in logical pixels as the other sizes here.
 pub const title_height = 32;
 /// Width of each button of the bar.
 pub const button_width = 40;
@@ -17,6 +18,7 @@ pub const grab = 5;
 /// Space before the title.
 pub const title_margin = 12;
 
+/// What a point of the window is on: `none` is outside, `content` the app's area, the sides and corners resize.
 pub const Part = enum { none, content, title, close, maximize, minimize, top, bottom, left, right, top_left, top_right, bottom_left, bottom_right };
 
 /// What the decoration depends on: the window's size in logical pixels and its state.
@@ -85,6 +87,7 @@ pub fn titleWidth(frame: Frame, scale: u16) i32 {
     return @max(pixels(frame.width - 3 * button_width - 2 * title_margin, scale), 0);
 }
 
+/// The colors of the bar, its ink (title and icons) and the outline; `active` is with the window in focus.
 const palette = struct {
     const bar_active: Color = .{ .r = 236, .g = 236, .b = 238, .a = 255 };
     const bar_inactive: Color = .{ .r = 246, .g = 246, .b = 247, .a = 255 };

@@ -9,8 +9,10 @@ const HealthProbe = @import("application/ports/health_probe.zig").HealthProbe;
 const admin = @import("domain/admin/admin.zig");
 const health = @import("domain/admin/health.zig");
 
+/// Scope of the log lines of this file.
 const module_name: []const u8 = "dracma.application.usecases";
 
+/// The settings of the mode and what measures the health; whether the mode is on is kept elsewhere.
 pub const AdminUseCase = struct {
     /// `dracma.admin.cpfs`.
     admins: []const []const u8,

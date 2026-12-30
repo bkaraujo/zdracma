@@ -7,6 +7,7 @@ const decoration = @import("infrastructure/ui/platform/linux/decoration.zig");
 pub const default_width = 960;
 pub const default_height = 640;
 
+/// Starts at the default size, until the compositor says another.
 pub const Geometry = struct {
     width: i32 = default_width,
     height: i32 = default_height,

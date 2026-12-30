@@ -2,6 +2,7 @@
 //! name, or an index in a list), so it is the same from one frame to the next while the screen keeps its shape.
 const std = @import("std");
 
+/// The id of a part, a hash of the path of keys to it; `root` is the whole frame, and any other value is a part.
 pub const Id = enum(u64) {
     root = 0,
     _,

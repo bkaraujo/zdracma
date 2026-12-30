@@ -39,6 +39,7 @@ pub const Row = struct {
 /// The accounts of money under Ativo or Passivo: what they add up to, how many, and how many are inactive.
 pub const Side = struct { total: Money = .zero, count: u32 = 0, inactive: u32 = 0 };
 
+/// Plano de contas at the end of a day.
 pub const Chart = struct {
     /// The day of the balances.
     day: date.Date,
@@ -54,8 +55,10 @@ pub const ProjectCard = struct { id: Id, name: []const u8, progress: u32 };
 /// A group of projects, by name; the projects of no group come last, under a group with no id.
 pub const ProjectGroup = struct { id: ?Id, name: []const u8, projects: []const ProjectCard };
 
+/// A project archived `on` that day; `group` is the name of its group.
 pub const ArchivedProject = struct { id: Id, name: []const u8, group: []const u8, on: date.Date };
 
+/// The list of Projetos: the open ones by group, and the archived apart.
 pub const Projects = struct {
     groups: []const ProjectGroup,
     archived: []const ArchivedProject,
@@ -114,6 +117,7 @@ pub const Project = struct {
     }
 };
 
+/// Reads `ledger` and changes nothing.
 pub const RecordsUseCase = struct {
     ledger: *const Ledger,
 

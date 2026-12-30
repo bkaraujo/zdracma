@@ -15,6 +15,7 @@ pub fn tabs(ui: *Ui, theme: *const themes.Theme, key: uis.Key, labels: []const [
     return true;
 }
 
+/// One of the choices: its label, its place and how many there are, so that the arrows stop at the ends.
 const Tab = struct { text: []const u8, index: usize, count: usize };
 
 fn tab(ui: *Ui, theme: *const themes.Theme, which: Tab, chosen: *usize) !void {

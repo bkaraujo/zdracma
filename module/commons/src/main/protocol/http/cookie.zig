@@ -2,12 +2,15 @@
 
 const std = @import("std");
 
+/// When the browser sends the cookie on requests that come from another site.
 pub const SameSite = enum { strict, lax, none };
 
+/// One `Set-Cookie` field, by default as strict as a session cookie. It only borrows its slices.
 pub const Cookie = struct {
     name: []const u8,
     value: []const u8,
     path: []const u8 = "/",
+    /// Seconds the browser keeps it; null leaves `Max-Age` out, 0 drops it.
     max_age: ?i64 = null,
     http_only: bool = true,
     secure: bool = true,

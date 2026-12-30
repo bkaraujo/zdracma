@@ -10,6 +10,7 @@ const logger = @import("commons/logger.zig");
 const pg = @import("commons/persistence/driver/postgresql.zig");
 const claim = @import("infrastructure/persistence/schema/claim.zig");
 
+/// Scope of the log lines of this file.
 const module_name: []const u8 = "dracma.infrastructure.persistence.schema";
 
 /// The first minor of each major with the security fixes of November 2026, as `server_version_num` says it. A major above

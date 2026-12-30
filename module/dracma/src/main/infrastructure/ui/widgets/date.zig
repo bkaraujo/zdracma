@@ -3,6 +3,7 @@ const std = @import("std");
 
 const messages = @import("domain/shared/messages.zig");
 
+/// The names of the months, January first, as the title of the calendar shows them.
 pub const months = [12][]const u8{
     messages.text("widgets.month.1"),
     messages.text("widgets.month.2"),
@@ -29,6 +30,7 @@ pub const weekdays = [7][]const u8{
     messages.text("widgets.weekday.6"),
 };
 
+/// A day of the calendar, as the date field and its calendar count it.
 pub const Date = struct {
     year: i32,
     /// 1 to 12.

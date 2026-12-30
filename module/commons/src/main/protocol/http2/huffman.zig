@@ -4,10 +4,14 @@
 const std = @import("std");
 const Writer = std.Io.Writer;
 
+/// The bytes hold no whole text: EOS, or a padding that is too long or not all ones.
 pub const Error = error{InvalidHuffman};
 
+/// Symbols with a code: the 256 bytes and `eos`.
 const symbols = 257;
+/// The symbol of the end of a string, which `decode` refuses: only the start of its code is used, as padding.
 const eos = 256;
+/// Bits of the longest code.
 const longest = 30;
 
 /// Bits of the code of each symbol.
@@ -31,6 +35,7 @@ const lengths = [symbols]u8{
     30,
 };
 
+/// The code in the two forms used: by symbol, to encode, and by length, to decode.
 const Table = struct {
     codes: [symbols]u32,
     /// The symbols ordered by the length of their code, then by value.
@@ -41,6 +46,7 @@ const Table = struct {
     offset: [longest + 1]u16,
 };
 
+/// Built in the compile from `lengths`.
 const table: Table = build();
 
 // coverage: off

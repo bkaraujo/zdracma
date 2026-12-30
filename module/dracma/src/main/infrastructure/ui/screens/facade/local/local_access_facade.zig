@@ -10,6 +10,7 @@ const access = @import("domain/access/access.zig");
 const Id = @import("domain/shared/id.zig").Id;
 const Refusal = @import("domain/shared/refusal.zig").Refusal;
 
+/// Scope of the log lines of this file.
 const module_name: []const u8 = "dracma.infrastructure.ui.screens.facade.local";
 
 /// Who takes the database for this app (the claim of `standalone`); none, it is always this app's.
@@ -18,6 +19,7 @@ pub const Claim = struct {
     take_fn: *const fn (*anyopaque) bool,
 };
 
+/// The use case behind the port; it must outlive the facade it gives, which points to it.
 pub const LocalAccessFacade = struct {
     use_case: use_cases.AccessUseCase,
     claimer: ?Claim = null,

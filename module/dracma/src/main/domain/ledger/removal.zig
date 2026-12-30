@@ -9,6 +9,7 @@ const Id = ids.Id;
 const refusal = @import("domain/shared/refusal.zig");
 const Refusal = refusal.Refusal;
 
+/// The account to exclude and the one that takes its legs, which is required when there are transactions on it.
 pub const Deletion = struct { account: Id, rebase: ?Id = null };
 
 /// Only decides; `apply` excludes.

@@ -17,6 +17,7 @@ pub const HMetrics = struct { advance: u16, left_bearing: i16 };
 /// The box of a glyph's outline in font units, y up.
 pub const Box = struct { x_min: i16, y_min: i16, x_max: i16, y_max: i16 };
 
+/// Measures are in font units, `units_per_em` to the em; the slices point into the font's bytes.
 pub const Font = struct {
     units_per_em: u16,
     ascender: i16,
@@ -82,6 +83,7 @@ pub const Font = struct {
         const data = try self.glyphs.data(glyph);
         if (data.len == 0) return null;
         const values = try bytes.slice(data, 2, 8);
+        // The value `n` of the box, 16-bit big-endian.
         const read = struct {
             fn at(slice: []const u8, comptime n: usize) i16 {
                 return std.mem.readInt(i16, slice[2 * n ..][0..2], .big);

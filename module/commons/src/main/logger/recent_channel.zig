@@ -11,9 +11,12 @@ const LogLevel = @import("logger/types.zig").LogLevel;
 
 /// Lines kept: the oldest goes when one more comes.
 pub const capacity = 50;
+/// Bytes kept of the scope of a line.
 pub const scope_max = 64;
+/// Bytes kept of the message of a line.
 pub const message_max = 240;
 
+/// A line kept. Its texts are inside it, so a copy depends on nothing.
 pub const Entry = struct {
     /// `HH:MM:SS`.
     time: [8]u8 = @splat(' '),
@@ -32,6 +35,7 @@ pub const Entry = struct {
     }
 };
 
+/// The ring: a line past `capacity` takes the place of the oldest.
 pub const RecentChannel = struct {
     entries: [capacity]Entry = undefined,
     /// Lines kept since the start; the newest is at `(count - 1) % capacity`.

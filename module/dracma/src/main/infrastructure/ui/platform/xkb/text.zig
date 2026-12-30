@@ -15,6 +15,7 @@ const lexers = @import("infrastructure/ui/platform/xkb/lexer.zig");
 const Lexer = lexers.Lexer;
 const Token = lexers.Token;
 
+/// `Syntax`: the text is not XKB's, or goes past a limit of this reader.
 pub const Error = error{Syntax} || Allocator.Error;
 
 const definitions = @import("infrastructure/ui/platform/xkb/definitions.zig");
@@ -24,6 +25,7 @@ const Interpret = definitions.Interpret;
 const KeyDef = definitions.Key;
 const TypeDef = definitions.Type;
 
+/// The sections of a keymap; `other` is one not read, whose statements are skipped.
 const Section = enum { keycodes, types, compat, symbols, other };
 
 // fields: 12
@@ -104,6 +106,7 @@ fn section(p: *Parser) Error!void {
 }
 
 fn sectionOf(name: []const u8) Section {
+    // The words that open each section, in any case; the compatibility goes by three.
     const names = [_]struct { []const u8, Section }{
         .{ "xkb_keycodes", .keycodes },
         .{ "xkb_types", .types },
@@ -240,6 +243,7 @@ fn modifier(p: *Parser, name: []const u8) Error!u32 {
 }
 
 fn realOf(name: []const u8) ?keymaps.Real {
+    // The names of the real modifiers, in any case; `ctrl` is Control too.
     const names = [_]struct { []const u8, keymaps.Real }{
         .{ "shift", .shift }, .{ "lock", .lock }, .{ "control", .control }, .{ "ctrl", .control },
         .{ "mod1", .mod1 },   .{ "mod2", .mod2 }, .{ "mod3", .mod3 },       .{ "mod4", .mod4 },
@@ -340,6 +344,7 @@ fn interpret(p: *Parser) Error!void {
 /// `AnyOf(Shift+Lock)`, or a mask alone (matched exactly).
 fn condition(p: *Parser, made: *Interpret) Error!void {
     const name = try word(p);
+    // The words of a match, in any case; any other word is a modifier.
     const matches = [_]struct { []const u8, Match }{
         .{ "exactly", .exactly },            .{ "allof", .all_of }, .{ "noneof", .none_of }, .{ "anyof", .any_of },
         .{ "anyofornone", .any_of_or_none },

@@ -1,6 +1,7 @@
 //! The transformations of the plane of a page: `[a b c d e f]`.
 const objects = @import("pdf/object.zig");
 
+/// A transformation; the identity by default.
 pub const Matrix = struct {
     values: [6]f64 = .{ 1, 0, 0, 1, 0, 0 },
 

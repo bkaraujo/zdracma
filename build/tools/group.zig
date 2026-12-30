@@ -71,6 +71,8 @@ fn stdDir(arena: std.mem.Allocator, arg: []const u8) !?[]const u8 {
     return try std.fs.path.join(arena, &.{ arg[prefix.len..], "std" });
 }
 
+/// A directory to check and the settings for it: `general` is the path of `build.conf`, and `build` says that only the
+/// rules that `reads_build` look at it.
 const Root = struct { general: []const u8, root: []const u8, build: bool = false, std_dir: []const u8 = "" };
 
 fn inRoot(init: std.process.Init, given: Root, comptime rules: []const type) !usize {

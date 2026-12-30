@@ -11,16 +11,19 @@ const Reactor = reactor_module.Reactor;
 const Task = @import("concurrency/thread_pool.zig").Task;
 const logger = @import("logger.zig");
 
+/// Scope of the log lines of this file.
 const module_name: []const u8 = "commons.concurrency";
 
 /// The longest pause before asking a full reactor again.
 const retry_ms = 100;
 
+/// What runs at each interval, on a thread of the pool; `context` must live until `stop` returns.
 pub const Job = struct {
     context: *anyopaque,
     run: *const fn (context: *anyopaque) void,
 };
 
+/// A job and its timer. The interval counts from the end of a run, so two runs never overlap.
 pub const Periodic = struct {
     reactor: *Reactor,
     io: std.Io,

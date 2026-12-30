@@ -8,12 +8,14 @@ const Ast = std.zig.Ast;
 const conf = @import("build/tools/conf.zig");
 const group = @import("build/tools/group.zig");
 
+/// The `log_forward` lines: the files that are not checked.
 pub const Context = []const []const u8;
 
 pub fn read(arena: std.mem.Allocator, settings: conf.Conf) ![]const []const u8 {
     return settings.texts(arena, "log_forward");
 }
 
+/// The functions of `logger` that take the scope as their first argument.
 const levels = std.StaticStringMap(void).initComptime(.{
     .{"verbose"}, .{"trace"}, .{"debug"}, .{"info"}, .{"warn"}, .{"@\"error\""}, .{"fatal"},
 });

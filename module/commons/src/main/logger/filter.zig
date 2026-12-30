@@ -8,8 +8,10 @@ const std = @import("std");
 const types = @import("logger/types.zig");
 const LogLevel = types.LogLevel;
 
+/// A level by scope; the filter owns the keys, which `release` frees.
 const Levels = std.StringHashMapUnmanaged(LogLevel);
 
+/// `scopes` are the levels set; `cache`, the answers already given, dropped whenever a level changes.
 pub const LogFilter = struct {
     gpa: std.mem.Allocator,
     global: LogLevel,

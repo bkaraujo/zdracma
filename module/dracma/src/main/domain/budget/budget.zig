@@ -11,13 +11,17 @@ const Money = money.Money;
 const refusals = @import("domain/shared/refusal.zig");
 const Refusal = refusals.Refusal;
 
+/// The years a budget may be of.
 pub const budget_year = Limit.of(.{ .id = "budget.year", .min = 1900, .max = 9999 });
 pub const year_min = budget_year.min;
 pub const year_max = budget_year.max;
 
+/// What is planned for an account in a month (1 to 12); `save` takes only positive amounts.
 pub const Item = struct { account: Id, month: u8, amount: Money };
+/// A year whole: writing it replaces what the year had.
 pub const Budget = struct { year: u16, items: []const Item };
 
+/// The budgets of a ledger, by year.
 pub const Budgets = struct {
     /// Owns the items; what is replaced lives until `deinit`.
     arena: std.heap.ArenaAllocator,

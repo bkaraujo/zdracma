@@ -26,6 +26,7 @@ pub const Files = struct {
 /// An offer of the compositor, and the best type of text it has (an index of `protocol.text_types`).
 const Offer = struct { id: u32 = 0, kind: ?usize = null };
 
+/// The clipboard of the session; `source` is the `wl_data_source` of what the app copied, 0 for none.
 pub const Clipboard = struct {
     /// What the app copied, while its source is the selection.
     own: std.ArrayList(u8) = .empty,

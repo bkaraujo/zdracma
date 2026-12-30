@@ -2,12 +2,16 @@
 const std = @import("std");
 const Allocator = std.mem.Allocator;
 
+/// `Unreadable`: the document is broken, asks for something not read here, or would spend more than its budget.
 pub const Error = error{Unreadable} || Allocator.Error;
 
+/// A reference to another object, `number generation R` in the file.
 pub const Ref = struct { number: u32, generation: u16 = 0 };
 
+/// A key of a dictionary, without its slash, and its value.
 pub const Entry = struct { key: []const u8, value: Value };
 
+/// The entries in the order of the file; a key it doesn't have is `.null`.
 pub const Dict = struct {
     entries: []const Entry = &.{},
 
@@ -22,6 +26,8 @@ pub const Dict = struct {
 /// `raw` is as in the file: maybe encrypted, maybe filtered.
 pub const Stream = struct { dict: Dict, raw: []const u8 };
 
+/// An object, or part of one. The `as…` functions give zero or nothing when it is of another kind, so that a document
+/// missing something reads as one where it is empty.
 pub const Value = union(enum) {
     null,
     boolean: bool,
@@ -90,6 +96,7 @@ fn isDelimiter(c: u8) bool {
 /// Deeper than this is not a document.
 const depth_max = 64;
 
+/// Reads values from `bytes`, from `pos` on: of the file, of a content stream or of the map of a font.
 pub const Parser = struct {
     a: Allocator,
     bytes: []const u8,

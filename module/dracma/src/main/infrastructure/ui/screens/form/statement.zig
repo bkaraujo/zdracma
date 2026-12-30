@@ -29,6 +29,7 @@ const lists = @import("infrastructure/ui/widgets/list.zig");
 const tables = @import("infrastructure/ui/widgets/table.zig");
 const texts = @import("infrastructure/ui/widgets/text.zig");
 
+/// The columns of the entries, by the indexes `row` and `description` use.
 const columns = [_]tables.Column{
     .{ .title = messages.text("entry.ui.date"), .width = .{ .fixed = 100 } },
     .{ .title = messages.text("statement.ui.column.account"), .width = .{ .upto = .{ .most = 170, .weight = 170 } } },
@@ -37,6 +38,7 @@ const columns = [_]tables.Column{
     .{ .title = messages.text("statement.ui.column.actions"), .width = .{ .fixed = 80 }, .alignment = .right },
 };
 
+/// The labels of what is counted, as `Statement.show` numbers them.
 const shows = [_][]const u8{
     messages.text("statement.ui.show.realized"),
     messages.text("statement.ui.show.both"),
@@ -53,6 +55,7 @@ const groups = [_]struct { []const u8, entries_use.Group }{
 /// The left column, logical pixels.
 const side = 220;
 
+/// The state of the screen: the accounts checked, what is counted, the report, and the drawer and the dialogs.
 pub const Statement = struct {
     gpa: std.mem.Allocator,
     /// The accounts counted, once one was checked or unchecked by hand; none while they are those of their type (the

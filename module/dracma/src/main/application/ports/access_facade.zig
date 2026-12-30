@@ -9,6 +9,7 @@ const Id = @import("domain/shared/id.zig").Id;
 const refusals = @import("domain/shared/refusal.zig");
 const Refusal = refusals.Refusal;
 
+/// The user signed in, or why not.
 pub const SignedIn = refusals.Outcome(access.User);
 
 /// Whether the screens of access can go on: the database is this app's alone (standalone), and the server answers
@@ -21,6 +22,7 @@ pub const Reach = enum {
     offline,
 };
 
+/// The facade as the mode gives it: `context` is the implementation's and goes back to it in each call.
 pub const AccessFacade = struct {
     context: *anyopaque,
     /// Criar usuário asks for the one-use code of the CPF (client mode).

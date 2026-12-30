@@ -13,8 +13,10 @@ const ids = @import("domain/shared/id.zig");
 const rows = @import("infrastructure/persistence/access_rows.zig");
 const Holder = @import("infrastructure/persistence/schema/startup.zig").Holder;
 
+/// Scope of the log lines of this file.
 const module_name: []const u8 = "dracma.infrastructure.persistence";
 
+/// The adapter: it owns the connection of the session, closed by `deinit`, and borrows the holder and the twin.
 pub const PostgresAccessDirectory = struct {
     gpa: Allocator,
     io: std.Io,

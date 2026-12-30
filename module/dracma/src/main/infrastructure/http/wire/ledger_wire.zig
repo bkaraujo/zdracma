@@ -16,16 +16,22 @@ const date = @import("domain/shared/date.zig");
 const Id = @import("domain/shared/id.zig").Id;
 const Money = @import("domain/shared/money.zig").Money;
 
+/// What stops a message on the way in: a value out of range, or no memory.
 pub const Error = error{Invalid} || Allocator.Error;
 
 /// The days of 0001-01-01 and of 9999-12-31: a day out of them is none.
 pub const first_day = -719162;
 pub const last_day = 2932896;
 
+/// The type of an account; this enum and the next two are matched to the domain's by name (`mapped`), not by number.
 pub const Type = enum(u32) { bank = 0, cash = 1, credit = 2, broker = 3, asset = 4, liability = 5, equity = 6, expense = 7, income = 8 };
+/// Whether a leg comes into its account or goes out of it.
 pub const Direction = enum(u32) { incoming = 0, outgoing = 1 };
+/// What a leg is: of the purchase, of the reversal of an installment, or of a refund.
 pub const LegKind = enum(u32) { purchase = 0, reversal = 1, refund = 2 };
 
+/// An account of the chart: no `parent` for a root, the days of closing and of payment only for a card. The server
+/// gives the `sequence` (the order of first write): the one a client sends is not taken.
 pub const Account = struct {
     id: Id = @splat(0),
     sequence: u32 = 0,
@@ -40,6 +46,7 @@ pub const Account = struct {
     };
 };
 
+/// An account made inactive, or active again.
 pub const Inactivation = struct {
     id: Id = @splat(0),
     inactive: bool = false,
@@ -53,6 +60,8 @@ pub const Deletion = struct {
     pub const protobuf = .{ .account = 1, .rebase = 2 };
 };
 
+/// A leg of a transaction: no `installment` for what is paid at once, `item` for one on the item of a project. Without
+/// `realized` it takes the mark of the leg it replaces, or of the transaction.
 pub const Leg = struct {
     id: Id = @splat(0),
     account: Id = @splat(0),
@@ -71,6 +80,7 @@ pub const Leg = struct {
     };
 };
 
+/// A transaction whole, with its legs; `written` keeps the order of first write.
 pub const Transaction = struct {
     id: Id = @splat(0),
     written: u64 = 0,
@@ -87,12 +97,14 @@ pub const Transaction = struct {
     };
 };
 
+/// A month of a year, 1 to 12.
 pub const Month = struct {
     year: u32 = 0,
     month: u32 = 0,
     pub const protobuf = .{ .year = 1, .month = 2 };
 };
 
+/// The latest stamp known of a device.
 pub const Seen = struct {
     device: Id = @splat(0),
     hlc: u64 = 0,
@@ -106,6 +118,7 @@ pub const Closing = struct {
     pub const protobuf = .{ .period = 1, .seen = 2 };
 };
 
+/// What an account of income or expense is expected to move in a month (1 to 12), in cents.
 pub const BudgetItem = struct {
     account: Id = @splat(0),
     month: u32 = 0,
@@ -113,12 +126,14 @@ pub const BudgetItem = struct {
     pub const protobuf = .{ .account = 1, .month = 2, .amount = .{ 3, .sint } };
 };
 
+/// The budget of a year, whole: there is one by year.
 pub const Budget = struct {
     year: u32 = 0,
     items: []const BudgetItem = &.{},
     pub const protobuf = .{ .year = 1, .items = 2 };
 };
 
+/// A project, in one group at most.
 pub const Project = struct {
     id: Id = @splat(0),
     name: []const u8 = "",
@@ -126,12 +141,15 @@ pub const Project = struct {
     pub const protobuf = .{ .id = 1, .name = .{ 2, .string }, .group = 3 };
 };
 
+/// A group of projects.
 pub const Group = struct {
     id: Id = @splat(0),
     name: []const u8 = "",
     pub const protobuf = .{ .id = 1, .name = .{ 2, .string } };
 };
 
+/// An item of a project: the account of its category and what it expects, in cents. `written` keeps the order of first
+/// write.
 pub const Item = struct {
     id: Id = @splat(0),
     project: Id = @splat(0),
@@ -149,6 +167,7 @@ pub const Archiving = struct {
     pub const protobuf = .{ .project = 1, .on = .{ 2, .sint } };
 };
 
+/// A rule of category: a name that starts with `prefix` goes to `category`; `uses` counts the lines imported by it.
 pub const Rule = struct {
     id: Id = @splat(0),
     prefix: []const u8 = "",

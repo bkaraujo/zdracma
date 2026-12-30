@@ -33,6 +33,7 @@ pub fn main(init: std.process.Init) !void {
 const directory = @import("build/tools/directory.zig");
 const oci = @import("build/tools/oci.zig");
 
+/// What is refused in the options of the command line; its name is the message the build fails with.
 const Error = error{ UnknownOption, NoEntrypoint, InvalidPort, InvalidDirectory };
 
 /// The image of the options; the directories of `--dir` are added to `entries`.

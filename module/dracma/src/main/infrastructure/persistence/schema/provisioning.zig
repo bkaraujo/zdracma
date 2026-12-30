@@ -7,8 +7,10 @@ const std = @import("std");
 const NewUser = @import("application/ports/access_directory.zig").NewUser;
 const pg = @import("commons/persistence/driver/postgresql.zig");
 
+/// Scope of the log lines of this file.
 const module_name: []const u8 = "dracma.infrastructure.persistence.schema";
 
+/// Why no statement is made for a role; a verifier that would need escaping gives it too.
 pub const Error = error{
     /// Not a login `dracma` makes: the 11 digits of a CPF.
     BadLogin,

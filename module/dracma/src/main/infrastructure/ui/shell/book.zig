@@ -24,7 +24,10 @@ const copies = @import("infrastructure/ui/shell/copy.zig");
 const notices = @import("infrastructure/ui/shell/notices.zig");
 const Runner = @import("infrastructure/ui/shell/runner.zig").Runner;
 
+/// Scope of the log lines of this file.
 const module_name: []const u8 = "dracma.infrastructure.ui.shell";
+/// An open ledger and where its changes are kept: the journal of this device, or the store it is attached to. It owns
+/// the replica and the journal until `close`.
 pub const Book = struct {
     io: Io,
     /// On disk; none in the database.
@@ -544,6 +547,7 @@ const again: Refusal = .rule("ledger.write.again");
 const saved: Refusal = .rule("ledger.write.saved");
 /// Another change is still on its way.
 const busy: Refusal = .rule("ledger.write.busy");
+/// The ledger chosen could not be opened from the database: the notice shown back at Escolher livro.
 pub const unread = messages.text("shell.unread");
 /// The ledger was read again, as asked.
 const reloaded = messages.text("shell.reloaded");

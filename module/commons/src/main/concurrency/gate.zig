@@ -5,8 +5,10 @@ const std = @import("std");
 
 const object_pool = @import("concurrency/object_pool.zig");
 
+/// The passes: objects with nothing in them, of which only the number matters.
 const Pool = object_pool.ObjectPool(void);
 
+/// Lets at most `most` in at once (`init`): `enter` takes a pass and `leave` gives it back.
 pub const Gate = struct {
     passes: Pool,
 
@@ -39,8 +41,10 @@ pub const Gate = struct {
     }
 };
 
+/// What every pass points to, since the pool lends pointers.
 var nothing: void = {};
 
+/// Makes and closes the passes, which takes nothing and never fails.
 const factory: object_pool.Factory(void) = .{ .context = @ptrCast(&nothing), .create = create, .destroy = destroy, .valid = valid, .noun = "pass" };
 
 fn create(_: *anyopaque) ?*void {

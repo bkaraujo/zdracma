@@ -11,6 +11,7 @@ pub const Hlc = packed struct(u64) {
     }
 };
 
+/// The clock of a device: each stamp it gives is after all it gave or witnessed, even when the wall clock goes back.
 pub const Clock = struct {
     last: Hlc = .{},
 

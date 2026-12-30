@@ -16,13 +16,17 @@ const refusals = @import("domain/shared/refusal.zig");
 const Outcome = refusals.Outcome;
 const Refusal = refusals.Refusal;
 
+/// The name of a project or of a group, in characters.
 pub const project_name = Limit.of(.{ .id = "project.name", .max = 60 });
 pub const name_max = project_name.max;
 
+/// The keys of the messages a refused name gives: projects and groups have the same rules and texts of their own.
 const Keys = struct { required: []const u8, too_long: []const u8, repeated: []const u8 };
 
+/// The messages of the name of a project.
 const project_keys: Keys = .{ .required = "project.name.required", .too_long = "project.name.too_long", .repeated = "project.name.repeated" };
 
+/// The messages of the name of a group.
 const group_keys: Keys = .{
     .required = "project.group.name.required",
     .too_long = "project.group.name.too_long",
@@ -106,6 +110,7 @@ pub fn missingGroup(id: Id) Refusal {
     return Refusal.notFound("project.group.not_found").with("id", .{ .id = id });
 }
 
+/// A name asked for and whose it is: the one of the same id is not another with the name.
 const Named = struct { id: Id, name: []const u8 };
 
 /// Required, short enough, and of no other one, ignoring case but not accents.
@@ -124,6 +129,7 @@ fn nameRefusal(a: Allocator, others: anytype, named: Named, keys: Keys) Allocato
 
 /// By name, then by id.
 pub fn sorted(a: Allocator, comptime T: type, values: []const T) Allocator.Error![]const T {
+    // Each value with its normalized name, worked out once and not at each comparison.
     const keyed = try a.alloc(struct { key: []const u8, value: T }, values.len);
     for (keyed, values) |*entry, value| entry.* = .{ .key = try texts.normalize(a, value.name), .value = value };
     const Entry = @TypeOf(keyed[0]);

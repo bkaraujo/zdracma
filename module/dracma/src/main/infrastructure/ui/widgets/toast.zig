@@ -20,6 +20,7 @@ pub const Place = enum(u8) { top_left = 1, top, top_right, bottom_left, bottom, 
 const frame_ms = 33;
 const steps = 200;
 
+/// One notice: a copy of its text, and when it showed and goes (milliseconds, the time of the frames).
 const Notice = struct {
     text: [capacity]u8 = undefined,
     len: u8 = 0,
@@ -33,6 +34,7 @@ const Notice = struct {
     }
 };
 
+/// The notices showing, the oldest first, and the settings they follow. It allocates nothing.
 pub const Toasts = struct {
     list: [max]Notice = @splat(.{}),
     count: u8 = 0,

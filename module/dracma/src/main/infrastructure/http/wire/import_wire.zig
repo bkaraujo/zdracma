@@ -8,6 +8,7 @@ const Allocator = std.mem.Allocator;
 const reviews = @import("application/usecases/review_use_case.zig");
 const date = @import("domain/shared/date.zig");
 
+/// An id on the wire: its 16 bytes.
 const Id = [16]u8;
 
 /// What was chosen of a line: imported or not, into which category (none keeps the one suggested) and with what
@@ -31,11 +32,17 @@ pub const ImportFile = struct {
     pub const protobuf = .{ .bytes = 1, .password = .{ 2, .string }, .account = 3, .choices = 4, .accept_difference = 5 };
 };
 
+/// The bank of a document. The numbers of these four enums are those of the use case's: `reviewOf` converts by number.
 pub const Issuer = enum(u32) { btg = 0, sicoob = 1, santander = 2, flash = 3 };
+/// The statement of an account, or the invoice of a card.
 pub const DocumentKind = enum(u32) { statement = 0, invoice = 1 };
+/// Whether a line is in the ledger already, or of a month closed there: only a new one is imported.
 pub const LineStatus = enum(u32) { new = 0, duplicate = 1, closed = 2 };
+/// Why a line goes where it goes: a rule, the history of its name, what the client chose, or nothing yet.
 pub const Source = enum(u32) { none = 0, rule = 1, history = 2, chosen = 3 };
 
+/// A line of the document: `name` as the bank wrote it, `description` what it is written with (blank repeats the name),
+/// and its category, if it has one, with the path and the color the screen shows. A choice names it by `index`.
 pub const ImportLine = struct {
     index: u32 = 0,
     day: i32 = 0,
@@ -54,6 +61,7 @@ pub const ImportLine = struct {
     };
 };
 
+/// An account the document may go into.
 pub const ImportAccount = struct {
     id: Id = @splat(0),
     name: []const u8 = "",
@@ -89,6 +97,7 @@ pub const ImportReview = struct {
 /// Why a transaction is held: an account of it was deleted, or its month is closed.
 pub const Reason = enum(u32) { month_closed = 0, account_deleted = 1 };
 
+/// A transaction in the queue of conflicts, as Conflitos shows it.
 pub const Held = struct {
     id: Id = @splat(0),
     day: i32 = 0,
@@ -98,6 +107,7 @@ pub const Held = struct {
     pub const protobuf = .{ .id = 1, .day = .{ 2, .sint }, .description = .{ 3, .string }, .reason = 4, .amount = .{ 5, .sint } };
 };
 
+/// The queue of conflicts.
 pub const Conflicts = struct {
     held: []const Held = &.{},
     pub const protobuf = .{ .held = 1 };

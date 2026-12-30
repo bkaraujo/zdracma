@@ -16,8 +16,10 @@ const replicas = @import("domain/replication/replica.zig");
 const ids = @import("domain/shared/id.zig");
 const Link = @import("infrastructure/persistence/server_access_directory.zig").Link;
 
+/// Scope of the log lines of this file.
 const module_name: []const u8 = "dracma.infrastructure.persistence";
 
+/// The adapter for one request: its connection comes from `link`, which outlives it.
 pub const ServerLedger = struct {
     link: Link,
     /// The user of the session; none, nothing is read nor kept.
@@ -114,6 +116,7 @@ fn settled(conn: *pg.Connection, err: anyerror) anyerror {
     return err;
 }
 
+/// The SQL of the version of a ledger; the rest of it is of `finance_reading` and `finance_writing`.
 pub const sql = struct {
     /// No row, and nothing else of the ledger is read, when the user is not a member of it.
     pub const version = "select num_version from finance.ledger where id_ledger = $1 and exists " ++

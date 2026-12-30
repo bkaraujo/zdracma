@@ -21,12 +21,14 @@ const protocol = @import("infrastructure/ui/platform/linux/protocol.zig");
 const Interface = protocol.Interface;
 const wire = @import("infrastructure/ui/platform/linux/wire.zig");
 
+/// How the window presents itself to the compositor.
 pub const Options = struct {
     /// Both live as long as the session.
     title: []const u8,
     app_id: []const u8,
 };
 
+/// What ends the session: the compositor broke the protocol or lacks a global, or the system gave no memory.
 pub const Error = error{ ProtocolError, MissingGlobal, Malformed, Truncated, TooLong, ShmFailed, MissingFd } || Allocator.Error;
 
 /// What the session asks of the system besides the memory of the buffers: descriptors, and the keyboard's layout

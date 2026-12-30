@@ -22,10 +22,13 @@ const uis = @import("infrastructure/ui/toolkit/ui.zig");
 const Ui = uis.Ui;
 const grids = @import("infrastructure/ui/widgets/grid.zig");
 
+/// Scope of the log lines of this file.
 const module_name: []const u8 = "dracma.infrastructure.ui.screens.form";
 
+/// The titles of the columns after the account's: the twelve months, the total and the average.
 const titles = contexts.months ++ [_][]const u8{ messages.text("widgets.column.total"), messages.text("widgets.column.average") };
 
+/// The screen between frames: the table, its scroll and the panel of detail.
 pub const Evolution = struct {
     /// Scrolled to the end at first: the last months, the total and the average.
     scroll: grids.Scroll = .{ .left = 1 << 30 },

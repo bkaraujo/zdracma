@@ -2,6 +2,7 @@
 
 const std = @import("std");
 
+/// What the process runs; the names are those the argument and `dracma.mode` take.
 pub const Mode = enum {
     /// The HTTP API alone.
     server,
@@ -11,6 +12,7 @@ pub const Mode = enum {
     standalone,
 };
 
+/// The argument or `dracma.mode` names none of the modes.
 pub const Error = error{UnknownMode};
 
 /// The mode `argument` names; `default` without one, or with an empty one (an IDE passes `""` when none is set).

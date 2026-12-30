@@ -16,6 +16,7 @@ pub fn Ring(comptime T: type) type {
     return struct {
         const Self = @This();
 
+        /// A place of the ring; `sequence` says whose turn it is: a producer's or a consumer's, and of which lap.
         const Cell = struct {
             sequence: std.atomic.Value(usize),
             value: T,

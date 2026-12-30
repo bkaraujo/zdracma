@@ -12,8 +12,11 @@ pub const File = sources.File;
 /// How many declarations are followed before giving up: they may refer to each other.
 const max_depth = 40;
 
+/// A node and the file whose tree it is in.
 pub const Ref = struct { file: *const File, node: Node };
 
+/// What is known of the type of an expression. The types inside it live in the arena of the index, or are the constants
+/// `unknown` and `value`.
 pub const Type = union(enum) {
     unknown,
     /// A number, a `bool`, an error set: nothing to look into.
@@ -26,6 +29,7 @@ pub const Type = union(enum) {
     /// A `struct`, `union`, `enum` or `opaque`, or a file.
     container: Ref,
 
+    /// A pointer or a slice; `child` is what it points to, or an item of the slice.
     pub const Pointer = struct { is_const: bool, child: *const Type };
 
     /// What is left without the optional and the error union.
@@ -43,12 +47,15 @@ pub const Type = union(enum) {
     }
 };
 
+/// What `box` points to for the two types that hold nothing, instead of allocating them.
 const unknown: Type = .unknown;
 const value: Type = .value;
 
 /// A function and how many of its parameters come before the arguments of the call: the receiver of a method.
 pub const Callee = struct { function: Ref, skipped: usize };
 
+/// Finds the types, opening in `index` the files they lead to. `depth` counts the declarations being followed, up to
+/// `max_depth`.
 pub const Types = struct {
     index: *sources.Index,
     depth: u32 = 0,

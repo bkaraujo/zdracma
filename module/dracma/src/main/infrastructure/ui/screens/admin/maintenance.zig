@@ -13,6 +13,7 @@ const texts = @import("infrastructure/ui/widgets/text.zig");
 /// The tabs of the screen, as `Maintenance.tab` numbers them.
 pub const tabs = [_][]const u8{ messages.text("admin.ui.tab.health"), messages.text("admin.ui.tab.maintenance") };
 
+/// What the tab keeps between frames, and the recalculation on its way.
 pub const Maintenance = struct {
     /// The tab shown; the screen opens on Saúde.
     tab: usize = 0,

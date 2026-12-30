@@ -108,6 +108,7 @@ pub const Pending = struct { id: Id, login: []const u8, role: Role, sent: date.D
 /// The name of the ledger the data of the Java dracma become.
 pub const legacy_ledger = "Dracma Java";
 
+/// The length of a password, in bytes.
 pub const password_length = Limit.of(.{ .id = "access.password", .min = 8 });
 pub const password_min = password_length.min;
 /// The digits of a CPF, as the login is kept (`app.app_user.txt_cpf`) and, in the standalone mode, as the role of
@@ -120,6 +121,7 @@ pub const login_max = cpf_len;
 /// The names, in characters, as the columns of the database count them.
 pub const user_name = Limit.of(.{ .id = "access.name", .max = 80 });
 pub const name_max = user_name.max;
+/// The name of a ledger, in characters.
 pub const ledger_name = Limit.of(.{ .id = "access.ledger.name", .max = 60 });
 pub const ledger_name_max = ledger_name.max;
 
@@ -251,6 +253,7 @@ pub fn checkSignIn(login: []const u8, password: []const u8) ?Refusal {
     return null;
 }
 
+/// The form of Criar usuário as it was typed: `checkNewUser` tells what is wrong with it.
 pub const NewUser = struct {
     login: []const u8,
     name: []const u8,

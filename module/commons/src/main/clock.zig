@@ -27,6 +27,7 @@ pub fn millis() i64 {
     return @divTrunc(micros(), 1000);
 }
 
+/// A mark in time, in microseconds of `micros`; a type of no size when `enabled` is false.
 pub const Stopwatch = struct {
     at: if (enabled) i64 else void,
 

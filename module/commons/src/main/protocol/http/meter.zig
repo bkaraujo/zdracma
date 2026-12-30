@@ -19,6 +19,7 @@ pub const bounds_us = [_]u32{
     500,     1_000,     2_000,     5_000,     10_000,    20_000,     50_000,
     100_000, 200_000,   500_000,   1_000_000, 2_000_000, 5_000_000, 10_000_000,
 };
+/// Ranges of time counted: one per bound, and the one past the last bound.
 pub const ranges = bounds_us.len + 1;
 
 /// Minutes kept: the one running and the five before it.
@@ -26,13 +27,16 @@ const slots = 6;
 /// Minutes a report covers: the one running and the four before it.
 pub const window = 5;
 
+/// Turns the milliseconds of the clock into the minute of a `Slot`, and back.
 const ms_per_minute = 60_000;
 
+/// The counters of one minute, in the place `minute % slots` of the table.
 const Slot = struct {
     /// The minute (since the epoch of the clock) whose counts the slot holds; -1 for none yet.
     minute: std.atomic.Value(i64) = .init(-1),
     /// By the first digit of the status: 1xx to 5xx.
     classes: [5]std.atomic.Value(u32) = @splat(.init(0)),
+    /// By the range of time of `rangeOf`.
     times: [ranges]std.atomic.Value(u32) = @splat(.init(0)),
 };
 
@@ -48,6 +52,7 @@ pub const Minute = struct {
     p99_us: ?u32 = null,
 };
 
+/// The figures of the last `window` minutes, each one and all together; a copy, apart from the counters.
 pub const Report = struct {
     /// Oldest first; the last is the minute running.
     minutes: [window]Minute,
@@ -59,6 +64,7 @@ pub const Report = struct {
     p99_us: ?u32 = null,
 };
 
+/// The table of counters, shared by every thread that answers requests. It must outlive the server that runs `filter`.
 pub const Meter = struct {
     slots: [slots]Slot = @splat(.{}),
     /// Where `filter` reads the time; a test gives its own.

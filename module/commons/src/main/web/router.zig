@@ -9,11 +9,15 @@ const Method = method_mod.Method;
 const route_mod = @import("web/route.zig");
 const Route = route_mod.Route;
 
+/// Scope of the log lines of this file.
 const module_name: []const u8 = "commons.web";
+/// Why a route is not registered. `OptionsReserved`: the dispatcher answers `OPTIONS` itself.
 pub const RegisterError = route_mod.TemplateError || error{ OptionsReserved, OutOfMemory };
 
+/// The route that fits, owned by the router, and what the path gave to its parameters, in the arena of the request.
 pub const Found = struct { route: *const Route, params: []const message.Param };
 
+/// What the router says of a method and a path.
 pub const Match = union(enum) {
     found: Found,
     /// The path exists under other methods: the `Allow` value.
@@ -21,6 +25,7 @@ pub const Match = union(enum) {
     not_found,
 };
 
+/// Owns the list of routes, not their templates. Only read once the server runs.
 pub const Router = struct {
     gpa: Allocator,
     routes: std.ArrayList(Route) = .empty,

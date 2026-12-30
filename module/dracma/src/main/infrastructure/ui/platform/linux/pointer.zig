@@ -20,6 +20,7 @@ const double_click_px = 5;
 /// A press on the title bar: when (the compositor's milliseconds) and where (logical pixels).
 pub const Press = struct { time: u32, x: i32, y: i32 };
 
+/// The pointer of the session, between one event of the compositor and the next.
 pub const Pointer = struct {
     /// Under the pointer, as `decoration.hit` says; `content` is the app's area.
     hover: decoration.Part = .none,

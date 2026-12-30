@@ -23,8 +23,10 @@ const grids = @import("infrastructure/ui/widgets/grid.zig");
 /// The month of an account being edited, in the year it was opened in.
 const Edit = struct { account: Id, year: u16, cell: cell.Editing };
 
+/// Scope of the log lines of this file.
 const module_name: []const u8 = "dracma.infrastructure.ui.screens.form";
 
+/// The screen between frames: the cell being edited (null for none), its report and its dialog.
 pub const Budget = struct {
     scroll: grids.Scroll = .{},
     editing: ?Edit = null,

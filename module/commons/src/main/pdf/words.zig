@@ -14,6 +14,8 @@ const word_gap = 0.3;
 /// A blank this many spaces before a glyph, or less, starts its cell: some columns are told apart only by it.
 const lead_gap = 4;
 
+/// A line being put together from its glyphs, from left to right: the cells done are in `found`; the one still open, in
+/// `text`, from `left` to `right`.
 const Row = struct {
     a: Allocator,
     found: std.ArrayList(cells.Cell) = .empty,

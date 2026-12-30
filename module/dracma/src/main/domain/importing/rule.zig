@@ -12,6 +12,7 @@ const refusals = @import("domain/shared/refusal.zig");
 const Outcome = refusals.Outcome;
 const Refusal = refusals.Refusal;
 
+/// The length of a prefix, in characters.
 pub const rule_prefix = Limit.of(.{ .id = "rule.prefix", .min = 3, .max = 80 });
 pub const prefix_min = rule_prefix.min;
 pub const prefix_max = rule_prefix.max;
@@ -19,6 +20,7 @@ pub const prefix_max = rule_prefix.max;
 /// `uses` counts the lines imported to the category of the rule.
 pub const Rule = struct { id: Id, prefix: []const u8, category: Id, uses: u32 = 0 };
 
+/// The rules of a ledger, by id.
 pub const Rules = struct {
     /// Owns the prefixes; what is replaced lives until `deinit`.
     arena: std.heap.ArenaAllocator,
@@ -85,6 +87,7 @@ pub fn isCategory(chart: *const Chart, account: Id) bool {
     return found.parent != null and !chart.frozen(account);
 }
 
+/// A rule as it is asked for, its prefix as typed: `save` cleans and checks it.
 pub const Spec = struct { id: Id, prefix: []const u8, category: Id };
 
 /// A new rule, or the new prefix and category of the one of `id`, which keeps its uses.

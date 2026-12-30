@@ -9,6 +9,7 @@ const events = @import("domain/replication/event.zig");
 const replicas = @import("domain/replication/replica.zig");
 const Refusal = @import("domain/shared/refusal.zig").Refusal;
 
+/// The book as its adapter gives it, which owns the replica: `context` goes back to it in each call.
 pub const LedgerBook = struct {
     context: *anyopaque,
     replica_fn: *const fn (*anyopaque) *const replicas.Replica,

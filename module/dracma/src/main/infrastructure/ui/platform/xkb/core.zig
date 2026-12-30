@@ -21,7 +21,9 @@ pub const Mapping = struct {
     modifiers: []const u8,
 };
 
+/// The keysym `ISO_Level3_Shift` (AltGr).
 const level_three: u32 = 0xfe03;
+/// The keysym `Num_Lock`.
 const num_lock: u32 = 0xff7f;
 
 pub fn keymap(arena: Allocator, mapping: Mapping) Allocator.Error!Keymap {

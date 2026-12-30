@@ -14,8 +14,10 @@ const remotes = @import("infrastructure/http/client/remote.zig");
 const Remote = remotes.Remote;
 const wire = @import("infrastructure/http/wire/access_wire.zig");
 
+/// Scope of the log lines of this file.
 const module_name: []const u8 = "dracma.infrastructure.http.client";
 
+/// Owns the login and the name of the user, not `remote`.
 pub const RemoteAccessFacade = struct {
     remote: *Remote,
     /// The user of the open session, as the screens keep it.

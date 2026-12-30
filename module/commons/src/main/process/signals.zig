@@ -7,12 +7,15 @@ const linux = std.os.linux;
 
 const logger = @import("logger.zig");
 
+/// Scope of the log lines of this file.
 const module_name: []const u8 = "commons.process";
 
+/// The system did not block the signals or open their descriptor.
 pub const Error = error{SystemResources};
 
 /// Set by `block` before any thread starts, cleared by `unblock` after they ended: never raced.
 var descriptor: linux.fd_t = -1;
+/// The signal mask `block` replaced, which `unblock` puts back; only set while `descriptor` is open.
 var previous: linux.sigset_t = undefined;
 
 fn stopping() linux.sigset_t {

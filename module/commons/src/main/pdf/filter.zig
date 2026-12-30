@@ -66,6 +66,7 @@ fn inflate(budget: *Budget, data: []const u8) Error![]const u8 {
     };
 }
 
+/// Bytes of a pixel, at least one, and of a row without the byte of its filter.
 const Shape = struct { pixel: usize, row: usize };
 
 fn shapeOf(params: Dict) Error!Shape {
@@ -104,6 +105,8 @@ fn neighboursOf(done: []const u8, start: usize, shape: Shape, i: usize) Neighbou
     };
 }
 
+/// The bytes already decoded that a filter predicts one from: a pixel to the left, a row up, and both. Outside of the
+/// image they are zero.
 const Neighbours = struct {
     left: u8,
     up: u8,

@@ -28,6 +28,8 @@ pub const Settings = struct {
 /// The system's directory of the Compose files when `XLOCALEDIR` does not say one.
 pub const system_dir = "/usr/share/X11/locale";
 
+/// The keyboard of the window: the keymap in use (null until one is read), the state the system last said and the
+/// Compose sequence being typed. The driver keeps it: the session points to it.
 pub const Layout = struct {
     gpa: Allocator,
     /// The keymap, made anew in it at each load.

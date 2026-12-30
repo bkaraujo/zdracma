@@ -3,6 +3,7 @@ const Refusal = @import("domain/shared/refusal.zig").Refusal;
 const Context = @import("infrastructure/ui/screens/context.zig").Context;
 const books = @import("infrastructure/ui/shell/book.zig");
 
+/// The change a dialog waits for: `ticket` is its number in the book (`Book.sent`), null when it waits for none.
 pub const Wait = struct {
     ticket: ?u32 = null,
 

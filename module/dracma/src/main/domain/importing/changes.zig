@@ -10,6 +10,7 @@ const stores = @import("domain/projects/store.zig");
 const ids = @import("domain/shared/id.zig");
 const Id = ids.Id;
 
+/// What was decided and not written yet, by id, so that a later line replaces what an earlier one did.
 pub const Changes = struct {
     /// The card, when the invoice told its days.
     account: ?charts.Account = null,

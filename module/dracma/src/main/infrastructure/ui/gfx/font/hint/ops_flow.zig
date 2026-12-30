@@ -3,6 +3,7 @@ const machine = @import("infrastructure/ui/gfx/font/hint/interpreter.zig");
 const Error = machine.Error;
 const Exec = machine.Exec;
 
+/// The opcodes of these instructions, for the table of `interpreter.zig`.
 pub const entries = [_]machine.Entry{
     .{ .first = 0x58, .last = 0x58, .run = test_ },
     .{ .first = 0x1B, .last = 0x1B, .run = otherwise },
@@ -15,8 +16,11 @@ pub const entries = [_]machine.Entry{
     .{ .first = 0x2A, .last = 0x2A, .run = loopCall },
 };
 
+/// `IF`: one found while skipping opens a nested block.
 const opcode_if = 0x58;
+/// `ELSE`: where a false `IF` goes on, when it is its own.
 const opcode_else = 0x1B;
+/// `EIF`: the end of an `IF`.
 const opcode_eif = 0x59;
 
 /// Goes to the next instruction without running the current one; past the code, an error.

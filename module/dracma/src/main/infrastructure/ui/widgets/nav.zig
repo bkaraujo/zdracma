@@ -54,7 +54,9 @@ pub fn group(ui: *Ui, theme: *const themes.Theme, key: uis.Key, value: Group) !b
     return buttons.activated(ui, state);
 }
 
+/// The chevron of an open group: two strokes, each from a point to another in fractions of its square.
 const down = [_][2][2]f32{ .{ .{ 0.2, 0.35 }, .{ 0.5, 0.65 } }, .{ .{ 0.5, 0.65 }, .{ 0.8, 0.35 } } };
+/// The chevron of a closed group, as `down`.
 const right = [_][2][2]f32{ .{ .{ 0.35, 0.2 }, .{ 0.65, 0.5 } }, .{ .{ 0.65, 0.5 }, .{ 0.35, 0.8 } } };
 
 /// One of a row shown by an icon (light, dark, the system's, Configuração, Sair): 32 by 28, the chosen one in the

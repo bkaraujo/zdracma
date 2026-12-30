@@ -27,6 +27,7 @@ const texts = @import("infrastructure/ui/widgets/text.zig");
 /// What was pressed on the project.
 pub const Pressed = union(enum) { none, archive, reopen, edit, add, item: records.Item };
 
+/// The columns of what each group of expense expects and spent, by the indexes `groupTable` uses.
 const group_columns = [_]tables.Column{
     .{ .title = messages.text("projects.ui.group"), .width = .{ .grow = 100 } },
     .{ .title = messages.text("projects.ui.expected"), .width = .{ .upto = .{ .most = 140, .weight = 140 } }, .alignment = .right },
@@ -35,6 +36,7 @@ const group_columns = [_]tables.Column{
     .{ .title = messages.text("projects.ui.progress"), .width = .{ .upto = .{ .most = 110, .weight = 110 } }, .alignment = .right },
 };
 
+/// The columns of the items, which their foot (`total`) follows too.
 const item_columns = [_]tables.Column{
     .{ .title = messages.text("projects.ui.item.description"), .width = .{ .grow = 100 } },
     .{ .title = messages.text("projects.ui.item.category"), .width = .{ .grow = 100 } },
@@ -58,6 +60,7 @@ pub fn bar(ui: *Ui, theme: *const Theme, key: uis.Key, done: f32) !void {
     try ui.paint(.{ .patch = .{ .span = span, .color = theme.palette.accent, .radius = radius } });
 }
 
+/// How far the two tables of the project, its groups and its items, are scrolled.
 pub const View = struct {
     groups: lists.Scroll = .{},
     items: lists.Scroll = .{},

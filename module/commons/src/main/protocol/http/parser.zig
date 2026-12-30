@@ -9,6 +9,7 @@ const headers_mod = @import("protocol/http/headers.zig");
 const message = @import("protocol/http/message.zig");
 const status_mod = @import("protocol/http/status.zig");
 
+/// The most a message may take; the client bounds the replies it reads with the same limits.
 pub const Limits = struct {
     /// Request line plus fields, in bytes.
     max_head: usize = 16 * 1024,
@@ -29,6 +30,7 @@ fn sameBody(_: []const u8, _: []const u8) ?usize {
     return null;
 }
 
+/// Why a message could not be read; `statusOf` says which ones the server answers, and with what.
 pub const Error = error{
     /// The peer closed before a full request: nothing to answer.
     ConnectionClosed,

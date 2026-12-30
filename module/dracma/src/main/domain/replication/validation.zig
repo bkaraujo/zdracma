@@ -191,7 +191,9 @@ fn written(replica: *const replicas.Replica, scratch: Allocator, sent: model.Tra
     return kept(.{ .transaction_written = transaction }, try writtenRefusal(replica, scratch, transaction));
 }
 
+/// More is given back than was paid.
 const refund_over = Refusal.rule("transaction.refund.over");
+/// A refund says no item: the dash stands for the name it lacks.
 const refund_nameless = Refusal.rule("transaction.refund.item").with("item", .{ .text = "—" });
 
 /// No installment past the last one, each leg with the number and the due day its kind has, and each one balanced.

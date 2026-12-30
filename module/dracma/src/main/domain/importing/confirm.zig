@@ -14,6 +14,7 @@ const Id = ids.Id;
 const refusals = @import("domain/shared/refusal.zig");
 const Refusal = refusals.Refusal;
 
+/// The document, the account it goes into and the lines chosen to be written.
 pub const Spec = struct {
     document: documents.Document,
     account: Id,
@@ -26,6 +27,7 @@ pub const Spec = struct {
 /// The line refused; null is the whole.
 pub const LineRefusal = struct { index: ?i64 = null, refusal: Refusal };
 
+/// All that is to be written, or the first refusal found, which leaves the ledger as it is.
 pub const Result = union(enum) { done: written.Changes, refused: LineRefusal };
 
 /// Only decides; `changes.apply` writes.

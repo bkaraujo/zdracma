@@ -8,6 +8,7 @@ const ids = @import("domain/shared/id.zig");
 const texts = @import("infrastructure/persistence/cell_text.zig");
 const tables = @import("infrastructure/persistence/transaction_table.zig");
 
+/// The columns of a row, in the order `map` reads the cells and `values` gives the parameters.
 pub const columns = [_][]const u8{
     tables.id,
     tables.installments,
@@ -19,9 +20,12 @@ pub const columns = [_][]const u8{
     tables.updated,
 };
 
+/// A row read, one cell for each of `columns`.
 pub const Cells = [columns.len]executors.Cell;
+/// A row to write, one parameter for each of `columns`.
 pub const Params = [columns.len]executors.Param;
 
+/// `BadRow`: a cell that is missing or that does not read as its column.
 pub const Error = error{BadRow} || Allocator.Error;
 
 /// The texts are copied into `arena`; the legs are none, and the mark of realized is the one of the legs.

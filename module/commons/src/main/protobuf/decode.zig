@@ -12,6 +12,7 @@ const schema = @import("protobuf/schema.zig");
 const Field = schema.Field;
 const wire = @import("protobuf/wire.zig");
 
+/// Why the bytes can't be read as the message asked.
 pub const Error = wire.Error || scalar.Error || Allocator.Error || error{
     /// A known field came with a wire type that is not its own.
     WrongType,
@@ -74,6 +75,7 @@ fn Frame(comptime T: type) type {
     };
 }
 
+/// Where a read is: a copy goes down to each nested message with its `depth`, and all share the same `memory`.
 const Context = struct {
     arena: Allocator,
     max_depth: u32,

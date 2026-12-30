@@ -23,6 +23,7 @@ fn Named(comptime T: type) type {
 /// The variables of a block. Those of a `flow` one (`@if`, `@each`, `@for`) reach the globals: assigning one there changes it.
 pub const Scope = struct { names: Named(Value) = .empty, parent: ?*Scope = null, flow: bool = false };
 
+/// A mixin or a function: `parameters` as written between its parentheses; it runs in `module`, the sheet that has it.
 pub const Callable = struct { parameters: []const u8, body: []const Node, module: *Module };
 
 /// What `@use` names: another sheet or a module of Sass.
@@ -67,6 +68,8 @@ const conditional = [_][]const u8{ "media", "supports", "container", "layer" };
 /// Those of Sass this subset doesn't have.
 const refused = [_][]const u8{ "extend", "forward", "while", "at-root", "debug", "warn", "error" };
 
+/// Runs a sheet and those it uses into `out`. It frees nothing: `a` should be an arena. `position` follows the
+/// statement being run, so that on an error it says where.
 pub const Evaluator = struct {
     a: Allocator,
     source: Source,
@@ -304,6 +307,7 @@ pub const Evaluator = struct {
     // At-rules.
 
     fn atRule(self: *Evaluator, frame: *const Frame, name: []const u8, prelude: []const u8, body: ?[]const Node) Error!?Value {
+        // The at-rules of Sass; one of any other name is of CSS.
         const Kind = enum { mixin, function, include, content, each, @"for", @"return", use };
         const kind = std.meta.stringToEnum(Kind, name) orelse {
             try self.cssRule(frame, name, prelude, body);

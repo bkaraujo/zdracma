@@ -17,6 +17,7 @@ const ids = @import("domain/shared/id.zig");
 const Id = ids.Id;
 const Money = @import("domain/shared/money.zig").Money;
 
+/// What came into the accounts of money in a month, and what went out of them.
 pub const Moved = struct { month: date.YearMonth, incoming: Money, outgoing: Money };
 
 /// Início: the months, the oldest first, and what came in and went out in all of them.
@@ -31,11 +32,13 @@ pub const Cell = struct { value: Money, share: ?i64 = null, heat: Heat = .none }
 /// Receitas, an account right under Despesas, or the result.
 pub const Kind = enum { income, expense, result };
 
+/// A line of the table of Evolução.
 pub const Row = struct {
     /// None for the result.
     id: ?Id,
     name: []const u8,
     kind: Kind,
+    /// Of a group right under Despesas, as Plano de contas numbers them; 0 for the others.
     color: u32,
     /// The twelve months, then the total and the average.
     cells: [14]Cell,
@@ -43,6 +46,7 @@ pub const Row = struct {
     depth: u8 = 0,
 };
 
+/// Evolução of a year; the result is always the last row.
 pub const Evolution = struct { year: u16, rows: []const Row };
 
 /// Evolução of `year`, the months gone by as of `today`; with `planned`, the planned count too. With `all`, every account
@@ -66,6 +70,7 @@ pub const Entry = struct { transaction: Id, day: date.Date, description: []const
 /// What a value is: the path of its account ("Despesas › Moradia"), the value, and its transactions, the latest first.
 pub const Detail = struct { title: []const u8, value: Money, entries: []const Entry };
 
+/// Reads `ledger` and changes nothing.
 pub const OverviewUseCase = struct {
     ledger: *const Ledger,
 

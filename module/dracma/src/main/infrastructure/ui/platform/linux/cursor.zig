@@ -37,6 +37,7 @@ pub const Source = struct {
 /// A shape made into a buffer: the memory behind it, the hot spot and the scale, in the surface's terms.
 const Made = struct { buffer: u32, pixels: []u32, hot: [2]i32, scale: i32 };
 
+/// The pointer's image in the session: which one is shown, and the ones made from the theme, kept until `deinit`.
 pub const Cursor = struct {
     /// Of the last `wl_pointer.enter`: what setting the image asks for.
     serial: u32 = 0,
@@ -99,6 +100,7 @@ pub fn show(session: *Session, shape: Shape) Error!void {
     try session.out.send(session.ids.get(.pointer), protocol.pointer_set_cursor, .{ cursor.serial, surface, made.hot[0], made.hot[1] });
 }
 
+/// Damage of this size covers the whole image, whatever its own.
 const max: i32 = std.math.maxInt(i32);
 
 /// The buffer of `shape`, made the first time from the theme; null without a theme or an image of it.

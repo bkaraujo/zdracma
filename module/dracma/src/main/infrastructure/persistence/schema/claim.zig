@@ -4,10 +4,13 @@
 //! the process dies: the connection that claims stays open while the process runs.
 const pg = @import("commons/persistence/driver/postgresql.zig");
 
+/// Scope of the log lines of this file.
 const module_name: []const u8 = "dracma.infrastructure.persistence.schema";
 
+/// How the database is claimed: `exclusive` by a `standalone`, `shared` by each `server`.
 pub const Kind = enum { exclusive, shared };
 
+/// Why a claim was not had, besides what the connection itself fails with.
 pub const Error = error{
     /// Another `dracma` holds the database: a `standalone`, or a `server` when this is a `standalone`.
     DatabaseInUse,

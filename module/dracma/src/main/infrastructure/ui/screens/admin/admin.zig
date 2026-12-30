@@ -228,6 +228,7 @@ pub const Administration = struct {
     }
 };
 
+/// The most the content of the screen is wide, in logical pixels.
 const wide = 1200;
 
 /// The screen, in the shell's content.

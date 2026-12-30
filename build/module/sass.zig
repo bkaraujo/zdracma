@@ -20,6 +20,7 @@ pub fn main(init: std.process.Init) !void {
     try std.Io.Dir.cwd().writeFile(io, .{ .sub_path = args[3], .data = text });
 }
 
+/// Where `read` finds the sheets: the context of the `scss.Source`.
 const Directory = struct { dir: std.Io.Dir, io: std.Io };
 
 fn compiled(arena: std.mem.Allocator, from: Directory, name: []const u8, position: *scss.Position) ![]const u8 {

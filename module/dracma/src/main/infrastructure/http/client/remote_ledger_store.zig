@@ -14,10 +14,13 @@ const Id = @import("domain/shared/id.zig").Id;
 const remotes = @import("infrastructure/http/client/remote.zig");
 const wire = @import("infrastructure/http/wire/ledger_wire.zig");
 
+/// Scope of the log lines of this file.
 const module_name: []const u8 = "dracma.infrastructure.http.client";
 
+/// What reading or keeping a ledger may fail with; `refusedAs` tells which one each status of the server is.
 pub const Error = remotes.Error || error{ Changed, Denied, Expired, Refused, Unclaimed, NoLedger, Invalid };
 
+/// Owns only `versions`: the ledgers it loads are of who asks for them.
 pub const RemoteLedgerStore = struct {
     remote: *remotes.Remote,
     /// The version of each ledger as it was last read or kept.

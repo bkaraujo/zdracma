@@ -9,6 +9,7 @@ const surfaces = @import("infrastructure/ui/gfx/cpu/surface.zig");
 const Surface = surfaces.Surface;
 const sources = @import("infrastructure/ui/gfx/sources.zig");
 
+/// Where the glyphs and the images come from, and the color each dirty rectangle is cleared with.
 pub const Sources = struct {
     glyphs: sources.GlyphSource,
     images: sources.ImageSource,
@@ -65,6 +66,7 @@ fn boundsOf(command: commands.Command) ?Rect {
 /// The last opaque square-cornered fills of a list that take at least an eighth of the area drawn: what comes before one
 /// of them and is inside it is never seen.
 const Covers = struct {
+    /// A fill by its place in the list, and what of it the clip lets show.
     const Cover = struct { index: usize = 0, rect: Rect = .empty };
 
     items: [4]Cover = @splat(.{}),
@@ -143,6 +145,7 @@ fn image(surface: Surface, area: Rect, value: commands.Image, source: sources.Im
 /// in 1/256.
 const Sample = struct { first: u32, second: u32, weight: u32 };
 
+/// One axis of an image scaled: where it starts and how long it is in the surface (`dest`), and its size in the source.
 const Axis = struct {
     start: i32,
     dest: i64,

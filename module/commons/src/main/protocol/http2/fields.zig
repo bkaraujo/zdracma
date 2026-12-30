@@ -7,6 +7,7 @@ const message = @import("protocol/http/message.zig");
 const parser = @import("protocol/http/parser.zig");
 const hpack = @import("protocol/http2/hpack.zig");
 
+/// Why the fields of a stream make no request, and what the client gets for it.
 pub const Error = error{
     /// Not a valid request of HTTP/2: the stream is reset with PROTOCOL_ERROR.
     Malformed,
@@ -29,6 +30,7 @@ pub fn connectionSpecific(name: []const u8) bool {
     return false;
 }
 
+/// The pseudo-fields of a request (`:method` and the others) as they arrive; null while one has not come.
 const Pseudo = struct {
     method: ?[]const u8 = null,
     scheme: ?[]const u8 = null,

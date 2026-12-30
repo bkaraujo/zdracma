@@ -4,6 +4,7 @@
 
 const std = @import("std");
 
+/// What stops a document halfway, from the source or from the processor.
 pub const Error = error{
     OutOfMemory,
     /// The source is not valid; the emitter says where in its own `position`.
@@ -32,6 +33,7 @@ pub const Depth = struct {
     }
 };
 
+/// A value with nothing inside, as the source gives it.
 pub const Scalar = union(enum) {
     null,
     boolean: bool,
@@ -40,10 +42,12 @@ pub const Scalar = union(enum) {
     string: []const u8,
 };
 
+/// The receiver of the events, whatever its type. It borrows its target, which must outlive it.
 pub const Processor = struct {
     ptr: *anyopaque,
     table: *const Table,
 
+    /// One function per event; the first argument is always `ptr`.
     pub const Table = struct {
         start_map: *const fn (*anyopaque) Error!void,
         key: *const fn (*anyopaque, []const u8) Error!void,
@@ -56,6 +60,7 @@ pub const Processor = struct {
     /// A processor over `target`, a pointer to a struct with `startMap`, `key`, `endMap`, `startList`, `endList` and `scalar`.
     pub fn from(target: anytype) Processor {
         const T = @typeInfo(@TypeOf(target)).pointer.child;
+        // The functions of the table for `T`: each gives `ptr` its type back and calls the method of the same name.
         const Bridge = struct {
             fn self(ptr: *anyopaque) *T {
                 return @ptrCast(@alignCast(ptr));

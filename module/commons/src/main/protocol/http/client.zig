@@ -18,13 +18,16 @@ const parser = @import("protocol/http/parser.zig");
 const Wire = @import("protocol/http/wire.zig").Wire;
 const http2 = @import("protocol/http2/client.zig");
 
+/// Scope of the log lines of this file.
 const module_name: []const u8 = "commons.protocol.http";
 
+/// What the client may speak: `auto` tries HTTP/2 first and falls back to HTTP/1.1; `http1` never tries HTTP/2.
 pub const Protocol = enum { auto, http1 };
 
 /// The protocol the server answered in.
 pub const Spoken = enum { http2, http1 };
 
+/// Which server to call, how long to wait for it and how much to take from it.
 pub const Config = struct {
     host: []const u8,
     port: u16,
@@ -36,6 +39,7 @@ pub const Config = struct {
     limits: parser.Limits = .{ .max_body = 64 * 1024 * 1024 },
 };
 
+/// Why a call had no reply, the same for both protocols.
 pub const Error = error{
     /// The server could not be reached, or stopped answering.
     Unreachable,
@@ -58,6 +62,7 @@ const Link = struct {
     out: [16 * 1024]u8,
 };
 
+/// Holds at most one connection, opened when a call needs one and kept for the next. Not for concurrent calls.
 pub const Client = struct {
     gpa: Allocator,
     io: Io,
@@ -161,6 +166,7 @@ pub const Client = struct {
     // coverage: off
     fn reach(self: *const Client) Error!net.Stream {
         const host = net.HostName.init(self.config.host) catch return error.Unreachable;
+        // Whichever ends first: the connection, or the wait for it.
         const Raced = union(enum) {
             connected: net.HostName.ConnectError!net.Stream,
             expired: Io.Cancelable!void,

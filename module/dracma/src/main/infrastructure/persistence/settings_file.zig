@@ -5,7 +5,9 @@ const Io = std.Io;
 
 const domain = @import("domain/preferences/settings.zig");
 
+/// Scope of the log lines of this file.
 const module_name: []const u8 = "dracma.infrastructure.persistence";
+/// The preferences; without the file, all are at their defaults.
 pub const file_name = "settings.txt";
 /// The theme chosen at the foot of the menu, by its name.
 pub const theme_file = "theme.txt";

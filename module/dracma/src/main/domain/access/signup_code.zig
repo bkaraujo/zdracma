@@ -5,6 +5,7 @@ const std = @import("std");
 
 /// No 0, O, 1, I nor L, which are read one for another.
 const alphabet = "ABCDEFGHJKMNPQRSTUVWXYZ23456789";
+/// Characters of a code, without the dash it is shown with.
 pub const len = 8;
 /// How long a code is good for.
 pub const lasts_ms: u64 = 24 * std.time.ms_per_hour;

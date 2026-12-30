@@ -4,6 +4,7 @@ const std = @import("std");
 
 const group = @import("build/tools/group.zig");
 
+/// A line past the limit: `number` counts from 1 and `length` is in characters.
 pub const Line = struct { number: usize, length: usize };
 
 pub const Context = u32;

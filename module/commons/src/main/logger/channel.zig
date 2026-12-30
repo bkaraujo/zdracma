@@ -2,8 +2,10 @@
 //! and give `write` as a function. The logger does not own the channel: whoever made it keeps it alive until it is
 //! removed from the logger (`logger.removeChannel`).
 
+/// Receives the `context` of the channel and a line without its line break, which is only valid during the call.
 pub const WriteFn = *const fn (context: ?*anyopaque, line: []const u8) void;
 
+/// A destination as the logger holds it: `context` is the state of who made it, null when it has none.
 pub const Channel = struct {
     context: ?*anyopaque = null,
     write_fn: WriteFn,

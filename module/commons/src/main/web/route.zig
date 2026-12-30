@@ -9,12 +9,14 @@ const message = @import("protocol/http/message.zig");
 const method_mod = @import("protocol/http/method.zig");
 const request_mod = @import("web/request.zig");
 
+/// The function that answers a route; `context` is handed back to it as it was given.
 pub const Handler = struct {
     context: ?*anyopaque = null,
     /// An error is logged and answered with a 500 `Problem`; answer expected failures yourself.
     call: *const fn (context: ?*anyopaque, request: *request_mod.WebRequest) anyerror!message.Response,
 };
 
+/// What the router matches and what runs then.
 pub const Route = struct {
     method: method_mod.Method,
     /// Borrowed: it must outlive the router (a literal does).
@@ -24,6 +26,7 @@ pub const Route = struct {
     handler: Handler,
 };
 
+/// Why `validate` refuses a template: badly written, or the same `{name}` twice.
 pub const TemplateError = error{ InvalidTemplate, DuplicateParameter };
 
 /// Must start with `/`; `{name}` is `[A-Za-z][A-Za-z0-9]*` and appears once; braces anywhere else are refused.

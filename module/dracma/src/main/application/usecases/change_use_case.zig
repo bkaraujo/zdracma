@@ -23,6 +23,7 @@ const ids = @import("domain/shared/id.zig");
 const refusals = @import("domain/shared/refusal.zig");
 const Refusal = refusals.Refusal;
 
+/// Which event a change writes.
 const Tag = std.meta.Tag(events.Payload);
 
 /// Writes what the use case decided, as one event of `tag`.
@@ -33,6 +34,7 @@ fn written(book: LedgerBook, scratch: Allocator, comptime tag: Tag, outcome: any
     }
 }
 
+/// Every change goes through `book`, which has the ledger they are decided on.
 pub const ChangeUseCase = struct {
     book: LedgerBook,
 

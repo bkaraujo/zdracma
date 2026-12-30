@@ -8,8 +8,10 @@ const Writer = std.Io.Writer;
 
 const huffman = @import("protocol/http2/huffman.zig");
 
+/// One header field, pseudo-fields included. It only borrows its slices.
 pub const Field = struct { name: []const u8, value: []const u8 };
 
+/// Why a header block was not decoded.
 pub const Error = error{
     /// A block that does not decode: an index of no entry, an integer too large, a string past the end, bad Huffman,
     /// or a size update above the limit or after a field.
@@ -146,6 +148,7 @@ pub const DynamicTable = struct {
     }
 };
 
+/// Reads the header blocks of a connection, all of them and in order: each may change the table the next one needs.
 pub const Decoder = struct {
     table: DynamicTable,
 

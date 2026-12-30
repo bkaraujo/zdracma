@@ -127,6 +127,8 @@ pub const Forms = struct {
 /// The session ended on the server.
 pub const expired_key = "access.session.expired";
 
+/// The state of the gate, kept while the window is open: who is signed in, the ledger open (null until one is) and
+/// what the screens of access keep. `deinit` closes a session still open.
 pub const Gate = struct {
     facade: facades.AccessFacade,
     /// Where the facade is asked; none, and it is asked at once.

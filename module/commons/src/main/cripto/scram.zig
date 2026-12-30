@@ -6,12 +6,17 @@ const Sha256 = std.crypto.hash.sha2.Sha256;
 const base64 = std.base64.standard;
 const digest = Sha256.digest_length;
 
+/// The name PostgreSQL knows this mechanism by: sent when signing in, and the start of a verifier.
 pub const mechanism = "SCRAM-SHA-256";
 /// `n,,` in base64: no channel binding.
 const binding = "c=biws";
 
+/// `AuthenticationFailed`: the server did not prove it knows the password. `MalformedChallenge`: what it asked is not
+/// in the form expected, does not continue our nonce, or takes more than `max_rounds`.
 pub const Error = error{ AuthenticationFailed, MalformedChallenge };
 
+/// One sign-in: `first`, then `final` with the challenge, then `verify` with the answer. The messages are slices of its
+/// own buffers, valid while it stays in place.
 pub const Client = struct {
     nonce: [24]u8,
     first_buffer: [64]u8 = undefined,
@@ -103,6 +108,7 @@ fn clientProof(salted: *const [digest]u8, message: []const u8) [digest]u8 {
     return proof;
 }
 
+/// The answer of the server to `first`: `nonce` is a slice of its text, the salt is decoded here.
 const Challenge = struct {
     nonce: []const u8,
     salt_buffer: [64]u8,

@@ -13,11 +13,13 @@ const money = @import("domain/shared/money.zig");
 const Money = money.Money;
 const refusals = @import("domain/shared/refusal.zig");
 
+/// `span` months from `first`; `planned` counts the legs only planned too, and `today` tells which months elapsed.
 pub const Spec = struct { first: date.YearMonth, span: u16, planned: bool = false, today: date.Date };
 
 /// The value of an account includes its subaccounts; the average is of the months elapsed.
 pub const Row = struct { account: Id, values: []Money, total: Money = .zero, average: Money = .zero };
 
+/// The report; the values of each row are in the same positions as `months`.
 pub const Evolution = struct {
     months: []const date.YearMonth,
     /// The roots of income and expense, each followed by its descendants.

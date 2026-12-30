@@ -31,6 +31,7 @@ pub const Keymap = struct {
 /// The shortest wait before a key held repeats, whatever the system says: a quick tap is one key.
 pub const min_delay: u32 = 200;
 
+/// The keyboard of the session: the layout, the modifiers in effect and the key that repeats.
 pub const Keyboard = struct {
     /// Null where there is none (some tests): then the keys are not read.
     keymap: ?Keymap = null,

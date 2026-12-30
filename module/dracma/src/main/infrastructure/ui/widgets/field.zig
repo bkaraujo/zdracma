@@ -10,6 +10,7 @@ const Ui = uis.Ui;
 const editors = @import("infrastructure/ui/widgets/editor.zig");
 const Editor = editors.Editor;
 
+/// How a field looks; the `placeholder` shows, muted, while there is no text.
 pub const Options = struct {
     placeholder: []const u8 = "",
     width: uis.Size = .{ .grow = 1 },
@@ -19,6 +20,7 @@ pub const Options = struct {
     secret: bool = false,
 };
 
+/// What a secret is drawn from, a slice of it: a longer secret shows only this many stars.
 const stars: [256]u8 = @splat('*');
 
 /// What the field shows of the text: a star for each character of a secret.
@@ -48,6 +50,7 @@ fn textAt(editor: *const Editor, at: usize, secret: bool) usize {
     return index;
 }
 
+/// What happened to the field on this frame: its text changed, Enter was pressed, and whether it has the keyboard.
 pub const Result = struct { changed: bool = false, submitted: bool = false, focused: bool = false };
 
 pub fn field(ui: *Ui, theme: *const themes.Theme, key: uis.Key, editor: *Editor, options: Options) !Result {

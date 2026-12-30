@@ -15,6 +15,7 @@ const texts = @import("infrastructure/importing/bank/texts.zig");
 const history_column: texts.Span = .{ .from = 145, .to = 400 };
 const value_column: texts.Span = .{ .from = 400 };
 
+/// A movement or a balance as it is written: its day, history and value, and the lines under it (`details`).
 pub const Entry = struct {
     day: date.Date,
     history: []const u8,
@@ -35,10 +36,13 @@ pub const Entry = struct {
     }
 };
 
+/// The entries read so far, line by line; they live in the arena `a`.
 const Reader = struct {
     a: Allocator,
+    /// The last day of the statement, which gives the year of a day written without it.
     last_day: date.Date,
     entries: std.ArrayList(Entry) = .empty,
+    /// A value that came before its entry; empty when there is none.
     waiting: []const u8 = "",
 
     fn current(self: *Reader) ?*Entry {

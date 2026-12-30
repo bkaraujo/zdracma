@@ -28,6 +28,8 @@ const roles = [_]dropdowns.Option{ .{ .text = access.invitable[0].name() }, .{ .
 /// Leaving carries the user of the session.
 pub const Confirm = union(enum) { remove: struct { user: Id, name: gates.Kept(4 * access.name_max) }, leave: Id, delete };
 
+/// What the screen keeps between frames: its fields, the dialog open and what was refused. `login` and `role` are of
+/// Convidar; `typed` is the name typed again to remove the ledger.
 pub const Membership = struct {
     name: editors.Editor,
     /// The name shown was taken from the ledger open; a new one takes it again.
@@ -69,6 +71,7 @@ pub const Membership = struct {
     }
 };
 
+/// The most the content of the screen is wide, in logical pixels.
 const wide = 880;
 
 /// The screen, in the shell's content.

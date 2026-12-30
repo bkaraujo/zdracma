@@ -5,6 +5,7 @@ const Allocator = std.mem.Allocator;
 
 const message = @import("protocol/http/message.zig");
 
+/// One request on its way to its handler; valid only during the call.
 pub const WebRequest = struct {
     http: *message.Request,
     /// Dies when the response is written.

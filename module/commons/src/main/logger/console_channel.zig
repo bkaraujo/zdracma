@@ -5,6 +5,7 @@ const builtin = @import("builtin");
 
 const channel = @import("logger/channel.zig");
 
+/// The channel the logger starts with; it has no state.
 pub const console: channel.Channel = .{ .write_fn = &writeLine };
 
 fn writeLine(_: ?*anyopaque, line: []const u8) void {

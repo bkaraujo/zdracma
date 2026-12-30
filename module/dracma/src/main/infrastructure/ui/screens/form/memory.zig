@@ -106,6 +106,7 @@ pub fn lines(ui: *Ui, theme: *const themes.Theme, found: []const Line) !void {
     }
 }
 
+/// The columns of the transactions; narrow, as they go in the side panel.
 const columns = [_]tables.Column{
     .{ .title = messages.text("entry.ui.date"), .width = .{ .upto = .{ .most = 88, .weight = 88 } } },
     .{ .title = messages.text("entry.ui.description"), .width = .{ .grow = 44 } },

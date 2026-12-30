@@ -7,6 +7,7 @@ const bytes = @import("infrastructure/ui/gfx/font/bytes.zig");
 /// Subtables kept; more are left out.
 pub const max_subtables = 4;
 
+/// The pairs of each subtable kept, 6 bytes each and sorted, inside the font's bytes.
 pub const Table = struct {
     pairs: [max_subtables][]const u8 = undefined,
     count: u8 = 0,

@@ -5,6 +5,7 @@ const schema = @import("protobuf/schema.zig");
 const Encoding = schema.Encoding;
 const wire = @import("protobuf/wire.zig");
 
+/// Why a number read from the wire is not a value of the field.
 pub const Error = error{
     /// The number does not fit the Zig type of the field.
     OutOfRange,

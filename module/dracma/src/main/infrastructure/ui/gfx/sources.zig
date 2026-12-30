@@ -12,6 +12,7 @@ pub const Coverage = struct {
     top: i16,
 };
 
+/// Where a backend gets the glyphs; in the app, the cache of `glyphs.zig`.
 pub const GlyphSource = struct {
     context: *anyopaque,
     coverageFn: *const fn (context: *anyopaque, key: commands.GlyphKey) ?Coverage,
@@ -30,6 +31,7 @@ pub const ImagePixels = struct {
     stride: u32,
 };
 
+/// Where a backend gets the images; in the app, `images.zig`.
 pub const ImageSource = struct {
     context: *anyopaque,
     pixelsFn: *const fn (context: *anyopaque, id: commands.ImageId) ?ImagePixels,

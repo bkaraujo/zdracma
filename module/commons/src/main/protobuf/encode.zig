@@ -10,6 +10,7 @@ const schema = @import("protobuf/schema.zig");
 const Field = schema.Field;
 const wire = @import("protobuf/wire.zig");
 
+/// Why a message can't be written.
 pub const Error = Writer.Error || error{
     /// A `.string` field that is not UTF-8.
     InvalidUtf8,

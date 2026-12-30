@@ -27,6 +27,7 @@ pub const Choice = struct { index: u32, include: bool, category: ?Id = null, des
 /// Why a line goes where it goes: a rule, the history of its name, the client's choice, or nothing yet.
 pub const Source = enum { none, rule, history, chosen };
 
+/// A line of the document as the screen shows it, the client's choice already in it.
 pub const Line = struct {
     index: u32,
     day: date.Date,
@@ -45,8 +46,10 @@ pub const Line = struct {
     source: Source,
 };
 
+/// An account the document may go into.
 pub const Account = struct { id: Id, name: []const u8 };
 
+/// The document against an account, and what the choices come to.
 pub const Review = struct {
     document: Document,
     /// Those the document may go into, in the order of the chart.
@@ -69,6 +72,7 @@ pub const Review = struct {
 /// A transaction held in the queue of conflicts: why, an account of it deleted or its month closed.
 pub const Held = struct { id: Id, day: date.Date, description: []const u8, account_deleted: bool, amount: Money };
 
+/// Reads `ledger` and changes nothing: importing is up to `ChangeUseCase`, with what `specOf` makes.
 pub const ReviewUseCase = struct {
     ledger: *const Ledger,
 

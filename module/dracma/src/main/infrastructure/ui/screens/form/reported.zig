@@ -33,17 +33,20 @@ const Key = struct {
     }
 };
 
+/// A question to the server: of which ledger, and the report asked.
 const Args = struct { ledger: Id, asked: facades.Asked };
 
 fn perform(facade: facades.ReportFacade, scratch: Allocator, args: Args) facades.Answer {
     return facade.read(scratch, args.ledger, args.asked);
 }
 
+/// The report asked of the facade through the runner, answered by `perform`.
 const Asking = runners.Ask(facades.ReportFacade, Args, facades.Answer, perform);
 
 /// What there is to draw: the report, that it is on its way, or that it could not be read (the notice said why).
 pub const Found = union(enum) { ready: *const reports.Report, loading, failed };
 
+/// One report of a screen, kept until what it depends on (`Key`) changes. What `get` gives points into it.
 pub const Reported = struct {
     /// Where `value` lives; emptied when another report takes its place.
     arena: std.heap.ArenaAllocator,

@@ -28,6 +28,7 @@ pub const Line = struct {
     }
 };
 
+/// What the project expects and spent in an account of expense right below the root, those under it included.
 pub const Group = struct {
     account: Id,
     expected: Money,
@@ -48,12 +49,14 @@ pub const Summary = struct {
     }
 };
 
+/// A project by item and by group of expense, all its time.
 pub const Report = struct {
     /// In the order of creation.
     lines: []const Line,
     /// The groups with something expected or spent, in the order of the chart.
     groups: []const Group,
     expected: Money,
+    /// How many have a leg on an item of the project.
     transactions: u32,
 
     /// Spent is what the groups of expense moved.
@@ -208,6 +211,7 @@ fn isGroup(ledger: *const Ledger, account: Id) bool {
     return ledger.chart.group(found) == found;
 }
 
+/// A transaction on an item, and what its legs there spend, realized or not.
 pub const Entry = struct { transaction: Transaction, value: Money };
 
 /// The transactions on the item, by day of purchase, then text, then id.

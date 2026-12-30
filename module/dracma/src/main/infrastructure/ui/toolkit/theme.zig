@@ -47,6 +47,7 @@ pub const Palette = struct {
     stripe: Color,
 };
 
+/// The gaps and paddings, in logical pixels: the `--space-` properties of the sheet.
 pub const Space = struct { small: i32, medium: i32, large: i32, huge: i32 };
 
 /// Points (1/72 in at scale 1, as the font's units in pixels).
@@ -56,6 +57,7 @@ pub const Sizes = struct { caption: u16, body: u16, title: u16, heading: u16, di
 pub const regular: commands.FontId = @fromBackingInt(@intCast(0));
 pub const bold: commands.FontId = @fromBackingInt(@intCast(1));
 
+/// All a widget takes its look from. Only the palette changes with the scheme: the rest is read from the sheet.
 pub const Theme = struct {
     palette: Palette,
     space: Space = css.properties(Space, sheet, root, "space-"),
@@ -67,8 +69,11 @@ pub const Theme = struct {
     layout: Layout = css.properties(Layout, sheet, root, "layout-"),
 };
 
+/// The CSS the values are read from, while compiling.
 const sheet = @embedFile("theme.css");
+/// The rule of the sheet with the light colors and what both schemes share.
 const root = ":root";
+/// The measures of `Theme` whose properties have no prefix in the sheet.
 const frame = css.properties(struct { radius: u16, row: i32 }, sheet, root, "");
 
 /// The text style of `points` in `font`, at the UI's `scale` (1/120).
@@ -90,6 +95,7 @@ fn rgb(value: u24) Color {
 /// The screen's frame (E3.7): side bar, top bar and the panel that opens on the right.
 pub const Layout = struct { sidebar: i32, sidebar_collapsed: i32, topbar: i32, panel: i32 };
 
+/// Which of the two palettes shows; what the user chose, which may follow the system, is `Choice` of the shell.
 pub const Scheme = enum { light, dark };
 
 /// Series of charts and categories, the same in both schemes: blue, amber, cyan, green, purple, orange, pink, teal,

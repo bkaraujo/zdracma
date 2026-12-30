@@ -24,6 +24,7 @@ const texts = @import("infrastructure/ui/widgets/text.zig");
 /// The accounts that may be a side, in the order of the chart, and their names as options of the lists.
 const Offered = struct { ids: []const Id, options: []const dropdowns.Option };
 
+/// The dialog between frames, with the new entry as typed; `sides` are the lists of `from` and `to`.
 pub const Entry = struct {
     open: bool = false,
     /// Of the entry being written, made as the dialog opens: sent again after an answer that was lost, it is the same.

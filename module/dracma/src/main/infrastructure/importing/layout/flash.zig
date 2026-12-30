@@ -8,7 +8,9 @@ const Document = documents.Document;
 const date = @import("domain/shared/date.zig");
 const money = @import("domain/shared/money.zig");
 
+/// The first line of the file, by which it is known.
 pub const header = "Data,Hora,Movimentação,Valor,Meio de Pagamento,Saldo";
+/// A movement and the balance after it.
 const Row = struct { line: documents.ParsedLine, balance: money.Money };
 
 pub fn accepts(text: []const u8) bool {

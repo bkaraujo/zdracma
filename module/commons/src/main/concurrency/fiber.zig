@@ -15,6 +15,7 @@ const reactor_module = @import("concurrency/reactor.zig");
 const Reactor = reactor_module.Reactor;
 const thread_pool = @import("concurrency/thread_pool.zig");
 
+/// Scope of the log lines of this file.
 const module_name: []const u8 = "commons.concurrency";
 
 /// Whether fibers run on this target: Linux, on an architecture `std.Io.fiber` switches.
@@ -25,11 +26,13 @@ pub const Interest = reactor_module.Interest;
 pub const ParkError = reactor_module.ParkError;
 pub const Ticket = reactor_module.Ticket;
 
+/// How a fiber is made (`Fiber.init`).
 pub const Options = struct {
     /// Stack of each fiber, in KiB, above its guard page; only the pages it touches take memory.
     stack_kb: u32 = 256,
 };
 
+/// The system gave no memory for the stack, or could not protect its guard page.
 pub const InitError = error{SystemResources};
 
 /// What the fiber's code does: `body` runs on the fiber's stack; `finished` runs once it returned, on the thread that ran
@@ -53,6 +56,7 @@ const Request = union(enum) {
 /// Where the first switch into a fiber lands: the top of its stack, holding the fiber.
 const Start = struct { fiber: *Fiber };
 
+/// A body and the stack it runs on, which `deinit` unmaps. Whoever makes it owns it and must not move it after `init`.
 pub const Fiber = struct {
     reactor: *Reactor,
     hooks: Hooks,

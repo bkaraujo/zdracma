@@ -5,7 +5,9 @@ const std = @import("std");
 const Allocator = std.mem.Allocator;
 const Io = std.Io;
 
+/// The name of the app for the desktop: the `app_id` of the window, and the name of its icon and of its entry.
 pub const app_id = "br.comunidade.dracma";
+/// Where the icon and the entry go, from the data directory.
 pub const icon_dir = "icons/hicolor/256x256/apps";
 pub const icon_file = icon_dir ++ "/" ++ app_id ++ ".png";
 pub const entry_dir = "applications";

@@ -8,8 +8,10 @@ const std = @import("std");
 const commands = @import("infrastructure/ui/gfx/commands.zig");
 const Rect = commands.Rect;
 
+/// The index of no node: the parent of a root, or the end of a list of children.
 pub const none: u32 = std.math.maxInt(u32);
 
+/// The way the children of a box follow one another: side by side, or one under the other.
 pub const Axis = enum { row, column };
 
 /// `grow`: the weight of the room left it takes along its parent's axis; across, any weight fills the parent.
@@ -22,6 +24,7 @@ pub const Justify = enum { start, center, end, between };
 /// Where a child goes across the axis; `stretch` fills it.
 pub const Align = enum { start, center, end, stretch };
 
+/// The room between a box and its content, on each side, in physical pixels.
 pub const Insets = struct {
     left: i32 = 0,
     top: i32 = 0,

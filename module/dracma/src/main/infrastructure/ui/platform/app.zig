@@ -11,6 +11,7 @@ const events = @import("infrastructure/ui/platform/event.zig");
 /// on its own, a notice, counts from it).
 pub const Frame = struct { area: commands.Rect, scale: u16, fonts: []const fonts.Font, now: i64 = 0 };
 
+/// What the platform does for the app; handed to it with each event.
 pub const Host = struct {
     context: *anyopaque,
     /// `text` becomes the clipboard's; false when the system has no clipboard.
@@ -27,6 +28,7 @@ pub const Host = struct {
     }
 };
 
+/// The app as the platform sees it; `context` is the app's own, given back to each function.
 pub const App = struct {
     context: *anyopaque,
     /// True when the window must be drawn again.

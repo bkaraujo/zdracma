@@ -19,6 +19,7 @@ const lists = @import("infrastructure/ui/widgets/list.zig");
 const tables = @import("infrastructure/ui/widgets/table.zig");
 const texts = @import("infrastructure/ui/widgets/text.zig");
 
+/// The columns of the table: the day, the entry, why it is held and its value.
 const columns = [_]tables.Column{
     .{ .title = messages.text("conflicts.ui.day"), .width = .{ .fixed = 120 } },
     .{ .title = messages.text("conflicts.ui.entry") },
@@ -26,6 +27,7 @@ const columns = [_]tables.Column{
     .{ .title = messages.text("conflicts.ui.amount"), .width = .{ .fixed = 130 }, .alignment = .right },
 };
 
+/// The screen between frames: `chosen` is the held transaction the foot acts on.
 pub const Conflicts = struct {
     chosen: ?Id = null,
     discard: discards.Discard = .{},

@@ -5,11 +5,13 @@ const std = @import("std");
 const commands = @import("infrastructure/ui/gfx/commands.zig");
 const sources = @import("infrastructure/ui/gfx/sources.zig");
 
+/// The only image the app has.
 pub const logo: commands.ImageId = @fromBackingInt(@intCast(1));
 
 /// The side of the logo, in pixels.
 pub const side = 64;
 
+/// The logo as the backend draws it: premultiplied `0xAARRGGBB`, worked out at compile time.
 const logo_pixels: [side * side]u32 = pixels: {
     @setEvalBranchQuota(100_000);
     var into: [side * side]u32 = undefined;
@@ -54,6 +56,7 @@ fn pixelsOf(_: *anyopaque, id: commands.ImageId) ?sources.ImagePixels {
     return pixels(id);
 }
 
+/// What the context of `source` points to: `pixelsOf` needs none.
 var nothing: u8 = 0;
 
 pub fn source() sources.ImageSource {

@@ -10,6 +10,7 @@ const linux = std.os.linux;
 const Link = @import("concurrency/socket.zig").Socket;
 const Pace = @import("protocol/http/pace.zig").Pace;
 
+/// The server's end of a connection. It neither owns the handle, which the server closes, nor the buffers.
 pub const Socket = struct {
     link: Link,
     reader: Reader,

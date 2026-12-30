@@ -10,7 +10,9 @@ const system = @import("infrastructure/ui/platform/linux/system.zig");
 const sessions = @import("infrastructure/ui/platform/x11/session.zig");
 const windows = @import("infrastructure/ui/platform/x11/window.zig");
 
+/// Scope of the log lines of this file.
 const module_name: []const u8 = "dracma.infrastructure.ui.platform.x11";
+/// Only gives the memory of the session a context to point to: its functions ignore it.
 var shm_context: u8 = 0;
 
 pub fn run(init: std.process.Init, app: apps.App) !void {
@@ -93,6 +95,7 @@ fn loop(round: Round, once: bool) !void {
     logger.info(module_name, "first frame presented, no error from the X server; leaving (DRACMA_EXIT_AFTER_FRAME)", .{});
 }
 
+/// What each round of the loop works with; all of it is `serve`'s and outlives the loop.
 const Round = struct {
     connection: system.Connection,
     session: *sessions.Session,

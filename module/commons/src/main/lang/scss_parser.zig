@@ -9,6 +9,7 @@ const Error = texts.Error;
 /// Rules one inside the other: the reading is recursive.
 const max_depth = 64;
 
+/// A statement, with the line it begins on, from 1. Its texts are slices of the source without comments.
 pub const Node = struct {
     line: usize,
     kind: union(enum) {
@@ -31,6 +32,7 @@ pub fn parse(a: Allocator, source: []const u8, line: *usize) Error![]const Node 
     return if (parser.at < parser.text.len) error.Syntax else nodes;
 }
 
+/// Reads the statements from `at` on. `line` is the one of the caller, moved along so that on an error it says where.
 const Parser = struct {
     a: Allocator,
     text: []const u8,

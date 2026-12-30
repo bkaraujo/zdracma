@@ -16,6 +16,7 @@ const refusals = @import("domain/shared/refusal.zig");
 const Outcome = refusals.Outcome;
 const Refusal = refusals.Refusal;
 
+/// Scope of the log lines of this file.
 const module_name: []const u8 = "dracma.application.usecases";
 
 /// The keys of what the directory refuses, by what was asked.
@@ -24,6 +25,7 @@ const Keys = struct { not_found: []const u8, exists: []const u8 = "access.denied
 /// A code just generated: as it is shown, for whom and how long it is good.
 pub const IssuedCode = struct { code: [signup_code.len + 1]u8, login: access.Shown, lasts_ms: u64 };
 
+/// The directory and who asks; it keeps nothing between two calls.
 pub const AccessUseCase = struct {
     directory: AccessDirectory,
     /// Who asks, in the server; null where the database knows the user (standalone).

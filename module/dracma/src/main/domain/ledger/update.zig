@@ -19,6 +19,7 @@ const Refusal = refusal.Refusal;
 
 const Outcome = refusal.Outcome(Transaction);
 
+/// A stored transaction as it is to be; its reversals and refunds stay as stored.
 pub const UpdateSpec = struct {
     id: ids.Id,
     description: ?[]const u8,
@@ -31,6 +32,7 @@ pub const UpdateSpec = struct {
     source: ids.Source,
 };
 
+/// The new value of one installment of a stored purchase.
 pub const InstallmentSpec = struct { id: ids.Id, installment: u16, amount: money.Money };
 
 pub fn update(ledger: *const Ledger, scratch: Allocator, spec: UpdateSpec) Allocator.Error!Outcome {
@@ -145,6 +147,7 @@ fn undone(stored: Transaction, legs: []const Leg, leg: Leg) bool {
         .eql(sum(stored.legs, mirror, .reversal));
 }
 
+/// One side of an installment on an account: what a reversal is compared by with what it undoes.
 const Slot = struct { number: u16, direction: model.Direction, account: ids.Id };
 
 /// What the legs of `kind` of a slot move; the sent ones are all purchase.

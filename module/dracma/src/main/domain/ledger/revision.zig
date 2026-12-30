@@ -15,8 +15,10 @@ const Refusal = refusal.Refusal;
 
 const Outcome = refusal.Outcome([]const Leg);
 
+/// The refusal of legs that do not fit the installments of the purchase.
 const splits: Outcome = .{ .refused = .{ .kind = .rule, .key = "transaction.installments.splits" } };
 
+/// The stored purchase and the legs sent to replace its own; `source` gives the ids of the ones made here.
 pub const Sent = struct { purchase: Transaction, legs: []const Leg, source: ids.Source };
 
 /// The legs of a purchase in installments: from the two legs of the purchase, or leg by leg.
@@ -51,6 +53,7 @@ fn dueOf(purchase: Transaction, installment: ?u16) ?@import("domain/shared/date.
     return null;
 }
 
+/// The least and the greatest number among the installments, and how many there are.
 const Range = struct { first: u16, last: u16, count: u16 };
 
 /// The installments the purchase has; null without a numbered leg.

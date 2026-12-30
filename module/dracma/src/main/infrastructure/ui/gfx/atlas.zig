@@ -14,6 +14,7 @@ pub const Entry = struct { x: u16, y: u16, width: u16, height: u16, left: i16, t
 /// Coverage of a glyph to put in, row after row.
 pub const Bitmap = struct { pixels: []const u8, width: u16, height: u16, left: i16, top: i16 };
 
+/// `AtlasFull`: what is in the way is all used in this frame; `GlyphTooLarge`: it would not fit even in an empty atlas.
 pub const Error = error{ AtlasFull, GlyphTooLarge } || Allocator.Error;
 
 /// Free space between glyphs, in pixels.
@@ -21,13 +22,16 @@ pub const margin = 1;
 /// Shelves are this many pixels tall, or a multiple.
 pub const shelf_step = 4;
 
+/// Free pixels of a shelf, from `x`.
 const Span = struct { x: u16, width: u16 };
 
 /// A row of glyphs of about the same height; `free` holds its free spans, by `x`, apart.
 const Shelf = struct { y: u16, height: u16, free: std.ArrayList(Span) };
 
+/// A glyph in the atlas: the frame it was last used in, and the `clock` of that use.
 const Slot = struct { entry: Entry, frame: u32, used: u64 };
 
+/// Owns its pixels, `width` × `height`, one byte of coverage each.
 pub const Atlas = struct {
     pixels: []u8,
     width: u16,

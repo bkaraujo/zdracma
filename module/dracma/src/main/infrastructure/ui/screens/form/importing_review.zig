@@ -52,6 +52,7 @@ pub const Shown = struct {
     edits: *Edits,
 };
 
+/// The columns of the lines, by the indexes `cells` uses; the first, untitled, has the box that includes the line.
 const columns = [_]tables.Column{
     .{ .title = "", .width = .{ .fixed = 36 } },
     .{ .title = messages.text("importing.ui.day"), .width = .{ .fixed = 100 } },
@@ -226,6 +227,7 @@ fn categories(context: *Context) !Offered {
     return .{ .ids = found.items, .options = options.items };
 }
 
+/// What the table shows and changes: the lines with their choices, what is typed on them and the categories offered.
 const Lines = struct { chosen: Chosen, edits: *Edits, offered: Offered };
 
 /// The lines the search finds, each with its box, description and category.

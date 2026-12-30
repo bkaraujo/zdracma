@@ -13,6 +13,7 @@ const Id = ids.Id;
 const money = @import("domain/shared/money.zig");
 const Money = money.Money;
 
+/// A value that leaves `from` and enters `to`: two legs seen as one.
 pub const Line = struct {
     /// Null for what is paid at once.
     installment: ?u16 = null,
@@ -78,6 +79,7 @@ pub fn day(transaction: Transaction, line: Line) date.Date {
     return transaction.effective(placed);
 }
 
+/// The legs that pair with one another: those of one kind in one installment.
 const Slot = struct { kind: model.LegKind, installment: ?u16 };
 
 fn contains(slots: []const Slot, slot: Slot) bool {

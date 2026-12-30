@@ -6,6 +6,7 @@ const Allocator = std.mem.Allocator;
 const events = @import("serializer/processor.zig");
 const Error = events.Error;
 
+/// A line of the source, of which it is a slice; `indent` is how many spaces it begins with.
 pub const Line = struct {
     /// The line as written, without its line break.
     raw: []const u8,

@@ -10,6 +10,7 @@ const Process = @import("infrastructure/health/process.zig").Process;
 const Directory = @import("infrastructure/persistence/postgres_access_directory.zig").PostgresAccessDirectory;
 const startup = @import("infrastructure/persistence/schema/startup.zig");
 
+/// The adapter of the port `HealthProbe`; it owns nothing of what it points to.
 pub const StandaloneProbe = struct {
     process: *const Process,
     holder: *startup.Holder,

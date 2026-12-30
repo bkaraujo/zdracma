@@ -3,8 +3,10 @@ const std = @import("std");
 
 const bytes = @import("infrastructure/ui/gfx/font/bytes.zig");
 
+/// The formats read: 4 (up to U+FFFF) and 12 (all of Unicode).
 pub const Format = enum { four, twelve };
 
+/// The subtable in use: `data` goes from its start to the end of the `cmap` table, inside the font's bytes.
 pub const Subtable = struct { format: Format, data: []const u8 };
 
 /// The best subtable: (3,10) format 12, then (0,4) format 12, (3,1) format 4 and (0,3) format 4.

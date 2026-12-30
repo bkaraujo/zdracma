@@ -13,11 +13,14 @@ const Ref = objects.Ref;
 const Value = objects.Value;
 const xref = @import("pdf/xref.zig");
 
+/// Scope of the log lines of this file.
 const module_name: []const u8 = "commons.pdf";
 
 /// An object stream, decoded once for all of its objects: where each one starts, from `data`.
 const Holder = struct { data: []const u8, starts: []const usize };
 
+/// An open document. `bytes` is the whole file, which has to live as long as it; `cipher` is null when the document is
+/// not encrypted; `cache` has the objects already read, by number.
 pub const File = struct {
     /// That of `budget`.
     a: Allocator,

@@ -4,6 +4,7 @@ const Allocator = std.mem.Allocator;
 
 const Error = @import("lang/scss_text.zig").Error;
 
+/// A number and its unit, `%` included; empty when it has none.
 pub const Number = struct { value: f64, unit: []const u8 = "" };
 
 /// Channels from 0 to 255, `alpha` from 0 to 1. `text` is how it was written, while nothing changes it.
@@ -12,10 +13,13 @@ pub const Color = struct { r: f64, g: f64, b: f64, alpha: f64 = 1, text: []const
 /// `quote` is the mark around it; zero, none. The bytes are as written, escapes included.
 pub const Text = struct { bytes: []const u8, quote: u8 = 0 };
 
+/// Values separated by commas or, with `comma` off, by spaces.
 pub const List = struct { items: []const Value, comma: bool };
 
+/// A key of a map and its value.
 pub const Entry = struct { key: Value, value: Value };
 
+/// What an expression results in. It owns nothing: its slices are of the sheet or of the allocator of the evaluation.
 pub const Value = union(enum) {
     number: Number,
     color: Color,

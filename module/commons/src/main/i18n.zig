@@ -10,6 +10,7 @@ pub const Locale = @import("i18n/locale.zig").Locale;
 const logger = @import("logger.zig");
 const Money = @import("money.zig").Money;
 
+/// Scope of the log lines of this file.
 const module_name: []const u8 = "commons.i18n";
 /// What fills a placeholder. `plain` is a number without separator of thousands, `code` also with two digits at
 /// least; `amount` is money without symbol.
@@ -37,6 +38,7 @@ pub const Value = union(enum) {
     }
 };
 
+/// What fills the placeholder `{name}` of a message.
 pub const Arg = struct { name: []const u8, value: Value };
 
 /// Refuses to compile files that differ. Only the compiler reads them: nothing of them goes into the binary.
@@ -47,6 +49,7 @@ pub fn check(comptime pt_br: []const u8, comptime en_us: []const u8) void {
     }
 }
 
+/// A key and its message, both slices of the file.
 pub const Pair = struct { []const u8, []const u8 };
 
 /// The `key=value` pairs of `file`, in the order of the keys (the repeated ones side by side), at compile time.
@@ -175,6 +178,7 @@ pub fn mismatch(a: std.mem.Allocator, first: []const u8, second: []const u8) !?[
 
 /// The messages of a file by key, in its order.
 const Index = std.array_hash_map.String(Message);
+/// `value` is the one of the first line with the key; `repeated`, whether another line has it too.
 const Message = struct { value: []const u8, repeated: bool = false };
 
 /// One pass over `file`: searching it for each key takes seconds in debug with a thousand of them.
@@ -228,6 +232,7 @@ fn lookup(file: []const u8, key: []const u8) ?[]const u8 {
 const Entries = struct {
     lines: std.mem.SplitIterator(u8, .scalar),
 
+    /// One line, both sides slices of the file.
     const Entry = struct { key: []const u8, value: []const u8 };
 
     fn init(file: []const u8) Entries {

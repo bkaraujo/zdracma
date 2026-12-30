@@ -9,6 +9,7 @@ const requests = @import("infrastructure/ui/screens/admin/requests.zig");
 const editors = @import("infrastructure/ui/widgets/editor.zig");
 const toasts = @import("infrastructure/ui/widgets/toast.zig");
 
+/// What the card keeps between frames: the seconds as typed and what was refused.
 pub const Pause = struct {
     seconds: editors.Editor,
     said: toasts.Note = .{},

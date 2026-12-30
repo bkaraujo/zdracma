@@ -17,6 +17,7 @@ const editors = @import("infrastructure/ui/widgets/editor.zig");
 const navs = @import("infrastructure/ui/widgets/nav.zig");
 const texts = @import("infrastructure/ui/widgets/text.zig");
 
+/// The screens of the app. The names also go to the log and are the keys of the menu's items.
 pub const Screen = enum {
     home,
     statement,
@@ -33,6 +34,7 @@ pub const Screen = enum {
     admin,
 };
 
+/// The name of each screen, in the menu and in the top bar.
 pub const titles = std.enums.EnumArray(Screen, []const u8).init(.{
     .home = messages.text("shell.screen.home"),
     .statement = messages.text("shell.screen.statement"),
@@ -52,12 +54,14 @@ pub const titles = std.enums.EnumArray(Screen, []const u8).init(.{
 /// The groups of the menu, each opened alone: reports, records and entries.
 pub const Group = enum { reports, records, entries };
 
+/// The name at the head of each group of the menu.
 pub const group_titles = std.enums.EnumArray(Group, []const u8).init(.{
     .reports = messages.text("shell.group.reports"),
     .records = messages.text("shell.group.records"),
     .entries = messages.text("shell.group.entries"),
 });
 
+/// The screens of each group, top to bottom; those in none are at the foot of the menu.
 pub const groups = std.enums.EnumArray(Group, []const Screen).init(.{
     .reports = &.{ .home, .evolution, .net_worth },
     .records = &.{ .chart, .projects, .budget },
@@ -89,6 +93,7 @@ pub const side_id = uis.Id.root.child("shell").child("side");
 /// What the menu asks of the session: Escolher livro (the brand), or Sair.
 pub const Ask = enum { choose, sign_out };
 
+/// The names of the months, January first. The foot of the menu shows their first three bytes.
 pub const month_names = [_][]const u8{
     messages.text("format.month.1"),
     messages.text("format.month.2"),
@@ -115,8 +120,10 @@ pub const Tools = enum { none, evolution, budget };
 /// The one of them pressed on this frame.
 pub const Tool = enum { copy, clear, save, exporting };
 
+/// What the period at the top of a screen steps by; `none`: the screen has no period.
 pub const Period = enum { none, month, year };
 
+/// The state of the frame around the screens: which one shows, its period and search, the menu and the theme.
 pub const Shell = struct {
     screen: Screen = .home,
     period: date.YearMonth = .{ .year = 2000, .month = 1 },
@@ -299,6 +306,7 @@ pub const Shell = struct {
         _ = try ui.open(.{ .name = "scheme" }, .{ .axis = .row, .width = .{ .grow = 1 }, .gap = ui.px(theme.space.small) });
 
         const icons = @import("infrastructure/ui/gfx/icons.zig");
+        // Each theme and its icon, in the order shown.
         const choices = [_]struct { Choice, icons.Icon }{ .{ .light, .sun }, .{ .dark, .moon }, .{ .system, .desktop } };
         for (choices) |item| {
             if (try navs.choice(ui, theme, .{ .name = @tagName(item[0]) }, item[1], self.choice == item[0])) self.choice = item[0];

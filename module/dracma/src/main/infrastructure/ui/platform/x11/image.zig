@@ -16,6 +16,7 @@ const Session = sessions.Session;
 /// MIT-SHM as the server has it: its major opcode and first event (0 when it has none), and whether it is used.
 pub const Shm = struct { major: u8 = 0, event: u8 = 0, usable: bool = false };
 
+/// The one buffer of the window and where it is with the server; `width` and `height` in pixels.
 pub const Image = struct {
     pixels: []u32 = &.{},
     width: u32 = 0,

@@ -25,6 +25,7 @@ const parser = @import("protocol/http/parser.zig");
 const Socket = @import("protocol/http/socket.zig").Socket;
 const sessions = @import("protocol/http2/session.zig");
 
+/// Scope of the log lines of this file.
 const module_name: []const u8 = "commons.protocol.http";
 /// The end of the chain. `context` is yours; return an error and `Config.on_failure` answers.
 pub const Handler = struct {
@@ -38,6 +39,7 @@ pub const Filter = struct {
     call: *const fn (context: ?*anyopaque, arena: Allocator, request: *message.Request, next: Next) anyerror!message.Response,
 };
 
+/// What is left of the chain after a filter: the filters that follow it, then the handler.
 pub const Next = struct {
     filters: []const Filter,
     handler: Handler,
@@ -49,6 +51,7 @@ pub const Next = struct {
     }
 };
 
+/// What the server runs and its limits. The slices and contexts are the caller's and must outlive the server.
 pub const Config = struct {
     handler: Handler,
     /// The IP the server listens on, IPv4 or IPv6, as a literal: loopback by default; `0.0.0.0` (or `::`) takes every
@@ -101,6 +104,7 @@ const Connection = struct {
     unfinished: bool,
 };
 
+/// The buffers of the connections, at most `Config.max_connections`; a lease lasts while its connection is open.
 const Connections = object_pool.ObjectPool(Connection);
 
 /// Pause before accepting again when every connection is in use or the system refused one.
@@ -117,6 +121,7 @@ const buffers_idle_ms = 60_000;
 /// touches take memory.
 pub const fiber_stack_kb = 512;
 
+/// One listener and its connections. The reactor and the connections keep pointers to it while it runs.
 pub const Server = struct {
     gpa: Allocator,
     io: std.Io,

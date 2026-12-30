@@ -18,8 +18,10 @@ const Id = ids.Id;
 const texts = @import("infrastructure/persistence/cell_text.zig");
 const Directory = @import("infrastructure/persistence/postgres_access_directory.zig").PostgresAccessDirectory;
 
+/// Scope of the log lines of this file.
 const module_name: []const u8 = "dracma.infrastructure.persistence";
 
+/// The adapter: it borrows the directory of the session, and remembers how the ledger was read, for the writes.
 pub const FinanceLedger = struct {
     directory: *Directory,
     /// The store of the changes, when this one reads over the twin directory: what is read is noted there. The two never

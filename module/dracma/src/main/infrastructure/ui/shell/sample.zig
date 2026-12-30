@@ -15,8 +15,10 @@ const actions = @import("infrastructure/ui/shell/actions.zig");
 const books = @import("infrastructure/ui/shell/book.zig");
 const Book = books.Book;
 
+/// The ledger does not take the example: it has transactions, a month to fill is closed, or a change was refused.
 pub const Error = error{Refused};
 
+/// The accounts of the example, as the rest of the file names them until each has its id.
 const Key = enum {
     banks,
     nubank,
@@ -51,10 +53,13 @@ const Key = enum {
     appliances,
 };
 
+/// What an account goes under: the root of a type, or another account of the example, which comes before it.
 const Parent = union(enum) { root: kind.Type, key: Key };
 
+/// An account to create; `closing` and `due` are days of the month, of a card.
 const Entry = struct { key: Key, parent: Parent, type: kind.Type, name: []const u8, closing: ?u8 = null, due: ?u8 = null };
 
+/// The chart of the example, each account after the one it goes under: they are created in this order.
 const entries = [_]Entry{
     .{ .key = .banks, .parent = .{ .root = .asset }, .type = .asset, .name = messages.text("shell.sample.banks") },
     .{ .key = .nubank, .parent = .{ .key = .banks }, .type = .bank, .name = messages.text("shell.sample.nubank") },
@@ -92,6 +97,7 @@ const entries = [_]Entry{
 /// One movement of every month: on `day`, `cents` (plus `step` times a number of 0 to 4 that changes by month).
 const Monthly = struct { name: []const u8, day: u8, from: Key, to: Key, cents: i64, step: i64 = 0 };
 
+/// What repeats every month, from five months ago to the next one (`months`).
 const monthly = [_]Monthly{
     .{ .name = messages.text("shell.sample.salary"), .day = 5, .from = .salary, .to = .nubank, .cents = 850000 },
     .{ .name = messages.text("shell.sample.entry.transfer"), .day = 6, .from = .nubank, .to = .itau, .cents = 75000 },
@@ -114,6 +120,7 @@ const monthly = [_]Monthly{
 /// A purchase on the card in installments, `back` months ago, on an item of a project or not.
 const Purchase = struct { name: []const u8, back: i32, day: u8, to: Key, cents: i64, installments: u16, item: ?Shelf = null };
 
+/// The purchases in installments; those with an `item` also count in its project.
 const purchases = [_]Purchase{
     .{
         .name = messages.text("shell.sample.item.notebook"),
@@ -140,18 +147,23 @@ const purchases = [_]Purchase{
 /// The groups of projects, the projects (the last one archived) and their items.
 const group_names = [_][]const u8{ messages.text("shell.sample.home"), messages.text("shell.sample.travel") };
 
+/// A project to create; `group` is its place in `group_names`.
 const Planning = struct { name: []const u8, group: usize };
 
+/// The projects of the example; `written` archives the last one.
 const project_plans = [_]Planning{
     .{ .name = messages.text("shell.sample.project.kitchen"), .group = 0 },
     .{ .name = messages.text("shell.sample.project.vacation"), .group = 1 },
     .{ .name = messages.text("shell.sample.project.office"), .group = 0 },
 };
 
+/// The items of the projects, as the rest of the file names them until each has its id.
 const Shelf = enum { fridge, stove, cabinets, tickets, lodging, notebook };
 
+/// An item to create: `project` is its place in `project_plans`, `to` its account, `cents` what it is expected to cost.
 const Thing = struct { project: usize, name: []const u8, to: Key, cents: i64 };
 
+/// What each item of the example is.
 const things = std.enums.EnumArray(Shelf, Thing).init(.{
     .fridge = .{ .project = 0, .name = messages.text("shell.sample.item.fridge"), .to = .appliances, .cents = 380000 },
     .stove = .{ .project = 0, .name = messages.text("shell.sample.item.stove"), .to = .appliances, .cents = 150000 },
@@ -161,6 +173,7 @@ const things = std.enums.EnumArray(Shelf, Thing).init(.{
     .notebook = .{ .project = 2, .name = messages.text("shell.sample.item.notebook"), .to = .appliances, .cents = 500000 },
 });
 
+/// The ids the projects, in the order of `project_plans`, and the items got.
 const Shelves = struct { projects: [project_plans.len]Id, items: std.enums.EnumArray(Shelf, Id) };
 
 /// Fills `book`, a ledger without transactions. A year already planned keeps its budget, and what has a name of the
@@ -235,6 +248,7 @@ fn shelve(book: *Book, scratch: Allocator, found: *const std.enums.EnumArray(Key
 /// What is planned each month of the year, in cents.
 const Planned = struct { key: Key, cents: i64 };
 
+/// The budget of the example, one amount for each account, the same every month.
 const planned = [_]Planned{
     .{ .key = .salary, .cents = 850000 },   .{ .key = .yields, .cents = 10000 },     .{ .key = .rent, .cents = 220000 },
     .{ .key = .condo, .cents = 65000 },     .{ .key = .power, .cents = 20000 },      .{ .key = .market, .cents = 110000 },
@@ -266,6 +280,7 @@ fn months(book: *Book, scratch: Allocator, today: date.Date, found: *const std.e
     }
 }
 
+/// A transaction to write; `plan` is how many installments it is paid in, null when it is not.
 const Payment = struct { name: []const u8, day: date.Date, realized: bool, legs: []const model.Leg, plan: ?u16 = null };
 
 fn pay(book: *Book, scratch: Allocator, payment: Payment) !void {
@@ -287,6 +302,7 @@ fn payOn(book: *Book, scratch: Allocator, payment: Payment, rows: []const links.
     try expectDone(try actions.enter(book, scratch, spec));
 }
 
+/// The ids of what was already created, for a purchase to point to: the accounts, and the projects and their items.
 const Found = struct { found: *const std.enums.EnumArray(Key, Id), shelves: *const Shelves };
 
 fn buy(book: *Book, scratch: Allocator, today: date.Date, found: Found, purchase: Purchase) !void {

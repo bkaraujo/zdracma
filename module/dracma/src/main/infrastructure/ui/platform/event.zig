@@ -19,10 +19,13 @@ pub const Modifiers = struct {
     caps_lock: bool = false,
 };
 
+/// A place in the window, in physical pixels.
 pub const Position = struct { x: i32, y: i32 };
 
+/// The buttons the app tells apart; any past the first three is `other`.
 pub const MouseButton = enum { left, right, middle, other };
 
+/// A button pressed or released over the app's area, where the pointer is, with the keys held.
 pub const Button = struct {
     button: MouseButton,
     pressed: bool,
@@ -81,6 +84,7 @@ pub const Key = enum {
     other,
 };
 
+/// A key pressed or released; what it types comes apart, as `Text`.
 pub const KeyPress = struct {
     key: Key,
     /// The character of a `character` key, as the layout and the modifiers make it (shift and `a` give `A`); 0 for
@@ -102,6 +106,7 @@ pub const Text = struct {
     }
 };
 
+/// What happened, one at a time and in order.
 pub const Event = union(enum) {
     /// The user, or the system, asked for the window to close.
     close,

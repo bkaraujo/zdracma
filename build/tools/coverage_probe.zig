@@ -6,8 +6,11 @@ const std = @import("std");
 /// More than the branches of the application; the instrumenter refuses to number past it.
 pub const capacity = 1 << 16;
 
+/// The branches already written, by id, so that each is written once.
 var written: [capacity]bool = @splat(false);
+/// The decisions already written as known at compile time, by id.
 var exclusions: [capacity]bool = @splat(false);
+/// The file of `DRACMA_COVERAGE`, opened by the first line written and never closed; null until then.
 var file: ?std.c.fd_t = null;
 
 /// `value` unchanged, after writing which way the decision `id` went: `id` when true, not null or not an error,

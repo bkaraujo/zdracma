@@ -3,6 +3,7 @@
 const std = @import("std");
 const Allocator = std.mem.Allocator;
 
+/// A text being edited, which it owns, with its caret and selection; the app keeps it between frames.
 pub const Editor = struct {
     gpa: Allocator,
     text: std.ArrayList(u8) = .empty,

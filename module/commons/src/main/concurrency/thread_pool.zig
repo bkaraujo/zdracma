@@ -15,6 +15,7 @@ const atomics = @import("concurrency/atomics.zig");
 const Ring = @import("concurrency/ring.zig").Ring;
 const logger = @import("logger.zig");
 
+/// Scope of the log lines of this file.
 const module_name: []const u8 = "commons.concurrency";
 
 /// The smallest stack of a thread here: safe builds keep a 256 KiB signal stack in each thread's TLS, and glibc refuses
@@ -26,6 +27,7 @@ pub const Task = struct {
     run: *const fn (task: *Task) void,
 };
 
+/// The size of a pool; `normalized` raises the values too low to work.
 pub const Options = struct {
     /// Threads; at least one.
     size: u16 = 10,
@@ -46,11 +48,13 @@ pub const Options = struct {
     }
 };
 
+/// Why a task was not queued, and so will not run: the pool closed, or its queue has no room now.
 pub const SubmitError = error{ Closed, Full };
 
 /// The pool whose thread is the current one, if any: a task that calls `run` there runs inline.
 threadlocal var current: ?*const ThreadPool = null;
 
+/// The threads and the queue they take tasks from; no task runs on them before `start`.
 pub const ThreadPool = struct {
     gpa: Allocator,
     io: std.Io,

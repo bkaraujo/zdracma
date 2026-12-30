@@ -22,6 +22,7 @@ const texts = @import("infrastructure/ui/widgets/text.zig");
 /// The types in the order the list offers them.
 const types = [_]kind.Type{ .bank, .cash, .credit, .broker, .asset, .liability, .equity, .income, .expense };
 
+/// The dialog between frames; `parent` is the group chosen, null while it is still to choose.
 pub const Form = struct {
     open: bool = false,
     /// The account changed; null for a new one.

@@ -12,8 +12,10 @@ const Refusal = refusals.Refusal;
 const remotes = @import("infrastructure/http/client/remote.zig");
 const wire = @import("infrastructure/http/wire/admin_wire.zig");
 
+/// The route that tells whether the mode is on, enters it and leaves it.
 const sudo_path = "/api/v1/admin/sudo";
 
+/// Keeps nothing of its own: the mode is in the session, on the server. `remote` is not owned.
 pub const RemoteAdminFacade = struct {
     remote: *remotes.Remote,
 

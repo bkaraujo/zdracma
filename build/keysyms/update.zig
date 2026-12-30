@@ -45,6 +45,7 @@ const headers = [_]struct { file: []const u8, vendors: []const []const u8 }{
     .{ .file = "HPkeysym.h", .vendors = &.{ "hp", "osf" } },
 };
 
+/// A `#define` of a header, its name with the vendor's prefix; `codepoint` is null when its comment gives none.
 const Keysym = struct { name: []const u8, value: u32, codepoint: ?u21 };
 
 /// The `#define <prefix><name> <value>` lines of `header`, each named `<named><name>`.

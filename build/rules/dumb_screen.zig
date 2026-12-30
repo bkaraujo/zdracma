@@ -10,12 +10,16 @@ const Ast = std.zig.Ast;
 const conf = @import("build/tools/conf.zig");
 const group = @import("build/tools/group.zig");
 
+/// A `screen_debt` line; `seen` once the file it names was checked as a screen.
 const Debt = struct { file: []const u8, count: usize, seen: bool = false };
 
+/// What goes on over the files; `read` once one of them was a screen, or else `finish` has no debts to look at.
 const State = struct { screens: []const []const u8, debts: []Debt, read: bool = false };
 
+/// Shared by every file: `check` marks in it what `finish` reads.
 pub const Context = *State;
 
+/// A decision taken by the screen: `line` counts from 1 and `what` is the message of the error.
 pub const Found = struct { line: usize, what: []const u8 };
 
 pub fn read(arena: std.mem.Allocator, settings: conf.Conf) !Context {

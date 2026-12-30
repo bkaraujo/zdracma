@@ -6,6 +6,7 @@ const Allocator = std.mem.Allocator;
 
 const protocol = @import("infrastructure/ui/platform/linux/protocol.zig");
 
+/// `last` is the last id this side gave: ids only go up, and none is given again.
 pub const Objects = struct {
     gpa: Allocator,
     last: u32 = 1,

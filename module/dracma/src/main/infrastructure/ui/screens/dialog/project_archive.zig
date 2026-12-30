@@ -9,6 +9,7 @@ const Context = @import("infrastructure/ui/screens/context.zig").Context;
 const Theme = @import("infrastructure/ui/toolkit/theme.zig").Theme;
 const Ui = @import("infrastructure/ui/toolkit/ui.zig").Ui;
 
+/// The dialog between frames; it only asks, and the screen archives.
 pub const Archive = struct {
     /// The project whose Arquivar was pressed: the dialog asks first.
     confirming: ?Id = null,

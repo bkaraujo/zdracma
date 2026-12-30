@@ -16,6 +16,7 @@ const Money = money.Money;
 const amount = @import("infrastructure/importing/bank/amount.zig");
 const texts = @import("infrastructure/importing/bank/texts.zig");
 
+/// In the header of the movement of the checking account: what comes before it is not read.
 const header = "Nº Documento";
 /// Where a movement, the lines under it, the values and the balances start; past `other`, no column of it.
 const movement_left = 50;
@@ -24,6 +25,7 @@ const other_left = 75;
 const values_left = 380;
 const balances_left = 490;
 
+/// The months as the statement writes its own, January first.
 const month_names = [_][]const u8{
     "janeiro", "fevereiro", "março",    "abril",   "maio",     "junho",
     "julho",   "agosto",    "setembro", "outubro", "novembro", "dezembro",
@@ -33,12 +35,15 @@ pub fn accepts(a: Allocator, lines: []const Line) Allocator.Error!bool {
     return texts.has(a, lines, "EXTRATO CONSOLIDADO INTELIGENTE");
 }
 
+/// The movements read so far, line by line; the list lives in the arena `a`.
 const Movements = struct {
     a: Allocator,
+    /// The last day of the statement, which gives the year of a day written without it.
     last: date.Date,
     list: std.ArrayList(documents.ParsedLine) = .empty,
     opening: ?Money = null,
     closing: ?Money = null,
+    /// The day of the movements that come next; null before the first.
     day: ?date.Date = null,
 
     /// False once the final balance was read.

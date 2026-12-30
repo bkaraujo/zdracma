@@ -63,6 +63,7 @@ fn runTests(init: std.process.Init, hits: []const u8, tests: []const u8, shards:
     if (failure) |term| std.process.fatal("the tests failed ({any}): `zig build test` shows why; coverage is not measured", .{term});
 }
 
+/// A line of `branches.tsv`; `decision` is the id shared by the branches of one `if`, `switch` or the like.
 pub const Branch = struct { id: u32, decision: u32, path: []const u8, line: u32, kind: []const u8 };
 
 /// The lines `<id> <decision> <file> <line> <kind>` of `branches.tsv`.
@@ -101,6 +102,7 @@ pub fn parseHits(arena: std.mem.Allocator, text: []const u8) !Hits {
     return result;
 }
 
+/// The branches that count, without the decisions known at compile time, and how many of them the tests took.
 pub const Total = struct {
     counted: u32 = 0,
     taken: u32 = 0,

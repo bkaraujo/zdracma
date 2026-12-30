@@ -7,6 +7,7 @@ const Allocator = std.mem.Allocator;
 
 const health = @import("domain/admin/health.zig");
 
+/// The probe as its adapter gives it: `context` is the adapter's and goes back to it in each call.
 pub const HealthProbe = struct {
     context: *anyopaque,
     sample_fn: *const fn (*anyopaque, Allocator) Allocator.Error!health.Sample,

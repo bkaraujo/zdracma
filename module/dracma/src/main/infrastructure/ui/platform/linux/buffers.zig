@@ -9,12 +9,15 @@ const objects = @import("infrastructure/ui/platform/linux/objects.zig");
 const protocol = @import("infrastructure/ui/platform/linux/protocol.zig");
 const wire = @import("infrastructure/ui/platform/linux/wire.zig");
 
+/// Of `0xAARRGGBB`, the pixel of a `Surface`.
 pub const bytes_per_pixel = 4;
+/// Buffers in the pool: one for the compositor to hold while the other is drawn.
 const count = 2;
 
 /// Memory shared with the compositor: `fd` is handed to it (and closed after the send), `pixels` is this side's view.
 pub const Mapping = struct { fd: i32, pixels: []u32 };
 
+/// Where shared memory comes from: `createFn` maps `bytes` of it, `destroyFn` unmaps what it gave.
 pub const ShmSource = struct {
     context: *anyopaque,
     createFn: *const fn (context: *anyopaque, bytes: usize) error{ShmFailed}!Mapping,
@@ -24,11 +27,13 @@ pub const ShmSource = struct {
 /// What the requests of the buffers go through: the ids, the queue of requests and the `wl_shm`.
 pub const Link = struct { objects: *objects.Objects, out: *wire.Outbox, shm: u32 };
 
+/// One of the two buffers: its `wl_buffer` (0 is none), and whether the compositor holds it.
 const Slot = struct { id: u32 = 0, busy: bool = false };
 
 /// A buffer to draw in. `fresh`: nothing shown before is in it, so all of it must be drawn.
 pub const Target = struct { surface: surfaces.Surface, buffer: u32, slot: u8, fresh: bool };
 
+/// The buffers of the window, one after the other in `pixels`; `width` and `height` are of each, in physical pixels.
 pub const Buffers = struct {
     source: ShmSource,
     pixels: []u32 = &.{},

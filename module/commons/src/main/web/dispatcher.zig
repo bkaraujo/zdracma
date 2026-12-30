@@ -10,8 +10,10 @@ const problem_mod = @import("web/problem.zig");
 const Problem = problem_mod.Problem;
 const router_mod = @import("web/router.zig");
 
+/// Scope of the log lines of this file.
 const module_name: []const u8 = "commons.web";
 
+/// Joins the router to the HTTP server; the router must outlive it.
 pub const Dispatcher = struct {
     router: *const router_mod.Router,
 

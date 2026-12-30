@@ -11,8 +11,11 @@ const filter_module = @import("logger/filter.zig");
 const types = @import("logger/types.zig");
 const LogLevel = types.LogLevel;
 
+/// The variable of the global level; with `_` and a scope after it, the one of that scope.
 pub const prefix = "DRACMA_LOG_LEVEL";
 
+/// What became of an environment variable. `ignored`: it is not of the logger; `invalid`: it is, but its level is
+/// unknown or its scope can't be set.
 pub const Outcome = enum { ignored, applied, invalid };
 
 pub fn parseLevel(text: []const u8) ?LogLevel {

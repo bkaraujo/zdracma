@@ -28,8 +28,10 @@ const settings_module = @import("concurrency/settings.zig");
 pub const Settings = settings_module.Settings;
 const logger = @import("logger.zig");
 
+/// Scope of the log lines of this file.
 const module_name: []const u8 = "commons.concurrency";
 
+/// Why no object was lent: none came back within `acquire_timeout_ms`, the pool closed, or the factory made none.
 pub const Error = error{ Timeout, Closed, CreateFailed };
 
 /// Fibers waiting at once whose tickets are queued; past them, a fiber looks again every `nap_ms`.
@@ -76,6 +78,7 @@ pub fn Factory(comptime T: type) type {
     };
 }
 
+/// Where a slot is and whether it has an object, which says who may touch it.
 const State = enum(u8) {
     /// No object: on the free stack, or with who popped it.
     empty,
@@ -132,6 +135,7 @@ pub fn ObjectPool(comptime T: type) type {
         /// A lent object; give it back with `release` or `discard`.
         pub const Lease = struct { index: u32, object: *T };
 
+        /// The place of one object, reused by the ones that come after it. The times are of `clock`, in nanoseconds.
         const Slot = struct {
             object: *T = undefined,
             /// Read by `maintain` to find what to close, and again once it holds the slot.
@@ -353,6 +357,7 @@ pub fn ObjectPool(comptime T: type) type {
             };
         }
 
+        /// The slots found idle and lent; the ones in passing between states are in neither.
         const Counts = struct { idle: u32 = 0, lent: u32 = 0 };
 
         /// A snapshot, not exact while others borrow and give back.

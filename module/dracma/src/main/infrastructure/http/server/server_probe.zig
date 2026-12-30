@@ -13,6 +13,7 @@ const Process = @import("infrastructure/health/process.zig").Process;
 const backends = @import("infrastructure/http/server/backend.zig");
 const sessions = @import("infrastructure/http/server/sessions.zig");
 
+/// What the probe watches, all of it borrowed from the server; `max_connections` is the limit of HTTP, not of the pool.
 pub const ServerProbe = struct {
     process: *const Process,
     pool: *backends.Postgres.Pool,
@@ -23,6 +24,7 @@ pub const ServerProbe = struct {
     /// The connections of HTTP open now; null until the server starts.
     connections: ?Connections = null,
 
+    /// How many connections the HTTP server has open, asked of it at each sample.
     pub const Connections = struct {
         context: *const anyopaque,
         count_fn: *const fn (*const anyopaque) usize,

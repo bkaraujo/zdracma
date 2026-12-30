@@ -7,6 +7,7 @@ const conf = @import("build/tools/conf.zig");
 const group = @import("build/tools/group.zig");
 const paths = @import("build/tools/unit_path.zig");
 
+/// The `area` lines of the project, as written.
 pub const Context = []const []const u8;
 
 pub fn read(arena: std.mem.Allocator, settings: conf.Conf) ![]const []const u8 {

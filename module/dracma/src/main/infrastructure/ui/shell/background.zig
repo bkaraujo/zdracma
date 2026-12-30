@@ -6,6 +6,7 @@ const builtin = @import("builtin");
 const threads = @import("commons/concurrency/thread_pool.zig");
 const runners = @import("infrastructure/ui/shell/runner.zig");
 
+/// Scope of the log lines of this file.
 const module_name: []const u8 = "dracma.infrastructure.ui.shell";
 
 /// The thread of one queue.

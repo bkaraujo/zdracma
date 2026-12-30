@@ -2,6 +2,8 @@
 //! vertical metrics of the phantom points.
 const bytes = @import("infrastructure/ui/gfx/font/bytes.zig");
 
+/// The slices are inside the font's bytes. `twilight` (points), `storage`, `functions` and `stack` (values) are the
+/// most its programs use, as `maxp` says.
 pub const Tables = struct {
     /// The font program, run once.
     fpgm: []const u8 = &.{},

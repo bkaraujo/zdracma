@@ -8,8 +8,10 @@ const conf = @import("build/tools/conf.zig");
 const group = @import("build/tools/group.zig");
 const paths = @import("build/tools/unit_path.zig");
 
+/// A `layer` line: the files and the modules they must not import, each side with its names separated by spaces.
 pub const Rule = struct { files: []const u8, forbidden: []const u8 };
 
+/// The `layer` lines of the settings, in order.
 pub const Context = []const Rule;
 
 pub fn read(arena: std.mem.Allocator, settings: conf.Conf) ![]const Rule {

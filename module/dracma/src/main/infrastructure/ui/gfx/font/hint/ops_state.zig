@@ -7,6 +7,7 @@ const Exec = machine.Exec;
 const rounding = @import("infrastructure/ui/gfx/font/hint/round.zig");
 const state = @import("infrastructure/ui/gfx/font/hint/state.zig");
 
+/// The opcodes of these instructions, for the table of `interpreter.zig`.
 pub const entries = [_]machine.Entry{
     .{ .first = 0x00, .last = 0x05, .run = axes },
     .{ .first = 0x06, .last = 0x09, .run = toLine },

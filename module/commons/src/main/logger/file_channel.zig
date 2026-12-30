@@ -11,6 +11,7 @@ const builtin = @import("builtin");
 
 const log_channel = @import("logger/channel.zig");
 
+/// The open file and the `io` it is written with; `close` ends it.
 pub const FileChannel = struct {
     io: std.Io,
     file: std.Io.File,
@@ -32,6 +33,7 @@ pub const FileChannel = struct {
     }
 };
 
+/// Bytes of the longest line written, its line feed included; the rest of a longer one is cut.
 const capacity = 4096;
 
 /// Every write goes to the end of the file, whatever the position it asks for.

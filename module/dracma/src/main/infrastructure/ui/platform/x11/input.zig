@@ -34,6 +34,7 @@ const Pressed = struct { time: u32 = 0, state: u16 = 0, stopped: bool = false };
 /// The bits of `state` that are modifiers (the rest are the pointer's buttons and the group).
 const modifier_bits: u16 = 0xff;
 
+/// What the pointer and the keyboard keep from one event to the next, in the session.
 pub const Input = struct {
     /// Buttons pressed and not released yet: the pointer is the app's while one is.
     held: u8 = 0,

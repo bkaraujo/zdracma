@@ -4,6 +4,7 @@
 const std = @import("std");
 const Allocator = std.mem.Allocator;
 
+/// The cells of a bitmap, row after row, with two more at the end for what the last row spills; reused between glyphs.
 pub const Accumulator = struct {
     cells: std.ArrayList(f32) = .empty,
     width: u32 = 0,

@@ -10,8 +10,10 @@ const pg = @import("commons/persistence/driver/postgresql.zig");
 const tree = @import("commons/serializer/tree.zig");
 const reload = @import("domain/access/reload.zig");
 
+/// Scope of the log lines of this file.
 const module_name: []const u8 = "dracma.infrastructure.config";
 
+/// Where the server listens and how long it waits for a client, under `dracma.server.http`.
 pub const Http = struct {
     /// The IP listened on, as a literal: loopback by default; `0.0.0.0` (or `::`) takes every interface, as in the
     /// Docker image (`build/docker/`).
@@ -138,6 +140,7 @@ fn host(text: []const u8) Error![]const u8 {
     return text;
 }
 
+/// All that is read of the file; the defaults are what is used where it says nothing.
 pub const Config = struct {
     admin: Admin = .{},
     client: Client = .{},
@@ -149,6 +152,7 @@ pub const Config = struct {
     web: Web = .{},
 };
 
+/// A setting of another type or out of its range, or a `dracma.client.api` that is no `http` address.
 pub const Error = error{InvalidSetting};
 
 /// The configuration of `text`; its strings live in `arena`.

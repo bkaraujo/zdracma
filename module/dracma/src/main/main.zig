@@ -7,6 +7,7 @@ const logger = @import("commons/logger.zig");
 const FileChannel = @import("commons/logger/file_channel.zig").FileChannel;
 const modes = @import("mode.zig");
 
+/// Scope of the log lines of this file.
 const module_name: []const u8 = "dracma";
 
 /// The server needs libc and POSIX sockets; elsewhere, and in `zig build cross`, there is only the client.
@@ -44,6 +45,7 @@ fn configuration(init: std.process.Init) ![]const u8 {
     return std.Io.Dir.cwd().readFileAlloc(init.io, path, arena, .limited(1 << 20));
 }
 
+/// What is known before the log opens: the mode and the configuration, in the arena of the process.
 const Start = struct {
     mode: modes.Mode,
     /// `application.yaml`; null only in a client that could not read it.

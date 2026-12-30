@@ -11,6 +11,7 @@ const health = @import("domain/admin/health.zig");
 const refusals = @import("domain/shared/refusal.zig");
 const Refusal = refusals.Refusal;
 
+/// Scope of the log lines of this file.
 const module_name: []const u8 = "dracma.infrastructure.ui.screens.facade.local";
 
 /// Who is signed in, and whether a password is theirs.
@@ -27,6 +28,8 @@ pub const Clock = struct {
     text_fn: *const fn (*const anyopaque, Allocator, i64) Allocator.Error![]const u8,
 };
 
+/// The use case behind the port, and the administrator mode. The times are of `clock`, in milliseconds: the mode is on
+/// until `until_ms`, and no password is checked before `wait_until_ms`.
 pub const LocalAdminFacade = struct {
     use_case: AdminUseCase,
     verifier: Verifier,

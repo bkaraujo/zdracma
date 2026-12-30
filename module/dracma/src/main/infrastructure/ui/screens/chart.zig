@@ -21,12 +21,14 @@ const Ui = uis.Ui;
 const tables = @import("infrastructure/ui/widgets/table.zig");
 const trees = @import("infrastructure/ui/widgets/tree.zig");
 
+/// The columns of the table: the account, its type and, with no title, the tools of the row.
 const columns = [_]tables.Column{
     .{ .title = messages.text("chart.ui.column.account") },
     .{ .title = messages.text("chart.ui.type"), .width = .{ .fixed = 130 } },
     .{ .title = "", .width = .{ .fixed = 140 } },
 };
 
+/// The screen: its dialogs, the groups closed and the report its rows come from.
 pub const Chart = struct {
     /// The groups closed; the others show their accounts. The groups of the second level start closed.
     tree: trees.Tree(Id),

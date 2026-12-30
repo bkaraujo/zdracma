@@ -19,13 +19,16 @@ pub const Refused = error{
     BadCode,
 };
 
+/// What signs a user in: the CPF and the password as typed.
 pub const Credentials = struct { login: []const u8, password: []const u8 };
 /// `code` is the hash of the one-use code typed, where the directory asks for one.
 pub const NewUser = struct { login: []const u8, name: []const u8, password: []const u8, code: []const u8 = "" };
 /// A code of Criar usuário: the CPF it is for, its hash and how long it is good for.
 pub const Code = struct { login: []const u8, hash: []const u8, lasts_ms: u64 };
+/// An invitation to send: the CPF called into `ledger`, and the role it will have there.
 pub const Invite = struct { ledger: Id, login: []const u8, role: access.Role };
 
+/// The directory as its adapter gives it: `context` is the adapter's and goes back to it in each call.
 pub const AccessDirectory = struct {
     context: *anyopaque,
     sign_in_fn: *const fn (*anyopaque, Credentials) anyerror!?access.User,

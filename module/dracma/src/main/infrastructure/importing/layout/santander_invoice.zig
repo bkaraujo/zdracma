@@ -26,6 +26,7 @@ pub fn accepts(a: Allocator, lines: []const Line) Allocator.Error!bool {
     return try texts.has(a, lines, "Detalhamento da Fatura") and try texts.has(a, lines, "SANTANDER");
 }
 
+/// The entries of the detail read so far, a purchase as a negative amount; the list lives in the arena `a`.
 const Entries = struct {
     a: Allocator,
     closing: date.Date,

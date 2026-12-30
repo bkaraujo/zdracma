@@ -23,6 +23,7 @@ const inputs = @import("infrastructure/ui/toolkit/input.zig");
 const themes = @import("infrastructure/ui/toolkit/theme.zig");
 const uis = @import("infrastructure/ui/toolkit/ui.zig");
 
+/// Scope of the log lines of this file.
 const module_name: []const u8 = "dracma.infrastructure.ui.shell";
 /// A ledger read, or why it was not.
 const Loaded = struct { id: Id, book: anyerror!books.Book };
@@ -239,6 +240,7 @@ pub const Application = struct {
         return shown.administration.wake(self.now);
     }
 
+    /// The screen Administração and the gate of the session it is shown to, both there.
     const Administering = struct {
         administration: *@import("infrastructure/ui/screens/admin/admin.zig").Administration,
         gate: *gates.Gate,

@@ -11,6 +11,7 @@ const refusals = @import("domain/shared/refusal.zig");
 const EvolutionOutcome = refusals.Outcome(evolutions.Evolution);
 const NetWorthOutcome = refusals.Outcome(worths.NetWorth);
 
+/// The reports of the domain on `ledger`, as they are; those ready for the screens are in the other use cases.
 pub const ReportingUseCase = struct {
     ledger: *const ledgers.Ledger,
 

@@ -7,6 +7,7 @@ const Allocator = std.mem.Allocator;
 
 /// 26.6 fixed point: 64 = 1 px.
 pub const Fixed = i32;
+/// One pixel.
 pub const one: Fixed = 64;
 
 pub fn fromPixels(pixels: i32) error{Overflow}!Fixed {
@@ -23,6 +24,7 @@ pub fn ceil(value: Fixed) i32 {
     return (value >> 6) + @intFromBool(value & (one - 1) != 0);
 }
 
+/// A place between pixels, in 26.6: an end of a `Line`.
 pub const Point = struct { x: Fixed, y: Fixed };
 
 /// Whole pixels; empty when `w` or `h` is not positive.
@@ -87,8 +89,10 @@ pub const Color = struct { r: u8, g: u8, b: u8, a: u8 };
 
 /// Index in the client's table of fonts.
 pub const FontId = enum(u8) { _ };
+/// Names an image to the `ImageSource` of the backend, which has its pixels.
 pub const ImageId = enum(u32) { _ };
 
+/// What tells one glyph bitmap from another: two glyphs of the same key have the same pixels.
 pub const GlyphKey = struct {
     font: FontId,
     /// Index of the glyph in the font, not the code point.
@@ -101,6 +105,7 @@ pub const GlyphKey = struct {
     subpixel: u2,
 };
 
+/// A filled rectangle; `radius`, in pixels, rounds its corners.
 pub const Fill = struct { rect: Rect, radius: u16 = 0, color: Color };
 /// Drawn inside `rect`.
 pub const Border = struct { rect: Rect, radius: u16 = 0, width: u16, color: Color };
@@ -111,6 +116,7 @@ pub const Glyph = struct { key: GlyphKey, origin: [2]i32, bounds: Rect, color: C
 /// Scaled to fill `dest`; `generation` changes when the pixels do.
 pub const Image = struct { id: ImageId, generation: u32 = 0, dest: Rect };
 
+/// One thing to draw, in the order of the list; between a `push_clip` and its `pop_clip`, cut to the rectangle.
 pub const Command = union(enum) {
     fill: Fill,
     border: Border,
@@ -146,6 +152,7 @@ pub fn lineBounds(line: Line) Rect {
     return Rect.span(x0, y0, x1, y1);
 }
 
+/// Why a list refuses a command, or to finish: `Overflow` is a rectangle whose far edges do not fit an `i32`.
 pub const Error = error{ UnbalancedClip, ClipTooDeep, Overflow };
 
 /// The commands of a frame, in the frame's arena (`scratch`): it has no `deinit`. A command that draws nothing is not

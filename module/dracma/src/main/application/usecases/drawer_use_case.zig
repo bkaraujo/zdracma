@@ -33,6 +33,7 @@ pub const Row = struct {
 /// A year the lines of the purchase fall in: how many, and what they move.
 pub const Year = struct { year: u16, count: usize = 0, cents: i64 = 0 };
 
+/// What the drawer of the transaction `found` shows.
 pub const Drawer = struct {
     found: *const Transaction,
     rows: []const Row,
@@ -57,6 +58,7 @@ pub const EditedLine = struct {
     cents: i64 = 0,
 };
 
+/// What Salvar sends back: the whole entry as it is to be, with all its lines.
 pub const Edit = struct {
     id: Id,
     title: []const u8,

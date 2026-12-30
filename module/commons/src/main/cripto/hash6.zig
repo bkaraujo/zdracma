@@ -4,6 +4,7 @@ const Aes128 = std.crypto.core.aes.Aes128;
 const Allocator = std.mem.Allocator;
 const sha2 = std.crypto.hash.sha2;
 
+/// The hash of the last round: its first `size` bytes, 32, 48 or 64 as the function that made it.
 const State = struct {
     digest: [64]u8 = undefined,
     size: usize = 32,

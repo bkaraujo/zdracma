@@ -4,6 +4,7 @@ const std = @import("std");
 const Alignment = std.mem.Alignment;
 const Allocator = std.mem.Allocator;
 
+/// The most that reading one document may spend.
 pub const Limits = struct {
     /// Bytes asked from the allocator: what is decoded, the objects, the glyphs, the maps and the widths of the fonts. What
     /// is let go is not given back, as the arena doesn't either.

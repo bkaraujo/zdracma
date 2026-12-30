@@ -7,6 +7,7 @@
 //! After it, update `version` in `icons.zig` and the counts of its tests.
 const std = @import("std");
 
+/// The styles of the free package: the directories of `svgs-full`, and the names of the files written.
 const styles = [_][]const u8{ "solid", "regular", "brands" };
 
 pub fn main(init: std.process.Init) !void {
@@ -30,6 +31,7 @@ pub fn main(init: std.process.Init) !void {
     try out.writeFile(io, .{ .sub_path = "LICENSE.txt", .data = license });
 }
 
+/// The names of the aliases, whose SVGs are left out for being copies of the icon's.
 const Aliases = std.StringHashMapUnmanaged(void);
 
 fn styleLines(arena: std.mem.Allocator, io: std.Io, package: std.Io.Dir, style: []const u8, aliases: Aliases) ![]const u8 {

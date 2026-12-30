@@ -8,6 +8,7 @@ const ids = @import("domain/shared/id.zig");
 const Id = ids.Id;
 const refusals = @import("domain/shared/refusal.zig");
 
+/// Each document read, by the id of its batch. Owns the map, not the documents.
 pub const Batches = struct {
     map: std.array_hash_map.Auto(Id, Document) = .empty,
 

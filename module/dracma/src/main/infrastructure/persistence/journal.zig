@@ -9,10 +9,15 @@ const events = @import("domain/replication/event.zig");
 const ids = @import("domain/shared/id.zig");
 const record = @import("infrastructure/persistence/record.zig");
 
+/// Scope of the log lines of this file.
 const module_name: []const u8 = "dracma.infrastructure.persistence";
+/// The journal, in the directory of its ledger.
 pub const file_name = "journal.bin";
+/// The version of the format in the header, the same for `snapshot.bin`; a file of another is `error.Version`.
 pub const version = 1;
+/// The first bytes of a journal; a file without them is `error.Corrupt`.
 const magic = "DRJ1";
+/// Bytes before the first record: `magic`, version, reserved, ledger and generation.
 pub const header_size = 32;
 /// Where the generation is in the header.
 const generation_at = 24;
@@ -52,6 +57,7 @@ fn locked(io: Io, dir: Io.Dir) !Io.File {
     return dir.createFile(io, lock_name, .{ .truncate = false, .lock = .exclusive, .lock_nonblocking = true });
 }
 
+/// The journal open for writing: it owns the file and the lock, let go by `close`. `end` is where the next record goes.
 pub const Journal = struct {
     io: Io,
     file: Io.File,
@@ -121,6 +127,7 @@ pub const Journal = struct {
     }
 };
 
+/// A journal just opened, and what was in it.
 pub const Opened = struct {
     journal: Journal,
     /// The events, encoded, borrowing from `scratch`.

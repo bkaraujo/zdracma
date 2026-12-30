@@ -11,6 +11,7 @@ const flow = @import("build/tools/flow.zig");
 const group = @import("build/tools/group.zig");
 const source = @import("build/tools/source.zig");
 
+/// The complexity of a function; `allowed` is the limit in the comments above it, null when they give none.
 pub const Function = struct { name: []const u8, line: usize, complexity: u32, allowed: ?u32 };
 
 pub const Context = u32;

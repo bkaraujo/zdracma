@@ -9,11 +9,13 @@ const reports = @import("application/usecases/screen_reports_use_case.zig");
 const Id = @import("domain/shared/id.zig").Id;
 const View = @import("infrastructure/http/wire/view_wire.zig").View;
 
+/// Which report: each has one slot.
 const Tag = std.meta.Tag(reports.Report);
 
 /// The most the field takes, far under what the server takes of a head: what does not fit is asked for after.
 pub const field_max = 4096;
 
+/// What is on the screen, of one ledger at a time. Owns the paths and the bodies of its slots.
 pub const ScreenViews = struct {
     gpa: Allocator,
     /// Held while the slots are read or written: the two connections are on different threads.
@@ -25,6 +27,7 @@ pub const ScreenViews = struct {
     /// The path last asked for, under the ledger, and what the last change says it shows.
     const Slot = struct { path: []const u8, body: ?[]const u8 = null };
 
+    /// A report wanted, by its path under the ledger; `again` when it is already on the screen.
     pub const Asked = struct { ledger: Id, path: []const u8, again: bool };
 
     pub fn deinit(self: *ScreenViews) void {

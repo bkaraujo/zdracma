@@ -11,6 +11,7 @@ const Error = sessions.Error;
 const Session = sessions.Session;
 const wire = @import("infrastructure/ui/platform/x11/wire.zig");
 
+/// Both sides of the clipboard, kept by the session, which owns the two texts.
 pub const Clipboard = struct {
     /// What the app copied, while the window owns the selection.
     own: std.ArrayList(u8) = .empty,

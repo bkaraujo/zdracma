@@ -9,6 +9,7 @@ const group = @import("build/tools/group.zig");
 /// The count goes on over the files of a project.
 pub const Context = struct { limit: u32, found: *u32 };
 
+/// What a comment has before `: N` to count as an exception; the other comments with a number are free.
 const keys = [_][]const u8{
     "complexity", "cognitive", "function_length", "file_length", "imports",
     "fields",     "public_functions", "parameters", "unwraps",   "errdefer",

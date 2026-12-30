@@ -4,6 +4,7 @@ const themes = @import("infrastructure/ui/toolkit/theme.zig");
 const uis = @import("infrastructure/ui/toolkit/ui.zig");
 const Ui = uis.Ui;
 
+/// The label and the text of each line, in the order shown.
 const lines = [_][2][]const u8{
     .{ messages.text("about.program"), messages.text("about.program.text") },
     .{ messages.text("about.data"), messages.text("about.data.desktop") },

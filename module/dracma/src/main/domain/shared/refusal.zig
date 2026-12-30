@@ -11,6 +11,7 @@ pub const Kind = enum { validation, rule, not_found };
 /// `text` borrows from the state or from the spec: valid until the next change of the ledger.
 pub const Param = union(enum) { text: []const u8, plain: u32, code: u32, money: Money, id: ids.Id };
 
+/// Why something was refused: the key of its message and up to two parameters of it. It owns no text (`copied`).
 pub const Refusal = struct {
     kind: Kind,
     key: []const u8,

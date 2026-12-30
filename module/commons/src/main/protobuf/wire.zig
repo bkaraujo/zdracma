@@ -12,6 +12,7 @@ pub const max_number: u32 = (1 << 29) - 1;
 /// The longest varint: 64 bits in groups of 7.
 pub const max_varint = 10;
 
+/// Why the bytes read are not a value: what `Reader` returns.
 pub const Error = error{
     /// The input ends inside a value.
     Truncated,
@@ -19,6 +20,7 @@ pub const Error = error{
     Malformed,
 };
 
+/// What comes before each value: the number of its field and how the value is laid.
 pub const Tag = struct { number: u32, wire: Wire };
 
 /// Bytes of `value` as a varint.

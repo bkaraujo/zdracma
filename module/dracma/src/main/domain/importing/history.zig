@@ -13,6 +13,7 @@ const Id = ids.Id;
 /// A name shown in a category, and how many times.
 pub const Name = struct { text: []const u8, category: Id, uses: u32 };
 
+/// What the history proposes for the lines of a name; empty when it was never written.
 pub const Suggestion = struct {
     /// The most used one; the first seen on a tie.
     category: ?Id = null,
@@ -22,6 +23,7 @@ pub const Suggestion = struct {
     descriptions: []const []const u8 = &.{},
 };
 
+/// A description and how many times it was used.
 const Counted = struct { text: []const u8, uses: u32 };
 
 /// The category of a transaction: the first account out of `imported` that isn't of money, or the first out of it.
@@ -85,6 +87,7 @@ pub const Index = struct {
     }
 };
 
+/// The counts of the transactions of one key, while `Index.suggest` goes through them.
 const Found = struct {
     a: Allocator,
     categories: std.array_hash_map.Auto(Id, u32) = .empty,

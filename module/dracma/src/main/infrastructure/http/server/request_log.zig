@@ -6,8 +6,10 @@ const std = @import("std");
 const message = @import("commons/protocol/http/message.zig");
 const server = @import("commons/protocol/http/server.zig");
 
+/// Scope of the log lines of this file.
 const module_name: []const u8 = "dracma.infrastructure.http.server";
 
+/// The filter, ready for the chain of the server; it keeps nothing, so it has no context.
 pub const filter: server.Filter = .{ .call = run };
 
 fn run(_: ?*anyopaque, arena: std.mem.Allocator, request: *message.Request, next: server.Next) anyerror!message.Response {

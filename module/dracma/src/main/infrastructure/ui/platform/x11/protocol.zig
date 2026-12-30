@@ -34,6 +34,7 @@ pub const generic_event = 35;
 /// The bit of an event code set when another client sent it (`SendEvent`).
 pub const sent_bit = 0x80;
 
+/// Event codes of the core protocol, without `sent_bit`: the ones the window handles.
 pub const Event = enum(u8) {
     key_press = 2,
     key_release = 3,
@@ -56,6 +57,7 @@ pub const Event = enum(u8) {
 
 /// The events the window selects.
 pub const event_mask: u32 = key_press_mask | 0x2 | 0x4 | 0x8 | 0x10 | 0x20 | 0x40 | 0x8000 | 0x20000 | 0x200000;
+/// `KeyPress` in `event_mask`.
 const key_press_mask = 0x1;
 
 /// `CreateWindow` values, by their bit in the value mask (they are written in the order of the bits).
@@ -63,10 +65,14 @@ pub const cw_back_pixel = 0x2;
 pub const cw_bit_gravity = 0x10;
 pub const cw_event_mask = 0x800;
 pub const cw_cursor = 0x4000;
+/// The value of `cw_bit_gravity`: on a resize the server keeps the pixels at the top left.
 pub const gravity_north_west = 1;
+/// The class of the window in `CreateWindow`: it is drawn in, and takes events.
 pub const window_class_input_output = 1;
 
+/// The format of the images sent: whole pixels, not planes of bits.
 pub const format_z_pixmap = 2;
+/// The mode of `ChangeProperty`: the new value takes the place of the old one.
 pub const property_replace = 0;
 
 /// The atoms the server has from the start.

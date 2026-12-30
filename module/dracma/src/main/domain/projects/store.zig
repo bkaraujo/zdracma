@@ -10,11 +10,15 @@ const money = @import("domain/shared/money.zig");
 
 /// A project is in one group at most.
 pub const Project = struct { id: Id, name: []const u8, group: ?Id = null };
+/// A name that brings projects together.
 pub const Group = struct { id: Id, name: []const u8 };
 /// The day a project was archived, or null when it is reopened.
 pub const Archiving = struct { project: Id, on: ?date.Date };
+/// What a project expects to spend on something, in an account of expense. `written` is its order of creation, which
+/// `Projects.putItem` gives to one that comes with 0.
 pub const Item = struct { id: Id, project: Id, account: Id, description: []const u8, expected: money.Money, written: u64 = 0 };
 
+/// The projects of a ledger, their groups and their items, each by id.
 pub const Projects = struct {
     /// Owns the texts; what is replaced lives until `deinit`.
     arena: std.heap.ArenaAllocator,

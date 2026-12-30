@@ -23,10 +23,13 @@ const cards = @import("infrastructure/ui/widgets/card.zig");
 const grids = @import("infrastructure/ui/widgets/grid.zig");
 const texts = @import("infrastructure/ui/widgets/text.zig");
 
+/// The columns of figures of the table: the twelve months, then the change in the year.
 const titles = contexts.months ++ [_][]const u8{messages.text("networth.variation")};
 
+/// Scope of the log lines of this file.
 const module_name: []const u8 = "dracma.infrastructure.ui.screens.form";
 
+/// The state of the screen: its reports, the groups closed in the table and the value whose memory is open.
 pub const NetWorth = struct {
     /// Scrolled to the end at first: the last months and the change.
     scroll: grids.Scroll = .{ .left = 1 << 30 },

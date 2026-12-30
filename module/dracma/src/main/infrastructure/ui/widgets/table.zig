@@ -8,6 +8,7 @@ const lists = @import("infrastructure/ui/widgets/list.zig");
 const texts = @import("infrastructure/ui/widgets/text.zig");
 
 
+/// A column of a table: its title in the header, and how its cells are laid out.
 pub const Column = struct {
     title: []const u8,
     /// A fixed one is in logical pixels, as the columns are constants: `size` is what the layout takes.

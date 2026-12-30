@@ -18,16 +18,22 @@ const buttons = @import("infrastructure/ui/widgets/button.zig");
 const charts = @import("infrastructure/ui/widgets/chart.zig");
 const texts = @import("infrastructure/ui/widgets/text.zig");
 
+/// The tab chosen: Geral, Entradas or Saídas, in the order of `kinds`.
 pub const Kind = enum { all, incoming, outgoing };
 
+/// The period chosen, in the order of `spans` and `lengths`.
 pub const Span = enum { month, quarter, half, year };
 
+/// The labels of the tabs, by the number of each `Kind`.
 const kinds = [_][]const u8{ messages.text("start.all"), messages.text("start.incoming"), messages.text("start.outgoing") };
+/// The labels of the periods, by the number of each `Span`.
 const spans = [_][]const u8{
     messages.text("start.span.month"), messages.text("start.span.quarter"),
     messages.text("start.span.half"),  messages.text("start.span.year"),
 };
+/// How many months each `Span` has, by its number.
 const lengths = [_]u16{ 1, 3, 6, 12 };
+/// The months under the bars, short and in capitals, January first.
 const upper = [_][]const u8{
     messages.text("start.month.1"),  messages.text("start.month.2"),  messages.text("start.month.3"),
     messages.text("start.month.4"),  messages.text("start.month.5"),  messages.text("start.month.6"),
@@ -35,8 +41,10 @@ const upper = [_][]const u8{
     messages.text("start.month.10"), messages.text("start.month.11"), messages.text("start.month.12"),
 };
 
+/// Says under the figure what it counts: only money that moved, a card's purchase when its invoice is paid.
 pub const note = messages.text("start.note");
 
+/// The state of the screen: the tab, the period, whether the eye hides the values, and the report.
 pub const Start = struct {
     kind: Kind = .all,
     span: Span = .half,
@@ -104,6 +112,7 @@ pub const Start = struct {
         try ui.close();
     }
 
+    /// A line of the legend: `name` is its key and picks its color, `text` is what it shows.
     const Dot = struct { name: []const u8, text: []const u8, value: money.Money };
 
     fn dot(self: *Start, ui: *Ui, theme: *const themes.Theme, context: *Context, which: Dot) !void {

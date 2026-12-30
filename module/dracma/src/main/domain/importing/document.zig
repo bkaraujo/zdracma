@@ -5,7 +5,9 @@ const Allocator = std.mem.Allocator;
 const date = @import("domain/shared/date.zig");
 const money = @import("domain/shared/money.zig");
 
+/// Whose files are read. The name of the tag is also what `review.likely` looks for in the names of the accounts.
 pub const Issuer = enum { btg, sicoob, santander, flash };
+/// The statement of an account, or the invoice of a card, which only goes into a card.
 pub const Kind = enum { statement, invoice };
 
 /// Negative is what leaves.
@@ -20,6 +22,7 @@ pub fn clean(a: Allocator, line: ParsedLine) Allocator.Error!ParsedLine {
     return result;
 }
 
+/// A file already read: who issued it, the days it covers (`from` to `to`) and its lines.
 pub const Document = struct {
     issuer: Issuer,
     kind: Kind = .statement,

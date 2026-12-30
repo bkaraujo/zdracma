@@ -9,6 +9,7 @@ const Id = @import("domain/shared/id.zig").Id;
 const Refusal = @import("domain/shared/refusal.zig").Refusal;
 const Ask = @import("infrastructure/ui/shell/runner.zig").Ask;
 
+/// One call to the facade and what it takes; some fields are only for what is told when the answer lands.
 pub const Request = union(enum) {
     /// Whether the screens can go on, with what to tell when they can.
     reach: struct { notice: []const u8 },
@@ -28,6 +29,7 @@ pub const Request = union(enum) {
     reload,
 };
 
+/// The answer to a `Request`, by its shape: several requests share one.
 pub const Reply = union(enum) {
     reach: facades.Reach,
     signed: facades.SignedIn,
@@ -68,12 +70,14 @@ fn perform(facade: Facade, scratch: Allocator, args: Args) Reply {
     };
 }
 
+/// One `Request` at a time on the runner, and its answer until it is taken.
 pub const Asking = Ask(Facade, Args, Reply, perform);
 
 /// The lists of a screen: of the ledger open (its members and, for its owner, the invitations sent), or of Escolher
 /// livro.
 pub const Wanted = struct { ledger: ?struct { id: Id, owner: bool } };
 
+/// What `Wanted` brings: only the lists of the screen asked for are filled, in the arena of the answer.
 pub const Lists = struct {
     ledgers: []const access.Ledger = &.{},
     invitations: []const access.Invitation = &.{},
@@ -93,4 +97,5 @@ fn list(facade: Facade, scratch: Allocator, wanted: Wanted) anyerror!Lists {
     return found;
 }
 
+/// The lists being read, apart from what is asked by `Asking`.
 pub const Reading = Ask(Facade, Wanted, anyerror!Lists, list);

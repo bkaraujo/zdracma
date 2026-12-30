@@ -17,6 +17,7 @@ pub const Sudo = struct { remaining_ms: i64 = 0, until: []const u8 = "", lasts_m
 /// A code of Criar usuário just generated; its texts live in `scratch`.
 pub const Code = struct { code: []const u8, login: []const u8, until: []const u8 };
 
+/// The facade as the mode gives it: `context` is the implementation's and goes back to it in each call.
 pub const AdminFacade = struct {
     context: *anyopaque,
     state_fn: *const fn (*anyopaque, Allocator) refusals.Outcome(Sudo),

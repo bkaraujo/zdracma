@@ -10,9 +10,11 @@ const ids = @import("domain/shared/id.zig");
 const Limit = @import("domain/shared/limit.zig").Limit;
 const money = @import("domain/shared/money.zig");
 
+/// How many installments a purchase may have; paid at once is none of them.
 pub const installment_count = Limit.of(.{ .id = "transaction.installments", .min = 2, .max = 999 });
 pub const max = installment_count.max;
 
+/// What `legs` shares: `amount` whole goes in the installments from `first` to `total`, out of `from` and into `to`.
 pub const Purchase = struct {
     from: ids.Id,
     to: ids.Id,

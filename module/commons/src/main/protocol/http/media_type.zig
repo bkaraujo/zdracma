@@ -2,6 +2,7 @@
 
 const std = @import("std");
 
+/// The types this layer knows; any other `Content-Type` parses to null.
 pub const MediaType = enum {
     text_plain,
     text_html,

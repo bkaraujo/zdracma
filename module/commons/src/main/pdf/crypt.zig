@@ -9,8 +9,11 @@ const rc4 = @import("cripto/rc4.zig");
 const objects = @import("pdf/object.zig");
 const Dict = objects.Dict;
 
+/// `Password`: the document is encrypted and the password given is not that of the user. `Unreadable`: it is broken, or
+/// encrypted in a way not read here.
 pub const Error = error{ Unreadable, Password } || Allocator.Error;
 
+/// How the strings and streams are encrypted.
 pub const Method = enum { rc4, aes128, aes256 };
 
 /// The padding of the algorithm 2 of the standard.
@@ -19,6 +22,8 @@ pub const padding = [32]u8{
     0x2E, 0x2E, 0x00, 0xB6, 0xD0, 0x68, 0x3E, 0x80, 0x2F, 0x0C, 0xA9, 0xFE, 0x64, 0x53, 0x69, 0x7A,
 };
 
+/// The key of an open document, in the first `length` bytes of `key`; but for AES of 256 bits, each object has a key of
+/// its own made from it.
 pub const Cipher = struct {
     key: [32]u8 = @splat(0),
     length: u8,

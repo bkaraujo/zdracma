@@ -11,11 +11,13 @@ const Allocator = std.mem.Allocator;
 
 const printing = @import("serializer/printing.zig");
 
+/// `InvalidName`: a tag or attribute that is not a valid name, or inline code that would close its own element.
 pub const Error = error{ OutOfMemory, InvalidName };
 
 /// An attribute; a null value renders a boolean attribute (`disabled`).
 pub const Attribute = struct { name: []const u8, value: ?[]const u8 = null };
 
+/// A piece of a page. It does not copy the texts it points to: they have to live until the page is rendered.
 pub const Node = union(enum) {
     element: Element,
     text: []const u8,
@@ -23,6 +25,7 @@ pub const Node = union(enum) {
     /// Markup written without escaping: reviewed markup only, never data.
     raw: []const u8,
 
+    /// `tag` and the names of the attributes are written unescaped: `Builder` checks them.
     pub const Element = struct { tag: []const u8, attributes: []const Attribute, children: []const Node };
 
     const void_tags = [_][]const u8{
@@ -157,11 +160,17 @@ pub fn data(comptime suffix: []const u8, text: []const u8) Attribute {
     return attr("data-" ++ suffix, text);
 }
 
+/// `disabled`: a control that can't be used and is not submitted.
 pub const disabled = flag("disabled");
+/// `required`: a field the form is not submitted without.
 pub const required = flag("required");
+/// `checked`: a checkbox or radio button that starts marked.
 pub const checked = flag("checked");
+/// `selected`: the `option` that starts chosen.
 pub const selected = flag("selected");
+/// `readonly`: a field that can't be changed but is submitted.
 pub const readonly = flag("readonly");
+/// `hidden`: an element that is not shown.
 pub const hidden = flag("hidden");
 
 /// The HTML version a page is written for: its doctype and the way the charset is declared.
@@ -185,6 +194,7 @@ pub const Dialect = enum {
     }
 };
 
+/// Makes the nodes of a page, in the memory of `allocator`: it frees none of them, so that should be an arena.
 pub const Builder = struct {
     allocator: Allocator,
     /// The first failure; later nodes are empty.
@@ -290,6 +300,7 @@ pub const Builder = struct {
         if (self.failed == null) self.failed = err;
     }
 
+    /// The content given to an element, its attributes apart from its children.
     const Parts = struct { attributes: []const Attribute, children: []const Node };
 
     fn collect(self: *Builder, content: anytype) Parts {

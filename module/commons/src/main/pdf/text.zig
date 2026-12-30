@@ -13,8 +13,10 @@ const Dict = objects.Dict;
 const Value = objects.Value;
 const show = @import("pdf/show.zig");
 
+/// The most pages read: a document with more is `error.Unreadable`.
 const pages_max = 500;
 
+/// Walks the tree of pages, in order, adding the lines of each to `lines`.
 const Reader = struct {
     file: File,
     lines: std.ArrayList(cells.Line) = .empty,
@@ -66,6 +68,7 @@ const Reader = struct {
     }
 };
 
+/// What a page takes from its parents: the resources, and the left edge of its box, in points.
 const Inherited = struct { resources: Dict = .{}, left: f64 = 0 };
 
 /// The lines of every page, in order. `a` is an arena. An empty `password` opens what only forbids.

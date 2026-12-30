@@ -6,6 +6,7 @@ const Context = @import("infrastructure/ui/screens/context.zig").Context;
 const Theme = @import("infrastructure/ui/toolkit/theme.zig").Theme;
 const Ui = @import("infrastructure/ui/toolkit/ui.zig").Ui;
 
+/// The two writes of a whole year: the year before copied over it, or all of it cleared.
 pub const Kind = enum { copy, clear };
 
 fn lineOf(context: *const Context, kind: Kind, years: []const @import("commons/i18n.zig").Arg) ![]const u8 {
@@ -13,6 +14,7 @@ fn lineOf(context: *const Context, kind: Kind, years: []const @import("commons/i
     return messages.fill(context.scratch, "budget.ui.clear.line", years);
 }
 
+/// The dialog and the write it sent, which may still be on its way.
 pub const Write = struct {
     /// Which write was asked: the dialog confirms it first.
     confirming: ?Kind = null,

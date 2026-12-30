@@ -17,6 +17,7 @@ const texts = @import("infrastructure/persistence/cell_text.zig");
 const splits = @import("infrastructure/persistence/split_row_mapper.zig");
 const headers = @import("infrastructure/persistence/transaction_row_mapper.zig");
 
+/// What stops a row from being read: a cell missing or not of its type, or no memory.
 pub const Error = error{BadRow} || Allocator.Error;
 
 fn joined(comptime columns: []const []const u8) []const u8 {
@@ -34,21 +35,30 @@ fn placeholders(comptime from: usize, comptime count: usize) []const u8 {
 
 // The reading of the ledger `$1`.
 
+/// The last day of the month closed; `NULL` while none is.
 pub const closed = "select dat_closed_until from finance.ledger where id_ledger = $1";
 /// Whether the user of the session writes in the ledger `$1`.
 pub const writes = "select exists (select 1 from finance.writable_ledgers() w where w = $1)";
+/// The accounts, in the order of first write.
 pub const read_accounts = "select " ++ joined(&accounts.columns) ++ " from finance.account where cod_ledger = $1 order by num_sequence";
+/// The transactions without their legs, in the order they were made.
 pub const read_transactions = "select " ++ joined(&headers.columns) ++
     " from finance.transaction where cod_ledger = $1 order by tms_created_at, id_transaction";
+/// The legs of all the transactions, those of each together and in their order.
 pub const read_splits = "select " ++ joined(&splits.columns) ++
     " from finance.transaction_split where cod_ledger = $1 order by cod_transaction, num_split";
+/// The items of the budgets, each with its year (`Planned`): ordered by it, as `budgetsOf` needs.
 pub const read_budgets = "select b.num_year, i.cod_account, i.num_month, i.dec_amount from finance.budget b " ++
     "join finance.budget_item i on i.cod_budget = b.id_budget where b.cod_ledger = $1 order by b.num_year, i.cod_account, i.num_month";
+/// The groups of projects, in the order they were made.
 pub const read_groups = "select id_group, txt_name from finance.project_group where cod_ledger = $1 order by tms_created_at, id_group";
+/// The projects (`Kept`), each with its group and the day it was archived, `NULL` for none.
 pub const read_projects = "select p.id_project, p.txt_name, m.cod_group, p.dat_archived from finance.project p " ++
     "left join finance.project_group_member m on m.cod_project = p.id_project where p.cod_ledger = $1 order by p.tms_created_at, p.id_project";
+/// The items of the projects, in the order they were made.
 pub const read_items = "select id_item, cod_project, cod_account, txt_description, dec_amount from finance.project_item " ++
     "where cod_ledger = $1 order by tms_created_at, id_item";
+/// The rules of category, in the order they were made.
 pub const read_rules = "select id_rule, txt_prefix, cod_account, num_uses from finance.category_rule where cod_ledger = $1 " ++
     "order by tms_created_at, id_rule";
 
@@ -125,35 +135,49 @@ pub const insert_split = "insert into finance.transaction_split (cod_ledger, " +
 pub const clear_totals = "delete from finance.account_month where cod_ledger = $1 and cod_account = any ($2::uuid[])";
 pub const sum_totals = "insert into finance.account_month (cod_ledger, " ++ joined(&total_columns) ++ ") select cod_ledger, " ++
     joined(&total_columns) ++ " from finance.account_month_sum where cod_ledger = $1 and cod_account = any ($2::uuid[])";
+/// The transaction `$2`, after `clear_splits` took its legs.
 pub const delete_transaction = "delete from finance.transaction where cod_ledger = $1 and id_transaction = $2";
 /// The version of the ledger one up, whatever it was: the standalone has the database for itself.
 pub const advance = "update finance.ledger set num_version = num_version + 1, tms_updated_at = now() where id_ledger = $1";
+/// Closes the ledger up to the day `$2`; `NULL` reopens it.
 pub const close = "update finance.ledger set dat_closed_until = $2, tms_updated_at = now() where id_ledger = $1";
 /// The ledger and the year: the budget goes, its items with it.
 pub const clear_budget = "delete from finance.budget where cod_ledger = $1 and num_year = $2";
+/// The budget of the year `$2`, still without items.
 pub const insert_budget = "insert into finance.budget (cod_ledger, id_budget, num_year) values ($1, gen_random_uuid(), $2)";
 /// The ledger, the year, the account, the month and the amount.
 pub const insert_budget_item = "insert into finance.budget_item (cod_ledger, cod_budget, cod_account, num_month, dec_amount) " ++
     "select $1, id_budget, $3, $4, $5 from finance.budget where cod_ledger = $1 and num_year = $2";
+/// The ledger, the group and its name.
 pub const upsert_group = "insert into finance.project_group (cod_ledger, id_group, txt_name, tms_created_at) " ++
     "values ($1, $2, $3, clock_timestamp()) on conflict (id_group) do update set txt_name = excluded.txt_name, tms_updated_at = now()" ++
     same("project_group");
+/// The group `$2`.
 pub const delete_group = "delete from finance.project_group where cod_ledger = $1 and id_group = $2";
+/// The ledger, the project and its name; its group and its archiving are written apart.
 pub const upsert_project = "insert into finance.project (cod_ledger, id_project, txt_name, tms_created_at) " ++
     "values ($1, $2, $3, clock_timestamp()) on conflict (id_project) do update set txt_name = excluded.txt_name, tms_updated_at = now()" ++
     same("project");
+/// Takes the project `$2` out of its group, before `insert_membership` puts it in the one it has now, if any.
 pub const clear_membership = "delete from finance.project_group_member where cod_ledger = $1 and cod_project = $2";
+/// Puts the project `$2` in the group `$3`.
 pub const insert_membership = "insert into finance.project_group_member (cod_ledger, cod_project, cod_group) values ($1, $2, $3)";
+/// The day `$3` the project `$2` was archived; `NULL` reopens it.
 pub const archive_project = "update finance.project set dat_archived = $3, tms_updated_at = now() where cod_ledger = $1 and id_project = $2";
+/// The project `$2`.
 pub const delete_project = "delete from finance.project where cod_ledger = $1 and id_project = $2";
+/// The ledger, the item, its project, its account, the description and what it expects.
 pub const upsert_item = "insert into finance.project_item (cod_ledger, id_item, cod_project, cod_account, txt_description, dec_amount, " ++
     "tms_created_at) values ($1, $2, $3, $4, $5, $6, clock_timestamp()) on conflict (id_item) do update set cod_project = " ++
     "excluded.cod_project, cod_account = excluded.cod_account, txt_description = excluded.txt_description, " ++
     "dec_amount = excluded.dec_amount, tms_updated_at = now()" ++ same("project_item");
+/// The item `$2` of a project.
 pub const delete_item = "delete from finance.project_item where cod_ledger = $1 and id_item = $2";
+/// The ledger, the rule, its prefix, its account and how many lines it took.
 pub const upsert_rule = "insert into finance.category_rule (cod_ledger, id_rule, txt_prefix, cod_account, num_uses, tms_created_at) " ++
     "values ($1, $2, $3, $4, $5, clock_timestamp()) on conflict (id_rule) do update set txt_prefix = excluded.txt_prefix, " ++
     "cod_account = excluded.cod_account, num_uses = excluded.num_uses, tms_updated_at = now()" ++ same("category_rule");
+/// The rule `$2`.
 pub const delete_rule = "delete from finance.category_rule where cod_ledger = $1 and id_rule = $2";
 /// The ledger and the ids kept (`{a,b}`): what is not among them goes.
 pub const prune_accounts = "delete from finance.account where cod_ledger = $1 and not (id_account = any ($2::uuid[]))";

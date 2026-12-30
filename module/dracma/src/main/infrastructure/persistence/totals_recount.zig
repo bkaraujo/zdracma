@@ -14,6 +14,7 @@ const Pool = @import("commons/persistence/pooling/pg_driver.zig").Pool;
 const Recount = @import("domain/admin/totals.zig").Recount;
 const Directory = @import("infrastructure/persistence/postgres_access_directory.zig").PostgresAccessDirectory;
 
+/// The SQL of a recount, the same for both adapters; `$1` is the ledger.
 pub const sql = struct {
     pub const ledgers = "select id_ledger from finance.ledger order by id_ledger";
     /// No row for a ledger that is gone, or that the user only reads (the policies hold the lock as they do an update).

@@ -9,8 +9,10 @@ const conf = @import("build/tools/conf.zig");
 const group = @import("build/tools/group.zig");
 const paths = @import("build/tools/unit_path.zig");
 
+/// A `ban` line: both sides are names separated by spaces, and in `files` one starting with `!` is left out.
 pub const Ban = struct { files: []const u8, names: []const u8 };
 
+/// The `ban` lines of the settings, in order.
 pub const Context = []const Ban;
 
 pub fn read(arena: std.mem.Allocator, settings: conf.Conf) ![]const Ban {
@@ -36,6 +38,7 @@ pub fn check(unit: *group.Unit, bans: []const Ban) !usize {
     return failures;
 }
 
+/// A banned name used in a file, as the `ban` line writes it; `line` counts from 1.
 pub const Found = struct { name: []const u8, line: usize };
 
 pub fn find(arena: std.mem.Allocator, tree: *const Ast, bans: []const Ban, path: []const u8) ![]const Found {

@@ -25,8 +25,10 @@ pub const Task = thread_pool.Task;
 const ThreadPool = thread_pool.ThreadPool;
 const logger = @import("logger.zig");
 
+/// Scope of the log lines of this file.
 const module_name: []const u8 = "commons.concurrency";
 
+/// Why a wait ended: its descriptor is ready, its time ran out, or it was canceled (also by the reactor closing).
 pub const Outcome = enum(u8) { ready, timeout, canceled };
 
 /// What a wait on a descriptor waits for.
@@ -50,11 +52,13 @@ pub const Wait = struct {
     ticket: std.atomic.Value(u64) = .init(0),
 };
 
+/// The size of the reactor, fixed at `init`.
 pub const Options = struct {
     /// Waits parked at once.
     slots: u32 = 1024,
 };
 
+/// Why a wait was not parked; its task does not run.
 pub const ParkError = error{
     /// The reactor is closing.
     Closed,
@@ -64,6 +68,7 @@ pub const ParkError = error{
     Unwatchable,
 };
 
+/// No memory for the tables, or the system gave no epoll set or eventfd.
 pub const InitError = Allocator.Error || error{SystemResources};
 
 /// Tests only: the next `withdraw` finds its slot fired by someone else, as when a `cancel` gets there first.
@@ -72,10 +77,12 @@ pub var lose_withdraw: bool = false;
 /// Tests only: runs once between the registration of a descriptor and the arming of its slot.
 pub var before_armed: ?struct { context: *anyopaque, call: *const fn (*anyopaque) void } = null;
 
+/// The deadline of a wait with no time limit: later than any other.
 const none: i64 = std.math.maxInt(i64);
 /// The epoll data of the reactor's own wake-up descriptor; a wait's is its generation and slot, never all ones.
 const wake_marker: u64 = std.math.maxInt(u64);
 
+/// A place in the table of waits. Each `reserve` gives it a new generation, which tells its waits apart.
 const Slot = struct {
     /// generation << 3 | phase.
     state: std.atomic.Value(u64) = .init(0),
@@ -100,6 +107,7 @@ fn generationOf(state: u64) u32 {
     return @truncate(state >> 3);
 }
 
+/// The table of waits and the thread that watches them; the tasks run on `pool`. Must not move once started.
 pub const Reactor = struct {
     gpa: Allocator,
     io: std.Io,

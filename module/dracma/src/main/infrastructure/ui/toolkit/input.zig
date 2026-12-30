@@ -4,6 +4,7 @@ const std = @import("std");
 
 const Id = @import("infrastructure/ui/toolkit/id.zig").Id;
 
+/// The keys the UI tells apart; the text typed comes on its own, as `Event.text`.
 pub const Key = enum {
     tab,
     enter,
@@ -25,10 +26,13 @@ pub const Key = enum {
     other,
 };
 
+/// The keys held with another; `Frame.take` wants exactly these, no more.
 pub const Modifiers = struct { shift: bool = false, control: bool = false, alt: bool = false };
 
+/// A key that went down; `codepoint` is what a `character` types.
 pub const KeyPress = struct { key: Key, codepoint: u21 = 0, modifiers: Modifiers = .{} };
 
+/// One thing the user did; `pointer` is where the pointer went.
 pub const Event = union(enum) {
     pointer: [2]i32,
     /// The pointer left the app's area.

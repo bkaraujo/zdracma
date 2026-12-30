@@ -30,6 +30,7 @@ pub const Outline = struct {
     }
 };
 
+/// `InvalidPath`: a command out of the subset, a number that can't be read, or a line or curve before any `M`.
 pub const Error = error{InvalidPath} || std.mem.Allocator.Error;
 
 /// The contours of the path data `path` into `into`, cleared first.
@@ -47,8 +48,10 @@ pub fn outline(gpa: std.mem.Allocator, path: []const u8, into: *Outline) Error!v
     try pen.close();
 }
 
+/// A point or a distance, x and then y, in units of the icon.
 const Vec = @Vector(2, f32);
 
+/// Reads the letters and numbers of the path data, from `index` on.
 const Parser = struct {
     text: []const u8,
     index: usize = 0,
@@ -83,6 +86,8 @@ const Parser = struct {
     }
 };
 
+/// Draws the commands of the path data as points of `into`. `current` is the last point on the curve; `open`, whether
+/// the contour has begun and not ended.
 const Pen = struct {
     gpa: std.mem.Allocator,
     into: *Outline,

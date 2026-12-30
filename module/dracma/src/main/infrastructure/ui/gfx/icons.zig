@@ -14,6 +14,7 @@ pub const font: commands.FontId = @fromBackingInt(@intCast(255));
 /// The glyph of each, as `GlyphKey.glyph`; its name is the icon's in Font Awesome.
 pub const Icon = enum(u16) { sun, moon, desktop, gear, @"right-from-bracket", check, @"circle-check", clock };
 
+/// `UnknownIcon`: a glyph that is not in `Icon`, or a name Font Awesome does not have.
 pub const Error = error{UnknownIcon} || shapes.Error;
 
 /// The contours of the icon `glyph` into `into`.

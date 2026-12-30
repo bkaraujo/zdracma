@@ -5,6 +5,7 @@ const events = @import("infrastructure/ui/platform/event.zig");
 /// A key and, for `character`, its code point.
 pub const Which = struct { key: events.Key, codepoint: u21 = 0 };
 
+/// The keysyms with a `Key` of their own; two of them may give the same one, as the left and the right Shift.
 const table = [_]struct { u32, events.Key }{
     .{ 0xff08, .backspace },
     .{ 0xff09, .tab },

@@ -11,6 +11,7 @@ const objects = @import("pdf/object.zig");
 const Dict = objects.Dict;
 const widths = @import("pdf/widths.zig");
 
+/// A font as `load` leaves it: `unicode`, its `/ToUnicode`, comes before `codes`.
 pub const Font = struct {
     /// Composite fonts have codes of two bytes.
     wide: bool = false,

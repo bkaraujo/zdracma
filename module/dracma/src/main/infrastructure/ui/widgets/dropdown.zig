@@ -24,6 +24,7 @@ const rows_seen = 7;
 /// The least width of a list of `levels`, logical pixels: the field may be narrower than the names under their groups.
 const levels_width = 340;
 
+/// The state of a dropdown, which the app keeps between frames; the option chosen is not here, but in `Shown`.
 pub const Dropdown = struct {
     open: bool = false,
     /// The list opened on this frame: its filter takes the keyboard.
@@ -159,6 +160,7 @@ fn settle(ui: *Ui, state: *Dropdown, picked: ?usize, left: bool) ?usize {
     return null;
 }
 
+/// Where the list goes, in physical pixels: the padding that puts it there in a layer over the screen, and its width.
 const Place = struct { padding: uis.Insets, width: i32 };
 
 /// Over the closed field, as wide as it (or wider, for `levels`), where it was in the frame before; up and left enough

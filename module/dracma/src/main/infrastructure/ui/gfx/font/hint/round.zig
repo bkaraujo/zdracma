@@ -1,6 +1,7 @@
 //! The round state: how a distance goes to the grid. A distance keeps its sign; rounded, a distance that is not 0 may
 //! become 0, never change sign (half grid and super: the smallest of their sign).
 
+/// Where a distance goes: to the middle of a pixel, to a pixel, to half a pixel, down, up, nowhere, or as `Super` says.
 pub const Mode = enum { half_grid, grid, double_grid, down, up, off, super, super_45 };
 
 /// Super rounding in 26.6: the grid's `period`, where it starts (`phase`) and from where it rounds up (`threshold`).

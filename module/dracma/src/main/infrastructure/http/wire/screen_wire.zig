@@ -12,6 +12,7 @@ const records = @import("application/usecases/records_use_case.zig");
 const statements = @import("domain/ledger/statement.zig");
 const date = @import("domain/shared/date.zig");
 
+/// An id on the wire: its 16 bytes.
 const Id = [16]u8;
 
 /// The group of an account of the Extrato: Banco (and dinheiro), Cartão de crédito, Corretora.
@@ -20,6 +21,7 @@ pub const Group = enum(u32) { bank = 0, credit = 1, broker = 2 };
 /// What the Extrato counts: the realized, all, or the planned.
 pub const Show = enum(u32) { both = 0, realized = 1, planned = 2 };
 
+/// An account with a statement, to check in the Extrato.
 pub const StatementAccount = struct {
     id: Id = @splat(0),
     name: []const u8 = "",
@@ -37,6 +39,8 @@ pub const Figures = struct {
     pub const protobuf = .{ .opening = .{ 1, .sint }, .increases = .{ 2, .sint }, .decreases = .{ 3, .sint }, .closing = .{ 4, .sint } };
 };
 
+/// A line of the Extrato: the accounts checked it moves, the path of the other side ("Despesas › Moradia › Aluguel"),
+/// its name and what it does to the balance. For a purchase in installments, `number` of `count`.
 pub const Line = struct {
     transaction: Id = @splat(0),
     day: i32 = 0,
@@ -66,6 +70,7 @@ pub const Statement = struct {
     pub const protobuf = .{ .accounts = 1, .figures = 2, .lines = 3 };
 };
 
+/// A month of a year, 1 to 12.
 pub const Month = struct {
     year: u32 = 0,
     month: u32 = 0,
@@ -114,6 +119,7 @@ pub const Sums = struct {
     pub const protobuf = .{ .value = .{ 1, .sint }, .total = .{ 2, .sint }, .remaining = .{ 3, .sint } };
 };
 
+/// What the installments of a month add up to.
 pub const MonthTotal = struct {
     year: u32 = 0,
     month: u32 = 0,
@@ -147,6 +153,7 @@ pub const Choice = struct {
     pub const protobuf = .{ .id = 1, .name = .{ 2, .string }, .depth = 3, .pickable = 4 };
 };
 
+/// The accounts Lançar picks from, in the order the lists show them.
 pub const Choices = struct {
     accounts: []const Choice = &.{},
     pub const protobuf = .{ .accounts = 1 };
@@ -229,6 +236,7 @@ pub const AccountSpec = struct {
     pub const protobuf = .{ .name = .{ 1, .string }, .type = 2, .parent = 3 };
 };
 
+/// Whether the account is to be inactive, or active again.
 pub const Inactive = struct {
     inactive: bool = false,
     pub const protobuf = .{ .inactive = 1 };
@@ -248,6 +256,7 @@ pub const Done = struct {
     pub const protobuf = .{ .id = 1, .views = 2 };
 };
 
+/// A project in the list, and how far it went.
 pub const ProjectCard = struct {
     id: Id = @splat(0),
     name: []const u8 = "",
@@ -264,6 +273,7 @@ pub const ProjectGroup = struct {
     pub const protobuf = .{ .id = 1, .name = .{ 2, .string }, .projects = 3 };
 };
 
+/// A project archived: the name of its group, and the day it was archived.
 pub const ArchivedProject = struct {
     id: Id = @splat(0),
     name: []const u8 = "",
@@ -279,6 +289,7 @@ pub const GroupChoice = struct {
     pub const protobuf = .{ .id = 1, .name = .{ 2, .string } };
 };
 
+/// Projetos: the open projects by group, the archived ones, and every group to pick from.
 pub const Projects = struct {
     groups: []const ProjectGroup = &.{},
     archived: []const ArchivedProject = &.{},
@@ -286,6 +297,7 @@ pub const Projects = struct {
     pub const protobuf = .{ .groups = 1, .archived = 2, .choices = 3 };
 };
 
+/// What a project spent under a group of Despesas, and what it expected there; `progress` in hundredths of a percent.
 pub const Spend = struct {
     name: []const u8 = "",
     color: u32 = 0,
@@ -299,6 +311,8 @@ pub const Spend = struct {
     };
 };
 
+/// An item of a project: what it expects and what was used of it, in how many `entries`; `category` is its `account`
+/// under its groups ("Moradia · Manutenção").
 pub const ProjectItem = struct {
     id: Id = @splat(0),
     description: []const u8 = "",
@@ -345,6 +359,7 @@ pub const ProjectSpec = struct {
     pub const protobuf = .{ .name = .{ 1, .string }, .group = 2 };
 };
 
+/// Novo grupo: its name.
 pub const GroupSpec = struct {
     name: []const u8 = "",
     pub const protobuf = .{ .name = .{ 1, .string } };
@@ -822,6 +837,7 @@ pub fn projectFrom(scratch: Allocator, sent: Project) FromError!records.Project 
     };
 }
 
+/// What stops a screen on the way in: one not of the sizes it has, or no memory.
 pub const FromError = Allocator.Error || error{Invalid};
 
 fn narrow(comptime T: type, value: u32) error{Invalid}!T {

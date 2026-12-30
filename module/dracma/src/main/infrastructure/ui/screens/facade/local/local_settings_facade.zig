@@ -2,6 +2,7 @@
 const use_cases = @import("application/usecases/preferences_use_case.zig");
 const facades = @import("infrastructure/ui/screens/facade/settings_facade.zig");
 
+/// The use case behind the port; it must outlive the facade it gives, which points to it.
 pub const LocalSettingsFacade = struct {
     use_case: use_cases.PreferencesUseCase,
 

@@ -6,27 +6,37 @@
 //! the same for the same files.
 const std = @import("std");
 
+/// Bytes of a file in each data block, before they are deflated; the last block of a file may have fewer.
 pub const block_size: u32 = 128 * 1024;
+/// The base 2 logarithm of `block_size`, which the superblock has too.
 const block_log: u16 = 17;
+/// Bytes of metadata (inodes, directories, ids) in each of its blocks; the last one of a table may have fewer.
 const metadata_size = 8192;
 /// The bit of a block's size that says it is stored as it is, not compressed.
 const data_uncompressed: u32 = 1 << 24;
+/// The bit of a metadata block's size that says it is stored as it is, not compressed.
 const metadata_uncompressed: u16 = 0x8000;
+/// The place of a table the image does not have.
 const none: u64 = std.math.maxInt(u64);
+/// Bytes of the `Superblock`, left empty at the start of the image and written when the tables are in place.
 const superblock_size = 96;
 
+/// An entry of the tree given to `image`; its name has no path.
 pub const Node = struct {
     name: []const u8,
     kind: Kind,
 
+    /// What the entry holds: the contents of a file, the target of a link or the entries of a directory.
     pub const Kind = union(enum) {
         file: File,
         link: []const u8,
         directory: []Node,
     };
+    /// `executable` picks the permissions: 0755, or else 0644.
     pub const File = struct { data: []const u8, executable: bool };
 };
 
+/// The type of an inode, by its number in the format.
 const Type = enum(u16) { directory = 1, file = 2, link = 3 };
 
 /// The image of `root`, the children of the root directory, which are sorted by name in place.
@@ -66,6 +76,8 @@ pub fn image(arena: std.mem.Allocator, root: []Node, mtime: u32) ![]u8 {
     return writer.data.items;
 }
 
+/// The header of the image, in its first `superblock_size` bytes. The tables are offsets from the start of the image,
+/// `root` is the reference of an inode (`Position.ref`) and `used` is the size without the padding at the end.
 const Superblock = struct {
     inodes: u32,
     mtime: u32,
@@ -81,6 +93,7 @@ const Superblock = struct {
 
     fn write(s: Superblock, out: []u8) void {
         var at: usize = 0;
+        // Writes `value` in little endian at `offset`, and moves `offset` past it.
         const put = struct {
             fn put(bytes: []u8, offset: *usize, comptime T: type, value: T) void {
                 std.mem.writeInt(T, bytes[offset.*..][0..@sizeOf(T)], value, .little);
@@ -160,6 +173,7 @@ const Metadata = struct {
     }
 };
 
+/// A place in a table of metadata: `block` is where its block starts in the table, `offset` the byte inside the block.
 const Position = struct {
     block: u32,
     offset: u16,
@@ -172,6 +186,8 @@ const Position = struct {
 /// An inode written: its number, its reference (`Position.ref`) and its type.
 const Written = struct { number: u32, at: Position, type: Type, ref: u64 };
 
+/// Builds the image: the data blocks go straight into `data`, while the inodes and the directories grow in tables of
+/// their own, put after them by `image`.
 const Writer = struct {
     arena: std.mem.Allocator,
     mtime: u32,

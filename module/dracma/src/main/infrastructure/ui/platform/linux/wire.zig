@@ -5,6 +5,7 @@
 const std = @import("std");
 const Allocator = std.mem.Allocator;
 
+/// Bytes before the arguments of a message: the object id, then the size and the opcode.
 pub const header_size = 8;
 /// The size field has 16 bits.
 pub const max_message = std.math.maxInt(u16);

@@ -4,6 +4,7 @@
 const std = @import("std");
 const Writer = std.Io.Writer;
 
+/// Scope of the log lines of this file.
 const module_name: []const u8 = "commons.persistence.driver";
 
 /// Bytes shown of a parameter: one of kilobytes (a list, a document) must not take the line from the others.

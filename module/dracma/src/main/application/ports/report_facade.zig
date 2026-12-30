@@ -11,6 +11,7 @@ const Refusal = @import("domain/shared/refusal.zig").Refusal;
 /// The report, why there is none, or that the session ended on the server.
 pub const Answer = union(enum) { report: reports.Report, refused: Refusal, expired };
 
+/// The facade as the client mode gives it: `context` is the implementation's and goes back to it in each call.
 pub const ReportFacade = struct {
     context: *anyopaque,
     read_fn: *const fn (*anyopaque, Allocator, Id, Asked) Answer,

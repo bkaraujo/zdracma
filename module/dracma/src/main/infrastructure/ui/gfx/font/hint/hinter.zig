@@ -12,6 +12,7 @@ const state = @import("infrastructure/ui/gfx/font/hint/state.zig");
 const tables = @import("infrastructure/ui/gfx/font/hint/tables.zig");
 const outlines = @import("infrastructure/ui/gfx/font/outline.zig");
 
+/// One for each font; it keeps what `prep` left at the last size, so another glyph of that size does not run it again.
 pub const Hinter = struct {
     font: *const fonts.Font,
     tables: tables.Tables,

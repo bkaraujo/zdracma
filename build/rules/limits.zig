@@ -13,8 +13,11 @@ const Ast = std.zig.Ast;
 const conf = @import("build/tools/conf.zig");
 const group = @import("build/tools/group.zig");
 
+/// A limit read from its declaration; a null `min` or `max` is no bound, and `at` is where it is, for the errors.
 pub const Declared = struct { name: []const u8, id: []const u8, min: ?u64, max: ?u64, at: []const u8 };
 
+/// What `check` gathers from the files for `finish`: the limits declared and the names of the ones applied. `home` and
+/// `doc` are `limit_home` and `limit_doc`, empty when not set; `io` is null until a file is looked at.
 const State = struct {
     arena: std.mem.Allocator,
     io: ?std.Io = null,
@@ -24,6 +27,7 @@ const State = struct {
     applied: std.StringHashMapUnmanaged(void) = .empty,
 };
 
+/// Shared by every file of the project, since a limit may be declared in one and applied in another.
 pub const Context = *State;
 
 pub fn read(arena: std.mem.Allocator, settings: conf.Conf) !Context {

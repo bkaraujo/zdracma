@@ -19,9 +19,11 @@ pub fn accepts(a: Allocator, lines: []const Line) Allocator.Error!bool {
     return try texts.has(a, lines, "EXTRATO DE CONTA") and try texts.has(a, lines, "DETALHE DOS MOVIMENTOS");
 }
 
+/// The movements read so far, line by line; the list lives in the arena `a`.
 const Movements = struct {
     a: Allocator,
     list: std.ArrayList(documents.ParsedLine) = .empty,
+    /// The first line of a description of two, waiting for its movement; empty when there is none.
     above: []const u8 = "",
     /// The movement waiting for the second line of its description.
     under: ?usize = null,
@@ -53,6 +55,7 @@ const Movements = struct {
     }
 };
 
+/// The balances of the box at the top: what the movements add up to is the difference between them.
 const Box = struct { opening: Money, closing: Money };
 
 /// The balances in the line under "Saldo inicial".

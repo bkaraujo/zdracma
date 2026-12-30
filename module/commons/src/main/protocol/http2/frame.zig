@@ -6,14 +6,19 @@ const Writer = std.Io.Writer;
 /// What a client sends first on a connection of HTTP/2 (RFC 9113, 3.4), before its SETTINGS.
 pub const preface = "PRI * HTTP/2.0\r\n\r\nSM\r\n\r\n";
 
+/// Bytes before the payload of a frame: length (3), type, flags and stream (4).
 pub const header_size = 9;
 
 /// The smallest SETTINGS_MAX_FRAME_SIZE, and the size every frame may have before the settings say more.
 pub const min_frame_size = 16_384;
+/// The largest SETTINGS_MAX_FRAME_SIZE a side may announce: the length of a frame has 24 bits.
 pub const max_frame_size = (1 << 24) - 1;
+/// The largest a flow-control window may grow; past it is a flow-control error.
 pub const max_window: i64 = std.math.maxInt(u31);
+/// The bytes a flow-control window starts with, of the connection or of a stream, before the settings say another.
 pub const default_window = 65_535;
 
+/// What a frame is, by the byte of its header; one not named here is carried as it came.
 pub const Type = enum(u8) {
     data = 0,
     headers = 1,
@@ -28,6 +33,7 @@ pub const Type = enum(u8) {
     _,
 };
 
+/// The bits of `Header.flags`. The same bit means one thing or another by the type of the frame.
 pub const flags = struct {
     /// DATA and HEADERS.
     pub const end_stream: u8 = 0x1;
@@ -38,6 +44,7 @@ pub const flags = struct {
     pub const priority: u8 = 0x20;
 };
 
+/// Why a stream was reset (RST_STREAM) or the connection ended (GOAWAY).
 pub const ErrorCode = enum(u32) {
     no_error = 0x0,
     protocol_error = 0x1,
@@ -70,6 +77,7 @@ pub fn codeOf(err: ConnectionError) ErrorCode {
     };
 }
 
+/// The 9 bytes before each payload. `length` is of the payload alone; stream 0 is the connection itself.
 pub const Header = struct {
     length: u24,
     kind: Type,
@@ -136,6 +144,7 @@ pub fn writeGoaway(w: *Writer, last_stream: u31, code: ErrorCode) Writer.Error!v
     try w.writeInt(u32, @backingInt(code), .big);
 }
 
+/// The settings `Settings` keeps, by their number on the wire; any other is ignored.
 pub const SettingId = enum(u16) {
     header_table_size = 0x1,
     enable_push = 0x2,
@@ -146,6 +155,7 @@ pub const SettingId = enum(u16) {
     _,
 };
 
+/// One entry of a SETTINGS frame: 6 bytes on the wire.
 pub const Setting = struct { id: SettingId, value: u32 };
 
 /// The HPACK table both sides begin with.

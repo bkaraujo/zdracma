@@ -13,8 +13,11 @@ const Error = events.Error;
 const Processor = events.Processor;
 const tree = @import("serializer/tree.zig");
 
+/// `name` without its prefix, `value` with its entities decoded.
 const Attribute = struct { name: []const u8, value: []const u8 };
+/// An element inside another, by its name without the prefix.
 const Child = struct { name: []const u8, element: Element };
+/// An element as read; `text` puts together all the text directly inside it.
 const Element = struct { attributes: []const Attribute, children: []const Child, text: []const u8 };
 
 /// XML text as events. `position` says where on `error.Syntax`.

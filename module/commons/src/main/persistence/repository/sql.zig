@@ -3,6 +3,7 @@
 //! keeps. PostgreSQL placeholders (`$1`). Nothing else spells a table or a column: the SQL of a repository is built from
 //! the constants of its `Table`.
 
+/// What `Sql` needs to know of a table; without a `schema`, the statements name the table alone.
 pub const Table = struct {
     schema: ?[]const u8 = null,
     name: []const u8,

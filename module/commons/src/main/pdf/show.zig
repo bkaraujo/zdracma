@@ -10,6 +10,8 @@ const Matrix = matrices.Matrix;
 /// Where it starts and ends on the page, with `y` growing upwards, and the width of a space there.
 pub const Glyph = struct { x: f64, y: f64, end: f64, space: f64, height: f64, text: []const u8 };
 
+/// What the operators set. `ctm` takes to the page; `text` is where the next glyph goes and `line` where its line
+/// starts; `scale` is the horizontal one, 1 for 100%.
 pub const State = struct {
     ctm: Matrix = .{},
     text: Matrix = .{},

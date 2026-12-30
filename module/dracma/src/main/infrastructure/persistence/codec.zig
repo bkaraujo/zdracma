@@ -12,11 +12,15 @@ const hlcs = @import("domain/replication/hlc.zig");
 const date = @import("domain/shared/date.zig");
 const ids = @import("domain/shared/id.zig");
 
+/// The first byte of every event written; one with another is `error.UnknownVersion`.
 pub const version = 1;
 /// The longest text: 500 characters of four bytes.
 pub const text_max = 2000;
 
+/// Why the bytes are no event: `Truncated` when they end too soon, `Trailing` when some are left over, `Invalid` for a
+/// value out of what its type takes.
 pub const DecodeError = error{ UnknownVersion, UnknownEvent, Truncated, Trailing, Invalid } || Allocator.Error;
+/// `Invalid` is a text longer than `text_max`, or a list whose length does not fit in a `u16`.
 pub const EncodeError = error{Invalid} || Writer.Error;
 
 pub fn encode(w: *Writer, event: Event) EncodeError!void {
@@ -85,6 +89,7 @@ fn writeList(w: *Writer, comptime T: type, value: []const T) EncodeError!void {
     for (value) |item| try write(w, T, item);
 }
 
+/// Reads the values in order: `rest` is what was not read yet, and the lists are allocated in `scratch`.
 const Decoder = struct {
     rest: []const u8,
     scratch: Allocator,

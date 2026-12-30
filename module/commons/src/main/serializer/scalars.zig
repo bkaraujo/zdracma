@@ -6,6 +6,7 @@ const Allocator = std.mem.Allocator;
 const tree = @import("serializer/tree.zig");
 const Value = tree.Value;
 
+/// Why a value is not of the type asked; `Document` and the binding of structs return the same.
 pub const Error = error{
     OutOfMemory,
     /// Text or a value that is not a number, or does not fit the type.

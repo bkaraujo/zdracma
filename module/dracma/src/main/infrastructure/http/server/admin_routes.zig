@@ -25,8 +25,10 @@ const guards = @import("infrastructure/http/server/guard.zig");
 const sessions = @import("infrastructure/http/server/sessions.zig");
 const wire = @import("infrastructure/http/wire/admin_wire.zig");
 
+/// Scope of the log lines of this file.
 const module_name: []const u8 = "dracma.infrastructure.http.server";
 
+/// What the routes of the administrator mode work with. Each handler gets it back as its context.
 pub const AdminRoutes = struct {
     sessions: *sessions.Sessions,
     backend: backends.Backend,
@@ -37,6 +39,7 @@ pub const AdminRoutes = struct {
     /// The routes, in `router`; `self` must outlive it.
     pub fn register(self: *AdminRoutes, router: *Router) !void {
         const Method = @import("commons/protocol/http/method.zig").Method;
+        // The method, the path and the handler of each route.
         const table = [_]struct { Method, []const u8, Call }{
             .{ .get, guards.sudo_path, state },
             .{ .post, guards.sudo_path, enter },

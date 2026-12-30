@@ -12,7 +12,9 @@ const hinters = @import("infrastructure/ui/gfx/font/hint/hinter.zig");
 const outlines = @import("infrastructure/ui/gfx/font/outline.zig");
 const sources = @import("infrastructure/ui/gfx/sources.zig");
 
+/// Scope of the log lines of this file.
 const module_name: []const u8 = "dracma.infrastructure.ui.gfx";
+/// The cache of one window; it owns the atlas and the hinters, not the fonts.
 pub const Glyphs = struct {
     gpa: Allocator,
     /// By `FontId`.

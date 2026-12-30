@@ -4,8 +4,10 @@
 /// A text parameter; null is SQL `NULL`.
 pub const Param = ?[]const u8;
 
+/// The text of a column of a row; null is SQL `NULL`.
 pub const Cell = ?[]const u8;
 
+/// The rows of the statement under way; `context` is the state of the adapter.
 pub const Cursor = struct {
     context: *anyopaque,
     next_fn: *const fn (context: *anyopaque, cells: []Cell) anyerror!bool,
@@ -22,6 +24,7 @@ pub const Cursor = struct {
     }
 };
 
+/// Runs statements: `query` for those whose rows matter, `exec` for the others. `context` is the state of the adapter.
 pub const Executor = struct {
     context: *anyopaque,
     query_fn: *const fn (context: *anyopaque, sql: []const u8, params: []const Param) anyerror!Cursor,

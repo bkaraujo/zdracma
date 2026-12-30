@@ -28,6 +28,8 @@ pub fn end(ui: *Ui) !void {
     try ui.close();
 }
 
+/// The figure of a card: without a `color` it has the text's, an empty `note` takes no line, and `highlight` marks the
+/// one that sums up the others.
 pub const Stat = struct { label: []const u8, value: []const u8, color: ?uis.Color = null, note: []const u8 = "", highlight: bool = false };
 
 /// A figure in the largest type that fits the card, with its label and a note under it.

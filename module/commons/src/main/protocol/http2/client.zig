@@ -15,6 +15,7 @@ const parser = @import("protocol/http/parser.zig");
 const frame = @import("protocol/http2/frame.zig");
 const hpack = @import("protocol/http2/hpack.zig");
 
+/// Why a call had no reply; whatever it is, the connection is to be closed.
 pub const Error = frame.ConnectionError || Reader.Error || Writer.Error || Allocator.Error || error{
     /// The server did not open with its SETTINGS: it does not speak HTTP/2.
     NotHttp2,
@@ -45,6 +46,8 @@ const Stream = struct {
     done: bool = false,
 };
 
+/// What this side keeps of the connection between calls: the compression tables, the settings and the send window.
+/// The reader and the writer are the caller's, given to each step.
 pub const Connection = struct {
     limits: parser.Limits,
     decoder: hpack.Decoder,

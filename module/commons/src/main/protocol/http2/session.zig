@@ -16,6 +16,7 @@ const translate = @import("protocol/http2/fields.zig");
 const frame = @import("protocol/http2/frame.zig");
 const hpack = @import("protocol/http2/hpack.zig");
 
+/// Scope of the log lines of this file.
 const module_name: []const u8 = "commons.protocol.http2";
 
 /// Answers one request; the response lives in `arena`.
@@ -24,6 +25,7 @@ pub const Respond = struct {
     call: *const fn (context: ?*anyopaque, arena: Allocator, request: *message.Request) message.Response,
 };
 
+/// The limits of one connection; the HTTP server fills it from its own.
 pub const Config = struct {
     limits: parser.Limits = .{},
     /// Streams open at once; a client that opens more has the new ones refused (REFUSED_STREAM).
@@ -53,6 +55,7 @@ const cut_streams = 128;
 /// `max_idle_frames` counts again after this long, so the PINGs of a connection open for days never add up to a flood.
 const idle_window_ms = 10_000;
 
+/// One request and its answer, from the first HEADERS to the last byte sent. The session allocates and frees it.
 const Stream = struct {
     id: u31,
     arena: std.heap.ArenaAllocator,
@@ -81,8 +84,10 @@ const Stream = struct {
     pending: []const u8 = "",
 };
 
+/// What ends the connection. `PeerLeft`: the client is leaving, which is answered with a GOAWAY of no error.
 pub const Error = frame.ConnectionError || Reader.Error || Writer.Error || Allocator.Error || error{PeerLeft};
 
+/// The state of one connection and its open streams. The reader and the writer are the caller's, given to each step.
 pub const Session = struct {
     gpa: Allocator,
     config: Config,

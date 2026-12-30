@@ -7,6 +7,7 @@ const access = @import("domain/access/access.zig");
 const ids = @import("domain/shared/id.zig");
 const cell_text = @import("infrastructure/persistence/cell_text.zig");
 
+/// What stops a row from being read: a cell that is not of its type, or no memory.
 pub const Error = error{BadRow} || Allocator.Error;
 
 /// The name of the user of the session; a role that logs in but has no row in `app.app_user` is no user of `dracma`.
@@ -20,15 +21,26 @@ pub const ledgers =
     \\join finance.ledger_member m on m.cod_ledger = l.id_ledger and m.cod_user = app.current_user_id()
     \\order by l.txt_name, l.id_ledger
 ;
+/// The invitations the user of the session has not answered: id, name of the ledger, who sent it, the role.
 pub const invitations = "select id_invite, txt_ledger, txt_from, txt_role from finance.my_invitations()";
+/// The members of the ledger `$1`: id, CPF, name, role, and whether it is the user of the session.
 pub const members = "select id_user, txt_cpf, txt_name, txt_role, id_user = app.current_user_id() from finance.ledger_members($1)";
+/// The invitations of the ledger `$1` without an answer, which only its owner sees: id, CPF, role, the day it was sent.
 pub const pending = "select id_invite, txt_cpf, txt_role, dat_sent from finance.ledger_invites($1)";
+/// A new ledger named `$1`, of the user of the session: answers its id.
 pub const create_ledger = "select finance.create_ledger($1)";
+/// Accepts the invitation `$1` when `$2` is true, else declines it.
 pub const answer = "select finance.answer_invite($1, $2)";
+/// Invites to the ledger `$1` the user of the CPF `$2`, with the role `$3`.
 pub const invite = "select finance.invite($1, $2, $3)";
+/// Takes back the invitation `$1`, not answered yet.
 pub const revoke = "select finance.revoke_invite($1)";
+/// Takes the user `$2` out of the ledger `$1`: an owner takes out another, a member itself, and an owner never leaves.
 pub const remove_member = "select finance.remove_member($1, $2)";
+/// Removes the ledger `$1` with everything in it; only an owner does.
 pub const remove_ledger = "select finance.remove_ledger($1)";
+/// The data of the Java made, once, a ledger named `$1` of the user of the session: its id, or null when there was
+/// nothing to import.
 pub const import_legacy = "select finance.import_legacy($1)";
 /// An owner or an editor renames; a ledger it does not write answers no row.
 pub const rename =

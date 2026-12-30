@@ -12,6 +12,7 @@ const Id = ids.Id;
 const money = @import("domain/shared/money.zig");
 const Money = money.Money;
 
+/// A purchase in installments as the month sees it.
 pub const Plan = struct {
     transaction: Transaction,
     /// The last installment of the month: more than one may count in it, as when some are paid ahead.
@@ -55,6 +56,7 @@ pub const Plan = struct {
     }
 };
 
+/// The purchases with an installment that counts in a month, and their sums.
 pub const Month = struct {
     plans: []const Plan,
     /// What the installments of the month add up to.

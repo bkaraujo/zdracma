@@ -33,6 +33,7 @@ pub const Role = enum(u32) {
     }
 };
 
+/// Entrar: the CPF and the password typed.
 pub const Credentials = struct {
     login: []const u8 = "",
     password: []const u8 = "",
@@ -50,6 +51,7 @@ pub const Session = struct {
     pub const protobuf = .{ .token = .{ 1, .string }, .login = .{ 2, .string }, .name = .{ 3, .string }, .admin = 4 };
 };
 
+/// Criar usuário as it was typed, the password twice: the server checks it.
 pub const NewUser = struct {
     login: []const u8 = "",
     name: []const u8 = "",
@@ -66,6 +68,7 @@ pub const NewUser = struct {
     };
 };
 
+/// A ledger of the user: `role` is that of the user in it, `members` how many are in it.
 pub const Ledger = struct {
     id: [16]u8 = @splat(0),
     name: []const u8 = "",
@@ -74,11 +77,13 @@ pub const Ledger = struct {
     pub const protobuf = .{ .id = 1, .name = .{ 2, .string }, .role = 3, .members = 4 };
 };
 
+/// The ledgers of the user.
 pub const Ledgers = struct {
     items: []const Ledger = &.{},
     pub const protobuf = .{ .items = 1 };
 };
 
+/// An invitation received by the user: the names of the ledger and of who sent it, and the role it gives.
 pub const Invitation = struct {
     id: [16]u8 = @splat(0),
     ledger: []const u8 = "",
@@ -87,11 +92,13 @@ pub const Invitation = struct {
     pub const protobuf = .{ .id = 1, .ledger = .{ 2, .string }, .from = .{ 3, .string }, .role = 4 };
 };
 
+/// The invitations the user has not answered yet.
 pub const Invitations = struct {
     items: []const Invitation = &.{},
     pub const protobuf = .{ .items = 1 };
 };
 
+/// Someone in a ledger; `me` when it is the user who asks.
 pub const Member = struct {
     user: [16]u8 = @splat(0),
     login: []const u8 = "",
@@ -101,11 +108,13 @@ pub const Member = struct {
     pub const protobuf = .{ .user = 1, .login = .{ 2, .string }, .name = .{ 3, .string }, .role = 4, .me = 5 };
 };
 
+/// The members of a ledger.
 pub const Members = struct {
     items: []const Member = &.{},
     pub const protobuf = .{ .items = 1 };
 };
 
+/// An invitation sent from a ledger and not answered yet: who was invited, and to which role.
 pub const Pending = struct {
     id: [16]u8 = @splat(0),
     login: []const u8 = "",
@@ -115,6 +124,7 @@ pub const Pending = struct {
     pub const protobuf = .{ .id = 1, .login = .{ 2, .string }, .role = 3, .sent = .{ 4, .sint } };
 };
 
+/// The invitations of a ledger still without an answer.
 pub const Pendings = struct {
     items: []const Pending = &.{},
     pub const protobuf = .{ .items = 1 };
@@ -126,11 +136,13 @@ pub const Name = struct {
     pub const protobuf = .{ .name = .{ 1, .string } };
 };
 
+/// The answer to an invitation: accepted, or declined.
 pub const Answer = struct {
     accept: bool = false,
     pub const protobuf = .{ .accept = 1 };
 };
 
+/// An invitation to send: the CPF as typed and the role, which cannot be that of an owner.
 pub const Invite = struct {
     login: []const u8 = "",
     role: Role = .none,
@@ -151,11 +163,13 @@ pub const Setting = struct {
     pub const protobuf = .{ .name = .{ 1, .string }, .value = .{ 2, .string } };
 };
 
+/// The settings of the device, sent together.
 pub const Settings = struct {
     settings: []const Setting = &.{},
     pub const protobuf = .{ .settings = 1 };
 };
 
+/// The kind of a refusal, with the numbers of the one of the domain: `Refused` converts it by number.
 pub const Kind = enum(u32) {
     validation = 0,
     rule = 1,

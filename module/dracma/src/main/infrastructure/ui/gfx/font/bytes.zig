@@ -1,6 +1,7 @@
 //! Big-endian reads that check their bounds: a font that lies about its sizes is an error, never a read outside it.
 const std = @import("std");
 
+/// `InvalidFont`: malformed or cut short; `UnsupportedFont`: of a kind these readers do not take.
 pub const Error = error{ InvalidFont, UnsupportedFont };
 
 /// The `len` bytes of `data` from `offset`.

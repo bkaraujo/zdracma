@@ -7,12 +7,15 @@ const Io = std.Io;
 const ids = @import("domain/shared/id.zig");
 const Id = ids.Id;
 
+/// The file with the id of this device.
 pub const device_file = "device.id";
+/// The file with the id of the ledger of this device.
 pub const ledger_file = "ledger.id";
 
 /// A file of an id that is not one: never replaced, the ledger it names would be lost.
 pub const Error = error{Corrupt};
 
+/// The ids kept in the directory: of this device and of its ledger.
 pub const Home = struct { device: Id, ledger: Id };
 
 /// The directory, from the values of `XDG_DATA_HOME` and `HOME`; null without either.

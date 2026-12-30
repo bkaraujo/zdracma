@@ -13,6 +13,7 @@ const tables = @import("infrastructure/persistence/transaction_table.zig").Split
 /// A row: the leg, the transaction it is of and its place there.
 pub const Split = struct { transaction: ids.Id, position: u16, leg: model.Leg };
 
+/// The columns of a row, in the order `map` reads the cells and `values` gives the parameters.
 pub const columns = [_][]const u8{
     tables.id,
     tables.transaction,
@@ -29,11 +30,15 @@ pub const columns = [_][]const u8{
     tables.updated,
 };
 
+/// A row read, one cell for each of `columns`.
 pub const Cells = [columns.len]executors.Cell;
+/// A row to write, one parameter for each of `columns`.
 pub const Params = [columns.len]executors.Param;
 
+/// `BadRow`: a cell that is missing or that does not read as its column.
 pub const Error = error{BadRow} || Allocator.Error;
 
+/// The kind of a leg by the number the reversal column keeps.
 const kinds = [_]model.LegKind{ .purchase, .reversal, .refund };
 
 /// The memo is copied into `arena`.

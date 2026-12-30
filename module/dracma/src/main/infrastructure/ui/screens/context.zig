@@ -15,6 +15,7 @@ const refusals = @import("domain/shared/refusal.zig");
 const books = @import("infrastructure/ui/shell/book.zig");
 const toasts = @import("infrastructure/ui/widgets/toast.zig");
 
+/// Made anew for each frame, so a screen keeps nothing of it; `scratch` lasts the frame.
 pub const Context = struct {
     book: *books.Book,
     scratch: Allocator,
@@ -154,6 +155,7 @@ pub fn day(scratch: Allocator, value: date.Date) ![]const u8 {
     return std.fmt.allocPrint(scratch, "{d:0>2}/{d:0>2}/{d}", .{ value.day, value.month, value.year });
 }
 
+/// The short names of the months, January first.
 pub const months = [_][]const u8{
     messages.text("widgets.month.short.1"),
     messages.text("widgets.month.short.2"),

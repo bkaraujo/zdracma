@@ -5,6 +5,7 @@ const machine = @import("infrastructure/ui/gfx/font/hint/interpreter.zig");
 const Error = machine.Error;
 const Exec = machine.Exec;
 
+/// The opcodes of these instructions, for the table of `interpreter.zig`.
 pub const entries = [_]machine.Entry{
     .{ .first = 0x40, .last = 0x41, .run = pushMany },
     .{ .first = 0xB0, .last = 0xBF, .run = push },

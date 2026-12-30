@@ -56,6 +56,7 @@ fn settle(context: *const Context, refused: anytype, said: *contexts.Note, open:
     return true;
 }
 
+/// The dialog of a project, new or changed; `group` null is a project in no group.
 pub const ProjectForm = struct {
     /// The project on its way to be kept.
     asked: Id = @splat(0),
@@ -126,6 +127,7 @@ pub const ProjectForm = struct {
     }
 };
 
+/// The dialog of a new group: an existing one is not changed here.
 pub const GroupForm = struct {
     open: bool = false,
     name: editors.Editor,
@@ -159,6 +161,7 @@ pub const GroupForm = struct {
     }
 };
 
+/// The dialog of an item of `project`, new or changed: `account` is its category, `cents` the value expected.
 pub const ItemForm = struct {
     open: bool = false,
     /// The item changed; null for a new one.

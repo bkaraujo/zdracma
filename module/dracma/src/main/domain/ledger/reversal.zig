@@ -18,6 +18,7 @@ const Outcome = refusal.Outcome(Transaction);
 
 /// An installment (zero for what is paid at once) and the day of the credit.
 pub const Day = struct { installment: u16, day: date.Date };
+/// What is given back of an item, named by the memo of its leg, and the day of the credit.
 pub const Refund = struct { item: []const u8, amount: money.Money, day: date.Date };
 
 /// All the reversals and refunds there are after the change; empty undoes them.
@@ -53,6 +54,7 @@ fn dayOf(days: []const Day, installment: u16) bool {
     return false;
 }
 
+/// The transaction being written again: the legs of the purchase and, after them, the reversals and refunds.
 const Draft = struct {
     scratch: Allocator,
     purchase: []const Leg,

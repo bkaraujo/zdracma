@@ -8,9 +8,12 @@ const Dict = objects.Dict;
 const Error = objects.Error;
 const Parser = objects.Parser;
 
+/// An object inside an object stream: the number of the stream, and its place among the objects there.
 pub const Packed = struct { stream: u32, index: u32 };
+/// Where an object is: at a byte of the file, or inside an object stream.
 pub const Entry = union(enum) { offset: usize, packed_in: Packed };
 
+/// Where each object in use is, by its number. The sections are read from the newest: an entry already there stays.
 pub const Table = struct {
     entries: std.array_hash_map.Auto(u32, Entry) = .empty,
     /// That of the newest section.
@@ -25,6 +28,7 @@ pub const Table = struct {
 /// More sections than this, one for each time the document was changed, are not of a document of a bank.
 const sections_max = 64;
 
+/// Reads the sections into `table`.
 const Reader = struct {
     budget: *Budget,
     a: Allocator,
@@ -97,6 +101,8 @@ fn stream(budget: *Budget, table: *Table, parser: *Parser) Error!Dict {
     return dict;
 }
 
+/// How many bytes each of the three fields of a row of a cross reference stream has: the kind of the entry and two
+/// numbers, whose meaning depends on it.
 const Widths = struct {
     fields: [3]usize,
 

@@ -13,8 +13,10 @@ pub const Declaration = struct {
     end: Token,
 };
 
+/// A container or a function and its first and last tokens, both inside.
 const Span = struct { node: Node, start: Token, end: Token };
 
+/// A source parsed, with the tables that answer by token or by name. It lives in the arena of its `Index`.
 pub const File = struct {
     path: []const u8,
     tree: Ast,
@@ -113,6 +115,7 @@ fn innermost(spans: []const Span, token: Token) ?Node {
     return if (result) |span| span.node else null;
 }
 
+/// The files read so far, kept so that each is read and parsed once. Everything it makes stays in `arena`.
 pub const Index = struct {
     arena: std.mem.Allocator,
     io: std.Io,

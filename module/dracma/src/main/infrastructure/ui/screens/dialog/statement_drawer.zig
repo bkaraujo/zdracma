@@ -35,8 +35,10 @@ const texts = @import("infrastructure/ui/widgets/text.zig");
 pub const coming = 260;
 pub const going = 200;
 
+/// Scope of the log lines of this file.
 const module_name: []const u8 = "dracma.infrastructure.ui.screens.dialog";
 
+/// The drawer between frames: the entry shown, how far it came in, its edit and the report it shows.
 pub const Drawer = struct {
     /// The entry shown; null when closed.
     shown: ?Id = null,
@@ -164,6 +166,7 @@ pub const Drawer = struct {
         try ui.close();
     }
 
+    /// What the top of the drawer works with: the entry, its report and the dialog that Excluir opens.
     const Target = struct { found: *const Transaction, view: *const drawers.Sheet, removal: *removals.Removal };
 
     /// Close, the title, and what can be done to the entry.
@@ -460,11 +463,13 @@ fn toolsBox(ui: *const Ui) uis.Box {
 /// Dia, Parcela, Saída, Entrada, Item, Projeto, Valor and Ações over the lines.
 fn columnTitles(ui: *Ui, theme: *const themes.Theme) !void {
     _ = try ui.open(.{ .name = "titles" }, .{ .axis = .row, .width = .{ .grow = 1 }, .gap = ui.px(theme.space.medium) });
+    // A width of `widths` (logical pixels) as a size of the layout.
     const fixed = struct {
         fn of(u: *const Ui, logical: i32) uis.Size {
             return .{ .fixed = u.px(logical) };
         }
     };
+    // Title, width in logical pixels (null shares what is left) and alignment of each column.
     const titles = [_]struct { []const u8, ?i32, uis.TextAlign }{
         .{ messages.text("entry.ui.leg.day"), widths.day, .left },
         .{ messages.text("entry.ui.leg.installment"), widths.installment, .center },

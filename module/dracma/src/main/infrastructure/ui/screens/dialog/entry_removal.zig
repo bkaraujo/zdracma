@@ -9,6 +9,7 @@ const themes = @import("infrastructure/ui/toolkit/theme.zig");
 const uis = @import("infrastructure/ui/toolkit/ui.zig");
 const Ui = uis.Ui;
 
+/// The dialog between frames, with the removal it sent while it is on its way.
 pub const Removal = struct {
     /// The entry asked to go; null when closed.
     target: ?Id = null,

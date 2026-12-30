@@ -13,6 +13,7 @@ pub fn winAnsi(code: u8) u21 {
     return if (code >= 0x80 and code < 0xA0) high[code - 0x80] else code;
 }
 
+/// The characters of the glyph names longer than one letter, which a font may use in `/Differences`.
 const glyphs = std.StaticStringMap(u21).initComptime(.{
     .{ "AE", 0x00C6 }, .{ "Aacute", 0x00C1 }, .{ "Acircumflex", 0x00C2 }, .{ "Adieresis", 0x00C4 }, .{ "Agrave", 0x00C0 },
     .{ "Aring", 0x00C5 }, .{ "Atilde", 0x00C3 }, .{ "Cacute", 0x0106 }, .{ "Ccedilla", 0x00C7 }, .{ "Ccircumflex", 0x0108 },

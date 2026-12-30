@@ -14,6 +14,7 @@ const date = @import("domain/shared/date.zig");
 const ids = @import("domain/shared/id.zig");
 const Id = ids.Id;
 
+/// Which event it is, of which ledger, the device that made it and its stamp.
 pub const Header = struct { id: Id, ledger: Id, device: Id, hlc: hlcs.Hlc };
 
 /// The latest stamp known of a device.
@@ -22,6 +23,7 @@ pub const Seen = struct { device: Id, hlc: u64 };
 /// The month closed, and what the device knew when closing it.
 pub const Closing = struct { period: ?date.YearMonth, seen: []const Seen = &.{} };
 
+/// What the event does. The numbers are the tags on disk.
 pub const Payload = union(enum(u8)) {
     ledger_created: struct { roots: [5]Id } = 1,
     account_created: charts.Account = 2,
@@ -47,6 +49,7 @@ pub const Payload = union(enum(u8)) {
     transaction_held: model.Transaction = 30,
 };
 
+/// A change of a ledger, and where it came from.
 pub const Event = struct {
     header: Header,
     payload: Payload,
@@ -57,6 +60,7 @@ pub const Event = struct {
     }
 };
 
+/// The place of an event in the total order; the default is the start, before any event.
 pub const Key = struct {
     hlc: u64 = 0,
     device: Id = @splat(0),

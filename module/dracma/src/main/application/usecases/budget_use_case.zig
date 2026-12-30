@@ -3,6 +3,7 @@ const budgets = @import("domain/budget/budget.zig");
 const ledgers = @import("domain/ledger/ledger.zig");
 const refusals = @import("domain/shared/refusal.zig");
 
+/// Reads and writes the budgets of `ledger`, in memory, straight and with no event.
 pub const BudgetUseCase = struct {
     ledger: *ledgers.Ledger,
 

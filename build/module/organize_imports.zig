@@ -121,6 +121,7 @@ const Body = struct { first: Ast.TokenIndex, last: Ast.TokenIndex, block: Ast.No
 /// An import (with its aliases) to put into a body, before the statement on line `line`.
 const Move = struct { owner: usize, line: usize, indent: []const u8, blank: bool };
 
+/// A source split into lines, with the imports and aliases that open it (`decls`). All of it lives in `arena`.
 const File = struct {
     arena: Allocator,
     tree: *const Ast,
@@ -304,6 +305,7 @@ const File = struct {
         return bodies.items;
     }
 
+    /// A function's lines of code and the most it may have: its own allowance, or else the limit.
     const Length = struct { node: Ast.Node.Index, length: u32, allowed: u32 };
 
     fn functionLengths(self: *const File, limits: Limits) ![]const Length {
@@ -576,6 +578,7 @@ fn appendLine(arena: Allocator, out: *std.ArrayList(u8), line: []const u8) !void
     try out.append(arena, '\n');
 }
 
+/// The limits of `expectOrganized`, wide enough not to keep any import of its tests where it is.
 const test_limits: Limits = .{ .function_length = 100, .line_length = 150, .file_length = 2000 };
 
 fn expectOrganized(expected: []const u8, text: [:0]const u8) !void {

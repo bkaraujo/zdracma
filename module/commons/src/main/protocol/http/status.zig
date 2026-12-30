@@ -57,8 +57,10 @@ pub const Status = enum(u16) {
     }
 };
 
+/// A named status and its reason phrase.
 const Row = struct { status: Status, text: []const u8 };
 
+/// The phrase of each named status; a custom code has none.
 const reasons = [_]Row{
     .{ .status = .ok, .text = "OK" },
     .{ .status = .created, .text = "Created" },

@@ -2,11 +2,15 @@
 //! behind it are the local implementation (`standalone`, `server`) or one that speaks HTTP (`client`).
 const refusals = @import("domain/shared/refusal.zig");
 
+/// The value of the setting, or why it was refused.
 pub const Outcome = refusals.Outcome(u8);
 
+/// What an implementation gives for `get`; `context` is the one of the facade.
 pub const GetFn = *const fn (context: *anyopaque, name: []const u8) Outcome;
+/// What an implementation gives for `set`; an error is a failure to keep it, not a refusal.
 pub const SetFn = *const fn (context: *anyopaque, name: []const u8, value: []const u8) anyerror!Outcome;
 
+/// The port: who implements it keeps `context` alive while the screen uses it.
 pub const SettingsFacade = struct {
     context: *anyopaque,
     get_fn: GetFn,

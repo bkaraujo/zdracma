@@ -4,6 +4,7 @@ const std = @import("std");
 const i18n = @import("i18n.zig");
 const texts = @import("text.zig");
 
+/// An amount in cents, which may be negative. It does not say its currency: the symbol is of the language.
 pub const Money = struct {
     cents: i64,
 
@@ -122,7 +123,9 @@ pub const Money = struct {
     }
 };
 
+/// Those of the language: `decimal` before the cents, `grouping` between the thousands.
 const Separators = struct { decimal: u8, grouping: u8 };
+/// An unsigned amount as typed: `integer` may still have its separators; `fraction` is empty when there is none.
 const Parts = struct { integer: []const u8, fraction: []const u8 };
 
 /// `source` without the currency symbol and the spaces of the ends; null when it doesn't fit.

@@ -13,6 +13,7 @@ const SharedLedger = @import("application/ports/shared_ledger.zig").SharedLedger
 const access = @import("domain/access/access.zig");
 const Id = @import("domain/shared/id.zig").Id;
 
+/// Scope of the log lines of this file.
 const module_name: []const u8 = "dracma.infrastructure.http.server";
 
 /// One transaction: what the request reads and writes through `directory` and `ledger`.
@@ -40,6 +41,7 @@ pub const Unit = struct {
     }
 };
 
+/// The port itself: what the guard and the routes hold. `context` is of the implementation and must outlive it.
 pub const Backend = struct {
     context: *anyopaque,
     begin_fn: *const fn (*anyopaque, Allocator, ?access.Actor) anyerror!Unit,
@@ -84,6 +86,7 @@ pub const Postgres = struct {
         return Gate.init(gpa, io, "passwords", @max(threads / 2, 1), patience_ms);
     }
 
+    /// The state of one request, the `context` of its `Unit`; it lives in the arena of the request.
     const Open = struct {
         owner: *Postgres,
         /// Taken at the first statement of the request; null until then and once given back.

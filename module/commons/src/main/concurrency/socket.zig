@@ -9,6 +9,7 @@ const net = std.Io.net;
 const fiber = @import("concurrency/fiber.zig");
 const logger = @import("logger.zig");
 
+/// Scope of the log lines of this file.
 const module_name: []const u8 = "commons.concurrency";
 
 /// Why the last read or write failed.
@@ -25,8 +26,10 @@ pub const Failure = enum {
     broken,
 };
 
+/// No connection, whatever the reason.
 pub const ConnectError = error{Unreachable};
 
+/// A connection, owner of `fd` until `close`. `failure` keeps why the last read or write that failed did so.
 pub const Socket = struct {
     fd: linux.fd_t,
     /// The longest wait for the peer, in ms; 0 is no limit.
@@ -62,11 +65,13 @@ pub const Socket = struct {
         _ = linux.close(self.fd);
     }
 
+    /// The socket as a `std.Io.Reader`: use `interface` in place, since `stream` finds the socket from its address.
     pub const Reader = struct {
         socket: *Socket,
         interface: std.Io.Reader,
     };
 
+    /// The socket as a `std.Io.Writer`: use `interface` in place, since `drain` finds the socket from its address.
     pub const Writer = struct {
         socket: *Socket,
         interface: std.Io.Writer,

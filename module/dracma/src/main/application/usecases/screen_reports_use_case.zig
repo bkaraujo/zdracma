@@ -17,11 +17,13 @@ const statements = @import("domain/ledger/statement.zig");
 const date = @import("domain/shared/date.zig");
 const Id = @import("domain/shared/id.zig").Id;
 
+/// A report of a year, as seen on `today`.
 pub const Yearly = struct { year: u16, today: date.Date };
 
 /// Evolução of a year, with the planned counted too or not.
 pub const Planned = struct { year: u16, today: date.Date, planned: bool };
 
+/// What a screen asks; each one is answered by the `Report` of the same name.
 pub const Request = union(enum) {
     /// Início: `span` months up to `today`'s.
     home: struct { today: date.Date, span: u16 },
@@ -47,6 +49,7 @@ pub const Request = union(enum) {
 /// `checked`: the accounts counted, none for those of their type; `picks` tells one choice from another.
 pub const Extract = struct { month: date.YearMonth, show: statements.Show, checked: ?[]const Id = null, picks: u32 = 0 };
 
+/// The answer to the `Request` of the same name.
 pub const Report = union(enum) {
     home: overview.Home,
     evolution: overview.Evolution,

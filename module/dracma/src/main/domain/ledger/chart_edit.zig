@@ -16,12 +16,15 @@ const Refusal = refusal.Refusal;
 
 const Outcome = refusal.Outcome(Account);
 
+/// The name of an account, in characters.
 pub const account_name = Limit.of(.{ .id = "account.name", .min = 2, .max = 60 });
 pub const name_min = account_name.min;
 pub const name_max = account_name.max;
 
+/// An account as it is asked for. The days are those of a card: null in an edit keeps the stored ones.
 pub const CreateSpec = struct { id: Id, name: []const u8, type: kind.Type, parent: ?Id, closing_day: ?u8 = null, due_day: ?u8 = null };
 pub const UpdateSpec = CreateSpec;
+/// An account made inactive, or active again; those under it are frozen with it (`Chart.frozen`).
 pub const Inactivation = struct { id: Id, inactive: bool };
 
 pub fn create(chart: *const Chart, scratch: Allocator, spec: CreateSpec) Allocator.Error!Outcome {

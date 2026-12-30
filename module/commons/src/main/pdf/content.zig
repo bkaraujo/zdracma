@@ -17,8 +17,11 @@ const show = @import("pdf/show.zig");
 /// Forms inside forms deeper than this are a loop.
 const forms_max = 8;
 
+/// The operators read, by the names they have in the stream; any other is passed over.
 pub const Operator = enum { q, Q, cm, BT, Tf, Td, TD, Tm, @"T*", TL, Tc, Tw, Tz, Ts, Tj, TJ, @"'", @"\"", Do };
 
+/// Runs one content stream, adding its glyphs to `out`. `stack` holds the states `q` saved; `depth` is how many forms
+/// it is inside of.
 pub const Interpreter = struct {
     file: *File,
     resources: Dict,

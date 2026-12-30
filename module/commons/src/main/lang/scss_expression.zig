@@ -16,6 +16,8 @@ const Value = values.Value;
 /// The functions of CSS whose arguments are left as they are.
 const raw_functions = [_][]const u8{ "calc", "min", "max", "clamp", "env", "url" };
 
+/// Reads one expression, `text`, from `at` on. The variables and functions come from `frame`; `host` runs the calls and
+/// limits how deep they go.
 pub const Expression = struct {
     text: []const u8,
     host: *evaluators.Evaluator,

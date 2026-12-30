@@ -20,6 +20,7 @@ const message = @import("protocol/http/message.zig");
 const Method = @import("protocol/http/method.zig").Method;
 const server = @import("protocol/http/server.zig");
 
+/// Scope of the log lines of this file.
 const module_name: []const u8 = "commons.web";
 
 /// One file of the list built into the binary.
@@ -43,6 +44,7 @@ pub const Directory = struct {
 pub const content_security_policy = "default-src 'self'; img-src 'self' data:; object-src 'none'; base-uri 'none'; " ++
     "frame-ancestors 'none'; form-action 'self'";
 
+/// What is served and where; the slices are the caller's and must outlive the server.
 pub const StaticFiles = struct {
     /// The URL prefix of the files, slashes included.
     prefix: []const u8 = "/static/",
@@ -160,6 +162,7 @@ pub fn matches(header: ?[]const u8, etag: []const u8) bool {
     return false;
 }
 
+/// The `Content-Type` of each extension served.
 const types = [_]struct { []const u8, []const u8 }{
     .{ ".html", "text/html; charset=UTF-8" },
     .{ ".css", "text/css; charset=UTF-8" },

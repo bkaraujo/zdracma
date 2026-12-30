@@ -39,9 +39,12 @@ const Done = struct { count: usize, account: Id };
 /// What reading a file needs, what is asked and what comes of it.
 const Source = struct { io: std.Io };
 const Request = struct { path: []const u8, password: []const u8 };
+/// `unreadable`: the file could not be opened or read. `failed`: the reader ran into an error of its own.
 const Loaded = union(enum) { unreadable, failed, refused: Refusal, done: Document };
+/// The reading of a file as a question to the runner, answered by `readFile`.
 const Reading = runners.Ask(Source, Request, Loaded, readFile);
 
+/// The state of the screen; its step is what it holds: `done` is Importado, `read` is Revisão, neither is Arquivo.
 pub const Importing = struct {
     /// What a document read holds, until the next one is read.
     arena: std.heap.ArenaAllocator,

@@ -6,6 +6,7 @@ const Allocator = std.mem.Allocator;
 const message = @import("protocol/http/message.zig");
 const status_mod = @import("protocol/http/status.zig");
 
+/// One error answer; its title is the reason phrase of the status.
 pub const Problem = struct {
     status: status_mod.Status,
     /// What went wrong, for the client's developer.

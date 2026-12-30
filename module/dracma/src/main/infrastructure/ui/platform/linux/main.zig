@@ -12,6 +12,7 @@ const system = @import("infrastructure/ui/platform/linux/system.zig");
 const windows = @import("infrastructure/ui/platform/linux/window.zig");
 const xcursor = @import("infrastructure/ui/platform/linux/xcursor.zig");
 
+/// Scope of the log lines of this file.
 const module_name: []const u8 = "dracma.infrastructure.ui.platform.linux";
 pub fn main(init: std.process.Init, app: apps.App) void {
     const environment = init.environ_map;
@@ -27,6 +28,7 @@ pub fn main(init: std.process.Init, app: apps.App) void {
     logger.info(module_name, "application finished", .{});
 }
 
+/// What the context of the `ShmSource` points to: `system` needs none.
 var shm_context: u8 = 0;
 
 /// Keeps the app's entry and icon where the desktop looks for them. Not with `DRACMA_CONFIG`: the entry would open the

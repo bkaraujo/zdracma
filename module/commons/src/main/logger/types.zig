@@ -1,5 +1,6 @@
 const std = @import("std");
 
+/// From the least to the most serious: `reaches` compares by this order. `off` is a threshold that lets nothing pass.
 pub const LogLevel = enum {
     off,
     verbose,

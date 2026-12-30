@@ -2,8 +2,10 @@
 //! strings, and the signs between them. Comments (`//`, `#`, `/* */`) and spaces are skipped.
 const std = @import("std");
 
+/// What a token is; `end` is given again and again once the text is over.
 pub const Kind = enum { word, key, string, sign, end };
 
+/// A piece of the text; its `text` is a slice of what the lexer reads.
 pub const Token = struct {
     kind: Kind,
     /// The word, the key name without `<>`, the string without quotes, or the sign.
@@ -18,6 +20,7 @@ pub const Token = struct {
     }
 };
 
+/// Gives the tokens of `text` one by one, with one of lookahead; allocates nothing.
 pub const Lexer = struct {
     text: []const u8,
     at: usize = 0,

@@ -3,6 +3,7 @@
 const std = @import("std");
 const Allocator = std.mem.Allocator;
 
+/// The text written so far, in memory of `a`. It has no `deinit`: whoever gives the allocator frees `text`.
 pub const Output = struct {
     a: Allocator,
     text: std.ArrayList(u8) = .empty,

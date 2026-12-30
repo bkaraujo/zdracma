@@ -39,6 +39,7 @@ pub const Months = struct {
     }
 };
 
+/// Which transactions of a ledger to read.
 pub const Listed = union(enum) {
     none,
     /// Those with a leg of the account, or of one under it, in the days.
@@ -56,6 +57,7 @@ pub const Listed = union(enum) {
 };
 const Range = @import("domain/ledger/period.zig").Range;
 
+/// The ledgers as the adapter gives them: `context` is the adapter's and goes back to it in each call.
 pub const SharedLedger = struct {
     context: *anyopaque,
     load_fn: *const fn (*anyopaque, Allocator, Id) anyerror!Loaded,

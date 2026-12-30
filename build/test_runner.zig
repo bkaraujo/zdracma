@@ -5,23 +5,29 @@ const builtin = @import("builtin");
 const std = @import("std");
 const testing = std.testing;
 
+/// What the tests log goes to `log`, which counts the errors.
 pub const std_options: std.Options = .{ .logFn = log };
 
 /// `builtin.test_functions`, known only at run time.
 var tests: []const std.builtin.TestFn = &.{};
 
+/// Errors logged by the test that runs; `runTest` starts it over for each one.
 var log_err_count: usize = 0;
+/// The memory of the command line arguments, read once by `main` and never freed.
 var fba_buffer: [8192]u8 = undefined;
 var fba: std.heap.FixedBufferAllocator = .init(&fba_buffer);
+/// The streams of the protocol with the build runner and their buffers, set up by `mainServer` (`--listen=-`) only.
 var stdin_buffer: [4096]u8 = undefined;
 var stdout_buffer: [4096]u8 = undefined;
 var stdin_reader: std.Io.File.Reader = undefined;
 var stdout_writer: std.Io.File.Writer = undefined;
+/// The `Io` of those streams; the tests have their own, `testing.io_instance`.
 const runner_io: std.Io = std.Io.Threaded.global_single_threaded.io();
 
 /// The indexes, in `tests`, of the tests of this share.
 var selected: []const u32 = &.{};
 
+/// The share `index` of `count` that this process runs; by default, all the tests.
 const Shard = struct { index: u32 = 0, count: u32 = 1 };
 
 pub fn main(init: std.process.Init.Minimal) void {
@@ -140,6 +146,7 @@ fn runOne(init: std.process.Init.Minimal, server: *std.zig.Server) !void {
     } });
 }
 
+/// How a test ended; `err` is set only when it failed, and `leaks` is what its allocator found not freed.
 const Outcome = struct { status: enum { pass, skip, fail }, err: ?anyerror = null, leaks: usize = 0 };
 
 /// One test with its own allocator and `Io`, as the library's runner gives them.

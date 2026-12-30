@@ -18,8 +18,10 @@ const Refusal = refusal.Refusal;
 
 const Outcome = refusal.Outcome(Transaction);
 
+/// A purchase in `total` installments, written from the number `first` on: the ones before it are left out.
 pub const Plan = struct { total: u16, first: u16 = 1 };
 
+/// A transaction as it is asked for; with a `plan`, its two legs are shared among the installments.
 pub const CreateSpec = struct {
     id: ids.Id,
     /// The original text, as of a bank; never changes.

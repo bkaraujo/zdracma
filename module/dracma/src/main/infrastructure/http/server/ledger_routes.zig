@@ -17,6 +17,7 @@ const backends = @import("infrastructure/http/server/backend.zig");
 const guards = @import("infrastructure/http/server/guard.zig");
 const wire = @import("infrastructure/http/wire/ledger_wire.zig");
 
+/// What the two routes share: the context of their handlers.
 pub const LedgerRoutes = struct {
     backend: backends.Backend,
     io: std.Io,
@@ -28,6 +29,7 @@ pub const LedgerRoutes = struct {
         const p = guards.prefix;
 
         const Method = @import("commons/protocol/http/method.zig").Method;
+        // The method, the path and the function of each route.
         const table = [_]struct { Method, []const u8, Call }{
             .{ .get, p ++ "/ledgers/{ledger}/state", state },
             .{ .post, p ++ "/ledgers/{ledger}/changes", change },
@@ -94,6 +96,7 @@ fn change(context: ?*anyopaque, req: *WebRequest) anyerror!Response {
     return views.answer(.{ .backend = self.backend, .io = self.io, .device = self.device }, req, &loaded, done, plain);
 }
 
+/// The refusal of a change with a payload out of range, answered 422.
 const invalid = Refusal.validation("ledger.change.invalid");
 
 /// The most payloads of one change. The largest a client makes is an import: a transaction for each line, and the days of

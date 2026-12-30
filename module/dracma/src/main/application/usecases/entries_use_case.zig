@@ -36,6 +36,7 @@ pub const root_names = std.enums.EnumArray(kinds.Type, []const u8).init(.{
 /// The groups of the accounts of the Extrato, in their order.
 pub const Group = enum { bank, credit, broker };
 
+/// An account to check in the Extrato; `checked` when its lines are in the statement shown.
 pub const StatementAccount = struct { id: Id, name: []const u8, group: Group, checked: bool };
 
 /// A line of the Extrato: the day of its first leg in the month, the accounts checked it moves, the path of the other
@@ -65,6 +66,7 @@ pub const Statement = struct {
     lines: []const Line,
 };
 
+/// What the Extrato asks for.
 pub const StatementSpec = struct {
     month: date.YearMonth,
     show: statements.Show = .both,
@@ -92,6 +94,7 @@ pub const Purchase = struct {
 
 /// What a card takes in the month: its installments, how many end in it, and the last day one is due.
 pub const CardTotal = struct { card: []const u8, total: Money, count: u16 = 0, ending: u16 = 0, due: date.Date };
+/// A bar of Parcelamentos: what the installments of a month add up to.
 pub const MonthTotal = struct { month: date.YearMonth, total: Money };
 /// The sums of the purchases shown.
 pub const Sums = struct { value: Money = .zero, total: Money = .zero, remaining: Money = .zero };
@@ -99,6 +102,7 @@ pub const Sums = struct { value: Money = .zero, total: Money = .zero, remaining:
 /// How many months the bars of Parcelamentos show, the month first.
 pub const ahead = 9;
 
+/// Parcelamentos of a month. Only `purchases` and `sums` follow the search; the rest counts every purchase.
 pub const Installments = struct {
     total: Money,
     remaining: Money,
@@ -132,6 +136,7 @@ pub const Launch = struct {
     category: ?Id = null,
 };
 
+/// Reads `ledger` and changes nothing.
 pub const EntriesUseCase = struct {
     ledger: *const Ledger,
 
@@ -333,6 +338,7 @@ pub fn launched(launch: Launch, legs: *[2]@import("domain/ledger/transaction.zig
 
 pub const LaunchOutcome = @import("domain/shared/refusal.zig").Outcome(@import("domain/ledger/create.zig").CreateSpec);
 
+/// Why `launched` refuses: the account or the category was not picked.
 const sides = Refusal.validation("entry.sides.required");
 
 /// Months since the year 0, to compare months.

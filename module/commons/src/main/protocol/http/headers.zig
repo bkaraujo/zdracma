@@ -3,10 +3,13 @@
 const std = @import("std");
 const Allocator = std.mem.Allocator;
 
+/// One header field. Inside `Headers` the name is in lower case and the arena owns both slices.
 pub const Entry = struct { name: []const u8, value: []const u8 };
 
+/// `InvalidHeader`: a name that is not a token, or a value with CR, LF or NUL.
 pub const Error = error{InvalidHeader} || Allocator.Error;
 
+/// The fields in arrival order, repetitions included. It has no `deinit`: the arena given to `add` and `set` owns it.
 pub const Headers = struct {
     entries: std.ArrayList(Entry) = .empty,
 

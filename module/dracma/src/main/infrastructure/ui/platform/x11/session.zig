@@ -20,6 +20,7 @@ const randrs = @import("infrastructure/ui/platform/x11/randr.zig");
 const setups = @import("infrastructure/ui/platform/x11/setup.zig");
 const wire = @import("infrastructure/ui/platform/x11/wire.zig");
 
+/// How the window presents itself, and on which screen of the server it opens.
 pub const Options = struct {
     /// All live as long as the session.
     title: []const u8,
@@ -31,6 +32,7 @@ pub const Options = struct {
     cookie: ?[]const u8 = null,
 };
 
+/// What ends the session: an error of the server, no ids left, a request too long, or no memory.
 pub const Error = error{ ProtocolError, OutOfIds, TooLong, ShmFailed } || setups.Error || Allocator.Error;
 
 /// What the session asks of the system: the memory drawn in (a file in memory, which MIT-SHM hands to the server),
@@ -39,6 +41,7 @@ pub const System = struct { memory: buffers.ShmSource, files: files.Files, layou
 
 /// What a reply answers.
 pub const Kind = union(enum) { atom: Atom, shm, shm_version, resources, keysyms, modifier_map, paste, randr, randr_version, monitors };
+/// A request sent whose reply has not come, by its sequence number.
 const Pending = struct { sequence: u16, kind: Kind };
 
 /// The value of a `GetProperty` reply: its bytes, as many as it says (and the reply has).

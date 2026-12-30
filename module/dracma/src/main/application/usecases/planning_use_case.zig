@@ -22,6 +22,7 @@ const Refusal = refusals.Refusal;
 /// a title over its groups.
 pub const Kind = enum { leaf, group, title };
 
+/// A line of the table of Orçamento; a group has the sums of the accounts under it.
 pub const Row = struct {
     id: Id,
     name: []const u8,
@@ -35,6 +36,7 @@ pub const Row = struct {
     before: Money,
 };
 
+/// Orçamento of a year. Only `rows` follows the search; the figures count every account.
 pub const Budget = struct {
     year: u16,
     /// In the tree's order, Receitas then Despesas: the ones that have the search, and their groups.
@@ -57,6 +59,7 @@ pub const Budget = struct {
 /// The value of a month of an account; with `following`, of the months after it too. Zero takes the month out.
 pub const Cell = struct { year: u16, account: Id, month: u8, amount: Money, following: bool };
 
+/// Reads `ledger` and changes nothing: a change comes back as the budget to be saved.
 pub const PlanningUseCase = struct {
     ledger: *const Ledger,
 

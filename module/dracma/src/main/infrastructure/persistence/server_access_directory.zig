@@ -19,6 +19,7 @@ const ids = @import("domain/shared/id.zig");
 const Id = ids.Id;
 const rows = @import("infrastructure/persistence/access_rows.zig");
 
+/// Scope of the log lines of this file.
 const module_name: []const u8 = "dracma.infrastructure.persistence";
 
 /// The cost of the hash: OWASP's for argon2id (19 MiB, two passes).
@@ -60,6 +61,7 @@ pub const Link = struct {
     }
 };
 
+/// The adapter for one request: its connection comes from `link`, and `me` is who asks.
 pub const ServerAccessDirectory = struct {
     gpa: Allocator,
     io: std.Io,

@@ -7,11 +7,13 @@ const objects = @import("pdf/object.zig");
 const Parser = objects.Parser;
 const Value = objects.Value;
 
+/// The text of each code, in UTF-8; a code may stand for more than one character.
 pub const Map = std.array_hash_map.Auto(u32, []const u8);
 
 /// The longest text of a code, in bytes of UTF-16, as the standard says.
 const text_max = 512;
 
+/// Fills `map` as the operators of the stream come, each after its operands.
 const Reader = struct {
     budget: *Budget,
     a: Allocator,

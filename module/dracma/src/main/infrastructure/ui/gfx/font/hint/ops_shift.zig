@@ -7,6 +7,7 @@ const Exec = machine.Exec;
 const state = @import("infrastructure/ui/gfx/font/hint/state.zig");
 const Zone = state.Zone;
 
+/// The opcodes of these instructions, for the table of `interpreter.zig`.
 pub const entries = [_]machine.Entry{
     .{ .first = 0x32, .last = 0x33, .run = shiftPoints },
     .{ .first = 0x34, .last = 0x35, .run = shiftContour },

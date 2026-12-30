@@ -42,6 +42,7 @@ pub const HxSwap = enum {
     }
 };
 
+/// The edge that the `show` and `scroll` modifiers of a swap bring into view.
 pub const ScrollEdge = enum {
     top,
     bottom,
@@ -98,26 +99,44 @@ pub const SwapSpec = struct {
     }
 };
 
+/// `hx-get`: the URL to request with GET.
 pub const hxGet = verb("hx-get");
+/// `hx-post`: the URL to request with POST.
 pub const hxPost = verb("hx-post");
+/// `hx-put`: the URL to request with PUT.
 pub const hxPut = verb("hx-put");
+/// `hx-patch`: the URL to request with PATCH.
 pub const hxPatch = verb("hx-patch");
+/// `hx-delete`: the URL to request with DELETE.
 pub const hxDelete = verb("hx-delete");
+/// `hx-target`: the selector of the element the response goes to.
 pub const hxTarget = verb("hx-target");
+/// `hx-trigger`: the events that start the request.
 pub const hxTrigger = verb("hx-trigger");
+/// `hx-select`: the selector of the part of the response to use.
 pub const hxSelect = verb("hx-select");
+/// `hx-indicator`: the selector of what is shown while the request runs.
 pub const hxIndicator = verb("hx-indicator");
+/// `hx-push-url`: `true`, `false` or the URL to add to the history of the browser.
 pub const hxPushUrl = verb("hx-push-url");
+/// `hx-include`: the selector of other elements whose values go in the request.
 pub const hxInclude = verb("hx-include");
+/// `hx-boost`: `true` makes the links and forms inside navigate by AJAX.
 pub const hxBoost = verb("hx-boost");
 /// Text the user sees: take it from the translations.
 pub const hxConfirm = verb("hx-confirm");
+/// `hx-prompt`: a question asked before the request, whose answer goes in `HX-Prompt`. The user sees it too.
 pub const hxPrompt = verb("hx-prompt");
 
+/// `hx-preserve`: the element, which needs an `id`, stays as it is through the swaps.
 pub const hxPreserve = html.flag("hx-preserve");
+/// `hx-disable`: htmx ignores the element and what is inside it.
 pub const hxDisable = html.flag("hx-disable");
+/// `hx-history-elt`: the element saved and restored when going through the history, instead of the body.
 pub const hxHistoryElt = html.flag("hx-history-elt");
+/// `hx-validate`: the element is validated before it makes a request.
 pub const hxValidate = html.attr("hx-validate", "true");
+/// `hx-history="false"`: the page is not kept in the history cache of htmx.
 pub const hxHistoryOff = html.attr("hx-history", "false");
 
 fn verb(comptime attribute_name: []const u8) *const fn ([]const u8) Attribute {
@@ -174,8 +193,10 @@ fn failed(b: *Builder) Attribute {
     return .{ .name = "hx-vals", .value = "" };
 }
 
+/// A header of a request or a response; it does not copy its texts.
 pub const Header = struct { name: []const u8, value: []const u8 };
 
+/// The names of the headers htmx sends, which `Request` reads.
 pub const request_headers = struct {
     pub const request = "HX-Request";
     pub const boosted = "HX-Boosted";
@@ -251,8 +272,10 @@ pub const Request = struct {
     }
 };
 
+/// `InvalidValue`: a header value with a line break. The others come from writing the detail of an event.
 pub const ResponseError = events_api.Error || error{InvalidValue};
 
+/// An event the response fires in the client; a null `detail` is an event without one.
 const Event = struct { name: []const u8, detail: ?tree.Value };
 
 /// The `HX-*` headers of a response, built up and then read with `finish`. A value with a line break is refused

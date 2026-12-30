@@ -1,6 +1,7 @@
 //! Which display server the Linux client talks to: Wayland where there is one, X11 where there is only an X server.
 const std = @import("std");
 
+/// The display servers the client knows how to talk to.
 pub const Backend = enum { wayland, x11 };
 
 /// `WAYLAND_DISPLAY` wins; with none, `DISPLAY` says there is an X server; with neither, Wayland's default socket is tried.

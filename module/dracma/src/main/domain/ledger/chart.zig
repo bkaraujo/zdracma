@@ -7,8 +7,10 @@ const ids = @import("domain/shared/id.zig");
 const Id = ids.Id;
 const Limit = @import("domain/shared/limit.zig").Limit;
 
+/// An account of the chart; only the roots have no parent.
 pub const Account = struct {
     id: Id,
+    /// Given once by `Chart.put`, which numbers a new one that comes with 0.
     sequence: u32 = 0,
     parent: ?Id,
     name: []const u8,
@@ -24,6 +26,7 @@ pub const Account = struct {
 pub const account_depth = Limit.of(.{ .id = "account.depth", .max = 2 });
 pub const depth_max = account_depth.max;
 
+/// The accounts of a ledger, a tree by their `parent`.
 pub const Chart = struct {
     /// Owns the names; a replaced one stays until `deinit`.
     arena: std.heap.ArenaAllocator,
@@ -235,6 +238,7 @@ fn stack(scratch: Allocator, pending: *std.ArrayList(Id), found: []const Id) All
     while (left > 0) : (left -= 1) try pending.append(scratch, found[left - 1]);
 }
 
+/// An account with what `Chart.children` sorts it by; `key` is its normalized name.
 const Named = struct {
     key: []const u8,
     sequence: u32,

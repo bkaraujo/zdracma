@@ -5,6 +5,7 @@ const themes = @import("infrastructure/ui/toolkit/theme.zig");
 const uis = @import("infrastructure/ui/toolkit/ui.zig");
 const Ui = uis.Ui;
 
+/// What the button does, which gives its drawing (`strokesOf`) and its color (`colorOf`).
 pub const Icon = enum { add, edit, lock, unlock, delete, link, reverse, close };
 
 /// A stroke from one point to another, each a fraction of the button's side.
@@ -49,11 +50,13 @@ pub fn strokesOf(icon: Icon) []const Stroke {
     };
 }
 
+/// A plus sign.
 const add = [_]Stroke{
     .{ .{ 0.5, 0.26 }, .{ 0.5, 0.74 } },
     .{ .{ 0.26, 0.5 }, .{ 0.74, 0.5 } },
 };
 
+/// A slanted pencil, its tip at the bottom left.
 const pencil = [_]Stroke{
     .{ .{ 0.30, 0.62 }, .{ 0.62, 0.30 } },
     .{ .{ 0.38, 0.70 }, .{ 0.70, 0.38 } },
@@ -71,6 +74,7 @@ const body = [_]Stroke{
     .{ .{ 0.50, 0.58 }, .{ 0.50, 0.66 } },
 };
 
+/// The arch of the padlock and its right leg; the left one is what tells `lock` from `unlock`.
 const shackle = [_]Stroke{
     .{ .{ 0.38, 0.36 }, .{ 0.44, 0.28 } },
     .{ .{ 0.44, 0.28 }, .{ 0.56, 0.28 } },
@@ -78,9 +82,12 @@ const shackle = [_]Stroke{
     .{ .{ 0.62, 0.36 }, .{ 0.62, 0.48 } },
 };
 
+/// The left leg reaches the body: closed.
 const lock = body ++ shackle ++ [_]Stroke{.{ .{ 0.38, 0.36 }, .{ 0.38, 0.48 } }};
+/// The left leg stops short of the body: open.
 const unlock = body ++ shackle ++ [_]Stroke{.{ .{ 0.38, 0.36 }, .{ 0.38, 0.40 } }};
 
+/// A trash can: the lid with its handle, the can and two ribs.
 const trash = [_]Stroke{
     .{ .{ 0.26, 0.32 }, .{ 0.74, 0.32 } },
     .{ .{ 0.42, 0.32 }, .{ 0.42, 0.25 } },
@@ -117,6 +124,7 @@ const back = [_]Stroke{
     .{ .{ 0.60, 0.72 }, .{ 0.46, 0.72 } },
 };
 
+/// An "x"; the notices (`toast.zig`) draw theirs with it too.
 const cross = [_]Stroke{
     .{ .{ 0.32, 0.32 }, .{ 0.68, 0.68 } },
     .{ .{ 0.68, 0.32 }, .{ 0.32, 0.68 } },

@@ -62,6 +62,8 @@ const Insert = struct {
     }
 };
 
+/// The rewriting of one file. `next` (the next free id) and `branches` (`branches.tsv`) go on from file to file;
+/// `inserts` is what goes into this one.
 const Rewrite = struct {
     arena: std.mem.Allocator,
     tree: *const Ast,

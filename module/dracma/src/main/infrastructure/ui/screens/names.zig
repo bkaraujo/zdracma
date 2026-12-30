@@ -4,6 +4,7 @@ const std = @import("std");
 const kind = @import("domain/ledger/kind.zig");
 const messages = @import("domain/shared/messages.zig");
 
+/// The name of each type of account, as the chart and the form of an account show it.
 pub const types = std.enums.EnumArray(kind.Type, []const u8).init(.{
     .bank = messages.text("shell.type.bank"),
     .cash = messages.text("shell.type.cash"),

@@ -7,6 +7,7 @@ const migrations = @import("infrastructure/persistence/schema/migrations.zig");
 /// A migration that ran, as `app.migration` keeps it.
 pub const Applied = struct { version: u32, checksum: []const u8 };
 
+/// Why the migrations that ran do not match the ones of this binary: nothing runs then.
 pub const Error = error{
     /// The database ran a migration this binary does not have: it is of a newer `dracma`.
     MigrationUnknown,

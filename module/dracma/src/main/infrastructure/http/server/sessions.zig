@@ -14,6 +14,7 @@ const access = @import("domain/access/access.zig");
 const reloads = @import("domain/access/reload.zig");
 const Id = @import("domain/shared/id.zig").Id;
 
+/// Scope of the log lines of this file.
 const module_name: []const u8 = "dracma.infrastructure.http.server";
 
 /// The token in hex: 32 random bytes.
@@ -21,6 +22,7 @@ pub const token_len = 64;
 /// The longest wait of a login after wrong passwords.
 pub const max_wait_ms: i64 = 15 * std.time.ms_per_min;
 
+/// The limits of the sessions; the pause between reloads may change while the server runs (`setReloadPause`).
 pub const Settings = struct {
     idle_timeout_ms: u64 = 1_800_000,
     max_failures: u32 = 5,
@@ -66,8 +68,10 @@ pub const Session = struct {
 /// The wrong passwords of a login: how many, until when it waits, and when they are forgotten.
 const Failure = struct { count: u32, until_ms: i64, forget_ms: i64 };
 
+/// The SHA-256 of a token: what a session is found by, as the token itself is not kept.
 const Key = [std.crypto.hash.sha2.Sha256.digest_length]u8;
 
+/// The open sessions and the wrong passwords, in memory only: they end with the server. Safe from any thread.
 pub const Sessions = struct {
     gpa: Allocator,
     io: std.Io,

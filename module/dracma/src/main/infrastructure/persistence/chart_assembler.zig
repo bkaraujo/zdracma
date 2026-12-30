@@ -7,6 +7,7 @@ const charts = @import("domain/ledger/chart.zig");
 const kind = @import("domain/ledger/kind.zig");
 const Id = @import("domain/shared/id.zig").Id;
 
+/// `BadRoots`: the accounts without a parent are not five, one of each root type.
 pub const Error = error{BadRoots} || Allocator.Error;
 
 /// `accounts` in the order of first write; the chart copies the names.

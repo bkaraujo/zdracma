@@ -10,7 +10,9 @@ const cursors = @import("infrastructure/ui/platform/linux/cursor.zig");
 const Image = cursors.Image;
 const Shape = cursors.Shape;
 
+/// The first bytes of an Xcursor file.
 const magic = "Xcur";
+/// The type of an image in the file's table of contents; entries of other types are skipped.
 const image_type: u32 = 0xfffd0002;
 /// The bytes before the pixels of an image: header size, type, size, version, width, height, hot x, hot y, delay.
 const chunk_header = 36;
@@ -99,6 +101,7 @@ const usual = [_][]const u8{ "Yaru", "Adwaita", "breeze_cursors", "DMZ-White" };
 /// How many themes are looked in at most, inheritance included.
 const most_themes = 16;
 
+/// The pointer's images from the system's themes, as the `cursors.Source` of the session; `source` points to it.
 pub const Themes = struct {
     gpa: Allocator,
     /// The images found, until the end.

@@ -21,6 +21,7 @@ const lists = @import("infrastructure/ui/widgets/list.zig");
 const tables = @import("infrastructure/ui/widgets/table.zig");
 const texts = @import("infrastructure/ui/widgets/text.zig");
 
+/// The columns of the purchases, by the indexes `row` and `progress` use.
 const columns = [_]tables.Column{
     .{ .title = messages.text("installments.column.purchase"), .width = .{ .grow = 200 } },
     .{ .title = messages.text("installments.column.card"), .width = .{ .upto = .{ .most = 180, .weight = 150 } } },
@@ -29,6 +30,7 @@ const columns = [_]tables.Column{
     .{ .title = messages.text("installments.column.remaining"), .width = .{ .upto = .{ .most = 130, .weight = 130 } }, .alignment = .right },
 };
 
+/// The state of the screen: its report, how far the table is scrolled, and the drawer of the entry clicked.
 pub const Installments = struct {
     scroll: lists.Scroll = .{},
     drawer: drawers.Drawer,

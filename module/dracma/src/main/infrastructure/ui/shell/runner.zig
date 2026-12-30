@@ -15,6 +15,7 @@ pub const Wake = struct {
     wake_fn: *const fn (context: *anyopaque) void,
 };
 
+/// What the runner knows of a job of any type: it is a field of the `Held` that `submit` makes, and is found by it.
 const Job = struct {
     task: thread_pool.Task,
     runner: *Runner,
@@ -48,6 +49,7 @@ const Line = struct {
     }
 };
 
+/// One queue of jobs and their answers. The jobs point to it, so it stays where it is while there is one.
 pub const Runner = struct {
     gpa: Allocator,
     io: Io,
@@ -62,6 +64,7 @@ pub const Runner = struct {
 
     /// Hands `value` to the runner. `T` has `work(*T) void`, `land(*T) void` and `deinit(*T) void`.
     pub fn submit(self: *Runner, comptime T: type, value: T) !void {
+        // The job with its value, in one allocation, freed by `end`.
         const Held = struct {
             job: Job,
             value: T,
@@ -134,6 +137,7 @@ pub fn Ask(comptime Facade: type, comptime Args: type, comptime Result: type, co
     return struct {
         const Self = @This();
 
+        /// What was asked and what came of it, both in the arena of the question: valid until the next `ask` or `drop`.
         pub const Answer = struct { args: Args, result: Result };
         /// The answer could not be kept: there was no memory for it.
         pub const Failed = Allocator.Error;
@@ -148,6 +152,7 @@ pub fn Ask(comptime Facade: type, comptime Args: type, comptime Result: type, co
         /// Where `answer` lives.
         arena: ?std.heap.ArenaAllocator = null,
 
+        /// The job of one question. Its answer is taken only while `turn` is still the one of `self`.
         const Question = struct {
             self: *Self,
             turn: u32,
@@ -155,6 +160,7 @@ pub fn Ask(comptime Facade: type, comptime Args: type, comptime Result: type, co
             args: Args,
             arena: std.heap.ArenaAllocator,
             result: ?Result = null,
+            /// The arena went to `self` with the answer: `deinit` leaves it.
             moved: bool = false,
 
             pub fn work(question: *Question) void {

@@ -3,8 +3,10 @@
 //! What has run is kept in `app.migration` (the `migrator` makes it), with the checksum of its script.
 const std = @import("std");
 
+/// One script, as `app.migration` names it: `name` is the one of its file, between the version and `.sql`.
 pub const Migration = struct { version: u32, name: []const u8, script: []const u8 };
 
+/// Every migration this binary knows, by version, none skipped: `plan` compares them by position with the ones run.
 pub const all = [_]Migration{
     .{ .version = 1, .name = "app", .script = @embedFile("V001__app.sql") },
     .{ .version = 2, .name = "finance", .script = @embedFile("V002__finance.sql") },

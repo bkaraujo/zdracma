@@ -32,7 +32,9 @@ pub const nobody: Id = .root;
 /// not there (the content of a dialog that scrolls).
 pub const Key = union(enum) { name: []const u8, index: usize, within: []const u8 };
 
+/// A color over the whole part, its corners rounded by `radius`.
 pub const Fill = struct { color: Color, radius: u16 = 0 };
+/// A line around the part, `width` thick, its corners rounded by `radius`.
 pub const Border = struct { color: Color, width: u16 = 1, radius: u16 = 0 };
 /// A band the part's height, `x` pixels from its left (a caret, a selection).
 pub const Bar = struct { x: i32, width: i32, color: Color };
@@ -71,6 +73,7 @@ pub const Paint = union(enum) {
     image: commands.ImageId,
 };
 
+/// What the user does to a part on this frame, told by where the part was in the frame before.
 pub const Interaction = struct {
     hovered: bool = false,
     /// The button went down on it in this frame.
@@ -84,6 +87,7 @@ pub const Interaction = struct {
 
 /// What a part is to a surface that just showed (`arrive`): its first field takes the keyboard, or else its action.
 pub const Lead = enum { none, field, action };
+/// How a part takes input; a `focusable` one takes the keyboard, by a press or by Tab.
 pub const Options = struct { focusable: bool = false, lead: Lead = .none };
 
 /// The surface that takes the keyboard when it shows (a dialog, Entrar): which one, in this frame and in the one
@@ -93,6 +97,8 @@ const Arrival = struct { now: Id = nobody, before: Id = nobody, field: Id = nobo
 /// What the app is asked to do with the system's clipboard once the frame ends.
 pub const Clipboard = struct { copy: ?[]const u8 = null, paste: bool = false };
 
+/// `DuplicateId`: two parts of a frame have the same id. `UnknownFont`: a style of a font the UI does not have.
+/// `NotOpen`: a `close` without its `open`. `StillOpen`: the frame ended with a part open.
 pub const Error = error{ DuplicateId, UnknownFont, NotOpen, StillOpen } || commands.Error || Allocator.Error || fonts.Error;
 
 /// What a node is besides its box: its id and its paints.
@@ -108,6 +114,7 @@ const Mark = struct {
     options: ?Options = null,
 };
 
+/// A paint, and the place in `Ui.paints` of the next one of the same part (`none` after the last).
 const Painted = struct { paint: Paint, next: u32 = none };
 
 /// A part that took input in the frame before, in the order drawn.

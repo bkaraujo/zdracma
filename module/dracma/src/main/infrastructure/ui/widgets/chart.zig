@@ -8,6 +8,7 @@ const uis = @import("infrastructure/ui/toolkit/ui.zig");
 const Ui = uis.Ui;
 const texts = @import("infrastructure/ui/widgets/text.zig");
 
+/// The size of a chart; only `grouped` lets the caller choose it.
 pub const Options = struct {
     /// Of the plot, logical pixels.
     height: i32 = 160,

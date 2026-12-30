@@ -2,6 +2,7 @@
 
 const std = @import("std");
 
+/// Named in lower case; on the wire they are in upper case, and `parse` takes no other.
 pub const Method = enum {
     get,
     head,

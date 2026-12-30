@@ -1,6 +1,7 @@
 //! Identifiers of 16 bytes (version 4); the text of 36 characters is only for messages and logs.
 const std = @import("std");
 
+/// The bytes in the order the text writes them; compared with `eql`.
 pub const Id = [16]u8;
 
 pub fn eql(a: Id, b: Id) bool {

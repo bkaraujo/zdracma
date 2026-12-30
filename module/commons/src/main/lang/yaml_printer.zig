@@ -12,6 +12,8 @@ const Processor = events.Processor;
 /// How an open container begins on its first child: at the document start, after `key:`, or after a `- `.
 const Lead = enum { root, after_key, dash };
 
+/// An open map or list, with `count` children so far. `woken`: what opens it was already written, which waits for the
+/// first child because an empty one is `{}` or `[]`.
 const Frame = struct {
     is_list: bool,
     /// The column of its children.
@@ -25,6 +27,8 @@ const Frame = struct {
     awaiting: bool = false,
 };
 
+/// Writes the events it receives, by `processor`, as YAML; `text` gives the result. `started`: the document has its
+/// value, and takes no other at the root.
 pub const Printer = struct {
     out: printing.Output,
     frames: std.ArrayList(Frame) = .empty,

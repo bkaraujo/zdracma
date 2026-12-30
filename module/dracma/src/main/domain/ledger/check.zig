@@ -13,10 +13,13 @@ const money = @import("domain/shared/money.zig");
 const refusal = @import("domain/shared/refusal.zig");
 const Refusal = refusal.Refusal;
 
+/// The description of a transaction, in characters; its original name has the same limit.
 pub const entry_description = Limit.of(.{ .id = "transaction.description", .max = 80 });
 pub const description_max = entry_description.max;
+/// The note of a transaction, in characters.
 pub const entry_note = Limit.of(.{ .id = "transaction.note", .max = 500 });
 pub const note_max = entry_note.max;
+/// The memo of a leg that has one, in characters.
 pub const leg_memo = Limit.of(.{ .id = "transaction.memo", .min = 2, .max = 80 });
 pub const memo_min = leg_memo.min;
 pub const memo_max = leg_memo.max;

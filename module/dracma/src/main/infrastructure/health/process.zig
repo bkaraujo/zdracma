@@ -8,6 +8,7 @@ const Allocator = std.mem.Allocator;
 const recents = @import("commons/logger/recent_channel.zig");
 const health = @import("domain/admin/health.zig");
 
+/// What is known of the process since it started; the probe of each mode adds the rest to its `sample`.
 pub const Process = struct {
     io: std.Io,
     /// Milliseconds of the monotonic clock when it started.

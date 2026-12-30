@@ -7,7 +7,10 @@ const Allocator = std.mem.Allocator;
 const pg = @import("commons/persistence/driver/postgresql.zig");
 const health = @import("domain/admin/health.zig");
 
+/// The least the server can answer: only its time counts.
 pub const round_trip = "select 1";
+/// The version of the server, the size of the database in bytes, and the last migration as `V012 · name` (empty when
+/// none ran).
 pub const facts =
     \\select current_setting('server_version'), pg_database_size(current_database())::text,
     \\       coalesce((select 'V' || lpad(num_version::text, 3, '0') || ' · ' || txt_name

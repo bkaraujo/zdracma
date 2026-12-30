@@ -4,6 +4,7 @@ const Allocator = std.mem.Allocator;
 
 const date = @import("domain/shared/date.zig");
 
+/// A cell whose text is not of the type asked of it.
 pub const Error = error{BadRow};
 
 /// `2026-12-17`; a day that is not of the calendar is a bad row.

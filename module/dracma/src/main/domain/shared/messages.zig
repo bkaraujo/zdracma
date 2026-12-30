@@ -13,6 +13,7 @@ comptime {
 /// The messages in Portuguese as the binary was built with them: what the web client shows.
 pub const portuguese = @embedFile("pt_BR.properties");
 
+/// The messages of `portuguese` by key, made by the compiler: `text` looks them up while it builds.
 const table: std.StaticStringMap([]const u8) = block: {
     @setEvalBranchQuota(200_000_000);
     break :block .initComptime(i18n.pairs(portuguese));

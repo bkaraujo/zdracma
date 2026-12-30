@@ -9,6 +9,7 @@ const overview = @import("application/usecases/overview_use_case.zig");
 const worth = @import("application/usecases/worth_use_case.zig");
 const Money = @import("domain/shared/money.zig").Money;
 
+/// An id on the wire: its 16 bytes.
 const Id = [16]u8;
 
 /// What came into and went out of the accounts of money in a month.
@@ -29,6 +30,7 @@ pub const Home = struct {
     pub const protobuf = .{ .months = 1, .incoming = .{ 2, .sint }, .outgoing = .{ 3, .sint }, .net = .{ 4, .sint } };
 };
 
+/// What a row of Evolução is; converted to and from the use case's by number, as `Heat` and `WorthKind`.
 pub const EvolutionKind = enum(u32) { income = 0, expense = 1, result = 2 };
 
 /// An expense month well above its average, or well below it.
@@ -54,12 +56,14 @@ pub const EvolutionRow = struct {
     pub const protobuf = .{ .id = 1, .name = .{ 2, .string }, .kind = 3, .color = 4, .cells = 5, .depth = 6 };
 };
 
+/// Evolução of a year.
 pub const Evolution = struct {
     year: u32 = 0,
     rows: []const EvolutionRow = &.{},
     pub const protobuf = .{ .year = 1, .rows = 2 };
 };
 
+/// A transaction of a value of a report: the day it counts, what it says and how much of it is in the value.
 pub const Entry = struct {
     day: i32 = 0,
     description: []const u8 = "",
@@ -76,6 +80,7 @@ pub const EvolutionDetail = struct {
     pub const protobuf = .{ .title = .{ 1, .string }, .value = .{ 2, .sint }, .entries = 3 };
 };
 
+/// What a row of Patrimônio is: a root (Ativo or Passivo), an account under one, or the net worth.
 pub const WorthKind = enum(u32) { group = 0, account = 1, total = 2 };
 
 /// A row of Patrimônio: the balance at the end of each month, as it adds to the net worth, and the change in the year.
@@ -124,6 +129,7 @@ pub const NetWorth = struct {
     };
 };
 
+/// A step of the memória de cálculo; `strong` for the result it comes to.
 pub const MemoryLine = struct {
     label: []const u8 = "",
     value: i64 = 0,
@@ -226,6 +232,7 @@ fn centsOf(scratch: Allocator, values: []const Money) Allocator.Error![]const i6
 
 // From the wire: the reports the client draws. What is not of the sizes a report has is `error.Invalid`.
 
+/// What stops a report on the way in: one not of the sizes it has, or no memory.
 pub const Error = Allocator.Error || error{Invalid};
 
 pub fn homeFrom(scratch: Allocator, sent: Home) Error!overview.Home {

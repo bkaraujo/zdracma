@@ -10,8 +10,10 @@ const Value = values.Value;
 /// Null: with these arguments it is the function of CSS.
 const Call = *const fn (a: Allocator, given: []const Value) Error!?Value;
 
+/// A function by its two names, empty when it doesn't have one; it takes from `least` to `most` arguments.
 const Function = struct { module: []const u8, global: []const u8 = "", least: usize, most: usize, call: Call };
 
+/// Every function of Sass this subset has, where `call` looks for them.
 const functions = [_]Function{
     .{ .module = "math.div", .least = 2, .most = 2, .call = div },
     .{ .module = "math.round", .least = 1, .most = 1, .call = stepped(.round) },

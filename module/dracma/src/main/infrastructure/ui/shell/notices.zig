@@ -67,6 +67,8 @@ pub const Notice = struct {
     }
 };
 
+/// The words of the changes that always say the same. Empty for those without a notice and for those whose words
+/// depend on the event, which `Notice.said` writes.
 const fixed = std.enums.EnumArray(std.meta.Tag(events.Payload), []const u8).init(.{
     .ledger_created = "",
     .account_created = messages.text("shell.notice.account.created"),

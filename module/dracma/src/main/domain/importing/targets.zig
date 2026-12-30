@@ -28,6 +28,7 @@ pub const Target = struct {
     }
 };
 
+/// The search for the targets of `credit`, a value that came into `account`.
 const Draft = struct {
     ledger: *const Ledger,
     a: Allocator,

@@ -6,6 +6,7 @@ const Context = @import("infrastructure/ui/screens/context.zig").Context;
 const Theme = @import("infrastructure/ui/toolkit/theme.zig").Theme;
 const Ui = @import("infrastructure/ui/toolkit/ui.zig").Ui;
 
+/// The dialog between frames; the transaction it asks about is given by the screen.
 pub const Discard = struct {
     /// Descartar was pressed: the dialog asks first.
     open: bool = false,

@@ -9,7 +9,9 @@ const Money = @import("money.zig").Money;
 /// A civil date; `month` from 1 to 12.
 pub const Date = struct { year: u16, month: u8, day: u8 = 1 };
 
+/// The keys of the full names of the months, January first.
 const month_names = numbered("format.month.");
+/// The keys of the short names of the months, January first.
 const month_shorts = numbered("format.month.short.");
 
 /// The keys every message file has to have.

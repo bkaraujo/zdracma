@@ -10,7 +10,9 @@ const links = @import("domain/projects/link.zig");
 const refusals = @import("domain/shared/refusal.zig");
 
 const Outcome = refusals.Outcome(links.Linked);
+/// A new transaction or the edit of a stored one.
 pub const Change = union(enum) { create: creation.CreateSpec, update: edition.UpdateSpec };
+/// The transaction to write and where its rows go: a row left out is without project.
 pub const Spec = struct { change: Change, rows: []const links.Row = &.{} };
 
 /// Only decides; `apply` writes.

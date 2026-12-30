@@ -2,8 +2,10 @@
 const std = @import("std");
 const Allocator = std.mem.Allocator;
 
+/// A value and where it starts and ends across the page, in whole points from its left edge.
 pub const Cell = struct { left: i32, right: i32 = 0, text: []const u8 };
 
+/// The cells at the same height of a page.
 pub const Line = struct {
     /// From left to right; never empty.
     cells: []const Cell,

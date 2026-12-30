@@ -6,6 +6,7 @@ const Allocator = std.mem.Allocator;
 const TotalsKeeper = @import("application/ports/totals_keeper.zig").TotalsKeeper;
 const totals = @import("domain/admin/totals.zig");
 
+/// Scope of the log lines of this file.
 const module_name: []const u8 = "dracma.application.usecases";
 
 /// The local time.
@@ -14,11 +15,13 @@ pub const Clock = struct {
     now_fn: *const fn (*const anyopaque) totals.Moment,
 };
 
+/// Runs the recalculation and remembers the last one that ended well; shared by the requests, so it must not be copied.
 pub const Recounts = struct {
     keeper: TotalsKeeper,
     clock: Clock,
     /// Held over `last`, only for a copy: the server answers many requests at a time.
     guard: std.atomic.Mutex = .unlocked,
+    /// Null while none ran since the process started.
     last: ?totals.Done = null,
 
     pub fn run(self: *Recounts, scratch: Allocator) !totals.Recount {

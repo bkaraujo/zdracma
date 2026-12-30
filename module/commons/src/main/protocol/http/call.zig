@@ -5,6 +5,7 @@ const headers_mod = @import("protocol/http/headers.zig");
 const Method = @import("protocol/http/method.zig").Method;
 const Status = @import("protocol/http/status.zig").Status;
 
+/// What the caller asks of the server. It only borrows its slices.
 pub const Call = struct {
     method: Method,
     /// The target as it goes on the wire: path and query, already encoded.
@@ -19,6 +20,7 @@ pub const Call = struct {
     }
 };
 
+/// What the server answered; its fields and body live in the arena given to the client.
 pub const Reply = struct {
     status: Status,
     headers: headers_mod.Headers = .{},

@@ -10,6 +10,7 @@ const Writer = Io.Writer;
 /// The most one write sends.
 const chunk = 16 * 1024;
 
+/// The client's end of a connection. It owns the stream, closed by `close`; the buffers are the caller's.
 pub const Wire = struct {
     io: Io,
     stream: Io.net.Stream,

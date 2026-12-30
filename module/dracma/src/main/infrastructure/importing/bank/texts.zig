@@ -23,6 +23,7 @@ pub fn plain(a: Allocator, source: []const u8) Allocator.Error![]const u8 {
     return result.items;
 }
 
+/// The spaces that are not ASCII, each as its bytes in UTF-8.
 const spaces = [_][]const u8{
     "\u{a0}",   "\u{2000}", "\u{2001}", "\u{2002}", "\u{2003}", "\u{2004}", "\u{2005}",
     "\u{2006}", "\u{2007}", "\u{2008}", "\u{2009}", "\u{200a}", "\u{202f}", "\u{3000}",
@@ -49,6 +50,7 @@ pub fn join(a: Allocator, parts: []const []const u8) Allocator.Error![]const u8 
     return result.items;
 }
 
+/// A column of the page: from `from` on, before `to`, in the unit of `Cell.left`. Without `to`, to the end of the line.
 pub const Span = struct { from: i32, to: i32 = std.math.maxInt(i32) };
 
 /// The cells of `line` that start in the span, apart by a space.

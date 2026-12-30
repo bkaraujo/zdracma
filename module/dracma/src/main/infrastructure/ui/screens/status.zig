@@ -6,6 +6,7 @@ const uis = @import("infrastructure/ui/toolkit/ui.zig");
 const Ui = uis.Ui;
 const badges = @import("infrastructure/ui/widgets/badge.zig");
 
+/// How the two states show, Realizado first: `indexOf` gives the place of each.
 const marks = [_]badges.Mark{
     .{ .icon = .@"circle-check", .text = messages.text("entry.ui.realized"), .tone = .positive },
     .{ .icon = .clock, .text = messages.text("statement.ui.show.planned"), .tone = .warning },

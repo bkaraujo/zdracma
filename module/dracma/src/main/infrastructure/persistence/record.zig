@@ -4,6 +4,7 @@ const Allocator = std.mem.Allocator;
 
 /// A greater size is garbage.
 pub const max = 1 << 20;
+/// Bytes of a record before its payload: the size and the CRC-32.
 const overhead = 8;
 
 pub fn crc(bytes: []const u8) u32 {
@@ -16,6 +17,7 @@ pub fn frame(w: *std.Io.Writer, payload: []const u8) std.Io.Writer.Error!void {
     try w.writeAll(payload);
 }
 
+/// What `scan` found; the payloads point into the bytes scanned.
 pub const Scan = struct {
     /// Where the last whole record ends.
     end: usize,

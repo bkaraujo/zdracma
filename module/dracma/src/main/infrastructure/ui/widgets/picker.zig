@@ -118,6 +118,7 @@ fn grid(ui: *Ui, theme: *const themes.Theme, value: Date, picker: *const Picker)
     return picked;
 }
 
+/// The days that stand out in the grid: the date of the field, filled, and the one the keyboard is on, outlined.
 const Marks = struct { value: Date, cursor: Date };
 
 /// A day of the month shown takes clicks; the others are blank.

@@ -9,6 +9,7 @@ const std = @import("std");
 const static_files = @import("commons/web/static_files.zig");
 const web_schema = @import("infrastructure/http/wire/web_schema.zig");
 
+/// The text of `wire.js`: the messages of the API by group, for the scripts of the web client.
 const wire_js = web_schema.script("Wire", .{
     .access = @import("infrastructure/http/wire/access_wire.zig"),
     .ledger = @import("infrastructure/http/wire/ledger_wire.zig"),

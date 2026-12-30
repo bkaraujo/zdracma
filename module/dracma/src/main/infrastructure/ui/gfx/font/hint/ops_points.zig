@@ -7,6 +7,7 @@ const Exec = machine.Exec;
 const state = @import("infrastructure/ui/gfx/font/hint/state.zig");
 const Zone = state.Zone;
 
+/// The opcodes of these instructions, for the table of `interpreter.zig`.
 pub const entries = [_]machine.Entry{
     .{ .first = 0x30, .last = 0x31, .run = untouched },
     .{ .first = 0x5D, .last = 0x5D, .run = deltaPoint },
@@ -38,6 +39,7 @@ fn once(ex: *Exec, x: bool) bool {
     return true;
 }
 
+/// The coordinate of a zone's points that `IUP` moves: 0 is x, 1 is y.
 const Axis = struct { zone: *Zone, axis: u1 };
 
 /// One contour, the points from `start` to `end`.

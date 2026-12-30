@@ -10,8 +10,10 @@ const sessions = @import("infrastructure/ui/platform/x11/session.zig");
 
 /// The glyph atlas: 512 × 512 holds the app's text at a size or two.
 const atlas_side = 512;
+/// What each changed rectangle is cleared with before the commands are drawn over it: opaque white.
 const background: commands.Color = .{ .r = 255, .g = 255, .b = 255, .a = 255 };
 
+/// What drawing the X11 window keeps between frames: the fonts, the glyphs and the list last shown.
 pub const Window = struct {
     gpa: Allocator,
     font_list: [2]fonts.Font,

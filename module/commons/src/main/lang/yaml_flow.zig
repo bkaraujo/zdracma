@@ -31,6 +31,7 @@ fn plain(text: []const u8, in_flow: bool) Error!events.Scalar {
     return scalars.resolve(text);
 }
 
+/// Reads the value written in `text`, from `at` on, and sends it as events.
 const Flow = struct {
     a: Allocator,
     text: []const u8,
