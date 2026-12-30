@@ -140,6 +140,15 @@ pub fn part(gpa: Allocator, scratch: Allocator, conn: *pg.Connection, asked: Ask
             const days = try daysOf(scratch, range);
             try fill(scratch, conn, &.{ asked.key, days[0], days[1] }, kept, listed(rows.of_days));
         },
+        .money => |range| {
+            const flows = @import("domain/reporting/cash_flow.zig");
+            var accounts: std.ArrayList(Id) = .empty;
+            for (kept.chart.accounts.keys()) |id| {
+                if (flows.isMoney(kept, id)) try accounts.append(scratch, id);
+            }
+            const days = try daysOf(scratch, range);
+            try fill(scratch, conn, &.{ asked.key, days[0], days[1], try rows.array(scratch, accounts.items) }, kept, listed(rows.of_accounts));
+        },
     }
     return replica;
 }

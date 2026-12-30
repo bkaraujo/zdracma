@@ -151,6 +151,13 @@ pub const OverviewUseCase = struct {
     }
 };
 
+/// What Início reads of the ledger: the transactions of the accounts of money in its months. Not the totals: a move
+/// between two accounts of money counts as neither incoming nor outgoing, which only the transaction tells.
+pub fn homePart(today: date.Date, span: u16) @import("application/ports/shared_ledger.zig").Part {
+    const last = date.monthOf(today);
+    return .{ .listed = .{ .money = .{ .first = date.first(date.plus(last, 1 - @as(i32, span))), .last = date.last(last) } } };
+}
+
 /// The transactions of the row in the months of `span`; none for the result.
 fn entriesOf(ledger: *const Ledger, scratch: Allocator, account: ?Id, span: ?Span, planned: bool) Allocator.Error![]const Entry {
     const id = account orelse return &.{};

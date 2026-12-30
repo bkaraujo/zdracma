@@ -536,7 +536,7 @@ fn home(context: ?*anyopaque, req: *WebRequest) anyerror!Response {
     const self = of(context);
     const span = spanOf(req) orelse return answers.refused(req.arena, Refusal.validation("screen.span.invalid"), .unprocessable_content);
     const day = dayOf(self, req) orelse return answers.refused(req.arena, no_day, .unprocessable_content);
-    const loaded = switch (try viewed(self, req)) {
+    const loaded = switch (try partly(self, req, overview.homePart(day, span))) {
         .answer => |answer| return answer,
         .ledger => |value| value,
     };
