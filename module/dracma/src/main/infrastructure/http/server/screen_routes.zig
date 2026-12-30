@@ -214,7 +214,7 @@ fn statement(context: ?*anyopaque, req: *WebRequest) anyerror!Response {
         error.Invalid => return answers.refused(req.arena, Refusal.validation("screen.accounts.invalid"), .unprocessable_content),
         else => return err,
     };
-    const loaded = switch (try viewed(self, req)) {
+    const loaded = switch (try partly(self, req, entries.statementPart(month))) {
         .answer => |answer| return answer,
         .ledger => |value| value,
     };

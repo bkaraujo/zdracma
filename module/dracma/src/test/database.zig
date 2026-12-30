@@ -386,6 +386,7 @@ fn expectTotals(connection: *pg.Connection, scratch: std.mem.Allocator, whole: *
     try screens.reports();
     try screens.installments();
     try screens.budgets();
+    try screens.statements();
 }
 
 /// Each screen, worked out on what it reads of the ledger and on the ledger whole.
@@ -453,6 +454,30 @@ const Screens = struct {
             planned += @intFromBool(!expected.expense.isZero());
         }
         try std.testing.expect(planned > 0);
+    }
+
+    /// Extrato of every account with one, together and with each `Show`, month by month.
+    fn statements(self: Screens) !void {
+        const screen = @import("application/usecases/entries_use_case.zig");
+        const date = @import("domain/shared/date.zig");
+        const accounts = try (screen.EntriesUseCase{ .ledger = self.whole }).statementAccounts(self.scratch, null);
+        const checked = try self.scratch.alloc(@import("domain/shared/id.zig").Id, accounts.len);
+        for (checked, accounts) |*id, account| id.* = account.id;
+        var opened: usize = 0;
+        for (0..18) |back| {
+            const month = date.plus(date.monthOf(day), 3 - @as(i32, @intCast(back)));
+            var part = try self.read(screen.statementPart(month));
+            defer part.deinit();
+            for ([_]?[]const @import("domain/shared/id.zig").Id{ null, checked }) |scope| {
+                for ([_]@import("domain/ledger/statement.zig").Show{ .realized, .both, .planned }) |show| {
+                    const spec: screen.StatementSpec = .{ .month = month, .show = show, .checked = scope };
+                    const expected = try (screen.EntriesUseCase{ .ledger = self.whole }).statement(self.scratch, spec);
+                    try std.testing.expectEqualDeep(expected, try (screen.EntriesUseCase{ .ledger = &part.ledger }).statement(self.scratch, spec));
+                    opened += @intFromBool(expected.lines.len > 0 and !expected.figures.?.opening.isZero());
+                }
+            }
+        }
+        try std.testing.expect(opened > 0);
     }
 
     /// Parcelamentos, month by month.

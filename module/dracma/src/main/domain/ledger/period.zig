@@ -65,12 +65,24 @@ pub fn membersOf(a: Allocator, chart: *const charts.Chart, scope: []const Id) Al
 }
 
 /// What the legs of the `members` with an effective day before `day` add up to: each leg counts once, even under two
-/// accounts of the scope.
+/// accounts of the scope. With `Ledger.totals`, what they held as the month of `day` began comes from them, and only the
+/// legs of that month before `day` are added.
 pub fn openingOf(ledger: *const Ledger, members: *const Members, day: Date) Balances {
     var result: Balances = .{};
+    const month = date.monthOf(day);
+    if (ledger.totals) |totals| {
+        var each = members.keyIterator();
+        while (each.next()) |account| {
+            const held = heldBefore(totals, account.*, month);
+            result.realized = result.realized.plus(effect(ledger, account.*, held.realized));
+            result.planned = result.planned.plus(effect(ledger, account.*, held.planned));
+        }
+    }
     for (ledger.transactions.all()) |transaction| {
         for (transaction.legs) |leg| {
-            if (!members.contains(leg.account) or date.order(transaction.effective(leg), day) != .lt) continue;
+            const counted = transaction.effective(leg);
+            if (!members.contains(leg.account) or date.order(counted, day) != .lt) continue;
+            if (ledger.totals != null and date.order(counted, date.first(month)) == .lt) continue;
             const total = if (isRealized(transaction, leg)) &result.realized else &result.planned;
             total.* = total.plus(legEffect(ledger, leg));
         }
