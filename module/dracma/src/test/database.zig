@@ -1198,6 +1198,11 @@ test "a request reads the ledger at one instant, and loses to a change kept sinc
     var before = try slow.ledger.load(gpa, ledger);
     defer before.replica.deinit();
 
+    // Who is not a member of the ledger does not read it, whatever the guard had found before.
+    const stranger = try backend.begin(scratch, .{ .user = @splat(9), .ledger = ledger, .role = .owner });
+    try expectError(error.NotFound, stranger.ledger.load(gpa, ledger));
+    stranger.abandon();
+
     // Someone keeps a group meanwhile, in a transaction of its own.
     const other = try backend.begin(scratch, actor);
     var theirs = try other.ledger.load(gpa, ledger);
