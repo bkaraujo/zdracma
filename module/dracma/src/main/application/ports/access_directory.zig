@@ -45,6 +45,8 @@ pub const AccessDirectory = struct {
     import_legacy_fn: *const fn (*anyopaque, []const u8) anyerror!bool,
     /// Only where Criar usuário asks for a code (the server).
     keep_code_fn: ?*const fn (*anyopaque, Code) anyerror!void = null,
+    /// Only of the server: the pause between two reloads, in seconds.
+    keep_reload_pause_fn: ?*const fn (*anyopaque, u32) anyerror!void = null,
 
     /// Opens the session of the user; null when the login and the password do not match a user. The user is valid
     /// until the session closes.
@@ -65,6 +67,12 @@ pub const AccessDirectory = struct {
     pub fn keepCode(self: AccessDirectory, code: Code) !void {
         const keep = self.keep_code_fn orelse return error.Denied;
         return keep(self.context, code);
+    }
+
+    /// The pause between two reloads (F5), in seconds, in place of the one there was.
+    pub fn keepReloadPause(self: AccessDirectory, seconds: u32) !void {
+        const keep = self.keep_reload_pause_fn orelse return error.Denied;
+        return keep(self.context, seconds);
     }
 
     /// The ledgers of the user of the session, with its role in each.

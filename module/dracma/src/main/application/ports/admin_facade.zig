@@ -9,8 +9,9 @@ const health = @import("domain/admin/health.zig");
 const refusals = @import("domain/shared/refusal.zig");
 const Refusal = refusals.Refusal;
 
-/// The mode: how long it still lasts (0 is off), when it ends (`HH:MM`, in `scratch`), and how long an entry lasts.
-pub const Sudo = struct { remaining_ms: i64 = 0, until: []const u8 = "", lasts_ms: u64 = 0 };
+/// The mode: how long it still lasts (0 is off), when it ends (`HH:MM`, in `scratch`), and how long an entry lasts. In the
+/// client mode, the pause between two reloads (F5) too, in seconds.
+pub const Sudo = struct { remaining_ms: i64 = 0, until: []const u8 = "", lasts_ms: u64 = 0, reload_pause_s: u32 = 0 };
 
 /// A code of Criar usuário just generated; its texts live in `scratch`.
 pub const Code = struct { code: []const u8, login: []const u8, until: []const u8 };
@@ -23,6 +24,9 @@ pub const AdminFacade = struct {
     report_fn: *const fn (*anyopaque, Allocator) refusals.Outcome(health.Report),
     /// Only where Criar usuário asks for a code (client mode).
     code_fn: ?*const fn (*anyopaque, Allocator, []const u8) refusals.Outcome(Code) = null,
+    /// Keeps the pause typed between two reloads (F5), and answers it in seconds: only where the server keeps one (client
+    /// mode).
+    reload_pause_fn: ?*const fn (*anyopaque, Allocator, []const u8) refusals.Outcome(u32) = null,
 
     pub fn state(self: AdminFacade, scratch: Allocator) refusals.Outcome(Sudo) {
         return self.state_fn(self.context, scratch);

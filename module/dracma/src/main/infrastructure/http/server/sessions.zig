@@ -11,6 +11,7 @@ const Allocator = std.mem.Allocator;
 
 const logger = @import("commons/logger.zig");
 const access = @import("domain/access/access.zig");
+const reloads = @import("domain/access/reload.zig");
 const Id = @import("domain/shared/id.zig").Id;
 
 const module_name: []const u8 = "dracma.infrastructure.http.server";
@@ -25,6 +26,8 @@ pub const Settings = struct {
     max_failures: u32 = 5,
     /// Logins whose wrong passwords are kept at once: past them the one with the fewest gives its place.
     max_tracked: u32 = 10_000,
+    /// Seconds between two reloads (F5) of a session.
+    reload_pause_s: u32 = reloads.default_s,
 };
 
 /// Who a session is of, copied out of the table.
@@ -39,6 +42,8 @@ pub const Session = struct {
     admin: bool = false,
     /// When the administrator mode ends; 0 while it was never entered.
     sudo_until_ms: i64 = 0,
+    /// When it last reloaded (F5); null before the first.
+    reloaded_ms: ?i64 = null,
 
     pub fn of(user: Id, signed: access.User, now_ms: i64) Session {
         var made: Session = .{ .user = user, .seen_ms = now_ms, .admin = signed.admin };
@@ -158,6 +163,31 @@ pub const Sessions = struct {
     /// Leaves the administrator mode in the session of `token`, if any.
     pub fn lower(self: *Sessions, token: []const u8) void {
         _ = self.elevate(token, 0);
+    }
+
+    /// How long the session of `token` still waits to reload (F5); 0 when it may, and then its pause starts over. One
+    /// refused does not make it longer.
+    pub fn reload(self: *Sessions, token: []const u8, now_ms: i64) i64 {
+        self.mutex.lockUncancelable(self.io);
+        defer self.mutex.unlock(self.io);
+        const found = self.open_sessions.getPtr(keyOf(token)) orelse return 0;
+        const left = reloads.left(found.reloaded_ms, now_ms, self.settings.reload_pause_s);
+        if (left == 0) found.reloaded_ms = now_ms;
+        return left;
+    }
+
+    /// The pause between two reloads of a session, in seconds.
+    pub fn reloadPause(self: *Sessions) u32 {
+        self.mutex.lockUncancelable(self.io);
+        defer self.mutex.unlock(self.io);
+        return self.settings.reload_pause_s;
+    }
+
+    /// Changes the pause, for every session, from now on.
+    pub fn setReloadPause(self: *Sessions, seconds: u32) void {
+        self.mutex.lockUncancelable(self.io);
+        defer self.mutex.unlock(self.io);
+        self.settings.reload_pause_s = seconds;
     }
 
     /// How the sessions are at `now_ms`, for the screen Administração.

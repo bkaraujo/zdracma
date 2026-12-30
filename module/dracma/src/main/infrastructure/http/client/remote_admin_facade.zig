@@ -19,7 +19,15 @@ pub const RemoteAdminFacade = struct {
 
     /// Valid while `self` is.
     pub fn facade(self: *RemoteAdminFacade) facades.AdminFacade {
-        return .{ .context = self, .state_fn = state, .enter_fn = enter, .leave_fn = leave, .report_fn = report, .code_fn = signupCode };
+        return .{
+            .context = self,
+            .state_fn = state,
+            .enter_fn = enter,
+            .leave_fn = leave,
+            .report_fn = report,
+            .code_fn = signupCode,
+            .reload_pause_fn = reloadPause,
+        };
     }
 
     fn of(context: *anyopaque) *RemoteAdminFacade {
@@ -61,6 +69,16 @@ pub const RemoteAdminFacade = struct {
             .refused => |refused| .{ .refused = refused.refusal },
         };
     }
+
+    fn reloadPause(context: *anyopaque, scratch: Allocator, seconds: []const u8) refusals.Outcome(u32) {
+        const typed: wire.PauseTyped = .{ .seconds = seconds };
+        const outcome = of(context).remote.call(wire.Pause, scratch, .put, "/api/v1/admin/reload-pause", typed) catch |err|
+            return .{ .refused = refusalOf(err) };
+        return switch (outcome) {
+            .done => |kept| .{ .done = kept.seconds },
+            .refused => |refused| .{ .refused = refused.refusal },
+        };
+    }
 };
 
 fn sudoOf(answered: (remotes.Error || Allocator.Error)!remotes.Outcome(wire.Sudo)) refusals.Outcome(facades.Sudo) {
@@ -70,6 +88,7 @@ fn sudoOf(answered: (remotes.Error || Allocator.Error)!remotes.Outcome(wire.Sudo
             .remaining_ms = @intCast(@min(sudo.remaining_ms, std.math.maxInt(i64))),
             .until = sudo.until,
             .lasts_ms = sudo.lasts_ms,
+            .reload_pause_s = sudo.reload_pause_s,
         } },
         .refused => |refused| .{ .refused = refused.refusal },
     };

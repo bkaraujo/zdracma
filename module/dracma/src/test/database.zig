@@ -686,6 +686,19 @@ test "the server keeps each user to its own ledgers, over one shared pool logged
     const second = try api.encoded(wire.Credentials{ .login = admin_login, .password = "second-secret" });
     try answered(.unauthorized, api.call(.post, p ++ "/sessions", null, second));
 
+    // The pause between reloads an administrator keeps, over the one there was; none kept, the file says it.
+    const drop_pause = "delete from app.server_setting where txt_name = 'reload_pause_s'";
+    try owner.exec(drop_pause, &.{});
+    defer owner.exec(drop_pause, &.{}) catch {};
+    try std.testing.expectEqual(@as(?u32, null), try directory.reloadPause(owner));
+    for ([_][]const u8{ "9", "12" }) |seconds| {
+        const unit = try postgres.backend().begin(api.allocator(), null);
+        const keeper: AccessUseCase = .{ .directory = unit.directory };
+        try std.testing.expectEqual(try std.fmt.parseInt(u32, seconds, 10), (try keeper.keepReloadPause(seconds)).done);
+        try unit.finish(true);
+    }
+    try std.testing.expectEqual(@as(?u32, 12), try directory.reloadPause(owner));
+
     try answered(.created, api.call(.post, p ++ "/ledgers", alice, try api.encoded(wire.Name{ .name = "Casa" })));
     const ledger = (try api.decoded(wire.Ledgers, try api.call(.get, p ++ "/ledgers", alice, ""))).items[0];
     try std.testing.expectEqual(wire.Role.owner, ledger.role);

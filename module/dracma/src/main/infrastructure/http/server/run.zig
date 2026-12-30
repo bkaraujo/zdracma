@@ -77,6 +77,9 @@ fn persist(init: std.process.Init, settings: config.Config, shared: Shared, whil
         return error.DatabaseInUse;
     }
     try holder.keepInitialAdmin(settings.admin.password);
+    // What an administrator kept on the screen comes before the file.
+    var ready = settings;
+    if (try holder.reloadPause()) |seconds| ready.session.reload_pause_s = seconds;
     var pool = try pg_driver.Pool.init(init.gpa, init.io, "main", pg_driver.factory(&source), settings.pool.overridden("main"));
     defer pool.deinit();
 
@@ -92,7 +95,7 @@ fn persist(init: std.process.Init, settings: config.Config, shared: Shared, whil
     const claim: Claim = .{ .context = &holder, .held_fn = holding };
     var over: Shared = shared;
     over.claim = claim;
-    try guarded(init, settings, over, &pool, while_running);
+    try guarded(init, ready, over, &pool, while_running);
 }
 
 const Claim = @import("infrastructure/http/server/guard.zig").Guard.Claim;
@@ -112,6 +115,7 @@ fn guarded(init: std.process.Init, settings: config.Config, shared: Shared, pool
     var open = sessions.Sessions.init(init.gpa, init.io, .{
         .idle_timeout_ms = settings.session.idle_timeout_ms,
         .max_failures = settings.session.max_failures,
+        .reload_pause_s = settings.session.reload_pause_s,
     });
     defer open.deinit();
 

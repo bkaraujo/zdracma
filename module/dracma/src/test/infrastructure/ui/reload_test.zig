@@ -9,6 +9,7 @@ const strings = std.testing.expectEqualStrings;
 
 const ledgers = @import("../../application/memory_ledgers.zig");
 const chart_edit = @import("domain/ledger/chart_edit.zig");
+const refusals = @import("domain/shared/refusal.zig");
 const actions = @import("infrastructure/ui/shell/actions.zig");
 const books = @import("infrastructure/ui/shell/book.zig");
 const runners = @import("infrastructure/ui/shell/runner.zig");
@@ -222,4 +223,71 @@ test "F5 at the gate: nothing on Entrar; on Escolher livro the lists are read, a
     try desk.draw();
     try expect(gate.lists.failed);
     try strings("", notice(&desk));
+}
+
+/// The pause of a server, as the test says it.
+const Pause = struct {
+    var refuse: ?refusals.Refusal = null;
+    var asked: u32 = 0;
+
+    fn ask(_: *anyopaque) ?refusals.Refusal {
+        asked += 1;
+        return refuse;
+    }
+};
+
+test "in the client mode F5 waits for the word of the server: read again, told to wait, or back to Entrar" {
+    const memory = @import("../../application/memory_access.zig");
+    const gates = @import("infrastructure/ui/screens/access/gate.zig");
+    const locals = @import("infrastructure/ui/screens/facade/local/local_access_facade.zig");
+    var directory: memory.MemoryAccess = .{};
+    var local: locals.LocalAccessFacade = .{ .use_case = .{ .directory = directory.directory() } };
+    var setup: Setup = undefined;
+    try setup.init();
+    defer setup.deinit();
+    try expect(local.facade().reload() == null);
+    var facade = local.facade();
+    facade.reload_fn = Pause.ask;
+    var gate: gates.Gate = .init(gpa, facade);
+    defer gate.deinit();
+    // Casa open, as Escolher livro leaves it.
+    gate.phase = .open;
+    gate.ledger = .{ .id = @splat(9), .role = .owner };
+    setup.desk.application.gate = &gate;
+    try setup.desk.draw();
+    const toasts = &setup.desk.application.preferences.toasts;
+    toasts.count = 0;
+    Pause.refuse = null;
+    Pause.asked = 0;
+    const loads = setup.store.loads;
+    try setup.desk.key(.f5);
+    try equal(@as(u32, 1), Pause.asked);
+    try equal(loads + 1, setup.store.loads);
+    try strings(reloaded, notice(&setup.desk));
+
+    Pause.refuse = @import("domain/access/reload.zig").wait(3_200);
+    try setup.desk.key(.f5);
+    try equal(loads + 1, setup.store.loads);
+    try strings("Aguarde 4 s para recarregar de novo.", notice(&setup.desk));
+
+    // On the runner, one question at a time, and nothing is read before its answer.
+    Pause.refuse = null;
+    gate.runner = &setup.runner;
+    setup.desk.application.queues.write = &setup.runner;
+    try setup.desk.key(.f5);
+    try setup.desk.key(.f5);
+    try equal(loads + 1, setup.store.loads);
+    try setup.land();
+    try equal(@as(u32, 3), Pause.asked);
+    try equal(loads + 2, setup.store.loads);
+    gate.runner = null;
+
+    Pause.refuse = refusals.Refusal.rule(gates.expired_key);
+    try setup.desk.key(.f5);
+    try expect(gate.lists.expired);
+    try equal(loads + 2, setup.store.loads);
+    // At Entrar, nothing to read.
+    gate.phase = .sign_in;
+    try setup.desk.key(.f5);
+    try equal(@as(u32, 4), Pause.asked);
 }

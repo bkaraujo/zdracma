@@ -531,6 +531,7 @@ input[type=file]::file-selector-button { font: inherit; height: 30px; margin-rig
 .admin-section table.lines :is(td, th):last-child { padding-right: 12px; }
 .admin-minutes tbody td { text-align: right; }
 .admin-notices td.message { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.reload-wait { padding: 24px; text-align: center; }
 .admin-signup-form { display: flex; align-items: flex-end; gap: 12px; }
 .admin-signup-form .labeled { flex: none; width: 240px; }
 .admin-code { display: flex; flex-direction: column; gap: 2px; min-height: 60px; }

@@ -24,6 +24,8 @@ pub const Request = union(enum) {
     remove_member: struct { ledger: Id, user: Id },
     leave_ledger: struct { ledger: Id, user: Id },
     remove_ledger: struct { ledger: Id, name: []const u8, typed: []const u8 },
+    /// Whether F5 may read again now.
+    reload,
 };
 
 pub const Reply = union(enum) {
@@ -62,6 +64,7 @@ fn perform(facade: Facade, scratch: Allocator, args: Args) Reply {
         .remove_member => |found| .{ .written = facade.removeMember(found.ledger, found.user) },
         .leave_ledger => |found| .{ .written = facade.removeMember(found.ledger, found.user) },
         .remove_ledger => |found| .{ .written = facade.removeLedger(found.ledger, .{ .name = found.name, .typed = found.typed }) },
+        .reload => .{ .written = facade.reload() },
     };
 }
 

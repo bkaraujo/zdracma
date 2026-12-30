@@ -55,6 +55,7 @@ pub const AccessRoutes = struct {
             .{ .post, p ++ "/ledgers/{ledger}/invitations", invite },
             .{ .delete, p ++ "/ledgers/{ledger}/invitations/{invitation}", revoke },
             .{ .post, p ++ "/settings", settings },
+            .{ .post, guards.reload_path, reload },
         };
         inline for (table) |row| {
             const handler: @import("commons/web/route.zig").Handler = .{ .context = self, .call = comptime answers.contested(row[2]) };
@@ -146,6 +147,16 @@ fn createUser(context: ?*anyopaque, req: *WebRequest) anyerror!Response {
 
 fn ledgers(context: ?*anyopaque, req: *WebRequest) anyerror!Response {
     return listed(context, req, wire.Ledger, wire.Ledgers, wire.ledgerOf, AccessUseCase.ledgers);
+}
+
+/// F5: whether the session may reload now what it shows, or how long it waits (429). Only memory is touched, so that who
+/// insists costs no connection of the database.
+fn reload(context: ?*anyopaque, req: *WebRequest) anyerror!Response {
+    const self = of(context);
+    const ticket = guards.ticketOf(req.http) orelse return Response.init(.unauthorized, "");
+    const left = self.sessions.reload(ticket.token, sessions.nowMs(self.sessions.io));
+    if (left == 0) return Response.noContent();
+    return refused(req.arena, @import("domain/access/reload.zig").wait(left), .too_many_requests);
 }
 
 /// Configuração of the web: the settings of the device as typed, checked by the rule of the desktop and given back as

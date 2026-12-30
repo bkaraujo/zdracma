@@ -97,6 +97,16 @@ pub const Holder = struct {
         try directory.keepInitialAdmin(self.gpa, self.io, conn, password);
     }
 
+    /// The pause between reloads an administrator kept (`server_access_directory.reloadPause`), on the connection of the
+    /// claim; null when none did.
+    // coverage: off
+    pub fn reloadPause(self: *Holder) !?u32 {
+        const directory = @import("infrastructure/persistence/server_access_directory.zig");
+        self.enter();
+        defer self.leave();
+        return directory.reloadPause(self.connection orelse return error.DatabaseInUse);
+    }
+
     /// `take` before a write: false, and nothing may be written, when the claim could not be had.
     // coverage: off
     pub fn confirm(self: *Holder) bool {

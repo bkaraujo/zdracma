@@ -31,6 +31,8 @@ pub const Request = union(enum) {
     leave,
     /// A code of Criar usuário for the CPF.
     code: struct { login: []const u8 },
+    /// The pause between two reloads (F5), as typed.
+    pause: struct { seconds: []const u8 },
 };
 
 pub const Reply = union(enum) {
@@ -38,11 +40,12 @@ pub const Reply = union(enum) {
     report: refusals.Outcome(health.Report),
     done,
     code: refusals.Outcome(facades.Code),
+    pause: refusals.Outcome(u32),
 };
 
 pub const Args = struct { request: Request };
 
-// unwraps: 1
+// unwraps: 2
 fn perform(facade: Facade, scratch: Allocator, args: Args) Reply {
     return switch (args.request) {
         .state => .{ .sudo = facade.state(scratch) },
@@ -50,6 +53,8 @@ fn perform(facade: Facade, scratch: Allocator, args: Args) Reply {
         .report => .{ .report = facade.report(scratch) },
         // Asked only by the card of the code, shown where the facade makes them.
         .code => |found| .{ .code = facade.code_fn.?(facade.context, scratch, found.login) },
+        // So is the pause, by its card.
+        .pause => |found| .{ .pause = facade.reload_pause_fn.?(facade.context, scratch, found.seconds) },
         .leave => blk: {
             facade.leave();
             break :blk .done;

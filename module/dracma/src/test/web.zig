@@ -32,6 +32,8 @@ pub const Served = struct {
         try self.api.init();
         // Nobody is an administrator but where a test says so: the menu of the others stays the prototype's.
         self.api.routes.admins = &.{};
+        // The tests load the page again at will; the one of the pause says how long it is.
+        self.api.open.setReloadPause(0);
         self.files = @import("infrastructure/http/server/web_client.zig").of(null);
         self.filters = .{ self.files.filter(), self.api.guard.filter() };
         try self.listen(0);
@@ -1996,6 +1998,47 @@ test "Plano de contas: with a search, the lists of the dialogs have the accounts
     try b.click("[data-action=screen_action]");
     try b.fill("[data-combo=parent] input", "de carro");
     try b.wait("[...document.querySelectorAll('[data-combo=parent] .options:not(.hidden) .option')].map((one) => one.textContent.trim()).join('|') === 'Aluguel de carro'");
+}
+
+test "F5 before the pause is over: the page counts the seconds left, and goes on by itself" {
+    var setup: Setup = undefined;
+    try setup.init();
+    defer setup.deinit();
+    const b = &setup.browser;
+    var arena = std.heap.ArenaAllocator.init(gpa);
+    defer arena.deinit();
+    try setup.seed();
+    try setup.open();
+    try b.go("/plano-de-contas");
+    try b.waitSelector("[data-row=Mercado]");
+    setup.served.api.open.setReloadPause(4);
+    _ = try b.run(arena.allocator(), "location.reload();", .{});
+    try b.wait("/^Aguarde [1-4] s para recarregar de novo\\.$/.test(document.querySelector('.reload-wait')?.textContent)");
+    try b.wait("!document.querySelector('[data-row=Mercado]')");
+    try b.waitSelector("[data-row=Mercado]");
+    try b.wait("!document.querySelector('.reload-wait')");
+}
+
+test "Administração: the pause between reloads, refused out of its limits and kept within them" {
+    var setup: Setup = undefined;
+    try setup.init();
+    defer setup.deinit();
+    const b = &setup.browser;
+    setup.served.api.routes.admins = &Api.admins;
+    setup.served.api.open.setReloadPause(7);
+    try setup.open();
+    try b.click(".foot [data-nav=admin]");
+    try b.fill(".dialog input[name=password]", "segredo123");
+    try b.click(".dialog [data-action=confirm]");
+    try b.waitSelector("[data-pause]");
+    try b.wait("document.querySelector('input[name=reload-pause]').value === '7'");
+    try b.fill("input[name=reload-pause]", "61");
+    try b.click("[data-action=save_pause]");
+    try b.waitText("[data-pause] .said", "Informe a pausa em segundos inteiros, de 1 a 60.");
+    try b.fill("input[name=reload-pause]", "12");
+    try b.click("[data-action=save_pause]");
+    try b.waitText(".toast:last-child .text", "Pausa entre recargas: 12 s");
+    try std.testing.expectEqual(@as(u32, 12), setup.served.api.open.reloadPause());
 }
 
 test {

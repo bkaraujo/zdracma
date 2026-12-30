@@ -238,3 +238,14 @@ test "where the code is asked, it is the one of that CPF, and only where one can
     use_case.directory.keep_code_fn = null;
     try std.testing.expectError(error.Denied, use_case.issueCode(std.testing.io, memory.ana_cpf));
 }
+
+test "the pause between reloads typed is kept when it is one, and only where one can be kept" {
+    var store: memory.MemoryAccess = .{};
+    var use_case: AccessUseCase = .{ .directory = store.directory() };
+    try equal(@as(u32, 9), (try use_case.keepReloadPause("9")).done);
+    try equal(@as(?u32, 9), store.reload_pause_s);
+    try equalText("admin.reload.pause.invalid", (try use_case.keepReloadPause("0")).refused.key);
+    try equal(@as(?u32, 9), store.reload_pause_s);
+    use_case.directory.keep_reload_pause_fn = null;
+    try std.testing.expectError(error.Denied, use_case.keepReloadPause("9"));
+}

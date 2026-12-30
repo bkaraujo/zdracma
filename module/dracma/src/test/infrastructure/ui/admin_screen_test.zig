@@ -52,7 +52,7 @@ const Fake = struct {
     }
 
     fn sudo(self: *Fake) facades.Sudo {
-        return .{ .remaining_ms = @max(self.until - self.now.*, 0), .until = "10:57", .lasts_ms = lasts };
+        return .{ .remaining_ms = @max(self.until - self.now.*, 0), .until = "10:57", .lasts_ms = lasts, .reload_pause_s = 5 };
     }
 
     fn state(context: *anyopaque, _: Allocator) refusals.Outcome(facades.Sudo) {
@@ -495,4 +495,49 @@ test "in the client mode, a code of Criar usuário is generated for a CPF, and l
     try desk.key(.enter);
     try equal(admins.Phase.expired, setup.administration.phase);
     try strings("", signup.code.text());
+}
+
+/// The pause between reloads of the client mode: what is refused, and the one kept.
+const Pauses = struct {
+    var refuse: []const u8 = "";
+
+    fn keep(_: *anyopaque, _: Allocator, seconds: []const u8) refusals.Outcome(u32) {
+        if (refuse.len > 0) return .{ .refused = refusals.Refusal.rule(refuse) };
+        return @import("domain/access/reload.zig").typed(seconds);
+    }
+};
+
+test "in the client mode, the pause between reloads shows as the server has it, and Salvar changes it" {
+    var setup: Setup = undefined;
+    try setup.init(true);
+    defer setup.deinit();
+    const desk = &setup.desk;
+    Pauses.refuse = "";
+    try setup.enter();
+    try equal(@as(i32, 0), desk.rect(page.child("pause")).w);
+    setup.administration.facade.reload_pause_fn = Pauses.keep;
+    try desk.draw();
+    try desk.draw();
+    const pause = &setup.administration.pause;
+    const form = page.child("pause").child("form");
+    try strings("5", pause.seconds.slice());
+
+    pause.seconds.clear();
+    try setup.type_(form.child("box").child("seconds"), "61");
+    try desk.click(form.child("save"));
+    try strings("Informe a pausa em segundos inteiros, de 1 a 60.", pause.said.text());
+    pause.seconds.clear();
+    try setup.type_(form.child("box").child("seconds"), "12");
+    try strings("", pause.said.text());
+    try desk.key(.enter);
+    try strings("Pausa entre recargas: 12 s", setup.toast());
+    try strings("12", pause.seconds.slice());
+
+    Pauses.refuse = "access.session.expired";
+    try desk.click(form.child("save"));
+    try expect(setup.administration.expired);
+    setup.administration.expired = false;
+    Pauses.refuse = "admin.sudo.required";
+    try desk.click(form.child("save"));
+    try equal(admins.Phase.expired, setup.administration.phase);
 }

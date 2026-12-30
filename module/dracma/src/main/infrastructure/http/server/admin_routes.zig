@@ -9,6 +9,8 @@
 //! - `DELETE /admin/sudo`: leaves the mode.
 //! - `GET /admin/health`: the health of the server, ready to show (`domain/admin/health.zig`). The route checks the
 //!   administrator and the mode again, whatever let the request in.
+//! - `PUT /admin/reload-pause`: the pause between two reloads (F5) of a session, for everyone, kept in the database over
+//!   `dracma.server.session.reload_pause_s`. Another server on the same database takes it when it starts.
 const std = @import("std");
 
 const AdminUseCase = @import("application/usecases/admin_use_case.zig").AdminUseCase;
@@ -39,6 +41,7 @@ pub const AdminRoutes = struct {
             .{ .delete, guards.sudo_path, leave },
             .{ .get, guards.admin_prefix ++ "/health", health },
             .{ .post, guards.admin_prefix ++ "/signup-codes", signupCode },
+            .{ .put, guards.pause_path, reloadPause },
         };
         inline for (table) |row| {
             const handler: @import("commons/web/route.zig").Handler = .{ .context = self, .call = comptime answers.contested(row[2]) };
@@ -63,7 +66,12 @@ fn state(context: ?*anyopaque, req: *WebRequest) anyerror!Response {
 /// How long the mode still lasts, and when it ends.
 fn sudo(self: *AdminRoutes, req: *WebRequest, left_ms: i64) !Response {
     const until = if (self.process) |process| try process.minuteAgo(req.arena, -left_ms) else "";
-    const sent: wire.Sudo = .{ .remaining_ms = @intCast(left_ms), .until = if (left_ms > 0) until else "", .lasts_ms = self.use_case.sudo_ms };
+    const sent: wire.Sudo = .{
+        .remaining_ms = @intCast(left_ms),
+        .until = if (left_ms > 0) until else "",
+        .lasts_ms = self.use_case.sudo_ms,
+        .reload_pause_s = self.sessions.reloadPause(),
+    };
     return answers.encode(req.arena, .ok, sent);
 }
 
@@ -140,4 +148,28 @@ fn health(context: ?*anyopaque, req: *WebRequest) anyerror!Response {
     if (try guards.unfit(req.arena, &ticket.session, sessions.nowMs(self.sessions.io))) |refused| return refused;
     const report = try self.use_case.report(req.arena);
     return answers.encode(req.arena, .ok, try wire.of(req.arena, report));
+}
+
+/// The pause between reloads, kept and then in force; what is no pause is refused, and the one there was stays.
+fn reloadPause(context: ?*anyopaque, req: *WebRequest) anyerror!Response {
+    const self = of(context);
+    const ticket = guards.ticketOf(req.http) orelse return Response.init(.unauthorized, "");
+    if (try guards.unfit(req.arena, &ticket.session, sessions.nowMs(self.sessions.io))) |refused| return refused;
+    const body = answers.decode(wire.PauseTyped, req) orelse return Response.init(.bad_request, "");
+
+    const AccessUseCase = @import("application/usecases/access_use_case.zig").AccessUseCase;
+    const unit = try self.backend.begin(req.arena, null);
+    errdefer unit.abandon();
+    const use_case: AccessUseCase = .{ .directory = unit.directory };
+    const seconds = switch (try use_case.keepReloadPause(body.seconds)) {
+        .done => |seconds| seconds,
+        .refused => |why| {
+            try unit.finish(false);
+            return answers.refused(req.arena, why, .unprocessable_content);
+        },
+    };
+    const response = try answers.encode(req.arena, .ok, wire.Pause{ .seconds = seconds });
+    try unit.finish(true);
+    self.sessions.setReloadPause(seconds);
+    return response;
 }

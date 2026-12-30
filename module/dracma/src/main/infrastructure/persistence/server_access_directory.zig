@@ -99,6 +99,7 @@ pub const ServerAccessDirectory = struct {
             .remove_ledger_fn = removeLedger,
             .import_legacy_fn = importLegacy,
             .keep_code_fn = keepCode,
+            .keep_reload_pause_fn = keepReloadPause,
         };
     }
 
@@ -222,6 +223,12 @@ pub const ServerAccessDirectory = struct {
         var seconds: [20]u8 = undefined;
         const lasts = try std.fmt.bufPrint(&seconds, "{d}", .{code.lasts_ms / std.time.ms_per_s});
         try of(context).call(sql.keep_code, &.{ code.login, code.hash, lasts });
+    }
+
+    // coverage: off
+    fn keepReloadPause(context: *anyopaque, seconds: u32) anyerror!void {
+        var out: [10]u8 = undefined;
+        try of(context).call(sql.keep_setting, &.{ reload_pause_setting, try std.fmt.bufPrint(&out, "{d}", .{seconds}) });
     }
 
     // coverage: off
@@ -410,8 +417,28 @@ pub fn keepInitialAdmin(gpa: Allocator, io: std.Io, conn: *pg.Connection, passwo
     logger.info(module_name, "initial administrator ready", .{});
 }
 
+/// How `app.server_setting` names the pause between reloads.
+const reload_pause_setting = "reload_pause_s";
+
+/// The pause between reloads an administrator kept, in seconds; null when none did, or what is there is no pause.
+// coverage: off
+pub fn reloadPause(conn: *pg.Connection) !?u32 {
+    var answered = try conn.query(sql.setting, &.{reload_pause_setting});
+    defer answered.finish();
+    const row = try answered.next() orelse return null;
+    return switch (@import("domain/access/reload.zig").typed(row.text(0))) {
+        .done => |seconds| seconds,
+        .refused => null,
+    };
+}
+
 /// The SQL of the server: `$me` is always the user of the session, never something the client sends.
 pub const sql = struct {
+    pub const setting = "select num_value from app.server_setting where txt_name = $1";
+    pub const keep_setting =
+        \\insert into app.server_setting (txt_name, num_value) values ($1, $2)
+        \\on conflict (txt_name) do update set num_value = excluded.num_value
+    ;
     pub const find_user = "select id_user, txt_name, txt_password from app.app_user where txt_cpf = $1";
     pub const block_user = "update app.app_user set txt_password = null where txt_cpf = $1";
     /// Only over none: a hash kept meanwhile stays.
