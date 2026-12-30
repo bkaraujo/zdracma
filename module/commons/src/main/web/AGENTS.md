@@ -4,33 +4,35 @@ The REST/JSON layer: router with path parameters, JSON bodies bound to Zig types
 body. It sits on `protocol/http` (never the other way) and uses `lang/json` + `serializer`; it knows no HTML or htmx.
 Zig `std` only. Counterpart of the Java `br.commons.web`.
 
-O `dracma` usa daqui o roteador, o `Dispatcher`, o `Problem` das recusas genéricas (404/405) e os `StaticFiles`; a API dele
-fala Protocol Buffers (`application/x-protobuf`, em `dracma/infrastructure/http/server/answers.zig`), nunca o JSON de
-`reply.zig`/`WebRequest.body` (regra do dono: o cliente web usa o próprio protobuf, sem API JSON).
+O `dracma` usa daqui o roteador, o `Dispatcher`, o `Problem` das recusas genéricas (404/405) e os filtros
+(`web.filter.StaticFiles` e `web.filter.RequestLogger`); a API dele fala Protocol Buffers (`application/x-protobuf`, em `dracma/infrastructure/http/server/answers.zig`), nunca o JSON de
+`web.ok`/`WebRequest.body` (regra do dono: o cliente web usa o próprio protobuf, sem API JSON).
 
-| File | Role |
+`web.zig`, beside this directory, is the public API: users write `web.Router`, `web.WebRequest`, `web.ok(...)`. Everything
+here is private, and the build refuses it to the rest of the code (`layer` in `build.conf`). Each directory has its types
+in `types.zig`; the other files have only functions.
+
+| Directory | Files |
 |---|---|
-| `route.zig` | `Route` (`method`, `template`, `produces`, `handler`), `Handler`, `validate`, `capture` |
-| `router.zig` | `Router`: `register` (validated), `match` → `Match`, `allow(path)` |
-| `request.zig` | `WebRequest`: `http`, `arena`, `pathParam(name)`, `body(T)` |
-| `reply.zig` | `send(arena, status, value)`, `ok`, `created`: any Zig value as a JSON answer |
-| `problem.zig` | `Problem{status, detail, code}.response(arena)`: the uniform error body |
-| `dispatcher.zig` | `Dispatcher.handler()`: the `ServerConfig.handler` of `protocol/http.zig` |
-| `static_files.zig` | `StaticFiles.filter()`: the files of a browser client under a prefix, built in (`File` list) or read from a directory |
+| `routing/` | `types.zig`: `WebRequest`, `Handler`, `Route`, `Router`, `Match`, `Dispatcher`; `template.zig`: `validate`, `capture`; `router.zig`: `register` (validated), `match` → `Match`, `allow(path)`; `request.zig`: `pathParam(name)`, `body(T)`; `dispatcher.zig`: `Dispatcher.handler()`, the `ServerConfig.handler` of `protocol/http.zig` |
+| `reply/` | `reply.zig`: `send(arena, status, value)`, `ok`, `created`, any Zig value as a JSON answer; `problem.zig`: `Problem{status, detail, code}.response(arena)`, the uniform error body |
+| `filter.zig` | The namespace `web.filter`, the interface of `filter/`; each filter goes in the chain by its `filter()` |
+| `filter/request_logger/` | `request_logger.zig`: `RequestLogger.filter()`, at `debug` each URL asked and the time of its answer, once it is ready or failed. First in the chain, so what the other filters refuse shows too. The URL is encoded again, and the value of the parameter `search` goes as `***`: a new parameter with text typed by the user goes in there |
+| `filter/static_files/` | `static_files.zig`: `StaticFiles.filter()`, the files of a browser client under a prefix, built in (a list of `StaticFile`) or read from a `StaticDirectory`; `answer.zig`: the headers and the 304 |
 
 ## 1. Resource and routes
 
 ```zig
-fn find(_: ?*anyopaque, req: *WebRequest) anyerror!Response {
-    const id = req.pathParam("id") orelse return Problem.of(.bad_request).response(req.arena);
-    return reply.ok(req.arena, .{ .id = id });
+fn find(_: ?*anyopaque, req: *web.WebRequest) anyerror!http.Response {
+    const id = req.pathParam("id") orelse return web.Problem.of(.bad_request).response(req.arena);
+    return web.ok(req.arena, .{ .id = id });
 }
-fn create(_: ?*anyopaque, req: *WebRequest) anyerror!Response {
-    const order = req.body(NewOrder) catch return Problem.of(.bad_request).response(req.arena);
-    return reply.created(req.arena, order);
+fn create(_: ?*anyopaque, req: *web.WebRequest) anyerror!http.Response {
+    const order = req.body(NewOrder) catch return web.Problem.of(.bad_request).response(req.arena);
+    return web.created(req.arena, order);
 }
 
-var router = Router.init(gpa);
+var router = web.Router.init(gpa);
 defer router.deinit();
 try router.register(.{ .method = .get, .template = "/api/orders/new", .handler = .{ .call = form } }); // literal first
 try router.register(.{ .method = .get, .template = "/api/orders/{id}", .handler = .{ .call = find } });
@@ -43,7 +45,7 @@ Templates: literals and `{name}` (`[A-Za-z][A-Za-z0-9]*`, once per template), on
 ## 2. Server
 
 ```zig
-var dispatcher: Dispatcher = .{ .router = &router };
+var dispatcher: web.Dispatcher = .{ .router = &router };
 var server = http.Server.init(gpa, io, .{ .handler = dispatcher.handler(), .filters = &.{auth} });
 try server.start(8080, &reactor);   // see concurrency/AGENTS.md
 ```
@@ -53,9 +55,9 @@ Filters (auth, logging) are `protocol/http` filters and run before the router.
 ## 2.1 Static files
 
 ```zig
-var web: StaticFiles = .{ .files = &generated.files, .passthrough = &.{"/api"} };     // built in
-var dev: StaticFiles = .{ .directory = .{ .dir = dir, .io = io } };                   // read from disk on each request
-var server = http.Server.init(gpa, io, .{ .handler = dispatcher.handler(), .filters = &.{ web.filter(), auth } });
+var site: web.filter.StaticFiles = .{ .files = &generated.files, .passthrough = &.{"/api"} };     // built in
+var dev: web.filter.StaticFiles = .{ .directory = .{ .dir = dir, .io = io } };                   // read from disk on each request
+var server = http.Server.init(gpa, io, .{ .handler = dispatcher.handler(), .filters = &.{ site.filter(), auth } });
 ```
 
 - `GET`/`HEAD` under `prefix` (`/static/`) answers the file of that name, else 404; other methods go on.
@@ -67,7 +69,7 @@ var server = http.Server.init(gpa, io, .{ .handler = dispatcher.handler(), .filt
   is a Wyhash of the bytes; a file over `max_size` fails the request. A name the directory does not have is looked for in
   the list. A `name.css` it has only as `name.scss` or `name.sass` is compiled on each request (`lang/scss.zig`); an error
   of the sheet fails the request and is logged with its file and line.
-- `File.etag` comes quoted. `dracma` builds its list in `build.zig` (`web_files`, SHA-256 per file; the sheets are compiled by `build/module/sass.zig`).
+- `StaticFile.etag` comes quoted. `dracma` builds its list in `build.zig` (`web_files`, SHA-256 per file; the sheets are compiled by `build/module/sass.zig`).
 
 ## 3. Request body
 
@@ -79,10 +81,10 @@ default or `null` for an optional else `error.MissingField`, slices, enums by na
 ## 4. Responses
 
 ```zig
-reply.ok(arena, dto);  reply.created(arena, dto);  reply.send(arena, .accepted, dto);
-Response.noContent();
-Problem.of(.not_found).response(arena);
-(Problem{ .status = .conflict, .detail = "taken", .code = "order.conflict" }).response(arena);
+web.ok(arena, dto);  web.created(arena, dto);  web.send(arena, .accepted, dto);
+http.Response.noContent();
+web.Problem.of(.not_found).response(arena);
+(web.Problem{ .status = .conflict, .detail = "taken", .code = "order.conflict" }).response(arena);
 ```
 
 Problem body: `{"type":"about:blank","title":<reason>,"status":409,"detail":..,"code":..}` (absent = `null`). Never put
@@ -114,7 +116,7 @@ personal data in `detail`.
 1. `OPTIONS` → `Router.allow(path)`: empty → 404 `Problem`; else 204 with `allow`.
 2. `Router.match(method, path)` scans routes **in registration order**; per route, `capture` compares segments
    (literal `eql`, `{name}` takes any non-empty segment) and requires equal segment counts.
-3. Found → handler. On a handler error: logged (`web` scope, with the template of the route, never the path, which comes from
+3. Found → handler. On a handler error: logged (`commons.web.routing` scope, with the template of the route, never the path, which comes from
    outside) and a 500 `Problem`. Then, if the status has a body and
    is below 300, `Content-Type` is set to `route.produces`; others pass intact.
 4. No match: if another method fits the path → 405 `Problem` + `allow`; otherwise 404 `Problem`.

@@ -6,7 +6,7 @@ const std = @import("std");
 
 const Loaded = @import("application/ports/shared_ledger.zig").Loaded;
 const http = @import("commons/protocol/http.zig");
-const WebRequest = @import("commons/web/request.zig").WebRequest;
+const web = @import("commons/web.zig");
 const screens = @import("infrastructure/http/server/screen_routes.zig");
 const view_wire = @import("infrastructure/http/wire/view_wire.zig");
 const View = view_wire.View;
@@ -16,7 +16,7 @@ pub const views_max = 4;
 
 /// `done`, which was kept, with what the client shows of `loaded`; `plain`, the answer without it, when that fails: the
 /// change is kept either way.
-pub fn answer(routes: screens.ScreenRoutes, req: *WebRequest, loaded: *Loaded, done: anytype, plain: http.Response) http.Response {
+pub fn answer(routes: screens.ScreenRoutes, req: *web.WebRequest, loaded: *Loaded, done: anytype, plain: http.Response) http.Response {
     var sent = done;
     sent.views = of(routes, req, loaded) catch return plain;
 
@@ -24,7 +24,7 @@ pub fn answer(routes: screens.ScreenRoutes, req: *WebRequest, loaded: *Loaded, d
     return answers.encode(req.arena, .ok, sent) catch plain;
 }
 
-fn of(routes: screens.ScreenRoutes, req: *WebRequest, loaded: *Loaded) ![]const View {
+fn of(routes: screens.ScreenRoutes, req: *web.WebRequest, loaded: *Loaded) ![]const View {
     var over = routes;
     over.given = loaded;
     var out: std.ArrayList(View) = .empty;
@@ -39,19 +39,18 @@ fn of(routes: screens.ScreenRoutes, req: *WebRequest, loaded: *Loaded) ![]const 
 }
 
 /// What the route of `target` answers; null for no screen, or one that has nothing to show.
-fn shown(over: *screens.ScreenRoutes, req: *WebRequest, target: []const u8) !?[]const u8 {
+fn shown(over: *screens.ScreenRoutes, req: *web.WebRequest, target: []const u8) !?[]const u8 {
     var request: http.Request = .{ .method = .get, .path = target };
     http.splitTarget(req.arena, target, &request) catch |err| switch (err) {
         error.OutOfMemory => return err,
         else => return null,
     };
 
-    const route = @import("commons/web/route.zig");
     for (screens.table) |row| {
         const method, const template, const call = row;
         if (method != .get) continue;
-        const params = try route.capture(req.arena, template, request.path) orelse continue;
-        var each: WebRequest = .{ .http = &request, .arena = req.arena, .params = params };
+        const params = try web.capture(req.arena, template, request.path) orelse continue;
+        var each: web.WebRequest = .{ .http = &request, .arena = req.arena, .params = params };
         const response = try call(over, &each);
         return if (response.status == .ok) response.body.bytes else null;
     }

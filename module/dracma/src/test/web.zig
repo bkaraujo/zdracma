@@ -17,7 +17,7 @@ pub const Served = struct {
     pool: @import("commons/concurrency.zig").ThreadPool,
     reactor: @import("commons/concurrency.zig").Reactor,
     api: Api,
-    files: @import("commons/web/static_files.zig").StaticFiles,
+    files: @import("commons/web.zig").filter.StaticFiles,
     filters: [2]@import("commons/protocol/http.zig").Filter,
     server: @import("commons/protocol/http.zig").Server,
 

@@ -5,8 +5,7 @@ const Allocator = std.mem.Allocator;
 const gpa = std.testing.allocator;
 
 const http = @import("commons/protocol/http.zig");
-const Dispatcher = @import("commons/web/dispatcher.zig").Dispatcher;
-const Router = @import("commons/web/router.zig").Router;
+const web = @import("commons/web.zig");
 const ids = @import("domain/shared/id.zig");
 const AccessRoutes = @import("infrastructure/http/server/access_routes.zig").AccessRoutes;
 const AdminRoutes = @import("infrastructure/http/server/admin_routes.zig").AdminRoutes;
@@ -20,7 +19,7 @@ pub const Api = struct {
     arena: std.heap.ArenaAllocator,
     memory: MemoryBackend = .{},
     open: sessions.Sessions,
-    router: Router,
+    router: web.Router,
     routes: AccessRoutes = undefined,
     ledgers: LedgerRoutes = undefined,
     screens: ScreenRoutes = undefined,
@@ -29,7 +28,7 @@ pub const Api = struct {
     totals: @import("../../application/memory_totals.zig").MemoryTotals = .{},
     recounts: @import("application/usecases/recounts.zig").Recounts = undefined,
     guard: guards.Guard = undefined,
-    dispatcher: Dispatcher = undefined,
+    dispatcher: web.Dispatcher = undefined,
     /// Transactions begun, as `MemoryBackend` cannot count them.
     begun: u32 = 0,
     /// What the next calls name of what the screens show; empty, nothing.

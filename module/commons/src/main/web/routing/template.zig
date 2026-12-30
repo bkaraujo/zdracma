@@ -1,40 +1,19 @@
-//! A route: method + path template (`/orders/{id}`) + handler. Templates are literals and `{name}` segments, one
-//! segment each; a path with repeated slashes matches none.
-
+//! The path template of a route (`/orders/{id}`): literals and `{name}` segments, one segment each; a path with repeated
+//! slashes matches none.
 const std = @import("std");
 const Allocator = std.mem.Allocator;
 
 const http = @import("protocol/http.zig");
-const request_mod = @import("web/request.zig");
-
-/// The function that answers a route; `context` is handed back to it as it was given.
-pub const Handler = struct {
-    context: ?*anyopaque = null,
-    /// An error is logged and answered with a 500 `Problem`; answer expected failures yourself.
-    call: *const fn (context: ?*anyopaque, request: *request_mod.WebRequest) anyerror!http.Response,
-};
-
-/// What the router matches and what runs then.
-pub const Route = struct {
-    method: http.Method,
-    /// Borrowed: it must outlive the router (a literal does).
-    template: []const u8,
-    /// A 2xx answer with a body is sent with this `Content-Type`.
-    produces: http.MediaType = .application_json,
-    handler: Handler,
-};
-
-/// Why `validate` refuses a template: badly written, or the same `{name}` twice.
-pub const TemplateError = error{ InvalidTemplate, DuplicateParameter };
+const types = @import("web/routing/types.zig");
 
 /// Must start with `/`; `{name}` is `[A-Za-z][A-Za-z0-9]*` and appears once; braces anywhere else are refused.
-pub fn validate(template: []const u8) TemplateError!void {
+pub fn validate(template: []const u8) types.TemplateError!void {
     if (template.len == 0 or template[0] != '/') return error.InvalidTemplate;
     var segments = std.mem.tokenizeScalar(u8, template, '/');
     while (segments.next()) |segment| try validateSegment(template, segment);
 }
 
-fn validateSegment(template: []const u8, segment: []const u8) TemplateError!void {
+fn validateSegment(template: []const u8, segment: []const u8) types.TemplateError!void {
     const name = parameterName(segment) orelse {
         if (std.mem.findAny(u8, segment, "{}") != null) return error.InvalidTemplate;
         return;

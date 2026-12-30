@@ -7,8 +7,7 @@ const std = @import("std");
 const Allocator = std.mem.Allocator;
 
 const http = @import("commons/protocol/http.zig");
-const WebRequest = @import("commons/web/request.zig").WebRequest;
-const Router = @import("commons/web/router.zig").Router;
+const web = @import("commons/web.zig");
 const events = @import("domain/replication/event.zig");
 const ids = @import("domain/shared/id.zig");
 const Refusal = @import("domain/shared/refusal.zig").Refusal;
@@ -25,7 +24,7 @@ pub const LedgerRoutes = struct {
     device: ids.Id,
 
     /// The routes, in `router`; `self` must outlive it.
-    pub fn register(self: *LedgerRoutes, router: *Router) !void {
+    pub fn register(self: *LedgerRoutes, router: *web.Router) !void {
         const p = guards.prefix;
 
         // The method, the path and the function of each route.
@@ -34,7 +33,7 @@ pub const LedgerRoutes = struct {
             .{ .post, p ++ "/ledgers/{ledger}/changes", change },
         };
         inline for (table) |row| {
-            const handler: @import("commons/web/route.zig").Handler = .{ .context = self, .call = comptime answers.contested(row[2]) };
+            const handler: web.Handler = .{ .context = self, .call = comptime answers.contested(row[2]) };
             try router.register(.{ .method = row[0], .template = row[1], .produces = .application_protobuf, .handler = handler });
         }
     }
@@ -46,7 +45,7 @@ fn of(context: ?*anyopaque) *LedgerRoutes {
     return @ptrCast(@alignCast(context));
 }
 
-fn state(context: ?*anyopaque, req: *WebRequest) anyerror!http.Response {
+fn state(context: ?*anyopaque, req: *web.WebRequest) anyerror!http.Response {
     const self = of(context);
     const ledger = answers.idParam(req, "ledger") orelse return http.Response.init(.not_found, "");
     const actor = (guards.ticketOf(req.http) orelse return http.Response.init(.unauthorized, "")).actor;
@@ -65,7 +64,7 @@ fn state(context: ?*anyopaque, req: *WebRequest) anyerror!http.Response {
     return answers.encode(req.arena, .ok, wire.State{ .version = loaded.version, .payloads = sent });
 }
 
-fn change(context: ?*anyopaque, req: *WebRequest) anyerror!http.Response {
+fn change(context: ?*anyopaque, req: *web.WebRequest) anyerror!http.Response {
     const self = of(context);
     const ledger = answers.idParam(req, "ledger") orelse return http.Response.init(.not_found, "");
     const body = answers.decode(wire.Change, req) orelse return http.Response.init(.bad_request, "");

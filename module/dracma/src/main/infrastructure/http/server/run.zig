@@ -9,7 +9,7 @@ const std = @import("std");
 const concurrency = @import("commons/concurrency.zig");
 const logger = @import("commons/logger.zig");
 const signals = @import("commons/process/signals.zig");
-const static_files = @import("commons/web/static_files.zig");
+const web = @import("commons/web.zig");
 const config = @import("infrastructure/config/config.zig");
 const messages = @import("infrastructure/config/message_files.zig");
 
@@ -142,8 +142,8 @@ fn guarded(init: std.process.Init, settings: config.Config, shared: Shared, pool
     var ledgers: LedgerRoutes = .{ .backend = postgres.backend(), .io = init.io, .device = device };
     const ScreenRoutes = @import("infrastructure/http/server/screen_routes.zig").ScreenRoutes;
     var screens: ScreenRoutes = .{ .backend = postgres.backend(), .io = init.io, .device = device };
-    var web = try webClient(init, settings.web);
-    defer if (web.directory) |from| from.dir.close(init.io);
+    var client = try webClient(init, settings.web);
+    defer if (client.directory) |from| from.dir.close(init.io);
 
     var meter: @import("commons/protocol/http.zig").Meter = .{};
     const ServerProbe = @import("infrastructure/http/server/server_probe.zig").ServerProbe;
@@ -170,7 +170,7 @@ fn guarded(init: std.process.Init, settings: config.Config, shared: Shared, pool
         .screens = &screens,
         .admin = &admin,
         .guard = &guard,
-        .web = &web,
+        .web = &client,
         .meter = &meter,
         .probe = &probe,
     };
@@ -179,15 +179,15 @@ fn guarded(init: std.process.Init, settings: config.Config, shared: Shared, pool
 
 /// The web client: the files built into the binary or, in development, the ones of `web.directory`.
 // coverage: off
-fn webClient(init: std.process.Init, web: config.Web) !static_files.StaticFiles {
+fn webClient(init: std.process.Init, settings: config.Web) !web.filter.StaticFiles {
     const web_client = @import("infrastructure/http/server/web_client.zig");
 
-    if (web.directory.len == 0) {
+    if (settings.directory.len == 0) {
         logger.info(module_name, "web client built in ({d} files)", .{web_client.files.len});
         return web_client.of(null);
     }
-    const dir = try std.Io.Dir.cwd().openDir(init.io, web.directory, .{});
-    logger.info(module_name, "web client read from {s}", .{web.directory});
+    const dir = try std.Io.Dir.cwd().openDir(init.io, settings.directory, .{});
+    logger.info(module_name, "web client read from {s}", .{settings.directory});
     return web_client.of(.{ .dir = dir, .io = init.io });
 }
 
@@ -198,7 +198,7 @@ const Api = struct {
     screens: *@import("infrastructure/http/server/screen_routes.zig").ScreenRoutes,
     admin: *@import("infrastructure/http/server/admin_routes.zig").AdminRoutes,
     guard: *@import("infrastructure/http/server/guard.zig").Guard,
-    web: *static_files.StaticFiles,
+    web: *web.filter.StaticFiles,
     meter: *@import("commons/protocol/http.zig").Meter,
     probe: *@import("infrastructure/http/server/server_probe.zig").ServerProbe,
 };
@@ -206,22 +206,20 @@ const Api = struct {
 /// Runs the HTTP server until `while_running` returns, or until SIGINT or SIGTERM without it.
 // coverage: off
 fn serve(init: std.process.Init, http: config.Http, reactor: *concurrency.Reactor, api: Api, while_running: Hook) !void {
-    const Router = @import("commons/web/router.zig").Router;
-    var router = Router.init(init.gpa);
+    var router = web.Router.init(init.gpa);
     defer router.deinit();
     try api.routes.register(&router);
     try api.ledgers.register(&router);
     try api.screens.register(&router);
     try api.admin.register(&router);
     const filters = [_]@import("commons/protocol/http.zig").Filter{
-        @import("infrastructure/http/server/request_log.zig").filter,
+        (web.filter.RequestLogger{}).filter(),
         api.meter.filter(),
         api.web.filter(),
         api.guard.filter()
     };
 
-    const Dispatcher = @import("commons/web/dispatcher.zig").Dispatcher;
-    var dispatcher = Dispatcher{ .router = &router };
+    var dispatcher = web.Dispatcher{ .router = &router };
 
     var server = @import("commons/protocol/http.zig").Server.init(init.gpa, init.io, .{
         .handler = dispatcher.handler(),

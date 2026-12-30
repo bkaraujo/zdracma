@@ -130,7 +130,7 @@ test "a change kept is answered even when there is no memory for what the screen
     for ([_][]const u8{ "", evolution }) |field| {
         var request: http.Request = .{ .method = .post, .path = "/" };
         try request.headers.add(api.allocator(), "x-dracma-views", field);
-        var req: @import("commons/web/request.zig").WebRequest = .{ .http = &request, .arena = std.testing.failing_allocator, .params = &.{} };
+        var req: @import("commons/web.zig").WebRequest = .{ .http = &request, .arena = std.testing.failing_allocator, .params = &.{} };
         const plain: http.Response = .{ .status = .accepted };
         try equal(.accepted, kept_views.answer(api.screens, &req, &loaded, ledger_wire.Kept{ .version = 1 }, plain).status);
     }

@@ -1,0 +1,24 @@
+//! The functions of `WebRequest`, what a route handler receives: the HTTP request, the path parameters of the matched
+//! template and the exchange arena.
+const std = @import("std");
+
+const types = @import("web/routing/types.zig");
+
+/// The decoded value captured by `{name}` in the route template.
+pub fn pathParam(self: *const types.WebRequest, name: []const u8) ?[]const u8 {
+    for (self.params) |param| {
+        if (std.mem.eql(u8, param.name, name)) return param.value;
+    }
+    return null;
+}
+
+/// The JSON body as a `T` (see `serializer/binding.zig`). The client's `Content-Type` is not consulted.
+/// `error.Syntax` for invalid JSON; an empty body binds like `null`, so it fails with `error.TypeMismatch`
+/// unless `T` is optional. Answer these with a `Problem` 400.
+pub fn body(self: *const types.WebRequest, comptime T: type) !T {
+    const json = @import("lang/json.zig");
+    const root = try json.parse(self.arena, self.http.body);
+
+    const document = @import("serializer/document.zig");
+    return document.Document.of(root, .wire).as(T, self.arena);
+}

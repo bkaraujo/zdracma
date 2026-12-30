@@ -1,7 +1,7 @@
 const std = @import("std");
 
-const logger = @import("commons/logger.zig");
-const http = @import("commons/protocol/http.zig");
+const logger = @import("logger.zig");
+const http = @import("protocol/http.zig");
 
 fn api(_: ?*anyopaque, _: std.mem.Allocator, _: *http.Request) anyerror!http.Response {
     return http.Response.init(.ok, "api");
@@ -16,8 +16,8 @@ fn askOf(call: @FieldType(http.Handler, "call"), target: []const u8, ending: []c
     var arena = std.heap.ArenaAllocator.init(std.testing.allocator);
     defer arena.deinit();
 
-    const request_log = @import("infrastructure/http/server/request_log.zig");
-    const filters = [_]http.Filter{request_log.filter};
+    const web = @import("web.zig");
+    const filters = [_]http.Filter{(web.filter.RequestLogger{}).filter()};
     var server = http.Server.init(std.testing.allocator, std.testing.io, .{ .handler = .{ .call = call }, .filters = &filters });
     var out = std.Io.Writer.Allocating.init(arena.allocator());
     var reader = std.Io.Reader.fixed(try std.fmt.allocPrint(arena.allocator(), "GET {s} HTTP/1.1\r\n\r\n", .{target}));
@@ -32,7 +32,7 @@ fn ask(target: []const u8) !void {
 
 /// `line` ends in `said` and the time taken; without the time where the stopwatches do not measure.
 fn expectTimed(line: []const u8, said: []const u8) !void {
-    const enabled = @import("commons/clock.zig").enabled;
+    const enabled = @import("clock.zig").enabled;
     if (!enabled) return std.testing.expect(std.mem.endsWith(u8, line, said));
     try std.testing.expect(std.mem.endsWith(u8, line, " us"));
     const cut = std.mem.lastIndexOf(u8, line, " in ").?;
@@ -41,7 +41,7 @@ fn expectTimed(line: []const u8, said: []const u8) !void {
 }
 
 test "each URL asked goes to the log at debug, on one line, with its time and without what was searched" {
-    const memory_channel = @import("commons/logger/memory_channel.zig");
+    const memory_channel = @import("logger/memory_channel.zig");
     var sink = memory_channel.MemoryChannel.init(std.testing.allocator);
     defer sink.deinit();
     logger.setChannel(sink.channel());
@@ -67,7 +67,7 @@ test "each URL asked goes to the log at debug, on one line, with its time and wi
 }
 
 test "a request that fails goes to the log too, with its time" {
-    const memory_channel = @import("commons/logger/memory_channel.zig");
+    const memory_channel = @import("logger/memory_channel.zig");
     var sink = memory_channel.MemoryChannel.init(std.testing.allocator);
     defer sink.deinit();
     logger.setChannel(sink.channel());
@@ -78,7 +78,7 @@ test "a request that fails goes to the log too, with its time" {
 }
 
 test "above debug the URLs stay out of the log" {
-    const memory_channel = @import("commons/logger/memory_channel.zig");
+    const memory_channel = @import("logger/memory_channel.zig");
     var sink = memory_channel.MemoryChannel.init(std.testing.allocator);
     defer sink.deinit();
     logger.setChannel(sink.channel());

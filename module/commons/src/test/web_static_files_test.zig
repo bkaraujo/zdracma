@@ -3,10 +3,11 @@ const equalText = std.testing.expectEqualStrings;
 const expect = std.testing.expect;
 
 const http = @import("protocol/http.zig");
-const static_files = @import("web/static_files.zig");
-const StaticFiles = static_files.StaticFiles;
+const web = @import("web.zig");
+const answers = @import("web/filter/static_files/answer.zig");
+const static_files = @import("web/filter/static_files/static_files.zig");
 
-const files = [_]static_files.File{
+const files = [_]web.filter.StaticFile{
     .{ .name = "app.js", .bytes = "run();", .etag = "\"js1\"" },
     .{ .name = "font/sans.ttf", .bytes = "TTF", .etag = "\"ttf1\"" },
     .{ .name = "index.html", .bytes = "<main></main>", .etag = "\"page1\"" },
@@ -19,7 +20,7 @@ fn rest(_: ?*anyopaque, _: std.mem.Allocator, _: *http.Request) anyerror!http.Re
 }
 
 /// The whole answer (head and body) of `served` to a raw request.
-fn answer(served: *StaticFiles, text: []const u8, out: *std.Io.Writer.Allocating) !void {
+fn answer(served: *web.filter.StaticFiles, text: []const u8, out: *std.Io.Writer.Allocating) !void {
     const filters = [_]http.Filter{served.filter()};
     var server = http.Server.init(std.testing.allocator, std.testing.io, .{ .handler = .{ .call = rest }, .filters = &filters });
     var arena = std.heap.ArenaAllocator.init(std.testing.allocator);
@@ -28,7 +29,7 @@ fn answer(served: *StaticFiles, text: []const u8, out: *std.Io.Writer.Allocating
     _ = try server.exchange(arena.allocator(), &reader, &out.writer);
 }
 
-fn expectAnswer(served: *StaticFiles, text: []const u8, needles: []const []const u8, absent: []const []const u8) !void {
+fn expectAnswer(served: *web.filter.StaticFiles, text: []const u8, needles: []const []const u8, absent: []const []const u8) !void {
     var out = std.Io.Writer.Allocating.init(std.testing.allocator);
     defer out.deinit();
     try answer(served, text, &out);
@@ -47,7 +48,7 @@ fn expectAnswer(served: *StaticFiles, text: []const u8, needles: []const []const
 }
 
 test "a file under the prefix goes with its type, its tag and no-cache" {
-    var served: StaticFiles = .{ .files = &files };
+    var served: web.filter.StaticFiles = .{ .files = &files };
     try expectAnswer(&served, "GET /static/app.js HTTP/1.1\r\n\r\n", &.{
         "HTTP/1.1 200 OK\r\n",                 "content-type: text/javascript; charset=UTF-8\r\n",
         "etag: \"js1\"\r\n",                   "cache-control: no-cache\r\n",
@@ -58,15 +59,15 @@ test "a file under the prefix goes with its type, its tag and no-cache" {
 }
 
 test "HEAD answers the head of the file, without the body" {
-    var served: StaticFiles = .{ .files = &files };
+    var served: web.filter.StaticFiles = .{ .files = &files };
     try expectAnswer(&served, "HEAD /static/app.js HTTP/1.1\r\n\r\n", &.{ "HTTP/1.1 200 OK\r\n", "etag: \"js1\"\r\n" }, &.{"run();"});
 }
 
 test "the address of a screen answers the page, which may load only from the server" {
-    var served: StaticFiles = .{ .files = &files, .passthrough = &.{"/api"} };
+    var served: web.filter.StaticFiles = .{ .files = &files, .passthrough = &.{"/api"} };
     const page = [_][]const u8{
         "HTTP/1.1 200 OK\r\n",                                                         "content-type: text/html; charset=UTF-8\r\n",
-        "content-security-policy: " ++ static_files.content_security_policy ++ "\r\n", "<main></main>",
+        "content-security-policy: " ++ web.filter.content_security_policy ++ "\r\n", "<main></main>",
     };
     try expectAnswer(&served, "GET / HTTP/1.1\r\n\r\n", &page, &.{});
     try expectAnswer(&served, "GET /extrato HTTP/1.1\r\n\r\n", &page, &.{});
@@ -75,7 +76,7 @@ test "the address of a screen answers the page, which may load only from the ser
 }
 
 test "the API, other methods and files out of the prefix go on" {
-    var served: StaticFiles = .{ .files = &files, .passthrough = &.{"/api"} };
+    var served: web.filter.StaticFiles = .{ .files = &files, .passthrough = &.{"/api"} };
     try expectAnswer(&served, "GET /api/v1/ledgers HTTP/1.1\r\n\r\n", &.{"next"}, &.{});
     try expectAnswer(&served, "POST /static/app.js HTTP/1.1\r\ncontent-length: 0\r\n\r\n", &.{"next"}, &.{"run();"});
     try expectAnswer(&served, "DELETE /extrato HTTP/1.1\r\n\r\n", &.{"next"}, &.{});
@@ -83,18 +84,18 @@ test "the API, other methods and files out of the prefix go on" {
 }
 
 test "without a page, the address of a screen goes on too" {
-    var served: StaticFiles = .{ .files = &files, .shell = null };
+    var served: web.filter.StaticFiles = .{ .files = &files, .shell = null };
     try expectAnswer(&served, "GET /extrato HTTP/1.1\r\n\r\n", &.{"next"}, &.{});
 }
 
 test "a name that is not on the list is not found" {
-    var served: StaticFiles = .{ .files = &files };
+    var served: web.filter.StaticFiles = .{ .files = &files };
     try expectAnswer(&served, "GET /static/nope.js HTTP/1.1\r\n\r\n", &.{"HTTP/1.1 404 Not Found\r\n"}, &.{"next"});
     try expectAnswer(&served, "GET /static/../app.js HTTP/1.1\r\n\r\n", &.{"HTTP/1.1 404 Not Found\r\n"}, &.{"run();"});
 }
 
 test "the tag the browser has answers 304, with no body" {
-    var served: StaticFiles = .{ .files = &files };
+    var served: web.filter.StaticFiles = .{ .files = &files };
     const unchanged = [_][]const u8{ "HTTP/1.1 304 Not Modified\r\n", "etag: \"js1\"\r\n", "cache-control: no-cache\r\n" };
     try expectAnswer(&served, "GET /static/app.js HTTP/1.1\r\nif-none-match: \"js1\"\r\n\r\n", &unchanged, &.{ "run();", "content-type" });
     try expectAnswer(&served, "GET /static/app.js HTTP/1.1\r\nif-none-match: \"x\", W/\"js1\"\r\n\r\n", &unchanged, &.{"run();"});
@@ -103,11 +104,11 @@ test "the tag the browser has answers 304, with no body" {
 }
 
 test "the tags of If-None-Match" {
-    try expect(!static_files.matches(null, "\"a\""));
-    try expect(!static_files.matches("", "\"a\""));
-    try expect(static_files.matches(" \"b\" ,\t\"a\"", "\"a\""));
-    try expect(static_files.matches("W/\"a\"", "\"a\""));
-    try expect(!static_files.matches("W/\"b\"", "\"a\""));
+    try expect(!answers.matches(null, "\"a\""));
+    try expect(!answers.matches("", "\"a\""));
+    try expect(answers.matches(" \"b\" ,\t\"a\"", "\"a\""));
+    try expect(answers.matches("W/\"a\"", "\"a\""));
+    try expect(!answers.matches("W/\"b\"", "\"a\""));
 }
 
 test "a screen is an address whose last segment has no dot" {
@@ -133,11 +134,11 @@ test "a safe name stays inside the directory" {
 }
 
 test "the type goes by the extension" {
-    try equalText("text/html; charset=UTF-8", static_files.contentType("index.html"));
-    try equalText("text/css; charset=UTF-8", static_files.contentType("a/b.css"));
-    try equalText("application/manifest+json", static_files.contentType("site.webmanifest"));
-    try equalText("font/woff2", static_files.contentType("f.woff2"));
-    try equalText("application/octet-stream", static_files.contentType("README"));
+    try equalText("text/html; charset=UTF-8", answers.contentType("index.html"));
+    try equalText("text/css; charset=UTF-8", answers.contentType("a/b.css"));
+    try equalText("application/manifest+json", answers.contentType("site.webmanifest"));
+    try equalText("font/woff2", answers.contentType("f.woff2"));
+    try equalText("application/octet-stream", answers.contentType("README"));
 }
 
 test "in development the files come from the directory, read on each request, and the list has the rest" {
@@ -148,7 +149,7 @@ test "in development the files come from the directory, read on each request, an
     try tmp.dir.writeFile(io, .{ .sub_path = "index.html", .data = "<p>disk</p>" });
     try tmp.dir.createDir(io, "img", .default_dir);
 
-    var served: StaticFiles = .{ .files = &files, .directory = .{ .dir = tmp.dir, .io = io } };
+    var served: web.filter.StaticFiles = .{ .files = &files, .directory = .{ .dir = tmp.dir, .io = io } };
     try expectAnswer(&served, "GET /static/app.js HTTP/1.1\r\n\r\n", &.{ "HTTP/1.1 200 OK\r\n", "etag: \"", "disk();" }, &.{ "run();", "\"js1\"" });
     try expectAnswer(&served, "GET /extrato HTTP/1.1\r\n\r\n", &.{"<p>disk</p>"}, &.{});
     try tmp.dir.writeFile(io, .{ .sub_path = "app.js", .data = "changed();" });
@@ -179,7 +180,7 @@ test "in development the CSS of a sheet is compiled on each request, and one tha
     const io = std.testing.io;
     try tmp.dir.writeFile(io, .{ .sub_path = "app.scss", .data = "@use 'look'; a { b: look.$gap * 2; }" });
     try tmp.dir.writeFile(io, .{ .sub_path = "_look.scss", .data = "$gap: 4px;" });
-    var served: StaticFiles = .{ .files = &files, .directory = .{ .dir = tmp.dir, .io = io } };
+    var served: web.filter.StaticFiles = .{ .files = &files, .directory = .{ .dir = tmp.dir, .io = io } };
     try expectAnswer(&served, "GET /static/app.css HTTP/1.1\r\n\r\n", &.{ "text/css", "b: 8px;" }, &.{});
     try tmp.dir.writeFile(io, .{ .sub_path = "_look.scss", .data = "$gap: 5px;" });
     try expectAnswer(&served, "GET /static/app.css HTTP/1.1\r\n\r\n", &.{"b: 10px;"}, &.{});
@@ -197,6 +198,6 @@ test "a file larger than the limit fails the request" {
     try tmp.dir.writeFile(io, .{ .sub_path = "big.js", .data = "0123456789" });
     var arena = std.heap.ArenaAllocator.init(std.testing.allocator);
     defer arena.deinit();
-    const served: StaticFiles = .{ .directory = .{ .dir = tmp.dir, .io = io, .max_size = 4 } };
+    const served: web.filter.StaticFiles = .{ .directory = .{ .dir = tmp.dir, .io = io, .max_size = 4 } };
     try std.testing.expectError(error.StreamTooLong, served.find(arena.allocator(), "big.js"));
 }

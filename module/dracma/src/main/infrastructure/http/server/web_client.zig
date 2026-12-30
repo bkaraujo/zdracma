@@ -6,7 +6,7 @@
 //! come from the binary.
 const std = @import("std");
 
-const static_files = @import("commons/web/static_files.zig");
+const web = @import("commons/web.zig");
 const web_schema = @import("infrastructure/http/wire/web_schema.zig");
 
 /// The text of `wire.js`: the messages of the API by group, for the scripts of the web client.
@@ -21,7 +21,7 @@ const wire_js = web_schema.script("Wire", .{
 });
 
 /// The file written at compile time.
-pub const generated = [_]static_files.File{
+pub const generated = [_]web.filter.StaticFile{
     .{ .name = "wire.js", .bytes = wire_js, .etag = web_schema.etag(wire_js) },
 };
 
@@ -35,7 +35,7 @@ pub fn url(out: []u8, address: []const u8, port: u16) std.fmt.BufPrintError![]co
 }
 
 /// The files built into the binary, those of the directory and the ones written here, sorted by name.
-pub const files: []const static_files.File = &sorted(@import("web_files").files ++ generated);
+pub const files: []const web.filter.StaticFile = &sorted(@import("web_files").files ++ generated);
 
 fn sorted(comptime given: anytype) @TypeOf(given) {
     comptime {
@@ -54,6 +54,6 @@ fn sorted(comptime given: anytype) @TypeOf(given) {
 
 /// What the server answers to the browser: the files built in or, with `directory`, the ones of that directory (and the
 /// ones written here, which are not on disk).
-pub fn of(directory: ?static_files.Directory) static_files.StaticFiles {
+pub fn of(directory: ?web.filter.StaticDirectory) web.filter.StaticFiles {
     return .{ .files = files, .passthrough = &.{"/api"}, .directory = directory };
 }

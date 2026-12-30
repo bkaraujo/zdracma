@@ -18,8 +18,7 @@ const std = @import("std");
 
 const AdminUseCase = @import("application/usecases/admin_use_case.zig").AdminUseCase;
 const http = @import("commons/protocol/http.zig");
-const WebRequest = @import("commons/web/request.zig").WebRequest;
-const Router = @import("commons/web/router.zig").Router;
+const web = @import("commons/web.zig");
 const answers = @import("infrastructure/http/server/answers.zig");
 const backends = @import("infrastructure/http/server/backend.zig");
 const guards = @import("infrastructure/http/server/guard.zig");
@@ -38,7 +37,7 @@ pub const AdminRoutes = struct {
     process: ?*const @import("infrastructure/health/process.zig").Process = null,
 
     /// The routes, in `router`; `self` must outlive it.
-    pub fn register(self: *AdminRoutes, router: *Router) !void {
+    pub fn register(self: *AdminRoutes, router: *web.Router) !void {
         // The method, the path and the handler of each route.
         const table = [_]struct { http.Method, []const u8, Call }{
             .{ .get, guards.sudo_path, state },
@@ -50,7 +49,7 @@ pub const AdminRoutes = struct {
             .{ .post, guards.totals_path, recount },
         };
         inline for (table) |row| {
-            const handler: @import("commons/web/route.zig").Handler = .{ .context = self, .call = comptime answers.contested(row[2]) };
+            const handler: web.Handler = .{ .context = self, .call = comptime answers.contested(row[2]) };
             try router.register(.{ .method = row[0], .template = row[1], .produces = .application_protobuf, .handler = handler });
         }
     }
@@ -62,7 +61,7 @@ fn of(context: ?*anyopaque) *AdminRoutes {
     return @ptrCast(@alignCast(context));
 }
 
-fn state(context: ?*anyopaque, req: *WebRequest) anyerror!http.Response {
+fn state(context: ?*anyopaque, req: *web.WebRequest) anyerror!http.Response {
     const self = of(context);
     const ticket = guards.ticketOf(req.http) orelse return http.Response.init(.unauthorized, "");
     const now = sessions.nowMs(self.sessions.io);
@@ -70,7 +69,7 @@ fn state(context: ?*anyopaque, req: *WebRequest) anyerror!http.Response {
 }
 
 /// How long the mode still lasts, and when it ends.
-fn sudo(self: *AdminRoutes, req: *WebRequest, left_ms: i64) !http.Response {
+fn sudo(self: *AdminRoutes, req: *web.WebRequest, left_ms: i64) !http.Response {
     const until = if (self.process) |process| try process.minuteAgo(req.arena, -left_ms) else "";
     const sent: wire.Sudo = .{
         .remaining_ms = @intCast(left_ms),
@@ -82,7 +81,7 @@ fn sudo(self: *AdminRoutes, req: *WebRequest, left_ms: i64) !http.Response {
 }
 
 /// The password typed again: the mode on, or why not.
-fn enter(context: ?*anyopaque, req: *WebRequest) anyerror!http.Response {
+fn enter(context: ?*anyopaque, req: *web.WebRequest) anyerror!http.Response {
     const self = of(context);
     const ticket = guards.ticketOf(req.http) orelse return http.Response.init(.unauthorized, "");
     const body = answers.decode(wire.Password, req) orelse return http.Response.init(.bad_request, "");
@@ -114,7 +113,7 @@ fn enter(context: ?*anyopaque, req: *WebRequest) anyerror!http.Response {
     return sudo(self, req, until - now);
 }
 
-fn leave(context: ?*anyopaque, req: *WebRequest) anyerror!http.Response {
+fn leave(context: ?*anyopaque, req: *web.WebRequest) anyerror!http.Response {
     const self = of(context);
     const ticket = guards.ticketOf(req.http) orelse return http.Response.init(.unauthorized, "");
     self.sessions.lower(ticket.token);
@@ -122,7 +121,7 @@ fn leave(context: ?*anyopaque, req: *WebRequest) anyerror!http.Response {
 }
 
 /// A new code of Criar usuário for the CPF asked, shown only here.
-fn signupCode(context: ?*anyopaque, req: *WebRequest) anyerror!http.Response {
+fn signupCode(context: ?*anyopaque, req: *web.WebRequest) anyerror!http.Response {
     const self = of(context);
     const ticket = guards.ticketOf(req.http) orelse return http.Response.init(.unauthorized, "");
     if (try guards.unfit(req.arena, &ticket.session, sessions.nowMs(self.sessions.io))) |refused| return refused;
@@ -148,7 +147,7 @@ fn signupCode(context: ?*anyopaque, req: *WebRequest) anyerror!http.Response {
     return response;
 }
 
-fn health(context: ?*anyopaque, req: *WebRequest) anyerror!http.Response {
+fn health(context: ?*anyopaque, req: *web.WebRequest) anyerror!http.Response {
     const self = of(context);
     const ticket = guards.ticketOf(req.http) orelse return http.Response.init(.unauthorized, "");
     if (try guards.unfit(req.arena, &ticket.session, sessions.nowMs(self.sessions.io))) |refused| return refused;
@@ -157,7 +156,7 @@ fn health(context: ?*anyopaque, req: *WebRequest) anyerror!http.Response {
 }
 
 /// The pause between reloads, kept and then in force; what is no pause is refused, and the one there was stays.
-fn reloadPause(context: ?*anyopaque, req: *WebRequest) anyerror!http.Response {
+fn reloadPause(context: ?*anyopaque, req: *web.WebRequest) anyerror!http.Response {
     const self = of(context);
     const ticket = guards.ticketOf(req.http) orelse return http.Response.init(.unauthorized, "");
     if (try guards.unfit(req.arena, &ticket.session, sessions.nowMs(self.sessions.io))) |refused| return refused;
@@ -180,7 +179,7 @@ fn reloadPause(context: ?*anyopaque, req: *WebRequest) anyerror!http.Response {
     return response;
 }
 
-fn recount(context: ?*anyopaque, req: *WebRequest) anyerror!http.Response {
+fn recount(context: ?*anyopaque, req: *web.WebRequest) anyerror!http.Response {
     const self = of(context);
     const ticket = guards.ticketOf(req.http) orelse return http.Response.init(.unauthorized, "");
     if (try guards.unfit(req.arena, &ticket.session, sessions.nowMs(self.sessions.io))) |refused| return refused;

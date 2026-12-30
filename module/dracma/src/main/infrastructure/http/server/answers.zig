@@ -5,7 +5,7 @@ const Allocator = std.mem.Allocator;
 
 const logger = @import("commons/logger.zig");
 const http = @import("commons/protocol/http.zig");
-const WebRequest = @import("commons/web/request.zig").WebRequest;
+const web = @import("commons/web.zig");
 const ids = @import("domain/shared/id.zig");
 const Refusal = @import("domain/shared/refusal.zig").Refusal;
 
@@ -13,13 +13,13 @@ const Refusal = @import("domain/shared/refusal.zig").Refusal;
 const module_name: []const u8 = "dracma.infrastructure.http.server";
 
 /// A route as the router calls it: the context it was registered with (the struct of its routes), then the request.
-pub const Call = *const fn (?*anyopaque, *WebRequest) anyerror!http.Response;
+pub const Call = *const fn (?*anyopaque, *web.WebRequest) anyerror!http.Response;
 
 /// `call`, with a change that lost to another one (`error.Conflict`) answered 409 `ledger.changed`: the client reads
 /// again and says so. The transaction was rolled back on the way out. Without the database, 503 (`unavailable`).
 pub fn contested(comptime call: Call) Call {
     return struct {
-        fn run(context: ?*anyopaque, req: *WebRequest) anyerror!http.Response {
+        fn run(context: ?*anyopaque, req: *web.WebRequest) anyerror!http.Response {
             return call(context, req) catch |err| switch (err) {
                 error.Conflict => refused(req.arena, Refusal.rule("ledger.changed"), .conflict),
                 else => unavailable(err),
@@ -45,7 +45,7 @@ pub fn failure(err: anyerror) http.Response {
 }
 
 /// The body as a `T`; null when it does not decode.
-pub fn decode(comptime T: type, req: *const WebRequest) ?T {
+pub fn decode(comptime T: type, req: *const web.WebRequest) ?T {
     const protobuf = @import("commons/protobuf.zig");
 
     return protobuf.decode(T, req.arena, req.http.body, .{}) catch null;
@@ -92,7 +92,7 @@ pub fn statusOf(refusal: Refusal, rule: http.Status) http.Status {
 }
 
 /// The id in the path parameter `name`, which the template of the route always has; null when it is not one.
-pub fn idParam(req: *const WebRequest, name: []const u8) ?ids.Id {
+pub fn idParam(req: *const web.WebRequest, name: []const u8) ?ids.Id {
     for (req.params) |param| {
         if (std.mem.eql(u8, param.name, name)) return ids.parse(param.value);
     }

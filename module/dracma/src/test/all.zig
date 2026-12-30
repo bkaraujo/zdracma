@@ -43,7 +43,6 @@ test {
     _ = @import("infrastructure/http/import_routes_test.zig");
     _ = @import("infrastructure/http/remote_test.zig");
     _ = @import("infrastructure/http/web_client_test.zig");
-    _ = @import("infrastructure/http/request_log_test.zig");
     _ = @import("infrastructure/ui/access_offline_test.zig");
     _ = @import("application/access_facade_test.zig");
     _ = @import("infrastructure/ui/access_screen_test.zig");

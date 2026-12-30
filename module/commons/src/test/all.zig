@@ -30,6 +30,7 @@ test {
     _ = @import("logger_recent_test.zig");
     _ = @import("web_test.zig");
     _ = @import("web_static_files_test.zig");
+    _ = @import("web_request_logger_test.zig");
     _ = @import("scram_test.zig");
     _ = @import("pg_test.zig");
     _ = @import("persistence_repository_test.zig");
