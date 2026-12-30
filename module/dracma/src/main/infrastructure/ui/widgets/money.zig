@@ -152,7 +152,7 @@ pub fn edit(ui: *Ui, cents: *i64, options: Options, result: *Result) !void {
     for (input.text.items) |char| result.changed = typed(cents, char, options) or result.changed;
     input.text.clearRetainingCapacity();
     if (input.takePaste(ui.focus)) |text| result.changed = pasted(cents, text, options) or result.changed;
-    if (result.changed) ui.input.edits +%= 1;
+    if (result.changed) ui.input.edited();
 }
 
 /// Pasted text replaces the amount when it reads as one.

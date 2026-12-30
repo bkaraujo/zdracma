@@ -6,12 +6,12 @@ const Allocator = std.mem.Allocator;
 const Here = @import("infrastructure/ui/screens/access/gate.zig").Here;
 const Administration = @import("infrastructure/ui/screens/admin/admin.zig").Administration;
 const requests = @import("infrastructure/ui/screens/admin/requests.zig");
-const lines = @import("infrastructure/ui/screens/form/preferences.zig");
 const editors = @import("infrastructure/ui/widgets/editor.zig");
+const toasts = @import("infrastructure/ui/widgets/toast.zig");
 
 pub const Pause = struct {
     seconds: editors.Editor,
-    said: lines.Line = .{},
+    said: toasts.Note = .{},
     /// The pause being kept.
     asking: requests.Asking,
 

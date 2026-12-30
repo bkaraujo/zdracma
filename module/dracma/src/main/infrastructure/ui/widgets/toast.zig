@@ -54,7 +54,7 @@ pub const Toasts = struct {
     pub fn push(self: *Toasts, line: []const u8, now: i64) void {
         while (self.count >= self.limit) self.drop(0);
         var notice: Notice = .{ .since = now, .until = now + self.duration };
-        const kept = cut(line);
+        const kept = cut(line, capacity);
         @memcpy(notice.text[0..kept.len], kept);
         notice.len = @intCast(kept.len);
         self.list[self.count] = notice;
@@ -156,10 +156,10 @@ fn closing(ui: *Ui, theme: *const themes.Theme) !bool {
     return state.clicked;
 }
 
-/// The text up to `capacity` bytes, not cutting a character in two.
-fn cut(line: []const u8) []const u8 {
-    if (line.len <= capacity) return line;
-    var end: usize = capacity;
+/// The text up to `most` bytes, not cutting a character in two.
+fn cut(line: []const u8, most: usize) []const u8 {
+    if (line.len <= most) return line;
+    var end: usize = most;
     while (end > 0 and line[end] & 0xC0 == 0x80) end -= 1;
     return line[0..end];
 }
@@ -181,9 +181,9 @@ pub const Note = struct {
 
     pub fn set(self: *Note, line: []const u8) void {
         self.seen = null;
-        const size = @min(line.len, self.buffer.len);
-        @memcpy(self.buffer[0..size], line[0..size]);
-        self.len = @intCast(size);
+        const kept = cut(line, self.buffer.len);
+        @memcpy(self.buffer[0..kept.len], kept);
+        self.len = @intCast(kept.len);
     }
 
     pub fn text(self: *const Note) []const u8 {

@@ -16,13 +16,13 @@ const Refusal = @import("domain/shared/refusal.zig").Refusal;
 const gates = @import("infrastructure/ui/screens/access/gate.zig");
 const Here = gates.Here;
 const requests = @import("infrastructure/ui/screens/admin/requests.zig");
-const lines = @import("infrastructure/ui/screens/form/preferences.zig");
 const runners = @import("infrastructure/ui/shell/runner.zig");
 const uis = @import("infrastructure/ui/toolkit/ui.zig");
 const buttons = @import("infrastructure/ui/widgets/button.zig");
 const dropdowns = @import("infrastructure/ui/widgets/dropdown.zig");
 const editors = @import("infrastructure/ui/widgets/editor.zig");
 const texts = @import("infrastructure/ui/widgets/text.zig");
+const toasts = @import("infrastructure/ui/widgets/toast.zig");
 
 /// How often the health is read again while the screen shows it.
 pub const refresh_ms = 5_000;
@@ -58,9 +58,9 @@ pub const Administration = struct {
     /// How long an entry lasts.
     lasts_ms: u64 = 0,
     password: editors.Editor,
-    said: lines.Line = .{},
+    said: toasts.Note = .{},
     /// What could not be read.
-    failed: lines.Line = .{},
+    failed: toasts.Note = .{},
     /// The session ended on the server: the app goes back to Entrar.
     expired: bool = false,
     /// Atualizar was pressed: the health is read at the start of the next pass, as the texts of this one are of the last.

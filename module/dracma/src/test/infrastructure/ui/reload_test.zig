@@ -65,10 +65,7 @@ const Setup = struct {
     }
 };
 
-fn notice(desk: *Desk) []const u8 {
-    const toasts = &desk.application.preferences.toasts;
-    return if (toasts.count == 0) "" else toasts.text(toasts.count - 1);
-}
+const notice = Desk.notice;
 
 test "F5 shows what another device changed, at once without a runner" {
     var setup: Setup = undefined;

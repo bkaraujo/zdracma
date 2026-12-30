@@ -122,7 +122,7 @@ pub const ProjectForm = struct {
 
     fn choose(self: *ProjectForm, ui: *Ui, group: ?Id) void {
         self.group = group;
-        ui.input.edits +%= 1;
+        ui.input.edited();
     }
 };
 

@@ -86,10 +86,9 @@ fn change(context: ?*anyopaque, req: *WebRequest) anyerror!Response {
     if (try replication.change(self.io, req.arena, &loaded.replica, self.device, payloads)) |refusal| {
         return concluded(unit, try answers.refused(req.arena, refusal, .unprocessable_content), false);
     }
-    const version = try unit.ledger.keep(req.arena, &loaded.replica, payloads, body.version);
-    const done: wire.Kept = .{ .version = version };
+    loaded.version = try unit.ledger.keep(req.arena, &loaded.replica, payloads, body.version);
+    const done: wire.Kept = .{ .version = loaded.version };
     const plain = try concluded(unit, try answers.encode(req.arena, .ok, done), true);
-    loaded.version = version;
 
     const views = @import("infrastructure/http/server/kept_views.zig");
     return views.answer(.{ .backend = self.backend, .io = self.io, .device = self.device }, req, &loaded, done, plain);

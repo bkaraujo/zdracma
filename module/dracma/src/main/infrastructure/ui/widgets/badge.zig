@@ -85,7 +85,9 @@ pub fn choice(ui: *Ui, theme: *const themes.Theme, key: uis.Key, marks: []const 
         if (buttons.activated(ui, state)) chosen.* = index;
     }
     try ui.close();
-    return chosen.* != before;
+    const changed = chosen.* != before;
+    if (changed) ui.input.edited();
+    return changed;
 }
 
 /// True when it was turned on or off.

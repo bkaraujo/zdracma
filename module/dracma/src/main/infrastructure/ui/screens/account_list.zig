@@ -68,7 +68,7 @@ pub fn pick(ui: *Ui, theme: *const themes.Theme, key: uis.Key, context: *const C
     if (shown.len == 0) try texts.label(ui, theme, .{ .name = "none" }, messages.text("entry.ui.filter.none"), .{ .kind = .muted });
     try lists.end(ui);
     const picked = if (typed.submitted and shown.len > 0) shown[0] else clicked;
-    if (picked != null) ui.input.edits +%= 1;
+    if (picked != null) ui.input.edited();
     return picked;
 }
 

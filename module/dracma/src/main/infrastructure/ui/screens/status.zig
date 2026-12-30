@@ -22,10 +22,7 @@ pub fn field(ui: *Ui, theme: *const themes.Theme, key: uis.Key, realized: *bool,
     _ = try ui.open(key, .{ .axis = .row, .width = .{ .grow = 1 }, .height = height, .cross = .center });
     if (editing) {
         var chosen = indexOf(realized.*);
-        if (try badges.choice(ui, theme, .{ .name = "choice" }, &marks, &chosen)) {
-            realized.* = chosen == 0;
-            ui.input.edits +%= 1;
-        }
+        if (try badges.choice(ui, theme, .{ .name = "choice" }, &marks, &chosen)) realized.* = chosen == 0;
     } else try badge(ui, theme, .{ .name = "badge" }, realized.*);
     try ui.close();
 }

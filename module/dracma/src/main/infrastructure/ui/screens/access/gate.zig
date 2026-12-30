@@ -1,4 +1,4 @@
-// imports: 18
+// imports: 17
 //! The gate of the standalone mode, after the prototype: before the menu, the window shows Entrar (or Criar usuário),
 //! then Escolher livro; once a ledger is chosen, the shell opens on it. The user of the session and the ledger open
 //! are kept here, and so are the lists of the screens of access, read again only when something changed.
@@ -13,7 +13,6 @@ const messages = @import("domain/shared/messages.zig");
 const Refusal = @import("domain/shared/refusal.zig").Refusal;
 const members = @import("infrastructure/ui/screens/access/members.zig");
 const requests = @import("infrastructure/ui/screens/access/requests.zig");
-const lines = @import("infrastructure/ui/screens/form/preferences.zig");
 const runners = @import("infrastructure/ui/shell/runner.zig");
 const themes = @import("infrastructure/ui/toolkit/theme.zig");
 const uis = @import("infrastructure/ui/toolkit/ui.zig");
@@ -154,7 +153,7 @@ pub const Gate = struct {
     ledger: ?Opened = null,
     forms: Forms,
     /// What the form on the window refused.
-    said: lines.Line = .{},
+    said: toasts.Note = .{},
     lists: Lists,
     /// Livro e membros.
     membership: members.Membership,
@@ -274,7 +273,7 @@ pub const Gate = struct {
 
     /// What was refused, on the `line` of its form. The end of the session on the server is of no form: the window goes
     /// back to Entrar, on the next pass.
-    pub fn refuse(self: *Gate, here: Here, line: *lines.Line, refused: Refusal) !void {
+    pub fn refuse(self: *Gate, here: Here, line: *toasts.Note, refused: Refusal) !void {
         if (std.mem.eql(u8, refused.key, expired_key)) self.lists.expired = true else line.set(try here.said(refused));
     }
 
