@@ -1,6 +1,6 @@
 //! Adapter of the port `SharedLedger` for the server mode, on the connection of the transaction of the request (`Link`
-//! of `server_access_directory.zig`): the guard of the route and the use case already checked that the user is in the
-//! ledger with a role that writes. The ledger is read and kept as the standalone does (`finance_reading`,
+//! of `server_access_directory.zig`): the guard of the route already checked the user, and the SQL takes it too: only
+//! a member reads the ledger, only an owner or editor keeps it. The ledger is read and kept as the standalone does (`finance_reading`,
 //! `finance_writing`), by its id; keeping first moves its version one up only while it is still the one the change was
 //! made on, which holds the row of the ledger until the transaction ends, so two changes of one ledger never cross. The
 //! transaction is `repeatable read` (`backend.zig`): the version and the many selects of the ledger see one instant, and
@@ -20,7 +20,7 @@ const module_name: []const u8 = "dracma.infrastructure.persistence";
 
 pub const ServerLedger = struct {
     link: Link,
-    /// The user of the session; none, nothing is kept.
+    /// The user of the session; none, nothing is read nor kept.
     me: ?ids.Id = null,
 
     /// Valid while `self` is.
@@ -33,18 +33,20 @@ pub const ServerLedger = struct {
     // coverage: off
     fn load(context: *anyopaque, gpa: Allocator, ledger: ids.Id) anyerror!shared.Loaded {
         const self: *ServerLedger = @ptrCast(@alignCast(context));
+        const me = self.me orelse return error.Denied;
         const conn = try self.link.acquire();
-        return read(conn, gpa, ledger) catch |err| return settled(conn, err);
+        return read(conn, me, gpa, ledger) catch |err| return settled(conn, err);
     }
 
     // coverage: off
-    fn read(conn: *pg.Connection, gpa: Allocator, ledger: ids.Id) !shared.Loaded {
+    fn read(conn: *pg.Connection, me: ids.Id, gpa: Allocator, ledger: ids.Id) !shared.Loaded {
         var arena: std.heap.ArenaAllocator = .init(gpa);
         defer arena.deinit();
         var text: [36]u8 = undefined;
         const key = ids.text(ledger, &text);
+        var who: [36]u8 = undefined;
         const reading = @import("infrastructure/persistence/finance_reading.zig");
-        const found = try reading.first(arena.allocator(), conn, sql.version, &.{key}) orelse return error.NotFound;
+        const found = try reading.first(arena.allocator(), conn, sql.version, &.{ key, ids.text(me, &who) }) orelse return error.NotFound;
         const version = try std.fmt.parseInt(u64, found, 10);
         const replica = try reading.read(gpa, arena.allocator(), conn, ledger, key);
         logger.debug(module_name, "ledger read ({d} transactions)", .{replica.ledger.transactions.all().len});
@@ -92,7 +94,9 @@ fn settled(conn: *pg.Connection, err: anyerror) anyerror {
 }
 
 pub const sql = struct {
-    pub const version = "select num_version from finance.ledger where id_ledger = $1";
+    /// No row, and nothing else of the ledger is read, when the user is not a member of it.
+    pub const version = "select num_version from finance.ledger where id_ledger = $1 and exists " ++
+        "(select from finance.ledger_member where cod_ledger = $1 and cod_user = $2)";
     /// One up, only from the version the change was made on and by a member who writes; no row when someone moved it first
     /// or the user no longer writes there: read again, the guard then says which.
     pub const advance = "update finance.ledger set num_version = num_version + 1, tms_updated_at = now() " ++

@@ -186,18 +186,4 @@ pub fn share(scratch: Allocator, hundredths: i64) ![]const u8 {
     return std.fmt.allocPrint(scratch, "{s}{d},{d:0>2}%", .{ sign, size / 100, size % 100 });
 }
 
-/// A line kept from one frame to the next (what a refusal said): the scratch is gone by the next frame.
-pub const Note = struct {
-    buffer: [240]u8 = undefined,
-    len: u8 = 0,
-
-    pub fn set(self: *Note, line: []const u8) void {
-        const size = @min(line.len, self.buffer.len);
-        @memcpy(self.buffer[0..size], line[0..size]);
-        self.len = @intCast(size);
-    }
-
-    pub fn text(self: *const Note) []const u8 {
-        return self.buffer[0..self.len];
-    }
-};
+pub const Note = @import("infrastructure/ui/widgets/toast.zig").Note;

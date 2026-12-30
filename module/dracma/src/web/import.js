@@ -143,10 +143,12 @@
             named.value = input.files[0]?.name ?? "";
         });
         password.querySelector(".caption").className = "tag";
-        return h("section.card.import-file", {"data-step": "file"}, h("h2.strong", App.t("importing.ui.file")),
+        const section = h("section.card.import-file", {"data-step": "file"}, h("h2.strong", App.t("importing.ui.file")),
             h("p.caption", {"data-accepted": ""}, App.t("importing.ui.accepted.short")),
             h("div.labeled", {"data-field": "file"}, h("span.tag", App.t("importing.ui.path")), h("div.row", h("div.grow", named), pick, input)),
             password, said, h("div.row", read));
+        App.unsaid(section, () => state.said = "");
+        return section;
     };
 
     /** "Santander · Fatura de cartão · final 4821 · 08/11/2026 a 07/12/2026". */

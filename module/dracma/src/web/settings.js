@@ -17,6 +17,7 @@
             button.addEventListener("click", () => {
                 value = option.value;
                 buttons.forEach((one, index) => one.setAttribute("aria-pressed", String(options[index].value === value)));
+                button.dispatchEvent(new Event("change", {bubbles: true}));
             });
             return button;
         });
@@ -57,6 +58,7 @@
 
     /** Enter in a field of `section` is its Salvar. */
     const entered = (section) => {
+        App.unsaid(section);
         section.addEventListener("keydown", (event) => {
             if (event.key === "Enter" && event.target.tagName === "INPUT") section.querySelector("[data-action=save]").click();
         });

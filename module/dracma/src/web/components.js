@@ -306,6 +306,7 @@ const Combo = (() => {
             if (inline) fill();
             else input.value = option.label.trim();
             show(false);
+            root.dispatchEvent(new Event("change", {bubbles: true}));
             onPick?.(option.value);
         };
 
@@ -423,6 +424,7 @@ const Dialog = (() => {
         const box = h("div.dialog", {role: "dialog", "aria-modal": "true"}, h("h2.heading.title", title), h("div.dialog-body",
             lines.map((line) => line instanceof Node ? line : h(line[1] === "muted" ? "p.muted" : "p", line[0])), field), line ? said : null, h("div.row.end", cancel, action));
         box.style.width = `${width}px`;
+        App.unsaid(box);
         const scrim = h("div.scrim", box);
         const dialog = {
             close: () => {
@@ -555,6 +557,7 @@ const Screens = (() => {
                 "aria-pressed": String((name === "realized") === realized)}, faceOf(state));
             button.addEventListener("click", () => {
                 buttons.forEach((each) => each.setAttribute("aria-pressed", String(each === button)));
+                button.dispatchEvent(new Event("change", {bubbles: true}));
                 onPick(name === "realized");
             });
             return button;

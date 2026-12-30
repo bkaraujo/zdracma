@@ -183,7 +183,7 @@ pub const Preferences = struct {
         try self.limits(ui, theme);
 
         const dialogs = @import("infrastructure/ui/widgets/dialog.zig");
-        try dialogs.said(ui, theme, self.said.text());
+        try dialogs.said(ui, theme, self.said.shown(ui.input.edits));
         try dialogs.actions(ui, theme);
         const pressed = try buttons.button(ui, theme, .{ .name = "save" }, messages.text("ui.common.save"), .{ .kind = .primary });
         try ui.close();
@@ -210,7 +210,7 @@ pub const Preferences = struct {
         try ui.close();
 
         const dialogs = @import("infrastructure/ui/widgets/dialog.zig");
-        try dialogs.said(ui, theme, self.display_said.text());
+        try dialogs.said(ui, theme, self.display_said.shown(ui.input.edits));
         try dialogs.actions(ui, theme);
         const pressed = try buttons.button(ui, theme, .{ .name = "save" }, messages.text("ui.common.save"), .{ .kind = .primary });
         try ui.close();
@@ -227,7 +227,10 @@ pub const Preferences = struct {
                 const number: u8 = @intCast(row * 3 + column + 1);
                 const text = places[number - 1];
                 const width: uis.Size = .{ .fixed = ui.px(170) };
-                if (try choice(ui, theme, number, text, self.place == number, width)) self.place = number;
+                if (try choice(ui, theme, number, text, self.place == number, width)) {
+                    self.place = number;
+                    ui.input.edits +%= 1;
+                }
             }
             try ui.close();
         }
@@ -240,7 +243,10 @@ pub const Preferences = struct {
         for (range[0]..range[1] + 1) |count| {
             const number: u8 = @intCast(count);
             const text = "12345"[number - 1 .. number];
-            if (try choice(ui, theme, number, text, self.limit == number, .{ .fixed = ui.px(theme.row + 8) })) self.limit = number;
+            if (try choice(ui, theme, number, text, self.limit == number, .{ .fixed = ui.px(theme.row + 8) })) {
+                self.limit = number;
+                ui.input.edits +%= 1;
+            }
         }
         try ui.close();
     }
@@ -285,22 +291,6 @@ pub const Preferences = struct {
     }
 };
 
-/// A line kept from one frame to the next.
-pub const Line = struct {
-    buffer: [200]u8 = undefined,
-    len: u8 = 0,
-
-    pub fn set(self: *Line, line: []const u8) void {
-        const size = @min(line.len, self.buffer.len);
-        @memcpy(self.buffer[0..size], line[0..size]);
-        self.len = @intCast(size);
-    }
-
-    pub fn text(self: *const Line) []const u8 {
-        return self.buffer[0..self.len];
-    }
-};
-
 fn caption(ui: *Ui, theme: *const Theme, name: []const u8, text: []const u8) !void {
     try texts.label(ui, theme, .{ .name = name }, text, .{ .kind = .tag });
 }
@@ -318,3 +308,6 @@ fn said(frame: Frame, refused: anytype) ![]const u8 {
     try refused.render(&out.writer, found, .pt_BR);
     return out.written();
 }
+
+/// The line of a refusal, as the screens that take `preferences` for it name it.
+pub const Line = toasts.Note;

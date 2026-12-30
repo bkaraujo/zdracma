@@ -49,6 +49,7 @@ const Entry = (() => {
         const body = h("div.drawer-body");
         const panel = h("aside.drawer", {role: "dialog", "aria-modal": "true", "data-drawer": "", tabindex: "-1"}, head, h("div.drawer-scroll", said, body));
         const scrim = h("div.scrim.drawer-scrim", panel);
+        App.unsaid(panel);
         /** What was read, the edit of it (null while only shown) and the year whose lines show. */
         let entry = null;
         let draft = null;

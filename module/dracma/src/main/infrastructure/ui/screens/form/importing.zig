@@ -129,7 +129,7 @@ pub const Importing = struct {
         const unlocked = try fields.field(ui, theme, .{ .name = "password" }, &self.password, secret);
 
         const dialogs = @import("infrastructure/ui/widgets/dialog.zig");
-        try dialogs.said(ui, theme, self.said.text());
+        try dialogs.said(ui, theme, self.said.shown(ui.input.edits));
         const pressed = try buttons.button(ui, theme, .{ .name = "read" }, messages.text("importing.ui.read"), .{ .kind = .primary });
         try cards.end(ui);
         return pressed or typed.submitted or unlocked.submitted;

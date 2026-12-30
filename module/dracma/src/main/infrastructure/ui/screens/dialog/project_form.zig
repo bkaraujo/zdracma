@@ -35,9 +35,9 @@ fn kindOf(on: bool) buttons.Kind {
 }
 
 /// What a dialog's foot said: true when "Salvar" was pressed or the field submitted.
-fn foot(ui: *Ui, theme: *const Theme, said: *const contexts.Note, open: *bool) !bool {
+fn foot(ui: *Ui, theme: *const Theme, said: *contexts.Note, open: *bool) !bool {
     try dialogs.foot(ui);
-    try dialogs.said(ui, theme, said.text());
+    try dialogs.said(ui, theme, said.shown(ui.input.edits));
     try dialogs.actions(ui, theme);
     if (try buttons.button(ui, theme, .{ .name = "cancel" }, messages.text("ui.common.cancel"), .{})) open.* = false;
     const saved = try buttons.button(ui, theme, .{ .name = "save" }, messages.text("ui.common.save"), .{ .kind = .primary });
@@ -112,12 +112,17 @@ pub const ProjectForm = struct {
         const all = try project_names.sorted(context.scratch, stores.Group, store.groups.values());
         _ = try ui.open(.{ .name = "groups" }, .{ .axis = .row, .gap = ui.px(theme.space.small) });
         const loose = kindOf(self.group == null);
-        if (try buttons.button(ui, theme, .{ .name = "none" }, messages.text("projects.ui.group.none"), .{ .kind = loose })) self.group = null;
+        if (try buttons.button(ui, theme, .{ .name = "none" }, messages.text("projects.ui.group.none"), .{ .kind = loose })) self.choose(ui, null);
         for (all, 0..) |group, index| {
             const kind = kindOf(same(self.group, group.id));
-            if (try buttons.button(ui, theme, .{ .index = index }, group.name, .{ .kind = kind })) self.group = group.id;
+            if (try buttons.button(ui, theme, .{ .index = index }, group.name, .{ .kind = kind })) self.choose(ui, group.id);
         }
         try ui.close();
+    }
+
+    fn choose(self: *ProjectForm, ui: *Ui, group: ?Id) void {
+        self.group = group;
+        ui.input.edits +%= 1;
     }
 };
 

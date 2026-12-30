@@ -56,4 +56,3 @@
 
 - As telas mostram só `pt_BR`; o `en_US` existe nos arquivos, escolher o idioma não foi decidido.
 - Todas as telas do desktop seguem o mesmo mês; o protótipo liga só Extrato e Parcelamentos.
-- `server`: a leitura do livro não filtra o usuário no próprio SQL; a conferência é feita antes, na rota.

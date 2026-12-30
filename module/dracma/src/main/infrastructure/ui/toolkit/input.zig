@@ -46,6 +46,8 @@ pub const Event = union(enum) {
 
 /// What came since the last frame.
 pub const Frame = struct {
+    /// Goes up each time the person changes what a screen holds (typed or picked): a refusal shown before it goes.
+    edits: u32 = 0,
     pointer: ?[2]i32 = null,
     down: bool = false,
     /// The button went down, or up, at least once.

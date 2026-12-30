@@ -62,7 +62,9 @@ pub fn calendar(ui: *Ui, theme: *const themes.Theme, key: uis.Key, value: *Date,
     const day = picked orelse return false;
     picker.open = false;
     defer value.* = day;
-    return day.serial() != value.serial();
+    const changed = day.serial() != value.serial();
+    if (changed) ui.input.edits +%= 1;
+    return changed;
 }
 
 /// Arrows and Page Up/Down move the day the keyboard is on.

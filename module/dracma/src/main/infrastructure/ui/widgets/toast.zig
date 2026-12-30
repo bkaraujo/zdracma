@@ -163,3 +163,30 @@ fn cut(line: []const u8) []const u8 {
     while (end > 0 and line[end] & 0xC0 == 0x80) end -= 1;
     return line[0..end];
 }
+
+/// A line kept from one frame to the next (what a refusal said): the scratch is gone by the next frame.
+pub const Note = struct {
+    buffer: [240]u8 = undefined,
+    len: u8 = 0,
+    /// `Ui.edits` when it was first shown; null until then.
+    seen: ?u32 = null,
+
+    /// What to show: nothing once the person changed something after the line first showed (`docs/LEIAUTE.md` §2.1).
+    pub fn shown(self: *Note, edits: u32) []const u8 {
+        const first = self.seen orelse edits;
+        self.seen = first;
+        if (first != edits) self.len = 0;
+        return self.text();
+    }
+
+    pub fn set(self: *Note, line: []const u8) void {
+        self.seen = null;
+        const size = @min(line.len, self.buffer.len);
+        @memcpy(self.buffer[0..size], line[0..size]);
+        self.len = @intCast(size);
+    }
+
+    pub fn text(self: *const Note) []const u8 {
+        return self.buffer[0..self.len];
+    }
+};

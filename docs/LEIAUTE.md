@@ -41,7 +41,7 @@ Onde a pessoa digita e grava, o erro aparece numa linha própria, logo acima dos
 - Texto mais longo que a linha é cortado com reticências. Na web o texto inteiro fica no `title` (aparece ao passar o
   mouse).
 - Some (fica vazia) assim que a pessoa muda o que digitou ou a ação dá certo.
-- Desktop: `dialogs.said` (`widgets/dialog.zig`). Web: `App.saidLine()` (`app.js`), classe `.said.reserved`.
+- Desktop: `dialogs.said` (`widgets/dialog.zig`), com o texto de `Note.shown` (`widgets/toast.zig`), que esvazia quando a pessoa digita ou escolhe algo. Web: `App.saidLine()` (`app.js`), classe `.said.reserved`; `App.unsaid` esvazia as linhas de uma parte ao digitar ou escolher.
 
 Telas: Entrar, Criar usuário, Novo livro (Escolher livro), Livro e membros (nome, convite, exclusão), todos os diálogos
 (lançamento, conta, projeto, grupo, item, exclusões, a senha do modo administrador), Configuração, Importação (passo do arquivo), Orçamento (acima da
