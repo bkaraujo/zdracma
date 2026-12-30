@@ -41,7 +41,8 @@ pub fn run(init: std.process.Init, app: apps.App) !void {
     };
     const options: sessions.Options = .{
         .title = "dracma",
-        .app_id = "br.comunidade.dracma",
+        .app_id = @import("infrastructure/ui/platform/linux/launcher.zig").app_id,
+        .icon = &@import("infrastructure/ui/gfx/images.zig").window_icon,
         .screen = address.screen,
         .cookie = x_system.cookie(init.arena.allocator(), init.environ_map, address.number),
     };

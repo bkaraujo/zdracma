@@ -5,3 +5,5 @@
 **Restrições.** Mesmo contrato de `../app.zig`; teclado compartilha `../xkb/` (o mapa vem das tabelas do servidor: `GetKeyboardMapping` e `GetModifierMapping`). Sem decoração própria, sem `INCR`, só socket Unix.
 
 **Encaixe na arquitetura.** Escolhido por `../linux/backend.zig` se houver `DISPLAY` e não `WAYLAND_DISPLAY`.
+
+**Ícone.** A janela leva o logo em `_NET_WM_ICON` (`images.window_icon`, 64×64); se não couber numa requisição, abre sem ele.

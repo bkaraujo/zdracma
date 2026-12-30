@@ -53,6 +53,8 @@ const appimage_targets = [_]AppImage{
 const appimage_runtime_url = "https://github.com/AppImage/type2-runtime/releases/download/20251108";
 /// What the AppImage has besides `dracma`: its `.desktop`.
 const appimage_dir = "build/appimage";
+/// The icon of the app, 256 by 256: the one the desktop client installs (`platform/linux/launcher.zig`).
+const app_icon = "module/dracma/src/main/infrastructure/ui/platform/linux/icon.png";
 
 /// The Docker images of `zig build docker`, for each CPU of `musl_targets`: the binary of `zig build musl` under
 /// `/opt/dracma` with the messages and the `application.yaml` of the image (`build/docker/<image>.yaml`), and nothing
@@ -268,7 +270,7 @@ fn addAppImage(b: *std.Build, checked: Checks, optimize: std.lang.Optimize) void
         _ = dir.addCopyFile(b.path("application.yaml"), "usr/bin/application.yaml");
         _ = dir.addCopyDirectory(b.path(messages_dir), "usr/bin/" ++ messages_dir, .{});
         _ = dir.addCopyFile(b.path(appimage_dir ++ "/dracma.desktop"), "dracma.desktop");
-        _ = dir.addCopyFile(b.path(web_dir ++ "/favicon.png"), "dracma.png");
+        _ = dir.addCopyFile(b.path(app_icon), "dracma.png");
 
         const pack = b.addRunArtifact(tool);
         pack.addArg(appimage.runtime_sha256);

@@ -6,6 +6,7 @@ const Allocator = std.mem.Allocator;
 
 const logger = @import("commons/logger.zig");
 const apps = @import("infrastructure/ui/platform/app.zig");
+const launcher = @import("infrastructure/ui/platform/linux/launcher.zig");
 const sessions = @import("infrastructure/ui/platform/linux/session.zig");
 const system = @import("infrastructure/ui/platform/linux/system.zig");
 const windows = @import("infrastructure/ui/platform/linux/window.zig");
@@ -14,6 +15,8 @@ const xcursor = @import("infrastructure/ui/platform/linux/xcursor.zig");
 const module_name: []const u8 = "dracma.infrastructure.ui.platform.linux";
 pub fn main(init: std.process.Init, app: apps.App) void {
     const environment = init.environ_map;
+    // Before the window: the desktop looks for its icon when it is shown.
+    list(init) catch |err| logger.warn(module_name, "desktop entry not written: {t}", .{err});
 
     const backends = @import("infrastructure/ui/platform/linux/backend.zig");
     const backend = backends.pick(environment.get("WAYLAND_DISPLAY"), environment.get("DISPLAY"));
@@ -25,6 +28,24 @@ pub fn main(init: std.process.Init, app: apps.App) void {
 }
 
 var shm_context: u8 = 0;
+
+/// Keeps the app's entry and icon where the desktop looks for them. Not with `DRACMA_CONFIG`: the entry would open the
+/// app without it, on another configuration.
+fn list(init: std.process.Init) !void {
+    const environment = init.environ_map;
+    if (environment.get("DRACMA_CONFIG") != null) return;
+    const arena = init.arena.allocator();
+    const where = try launcher.dataHome(arena, environment.get("XDG_DATA_HOME"), environment.get("HOME")) orelse return error.NoHome;
+    const args = try init.minimal.args.toSlice(arena);
+    const executable = try std.process.executablePathAlloc(init.io, arena);
+    const program: launcher.Program = .{
+        .path = launcher.programPath(executable, environment.get("APPIMAGE"), environment.get("APPDIR")),
+        .mode = if (args.len > 1) args[1] else "",
+    };
+    const dir = try std.Io.Dir.cwd().createDirPathOpen(init.io, where, .{});
+    defer dir.close(init.io);
+    if (try launcher.install(init.io, arena, dir, where, program)) logger.debug(module_name, "desktop entry written", .{});
+}
 
 fn run(init: std.process.Init, app: apps.App) !void {
     logger.trace(module_name, "starting", .{});
@@ -51,7 +72,7 @@ fn run(init: std.process.Init, app: apps.App) !void {
     var themes: xcursor.Themes = .init(init.gpa, cursorSettings(init.environ_map), system.reader);
     defer themes.deinit();
     services.cursors = themes.source();
-    const options: sessions.Options = .{ .title = "dracma", .app_id = "br.comunidade.dracma" };
+    const options: sessions.Options = .{ .title = "dracma", .app_id = launcher.app_id };
     var session: sessions.Session = try .init(init.gpa, source, services, options);
     defer {
         session.deinit();

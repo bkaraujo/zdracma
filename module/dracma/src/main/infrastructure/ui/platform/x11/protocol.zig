@@ -72,6 +72,7 @@ pub const property_replace = 0;
 /// The atoms the server has from the start.
 pub const atom_none = 0;
 pub const atom_atom = 4;
+pub const atom_cardinal = 6;
 pub const atom_resource_manager = 23;
 pub const atom_string = 31;
 pub const atom_wm_name = 39;
@@ -113,6 +114,7 @@ pub const Atom = enum {
     wm_protocols,
     wm_delete_window,
     net_wm_name,
+    net_wm_icon,
     utf8_string,
     clipboard,
     targets,
@@ -126,6 +128,7 @@ pub const Atom = enum {
             .wm_protocols => "WM_PROTOCOLS",
             .wm_delete_window => "WM_DELETE_WINDOW",
             .net_wm_name => "_NET_WM_NAME",
+            .net_wm_icon => "_NET_WM_ICON",
             .utf8_string => "UTF8_STRING",
             .clipboard => "CLIPBOARD",
             .targets => "TARGETS",
