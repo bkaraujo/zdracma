@@ -45,6 +45,8 @@ pub const Listed = union(enum) {
     installments: Range,
     /// Those with a leg in the days.
     days: Range,
+    /// Those with a leg of an account of money (bank or cash) in the days.
+    money: Range,
 };
 const Range = @import("domain/ledger/period.zig").Range;
 

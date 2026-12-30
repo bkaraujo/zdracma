@@ -387,6 +387,7 @@ fn expectTotals(connection: *pg.Connection, scratch: std.mem.Allocator, whole: *
     try screens.installments();
     try screens.budgets();
     try screens.statements();
+    try screens.home();
 }
 
 /// Each screen, worked out on what it reads of the ledger and on the ledger whole.
@@ -478,6 +479,24 @@ const Screens = struct {
             }
         }
         try std.testing.expect(opened > 0);
+    }
+
+    /// Início, with each number of months it shows.
+    fn home(self: Screens) !void {
+        const overview = @import("application/usecases/overview_use_case.zig");
+        const date = @import("domain/shared/date.zig");
+        var moved: usize = 0;
+        for ([_]u16{ 1, 3, 6, 12 }) |span| {
+            for ([_]i32{ -5, 0, 2 }) |later| {
+                const today = date.addMonths(day, later);
+                var part = try self.read(overview.homePart(today, span));
+                defer part.deinit();
+                const expected = try (overview.OverviewUseCase{ .ledger = self.whole }).home(self.scratch, today, span);
+                try std.testing.expectEqualDeep(expected, try (overview.OverviewUseCase{ .ledger = &part.ledger }).home(self.scratch, today, span));
+                moved += @intFromBool(!expected.incoming.isZero());
+            }
+        }
+        try std.testing.expect(moved > 0);
     }
 
     /// Parcelamentos, month by month.
