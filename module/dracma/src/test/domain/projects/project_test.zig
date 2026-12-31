@@ -317,7 +317,7 @@ test "an archived project is read only, out of reach of items and entries, until
     try equalText("project.archived", (try items.unlink(&b.ledger, a, paint, spec.id)).refused.key);
     const update: entries.Change = .{ .update = .{ .id = spec.id, .description = "Outra", .legs = spec.legs, .source = b.source() } };
     try book.expectKey("project.archived", try write(&b, update, &.{}));
-    try equalText("project.archived", @import("domain/ledger/create.zig").delete(&b.ledger, spec.id).refused.key);
+    try equalText("project.archived", @import("domain/ledger.zig").transaction.creation.delete(&b.ledger, spec.id).refused.key);
     const other = try b.draft(d(2027, 1, 6), &.{ out(fixture.bank_a, 10), in(fixture.market, 10) });
     try book.expectKey("project.archived", try write(&b, .{ .create = other }, &.{onItem(fixture.market, works, floor)}));
     try book.expectKey("project.archived", try write(&b, .{ .create = other }, &.{fresh(fixture.market, null, gone)}));

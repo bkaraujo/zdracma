@@ -5,7 +5,7 @@ const Allocator = std.mem.Allocator;
 
 const date = @import("commons/time.zig").date;
 const periods = @import("domain/ledger/period.zig");
-const model = @import("domain/ledger/transaction.zig");
+const model = @import("domain/ledger/transaction/types.zig");
 const Leg = model.Leg;
 const Transaction = model.Transaction;
 const ledgers = @import("domain/ledger/types.zig");
@@ -200,6 +200,6 @@ fn touchesAny(transaction: Transaction, members: *const periods.Members) bool {
 }
 
 fn newer(context: void, a: Line, b: Line) bool {
-    const queries = @import("domain/ledger/queries.zig");
+    const queries = @import("domain/ledger/transaction/queries.zig");
     return queries.newer(context, a.tx.*, b.tx.*);
 }

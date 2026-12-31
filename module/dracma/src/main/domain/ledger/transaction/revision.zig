@@ -5,7 +5,7 @@ const Allocator = std.mem.Allocator;
 const charts = @import("domain/ledger/chart/types.zig");
 const Chart = charts.Chart;
 const installments = @import("domain/ledger/installments.zig");
-const model = @import("domain/ledger/transaction.zig");
+const model = @import("domain/ledger/transaction/types.zig");
 const Leg = model.Leg;
 const Transaction = model.Transaction;
 const ids = @import("domain/shared.zig").id;
@@ -25,14 +25,14 @@ pub const Sent = struct { purchase: Transaction, legs: []const Leg, source: ids.
 pub fn revised(chart: *const Chart, scratch: Allocator, sent: Sent) Allocator.Error!Outcome {
     const kept = stored(sent.purchase) orelse return splits;
 
-    const creation = @import("domain/ledger/create.zig");
+    const creation = @import("domain/ledger/transaction/creation.zig");
     if (creation.isPurchase(sent.legs)) return redistributed(scratch, sent, kept);
     for (sent.legs) |leg| {
         if (leg.installment == null) return splits;
     }
     if (!follows(chart, sent, kept)) return splits;
 
-    const check = @import("domain/ledger/check.zig");
+    const check = @import("domain/ledger/transaction/check.zig");
     if (try check.uneven(chart, scratch, sent.purchase.legs, sent.legs)) |refused| return .{ .refused = refused };
     return .{ .done = sent.legs };
 }

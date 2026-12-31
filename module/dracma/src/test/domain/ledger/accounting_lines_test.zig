@@ -10,8 +10,8 @@ const d = t.d;
 const in = t.in;
 const out = t.out;
 const fixture = @import("../fixture.zig");
-const lines = @import("domain/ledger/lines.zig");
-const reversal = @import("domain/ledger/reversal.zig");
+const lines = @import("domain/ledger.zig").transaction.lines;
+const reversal = @import("domain/ledger.zig").transaction.reversal;
 
 test "a split pairs by parts; the lines write their legs again, the same" {
     var book: Book = try .init(gpa);
@@ -31,7 +31,7 @@ test "a split pairs by parts; the lines write their legs again, the same" {
     try equal(@as(usize, 0), (try lines.of(book.scratch(), stored, .undoing)).len);
     const legs = try lines.legsOf(book.scratch(), found, book.source());
     try equal(@as(usize, 4), legs.len);
-    try equal(@as(i64, 5000), (@import("domain/ledger/transaction.zig").Transaction{ .id = spec.id, .date = stored.date, .legs = legs }).amount().cents);
+    try equal(@as(i64, 5000), (@import("domain/ledger.zig").transaction.Transaction{ .id = spec.id, .date = stored.date, .legs = legs }).amount().cents);
     try t.expectDone(try book.update(spec.id, legs));
     const moved = try lines.legsOf(book.scratch(), try lines.of(book.scratch(), book.get(spec.id), .purchase), book.source());
     try t.expectDone(try book.send(.{ .id = spec.id, .description = "Loja", .date = d(2026, 12, 15), .legs = moved, .source = book.source() }));
@@ -52,7 +52,7 @@ test "installments are lines of their own, each on its day; reversals and refund
     const undoing = try lines.of(book.scratch(), book.get(plan), .undoing);
     try equal(@as(usize, 2), undoing.len);
     try equal(fixture.card, undoing[0].to);
-    try equal(@import("domain/ledger/transaction.zig").LegKind.reversal, undoing[0].kind);
+    try equal(@import("domain/ledger.zig").transaction.LegKind.reversal, undoing[0].kind);
     const kept = try reversal.kept(book.scratch(), book.get(plan));
     try equal(@as(usize, 2), kept.days.len);
     try equal(d(2026, 12, 20), kept.days[0].day);
@@ -78,14 +78,14 @@ test "legs of nothing and legs of one side only make no line" {
     defer book.deinit();
     var legs = [_]t.Leg{ in(fixture.market, 10), out(fixture.card, 0), in(fixture.rent, 0) };
     legs[2].item = fixture.id(9);
-    const lonely: @import("domain/ledger/transaction.zig").Transaction = .{ .id = fixture.id(1), .date = d(2026, 1, 1), .legs = legs[0..1] };
+    const lonely: @import("domain/ledger.zig").transaction.Transaction = .{ .id = fixture.id(1), .date = d(2026, 1, 1), .legs = legs[0..1] };
     try equal(@as(usize, 0), (try lines.of(book.scratch(), lonely, .purchase)).len);
-    const empty: @import("domain/ledger/transaction.zig").Transaction = .{ .id = fixture.id(2), .date = d(2026, 1, 1), .legs = legs[1..] };
+    const empty: @import("domain/ledger.zig").transaction.Transaction = .{ .id = fixture.id(2), .date = d(2026, 1, 1), .legs = legs[1..] };
     const nothing = try lines.of(book.scratch(), empty, .purchase);
     try equal(@as(usize, 1), nothing.len);
     try equal(fixture.id(9), nothing[0].item.?);
     const two = [_]t.Leg{ out(fixture.card, 3), out(fixture.bank_a, 2), in(fixture.market, 5) };
-    const joined: @import("domain/ledger/transaction.zig").Transaction = .{ .id = fixture.id(4), .date = d(2026, 1, 1), .legs = &two };
+    const joined: @import("domain/ledger.zig").transaction.Transaction = .{ .id = fixture.id(4), .date = d(2026, 1, 1), .legs = &two };
     const parts = try lines.of(book.scratch(), joined, .purchase);
     try equal(@as(usize, 2), parts.len);
     try equal(fixture.bank_a, parts[1].from);
@@ -94,7 +94,7 @@ test "legs of nothing and legs of one side only make no line" {
     paid[0].memo = "x";
     paid[1].kind = .refund;
     paid[1].direction = .outgoing;
-    const odd: @import("domain/ledger/transaction.zig").Transaction = .{ .id = fixture.id(3), .date = d(2026, 1, 1), .legs = &paid };
+    const odd: @import("domain/ledger.zig").transaction.Transaction = .{ .id = fixture.id(3), .date = d(2026, 1, 1), .legs = &paid };
     const kept = try reversal.kept(book.scratch(), odd);
     // One without the memo is kept, as the refund of no item.
     try equal(@as(usize, 2), kept.refunds.len);

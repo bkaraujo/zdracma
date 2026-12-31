@@ -149,7 +149,7 @@ pub const Entry = struct {
             .category = self.to,
         };
 
-        const model = @import("domain/ledger/transaction.zig");
+        const model = @import("domain/ledger.zig").transaction;
         var legs: [2]model.Leg = undefined;
         const spec = switch (uses.launched(asked, &legs, .{ .random = context.book.io })) {
             .done => |value| value,

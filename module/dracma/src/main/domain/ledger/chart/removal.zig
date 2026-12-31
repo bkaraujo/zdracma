@@ -19,7 +19,7 @@ pub fn delete(ledger: *const Ledger, spec: Deletion) refusal.Outcome(Deletion) {
 
     if (holdsArchived(ledger, spec.account)) return .{ .refused = Refusal.rule("project.archived") };
 
-    const queries = @import("domain/ledger/queries.zig");
+    const queries = @import("domain/ledger/transaction/queries.zig");
     const count = queries.count(ledger, spec.account);
     if (count == 0) return .{ .done = spec };
     const into = spec.rebase orelse return .{ .refused = Refusal.rule("account.rebase.required").with("count", .{ .plain = count }) };
@@ -46,7 +46,7 @@ pub fn apply(ledger: *Ledger, scratch: Allocator, spec: Deletion) Allocator.Erro
 }
 
 fn rebase(ledger: *Ledger, scratch: Allocator, account: Id, into: Id) Allocator.Error!void {
-    const model = @import("domain/ledger/transaction.zig");
+    const model = @import("domain/ledger/transaction/types.zig");
     // By index: writing may move the list.
     for (0..ledger.transactions.all().len) |i| {
         const transaction = ledger.transactions.all()[i];

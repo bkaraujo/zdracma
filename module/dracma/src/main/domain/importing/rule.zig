@@ -120,7 +120,7 @@ pub fn save(rules: *const Rules, chart: *const Chart, a: Allocator, spec: Spec) 
         if (!isCategory(chart, category) and !keeps(rules, chart, spec.id, category)) return .{ .refused = .validation("rule.category.invalid") };
     }
 
-    const check = @import("domain/ledger/check.zig");
+    const check = @import("domain/ledger.zig").transaction.check;
     const result: Rule = .{
         .id = spec.id,
         .prefix = prefix,

@@ -345,7 +345,7 @@ test "client mode: the drawer waits for the entry, and leaves what is older than
     try desk.click(rows.at(0).child("tools").child("reverse"));
     try setup.land();
     var found = book.replica.ledger.transactions.find(id).?.*;
-    var kept: std.ArrayList(@import("domain/ledger/transaction.zig").Leg) = .empty;
+    var kept: std.ArrayList(@import("domain/ledger.zig").transaction.Leg) = .empty;
     for (found.legs) |leg| {
         if (leg.kind == .purchase) try kept.append(desk.keep.allocator(), leg);
     }

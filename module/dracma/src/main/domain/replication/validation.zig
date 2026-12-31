@@ -10,9 +10,9 @@ const Allocator = std.mem.Allocator;
 const rules = @import("domain/importing/rule.zig");
 const chart_edit = @import("domain/ledger.zig").chart.edit;
 const charts = @import("domain/ledger.zig").chart;
-const legs_check = @import("domain/ledger/check.zig");
+const legs_check = @import("domain/ledger.zig").transaction.check;
+const model = @import("domain/ledger.zig").transaction;
 const closing = @import("domain/ledger/closing.zig");
-const model = @import("domain/ledger/transaction.zig");
 const items = @import("domain/projects/item.zig");
 const projects = @import("domain/projects/project.zig");
 const events = @import("domain/replication/event.zig");
@@ -55,7 +55,7 @@ fn decide(replica: *const replicas.Replica, scratch: Allocator, payload: events.
     const store = &ledger.projects;
 
     const budgets = @import("domain/budget/budget.zig");
-    const creation = @import("domain/ledger/create.zig");
+    const creation = @import("domain/ledger.zig").transaction.creation;
     const removal = @import("domain/ledger.zig").chart.removal;
     return switch (payload) {
         .ledger_created, .transaction_held => .{ .refused = not_a_change },

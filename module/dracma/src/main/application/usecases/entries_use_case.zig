@@ -313,8 +313,8 @@ pub fn installmentsPart(month: date.YearMonth) shared.Part {
 
 /// The transaction Lançar asks for: the value leaves one side for the other, in installments when more than one.
 /// Refused when a side is missing; the ledger decides the rest.
-pub fn launched(launch: Launch, legs: *[2]@import("domain/ledger/transaction.zig").Leg, source: ids.Source) LaunchOutcome {
-    const creation = @import("domain/ledger/create.zig");
+pub fn launched(launch: Launch, legs: *[2]@import("domain/ledger.zig").transaction.Leg, source: ids.Source) LaunchOutcome {
+    const creation = @import("domain/ledger.zig").transaction.creation;
     const account = launch.account orelse return .{ .refused = sides };
     const category = launch.category orelse return .{ .refused = sides };
     const amount: Money = .of(@intCast(@min(@abs(launch.cents), @as(u64, std.math.maxInt(i64)))));
@@ -335,7 +335,7 @@ pub fn launched(launch: Launch, legs: *[2]@import("domain/ledger/transaction.zig
     } };
 }
 
-pub const LaunchOutcome = @import("domain/shared.zig").refusal.Outcome(@import("domain/ledger/create.zig").CreateSpec);
+pub const LaunchOutcome = @import("domain/shared.zig").refusal.Outcome(@import("domain/ledger.zig").transaction.creation.CreateSpec);
 
 /// Why `launched` refuses: the account or the category was not picked.
 const sides = Refusal.validation("entry.sides.required");

@@ -16,7 +16,7 @@ pub const ParsedLine = struct { date: date.Date, name: []const u8, amount: money
 /// The line with the name a transaction takes: composed, without spaces at the ends, and cut where it is too long.
 pub fn clean(a: Allocator, line: ParsedLine) Allocator.Error!ParsedLine {
     const texts = @import("commons/text.zig");
-    const checks = @import("domain/ledger/check.zig");
+    const checks = @import("domain/ledger.zig").transaction.check;
     var result = line;
     result.name = texts.strip(texts.cut(texts.strip(try texts.compose(a, line.name)), checks.description_max));
     return result;

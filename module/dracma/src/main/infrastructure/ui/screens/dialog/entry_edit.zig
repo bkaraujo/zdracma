@@ -6,8 +6,8 @@
 const std = @import("std");
 
 const date = @import("commons/time.zig").date;
-const lines = @import("domain/ledger/lines.zig");
-const model = @import("domain/ledger/transaction.zig");
+const lines = @import("domain/ledger.zig").transaction.lines;
+const model = @import("domain/ledger.zig").transaction;
 const Transaction = model.Transaction;
 const ids = @import("domain/shared.zig").id;
 const Id = ids.Id;

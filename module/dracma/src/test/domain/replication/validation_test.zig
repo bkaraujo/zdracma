@@ -118,7 +118,7 @@ test "what breaks the rules of the domain is refused, as the screens would refus
         if (account.type == .bank and account.parent != null) break account.id;
     } else unreachable;
 
-    const model = @import("domain/ledger/transaction.zig");
+    const model = @import("domain/ledger.zig").transaction;
     const Money = @import("domain/shared.zig").money.Money;
     const outgoing: model.Leg = .{ .id = @splat(0x51), .account = bank, .direction = .outgoing, .amount = Money.of(1000) };
     const incoming: model.Leg = .{ .id = @splat(0x52), .account = expense, .direction = .incoming, .amount = Money.of(1000) };
@@ -226,7 +226,7 @@ test "the server takes the reversal of a purchase paid at once in the month clos
     var book: kits.Book = try .init(gpa);
     defer book.deinit();
     const id = try book.pay(100, kits.d(2026, 10, 15));
-    const reversal = @import("domain/ledger/reversal.zig");
+    const reversal = @import("domain/ledger.zig").transaction.reversal;
     const days = [_]reversal.Day{.{ .installment = 0, .day = kits.d(2026, 11, 5) }};
     book.ledger.close(.{ .year = 2026, .month = 10 });
     const reversed = (try reversal.reverse(&book.ledger, book.scratch(), .{ .id = id, .days = &days, .source = book.source() })).done;
@@ -363,7 +363,7 @@ test "the server takes a purchase as long as one may be, and refuses more legs o
     var fixed: std.heap.FixedBufferAllocator = .init(room);
     try equalText("", key(try validation.check(&replica, fixed.allocator(), .{ .transaction_written = sent })));
 
-    const checks = @import("domain/ledger/check.zig");
+    const checks = @import("domain/ledger.zig").transaction.check;
     var crowded = sent;
     const many = try scratch.alloc(kits.Leg, checks.legs_max + 1);
     @memset(many, legs[0]);

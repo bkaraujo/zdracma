@@ -6,7 +6,7 @@ const pending = @import("domain/importing/pending.zig");
 const Pending = pending.Pending;
 const reviews = @import("domain/importing/review.zig");
 const rules = @import("domain/importing/rule.zig");
-const model = @import("domain/ledger/transaction.zig");
+const model = @import("domain/ledger.zig").transaction;
 const links = @import("domain/projects/link.zig");
 pub const Link = links.Link;
 const Money = @import("domain/shared.zig").money.Money;
@@ -22,7 +22,7 @@ pub fn write(into: *Pending, line: reviews.Line, entry: pending.Entry) Allocator
     const texts = @import("commons/text.zig");
     const description = texts.strip(entry.description);
 
-    const creation = @import("domain/ledger/create.zig");
+    const creation = @import("domain/ledger.zig").transaction.creation;
     const spec: creation.CreateSpec = .{
         .id = into.source.next(),
         .name = line.parsed.name,

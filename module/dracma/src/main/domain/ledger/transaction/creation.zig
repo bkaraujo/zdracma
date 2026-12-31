@@ -4,10 +4,10 @@ const std = @import("std");
 const Allocator = std.mem.Allocator;
 
 const date = @import("commons/time.zig").date;
-const check = @import("domain/ledger/check.zig");
 const closing = @import("domain/ledger/closing.zig");
 const installments = @import("domain/ledger/installments.zig");
-const model = @import("domain/ledger/transaction.zig");
+const check = @import("domain/ledger/transaction/check.zig");
+const model = @import("domain/ledger/transaction/types.zig");
 const Leg = model.Leg;
 const Transaction = model.Transaction;
 const ledgers = @import("domain/ledger/types.zig");
@@ -44,7 +44,7 @@ pub fn create(ledger: *const Ledger, scratch: Allocator, spec: CreateSpec) Alloc
     if (closing.daysRefusal(draft)) |refused| return .{ .refused = refused };
     if (closing.allowCreate(ledger, draft)) |refused| return .{ .refused = refused };
 
-    const marks = @import("domain/ledger/marks.zig");
+    const marks = @import("domain/ledger/transaction/marks.zig");
     return .{ .done = try marks.resolve(scratch, null, draft) };
 }
 

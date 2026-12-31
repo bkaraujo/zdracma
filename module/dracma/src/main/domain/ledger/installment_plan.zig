@@ -3,7 +3,7 @@ const std = @import("std");
 const Allocator = std.mem.Allocator;
 
 const date = @import("commons/time.zig").date;
-const model = @import("domain/ledger/transaction.zig");
+const model = @import("domain/ledger/transaction/types.zig");
 const Transaction = model.Transaction;
 const ledgers = @import("domain/ledger/types.zig");
 const Ledger = ledgers.Ledger;
@@ -70,7 +70,7 @@ pub fn of(ledger: *const Ledger, a: Allocator, month: date.YearMonth) Allocator.
     var total: Money = .zero;
     var remaining: Money = .zero;
 
-    const queries = @import("domain/ledger/queries.zig");
+    const queries = @import("domain/ledger/transaction/queries.zig");
     for (try queries.installed(ledger, a)) |transaction| {
         const plan = planOf(transaction, month) orelse continue;
         try plans.append(a, plan);

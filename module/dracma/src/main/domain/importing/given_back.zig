@@ -6,9 +6,9 @@ const documents = @import("domain/importing/document.zig");
 const targets = @import("domain/importing/targets.zig");
 const ledgers = @import("domain/ledger.zig");
 const Ledger = ledgers.Ledger;
-const reversal = @import("domain/ledger/reversal.zig");
-const model = @import("domain/ledger/transaction.zig");
+const model = @import("domain/ledger.zig").transaction;
 const Transaction = model.Transaction;
+const reversal = @import("domain/ledger.zig").transaction.reversal;
 const ids = @import("domain/shared.zig").id;
 const refusals = @import("domain/shared.zig").refusal;
 

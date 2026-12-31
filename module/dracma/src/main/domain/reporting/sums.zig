@@ -5,10 +5,10 @@ const Allocator = std.mem.Allocator;
 const date = @import("commons/time.zig").date;
 const ledgers = @import("domain/ledger.zig");
 const Ledger = ledgers.Ledger;
-const periods = @import("domain/ledger/period.zig");
-const model = @import("domain/ledger/transaction.zig");
+const model = @import("domain/ledger.zig").transaction;
 const Leg = model.Leg;
 const Transaction = model.Transaction;
+const periods = @import("domain/ledger/period.zig");
 const ids = @import("domain/shared.zig").id;
 const Id = ids.Id;
 const money = @import("domain/shared.zig").money;
@@ -111,6 +111,6 @@ fn counts(ledger: *const Ledger, transaction: Transaction, leg: Leg, spec: Entri
 }
 
 fn newer(context: void, a: Entry, b: Entry) bool {
-    const queries = @import("domain/ledger/queries.zig");
+    const queries = @import("domain/ledger.zig").transaction.queries;
     return queries.newer(context, a.transaction, b.transaction);
 }

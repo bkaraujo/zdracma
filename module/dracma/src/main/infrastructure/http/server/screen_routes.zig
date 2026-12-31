@@ -254,7 +254,7 @@ fn launch(context: ?*anyopaque, req: *web.WebRequest) anyerror!http.Response {
     const asked = wire.launchFrom(body, ids.random(self.io)) catch {
         return answers.refused(req.arena, Refusal.validation("ledger.change.invalid"), .unprocessable_content);
     };
-    var legs: [2]@import("domain/ledger/transaction.zig").Leg = undefined;
+    var legs: [2]@import("domain/ledger.zig").transaction.Leg = undefined;
     const spec = switch (entries.launched(asked, &legs, .{ .random = self.io })) {
         .done => |value| value,
         .refused => |refusal| return answers.refused(req.arena, refusal, .unprocessable_content),
@@ -804,7 +804,7 @@ fn specOf(id: ids.Id, body: wire.AccountSpec) @import("domain/ledger.zig").chart
 
 /// What a write asks of the use case of changes.
 const Asked = union(enum) {
-    create: @import("domain/ledger/create.zig").CreateSpec,
+    create: @import("domain/ledger.zig").transaction.creation.CreateSpec,
     delete: ids.Id,
     account_create: @import("domain/ledger.zig").chart.edit.CreateSpec,
     account_change: @import("domain/ledger.zig").chart.edit.UpdateSpec,
@@ -892,16 +892,16 @@ fn drawn(use_case: anytype, loaded: *Loaded, arena: Allocator, asked: DrawerAske
 /// What the drawer asks to reverse, or to take back, as the ledger's spec.
 fn reversed(use_case: anytype, ledger: anytype, arena: Allocator, sent: struct { source: ids.Source, what: Undoing }) !?Refusal {
     const source, const asked = .{ sent.source, sent.what };
-    const lines = @import("domain/ledger/lines.zig");
+    const lines = @import("domain/ledger.zig").transaction.lines;
     const ledger_wire = @import("infrastructure/http/wire/ledger_wire.zig");
-    const found = ledger.transactions.find(asked.id) orelse return @import("domain/ledger/create.zig").missing(asked.id);
+    const found = ledger.transactions.find(asked.id) orelse return @import("domain/ledger.zig").transaction.creation.missing(asked.id);
     const invalid = Refusal.validation("ledger.change.invalid");
     if (asked.body.undo) {
         const list = try lines.of(arena, found.*, .undoing);
         if (asked.body.number >= list.len) return invalid;
         return use_case.reverseTransaction(arena, try drawers.undoing(arena, found, list[asked.body.number], source));
     }
-    const day: @import("domain/ledger/reversal.zig").Day = .{
+    const day: @import("domain/ledger.zig").transaction.reversal.Day = .{
         .installment = std.math.cast(u16, asked.body.number) orelse return invalid,
         .day = ledger_wire.day(asked.body.day) catch return invalid,
     };

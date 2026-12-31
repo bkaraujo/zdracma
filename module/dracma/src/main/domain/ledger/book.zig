@@ -10,7 +10,7 @@ pub fn init(gpa: Allocator, id: Id, roots: [5]Id) Allocator.Error!Ledger {
     const Chart = @import("domain/ledger/chart/types.zig").Chart;
     const chart: Chart = try .init(gpa, roots);
 
-    const Transactions = @import("domain/ledger/store.zig").Transactions;
+    const Transactions = @import("domain/ledger/transaction/types.zig").Transactions;
     const transactions: Transactions = .init(gpa);
     return .{ .id = id, .chart = chart, .transactions = transactions, .budgets = .init(gpa), .projects = .init(gpa), .rules = .init(gpa) };
 }

@@ -2,9 +2,9 @@
 //! was written.
 const std = @import("std");
 
-const creation = @import("domain/ledger/create.zig");
-const reversals = @import("domain/ledger/reversal.zig");
-const updates = @import("domain/ledger/update.zig");
+const creation = @import("domain/ledger.zig").transaction.creation;
+const reversals = @import("domain/ledger.zig").transaction.reversal;
+const updates = @import("domain/ledger.zig").transaction.update;
 const Id = @import("domain/shared.zig").id.Id;
 const Refusal = @import("domain/shared.zig").refusal.Refusal;
 const Context = @import("infrastructure/ui/screens/context.zig").Context;
