@@ -3,7 +3,7 @@
 const std = @import("std");
 const Allocator = std.mem.Allocator;
 
-const money = @import("domain/shared/money.zig");
+const money = @import("domain/shared.zig").money;
 
 /// The amount `source` is, whole; null when it is not one.
 pub fn of(a: Allocator, source: []const u8) Allocator.Error!?money.Money {

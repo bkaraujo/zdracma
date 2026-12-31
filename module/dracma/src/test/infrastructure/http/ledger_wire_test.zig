@@ -4,7 +4,7 @@ const expect = std.testing.expect;
 const expectError = std.testing.expectError;
 
 const events = @import("domain/replication/event.zig");
-const Money = @import("domain/shared/money.zig").Money;
+const Money = @import("domain/shared.zig").money.Money;
 const wire = @import("infrastructure/http/wire/ledger_wire.zig");
 
 fn id(n: u8) [16]u8 {

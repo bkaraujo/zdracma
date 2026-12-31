@@ -14,7 +14,7 @@ pub fn build(self: *Administration, here: Here, login: []const u8) !void {
     const texts = @import("infrastructure/ui/widgets/text.zig");
     const entry = @import("infrastructure/ui/screens/access/entry.zig");
 
-    const messages = @import("domain/shared/messages.zig");
+    const messages = @import("domain/shared.zig").messages;
     const closing = try dialogs.begin(ui, theme, .{ .name = "sudo" }, messages.text("admin.ui.sudo.title"), 460);
     const first = try messages.fill(here.scratch, "admin.ui.sudo.why", &.{.{ .name = "target", .value = .{ .text = self.target } }});
     try texts.label(ui, theme, .{ .name = "first" }, first, .{ .kind = .muted, .width = .{ .grow = 1 } });

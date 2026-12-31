@@ -12,9 +12,9 @@ const rules = @import("domain/importing/rule.zig");
 const targets = @import("domain/importing/targets.zig");
 const ledgers = @import("domain/ledger/ledger.zig");
 const Ledger = ledgers.Ledger;
-const ids = @import("domain/shared/id.zig");
+const ids = @import("domain/shared.zig").id;
 const Id = ids.Id;
-const refusals = @import("domain/shared/refusal.zig");
+const refusals = @import("domain/shared.zig").refusal;
 
 /// Only a `new` line may be written; a `duplicate` is already in the account, a `closed` one is of a closed month.
 pub const Status = enum { new, duplicate, closed };

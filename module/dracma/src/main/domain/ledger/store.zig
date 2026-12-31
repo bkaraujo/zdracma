@@ -4,7 +4,7 @@ const Allocator = std.mem.Allocator;
 
 const model = @import("domain/ledger/transaction.zig");
 const Transaction = model.Transaction;
-const ids = @import("domain/shared/id.zig");
+const ids = @import("domain/shared.zig").id;
 const Id = ids.Id;
 
 /// The transactions of a ledger. What `find` and `all` answer is valid until the next `put` or `remove`.

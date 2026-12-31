@@ -7,7 +7,7 @@ const Allocator = std.mem.Allocator;
 const LedgerParts = @import("application/ports/ledger_parts.zig").LedgerParts;
 const Part = @import("application/ports/shared_ledger.zig").Part;
 const reports = @import("application/usecases/screen_reports_use_case.zig");
-const Id = @import("domain/shared/id.zig").Id;
+const Id = @import("domain/shared.zig").id.Id;
 
 /// Reads through the port and computes; it owns nothing.
 pub const ScreenReadingUseCase = struct {

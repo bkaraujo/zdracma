@@ -4,7 +4,7 @@ const Allocator = std.mem.Allocator;
 
 const persistence = @import("commons/persistence.zig");
 const Transaction = @import("domain/ledger/transaction.zig").Transaction;
-const ids = @import("domain/shared/id.zig");
+const ids = @import("domain/shared.zig").id;
 const texts = @import("infrastructure/persistence/cell_text.zig");
 const tables = @import("infrastructure/persistence/transaction_table.zig");
 

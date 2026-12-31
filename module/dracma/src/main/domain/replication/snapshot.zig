@@ -7,7 +7,7 @@ const events = @import("domain/replication/event.zig");
 const Payload = events.Payload;
 const replicas = @import("domain/replication/replica.zig");
 const Replica = replicas.Replica;
-const ids = @import("domain/shared/id.zig");
+const ids = @import("domain/shared.zig").id;
 
 /// The payloads that rebuild `replica`, in order. `scratch` is an arena; the payloads borrow from it and the replica.
 pub fn state(scratch: Allocator, replica: *const Replica) Allocator.Error![]const Payload {

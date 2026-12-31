@@ -9,7 +9,7 @@ const records = @import("application/usecases/records_use_case.zig");
 const Row = records.Row;
 
 const Id = @FieldType(Row, "id");
-const messages = @import("domain/shared/messages.zig");
+const messages = @import("domain/shared.zig").messages;
 const contexts = @import("infrastructure/ui/screens/context.zig");
 const Context = contexts.Context;
 const removals = @import("infrastructure/ui/screens/dialog/account_removal.zig");

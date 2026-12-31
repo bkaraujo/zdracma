@@ -6,9 +6,9 @@ const std = @import("std");
 
 const chart_edit = @import("domain/ledger/chart_edit.zig");
 const kind = @import("domain/ledger/kind.zig");
-const ids = @import("domain/shared/id.zig");
+const ids = @import("domain/shared.zig").id;
 const Id = ids.Id;
-const messages = @import("domain/shared/messages.zig");
+const messages = @import("domain/shared.zig").messages;
 const contexts = @import("infrastructure/ui/screens/context.zig");
 const Context = contexts.Context;
 const waits = @import("infrastructure/ui/screens/wait.zig");

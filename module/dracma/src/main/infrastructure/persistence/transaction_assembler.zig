@@ -10,7 +10,7 @@ const Split = @import("infrastructure/persistence/split_row_mapper.zig").Split;
 /// Puts the transactions into `into`, in the order of `headers`; `splits` come ordered by transaction and position. A leg
 /// of a transaction that is not among `headers` is a bad row.
 pub fn assemble(scratch: Allocator, into: *store.Transactions, headers: []const model.Transaction, splits: []const Split) !void {
-    const ids = @import("domain/shared/id.zig");
+    const ids = @import("domain/shared.zig").id;
     var places: std.AutoHashMapUnmanaged(ids.Id, usize) = .empty;
     for (headers, 0..) |header, place| try places.put(scratch, header.id, place);
     const legs = try scratch.alloc(std.ArrayList(model.Leg), headers.len);

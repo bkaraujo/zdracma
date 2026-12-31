@@ -14,7 +14,7 @@ const ledgers = @import("domain/ledger/ledger.zig");
 const Ledger = ledgers.Ledger;
 const MonthTotal = ledgers.MonthTotal;
 const replicas = @import("domain/replication/replica.zig");
-const Id = @import("domain/shared/id.zig").Id;
+const Id = @import("domain/shared.zig").id.Id;
 const texts = @import("infrastructure/persistence/cell_text.zig");
 const rows = @import("infrastructure/persistence/finance_rows.zig");
 
@@ -161,12 +161,12 @@ pub fn part(gpa: Allocator, scratch: Allocator, conn: *persistence.Connection, a
         },
         .items => |project| if (project) |id| {
             var buffer: [36]u8 = undefined;
-            const one = @import("domain/shared/id.zig").text(id, &buffer);
+            const one = @import("domain/shared.zig").id.text(id, &buffer);
             try fill(scratch, conn, &.{ asked.key, one }, kept, listed(rows.of_project));
         } else try fill(scratch, conn, &.{asked.key}, kept, listed(rows.of_items)),
         .one => |id| {
             var buffer: [36]u8 = undefined;
-            const one = @import("domain/shared/id.zig").text(id, &buffer);
+            const one = @import("domain/shared.zig").id.text(id, &buffer);
             try fill(scratch, conn, &.{ asked.key, one }, kept, listed(rows.of_one));
         },
         .money => |range| {

@@ -7,7 +7,7 @@ const charts = @import("domain/ledger/chart.zig");
 const ledgers = @import("domain/ledger/ledger.zig");
 const model = @import("domain/ledger/transaction.zig");
 const stores = @import("domain/projects/store.zig");
-const ids = @import("domain/shared/id.zig");
+const ids = @import("domain/shared.zig").id;
 const Id = ids.Id;
 
 /// What was decided and not written yet, by id, so that a later line replaces what an earlier one did.

@@ -11,10 +11,10 @@ const Leg = model.Leg;
 const Transaction = model.Transaction;
 const stores = @import("domain/projects/store.zig");
 const Item = stores.Item;
-const ids = @import("domain/shared/id.zig");
+const ids = @import("domain/shared.zig").id;
 const Id = ids.Id;
-const money = @import("domain/shared/money.zig");
-const refusals = @import("domain/shared/refusal.zig");
+const money = @import("domain/shared.zig").money;
+const refusals = @import("domain/shared.zig").refusal;
 const Refusal = refusals.Refusal;
 
 /// Where a row goes: `on` an item that exists (without one it is refused), or on a new one.

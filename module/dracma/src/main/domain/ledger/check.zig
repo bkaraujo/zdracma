@@ -7,10 +7,10 @@ const charts = @import("domain/ledger/chart.zig");
 const Chart = charts.Chart;
 const model = @import("domain/ledger/transaction.zig");
 const Leg = model.Leg;
-const ids = @import("domain/shared/id.zig");
-const Limit = @import("domain/shared/limit.zig").Limit;
-const money = @import("domain/shared/money.zig");
-const refusal = @import("domain/shared/refusal.zig");
+const Limit = @import("domain/shared.zig").limit.Limit;
+const ids = @import("domain/shared.zig").id;
+const money = @import("domain/shared.zig").money;
+const refusal = @import("domain/shared.zig").refusal;
 const Refusal = refusal.Refusal;
 
 /// The description of a transaction, in characters; its original name has the same limit.

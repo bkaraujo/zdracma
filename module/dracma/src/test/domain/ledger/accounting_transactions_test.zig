@@ -98,7 +98,7 @@ test "refuses legs that don't make a transaction" {
     try refused(&book, "transaction.account.repeated", &.{ out(bank, 10), in(bank, 10) });
     try refused(&book, "transaction.balance.involve", &.{ out(fixture.rent, 10), in(market, 10) });
     try refused(&book, "account.not_found", &.{ out(fixture.id(999), 10), in(market, 10) });
-    const random: @import("domain/shared/id.zig").Source = .{ .random = std.testing.io };
+    const random: @import("domain/shared.zig").id.Source = .{ .random = std.testing.io };
     try expect(!std.mem.eql(u8, &random.next(), &random.next()));
     try refused(&book, "transaction.balance.sum", &.{ out(bank, 10), in(market, 11) });
     try t.expectDone(try book.create(try book.draft(day, &.{ out(bank, max), in(market, max) })));

@@ -11,9 +11,9 @@ test "a role goes and comes back as it was; none is no role" {
 }
 
 test "a refusal travels as its kind and key" {
-    const Refusal = @import("domain/shared/refusal.zig").Refusal;
+    const Refusal = @import("domain/shared.zig").refusal.Refusal;
     const back = wire.Refused.of(Refusal.notFound("access.denied")).refusal();
-    try equal(@import("domain/shared/refusal.zig").Kind.not_found, back.kind);
+    try equal(@import("domain/shared.zig").refusal.Kind.not_found, back.kind);
     try equalText("access.denied", back.key);
 }
 

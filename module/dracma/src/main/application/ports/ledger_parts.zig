@@ -6,7 +6,7 @@ const Allocator = std.mem.Allocator;
 
 const Part = @import("application/ports/shared_ledger.zig").Part;
 const replicas = @import("domain/replication/replica.zig");
-const Id = @import("domain/shared/id.zig").Id;
+const Id = @import("domain/shared.zig").id.Id;
 
 /// The reader as its adapter gives it: `context` is the adapter's and goes back to it in each call.
 pub const LedgerParts = struct {

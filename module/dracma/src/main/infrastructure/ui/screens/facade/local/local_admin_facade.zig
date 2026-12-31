@@ -8,7 +8,7 @@ const facades = @import("application/ports/admin_facade.zig");
 const AdminUseCase = @import("application/usecases/admin_use_case.zig").AdminUseCase;
 const admin = @import("domain/admin/admin.zig");
 const health = @import("domain/admin/health.zig");
-const refusals = @import("domain/shared/refusal.zig");
+const refusals = @import("domain/shared.zig").refusal;
 const Refusal = refusals.Refusal;
 
 /// Scope of the log lines of this file.

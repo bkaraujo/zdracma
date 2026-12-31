@@ -136,7 +136,7 @@ fn guarded(init: std.process.Init, settings: config.Config, shared: Shared, pool
         .admins = settings.admin.cpfs,
     };
     const LedgerRoutes = @import("infrastructure/http/server/ledger_routes.zig").LedgerRoutes;
-    const ids = @import("domain/shared/id.zig");
+    const ids = @import("domain/shared.zig").id;
     const device = ids.random(init.io);
     var ledgers: LedgerRoutes = .{ .backend = postgres.backend(), .io = init.io, .device = device };
     const ScreenRoutes = @import("infrastructure/http/server/screen_routes.zig").ScreenRoutes;

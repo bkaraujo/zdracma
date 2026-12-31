@@ -8,10 +8,10 @@ const reversal = @import("domain/ledger/reversal.zig");
 const model = @import("domain/ledger/transaction.zig");
 pub const Leg = model.Leg;
 const edition = @import("domain/ledger/update.zig");
-const date = @import("domain/shared/date.zig");
-const ids = @import("domain/shared/id.zig");
+const date = @import("domain/shared.zig").date;
+const ids = @import("domain/shared.zig").id;
 pub const Id = ids.Id;
-const refusal = @import("domain/shared/refusal.zig");
+const refusal = @import("domain/shared.zig").refusal;
 const fixture = @import("fixture.zig");
 
 pub const Book = struct {

@@ -10,7 +10,7 @@ const entries = @import("application/usecases/entries_use_case.zig");
 const planning = @import("application/usecases/planning_use_case.zig");
 const records = @import("application/usecases/records_use_case.zig");
 const statements = @import("domain/ledger/statement.zig");
-const date = @import("domain/shared/date.zig");
+const date = @import("domain/shared.zig").date;
 
 /// An id on the wire: its 16 bytes.
 const Id = [16]u8;
@@ -656,14 +656,14 @@ pub fn budgetFrom(scratch: Allocator, sent: Budget) (Allocator.Error || error{In
     };
 }
 
-fn monthsFrom(sent: []const i64) error{Invalid}![12]@import("domain/shared/money.zig").Money {
-    var result: [12]@import("domain/shared/money.zig").Money = undefined;
+fn monthsFrom(sent: []const i64) error{Invalid}![12]@import("domain/shared.zig").money.Money {
+    var result: [12]@import("domain/shared.zig").money.Money = undefined;
     if (sent.len != result.len) return error.Invalid;
     for (&result, sent) |*slot, cents| slot.* = .of(cents);
     return result;
 }
 
-fn centsOf(scratch: Allocator, months: []const @import("domain/shared/money.zig").Money) Allocator.Error![]const i64 {
+fn centsOf(scratch: Allocator, months: []const @import("domain/shared.zig").money.Money) Allocator.Error![]const i64 {
     const result = try scratch.alloc(i64, months.len);
     for (result, months) |*slot, month| slot.* = month.cents;
     return result;

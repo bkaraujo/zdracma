@@ -1,7 +1,7 @@
 //! Calendar dates (proleptic Gregorian), written the Brazilian way (`15/12/2026`).
 const std = @import("std");
 
-const messages = @import("domain/shared/messages.zig");
+const messages = @import("domain/shared.zig").messages;
 
 /// The names of the months, January first, as the title of the calendar shows them.
 pub const months = [12][]const u8{

@@ -3,7 +3,7 @@
 //! Over it a field filters it as it is typed: only the accounts whose name has the text stay, and Enter takes the first.
 const std = @import("std");
 
-const ids = @import("domain/shared/id.zig");
+const ids = @import("domain/shared.zig").id;
 const Id = ids.Id;
 const Context = @import("infrastructure/ui/screens/context.zig").Context;
 const themes = @import("infrastructure/ui/toolkit/theme.zig");
@@ -49,7 +49,7 @@ pub fn list(ui: *Ui, theme: *const themes.Theme, key: uis.Key, context: *const C
 pub fn pick(ui: *Ui, theme: *const themes.Theme, key: uis.Key, context: *const Context, state: *List, offer: Offer) !?Id {
     const fields = @import("infrastructure/ui/widgets/field.zig");
 
-    const messages = @import("domain/shared/messages.zig");
+    const messages = @import("domain/shared.zig").messages;
     const typed = try fields.field(ui, theme, .{ .name = "filter" }, &state.filter, .{ .placeholder = messages.text("entry.ui.filter") });
     if (typed.changed) state.scroll = .{};
     const shown = try filtered(context, offer.all, state.filter.slice());

@@ -2,7 +2,7 @@ const std = @import("std");
 const equal = std.testing.expectEqual;
 const expect = std.testing.expect;
 
-const money = @import("domain/shared/money.zig");
+const money = @import("domain/shared.zig").money;
 const evolutions = @import("infrastructure/ui/screens/form/evolution.zig");
 const desks = @import("support/desk.zig");
 const Desk = desks.Desk;

@@ -8,9 +8,9 @@ const installments = @import("domain/ledger/installments.zig");
 const model = @import("domain/ledger/transaction.zig");
 const Leg = model.Leg;
 const Transaction = model.Transaction;
-const ids = @import("domain/shared/id.zig");
-const money = @import("domain/shared/money.zig");
-const refusal = @import("domain/shared/refusal.zig");
+const ids = @import("domain/shared.zig").id;
+const money = @import("domain/shared.zig").money;
+const refusal = @import("domain/shared.zig").refusal;
 const Refusal = refusal.Refusal;
 
 const Outcome = refusal.Outcome([]const Leg);
@@ -46,7 +46,7 @@ pub fn billed(scratch: Allocator, purchase: Transaction, legs: []const Leg) Allo
     return result;
 }
 
-fn dueOf(purchase: Transaction, installment: ?u16) ?@import("domain/shared/date.zig").Date {
+fn dueOf(purchase: Transaction, installment: ?u16) ?@import("domain/shared.zig").date.Date {
     for (purchase.legs) |leg| {
         if (leg.installment == installment and leg.installment != null) return leg.due;
     }

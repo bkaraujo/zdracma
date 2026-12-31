@@ -114,7 +114,7 @@ fn expectTold(expected: []const u8, payloads: []const events.Payload) !void {
 }
 
 test "what each change says" {
-    const ids = @import("domain/shared/id.zig");
+    const ids = @import("domain/shared.zig").id;
     const id: ids.Id = @splat(3);
     const transaction: @FieldType(events.Payload, "transaction_written") = .{ .id = id, .date = .{ .year = 2026, .month = 1, .day = 1 }, .legs = &.{} };
     try expectTold("", &.{});

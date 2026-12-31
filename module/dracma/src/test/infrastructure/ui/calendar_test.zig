@@ -3,7 +3,7 @@ const std = @import("std");
 const equal = std.testing.expectEqual;
 const expect = std.testing.expect;
 
-const date = @import("domain/shared/date.zig");
+const date = @import("domain/shared.zig").date;
 const calendars = @import("infrastructure/ui/shell/calendar.zig");
 
 /// What `now` answers, in seconds since 1970-01-01.

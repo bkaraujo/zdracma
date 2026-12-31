@@ -11,9 +11,9 @@ const Ledger = ledgers.Ledger;
 const model = @import("domain/ledger/transaction.zig");
 const Leg = model.Leg;
 const Transaction = model.Transaction;
-const date = @import("domain/shared/date.zig");
-const ids = @import("domain/shared/id.zig");
-const refusal = @import("domain/shared/refusal.zig");
+const date = @import("domain/shared.zig").date;
+const ids = @import("domain/shared.zig").id;
+const refusal = @import("domain/shared.zig").refusal;
 const Refusal = refusal.Refusal;
 
 const Outcome = refusal.Outcome(Transaction);

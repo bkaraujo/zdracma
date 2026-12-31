@@ -3,7 +3,7 @@
 //! `reset` forgets what was opened, for when the screen is left.
 const std = @import("std");
 
-const ids = @import("domain/shared/id.zig");
+const ids = @import("domain/shared.zig").id;
 const Id = ids.Id;
 const grids = @import("infrastructure/ui/widgets/grid.zig");
 

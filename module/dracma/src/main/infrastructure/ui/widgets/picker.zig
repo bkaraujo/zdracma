@@ -46,7 +46,7 @@ pub fn calendar(ui: *Ui, theme: *const themes.Theme, key: uis.Key, value: *Date,
         .{ .name = "year", .value = .{ .plain = @intCast(picker.cursor.year) } },
     };
 
-    const messages = @import("domain/shared/messages.zig");
+    const messages = @import("domain/shared.zig").messages;
     const title = try messages.fill(ui.scratch, "widgets.calendar.title", &args);
 
     const dialogs = @import("infrastructure/ui/widgets/dialog.zig");

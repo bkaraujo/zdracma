@@ -5,8 +5,8 @@ const std = @import("std");
 const creation = @import("domain/ledger/create.zig");
 const reversals = @import("domain/ledger/reversal.zig");
 const updates = @import("domain/ledger/update.zig");
-const Id = @import("domain/shared/id.zig").Id;
-const Refusal = @import("domain/shared/refusal.zig").Refusal;
+const Id = @import("domain/shared.zig").id.Id;
+const Refusal = @import("domain/shared.zig").refusal.Refusal;
 const Context = @import("infrastructure/ui/screens/context.zig").Context;
 const actions = @import("infrastructure/ui/shell/actions.zig");
 
@@ -37,7 +37,7 @@ pub fn installments(typed: []const u8) ?u16 {
 /// The words for a number `installments` does not take.
 pub fn badInstallments(context: *const Context) ![]const u8 {
     const plans = @import("domain/ledger/installments.zig");
-    const messages = @import("domain/shared/messages.zig");
+    const messages = @import("domain/shared.zig").messages;
     const most: u32 = plans.installment_count.max;
     return messages.fill(context.scratch, "entry.ui.installments.invalid", &.{.{ .name = "max", .value = .{ .plain = most } }});
 }

@@ -7,7 +7,7 @@ const Allocator = std.mem.Allocator;
 
 const facades = @import("application/ports/report_facade.zig");
 const reports = @import("application/usecases/screen_reports_use_case.zig");
-const ids = @import("domain/shared/id.zig");
+const ids = @import("domain/shared.zig").id;
 const Id = ids.Id;
 const remotes = @import("infrastructure/http/client/remote.zig");
 
@@ -49,7 +49,7 @@ pub const RemoteReportFacade = struct {
     }
 
     fn asked(self: *RemoteReportFacade, scratch: Allocator, path: Path, request: reports.Request) !facades.Answer {
-        const date = @import("domain/shared/date.zig");
+        const date = @import("domain/shared.zig").date;
         switch (request) {
             .home => |of| {
                 const where = try path.of("/home?span={d}&day={d}", .{ of.span, date.serial(of.today) });

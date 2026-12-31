@@ -5,8 +5,8 @@ const Allocator = @import("std").mem.Allocator;
 
 const access = @import("domain/access/access.zig");
 const Named = @import("domain/preferences/settings.zig").Named;
-const date = @import("domain/shared/date.zig");
-const refusals = @import("domain/shared/refusal.zig");
+const date = @import("domain/shared.zig").date;
+const refusals = @import("domain/shared.zig").refusal;
 
 /// A role on the wire: 0 is none (proto3 needs it).
 pub const Role = enum(u32) {

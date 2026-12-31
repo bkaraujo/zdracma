@@ -6,10 +6,10 @@ const ledgers = @import("domain/ledger/ledger.zig");
 const Ledger = ledgers.Ledger;
 const model = @import("domain/ledger/transaction.zig");
 const Transaction = model.Transaction;
-const date = @import("domain/shared/date.zig");
-const ids = @import("domain/shared/id.zig");
+const date = @import("domain/shared.zig").date;
+const ids = @import("domain/shared.zig").id;
 const Id = ids.Id;
-const money = @import("domain/shared/money.zig");
+const money = @import("domain/shared.zig").money;
 const Money = money.Money;
 
 /// A purchase in installments as the month sees it.

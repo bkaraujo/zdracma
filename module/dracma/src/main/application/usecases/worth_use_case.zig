@@ -13,11 +13,11 @@ const ledgers = @import("domain/ledger/ledger.zig");
 const Ledger = ledgers.Ledger;
 const periods = @import("domain/ledger/period.zig");
 const worths = @import("domain/reporting/net_worth.zig");
-const date = @import("domain/shared/date.zig");
-const ids = @import("domain/shared/id.zig");
+const Money = @import("domain/shared.zig").money.Money;
+const date = @import("domain/shared.zig").date;
+const ids = @import("domain/shared.zig").id;
 const Id = ids.Id;
-const messages = @import("domain/shared/messages.zig");
-const Money = @import("domain/shared/money.zig").Money;
+const messages = @import("domain/shared.zig").messages;
 
 /// A root (Ativo or Passivo), an account under one, or the net worth.
 pub const Kind = enum { group, account, total };

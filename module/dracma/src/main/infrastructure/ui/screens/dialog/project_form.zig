@@ -4,9 +4,9 @@
 const std = @import("std");
 
 const stores = @import("domain/projects/store.zig");
-const ids = @import("domain/shared/id.zig");
+const ids = @import("domain/shared.zig").id;
 const Id = ids.Id;
-const messages = @import("domain/shared/messages.zig");
+const messages = @import("domain/shared.zig").messages;
 const pickers = @import("infrastructure/ui/screens/account_list.zig");
 const contexts = @import("infrastructure/ui/screens/context.zig");
 const Context = contexts.Context;

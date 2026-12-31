@@ -5,10 +5,10 @@ const Allocator = std.mem.Allocator;
 const charts = @import("domain/ledger/chart.zig");
 const model = @import("domain/ledger/transaction.zig");
 const Leg = model.Leg;
-const date = @import("domain/shared/date.zig");
-const ids = @import("domain/shared/id.zig");
-const Limit = @import("domain/shared/limit.zig").Limit;
-const money = @import("domain/shared/money.zig");
+const Limit = @import("domain/shared.zig").limit.Limit;
+const date = @import("domain/shared.zig").date;
+const ids = @import("domain/shared.zig").id;
+const money = @import("domain/shared.zig").money;
 
 /// How many installments a purchase may have; paid at once is none of them.
 pub const installment_count = Limit.of(.{ .id = "transaction.installments", .min = 2, .max = 999 });

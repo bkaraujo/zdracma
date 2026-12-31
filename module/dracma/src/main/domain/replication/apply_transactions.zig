@@ -8,7 +8,7 @@ const Transaction = model.Transaction;
 const events = @import("domain/replication/event.zig");
 const replicas = @import("domain/replication/replica.zig");
 const Replica = replicas.Replica;
-const ids = @import("domain/shared/id.zig");
+const ids = @import("domain/shared.zig").id;
 
 /// Writes the transaction, or holds it: an account that is gone, or a change of what a month closed moves.
 pub fn written(replica: *Replica, scratch: Allocator, header: events.Header, transaction: Transaction) Allocator.Error!void {

@@ -1,7 +1,7 @@
 //! Use cases of the budget context: the rule decides (`domain/budget`), the ledger keeps.
 const budgets = @import("domain/budget/budget.zig");
 const ledgers = @import("domain/ledger/ledger.zig");
-const refusals = @import("domain/shared/refusal.zig");
+const refusals = @import("domain/shared.zig").refusal;
 
 /// Reads and writes the budgets of `ledger`, in memory, straight and with no event.
 pub const BudgetUseCase = struct {

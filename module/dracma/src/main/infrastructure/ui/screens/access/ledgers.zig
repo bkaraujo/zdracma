@@ -3,8 +3,8 @@
 const std = @import("std");
 
 const access = @import("domain/access/access.zig");
-const messages = @import("domain/shared/messages.zig");
-const Refusal = @import("domain/shared/refusal.zig").Refusal;
+const Refusal = @import("domain/shared.zig").refusal.Refusal;
+const messages = @import("domain/shared.zig").messages;
 const entry = @import("infrastructure/ui/screens/access/entry.zig");
 const gates = @import("infrastructure/ui/screens/access/gate.zig");
 const Gate = gates.Gate;

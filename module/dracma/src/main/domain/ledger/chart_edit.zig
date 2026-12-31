@@ -8,10 +8,10 @@ const charts = @import("domain/ledger/chart.zig");
 const Account = charts.Account;
 const Chart = charts.Chart;
 const kind = @import("domain/ledger/kind.zig");
-const ids = @import("domain/shared/id.zig");
+const Limit = @import("domain/shared.zig").limit.Limit;
+const ids = @import("domain/shared.zig").id;
 const Id = ids.Id;
-const Limit = @import("domain/shared/limit.zig").Limit;
-const refusal = @import("domain/shared/refusal.zig");
+const refusal = @import("domain/shared.zig").refusal;
 const Refusal = refusal.Refusal;
 
 const Outcome = refusal.Outcome(Account);

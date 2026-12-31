@@ -5,8 +5,8 @@ const std = @import("std");
 const Allocator = std.mem.Allocator;
 
 const drawers = @import("application/usecases/drawer_use_case.zig");
-const date = @import("domain/shared/date.zig");
-const ids = @import("domain/shared/id.zig");
+const date = @import("domain/shared.zig").date;
+const ids = @import("domain/shared.zig").id;
 
 /// An id on the wire: its 16 bytes.
 const Id = [16]u8;

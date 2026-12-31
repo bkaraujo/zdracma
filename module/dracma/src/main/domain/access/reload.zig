@@ -3,8 +3,8 @@
 //! everyone: `dracma.server.session.reload_pause_s`, or what an administrator kept in Administração.
 const std = @import("std");
 
-const Limit = @import("domain/shared/limit.zig").Limit;
-const refusals = @import("domain/shared/refusal.zig");
+const Limit = @import("domain/shared.zig").limit.Limit;
+const refusals = @import("domain/shared.zig").refusal;
 const Refusal = refusals.Refusal;
 
 /// In seconds.

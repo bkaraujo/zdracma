@@ -2,7 +2,7 @@
 const std = @import("std");
 
 const kind = @import("domain/ledger/kind.zig");
-const messages = @import("domain/shared/messages.zig");
+const messages = @import("domain/shared.zig").messages;
 
 /// The name of each type of account, as the chart and the form of an account show it.
 pub const types = std.enums.EnumArray(kind.Type, []const u8).init(.{

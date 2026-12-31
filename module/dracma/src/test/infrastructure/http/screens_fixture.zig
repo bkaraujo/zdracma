@@ -6,7 +6,7 @@
 const std = @import("std");
 
 const Api = @import("api.zig").Api;
-const ids = @import("domain/shared/id.zig");
+const ids = @import("domain/shared.zig").id;
 const Id = ids.Id;
 const ledger_wire = @import("infrastructure/http/wire/ledger_wire.zig");
 
@@ -39,7 +39,7 @@ pub fn account(id: Id, name: []const u8, t: ledger_wire.Type, parent: Id) ledger
 
 /// Days since 1970-01-01 of a day of `year`.
 pub fn day(year: u16, month: u8, of: u8) i32 {
-    const date = @import("domain/shared/date.zig");
+    const date = @import("domain/shared.zig").date;
     return date.serial(.{ .year = year, .month = month, .day = of });
 }
 

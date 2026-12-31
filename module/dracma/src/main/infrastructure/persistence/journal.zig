@@ -6,7 +6,7 @@ const Io = std.Io;
 
 const logger = @import("commons/logger.zig");
 const events = @import("domain/replication/event.zig");
-const ids = @import("domain/shared/id.zig");
+const ids = @import("domain/shared.zig").id;
 const record = @import("infrastructure/persistence/record.zig");
 
 /// Scope of the log lines of this file.

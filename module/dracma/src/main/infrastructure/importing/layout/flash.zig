@@ -5,8 +5,8 @@ const Allocator = std.mem.Allocator;
 
 const documents = @import("domain/importing/document.zig");
 const Document = documents.Document;
-const date = @import("domain/shared/date.zig");
-const money = @import("domain/shared/money.zig");
+const date = @import("domain/shared.zig").date;
+const money = @import("domain/shared.zig").money;
 
 /// The first line of the file, by which it is known.
 pub const header = "Data,Hora,Movimentação,Valor,Meio de Pagamento,Saldo";

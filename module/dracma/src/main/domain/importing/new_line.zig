@@ -9,10 +9,10 @@ const rules = @import("domain/importing/rule.zig");
 const model = @import("domain/ledger/transaction.zig");
 const links = @import("domain/projects/link.zig");
 pub const Link = links.Link;
-const ids = @import("domain/shared/id.zig");
+const Money = @import("domain/shared.zig").money.Money;
+const ids = @import("domain/shared.zig").id;
 const Id = ids.Id;
-const Money = @import("domain/shared/money.zig").Money;
-const refusals = @import("domain/shared/refusal.zig");
+const refusals = @import("domain/shared.zig").refusal;
 const Refusal = refusals.Refusal;
 
 /// It moves in the account the value of the line.

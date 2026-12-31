@@ -25,7 +25,7 @@ pub const Shown = struct {
 
 /// `done` as it shows at `now`: `hoje, 09:05`, or the day of another one. The texts live in `scratch`.
 pub fn shown(scratch: Allocator, done: Done, now: Moment) !Shown {
-    const messages = @import("domain/shared/messages.zig");
+    const messages = @import("domain/shared.zig").messages;
     const decimal = @import("domain/admin/health.zig").decimal;
     const time: []const u8 = try scratch.dupe(u8, done.at[11..]);
     const today = std.mem.eql(u8, done.at[0..10], now[0..10]);

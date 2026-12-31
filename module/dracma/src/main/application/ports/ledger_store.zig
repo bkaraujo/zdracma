@@ -11,7 +11,7 @@ const Allocator = std.mem.Allocator;
 
 const events = @import("domain/replication/event.zig");
 const replicas = @import("domain/replication/replica.zig");
-const Id = @import("domain/shared/id.zig").Id;
+const Id = @import("domain/shared.zig").id.Id;
 
 /// The store as its adapter gives it: `context` is the adapter's and goes back to it in each call.
 pub const LedgerStore = struct {

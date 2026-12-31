@@ -8,11 +8,11 @@ const Ledger = ledgers.Ledger;
 const model = @import("domain/ledger/transaction.zig");
 const Leg = model.Leg;
 const Transaction = model.Transaction;
-const date = @import("domain/shared/date.zig");
+const date = @import("domain/shared.zig").date;
 const Date = date.Date;
-const ids = @import("domain/shared/id.zig");
+const ids = @import("domain/shared.zig").id;
 const Id = ids.Id;
-const money = @import("domain/shared/money.zig");
+const money = @import("domain/shared.zig").money;
 const Money = money.Money;
 
 /// The days from `first` to `last`, both included.

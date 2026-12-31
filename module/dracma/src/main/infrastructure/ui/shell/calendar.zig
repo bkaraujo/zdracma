@@ -3,7 +3,7 @@ const std = @import("std");
 const Io = std.Io;
 
 const time = @import("commons/time.zig");
-const date = @import("domain/shared/date.zig");
+const date = @import("domain/shared.zig").date;
 
 /// Tells the day of this device; in UTC unless it is given a `zone`.
 pub const Calendar = struct {

@@ -5,7 +5,7 @@ const Allocator = std.mem.Allocator;
 
 const documents = @import("domain/importing/document.zig");
 const Document = documents.Document;
-const refusals = @import("domain/shared/refusal.zig");
+const refusals = @import("domain/shared.zig").refusal;
 
 const Outcome = refusals.Outcome(Document);
 

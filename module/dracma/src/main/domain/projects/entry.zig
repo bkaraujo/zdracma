@@ -7,7 +7,7 @@ const ledgers = @import("domain/ledger/ledger.zig");
 const Ledger = ledgers.Ledger;
 const edition = @import("domain/ledger/update.zig");
 const links = @import("domain/projects/link.zig");
-const refusals = @import("domain/shared/refusal.zig");
+const refusals = @import("domain/shared.zig").refusal;
 
 const Outcome = refusals.Outcome(links.Linked);
 /// A new transaction or the edit of a stored one.

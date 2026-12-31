@@ -7,10 +7,10 @@ const rules = @import("domain/importing/rule.zig");
 const charts = @import("domain/ledger/chart.zig");
 const store = @import("domain/ledger/store.zig");
 const projects = @import("domain/projects/store.zig");
-const date = @import("domain/shared/date.zig");
-const ids = @import("domain/shared/id.zig");
+const Money = @import("domain/shared.zig").money.Money;
+const date = @import("domain/shared.zig").date;
+const ids = @import("domain/shared.zig").id;
 const Id = ids.Id;
-const Money = @import("domain/shared/money.zig").Money;
 
 /// What an account moved in a month and held at the end of it, its own legs only, as the storage keeps it.
 pub const MonthTotal = struct {

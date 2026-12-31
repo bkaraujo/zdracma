@@ -1,11 +1,11 @@
 //! A transaction and its legs, with what is derived from them.
 const std = @import("std");
 
-const date = @import("domain/shared/date.zig");
+const date = @import("domain/shared.zig").date;
 const Date = date.Date;
-const ids = @import("domain/shared/id.zig");
+const ids = @import("domain/shared.zig").id;
 const Id = ids.Id;
-const money = @import("domain/shared/money.zig");
+const money = @import("domain/shared.zig").money;
 const Money = money.Money;
 
 /// Whether the value comes into the account of the leg or goes out of it.

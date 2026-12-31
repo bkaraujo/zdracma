@@ -7,9 +7,9 @@ const new_line = @import("domain/importing/new_line.zig");
 const reviews = @import("domain/importing/review.zig");
 const targets = @import("domain/importing/targets.zig");
 const ledgers = @import("domain/ledger/ledger.zig");
-const ids = @import("domain/shared/id.zig");
+const ids = @import("domain/shared.zig").id;
 const Id = ids.Id;
-const refusals = @import("domain/shared/refusal.zig");
+const refusals = @import("domain/shared.zig").refusal;
 const Refusal = refusals.Refusal;
 
 /// A line to write: into a category, or giving back a target.

@@ -17,7 +17,7 @@ const items = @import("domain/projects/item.zig");
 const projects = @import("domain/projects/project.zig");
 const events = @import("domain/replication/event.zig");
 const replicas = @import("domain/replication/replica.zig");
-const refusals = @import("domain/shared/refusal.zig");
+const refusals = @import("domain/shared.zig").refusal;
 const Refusal = refusals.Refusal;
 
 const Outcome = refusals.Outcome(events.Payload);

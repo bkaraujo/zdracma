@@ -6,8 +6,8 @@
 const std = @import("std");
 
 const i18n = @import("commons/i18n.zig");
-const date = @import("domain/shared/date.zig");
-const messages = @import("domain/shared/messages.zig");
+const date = @import("domain/shared.zig").date;
+const messages = @import("domain/shared.zig").messages;
 const themes = @import("infrastructure/ui/toolkit/theme.zig");
 const Theme = themes.Theme;
 const uis = @import("infrastructure/ui/toolkit/ui.zig");

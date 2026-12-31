@@ -12,7 +12,7 @@ const facades = @import("application/ports/report_facade.zig");
 const reports = @import("application/usecases/screen_reports_use_case.zig");
 const http = @import("commons/protocol/http.zig");
 const statements = @import("domain/ledger/statement.zig");
-const Id = @import("domain/shared/id.zig").Id;
+const Id = @import("domain/shared.zig").id.Id;
 const remotes = @import("infrastructure/http/client/remote.zig");
 const RemoteAccessFacade = @import("infrastructure/http/client/remote_access_facade.zig").RemoteAccessFacade;
 const RemoteReportFacade = @import("infrastructure/http/client/remote_report_facade.zig").RemoteReportFacade;
@@ -92,7 +92,7 @@ const Setup = struct {
     }
 };
 
-const today: @import("domain/shared/date.zig").Date = .{ .year = 2026, .month = 12, .day = 21 };
+const today: @import("domain/shared.zig").date.Date = .{ .year = 2026, .month = 12, .day = 21 };
 
 fn yearly() reports.Yearly {
     return .{ .year = 2026, .today = today };
@@ -159,7 +159,7 @@ test "Extrato, Parcelamentos, Plano de contas, Projetos and the drawer of the cl
     const entry_wire = @import("infrastructure/http/wire/entry_wire.zig");
     const rent = written(&setup, "Aluguel");
     var text: [36]u8 = undefined;
-    const ids = @import("domain/shared/id.zig");
+    const ids = @import("domain/shared.zig").id;
     const route = try std.fmt.allocPrint(setup.api.allocator(), "{s}/{s}/reversals", .{
         try setup.api.route("/ledgers/{s}/transactions", memory.casa), ids.text(rent, &text),
     });

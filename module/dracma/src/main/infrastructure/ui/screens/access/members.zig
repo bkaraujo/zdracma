@@ -7,9 +7,9 @@ const std = @import("std");
 const Allocator = std.mem.Allocator;
 
 const access = @import("domain/access/access.zig");
-const Id = @import("domain/shared/id.zig").Id;
-const messages = @import("domain/shared/messages.zig");
-const Refusal = @import("domain/shared/refusal.zig").Refusal;
+const Id = @import("domain/shared.zig").id.Id;
+const Refusal = @import("domain/shared.zig").refusal.Refusal;
+const messages = @import("domain/shared.zig").messages;
 const entry = @import("infrastructure/ui/screens/access/entry.zig");
 const gates = @import("infrastructure/ui/screens/access/gate.zig");
 const Gate = gates.Gate;

@@ -6,7 +6,7 @@ const Allocator = std.mem.Allocator;
 
 const texts = @import("commons/text.zig");
 const Ledger = @import("domain/ledger/ledger.zig").Ledger;
-const Id = @import("domain/shared/id.zig").Id;
+const Id = @import("domain/shared.zig").id.Id;
 
 /// What the list reads of the ledger: its accounts and its rules.
 pub const part: @import("application/ports/shared_ledger.zig").Part = .{ .rules = true };

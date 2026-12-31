@@ -8,11 +8,11 @@ const Archiving = stores.Archiving;
 const Group = stores.Group;
 const Project = stores.Project;
 const Projects = stores.Projects;
-const date = @import("domain/shared/date.zig");
-const ids = @import("domain/shared/id.zig");
+const Limit = @import("domain/shared.zig").limit.Limit;
+const date = @import("domain/shared.zig").date;
+const ids = @import("domain/shared.zig").id;
 const Id = ids.Id;
-const Limit = @import("domain/shared/limit.zig").Limit;
-const refusals = @import("domain/shared/refusal.zig");
+const refusals = @import("domain/shared.zig").refusal;
 const Outcome = refusals.Outcome;
 const Refusal = refusals.Refusal;
 

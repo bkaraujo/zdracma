@@ -11,7 +11,7 @@ const std = @import("std");
 const Allocator = std.mem.Allocator;
 
 const i18n = @import("commons/i18n.zig");
-const messages = @import("domain/shared/messages.zig");
+const messages = @import("domain/shared.zig").messages;
 
 /// How a value is to be read: as usual, worth a look, or wrong.
 pub const Level = enum { normal, attention, problem };

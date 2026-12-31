@@ -3,7 +3,7 @@
 //! `sudo_ms` counted from then, never renewed by use; leaving or the end of the session ends it before.
 const std = @import("std");
 
-const Refusal = @import("domain/shared/refusal.zig").Refusal;
+const Refusal = @import("domain/shared.zig").refusal.Refusal;
 
 /// How long the mode lasts by default: 15 minutes.
 pub const default_sudo_ms: u64 = 15 * std.time.ms_per_min;

@@ -12,10 +12,10 @@ const reversals = @import("domain/ledger/reversal.zig");
 const model = @import("domain/ledger/transaction.zig");
 const Transaction = model.Transaction;
 const updates = @import("domain/ledger/update.zig");
-const date = @import("domain/shared/date.zig");
-const ids = @import("domain/shared/id.zig");
+const Money = @import("domain/shared.zig").money.Money;
+const date = @import("domain/shared.zig").date;
+const ids = @import("domain/shared.zig").id;
 const Id = ids.Id;
-const Money = @import("domain/shared/money.zig").Money;
 
 /// A line with the day it counts, the names of what it moves, and what can be done to it.
 pub const Row = struct {
@@ -236,7 +236,7 @@ pub fn edited(scratch: Allocator, ledger: *const Ledger, edit: Edit) Allocator.E
 
 /// `each` over the line it was, or a new one; the line it was when that one is of a closed month.
 fn saved(ledger: *const Ledger, found: *const Transaction, kept: ?lines.Line, each: EditedLine) Saved {
-    const Refusal = @import("domain/shared/refusal.zig").Refusal;
+    const Refusal = @import("domain/shared.zig").refusal.Refusal;
 
     if (kept) |line| {
         if (ledger.isClosed(lines.day(found.*, line))) return .{ .done = line };
@@ -256,9 +256,9 @@ fn saved(ledger: *const Ledger, found: *const Transaction, kept: ?lines.Line, ea
     return .{ .done = line };
 }
 
-const Saved = @import("domain/shared/refusal.zig").Outcome(lines.Line);
+const Saved = @import("domain/shared.zig").refusal.Outcome(lines.Line);
 
-pub const Outcome = @import("domain/shared/refusal.zig").Outcome(updates.UpdateSpec);
+pub const Outcome = @import("domain/shared.zig").refusal.Outcome(updates.UpdateSpec);
 
 /// Reverses installment `number` (zero: what is paid at once) on `today`, keeping the reversals and refunds there are.
 pub fn reversing(scratch: Allocator, found: *const Transaction, day: reversals.Day, source: ids.Source) Allocator.Error!reversals.ReverseSpec {

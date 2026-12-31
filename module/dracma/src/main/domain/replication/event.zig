@@ -10,8 +10,8 @@ const removal = @import("domain/ledger/removal.zig");
 const model = @import("domain/ledger/transaction.zig");
 const projects = @import("domain/projects/store.zig");
 const hlcs = @import("domain/replication/hlc.zig");
-const date = @import("domain/shared/date.zig");
-const ids = @import("domain/shared/id.zig");
+const date = @import("domain/shared.zig").date;
+const ids = @import("domain/shared.zig").id;
 const Id = ids.Id;
 
 /// Which event it is, of which ledger, the device that made it and its stamp.

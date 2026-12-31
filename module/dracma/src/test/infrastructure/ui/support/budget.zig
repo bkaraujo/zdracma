@@ -5,7 +5,7 @@ const expect = std.testing.expect;
 
 const desks = @import("desk.zig");
 const Desk = desks.Desk;
-const ids = @import("domain/shared/id.zig");
+const ids = @import("domain/shared.zig").id;
 const budgets = @import("infrastructure/ui/screens/form/budget.zig");
 const uis = @import("infrastructure/ui/toolkit/ui.zig");
 

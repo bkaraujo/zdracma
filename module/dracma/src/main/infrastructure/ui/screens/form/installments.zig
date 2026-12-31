@@ -7,7 +7,7 @@ const std = @import("std");
 
 const entries = @import("application/usecases/entries_use_case.zig");
 const Purchase = entries.Purchase;
-const messages = @import("domain/shared/messages.zig");
+const messages = @import("domain/shared.zig").messages;
 const contexts = @import("infrastructure/ui/screens/context.zig");
 const Context = contexts.Context;
 const removals = @import("infrastructure/ui/screens/dialog/entry_removal.zig");
@@ -93,7 +93,7 @@ pub const Installments = struct {
         }
         const range = try tables.begin(ui, theme, .{ .name = "plans" }, &columns, &self.scroll, shown.items.len);
 
-        const ids = @import("domain/shared/id.zig");
+        const ids = @import("domain/shared.zig").id;
         for (shown.items[range.first..range.end], range.first..) |purchase, index| {
             const open = if (self.drawer.shown) |id| ids.eql(id, purchase.transaction) else false;
             const state = try tables.row(ui, theme, index, open);

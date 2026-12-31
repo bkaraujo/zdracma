@@ -5,8 +5,8 @@ const std = @import("std");
 const Allocator = std.mem.Allocator;
 
 const reports = @import("application/usecases/screen_reports_use_case.zig");
-const Id = @import("domain/shared/id.zig").Id;
-const Refusal = @import("domain/shared/refusal.zig").Refusal;
+const Id = @import("domain/shared.zig").id.Id;
+const Refusal = @import("domain/shared.zig").refusal.Refusal;
 
 /// The report, why there is none, or that the session ended on the server.
 pub const Answer = union(enum) { report: reports.Report, refused: Refusal, expired };

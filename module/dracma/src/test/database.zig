@@ -297,7 +297,7 @@ const Print = struct {
     items: usize = 0,
     expected: i64 = 0,
     rules: usize = 0,
-    closed: ?@import("domain/shared/date.zig").YearMonth = null,
+    closed: ?@import("domain/shared.zig").date.YearMonth = null,
 
     fn of(book: *const books.Book) Print {
         const ledger = book.ledger();
@@ -333,7 +333,7 @@ const Counting = struct {
         return .{ .context = self, .load_fn = load, .persist_fn = persist };
     }
 
-    fn load(context: *anyopaque, a: std.mem.Allocator, ledger: @import("domain/shared/id.zig").Id) anyerror!@import("domain/replication/replica.zig").Replica {
+    fn load(context: *anyopaque, a: std.mem.Allocator, ledger: @import("domain/shared.zig").id.Id) anyerror!@import("domain/replication/replica.zig").Replica {
         const self: *Counting = @ptrCast(@alignCast(context));
         return self.inner.load(a, ledger);
     }
@@ -349,14 +349,14 @@ const Counting = struct {
     }
 };
 
-fn accountNamed(book: *const books.Book, name: []const u8) !@import("domain/shared/id.zig").Id {
+fn accountNamed(book: *const books.Book, name: []const u8) !@import("domain/shared.zig").id.Id {
     for (book.ledger().chart.accounts.values()) |account| {
         if (std.mem.eql(u8, account.name, name)) return account.id;
     }
     return error.NoAccount;
 }
 
-fn transactionNamed(book: *const books.Book, name: []const u8) !@import("domain/shared/id.zig").Id {
+fn transactionNamed(book: *const books.Book, name: []const u8) !@import("domain/shared.zig").id.Id {
     for (book.ledger().transactions.all()) |transaction| {
         if (std.mem.eql(u8, transaction.shown(), name)) return transaction.id;
     }
@@ -369,7 +369,7 @@ fn expectTotals(connection: *persistence.Connection, scratch: std.mem.Allocator,
     const reading = @import("infrastructure/persistence/finance_reading.zig");
     const parts = @import("infrastructure/http/memory_parts.zig");
     var text: [36]u8 = undefined;
-    const key_text = @import("domain/shared/id.zig").text(whole.id, &text);
+    const key_text = @import("domain/shared.zig").id.text(whole.id, &text);
     var every = try reading.part(gpa, scratch, connection, .{ .ledger = whole.id, .key = key_text, .part = .{
         .totals = .{ .first = .{ .year = 1, .month = 1 }, .last = .{ .year = 9999, .month = 12 } },
     } });
@@ -403,7 +403,7 @@ const Screens = struct {
     key: []const u8,
 
     const shared = @import("application/ports/shared_ledger.zig");
-    const day: @import("domain/shared/date.zig").Date = .{ .year = 2026, .month = 12, .day = 30 };
+    const day: @import("domain/shared.zig").date.Date = .{ .year = 2026, .month = 12, .day = 30 };
 
     /// The caller closes it.
     fn read(self: Screens, part: shared.Part) !@import("domain/replication/replica.zig").Replica {
@@ -465,16 +465,16 @@ const Screens = struct {
     /// Extrato of every account with one, together and with each `Show`, month by month.
     fn statements(self: Screens) !void {
         const screen = @import("application/usecases/entries_use_case.zig");
-        const date = @import("domain/shared/date.zig");
+        const date = @import("domain/shared.zig").date;
         const accounts = try (screen.EntriesUseCase{ .ledger = self.whole }).statementAccounts(self.scratch, null);
-        const checked = try self.scratch.alloc(@import("domain/shared/id.zig").Id, accounts.len);
+        const checked = try self.scratch.alloc(@import("domain/shared.zig").id.Id, accounts.len);
         for (checked, accounts) |*id, account| id.* = account.id;
         var opened: usize = 0;
         for (0..18) |back| {
             const month = date.plus(date.monthOf(day), 3 - @as(i32, @intCast(back)));
             var part = try self.read(screen.statementPart(month));
             defer part.deinit();
-            for ([_]?[]const @import("domain/shared/id.zig").Id{ null, checked }) |scope| {
+            for ([_]?[]const @import("domain/shared.zig").id.Id{ null, checked }) |scope| {
                 for ([_]@import("domain/ledger/statement.zig").Show{ .realized, .both, .planned }) |show| {
                     const spec: screen.StatementSpec = .{ .month = month, .show = show, .checked = scope };
                     const expected = try (screen.EntriesUseCase{ .ledger = self.whole }).statement(self.scratch, spec);
@@ -489,7 +489,7 @@ const Screens = struct {
     /// Início, with each number of months it shows.
     fn home(self: Screens) !void {
         const overview = @import("application/usecases/overview_use_case.zig");
-        const date = @import("domain/shared/date.zig");
+        const date = @import("domain/shared.zig").date;
         var moved: usize = 0;
         for ([_]u16{ 1, 3, 6, 12 }) |span| {
             for ([_]i32{ -5, 0, 2 }) |later| {
@@ -565,7 +565,7 @@ const Screens = struct {
     /// Parcelamentos, month by month.
     fn installments(self: Screens) !void {
         const screen = @import("application/usecases/entries_use_case.zig");
-        const date = @import("domain/shared/date.zig");
+        const date = @import("domain/shared.zig").date;
         var listed: usize = 0;
         for (0..18) |back| {
             const month = date.plus(date.monthOf(day), 3 - @as(i32, @intCast(back)));
@@ -601,7 +601,7 @@ fn expectRecounted(
 ) !void {
     const recounts = @import("infrastructure/persistence/totals_recount.zig");
     var text: [36]u8 = undefined;
-    const ledger = @import("domain/shared/id.zig").text(whole.id, &text);
+    const ledger = @import("domain/shared.zig").id.text(whole.id, &text);
     const version = "select num_version from finance.ledger where id_ledger = $1";
     const before = try count(owner, version, &.{ledger});
     try spoil(owner, ledger);
@@ -674,7 +674,7 @@ test "the ledger chosen is read from and kept in the database, as its user; a re
     try @import("infrastructure/ui/shell/sample.zig").fill(&book, scratch, today);
     try expectTotals(owner, scratch, book.ledger());
 
-    const ids = @import("domain/shared/id.zig");
+    const ids = @import("domain/shared.zig").id;
     // From here each change is kept and its answer lost: the ledger read again from the database shows it, and none
     // fails.
     counting.lose = true;
@@ -700,7 +700,7 @@ test "the ledger chosen is read from and kept in the database, as its user; a re
     book.renew();
     const appliances = try accountNamed(&book, "Eletrodomésticos");
     try std.testing.expectEqualStrings("project.archived", (try actions.deleteAccount(&book, scratch, .{ .account = appliances, .rebase = try accountNamed(&book, "Cursos") })).?.key);
-    const date = @import("domain/shared/date.zig");
+    const date = @import("domain/shared.zig").date;
     try std.testing.expect(try actions.close(&book, scratch, date.plus(date.monthOf(today), -6)) == null);
     book.renew();
     counting.lose = false;
@@ -1046,10 +1046,10 @@ test "the server keeps each user to its own ledgers, over one shared pool logged
     try answered(.forbidden, api.call(.get, invitations, bob, ""));
     try answered(.forbidden, api.call(.delete, one, bob, try api.encoded(wire.Removal{ .name = "Lar", .typed = "Lar" })));
     var text: [36]u8 = undefined;
-    const alice_out = try std.fmt.allocPrint(api.allocator(), "{s}/{s}", .{ members, @import("domain/shared/id.zig").text(seen[0].user, &text) });
+    const alice_out = try std.fmt.allocPrint(api.allocator(), "{s}/{s}", .{ members, @import("domain/shared.zig").id.text(seen[0].user, &text) });
     try answered(.conflict, api.call(.delete, alice_out, bob, ""));
 
-    const bob_out = try std.fmt.allocPrint(api.allocator(), "{s}/{s}", .{ members, @import("domain/shared/id.zig").text(seen[1].user, &text) });
+    const bob_out = try std.fmt.allocPrint(api.allocator(), "{s}/{s}", .{ members, @import("domain/shared.zig").id.text(seen[1].user, &text) });
     try answered(.no_content, api.call(.delete, bob_out, alice, ""));
     try answered(.not_found, api.call(.get, members, bob, ""));
     try answered(.no_content, api.call(.delete, one, alice, try api.encoded(wire.Removal{ .name = "Lar", .typed = "Lar" })));
@@ -1118,7 +1118,7 @@ fn codeFor(owner: *persistence.Connection, login: []const u8) ![]const u8 {
 const hash_text = 128;
 
 const backends = @import("infrastructure/http/server/backend.zig");
-const Id = @import("domain/shared/id.zig").Id;
+const Id = @import("domain/shared.zig").id.Id;
 
 /// The backend of the server, counted: transactions begun and finished, queries of the guard, and the most connections
 /// lent at once (seen as each transaction ends, when it still holds its own).
@@ -1309,7 +1309,7 @@ const decode = @import("infrastructure/http/api.zig").decode;
 /// `/api/v1/ledgers/{ledger}` and `rest`.
 fn path(arena: std.mem.Allocator, rest: []const u8, ledger: Id) ![]const u8 {
     var text: [36]u8 = undefined;
-    return std.fmt.allocPrint(arena, "{s}/ledgers/{s}{s}", .{ guards.prefix, @import("domain/shared/id.zig").text(ledger, &text), rest });
+    return std.fmt.allocPrint(arena, "{s}/ledgers/{s}{s}", .{ guards.prefix, @import("domain/shared.zig").id.text(ledger, &text), rest });
 }
 
 test "stress: many users at once over a pool of few connections, none seeing what is another's, none left lent" {
@@ -1361,7 +1361,7 @@ test "stress: many users at once over a pool of few connections, none seeing wha
     for ([_]Phase{ .sign_up, .sign_in, .ledger, .rounds }, times[0..4]) |phase, *time| time.* = try stress.run(phase);
     // Everyone writes in the ledger of the first one, as editor.
     var first: [36]u8 = undefined;
-    const shared = @import("domain/shared/id.zig").text(tenants[0].ledger, &first);
+    const shared = @import("domain/shared.zig").id.text(tenants[0].ledger, &first);
     try owner.exec("insert into finance.ledger_member (cod_ledger, cod_user, txt_role) select $1, id_user, 'EDITOR' " ++
         "from app.app_user where txt_cpf like $2 and txt_cpf <> $3", &.{ shared, like, tenants[0].login });
     times[4] = try stress.run(.writers);
@@ -1463,11 +1463,11 @@ test "a ledger over the server: read with its version, one change per version, a
     try answered(.ok, api.call(.post, try api.route("/ledgers/{s}/changes", ledgers[1]), bob, try api.encoded(stolen)));
     var name: [32]u8 = undefined;
     var text: [36]u8 = undefined;
-    const theirs = @import("domain/shared/id.zig").text(group, &text);
+    const theirs = @import("domain/shared.zig").id.text(group, &text);
     try std.testing.expectEqualStrings("Reforma", try single(owner, "select txt_name from finance.project_group where id_group = $1", &.{theirs}, &name));
     var in: [36]u8 = undefined;
     try std.testing.expectEqual(@as(i64, 0), try count(owner, "select count(*) from finance.project_group where cod_ledger = $1", &.{
-        @import("domain/shared/id.zig").text(ledgers[1], &in),
+        @import("domain/shared.zig").id.text(ledgers[1], &in),
     }));
 }
 
@@ -1522,7 +1522,7 @@ test "a request reads the ledger at one instant, and loses to a change kept sinc
     const backend = postgres.backend();
 
     try owner.exec("insert into app.app_user (txt_cpf, txt_name) values ($1, 'Someone')", &.{people.login(0)});
-    const ids = @import("domain/shared/id.zig");
+    const ids = @import("domain/shared.zig").id;
     var text: [36]u8 = undefined;
     const user = ids.parse(try single(owner, "select id_user from app.app_user where txt_cpf = $1", &.{people.login(0)}, &text)).?;
     const making = try backend.begin(scratch, .{ .user = user });
@@ -1580,7 +1580,7 @@ test "a request reads the ledger at one instant, and loses to a change kept sinc
 const Removal = struct {
     unit: ?backends.Unit = null,
     alice: ?*persistence.Connection = null,
-    ledger: @import("domain/shared/id.zig").Id,
+    ledger: @import("domain/shared.zig").id.Id,
     failed: ?anyerror = null,
 
     fn run(self: *Removal) void {
@@ -1592,7 +1592,7 @@ const Removal = struct {
     fn remove(self: *Removal) !void {
         if (self.unit) |unit| return unit.directory.removeLedger(self.ledger);
         var text: [36]u8 = undefined;
-        try self.alice.?.exec("select finance.remove_ledger($1)", &.{@import("domain/shared/id.zig").text(self.ledger, &text)});
+        try self.alice.?.exec("select finance.remove_ledger($1)", &.{@import("domain/shared.zig").id.text(self.ledger, &text)});
     }
 };
 
@@ -1611,7 +1611,7 @@ test "removing a ledger waits for a change on its way, with no deadlock" {
     try provisioning.createUser(gpa, io, owner, .{ .login = people.login(0), .name = "Someone", .password = "pencil" });
     const alice = try server.as(people.login(0), "pencil");
     defer alice.close();
-    const ids = @import("domain/shared/id.zig");
+    const ids = @import("domain/shared.zig").id;
     var key_buffer: [36]u8 = undefined;
     const key_text = try single(alice, "select finance.create_ledger('Casa')", &.{}, &key_buffer);
     const ledger = ids.parse(key_text).?;

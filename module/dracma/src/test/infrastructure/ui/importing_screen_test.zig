@@ -2,7 +2,7 @@ const std = @import("std");
 const equal = std.testing.expectEqual;
 const expect = std.testing.expect;
 
-const ids = @import("domain/shared/id.zig");
+const ids = @import("domain/shared.zig").id;
 const importing = @import("infrastructure/ui/screens/form/importing.zig");
 const reviewing = @import("infrastructure/ui/screens/form/importing_review.zig");
 const actions = @import("infrastructure/ui/shell/actions.zig");

@@ -7,8 +7,8 @@ const Allocator = std.mem.Allocator;
 const i18n = @import("commons/i18n.zig");
 const logger = @import("commons/logger.zig");
 const time = @import("commons/time.zig");
-const date = @import("domain/shared/date.zig");
-const Id = @import("domain/shared/id.zig").Id;
+const Id = @import("domain/shared.zig").id.Id;
+const date = @import("domain/shared.zig").date;
 const commands = @import("infrastructure/ui/gfx/commands.zig");
 const platforms = @import("infrastructure/ui/platform/app.zig");
 const events = @import("infrastructure/ui/platform/event.zig");
@@ -388,7 +388,7 @@ pub const Application = struct {
         // Read on the runner, the ledger is told as open now that it is. There is one: `wanted` is its id.
         if (self.queues.write == null) return;
 
-        const messages = @import("domain/shared/messages.zig");
+        const messages = @import("domain/shared.zig").messages;
         const name: []const u8 = gate.ledger.?.name.text();
         const opened = try messages.fill(scratch, "shell.opened", &.{.{ .name = "ledger", .value = .{ .text = name } }});
         self.here(scratch).tell("{s}", .{opened});

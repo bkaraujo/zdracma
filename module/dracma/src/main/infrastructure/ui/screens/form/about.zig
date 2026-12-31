@@ -1,5 +1,5 @@
 //! Sobre, a tab of Configuração: the version of the format on disk, where the book lives and the font's license.
-const messages = @import("domain/shared/messages.zig");
+const messages = @import("domain/shared.zig").messages;
 const themes = @import("infrastructure/ui/toolkit/theme.zig");
 const uis = @import("infrastructure/ui/toolkit/ui.zig");
 const Ui = uis.Ui;

@@ -4,7 +4,7 @@ const std = @import("std");
 const charts = @import("domain/ledger/chart.zig");
 const kind = @import("domain/ledger/kind.zig");
 const ledgers = @import("domain/ledger/ledger.zig");
-const ids = @import("domain/shared/id.zig");
+const ids = @import("domain/shared.zig").id;
 const Id = ids.Id;
 
 pub fn id(n: u32) Id {

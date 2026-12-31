@@ -4,9 +4,9 @@ const Allocator = std.mem.Allocator;
 
 const ledgers = @import("domain/ledger/ledger.zig");
 const Ledger = ledgers.Ledger;
-const ids = @import("domain/shared/id.zig");
+const ids = @import("domain/shared.zig").id;
 const Id = ids.Id;
-const refusal = @import("domain/shared/refusal.zig");
+const refusal = @import("domain/shared.zig").refusal;
 const Refusal = refusal.Refusal;
 
 /// The account to exclude and the one that takes its legs, which is required when there are transactions on it.

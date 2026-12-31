@@ -4,7 +4,7 @@
 const Allocator = @import("std").mem.Allocator;
 
 const Named = @import("domain/preferences/settings.zig").Named;
-const Refusal = @import("domain/shared/refusal.zig").Refusal;
+const Refusal = @import("domain/shared.zig").refusal.Refusal;
 
 /// The preferences of the user, in the scratch given.
 const LoadFn = *const fn (*anyopaque, Allocator) anyerror![]const Named;

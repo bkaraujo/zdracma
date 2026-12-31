@@ -7,8 +7,8 @@ const Allocator = std.mem.Allocator;
 
 const events = @import("domain/replication/event.zig");
 const replicas = @import("domain/replication/replica.zig");
-const date = @import("domain/shared/date.zig");
-const Id = @import("domain/shared/id.zig").Id;
+const Id = @import("domain/shared.zig").id.Id;
+const date = @import("domain/shared.zig").date;
 
 /// The ledger and the version it was read at.
 pub const Loaded = struct { replica: replicas.Replica, version: u64 };

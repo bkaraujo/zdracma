@@ -3,7 +3,7 @@ const std = @import("std");
 
 const desks = @import("desk.zig");
 const Desk = desks.Desk;
-const ids = @import("domain/shared/id.zig");
+const ids = @import("domain/shared.zig").id;
 const uis = @import("infrastructure/ui/toolkit/ui.zig");
 
 pub const screen = desks.content.child("screen");

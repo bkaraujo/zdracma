@@ -5,7 +5,7 @@ const Allocator = std.mem.Allocator;
 
 const charts = @import("domain/ledger/chart.zig");
 const kind = @import("domain/ledger/kind.zig");
-const Id = @import("domain/shared/id.zig").Id;
+const Id = @import("domain/shared.zig").id.Id;
 
 /// `BadRoots`: the accounts without a parent are not five, one of each root type.
 pub const Error = error{BadRoots} || Allocator.Error;

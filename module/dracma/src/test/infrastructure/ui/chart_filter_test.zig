@@ -41,7 +41,7 @@ test "the lists of a dialog are filtered as it is typed, ignoring case; Enter ta
     try expect(desk.rect(parent_rows.child("none")).w > 0);
     try desk.key(.enter);
 
-    const ids = @import("domain/shared/id.zig");
+    const ids = @import("domain/shared.zig").id;
     try expect(ids.eql(first, chart(&desk).form.parent.?));
     try desk.key(.escape);
     try expect(!chart(&desk).form.parents.open);

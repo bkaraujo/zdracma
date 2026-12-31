@@ -9,7 +9,7 @@ const io = std.testing.io;
 
 const ledgers = @import("../../application/memory_ledgers.zig");
 const facades = @import("application/ports/report_facade.zig");
-const Id = @import("domain/shared/id.zig").Id;
+const Id = @import("domain/shared.zig").id.Id;
 const books = @import("infrastructure/ui/shell/book.zig");
 const runners = @import("infrastructure/ui/shell/runner.zig");
 const shells = @import("infrastructure/ui/shell/shell.zig");

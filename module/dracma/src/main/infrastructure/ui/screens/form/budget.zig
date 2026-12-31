@@ -7,9 +7,9 @@ const std = @import("std");
 
 const planning = @import("application/usecases/planning_use_case.zig");
 const Plan = planning.Budget;
-const ids = @import("domain/shared/id.zig");
+const ids = @import("domain/shared.zig").id;
 const Id = ids.Id;
-const messages = @import("domain/shared/messages.zig");
+const messages = @import("domain/shared.zig").messages;
 
 const Money = @FieldType(Plan, "total");
 const contexts = @import("infrastructure/ui/screens/context.zig");

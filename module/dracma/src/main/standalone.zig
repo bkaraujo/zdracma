@@ -77,7 +77,7 @@ pub fn run(init: std.process.Init, text: []const u8) !void {
         .access = access.facade(),
         .ledgers = ledgers.store(),
         .admin = admin.facade(),
-        .admin_target = @import("domain/shared/messages.zig").text("app.admin.target.standalone"),
+        .admin_target = @import("domain/shared.zig").messages.text("app.admin.target.standalone"),
         .reports = reports.facade(),
         // Administração stays with the changes: the mode it keeps is read and written by the same facade.
         .reading = .{ .access = reading_access.facade(), .ledgers = reading_ledgers.store() },

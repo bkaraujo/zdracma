@@ -124,7 +124,7 @@ test "an actor does in its ledger only what its role allows" {
     try equalText("access.denied", key((access.Actor{ .user = user, .ledger = casa }).check(casa, .read)));
     const reader: access.Actor = .{ .user = user, .ledger = casa, .role = .reader };
 
-    const Kind = @import("domain/shared/refusal.zig").Kind;
+    const Kind = @import("domain/shared.zig").refusal.Kind;
     try equal(Kind.not_found, reader.check(outro, .read).?.kind);
     try expect(reader.check(casa, .read) == null);
     const refused = reader.check(casa, .write).?;

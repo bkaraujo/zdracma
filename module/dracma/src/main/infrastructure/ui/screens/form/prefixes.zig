@@ -5,7 +5,7 @@ const std = @import("std");
 
 const importing = @import("application/usecases/importing_use_case.zig");
 const Prefix = importing.Prefix;
-const messages = @import("domain/shared/messages.zig");
+const messages = @import("domain/shared.zig").messages;
 const Context = @import("infrastructure/ui/screens/context.zig").Context;
 const removals = @import("infrastructure/ui/screens/dialog/prefix_removal.zig");
 const forms = @import("infrastructure/ui/screens/form/prefix_form.zig");

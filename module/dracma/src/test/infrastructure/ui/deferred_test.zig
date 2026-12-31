@@ -10,7 +10,7 @@ const io = std.testing.io;
 const strings = std.testing.expectEqualStrings;
 
 const ledgers = @import("../../application/memory_ledgers.zig");
-const ids = @import("domain/shared/id.zig");
+const ids = @import("domain/shared.zig").id;
 const actions = @import("infrastructure/ui/shell/actions.zig");
 const books = @import("infrastructure/ui/shell/book.zig");
 const runners = @import("infrastructure/ui/shell/runner.zig");
@@ -389,7 +389,7 @@ test "what a job keeps of a refusal does not point into the frame that made it" 
     defer arena.deinit();
     var text = "conta".*;
 
-    const Refusal = @import("domain/shared/refusal.zig").Refusal;
+    const Refusal = @import("domain/shared.zig").refusal.Refusal;
     const refused = Refusal.rule("x.y").with("name", .{ .text = &text }).with("count", .{ .plain = 2 });
 
     const copies = @import("infrastructure/ui/shell/copy.zig");
@@ -519,7 +519,7 @@ test "the example asked twice is refused while the first is on its way" {
     book.runner = &runner;
     var arena: std.heap.ArenaAllocator = .init(gpa);
     defer arena.deinit();
-    const day: @import("domain/shared/date.zig").Date = .{ .year = 2026, .month = 12, .day = 15 };
+    const day: @import("domain/shared.zig").date.Date = .{ .year = 2026, .month = 12, .day = 15 };
 
     const samples = @import("infrastructure/ui/shell/sample.zig");
     try samples.fill(&book, arena.allocator(), day);

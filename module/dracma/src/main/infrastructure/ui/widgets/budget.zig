@@ -29,7 +29,7 @@ pub fn budget(ui: *Ui, theme: *const themes.Theme, key: uis.Key, name: []const u
     var limit: moneys.Buffer = undefined;
 
     const i18n = @import("commons/i18n.zig");
-    const messages = @import("domain/shared/messages.zig");
+    const messages = @import("domain/shared.zig").messages;
     const args = [_]i18n.Arg{
         .{ .name = "symbol", .value = .{ .text = messages.text("format.currency.symbol") } },
         .{ .name = "spent", .value = .{ .text = moneys.format(&spent, amounts.spent) } },

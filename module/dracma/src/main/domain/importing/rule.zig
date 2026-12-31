@@ -6,10 +6,10 @@ const Allocator = std.mem.Allocator;
 const texts = @import("commons/text.zig");
 const charts = @import("domain/ledger/chart.zig");
 const Chart = charts.Chart;
-const ids = @import("domain/shared/id.zig");
+const Limit = @import("domain/shared.zig").limit.Limit;
+const ids = @import("domain/shared.zig").id;
 const Id = ids.Id;
-const Limit = @import("domain/shared/limit.zig").Limit;
-const refusals = @import("domain/shared/refusal.zig");
+const refusals = @import("domain/shared.zig").refusal;
 const Outcome = refusals.Outcome;
 const Refusal = refusals.Refusal;
 

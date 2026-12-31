@@ -10,9 +10,9 @@ const in = book.in;
 const out = book.out;
 const fixture = @import("../fixture.zig");
 const net_worth = @import("domain/reporting/net_worth.zig");
-const Money = @import("domain/shared/money.zig").Money;
+const Money = @import("domain/shared.zig").money.Money;
 
-fn move(b: *Book, from: book.Id, to: book.Id, amount: i64, day: @import("domain/shared/date.zig").Date, realized: bool) !void {
+fn move(b: *Book, from: book.Id, to: book.Id, amount: i64, day: @import("domain/shared.zig").date.Date, realized: bool) !void {
     var spec = try b.draft(day, &.{ out(from, amount), in(to, amount) });
     spec.realized = realized;
     try book.expectDone(try b.create(spec));
@@ -75,7 +75,7 @@ test "adds up the history in assets, debts and worth" {
     try move(&b, fixture.salary, fixture.bank_a, 50000, d(2026, 1, 15), false);
     try move(&b, fixture.bank_a, fixture.card, 10000, d(2026, 2, 5), true);
     try move(&b, fixture.salary, fixture.bank_a, 90000, d(2027, 5, 5), true);
-    const first: @import("domain/shared/date.zig").YearMonth = .{ .year = 2026, .month = 1 };
+    const first: @import("domain/shared.zig").date.YearMonth = .{ .year = 2026, .month = 1 };
     try expect((try net_worth.netWorth(&b.ledger, a, first, 0)) == .refused);
     const result = (try net_worth.netWorth(&b.ledger, a, first, 2)).done;
     const bank = rowOf(result.rows, fixture.bank_a);
@@ -116,7 +116,7 @@ test "what the accounts held before a day is the same from the totals and from e
     try move(&b, fixture.bank_b, fixture.market, 50, d(2026, 12, 9), false);
     try move(&b, fixture.bank_a, fixture.card, 9000, d(2026, 12, 20), true);
     const totals = try parts.totalsOf(&b.ledger, a);
-    const days = [_]@import("domain/shared/date.zig").Date{ d(2026, 11, 1), d(2026, 12, 1), d(2026, 12, 10), d(2027, 1, 1) };
+    const days = [_]@import("domain/shared.zig").date.Date{ d(2026, 11, 1), d(2026, 12, 1), d(2026, 12, 10), d(2027, 1, 1) };
     for ([_]book.Id{ fixture.banks, fixture.salary, fixture.card, fixture.expense }) |account| {
         const members = try periods.membersOf(a, &b.ledger.chart, &.{account});
         for (days) |day| {
@@ -131,7 +131,7 @@ test "what the accounts held before a day is the same from the totals and from e
 test "a month with nothing but planned legs is no flow until the planned count" {
     var b: Book = try .init(gpa);
     defer b.deinit();
-    const month: @import("domain/shared/date.zig").YearMonth = .{ .year = 2027, .month = 1 };
+    const month: @import("domain/shared.zig").date.YearMonth = .{ .year = 2027, .month = 1 };
     b.ledger.totals = &.{.{ .account = fixture.market, .month = month, .planned_incoming = .of(5) }};
 
     const sums = @import("domain/reporting/sums.zig");

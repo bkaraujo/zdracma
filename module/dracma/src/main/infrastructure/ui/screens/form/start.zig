@@ -6,8 +6,8 @@ const std = @import("std");
 
 const overview = @import("application/usecases/overview_use_case.zig");
 const Report = overview.Home;
-const messages = @import("domain/shared/messages.zig");
-const money = @import("domain/shared/money.zig");
+const messages = @import("domain/shared.zig").messages;
+const money = @import("domain/shared.zig").money;
 const contexts = @import("infrastructure/ui/screens/context.zig");
 const Context = contexts.Context;
 const reporteds = @import("infrastructure/ui/screens/form/reported.zig");

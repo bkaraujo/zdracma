@@ -9,7 +9,7 @@ const persistence = @import("commons/persistence.zig");
 const events = @import("domain/replication/event.zig");
 const replicas = @import("domain/replication/replica.zig");
 const Replica = replicas.Replica;
-const ids = @import("domain/shared/id.zig");
+const ids = @import("domain/shared.zig").id;
 const Id = ids.Id;
 const texts = @import("infrastructure/persistence/cell_text.zig");
 const rows = @import("infrastructure/persistence/finance_rows.zig");
@@ -122,7 +122,7 @@ fn clearLegs(at: At, key: []const u8) !void {
 fn closing(at: At) !void {
     const month = at.replica.ledger.closed;
 
-    const date = @import("domain/shared/date.zig");
+    const date = @import("domain/shared.zig").date;
     const day = if (month) |found| try texts.dayText(at.scratch, date.last(found)) else null;
     try at.conn.exec(rows.close, &.{ at.key, day });
 }

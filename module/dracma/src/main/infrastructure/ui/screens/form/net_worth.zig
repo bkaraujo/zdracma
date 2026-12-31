@@ -8,9 +8,9 @@ const std = @import("std");
 
 const worth_use_case = @import("application/usecases/worth_use_case.zig");
 const Report = worth_use_case.NetWorth;
-const ids = @import("domain/shared/id.zig");
-const messages = @import("domain/shared/messages.zig");
-const money = @import("domain/shared/money.zig");
+const ids = @import("domain/shared.zig").id;
+const messages = @import("domain/shared.zig").messages;
+const money = @import("domain/shared.zig").money;
 const Money = money.Money;
 const contexts = @import("infrastructure/ui/screens/context.zig");
 const Context = contexts.Context;

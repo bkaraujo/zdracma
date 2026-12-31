@@ -4,7 +4,7 @@ const equal = std.testing.expectEqual;
 const strings = std.testing.expectEqualStrings;
 
 test "writes and reads an id" {
-    const ids = @import("domain/shared/id.zig");
+    const ids = @import("domain/shared.zig").id;
     const id = ids.random(std.testing.io);
     var buffer: [36]u8 = undefined;
     const text = ids.text(id, &buffer);
@@ -22,7 +22,7 @@ test "renders a refusal with its parameters" {
     var buffer: [128]u8 = undefined;
     var w: std.Io.Writer = .fixed(&buffer);
 
-    const refusal = @import("domain/shared/refusal.zig");
+    const refusal = @import("domain/shared.zig").refusal;
     const closed = refusal.Refusal.rule("ledger.closed").with("year", .{ .plain = 2026 }).with("month", .{ .code = 9 }).at(3);
     try closed.render(&w, catalog, .pt_BR);
     try strings("Posição fechada até 2026/09", w.buffered());

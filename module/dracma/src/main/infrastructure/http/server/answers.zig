@@ -6,8 +6,8 @@ const Allocator = std.mem.Allocator;
 const logger = @import("commons/logger.zig");
 const http = @import("commons/protocol/http.zig");
 const web = @import("commons/web.zig");
-const ids = @import("domain/shared/id.zig");
-const Refusal = @import("domain/shared/refusal.zig").Refusal;
+const Refusal = @import("domain/shared.zig").refusal.Refusal;
+const ids = @import("domain/shared.zig").id;
 
 /// Scope of the log lines of this file.
 const module_name: []const u8 = "dracma.infrastructure.http.server";
@@ -66,7 +66,7 @@ pub fn encode(arena: Allocator, status: http.Status, value: anytype) !http.Respo
 /// The refusal with `status`, its parameters written as the message in Portuguese shows them.
 pub fn refused(arena: Allocator, refusal: Refusal, status: http.Status) !http.Response {
     const i18n = @import("commons/i18n.zig");
-    const messages = @import("domain/shared/messages.zig");
+    const messages = @import("domain/shared.zig").messages;
 
     const wire = @import("infrastructure/http/wire/access_wire.zig");
     var answer = wire.Refused.of(refusal);
