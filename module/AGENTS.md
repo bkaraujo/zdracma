@@ -8,9 +8,10 @@ Escolhe o modo `server`, `client` ou `standalone` (`src/main/main.zig`). O códi
 
 | Diretório | Papel | Importa |
 |---|---|---|
+| `config.zig`, `config/` | o que se lê do `application.yaml`, aberto a todas as camadas; `config/` é privado | `commons`, `domain/shared.zig` |
 | `domain/` | o negócio em Zig puro, por bounded context (`shared`, `ledger`, `budget`, `projects`, `reporting`, `importing`, `replication`, `preferences`, `access`, `admin`) | `commons` |
 | `application/` | casos de uso (`usecases/`) e portas de saída (`ports/`) | `domain`, `commons` |
-| `infrastructure/` | adaptadores: `ui/` (GUI), `http/server/`, `http/client/`, `http/wire/` (mensagens protobuf), `persistence/`, `importing/` (leitores de arquivo), `health/` (saúde do processo), `config/` | `application`, `domain`, `commons` |
+| `infrastructure/` | adaptadores: `ui/` (GUI), `http/server/`, `http/client/`, `http/wire/` (mensagens protobuf), `persistence/`, `importing/` (leitores de arquivo), `health/` (saúde do processo) | `application`, `domain`, `commons` |
 
 Testes em `src/test/`, espelhando `src/main/`. Mensagens (`.properties`) em `src/resources/`. O cliente web (HTML5/jQuery, protobuf) em `src/web/`, embutido no binário do `server`; o `AGENTS.md` dele é a seção "Cliente web" de `src/main/infrastructure/http/server/AGENTS.md` (todo arquivo de `src/web` é servido). Cada camada tem o seu `AGENTS.md`.
 

@@ -27,5 +27,7 @@ test "the pause typed is of whole seconds, within its limit" {
         try equal(@as(u32, 1), why.params[0].plain);
         try equal(@as(u32, 60), why.params[1].plain);
     }
-    try std.testing.expect(reload.pause.holds(reload.default_s));
+
+    const config = @import("config.zig");
+    try std.testing.expect(config.reload_pause.holds(config.default_reload_pause_s));
 }

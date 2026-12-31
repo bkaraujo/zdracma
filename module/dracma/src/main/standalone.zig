@@ -17,7 +17,7 @@ const module_name: []const u8 = "dracma";
 /// stops it here; one that another `dracma` uses opens Entrar with its warning, until Tentar de novo takes it.
 // coverage: off
 pub fn run(init: std.process.Init, text: []const u8) !void {
-    const config = @import("infrastructure/config/config.zig");
+    const config = @import("config.zig");
     const settings = try config.parse(init.arena.allocator(), text);
     const options = settings.database.options(init.environ_map.get("DRACMA_DB_PASSWORD") orelse "");
     // While this runs, no other `dracma` uses the database; the schemas are brought up to date before any screen reads.

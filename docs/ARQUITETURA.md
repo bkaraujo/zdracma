@@ -31,7 +31,8 @@ UI → Facade → UseCase → regra de domínio → evento
 |---|---|---|
 | `domain/` | contextos `shared`, `ledger`, `budget`, `projects`, `reporting`, `importing`, `replication`, `preferences`, `access`, `admin` | `application`, `infrastructure`, web, protocolo, persistência |
 | `application/` | `usecases/` e `ports/` (inclui as facades de acesso e de administração) | `infrastructure`, web, protocolo, persistência |
-| `infrastructure/` | `ui/`, `http/server/`, `http/client/`, `http/wire/`, `persistence/`, `importing/`, `health/`, `config/` | ver abaixo |
+| `infrastructure/` | `ui/`, `http/server/`, `http/client/`, `http/wire/`, `persistence/`, `importing/`, `health/` | ver abaixo |
+| `config.zig` | o que se lê do `application.yaml`: runtime compartilhado, que toda camada pode importar | tudo do `dracma`, menos `domain/shared.zig` |
 
 - Só as raízes de composição (`main.zig`, `standalone.zig`, `client_mode.zig`, `run.zig` do servidor) escolhem as implementações das portas.
 - `http/server` e `ui` não se importam; `persistence` não importa `ui`.

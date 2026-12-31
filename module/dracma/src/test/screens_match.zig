@@ -190,7 +190,7 @@ fn compare(reports_of: Reports) !void {
     var gate: gates.Gate = .init(gpa, access.facade());
     defer gate.deinit();
     desk.size = whole;
-    const messages = @import("infrastructure/config/message_files.zig");
+    const messages = @import("config.zig").message_files;
     desk.application.catalog = try messages.load(desk.keep.allocator(), io, "application.yaml");
     // What Configuração shows before anything was saved.
     try desk.application.preferences.load(null, desk.keep.allocator());
