@@ -3,10 +3,10 @@ const std = @import("std");
 const Allocator = std.mem.Allocator;
 
 const date = @import("commons/time.zig").date;
-const ledgers = @import("domain/ledger/ledger.zig");
-const Ledger = ledgers.Ledger;
 const model = @import("domain/ledger/transaction.zig");
 const Transaction = model.Transaction;
+const ledgers = @import("domain/ledger/types.zig");
+const Ledger = ledgers.Ledger;
 const ids = @import("domain/shared.zig").id;
 const Id = ids.Id;
 const money = @import("domain/shared.zig").money;

@@ -27,7 +27,7 @@ test "a change of the book of this device is written to the journal on the runne
     book.runner = &runner;
     const roots = try book.ledger().chart.rootIds(scratch);
 
-    const chart_edit = @import("domain/ledger/chart_edit.zig");
+    const chart_edit = @import("domain/ledger.zig").chart.edit;
     const spec: chart_edit.CreateSpec = .{ .id = @splat(20), .name = "Banco", .type = .bank, .parent = roots[0] };
 
     const actions = @import("infrastructure/ui/shell/actions.zig");

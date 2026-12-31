@@ -7,9 +7,9 @@ const std = @import("std");
 const Allocator = std.mem.Allocator;
 
 const budgets = @import("domain/budget/budget.zig");
-const kinds = @import("domain/ledger/kind.zig");
-const ledgers = @import("domain/ledger/ledger.zig");
+const ledgers = @import("domain/ledger.zig");
 const Ledger = ledgers.Ledger;
+const kinds = @import("domain/ledger.zig").kind;
 const evolutions = @import("domain/reporting/evolution.zig");
 const ids = @import("domain/shared.zig").id;
 const Id = ids.Id;

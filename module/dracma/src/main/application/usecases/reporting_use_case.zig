@@ -3,7 +3,7 @@ const std = @import("std");
 const Allocator = std.mem.Allocator;
 
 const date = @import("commons/time.zig").date;
-const ledgers = @import("domain/ledger/ledger.zig");
+const ledgers = @import("domain/ledger.zig");
 const evolutions = @import("domain/reporting/evolution.zig");
 const worths = @import("domain/reporting/net_worth.zig");
 const refusals = @import("domain/shared.zig").refusal;

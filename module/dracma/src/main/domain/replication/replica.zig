@@ -2,7 +2,7 @@
 const std = @import("std");
 const Allocator = std.mem.Allocator;
 
-const ledgers = @import("domain/ledger/ledger.zig");
+const ledgers = @import("domain/ledger.zig");
 const store = @import("domain/ledger/store.zig");
 const events = @import("domain/replication/event.zig");
 const hlcs = @import("domain/replication/hlc.zig");

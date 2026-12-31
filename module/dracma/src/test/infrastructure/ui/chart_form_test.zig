@@ -41,7 +41,7 @@ test "a new account: refused, then saved; a change; inactivate and back" {
     try desk.write("bancária");
     try desk.key(.enter);
 
-    const kind = @import("domain/ledger/kind.zig");
+    const kind = @import("domain/ledger.zig").kind;
     try equal(kind.Type.bank, chart(&desk).form.type);
     try expect(chart(&desk).form.parent == null);
     try desk.click(charts.type_field);

@@ -5,7 +5,7 @@ const Allocator = std.mem.Allocator;
 
 const shared = @import("application/ports/shared_ledger.zig");
 const date = @import("commons/time.zig").date;
-const ledgers = @import("domain/ledger/ledger.zig");
+const ledgers = @import("domain/ledger.zig");
 const Ledger = ledgers.Ledger;
 const MonthTotal = ledgers.MonthTotal;
 const model = @import("domain/ledger/transaction.zig");

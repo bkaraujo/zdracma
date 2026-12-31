@@ -761,7 +761,7 @@ pub fn installmentsFrom(scratch: Allocator, sent: Installments) FromError!entrie
 }
 
 pub fn chartFrom(scratch: Allocator, sent: Chart) FromError!records.Chart {
-    const kinds = @import("domain/ledger/kind.zig");
+    const kinds = @import("domain/ledger.zig").kind;
     const rows = try scratch.alloc(records.Row, sent.rows.len);
     for (rows, sent.rows) |*slot, row| slot.* = .{
         .id = row.id,

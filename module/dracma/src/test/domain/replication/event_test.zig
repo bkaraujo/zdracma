@@ -7,7 +7,7 @@ const gpa = std.testing.allocator;
 const fixture = @import("../fixture.zig");
 const bank = fixture.bank_a;
 const market = fixture.market;
-const charts = @import("domain/ledger/chart.zig");
+const charts = @import("domain/ledger.zig").chart;
 const model = @import("domain/ledger/transaction.zig");
 const events = @import("domain/replication/event.zig");
 const Event = events.Event;
@@ -27,7 +27,7 @@ fn event(n: u32, device: Id, payload: Payload) Event {
     return .{ .header = .{ .id = fixture.id(5000 + n), .ledger = ledger_id, .device = device, .hlc = .{ .wall_ms = n } }, .payload = payload };
 }
 
-fn account(id: Id, parent: ?Id, t: @import("domain/ledger/kind.zig").Type, name: []const u8) charts.Account {
+fn account(id: Id, parent: ?Id, t: @import("domain/ledger.zig").kind.Type, name: []const u8) charts.Account {
     return .{ .id = id, .parent = parent, .type = t, .name = name };
 }
 

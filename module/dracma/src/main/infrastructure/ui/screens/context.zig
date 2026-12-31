@@ -6,8 +6,8 @@ const Allocator = std.mem.Allocator;
 
 const i18n = @import("commons/i18n.zig");
 const date = @import("commons/time.zig").date;
-const charts = @import("domain/ledger/chart.zig");
-const ledgers = @import("domain/ledger/ledger.zig");
+const ledgers = @import("domain/ledger.zig");
+const charts = @import("domain/ledger.zig").chart;
 const ids = @import("domain/shared.zig").id;
 const messages = @import("domain/shared.zig").messages;
 const money = @import("domain/shared.zig").money;

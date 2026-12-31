@@ -10,7 +10,7 @@ const duplicates = @import("domain/importing/duplicates.zig");
 const history = @import("domain/importing/history.zig");
 const rules = @import("domain/importing/rule.zig");
 const targets = @import("domain/importing/targets.zig");
-const ledgers = @import("domain/ledger/ledger.zig");
+const ledgers = @import("domain/ledger.zig");
 const Ledger = ledgers.Ledger;
 const ids = @import("domain/shared.zig").id;
 const Id = ids.Id;
@@ -65,7 +65,7 @@ pub fn accounts(ledger: *const Ledger, a: Allocator) Allocator.Error![]const Id 
 fn offered(ledger: *const Ledger, id: Id) bool {
     const account = ledger.chart.find(id) orelse return false;
 
-    const kind = @import("domain/ledger/kind.zig");
+    const kind = @import("domain/ledger.zig").kind;
     return kind.flags(account.type).statement and !ledger.chart.frozen(id);
 }
 

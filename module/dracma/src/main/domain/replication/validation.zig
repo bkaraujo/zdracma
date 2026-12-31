@@ -8,8 +8,8 @@ const std = @import("std");
 const Allocator = std.mem.Allocator;
 
 const rules = @import("domain/importing/rule.zig");
-const charts = @import("domain/ledger/chart.zig");
-const chart_edit = @import("domain/ledger/chart_edit.zig");
+const chart_edit = @import("domain/ledger.zig").chart.edit;
+const charts = @import("domain/ledger.zig").chart;
 const legs_check = @import("domain/ledger/check.zig");
 const closing = @import("domain/ledger/closing.zig");
 const model = @import("domain/ledger/transaction.zig");
@@ -56,7 +56,7 @@ fn decide(replica: *const replicas.Replica, scratch: Allocator, payload: events.
 
     const budgets = @import("domain/budget/budget.zig");
     const creation = @import("domain/ledger/create.zig");
-    const removal = @import("domain/ledger/removal.zig");
+    const removal = @import("domain/ledger.zig").chart.removal;
     return switch (payload) {
         .ledger_created, .transaction_held => .{ .refused = not_a_change },
         .account_created => |account| if (chart.find(account.id) != null) .{ .refused = .rule("account.exists") } else decided(

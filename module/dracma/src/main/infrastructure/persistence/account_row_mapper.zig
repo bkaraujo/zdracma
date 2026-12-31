@@ -3,8 +3,8 @@ const std = @import("std");
 const Allocator = std.mem.Allocator;
 
 const persistence = @import("commons/persistence.zig");
-const Account = @import("domain/ledger/chart.zig").Account;
-const kind = @import("domain/ledger/kind.zig");
+const Account = @import("domain/ledger.zig").chart.Account;
+const kind = @import("domain/ledger.zig").kind;
 const ids = @import("domain/shared.zig").id;
 const account_table = @import("infrastructure/persistence/account_table.zig");
 

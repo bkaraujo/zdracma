@@ -2,7 +2,7 @@
 const std = @import("std");
 const Allocator = std.mem.Allocator;
 
-const charts = @import("domain/ledger/chart.zig");
+const charts = @import("domain/ledger.zig").chart;
 const Limit = @import("domain/shared.zig").limit.Limit;
 const ids = @import("domain/shared.zig").id;
 const Id = ids.Id;
@@ -101,7 +101,7 @@ fn find(items: []Item, account: Id, month: u8) ?*Item {
 pub fn plans(chart: *const charts.Chart, account: Id) bool {
     const found = chart.find(account) orelse return false;
 
-    const kind = @import("domain/ledger/kind.zig");
+    const kind = @import("domain/ledger.zig").kind;
     return kind.flags(chart.rootOf(found).type).evolution;
 }
 

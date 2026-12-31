@@ -4,7 +4,7 @@ const std = @import("std");
 const Allocator = std.mem.Allocator;
 
 const texts = @import("commons/text.zig");
-const charts = @import("domain/ledger/chart.zig");
+const charts = @import("domain/ledger/chart/types.zig");
 const Account = charts.Account;
 const Chart = charts.Chart;
 const kind = @import("domain/ledger/kind.zig");

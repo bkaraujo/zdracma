@@ -13,7 +13,7 @@ const planning = @import("application/usecases/planning_use_case.zig");
 const records = @import("application/usecases/records_use_case.zig");
 const worth = @import("application/usecases/worth_use_case.zig");
 const date = @import("commons/time.zig").date;
-const Ledger = @import("domain/ledger/ledger.zig").Ledger;
+const Ledger = @import("domain/ledger.zig").Ledger;
 const statements = @import("domain/ledger/statement.zig");
 const Id = @import("domain/shared.zig").id.Id;
 

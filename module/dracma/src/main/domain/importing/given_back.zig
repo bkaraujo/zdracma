@@ -4,7 +4,7 @@ const Allocator = std.mem.Allocator;
 
 const documents = @import("domain/importing/document.zig");
 const targets = @import("domain/importing/targets.zig");
-const ledgers = @import("domain/ledger/ledger.zig");
+const ledgers = @import("domain/ledger.zig");
 const Ledger = ledgers.Ledger;
 const reversal = @import("domain/ledger/reversal.zig");
 const model = @import("domain/ledger/transaction.zig");

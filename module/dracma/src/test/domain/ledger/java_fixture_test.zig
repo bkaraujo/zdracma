@@ -40,7 +40,7 @@ const Writer = struct {
     fn name(self: *Writer, id: Id) !void {
         const account = self.b.ledger.chart.get(id);
 
-        const kind = @import("domain/ledger/kind.zig");
+        const kind = @import("domain/ledger.zig").kind;
         if (account.parent == null) return self.w().print("root:{s}", .{kind.code(account.type)});
         for (keys) |entry| {
             if (std.mem.eql(u8, &entry[1], &id)) return self.w().writeAll(entry[0]);

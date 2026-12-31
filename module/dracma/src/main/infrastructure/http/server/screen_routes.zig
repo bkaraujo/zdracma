@@ -798,7 +798,7 @@ fn closed(context: ?*anyopaque, req: *web.WebRequest) anyerror!http.Response {
     return try answers.encode(req.arena, .ok, wire.Closed{ .month = month.month, .year = month.year });
 }
 
-fn specOf(id: ids.Id, body: wire.AccountSpec) @import("domain/ledger/chart_edit.zig").CreateSpec {
+fn specOf(id: ids.Id, body: wire.AccountSpec) @import("domain/ledger.zig").chart.edit.CreateSpec {
     return .{ .id = id, .name = body.name, .type = @fromBackingInt(@intCast(@backingInt(body.type))), .parent = body.parent };
 }
 
@@ -806,10 +806,10 @@ fn specOf(id: ids.Id, body: wire.AccountSpec) @import("domain/ledger/chart_edit.
 const Asked = union(enum) {
     create: @import("domain/ledger/create.zig").CreateSpec,
     delete: ids.Id,
-    account_create: @import("domain/ledger/chart_edit.zig").CreateSpec,
-    account_change: @import("domain/ledger/chart_edit.zig").UpdateSpec,
+    account_create: @import("domain/ledger.zig").chart.edit.CreateSpec,
+    account_change: @import("domain/ledger.zig").chart.edit.UpdateSpec,
     account_freeze: struct { ids.Id, bool },
-    account_delete: @import("domain/ledger/removal.zig").Deletion,
+    account_delete: @import("domain/ledger.zig").chart.removal.Deletion,
     project_save: struct { id: ids.Id, name: []const u8, group: ?ids.Id },
     project_archive: struct { ids.Id, ?date.Date },
     group_save: struct { ids.Id, []const u8 },

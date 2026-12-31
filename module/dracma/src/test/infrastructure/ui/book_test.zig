@@ -116,7 +116,7 @@ test "a book of the database keeps each change in the store; one refused is undo
     var arena: std.heap.ArenaAllocator = .init(gpa);
     defer arena.deinit();
     const scratch = arena.allocator();
-    const spec: @import("domain/ledger/chart_edit.zig").CreateSpec = .{ .id = @splat(20), .name = "Banco", .parent = memory.roots[0], .type = .bank };
+    const spec: @import("domain/ledger.zig").chart.edit.CreateSpec = .{ .id = @splat(20), .name = "Banco", .parent = memory.roots[0], .type = .bank };
 
     try expect(try actions.createAccount(&book, scratch, spec) == null);
     try equal(@as(u32, 1), ledgers.kept);
@@ -148,7 +148,7 @@ test "a change refused with the ledger out of reach is put back, and no other is
     var arena: std.heap.ArenaAllocator = .init(gpa);
     defer arena.deinit();
     const scratch = arena.allocator();
-    const spec: @import("domain/ledger/chart_edit.zig").CreateSpec = .{ .id = @splat(20), .name = "Banco", .parent = memory.roots[0], .type = .bank };
+    const spec: @import("domain/ledger.zig").chart.edit.CreateSpec = .{ .id = @splat(20), .name = "Banco", .parent = memory.roots[0], .type = .bank };
     try expect(try actions.createAccount(&book, scratch, spec) == null);
 
     ledgers.fails = error.NoDatabase;
@@ -198,7 +198,7 @@ test "a change the disk refuses is said, and neither the ledger nor the journal 
     defer arena.deinit();
     const a = arena.allocator();
     var book: books.Book = try .open(gpa, io, tmp.dir, a, ledger, device);
-    const spec: @import("domain/ledger/chart_edit.zig").CreateSpec = .{
+    const spec: @import("domain/ledger.zig").chart.edit.CreateSpec = .{
         .id = @splat(20),
         .name = "Bancos",
         .type = .asset,

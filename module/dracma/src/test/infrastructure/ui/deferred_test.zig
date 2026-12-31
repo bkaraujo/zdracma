@@ -277,7 +277,7 @@ test "a book on the runner reads again what was not kept, and says when it canno
     var arena: std.heap.ArenaAllocator = .init(gpa);
     defer arena.deinit();
     const scratch = arena.allocator();
-    const spec: @import("domain/ledger/chart_edit.zig").CreateSpec = .{ .id = @splat(20), .name = "Banco", .parent = ledgers.roots[0], .type = .bank };
+    const spec: @import("domain/ledger.zig").chart.edit.CreateSpec = .{ .id = @splat(20), .name = "Banco", .parent = ledgers.roots[0], .type = .bank };
 
     store.fails = error.Changed;
     store.unreadable = error.Unreachable;
@@ -460,7 +460,7 @@ test "a ledger is read while Escolher livro stays on the window; one that is not
     try expect(desk.rect(desks.shell).w > 0);
 
     // A change on its way is waited for before the book is closed; a ledger read that nobody took is closed.
-    const spec: @import("domain/ledger/chart_edit.zig").CreateSpec = .{ .id = @splat(20), .name = "Banco", .parent = ledgers.roots[0], .type = .bank };
+    const spec: @import("domain/ledger.zig").chart.edit.CreateSpec = .{ .id = @splat(20), .name = "Banco", .parent = ledgers.roots[0], .type = .bank };
     try expect(try actions.createAccount(&desk.application.book.?, desk.keep.allocator(), spec) == null);
     gate.choose();
     try desk.draw();
@@ -487,7 +487,7 @@ test "a change that cannot be handed to the runner is not made" {
     book.runner = &runner;
     var arena: std.heap.ArenaAllocator = .init(gpa);
     defer arena.deinit();
-    const spec: @import("domain/ledger/chart_edit.zig").CreateSpec = .{ .id = @splat(20), .name = "Banco", .parent = ledgers.roots[0], .type = .bank };
+    const spec: @import("domain/ledger.zig").chart.edit.CreateSpec = .{ .id = @splat(20), .name = "Banco", .parent = ledgers.roots[0], .type = .bank };
     try std.testing.expectError(error.OutOfMemory, actions.createAccount(&book, arena.allocator(), spec));
     book.unread = true;
     try std.testing.expectError(error.OutOfMemory, actions.createAccount(&book, arena.allocator(), spec));
@@ -503,7 +503,7 @@ test "someone else's change, read again, is said to be read" {
     book.runner = &runner;
     var arena: std.heap.ArenaAllocator = .init(gpa);
     defer arena.deinit();
-    const spec: @import("domain/ledger/chart_edit.zig").CreateSpec = .{ .id = @splat(20), .name = "Banco", .parent = ledgers.roots[0], .type = .bank };
+    const spec: @import("domain/ledger.zig").chart.edit.CreateSpec = .{ .id = @splat(20), .name = "Banco", .parent = ledgers.roots[0], .type = .bank };
     try expect(try actions.createAccount(&book, arena.allocator(), spec) == null);
     while (runner.step()) {}
     _ = runner.drain();

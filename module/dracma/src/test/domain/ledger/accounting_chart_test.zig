@@ -1,4 +1,4 @@
-//! `accounting/kind.zig`, `accounting/chart.zig` and `accounting/chart_edit.zig`.
+//! `ledger.kind`, `ledger.chart` and `ledger.chart.edit`.
 const std = @import("std");
 const Allocator = std.mem.Allocator;
 const equal = std.testing.expectEqual;
@@ -7,9 +7,9 @@ const gpa = std.testing.allocator;
 const strings = std.testing.expectEqualStrings;
 
 const book = @import("../fixture.zig");
-const charts = @import("domain/ledger/chart.zig");
-const edit = @import("domain/ledger/chart_edit.zig");
-const kind = @import("domain/ledger/kind.zig");
+const charts = @import("domain/ledger.zig").chart;
+const edit = @import("domain/ledger.zig").chart.edit;
+const kind = @import("domain/ledger.zig").kind;
 const Id = @import("domain/shared.zig").id.Id;
 
 const State = struct {

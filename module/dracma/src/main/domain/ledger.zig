@@ -1,0 +1,10 @@
+//! The ledger of one owner: `Ledger`, everything it has in memory; `chart`, its accounts, how they are edited and
+//! excluded; `kind`, the natures and types of the accounts.
+//!
+//! The public API of `ledger`: the files of `domain/ledger/` are private, and the build refuses them to the rest of the
+//! code (`layer`).
+pub const chart = @import("domain/ledger/chart.zig");
+pub const kind = @import("domain/ledger/kind.zig");
+const types = @import("domain/ledger/types.zig");
+pub const Ledger = types.Ledger;
+pub const MonthTotal = types.MonthTotal;

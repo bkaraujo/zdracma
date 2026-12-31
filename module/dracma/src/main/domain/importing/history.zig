@@ -3,7 +3,7 @@ const std = @import("std");
 const Allocator = std.mem.Allocator;
 
 const keys = @import("domain/importing/name_key.zig");
-const ledgers = @import("domain/ledger/ledger.zig");
+const ledgers = @import("domain/ledger.zig");
 const Ledger = ledgers.Ledger;
 const model = @import("domain/ledger/transaction.zig");
 const Transaction = model.Transaction;
@@ -30,7 +30,7 @@ const Counted = struct { text: []const u8, uses: u32 };
 fn categoryOf(ledger: *const Ledger, transaction: Transaction, imported: Id) ?Id {
     var first: ?Id = null;
 
-    const kind = @import("domain/ledger/kind.zig");
+    const kind = @import("domain/ledger.zig").kind;
     for (transaction.legs) |leg| {
         if (ids.eql(leg.account, imported)) continue;
         if (kind.flags(ledger.chart.get(leg.account).type).nature != .finance) return leg.account;

@@ -391,7 +391,7 @@ test "an invoice into a card without its days gives the card the days of the inv
     defer desk.deinit();
     try desk.example(.importing);
     const card = ids.random(std.testing.io);
-    const spec: @import("domain/ledger/chart_edit.zig").CreateSpec = .{ .id = card, .name = "Cartão Santander", .type = .credit, .parent = idOf(&desk, "Cartões de crédito") };
+    const spec: @import("domain/ledger.zig").chart.edit.CreateSpec = .{ .id = card, .name = "Cartão Santander", .type = .credit, .parent = idOf(&desk, "Cartões de crédito") };
     try expect(try actions.createAccount(&desk.application.book.?, desk.keep.allocator(), spec) == null);
     try read(&desk, santander);
     try equal(card, chosen(&desk).account);

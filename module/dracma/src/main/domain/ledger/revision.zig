@@ -2,7 +2,7 @@
 const std = @import("std");
 const Allocator = std.mem.Allocator;
 
-const charts = @import("domain/ledger/chart.zig");
+const charts = @import("domain/ledger/chart/types.zig");
 const Chart = charts.Chart;
 const installments = @import("domain/ledger/installments.zig");
 const model = @import("domain/ledger/transaction.zig");

@@ -1,16 +1,13 @@
-//! The root of everything of one owner.
-const std = @import("std");
-const Allocator = std.mem.Allocator;
-
+//! The root of everything of one owner. The methods of `Ledger` are in `book.zig`.
 const date = @import("commons/time.zig").date;
 const budgets = @import("domain/budget/budget.zig");
 const rules = @import("domain/importing/rule.zig");
-const charts = @import("domain/ledger/chart.zig");
+const book = @import("domain/ledger/book.zig");
+const charts = @import("domain/ledger/chart/types.zig");
 const store = @import("domain/ledger/store.zig");
 const projects = @import("domain/projects/store.zig");
+const Id = @import("domain/shared.zig").id.Id;
 const Money = @import("domain/shared.zig").money.Money;
-const ids = @import("domain/shared.zig").id;
-const Id = ids.Id;
 
 /// What an account moved in a month and held at the end of it, its own legs only, as the storage keeps it.
 pub const MonthTotal = struct {
@@ -44,28 +41,8 @@ pub const Ledger = struct {
     /// the screen lists. None in any other, whose legs are added up. Not owned.
     totals: ?[]const MonthTotal = null,
 
-    pub fn init(gpa: Allocator, id: Id, roots: [5]Id) Allocator.Error!Ledger {
-        const chart: charts.Chart = try .init(gpa, roots);
-        const transactions: store.Transactions = .init(gpa);
-        return .{ .id = id, .chart = chart, .transactions = transactions, .budgets = .init(gpa), .projects = .init(gpa), .rules = .init(gpa) };
-    }
-
-    pub fn deinit(self: *Ledger) void {
-        self.chart.deinit();
-        self.transactions.deinit();
-        self.budgets.deinit();
-        self.projects.deinit();
-        self.rules.deinit();
-    }
-
-    /// Closing another month moves the limit; null reopens.
-    pub fn close(self: *Ledger, period: ?date.YearMonth) void {
-        self.closed = period;
-    }
-
-    /// Whether `day` is up to the end of the month closed.
-    pub fn isClosed(self: *const Ledger, day: date.Date) bool {
-        const month = self.closed orelse return false;
-        return date.order(day, date.last(month)) != .gt;
-    }
+    pub const init = book.init;
+    pub const deinit = book.deinit;
+    pub const close = book.close;
+    pub const isClosed = book.isClosed;
 };

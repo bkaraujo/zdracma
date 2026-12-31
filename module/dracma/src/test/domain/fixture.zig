@@ -1,9 +1,9 @@
 //! A ledger with invented accounts, and ids that repeat from one run to the next.
 const std = @import("std");
 
-const charts = @import("domain/ledger/chart.zig");
-const kind = @import("domain/ledger/kind.zig");
-const ledgers = @import("domain/ledger/ledger.zig");
+const ledgers = @import("domain/ledger.zig");
+const charts = @import("domain/ledger.zig").chart;
+const kind = @import("domain/ledger.zig").kind;
 const ids = @import("domain/shared.zig").id;
 const Id = ids.Id;
 
