@@ -6,7 +6,7 @@ const rules = @import("domain/importing/rule.zig");
 const ledgers = @import("domain/ledger.zig");
 const charts = @import("domain/ledger.zig").chart;
 const model = @import("domain/ledger.zig").transaction;
-const stores = @import("domain/projects/store.zig");
+const stores = @import("domain/projects.zig").store;
 const ids = @import("domain/shared.zig").id;
 const Id = ids.Id;
 

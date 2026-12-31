@@ -8,8 +8,8 @@
 const std = @import("std");
 
 const records = @import("application/usecases/records_use_case.zig");
-const project_names = @import("domain/projects/project.zig");
-const stores = @import("domain/projects/store.zig");
+const project_names = @import("domain/projects.zig").project;
+const stores = @import("domain/projects.zig").store;
 const ids = @import("domain/shared.zig").id;
 const Id = ids.Id;
 const messages = @import("domain/shared.zig").messages;

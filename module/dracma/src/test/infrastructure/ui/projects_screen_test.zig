@@ -2,7 +2,7 @@ const std = @import("std");
 const equal = std.testing.expectEqual;
 const expect = std.testing.expect;
 
-const stores = @import("domain/projects/store.zig");
+const stores = @import("domain/projects.zig").store;
 const ids = @import("domain/shared.zig").id;
 const projects = @import("infrastructure/ui/screens/form/projects.zig");
 const uis = @import("infrastructure/ui/toolkit/ui.zig");
@@ -225,7 +225,7 @@ test "an entry the domain refuses writes nothing" {
     try desk.example(.projects);
     const book = &desk.application.book.?;
 
-    const entries = @import("domain/projects/entry.zig");
+    const entries = @import("domain/projects.zig").entry;
     const change: entries.Change = .{ .update = .{ .id = @splat(9), .description = null, .legs = &.{}, .source = .{ .random = book.io } } };
 
     const actions = @import("infrastructure/ui/shell/actions.zig");

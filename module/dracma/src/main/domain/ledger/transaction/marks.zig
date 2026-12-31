@@ -24,7 +24,7 @@ pub fn resolve(scratch: Allocator, stored: ?Transaction, updated: Transaction) A
         result.realized = result.realized and leg.realized != false;
     }
 
-    const links = @import("domain/projects/link.zig");
+    const links = @import("domain/projects.zig").link;
     links.follow(legs);
     result.legs = legs;
     return result;

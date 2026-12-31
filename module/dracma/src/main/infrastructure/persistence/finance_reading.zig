@@ -81,7 +81,7 @@ fn ruled(scratch: Allocator, conn: *persistence.Connection, key: []const u8, kep
 
 /// The projects, their groups and items, into `kept`.
 fn projected(scratch: Allocator, conn: *persistence.Connection, key: []const u8, kept: *Ledger) !void {
-    const projects = @import("domain/projects/store.zig");
+    const projects = @import("domain/projects.zig").store;
     for (try all(scratch, conn, key, Read(projects.Group, 2, rows.group, rows.read_groups))) |group| try kept.projects.putGroup(group);
     for (try all(scratch, conn, key, Read(rows.Kept, 4, rows.project, rows.read_projects))) |project| {
         try kept.projects.putProject(project.project);
