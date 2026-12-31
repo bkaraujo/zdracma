@@ -145,7 +145,7 @@ test "Configuração: the numbers of the display are checked, saved together and
     try strings("", preferences.display_said.text());
     try equal(@as(u8, 1), preferences.toasts.count);
     const stored = try stores.load(io, desk.tmp.dir, desk.keep.allocator());
-    for ([_]@import("domain/preferences/settings.zig").Setting{ .SCROLL_FACTOR, .FONT_SIDE, .FONT_SCREENS }, [_]u8{ 4, 16, 15 }) |setting, value| {
+    for ([_]@import("domain/preferences.zig").Setting{ .SCROLL_FACTOR, .FONT_SIDE, .FONT_SCREENS }, [_]u8{ 4, 16, 15 }) |setting, value| {
         try equal(@as(?u8, value), stored.values.get(setting));
     }
 

@@ -1,10 +1,10 @@
-//! Use cases of the preferences context: orchestrates the business rule of `domain/preferences/settings.zig` and the store,
+//! Use cases of the preferences context: orchestrates the business rule of `domain/preferences.zig` and the store,
 //! of the device (`PreferencesUseCase`) or of the account of the user (`AccountPreferencesUseCase`).
 const Allocator = @import("std").mem.Allocator;
 
 const accounts = @import("application/ports/account_settings.zig");
 const stores = @import("application/ports/settings_store.zig");
-const domain = @import("domain/preferences/settings.zig");
+const domain = @import("domain/preferences.zig");
 const refusals = @import("domain/shared.zig").refusal;
 
 /// The settings in use, and the store that keeps them at each change accepted.

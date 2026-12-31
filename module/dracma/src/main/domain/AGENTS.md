@@ -15,7 +15,7 @@ Uma regra do domínio só decide: `fn(ledger, scratch, spec) !Outcome(entidade)`
 ## Onde está o quê
 
 - `ledger/`: plano de contas, transações, estorno, fechamento; `period.zig`, `statement.zig`, `installment_plan.zig` (extrato).
-- `budget/`, `reporting/`, `preferences/settings.zig` (preferência do dispositivo; sem evento).
+- `budget/`, `reporting/`, `preferences/` (preferência do dispositivo; sem evento).
 - `projects/`: o vínculo com item fica na própria perna (`Leg.item`); quem liga informa a linha (conta + memo), e o estorno herda.
 - `importing/` e `infrastructure/importing/`: `reader.zig` (arquivo → `Document`), `layout/` (um por banco), `bank/` (datas, valores, texto, fatura), `review.zig`, `confirm.zig` (devolve `Changes`; `changes.apply` grava).
 

@@ -5,7 +5,7 @@ const Allocator = std.mem.Allocator;
 
 const directories = @import("application/ports/access_directory.zig");
 const access = @import("domain/access/access.zig");
-const Named = @import("domain/preferences/settings.zig").Named;
+const Named = @import("domain/preferences.zig").Named;
 const Id = @import("domain/shared.zig").id.Id;
 
 pub const casa: Id = @splat(1);

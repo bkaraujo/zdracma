@@ -7,7 +7,7 @@ const facades = @import("application/ports/access_facade.zig");
 const use_cases = @import("application/usecases/access_use_case.zig");
 const logger = @import("commons/logger.zig");
 const access = @import("domain/access/access.zig");
-const Named = @import("domain/preferences/settings.zig").Named;
+const Named = @import("domain/preferences.zig").Named;
 const Id = @import("domain/shared.zig").id.Id;
 const Refusal = @import("domain/shared.zig").refusal.Refusal;
 

@@ -4,7 +4,7 @@
 const Allocator = @import("std").mem.Allocator;
 
 const access = @import("domain/access/access.zig");
-const Named = @import("domain/preferences/settings.zig").Named;
+const Named = @import("domain/preferences.zig").Named;
 const date = @import("domain/shared.zig").date;
 const refusals = @import("domain/shared.zig").refusal;
 

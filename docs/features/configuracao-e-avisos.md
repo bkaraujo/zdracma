@@ -34,17 +34,17 @@ Na ordem em que as funções rodam: cada passo é chamado pelo anterior, pela me
 
 **Desktop**
 
-- **Abrir o app:** `ui/run.zig:runWith` → `preferences.zig:load` → `settings_file.zig:load`
-- **Entrar:** `shell/app.zig:pass` → `shell/account.zig:follow` → `local_access_facade.zig:settings` (standalone) ou `remote_access_facade.zig:settings` (client) → `preferences.zig:take`
-- **Gravar na conta o que mudou:** `shell/account.zig:follow` → `preferences.zig:changes` → `local_access_facade.zig:keepSettings` → `postgres_access_directory.zig:keepSettings` (standalone) ou `remote_access_facade.zig:keepSettings` (client)
-- **Salvar:** `preferences.zig:saveNotices` ou `preferences.zig:saveDisplay` → `preferences/settings.zig:set` → `preferences.zig:keep` → `preferences.zig:store` → `settings_file.zig:save`
-- **Mudar a fonte com Ctrl+roda:** `shell/app.zig:onEvent` → `shell/app.zig:resize` → `preferences.zig:step`; parada a roda, `preferences.zig:settle` → `preferences.zig:store`
-- **Trocar o tema:** `preferences.zig:keepTheme` → `settings_file.zig:saveTheme`
+- **Abrir o app:** `ui/run.zig:runWith` → `form/preferences.zig:load` → `settings_file.zig:load`
+- **Entrar:** `shell/app.zig:pass` → `shell/account.zig:follow` → `local_access_facade.zig:settings` (standalone) ou `remote_access_facade.zig:settings` (client) → `form/preferences.zig:take`
+- **Gravar na conta o que mudou:** `shell/account.zig:follow` → `form/preferences.zig:changes` → `local_access_facade.zig:keepSettings` → `postgres_access_directory.zig:keepSettings` (standalone) ou `remote_access_facade.zig:keepSettings` (client)
+- **Salvar:** `form/preferences.zig:saveNotices` ou `form/preferences.zig:saveDisplay` → `preferences/settings.zig:set` → `form/preferences.zig:keep` → `form/preferences.zig:store` → `settings_file.zig:save`
+- **Mudar a fonte com Ctrl+roda:** `shell/app.zig:onEvent` → `shell/app.zig:resize` → `form/preferences.zig:step`; parada a roda, `form/preferences.zig:settle` → `form/preferences.zig:store`
+- **Trocar o tema:** `form/preferences.zig:keepTheme` → `settings_file.zig:saveTheme`
 - **Mostrar aviso:** `toast.zig:push` guarda; a cada quadro, `toast.zig:describe` desenha e `toast.zig:expire` tira os vencidos
 
 ## Código
 
-- `module/dracma/src/main/domain/preferences/settings.zig`
+- `module/dracma/src/main/domain/preferences.zig` e `preferences/`
 - `module/dracma/src/main/application/ports/account_settings.zig`
 - `module/dracma/src/main/infrastructure/ui/shell/account.zig`
 - `module/dracma/src/main/infrastructure/ui/screens/form/preferences.zig`

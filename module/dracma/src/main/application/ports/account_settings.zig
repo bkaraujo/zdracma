@@ -3,7 +3,7 @@
 //! the server of the client mode). Both are of the user of the session, and know nothing before Entrar.
 const Allocator = @import("std").mem.Allocator;
 
-const Named = @import("domain/preferences/settings.zig").Named;
+const Named = @import("domain/preferences.zig").Named;
 const Refusal = @import("domain/shared.zig").refusal.Refusal;
 
 /// The preferences of the user, in the scratch given.
