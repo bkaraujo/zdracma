@@ -12,7 +12,7 @@ const texts = @import("commons/text.zig");
 const date = @import("commons/time.zig").date;
 const ledgers = @import("domain/ledger.zig");
 const Ledger = ledgers.Ledger;
-const evolutions = @import("domain/reporting/evolution.zig");
+const evolutions = @import("domain/reporting.zig").evolution;
 const Money = @import("domain/shared.zig").money.Money;
 const ids = @import("domain/shared.zig").id;
 const Id = ids.Id;
@@ -76,7 +76,7 @@ pub const OverviewUseCase = struct {
 
     /// Início: `span` months up to `today`'s.
     pub fn home(self: OverviewUseCase, scratch: Allocator, today: date.Date, span: u16) Allocator.Error!Home {
-        const flows = @import("domain/reporting/cash_flow.zig");
+        const flows = @import("domain/reporting.zig").cash_flow;
         const found = try flows.cashFlow(self.ledger, scratch, .{ .last = date.monthOf(today), .span = span });
         const months = try scratch.alloc(Moved, found.months.len);
         for (months, found.months, found.flows) |*slot, month, flow| {
@@ -179,13 +179,13 @@ fn entriesOf(ledger: *const Ledger, scratch: Allocator, account: ?Id, span: ?Spa
         .last = date.last(.{ .year = months.year, .month = months.last }),
     };
 
-    const sums = @import("domain/reporting/sums.zig");
+    const sums = @import("domain/reporting.zig").sums;
     return described(scratch, try sums.entries(ledger, scratch, .{ .account = id, .range = range, .planned = planned }));
 }
 
 /// The transactions as a report lists them: the day each counts and what it says, with the installment of a purchase in
 /// installments ("Geladeira (3/10)").
-pub fn described(scratch: Allocator, found: []const @import("domain/reporting/sums.zig").Entry) Allocator.Error![]const Entry {
+pub fn described(scratch: Allocator, found: []const @import("domain/reporting.zig").sums.Entry) Allocator.Error![]const Entry {
     const result = try scratch.alloc(Entry, found.len);
     for (result, found) |*slot, entry| {
         const leg = entry.legs[0];

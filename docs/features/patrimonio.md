@@ -18,8 +18,8 @@ Na ordem em que as funções rodam: cada passo é chamado pelo anterior, pela me
 
 **Web** (sob `/api/v1/ledgers/{ledger}`)
 
-- **Ver o Patrimônio:** `net_worth.js:draw` → `GET /net-worth` → `screen_routes.zig:netWorth` → `worth_use_case.zig:netWorth` → `worth_use_case.zig:reportOf` → `reporting/net_worth.zig:netWorth`
-- **Abrir a memória de um valor:** `net_worth.js:memory` → `GET /net-worth/memory` → `screen_routes.zig:netWorthMemory` → `worth_use_case.zig:memory` → `worth_use_case.zig:entriesOf` → `sums.zig:entries`
+- **Ver o Patrimônio:** `net_worth.js:draw` → `GET /net-worth` → `screen_routes.zig:netWorth` → `worth_use_case.zig:netWorth` → `worth_use_case.zig:reportOf` → `reporting/net_worth/monthly.zig:netWorth`
+- **Abrir a memória de um valor:** `net_worth.js:memory` → `GET /net-worth/memory` → `screen_routes.zig:netWorthMemory` → `worth_use_case.zig:memory` → `worth_use_case.zig:entriesOf` → `sums/flows.zig:entries`
 
 **Desktop**
 

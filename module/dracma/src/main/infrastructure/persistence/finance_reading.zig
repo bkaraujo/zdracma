@@ -170,7 +170,7 @@ pub fn part(gpa: Allocator, scratch: Allocator, conn: *persistence.Connection, a
             try fill(scratch, conn, &.{ asked.key, one }, kept, listed(rows.of_one));
         },
         .money => |range| {
-            const flows = @import("domain/reporting/cash_flow.zig");
+            const flows = @import("domain/reporting.zig").cash_flow;
             var accounts: std.ArrayList(Id) = .empty;
             for (kept.chart.accounts.keys()) |id| {
                 if (flows.isMoney(kept, id)) try accounts.append(scratch, id);

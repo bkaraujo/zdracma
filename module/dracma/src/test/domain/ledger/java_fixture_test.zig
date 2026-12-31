@@ -185,11 +185,11 @@ fn writeEvolution(o: *Writer) !void {
     const first: date.YearMonth = .{ .year = 2026, .month = 10 };
     const today = try parseDay(recorded_today);
 
-    const evolution = @import("domain/reporting/evolution.zig");
+    const evolution = @import("domain/reporting.zig").evolution;
     const none = try evolution.evolution(&o.b.ledger, a, .{ .first = first, .span = 0, .today = today });
     try o.w().print("evolution-span\t{}\n", .{none == .refused});
 
-    const sums = @import("domain/reporting/sums.zig");
+    const sums = @import("domain/reporting.zig").sums;
     for ([_]bool{ false, true }) |planned| {
         const found = (try evolution.evolution(&o.b.ledger, a, .{ .first = first, .span = 4, .planned = planned, .today = today })).done;
         try o.w().print("evolution\t{}\t{d}\t", .{ planned, found.elapsed });
@@ -225,7 +225,7 @@ fn writeNetWorth(o: *Writer) !void {
     const a = o.b.scratch();
     const first: date.YearMonth = .{ .year = 2026, .month = 10 };
 
-    const net_worth = @import("domain/reporting/net_worth.zig");
+    const net_worth = @import("domain/reporting.zig").net_worth;
     try o.w().print("networth-span\t{}\n", .{(try net_worth.netWorth(&o.b.ledger, a, first, 0)) == .refused});
     for ([_]u16{ 4, 1 }) |span| {
         const found = (try net_worth.netWorth(&o.b.ledger, a, first, span)).done;
