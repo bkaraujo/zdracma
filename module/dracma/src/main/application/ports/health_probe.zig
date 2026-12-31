@@ -5,7 +5,7 @@
 const std = @import("std");
 const Allocator = std.mem.Allocator;
 
-const health = @import("domain/admin/health.zig");
+const health = @import("application/admin.zig").health;
 
 /// The probe as its adapter gives it: `context` is the adapter's and goes back to it in each call.
 pub const HealthProbe = struct {

@@ -33,7 +33,7 @@ Na ordem em que as funções rodam: cada passo é chamado pelo anterior, pela me
 
 ## Código
 
-- `module/dracma/src/main/domain/access/access.zig`
+- `module/dracma/src/main/application/access.zig`
 - `module/dracma/src/main/infrastructure/ui/screens/access/ledgers.zig`
 - `module/dracma/src/main/infrastructure/ui/screens/access/members.zig`
 - `module/dracma/src/main/infrastructure/http/server/guard.zig`

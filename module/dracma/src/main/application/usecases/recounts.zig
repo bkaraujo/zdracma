@@ -3,8 +3,8 @@
 const std = @import("std");
 const Allocator = std.mem.Allocator;
 
+const totals = @import("application/admin.zig").totals;
 const TotalsKeeper = @import("application/ports/totals_keeper.zig").TotalsKeeper;
-const totals = @import("domain/admin/totals.zig");
 
 /// Scope of the log lines of this file.
 const module_name: []const u8 = "dracma.application.usecases";

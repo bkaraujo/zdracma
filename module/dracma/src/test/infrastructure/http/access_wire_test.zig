@@ -5,7 +5,7 @@ const equalText = std.testing.expectEqualStrings;
 const wire = @import("infrastructure/http/wire/access_wire.zig");
 
 test "a role goes and comes back as it was; none is no role" {
-    const access = @import("domain/access/access.zig");
+    const access = @import("application/access.zig");
     for (std.enums.values(access.Role)) |role| try equal(role, wire.Role.of(role).role().?);
     try equal(@as(?access.Role, null), wire.Role.none.role());
 }

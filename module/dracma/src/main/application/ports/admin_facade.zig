@@ -5,8 +5,8 @@
 const std = @import("std");
 const Allocator = std.mem.Allocator;
 
-const health = @import("domain/admin/health.zig");
-const Recount = @import("domain/admin/totals.zig").Recount;
+const Recount = @import("application/admin.zig").totals.Recount;
+const health = @import("application/admin.zig").health;
 const refusals = @import("domain/shared.zig").refusal;
 const Refusal = refusals.Refusal;
 

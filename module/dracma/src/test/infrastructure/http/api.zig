@@ -23,7 +23,7 @@ pub const Api = struct {
     routes: AccessRoutes = undefined,
     ledgers: LedgerRoutes = undefined,
     screens: ScreenRoutes = undefined,
-    /// Bruno is the administrator; the health is the server at ease of `domain/admin/samples.zig`.
+    /// Bruno is the administrator; the health is the server at ease of `application/admin/samples.zig`.
     admin: AdminRoutes = undefined,
     totals: @import("../../application/memory_totals.zig").MemoryTotals = .{},
     recounts: @import("application/usecases/recounts.zig").Recounts = undefined,
@@ -68,13 +68,13 @@ pub const Api = struct {
 
     /// Keeps `code` as the one of the CPF, as an administrator would.
     pub fn codeFor(self: *Api, cpf: []const u8) void {
-        const signup_code = @import("domain/access/signup_code.zig");
+        const signup_code = @import("application/access.zig").signup_code;
         self.memory.store.code_hash = signup_code.hash(signup_code.typed(code).?);
         @memcpy(&self.memory.store.code_login, cpf);
     }
 
-    fn sample(_: *anyopaque, _: Allocator) Allocator.Error!@import("domain/admin/health.zig").Sample {
-        return @import("../../domain/admin/samples.zig").server;
+    fn sample(_: *anyopaque, _: Allocator) Allocator.Error!@import("application/admin.zig").health.Sample {
+        return @import("../../application/admin/samples.zig").server;
     }
 
     /// The routes and the guard over `backend` in place of memory.

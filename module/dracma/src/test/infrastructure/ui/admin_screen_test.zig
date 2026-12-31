@@ -9,10 +9,10 @@ const expect = std.testing.expect;
 const gpa = std.testing.allocator;
 const strings = std.testing.expectEqualStrings;
 
+const samples = @import("../../application/admin/samples.zig");
 const memory = @import("../../application/memory_access.zig");
-const samples = @import("../../domain/admin/samples.zig");
+const health = @import("application/admin.zig").health;
 const facades = @import("application/ports/admin_facade.zig");
-const health = @import("domain/admin/health.zig");
 const refusals = @import("domain/shared.zig").refusal;
 const gates = @import("infrastructure/ui/screens/access/gate.zig");
 const admins = @import("infrastructure/ui/screens/admin/admin.zig");
@@ -45,7 +45,7 @@ const Fake = struct {
     /// What the next recalculation finds, why it is refused, and the last one.
     fixed: u32 = 0,
     refuse_recount: []const u8 = "",
-    totals: ?@import("domain/admin/totals.zig").Shown = null,
+    totals: ?@import("application/admin.zig").totals.Shown = null,
 
     fn facade(self: *Fake) facades.AdminFacade {
         return .{ .context = self, .state_fn = state, .enter_fn = enter, .leave_fn = leave, .report_fn = report, .recount_fn = recount };
@@ -89,7 +89,7 @@ const Fake = struct {
         return .{ .done = out };
     }
 
-    fn recount(context: *anyopaque, _: Allocator) refusals.Outcome(@import("domain/admin/totals.zig").Recount) {
+    fn recount(context: *anyopaque, _: Allocator) refusals.Outcome(@import("application/admin.zig").totals.Recount) {
         const self = of(context);
         if (self.refuse_recount.len > 0) return .{ .refused = refusals.Refusal.rule(self.refuse_recount) };
         const fixed = if (self.fixed == 0) "0" else "4";
@@ -622,7 +622,7 @@ const Pauses = struct {
 
     fn keep(_: *anyopaque, _: Allocator, seconds: []const u8) refusals.Outcome(u32) {
         if (refuse.len > 0) return .{ .refused = refusals.Refusal.rule(refuse) };
-        return @import("domain/access/reload.zig").typed(seconds);
+        return @import("application/access.zig").reload.typed(seconds);
     }
 };
 

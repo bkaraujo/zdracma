@@ -6,7 +6,7 @@
 const std = @import("std");
 const Allocator = std.mem.Allocator;
 
-const access = @import("domain/access/access.zig");
+const access = @import("application/access.zig");
 const Id = @import("domain/shared.zig").id.Id;
 const Refusal = @import("domain/shared.zig").refusal.Refusal;
 const messages = @import("domain/shared.zig").messages;

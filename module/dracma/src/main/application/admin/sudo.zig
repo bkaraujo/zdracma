@@ -11,7 +11,7 @@ pub const default_sudo_ms: u64 = 15 * std.time.ms_per_min;
 /// Whether `login`, the digits of a CPF, is the initial administrator or one of `admins`, each written with its dots and
 /// dash or without them.
 pub fn allowed(admins: []const []const u8, login: []const u8) bool {
-    const access = @import("domain/access/access.zig");
+    const access = @import("application/access.zig");
     if (std.mem.eql(u8, login, access.initial_admin_cpf)) return true;
     for (admins) |admin| {
         var digits: [access.cpf_len]u8 = undefined;

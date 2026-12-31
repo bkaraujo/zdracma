@@ -24,7 +24,9 @@ A tela só enxerga a facade; quem monta a aplicação escolhe a implementação:
 ```
 application/
 ├── usecases/          <contexto>_use_case.zig
-└── ports/             <coisa>_store.zig
+├── ports/             <coisa>_store.zig
+├── access.zig         API pública de access/ (privada): papéis, CPF, formulários de acesso, código de cadastro, pausa entre recargas
+└── admin.zig          API pública de admin/ (privada): sudo, saúde do processo, último recálculo dos totais
 ```
 
 Testes com adaptador em memória em `src/test/application/`.

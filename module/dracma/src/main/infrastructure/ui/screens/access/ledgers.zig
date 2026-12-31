@@ -2,7 +2,7 @@
 //! (Recusar, Aceitar), its ledgers (a card each, that opens it) and Novo livro, whose owner the user is.
 const std = @import("std");
 
-const access = @import("domain/access/access.zig");
+const access = @import("application/access.zig");
 const Refusal = @import("domain/shared.zig").refusal.Refusal;
 const messages = @import("domain/shared.zig").messages;
 const entry = @import("infrastructure/ui/screens/access/entry.zig");

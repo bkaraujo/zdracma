@@ -5,8 +5,8 @@
 // imports: 13
 const std = @import("std");
 
+const access = @import("application/access.zig");
 const facades = @import("application/ports/access_facade.zig");
-const access = @import("domain/access/access.zig");
 const Refusal = @import("domain/shared.zig").refusal.Refusal;
 const messages = @import("domain/shared.zig").messages;
 const gates = @import("infrastructure/ui/screens/access/gate.zig");

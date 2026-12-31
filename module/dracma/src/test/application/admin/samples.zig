@@ -1,5 +1,5 @@
 //! Samples of the health for the tests: a server at ease, one with its pool full, and the standalone mode.
-const health = @import("domain/admin/health.zig");
+const health = @import("application/admin.zig").health;
 
 pub const minutes = [_]health.Minute{
     .{ .time = "10:38", .total = 118, .classes = .{ 0, 117, 0, 1, 0 }, .p50_us = 5_000, .p95_us = 20_000, .p99_us = 50_000 },

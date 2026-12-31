@@ -1,7 +1,7 @@
 const std = @import("std");
 const equal = std.testing.expectEqual;
 
-const reload = @import("domain/access/reload.zig");
+const reload = @import("application/access.zig").reload;
 
 test "the first reload goes at once; the next waits what is left of the pause" {
     try equal(@as(i64, 0), reload.left(null, 1000, 5));

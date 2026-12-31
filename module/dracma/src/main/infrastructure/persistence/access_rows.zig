@@ -1,9 +1,9 @@
-//! The SQL of the access context and the rows it reads, as text cells, into the types of `domain/access`; what the
+//! The SQL of the access context and the rows it reads, as text cells, into the types of `application/access.zig`; what the
 //! server refuses (its SQLSTATE) into the errors of the port. The strings are copied to the scratch of the caller.
 const std = @import("std");
 const Allocator = std.mem.Allocator;
 
-const access = @import("domain/access/access.zig");
+const access = @import("application/access.zig");
 const Named = @import("domain/preferences.zig").Named;
 const ids = @import("domain/shared.zig").id;
 const cell_text = @import("infrastructure/persistence/cell_text.zig");

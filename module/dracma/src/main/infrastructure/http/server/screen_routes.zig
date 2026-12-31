@@ -11,6 +11,8 @@
 const std = @import("std");
 const Allocator = std.mem.Allocator;
 
+const access = @import("application/access.zig");
+const Need = access.Need;
 const shared = @import("application/ports/shared_ledger.zig");
 const drawers = @import("application/usecases/drawer_use_case.zig");
 const entries = @import("application/usecases/entries_use_case.zig");
@@ -20,8 +22,6 @@ const reviewing = @import("application/usecases/review_use_case.zig");
 const worth = @import("application/usecases/worth_use_case.zig");
 const http = @import("commons/protocol/http.zig");
 const web = @import("commons/web.zig");
-const access = @import("domain/access/access.zig");
-const Need = access.Need;
 const budgets = @import("domain/budget/budget.zig");
 const events = @import("domain/replication/event.zig");
 const replicas = @import("domain/replication/replica.zig");

@@ -64,7 +64,7 @@ test "what is done of the users and the ledgers is said in the log once, and wha
 
     var store: memory.MemoryAccess = .{ .legacy = true };
     const use_case: AccessUseCase = .{ .directory = store.directory() };
-    const ana: @import("domain/access/access.zig").NewUser = .{
+    const ana: @import("application/access.zig").NewUser = .{
         .login = memory.ana_cpf,
         .name = "Ana",
         .password = "segredo123",
@@ -95,7 +95,7 @@ test "what is done of the users and the ledgers is said in the log once, and wha
 test "creating a user maps what the directory refuses" {
     var store: memory.MemoryAccess = .{};
     const use_case: AccessUseCase = .{ .directory = store.directory() };
-    const user: @import("domain/access/access.zig").NewUser = .{ .login = "111.444.777-35", .name = "Ana", .password = "segredo123", .repeat = "segredo123" };
+    const user: @import("application/access.zig").NewUser = .{ .login = "111.444.777-35", .name = "Ana", .password = "segredo123", .repeat = "segredo123" };
 
     try equalText("access.login.invalid", key(try use_case.createUser(.{ .login = "", .name = "", .password = "", .repeat = "" })));
     try equalText("access.login.invalid", key(try use_case.createUser(.{ .login = "111.444.777-36", .name = "Ana", .password = "", .repeat = "" })));
@@ -151,7 +151,7 @@ test "invitations ask a role an invitation may give" {
     try equalText("access.login.invalid", key(try use_case.invite(memory.casa, "ana", .reader)));
     try expect(try use_case.invite(memory.casa, " 111.444.777-35 ", .reader) == null);
     try equalText(memory.ana_cpf, &store.last_login);
-    try equal(@import("domain/access/access.zig").Role.reader, store.last_role.?);
+    try equal(@import("application/access.zig").Role.reader, store.last_role.?);
     store.fails = error.NotFound;
     try equalText("access.invite.no_user", key(try use_case.invite(memory.casa, memory.ana_cpf, .editor)));
     store.fails = error.AlreadyExists;
@@ -223,7 +223,7 @@ test "in the server, what touches a ledger stays in the ledger and the role of t
 test "where the code is asked, it is the one of that CPF, and only where one can be kept is one issued" {
     var store: memory.MemoryAccess = .{};
     var use_case: AccessUseCase = .{ .directory = store.directory(), .code_required = true };
-    var user: @import("domain/access/access.zig").NewUser = .{ .login = memory.ana_cpf, .name = "Ana", .password = "segredo123", .repeat = "segredo123" };
+    var user: @import("application/access.zig").NewUser = .{ .login = memory.ana_cpf, .name = "Ana", .password = "segredo123", .repeat = "segredo123" };
     try equalText("access.code.required", key(try use_case.createUser(user)));
     const issued = (try use_case.issueCode(std.testing.io, "111.444.777-35")).done;
     try equalText("111.444.777-35", issued.login.text());

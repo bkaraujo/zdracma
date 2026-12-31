@@ -1,13 +1,13 @@
-//! The administrator mode (`domain/admin`): who is an administrator, how long the mode lasts, and the health of the
+//! The administrator mode (`application/admin.zig`): who is an administrator, how long the mode lasts, and the health of the
 //! `dracma` measured by the probe of the mode, as the screen Administração shows it. Whether the password typed again is
 //! right is checked where the mode signs in (the server, or the database of the standalone mode); where the mode is
 //! kept (the session of the server, or the facade of the standalone mode) asks here only who and for how long.
 const std = @import("std");
 const Allocator = std.mem.Allocator;
 
+const admin = @import("application/admin.zig").sudo;
+const health = @import("application/admin.zig").health;
 const HealthProbe = @import("application/ports/health_probe.zig").HealthProbe;
-const admin = @import("domain/admin/admin.zig");
-const health = @import("domain/admin/health.zig");
 
 /// Scope of the log lines of this file.
 const module_name: []const u8 = "dracma.application.usecases";

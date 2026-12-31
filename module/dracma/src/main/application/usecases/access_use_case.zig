@@ -1,16 +1,16 @@
 //! Use cases of the access context: sign in and out, users, the ledgers of the user and who is in each. The forms are
-//! checked by `domain/access`; who may do what is decided by the directory (the database), whose refusals come back here
+//! checked by `application/access.zig`; who may do what is decided by the directory (the database), whose refusals come back here
 //! as `Refusal`. An error of the storage goes up as it is. In the server, where the database does not know the user, the
 //! use case is made for one request with its `Actor`, and checks it before anything that touches a ledger: what is done
 //! is anchored in that user and that ledger.
 const std = @import("std");
 const Allocator = std.mem.Allocator;
 
+const access = @import("application/access.zig");
+const signup_code = @import("application/access.zig").signup_code;
 const directories = @import("application/ports/access_directory.zig");
 const AccessDirectory = directories.AccessDirectory;
 const logger = @import("commons/logger.zig");
-const access = @import("domain/access/access.zig");
-const signup_code = @import("domain/access/signup_code.zig");
 const Id = @import("domain/shared.zig").id.Id;
 const refusals = @import("domain/shared.zig").refusal;
 const Outcome = refusals.Outcome;
@@ -118,7 +118,7 @@ pub const AccessUseCase = struct {
     /// Keeps the pause typed between two reloads (F5) of a session: the seconds, or why not. For an administrator, whom
     /// the caller has checked.
     pub fn keepReloadPause(self: AccessUseCase, text: []const u8) !Outcome(u32) {
-        const reload = @import("domain/access/reload.zig");
+        const reload = @import("application/access.zig").reload;
         const typed = reload.typed(text);
         if (typed == .done) {
             try self.directory.keepReloadPause(typed.done);

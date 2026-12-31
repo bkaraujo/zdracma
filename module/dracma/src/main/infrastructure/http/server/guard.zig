@@ -10,8 +10,8 @@
 const std = @import("std");
 const Allocator = std.mem.Allocator;
 
+const access = @import("application/access.zig");
 const http = @import("commons/protocol/http.zig");
-const access = @import("domain/access/access.zig");
 const Refusal = @import("domain/shared.zig").refusal.Refusal;
 const ids = @import("domain/shared.zig").id;
 const answers = @import("infrastructure/http/server/answers.zig");
@@ -123,7 +123,7 @@ pub fn writes(method: http.Method, path: []const u8) bool {
 /// Why `session` may not use the administrator mode at `now`; null when it may.
 pub fn unfit(arena: Allocator, session: *const sessions.Session, now: i64) !?http.Response {
     if (!session.admin) return http.Response.init(.not_found, "");
-    const admin = @import("domain/admin/admin.zig");
+    const admin = @import("application/admin.zig").sudo;
     if (admin.active(session.sudo_until_ms, now)) return null;
     return try answers.refused(arena, admin.required, .forbidden);
 }

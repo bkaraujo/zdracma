@@ -7,8 +7,8 @@ test "the report goes on the wire and comes back the same, levels and all" {
     defer arena.deinit();
     const scratch = arena.allocator();
 
-    const samples = @import("../../domain/admin/samples.zig");
-    const health = @import("domain/admin/health.zig");
+    const samples = @import("../../application/admin/samples.zig");
+    const health = @import("application/admin.zig").health;
     const report = try health.report(scratch, samples.full);
 
     const wire = @import("infrastructure/http/wire/admin_wire.zig");

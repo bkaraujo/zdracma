@@ -29,8 +29,8 @@ UI → Facade → UseCase → regra de domínio → evento
 
 | Camada | Conteúdo | Não importa |
 |---|---|---|
-| `domain/` | contextos `shared`, `ledger`, `budget`, `projects`, `reporting`, `importing`, `replication`, `preferences`, `access`, `admin` | `application`, `infrastructure`, web, protocolo, persistência |
-| `application/` | `usecases/` e `ports/` (inclui as facades de acesso e de administração) | `infrastructure`, web, protocolo, persistência |
+| `domain/` | contextos `shared`, `ledger`, `budget`, `projects`, `reporting`, `importing`, `replication`, `preferences`; `<contexto>.zig` é a API pública, `<contexto>/` é privada | `application`, `infrastructure`, web, protocolo, persistência |
+| `application/` | `usecases/`, `ports/` (inclui as facades de acesso e de administração), `access.zig` (papéis, CPF, formulários de acesso) e `admin.zig` (sudo, saúde, totais); `access/` e `admin/` são privadas | `infrastructure`, web, protocolo, persistência |
 | `infrastructure/` | `ui/`, `http/server/`, `http/client/`, `http/wire/`, `persistence/`, `importing/`, `health/` | ver abaixo |
 | `config.zig` | o que se lê do `application.yaml`: runtime compartilhado, que toda camada pode importar | tudo do `dracma`, menos `domain/shared.zig` |
 

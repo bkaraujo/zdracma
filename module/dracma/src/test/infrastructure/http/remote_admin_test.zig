@@ -103,9 +103,9 @@ test "a report that cannot be kept for lack of memory is refused as failed" {
     defer setup.deinit();
     const scratch = setup.api.allocator();
     const facade = setup.admin.facade();
-    const health = @import("domain/admin/health.zig");
+    const health = @import("application/admin.zig").health;
     const wire = @import("infrastructure/http/wire/admin_wire.zig");
-    const samples = @import("../../domain/admin/samples.zig");
+    const samples = @import("../../application/admin/samples.zig");
     const sent = try wire.of(scratch, try health.report(scratch, samples.server));
     setup.loop.canned = .{ .status = .ok, .body = try apis.encode(scratch, sent) };
     var counting: std.testing.FailingAllocator = .init(scratch, .{});

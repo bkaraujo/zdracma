@@ -3,8 +3,8 @@
 const std = @import("std");
 const Allocator = std.mem.Allocator;
 
+const access = @import("application/access.zig");
 const directories = @import("application/ports/access_directory.zig");
-const access = @import("domain/access/access.zig");
 const Named = @import("domain/preferences.zig").Named;
 const Id = @import("domain/shared.zig").id.Id;
 
