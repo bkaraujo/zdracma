@@ -1,4 +1,4 @@
-//! The types of `shared/date`. The functions are in `calendar.zig`.
+//! The types of `time/date`. The functions are in `calendar.zig`.
 
 /// A day, month and day from 1. The type takes days that do not exist: `valid` tells.
 pub const Date = struct { year: u16, month: u8, day: u8 };

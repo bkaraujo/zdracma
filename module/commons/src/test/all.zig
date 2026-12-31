@@ -4,6 +4,7 @@ test {
     _ = @import("logger_file_test.zig");
     _ = @import("text_test.zig");
     _ = @import("money_test.zig");
+    _ = @import("date_test.zig");
     _ = @import("pdf_budget_test.zig");
     _ = @import("pdf_cells_test.zig");
     _ = @import("pdf_object_test.zig");

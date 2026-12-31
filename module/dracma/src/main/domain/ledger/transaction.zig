@@ -1,7 +1,7 @@
 //! A transaction and its legs, with what is derived from them.
 const std = @import("std");
 
-const date = @import("domain/shared.zig").date;
+const date = @import("commons/time.zig").date;
 const Date = date.Date;
 const ids = @import("domain/shared.zig").id;
 const Id = ids.Id;

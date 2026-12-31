@@ -4,8 +4,8 @@
 const Allocator = @import("std").mem.Allocator;
 
 const access = @import("application/access.zig");
+const date = @import("commons/time.zig").date;
 const Named = @import("domain/preferences.zig").Named;
-const date = @import("domain/shared.zig").date;
 const refusals = @import("domain/shared.zig").refusal;
 
 /// A role on the wire: 0 is none (proto3 needs it).

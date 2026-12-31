@@ -5,7 +5,7 @@
 const std = @import("std");
 
 const uses = @import("application/usecases/entries_use_case.zig");
-const date = @import("domain/shared.zig").date;
+const date = @import("commons/time.zig").date;
 const ids = @import("domain/shared.zig").id;
 const Id = ids.Id;
 const messages = @import("domain/shared.zig").messages;

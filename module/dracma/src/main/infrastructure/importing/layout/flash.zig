@@ -3,9 +3,9 @@
 const std = @import("std");
 const Allocator = std.mem.Allocator;
 
+const date = @import("commons/time.zig").date;
 const documents = @import("domain/importing/document.zig");
 const Document = documents.Document;
-const date = @import("domain/shared.zig").date;
 const money = @import("domain/shared.zig").money;
 
 /// The first line of the file, by which it is known.

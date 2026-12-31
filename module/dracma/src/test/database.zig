@@ -297,7 +297,7 @@ const Print = struct {
     items: usize = 0,
     expected: i64 = 0,
     rules: usize = 0,
-    closed: ?@import("domain/shared.zig").date.YearMonth = null,
+    closed: ?@import("commons/time.zig").date.YearMonth = null,
 
     fn of(book: *const books.Book) Print {
         const ledger = book.ledger();
@@ -403,7 +403,7 @@ const Screens = struct {
     key: []const u8,
 
     const shared = @import("application/ports/shared_ledger.zig");
-    const day: @import("domain/shared.zig").date.Date = .{ .year = 2026, .month = 12, .day = 30 };
+    const day: @import("commons/time.zig").date.Date = .{ .year = 2026, .month = 12, .day = 30 };
 
     /// The caller closes it.
     fn read(self: Screens, part: shared.Part) !@import("domain/replication/replica.zig").Replica {
@@ -465,7 +465,7 @@ const Screens = struct {
     /// Extrato of every account with one, together and with each `Show`, month by month.
     fn statements(self: Screens) !void {
         const screen = @import("application/usecases/entries_use_case.zig");
-        const date = @import("domain/shared.zig").date;
+        const date = @import("commons/time.zig").date;
         const accounts = try (screen.EntriesUseCase{ .ledger = self.whole }).statementAccounts(self.scratch, null);
         const checked = try self.scratch.alloc(@import("domain/shared.zig").id.Id, accounts.len);
         for (checked, accounts) |*id, account| id.* = account.id;
@@ -489,7 +489,7 @@ const Screens = struct {
     /// Início, with each number of months it shows.
     fn home(self: Screens) !void {
         const overview = @import("application/usecases/overview_use_case.zig");
-        const date = @import("domain/shared.zig").date;
+        const date = @import("commons/time.zig").date;
         var moved: usize = 0;
         for ([_]u16{ 1, 3, 6, 12 }) |span| {
             for ([_]i32{ -5, 0, 2 }) |later| {
@@ -565,7 +565,7 @@ const Screens = struct {
     /// Parcelamentos, month by month.
     fn installments(self: Screens) !void {
         const screen = @import("application/usecases/entries_use_case.zig");
-        const date = @import("domain/shared.zig").date;
+        const date = @import("commons/time.zig").date;
         var listed: usize = 0;
         for (0..18) |back| {
             const month = date.plus(date.monthOf(day), 3 - @as(i32, @intCast(back)));
@@ -700,7 +700,7 @@ test "the ledger chosen is read from and kept in the database, as its user; a re
     book.renew();
     const appliances = try accountNamed(&book, "Eletrodomésticos");
     try std.testing.expectEqualStrings("project.archived", (try actions.deleteAccount(&book, scratch, .{ .account = appliances, .rebase = try accountNamed(&book, "Cursos") })).?.key);
-    const date = @import("domain/shared.zig").date;
+    const date = @import("commons/time.zig").date;
     try std.testing.expect(try actions.close(&book, scratch, date.plus(date.monthOf(today), -6)) == null);
     book.renew();
     counting.lose = false;

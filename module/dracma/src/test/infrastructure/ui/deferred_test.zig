@@ -519,7 +519,7 @@ test "the example asked twice is refused while the first is on its way" {
     book.runner = &runner;
     var arena: std.heap.ArenaAllocator = .init(gpa);
     defer arena.deinit();
-    const day: @import("domain/shared.zig").date.Date = .{ .year = 2026, .month = 12, .day = 15 };
+    const day: @import("commons/time.zig").date.Date = .{ .year = 2026, .month = 12, .day = 15 };
 
     const samples = @import("infrastructure/ui/shell/sample.zig");
     try samples.fill(&book, arena.allocator(), day);

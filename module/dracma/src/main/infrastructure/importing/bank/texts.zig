@@ -3,7 +3,7 @@ const std = @import("std");
 const Allocator = std.mem.Allocator;
 
 const pdf = @import("commons/pdf.zig");
-const date = @import("domain/shared.zig").date;
+const date = @import("commons/time.zig").date;
 
 /// Any run of spaces (a no-break one, a thin one) made one plain space, without those of the ends.
 pub fn plain(a: Allocator, source: []const u8) Allocator.Error![]const u8 {

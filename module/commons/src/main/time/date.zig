@@ -1,7 +1,7 @@
 //! Civil dates and months, without time zone. Years from 1 to 9999.
 //!
-//! The interface of `shared/date/`, read as `shared.date`.
-const calendar = @import("domain/shared/date/calendar.zig");
+//! The interface of `time/date/`, read as `time.date`.
+const calendar = @import("time/date/calendar.zig");
 pub const addMonths = calendar.addMonths;
 pub const daysIn = calendar.daysIn;
 pub const first = calendar.first;
@@ -14,7 +14,7 @@ pub const serial = calendar.serial;
 pub const toI18n = calendar.toI18n;
 pub const until = calendar.until;
 pub const valid = calendar.valid;
-const types = @import("domain/shared/date/types.zig");
+const types = @import("time/date/types.zig");
 pub const Date = types.Date;
 pub const YearMonth = types.YearMonth;
 pub const greatest = types.greatest;

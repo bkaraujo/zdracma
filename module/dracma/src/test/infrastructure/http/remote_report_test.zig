@@ -92,7 +92,7 @@ const Setup = struct {
     }
 };
 
-const today: @import("domain/shared.zig").date.Date = .{ .year = 2026, .month = 12, .day = 21 };
+const today: @import("commons/time.zig").date.Date = .{ .year = 2026, .month = 12, .day = 21 };
 
 fn yearly() reports.Yearly {
     return .{ .year = 2026, .today = today };

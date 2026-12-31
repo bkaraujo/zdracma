@@ -214,7 +214,7 @@ pub fn memoryOf(scratch: Allocator, found: worth.Memory) Allocator.Error!Memory 
 fn entriesOf(scratch: Allocator, found: []const overview.Entry) Allocator.Error![]const Entry {
     const result = try scratch.alloc(Entry, found.len);
 
-    const date = @import("domain/shared.zig").date;
+    const date = @import("commons/time.zig").date;
     for (result, found) |*slot, entry| slot.* = .{
         .transaction = entry.transaction,
         .day = date.serial(entry.day),

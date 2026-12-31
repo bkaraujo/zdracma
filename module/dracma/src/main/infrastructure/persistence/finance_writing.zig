@@ -122,7 +122,7 @@ fn clearLegs(at: At, key: []const u8) !void {
 fn closing(at: At) !void {
     const month = at.replica.ledger.closed;
 
-    const date = @import("domain/shared.zig").date;
+    const date = @import("commons/time.zig").date;
     const day = if (month) |found| try texts.dayText(at.scratch, date.last(found)) else null;
     try at.conn.exec(rows.close, &.{ at.key, day });
 }

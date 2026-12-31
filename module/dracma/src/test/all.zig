@@ -1,7 +1,6 @@
 test {
     _ = @import("config_message_files_test.zig");
     _ = @import("domain/shared/base_test.zig");
-    _ = @import("domain/shared/date_test.zig");
     _ = @import("domain/shared/messages_test.zig");
     _ = @import("domain/shared/money_test.zig");
     _ = @import("domain/shared/limit_test.zig");

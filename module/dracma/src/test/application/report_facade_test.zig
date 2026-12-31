@@ -36,7 +36,7 @@ const Memory = struct {
     }
 };
 
-const today: @import("domain/shared.zig").date.Date = .{ .year = 2026, .month = 12, .day = 30 };
+const today: @import("commons/time.zig").date.Date = .{ .year = 2026, .month = 12, .day = 30 };
 
 test "each report read in part is the one of the ledger whole" {
     const apis = @import("../infrastructure/http/api.zig");

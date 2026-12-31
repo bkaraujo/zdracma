@@ -4,13 +4,13 @@ const std = @import("std");
 const Allocator = std.mem.Allocator;
 
 const shared = @import("application/ports/shared_ledger.zig");
+const date = @import("commons/time.zig").date;
 const ledgers = @import("domain/ledger/ledger.zig");
 const Ledger = ledgers.Ledger;
 const MonthTotal = ledgers.MonthTotal;
 const model = @import("domain/ledger/transaction.zig");
 const replicas = @import("domain/replication/replica.zig");
 const Id = @import("domain/shared.zig").id.Id;
-const date = @import("domain/shared.zig").date;
 
 pub fn cut(replica: *replicas.Replica, part: shared.Part) !void {
     const arena = replica.arena.allocator();

@@ -145,7 +145,7 @@ test "Alt+Left and Alt+Right move the period, by month or year; Extrato and Parc
     const start = desk.application.shell.period;
     try desk.press(.left, .{ .alt = true });
 
-    const date = @import("domain/shared.zig").date;
+    const date = @import("commons/time.zig").date;
     try equal(date.plus(start, -1), desk.application.shell.period);
     try desk.visit(.installments);
     try equal(date.plus(start, -1), desk.application.shell.period);
