@@ -6,7 +6,7 @@ const Allocator = std.mem.Allocator;
 
 const ChangeUseCase = @import("application/usecases/change_use_case.zig").ChangeUseCase;
 const date = @import("commons/time.zig").date;
-const budgets = @import("domain/budget/budget.zig");
+const budgets = @import("domain/budget.zig");
 const confirm = @import("domain/importing/confirm.zig");
 const chart_edit = @import("domain/ledger.zig").chart.edit;
 const creation = @import("domain/ledger.zig").transaction.creation;

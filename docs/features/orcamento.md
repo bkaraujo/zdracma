@@ -17,7 +17,7 @@ Na ordem em que as funções rodam: cada passo é chamado pelo anterior, pela me
 **Web** (sob `/api/v1/ledgers/{ledger}`)
 
 - **Ver o Orçamento:** `budget.js:draw` → `GET /budget` → `screen_routes.zig:budget` → `screen_routes.zig:partly` (lê só `planning_use_case.zig:budgetPart`) → `planning_use_case.zig:budget`
-- **Salvar uma célula:** `budget.js:confirm` → `budget.js:save` → `PUT /budget/{year}/cells` → `screen_routes.zig:budgetCell` → *gravar* com `screen_routes.zig:budgetSaved` → `planning_use_case.zig:cell` → `change_use_case.zig:saveBudget` → `domain/budget/budget.zig:save`
+- **Salvar uma célula:** `budget.js:confirm` → `budget.js:save` → `PUT /budget/{year}/cells` → `screen_routes.zig:budgetCell` → *gravar* com `screen_routes.zig:budgetSaved` → `planning_use_case.zig:cell` → `change_use_case.zig:saveBudget` → `domain/budget/rules.zig:save`
 - **Copiar o ano anterior:** `budget.js:tools` → `POST /budget/{year}/copy` → `screen_routes.zig:budgetCopy` → *gravar* com `screen_routes.zig:budgetSaved` → `planning_use_case.zig:copied` → `change_use_case.zig:saveBudget`
 - **Limpar o ano:** `budget.js:tools` → `DELETE /budget/{year}` → `screen_routes.zig:budgetClear` → *gravar* com `screen_routes.zig:budgetSaved` → `change_use_case.zig:saveBudget`, com o ano vazio
 

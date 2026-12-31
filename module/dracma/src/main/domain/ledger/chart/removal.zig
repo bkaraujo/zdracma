@@ -68,7 +68,7 @@ fn rebase(ledger: *Ledger, scratch: Allocator, account: Id, into: Id) Allocator.
 fn planned(ledger: *const Ledger, into: ?Id) ?Id {
     const target = into orelse return null;
 
-    const budgets = @import("domain/budget/budget.zig");
+    const budgets = @import("domain/budget.zig");
     return if (budgets.plans(&ledger.chart, target)) target else null;
 }
 

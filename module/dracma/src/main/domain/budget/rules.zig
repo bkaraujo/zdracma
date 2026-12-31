@@ -1,75 +1,25 @@
-//! One budget by year: what each account of income or expense is expected to move by month.
+//! The functions of `budget`: what a budget may plan, and the years of a ledger.
 const std = @import("std");
 const Allocator = std.mem.Allocator;
 
+const types = @import("domain/budget/types.zig");
+const Budget = types.Budget;
+const Budgets = types.Budgets;
+const Item = types.Item;
 const charts = @import("domain/ledger.zig").chart;
 const Limit = @import("domain/shared.zig").limit.Limit;
 const ids = @import("domain/shared.zig").id;
 const Id = ids.Id;
 const money = @import("domain/shared.zig").money;
-const Money = money.Money;
 const refusals = @import("domain/shared.zig").refusal;
 const Refusal = refusals.Refusal;
 
 /// The years a budget may be of.
 pub const budget_year = Limit.of(.{ .id = "budget.year", .min = 1900, .max = 9999 });
+
 pub const year_min = budget_year.min;
+
 pub const year_max = budget_year.max;
-
-/// What is planned for an account in a month (1 to 12); `save` takes only positive amounts.
-pub const Item = struct { account: Id, month: u8, amount: Money };
-/// A year whole: writing it replaces what the year had.
-pub const Budget = struct { year: u16, items: []const Item };
-
-/// The budgets of a ledger, by year.
-pub const Budgets = struct {
-    /// Owns the items; what is replaced lives until `deinit`.
-    arena: std.heap.ArenaAllocator,
-    years: std.array_hash_map.Auto(u16, []const Item) = .empty,
-
-    pub fn init(gpa: Allocator) Budgets {
-        return .{ .arena = .init(gpa) };
-    }
-
-    pub fn deinit(self: *Budgets) void {
-        self.arena.deinit();
-    }
-
-    /// Empty when there is none.
-    pub fn get(self: *const Budgets, year: u16) Budget {
-        return .{ .year = year, .items = self.years.get(year) orelse &.{} };
-    }
-
-    /// Replaces the whole year.
-    pub fn put(self: *Budgets, budget: Budget) Allocator.Error!void {
-        const arena = self.arena.allocator();
-        try self.years.put(arena, budget.year, try arena.dupe(Item, budget.items));
-    }
-
-    /// The years there are, in order.
-    pub fn list(self: *const Budgets, scratch: Allocator) Allocator.Error![]const u16 {
-        const result = try scratch.dupe(u16, self.years.keys());
-        std.mem.sort(u16, result, {}, std.sort.asc(u16));
-        return result;
-    }
-
-    /// Takes what is planned for `accounts` out, adding it to `into` when there is one, by year and month.
-    pub fn rebase(self: *Budgets, scratch: Allocator, accounts: []const Id, into: ?Id) Allocator.Error!void {
-        for (self.years.keys()) |year| try self.rebaseYear(scratch, year, accounts, into);
-    }
-
-    fn rebaseYear(self: *Budgets, scratch: Allocator, year: u16, accounts: []const Id, into: ?Id) Allocator.Error!void {
-        var kept: std.ArrayList(Item) = .empty;
-        var moved: std.ArrayList(Item) = .empty;
-        for (self.get(year).items) |item| {
-            const list_of = if (contains(accounts, item.account)) &moved else &kept;
-            try list_of.append(scratch, item);
-        }
-        if (moved.items.len == 0) return;
-        if (into) |target| try add(scratch, &kept, moved.items, target);
-        try self.put(.{ .year = year, .items = kept.items });
-    }
-};
 
 fn contains(accounts: []const Id, account: Id) bool {
     for (accounts) |each| {
@@ -136,4 +86,47 @@ fn has(items: []const Item, wanted: Item) bool {
         if (std.meta.eql(item, wanted)) return true;
     }
     return false;
+}
+
+pub fn init(gpa: Allocator) Budgets {
+    return .{ .arena = .init(gpa) };
+}
+
+pub fn deinit(self: *Budgets) void {
+    self.arena.deinit();
+}
+
+/// Empty when there is none.
+pub fn get(self: *const Budgets, year: u16) Budget {
+    return .{ .year = year, .items = self.years.get(year) orelse &.{} };
+}
+
+/// Replaces the whole year.
+pub fn put(self: *Budgets, budget: Budget) Allocator.Error!void {
+    const arena = self.arena.allocator();
+    try self.years.put(arena, budget.year, try arena.dupe(Item, budget.items));
+}
+
+/// The years there are, in order.
+pub fn list(self: *const Budgets, scratch: Allocator) Allocator.Error![]const u16 {
+    const result = try scratch.dupe(u16, self.years.keys());
+    std.mem.sort(u16, result, {}, std.sort.asc(u16));
+    return result;
+}
+
+/// Takes what is planned for `accounts` out, adding it to `into` when there is one, by year and month.
+pub fn rebase(self: *Budgets, scratch: Allocator, accounts: []const Id, into: ?Id) Allocator.Error!void {
+    for (self.years.keys()) |year| try self.rebaseYear(scratch, year, accounts, into);
+}
+
+pub fn rebaseYear(self: *Budgets, scratch: Allocator, year: u16, accounts: []const Id, into: ?Id) Allocator.Error!void {
+    var kept: std.ArrayList(Item) = .empty;
+    var moved: std.ArrayList(Item) = .empty;
+    for (self.get(year).items) |item| {
+        const list_of = if (contains(accounts, item.account)) &moved else &kept;
+        try list_of.append(scratch, item);
+    }
+    if (moved.items.len == 0) return;
+    if (into) |target| try add(scratch, &kept, moved.items, target);
+    try self.put(.{ .year = year, .items = kept.items });
 }
