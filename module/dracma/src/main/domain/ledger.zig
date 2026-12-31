@@ -1,6 +1,7 @@
 //! The ledger of one owner: `Ledger`, everything it has in memory; `chart`, its accounts, how they are edited and
 //! excluded; `kind`, the natures and types of the accounts; `transaction`, what moves value between them; `installment`,
-//! the purchases in installments.
+//! the purchases in installments; `closing`, what the closed month and the frozen accounts refuse; `period`, what legs
+//! do to balances over a period; `statement`, the statement of accounts by month or year.
 //!
 //! The public API of `ledger`: the files of `domain/ledger/` are private, and the build refuses them to the rest of the
 //! code (`layer`).
