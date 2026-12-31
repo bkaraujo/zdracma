@@ -49,7 +49,7 @@ pub const RemoteReportFacade = struct {
     }
 
     fn asked(self: *RemoteReportFacade, scratch: Allocator, path: Path, request: reports.Request) !facades.Answer {
-        const date = @import("domain/shared.zig").date;
+        const date = @import("commons/time.zig").date;
         switch (request) {
             .home => |of| {
                 const where = try path.of("/home?span={d}&day={d}", .{ of.span, date.serial(of.today) });

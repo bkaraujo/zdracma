@@ -8,6 +8,7 @@ const Allocator = std.mem.Allocator;
 
 const shared = @import("application/ports/shared_ledger.zig");
 const texts = @import("commons/text.zig");
+const date = @import("commons/time.zig").date;
 const plans = @import("domain/ledger/installment_plan.zig");
 const kinds = @import("domain/ledger/kind.zig");
 const ledgers = @import("domain/ledger/ledger.zig");
@@ -15,7 +16,6 @@ const Ledger = ledgers.Ledger;
 const statements = @import("domain/ledger/statement.zig");
 const Money = @import("domain/shared.zig").money.Money;
 const Refusal = @import("domain/shared.zig").refusal.Refusal;
-const date = @import("domain/shared.zig").date;
 const ids = @import("domain/shared.zig").id;
 const Id = ids.Id;
 const messages = @import("domain/shared.zig").messages;

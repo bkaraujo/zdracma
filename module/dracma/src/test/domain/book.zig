@@ -2,13 +2,13 @@
 const std = @import("std");
 const Allocator = std.mem.Allocator;
 
+const date = @import("commons/time.zig").date;
 const creation = @import("domain/ledger/create.zig");
 const ledgers = @import("domain/ledger/ledger.zig");
 const reversal = @import("domain/ledger/reversal.zig");
 const model = @import("domain/ledger/transaction.zig");
 pub const Leg = model.Leg;
 const edition = @import("domain/ledger/update.zig");
-const date = @import("domain/shared.zig").date;
 const ids = @import("domain/shared.zig").id;
 pub const Id = ids.Id;
 const refusal = @import("domain/shared.zig").refusal;

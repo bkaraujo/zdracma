@@ -5,10 +5,10 @@ const std = @import("std");
 const Allocator = std.mem.Allocator;
 
 const pdf = @import("commons/pdf.zig");
+const date = @import("commons/time.zig").date;
 const documents = @import("domain/importing/document.zig");
 const Document = documents.Document;
 const Money = @import("domain/shared.zig").money.Money;
-const date = @import("domain/shared.zig").date;
 const texts = @import("infrastructure/importing/bank/texts.zig");
 const sicoob_entries = @import("infrastructure/importing/layout/sicoob_entries.zig");
 const Entry = sicoob_entries.Entry;

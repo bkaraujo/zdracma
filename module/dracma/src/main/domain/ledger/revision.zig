@@ -46,7 +46,7 @@ pub fn billed(scratch: Allocator, purchase: Transaction, legs: []const Leg) Allo
     return result;
 }
 
-fn dueOf(purchase: Transaction, installment: ?u16) ?@import("domain/shared.zig").date.Date {
+fn dueOf(purchase: Transaction, installment: ?u16) ?@import("commons/time.zig").date.Date {
     for (purchase.legs) |leg| {
         if (leg.installment == installment and leg.installment != null) return leg.due;
     }

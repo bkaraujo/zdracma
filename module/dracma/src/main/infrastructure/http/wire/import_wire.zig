@@ -6,7 +6,7 @@ const std = @import("std");
 const Allocator = std.mem.Allocator;
 
 const reviews = @import("application/usecases/review_use_case.zig");
-const date = @import("domain/shared.zig").date;
+const date = @import("commons/time.zig").date;
 
 /// An id on the wire: its 16 bytes.
 const Id = [16]u8;

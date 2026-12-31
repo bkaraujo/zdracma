@@ -5,6 +5,7 @@ const std = @import("std");
 const Allocator = std.mem.Allocator;
 
 const ChangeUseCase = @import("application/usecases/change_use_case.zig").ChangeUseCase;
+const date = @import("commons/time.zig").date;
 const budgets = @import("domain/budget/budget.zig");
 const confirm = @import("domain/importing/confirm.zig");
 const chart_edit = @import("domain/ledger/chart_edit.zig");
@@ -16,7 +17,6 @@ const updates = @import("domain/ledger/update.zig");
 const entries = @import("domain/projects/entry.zig");
 const items = @import("domain/projects/item.zig");
 const Refusal = @import("domain/shared.zig").refusal.Refusal;
-const date = @import("domain/shared.zig").date;
 const ids = @import("domain/shared.zig").id;
 const books = @import("infrastructure/ui/shell/book.zig");
 const Book = books.Book;

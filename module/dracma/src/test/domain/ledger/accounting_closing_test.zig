@@ -54,10 +54,10 @@ test "refuses to move the date of a transaction into, or inside, the month close
 
 test "closes only up to a month of the years 1 to 9999" {
     const closing = @import("domain/ledger/closing.zig");
-    for ([_]?@import("domain/shared.zig").date.YearMonth{ null, .{ .year = 1, .month = 1 }, .{ .year = 9999, .month = 12 } }) |period| {
+    for ([_]?@import("commons/time.zig").date.YearMonth{ null, .{ .year = 1, .month = 1 }, .{ .year = 9999, .month = 12 } }) |period| {
         try expect(closing.periodRefusal(period) == null);
     }
-    for ([_]@import("domain/shared.zig").date.YearMonth{ .{ .year = 0, .month = 1 }, .{ .year = 10000, .month = 1 }, .{ .year = 2026, .month = 0 }, .{ .year = 2026, .month = 13 } }) |period| {
+    for ([_]@import("commons/time.zig").date.YearMonth{ .{ .year = 0, .month = 1 }, .{ .year = 10000, .month = 1 }, .{ .year = 2026, .month = 0 }, .{ .year = 2026, .month = 13 } }) |period| {
         try t.expectKey("ledger.period.range", closing.periodRefusal(period).?.key);
     }
 }

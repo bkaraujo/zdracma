@@ -73,7 +73,7 @@ test "the example ledger, and the changes of accounts and transactions" {
     var book: books.Book = try .open(gpa, io, tmp.dir, a, ledger, device);
     defer book.close();
 
-    const date = @import("domain/shared.zig").date;
+    const date = @import("commons/time.zig").date;
     const today: date.Date = .{ .year = 2026, .month = 12, .day = 15 };
     try samples.fill(&book, a, today);
     const chart = &book.ledger().chart;
@@ -278,7 +278,7 @@ test "the example takes other names where its own are taken, and is not made ove
     const a = arena.allocator();
     var book: books.Book = try .open(gpa, io, tmp.dir, a, ledger, device);
     defer book.close();
-    const today: @import("domain/shared.zig").date.Date = .{ .year = 2026, .month = 12, .day = 15 };
+    const today: @import("commons/time.zig").date.Date = .{ .year = 2026, .month = 12, .day = 15 };
     const expense = samples.rootOf(&book.ledger().chart, .expense);
     for ([_][]const u8{ "moradia", "Moradia (exemplo)" }) |name| {
         try expect(try actions.createAccount(&book, a, .{ .id = ids.random(io), .name = name, .type = .expense, .parent = expense }) == null);

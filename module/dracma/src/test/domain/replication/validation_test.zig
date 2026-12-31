@@ -11,7 +11,7 @@ const validation = @import("domain/replication/validation.zig");
 const books = @import("infrastructure/ui/shell/book.zig");
 const samples = @import("infrastructure/ui/shell/sample.zig");
 
-const today: @import("domain/shared.zig").date.Date = .{ .year = 2026, .month = 12, .day = 15 };
+const today: @import("commons/time.zig").date.Date = .{ .year = 2026, .month = 12, .day = 15 };
 
 fn key(outcome: @import("domain/shared.zig").refusal.Outcome(events.Payload)) []const u8 {
     return switch (outcome) {

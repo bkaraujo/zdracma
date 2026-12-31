@@ -5,11 +5,11 @@
 const std = @import("std");
 const Allocator = std.mem.Allocator;
 
+const date = @import("commons/time.zig").date;
 const budgets = @import("domain/budget/budget.zig");
 const rules = @import("domain/importing/rule.zig");
 const MonthTotal = @import("domain/ledger/ledger.zig").MonthTotal;
 const projects = @import("domain/projects/store.zig");
-const date = @import("domain/shared.zig").date;
 const ids = @import("domain/shared.zig").id;
 const Id = ids.Id;
 const accounts = @import("infrastructure/persistence/account_row_mapper.zig");

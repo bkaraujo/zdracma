@@ -6,6 +6,7 @@ const std = @import("std");
 const Allocator = std.mem.Allocator;
 
 const LedgerBook = @import("application/ports/ledger_book.zig").LedgerBook;
+const date = @import("commons/time.zig").date;
 const budgets = @import("domain/budget/budget.zig");
 const confirm = @import("domain/importing/confirm.zig");
 const chart_edit = @import("domain/ledger/chart_edit.zig");
@@ -18,7 +19,6 @@ const entries = @import("domain/projects/entry.zig");
 const items = @import("domain/projects/item.zig");
 const projects = @import("domain/projects/project.zig");
 const events = @import("domain/replication/event.zig");
-const date = @import("domain/shared.zig").date;
 const ids = @import("domain/shared.zig").id;
 const refusals = @import("domain/shared.zig").refusal;
 const Refusal = refusals.Refusal;

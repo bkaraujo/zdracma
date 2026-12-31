@@ -5,10 +5,10 @@
 //! whole entry at once; what the ledger refuses shows in the drawer.
 const std = @import("std");
 
+const date = @import("commons/time.zig").date;
 const lines = @import("domain/ledger/lines.zig");
 const model = @import("domain/ledger/transaction.zig");
 const Transaction = model.Transaction;
-const date = @import("domain/shared.zig").date;
 const ids = @import("domain/shared.zig").id;
 const Id = ids.Id;
 const messages = @import("domain/shared.zig").messages;

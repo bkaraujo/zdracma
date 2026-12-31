@@ -2,6 +2,7 @@
 //! The tags are the format on disk: never reuse one.
 const std = @import("std");
 
+const date = @import("commons/time.zig").date;
 const budgets = @import("domain/budget/budget.zig");
 const rules = @import("domain/importing/rule.zig");
 const charts = @import("domain/ledger/chart.zig");
@@ -10,7 +11,6 @@ const removal = @import("domain/ledger/removal.zig");
 const model = @import("domain/ledger/transaction.zig");
 const projects = @import("domain/projects/store.zig");
 const hlcs = @import("domain/replication/hlc.zig");
-const date = @import("domain/shared.zig").date;
 const ids = @import("domain/shared.zig").id;
 const Id = ids.Id;
 

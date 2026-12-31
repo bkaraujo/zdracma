@@ -23,7 +23,7 @@ fn closing(b: *Book, account: book.Id, year: u16, m: u8) !i64 {
 }
 
 /// `amount` from `from` to `to` on `day`, realized or not.
-fn move(b: *Book, from: book.Id, to: book.Id, amount: i64, day: @import("domain/shared.zig").date.Date, realized: bool) !void {
+fn move(b: *Book, from: book.Id, to: book.Id, amount: i64, day: @import("commons/time.zig").date.Date, realized: bool) !void {
     var spec = try b.draft(day, &.{ out(from, amount), in(to, amount) });
     spec.realized = realized;
     try book.expectDone(try b.create(spec));
@@ -147,7 +147,7 @@ test "several accounts at once: a move between two of them nets zero, a parent a
     try move(&b, fixture.salary, fixture.bank_a, 10000, d(2026, 11, 30), true);
     try move(&b, fixture.bank_a, fixture.card, 3000, d(2026, 12, 5), true);
     try move(&b, fixture.card, fixture.market, 500, d(2026, 12, 6), false);
-    const m: @import("domain/shared.zig").date.YearMonth = .{ .year = 2026, .month = 12 };
+    const m: @import("commons/time.zig").date.YearMonth = .{ .year = 2026, .month = 12 };
     const both = (try statements.scoped(&b.ledger, b.scratch(), &.{ fixture.bank_a, fixture.card }, m)).done;
     try equal(@as(i64, 10000), both.opening.cents);
     try equal(@as(usize, 2), both.lines.len);

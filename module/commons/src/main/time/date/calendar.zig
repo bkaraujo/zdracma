@@ -1,8 +1,8 @@
-//! The functions of `shared/date`: what days there are, and the counting of days and months.
+//! The functions of `time/date`: what days there are, and the counting of days and months.
 const std = @import("std");
 
-const i18n = @import("commons/i18n.zig");
-const types = @import("domain/shared/date/types.zig");
+const i18n = @import("i18n.zig");
+const types = @import("time/date/types.zig");
 const Date = types.Date;
 const YearMonth = types.YearMonth;
 

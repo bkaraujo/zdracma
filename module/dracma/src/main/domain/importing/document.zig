@@ -2,7 +2,7 @@
 const std = @import("std");
 const Allocator = std.mem.Allocator;
 
-const date = @import("domain/shared.zig").date;
+const date = @import("commons/time.zig").date;
 const money = @import("domain/shared.zig").money;
 
 /// Whose files are read. The name of the tag is also what `review.likely` looks for in the names of the accounts.

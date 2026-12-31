@@ -24,7 +24,7 @@ test "Parcelamentos: the last month is that of the last installment to pay, not 
     const use_case: entries.EntriesUseCase = .{ .ledger = &book.ledger };
     const id = try book.buy(1500, .{ .total = 3 }, kits.d(2026, 8, 20));
 
-    const date = @import("domain/shared.zig").date;
+    const date = @import("commons/time.zig").date;
     const month: date.YearMonth = .{ .year = 2026, .month = 8 };
     try equal(date.YearMonth{ .year = 2026, .month = 10 }, (try use_case.installments(book.scratch(), month, "")).last.?);
     try kits.expectDone(try book.reverse(id, &.{.{ .installment = 3, .day = kits.d(2026, 9, 1) }}, &.{}));

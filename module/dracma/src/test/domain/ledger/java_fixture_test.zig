@@ -8,10 +8,10 @@ const book = @import("../book.zig");
 const Book = book.Book;
 const Id = book.Id;
 const fixture = @import("../fixture.zig");
+const date = @import("commons/time.zig").date;
 const periods = @import("domain/ledger/period.zig");
 const statements = @import("domain/ledger/statement.zig");
 const Money = @import("domain/shared.zig").money.Money;
-const date = @import("domain/shared.zig").date;
 
 const recorded = @embedFile("../../fixtures/java/ledger.txt");
 

@@ -9,12 +9,12 @@ const Allocator = std.mem.Allocator;
 
 const entries = @import("application/usecases/entries_use_case.zig");
 const overview = @import("application/usecases/overview_use_case.zig");
+const date = @import("commons/time.zig").date;
 const ledgers = @import("domain/ledger/ledger.zig");
 const Ledger = ledgers.Ledger;
 const periods = @import("domain/ledger/period.zig");
 const worths = @import("domain/reporting/net_worth.zig");
 const Money = @import("domain/shared.zig").money.Money;
-const date = @import("domain/shared.zig").date;
 const ids = @import("domain/shared.zig").id;
 const Id = ids.Id;
 const messages = @import("domain/shared.zig").messages;

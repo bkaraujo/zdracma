@@ -293,7 +293,7 @@ pub const Drawer = struct {
         _ = try ui.open(.{ .name = "top" }, .{ .axis = .row, .width = .{ .grow = 1 }, .cross = .center });
         try texts.label(ui, theme, .{ .name = "title" }, messages.text("entry.ui.legs"), .{ .kind = .strong, .width = .{ .grow = 1 } });
         if (self.edit.editing() and try buttons.button(ui, theme, .{ .name = "add" }, messages.text("entry.ui.legs.add"), .{ .dense = true })) {
-            const date = @import("domain/shared.zig").date;
+            const date = @import("commons/time.zig").date;
             const month: date.YearMonth = .{ .year = it.year, .month = it.view.day.month };
             // The 29th of February is not of every year.
             try self.edit.add(.{ .year = month.year, .month = month.month, .day = @min(it.view.day.day, date.daysIn(month)) });
@@ -488,7 +488,7 @@ fn columnTitles(ui: *Ui, theme: *const themes.Theme) !void {
 }
 
 /// A line of the ledger as it shows: for the one of a closed month, while the entry is edited.
-fn seenOf(context: *const Context, line: lines.Line, day: @import("domain/shared.zig").date.Date) !drawers.Seen {
+fn seenOf(context: *const Context, line: lines.Line, day: @import("commons/time.zig").date.Date) !drawers.Seen {
     return drawers.seenRow(.{
         .line = line,
         .day = day,
