@@ -3,7 +3,7 @@
 const std = @import("std");
 const builtin = @import("builtin");
 
-const messages = @import("infrastructure/config/message_files.zig");
+const messages = @import("config.zig").message_files;
 const preferences = @import("infrastructure/ui/screens/form/preferences.zig");
 const books = @import("infrastructure/ui/shell/book.zig");
 const homes = @import("infrastructure/ui/shell/home.zig");

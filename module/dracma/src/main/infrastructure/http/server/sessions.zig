@@ -10,8 +10,8 @@ const std = @import("std");
 const Allocator = std.mem.Allocator;
 
 const logger = @import("commons/logger.zig");
+const config = @import("config.zig");
 const access = @import("domain/access/access.zig");
-const reloads = @import("domain/access/reload.zig");
 const Id = @import("domain/shared.zig").id.Id;
 
 /// Scope of the log lines of this file.
@@ -29,7 +29,7 @@ pub const Settings = struct {
     /// Logins whose wrong passwords are kept at once: past them the one with the fewest gives its place.
     max_tracked: u32 = 10_000,
     /// Seconds between two reloads (F5) of a session.
-    reload_pause_s: u32 = reloads.default_s,
+    reload_pause_s: u32 = config.default_reload_pause_s,
 };
 
 /// Who a session is of, copied out of the table.
@@ -175,6 +175,8 @@ pub const Sessions = struct {
         self.mutex.lockUncancelable(self.io);
         defer self.mutex.unlock(self.io);
         const found = self.open_sessions.getPtr(keyOf(token)) orelse return 0;
+
+        const reloads = @import("domain/access/reload.zig");
         const left = reloads.left(found.reloaded_ms, now_ms, self.settings.reload_pause_s);
         if (left == 0) found.reloaded_ms = now_ms;
         return left;

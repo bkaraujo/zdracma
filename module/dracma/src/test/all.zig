@@ -1,5 +1,5 @@
 test {
-    _ = @import("infrastructure/config/message_files_test.zig");
+    _ = @import("config_message_files_test.zig");
     _ = @import("domain/shared/base_test.zig");
     _ = @import("domain/shared/date_test.zig");
     _ = @import("domain/shared/messages_test.zig");
@@ -153,7 +153,7 @@ test {
     _ = @import("infrastructure/ui/queues_test.zig");
     _ = @import("infrastructure/ui/account_test.zig");
     _ = @import("infrastructure/ui/unanswered_write_test.zig");
-    _ = @import("infrastructure/config/config_test.zig");
+    _ = @import("config_test.zig");
     _ = @import("application/settings_facade_test.zig");
     _ = @import("application/use_cases_test.zig");
     _ = @import("application/entries_use_case_test.zig");

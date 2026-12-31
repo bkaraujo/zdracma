@@ -10,8 +10,8 @@ const concurrency = @import("commons/concurrency.zig");
 const logger = @import("commons/logger.zig");
 const process = @import("commons/process.zig");
 const web = @import("commons/web.zig");
-const config = @import("infrastructure/config/config.zig");
-const messages = @import("infrastructure/config/message_files.zig");
+const config = @import("config.zig");
+const messages = @import("config.zig").message_files;
 
 /// Scope of the log lines of this file.
 const module_name: []const u8 = "dracma.infrastructure.http.server";

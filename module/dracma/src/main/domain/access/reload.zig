@@ -1,16 +1,12 @@
 //! The pause between two reloads (F5) of a session in the server mode: a reload reads everything the screen shows, so a
 //! key pressed again and again would keep the server busy with one user. How long it lasts is of the server, for
-//! everyone: `dracma.server.session.reload_pause_s`, or what an administrator kept in Administração.
+//! everyone: `dracma.server.session.reload_pause_s`, or what an administrator kept in Administração; `config.zig` has its
+//! limits and its default.
 const std = @import("std");
 
-const Limit = @import("domain/shared.zig").limit.Limit;
+const pause = @import("config.zig").reload_pause;
 const refusals = @import("domain/shared.zig").refusal;
 const Refusal = refusals.Refusal;
-
-/// In seconds.
-pub const pause = Limit.of(.{ .id = "session.reload_pause", .min = 1, .max = 60 });
-/// The pause where nothing says another.
-pub const default_s: u32 = 5;
 
 /// The pause typed, in whole seconds, or why it is not one.
 pub fn typed(text: []const u8) refusals.Outcome(u32) {

@@ -1,6 +1,6 @@
 //! The visible text of the application, by key: the refusals of the business and every title, label, notice and error
 //! message of both interfaces. It is written in `resources/*.properties`, never in the code. The files are outside the
-//! binary (`infrastructure/config/message_files.zig` reads them for the refusals of the native interface) and built into
+//! binary (`config.zig` reads them for the refusals of the native interface) and built into
 //! it too: what `text` and `fill` give, and what the web client is served, is the Portuguese of the build.
 const std = @import("std");
 

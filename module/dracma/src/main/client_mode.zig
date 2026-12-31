@@ -11,7 +11,7 @@ const module_name: []const u8 = "dracma";
 /// de novo reaches it.
 // coverage: off
 pub fn run(init: std.process.Init, text: []const u8) !void {
-    const config = @import("infrastructure/config/config.zig");
+    const config = @import("config.zig");
     const settings = try config.parse(init.arena.allocator(), text);
 
     const logger = @import("commons/logger.zig");
