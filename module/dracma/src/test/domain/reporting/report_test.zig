@@ -92,7 +92,7 @@ test "adds up the history in assets, debts and worth" {
 
 test "what an account held as a month begins is in the last total before it, in whatever order they come" {
     const periods = @import("domain/ledger/period.zig");
-    const MonthTotal = @import("domain/ledger/ledger.zig").MonthTotal;
+    const MonthTotal = @import("domain/ledger.zig").MonthTotal;
     const bank = fixture.bank_a;
     const totals = [_]MonthTotal{
         .{ .account = bank, .month = .{ .year = 2026, .month = 5 }, .balance = .of(50), .balance_planned = .of(70) },

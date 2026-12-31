@@ -17,9 +17,9 @@ Na ordem em que as funções rodam: cada passo é chamado pelo anterior, pela me
 **Web** (sob `/api/v1/ledgers/{ledger}`)
 
 - **Ver o plano:** `chart.js:draw` → `GET /chart` → `screen_routes.zig:chart` → `screen_routes.zig:partly` (lê só `records_use_case.zig:chartPart`) → `records_use_case.zig:chart`
-- **Criar conta:** `chart.js:form` → `POST /chart/accounts` → `screen_routes.zig:createAccount` → *gravar* → `change_use_case.zig:createAccount` → `chart_edit.zig:create`
-- **Editar conta:** `chart.js:form` → `PUT /chart/accounts/{account}` → `screen_routes.zig:changeAccount` → *gravar* → `change_use_case.zig:changeAccount` → `chart_edit.zig:update`
-- **Inativar ou reativar:** `chart.js:freeze` → `PUT /chart/accounts/{account}/inactive` → `screen_routes.zig:freezeAccount` → *gravar* → `change_use_case.zig:freezeAccount` → `chart_edit.zig:inactivate`
+- **Criar conta:** `chart.js:form` → `POST /chart/accounts` → `screen_routes.zig:createAccount` → *gravar* → `change_use_case.zig:createAccount` → `edit.zig:create`
+- **Editar conta:** `chart.js:form` → `PUT /chart/accounts/{account}` → `screen_routes.zig:changeAccount` → *gravar* → `change_use_case.zig:changeAccount` → `edit.zig:update`
+- **Inativar ou reativar:** `chart.js:freeze` → `PUT /chart/accounts/{account}/inactive` → `screen_routes.zig:freezeAccount` → *gravar* → `change_use_case.zig:freezeAccount` → `edit.zig:inactivate`
 - **Excluir, movendo os lançamentos:** `chart.js:remove` → `DELETE /chart/accounts/{account}?rebase=` → `screen_routes.zig:deleteAccount` → *gravar* → `change_use_case.zig:deleteAccount` → `removal.zig:delete`
 
 **Desktop**
@@ -32,8 +32,8 @@ Na ordem em que as funções rodam: cada passo é chamado pelo anterior, pela me
 ## Código
 
 - `module/dracma/src/main/domain/ledger/chart.zig`
-- `module/dracma/src/main/domain/ledger/chart_edit.zig`
-- `module/dracma/src/main/domain/ledger/removal.zig`
+- `module/dracma/src/main/domain/ledger/chart/edit.zig`
+- `module/dracma/src/main/domain/ledger/chart/removal.zig`
 - `module/dracma/src/main/infrastructure/ui/screens/chart.zig`
 - `module/dracma/src/main/infrastructure/http/server/screen_routes.zig`
 - `module/dracma/src/web/chart.js`

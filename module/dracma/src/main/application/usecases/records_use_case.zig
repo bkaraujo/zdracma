@@ -8,9 +8,9 @@ const Allocator = std.mem.Allocator;
 const entries = @import("application/usecases/entries_use_case.zig");
 const texts = @import("commons/text.zig");
 const date = @import("commons/time.zig").date;
-const kinds = @import("domain/ledger/kind.zig");
-const ledgers = @import("domain/ledger/ledger.zig");
+const ledgers = @import("domain/ledger.zig");
 const Ledger = ledgers.Ledger;
+const kinds = @import("domain/ledger.zig").kind;
 const reports = @import("domain/projects/report.zig");
 const stores = @import("domain/projects/store.zig");
 const Money = @import("domain/shared.zig").money.Money;
@@ -334,7 +334,7 @@ fn depthOf(tree: anytype, account: anytype) u8 {
 }
 
 fn roomUnder(tree: anytype, account: anytype) bool {
-    const chart_edit = @import("domain/ledger/chart_edit.zig");
+    const chart_edit = @import("domain/ledger.zig").chart.edit;
     return chart_edit.hasRoom(tree, account);
 }
 
@@ -342,7 +342,7 @@ fn roomUnder(tree: anytype, account: anytype) bool {
 fn holdsOf(tree: anytype, account: anytype) u32 {
     var result: u32 = 0;
 
-    const chart_edit = @import("domain/ledger/chart_edit.zig");
+    const chart_edit = @import("domain/ledger.zig").chart.edit;
     for (std.enums.values(kinds.Type)) |t| {
         if (chart_edit.accepts(tree, account, t)) result |= @as(u32, 1) << @intFromEnum(t);
     }

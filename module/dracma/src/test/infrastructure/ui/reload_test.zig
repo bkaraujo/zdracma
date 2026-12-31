@@ -8,7 +8,7 @@ const io = std.testing.io;
 const strings = std.testing.expectEqualStrings;
 
 const ledgers = @import("../../application/memory_ledgers.zig");
-const chart_edit = @import("domain/ledger/chart_edit.zig");
+const chart_edit = @import("domain/ledger.zig").chart.edit;
 const refusals = @import("domain/shared.zig").refusal;
 const actions = @import("infrastructure/ui/shell/actions.zig");
 const books = @import("infrastructure/ui/shell/book.zig");

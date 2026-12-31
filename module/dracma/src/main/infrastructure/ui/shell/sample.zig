@@ -4,8 +4,8 @@ const std = @import("std");
 const Allocator = std.mem.Allocator;
 
 const date = @import("commons/time.zig").date;
-const charts = @import("domain/ledger/chart.zig");
-const kind = @import("domain/ledger/kind.zig");
+const charts = @import("domain/ledger.zig").chart;
+const kind = @import("domain/ledger.zig").kind;
 const model = @import("domain/ledger/transaction.zig");
 const links = @import("domain/projects/link.zig");
 const ids = @import("domain/shared.zig").id;
@@ -193,7 +193,7 @@ fn written(book: *Book, scratch: Allocator, today: date.Date) !void {
     if (book.ledger().isClosed(date.first(date.plus(date.monthOf(today), -5)))) return error.Refused;
     var found: std.enums.EnumArray(Key, Id) = .initUndefined();
 
-    const chart_edit = @import("domain/ledger/chart_edit.zig");
+    const chart_edit = @import("domain/ledger.zig").chart.edit;
     for (entries) |entry| {
         const id = ids.random(book.io);
         const parent = switch (entry.parent) {

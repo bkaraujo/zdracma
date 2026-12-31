@@ -101,7 +101,7 @@ test "what breaks the rules of the domain is refused, as the screens would refus
     try equalText("account.root.not_inactivable", try check(replica, scratch, .{ .account_frozen = .{ .id = expense, .inactive = true } }));
     try expect((try check(replica, scratch, .{ .account_deleted = .{ .account = expense } })).len > 0);
 
-    const card: @import("domain/ledger/chart.zig").Account = .{ .id = unknown, .parent = expense, .name = "Pets", .type = .expense };
+    const card: @import("domain/ledger.zig").chart.Account = .{ .id = unknown, .parent = expense, .name = "Pets", .type = .expense };
     for ([_][2]?u8{ .{ 0, 5 }, .{ 32, 5 }, .{ 5, 0 }, .{ null, 32 } }) |days| {
         var wrong = card;
         wrong.closing_day, wrong.due_day = days;

@@ -232,7 +232,7 @@ test "leaves the legs without project when an item goes" {
     try expect((try items.unlink(&b.ledger, a, floor, spec.id)).done == null);
     try expect((try items.unlink(&b.ledger, a, paint, spec.id)).done.?.legs[1].item == null);
 
-    const removal = @import("domain/ledger/removal.zig");
+    const removal = @import("domain/ledger.zig").chart.removal;
     try removal.apply(&b.ledger, a, .{ .account = fixture.rent, .rebase = fixture.market });
     try equal(@as(usize, 1), b.ledger.projects.items.count());
     try items.removeProject(&b.ledger, a, works);
@@ -396,7 +396,7 @@ test "an archived project refuses what changes the entries on it, or takes its i
     legs[1].item = paint;
     try book.expectKey("project.archived", try b.update(other, &legs));
 
-    const removal = @import("domain/ledger/removal.zig");
+    const removal = @import("domain/ledger.zig").chart.removal;
     try equalText("project.archived", removal.delete(&b.ledger, .{ .account = fixture.housing, .rebase = fixture.games }).refused.key);
     try store.archive(projects.reopen(store, works).done);
     try expect(removal.delete(&b.ledger, .{ .account = fixture.housing, .rebase = fixture.games }) == .done);

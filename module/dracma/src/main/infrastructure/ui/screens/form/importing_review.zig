@@ -212,7 +212,7 @@ pub fn categories(context: *const Context) !Offered {
     var found: std.ArrayList(Id) = .empty;
     var options: std.ArrayList(dropdowns.Option) = .empty;
 
-    const kinds = @import("domain/ledger/kind.zig");
+    const kinds = @import("domain/ledger.zig").kind;
     const entries = @import("application/usecases/entries_use_case.zig");
     const names: entries.EntriesUseCase = .{ .ledger = context.book.ledger() };
     for (try chart.rootIds(context.scratch)) |root| {

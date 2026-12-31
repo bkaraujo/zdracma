@@ -3,8 +3,8 @@ const std = @import("std");
 const Allocator = std.mem.Allocator;
 
 const rules = @import("domain/importing/rule.zig");
-const charts = @import("domain/ledger/chart.zig");
-const ledgers = @import("domain/ledger/ledger.zig");
+const ledgers = @import("domain/ledger.zig");
+const charts = @import("domain/ledger.zig").chart;
 const model = @import("domain/ledger/transaction.zig");
 const stores = @import("domain/projects/store.zig");
 const ids = @import("domain/shared.zig").id;

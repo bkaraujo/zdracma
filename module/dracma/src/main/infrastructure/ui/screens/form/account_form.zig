@@ -1,11 +1,11 @@
 // imports: 17
 //! The dialog of an account: new or changed. Name, then its type and the group it goes under, each a dropdown with a
-//! filter. The groups offered are the accounting accounts whose root takes the type (`chart_edit.accepts`), in the
+//! filter. The groups offered are the accounting accounts whose root takes the type (`chart.edit.accepts`), in the
 //! chart's order, indented; picking a type the group does not take leaves the group to be chosen again.
 const std = @import("std");
 
-const chart_edit = @import("domain/ledger/chart_edit.zig");
-const kind = @import("domain/ledger/kind.zig");
+const chart_edit = @import("domain/ledger.zig").chart.edit;
+const kind = @import("domain/ledger.zig").kind;
 const ids = @import("domain/shared.zig").id;
 const Id = ids.Id;
 const messages = @import("domain/shared.zig").messages;

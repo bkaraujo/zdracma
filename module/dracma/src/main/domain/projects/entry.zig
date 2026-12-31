@@ -2,9 +2,9 @@
 const std = @import("std");
 const Allocator = std.mem.Allocator;
 
-const creation = @import("domain/ledger/create.zig");
-const ledgers = @import("domain/ledger/ledger.zig");
+const ledgers = @import("domain/ledger.zig");
 const Ledger = ledgers.Ledger;
+const creation = @import("domain/ledger/create.zig");
 const edition = @import("domain/ledger/update.zig");
 const links = @import("domain/projects/link.zig");
 const refusals = @import("domain/shared.zig").refusal;

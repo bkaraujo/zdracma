@@ -7,7 +7,7 @@ const Allocator = std.mem.Allocator;
 
 const entries = @import("application/usecases/entries_use_case.zig");
 const date = @import("commons/time.zig").date;
-const Ledger = @import("domain/ledger/ledger.zig").Ledger;
+const Ledger = @import("domain/ledger.zig").Ledger;
 const lines = @import("domain/ledger/lines.zig");
 const reversals = @import("domain/ledger/reversal.zig");
 const model = @import("domain/ledger/transaction.zig");

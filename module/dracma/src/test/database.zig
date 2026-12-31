@@ -365,7 +365,7 @@ fn transactionNamed(book: *const books.Book, name: []const u8) !@import("domain/
 
 /// The totals by month kept in the database are what the legs of `whole` add up to, and what a screen reads of the ledger
 /// makes it show the same as the ledger whole.
-fn expectTotals(connection: *persistence.Connection, scratch: std.mem.Allocator, whole: *const @import("domain/ledger/ledger.zig").Ledger) !void {
+fn expectTotals(connection: *persistence.Connection, scratch: std.mem.Allocator, whole: *const @import("domain/ledger.zig").Ledger) !void {
     const reading = @import("infrastructure/persistence/finance_reading.zig");
     const parts = @import("infrastructure/http/memory_parts.zig");
     var text: [36]u8 = undefined;
@@ -399,7 +399,7 @@ fn expectTotals(connection: *persistence.Connection, scratch: std.mem.Allocator,
 const Screens = struct {
     connection: *persistence.Connection,
     scratch: std.mem.Allocator,
-    whole: *const @import("domain/ledger/ledger.zig").Ledger,
+    whole: *const @import("domain/ledger.zig").Ledger,
     key: []const u8,
 
     const shared = @import("application/ports/shared_ledger.zig");
@@ -597,7 +597,7 @@ fn expectRecounted(
     owner: *persistence.Connection,
     people: struct { writer: *PostgresAccessDirectory, reader: *PostgresAccessDirectory },
     scratch: std.mem.Allocator,
-    whole: *const @import("domain/ledger/ledger.zig").Ledger,
+    whole: *const @import("domain/ledger.zig").Ledger,
 ) !void {
     const recounts = @import("infrastructure/persistence/totals_recount.zig");
     var text: [36]u8 = undefined;

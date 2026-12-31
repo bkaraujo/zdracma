@@ -143,7 +143,7 @@ test "refuses a reversal that counts up to the month closed" {
 }
 
 fn delete(book: *Book, account: t.Id, rebase: ?t.Id) !?[]const u8 {
-    const removal = @import("domain/ledger/removal.zig");
+    const removal = @import("domain/ledger.zig").chart.removal;
     switch (removal.delete(&book.ledger, .{ .account = account, .rebase = rebase })) {
         .done => |spec| try removal.apply(&book.ledger, book.scratch(), spec),
         .refused => |refused| {

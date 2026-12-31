@@ -1,7 +1,7 @@
 //! The words of the interface for the domain's kinds.
 const std = @import("std");
 
-const kind = @import("domain/ledger/kind.zig");
+const kind = @import("domain/ledger.zig").kind;
 const messages = @import("domain/shared.zig").messages;
 
 /// The name of each type of account, as the chart and the form of an account show it.

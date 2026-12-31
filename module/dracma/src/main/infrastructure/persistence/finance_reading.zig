@@ -10,7 +10,7 @@ const Allocator = std.mem.Allocator;
 const shared = @import("application/ports/shared_ledger.zig");
 const logger = @import("commons/logger.zig");
 const persistence = @import("commons/persistence.zig");
-const ledgers = @import("domain/ledger/ledger.zig");
+const ledgers = @import("domain/ledger.zig");
 const Ledger = ledgers.Ledger;
 const MonthTotal = ledgers.MonthTotal;
 const replicas = @import("domain/replication/replica.zig");
@@ -98,7 +98,7 @@ fn budgeted(scratch: Allocator, conn: *persistence.Connection, key: []const u8, 
 
 /// The ledger with its chart and its month closed, and nothing else yet.
 fn charted(gpa: Allocator, scratch: Allocator, conn: *persistence.Connection, ledger: Id, key: []const u8) !replicas.Replica {
-    const charts = @import("domain/ledger/chart.zig");
+    const charts = @import("domain/ledger.zig").chart;
     const accounts = @import("infrastructure/persistence/account_row_mapper.zig");
     const chart_rows = try all(scratch, conn, key, Read(charts.Account, accounts.columns.len, accounts.map, rows.read_accounts));
     const assembler = @import("infrastructure/persistence/chart_assembler.zig");

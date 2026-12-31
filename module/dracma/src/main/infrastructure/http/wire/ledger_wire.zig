@@ -8,7 +8,7 @@ const Allocator = std.mem.Allocator;
 
 const date = @import("commons/time.zig").date;
 const budgets = @import("domain/budget/budget.zig");
-const charts = @import("domain/ledger/chart.zig");
+const charts = @import("domain/ledger.zig").chart;
 const model = @import("domain/ledger/transaction.zig");
 const projects = @import("domain/projects/store.zig");
 const events = @import("domain/replication/event.zig");
@@ -347,8 +347,8 @@ fn itemOf(item: projects.Item) Item {
 pub fn payloadFrom(scratch: Allocator, payload: Payload) Error!events.Payload {
     const change = payload.change orelse return error.Invalid;
 
-    const chart_edit = @import("domain/ledger/chart_edit.zig");
-    const removal = @import("domain/ledger/removal.zig");
+    const chart_edit = @import("domain/ledger.zig").chart.edit;
+    const removal = @import("domain/ledger.zig").chart.removal;
 
     const rules = @import("domain/importing/rule.zig");
     return switch (change) {
@@ -381,7 +381,7 @@ fn rootsFrom(roots: []const Id) Error![5]Id {
 }
 
 fn accountFrom(account: Account) Error!charts.Account {
-    const kinds = @import("domain/ledger/kind.zig");
+    const kinds = @import("domain/ledger.zig").kind;
     return .{
         .id = account.id,
         .sequence = account.sequence,

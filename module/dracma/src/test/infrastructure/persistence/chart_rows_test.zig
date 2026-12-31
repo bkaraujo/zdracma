@@ -4,8 +4,8 @@ const equalText = std.testing.expectEqualStrings;
 const gpa = std.testing.allocator;
 
 const fixture = @import("../../domain/fixture.zig");
-const Account = @import("domain/ledger/chart.zig").Account;
-const kind = @import("domain/ledger/kind.zig");
+const Account = @import("domain/ledger.zig").chart.Account;
+const kind = @import("domain/ledger.zig").kind;
 const mapper = @import("infrastructure/persistence/account_row_mapper.zig");
 const assemblers = @import("infrastructure/persistence/chart_assembler.zig");
 

@@ -3,8 +3,8 @@
 const std = @import("std");
 const Allocator = std.mem.Allocator;
 
-const charts = @import("domain/ledger/chart.zig");
-const kind = @import("domain/ledger/kind.zig");
+const charts = @import("domain/ledger.zig").chart;
+const kind = @import("domain/ledger.zig").kind;
 const Id = @import("domain/shared.zig").id.Id;
 
 /// `BadRoots`: the accounts without a parent are not five, one of each root type.

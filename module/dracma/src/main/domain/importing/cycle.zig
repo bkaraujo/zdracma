@@ -1,7 +1,7 @@
 //! The days of closing and of payment an invoice shows, against those of the account of the card: it fills those the
 //! account lacks, and tells when they are not the ones it has.
 const documents = @import("domain/importing/document.zig");
-const chart = @import("domain/ledger/chart.zig");
+const chart = @import("domain/ledger.zig").chart;
 
 /// `fill`: the account lacks a day, or both, and has no other; `same`: it has these; `differs`: it has others.
 pub const State = enum { fill, same, differs };

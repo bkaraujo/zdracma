@@ -114,7 +114,7 @@ test "keeps one rule by prefix, of an active category" {
     try equalText("rule.not_found", rules.delete(&b.ledger.rules, fixture.id(1)).refused.key);
     b.ledger.rules.remove(rules.delete(&b.ledger.rules, gone).done);
 
-    const removal = @import("domain/ledger/removal.zig");
+    const removal = @import("domain/ledger.zig").chart.removal;
     try removal.apply(&b.ledger, a, .{ .account = market });
     try equal(@as(usize, 1), b.ledger.rules.map.count());
 }

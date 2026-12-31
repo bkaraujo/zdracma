@@ -5,7 +5,7 @@ const std = @import("std");
 const Allocator = std.mem.Allocator;
 
 const texts = @import("commons/text.zig");
-const Ledger = @import("domain/ledger/ledger.zig").Ledger;
+const Ledger = @import("domain/ledger.zig").Ledger;
 const Id = @import("domain/shared.zig").id.Id;
 
 /// What the list reads of the ledger: its accounts and its rules.

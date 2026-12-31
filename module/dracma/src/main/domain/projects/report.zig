@@ -3,7 +3,7 @@ const std = @import("std");
 const Allocator = std.mem.Allocator;
 
 const date = @import("commons/time.zig").date;
-const ledgers = @import("domain/ledger/ledger.zig");
+const ledgers = @import("domain/ledger.zig");
 const Ledger = ledgers.Ledger;
 const periods = @import("domain/ledger/period.zig");
 const queries = @import("domain/ledger/queries.zig");
@@ -148,7 +148,7 @@ fn on(leg: Leg, item: Id) bool {
 
 /// What the leg spends: nothing out of the accounts of expense.
 fn spentBy(ledger: *const Ledger, leg: Leg) Money {
-    const kind = @import("domain/ledger/kind.zig");
+    const kind = @import("domain/ledger.zig").kind;
     const flags = kind.flags(ledger.chart.get(leg.account).type);
     if (!flags.evolution or flags.revenue) return .zero;
     return if (leg.direction == .incoming) leg.amount else leg.amount.negated();

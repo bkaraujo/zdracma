@@ -11,7 +11,7 @@ const Io = std.Io;
 
 const stores = @import("application/ports/ledger_store.zig");
 const logger = @import("commons/logger.zig");
-const ledgers = @import("domain/ledger/ledger.zig");
+const ledgers = @import("domain/ledger.zig");
 const events = @import("domain/replication/event.zig");
 const hlcs = @import("domain/replication/hlc.zig");
 const replicas = @import("domain/replication/replica.zig");

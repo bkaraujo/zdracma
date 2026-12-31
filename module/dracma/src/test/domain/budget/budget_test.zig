@@ -11,7 +11,7 @@ fn item(account: [16]u8, month: u8, amount: i64) Item {
     return .{ .account = account, .month = month, .amount = .of(amount) };
 }
 
-fn refuses(chart: *const @import("domain/ledger/chart.zig").Chart, year: u16, items: []const Item, key: []const u8) !void {
+fn refuses(chart: *const @import("domain/ledger.zig").chart.Chart, year: u16, items: []const Item, key: []const u8) !void {
     try std.testing.expectEqualStrings(key, budgets.save(chart, &.{}, .{ .year = year, .items = items }).refused.key);
 }
 
@@ -62,7 +62,7 @@ test "moves what was planned for an excluded account" {
     } });
     try ledger.budgets.put(.{ .year = 2028, .items = &.{item(fixture.games, 1, 1)} });
 
-    const removal = @import("domain/ledger/removal.zig");
+    const removal = @import("domain/ledger.zig").chart.removal;
     try removal.apply(&ledger, a, .{ .account = fixture.market, .rebase = fixture.rent });
     const left = ledger.budgets.get(2027).items;
     try equal(@as(usize, 4), left.len);
