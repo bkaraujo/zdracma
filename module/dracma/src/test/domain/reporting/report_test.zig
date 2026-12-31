@@ -9,7 +9,7 @@ const d = book.d;
 const in = book.in;
 const out = book.out;
 const fixture = @import("../fixture.zig");
-const net_worth = @import("domain/reporting/net_worth.zig");
+const net_worth = @import("domain/reporting.zig").net_worth;
 const Money = @import("domain/shared.zig").money.Money;
 
 fn move(b: *Book, from: book.Id, to: book.Id, amount: i64, day: @import("commons/time.zig").date.Date, realized: bool) !void {
@@ -35,7 +35,7 @@ test "shows income and expense by month" {
     defer b.deinit();
     const a = b.scratch();
 
-    const evolution = @import("domain/reporting/evolution.zig");
+    const evolution = @import("domain/reporting.zig").evolution;
     const spec: evolution.Spec = .{ .first = .{ .year = 2027, .month = 1 }, .span = 3, .today = d(2027, 2, 10) };
     const none = try evolution.evolution(&b.ledger, a, .{ .first = spec.first, .span = 0, .today = spec.today });
     try std.testing.expectEqualStrings("report.span.positive", none.refused.key);
@@ -56,7 +56,7 @@ test "shows income and expense by month" {
     try equal(@as(i64, 1000), rowOf(all.rows, fixture.market).values[1].cents);
     const range: @import("commons/time.zig").date.Range = .{ .first = d(2027, 1, 1), .last = d(2027, 2, 28) };
 
-    const sums = @import("domain/reporting/sums.zig");
+    const sums = @import("domain/reporting.zig").sums;
     try equal(@as(usize, 1), (try sums.entries(&b.ledger, a, .{ .account = fixture.market, .range = range })).len);
     const both = try sums.entries(&b.ledger, a, .{ .account = fixture.market, .range = range, .planned = true });
     try equal(@as(usize, 2), both.len);
@@ -134,7 +134,7 @@ test "a month with nothing but planned legs is no flow until the planned count" 
     const month: @import("commons/time.zig").date.YearMonth = .{ .year = 2027, .month = 1 };
     b.ledger.totals = &.{.{ .account = fixture.market, .month = month, .planned_incoming = .of(5) }};
 
-    const sums = @import("domain/reporting/sums.zig");
+    const sums = @import("domain/reporting.zig").sums;
     try equal(@as(usize, 0), (try sums.flows(&b.ledger, b.scratch(), false)).count());
     const planned = try sums.flows(&b.ledger, b.scratch(), true);
     try equal(@as(i64, 5), planned.get(.{ .account = fixture.market, .month = month }).?.incoming.cents);
@@ -175,7 +175,7 @@ test "adds up the money that came into and went out of the accounts of money, mo
     plan.plan = .{ .total = 2 };
     try book.expectDone(try b.create(plan));
 
-    const cash_flow = @import("domain/reporting/cash_flow.zig");
+    const cash_flow = @import("domain/reporting.zig").cash_flow;
     const result = try cash_flow.cashFlow(&b.ledger, a, .{ .last = .{ .year = 2027, .month = 3 }, .span = 3 });
     try equal(@as(usize, 3), result.months.len);
     try equal(@as(u8, 1), result.months[0].month);

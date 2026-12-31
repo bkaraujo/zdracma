@@ -41,7 +41,7 @@ fn lists(ledger: *const Ledger, listed: shared.Listed, transaction: model.Transa
             project == null or std.mem.eql(u8, &item.project, &project.?)
         else
             false,
-        .money => |days| days.contains(day) and @import("domain/reporting/cash_flow.zig").isMoney(ledger, leg.account),
+        .money => |days| days.contains(day) and @import("domain/reporting.zig").cash_flow.isMoney(ledger, leg.account),
     };
 }
 

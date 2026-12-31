@@ -12,7 +12,7 @@ Na ordem em que as funções rodam: cada passo é chamado pelo anterior, pela me
 
 **Web** (sob `/api/v1/ledgers/{ledger}`)
 
-- **Ver o Início:** `home.js:draw` → `GET /home` → `screen_routes.zig:home` → `screen_routes.zig:partly` (lê só `overview_use_case.zig:homePart`) → `overview_use_case.zig:home` → `cash_flow.zig:cashFlow`
+- **Ver o Início:** `home.js:draw` → `GET /home` → `screen_routes.zig:home` → `screen_routes.zig:partly` (lê só `overview_use_case.zig:homePart`) → `overview_use_case.zig:home` → `cash_flow/monthly.zig:cashFlow`
 
 **Desktop**
 

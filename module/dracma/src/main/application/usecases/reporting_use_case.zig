@@ -4,8 +4,8 @@ const Allocator = std.mem.Allocator;
 
 const date = @import("commons/time.zig").date;
 const ledgers = @import("domain/ledger.zig");
-const evolutions = @import("domain/reporting/evolution.zig");
-const worths = @import("domain/reporting/net_worth.zig");
+const evolutions = @import("domain/reporting.zig").evolution;
+const worths = @import("domain/reporting.zig").net_worth;
 const refusals = @import("domain/shared.zig").refusal;
 
 const EvolutionOutcome = refusals.Outcome(evolutions.Evolution);
