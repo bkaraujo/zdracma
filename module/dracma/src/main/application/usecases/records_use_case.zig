@@ -281,7 +281,7 @@ pub const RecordsUseCase = struct {
     fn balanceOf(self: RecordsUseCase, scratch: Allocator, account: anytype, day: date.Date) Allocator.Error!?Money {
         if (kinds.flags(account.type).nature != .finance) return null;
 
-        const periods = @import("domain/ledger/period.zig");
+        const periods = @import("domain/ledger.zig").period;
         const members = try periods.membersOf(scratch, &self.ledger.chart, &.{account.id});
         return periods.openingOf(self.ledger, &members, day).realized;
     }

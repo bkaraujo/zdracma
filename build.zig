@@ -1009,12 +1009,26 @@ fn sourceModulesFrom(
         }
     }
 
-    for (result.values()) |importer| {
+    for (result.keys(), result.values()) |importer_name, importer| {
         for (result.keys(), result.values()) |name, imported| {
-            if (importer != imported) importer.addImport(name, imported);
+            if (importer != imported and sees(b, result, importer_name, name)) importer.addImport(name, imported);
         }
     }
     return result;
+}
+
+/// Whether the file `importer` of a project may import `name`. The folder of a context of `domain/` or `application/`
+/// (the outermost `P/` beside a `P.zig`) is seen only by its files and by `P.zig`; the tests see them all. It also keeps
+/// the list of names each module can import under the 10 MiB the compiler refuses (`publicOf`).
+fn sees(b: *std.Build, project: Modules, importer: []const u8, name: []const u8) bool {
+    if (!std.mem.startsWith(u8, name, "domain/") and !std.mem.startsWith(u8, name, "application/")) return true;
+    for (name, 0..) |char, at| {
+        if (char != '/') continue;
+        const interface = b.fmt("{s}.zig", .{name[0..at]});
+        if (!project.contains(interface)) continue;
+        return std.mem.eql(u8, importer, interface) or std.mem.startsWith(u8, importer, name[0 .. at + 1]);
+    }
+    return true;
 }
 
 /// `@embedFile("pt_BR.properties")` in the module that checks the messages: the files are outside its directory.

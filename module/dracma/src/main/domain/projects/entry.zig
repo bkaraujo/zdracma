@@ -30,7 +30,7 @@ pub fn entry(ledger: *const Ledger, a: Allocator, spec: Spec) Allocator.Error!Ou
         .done => |done| done,
     };
 
-    const closing = @import("domain/ledger/closing.zig");
+    const closing = @import("domain/ledger.zig").closing;
     if (ledger.transactions.find(transaction.id)) |stored| {
         if (try closing.itemsRefusal(ledger, a, stored.*, linked.transaction)) |refused| return .{ .refused = refused };
     }

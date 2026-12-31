@@ -4,7 +4,7 @@ const expect = std.testing.expect;
 const gpa = std.testing.allocator;
 const io = std.testing.io;
 
-const statements = @import("domain/ledger/statement.zig");
+const statements = @import("domain/ledger.zig").statement;
 const ids = @import("domain/shared.zig").id;
 const actions = @import("infrastructure/ui/shell/actions.zig");
 const books = @import("infrastructure/ui/shell/book.zig");

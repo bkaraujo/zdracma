@@ -5,8 +5,11 @@
 //! The public API of `ledger`: the files of `domain/ledger/` are private, and the build refuses them to the rest of the
 //! code (`layer`).
 pub const chart = @import("domain/ledger/chart.zig");
+pub const closing = @import("domain/ledger/closing.zig");
 pub const installment = @import("domain/ledger/installment.zig");
 pub const kind = @import("domain/ledger/kind.zig");
+pub const period = @import("domain/ledger/period.zig");
+pub const statement = @import("domain/ledger/statement.zig");
 pub const transaction = @import("domain/ledger/transaction.zig");
 const types = @import("domain/ledger/types.zig");
 pub const Ledger = types.Ledger;

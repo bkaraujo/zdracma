@@ -7,7 +7,7 @@ Zig **0.17.1** de `~/.local/share/zig/0.17.1` (o `build.zig` recusa outra versã
 `module/<projeto>/src/{main,test}`, com os projetos `commons` (biblioteca) e `dracma` (o único executável: `dracma [server|client|standalone]`, ou `dracma.mode` do `application.yaml`).
 `dracma` enxerga os arquivos de `commons` (`deps` no `build.zig`) como `commons/<caminho>`; as camadas `domain/`, `application/` e `infrastructure/` são diretórios de `dracma`, e seus arquivos se importam por `domain/<caminho>` etc. (a partir do `src/main` de `dracma`).
 
-Cada arquivo de `src/main` é um módulo Zig com o nome do seu caminho a partir de `src/main` e importa todos os outros do projeto:
+Cada arquivo de `src/main` é um módulo Zig com o nome do seu caminho a partir de `src/main` e importa todos os outros do projeto, menos os das pastas privadas de `domain/` e `application/` de outro contexto (`sees` no `build.zig`):
 `@import("lang/json.zig")` vale de qualquer arquivo do projeto. Nenhum pacote Zig nem biblioteca linkada além do libc (só no build nativo): o client não carrega nenhuma hoje (o que precisar do sistema será por `std.DynLib`), nem para o teclado (`platform/xkb/`).
 De `commons`, `dracma` só recebe os públicos: a pasta `<nome>/` ao lado de um `<nome>.zig` é privada (`isPrivate` no `build.zig`). A lista de nomes que cada módulo importa vai ao compilador num arquivo que ele recusa acima de 10 MiB.
 

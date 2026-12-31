@@ -10,7 +10,7 @@ const std = @import("std");
 
 const entries_use = @import("application/usecases/entries_use_case.zig");
 const Line = entries_use.Line;
-const statements = @import("domain/ledger/statement.zig");
+const statements = @import("domain/ledger.zig").statement;
 const ids = @import("domain/shared.zig").id;
 const Id = ids.Id;
 const messages = @import("domain/shared.zig").messages;

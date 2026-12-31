@@ -50,7 +50,7 @@ pub fn totalsOf(ledger: *const Ledger, arena: Allocator) ![]MonthTotal {
     const Key = struct { account: Id, month: date.YearMonth };
     var found: std.array_hash_map.Auto(Key, MonthTotal) = .empty;
 
-    const periods = @import("domain/ledger/period.zig");
+    const periods = @import("domain/ledger.zig").period;
     for (ledger.transactions.all()) |transaction| {
         for (transaction.legs) |leg| {
             const key: Key = .{ .account = leg.account, .month = date.monthOf(transaction.effective(leg)) };

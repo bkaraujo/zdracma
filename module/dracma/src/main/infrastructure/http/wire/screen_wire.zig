@@ -10,7 +10,7 @@ const entries = @import("application/usecases/entries_use_case.zig");
 const planning = @import("application/usecases/planning_use_case.zig");
 const records = @import("application/usecases/records_use_case.zig");
 const date = @import("commons/time.zig").date;
-const statements = @import("domain/ledger/statement.zig");
+const statements = @import("domain/ledger.zig").statement;
 
 /// An id on the wire: its 16 bytes.
 const Id = [16]u8;
