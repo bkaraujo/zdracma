@@ -106,7 +106,7 @@ pub const Budget = struct {
         const asked = try self.write.build(ui, theme, context) orelse return;
         const year = context.period.year;
         const computed: planning.PlanningUseCase = .{ .ledger = context.book.ledger() };
-        const budgets = @import("domain/budget/budget.zig");
+        const budgets = @import("domain/budget.zig");
         const whole: budgets.Budget = switch (asked) {
             .copy => try computed.copied(context.scratch, year),
             .clear => .{ .year = year, .items = &.{} },
@@ -219,7 +219,7 @@ fn save(context: *Context, edit: *const Edit) !?[]const u8 {
     const last: u8 = if (edit.cell.move == .following) 12 else first;
     if (!changes(context, edit, first, last)) return null;
 
-    const budgets = @import("domain/budget/budget.zig");
+    const budgets = @import("domain/budget.zig");
     var items: std.ArrayList(budgets.Item) = .empty;
     for (context.book.ledger().budgets.get(edit.year).items) |item| {
         const replaced = ids.eql(item.account, edit.account) and item.month >= first and item.month <= last;

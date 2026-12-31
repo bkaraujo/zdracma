@@ -3,7 +3,7 @@ const equal = std.testing.expectEqual;
 const gpa = std.testing.allocator;
 
 const fixture = @import("../fixture.zig");
-const budgets = @import("domain/budget/budget.zig");
+const budgets = @import("domain/budget.zig");
 const Item = budgets.Item;
 const money = @import("domain/shared.zig").money;
 

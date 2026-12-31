@@ -1,5 +1,5 @@
 //! Use cases of the budget context: the rule decides (`domain/budget`), the ledger keeps.
-const budgets = @import("domain/budget/budget.zig");
+const budgets = @import("domain/budget.zig");
 const ledgers = @import("domain/ledger.zig");
 const refusals = @import("domain/shared.zig").refusal;
 

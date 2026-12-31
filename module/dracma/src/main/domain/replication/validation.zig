@@ -54,7 +54,7 @@ fn decide(replica: *const replicas.Replica, scratch: Allocator, payload: events.
     const chart = &ledger.chart;
     const store = &ledger.projects;
 
-    const budgets = @import("domain/budget/budget.zig");
+    const budgets = @import("domain/budget.zig");
     const creation = @import("domain/ledger.zig").transaction.creation;
     const removal = @import("domain/ledger.zig").chart.removal;
     return switch (payload) {
