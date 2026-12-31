@@ -13,8 +13,8 @@ const charts = @import("domain/ledger.zig").chart;
 const closing = @import("domain/ledger.zig").closing;
 const legs_check = @import("domain/ledger.zig").transaction.check;
 const model = @import("domain/ledger.zig").transaction;
-const items = @import("domain/projects/item.zig");
-const projects = @import("domain/projects/project.zig");
+const items = @import("domain/projects.zig").item;
+const projects = @import("domain/projects.zig").project;
 const events = @import("domain/replication/event.zig");
 const replicas = @import("domain/replication/replica.zig");
 const refusals = @import("domain/shared.zig").refusal;
@@ -103,7 +103,7 @@ fn refusalOf(outcome: anytype) ?Refusal {
     };
 }
 
-fn archivedRefusal(store: anytype, spec: @import("domain/projects/store.zig").Archiving) ?Refusal {
+fn archivedRefusal(store: anytype, spec: @import("domain/projects.zig").store.Archiving) ?Refusal {
     return refusalOf(if (spec.on) |on| projects.archive(store, spec.project, on) else projects.reopen(store, spec.project));
 }
 
@@ -132,7 +132,7 @@ fn specOf(account: charts.Account) chart_edit.CreateSpec {
     };
 }
 
-fn projectOf(store: anytype, scratch: Allocator, sent: @import("domain/projects/store.zig").Project) Allocator.Error!Outcome {
+fn projectOf(store: anytype, scratch: Allocator, sent: @import("domain/projects.zig").store.Project) Allocator.Error!Outcome {
     var outcome = try projects.save(store, scratch, sent.id, sent.name);
     if (outcome == .done) {
         outcome.done.group = sent.group;
@@ -141,7 +141,7 @@ fn projectOf(store: anytype, scratch: Allocator, sent: @import("domain/projects/
     return decided(.project_saved, outcome);
 }
 
-fn itemOf(replica: *const replicas.Replica, scratch: Allocator, sent: @import("domain/projects/store.zig").Item) Allocator.Error!Outcome {
+fn itemOf(replica: *const replicas.Replica, scratch: Allocator, sent: @import("domain/projects.zig").store.Item) Allocator.Error!Outcome {
     const spec: items.Spec = .{
         .id = sent.id,
         .project = sent.project,

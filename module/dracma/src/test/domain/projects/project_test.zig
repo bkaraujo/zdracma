@@ -11,11 +11,11 @@ const d = book.d;
 const in = book.in;
 const out = book.out;
 const fixture = @import("../fixture.zig");
-const entries = @import("domain/projects/entry.zig");
-const items = @import("domain/projects/item.zig");
-const links = @import("domain/projects/link.zig");
-const projects = @import("domain/projects/project.zig");
-const reports = @import("domain/projects/report.zig");
+const entries = @import("domain/projects.zig").entry;
+const items = @import("domain/projects.zig").item;
+const links = @import("domain/projects.zig").link;
+const projects = @import("domain/projects.zig").project;
+const reports = @import("domain/projects.zig").report;
 
 const works = fixture.id(3001);
 const party = fixture.id(3002);

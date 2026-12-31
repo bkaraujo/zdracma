@@ -35,7 +35,7 @@ pub fn apply(ledger: *Ledger, scratch: Allocator, spec: Deletion) Allocator.Erro
     if (spec.rebase) |into| try rebase(ledger, scratch, spec.account, into);
     try ledger.budgets.rebase(scratch, subtree, planned(ledger, spec.rebase));
 
-    const items = @import("domain/projects/item.zig");
+    const items = @import("domain/projects.zig").item;
     try items.remove(ledger, scratch, try items.of(ledger, scratch, .{ .accounts = subtree }));
     ledger.rules.removeCategories(subtree);
     var left = subtree.len;

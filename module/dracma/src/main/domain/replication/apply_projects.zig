@@ -2,8 +2,8 @@
 const std = @import("std");
 const Allocator = std.mem.Allocator;
 
-const items = @import("domain/projects/item.zig");
-const stores = @import("domain/projects/store.zig");
+const items = @import("domain/projects.zig").item;
+const stores = @import("domain/projects.zig").store;
 const events = @import("domain/replication/event.zig");
 const replicas = @import("domain/replication/replica.zig");
 const Replica = replicas.Replica;

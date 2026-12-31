@@ -386,7 +386,7 @@ fn projectOne(context: ?*anyopaque, req: *web.WebRequest) anyerror!http.Response
     };
     const use_case: records.RecordsUseCase = .{ .ledger = &loaded.replica.ledger };
     const computed = try use_case.project(req.arena, id) orelse {
-        const missing = @import("domain/projects/project.zig").missing(id);
+        const missing = @import("domain/projects.zig").project.missing(id);
         return try answers.refused(req.arena, missing, .not_found);
     };
     return try answers.encode(req.arena, .ok, try wire.projectOf(req.arena, computed));
@@ -422,7 +422,7 @@ fn createItem(context: ?*anyopaque, req: *web.WebRequest) anyerror!http.Response
     const project = answers.idParam(req, "project") orelse return http.Response.init(.not_found, "");
     const body = answers.decode(wire.ItemSpec, req) orelse return http.Response.init(.bad_request, "");
     const id = ids.random(self.io);
-    const spec: @import("domain/projects/item.zig").Spec = .{
+    const spec: @import("domain/projects.zig").item.Spec = .{
         .id = id,
         .project = project,
         .account = body.account orelse @splat(0),
@@ -437,7 +437,7 @@ fn changeItem(context: ?*anyopaque, req: *web.WebRequest) anyerror!http.Response
     const project = answers.idParam(req, "project") orelse return http.Response.init(.not_found, "");
     const id = answers.idParam(req, "item") orelse return http.Response.init(.not_found, "");
     const body = answers.decode(wire.ItemSpec, req) orelse return http.Response.init(.bad_request, "");
-    const spec: @import("domain/projects/item.zig").Spec = .{
+    const spec: @import("domain/projects.zig").item.Spec = .{
         .id = id,
         .project = project,
         .account = body.account orelse @splat(0),
@@ -813,7 +813,7 @@ const Asked = union(enum) {
     project_save: struct { id: ids.Id, name: []const u8, group: ?ids.Id },
     project_archive: struct { ids.Id, ?date.Date },
     group_save: struct { ids.Id, []const u8 },
-    item_save: struct { spec: @import("domain/projects/item.zig").Spec, new: bool },
+    item_save: struct { spec: @import("domain/projects.zig").item.Spec, new: bool },
     budget: BudgetAsked,
     import_lines: ImportAsked,
     prefix: PrefixAsked,

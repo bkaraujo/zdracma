@@ -7,7 +7,7 @@ const date = @import("commons/time.zig").date;
 const charts = @import("domain/ledger.zig").chart;
 const kind = @import("domain/ledger.zig").kind;
 const model = @import("domain/ledger.zig").transaction;
-const links = @import("domain/projects/link.zig");
+const links = @import("domain/projects.zig").link;
 const ids = @import("domain/shared.zig").id;
 const Id = ids.Id;
 const messages = @import("domain/shared.zig").messages;
@@ -233,7 +233,7 @@ fn shelve(book: *Book, scratch: Allocator, found: *const std.enums.EnumArray(Key
         while (try taken(try actions.saveProject(book, scratch, id.*, free, group))) : (turn += 1) free = try another(scratch, each.name, turn);
     }
 
-    const Item = @import("domain/projects/item.zig").Spec;
+    const Item = @import("domain/projects.zig").item.Spec;
     for (std.enums.values(Shelf)) |shelf| {
         const thing = things.get(shelf);
         const id = ids.random(book.io);
@@ -289,7 +289,7 @@ fn pay(book: *Book, scratch: Allocator, payment: Payment) !void {
 
 /// With the rows of the legs on items.
 fn payOn(book: *Book, scratch: Allocator, payment: Payment, rows: []const links.Row) !void {
-    const project_entries = @import("domain/projects/entry.zig");
+    const project_entries = @import("domain/projects.zig").entry;
     const spec: project_entries.Spec = .{ .change = .{ .create = .{
         .id = ids.random(book.io),
         .description = payment.name,

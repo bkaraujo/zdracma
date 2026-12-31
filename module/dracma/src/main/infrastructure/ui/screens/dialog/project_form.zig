@@ -3,7 +3,7 @@
 //! category of expense and the value expected).
 const std = @import("std");
 
-const stores = @import("domain/projects/store.zig");
+const stores = @import("domain/projects.zig").store;
 const ids = @import("domain/shared.zig").id;
 const Id = ids.Id;
 const messages = @import("domain/shared.zig").messages;
@@ -109,7 +109,7 @@ pub const ProjectForm = struct {
     fn groups(self: *ProjectForm, ui: *Ui, theme: *const Theme, context: *Context) !void {
         const store = &context.book.ledger().projects;
 
-        const project_names = @import("domain/projects/project.zig");
+        const project_names = @import("domain/projects.zig").project;
         const all = try project_names.sorted(context.scratch, stores.Group, store.groups.values());
         _ = try ui.open(.{ .name = "groups" }, .{ .axis = .row, .gap = ui.px(theme.space.small) });
         const loose = kindOf(self.group == null);
@@ -215,7 +215,7 @@ pub const ItemForm = struct {
         if (self.wait.take(context)) |answer| return settle(context, answer.refusal, &self.said, &self.open);
         if (!saved and !typed.submitted and !valued.submitted) return false;
 
-        const items = @import("domain/projects/item.zig");
+        const items = @import("domain/projects.zig").item;
         const spec: items.Spec = .{
             .id = self.editing orelse ids.random(context.book.io),
             .project = self.project,

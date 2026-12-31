@@ -209,7 +209,7 @@ test "links the line to an item of a project" {
     defer b.deinit();
     const works = fixture.id(3001);
 
-    const projects = @import("domain/projects/project.zig");
+    const projects = @import("domain/projects.zig").project;
     try b.ledger.projects.putProject((try projects.save(&b.ledger.projects, b.scratch(), works, "Obras")).done);
     const sent = document(&.{line(5, "TINTAS FICTICIAS", -700)});
     var entry: Entry = .{ .index = 0, .category = fixture.market, .link = .{ .fresh = .{ .project = gone, .id = gone } } };
