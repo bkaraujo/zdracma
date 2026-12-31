@@ -17,7 +17,7 @@ Do pedido até o banco, na ordem das chamadas. O build confere que cada `arquivo
 
 **Web** (as rotas ficam sob `/api/v1/ledgers/{ledger}`)
 
-- **Ver o Extrato:** `web/statement.js:draw` → `GET /statement` → `screen_routes.zig:statement` → `screen_routes.zig:partly` (lê só `entries_use_case.zig:statementPart`) → `server_ledger.zig:loadPart` → `entries_use_case.zig:statement` → `ledger/statement.zig:scoped`
+- **Ver o Extrato:** `web/statement.js:draw` → `GET /statement` → `screen_routes.zig:statement` → `screen_routes.zig:partly` (lê só `entries_use_case.zig:statementPart`) → `server_ledger.zig:loadPart` → `entries_use_case.zig:statement` → `ledger/statement/view.zig:scoped`
 - **Abrir o painel:** `entry.js:open` → `GET /transactions/{transaction}` → `screen_routes.zig:detail` → `drawer_use_case.zig:of`
 - **Lançar:** `web/statement.js:launch` → `POST /transactions` → `screen_routes.zig:launch` → `entries_use_case.zig:launched` → *gravar* com `change_use_case.zig:createTransaction` → `ledger/transaction/creation.zig:create`
 - **Salvar:** `entry.js:save` → `PUT /transactions/{transaction}` → `screen_routes.zig:edit` → *gravar* com `screen_routes.zig:drawn` → `drawer_use_case.zig:edited` → `change_use_case.zig:changeTransaction` → `ledger/transaction/update.zig:update`
