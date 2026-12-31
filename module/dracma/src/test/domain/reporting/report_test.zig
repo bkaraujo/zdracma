@@ -91,7 +91,7 @@ test "adds up the history in assets, debts and worth" {
 }
 
 test "what an account held as a month begins is in the last total before it, in whatever order they come" {
-    const periods = @import("domain/ledger/period.zig");
+    const periods = @import("domain/ledger.zig").period;
     const MonthTotal = @import("domain/ledger.zig").MonthTotal;
     const bank = fixture.bank_a;
     const totals = [_]MonthTotal{
@@ -107,7 +107,7 @@ test "what an account held as a month begins is in the last total before it, in 
 
 test "what the accounts held before a day is the same from the totals and from every leg" {
     const parts = @import("../../infrastructure/http/memory_parts.zig");
-    const periods = @import("domain/ledger/period.zig");
+    const periods = @import("domain/ledger.zig").period;
     var b: Book = try .init(gpa);
     defer b.deinit();
     const a = b.scratch();

@@ -171,7 +171,7 @@ pub const ChangeUseCase = struct {
 
     /// Closes the ledger up to the end of `period`; null opens it all.
     pub fn close(self: ChangeUseCase, scratch: Allocator, period: ?date.YearMonth) !?Refusal {
-        const closing = @import("domain/ledger/closing.zig");
+        const closing = @import("domain/ledger.zig").closing;
         if (closing.periodRefusal(period)) |refused| return refused;
         return self.book.write(scratch, &.{.{ .ledger_closed = .{ .period = period, .seen = try self.book.replica().versions(scratch) } }});
     }

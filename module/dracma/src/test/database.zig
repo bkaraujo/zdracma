@@ -475,7 +475,7 @@ const Screens = struct {
             var part = try self.read(screen.statementPart(month));
             defer part.deinit();
             for ([_]?[]const @import("domain/shared.zig").id.Id{ null, checked }) |scope| {
-                for ([_]@import("domain/ledger/statement.zig").Show{ .realized, .both, .planned }) |show| {
+                for ([_]@import("domain/ledger.zig").statement.Show{ .realized, .both, .planned }) |show| {
                     const spec: screen.StatementSpec = .{ .month = month, .show = show, .checked = scope };
                     const expected = try (screen.EntriesUseCase{ .ledger = self.whole }).statement(self.scratch, spec);
                     try std.testing.expectEqualDeep(expected, try (screen.EntriesUseCase{ .ledger = &part.ledger }).statement(self.scratch, spec));

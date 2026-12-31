@@ -2,9 +2,9 @@
 const std = @import("std");
 const Allocator = std.mem.Allocator;
 
+const closing = @import("domain/ledger.zig").closing;
 const model = @import("domain/ledger.zig").transaction;
 const Transaction = model.Transaction;
-const closing = @import("domain/ledger/closing.zig");
 const events = @import("domain/replication/event.zig");
 const replicas = @import("domain/replication/replica.zig");
 const Replica = replicas.Replica;

@@ -75,7 +75,7 @@ fn rowsOf(ledger: *const Ledger, a: Allocator, spec: Spec) Allocator.Error![]Row
     const moved = try sums.flows(ledger, a, spec.planned);
     const rows = try a.alloc(Row, accounts.len);
 
-    const periods = @import("domain/ledger/period.zig");
+    const periods = @import("domain/ledger.zig").period;
     for (rows, accounts) |*row, account| {
         row.* = .{ .account = account, .values = try a.alloc(Money, spec.span) };
         for (row.values, 0..) |*value, i| {
