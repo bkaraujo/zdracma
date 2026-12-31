@@ -15,16 +15,6 @@ const Id = ids.Id;
 const money = @import("domain/shared.zig").money;
 const Money = money.Money;
 
-/// The days from `first` to `last`, both included.
-pub const Range = struct {
-    first: Date,
-    last: Date,
-
-    pub fn contains(self: Range, day: Date) bool {
-        return date.order(day, self.first) != .lt and date.order(day, self.last) != .gt;
-    }
-};
-
 /// What the realized legs add up to and, apart from it, what the ones only planned do.
 pub const Balances = struct { realized: Money = .zero, planned: Money = .zero };
 
@@ -46,7 +36,7 @@ pub fn isRealized(transaction: Transaction, leg: Leg) bool {
 }
 
 /// The legs of `transaction` that count in `range`.
-pub fn legs(scratch: Allocator, transaction: Transaction, range: Range) Allocator.Error![]const Leg {
+pub fn legs(scratch: Allocator, transaction: Transaction, range: date.Range) Allocator.Error![]const Leg {
     var result: std.ArrayList(Leg) = .empty;
     for (transaction.legs) |leg| {
         if (range.contains(transaction.effective(leg))) try result.append(scratch, leg);

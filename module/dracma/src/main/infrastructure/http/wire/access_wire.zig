@@ -247,9 +247,8 @@ pub fn memberFrom(member: Member) Error!access.Member {
 }
 
 pub fn pendingFrom(pending: Pending) Error!access.Pending {
-    const days = @import("infrastructure/http/wire/ledger_wire.zig");
-    if (pending.sent < days.first_day or pending.sent > days.last_day) return error.Invalid;
-    return .{ .id = pending.id, .login = pending.login, .role = try roleFrom(pending.role), .sent = date.fromSerial(pending.sent) };
+    const sent = date.ofSerial(pending.sent) orelse return error.Invalid;
+    return .{ .id = pending.id, .login = pending.login, .role = try roleFrom(pending.role), .sent = sent };
 }
 
 fn roleFrom(role: Role) Error!access.Role {

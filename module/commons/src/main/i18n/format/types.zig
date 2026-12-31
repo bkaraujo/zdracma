@@ -1,8 +1,5 @@
-//! The type of `i18n/format`, and the keys its functions read. The functions are in `format.zig`.
+//! The keys the functions of `i18n/format` read. The functions are in `format.zig`.
 const formats = @import("i18n/format/format.zig");
-
-/// A civil date; `month` from 1 to 12.
-pub const Date = struct { year: u16, month: u8, day: u8 = 1 };
 
 /// The keys of the full names of the months, January first.
 pub const month_names = formats.numbered("format.month.");

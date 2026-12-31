@@ -12,7 +12,6 @@ const overview = @import("application/usecases/overview_use_case.zig");
 const date = @import("commons/time.zig").date;
 const ledgers = @import("domain/ledger/ledger.zig");
 const Ledger = ledgers.Ledger;
-const periods = @import("domain/ledger/period.zig");
 const worths = @import("domain/reporting/net_worth.zig");
 const Money = @import("domain/shared.zig").money.Money;
 const ids = @import("domain/shared.zig").id;
@@ -157,7 +156,7 @@ pub const WorthUseCase = struct {
         const title = try std.fmt.allocPrint(scratch, "{s} · {s}", .{ names.name(row.account), when });
         const first: u8 = if (column < 12) column + 1 else 1;
         const last: u8 = if (column < 12) column + 1 else 12;
-        const range: periods.Range = .{
+        const range: date.Range = .{
             .first = date.first(.{ .year = asked.year, .month = first }),
             .last = date.last(.{ .year = asked.year, .month = last }),
         };
@@ -192,7 +191,7 @@ pub const WorthUseCase = struct {
         const title = try std.fmt.allocPrint(scratch, "{s} · {s}", .{ names.name(row.account), when });
         const first: u8 = if (column < 12) column + 1 else 1;
         const last: u8 = if (column < 12) column + 1 else 12;
-        const range: periods.Range = .{ .first = date.first(.{ .year = year, .month = first }), .last = date.last(.{ .year = year, .month = last }) };
+        const range: date.Range = .{ .first = date.first(.{ .year = year, .month = first }), .last = date.last(.{ .year = year, .month = last }) };
         const sums = @import("domain/reporting/sums.zig");
         const listed = try overview.described(scratch, try sums.entries(self.ledger, scratch, .{ .account = row.account, .range = range }));
         if (column == 12) {
@@ -259,7 +258,7 @@ fn balancesOf(row: worths.Row) [12]Money {
     return result;
 }
 
-fn entriesOf(ledger: *const Ledger, scratch: Allocator, account: Id, range: periods.Range) Allocator.Error![]const overview.Entry {
+fn entriesOf(ledger: *const Ledger, scratch: Allocator, account: Id, range: date.Range) Allocator.Error![]const overview.Entry {
     const sums = @import("domain/reporting/sums.zig");
     const found = try sums.entries(ledger, scratch, .{ .account = account, .range = range });
     const result = try scratch.alloc(overview.Entry, found.len);

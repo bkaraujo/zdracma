@@ -104,9 +104,8 @@ const first_year = 1900;
 /// `31/12/2026` at the start of `text`.
 pub fn day(text: []const u8) ?date.Date {
     if (text.len < 10 or !shaped(text[0..10], "00/00/0000")) return null;
-    const year = number(u16, text[6..10]);
-    if (year < first_year) return null;
-    return checked(.{ .year = year, .month = number(u8, text[3..5]), .day = number(u8, text[0..2]) });
+    const found = date.parse(text[0..10]) orelse return null;
+    return if (found.year < first_year) null else found;
 }
 
 /// `31/12`, of the year of `last`, the last day of the document; after it, of the year before. `29/02` is of the last
@@ -116,14 +115,10 @@ pub fn dayOfYear(text: []const u8, last: date.Date) ?date.Date {
     // Eight years at most from one 29th of February to the next.
     for (0..9) |back| {
         const year = last.year -| @as(u16, @intCast(back));
-        const found = checked(.{ .year = year, .month = number(u8, text[3..5]), .day = number(u8, text[0..2]) }) orelse continue;
-        if (date.order(found, last) != .gt) return found;
+        const found: date.Date = .{ .year = year, .month = number(u8, text[3..5]), .day = number(u8, text[0..2]) };
+        if (date.valid(found) and date.order(found, last) != .gt) return found;
     }
     return null;
-}
-
-fn checked(found: date.Date) ?date.Date {
-    return if (date.valid(found)) found else null;
 }
 
 /// Of digits only, few enough to fit.

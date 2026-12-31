@@ -18,10 +18,6 @@ const Money = @import("domain/shared.zig").money.Money;
 /// What stops a message on the way in: a value out of range, or no memory.
 pub const Error = error{Invalid} || Allocator.Error;
 
-/// The days of 0001-01-01 and of 9999-12-31: a day out of them is none.
-pub const first_day = -719162;
-pub const last_day = 2932896;
-
 /// The type of an account; this enum and the next two are matched to the domain's by name (`mapped`), not by number.
 pub const Type = enum(u32) { bank = 0, cash = 1, credit = 2, broker = 3, asset = 4, liability = 5, equity = 6, expense = 7, income = 8 };
 /// Whether a leg comes into its account or goes out of it.
@@ -481,8 +477,7 @@ fn optionalNumber(comptime T: type, value: ?u32) error{Invalid}!?T {
 
 /// The day of `days` since 1970-01-01, refused out of the years 1 to 9999.
 pub fn day(days: i32) error{Invalid}!date.Date {
-    if (days < first_day or days > last_day) return error.Invalid;
-    return date.fromSerial(days);
+    return date.ofSerial(days) orelse error.Invalid;
 }
 
 fn optionalDay(days: ?i32) error{Invalid}!?date.Date {

@@ -845,8 +845,7 @@ fn narrow(comptime T: type, value: u32) error{Invalid}!T {
 }
 
 fn dayFrom(value: i32) error{Invalid}!date.Date {
-    const ledger_wire = @import("infrastructure/http/wire/ledger_wire.zig");
-    return ledger_wire.day(value) catch error.Invalid;
+    return date.ofSerial(value) orelse error.Invalid;
 }
 
 fn monthFrom(year: u32, month: u32) error{Invalid}!date.YearMonth {

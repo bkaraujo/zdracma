@@ -9,13 +9,7 @@ pub const Error = error{BadRow};
 
 /// `2026-12-17`; a day that is not of the calendar is a bad row.
 pub fn day(text: []const u8) Error!date.Date {
-    if (text.len != 10 or text[4] != '-' or text[7] != '-') return error.BadRow;
-    const found: date.Date = .{
-        .year = try digits(u16, text[0..4]),
-        .month = try digits(u8, text[5..7]),
-        .day = try digits(u8, text[8..10]),
-    };
-    return if (date.valid(found)) found else error.BadRow;
+    return date.parseIso(text) orelse error.BadRow;
 }
 
 /// A day already kept. One past the year 9999, which the rules refuse now but was once written, is read as the last day
@@ -32,9 +26,7 @@ pub fn monthClosed(text: []const u8) Error!date.YearMonth {
     return date.monthOf(try keptDay(text));
 }
 
-pub fn dayText(arena: Allocator, value: date.Date) Allocator.Error![]const u8 {
-    return std.fmt.allocPrint(arena, "{d:0>4}-{d:0>2}-{d:0>2}", .{ value.year, value.month, value.day });
-}
+pub const dayText = date.iso;
 
 /// The cents of `-12.3`, `12.30` or `12`; more than two places, or anything else, is a bad row.
 pub fn cents(text: []const u8) Error!i64 {

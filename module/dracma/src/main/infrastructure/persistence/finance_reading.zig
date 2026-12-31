@@ -189,7 +189,7 @@ fn listed(comptime found: []const u8) Sources {
     return comptime .{ .transactions = rows.listedTransactions(found), .splits = rows.listedSplits(found) };
 }
 
-fn daysOf(scratch: Allocator, range: @import("domain/ledger/period.zig").Range) ![2][]const u8 {
+fn daysOf(scratch: Allocator, range: @import("commons/time.zig").date.Range) ![2][]const u8 {
     return .{ try texts.dayText(scratch, range.first), try texts.dayText(scratch, range.last) };
 }
 

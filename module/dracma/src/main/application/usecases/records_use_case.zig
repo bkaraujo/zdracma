@@ -129,7 +129,7 @@ pub const RecordsUseCase = struct {
         var result: Chart = .{ .day = day, .rows = &.{}, .assets = .{}, .liabilities = .{} };
         var rows: std.ArrayList(Row) = .empty;
         var colors: u32 = 0;
-        const after = date.fromSerial(date.serial(day) + 1);
+        const after = date.addDays(day, 1);
         for (all) |id| {
             const account = tree.get(id);
             const balance = try self.balanceOf(scratch, account, after);
@@ -290,7 +290,7 @@ pub const RecordsUseCase = struct {
 /// What Plano de contas at the end of `day` reads of the ledger: the balances as the month of the day after begins, and
 /// the transactions of that month up to `day` (none when it is the last of its month).
 pub fn chartPart(day: date.Date) @import("application/ports/shared_ledger.zig").Part {
-    const month = date.monthOf(date.fromSerial(date.serial(day) + 1));
+    const month = date.monthOf(date.addDays(day, 1));
     return .{ .totals = .{ .first = month, .last = month }, .listed = .{ .days = .{ .first = date.first(month), .last = day } } };
 }
 

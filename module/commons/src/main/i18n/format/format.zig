@@ -3,10 +3,10 @@
 const std = @import("std");
 const Writer = std.Io.Writer;
 
-const types = @import("i18n/format/types.zig");
 const term = @import("i18n/message/entries.zig").term;
 const fill = @import("i18n/message/template.zig").fill;
 const Money = @import("money.zig").Money;
+const days = @import("time.zig").date;
 
 /// The keys `<prefix>1` to `<prefix>12`.
 pub fn numbered(comptime prefix: []const u8) [12][]const u8 {
@@ -38,22 +38,23 @@ pub fn amount(w: *Writer, file: []const u8, cents: u64) Writer.Error!void {
 }
 
 /// `30/09/2026` / `9/30/2026`.
-pub fn date(w: *Writer, file: []const u8, value: types.Date) Writer.Error!void {
+pub fn date(w: *Writer, file: []const u8, value: days.Date) Writer.Error!void {
     try pattern(w, file, "format.date", value);
 }
 
 /// `setembro de 2026` / `September 2026`.
-pub fn yearMonth(w: *Writer, file: []const u8, value: types.Date) Writer.Error!void {
-    try pattern(w, file, "format.year_month", value);
+pub fn yearMonth(w: *Writer, file: []const u8, value: days.YearMonth) Writer.Error!void {
+    try pattern(w, file, "format.year_month", days.first(value));
 }
 
 /// `30 de set.` / `Sep 30`.
-pub fn dayMonth(w: *Writer, file: []const u8, value: types.Date) Writer.Error!void {
+pub fn dayMonth(w: *Writer, file: []const u8, value: days.Date) Writer.Error!void {
     try pattern(w, file, "format.day_month", value);
 }
 
 /// `{day}` and `{month}` as they are, `{dd}` and `{mm}` with two digits, `{month_name}`, `{month_short}`, `{year}`.
-fn pattern(w: *Writer, file: []const u8, key: []const u8, value: types.Date) Writer.Error!void {
+fn pattern(w: *Writer, file: []const u8, key: []const u8, value: days.Date) Writer.Error!void {
+    const types = @import("i18n/format/types.zig");
     try fill(w, file, term(file, key), &.{
         .{ .name = "day", .value = .{ .plain = value.day } },
         .{ .name = "dd", .value = .{ .code = value.day } },

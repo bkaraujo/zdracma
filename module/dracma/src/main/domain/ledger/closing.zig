@@ -17,7 +17,7 @@ const Refusal = refusal.Refusal;
 /// A ledger closes up to a month of the calendar, of the years 1 to 9999; none opens it all.
 pub fn periodRefusal(period: ?date.YearMonth) ?Refusal {
     const month = period orelse return null;
-    return if (date.valid(date.first(month))) null else Refusal.validation("ledger.period.range");
+    return if (date.validMonth(month)) null else Refusal.validation("ledger.period.range");
 }
 
 /// The day of the transaction, and that of each leg, are of the years 1 to 9999: one past them could not be read again.
@@ -113,7 +113,7 @@ pub fn sameClosed(ledger: *const Ledger, scratch: Allocator, stored: ?Transactio
     const before = stored orelse return new.len == 0;
     const old = try closedLegs(ledger, scratch, before);
     if (old.len == 0 and new.len == 0) return true;
-    if (date.order(before.date, updated.date) != .eq) return false;
+    if (!date.eql(before.date, updated.date)) return false;
     return sameMoves(before, old, new) and sameMoves(before, new, old);
 }
 
@@ -213,7 +213,7 @@ fn sameHeader(stored: Transaction, updated: Transaction) bool {
 }
 
 fn sameTexts(stored: Transaction, updated: Transaction) bool {
-    if (date.order(stored.date, updated.date) != .eq) return false;
+    if (!date.eql(stored.date, updated.date)) return false;
     if (!std.mem.eql(u8, shown(stored), shown(updated))) return false;
     return std.mem.eql(u8, orEmpty(stored.note), orEmpty(updated.note));
 }

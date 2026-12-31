@@ -54,7 +54,7 @@ test "shows income and expense by month" {
     planned.planned = true;
     const all = (try evolution.evolution(&b.ledger, a, planned)).done;
     try equal(@as(i64, 1000), rowOf(all.rows, fixture.market).values[1].cents);
-    const range: @import("domain/ledger/period.zig").Range = .{ .first = d(2027, 1, 1), .last = d(2027, 2, 28) };
+    const range: @import("commons/time.zig").date.Range = .{ .first = d(2027, 1, 1), .last = d(2027, 2, 28) };
 
     const sums = @import("domain/reporting/sums.zig");
     try equal(@as(usize, 1), (try sums.entries(&b.ledger, a, .{ .account = fixture.market, .range = range })).len);
@@ -148,7 +148,7 @@ test "lists the realized transactions of an account in a period" {
     split.description = "Dividida";
     try book.expectDone(try b.create(split));
     try move(&b, fixture.bank_a, fixture.rent, 7, d(2027, 1, 6), false);
-    const range: @import("domain/ledger/period.zig").Range = .{ .first = d(2027, 1, 1), .last = d(2027, 1, 31) };
+    const range: @import("commons/time.zig").date.Range = .{ .first = d(2027, 1, 1), .last = d(2027, 1, 31) };
     const found = try net_worth.lines(&b.ledger, a, .{ .account = fixture.banks, .range = range });
     try equal(@as(usize, 1), found.len);
     try equal(@as(i64, -100), found[0].value.cents);

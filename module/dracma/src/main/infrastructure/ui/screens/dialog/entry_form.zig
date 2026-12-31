@@ -15,7 +15,6 @@ const waits = @import("infrastructure/ui/screens/wait.zig");
 const themes = @import("infrastructure/ui/toolkit/theme.zig");
 const uis = @import("infrastructure/ui/toolkit/ui.zig");
 const Ui = uis.Ui;
-const dates = @import("infrastructure/ui/widgets/date.zig");
 const dropdowns = @import("infrastructure/ui/widgets/dropdown.zig");
 const editors = @import("infrastructure/ui/widgets/editor.zig");
 const fields = @import("infrastructure/ui/widgets/field.zig");
@@ -58,9 +57,7 @@ pub const Entry = struct {
         self.* = .{ .day = self.day, .description = self.description, .installments = self.installments, .sides = self.sides, .open = true };
         for (&self.sides) |*side| side.reset();
         self.id = ids.random(context.book.io);
-        var buffer: [10]u8 = undefined;
-        const today: dates.Date = .{ .year = context.today.year, .month = context.today.month, .day = context.today.day };
-        try self.day.set(today.format(&buffer));
+        try self.day.set(try date.text(context.scratch, context.today));
         try self.description.set("");
         try self.installments.set("1");
     }
@@ -136,7 +133,7 @@ pub const Entry = struct {
     }
 
     fn save(self: *Entry, context: *Context) !bool {
-        const typed = dates.parse(self.day.slice()) orelse {
+        const typed = date.parse(self.day.slice()) orelse {
             const refusals = @import("domain/shared.zig").refusal;
             return self.refuse(try context.refusal(refusals.Refusal.validation("screen.day.invalid")));
         };
@@ -146,7 +143,7 @@ pub const Entry = struct {
             .id = self.id,
             .description = std.mem.trim(u8, self.description.slice(), " "),
             .cents = self.cents,
-            .day = .{ .year = @intCast(typed.year), .month = typed.month, .day = typed.day },
+            .day = typed,
             .installments = total,
             .account = self.from,
             .category = self.to,

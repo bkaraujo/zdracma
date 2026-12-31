@@ -181,8 +181,8 @@ fn allowed(req: *web.WebRequest, need: Need) !Allowed {
 fn monthOf(req: *const web.WebRequest) ?date.YearMonth {
     const year = std.fmt.parseInt(u16, req.http.parameter("year") orelse return null, 10) catch return null;
     const month = std.fmt.parseInt(u8, req.http.parameter("month") orelse return null, 10) catch return null;
-    if (year < 1 or year > 9999 or month < 1 or month > 12) return null;
-    return .{ .year = year, .month = month };
+    const found: date.YearMonth = .{ .year = year, .month = month };
+    return if (date.validMonth(found)) found else null;
 }
 
 /// The ids checked of the query: none when it does not say, `error.Invalid` for one that is no id.
@@ -322,14 +322,14 @@ fn chart(context: ?*anyopaque, req: *web.WebRequest) anyerror!http.Response {
 
 /// The day of the query, days since 1970-01-01; today of the server without one; null for one that is no day.
 fn dayOf(self: *ScreenRoutes, req: *const web.WebRequest) ?date.Date {
-    const ledger_wire = @import("infrastructure/http/wire/ledger_wire.zig");
     const given = req.http.parameter("day") orelse return today(self);
-    return ledger_wire.day(std.fmt.parseInt(i32, given, 10) catch return null) catch null;
+    return date.ofSerial(std.fmt.parseInt(i32, given, 10) catch return null);
 }
 
 /// The server's today.
 fn today(self: *ScreenRoutes) date.Date {
-    return date.fromSerial(@intCast(@divFloor(std.Io.Clock.real.now(self.io).toSeconds(), 86_400)));
+    const calendar: @import("commons/time.zig").calendar.Calendar = .{ .io = self.io };
+    return calendar.today();
 }
 
 fn createAccount(context: ?*anyopaque, req: *web.WebRequest) anyerror!http.Response {

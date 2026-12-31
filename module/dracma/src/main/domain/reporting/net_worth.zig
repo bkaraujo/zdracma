@@ -47,7 +47,7 @@ pub fn netWorth(ledger: *const Ledger, a: Allocator, first: date.YearMonth, span
     rollUp(ledger, accounts, moved);
     const rows = try a.alloc(Row, accounts.len);
     for (rows, accounts, moved) |*row, account, flows| row.* = try rowOf(ledger, a, account, flows);
-    var result: NetWorth = .{ .months = try evolution.monthsFrom(a, first, span), .rows = rows, .previous = .zero, .worth = &.{} };
+    var result: NetWorth = .{ .months = try date.monthsFrom(a, first, span), .rows = rows, .previous = .zero, .worth = &.{} };
     const worth = try a.alloc(Money, span);
     @memset(worth, .zero);
     for (rows) |row| {
@@ -143,7 +143,7 @@ pub const Line = struct {
 };
 
 /// The account, with its subaccounts, and the days whose transactions are listed.
-pub const LinesSpec = struct { account: Id, range: periods.Range };
+pub const LinesSpec = struct { account: Id, range: date.Range };
 
 /// The realized transactions of the account and of its subaccounts in the period, the latest first; a transaction with only
 /// planned legs there is out.

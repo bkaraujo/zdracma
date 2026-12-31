@@ -1,6 +1,6 @@
 # infrastructure/ui/shell
 
-**Papel.** Liga tudo: `app.zig` (a `Application`: UI, livro, estado das telas, espelho da facade, eventos → quadro), `book.zig` (o livro: local em disco, snapshot + diário; ou o escolhido, sobre `ports/ledger_store.zig` no banco ou no servidor), `actions.zig` (mudanças que as telas pedem, entregues ao `ChangeUseCase` de `application/usecases/`, que decide e grava pelo `Book.port()`; a tela só mostra a recusa), `shell.zig` (menu lateral e moldura), `calendar.zig` (o dia do aparelho, no seu fuso), `home.zig`, `input.zig`, `notices.zig`, `sample.zig`, `runner.zig`, `background.zig`, `copy.zig`.
+**Papel.** Liga tudo: `app.zig` (a `Application`: UI, livro, estado das telas, espelho da facade, eventos → quadro), `book.zig` (o livro: local em disco, snapshot + diário; ou o escolhido, sobre `ports/ledger_store.zig` no banco ou no servidor), `actions.zig` (mudanças que as telas pedem, entregues ao `ChangeUseCase` de `application/usecases/`, que decide e grava pelo `Book.port()`; a tela só mostra a recusa), `shell.zig` (menu lateral e moldura), `home.zig`, `input.zig`, `notices.zig`, `sample.zig`, `runner.zig`, `background.zig`, `copy.zig`.
 
 Numa janela baixa, as telas do menu rolam (`nav.begin`/`end`) entre a marca e o tema, que ficam à vista.
 
@@ -16,7 +16,7 @@ Numa janela baixa, as telas do menu rolam (`nav.begin`/`end`) entre a marca e o 
 
 **Quadro só quando muda.** Movimento do ponteiro que não muda nada (`uis.stirs`) fica na fila e não pede quadro (`Application.onEvent`): descrever a tela custa milissegundos e o mouse manda mais de 100 movimentos por segundo. Depois de um quadro com ação ou resposta (`settled` falso), o primeiro movimento ainda desenha. O que muda sem evento pede o quadro por `onWake` ou `woken`, nunca conta com o mouse.
 
-**Hoje.** `Application.today` segue o `Calendar` a cada quadro, e `onWake` pede um quadro na virada do dia (a espera das plataformas é de no máximo 1 minuto, para acertar também depois de o aparelho dormir). O período da barra não muda sozinho. Windows e Android ainda não têm janela; lá, sem `TZ`, o fuso seria UTC (observado).
+**Hoje.** `Application.today` segue o `time.calendar` de `commons` a cada quadro, e `onWake` pede um quadro na virada do dia (a espera das plataformas é de no máximo 1 minuto, para acertar também depois de o aparelho dormir). O período da barra não muda sozinho. Windows e Android ainda não têm janela; lá, sem `TZ`, o fuso seria UTC (observado).
 
 **Encaixe na arquitetura.** Cola do adaptador de entrada: `ui/run.zig` cria a `Application` e a entrega à plataforma.
 
