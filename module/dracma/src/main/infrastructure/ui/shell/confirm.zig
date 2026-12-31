@@ -5,13 +5,13 @@
 const std = @import("std");
 const Allocator = std.mem.Allocator;
 
-const events = @import("domain/replication/event.zig");
-const replicas = @import("domain/replication/replica.zig");
+const events = @import("domain/replication.zig").event;
+const replicas = @import("domain/replication.zig").replica;
 
 /// Whether `kept` already holds what `payloads` do. `scratch` is an arena.
 pub fn holds(gpa: Allocator, scratch: Allocator, kept: *const replicas.Replica, payloads: []const events.Payload) !bool {
-    const reduce = @import("domain/replication/reduce.zig");
-    const snapshot = @import("domain/replication/snapshot.zig");
+    const reduce = @import("domain/replication.zig").reduce;
+    const snapshot = @import("domain/replication.zig").snapshot;
     var again = try snapshot.restore(gpa, kept.ledger.id, try snapshot.state(scratch, kept));
     defer again.deinit();
     for (payloads, 1..) |payload, at| {
@@ -38,7 +38,7 @@ fn numbered(kept: *const replicas.Replica, payload: events.Payload) events.Paylo
 /// What the screens show of `replica`, in bytes, to be compared.
 fn written(scratch: Allocator, replica: *const replicas.Replica) ![]const u8 {
     const codec = @import("infrastructure/persistence/codec.zig");
-    const snapshot = @import("domain/replication/snapshot.zig");
+    const snapshot = @import("domain/replication.zig").snapshot;
     var out: std.Io.Writer.Allocating = .init(scratch);
     for (try snapshot.state(scratch, replica)) |payload| {
         const shown: events.Payload = switch (payload) {

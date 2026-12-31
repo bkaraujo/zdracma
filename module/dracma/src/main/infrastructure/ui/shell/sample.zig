@@ -181,7 +181,7 @@ const Shelves = struct { projects: [project_plans.len]Id, items: std.enums.EnumA
 /// off the thread of the window takes the example as one change.
 pub fn fill(book: *Book, scratch: Allocator, today: date.Date) !void {
     if (!book.deferred()) return written(book, scratch, today);
-    var list: std.ArrayList(@import("domain/replication/event.zig").Payload) = .empty;
+    var list: std.ArrayList(@import("domain/replication.zig").event.Payload) = .empty;
     var draft = try book.draft(scratch, .{ .arena = scratch, .list = &list });
     defer draft.close();
     try written(&draft, scratch, today);

@@ -2,7 +2,7 @@
 const std = @import("std");
 
 const i18n = @import("commons/i18n.zig");
-const events = @import("domain/replication/event.zig");
+const events = @import("domain/replication.zig").event;
 const messages = @import("domain/shared.zig").messages;
 
 /// The words of the last change; empty when it needs no notice (the ledger made, a transaction held).

@@ -8,8 +8,8 @@ const std = @import("std");
 const Allocator = std.mem.Allocator;
 
 const stores = @import("application/ports/ledger_store.zig");
-const events = @import("domain/replication/event.zig");
-const replicas = @import("domain/replication/replica.zig");
+const events = @import("domain/replication.zig").event;
+const replicas = @import("domain/replication.zig").replica;
 const Id = @import("domain/shared.zig").id.Id;
 const remotes = @import("infrastructure/http/client/remote.zig");
 const wire = @import("infrastructure/http/wire/ledger_wire.zig");
@@ -63,7 +63,7 @@ pub const RemoteLedgerStore = struct {
         };
         const payloads = try scratch.alloc(events.Payload, state.payloads.len);
         for (payloads, state.payloads) |*slot, payload| slot.* = try wire.payloadFrom(scratch, payload);
-        const snapshot = @import("domain/replication/snapshot.zig");
+        const snapshot = @import("domain/replication.zig").snapshot;
         var replica = try snapshot.restore(gpa, id, payloads);
         errdefer replica.deinit();
         try self.note(id, state.version);

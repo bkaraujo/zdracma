@@ -5,9 +5,9 @@ const std = @import("std");
 const Allocator = std.mem.Allocator;
 const Io = std.Io;
 
-const events = @import("domain/replication/event.zig");
-const replicas = @import("domain/replication/replica.zig");
-const states = @import("domain/replication/snapshot.zig");
+const events = @import("domain/replication.zig").event;
+const replicas = @import("domain/replication.zig").replica;
+const states = @import("domain/replication.zig").snapshot;
 const ids = @import("domain/shared.zig").id;
 const codec = @import("infrastructure/persistence/codec.zig");
 const journals = @import("infrastructure/persistence/journal.zig");
@@ -68,7 +68,7 @@ pub fn load(gpa: Allocator, io: Io, dir: Io.Dir, ledger: ids.Id) !Loaded {
     const list = try scratch.alloc(events.Event, opened.payloads.len);
     for (list, opened.payloads) |*event, payload| event.* = try codec.decode(scratch, payload);
 
-    const reduce = @import("domain/replication/reduce.zig");
+    const reduce = @import("domain/replication.zig").reduce;
     if (replica) |*built| {
         for (list) |event| _ = try reduce.receive(built, scratch, event);
     } else if (list.len > 0) {

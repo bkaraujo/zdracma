@@ -333,12 +333,12 @@ const Counting = struct {
         return .{ .context = self, .load_fn = load, .persist_fn = persist };
     }
 
-    fn load(context: *anyopaque, a: std.mem.Allocator, ledger: @import("domain/shared.zig").id.Id) anyerror!@import("domain/replication/replica.zig").Replica {
+    fn load(context: *anyopaque, a: std.mem.Allocator, ledger: @import("domain/shared.zig").id.Id) anyerror!@import("domain/replication.zig").replica.Replica {
         const self: *Counting = @ptrCast(@alignCast(context));
         return self.inner.load(a, ledger);
     }
 
-    fn persist(context: *anyopaque, scratch: std.mem.Allocator, replica: *const @import("domain/replication/replica.zig").Replica, payloads: []const @import("domain/replication/event.zig").Payload) anyerror!void {
+    fn persist(context: *anyopaque, scratch: std.mem.Allocator, replica: *const @import("domain/replication.zig").replica.Replica, payloads: []const @import("domain/replication.zig").event.Payload) anyerror!void {
         const self: *Counting = @ptrCast(@alignCast(context));
         self.inner.persist(scratch, replica, payloads) catch |err| {
             self.failures += 1;
@@ -406,7 +406,7 @@ const Screens = struct {
     const day: @import("commons/time.zig").date.Date = .{ .year = 2026, .month = 12, .day = 30 };
 
     /// The caller closes it.
-    fn read(self: Screens, part: shared.Part) !@import("domain/replication/replica.zig").Replica {
+    fn read(self: Screens, part: shared.Part) !@import("domain/replication.zig").replica.Replica {
         const reading = @import("infrastructure/persistence/finance_reading.zig");
         return reading.part(gpa, self.scratch, self.connection, .{ .ledger = self.whole.id, .key = self.key, .part = part });
     }
@@ -731,7 +731,7 @@ test "the ledger chosen is read from and kept in the database, as its user; a re
     for (0..2) |_| try std.testing.expectEqualDeep(computed, local.facade().read(scratch, ledger.id, .{ .request = asked }).report);
     // What the database gives back is what was written: writing all of it once more would change nothing.
     const confirm = @import("infrastructure/ui/shell/confirm.zig");
-    const snapshot = @import("domain/replication/snapshot.zig");
+    const snapshot = @import("domain/replication.zig").snapshot;
     try std.testing.expect(try confirm.holds(gpa, scratch, &again.replica, try snapshot.state(scratch, &book.replica)));
 
     // The change of a transaction of the month closed is held; discarded, the transaction stays, there and in the database.
@@ -1543,7 +1543,7 @@ test "a request reads the ledger at one instant, and loses to a change kept sinc
     const other = try backend.begin(scratch, actor);
     var theirs = try other.ledger.load(gpa, ledger);
     defer theirs.replica.deinit();
-    const group: @import("domain/replication/event.zig").Payload = .{ .group_saved = .{ .id = ids.random(io), .name = "Reforma" } };
+    const group: @import("domain/replication.zig").event.Payload = .{ .group_saved = .{ .id = ids.random(io), .name = "Reforma" } };
     const replication = @import("application/usecases/replication_use_case.zig");
     try std.testing.expectEqual(null, try replication.change(io, scratch, &theirs.replica, @splat(9), &.{group}));
     try std.testing.expectEqual(1, try other.ledger.keep(scratch, &theirs.replica, &.{group}, theirs.version));
@@ -2137,7 +2137,7 @@ test "the standalone without its claim writes nothing, and reads the ledger agai
     var finance: FinanceLedger = .{ .directory = &directory };
     var book = try books.Book.attach(gpa, io, finance.store(), (try alice.ledgers(scratch))[0].id);
     defer book.close();
-    const group: @import("domain/replication/event.zig").Payload = .{ .group_saved = .{ .id = @splat(40), .name = "Casa" } };
+    const group: @import("domain/replication.zig").event.Payload = .{ .group_saved = .{ .id = @splat(40), .name = "Casa" } };
 
     // Another `dracma` came in when the connection of the claim fell: refused at once, with no watch.
     try severed(owner, &holder);
@@ -2177,7 +2177,7 @@ test "the standalone whose session falls goes back to Entrar, and goes on after 
     var finance: FinanceLedger = .{ .directory = &directory };
     var book = try books.Book.attach(gpa, io, finance.store(), casa);
     defer book.close();
-    const group: @import("domain/replication/event.zig").Payload = .{ .group_saved = .{ .id = @splat(40), .name = "Casa" } };
+    const group: @import("domain/replication.zig").event.Payload = .{ .group_saved = .{ .id = @splat(40), .name = "Casa" } };
 
     // Cut by the user itself, from another connection.
     const cut = "select pg_terminate_backend(pid, 5000) from pg_stat_activity where usename = session_user and pid <> pg_backend_pid()";

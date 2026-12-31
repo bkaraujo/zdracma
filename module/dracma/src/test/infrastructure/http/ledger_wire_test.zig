@@ -3,7 +3,7 @@ const deep = std.testing.expectEqualDeep;
 const expect = std.testing.expect;
 const expectError = std.testing.expectError;
 
-const events = @import("domain/replication/event.zig");
+const events = @import("domain/replication.zig").event;
 const Money = @import("domain/shared.zig").money.Money;
 const wire = @import("infrastructure/http/wire/ledger_wire.zig");
 

@@ -224,7 +224,7 @@ test "the ledger is read with its version, a change keeps on it, and one made on
     var replica = try store.load(gpa, memory.casa);
     defer replica.deinit();
     try equal(@as(u64, 0), setup.store.versions.get(memory.casa).?);
-    const group: @import("domain/replication/event.zig").Payload = .{ .group_saved = .{ .id = @splat(40), .name = "Casa" } };
+    const group: @import("domain/replication.zig").event.Payload = .{ .group_saved = .{ .id = @splat(40), .name = "Casa" } };
     try store.persist(setup.api.allocator(), &replica, &.{group});
     try equal(@as(u64, 1), setup.store.versions.get(memory.casa).?);
     _ = setup.store.versions.remove(memory.casa);
@@ -246,7 +246,7 @@ test "a reader cannot change the ledger, and a ledger that does not come whole i
 
     var replica = try store.load(gpa, memory.casa);
     defer replica.deinit();
-    const group: @import("domain/replication/event.zig").Payload = .{ .group_saved = .{ .id = @splat(40), .name = "Casa" } };
+    const group: @import("domain/replication.zig").event.Payload = .{ .group_saved = .{ .id = @splat(40), .name = "Casa" } };
     try std.testing.expectError(error.Denied, store.persist(setup.api.allocator(), &replica, &.{group}));
 
     const ledger_wire = @import("infrastructure/http/wire/ledger_wire.zig");
@@ -273,7 +273,7 @@ test "a second connection reads with the session and the versions of the first, 
 
     var replica = try reading.store().load(gpa, memory.casa);
     defer replica.deinit();
-    const group: @import("domain/replication/event.zig").Payload = .{ .group_saved = .{ .id = @splat(40), .name = "Casa" } };
+    const group: @import("domain/replication.zig").event.Payload = .{ .group_saved = .{ .id = @splat(40), .name = "Casa" } };
     // Made on the version the other connection read.
     try setup.store.store().persist(setup.api.allocator(), &replica, &.{group});
     try equal(@as(u64, 1), setup.store.versions.get(memory.casa).?);
@@ -331,11 +331,11 @@ test "the book reads the ledger again when someone else changed it, and says so"
     const books = @import("infrastructure/ui/shell/book.zig");
     var book = try books.Book.attach(gpa, std.testing.io, setup.store.store(), memory.casa);
     defer book.close();
-    const group: @import("domain/replication/event.zig").Payload = .{ .group_saved = .{ .id = @splat(40), .name = "Casa" } };
+    const group: @import("domain/replication.zig").event.Payload = .{ .group_saved = .{ .id = @splat(40), .name = "Casa" } };
     try expect(try book.write(setup.api.allocator(), &.{group}) == null);
     // Someone else's change: the server is one version ahead of what this book read.
     _ = setup.store.versions.remove(memory.casa);
-    const other: @import("domain/replication/event.zig").Payload = .{ .group_saved = .{ .id = @splat(41), .name = "Lar" } };
+    const other: @import("domain/replication.zig").event.Payload = .{ .group_saved = .{ .id = @splat(41), .name = "Lar" } };
     try equalText("ledger.changed", key(try book.write(setup.api.allocator(), &.{other})));
     book.renew();
     try expect(book.ledger().projects.groups.contains(@splat(40)) and !book.ledger().projects.groups.contains(@splat(41)));
@@ -344,7 +344,7 @@ test "the book reads the ledger again when someone else changed it, and says so"
     // The server lost its claim on the database: nothing is written, and the book is read again.
     var held = false;
     setup.api.guard.claim = .{ .context = &held, .held_fn = @import("api.zig").Api.heldOf };
-    const third: @import("domain/replication/event.zig").Payload = .{ .group_saved = .{ .id = @splat(42), .name = "Rua" } };
+    const third: @import("domain/replication.zig").event.Payload = .{ .group_saved = .{ .id = @splat(42), .name = "Rua" } };
     try equalText("storage.unclaimed", key(try book.write(setup.api.allocator(), &.{third})));
     book.renew();
     held = true;

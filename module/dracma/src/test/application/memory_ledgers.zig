@@ -5,8 +5,8 @@ const std = @import("std");
 const Allocator = std.mem.Allocator;
 
 const stores = @import("application/ports/ledger_store.zig");
-const events = @import("domain/replication/event.zig");
-const replicas = @import("domain/replication/replica.zig");
+const events = @import("domain/replication.zig").event;
+const replicas = @import("domain/replication.zig").replica;
 const Id = @import("domain/shared.zig").id.Id;
 
 pub const roots: [5]Id = .{ @splat(11), @splat(12), @splat(13), @splat(14), @splat(15) };
@@ -53,7 +53,7 @@ pub const MemoryLedgers = struct {
     fn copy(gpa: Allocator, replica: *const replicas.Replica) !replicas.Replica {
         var arena: std.heap.ArenaAllocator = .init(gpa);
         defer arena.deinit();
-        const snapshot = @import("domain/replication/snapshot.zig");
+        const snapshot = @import("domain/replication.zig").snapshot;
         return snapshot.restore(gpa, replica.ledger.id, try snapshot.state(arena.allocator(), replica));
     }
 };

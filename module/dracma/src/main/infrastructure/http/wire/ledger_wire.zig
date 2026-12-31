@@ -11,7 +11,7 @@ const budgets = @import("domain/budget.zig");
 const charts = @import("domain/ledger.zig").chart;
 const model = @import("domain/ledger.zig").transaction;
 const projects = @import("domain/projects.zig").store;
-const events = @import("domain/replication/event.zig");
+const events = @import("domain/replication.zig").event;
 const Id = @import("domain/shared.zig").id.Id;
 const Money = @import("domain/shared.zig").money.Money;
 

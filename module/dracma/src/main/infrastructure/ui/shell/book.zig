@@ -12,9 +12,9 @@ const Io = std.Io;
 const stores = @import("application/ports/ledger_store.zig");
 const logger = @import("commons/logger.zig");
 const ledgers = @import("domain/ledger.zig");
-const events = @import("domain/replication/event.zig");
-const hlcs = @import("domain/replication/hlc.zig");
-const replicas = @import("domain/replication/replica.zig");
+const events = @import("domain/replication.zig").event;
+const hlcs = @import("domain/replication.zig").hlc;
+const replicas = @import("domain/replication.zig").replica;
 const Refusal = @import("domain/shared.zig").refusal.Refusal;
 const ids = @import("domain/shared.zig").id;
 const Id = ids.Id;
@@ -177,7 +177,7 @@ pub const Book = struct {
             self.read(found) catch |err| return self.refused(err);
             return try self.settle(scratch);
         }
-        const snapshot = @import("domain/replication/snapshot.zig");
+        const snapshot = @import("domain/replication.zig").snapshot;
         const before = try snapshot.state(scratch, &self.replica);
         try self.apply(scratch, payloads);
         found.store.persist(scratch, &self.replica, payloads) catch |err| {
@@ -240,7 +240,7 @@ pub const Book = struct {
     /// A copy of the ledger in memory alone, which keeps in `record` what is written to it: many changes made on it are
     /// sent as one (`write`). `close` it.
     pub fn draft(self: *const Book, gpa: Allocator, record: Record) !Book {
-        const snapshot = @import("domain/replication/snapshot.zig");
+        const snapshot = @import("domain/replication.zig").snapshot;
         const state = try snapshot.state(record.arena, &self.replica);
         var copy = self.*;
         copy.replica = try snapshot.restore(gpa, self.replica.ledger.id, state);
@@ -263,7 +263,7 @@ pub const Book = struct {
 
         change.payloads = try copies.deep(change.arena.allocator(), payloads);
         if (!self.unread) {
-            const snapshot = @import("domain/replication/snapshot.zig");
+            const snapshot = @import("domain/replication.zig").snapshot;
             const state = try snapshot.state(scratch, &self.replica);
             var next = try snapshot.restore(gpa, self.replica.ledger.id, state);
             errdefer next.deinit();
@@ -347,7 +347,7 @@ pub const Book = struct {
 
     /// Applies the events of a change to the ledger in memory.
     fn keep(self: *Book, scratch: Allocator, list: []const events.Event, payloads: []const events.Payload) !void {
-        const reduce = @import("domain/replication/reduce.zig");
+        const reduce = @import("domain/replication.zig").reduce;
         const created = self.creates(payloads);
         for (list) |event| _ = try reduce.receive(&self.replica, scratch, event);
         self.version +%= 1;

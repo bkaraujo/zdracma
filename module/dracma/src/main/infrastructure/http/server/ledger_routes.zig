@@ -8,7 +8,7 @@ const Allocator = std.mem.Allocator;
 
 const http = @import("commons/protocol/http.zig");
 const web = @import("commons/web.zig");
-const events = @import("domain/replication/event.zig");
+const events = @import("domain/replication.zig").event;
 const Refusal = @import("domain/shared.zig").refusal.Refusal;
 const ids = @import("domain/shared.zig").id;
 const answers = @import("infrastructure/http/server/answers.zig");
@@ -57,7 +57,7 @@ fn state(context: ?*anyopaque, req: *web.WebRequest) anyerror!http.Response {
     // The connection goes back before the ledger is put in writing.
     try unit.finish(true);
 
-    const snapshot = @import("domain/replication/snapshot.zig");
+    const snapshot = @import("domain/replication.zig").snapshot;
     const payloads = try snapshot.state(req.arena, &loaded.replica);
     const sent = try req.arena.alloc(wire.Payload, payloads.len);
     for (sent, payloads) |*slot, payload| slot.* = try wire.payloadOf(req.arena, payload);

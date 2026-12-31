@@ -6,10 +6,10 @@ const Allocator = std.mem.Allocator;
 const Writer = std.Io.Writer;
 
 const date = @import("commons/time.zig").date;
-const events = @import("domain/replication/event.zig");
+const events = @import("domain/replication.zig").event;
 const Event = events.Event;
 const Payload = events.Payload;
-const hlcs = @import("domain/replication/hlc.zig");
+const hlcs = @import("domain/replication.zig").hlc;
 const ids = @import("domain/shared.zig").id;
 
 /// The first byte of every event written; one with another is `error.UnknownVersion`.
