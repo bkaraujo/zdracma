@@ -3,7 +3,7 @@
 const std = @import("std");
 const Allocator = std.mem.Allocator;
 
-const model = @import("domain/ledger/transaction.zig");
+const model = @import("domain/ledger/transaction/types.zig");
 const Leg = model.Leg;
 const Transaction = model.Transaction;
 const ids = @import("domain/shared.zig").id;

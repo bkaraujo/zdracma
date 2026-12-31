@@ -4,11 +4,11 @@ const Allocator = std.mem.Allocator;
 
 const date = @import("commons/time.zig").date;
 const ledgers = @import("domain/ledger.zig");
-const creation = @import("domain/ledger/create.zig");
-const reversal = @import("domain/ledger/reversal.zig");
-const model = @import("domain/ledger/transaction.zig");
+const creation = @import("domain/ledger.zig").transaction.creation;
+const edition = @import("domain/ledger.zig").transaction.update;
+const model = @import("domain/ledger.zig").transaction;
 pub const Leg = model.Leg;
-const edition = @import("domain/ledger/update.zig");
+const reversal = @import("domain/ledger.zig").transaction.reversal;
 const ids = @import("domain/shared.zig").id;
 pub const Id = ids.Id;
 const refusal = @import("domain/shared.zig").refusal;

@@ -2,7 +2,7 @@
 //! Conflitos: the transactions written on another device that fell into a month already closed or into an account
 //! deleted. They are out of the balances until resolved: written again (once the month is reopened) or discarded,
 //! after asking.
-const model = @import("domain/ledger/transaction.zig");
+const model = @import("domain/ledger.zig").transaction;
 const Transaction = model.Transaction;
 const ids = @import("domain/shared.zig").id;
 const Id = ids.Id;

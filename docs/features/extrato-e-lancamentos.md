@@ -19,10 +19,10 @@ Do pedido até o banco, na ordem das chamadas. O build confere que cada `arquivo
 
 - **Ver o Extrato:** `web/statement.js:draw` → `GET /statement` → `screen_routes.zig:statement` → `screen_routes.zig:partly` (lê só `entries_use_case.zig:statementPart`) → `server_ledger.zig:loadPart` → `entries_use_case.zig:statement` → `ledger/statement.zig:scoped`
 - **Abrir o painel:** `entry.js:open` → `GET /transactions/{transaction}` → `screen_routes.zig:detail` → `drawer_use_case.zig:of`
-- **Lançar:** `web/statement.js:launch` → `POST /transactions` → `screen_routes.zig:launch` → `entries_use_case.zig:launched` → *gravar* com `change_use_case.zig:createTransaction` → `ledger/create.zig:create`
-- **Salvar:** `entry.js:save` → `PUT /transactions/{transaction}` → `screen_routes.zig:edit` → *gravar* com `screen_routes.zig:drawn` → `drawer_use_case.zig:edited` → `change_use_case.zig:changeTransaction` → `ledger/update.zig:update`
-- **Estornar e desfazer:** `entry.js:reverse` → `POST /transactions/{transaction}/reversals` → `screen_routes.zig:reversal` → *gravar* com `screen_routes.zig:drawn` → `screen_routes.zig:reversed` → `drawer_use_case.zig:reversing` ou `drawer_use_case.zig:undoing` → `change_use_case.zig:reverseTransaction` → `ledger/reversal.zig:reverse`
-- **Excluir:** `web/statement.js:confirmDelete` ou `entry.js:remove` → `DELETE /transactions/{transaction}` → `screen_routes.zig:remove` → *gravar* com `change_use_case.zig:deleteTransaction` → `ledger/create.zig:delete`
+- **Lançar:** `web/statement.js:launch` → `POST /transactions` → `screen_routes.zig:launch` → `entries_use_case.zig:launched` → *gravar* com `change_use_case.zig:createTransaction` → `ledger/transaction/creation.zig:create`
+- **Salvar:** `entry.js:save` → `PUT /transactions/{transaction}` → `screen_routes.zig:edit` → *gravar* com `screen_routes.zig:drawn` → `drawer_use_case.zig:edited` → `change_use_case.zig:changeTransaction` → `ledger/transaction/update.zig:update`
+- **Estornar e desfazer:** `entry.js:reverse` → `POST /transactions/{transaction}/reversals` → `screen_routes.zig:reversal` → *gravar* com `screen_routes.zig:drawn` → `screen_routes.zig:reversed` → `drawer_use_case.zig:reversing` ou `drawer_use_case.zig:undoing` → `change_use_case.zig:reverseTransaction` → `ledger/transaction/reversal.zig:reverse`
+- **Excluir:** `web/statement.js:confirmDelete` ou `entry.js:remove` → `DELETE /transactions/{transaction}` → `screen_routes.zig:remove` → *gravar* com `change_use_case.zig:deleteTransaction` → `ledger/transaction/creation.zig:delete`
 - ***Gravar*, comum a todas:** `screen_routes.zig:changed` abre a transação, chama o caso de uso, grava com `server_ledger.zig:keep` e responde com as telas recalculadas por `kept_views.zig:answer`
 
 **Desktop**

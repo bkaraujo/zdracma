@@ -11,12 +11,12 @@ fn id(n: u8) [16]u8 {
     return @splat(n);
 }
 
-const legs = [_]@import("domain/ledger/transaction.zig").Leg{
+const legs = [_]@import("domain/ledger.zig").transaction.Leg{
     .{ .id = id(20), .account = id(2), .direction = .outgoing, .amount = Money.of(1250), .installment = 2, .due = .{ .year = 2027, .month = 1, .day = 10 }, .realized = false, .kind = .refund, .memo = "mercado", .item = id(9) },
     .{ .id = id(21), .account = id(3), .direction = .incoming, .amount = Money.of(1250) },
 };
 
-const transaction: @import("domain/ledger/transaction.zig").Transaction = .{
+const transaction: @import("domain/ledger.zig").transaction.Transaction = .{
     .id = id(10), .written = 7, .name = "PIX", .description = "Feira", .note = "nota", .date = .{ .year = 2026, .month = 12, .day = 19 },
     .installments = 3, .realized = false, .legs = &legs,
 };

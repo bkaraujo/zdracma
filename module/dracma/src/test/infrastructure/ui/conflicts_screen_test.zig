@@ -38,7 +38,7 @@ fn written(desk: *Desk, name: []const u8, day: u8, from: ids.Id, to: ids.Id) !vo
     const scratch = desk.keep.allocator();
     const amount: @import("domain/shared.zig").money.Money = .of(12345);
 
-    const model = @import("domain/ledger/transaction.zig");
+    const model = @import("domain/ledger.zig").transaction;
     const legs = try scratch.dupe(model.Leg, &.{
         .{ .id = ids.random(io), .account = from, .direction = .outgoing, .amount = amount },
         .{ .id = ids.random(io), .account = to, .direction = .incoming, .amount = amount },

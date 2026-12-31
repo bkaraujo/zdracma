@@ -1,7 +1,7 @@
 //! The dialog over Conflitos that asks before a held transaction is discarded: it does not come back.
 const std = @import("std");
 
-const Transaction = @import("domain/ledger/transaction.zig").Transaction;
+const Transaction = @import("domain/ledger.zig").transaction.Transaction;
 const Context = @import("infrastructure/ui/screens/context.zig").Context;
 const Theme = @import("infrastructure/ui/toolkit/theme.zig").Theme;
 const Ui = @import("infrastructure/ui/toolkit/ui.zig").Ui;

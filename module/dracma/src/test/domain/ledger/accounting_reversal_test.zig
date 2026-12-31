@@ -12,12 +12,12 @@ const out = t.out;
 const fixture = @import("../fixture.zig");
 const card = fixture.card;
 const market = fixture.market;
-const reversal = @import("domain/ledger/reversal.zig");
+const reversal = @import("domain/ledger.zig").transaction.reversal;
 
 const bought = d(2027, 2, 5);
 const credited = d(2027, 3, 10);
 
-fn count(book: *Book, id: t.Id, kind: @import("domain/ledger/transaction.zig").LegKind) !usize {
+fn count(book: *Book, id: t.Id, kind: @import("domain/ledger.zig").transaction.LegKind) !usize {
     return (try book.get(id).only(book.scratch(), kind)).len;
 }
 

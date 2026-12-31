@@ -8,11 +8,11 @@ const Allocator = std.mem.Allocator;
 const entries = @import("application/usecases/entries_use_case.zig");
 const date = @import("commons/time.zig").date;
 const Ledger = @import("domain/ledger.zig").Ledger;
-const lines = @import("domain/ledger/lines.zig");
-const reversals = @import("domain/ledger/reversal.zig");
-const model = @import("domain/ledger/transaction.zig");
+const lines = @import("domain/ledger.zig").transaction.lines;
+const model = @import("domain/ledger.zig").transaction;
 const Transaction = model.Transaction;
-const updates = @import("domain/ledger/update.zig");
+const reversals = @import("domain/ledger.zig").transaction.reversal;
+const updates = @import("domain/ledger.zig").transaction.update;
 const Money = @import("domain/shared.zig").money.Money;
 const ids = @import("domain/shared.zig").id;
 const Id = ids.Id;
@@ -211,7 +211,7 @@ fn itemsOf(scratch: Allocator, ledger: *const Ledger) Allocator.Error![]const en
 
 /// Salvar: the whole entry at once. A line of a closed month goes as it was, whatever came of it.
 pub fn edited(scratch: Allocator, ledger: *const Ledger, edit: Edit) Allocator.Error!Outcome {
-    const creation = @import("domain/ledger/create.zig");
+    const creation = @import("domain/ledger.zig").transaction.creation;
     const found = ledger.transactions.find(edit.id) orelse return .{ .refused = creation.missing(edit.id) };
     const stored = try lines.of(scratch, found.*, .purchase);
     const sent = try scratch.alloc(lines.Line, edit.lines.len);

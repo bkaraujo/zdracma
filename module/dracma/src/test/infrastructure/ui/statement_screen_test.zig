@@ -2,7 +2,7 @@ const std = @import("std");
 const equal = std.testing.expectEqual;
 const expect = std.testing.expect;
 
-const model = @import("domain/ledger/transaction.zig");
+const model = @import("domain/ledger.zig").transaction;
 const ids = @import("domain/shared.zig").id;
 const contexts = @import("infrastructure/ui/screens/context.zig");
 const statements = @import("infrastructure/ui/screens/form/statement.zig");
@@ -133,7 +133,7 @@ fn undoing(desk: *Desk, found: ids.Id, kind: model.LegKind, cents: ?i64) !usize 
     var arena: std.heap.ArenaAllocator = .init(std.testing.allocator);
     defer arena.deinit();
 
-    const lines = @import("domain/ledger/lines.zig");
+    const lines = @import("domain/ledger.zig").transaction.lines;
     for (try lines.of(arena.allocator(), find(desk, found).*, .undoing), 0..) |line, index| {
         if (line.kind == kind and (cents == null or line.amount.cents == cents.?)) return index;
     }
@@ -356,7 +356,7 @@ test "of refunds alike but for the day the one taken back is the one clicked; on
     try desk.write("Dezembro");
     try desk.click(head.child("save"));
 
-    const reversals = @import("domain/ledger/reversal.zig");
+    const reversals = @import("domain/ledger.zig").transaction.reversal;
     var later = today;
     later.day += 1;
     const refunds = [_]reversals.Refund{
@@ -407,7 +407,7 @@ test "Estornar a line and take back reversals and refunds; a plan's year; Exclui
     try desk.write("Dezembro");
     try desk.click(head.child("save"));
 
-    const reversals = @import("domain/ledger/reversal.zig");
+    const reversals = @import("domain/ledger.zig").transaction.reversal;
     const refunds = [_]reversals.Refund{
         .{ .item = "Dezembro", .amount = .of(10000), .day = today },
         .{ .item = "Dezembro", .amount = .of(5000), .day = today },

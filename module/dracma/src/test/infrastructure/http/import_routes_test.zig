@@ -229,7 +229,7 @@ test "Conflitos: the queue of the server, empty; a transaction held is shown wit
     const reviewing = @import("application/usecases/review_use_case.zig");
     const use_case: reviewing.ReviewUseCase = .{ .ledger = &kept.ledger };
 
-    const model = @import("domain/ledger/transaction.zig");
+    const model = @import("domain/ledger.zig").transaction;
     const legs = [_]model.Leg{
         .{ .id = @splat(71), .account = fixture.nubank, .direction = .outgoing, .amount = .of(500) },
         .{ .id = @splat(72), .account = @splat(99), .direction = .incoming, .amount = .of(500) },
@@ -260,7 +260,7 @@ test "Conflitos: a transaction held is written again or discarded; the month clo
     try equal(@as(u32, 0), (try api.decoded(screen_wire.Closed, try api.call(.get, closed_path, bruno, ""))).month);
     try equal(http.Status.unauthorized, (try api.bypass(.get, closed_path, null, "")).status);
 
-    const model = @import("domain/ledger/transaction.zig");
+    const model = @import("domain/ledger.zig").transaction;
     const legs = [_]model.Leg{
         .{ .id = @splat(73), .account = fixture.nubank, .direction = .outgoing, .amount = .of(700) },
         .{ .id = @splat(74), .account = fixture.mercado, .direction = .incoming, .amount = .of(700) },

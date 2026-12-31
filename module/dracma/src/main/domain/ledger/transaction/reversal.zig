@@ -1,10 +1,10 @@
-//! Reversals of whole installments and refunds of items. It only decides, as `create.zig`.
+//! Reversals of whole installments and refunds of items. It only decides, as `creation.zig`.
 const std = @import("std");
 const Allocator = std.mem.Allocator;
 
 const date = @import("commons/time.zig").date;
 const closing = @import("domain/ledger/closing.zig");
-const model = @import("domain/ledger/transaction.zig");
+const model = @import("domain/ledger/transaction/types.zig");
 const Leg = model.Leg;
 const Transaction = model.Transaction;
 const ledgers = @import("domain/ledger/types.zig");
@@ -75,7 +75,7 @@ const Draft = struct {
 };
 
 pub fn reverse(ledger: *const Ledger, scratch: Allocator, spec: ReverseSpec) Allocator.Error!Outcome {
-    const creation = @import("domain/ledger/create.zig");
+    const creation = @import("domain/ledger/transaction/creation.zig");
     const stored = ledger.transactions.find(spec.id) orelse return .{ .refused = creation.missing(spec.id) };
     return reversed(ledger, scratch, stored.*, spec);
 }
@@ -101,7 +101,7 @@ pub fn reversed(ledger: *const Ledger, scratch: Allocator, stored: Transaction, 
     if (closing.daysRefusal(updated)) |refused| return .{ .refused = refused };
     if (closing.allowReverse(ledger, stored, updated)) |refused| return .{ .refused = refused };
 
-    const marks = @import("domain/ledger/marks.zig");
+    const marks = @import("domain/ledger/transaction/marks.zig");
     return .{ .done = try marks.resolve(scratch, stored, updated) };
 }
 

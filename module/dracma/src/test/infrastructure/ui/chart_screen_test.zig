@@ -117,7 +117,7 @@ test "a net worth below zero shows in red on the net worth screen" {
     const book = &desk.application.book.?;
     const chart_ = &book.ledger().chart;
 
-    const model = @import("domain/ledger/transaction.zig");
+    const model = @import("domain/ledger.zig").transaction;
 
     const ids = @import("domain/shared.zig").id;
     const legs = [_]model.Leg{

@@ -8,8 +8,8 @@
 const std = @import("std");
 
 const drawers = @import("application/usecases/drawer_use_case.zig");
-const lines = @import("domain/ledger/lines.zig");
-const model = @import("domain/ledger/transaction.zig");
+const lines = @import("domain/ledger.zig").transaction.lines;
+const model = @import("domain/ledger.zig").transaction;
 const Transaction = model.Transaction;
 const ids = @import("domain/shared.zig").id;
 const Id = ids.Id;
@@ -357,7 +357,7 @@ pub const Drawer = struct {
 
     /// Reverses installment `number` (zero: what is paid at once) today, keeping the reversals and refunds there are.
     fn reverse(self: *Drawer, context: *Context, found: *const Transaction, number: u16) !void {
-        const reversals = @import("domain/ledger/reversal.zig");
+        const reversals = @import("domain/ledger.zig").transaction.reversal;
         const day: reversals.Day = .{ .installment = number, .day = context.today };
         const spec = try drawers.reversing(context.scratch, found, day, .{ .random = context.book.io });
         try self.answer(context, try writes.reverse(context, spec), messages.text("entry.ui.reversal.saved"));

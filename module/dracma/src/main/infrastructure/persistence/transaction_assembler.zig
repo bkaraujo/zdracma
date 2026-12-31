@@ -3,8 +3,8 @@
 const std = @import("std");
 const Allocator = std.mem.Allocator;
 
-const store = @import("domain/ledger/store.zig");
-const model = @import("domain/ledger/transaction.zig");
+const model = @import("domain/ledger.zig").transaction;
+const store = @import("domain/ledger.zig").transaction;
 const Split = @import("infrastructure/persistence/split_row_mapper.zig").Split;
 
 /// Puts the transactions into `into`, in the order of `headers`; `splits` come ordered by transaction and position. A leg

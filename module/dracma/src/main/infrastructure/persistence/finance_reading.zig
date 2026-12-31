@@ -114,7 +114,7 @@ const Sources = struct { transactions: []const u8, splits: []const u8 };
 
 /// The transactions of `from`, with their legs, into `kept`.
 fn fill(scratch: Allocator, conn: *persistence.Connection, params: []const persistence.Param, kept: *Ledger, comptime from: Sources) !void {
-    const model = @import("domain/ledger/transaction.zig");
+    const model = @import("domain/ledger.zig").transaction;
     const headers = @import("infrastructure/persistence/transaction_row_mapper.zig");
     const found = try every(scratch, conn, params, Read(model.Transaction, headers.columns.len, headers.map, from.transactions));
 

@@ -5,7 +5,7 @@ const Allocator = std.mem.Allocator;
 const keys = @import("domain/importing/name_key.zig");
 const ledgers = @import("domain/ledger.zig");
 const Ledger = ledgers.Ledger;
-const model = @import("domain/ledger/transaction.zig");
+const model = @import("domain/ledger.zig").transaction;
 const Transaction = model.Transaction;
 const ids = @import("domain/shared.zig").id;
 const Id = ids.Id;
@@ -50,7 +50,7 @@ pub const Index = struct {
     pub fn init(ledger: *const Ledger, a: Allocator) Allocator.Error!Index {
         const latest = try a.dupe(Transaction, ledger.transactions.all());
 
-        const queries = @import("domain/ledger/queries.zig");
+        const queries = @import("domain/ledger.zig").transaction.queries;
         std.mem.sort(Transaction, latest, {}, queries.newer);
         var result: Index = .{ .ledger = ledger, .latest = latest };
         for (latest, 0..) |transaction, at| {

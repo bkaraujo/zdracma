@@ -13,8 +13,8 @@ const out = t.out;
 const fixture = @import("../fixture.zig");
 const bank = fixture.bank_a;
 const market = fixture.market;
-const creation = @import("domain/ledger/create.zig");
-const queries = @import("domain/ledger/queries.zig");
+const creation = @import("domain/ledger.zig").transaction.creation;
+const queries = @import("domain/ledger.zig").transaction.queries;
 
 const day = d(2026, 11, 10);
 
@@ -213,14 +213,14 @@ test "finds the leg a new one replaces by id, then position" {
     defer book.deinit();
     var legs = [_]t.Leg{ out(bank, 10), in(market, 10) };
     legs[0].realized = false;
-    const stored: @import("domain/ledger/transaction.zig").Transaction = .{ .id = fixture.id(1), .date = day, .legs = &legs };
+    const stored: @import("domain/ledger.zig").transaction.Transaction = .{ .id = fixture.id(1), .date = day, .legs = &legs };
     var updated = stored;
     var moved = [_]t.Leg{ out(fixture.card, 10), in(market, 10), in(market, 10) };
     moved[0].id = fixture.id(5);
     moved[1].id = fixture.id(6);
     updated.legs = &moved;
 
-    const marks = @import("domain/ledger/marks.zig");
+    const marks = @import("domain/ledger/transaction/marks.zig");
     var resolved = try marks.resolve(book.scratch(), stored, updated);
     try expect(resolved.legs[0].realized.? and resolved.realized);
     updated.installments = 2;

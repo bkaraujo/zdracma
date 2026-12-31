@@ -1,13 +1,13 @@
-//! Editing a transaction and sending one installment again. These only decide, as `create.zig`.
+//! Editing a transaction and sending one installment again. These only decide, as `creation.zig`.
 const std = @import("std");
 const Allocator = std.mem.Allocator;
 
-const check = @import("domain/ledger/check.zig");
 const closing = @import("domain/ledger/closing.zig");
-const creation = @import("domain/ledger/create.zig");
-const marks = @import("domain/ledger/marks.zig");
-const revision = @import("domain/ledger/revision.zig");
-const model = @import("domain/ledger/transaction.zig");
+const check = @import("domain/ledger/transaction/check.zig");
+const creation = @import("domain/ledger/transaction/creation.zig");
+const marks = @import("domain/ledger/transaction/marks.zig");
+const revision = @import("domain/ledger/transaction/revision.zig");
+const model = @import("domain/ledger/transaction/types.zig");
 const Leg = model.Leg;
 const Transaction = model.Transaction;
 const ledgers = @import("domain/ledger/types.zig");

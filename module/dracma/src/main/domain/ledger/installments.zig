@@ -4,7 +4,7 @@ const Allocator = std.mem.Allocator;
 
 const date = @import("commons/time.zig").date;
 const charts = @import("domain/ledger/chart/types.zig");
-const model = @import("domain/ledger/transaction.zig");
+const model = @import("domain/ledger/transaction/types.zig");
 const Leg = model.Leg;
 const Limit = @import("domain/shared.zig").limit.Limit;
 const ids = @import("domain/shared.zig").id;

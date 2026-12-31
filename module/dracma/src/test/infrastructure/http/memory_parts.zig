@@ -8,7 +8,7 @@ const date = @import("commons/time.zig").date;
 const ledgers = @import("domain/ledger.zig");
 const Ledger = ledgers.Ledger;
 const MonthTotal = ledgers.MonthTotal;
-const model = @import("domain/ledger/transaction.zig");
+const model = @import("domain/ledger.zig").transaction;
 const replicas = @import("domain/replication/replica.zig");
 const Id = @import("domain/shared.zig").id.Id;
 

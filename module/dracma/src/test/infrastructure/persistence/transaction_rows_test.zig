@@ -5,7 +5,7 @@ const expect = std.testing.expect;
 const gpa = std.testing.allocator;
 
 const fixture = @import("../../domain/fixture.zig");
-const model = @import("domain/ledger/transaction.zig");
+const model = @import("domain/ledger.zig").transaction;
 const splits = @import("infrastructure/persistence/split_row_mapper.zig");
 const headers = @import("infrastructure/persistence/transaction_row_mapper.zig");
 
@@ -173,7 +173,7 @@ test "the legs hang from their transactions, which are realized when every leg i
         .{ .transaction = fixture.id(2), .position = 1, .leg = planned },
     };
 
-    const store = @import("domain/ledger/store.zig");
+    const store = @import("domain/ledger.zig").transaction;
     var into: store.Transactions = .init(gpa);
     defer into.deinit();
 

@@ -755,7 +755,7 @@ test "the ledger chosen is read from and kept in the database, as its user; a re
     // A transaction that changes month, account and situation leaves the totals of where it was.
     var moved = stored;
     moved.date = date.addMonths(today, 1);
-    const legs = try scratch.dupe(@import("domain/ledger/transaction.zig").Leg, stored.legs);
+    const legs = try scratch.dupe(@import("domain/ledger.zig").transaction.Leg, stored.legs);
     for (legs) |*leg| leg.realized = false;
     legs[1].account = try accountNamed(&book, "Cursos");
     moved.legs = legs;
