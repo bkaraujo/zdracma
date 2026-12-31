@@ -1,21 +1,16 @@
-//! A credit written as the reversal or refund of a purchase, over what the purchase already has.
+//! A credit written as reversal or refund.
 const std = @import("std");
 const Allocator = std.mem.Allocator;
 
-const documents = @import("domain/importing/document.zig");
-const targets = @import("domain/importing/targets.zig");
+const types = @import("domain/importing/confirm/given_back/types.zig");
+const Credit = types.Credit;
+const Outcome = types.Outcome;
 const ledgers = @import("domain/ledger.zig");
 const Ledger = ledgers.Ledger;
 const model = @import("domain/ledger.zig").transaction;
 const Transaction = model.Transaction;
 const reversal = @import("domain/ledger.zig").transaction.reversal;
 const ids = @import("domain/shared.zig").id;
-const refusals = @import("domain/shared.zig").refusal;
-
-const Outcome = refusals.Outcome(Transaction);
-
-/// A line of the document and what it gives back.
-pub const Credit = struct { target: targets.Target, line: documents.ParsedLine };
 
 /// `current` is the purchase as it is now.
 pub fn givenBack(ledger: *const Ledger, a: Allocator, current: Transaction, credit: Credit, source: ids.Source) Allocator.Error!Outcome {

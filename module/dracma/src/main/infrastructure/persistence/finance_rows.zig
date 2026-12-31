@@ -7,7 +7,7 @@ const Allocator = std.mem.Allocator;
 
 const date = @import("commons/time.zig").date;
 const budgets = @import("domain/budget.zig");
-const rules = @import("domain/importing/rule.zig");
+const rules = @import("domain/importing.zig").rule;
 const MonthTotal = @import("domain/ledger.zig").MonthTotal;
 const projects = @import("domain/projects.zig").store;
 const ids = @import("domain/shared.zig").id;

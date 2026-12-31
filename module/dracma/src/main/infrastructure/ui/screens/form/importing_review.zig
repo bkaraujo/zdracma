@@ -4,9 +4,9 @@
 //! many lines go and the button that writes them. Nothing is written before that button.
 const std = @import("std");
 
-const documents = @import("domain/importing/document.zig");
+const documents = @import("domain/importing.zig").document;
 const Document = documents.Document;
-const reviews = @import("domain/importing/review.zig");
+const reviews = @import("domain/importing.zig").review;
 const ids = @import("domain/shared.zig").id;
 const Id = ids.Id;
 const messages = @import("domain/shared.zig").messages;
@@ -136,7 +136,7 @@ fn destination(ui: *Ui, theme: *const Theme, context: *Context, shown: Shown) !?
     const account = accountOf(shown);
     var picked: ?Id = null;
 
-    const cycles = @import("domain/importing/cycle.zig");
+    const cycles = @import("domain/importing.zig").review.cycle;
 
     const forms = @import("infrastructure/ui/screens/dialog/project_form.zig");
     var fitting: Fitting = .{ .room = room, .gap = ui.px(theme.space.small) };
@@ -348,7 +348,7 @@ const Foot = enum { none, cancel, import };
 
 /// How many lines go and their total, how many are in the book already, why they can't go yet; Cancelar and Importar.
 fn foot(ui: *Ui, theme: *const Theme, context: *Context, chosen: Chosen) !Foot {
-    const totals = @import("domain/importing/totals.zig");
+    const totals = @import("domain/importing.zig").review.totals;
     const found = totals.of(chosen.review.lines, chosen.choices);
     const count = found.count;
     var missing: u32 = 0;

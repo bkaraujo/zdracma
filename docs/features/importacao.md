@@ -50,17 +50,17 @@ Na ordem em que as funções rodam: cada passo é chamado pelo anterior, pela me
 
 **Web** (sob `/api/v1/ledgers/{ledger}`)
 
-- **Ler o arquivo e conferir:** `import.js:review` → `POST /import/review` → `screen_routes.zig:importReview` → `screen_routes.zig:readFile` → `importing/reader.zig:read`; depois `review_use_case.zig:review` → `importing/review.zig:likely` (a conta) e `importing/review.zig:review` (as linhas)
-- **Importar:** `import.js:importLines` → `POST /import/confirm` → `screen_routes.zig:importConfirm` → *gravar* com `screen_routes.zig:importSaved` → `review_use_case.zig:specOf` → `change_use_case.zig:importLines` → `importing/confirm.zig:confirm`
+- **Ler o arquivo e conferir:** `import.js:review` → `POST /import/review` → `screen_routes.zig:importReview` → `screen_routes.zig:readFile` → `importing/reader.zig:read`; depois `review_use_case.zig:review` → `importing/review/view.zig:likely` (a conta) e `importing/review/view.zig:review` (as linhas)
+- **Importar:** `import.js:importLines` → `POST /import/confirm` → `screen_routes.zig:importConfirm` → *gravar* com `screen_routes.zig:importSaved` → `review_use_case.zig:specOf` → `change_use_case.zig:importLines` → `importing/confirm/write.zig:confirm`
 - **Ver os prefixos:** `import.js:list` → `GET /import/prefixes` → `screen_routes.zig:prefixList` → `importing_use_case.zig:prefixes`
-- **Criar ou editar um prefixo:** `import.js:form` → `POST /import/prefixes` ou `PUT /import/prefixes/{prefixo}` → `screen_routes.zig:createPrefix` ou `screen_routes.zig:changePrefix` → *gravar* com `screen_routes.zig:prefixSaved` → `change_use_case.zig:saveRule` → `importing/rule.zig:save`
+- **Criar ou editar um prefixo:** `import.js:form` → `POST /import/prefixes` ou `PUT /import/prefixes/{prefixo}` → `screen_routes.zig:createPrefix` ou `screen_routes.zig:changePrefix` → *gravar* com `screen_routes.zig:prefixSaved` → `change_use_case.zig:saveRule` → `importing/rule/rules.zig:save`
 - **Excluir um prefixo:** `import.js:remove` → `DELETE /import/prefixes/{prefixo}` → `screen_routes.zig:deletePrefix` → *gravar* com `change_use_case.zig:deleteRule`
 
 **Desktop**
 
-- **Ler o arquivo:** `importing.zig:load` → `runner.zig:ask` (fila local) → `importing.zig:readFile` → `importing/reader.zig:read`
-- **Conferir:** `importing.zig:arrived` → `importing.zig:guess` → `importing.zig:choose` → `importing.zig:reviewed` → `importing/review.zig:review`
-- **Importar:** `importing.zig:act` → `importing.zig:write` → `actions.zig:importLines`
+- **Ler o arquivo:** `screens/form/importing.zig:load` → `runner.zig:ask` (fila local) → `screens/form/importing.zig:readFile` → `importing/reader.zig:read`
+- **Conferir:** `screens/form/importing.zig:arrived` → `screens/form/importing.zig:guess` → `screens/form/importing.zig:choose` → `screens/form/importing.zig:reviewed` → `importing/review/view.zig:review`
+- **Importar:** `screens/form/importing.zig:act` → `screens/form/importing.zig:write` → `actions.zig:importLines`
 - **Ver os prefixos:** `prefixes.zig:build` → `importing_use_case.zig:prefixes`
 - **Criar ou editar um prefixo:** `prefix_form.zig:save` → `actions.zig:saveRule` → `change_use_case.zig:saveRule`
 - **Excluir um prefixo:** `prefix_removal.zig:delete` → `actions.zig:deleteRule` → `change_use_case.zig:deleteRule`

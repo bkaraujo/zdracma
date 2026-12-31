@@ -7,7 +7,7 @@ const Allocator = std.mem.Allocator;
 const ChangeUseCase = @import("application/usecases/change_use_case.zig").ChangeUseCase;
 const date = @import("commons/time.zig").date;
 const budgets = @import("domain/budget.zig");
-const confirm = @import("domain/importing/confirm.zig");
+const confirm = @import("domain/importing.zig").confirm;
 const chart_edit = @import("domain/ledger.zig").chart.edit;
 const creation = @import("domain/ledger.zig").transaction.creation;
 const model = @import("domain/ledger.zig").transaction;
@@ -90,7 +90,7 @@ pub fn importLines(book: *Book, scratch: Allocator, spec: confirm.Spec) !?confir
 }
 
 /// A new prefix of the import when `new`, else the prefix changed.
-pub fn saveRule(book: *Book, scratch: Allocator, spec: @import("domain/importing/rule.zig").Spec, new: bool) !?Refusal {
+pub fn saveRule(book: *Book, scratch: Allocator, spec: @import("domain/importing.zig").rule.Spec, new: bool) !?Refusal {
     return changes(book).saveRule(scratch, spec, new);
 }
 

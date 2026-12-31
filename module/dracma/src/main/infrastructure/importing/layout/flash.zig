@@ -3,7 +3,7 @@
 const std = @import("std");
 const Allocator = std.mem.Allocator;
 
-const documents = @import("domain/importing/document.zig");
+const documents = @import("domain/importing.zig").document;
 const Document = documents.Document;
 const money = @import("domain/shared.zig").money;
 

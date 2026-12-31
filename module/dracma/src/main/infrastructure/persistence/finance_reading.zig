@@ -75,7 +75,7 @@ pub fn read(gpa: Allocator, scratch: Allocator, conn: *persistence.Connection, l
 
 /// The rules of the import, into `kept`.
 fn ruled(scratch: Allocator, conn: *persistence.Connection, key: []const u8, kept: *Ledger) !void {
-    const Rule = @import("domain/importing/rule.zig").Rule;
+    const Rule = @import("domain/importing.zig").rule.Rule;
     for (try all(scratch, conn, key, Read(Rule, 6, rows.rule, rows.read_rules))) |rule| try kept.rules.put(rule);
 }
 

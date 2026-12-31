@@ -1,9 +1,7 @@
-//! What the review of a document adds up to.
+//! What a review adds up to.
 const reviews = @import("domain/importing/review.zig");
-const Money = @import("domain/shared.zig").money.Money;
-
-/// How many lines go and their total, and how many are in the book already.
-pub const Totals = struct { count: usize = 0, sum: Money = .zero, seen: usize = 0 };
+const types = @import("domain/importing/review/totals/types.zig");
+const Totals = types.Totals;
 
 /// `choices` has, for each line, whether to `include` it: only a new one goes.
 pub fn of(lines: []const reviews.Line, choices: anytype) Totals {

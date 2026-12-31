@@ -6,7 +6,7 @@ const expect = std.testing.expect;
 const gpa = std.testing.allocator;
 
 const pdf = @import("commons/pdf.zig");
-const documents = @import("domain/importing/document.zig");
+const documents = @import("domain/importing.zig").document;
 const btg = @import("infrastructure/importing/layout/btg.zig");
 const consolidated = @import("infrastructure/importing/layout/consolidated.zig");
 const santander = @import("infrastructure/importing/layout/santander.zig");

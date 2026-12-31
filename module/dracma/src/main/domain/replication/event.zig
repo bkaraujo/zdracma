@@ -4,7 +4,7 @@ const std = @import("std");
 
 const date = @import("commons/time.zig").date;
 const budgets = @import("domain/budget.zig");
-const rules = @import("domain/importing/rule.zig");
+const rules = @import("domain/importing.zig").rule;
 const chart_edit = @import("domain/ledger.zig").chart.edit;
 const charts = @import("domain/ledger.zig").chart;
 const model = @import("domain/ledger.zig").transaction;

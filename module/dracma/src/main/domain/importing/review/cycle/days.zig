@@ -1,12 +1,8 @@
-//! The days of closing and of payment an invoice shows, against those of the account of the card: it fills those the
-//! account lacks, and tells when they are not the ones it has.
+//! The days of closing and of payment of a card.
 const documents = @import("domain/importing/document.zig");
+const types = @import("domain/importing/review/cycle/types.zig");
+const Cycle = types.Cycle;
 const chart = @import("domain/ledger.zig").chart;
-
-/// `fill`: the account lacks a day, or both, and has no other; `same`: it has these; `differs`: it has others.
-pub const State = enum { fill, same, differs };
-/// The days of the month the invoice shows, and how they stand against those of the account.
-pub const Cycle = struct { closing_day: u8, due_day: u8, state: State };
 
 /// Whether the document may go into an account of that type: an invoice only into a card.
 pub fn fits(account: *const chart.Account, document: documents.Document) bool {

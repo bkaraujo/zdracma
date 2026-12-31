@@ -218,7 +218,7 @@ pub fn conflictsOf(scratch: Allocator, found: []const reviews.Held) Allocator.Er
 
 // From the wire.
 
-pub fn prefixFrom(id: Id, sent: ImportPrefixSpec) @import("domain/importing/rule.zig").Spec {
+pub fn prefixFrom(id: Id, sent: ImportPrefixSpec) @import("domain/importing.zig").rule.Spec {
     return .{ .id = id, .prefix = sent.prefix, .category = sent.category, .description = sent.description, .note = sent.note };
 }
 

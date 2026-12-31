@@ -1,4 +1,4 @@
-//! The lines already in the account. Each transaction or credit given back stands for one line.
+//! Finds the lines already in the account.
 const std = @import("std");
 const Allocator = std.mem.Allocator;
 
@@ -6,6 +6,8 @@ const date = @import("commons/time.zig").date;
 const documents = @import("domain/importing/document.zig");
 const Document = documents.Document;
 const ParsedLine = documents.ParsedLine;
+const types = @import("domain/importing/review/duplicates/types.zig");
+const Seen = types.Seen;
 const ledgers = @import("domain/ledger.zig");
 const Ledger = ledgers.Ledger;
 const model = @import("domain/ledger.zig").transaction;
@@ -15,33 +17,6 @@ const ids = @import("domain/shared.zig").id;
 const Id = ids.Id;
 const money = @import("domain/shared.zig").money;
 const Money = money.Money;
-
-/// A transaction in the account, with what its purchase legs did to the balance; one without a name has an empty one.
-const Written = struct { day: date.Date, value: Money, name: []const u8 };
-/// A reversal or refund in the account: a line is matched with it by day and value only.
-const Credit = struct { day: date.Date, value: Money };
-
-/// What the account has that no line of the document took yet.
-pub const Seen = struct {
-    written: std.ArrayList(Written) = .empty,
-    credits: std.ArrayList(Credit) = .empty,
-
-    /// Whether the line is one of those, which it then takes.
-    pub fn take(self: *Seen, line: ParsedLine) bool {
-        for (self.written.items, 0..) |entry, i| {
-            if (!date.eql(entry.day, line.date) or !entry.value.eql(line.amount)) continue;
-            if (!std.mem.eql(u8, entry.name, line.name)) continue;
-            _ = self.written.swapRemove(i);
-            return true;
-        }
-        for (self.credits.items, 0..) |entry, i| {
-            if (!date.eql(entry.day, line.date) or !entry.value.eql(line.amount)) continue;
-            _ = self.credits.swapRemove(i);
-            return true;
-        }
-        return false;
-    }
-};
 
 /// What `account` has of the days of the document: those of its period and of its lines, as an invoice shows a purchase
 /// with its own day, which may be before the cycle.
@@ -82,4 +57,20 @@ fn credits(ledger: *const Ledger, a: Allocator, into: *Seen, transaction: Transa
         if (leg.kind == .purchase or !ids.eql(leg.account, account)) continue;
         try into.credits.append(a, .{ .day = transaction.effective(leg), .value = periods.legEffect(ledger, leg) });
     }
+}
+
+/// Whether the line is one of those, which it then takes.
+pub fn take(self: *Seen, line: ParsedLine) bool {
+    for (self.written.items, 0..) |entry, i| {
+        if (!date.eql(entry.day, line.date) or !entry.value.eql(line.amount)) continue;
+        if (!std.mem.eql(u8, entry.name, line.name)) continue;
+        _ = self.written.swapRemove(i);
+        return true;
+    }
+    for (self.credits.items, 0..) |entry, i| {
+        if (!date.eql(entry.day, line.date) or !entry.value.eql(line.amount)) continue;
+        _ = self.credits.swapRemove(i);
+        return true;
+    }
+    return false;
 }

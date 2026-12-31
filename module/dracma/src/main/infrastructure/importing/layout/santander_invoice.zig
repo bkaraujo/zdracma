@@ -6,7 +6,7 @@ const Allocator = std.mem.Allocator;
 
 const pdf = @import("commons/pdf.zig");
 const date = @import("commons/time.zig").date;
-const documents = @import("domain/importing/document.zig");
+const documents = @import("domain/importing.zig").document;
 const money = @import("domain/shared.zig").money;
 const Money = money.Money;
 const amount = @import("infrastructure/importing/bank/amount.zig");

@@ -55,7 +55,7 @@ test "a group of Despesas has the same color in every screen, whatever the order
 test "Importação: a line of a month closed is not one already in the ledger" {
     var book: kits.Book = try .init(std.testing.allocator);
     defer book.deinit();
-    const documents = @import("domain/importing/document.zig");
+    const documents = @import("domain/importing.zig").document;
     const lines = [_]documents.ParsedLine{
         .{ .date = kits.d(2026, 9, 30), .name = "MERCADO", .amount = .of(-5) }, .{ .date = kits.d(2026, 10, 2), .name = "PADARIA", .amount = .of(-7) },
     };
