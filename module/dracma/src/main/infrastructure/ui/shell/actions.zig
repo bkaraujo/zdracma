@@ -15,9 +15,9 @@ const model = @import("domain/ledger/transaction.zig");
 const updates = @import("domain/ledger/update.zig");
 const entries = @import("domain/projects/entry.zig");
 const items = @import("domain/projects/item.zig");
-const date = @import("domain/shared/date.zig");
-const ids = @import("domain/shared/id.zig");
-const Refusal = @import("domain/shared/refusal.zig").Refusal;
+const Refusal = @import("domain/shared.zig").refusal.Refusal;
+const date = @import("domain/shared.zig").date;
+const ids = @import("domain/shared.zig").id;
 const books = @import("infrastructure/ui/shell/book.zig");
 const Book = books.Book;
 

@@ -9,7 +9,7 @@ const Io = std.Io;
 
 const i18n = @import("commons/i18n.zig");
 const domain = @import("domain/preferences/settings.zig");
-const messages = @import("domain/shared/messages.zig");
+const messages = @import("domain/shared.zig").messages;
 const stores = @import("infrastructure/persistence/settings_file.zig");
 const themes = @import("infrastructure/ui/toolkit/theme.zig");
 const Theme = themes.Theme;

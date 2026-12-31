@@ -8,7 +8,7 @@ const gpa = std.testing.allocator;
 
 const memory = @import("../../application/memory_access.zig");
 const Api = @import("api.zig").Api;
-const ids = @import("domain/shared/id.zig");
+const ids = @import("domain/shared.zig").id;
 const views = @import("infrastructure/http/client/screen_views.zig");
 const ledger_wire = @import("infrastructure/http/wire/ledger_wire.zig");
 const View = @import("infrastructure/http/wire/view_wire.zig").View;

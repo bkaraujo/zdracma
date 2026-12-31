@@ -43,7 +43,7 @@ pub const FilePick = struct {
         if (!self.open) return null;
         const dialogs = @import("infrastructure/ui/widgets/dialog.zig");
 
-        const messages = @import("domain/shared/messages.zig");
+        const messages = @import("domain/shared.zig").messages;
         if (try dialogs.begin(ui, theme, .{ .name = "pick" }, messages.text("importing.ui.file.label"), 560)) self.open = false;
         const texts = @import("infrastructure/ui/widgets/text.zig");
         // What is painted is read at the end of the frame, and another folder empties the arena before it.

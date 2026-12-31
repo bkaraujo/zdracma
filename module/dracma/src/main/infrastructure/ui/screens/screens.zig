@@ -4,7 +4,7 @@
 //! Patrimônio) show how to start.
 const std = @import("std");
 
-const messages = @import("domain/shared/messages.zig");
+const messages = @import("domain/shared.zig").messages;
 pub const Context = @import("infrastructure/ui/screens/context.zig").Context;
 const conflicts = @import("infrastructure/ui/screens/form/conflicts.zig");
 const installments = @import("infrastructure/ui/screens/form/installments.zig");

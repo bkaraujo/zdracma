@@ -9,12 +9,12 @@ const periods = @import("domain/ledger/period.zig");
 const model = @import("domain/ledger/transaction.zig");
 const Leg = model.Leg;
 const Transaction = model.Transaction;
-const date = @import("domain/shared/date.zig");
-const ids = @import("domain/shared/id.zig");
+const date = @import("domain/shared.zig").date;
+const ids = @import("domain/shared.zig").id;
 const Id = ids.Id;
-const money = @import("domain/shared/money.zig");
+const money = @import("domain/shared.zig").money;
 const Money = money.Money;
-const refusals = @import("domain/shared/refusal.zig");
+const refusals = @import("domain/shared.zig").refusal;
 const Outcome = refusals.Outcome;
 
 /// A transaction with the legs of the period only.

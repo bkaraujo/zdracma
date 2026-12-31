@@ -7,7 +7,7 @@ const ledgers = @import("domain/ledger/ledger.zig");
 const Ledger = ledgers.Ledger;
 const model = @import("domain/ledger/transaction.zig");
 const Transaction = model.Transaction;
-const ids = @import("domain/shared/id.zig");
+const ids = @import("domain/shared.zig").id;
 const Id = ids.Id;
 
 /// A name shown in a category, and how many times.

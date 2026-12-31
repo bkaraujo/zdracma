@@ -1,6 +1,6 @@
 //! Driving port of the Configuração screen: everything the screen asks, in one place. The screen only knows this type;
 //! behind it are the local implementation (`standalone`, `server`) or one that speaks HTTP (`client`).
-const refusals = @import("domain/shared/refusal.zig");
+const refusals = @import("domain/shared.zig").refusal;
 
 /// The value of the setting, or why it was refused.
 pub const Outcome = refusals.Outcome(u8);

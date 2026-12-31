@@ -1,6 +1,6 @@
 //! Excluir lançamento: what goes, of which day and value, asked before it goes with all its lines. Cancelar, Escape or
 //! a click outside keep it.
-const ids = @import("domain/shared/id.zig");
+const ids = @import("domain/shared.zig").id;
 const Id = ids.Id;
 const contexts = @import("infrastructure/ui/screens/context.zig");
 const Context = contexts.Context;
@@ -33,7 +33,7 @@ pub const Removal = struct {
         };
         const dialogs = @import("infrastructure/ui/widgets/dialog.zig");
 
-        const messages = @import("domain/shared/messages.zig");
+        const messages = @import("domain/shared.zig").messages;
         if (try dialogs.begin(ui, theme, .{ .name = "removal" }, messages.text("entry.ui.removal.title"), 460)) self.target = null;
         const first = try messages.fill(context.scratch, "entry.ui.removal.what", &.{.{ .name = "name", .value = .{ .text = found.shown() } }});
 

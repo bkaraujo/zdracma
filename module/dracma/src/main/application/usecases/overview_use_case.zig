@@ -12,10 +12,10 @@ const texts = @import("commons/text.zig");
 const ledgers = @import("domain/ledger/ledger.zig");
 const Ledger = ledgers.Ledger;
 const evolutions = @import("domain/reporting/evolution.zig");
-const date = @import("domain/shared/date.zig");
-const ids = @import("domain/shared/id.zig");
+const Money = @import("domain/shared.zig").money.Money;
+const date = @import("domain/shared.zig").date;
+const ids = @import("domain/shared.zig").id;
 const Id = ids.Id;
-const Money = @import("domain/shared/money.zig").Money;
 
 /// What came into the accounts of money in a month, and what went out of them.
 pub const Moved = struct { month: date.YearMonth, incoming: Money, outgoing: Money };
@@ -102,7 +102,7 @@ pub const OverviewUseCase = struct {
         for (&result, roots[0], roots[1]) |*value, in, out| value.* = in.minus(out);
         const cells = cellsOf(result, .result, shown.window, found.revenue);
 
-        const messages = @import("domain/shared/messages.zig");
+        const messages = @import("domain/shared.zig").messages;
         try rows.append(scratch, .{ .id = null, .name = messages.text("report.result"), .kind = .result, .color = 0, .cells = cells });
         return .{ .year = spec.year, .rows = rows.items };
     }

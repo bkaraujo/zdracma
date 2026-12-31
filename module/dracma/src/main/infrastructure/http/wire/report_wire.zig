@@ -7,7 +7,7 @@ const Allocator = std.mem.Allocator;
 
 const overview = @import("application/usecases/overview_use_case.zig");
 const worth = @import("application/usecases/worth_use_case.zig");
-const Money = @import("domain/shared/money.zig").Money;
+const Money = @import("domain/shared.zig").money.Money;
 
 /// An id on the wire: its 16 bytes.
 const Id = [16]u8;
@@ -214,7 +214,7 @@ pub fn memoryOf(scratch: Allocator, found: worth.Memory) Allocator.Error!Memory 
 fn entriesOf(scratch: Allocator, found: []const overview.Entry) Allocator.Error![]const Entry {
     const result = try scratch.alloc(Entry, found.len);
 
-    const date = @import("domain/shared/date.zig");
+    const date = @import("domain/shared.zig").date;
     for (result, found) |*slot, entry| slot.* = .{
         .transaction = entry.transaction,
         .day = date.serial(entry.day),

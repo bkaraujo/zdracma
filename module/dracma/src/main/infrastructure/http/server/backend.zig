@@ -11,7 +11,7 @@ const Allocator = std.mem.Allocator;
 const AccessDirectory = @import("application/ports/access_directory.zig").AccessDirectory;
 const SharedLedger = @import("application/ports/shared_ledger.zig").SharedLedger;
 const access = @import("domain/access/access.zig");
-const Id = @import("domain/shared/id.zig").Id;
+const Id = @import("domain/shared.zig").id.Id;
 
 /// Scope of the log lines of this file.
 const module_name: []const u8 = "dracma.infrastructure.http.server";
@@ -192,7 +192,7 @@ pub const Postgres = struct {
     // coverage: off
     fn role(context: *anyopaque, user: Id, ledger: Id) anyerror!?access.Role {
         const self: *Postgres = @ptrCast(@alignCast(context));
-        const ids = @import("domain/shared/id.zig");
+        const ids = @import("domain/shared.zig").id;
         const sql = @import("infrastructure/persistence/server_access_directory.zig").sql;
 
         const lease = try self.pool.acquire();

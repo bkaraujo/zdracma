@@ -7,7 +7,7 @@ const expect = std.testing.expect;
 const memory = @import("../../application/memory_access.zig");
 const Api = @import("api.zig").Api;
 const http = @import("commons/protocol/http.zig");
-const ids = @import("domain/shared/id.zig");
+const ids = @import("domain/shared.zig").id;
 const wire = @import("infrastructure/http/wire/report_wire.zig");
 const fixture = @import("screens_fixture.zig");
 

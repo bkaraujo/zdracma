@@ -7,7 +7,7 @@ const Allocator = std.mem.Allocator;
 
 const logger = @import("commons/logger.zig");
 const http = @import("commons/protocol/http.zig");
-const Refusal = @import("domain/shared/refusal.zig").Refusal;
+const Refusal = @import("domain/shared.zig").refusal.Refusal;
 
 /// Scope of the log lines of this file.
 const module_name: []const u8 = "dracma.infrastructure.http.client";
@@ -200,14 +200,14 @@ fn encode(arena: Allocator, value: anytype) Allocator.Error![]const u8 {
 
 /// `/api/v1` and `rest`, with the id in text where `{}` is.
 pub fn route(arena: Allocator, comptime rest: []const u8, id: [16]u8) Allocator.Error![]const u8 {
-    const ids = @import("domain/shared/id.zig");
+    const ids = @import("domain/shared.zig").id;
     var text: [36]u8 = undefined;
     return std.fmt.allocPrint(arena, "/api/v1" ++ rest, .{ids.text(id, &text)});
 }
 
 /// `route` with two ids.
 pub fn route2(arena: Allocator, comptime rest: []const u8, first: [16]u8, second: [16]u8) Allocator.Error![]const u8 {
-    const ids = @import("domain/shared/id.zig");
+    const ids = @import("domain/shared.zig").id;
     var one: [36]u8 = undefined;
     var two: [36]u8 = undefined;
     return std.fmt.allocPrint(arena, "/api/v1" ++ rest, .{ ids.text(first, &one), ids.text(second, &two) });

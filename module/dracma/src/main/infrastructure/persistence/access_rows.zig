@@ -5,7 +5,7 @@ const Allocator = std.mem.Allocator;
 
 const access = @import("domain/access/access.zig");
 const Named = @import("domain/preferences/settings.zig").Named;
-const ids = @import("domain/shared/id.zig");
+const ids = @import("domain/shared.zig").id;
 const cell_text = @import("infrastructure/persistence/cell_text.zig");
 
 /// What stops a row from being read: a cell that is not of its type, or no memory.

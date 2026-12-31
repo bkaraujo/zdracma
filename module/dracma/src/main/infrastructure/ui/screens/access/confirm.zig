@@ -3,7 +3,7 @@
 //! back to Escolher livro.
 const std = @import("std");
 
-const Refusal = @import("domain/shared/refusal.zig").Refusal;
+const Refusal = @import("domain/shared.zig").refusal.Refusal;
 const gates = @import("infrastructure/ui/screens/access/gate.zig");
 const Gate = gates.Gate;
 const Here = gates.Here;
@@ -19,7 +19,7 @@ pub fn build(gate: *Gate, here: Here) !void {
     const ledger = opened.name.text();
     const scratch = here.scratch;
 
-    const messages = @import("domain/shared/messages.zig");
+    const messages = @import("domain/shared.zig").messages;
     const words: Words = switch (confirm) {
         .remove => |member| .{
             .title = try messages.fill(scratch, "members.remove.title", &.{.{ .name = "name", .value = .{ .text = member.name.text() } }}),

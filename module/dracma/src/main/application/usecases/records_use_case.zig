@@ -12,11 +12,11 @@ const ledgers = @import("domain/ledger/ledger.zig");
 const Ledger = ledgers.Ledger;
 const reports = @import("domain/projects/report.zig");
 const stores = @import("domain/projects/store.zig");
-const date = @import("domain/shared/date.zig");
-const ids = @import("domain/shared/id.zig");
+const Money = @import("domain/shared.zig").money.Money;
+const date = @import("domain/shared.zig").date;
+const ids = @import("domain/shared.zig").id;
 const Id = ids.Id;
-const messages = @import("domain/shared/messages.zig");
-const Money = @import("domain/shared/money.zig").Money;
+const messages = @import("domain/shared.zig").messages;
 
 /// A row of Plano de contas: under its groups by `depth`, its type, its balance at the end of the day when it has a
 /// statement, and the types of the accounts it can hold (a bit for each `kinds.Type`, none for an account of money).

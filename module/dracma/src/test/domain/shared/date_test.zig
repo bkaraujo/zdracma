@@ -1,7 +1,7 @@
 const std = @import("std");
 const equal = std.testing.expectEqual;
 
-const date = @import("domain/shared/date.zig");
+const date = @import("domain/shared.zig").date;
 const Date = date.Date;
 
 fn d(year: u16, month: u8, day: u8) Date {

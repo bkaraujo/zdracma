@@ -3,9 +3,9 @@ const std = @import("std");
 const Allocator = std.mem.Allocator;
 
 const kind = @import("domain/ledger/kind.zig");
-const ids = @import("domain/shared/id.zig");
+const Limit = @import("domain/shared.zig").limit.Limit;
+const ids = @import("domain/shared.zig").id;
 const Id = ids.Id;
-const Limit = @import("domain/shared/limit.zig").Limit;
 
 /// An account of the chart; only the roots have no parent.
 pub const Account = struct {

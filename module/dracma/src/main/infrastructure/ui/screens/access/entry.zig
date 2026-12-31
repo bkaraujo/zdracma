@@ -7,8 +7,8 @@ const std = @import("std");
 
 const facades = @import("application/ports/access_facade.zig");
 const access = @import("domain/access/access.zig");
-const messages = @import("domain/shared/messages.zig");
-const Refusal = @import("domain/shared/refusal.zig").Refusal;
+const Refusal = @import("domain/shared.zig").refusal.Refusal;
+const messages = @import("domain/shared.zig").messages;
 const gates = @import("infrastructure/ui/screens/access/gate.zig");
 const Gate = gates.Gate;
 const Here = gates.Here;

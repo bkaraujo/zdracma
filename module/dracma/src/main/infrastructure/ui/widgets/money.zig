@@ -132,7 +132,7 @@ pub fn money(ui: *Ui, theme: *const themes.Theme, key: uis.Key, cents: *i64, opt
     var buffer: Buffer = undefined;
     const text = format(&buffer, cents.*);
 
-    const messages = @import("domain/shared/messages.zig");
+    const messages = @import("domain/shared.zig").messages;
     const shown = try std.fmt.allocPrint(ui.scratch, messages.text("format.currency.symbol") ++ " {s}", .{text});
     const style = themes.style(themes.regular, theme.sizes.body, ui.scale);
     const size = try ui.measure(shown, style);

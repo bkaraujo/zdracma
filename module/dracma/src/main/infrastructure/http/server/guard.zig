@@ -12,8 +12,8 @@ const Allocator = std.mem.Allocator;
 
 const http = @import("commons/protocol/http.zig");
 const access = @import("domain/access/access.zig");
-const ids = @import("domain/shared/id.zig");
-const Refusal = @import("domain/shared/refusal.zig").Refusal;
+const Refusal = @import("domain/shared.zig").refusal.Refusal;
+const ids = @import("domain/shared.zig").id;
 const answers = @import("infrastructure/http/server/answers.zig");
 const Backend = @import("infrastructure/http/server/backend.zig").Backend;
 const sessions = @import("infrastructure/http/server/sessions.zig");

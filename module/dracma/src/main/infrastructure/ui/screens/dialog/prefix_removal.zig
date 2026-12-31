@@ -1,6 +1,6 @@
 //! The dialog that deletes a prefix of the import: what was imported with it stays as it is.
-const Id = @import("domain/shared/id.zig").Id;
-const Refusal = @import("domain/shared/refusal.zig").Refusal;
+const Id = @import("domain/shared.zig").id.Id;
+const Refusal = @import("domain/shared.zig").refusal.Refusal;
 const contexts = @import("infrastructure/ui/screens/context.zig");
 const Context = contexts.Context;
 const waits = @import("infrastructure/ui/screens/wait.zig");
@@ -20,7 +20,7 @@ pub const Removal = struct {
     pub fn build(self: *Removal, ui: *Ui, theme: *const Theme, context: *Context) !void {
         const id = self.prefix orelse return;
         const dialogs = @import("infrastructure/ui/widgets/dialog.zig");
-        const messages = @import("domain/shared/messages.zig");
+        const messages = @import("domain/shared.zig").messages;
         if (try dialogs.begin(ui, theme, .{ .name = "prefix_removal" }, messages.text("importing.ui.prefix.removal"), 480)) self.prefix = null;
         const name = if (context.ledger().rules.map.get(id)) |rule| rule.prefix else "";
         const key = "importing.ui.prefix.removal.question";

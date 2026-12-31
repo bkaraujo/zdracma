@@ -128,7 +128,7 @@ test "Prefixos: created, listed with the search, changed and deleted; the review
     const bruno = try seeded(&api);
     defer api.deinit();
     const screen_wire = @import("infrastructure/http/wire/screen_wire.zig");
-    const ids = @import("domain/shared/id.zig");
+    const ids = @import("domain/shared.zig").id;
     const path = try api.route("/ledgers/{s}/import/prefixes", memory.casa);
     const full: wire.ImportPrefixSpec = .{ .prefix = "posto", .description = "Combustível", .category = fixture.mercado, .note = "Carro" };
     const created = try api.call(.post, path, bruno, try api.encoded(full));
@@ -277,7 +277,7 @@ test "Conflitos: a transaction held is written again or discarded; the month clo
     var text: [36]u8 = undefined;
     const first = @as([16]u8, @splat(75));
 
-    const ids = @import("domain/shared/id.zig");
+    const ids = @import("domain/shared.zig").id;
     const one = try std.fmt.allocPrint(api.allocator(), "{s}/{s}/retry", .{ queue, ids.text(first, &text) });
     try equal(http.Status.ok, (try api.call(.post, one, bruno, "")).status);
     // No longer held: nothing left to do.

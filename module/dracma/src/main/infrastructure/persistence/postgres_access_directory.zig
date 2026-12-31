@@ -11,7 +11,7 @@ const persistence = @import("commons/persistence.zig");
 const pg = persistence.postgresql;
 const access = @import("domain/access/access.zig");
 const Named = @import("domain/preferences/settings.zig").Named;
-const ids = @import("domain/shared/id.zig");
+const ids = @import("domain/shared.zig").id;
 const rows = @import("infrastructure/persistence/access_rows.zig");
 const Holder = @import("infrastructure/persistence/schema/startup.zig").Holder;
 

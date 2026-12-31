@@ -65,6 +65,6 @@ test "the list of where the entries go is filtered as it is typed; Enter takes t
     try expect(desk.rect(rebase.child("none")).w > 0);
     try desk.key(.enter);
 
-    const ids = @import("domain/shared/id.zig");
+    const ids = @import("domain/shared.zig").id;
     try expect(ids.eql(first, chart(&desk).removal.rebase.?));
 }

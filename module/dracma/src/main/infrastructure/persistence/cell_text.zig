@@ -2,7 +2,7 @@
 const std = @import("std");
 const Allocator = std.mem.Allocator;
 
-const date = @import("domain/shared/date.zig");
+const date = @import("domain/shared.zig").date;
 
 /// A cell whose text is not of the type asked of it.
 pub const Error = error{BadRow};

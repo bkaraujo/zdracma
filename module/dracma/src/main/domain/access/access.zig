@@ -4,11 +4,11 @@
 const std = @import("std");
 
 const texts = @import("commons/text.zig");
-const date = @import("domain/shared/date.zig");
-const ids = @import("domain/shared/id.zig");
+const Limit = @import("domain/shared.zig").limit.Limit;
+const Refusal = @import("domain/shared.zig").refusal.Refusal;
+const date = @import("domain/shared.zig").date;
+const ids = @import("domain/shared.zig").id;
 const Id = ids.Id;
-const Limit = @import("domain/shared/limit.zig").Limit;
-const Refusal = @import("domain/shared/refusal.zig").Refusal;
 
 /// What a member may do in a ledger: the owner also invites, takes members out and removes the ledger; the editor
 /// reads and writes; the reader only reads.
@@ -19,7 +19,7 @@ pub const Role = enum {
 
     /// As the screens say it.
     pub fn name(self: Role) []const u8 {
-        const messages = @import("domain/shared/messages.zig");
+        const messages = @import("domain/shared.zig").messages;
         return switch (self) {
             .owner => messages.text("access.role.owner"),
             .editor => messages.text("access.role.editor"),

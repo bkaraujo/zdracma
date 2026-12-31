@@ -16,7 +16,7 @@ const hlcs = @import("domain/replication/hlc.zig");
 const reduce = @import("domain/replication/reduce.zig");
 const replicas = @import("domain/replication/replica.zig");
 const snapshot = @import("domain/replication/snapshot.zig");
-const Id = @import("domain/shared/id.zig").Id;
+const Id = @import("domain/shared.zig").id.Id;
 const codec = @import("infrastructure/persistence/codec.zig");
 
 const ledger_id = fixture.id(1000);
@@ -164,7 +164,7 @@ test "reads an installment written past the year 9999 as of its last day" {
     var late = paid(1, 1, &purchase);
     late.date = .{ .year = 10000, .month = 1, .day = 31 };
     const decoded = try codec.decode(a, try encoded(a, .{ .transaction_written = late }));
-    try equal(@import("domain/shared/date.zig").greatest, decoded.payload.transaction_written.date);
+    try equal(@import("domain/shared.zig").date.greatest, decoded.payload.transaction_written.date);
 }
 
 test "refuses to write what doesn't fit" {
@@ -309,7 +309,7 @@ test "holds a writing that the closing did not see" {
     const a = arena.allocator();
     var closer = try reduce.reduce(gpa, try history(a, &.{event(10, desktop, .{ .transaction_written = paid(1, 9, &purchase) })}));
     defer closer.deinit();
-    const period: @import("domain/shared/date.zig").YearMonth = .{ .year = 2026, .month = 9 };
+    const period: @import("domain/shared.zig").date.YearMonth = .{ .year = 2026, .month = 9 };
     const close = event(30, desktop, .{ .ledger_closed = .{ .period = period, .seen = try closer.versions(a) } });
     const list = try history(a, &.{
         event(10, desktop, .{ .transaction_written = paid(1, 9, &purchase) }),

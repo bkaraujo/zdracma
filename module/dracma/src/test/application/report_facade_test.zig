@@ -8,7 +8,7 @@ const gpa = std.testing.allocator;
 const LedgerParts = @import("application/ports/ledger_parts.zig").LedgerParts;
 const Part = @import("application/ports/shared_ledger.zig").Part;
 const replicas = @import("domain/replication/replica.zig");
-const Id = @import("domain/shared/id.zig").Id;
+const Id = @import("domain/shared.zig").id.Id;
 const LocalReportFacade = @import("infrastructure/ui/screens/facade/local/local_report_facade.zig").LocalReportFacade;
 const memory = @import("memory_access.zig");
 
@@ -36,7 +36,7 @@ const Memory = struct {
     }
 };
 
-const today: @import("domain/shared/date.zig").Date = .{ .year = 2026, .month = 12, .day = 30 };
+const today: @import("domain/shared.zig").date.Date = .{ .year = 2026, .month = 12, .day = 30 };
 
 test "each report read in part is the one of the ledger whole" {
     const apis = @import("../infrastructure/http/api.zig");

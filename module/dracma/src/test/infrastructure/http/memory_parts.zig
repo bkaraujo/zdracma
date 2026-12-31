@@ -9,8 +9,8 @@ const Ledger = ledgers.Ledger;
 const MonthTotal = ledgers.MonthTotal;
 const model = @import("domain/ledger/transaction.zig");
 const replicas = @import("domain/replication/replica.zig");
-const date = @import("domain/shared/date.zig");
-const Id = @import("domain/shared/id.zig").Id;
+const Id = @import("domain/shared.zig").id.Id;
+const date = @import("domain/shared.zig").date;
 
 pub fn cut(replica: *replicas.Replica, part: shared.Part) !void {
     const arena = replica.arena.allocator();

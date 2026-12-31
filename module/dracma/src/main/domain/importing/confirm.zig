@@ -9,9 +9,9 @@ const Entry = pending.Entry;
 const reviews = @import("domain/importing/review.zig");
 const ledgers = @import("domain/ledger/ledger.zig");
 const Ledger = ledgers.Ledger;
-const ids = @import("domain/shared/id.zig");
+const ids = @import("domain/shared.zig").id;
 const Id = ids.Id;
-const refusals = @import("domain/shared/refusal.zig");
+const refusals = @import("domain/shared.zig").refusal;
 const Refusal = refusals.Refusal;
 
 /// The document, the account it goes into and the lines chosen to be written.

@@ -9,8 +9,8 @@ const Ledger = ledgers.Ledger;
 const reversal = @import("domain/ledger/reversal.zig");
 const model = @import("domain/ledger/transaction.zig");
 const Transaction = model.Transaction;
-const ids = @import("domain/shared/id.zig");
-const refusals = @import("domain/shared/refusal.zig");
+const ids = @import("domain/shared.zig").id;
+const refusals = @import("domain/shared.zig").refusal;
 
 const Outcome = refusals.Outcome(Transaction);
 

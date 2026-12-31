@@ -21,7 +21,7 @@ test "days and amounts as the server writes them" {
     defer arena.deinit();
     try equalText("0007-03-09", try texts.dayText(arena.allocator(), .{ .year = 7, .month = 3, .day = 9 }));
 
-    const month = @import("domain/shared/date.zig").YearMonth;
+    const month = @import("domain/shared.zig").date.YearMonth;
     try equal(month{ .year = 2026, .month = 2 }, try texts.monthClosed("2026-02-28"));
     try equal(month{ .year = 9999, .month = 12 }, try texts.monthClosed("10000-01-31"));
     for ([_][]const u8{ "2026-02-30", "infinity", "" }) |bad| try std.testing.expectError(error.BadRow, texts.monthClosed(bad));
@@ -29,7 +29,7 @@ test "days and amounts as the server writes them" {
     try equal(@as(u16, 2026), (try texts.keptDay("2026-02-28")).year);
     var parcel = splitCells();
     parcel[6] = "10000-01-31";
-    try equal(@import("domain/shared/date.zig").greatest, (try splits.map(arena.allocator(), parcel)).leg.due.?);
+    try equal(@import("domain/shared.zig").date.greatest, (try splits.map(arena.allocator(), parcel)).leg.due.?);
 
     try equal(@as(i64, -1230), try texts.cents("-12.3"));
     try equal(@as(i64, 1205), try texts.cents("12.05"));
@@ -159,7 +159,7 @@ test "the legs hang from their transactions, which are realized when every leg i
     var arena: std.heap.ArenaAllocator = .init(gpa);
     defer arena.deinit();
     const a = arena.allocator();
-    const day: @import("domain/shared/date.zig").Date = .{ .year = 2026, .month = 12, .day = 1 };
+    const day: @import("domain/shared.zig").date.Date = .{ .year = 2026, .month = 12, .day = 1 };
     const found = [_]model.Transaction{
         .{ .id = fixture.id(1), .date = day, .description = "A", .legs = &.{} },
         .{ .id = fixture.id(2), .date = day, .description = "B", .legs = &.{} },

@@ -7,7 +7,7 @@ const gpa = std.testing.allocator;
 const strings = std.testing.expectEqualStrings;
 
 const memory = @import("../../application/memory_ledgers.zig");
-const ids = @import("domain/shared/id.zig");
+const ids = @import("domain/shared.zig").id;
 const books = @import("infrastructure/ui/shell/book.zig");
 const shells = @import("infrastructure/ui/shell/shell.zig");
 const uis = @import("infrastructure/ui/toolkit/ui.zig");

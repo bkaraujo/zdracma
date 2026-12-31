@@ -9,11 +9,11 @@ const model = @import("domain/ledger/transaction.zig");
 const projects = @import("domain/projects/project.zig");
 const stores = @import("domain/projects/store.zig");
 const Item = stores.Item;
-const ids = @import("domain/shared/id.zig");
+const Limit = @import("domain/shared.zig").limit.Limit;
+const ids = @import("domain/shared.zig").id;
 const Id = ids.Id;
-const Limit = @import("domain/shared/limit.zig").Limit;
-const money = @import("domain/shared/money.zig");
-const refusals = @import("domain/shared/refusal.zig");
+const money = @import("domain/shared.zig").money;
+const refusals = @import("domain/shared.zig").refusal;
 const Outcome = refusals.Outcome;
 const Refusal = refusals.Refusal;
 

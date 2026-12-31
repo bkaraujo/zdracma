@@ -11,8 +11,8 @@ const AccessDirectory = directories.AccessDirectory;
 const logger = @import("commons/logger.zig");
 const access = @import("domain/access/access.zig");
 const signup_code = @import("domain/access/signup_code.zig");
-const Id = @import("domain/shared/id.zig").Id;
-const refusals = @import("domain/shared/refusal.zig");
+const Id = @import("domain/shared.zig").id.Id;
+const refusals = @import("domain/shared.zig").refusal;
 const Outcome = refusals.Outcome;
 const Refusal = refusals.Refusal;
 

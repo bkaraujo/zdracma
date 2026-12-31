@@ -12,7 +12,7 @@ const Allocator = std.mem.Allocator;
 const logger = @import("commons/logger.zig");
 const access = @import("domain/access/access.zig");
 const reloads = @import("domain/access/reload.zig");
-const Id = @import("domain/shared/id.zig").Id;
+const Id = @import("domain/shared.zig").id.Id;
 
 /// Scope of the log lines of this file.
 const module_name: []const u8 = "dracma.infrastructure.http.server";

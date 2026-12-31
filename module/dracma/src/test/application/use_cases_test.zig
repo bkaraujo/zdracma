@@ -29,7 +29,7 @@ test "the reports read the ledger and refuse a span without months" {
     const reports = @import("application/usecases/reporting_use_case.zig");
     const use_case: reports.ReportingUseCase = .{ .ledger = &ledger };
 
-    const date = @import("domain/shared/date.zig");
+    const date = @import("domain/shared.zig").date;
     const first: date.YearMonth = .{ .year = 2026, .month = 1 };
 
     const evolution = try use_case.evolution(arena.allocator(), .{ .first = first, .span = 3, .today = .{ .year = 2026, .month = 2, .day = 1 } });

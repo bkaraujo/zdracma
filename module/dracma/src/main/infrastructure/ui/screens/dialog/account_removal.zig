@@ -1,7 +1,7 @@
 //! The dialog that deletes an account: an account with entries asks where they go.
 const std = @import("std");
 
-const ids = @import("domain/shared/id.zig");
+const ids = @import("domain/shared.zig").id;
 const Id = ids.Id;
 const pickers = @import("infrastructure/ui/screens/account_list.zig");
 const contexts = @import("infrastructure/ui/screens/context.zig");
@@ -38,7 +38,7 @@ pub const Removal = struct {
 
         const dialogs = @import("infrastructure/ui/widgets/dialog.zig");
 
-        const messages = @import("domain/shared/messages.zig");
+        const messages = @import("domain/shared.zig").messages;
         if (try dialogs.begin(ui, theme, .{ .name = "removal" }, messages.text("chart.ui.removal"), 520)) self.account = null;
         const name = context.name(id);
         const question = try messages.fill(context.scratch, "chart.ui.removal.question", &.{.{ .name = "name", .value = .{ .text = name } }});

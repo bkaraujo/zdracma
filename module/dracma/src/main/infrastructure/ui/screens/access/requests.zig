@@ -5,8 +5,8 @@ const Allocator = @import("std").mem.Allocator;
 const facades = @import("application/ports/access_facade.zig");
 const Facade = facades.AccessFacade;
 const access = @import("domain/access/access.zig");
-const Id = @import("domain/shared/id.zig").Id;
-const Refusal = @import("domain/shared/refusal.zig").Refusal;
+const Id = @import("domain/shared.zig").id.Id;
+const Refusal = @import("domain/shared.zig").refusal.Refusal;
 const Ask = @import("infrastructure/ui/shell/runner.zig").Ask;
 
 /// One call to the facade and what it takes; some fields are only for what is told when the answer lands.

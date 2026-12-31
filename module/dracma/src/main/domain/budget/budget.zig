@@ -3,12 +3,12 @@ const std = @import("std");
 const Allocator = std.mem.Allocator;
 
 const charts = @import("domain/ledger/chart.zig");
-const ids = @import("domain/shared/id.zig");
+const Limit = @import("domain/shared.zig").limit.Limit;
+const ids = @import("domain/shared.zig").id;
 const Id = ids.Id;
-const Limit = @import("domain/shared/limit.zig").Limit;
-const money = @import("domain/shared/money.zig");
+const money = @import("domain/shared.zig").money;
 const Money = money.Money;
-const refusals = @import("domain/shared/refusal.zig");
+const refusals = @import("domain/shared.zig").refusal;
 const Refusal = refusals.Refusal;
 
 /// The years a budget may be of.

@@ -85,7 +85,7 @@ test "asks of an item a description, a value and an account of expense" {
     spec.expected = .of(0);
     try refusedItem(&b, spec, "project.item.expected.invalid");
 
-    const money = @import("domain/shared/money.zig");
+    const money = @import("domain/shared.zig").money;
     spec.expected = .of(money.max_leg.cents + 1);
     try refusedItem(&b, spec, "project.item.expected.too_large");
     spec.expected = .of(1);

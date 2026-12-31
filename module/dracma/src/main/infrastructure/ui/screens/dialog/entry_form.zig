@@ -5,10 +5,10 @@
 const std = @import("std");
 
 const uses = @import("application/usecases/entries_use_case.zig");
-const date = @import("domain/shared/date.zig");
-const ids = @import("domain/shared/id.zig");
+const date = @import("domain/shared.zig").date;
+const ids = @import("domain/shared.zig").id;
 const Id = ids.Id;
-const messages = @import("domain/shared/messages.zig");
+const messages = @import("domain/shared.zig").messages;
 const contexts = @import("infrastructure/ui/screens/context.zig");
 const Context = contexts.Context;
 const waits = @import("infrastructure/ui/screens/wait.zig");
@@ -137,7 +137,7 @@ pub const Entry = struct {
 
     fn save(self: *Entry, context: *Context) !bool {
         const typed = dates.parse(self.day.slice()) orelse {
-            const refusals = @import("domain/shared/refusal.zig");
+            const refusals = @import("domain/shared.zig").refusal;
             return self.refuse(try context.refusal(refusals.Refusal.validation("screen.day.invalid")));
         };
         const writes = @import("infrastructure/ui/screens/entry_writes.zig");

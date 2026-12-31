@@ -7,7 +7,7 @@ const Allocator = std.mem.Allocator;
 
 const health = @import("domain/admin/health.zig");
 const Recount = @import("domain/admin/totals.zig").Recount;
-const refusals = @import("domain/shared/refusal.zig");
+const refusals = @import("domain/shared.zig").refusal;
 const Refusal = refusals.Refusal;
 
 /// The mode: how long it still lasts (0 is off), when it ends (`HH:MM`, in `scratch`), and how long an entry lasts. In the

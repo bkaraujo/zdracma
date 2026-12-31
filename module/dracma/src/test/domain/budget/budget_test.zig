@@ -5,7 +5,7 @@ const gpa = std.testing.allocator;
 const fixture = @import("../fixture.zig");
 const budgets = @import("domain/budget/budget.zig");
 const Item = budgets.Item;
-const money = @import("domain/shared/money.zig");
+const money = @import("domain/shared.zig").money;
 
 fn item(account: [16]u8, month: u8, amount: i64) Item {
     return .{ .account = account, .month = month, .amount = .of(amount) };

@@ -4,9 +4,9 @@ const Allocator = std.mem.Allocator;
 
 const documents = @import("domain/importing/document.zig");
 const Document = documents.Document;
-const ids = @import("domain/shared/id.zig");
+const ids = @import("domain/shared.zig").id;
 const Id = ids.Id;
-const refusals = @import("domain/shared/refusal.zig");
+const refusals = @import("domain/shared.zig").refusal;
 
 /// Each document read, by the id of its batch. Owns the map, not the documents.
 pub const Batches = struct {

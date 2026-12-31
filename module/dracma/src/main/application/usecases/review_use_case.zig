@@ -14,11 +14,11 @@ const reviews = @import("domain/importing/review.zig");
 const ledgers = @import("domain/ledger/ledger.zig");
 const Ledger = ledgers.Ledger;
 const Transaction = @import("domain/ledger/transaction.zig").Transaction;
-const date = @import("domain/shared/date.zig");
-const ids = @import("domain/shared/id.zig");
+const Money = @import("domain/shared.zig").money.Money;
+const date = @import("domain/shared.zig").date;
+const ids = @import("domain/shared.zig").id;
 const Id = ids.Id;
-const Money = @import("domain/shared/money.zig").Money;
-const refusals = @import("domain/shared/refusal.zig");
+const refusals = @import("domain/shared.zig").refusal;
 
 /// What the client chose for a line: imported or not, into which category (none keeps the one suggested) and with what
 /// description (blank keeps the one suggested).
@@ -196,7 +196,7 @@ fn choiceOf(choices: []const Choice, index: u32) ?Choice {
 
 /// Why Importar can't go yet: nothing chosen, or a line chosen without a category; empty when it can.
 pub fn warningOf(scratch: Allocator, chosen: u32, missing: u32) Allocator.Error![]const u8 {
-    const messages = @import("domain/shared/messages.zig");
+    const messages = @import("domain/shared.zig").messages;
     if (chosen == 0) return messages.text("import.warning.none");
     if (missing == 0) return "";
     const i18n = @import("commons/i18n.zig");

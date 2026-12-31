@@ -5,7 +5,7 @@ const Allocator = @import("std").mem.Allocator;
 const accounts = @import("application/ports/account_settings.zig");
 const stores = @import("application/ports/settings_store.zig");
 const domain = @import("domain/preferences/settings.zig");
-const refusals = @import("domain/shared/refusal.zig");
+const refusals = @import("domain/shared.zig").refusal;
 
 /// The settings in use, and the store that keeps them at each change accepted.
 pub const PreferencesUseCase = struct {

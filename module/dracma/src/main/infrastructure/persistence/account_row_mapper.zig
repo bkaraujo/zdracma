@@ -5,7 +5,7 @@ const Allocator = std.mem.Allocator;
 const persistence = @import("commons/persistence.zig");
 const Account = @import("domain/ledger/chart.zig").Account;
 const kind = @import("domain/ledger/kind.zig");
-const ids = @import("domain/shared/id.zig");
+const ids = @import("domain/shared.zig").id;
 const account_table = @import("infrastructure/persistence/account_table.zig");
 
 /// The columns read and written, in the order of the cells and of the parameters: `map` and `values` go by position.

@@ -9,7 +9,7 @@ const shared = @import("application/ports/shared_ledger.zig");
 const access = @import("domain/access/access.zig");
 const events = @import("domain/replication/event.zig");
 const replicas = @import("domain/replication/replica.zig");
-const Id = @import("domain/shared/id.zig").Id;
+const Id = @import("domain/shared.zig").id.Id;
 const backends = @import("infrastructure/http/server/backend.zig");
 
 pub const MemoryBackend = struct {

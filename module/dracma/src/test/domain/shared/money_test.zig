@@ -6,7 +6,7 @@ test "refuses what is not an amount" {
     defer catalog.deinit(std.testing.allocator);
     const file = catalog.file(.pt_BR);
 
-    const money = @import("domain/shared/money.zig");
+    const money = @import("domain/shared.zig").money;
     try std.testing.expectEqual(money.Money.of(123456), money.parse("1.234,56", file).done);
     try std.testing.expectEqualStrings("money.invalid", money.parse("abc", file).refused.key);
     try std.testing.expectEqualStrings("money.decimals", money.parse("1,234", file).refused.key);

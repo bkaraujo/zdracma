@@ -6,7 +6,7 @@ const Allocator = std.mem.Allocator;
 const model = @import("domain/ledger/transaction.zig");
 const Leg = model.Leg;
 const Transaction = model.Transaction;
-const ids = @import("domain/shared/id.zig");
+const ids = @import("domain/shared.zig").id;
 
 /// `updated` as it is written over `stored`: a leg without mark keeps that of the one it replaces, unless the mark of
 /// the whole changed, which then prevails. A leg without item is on none, but the one sent as it is stored, with its

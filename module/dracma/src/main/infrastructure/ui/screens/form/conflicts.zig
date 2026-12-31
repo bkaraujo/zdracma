@@ -4,9 +4,9 @@
 //! after asking.
 const model = @import("domain/ledger/transaction.zig");
 const Transaction = model.Transaction;
-const ids = @import("domain/shared/id.zig");
+const ids = @import("domain/shared.zig").id;
 const Id = ids.Id;
-const messages = @import("domain/shared/messages.zig");
+const messages = @import("domain/shared.zig").messages;
 const contexts = @import("infrastructure/ui/screens/context.zig");
 const Context = contexts.Context;
 const discards = @import("infrastructure/ui/screens/dialog/conflict_discard.zig");

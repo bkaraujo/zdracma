@@ -6,7 +6,7 @@ const ledgers = @import("domain/ledger/ledger.zig");
 const store = @import("domain/ledger/store.zig");
 const events = @import("domain/replication/event.zig");
 const hlcs = @import("domain/replication/hlc.zig");
-const ids = @import("domain/shared/id.zig");
+const ids = @import("domain/shared.zig").id;
 const Id = ids.Id;
 
 /// Who wrote a transaction last.

@@ -3,7 +3,7 @@
 const std = @import("std");
 
 const Project = @import("application/usecases/records_use_case.zig").Project;
-const ids = @import("domain/shared/id.zig");
+const ids = @import("domain/shared.zig").id;
 const Id = ids.Id;
 const Context = @import("infrastructure/ui/screens/context.zig").Context;
 const Theme = @import("infrastructure/ui/toolkit/theme.zig").Theme;
@@ -18,7 +18,7 @@ pub const Archive = struct {
     pub fn build(self: *Archive, ui: *Ui, theme: *const Theme, context: *const Context, project: Project) !?Id {
         const id = project.id;
 
-        const messages = @import("domain/shared/messages.zig");
+        const messages = @import("domain/shared.zig").messages;
         const title = try messages.fill(context.scratch, "projects.ui.archive.title", &.{.{ .name = "name", .value = .{ .text = project.name } }});
 
         const dialogs = @import("infrastructure/ui/widgets/dialog.zig");

@@ -71,7 +71,7 @@ test "a new account: refused, then saved; a change; inactivate and back" {
     try expect(!chart(&desk).form.open);
     const renamed = charts.accountNamed(&desk.application.book.?.ledger().chart, "sContas bancárias");
 
-    const ids = @import("domain/shared/id.zig");
+    const ids = @import("domain/shared.zig").id;
     try expect(!std.mem.eql(u8, &renamed, &@as(ids.Id, @splat(0))));
     try desk.click(rows.at(1).at(2).child("freeze"));
     try expect(desk.application.book.?.ledger().chart.get(charts.rowAccount(&desk, 1).?).inactive);

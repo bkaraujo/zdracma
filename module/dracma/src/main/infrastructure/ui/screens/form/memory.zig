@@ -5,7 +5,7 @@
 const std = @import("std");
 
 const overview = @import("application/usecases/overview_use_case.zig");
-const messages = @import("domain/shared/messages.zig");
+const messages = @import("domain/shared.zig").messages;
 const contexts = @import("infrastructure/ui/screens/context.zig");
 const Context = contexts.Context;
 const removals = @import("infrastructure/ui/screens/dialog/entry_removal.zig");
@@ -122,7 +122,7 @@ pub fn entries(ui: *Ui, theme: *const themes.Theme, context: *const Context, fou
     const key: uis.Key = .{ .name = "entries" };
     const range = try tables.begin(ui, theme, key, &columns, &listed.scroll, found.len);
 
-    const ids = @import("domain/shared/id.zig");
+    const ids = @import("domain/shared.zig").id;
     for (found[range.first..range.end], range.first..) |entry, index| {
         const open = if (listed.drawer.shown) |id| ids.eql(id, entry.transaction) else false;
         const state = try tables.row(ui, theme, index, open);

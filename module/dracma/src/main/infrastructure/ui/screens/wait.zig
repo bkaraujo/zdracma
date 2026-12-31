@@ -1,5 +1,5 @@
 //! A dialog that stays while the change it asked is on its way to where the ledger is kept.
-const Refusal = @import("domain/shared/refusal.zig").Refusal;
+const Refusal = @import("domain/shared.zig").refusal.Refusal;
 const Context = @import("infrastructure/ui/screens/context.zig").Context;
 const books = @import("infrastructure/ui/shell/book.zig");
 

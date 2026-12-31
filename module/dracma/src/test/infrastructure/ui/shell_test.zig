@@ -67,7 +67,7 @@ test "an empty book shows zeros; the menu, the period and the search" {
     try desk.visit(.statement);
     try desk.click(desks.tools.child("period").child("previous"));
 
-    const date = @import("domain/shared/date.zig");
+    const date = @import("domain/shared.zig").date;
     try equal(date.YearMonth{ .year = 2026, .month = 11 }, desk.application.shell.period);
     try desk.click(desks.tools.child("period").child("next"));
     try desk.click(desks.tools.child("period").child("next"));
@@ -155,12 +155,12 @@ test "the context names accounts, and a dash for one no longer there; the search
     context.search = "MERC";
     try expect(context.matches("Supermercado"));
     try expect(!context.matches("Aluguel"));
-    const refused = @import("domain/shared/refusal.zig").Refusal.rule("account.root.not_inactivable");
+    const refused = @import("domain/shared.zig").refusal.Refusal.rule("account.root.not_inactivable");
     try strings("account.root.not_inactivable", try context.refusal(refused));
 }
 
 test "the period stays in the years 1 to 9999, where every screen is drawn" {
-    const date = @import("domain/shared/date.zig");
+    const date = @import("domain/shared.zig").date;
     var desk: Desk = undefined;
     try desk.init(true);
     defer desk.deinit();

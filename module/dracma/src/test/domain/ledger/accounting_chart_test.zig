@@ -10,7 +10,7 @@ const book = @import("../fixture.zig");
 const charts = @import("domain/ledger/chart.zig");
 const edit = @import("domain/ledger/chart_edit.zig");
 const kind = @import("domain/ledger/kind.zig");
-const Id = @import("domain/shared/id.zig").Id;
+const Id = @import("domain/shared.zig").id.Id;
 
 const State = struct {
     chart: charts.Chart,

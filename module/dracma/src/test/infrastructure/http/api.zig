@@ -6,7 +6,7 @@ const gpa = std.testing.allocator;
 
 const http = @import("commons/protocol/http.zig");
 const web = @import("commons/web.zig");
-const ids = @import("domain/shared/id.zig");
+const ids = @import("domain/shared.zig").id;
 const AccessRoutes = @import("infrastructure/http/server/access_routes.zig").AccessRoutes;
 const AdminRoutes = @import("infrastructure/http/server/admin_routes.zig").AdminRoutes;
 const guards = @import("infrastructure/http/server/guard.zig");

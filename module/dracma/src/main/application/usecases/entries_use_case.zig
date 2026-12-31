@@ -13,12 +13,12 @@ const kinds = @import("domain/ledger/kind.zig");
 const ledgers = @import("domain/ledger/ledger.zig");
 const Ledger = ledgers.Ledger;
 const statements = @import("domain/ledger/statement.zig");
-const date = @import("domain/shared/date.zig");
-const ids = @import("domain/shared/id.zig");
+const Money = @import("domain/shared.zig").money.Money;
+const Refusal = @import("domain/shared.zig").refusal.Refusal;
+const date = @import("domain/shared.zig").date;
+const ids = @import("domain/shared.zig").id;
 const Id = ids.Id;
-const messages = @import("domain/shared/messages.zig");
-const Money = @import("domain/shared/money.zig").Money;
-const Refusal = @import("domain/shared/refusal.zig").Refusal;
+const messages = @import("domain/shared.zig").messages;
 
 /// The roots, as the screens name them; the accounts of money have no root of their own.
 pub const root_names = std.enums.EnumArray(kinds.Type, []const u8).init(.{
@@ -335,7 +335,7 @@ pub fn launched(launch: Launch, legs: *[2]@import("domain/ledger/transaction.zig
     } };
 }
 
-pub const LaunchOutcome = @import("domain/shared/refusal.zig").Outcome(@import("domain/ledger/create.zig").CreateSpec);
+pub const LaunchOutcome = @import("domain/shared.zig").refusal.Outcome(@import("domain/ledger/create.zig").CreateSpec);
 
 /// Why `launched` refuses: the account or the category was not picked.
 const sides = Refusal.validation("entry.sides.required");

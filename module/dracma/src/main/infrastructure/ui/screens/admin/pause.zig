@@ -44,7 +44,7 @@ pub fn build(self: *Administration, here: Here) !void {
 
     try card_widgets.begin(ui, theme, .{ .name = "pause" }, .{});
 
-    const messages = @import("domain/shared/messages.zig");
+    const messages = @import("domain/shared.zig").messages;
     try texts.label(ui, theme, .{ .name = "title" }, messages.text("admin.ui.reload.title"), .{ .kind = .strong });
     const why = messages.text("admin.ui.reload.text");
     try texts.label(ui, theme, .{ .name = "text" }, why, .{ .kind = .caption, .width = .{ .grow = 1 } });

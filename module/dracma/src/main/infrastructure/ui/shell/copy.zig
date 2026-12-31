@@ -2,7 +2,7 @@
 const std = @import("std");
 const Allocator = std.mem.Allocator;
 
-const Refusal = @import("domain/shared/refusal.zig").Refusal;
+const Refusal = @import("domain/shared.zig").refusal.Refusal;
 
 /// `value` with every slice it points to copied into `arena`. Plain data, slices, optionals, arrays, structs and tagged
 /// unions; anything else is copied as it is.

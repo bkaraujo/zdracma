@@ -1,7 +1,7 @@
 //! The dialog over Orçamento that asks before the year is written whole: the year before copied, or the year cleared.
 const std = @import("std");
 
-const messages = @import("domain/shared/messages.zig");
+const messages = @import("domain/shared.zig").messages;
 const Context = @import("infrastructure/ui/screens/context.zig").Context;
 const Theme = @import("infrastructure/ui/toolkit/theme.zig").Theme;
 const Ui = @import("infrastructure/ui/toolkit/ui.zig").Ui;

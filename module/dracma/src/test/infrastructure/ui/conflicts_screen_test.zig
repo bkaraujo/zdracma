@@ -3,7 +3,7 @@ const equal = std.testing.expectEqual;
 const expect = std.testing.expect;
 const io = std.testing.io;
 
-const ids = @import("domain/shared/id.zig");
+const ids = @import("domain/shared.zig").id;
 const conflicts = @import("infrastructure/ui/screens/form/conflicts.zig");
 const actions = @import("infrastructure/ui/shell/actions.zig");
 const uis = @import("infrastructure/ui/toolkit/ui.zig");
@@ -36,7 +36,7 @@ fn idOf(desk: *Desk, name: []const u8) ids.Id {
 /// A transaction of `cents` from `from` into `to`, written as if by another device.
 fn written(desk: *Desk, name: []const u8, day: u8, from: ids.Id, to: ids.Id) !void {
     const scratch = desk.keep.allocator();
-    const amount: @import("domain/shared/money.zig").Money = .of(12345);
+    const amount: @import("domain/shared.zig").money.Money = .of(12345);
 
     const model = @import("domain/ledger/transaction.zig");
     const legs = try scratch.dupe(model.Leg, &.{

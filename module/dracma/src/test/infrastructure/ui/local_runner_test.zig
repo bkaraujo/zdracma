@@ -56,7 +56,7 @@ test "a change of the book of this device is written to the journal on the runne
 
     // The example goes as one change, and no other while it is on its way.
     const sample = @import("infrastructure/ui/shell/sample.zig");
-    const today: @import("domain/shared/date.zig").Date = .{ .year = 2026, .month = 12, .day = 24 };
+    const today: @import("domain/shared.zig").date.Date = .{ .year = 2026, .month = 12, .day = 24 };
     try sample.fill(&book, scratch, today);
     try std.testing.expectError(error.Refused, sample.fill(&book, scratch, today));
     while (runner.step()) {}

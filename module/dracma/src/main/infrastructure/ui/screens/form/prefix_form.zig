@@ -5,10 +5,10 @@
 const std = @import("std");
 
 const Prefix = @import("application/usecases/importing_use_case.zig").Prefix;
-const ids = @import("domain/shared/id.zig");
+const Refusal = @import("domain/shared.zig").refusal.Refusal;
+const ids = @import("domain/shared.zig").id;
 const Id = ids.Id;
-const messages = @import("domain/shared/messages.zig");
-const Refusal = @import("domain/shared/refusal.zig").Refusal;
+const messages = @import("domain/shared.zig").messages;
 const contexts = @import("infrastructure/ui/screens/context.zig");
 const Context = contexts.Context;
 const reviewing = @import("infrastructure/ui/screens/form/importing_review.zig");

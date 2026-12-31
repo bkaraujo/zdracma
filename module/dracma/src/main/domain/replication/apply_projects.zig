@@ -7,7 +7,7 @@ const stores = @import("domain/projects/store.zig");
 const events = @import("domain/replication/event.zig");
 const replicas = @import("domain/replication/replica.zig");
 const Replica = replicas.Replica;
-const ids = @import("domain/shared/id.zig");
+const ids = @import("domain/shared.zig").id;
 
 /// An event of a project, group or item.
 pub fn apply(replica: *Replica, scratch: Allocator, payload: events.Payload) Allocator.Error!void {

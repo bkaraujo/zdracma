@@ -11,9 +11,9 @@ const charts = @import("domain/ledger/chart.zig");
 const model = @import("domain/ledger/transaction.zig");
 const projects = @import("domain/projects/store.zig");
 const events = @import("domain/replication/event.zig");
-const date = @import("domain/shared/date.zig");
-const Id = @import("domain/shared/id.zig").Id;
-const Money = @import("domain/shared/money.zig").Money;
+const Id = @import("domain/shared.zig").id.Id;
+const Money = @import("domain/shared.zig").money.Money;
+const date = @import("domain/shared.zig").date;
 
 /// What stops a message on the way in: a value out of range, or no memory.
 pub const Error = error{Invalid} || Allocator.Error;

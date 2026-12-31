@@ -9,8 +9,8 @@ const Allocator = std.mem.Allocator;
 
 const events = @import("domain/replication/event.zig");
 const replicas = @import("domain/replication/replica.zig");
-const ids = @import("domain/shared/id.zig");
-const Refusal = @import("domain/shared/refusal.zig").Refusal;
+const Refusal = @import("domain/shared.zig").refusal.Refusal;
+const ids = @import("domain/shared.zig").id;
 
 /// Applies `payloads` to `replica` as one change of `device`; null when done, else why not, its texts in `scratch`.
 pub fn change(io: std.Io, scratch: Allocator, replica: *replicas.Replica, device: ids.Id, payloads: []const events.Payload) !?Refusal {

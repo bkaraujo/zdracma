@@ -1,6 +1,6 @@
 //! What the review of a document adds up to.
 const reviews = @import("domain/importing/review.zig");
-const Money = @import("domain/shared/money.zig").Money;
+const Money = @import("domain/shared.zig").money.Money;
 
 /// How many lines go and their total, and how many are in the book already.
 pub const Totals = struct { count: usize = 0, sum: Money = .zero, seen: usize = 0 };

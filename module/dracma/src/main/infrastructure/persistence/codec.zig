@@ -9,8 +9,8 @@ const events = @import("domain/replication/event.zig");
 const Event = events.Event;
 const Payload = events.Payload;
 const hlcs = @import("domain/replication/hlc.zig");
-const date = @import("domain/shared/date.zig");
-const ids = @import("domain/shared/id.zig");
+const date = @import("domain/shared.zig").date;
+const ids = @import("domain/shared.zig").id;
 
 /// The first byte of every event written; one with another is `error.UnknownVersion`.
 pub const version = 1;

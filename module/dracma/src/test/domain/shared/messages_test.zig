@@ -1,7 +1,7 @@
 const std = @import("std");
 
 test "gives the message of a key and fills its placeholders" {
-    const messages = @import("domain/shared/messages.zig");
+    const messages = @import("domain/shared.zig").messages;
     try std.testing.expectEqualStrings("Cancelar", messages.text("ui.common.cancel"));
     const filled = try messages.fill(std.testing.allocator, "project.not_found", &.{.{ .name = "id", .value = .{ .number = 7 } }});
     defer std.testing.allocator.free(filled);
@@ -11,7 +11,7 @@ test "gives the message of a key and fills its placeholders" {
 test "filling a message without memory says so and leaks nothing" {
     const filling = struct {
         fn run(gpa: std.mem.Allocator) !void {
-            const messages = @import("domain/shared/messages.zig");
+            const messages = @import("domain/shared.zig").messages;
             gpa.free(try messages.fill(gpa, "project.not_found", &.{.{ .name = "id", .value = .{ .number = 7 } }}));
         }
     };

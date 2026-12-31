@@ -7,7 +7,7 @@ const Allocator = std.mem.Allocator;
 const stores = @import("application/ports/ledger_store.zig");
 const events = @import("domain/replication/event.zig");
 const replicas = @import("domain/replication/replica.zig");
-const Id = @import("domain/shared/id.zig").Id;
+const Id = @import("domain/shared.zig").id.Id;
 
 pub const roots: [5]Id = .{ @splat(11), @splat(12), @splat(13), @splat(14), @splat(15) };
 

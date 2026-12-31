@@ -9,7 +9,7 @@ const Allocator = std.mem.Allocator;
 
 const facades = @import("application/ports/report_facade.zig");
 const reports = @import("application/usecases/screen_reports_use_case.zig");
-const Id = @import("domain/shared/id.zig").Id;
+const Id = @import("domain/shared.zig").id.Id;
 const contexts = @import("infrastructure/ui/screens/context.zig");
 const Context = contexts.Context;
 const books = @import("infrastructure/ui/shell/book.zig");
@@ -132,7 +132,7 @@ pub const Reported = struct {
 pub fn placeholder(ui: *Ui, theme: *const themes.Theme, found: Found) !void {
     const cards = @import("infrastructure/ui/widgets/card.zig");
     const texts = @import("infrastructure/ui/widgets/text.zig");
-    const messages = @import("domain/shared/messages.zig");
+    const messages = @import("domain/shared.zig").messages;
     const line = if (found == .failed) messages.text("shell.report.failed") else messages.text("widgets.loading");
     try cards.begin(ui, theme, .{ .name = "waiting" }, .{ .height = .{ .grow = 1 } });
     try texts.label(ui, theme, .{ .name = "text" }, line, .{ .kind = .muted, .width = .{ .grow = 1 } });

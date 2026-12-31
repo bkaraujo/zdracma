@@ -17,7 +17,7 @@ pub const Discard = struct {
 
         const dialogs = @import("infrastructure/ui/widgets/dialog.zig");
 
-        const messages = @import("domain/shared/messages.zig");
+        const messages = @import("domain/shared.zig").messages;
         if (try dialogs.begin(ui, theme, .{ .name = "discard" }, messages.text("conflicts.ui.discard.title"), 480)) self.open = false;
         const name = transaction.shown();
         const question = try messages.fill(context.scratch, "conflicts.ui.discard.question", &.{.{ .name = "name", .value = .{ .text = name } }});

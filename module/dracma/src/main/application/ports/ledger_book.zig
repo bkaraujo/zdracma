@@ -7,7 +7,7 @@ const Allocator = std.mem.Allocator;
 const ledgers = @import("domain/ledger/ledger.zig");
 const events = @import("domain/replication/event.zig");
 const replicas = @import("domain/replication/replica.zig");
-const Refusal = @import("domain/shared/refusal.zig").Refusal;
+const Refusal = @import("domain/shared.zig").refusal.Refusal;
 
 /// The book as its adapter gives it, which owns the replica: `context` goes back to it in each call.
 pub const LedgerBook = struct {

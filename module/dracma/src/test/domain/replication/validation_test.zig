@@ -11,9 +11,9 @@ const validation = @import("domain/replication/validation.zig");
 const books = @import("infrastructure/ui/shell/book.zig");
 const samples = @import("infrastructure/ui/shell/sample.zig");
 
-const today: @import("domain/shared/date.zig").Date = .{ .year = 2026, .month = 12, .day = 15 };
+const today: @import("domain/shared.zig").date.Date = .{ .year = 2026, .month = 12, .day = 15 };
 
-fn key(outcome: @import("domain/shared/refusal.zig").Outcome(events.Payload)) []const u8 {
+fn key(outcome: @import("domain/shared.zig").refusal.Outcome(events.Payload)) []const u8 {
     return switch (outcome) {
         .done => "",
         .refused => |found| found.key,
@@ -119,7 +119,7 @@ test "what breaks the rules of the domain is refused, as the screens would refus
     } else unreachable;
 
     const model = @import("domain/ledger/transaction.zig");
-    const Money = @import("domain/shared/money.zig").Money;
+    const Money = @import("domain/shared.zig").money.Money;
     const outgoing: model.Leg = .{ .id = @splat(0x51), .account = bank, .direction = .outgoing, .amount = Money.of(1000) };
     const incoming: model.Leg = .{ .id = @splat(0x52), .account = expense, .direction = .incoming, .amount = Money.of(1000) };
     const fine: model.Transaction = .{ .id = @splat(0x50), .description = "Mercado", .date = today, .legs = &.{ outgoing, incoming } };

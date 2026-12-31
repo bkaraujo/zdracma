@@ -3,7 +3,7 @@
 //! goes on being read; what it found comes with the health read right after it.
 const std = @import("std");
 
-const messages = @import("domain/shared/messages.zig");
+const messages = @import("domain/shared.zig").messages;
 const Here = @import("infrastructure/ui/screens/access/gate.zig").Here;
 const Administration = @import("infrastructure/ui/screens/admin/admin.zig").Administration;
 const requests = @import("infrastructure/ui/screens/admin/requests.zig");

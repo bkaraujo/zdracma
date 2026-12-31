@@ -10,7 +10,7 @@ const chart_edit = @import("domain/ledger/chart_edit.zig");
 const removal = @import("domain/ledger/removal.zig");
 const replicas = @import("domain/replication/replica.zig");
 const Replica = replicas.Replica;
-const ids = @import("domain/shared/id.zig");
+const ids = @import("domain/shared.zig").id;
 
 pub fn created(replica: *Replica, account: Account) Allocator.Error!void {
     if (replica.deleted.contains(account.id)) return;

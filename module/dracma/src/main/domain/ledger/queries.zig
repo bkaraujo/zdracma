@@ -6,8 +6,8 @@ const ledgers = @import("domain/ledger/ledger.zig");
 const Ledger = ledgers.Ledger;
 const model = @import("domain/ledger/transaction.zig");
 const Transaction = model.Transaction;
-const date = @import("domain/shared/date.zig");
-const ids = @import("domain/shared/id.zig");
+const date = @import("domain/shared.zig").date;
+const ids = @import("domain/shared.zig").id;
 
 /// The purchases in installments, the latest day of purchase first, then the last written.
 pub fn installed(ledger: *const Ledger, scratch: Allocator) Allocator.Error![]const Transaction {

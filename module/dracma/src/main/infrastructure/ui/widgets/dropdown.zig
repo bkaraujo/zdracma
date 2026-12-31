@@ -127,7 +127,7 @@ pub fn popup(ui: *Ui, theme: *const themes.Theme, key: uis.Key, state: *Dropdown
     state.fresh = false;
 
     const fields = @import("infrastructure/ui/widgets/field.zig");
-    const messages = @import("domain/shared/messages.zig");
+    const messages = @import("domain/shared.zig").messages;
     const typed = try fields.field(ui, theme, .{ .name = "filter" }, &state.filter, .{ .placeholder = messages.text("widgets.dropdown.filter") });
     if (typed.changed) state.restart();
     const find = if (offer.levels) &leveled else &filtered;

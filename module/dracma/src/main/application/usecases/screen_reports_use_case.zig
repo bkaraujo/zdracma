@@ -14,8 +14,8 @@ const records = @import("application/usecases/records_use_case.zig");
 const worth = @import("application/usecases/worth_use_case.zig");
 const Ledger = @import("domain/ledger/ledger.zig").Ledger;
 const statements = @import("domain/ledger/statement.zig");
-const date = @import("domain/shared/date.zig");
-const Id = @import("domain/shared/id.zig").Id;
+const Id = @import("domain/shared.zig").id.Id;
+const date = @import("domain/shared.zig").date;
 
 /// A report of a year, as seen on `today`.
 pub const Yearly = struct { year: u16, today: date.Date };
