@@ -14,7 +14,7 @@ Na ordem em que as funções rodam: cada passo é chamado pelo anterior, pela me
 
 **Web** (sob `/api/v1/ledgers/{ledger}`)
 
-- **Ver os Parcelamentos:** `installments.js:draw` → `GET /installments` → `screen_routes.zig:installments` → `screen_routes.zig:partly` (lê só `entries_use_case.zig:installmentsPart`) → `entries_use_case.zig:installments` → `installment_plan.zig:of`
+- **Ver os Parcelamentos:** `installments.js:draw` → `GET /installments` → `screen_routes.zig:installments` → `screen_routes.zig:partly` (lê só `entries_use_case.zig:installmentsPart`) → `entries_use_case.zig:installments` → `installment/plan/month.zig:of`
 - **Abrir a compra:** `installments.js:row` → `entry.js:open`
 
 **Desktop**
@@ -26,8 +26,8 @@ Na ordem em que as funções rodam: cada passo é chamado pelo anterior, pela me
 
 ## Código
 
-- `module/dracma/src/main/domain/ledger/installments.zig`
-- `module/dracma/src/main/domain/ledger/installment_plan.zig`
+- `module/dracma/src/main/domain/ledger/installment.zig`
+- `module/dracma/src/main/domain/ledger/installment/plan.zig`
 - `module/dracma/src/main/infrastructure/ui/screens/form/installments.zig`
 - `module/dracma/src/main/infrastructure/http/server/screen_routes.zig`
 - `module/dracma/src/web/installments.js`

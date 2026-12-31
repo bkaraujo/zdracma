@@ -1,9 +1,11 @@
 //! The ledger of one owner: `Ledger`, everything it has in memory; `chart`, its accounts, how they are edited and
-//! excluded; `kind`, the natures and types of the accounts; `transaction`, what moves value between them.
+//! excluded; `kind`, the natures and types of the accounts; `transaction`, what moves value between them; `installment`,
+//! the purchases in installments.
 //!
 //! The public API of `ledger`: the files of `domain/ledger/` are private, and the build refuses them to the rest of the
 //! code (`layer`).
 pub const chart = @import("domain/ledger/chart.zig");
+pub const installment = @import("domain/ledger/installment.zig");
 pub const kind = @import("domain/ledger/kind.zig");
 pub const transaction = @import("domain/ledger/transaction.zig");
 const types = @import("domain/ledger/types.zig");

@@ -1,28 +1,13 @@
-//! Purchases in installments.
+//! The legs and the days of a purchase in installments.
 const std = @import("std");
 const Allocator = std.mem.Allocator;
 
 const date = @import("commons/time.zig").date;
 const charts = @import("domain/ledger/chart/types.zig");
+const Purchase = @import("domain/ledger/installment/types.zig").Purchase;
 const model = @import("domain/ledger/transaction/types.zig");
 const Leg = model.Leg;
-const Limit = @import("domain/shared.zig").limit.Limit;
-const ids = @import("domain/shared.zig").id;
 const money = @import("domain/shared.zig").money;
-
-/// How many installments a purchase may have; paid at once is none of them.
-pub const installment_count = Limit.of(.{ .id = "transaction.installments", .min = 2, .max = 999 });
-pub const max = installment_count.max;
-
-/// What `legs` shares: `amount` whole goes in the installments from `first` to `total`, out of `from` and into `to`.
-pub const Purchase = struct {
-    from: ids.Id,
-    to: ids.Id,
-    amount: money.Money,
-    total: u16,
-    first: u16 = 1,
-    source: ids.Source,
-};
 
 /// The pair of legs of each installment from `first` to `total`.
 pub fn legs(scratch: Allocator, purchase: Purchase) Allocator.Error![]Leg {

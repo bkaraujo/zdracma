@@ -140,7 +140,7 @@ const Decoder = struct {
         const first = comptime date.serial(.{ .year = 1, .month = 1, .day = 1 });
         const last = comptime date.serial(date.greatest);
         // The last installment of a purchase of the last day: once written, now refused, it is read as the last day.
-        const reached = comptime date.serial(date.addMonths(date.greatest, @import("domain/ledger/installments.zig").max));
+        const reached = comptime date.serial(date.addMonths(date.greatest, @import("domain/ledger.zig").installment.max));
         if (days < first or days > reached) return error.Invalid;
         return date.fromSerial(@min(days, last));
     }

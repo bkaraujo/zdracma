@@ -139,7 +139,7 @@ pub fn uneven(chart: *const Chart, scratch: Allocator, purchase: []const Leg, le
         if (balance(chart, same) != null or !oneDue(same)) return splits;
     }
 
-    const installments = @import("domain/ledger/installments.zig");
+    const installments = @import("domain/ledger/installment.zig");
     if (!installments.onCredit(chart, purchase)) return null;
     var others: Installments = .{ .sorted = sorted };
     var known: ?[]const Leg = null;

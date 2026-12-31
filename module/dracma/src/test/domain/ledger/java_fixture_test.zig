@@ -163,7 +163,7 @@ fn writeStatements(o: *Writer) !void {
 fn writeInstallments(o: *Writer) !void {
     var month: date.YearMonth = .{ .year = 2026, .month = 9 };
 
-    const installment_plan = @import("domain/ledger/installment_plan.zig");
+    const installment_plan = @import("domain/ledger.zig").installment.plan;
     while (date.until(month, .{ .year = 2027, .month = 8 }) >= 0) : (month = date.plus(month, 1)) {
         const found = try installment_plan.of(&o.b.ledger, o.b.scratch(), month);
         try o.w().writeAll("installments\t");
