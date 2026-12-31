@@ -68,9 +68,15 @@ pub fn read(gpa: Allocator, scratch: Allocator, conn: *persistence.Connection, l
     try fill(scratch, conn, &.{key}, kept, .{ .transactions = rows.read_transactions, .splits = rows.read_splits });
     try budgeted(scratch, conn, key, kept);
     try projected(scratch, conn, key, kept);
-    for (try all(scratch, conn, key, Read(@import("domain/importing/rule.zig").Rule, 4, rows.rule, rows.read_rules))) |rule| try kept.rules.put(rule);
+    try ruled(scratch, conn, key, kept);
     logger.debug(module_name, "ledger read ({d} transactions)", .{kept.transactions.all().len});
     return replica;
+}
+
+/// The rules of the import, into `kept`.
+fn ruled(scratch: Allocator, conn: *persistence.Connection, key: []const u8, kept: *Ledger) !void {
+    const Rule = @import("domain/importing/rule.zig").Rule;
+    for (try all(scratch, conn, key, Read(Rule, 6, rows.rule, rows.read_rules))) |rule| try kept.rules.put(rule);
 }
 
 /// The projects, their groups and items, into `kept`.
@@ -134,6 +140,7 @@ pub fn part(gpa: Allocator, scratch: Allocator, conn: *persistence.Connection, a
     }
     if (asked.part.budgets) try budgeted(scratch, conn, asked.key, kept);
     if (asked.part.projects) try projected(scratch, conn, asked.key, kept);
+    if (asked.part.rules) try ruled(scratch, conn, asked.key, kept);
     switch (asked.part.listed) {
         .none => {},
         .account => |of| {

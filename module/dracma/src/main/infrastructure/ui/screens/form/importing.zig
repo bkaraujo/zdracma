@@ -1,4 +1,4 @@
-// imports: 18
+// imports: 19
 //! Importação, in the steps Arquivo, Revisão and Importado: the file to read, chosen or typed as its
 //! path, with the password of the PDF when it asks; then the review of the
 //! document read, into the account most likely; and, once imported, how many lines were written. Nothing is written
@@ -62,10 +62,21 @@ pub const Importing = struct {
     scroll: lists.Scroll = .{},
     edits: reviewing.Edits,
     chooser: choosers.FilePick,
+    /// The tab shown: Importar or Prefixos.
+    tab: usize = 0,
+    prefixes: @import("infrastructure/ui/screens/form/prefixes.zig").Prefixes,
 
     pub fn init(gpa: std.mem.Allocator) Importing {
         const edits: reviewing.Edits = .{ .category = .init(gpa) };
-        return .{ .arena = .init(gpa), .path = .init(gpa), .password = .init(gpa), .edits = edits, .chooser = .init(gpa), .reading = .init(gpa) };
+        return .{
+            .arena = .init(gpa),
+            .path = .init(gpa),
+            .password = .init(gpa),
+            .edits = edits,
+            .chooser = .init(gpa),
+            .reading = .init(gpa),
+            .prefixes = .init(gpa),
+        };
     }
 
     pub fn deinit(self: *Importing) void {
@@ -76,9 +87,20 @@ pub const Importing = struct {
         self.edits.category.deinit();
         self.chooser.deinit();
         self.reading.deinit();
+        self.prefixes.deinit();
     }
 
+    /// The tabs Importar and Prefixos, and the one chosen under them.
     pub fn build(self: *Importing, ui: *Ui, theme: *const Theme, context: *Context) !void {
+        const tab_bars = @import("infrastructure/ui/widgets/tabs.zig");
+        const tabs = [_][]const u8{ messages.text("importing.ui.tab.import"), messages.text("importing.ui.tab.prefixes") };
+        _ = try tab_bars.tabs(ui, theme, .{ .name = "tabs" }, &tabs, &self.tab);
+        if (self.tab == 1) return self.prefixes.build(ui, theme, context);
+        return self.steppedBuild(ui, theme, context);
+    }
+
+    /// The import, in its three steps.
+    fn steppedBuild(self: *Importing, ui: *Ui, theme: *const Theme, context: *Context) !void {
         _ = try ui.open(.{ .name = "screen" }, .{ .width = .{ .grow = 1 }, .height = .{ .grow = 1 }, .gap = ui.px(theme.space.medium) });
         if (self.wait.take(context)) |answer| {
             if (answer.refusal) |found| try self.refuse(context, .{ .refusal = found, .index = null }) else self.written();
@@ -102,6 +124,7 @@ pub const Importing = struct {
     }
 
     pub fn overlays(self: *Importing, ui: *Ui, theme: *const Theme, context: *Context) !void {
+        if (self.tab == 1) return self.prefixes.overlays(ui, theme, context);
         if (self.read) |found| if (found.chosen) |chosen| try reviewing.popup(ui, theme, context, chosen, &self.edits);
         const path = try self.chooser.build(ui, theme, context.book.io, context.scratch) orelse return;
         try self.path.set(path);
@@ -188,7 +211,7 @@ pub const Importing = struct {
         try self.typeAhead(review);
     }
 
-    /// A field of description for each line, with the one suggested.
+    /// A field of description for each line, with that of its prefix or the one suggested.
     fn typeAhead(self: *Importing, review: reviews.Review) !void {
         self.untype();
         const gpa = self.path.gpa;
@@ -196,7 +219,7 @@ pub const Importing = struct {
         for (typed) |*editor| editor.* = .init(gpa);
         self.edits.descriptions = typed;
         for (typed, review.lines) |*editor, line| {
-            if (line.suggestion.descriptions.len > 0) try editor.set(line.suggestion.descriptions[0]);
+            if (line.described()) |text| try editor.set(text);
         }
     }
 

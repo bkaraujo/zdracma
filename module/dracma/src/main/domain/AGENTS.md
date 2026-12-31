@@ -135,8 +135,8 @@ Projeto é um planejamento simples, sem a formalidade do orçamento: sem datas. 
 - Situação: **fechada** (mês fechado), **duplicada** (já há na conta tantas linhas de mesma data, valor e nome; ou crédito já lançado como estorno de mesma data e valor) ou **nova**.
 - Categoria proposta: regra, senão histórico, senão nenhuma; conta inativa (ou sob uma inativa) nunca é proposta.
 - Chave do nome no histórico: sem acento, maiúsculas, só palavras de 2+ letras, sem o prefixo da maquininha (IFD, PAG, PG, EC, MP).
-- Regra: prefixo de 3–80, composto (NFC), maiúsculo, único; categoria ativa abaixo de uma raiz; vence o maior prefixo; conta os usos.
-- Confirmação: tudo ou nada; só linhas novas; gera transação de 2 pernas com o nome do banco, cortado em 80 caracteres (sem descrição, repete o nome).
+- Regra (na tela, Prefixo): prefixo de 3–80, composto (NFC), maiúsculo, único; dá descrição, categoria e anotação, ao menos uma; categoria ativa abaixo de uma raiz (a que ficou inativa depois continua na regra que já a tinha, e não é proposta); vence o maior prefixo; conta toda linha importada em que valeu. Conta excluída sai da regra, que sai junto se não sobrar nada.
+- Confirmação: tudo ou nada; só linhas novas; gera transação de 2 pernas com o nome do banco, cortado em 80 caracteres (sem descrição, repete o nome) e a anotação da regra.
 - Crédito pode estornar compra paga pela conta nos 12 meses anteriores: parcela inteira se os itens somam o crédito; senão reembolso de item com memo e valor ≥ crédito. Inteiras primeiro, depois as mais recentes. Compra de projeto arquivado, ou cujo crédito passaria do valor pago com o já devolvido, não é oferecida.
 
 ### Configurações

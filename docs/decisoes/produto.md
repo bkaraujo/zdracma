@@ -51,6 +51,7 @@
 | 25/12/2026 | Textos em `pt_BR` e `en_US`, fora do código. |
 | 24/12/2026 | Importar arquivo é um pedido comum, sem limite próprio de threads. |
 | 29/12/2026 | O plano de contas tem no máximo 3 níveis, contando a raiz: "não deve ser possível cadastrar 4to nível de conta". O que já estava mais fundo continua lido, renomeado e trazido para cima. |
+| 31/12/2026 | O prefixo de importação dá à linha descrição, categoria e anotação, cada uma opcional e ao menos uma preenchida; vale o prefixo mais longo, e sem categoria nele ela vem do histórico. Regras aprovadas pelo dono. |
 
 ## Em aberto (sem decisão)
 

@@ -1,4 +1,5 @@
-//! Rules of category: a name that starts with the prefix goes to the category.
+//! Rules of import: a line whose name starts with the prefix takes the description, the category and the note the rule
+//! has.
 const std = @import("std");
 const Allocator = std.mem.Allocator;
 
@@ -17,12 +18,24 @@ pub const rule_prefix = Limit.of(.{ .id = "rule.prefix", .min = 3, .max = 80 });
 pub const prefix_min = rule_prefix.min;
 pub const prefix_max = rule_prefix.max;
 
-/// `uses` counts the lines imported to the category of the rule.
-pub const Rule = struct { id: Id, prefix: []const u8, category: Id, uses: u32 = 0 };
+/// Of `category`, `description` and `note` at least one is there; `uses` counts the lines imported it was applied to.
+pub const Rule = struct {
+    id: Id,
+    prefix: []const u8,
+    category: ?Id = null,
+    description: ?[]const u8 = null,
+    note: ?[]const u8 = null,
+    uses: u32 = 0,
+
+    /// Whether it gives nothing to a line.
+    pub fn empty(self: Rule) bool {
+        return self.category == null and self.description == null and self.note == null;
+    }
+};
 
 /// The rules of a ledger, by id.
 pub const Rules = struct {
-    /// Owns the prefixes; what is replaced lives until `deinit`.
+    /// Owns the texts; what is replaced lives until `deinit`.
     arena: std.heap.ArenaAllocator,
     map: std.array_hash_map.Auto(Id, Rule) = .empty,
 
@@ -38,6 +51,8 @@ pub const Rules = struct {
         const arena = self.arena.allocator();
         var copy = rule;
         copy.prefix = try arena.dupe(u8, rule.prefix);
+        if (rule.description) |text| copy.description = try arena.dupe(u8, text);
+        if (rule.note) |text| copy.note = try arena.dupe(u8, text);
         try self.map.put(arena, copy.id, copy);
     }
 
@@ -45,14 +60,17 @@ pub const Rules = struct {
         _ = self.map.orderedRemove(id);
     }
 
-    /// The rules of accounts that go.
+    /// The rules lose the accounts that go; one left with nothing to give goes too.
     pub fn removeCategories(self: *Rules, accounts: []const Id) void {
         for (accounts) |account| {
             var left = self.map.count();
             while (left > 0) {
                 left -= 1;
-                const rule = self.map.values()[left];
-                if (ids.eql(rule.category, account)) self.remove(rule.id);
+                const rule = &self.map.values()[left];
+                const category = rule.category orelse continue;
+                if (!ids.eql(category, account)) continue;
+                rule.category = null;
+                if (rule.empty()) self.remove(rule.id);
             }
         }
     }
@@ -87,10 +105,10 @@ pub fn isCategory(chart: *const Chart, account: Id) bool {
     return found.parent != null and !chart.frozen(account);
 }
 
-/// A rule as it is asked for, its prefix as typed: `save` cleans and checks it.
-pub const Spec = struct { id: Id, prefix: []const u8, category: Id };
+/// A rule as it is asked for, its texts as typed: `save` cleans and checks it.
+pub const Spec = struct { id: Id, prefix: []const u8, category: ?Id = null, description: ?[]const u8 = null, note: ?[]const u8 = null };
 
-/// A new rule, or the new prefix and category of the one of `id`, which keeps its uses.
+/// A new rule, or what the one of `id` is now, which keeps its uses.
 pub fn save(rules: *const Rules, chart: *const Chart, a: Allocator, spec: Spec) Allocator.Error!Outcome(Rule) {
     const prefix = try texts.upper(a, try texts.compose(a, texts.strip(spec.prefix)));
     if (prefixRefusal(prefix)) |refused| return .{ .refused = refused };
@@ -98,12 +116,30 @@ pub fn save(rules: *const Rules, chart: *const Chart, a: Allocator, spec: Spec) 
         if (ids.eql(other.id, spec.id) or !std.mem.eql(u8, other.prefix, prefix)) continue;
         return .{ .refused = Refusal.rule("rule.prefix.repeated").with("prefix", .{ .text = prefix }) };
     }
-    if (!isCategory(chart, spec.category)) return .{ .refused = .validation("rule.category.invalid") };
-    const uses = if (rules.map.get(spec.id)) |stored| stored.uses else 0;
-    return .{ .done = .{ .id = spec.id, .prefix = prefix, .category = spec.category, .uses = uses } };
+    if (spec.category) |category| {
+        if (!isCategory(chart, category) and !keeps(rules, chart, spec.id, category)) return .{ .refused = .validation("rule.category.invalid") };
+    }
+
+    const check = @import("domain/ledger/check.zig");
+    const result: Rule = .{
+        .id = spec.id,
+        .prefix = prefix,
+        .category = spec.category,
+        .description = try check.optional(a, spec.description),
+        .note = try check.optional(a, spec.note),
+        .uses = if (rules.map.get(spec.id)) |stored| stored.uses else 0,
+    };
+    if (check.lengths(result.description, null, result.note)) |refused| return .{ .refused = refused };
+    return if (result.empty()) .{ .refused = .validation("rule.empty") } else .{ .done = result };
 }
 
-/// The new prefix and category of a rule that exists.
+/// Whether the rule has the category already: one made inactive after it stays, though no other rule may take it.
+fn keeps(rules: *const Rules, chart: *const Chart, id: Id, category: Id) bool {
+    const stored = rules.map.get(id) orelse return false;
+    return ids.eql(stored.category orelse return false, category) and chart.find(category) != null;
+}
+
+/// What a rule that exists is now.
 pub fn update(rules: *const Rules, chart: *const Chart, a: Allocator, spec: Spec) Allocator.Error!Outcome(Rule) {
     if (!rules.map.contains(spec.id)) return .{ .refused = missing(spec.id) };
     return save(rules, chart, a, spec);

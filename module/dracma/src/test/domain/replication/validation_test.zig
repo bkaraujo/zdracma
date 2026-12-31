@@ -207,6 +207,8 @@ test "what breaks the rules of the domain is refused, as the screens would refus
     try equalText("project.item.not_found", try check(replica, scratch, .{ .item_deleted = .{ .id = unknown } }));
     try equalText("rule.prefix.too_short", try check(replica, scratch, .{ .rule_saved = .{ .id = unknown, .prefix = "AB", .category = expense } }));
     try equalText("rule.not_found", try check(replica, scratch, .{ .rule_deleted = .{ .id = unknown } }));
+    try equalText("rule.empty", try check(replica, scratch, .{ .rule_saved = .{ .id = unknown, .prefix = "ABC" } }));
+    try equalText("", try check(replica, scratch, .{ .rule_saved = .{ .id = unknown, .prefix = "ABC", .note = "Conferir" } }));
 }
 
 test "a transaction held in the queue of conflicts may be discarded" {

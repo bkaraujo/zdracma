@@ -55,10 +55,45 @@ pub const ImportLine = struct {
     color: u32 = 0,
     source: Source = .none,
     description: []const u8 = "",
+    /// Of the prefix the name starts with: the note the line is written with, and the prefix itself; blank without one.
+    note: []const u8 = "",
+    prefix: []const u8 = "",
     pub const protobuf = .{
         .index = 1, .day = .{ 2, .sint }, .name = .{ 3, .string }, .amount = .{ 4, .sint }, .status = 5, .include = 6, .category = 7,
         .category_name = .{ 8, .string }, .color = 9, .source = 10, .description = .{ 11, .string },
+        .note = .{ 12, .string }, .prefix = .{ 13, .string },
     };
+};
+
+/// A prefix as it is saved: the category, the description and the note are optional, one of them at least.
+pub const ImportPrefixSpec = struct {
+    prefix: []const u8 = "",
+    description: []const u8 = "",
+    category: ?Id = null,
+    note: []const u8 = "",
+    pub const protobuf = .{ .prefix = .{ 1, .string }, .description = .{ 2, .string }, .category = 3, .note = .{ 4, .string } };
+};
+
+/// A prefix of the list: what it gives to the lines whose name starts with it (blank what it does not fill), the category
+/// under its groups, and how many lines it was applied to.
+pub const ImportPrefix = struct {
+    id: Id = @splat(0),
+    prefix: []const u8 = "",
+    description: []const u8 = "",
+    category: ?Id = null,
+    category_name: []const u8 = "",
+    note: []const u8 = "",
+    uses: u32 = 0,
+    pub const protobuf = .{
+        .id = 1, .prefix = .{ 2, .string }, .description = .{ 3, .string }, .category = 4, .category_name = .{ 5, .string },
+        .note = .{ 6, .string }, .uses = 7,
+    };
+};
+
+/// Prefixos: those with what was searched, in alphabetical order.
+pub const ImportPrefixes = struct {
+    prefixes: []const ImportPrefix = &.{},
+    pub const protobuf = .{ .prefixes = 1 };
 };
 
 /// An account the document may go into.
@@ -131,6 +166,8 @@ pub fn reviewOf(scratch: Allocator, found: reviews.Review) Allocator.Error!Impor
         .color = line.color,
         .source = @enumFromInt(@intFromEnum(line.source)),
         .description = line.description,
+        .note = line.note,
+        .prefix = line.prefix,
     };
     const document = found.document;
     return .{
@@ -153,6 +190,20 @@ pub fn reviewOf(scratch: Allocator, found: reviews.Review) Allocator.Error!Impor
     };
 }
 
+pub fn prefixesOf(scratch: Allocator, found: []const @import("application/usecases/importing_use_case.zig").Prefix) Allocator.Error!ImportPrefixes {
+    const prefixes = try scratch.alloc(ImportPrefix, found.len);
+    for (prefixes, found) |*slot, each| slot.* = .{
+        .id = each.id,
+        .prefix = each.prefix,
+        .description = each.description orelse "",
+        .category = each.category,
+        .category_name = each.category_name,
+        .note = each.note orelse "",
+        .uses = each.uses,
+    };
+    return .{ .prefixes = prefixes };
+}
+
 pub fn conflictsOf(scratch: Allocator, found: []const reviews.Held) Allocator.Error!Conflicts {
     const held = try scratch.alloc(Held, found.len);
     for (held, found) |*slot, each| slot.* = .{
@@ -166,6 +217,10 @@ pub fn conflictsOf(scratch: Allocator, found: []const reviews.Held) Allocator.Er
 }
 
 // From the wire.
+
+pub fn prefixFrom(id: Id, sent: ImportPrefixSpec) @import("domain/importing/rule.zig").Spec {
+    return .{ .id = id, .prefix = sent.prefix, .category = sent.category, .description = sent.description, .note = sent.note };
+}
 
 pub fn choicesFrom(scratch: Allocator, file: ImportFile) Allocator.Error![]const reviews.Choice {
     const result = try scratch.alloc(reviews.Choice, file.choices.len);

@@ -20,7 +20,7 @@
 
 `wire/report_wire.zig`: os relatórios calculados no servidor (Início, Evolução, Patrimônio); fração em centésimos de ponto percentual. As funções `*From` leem de volta no desktop e recusam o que não tem o tamanho de um relatório.
 
-`wire/import_wire.zig`: Importação (o arquivo enviado e as escolhas, a revisão calculada) e Conflitos.
+`wire/import_wire.zig`: Importação (o arquivo enviado e as escolhas, a revisão calculada, os prefixos) e Conflitos.
 
 `wire/web_schema.zig`: escreve em compile time o `wire.js` do cliente web a partir das mesmas structs (todo struct público com declaração `protobuf` dos arquivos de `wire/`); campo novo em Zig chega ao navegador sem cópia à mão.
 

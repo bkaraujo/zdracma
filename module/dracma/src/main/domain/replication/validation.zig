@@ -109,7 +109,13 @@ fn archivedRefusal(store: anytype, spec: @import("domain/projects/store.zig").Ar
 
 /// The uses are those sent: an import counts them there.
 fn ruleOf(ledger: anytype, scratch: Allocator, sent: rules.Rule) Allocator.Error!Outcome {
-    const spec: rules.Spec = .{ .id = sent.id, .prefix = sent.prefix, .category = sent.category };
+    const spec: rules.Spec = .{
+        .id = sent.id,
+        .prefix = sent.prefix,
+        .category = sent.category,
+        .description = sent.description,
+        .note = sent.note,
+    };
     var outcome = try rules.save(&ledger.rules, &ledger.chart, scratch, spec);
     if (outcome == .done) outcome.done.uses = sent.uses;
     return decided(.rule_saved, outcome);

@@ -26,7 +26,23 @@ Inferência, não medido: que PDFs reais, maiores que os de teste, também sejam
 
 ## Telas
 
-Passos Arquivo, Revisão e Importado. Na revisão, caixa, descrição e categoria ficam na própria linha; Importar só vale com toda linha marcada com categoria. No desktop o arquivo é escolhido nas pastas (a partir de Downloads) ou digitado.
+Duas abas, Importar e Prefixos.
+
+**Importar:** passos Arquivo, Revisão e Importado. Na revisão, caixa, descrição e categoria ficam na própria linha; Importar só vale com toda linha marcada com categoria. No desktop o arquivo é escolhido nas pastas (a partir de Downloads) ou digitado.
+
+**Prefixos:** a lista dos prefixos do livro, com busca, e os diálogos para criar, editar e excluir.
+
+## Prefixos
+
+O prefixo dá à linha importada a descrição, a categoria e a anotação que tem preenchidas.
+
+- Cada um dos três é opcional, mas ao menos um tem de estar preenchido.
+- Vale para a linha cujo nome no banco começa com o prefixo, sem diferenciar maiúsculas. Quando mais de um serve, vale o mais longo.
+- Sem categoria no prefixo, ela vem do histórico, como nas outras linhas.
+- Na revisão, descrição e categoria vêm preenchidas e podem ser mudadas; apagar a descrição volta à do prefixo. A anotação só aparece, e se muda depois, no lançamento.
+- Usos conta as linhas importadas em que o prefixo valeu, mesmo com a categoria trocada na revisão.
+- Categoria excluída sai do prefixo; se ele não tinha mais nada, é excluído junto. Categoria inativa continua no prefixo que já a tinha, mas não é sugerida.
+- Excluir o prefixo não muda o que já foi importado.
 
 ## Caminhos
 
@@ -36,18 +52,28 @@ Na ordem em que as funções rodam: cada passo é chamado pelo anterior, pela me
 
 - **Ler o arquivo e conferir:** `import.js:review` → `POST /import/review` → `screen_routes.zig:importReview` → `screen_routes.zig:readFile` → `importing/reader.zig:read`; depois `review_use_case.zig:review` → `importing/review.zig:likely` (a conta) e `importing/review.zig:review` (as linhas)
 - **Importar:** `import.js:importLines` → `POST /import/confirm` → `screen_routes.zig:importConfirm` → *gravar* com `screen_routes.zig:importSaved` → `review_use_case.zig:specOf` → `change_use_case.zig:importLines` → `importing/confirm.zig:confirm`
+- **Ver os prefixos:** `import.js:list` → `GET /import/prefixes` → `screen_routes.zig:prefixList` → `importing_use_case.zig:prefixes`
+- **Criar ou editar um prefixo:** `import.js:form` → `POST /import/prefixes` ou `PUT /import/prefixes/{prefixo}` → `screen_routes.zig:createPrefix` ou `screen_routes.zig:changePrefix` → *gravar* com `screen_routes.zig:prefixSaved` → `change_use_case.zig:saveRule` → `importing/rule.zig:save`
+- **Excluir um prefixo:** `import.js:remove` → `DELETE /import/prefixes/{prefixo}` → `screen_routes.zig:deletePrefix` → *gravar* com `change_use_case.zig:deleteRule`
 
 **Desktop**
 
 - **Ler o arquivo:** `importing.zig:load` → `runner.zig:ask` (fila local) → `importing.zig:readFile` → `importing/reader.zig:read`
 - **Conferir:** `importing.zig:arrived` → `importing.zig:guess` → `importing.zig:choose` → `importing.zig:reviewed` → `importing/review.zig:review`
 - **Importar:** `importing.zig:act` → `importing.zig:write` → `actions.zig:importLines`
+- **Ver os prefixos:** `prefixes.zig:build` → `importing_use_case.zig:prefixes`
+- **Criar ou editar um prefixo:** `prefix_form.zig:save` → `actions.zig:saveRule` → `change_use_case.zig:saveRule`
+- **Excluir um prefixo:** `prefix_removal.zig:delete` → `actions.zig:deleteRule` → `change_use_case.zig:deleteRule`
 
 ## Código
 
 - `module/dracma/src/main/infrastructure/importing/reader.zig`
 - `module/dracma/src/main/infrastructure/importing/layout/`
 - `module/dracma/src/main/domain/importing/`
+- `module/dracma/src/main/application/usecases/importing_use_case.zig`
 - `module/dracma/src/main/infrastructure/ui/screens/form/importing.zig`
+- `module/dracma/src/main/infrastructure/ui/screens/form/prefixes.zig`
+- `module/dracma/src/main/infrastructure/ui/screens/form/prefix_form.zig`
+- `module/dracma/src/main/infrastructure/ui/screens/dialog/prefix_removal.zig`
 - `module/dracma/src/main/infrastructure/http/server/screen_routes.zig`
 - `module/dracma/src/web/import.js`

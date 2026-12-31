@@ -348,11 +348,19 @@ pub const Book = struct {
     /// Applies the events of a change to the ledger in memory.
     fn keep(self: *Book, scratch: Allocator, list: []const events.Event, payloads: []const events.Payload) !void {
         const reduce = @import("domain/replication/reduce.zig");
+        const created = self.creates(payloads);
         for (list) |event| _ = try reduce.receive(&self.replica, scratch, event);
         self.version +%= 1;
         self.said +%= 1;
         self.notice = try .of(payloads);
+        if (created) self.notice.set(messages.text("shell.notice.rule.created"));
         if (self.record) |record| for (payloads) |payload| try record.list.append(record.arena, try copies.deep(record.arena, payload));
+    }
+
+    /// Whether the change is a prefix of the import the ledger does not have yet: its event is that of one changed.
+    fn creates(self: *const Book, payloads: []const events.Payload) bool {
+        if (payloads.len != 1 or payloads[0] != .rule_saved) return false;
+        return !self.replica.ledger.rules.map.contains(payloads[0].rule_saved.id);
     }
 
     /// Reads the ledger as it is kept, for the next frame.

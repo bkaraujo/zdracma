@@ -133,6 +133,24 @@ pub const ChangeUseCase = struct {
         return .{ .refusal = refused };
     }
 
+    /// A new prefix of the import when `new`, else the prefix changed.
+    pub fn saveRule(self: ChangeUseCase, scratch: Allocator, spec: @import("domain/importing/rule.zig").Spec, new: bool) !?Refusal {
+        const rules = @import("domain/importing/rule.zig");
+        const chart = &self.book.ledger().chart;
+        const stored = &self.book.ledger().rules;
+        const decided = if (new) try rules.save(stored, chart, scratch, spec) else try rules.update(stored, chart, scratch, spec);
+        return written(self.book, scratch, .rule_saved, decided);
+    }
+
+    /// Deletes a prefix; what was imported with it stays as it is.
+    pub fn deleteRule(self: ChangeUseCase, scratch: Allocator, id: ids.Id) !?Refusal {
+        const rules = @import("domain/importing/rule.zig");
+        switch (rules.delete(&self.book.ledger().rules, id)) {
+            .done => |gone| return self.book.write(scratch, &.{.{ .rule_deleted = .{ .id = gone } }}),
+            .refused => |refused| return refused,
+        }
+    }
+
     /// Discards a transaction held in the queue of conflicts; what the ledger has of it stays.
     pub fn discard(self: ChangeUseCase, scratch: Allocator, id: ids.Id) !?Refusal {
         return self.book.write(scratch, &.{.{ .conflict_discarded = .{ .id = id } }});

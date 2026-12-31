@@ -1346,6 +1346,64 @@ test "Importação: the file read and reviewed as the server computes it, lines 
     try b.waitSelector("[data-step=file]");
 }
 
+test "Prefixos: created, refused, searched, changed and deleted; the review takes what they have, and is computed again after a change" {
+    var setup: Setup = undefined;
+    try setup.init();
+    defer setup.deinit();
+    const b = &setup.browser;
+    var arena = std.heap.ArenaAllocator.init(gpa);
+    defer arena.deinit();
+    const a = arena.allocator();
+    try setup.seed();
+    try setup.open();
+    try b.go("/importacao");
+    try b.waitSelector("[data-step=file]");
+    _ = try b.text(a, pick_file_script, .{ "flash-2026-10.csv", @embedFile("fixtures/flash-statement-2026-10.csv") });
+    try b.click("[data-action=read]");
+    try b.waitSelector("[data-line=\"6\"]");
+    try b.wait("!document.querySelector('.under')");
+
+    try b.click("[role=tab][data-tab='1']");
+    try b.waitText("[data-empty]", "Nenhum prefixo cadastrado.");
+    try b.click("[data-action=new_prefix]");
+    try b.fill(".dialog input[name=prefix]", "posto");
+    try b.click(".dialog [data-action=confirm]");
+    try b.waitText(".dialog .said", "Preencha a descrição, a categoria ou a anotação.");
+    try b.fill(".dialog input[name=description]", "Combustível");
+    try b.fill(".dialog [data-combo=category] input", "merc");
+    try b.press(".dialog [data-combo=category] input", "Enter", false);
+    try b.fill(".dialog input[name=note]", "Carro");
+    try b.click(".dialog [data-action=confirm]");
+    try b.waitText(".toast:last-child .text", "Prefixo criado");
+    const cells = "return [...document.querySelector('[data-prefix=POSTO]').children].slice(0, 5).map((one) => one.textContent).join('|');";
+    try b.waitSelector("[data-prefix=POSTO]");
+    try equalText("POSTO|Combustível|Despesas › Mercado|Carro|0", try b.text(a, cells, .{}));
+
+    try b.click("[role=tab][data-tab='0']");
+    try b.waitText("[data-line=\"6\"] [data-note]", "Anotação: Carro");
+    try b.waitText("[data-line=\"6\"] [data-source]", "Prefixo POSTO");
+    try b.wait("document.querySelector('input[name=description-6]').value === 'Combustível'");
+
+    try b.click("[role=tab][data-tab='1']");
+    try b.waitSelector("[data-prefix=POSTO]");
+    try b.click("[data-prefix=POSTO] [data-action=edit]");
+    try b.wait("document.querySelector('.dialog [data-combo=category] input').value === 'Despesas › Mercado'");
+    try b.fill(".dialog [data-combo=category] input", "nenh");
+    try b.press(".dialog [data-combo=category] input", "Enter", false);
+    try b.click(".dialog [data-action=confirm]");
+    try b.waitText(".toast:last-child .text", "Prefixo alterado");
+    try b.waitText("[data-prefix=POSTO] > :nth-child(3)", "—");
+    try b.fill("input[name=search]", "nada");
+    try b.waitText("[data-empty]", "Nenhum prefixo encontrado.");
+    try b.fill("input[name=search]", "combustivel");
+    try b.waitSelector("[data-prefix=POSTO]");
+    try b.click("[data-prefix=POSTO] [data-action=delete]");
+    try b.waitText(".dialog h2", "Excluir prefixo");
+    try b.click(".dialog [data-action=confirm]");
+    try b.waitText(".toast:last-child .text", "Prefixo excluído");
+    try b.waitSelector("[data-empty]");
+}
+
 test "Importação: a line already in the book can't be chosen; Trocar arquivo goes back to Arquivo" {
     var setup: Setup = undefined;
     try setup.init();

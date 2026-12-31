@@ -5,6 +5,7 @@ const Allocator = std.mem.Allocator;
 const pending = @import("domain/importing/pending.zig");
 const Pending = pending.Pending;
 const reviews = @import("domain/importing/review.zig");
+const rules = @import("domain/importing/rule.zig");
 const model = @import("domain/ledger/transaction.zig");
 const links = @import("domain/projects/link.zig");
 pub const Link = links.Link;
@@ -26,6 +27,7 @@ pub fn write(into: *Pending, line: reviews.Line, entry: pending.Entry) Allocator
         .id = into.source.next(),
         .name = line.parsed.name,
         .description = if (description.len == 0) line.parsed.name else description,
+        .note = line.note(),
         .date = line.parsed.date,
         .legs = try legsOf(into, line.parsed.amount, category),
         .source = into.source,
@@ -34,7 +36,7 @@ pub fn write(into: *Pending, line: reviews.Line, entry: pending.Entry) Allocator
         .refused => |refused| return refused,
         .done => |done| done,
     };
-    try count(into, line.parsed.name, category);
+    if (line.rule) |rule| try count(into, rule);
     return keep(into, written, category, entry.link);
 }
 
@@ -48,11 +50,9 @@ fn legsOf(into: *Pending, amount: Money, category: Id) Allocator.Error![]const m
     });
 }
 
-/// The rule of the name is used when the line goes where it says.
-fn count(into: *Pending, name: []const u8, category: Id) Allocator.Error!void {
-    const found = try into.ledger.rules.of(into.a, name) orelse return;
-    if (!ids.eql(found.category, category)) return;
-    const slot = try into.changes.rules.getOrPutValue(into.a, found.id, found);
+/// The rule of the name is used by the line, whatever was changed in it by hand.
+fn count(into: *Pending, rule: rules.Rule) Allocator.Error!void {
+    const slot = try into.changes.rules.getOrPutValue(into.a, rule.id, rule);
     slot.value_ptr.uses += 1;
 }
 

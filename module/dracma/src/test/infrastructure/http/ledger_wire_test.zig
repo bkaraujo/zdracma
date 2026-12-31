@@ -43,6 +43,7 @@ const payloads = [_]events.Payload{
     .{ .item_saved = .{ .id = id(13), .project = id(11), .account = id(4), .description = "Piso", .expected = Money.of(500_00), .written = 2 } },
     .{ .item_deleted = .{ .id = id(13) } },
     .{ .rule_saved = .{ .id = id(14), .prefix = "UBER", .category = id(4), .uses = 5 } },
+    .{ .rule_saved = .{ .id = id(15), .prefix = "IFOOD", .description = "iFood", .note = "Pedido" } },
     .{ .rule_deleted = .{ .id = id(14) } },
     .{ .project_archived = .{ .project = id(11), .on = .{ .year = 2026, .month = 6, .day = 1 } } },
     .{ .project_archived = .{ .project = id(11), .on = null } },

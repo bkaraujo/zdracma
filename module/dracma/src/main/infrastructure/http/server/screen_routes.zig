@@ -92,6 +92,10 @@ pub const table = [_]struct { http.Method, []const u8, Call }{
     .{ .get, "/net-worth/memory", netWorthMemory },
     .{ .post, "/import/review", importReview },
     .{ .post, "/import/confirm", importConfirm },
+    .{ .get, "/import/prefixes", prefixList },
+    .{ .post, "/import/prefixes", createPrefix },
+    .{ .put, "/import/prefixes/{prefix}", changePrefix },
+    .{ .delete, "/import/prefixes/{prefix}", deletePrefix },
     .{ .get, "/conflicts", conflicts },
     .{ .post, "/conflicts/{transaction}/retry", retryConflict },
     .{ .delete, "/conflicts/{transaction}", discardConflict },
@@ -695,6 +699,54 @@ fn importConfirm(context: ?*anyopaque, req: *web.WebRequest) anyerror!http.Respo
 /// A file to import: what was read of it, and the message it came in, with the account and the choices.
 const ImportAsked = struct { document: @import("domain/importing/document.zig").Document, file: import_wire.ImportFile };
 
+/// Prefixos of Importação: those with the search of the query.
+fn prefixList(context: ?*anyopaque, req: *web.WebRequest) anyerror!http.Response {
+    const self = of(context);
+    const importing = @import("application/usecases/importing_use_case.zig");
+    const loaded = switch (try partly(self, req, importing.part)) {
+        .answer => |answer| return answer,
+        .ledger => |value| value,
+    };
+    const use_case: importing.ImportingUseCase = .{ .ledger = &loaded.replica.ledger };
+    const computed = try use_case.prefixes(req.arena, req.http.parameter("search") orelse "");
+    return try answers.encode(req.arena, .ok, try import_wire.prefixesOf(req.arena, computed));
+}
+
+fn createPrefix(context: ?*anyopaque, req: *web.WebRequest) anyerror!http.Response {
+    const self = of(context);
+    const body = answers.decode(import_wire.ImportPrefixSpec, req) orelse return http.Response.init(.bad_request, "");
+    const id = ids.random(self.io);
+    return changed(self, req, wire.Done{ .id = id }, .{ .prefix = .{ .create = import_wire.prefixFrom(id, body) } });
+}
+
+fn changePrefix(context: ?*anyopaque, req: *web.WebRequest) anyerror!http.Response {
+    const self = of(context);
+    const id = answers.idParam(req, "prefix") orelse return http.Response.init(.not_found, "");
+    const body = answers.decode(import_wire.ImportPrefixSpec, req) orelse return http.Response.init(.bad_request, "");
+    return changed(self, req, wire.Done{ .id = id }, .{ .prefix = .{ .change = import_wire.prefixFrom(id, body) } });
+}
+
+fn deletePrefix(context: ?*anyopaque, req: *web.WebRequest) anyerror!http.Response {
+    const self = of(context);
+    const id = answers.idParam(req, "prefix") orelse return http.Response.init(.not_found, "");
+    return changed(self, req, wire.Done{ .id = id }, .{ .prefix = .{ .delete = id } });
+}
+
+/// What is asked of a prefix of the import.
+const PrefixAsked = union(enum) {
+    create: @import("domain/importing/rule.zig").Spec,
+    change: @import("domain/importing/rule.zig").Spec,
+    delete: ids.Id,
+};
+
+fn prefixSaved(use_case: anytype, arena: Allocator, asked: PrefixAsked) !?Refusal {
+    return switch (asked) {
+        .create => |spec| use_case.saveRule(arena, spec, true),
+        .change => |spec| use_case.saveRule(arena, spec, false),
+        .delete => |id| use_case.deleteRule(arena, id),
+    };
+}
+
 /// The lines chosen written by the use case of changes; "Linha N" in the refusal of one of them.
 fn importSaved(use_case: anytype, ledger: anytype, arena: Allocator, asked: ImportAsked, io: std.Io) !?Refusal {
     const computed: reviewing.ReviewUseCase = .{ .ledger = ledger };
@@ -764,6 +816,7 @@ const Asked = union(enum) {
     item_save: struct { spec: @import("domain/projects/item.zig").Spec, new: bool },
     budget: BudgetAsked,
     import_lines: ImportAsked,
+    prefix: PrefixAsked,
     retry: ids.Id,
     discard: ids.Id,
     drawer: DrawerAsked,
@@ -795,7 +848,8 @@ fn changed(self: *ScreenRoutes, req: *web.WebRequest, done: anytype, asked: Aske
         .item_save => |given| try use_case.saveItem(req.arena, given.spec, given.new),
         .budget => |spec| try budgetSaved(use_case, &loaded.replica.ledger, req.arena, spec),
         .import_lines => |spec| try importSaved(use_case, &loaded.replica.ledger, req.arena, spec, self.io),
-        .retry => |id| if (loaded.replica.held.find(id)) |held| try use_case.retry(req.arena, held.*) else decided(&loaded.replica.ledger, id),
+        .prefix => |given| try prefixSaved(use_case, req.arena, given),
+        .retry => |id| try retried(use_case, &loaded.replica, req.arena, id),
         .discard => |id| try use_case.discard(req.arena, id),
     };
     if (refused) |refusal| {
@@ -806,6 +860,12 @@ fn changed(self: *ScreenRoutes, req: *web.WebRequest, done: anytype, asked: Aske
 
     const views = @import("infrastructure/http/server/kept_views.zig");
     return views.answer(self.*, req, &loaded, done, plain);
+}
+
+/// Tries again a transaction held in the queue of conflicts.
+fn retried(use_case: anytype, replica: *const replicas.Replica, arena: Allocator, id: ids.Id) !?Refusal {
+    const held = replica.held.find(id) orelse return decided(&replica.ledger, id);
+    return use_case.retry(arena, held.*);
 }
 
 /// One no longer held was decided meanwhile: written, there is nothing left to do; discarded, it is gone.

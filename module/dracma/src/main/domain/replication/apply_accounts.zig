@@ -52,12 +52,16 @@ pub fn budgeted(replica: *Replica, scratch: Allocator, budget: budgets.Budget) A
     try replica.ledger.budgets.put(.{ .year = budget.year, .items = kept.items });
 }
 
-/// A rule of an account that is gone follows its redirect, or is dropped.
+/// The category of a rule follows the redirect of an account that is gone, or is dropped; so is a rule left with nothing.
 pub fn ruled(replica: *Replica, rule: rules.Rule) Allocator.Error!void {
     if (replica.deleted.contains(rule.id)) return;
     var moved = rule;
-    moved.category = replica.redirected(rule.category);
-    if (replica.ledger.chart.find(moved.category) != null) try replica.ledger.rules.put(moved);
+    if (rule.category) |category| {
+        const into = replica.redirected(category);
+        moved.category = if (replica.ledger.chart.find(into) != null) into else null;
+    }
+    if (moved.empty()) return replica.ledger.rules.remove(rule.id);
+    try replica.ledger.rules.put(moved);
 }
 
 pub fn ruleDeleted(replica: *Replica, id: ids.Id) Allocator.Error!void {

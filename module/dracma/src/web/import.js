@@ -1,11 +1,14 @@
 /*
- * Importação, after the prototype, in the shell: the steps Arquivo, Revisão and Importado. Arquivo takes the file of the
- * bank (and the password of the PDF, when it asks); Revisão shows what it is, the account it goes into, whether its
- * lines add up to the total it declares, and each line with its description, its category (suggested by a rule or by
- * the history, or chosen) and whether it is imported; the foot says how many go, their total and why Importar can't go
- * yet. Nothing is written before Importar. Buscar shows only the lines with what is typed, as on the desktop.
+ * Importação, after the prototype, in the shell, in two tabs. Importar has the steps Arquivo, Revisão and Importado.
+ * Arquivo takes the file of the bank (and the password of the PDF, when it asks); Revisão shows what it is, the account
+ * it goes into, whether its lines add up to the total it declares, and each line with its description, its category
+ * (suggested by a prefix or by the history, which it says under it, or chosen), the note of its prefix and whether it is
+ * imported; the foot says how many go, their total and why Importar can't go yet. Nothing is written before Importar.
+ * Buscar shows only the lines with what is typed, as on the desktop.
  * The server reads the file and computes the review with every choice made (POST /import/review), and writes the lines
  * chosen (POST /import/confirm): the screen only draws what comes and sends what is chosen.
+ * Prefixos lists the prefixes of the ledger that have what is in Buscar (GET /import/prefixes), with what each gives to
+ * the lines whose name starts with it, and creates, changes and deletes them in dialogs.
  */
 (() => {
     "use strict";
@@ -21,6 +24,12 @@
     let asked = 0;
     let shown = null;
     let search = "";
+    /** The tab shown: Importar, or Prefixos. */
+    let tab = 0;
+    /** Only the answer of the last list of prefixes asked is drawn. */
+    let listed = 0;
+    /** The prefixes changed since the review was computed: it is asked again when it shows. */
+    let stale = false;
     /** The accounts that may be a category, with their groups. */
     let categories = null;
 
@@ -40,12 +49,15 @@
     const reset = () => {
         // The answer of a review still on its way is of the file left.
         asked += 1;
+        stale = false;
         Object.assign(state, {name: "", bytes: null, password: "", review: null, account: null, accept: false, done: null, said: ""});
         state.choices.clear();
         render();
     };
     App.on("owner", () => {
         categories = null;
+        listed += 1;
+        tab = 0;
         reset();
     });
 
@@ -196,6 +208,12 @@
         return combo;
     };
 
+    /** Where the category of a line comes from: "Prefixo IFOOD" or "Histórico"; blank for one chosen, or none. */
+    const sourceOf = (line) => {
+        if (line.source === "rule") return App.t("importing.ui.source.rule", {prefix: line.prefix});
+        return line.source === "history" ? App.t("importing.ui.source.history") : "";
+    };
+
     const row = (line) => {
         const fresh = line.status === "new";
         const check = h("input", {type: "checkbox", "aria-label": App.t("importing.ui.import_line", {name: line.name})});
@@ -204,9 +222,13 @@
         const description = h("input", {name: `description-${line.index}`, placeholder: App.t("importing.ui.description.optional"), value: line.description,
             autocomplete: "off", "aria-label": App.t("importing.ui.description_of", {name: line.name})});
         description.addEventListener("change", () => choose(line, {description: description.value}));
+        const note = line.note ? App.t("importing.ui.note_of", {note: line.note}) : "";
+        const source = sourceOf(line);
+        // With one of them both have their place, so the two fields of the row stay side by side.
+        const under = (name, text) => note || source ? h("span.caption.under", {[`data-${name}`]: "", title: text}, text) : null;
         return h("div.line", {"data-line": line.index, class: fresh ? "" : "off"},
-            h("span.control", fresh ? check : null), h("span", Days.day(line.day)), h("span.name", line.name), h("span.control", fresh ? description : null),
-            h("span.control.category", fresh ? categoryOf(line) : null), h(fresh ? "span.pos" : "span.muted", situations[line.status]),
+            h("span.control", fresh ? check : null), h("span", Days.day(line.day)), h("span.name", line.name), h("span.control", fresh ? [description, under("note", note)] : null),
+            h("span.control.category", fresh ? [categoryOf(line), under("source", source)] : null), h(fresh ? "span.pos" : "span.muted", situations[line.status]),
             h("span.amount", {class: line.amount > 0 ? "pos" : ""}, Money.format(line.amount)));
     };
 
@@ -238,13 +260,122 @@
             h("p", App.t("importing.ui.written", {account: state.done.account, count: state.done.count})), h("div.row", again));
     };
 
+    // Prefixos.
+
+    /** Drawn again after a change; the review on Importar is computed with the prefixes as they are now. */
+    const changed = (key) => {
+        stale = true;
+        Toast.show(App.t(key));
+        Shell.refresh();
+    };
+
+    /** Novo prefixo, or Editar prefixo (`edit`). */
+    const form = (edit = null) => {
+        const input = (name, placeholder) => h("input", {name, value: edit ? edit[name] : "", placeholder, autocomplete: "off", spellcheck: "false"});
+        const optional = App.t("importing.ui.optional");
+        const chosen = edit?.category ? Protobuf.idText(edit.category) : null;
+        // The category it has stays, even inactive since.
+        const own = chosen && !categories.some((option) => option.value === chosen) ? [{value: chosen, label: edit.category_name}] : [];
+        const options = [{value: "", label: App.t("importing.ui.category.none")}, ...own, ...categories];
+        const category = Combo.create({name: "category", options, chosen, placeholder: optional, none: App.t("chart.ui.none"), onPick: (value) => {
+            if (value === "") category.reset(null);
+        }});
+        const prefix = input("prefix", App.t("importing.ui.prefix.example"));
+        const description = input("description", optional);
+        const note = input("note", optional);
+        const fields = h("div.form-grid", App.titled("prefix", App.t("importing.ui.prefix"), prefix),
+            h("div", h("div.caption", App.t("importing.ui.prefix.hint")), h("div.caption", App.t("importing.ui.prefix.hint.fill"))),
+            App.titled("description", App.t("importing.ui.description"), description), App.titled("category", App.t("importing.ui.category"), category),
+            App.titled("note", App.t("importing.ui.annotation"), note));
+        Dialog.open({title: App.t(edit ? "importing.ui.prefix.edit" : "importing.ui.prefix.new"), field: fields, button: App.t("ui.common.save"), danger: false,
+            confirm: async (dialog) => {
+                const body = {prefix: prefix.value, description: description.value, category: category.value ? Protobuf.idBytes(category.value) : null, note: note.value};
+                const path = `/ledgers/${ledgerId()}/import/prefixes${edit ? `/${Protobuf.idText(edit.id)}` : ""}`;
+                const done = await App.api(edit ? "PUT" : "POST", path, {send: "import.ImportPrefixSpec", body, as: "screen.Done"});
+                if (!done.ok) return dialog.said(App.said(done.refused));
+                dialog.close();
+                changed(edit ? "shell.notice.rule.changed" : "shell.notice.rule.created");
+            }});
+    };
+
+    const remove = (found) => Dialog.open({title: App.t("importing.ui.prefix.removal"), width: 480,
+        lines: [[App.t("importing.ui.prefix.removal.question", {prefix: found.prefix})], [App.t("importing.ui.prefix.removal.then")]],
+        button: App.t("ui.common.delete"), confirm: async (dialog) => {
+            const done = await App.api("DELETE", `/ledgers/${ledgerId()}/import/prefixes/${Protobuf.idText(found.id)}`, {as: "screen.Done"});
+            if (!done.ok) return dialog.said(App.said(done.refused));
+            dialog.close();
+            changed("shell.notice.rule.deleted");
+        }});
+
+    const prefixRow = (found) => {
+        const filled = (text) => text ? h("span", {title: text}, text) : h("span.muted", "—");
+        const button = (name, icon, call, kind = "") => {
+            const label = App.t(`importing.ui.prefix.row.${name}`, {prefix: found.prefix});
+            const made = h(`button.icon${kind}`, {type: "button", "data-action": name, "aria-label": label, title: label.split(" ")[0]}, Screens.icon(icon));
+            made.addEventListener("click", call);
+            return made;
+        };
+        return h("div.line", {"data-prefix": found.prefix}, filled(found.prefix), filled(found.description), filled(found.category_name), filled(found.note),
+            h("span.amount", String(found.uses)),
+            h("span.actions", button("edit", "edit", () => form(found)), button("delete", "trash", () => remove(found), ".danger-text")));
+    };
+
+    /** The prefixes with what is searched, in the panel of the tab; what is there stays until the answer comes. */
+    const list = (panel) => {
+        const mine = ++listed;
+        const typed = search.trim();
+        const query = typed === "" ? "" : `?${new URLSearchParams({search: typed})}`;
+        Screens.load(panel, () => App.api("GET", `/ledgers/${ledgerId()}/import/prefixes${query}`, {as: "import.ImportPrefixes"}), (done) => {
+            if (mine !== listed) return;
+            if (!done.ok) return App.fill(panel, h("p.said", App.said(done.refused)));
+            const create = h("button.primary", {type: "button", "data-action": "new_prefix"}, App.t("importing.ui.prefix.new"));
+            create.addEventListener("click", () => form());
+            const found = done.value.prefixes;
+            const titles = ["prefix", "description", "category", "annotation", "uses", "actions"].map((column) => App.t(`importing.ui.${column}`));
+            App.fill(panel, h("div.row.end", create), found.length > 0
+                ? Screens.table("prefixes", [...titles.slice(0, 4), [titles[4], "amount"], [titles[5], "amount"]], found.map(prefixRow))
+                : h("p.muted.empty", {"data-empty": ""}, App.t(typed === "" ? "importing.ui.prefixes.empty" : "importing.ui.prefixes.none")),
+            h("div", ["hint", "hint.longest", "hint.review"].map((hint) => h("div.caption", App.t(`importing.ui.prefixes.${hint}`)))));
+        });
+    };
+
+    const tabs = () => {
+        const choose = (index) => {
+            tab = index;
+            if (tab === 0 && stale && state.review && !state.done) review();
+            stale = false;
+            render();
+            shown.querySelector(`[role=tab][data-tab="${index}"]`)?.focus();
+        };
+        return h("div.tabs", {role: "tablist"}, [App.t("importing.ui.tab.import"), App.t("importing.ui.tab.prefixes")].map((name, index) => {
+            const button = h("button", {type: "button", role: "tab", "data-tab": index, "aria-selected": String(index === tab)}, name);
+            button.addEventListener("click", () => choose(index));
+            button.addEventListener("keydown", (event) => {
+                const to = index + ({ArrowLeft: -1, ArrowRight: 1}[event.key] ?? 0);
+                if (to === index || event.altKey || to < 0 || to > 1) return;
+                event.preventDefault();
+                choose(to);
+            });
+            return button;
+        }));
+    };
+
     const render = () => {
         if (!shown || !document.contains(shown)) return;
-        if (state.done) return App.fill(shown, h("div.importing", steps(2), imported()));
+        if (tab === 1) {
+            let panel = shown.querySelector("[data-prefixes]");
+            if (!panel) {
+                panel = h("div.import-prefixes", {"data-prefixes": "", role: "tabpanel"});
+                App.fill(shown, tabs(), panel);
+            }
+            return list(panel);
+        }
+        listed += 1;
+        const step = (...parts) => App.fill(shown, tabs(), h("div.importing", {role: "tabpanel"}, parts));
+        if (state.done) return step(steps(2), imported());
         const found = state.review;
-        if (!found) return App.fill(shown, h("div.importing", steps(0), chooseFile()));
-        App.fill(shown, h("div.importing", steps(1), h("div.import-review", head(found),
-            h("div.import-setup", destination(found), total(found)), table(found), foot(found))));
+        if (!found) return step(steps(0), chooseFile());
+        step(steps(1), h("div.import-review", head(found), h("div.import-setup", destination(found), total(found)), table(found), foot(found)));
     };
 
     const draw = (body, view) => {

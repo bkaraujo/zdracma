@@ -123,6 +123,65 @@ test "Importação: Importar writes the lines chosen; then they are in the book,
     try equalText("2", line.params[0].value);
 }
 
+test "Prefixos: created, listed with the search, changed and deleted; the review gives what they have" {
+    var api: Api = undefined;
+    const bruno = try seeded(&api);
+    defer api.deinit();
+    const screen_wire = @import("infrastructure/http/wire/screen_wire.zig");
+    const ids = @import("domain/shared/id.zig");
+    const path = try api.route("/ledgers/{s}/import/prefixes", memory.casa);
+    const full: wire.ImportPrefixSpec = .{ .prefix = "posto", .description = "Combustível", .category = fixture.mercado, .note = "Carro" };
+    const created = try api.call(.post, path, bruno, try api.encoded(full));
+    try equal(http.Status.ok, created.status);
+    const id = (try api.decoded(screen_wire.Done, created)).id;
+    const noted = try api.call(.post, path, bruno, try api.encoded(wire.ImportPrefixSpec{ .prefix = "Farmácia", .note = "Saúde" }));
+    try equal(http.Status.ok, noted.status);
+    _ = try refused(&api, .unprocessable_content, "rule.empty", api.call(.post, path, bruno, try api.encoded(wire.ImportPrefixSpec{ .prefix = "Outra" })));
+
+    const listed = (try api.decoded(wire.ImportPrefixes, try api.call(.get, path, bruno, ""))).prefixes;
+    try equal(@as(usize, 2), listed.len);
+    try equalText("FARMÁCIA", listed[0].prefix);
+    try expect(listed[0].category == null);
+    try equalText("", listed[0].category_name);
+    try equalText("Combustível", listed[1].description);
+    try equalText("Despesas › Mercado", listed[1].category_name);
+    for ([_][]const u8{ "farmacia", "combustivel", "mercado", "saude", "nada" }, [_]usize{ 1, 1, 1, 1, 0 }) |text, count| {
+        const searched = try std.fmt.allocPrint(api.allocator(), "{s}?search={s}", .{ path, text });
+        try equal(count, (try api.decoded(wire.ImportPrefixes, try api.call(.get, searched, bruno, ""))).prefixes.len);
+    }
+
+    const found = try review(&api, bruno, .{ .bytes = try bytesOf(&api), .account = fixture.nubank });
+    try equalText("Combustível", found.lines[6].description);
+    try equalText("Carro", found.lines[6].note);
+    try equalText("POSTO", found.lines[6].prefix);
+    try equalText("Saúde", found.lines[0].note);
+    try equal(wire.Source.none, found.lines[0].source);
+    try equalText("", found.lines[1].note);
+
+    var text: [36]u8 = undefined;
+    const one = try std.fmt.allocPrint(api.allocator(), "{s}/{s}", .{ path, ids.text(id, &text) });
+    try equal(http.Status.ok, (try api.call(.put, one, bruno, try api.encoded(wire.ImportPrefixSpec{ .prefix = "posto", .note = "Moto" }))).status);
+    const changed = (try api.decoded(wire.ImportPrefixes, try api.call(.get, path, bruno, ""))).prefixes[1];
+    try equalText("Moto", changed.note);
+    try expect(changed.category == null);
+    const described: wire.ImportPrefixSpec = .{ .prefix = "posto", .description = "Moto" };
+    try equal(http.Status.ok, (try api.call(.put, one, bruno, try api.encoded(described))).status);
+    try equalText("", (try api.decoded(wire.ImportPrefixes, try api.call(.get, path, bruno, ""))).prefixes[1].note);
+    try equal(http.Status.ok, (try api.call(.delete, one, bruno, "")).status);
+    _ = try refused(&api, .not_found, "rule.not_found", api.call(.delete, one, bruno, ""));
+    _ = try refused(&api, .not_found, "rule.not_found", api.call(.put, one, bruno, try api.encoded(full)));
+
+    const broken = try std.fmt.allocPrint(api.allocator(), "{s}/x", .{path});
+    try equal(http.Status.not_found, (try api.call(.put, broken, bruno, try api.encoded(full))).status);
+    try equal(http.Status.not_found, (try api.call(.delete, broken, bruno, "")).status);
+    try equal(http.Status.bad_request, (try api.call(.put, one, bruno, "\xff")).status);
+    try equal(http.Status.bad_request, (try api.call(.post, path, bruno, "\xff")).status);
+    try equal(http.Status.unauthorized, (try api.bypass(.get, path, null, "")).status);
+    const opened = try api.open.open(.of(memory.ana, .{ .login = "y", .name = "Y" }, sessions.nowMs(api.open.io)));
+    const ana = try api.allocator().dupe(u8, &opened);
+    try equal(http.Status.forbidden, (try api.call(.post, path, ana, try api.encoded(full))).status);
+}
+
 test "Importação: a file or an account that can't be is refused, and a reader can't import" {
     var api: Api = undefined;
     const bruno = try seeded(&api);

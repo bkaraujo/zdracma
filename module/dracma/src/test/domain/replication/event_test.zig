@@ -518,3 +518,28 @@ test "keeps the rules of accounts that are there" {
     defer again.deinit();
     try expect(again.deleted.contains(id));
 }
+
+test "a rule whose category was deleted keeps the description and the note it has" {
+    var arena: std.heap.ArenaAllocator = .init(gpa);
+    defer arena.deinit();
+    const a = arena.allocator();
+    const id = fixture.id(4002);
+    const rule: Payload = .{ .rule_saved = .{ .id = id, .prefix = "PADARIA", .category = market, .description = "Pão", .note = "Café" } };
+    const loose: Payload = .{ .rule_saved = .{ .id = fixture.id(4003), .prefix = "LOJA", .note = "Conferir" } };
+    var replica = try reduce.reduce(gpa, try history(a, &.{
+        event(6, desktop, rule),
+        event(7, desktop, loose),
+        event(8, desktop, .{ .account_deleted = .{ .account = market } }),
+        // It comes from who had not heard of the deletion yet.
+        event(9, phone, rule),
+    }));
+    defer replica.deinit();
+    const kept = replica.ledger.rules.map.get(id).?;
+    try expect(kept.category == null);
+    try std.testing.expectEqualStrings("Pão", kept.description.?);
+    try std.testing.expectEqualStrings("Café", kept.note.?);
+    try std.testing.expectEqualStrings("Conferir", replica.ledger.rules.map.get(fixture.id(4003)).?.note.?);
+    var restored = try snapshot.restore(gpa, ledger_id, try snapshot.state(a, &replica));
+    defer restored.deinit();
+    try equal(try hash(a, &replica), try hash(a, &restored));
+}

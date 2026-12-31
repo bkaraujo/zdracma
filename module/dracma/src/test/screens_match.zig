@@ -261,6 +261,7 @@ fn compare(reports_of: Reports) !void {
         try b.click(try std.fmt.allocPrint(a, "[data-nav={s}]", .{name}));
         try b.wait(try std.fmt.allocPrint(a, "document.querySelector('#content').dataset.screen === '{s}'", .{name}));
         try match.check(name);
+        if (screen == .importing) try prefixes(&match);
         const label = action orelse continue;
         try desk.click(desks.tools.child("action"));
         try b.wait("document.querySelector('[data-action=screen_action]:not([disabled])')");
@@ -278,6 +279,42 @@ fn compare(reports_of: Reports) !void {
 
     try administration(&match);
     try std.testing.expectEqual(@as(usize, 0), match.failed);
+}
+
+/// The other tab of Importação, with no prefix and with one, and its dialogs.
+fn prefixes(match: *Match) !void {
+    const b = &match.setup.browser;
+    const desk = match.desk;
+    const panel = desks.content.child("prefixes");
+    const form = uis.Id.root.child("prefix").child("card");
+    const escape = "document.querySelector('.dialog').dispatchEvent(new KeyboardEvent('keydown', {key: 'Escape', bubbles: true})); return '';";
+    try b.click("[data-tab='1']");
+    try desk.click(desks.content.child("tabs").at(1));
+    try match.check("importing, Prefixos vazio");
+    try b.click("[data-action=new_prefix]");
+    try desk.click(panel.child("tools").child("new"));
+    try match.check("importing, Novo prefixo");
+    try b.fill(".dialog input[name=prefix]", "posto");
+    try b.click(".dialog [data-action=confirm]");
+    try desk.click(form.child("prefix").child("field"));
+    try desk.write("posto");
+    try desk.click(form.child("actions").child("save"));
+    try match.check("importing, prefixo sem o que preencher");
+    try b.fill(".dialog input[name=note]", "Carro");
+    try b.click(".dialog [data-action=confirm]");
+    try b.waitSelector("[data-prefix=POSTO]");
+    try desk.key(.escape);
+    // The desktop reads the ledger again, with what the browser wrote.
+    try desk.application.book.?.reload();
+    // Its notice comes in a frame before the one compared, which drops the notices.
+    try desk.draw();
+    try match.check("importing, Prefixos");
+    try b.click("[data-prefix=POSTO] [data-action=delete]");
+    try desk.click(panel.child("table").child("rows").child("rows").at(0).at(5).child("delete"));
+    try match.check("importing, Excluir prefixo");
+    try desk.key(.escape);
+    _ = try b.text(match.arena.allocator(), escape, .{});
+    try b.wait("!document.querySelector('.dialog')");
 }
 
 /// Manutenção of Administração, its dialog, and the last recalculation. Saúde is left out: what it measures changes from one reading to the next.

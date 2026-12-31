@@ -23,6 +23,8 @@ pub const Part = struct {
     budgets: bool = false,
     /// Whether the projects come too, with their groups and items.
     projects: bool = false,
+    /// Whether the rules of the import come too.
+    rules: bool = false,
 };
 
 /// Both ends in.

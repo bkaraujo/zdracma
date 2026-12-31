@@ -43,3 +43,4 @@ Os condutores em vigor estão em [`LEIAUTE.md`](../LEIAUTE.md).
 | 29/12/2026 | O aviso (toast) tem no rodapé uma linha que encolhe e marca o tempo que ele ainda fica visível, na nativa e na web. Pedido do dono, com imagem de referência. |
 | 30/12/2026 | A Administração ganha abas, Saúde (o que ela mostra hoje) e Manutenção, com Recalcular totalizadores: confirmação e, depois, livros conferidos, somas corrigidas e duração. Aprovado numa página de proposta. |
 | 30/12/2026 | As preferências da Configuração e o tema ficam com o usuário, em `app.user_preference`, e não mais só no aparelho ou no navegador, que guardam uma cópia. |
+| 31/12/2026 | A Importação ganha as abas Importar e Prefixos; o menu não muda. Prefixos lista, cria, edita e exclui; na revisão a anotação do prefixo e a origem da categoria aparecem sob os campos. Pedido do dono; protótipo aprovado no mesmo dia. |

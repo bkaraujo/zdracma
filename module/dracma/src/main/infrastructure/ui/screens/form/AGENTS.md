@@ -1,6 +1,6 @@
 # infrastructure/ui/screens/form
 
-**Papel.** A tela que cada opção do menu abre, uma por arquivo: Início (`start`), Extrato (`statement`), Parcelamentos (`installments`), Orçamento (`budget`), Projetos (`projects`), Importação (`importing`), Evolução (`evolution`), Patrimônio (`net_worth`), Conflitos (`conflicts`) e Configuração (`preferences`), de que Sobre (`about`) é uma aba. Também as partes de uma tela: `project_view` (Projetos), `importing_review` (Importação) e `memory` (painel Memória de cálculo de Evolução e Patrimônio).
+**Papel.** A tela que cada opção do menu abre, uma por arquivo: Início (`start`), Extrato (`statement`), Parcelamentos (`installments`), Orçamento (`budget`), Projetos (`projects`), Importação (`importing`), Evolução (`evolution`), Patrimônio (`net_worth`), Conflitos (`conflicts`) e Configuração (`preferences`), de que Sobre (`about`) é uma aba. Também as partes de uma tela: `project_view` (Projetos), `importing_review`, `prefixes` e o diálogo `prefix_form` (Importação) e `memory` (painel Memória de cálculo de Evolução e Patrimônio).
 
 Toda lista de transações abre no clique a gaveta do Extrato (pedido do dono, 29/12/2026): tela nova que liste transações faz o mesmo (nos painéis, `memory.Listed`; `screens.zig` chama `overlays` e `wake`).
 

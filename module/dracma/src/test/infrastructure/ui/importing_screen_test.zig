@@ -40,6 +40,153 @@ test "importing: the file to read, with the password of the PDF" {
     try desk.check("importing", canvas.surface());
 }
 
+const prefixes = desks.content.child("prefixes");
+const rows = prefixes.child("table").child("rows").child("rows");
+const uis_root = @import("infrastructure/ui/toolkit/ui.zig").Id.root;
+const form = uis_root.child("prefix").child("card");
+const removal = uis_root.child("prefix_removal").child("card");
+
+fn formOf(desk: *Desk) *@import("infrastructure/ui/screens/form/prefix_form.zig").Form {
+    return &state(desk).prefixes.form;
+}
+
+fn notice(desk: *Desk) []const u8 {
+    return desk.application.book.?.notice.text();
+}
+
+test "Prefixos: a prefix is created, changed and deleted; what it can't be is said on the form" {
+    var desk: Desk = undefined;
+    try desk.init(true);
+    defer desk.deinit();
+    try desk.example(.importing);
+    try desk.click(desks.content.child("tabs").at(1));
+    try desk.draw();
+    try expect(desk.rect(prefixes.child("none")).w > 0);
+    try desk.click(prefixes.child("tools").child("new"));
+    try expect(formOf(&desk).open);
+    try desk.click(form.child("actions").child("save"));
+    try std.testing.expectEqualStrings("Informe o prefixo.", formOf(&desk).said.text());
+    try formOf(&desk).prefix.set("posto");
+    try desk.click(form.child("actions").child("save"));
+    try std.testing.expectEqualStrings("Preencha a descrição, a categoria ou a anotação.", formOf(&desk).said.text());
+    try desk.check("importing_prefix_form", canvas.surface());
+    formOf(&desk).category = idOf(&desk, "Supermercado");
+    try formOf(&desk).description.set("Combustível");
+    try formOf(&desk).note.set("Carro");
+    try desk.click(form.child("actions").child("save"));
+    try expect(!formOf(&desk).open);
+    try std.testing.expectEqualStrings("Prefixo criado", notice(&desk));
+
+    // Enter in a field saves too; a prefix without the rest shows dashes.
+    try desk.click(prefixes.child("tools").child("new"));
+    try formOf(&desk).prefix.set("farmácia");
+    try formOf(&desk).note.set("Saúde");
+    try desk.click(form.child("note").child("field"));
+    try desk.key(.enter);
+    try expect(!formOf(&desk).open);
+    try desk.draw();
+    try desk.check("importing_prefixes", canvas.surface());
+
+    try desk.click(rows.at(1).at(5).child("edit"));
+    try std.testing.expectEqualStrings("POSTO", formOf(&desk).prefix.slice());
+    try expect(formOf(&desk).category != null);
+    try formOf(&desk).note.set("Moto");
+    try desk.click(form.child("actions").child("save"));
+    try std.testing.expectEqualStrings("Prefixo alterado", notice(&desk));
+
+    try desk.click(rows.at(1).at(5).child("delete"));
+    try desk.click(removal.child("actions").child("cancel"));
+    try expect(state(&desk).prefixes.removal.prefix == null);
+    try desk.click(rows.at(1).at(5).child("delete"));
+    try desk.draw();
+    try desk.check("importing_prefix_removal", canvas.surface());
+    try desk.click(removal.child("actions").child("delete"));
+    try expect(state(&desk).prefixes.removal.prefix == null);
+    try std.testing.expectEqualStrings("Prefixo excluído", notice(&desk));
+    try equal(@as(usize, 1), desk.application.book.?.ledger().rules.map.count());
+
+    try desk.click(desks.tools.child("find").child("search"));
+    try desk.write("nada");
+    try desk.draw();
+    try expect(desk.rect(prefixes.child("none")).w > 0);
+}
+
+test "Prefixos: the category is picked from the list, none first; an inactive one stays; what is gone is said" {
+    var desk: Desk = undefined;
+    try desk.init(true);
+    defer desk.deinit();
+    try desk.example(.importing);
+    const a = desk.keep.allocator();
+    const id = ids.random(std.testing.io);
+    const courses = idOf(&desk, "Cursos");
+    try expect(try actions.saveRule(&desk.application.book.?, a, .{ .id = id, .prefix = "ESCOLA", .category = courses, .note = "Aula" }, true) == null);
+    _ = try actions.freezeAccount(&desk.application.book.?, a, courses, true);
+    try desk.click(desks.content.child("tabs").at(1));
+    try desk.click(rows.at(0).at(5).child("edit"));
+    try desk.click(form.child("actions").child("save"));
+    try expect(!formOf(&desk).open);
+    try desk.click(rows.at(0).at(5).child("edit"));
+    try desk.click(form.child("category").child("field"));
+    try expect(formOf(&desk).categories.open);
+    try desk.write("supermercado");
+    try desk.key(.enter);
+    try equal(idOf(&desk, "Supermercado"), formOf(&desk).category.?);
+    try desk.click(form.child("category").child("field"));
+    try desk.write("nenhuma");
+    try desk.key(.enter);
+    try expect(formOf(&desk).category == null);
+    try desk.key(.escape);
+    try expect(!formOf(&desk).open);
+    try desk.click(rows.at(0).at(5).child("edit"));
+    try desk.click(form.child("actions").child("cancel"));
+    try expect(!formOf(&desk).open);
+
+    // Without a note, its field opens blank.
+    try desk.click(rows.at(0).at(5).child("edit"));
+    try formOf(&desk).description.set("Curso");
+    try formOf(&desk).note.set("");
+    try desk.click(form.child("actions").child("save"));
+    try desk.click(rows.at(0).at(5).child("edit"));
+    try std.testing.expectEqualStrings("", formOf(&desk).note.slice());
+    try desk.click(form.child("actions").child("cancel"));
+
+    // Deleted by another while its dialog is open.
+    try desk.click(rows.at(0).at(5).child("delete"));
+    try expect(try actions.deleteRule(&desk.application.book.?, a, id) == null);
+    try desk.click(removal.child("actions").child("delete"));
+    try expect(state(&desk).prefixes.removal.said.text().len > 0);
+    try desk.key(.escape);
+    try expect(state(&desk).prefixes.removal.prefix == null);
+}
+
+test "the review takes the description, the category and the note of the prefix" {
+    var desk: Desk = undefined;
+    try desk.init(true);
+    defer desk.deinit();
+    try desk.example(.importing);
+    const a = desk.keep.allocator();
+    const market = idOf(&desk, "Supermercado");
+    const id = ids.random(std.testing.io);
+    try expect(try actions.saveRule(&desk.application.book.?, a, .{ .id = id, .prefix = "POSTO", .category = market, .description = "Combustível", .note = "Carro" }, true) == null);
+    try read(&desk, flash);
+    try std.testing.expectEqualStrings("Combustível", state(&desk).edits.descriptions[6].slice());
+    for (chosen(&desk).choices) |*choice| if (choice.category == null) {
+        choice.category = market;
+    };
+    try desk.draw();
+    try desk.click(desks.tools.child("find").child("search"));
+    try desk.write("Posto");
+    try desk.draw();
+    try desk.check("importing_prefixed", canvas.surface());
+    try desk.click(foot.child("import"));
+    try expect(state(&desk).done != null);
+    try equal(@as(u32, 1), desk.application.book.?.ledger().rules.map.get(id).?.uses);
+    // Read again, now by the history too.
+    try desk.click(screen.child("done").child("again"));
+    try read(&desk, flash);
+    try desk.draw();
+}
+
 test "a file that isn't there, or no path, is said" {
     var desk: Desk = undefined;
     try desk.init(true);
@@ -153,6 +300,18 @@ test "lines without a category are refused by line; once chosen they are written
     try desk.check("importing_done", canvas.surface());
     try equal(@as(usize, 14), state(&desk).done.?.count);
     try desk.click(screen.child("done").child("again"));
+    // The month before: the categories come from the history now.
+    try read(&desk, "module/dracma/src/test/fixtures/flash-statement-2026-09.csv");
+    try desk.draw();
+    try equal(.history, chosen(&desk).review.lines[0].source);
+    const under = lines.at(0).at(4).child("under");
+    try expect(desk.rect(under).w > 0);
+    // Another one picked is of the user.
+    chosen(&desk).choices[0].category = idOf(&desk, "Cursos");
+    try desk.draw();
+    try desk.draw();
+    try expect(desk.rect(under).w == 0);
+    try desk.click(review.child("file").child("change"));
     try read(&desk, flash);
     try desk.click(foot.child("import"));
     try expect(state(&desk).done == null);
@@ -257,10 +416,10 @@ test "the file is chosen in the folders: one opens, up goes back, a file fills t
 
     const uis = @import("infrastructure/ui/toolkit/ui.zig");
     const card = uis.Id.root.child("pick").child("card");
-    const rows = card.child("entries");
+    const found_rows = card.child("entries");
     for (chooser.entries, 0..) |found, index| {
         if (!std.mem.eql(u8, found.name, "fixtures")) continue;
-        try desk.click(rows.at(index));
+        try desk.click(found_rows.at(index));
         break;
     }
     try expect(std.mem.endsWith(u8, chooser.folder, "fixtures"));
@@ -272,14 +431,14 @@ test "the file is chosen in the folders: one opens, up goes back, a file fills t
     try desk.click(file.child("chosen").child("choose"));
     for (chooser.entries, 0..) |found, index| {
         if (!std.mem.eql(u8, found.name, "fixtures")) continue;
-        try desk.click(rows.at(index));
+        try desk.click(found_rows.at(index));
         break;
     }
     var taken: ?usize = null;
     for (chooser.entries, 0..) |found, index| {
         if (taken == null and !found.folder) taken = index;
     }
-    try desk.click(rows.at(taken.?));
+    try desk.click(found_rows.at(taken.?));
     try expect(!chooser.open);
     try expect(std.mem.endsWith(u8, state(&desk).path.slice(), ".pdf"));
 

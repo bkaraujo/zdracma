@@ -555,6 +555,51 @@ test "a project or a removal refused says why; the gate takes what lands on what
     try strings(denied, statement.removal.said.text());
 }
 
+test "a prefix of the import stays in its dialog until it is kept, or deleted; refused, it says why" {
+    var setup: Setup = undefined;
+    try setup.init(.importing);
+    defer setup.deinit();
+    const desk = &setup.desk;
+    const tab = &desk.application.screens.importing.prefixes;
+    const new = desks.content.child("prefixes").child("tools").child("new");
+    try desk.click(desks.content.child("tabs").at(1));
+    try desk.click(new);
+    try tab.form.prefix.set("posto");
+    try tab.form.note.set("Carro");
+    try desk.click(dialog("prefix", "save"));
+    try expect(tab.form.open);
+    try equal(@as(usize, 0), setup.book().ledger().rules.map.count());
+    try setup.land();
+    try expect(!tab.form.open);
+    try strings("Prefixo criado", setup.notice());
+
+    const id = setup.book().ledger().rules.map.keys()[0];
+    setup.store.fails = error.Denied;
+    tab.removal.ask(id);
+    try desk.draw();
+    try desk.draw();
+    try desk.click(dialog("prefix_removal", "delete"));
+    try setup.land();
+    try strings(denied, tab.removal.said.text());
+    setup.store.fails = null;
+    try desk.click(dialog("prefix_removal", "delete"));
+    try expect(tab.removal.prefix != null);
+    try setup.land();
+    try expect(tab.removal.prefix == null);
+    try strings("Prefixo excluído", setup.notice());
+
+    // Closed while on its way: what is not kept is a notice.
+    setup.quiet();
+    setup.store.fails = error.Denied;
+    try desk.click(new);
+    try tab.form.prefix.set("posto");
+    try tab.form.note.set("Carro");
+    try desk.click(dialog("prefix", "save"));
+    try desk.click(dialog("prefix", "cancel"));
+    try setup.land();
+    try strings(denied, setup.notice());
+}
+
 test "a name saved lands on whatever ledger the gate has then, and a ledger read for nobody is closed" {
     const memory = @import("../../application/memory_access.zig");
     const gates = @import("infrastructure/ui/screens/access/gate.zig");

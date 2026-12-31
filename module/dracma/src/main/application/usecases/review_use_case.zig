@@ -33,7 +33,7 @@ pub const Line = struct {
     day: date.Date,
     /// As the bank wrote it.
     name: []const u8,
-    /// What it is written with: the one typed, or the most used for the name; blank repeats the name.
+    /// What it is written with: the one typed, that of the prefix, or the most used for the name; blank repeats the name.
     description: []const u8,
     amount: Money,
     status: reviews.Status,
@@ -44,6 +44,10 @@ pub const Line = struct {
     category_name: []const u8,
     color: u32,
     source: Source,
+    /// The note it is written with, of the prefix; blank without one.
+    note: []const u8,
+    /// The prefix its name starts with; blank without one.
+    prefix: []const u8,
 };
 
 /// An account the document may go into.
@@ -131,12 +135,11 @@ pub const ReviewUseCase = struct {
         }
         const wanted = if (choice) |made| made.include else true;
         const typed = if (choice) |made| made.description else "";
-        const suggested = line.suggestion.descriptions;
         return .{
             .index = index,
             .day = line.parsed.date,
             .name = line.parsed.name,
-            .description = if (typed.len > 0 or suggested.len == 0) typed else suggested[0],
+            .description = if (typed.len > 0) typed else line.described() orelse "",
             .amount = line.parsed.amount,
             .status = line.status,
             .include = fresh and wanted,
@@ -144,6 +147,8 @@ pub const ReviewUseCase = struct {
             .category_name = category_name,
             .color = color,
             .source = if (shown == null) .none else source,
+            .note = line.note() orelse "",
+            .prefix = line.prefix(),
         };
     }
 

@@ -680,6 +680,19 @@ test "the ledger chosen is read from and kept in the database, as its user; a re
     counting.lose = true;
     try std.testing.expect(try book.write(scratch, &.{.{ .rule_saved = .{ .id = ids.random(io), .prefix = "POSTO", .category = try accountNamed(&book, "Combustível") } }}) == null);
     book.renew();
+    // A rule needs no category: one never had it, and the other loses it with the account, and keeps what else it has.
+    const passing = ids.random(io);
+    const under = book.ledger().chart.get(try accountNamed(&book, "Combustível")).parent.?;
+    try std.testing.expect(try actions.createAccount(&book, scratch, .{ .id = passing, .name = "Passageira", .parent = under, .type = .expense }) == null);
+    book.renew();
+    try std.testing.expect(try book.write(scratch, &.{
+        .{ .rule_saved = .{ .id = ids.random(io), .prefix = "LOJA", .note = "Conferir" } },
+        .{ .rule_saved = .{ .id = ids.random(io), .prefix = "CURSO", .category = passing, .description = "Curso", .note = "Aula" } },
+        .{ .rule_saved = .{ .id = ids.random(io), .prefix = "FEIRA", .category = passing } },
+    }) == null);
+    book.renew();
+    try std.testing.expect(try actions.deleteAccount(&book, scratch, .{ .account = passing, .rebase = null }) == null);
+    book.renew();
     try std.testing.expect(try actions.deleteTransaction(&book, scratch, try transactionNamed(&book, "Corridas")) == null);
     book.renew();
     const restaurants = try accountNamed(&book, "Restaurantes");
@@ -696,7 +709,7 @@ test "the ledger chosen is read from and kept in the database, as its user; a re
     try expectTotals(owner, scratch, book.ledger());
 
     const kept: Print = .of(&book);
-    try std.testing.expect(kept.transactions > 50 and kept.budget > 0 and kept.items > 0 and kept.rules == 1 and kept.archived == 1);
+    try std.testing.expect(kept.transactions > 50 and kept.budget > 0 and kept.items > 0 and kept.rules == 3 and kept.archived == 1);
     var again = try books.Book.attach(gpa, io, alice_ledger.store(), ledger.id);
     defer again.close();
     try std.testing.expectEqualDeep(kept, Print.of(&again));

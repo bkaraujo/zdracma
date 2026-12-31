@@ -89,6 +89,16 @@ pub fn importLines(book: *Book, scratch: Allocator, spec: confirm.Spec) !?confir
     return changes(book).importLines(scratch, spec);
 }
 
+/// A new prefix of the import when `new`, else the prefix changed.
+pub fn saveRule(book: *Book, scratch: Allocator, spec: @import("domain/importing/rule.zig").Spec, new: bool) !?Refusal {
+    return changes(book).saveRule(scratch, spec, new);
+}
+
+/// Deletes a prefix; what was imported with it stays as it is.
+pub fn deleteRule(book: *Book, scratch: Allocator, id: ids.Id) !?Refusal {
+    return changes(book).deleteRule(scratch, id);
+}
+
 /// Discards a transaction held in the queue of conflicts; what the ledger has of it stays.
 pub fn discard(book: *Book, scratch: Allocator, id: ids.Id) !?Refusal {
     return changes(book).discard(scratch, id);

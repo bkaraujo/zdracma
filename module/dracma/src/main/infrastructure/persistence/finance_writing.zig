@@ -174,7 +174,8 @@ fn itemOf(at: At, id: Id) !void {
 fn ruleOf(at: At, id: Id) !void {
     const rule = at.replica.ledger.rules.map.get(id) orelse return removed(at, rows.delete_rule, id);
     const uses = try std.fmt.allocPrint(at.scratch, "{d}", .{rule.uses});
-    const params = [_]persistence.Param{ at.key, try text(at, id), rule.prefix, try text(at, rule.category), uses };
+    const category = if (rule.category) |account| try text(at, account) else null;
+    const params = [_]persistence.Param{ at.key, try text(at, id), rule.prefix, category, uses, rule.description, rule.note };
     try at.conn.exec(rows.upsert_rule, &params);
 }
 
@@ -201,5 +202,6 @@ fn deletion(at: At) !void {
     for (years.items) |year| try budgetOf(at, year);
     try at.conn.exec(rows.prune_items, &.{ at.key, try rows.array(at.scratch, ledger.projects.items.keys()) });
     try at.conn.exec(rows.prune_rules, &.{ at.key, try rows.array(at.scratch, ledger.rules.map.keys()) });
+    try at.conn.exec(rows.release_rules, &.{ at.key, kept });
     try at.conn.exec(rows.prune_accounts, &.{ at.key, kept });
 }

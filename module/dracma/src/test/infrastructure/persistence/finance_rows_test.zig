@@ -73,7 +73,13 @@ test "the rows of the budgets, projects, items and rules become the domain's, co
     const open = try rows.project(scratch, .{ one, "Viagem", null, null });
     try expect(open.project.group == null and open.archived == null);
     try equal(@as(i64, 25000), (try rows.item(scratch, .{ one, two, one, "Piso", "250.00" })).expected.cents);
-    try equal(@as(u32, 3), (try rows.rule(scratch, .{ one, "UBER", two, "3" })).uses);
+    const bare = try rows.rule(scratch, .{ one, "UBER", two, "3", null, null });
+    try equal(@as(u32, 3), bare.uses);
+    try expect(bare.category != null and bare.description == null and bare.note == null);
+    const full = try rows.rule(scratch, .{ one, "UBER", null, "3", "Corrida", "Trabalho" });
+    try expect(full.category == null);
+    try strings("Corrida", full.description.?);
+    try strings("Trabalho", full.note.?);
 }
 
 test "a row that is not of the ledger is a bad row" {
@@ -89,6 +95,6 @@ test "a row that is not of the ledger is a bad row" {
     try failing(error.BadRow, rows.project(scratch, .{ one, null, null, null }));
     try failing(error.BadRow, rows.item(scratch, .{ one, two, one, null, "1" }));
     try failing(error.BadRow, rows.item(scratch, .{ one, two, one, "Piso", null }));
-    try failing(error.BadRow, rows.rule(scratch, .{ one, null, two, "1" }));
-    try failing(error.BadRow, rows.rule(scratch, .{ one, "UBER", two, null }));
+    try failing(error.BadRow, rows.rule(scratch, .{ one, null, two, "1", null, null }));
+    try failing(error.BadRow, rows.rule(scratch, .{ one, "UBER", two, null, null, null }));
 }

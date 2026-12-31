@@ -309,7 +309,8 @@ test "tells apart what only looks alike" {
     var confirmed: confirm.Spec = .{ .document = declared, .account = account, .entries = to_rent, .source = b.source() };
     confirmed.accept_difference = true;
     try written_changes.apply(&b.ledger, (try confirm.confirm(&b.ledger, a, confirmed)).done);
-    try equal(@as(u32, 0), b.ledger.rules.map.get(food).?.uses);
+    // The rule was applied to the line, though another category was chosen for it.
+    try equal(@as(u32, 1), b.ledger.rules.map.get(food).?.uses);
 }
 
 test "reads a history written in odd ways" {
@@ -420,6 +421,60 @@ test "suggests no inactive category, of a rule or of the history" {
     try equalText("Compra", result.lines[0].suggestion.descriptions[0]);
     try expect(result.lines[1].category == null);
     try equal(review.Source.none, result.lines[1].source);
+    // The rule keeps the category it has, but another can't take it; one deleted is of no account.
+    const kept: rules.Spec = .{ .id = food, .prefix = "PADARIA", .category = fixture.games, .note = "Pão" };
+    try equal(fixture.games, (try rules.update(&b.ledger.rules, &b.ledger.chart, b.scratch(), kept)).done.category.?);
+    try refusesRule(&b, .{ .id = food, .prefix = "PADARIA", .category = gone }, "rule.category.invalid");
+    try refusesRule(&b, .{ .id = gone, .prefix = "outra", .category = fixture.games }, "rule.category.invalid");
+    try b.ledger.rules.put(.{ .id = food, .prefix = "PADARIA", .note = "Pão" });
+    try refusesRule(&b, .{ .id = food, .prefix = "PADARIA", .category = fixture.games }, "rule.category.invalid");
+    try b.ledger.rules.put(.{ .id = food, .prefix = "PADARIA", .category = gone });
+    try refusesRule(&b, .{ .id = food, .prefix = "PADARIA", .category = gone }, "rule.category.invalid");
+}
+
+test "a rule gives a description, a category and a note, each if it has it, and at least one" {
+    var b: Book = try .init(gpa);
+    defer b.deinit();
+    const a = b.scratch();
+    try refusesRule(&b, .{ .id = food, .prefix = "PADARIA" }, "rule.empty");
+    try refusesRule(&b, .{ .id = food, .prefix = "PADARIA", .description = "  ", .note = " " }, "rule.empty");
+    try refusesRule(&b, .{ .id = food, .prefix = "PADARIA", .description = &@as([81]u8, @splat('x')) }, "transaction.description.too_long");
+    try refusesRule(&b, .{ .id = food, .prefix = "PADARIA", .note = &@as([501]u8, @splat('x')) }, "transaction.annotation.too_long");
+
+    const full: rules.Spec = .{ .id = food, .prefix = "PADARIA", .category = fixture.market, .description = " Pão ", .note = " Café da manhã " };
+    try b.ledger.rules.put((try rules.save(&b.ledger.rules, &b.ledger.chart, a, full)).done);
+    const noted: rules.Spec = .{ .id = steam, .prefix = "LOJA", .note = "Conferir" };
+    try b.ledger.rules.put((try rules.save(&b.ledger.rules, &b.ledger.chart, a, noted)).done);
+    var spec = try b.draft(d(2026, 9, 5), &.{ out(fixture.bank_a, 100), in(fixture.rent, 100) });
+    spec.name = "LOJA FICTICIA";
+    spec.description = "Feira";
+    try book.expectDone(try b.create(spec));
+
+    const sent = document(&.{ line(1, "PADARIA UM", -5), line(2, "LOJA FICTICIA", -7), line(3, "OUTRA", -9) });
+    const found = (try reviewed(&b, sent, fixture.bank_a)).lines;
+    try equalText("Pão", found[0].described().?);
+    try equalText("Café da manhã", found[0].note().?);
+    try equalText("PADARIA", found[0].prefix());
+    // Without a category or a description of its own, the rule leaves them to the history.
+    try equal(review.Source.history, found[1].source);
+    try equal(fixture.rent, found[1].category.?);
+    try equalText("Feira", found[1].described().?);
+    try equalText("Conferir", found[1].note().?);
+    try expect(found[2].described() == null and found[2].note() == null);
+    try equalText("", found[2].prefix());
+
+    const entries = [_]Entry{ .{ .index = 0, .category = fixture.market, .description = "Outra" }, .{ .index = 1, .category = fixture.rent } };
+    try book.expectDone(try send(&b, sent, fixture.bank_a, &entries));
+    const written = b.ledger.transactions.all();
+    try equalText("Outra", written[written.len - 2].description.?);
+    try equalText("Café da manhã", written[written.len - 2].note.?);
+    try equalText("Conferir", written[written.len - 1].note.?);
+    for ([_]Id{ food, steam }) |id| try equal(@as(u32, 1), b.ledger.rules.map.get(id).?.uses);
+
+    // The category deleted leaves the rule with what else it gives.
+    b.ledger.rules.removeCategories(&.{fixture.market});
+    try expect(b.ledger.rules.map.get(food).?.category == null);
+    try equalText("Pão", b.ledger.rules.map.get(food).?.description.?);
 }
 
 test "a prefix typed in parts serves the name composed, and the other way round" {

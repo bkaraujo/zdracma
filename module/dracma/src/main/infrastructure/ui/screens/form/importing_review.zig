@@ -205,9 +205,9 @@ fn total(ui: *Ui, theme: *const Theme, context: *Context, shown: Shown) !void {
 
 /// The accounts of income and expense without subaccounts that are not frozen, in the order of the chart, and their
 /// paths as options of a list.
-const Offered = struct { ids: []const Id, options: []const dropdowns.Option };
+pub const Offered = struct { ids: []const Id, options: []const dropdowns.Option };
 
-fn categories(context: *Context) !Offered {
+pub fn categories(context: *const Context) !Offered {
     const chart = context.chart();
     var found: std.ArrayList(Id) = .empty;
     var options: std.ArrayList(dropdowns.Option) = .empty;
@@ -236,7 +236,8 @@ fn table(ui: *Ui, theme: *const Theme, context: *Context, lines: Lines, scroll: 
     for (chosen.review.lines, lines.edits.descriptions, 0..) |line, *typed, index| {
         if (context.matches(line.parsed.name) or context.matches(typed.slice())) try found.append(context.scratch, index);
     }
-    const height = ui.px(theme.row + 8);
+    // Room for the note of a prefix under the description, and for where the category comes from under it.
+    const height = ui.px(theme.row + 28);
     const range = try tables.tall(ui, theme, .{ .name = "lines" }, &columns, scroll, .{ .count = found.items.len, .height = height });
     for (found.items[range.first..range.end], range.first..) |index, row| {
         _ = try tables.rowOf(ui, theme, row, false, height);
@@ -251,6 +252,13 @@ fn cells(ui: *Ui, theme: *const Theme, context: *Context, lines: Lines, index: u
     const line = lines.chosen.review.lines[index];
     const choice = &lines.chosen.choices[index];
     const fresh = line.status == .new;
+    const note = if (line.note()) |text|
+        try messages.fill(context.scratch, "importing.ui.note_of", &.{.{ .name = "note", .value = .{ .text = text } }})
+    else
+        "";
+    const source = try sourceOf(context, line, choice.category);
+    // With one of them both have their place, so the two fields of the row stay side by side.
+    const small = note.len > 0 or source.len > 0;
 
     _ = try ui.open(.{ .index = 0 }, .{ .width = columns[0].size(ui) });
     if (fresh) _ = try buttons.checkbox(ui, theme, .{ .name = "include" }, &choice.include, "");
@@ -258,22 +266,38 @@ fn cells(ui: *Ui, theme: *const Theme, context: *Context, lines: Lines, index: u
     try tables.cell(ui, theme, &columns, 1, try contexts.day(context.scratch, line.parsed.date));
     try tables.cell(ui, theme, &columns, 2, line.parsed.name);
 
-    _ = try ui.open(.{ .index = 3 }, .{ .width = columns[3].size(ui) });
+    _ = try ui.open(.{ .index = 3 }, .{ .width = columns[3].size(ui), .gap = ui.px(2) });
     if (fresh) {
         const fields = @import("infrastructure/ui/widgets/field.zig");
         const options: fields.Options = .{ .placeholder = messages.text("importing.ui.description.optional"), .width = .{ .grow = 1 } };
         _ = try fields.field(ui, theme, .{ .name = "description" }, &lines.edits.descriptions[index], options);
+        if (small) try under(ui, theme, note);
     }
     try ui.close();
 
-    _ = try ui.open(.{ .index = 4 }, .{ .width = columns[4].size(ui) });
-    if (fresh) try category(ui, theme, lines, index);
+    _ = try ui.open(.{ .index = 4 }, .{ .width = columns[4].size(ui), .gap = ui.px(2) });
+    if (fresh) {
+        try category(ui, theme, lines, index);
+        if (small) try under(ui, theme, source);
+    }
     try ui.close();
 
     const state = situation(line.status);
     try tables.coloredCell(ui, theme, &columns, 5, state, if (fresh) p.positive else p.muted);
     const color = if (line.parsed.amount.isPositive()) p.positive else p.text;
     try tables.coloredCell(ui, theme, &columns, 6, try context.amount(line.parsed.amount), color);
+}
+
+/// The small line under a field of a line.
+fn under(ui: *Ui, theme: *const Theme, text: []const u8) !void {
+    try texts.label(ui, theme, .{ .name = "under" }, text, .{ .kind = .caption, .width = .{ .grow = 1 } });
+}
+
+/// Where the category of a line comes from: "Prefixo IFOOD" or "Histórico"; blank for one the user chose, or none.
+fn sourceOf(context: *Context, line: reviews.Line, picked: ?Id) ![]const u8 {
+    if (!ids.eql(picked orelse return "", line.category orelse return "")) return "";
+    if (line.source == .history) return messages.text("importing.ui.source.history");
+    return messages.fill(context.scratch, "importing.ui.source.rule", &.{.{ .name = "prefix", .value = .{ .text = line.prefix() } }});
 }
 
 /// The field of the category of a line; pressed, its list opens.
@@ -295,7 +319,7 @@ fn category(ui: *Ui, theme: *const Theme, lines: Lines, index: usize) !void {
     edits.open = index;
 }
 
-fn placeOf(all: []const Id, wanted: Id) ?usize {
+pub fn placeOf(all: []const Id, wanted: Id) ?usize {
     for (all, 0..) |id, index| {
         if (ids.eql(id, wanted)) return index;
     }

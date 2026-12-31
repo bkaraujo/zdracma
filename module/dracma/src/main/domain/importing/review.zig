@@ -8,6 +8,7 @@ const Document = documents.Document;
 const ParsedLine = documents.ParsedLine;
 const duplicates = @import("domain/importing/duplicates.zig");
 const history = @import("domain/importing/history.zig");
+const rules = @import("domain/importing/rule.zig");
 const targets = @import("domain/importing/targets.zig");
 const ledgers = @import("domain/ledger/ledger.zig");
 const Ledger = ledgers.Ledger;
@@ -27,8 +28,26 @@ pub const Line = struct {
     category: ?Id,
     source: Source,
     suggestion: history.Suggestion,
+    /// The rule of the name, whose description and note the line takes; its category too, when `source` says so.
+    rule: ?rules.Rule = null,
     /// Only for a new credit.
     targets: []const targets.Target,
+
+    /// What the line is described with before anyone types: what the rule says, or the most used for the name.
+    pub fn described(self: Line) ?[]const u8 {
+        if (self.rule) |rule| if (rule.description) |text| return text;
+        return if (self.suggestion.descriptions.len == 0) null else self.suggestion.descriptions[0];
+    }
+
+    /// The note the line is written with.
+    pub fn note(self: Line) ?[]const u8 {
+        return if (self.rule) |rule| rule.note else null;
+    }
+
+    /// The prefix the name starts with; blank without one.
+    pub fn prefix(self: Line) []const u8 {
+        return if (self.rule) |rule| rule.prefix else "";
+    }
 };
 
 /// The document against `account`, its lines in the order of the file; `cycle` is null when it shows no days.
@@ -97,9 +116,11 @@ fn lineOf(index: *const history.Index, a: Allocator, account: Id, parsed: Parsed
     var result: Line = .{ .parsed = parsed, .status = .new, .category = category, .source = .none, .suggestion = suggestion, .targets = &.{} };
     if (suggestion.category != null) result.source = .history;
     if (try index.ledger.rules.of(a, parsed.name)) |rule| {
-        // The category may have been made inactive after the rule.
-        if (index.ledger.chart.frozen(rule.category)) return result;
-        result.category = rule.category;
+        result.rule = rule;
+        // The rule may have no category, or one made inactive after it.
+        const wanted = rule.category orelse return result;
+        if (index.ledger.chart.frozen(wanted)) return result;
+        result.category = wanted;
         result.source = .rule;
     }
     return result;

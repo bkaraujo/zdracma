@@ -7,7 +7,6 @@ const std = @import("std");
 const Allocator = std.mem.Allocator;
 
 const budgets = @import("domain/budget/budget.zig");
-const rules = @import("domain/importing/rule.zig");
 const charts = @import("domain/ledger/chart.zig");
 const model = @import("domain/ledger/transaction.zig");
 const projects = @import("domain/projects/store.zig");
@@ -167,13 +166,16 @@ pub const Archiving = struct {
     pub const protobuf = .{ .project = 1, .on = .{ 2, .sint } };
 };
 
-/// A rule of category: a name that starts with `prefix` goes to `category`; `uses` counts the lines imported by it.
+/// A rule of the import: a line whose name starts with `prefix` takes the category, the description and the note it has;
+/// `uses` counts the lines imported with it.
 pub const Rule = struct {
     id: Id = @splat(0),
     prefix: []const u8 = "",
-    category: Id = @splat(0),
+    category: ?Id = null,
     uses: u32 = 0,
-    pub const protobuf = .{ .id = 1, .prefix = .{ 2, .string }, .category = 3, .uses = 4 };
+    description: ?[]const u8 = null,
+    note: ?[]const u8 = null,
+    pub const protobuf = .{ .id = 1, .prefix = .{ 2, .string }, .category = 3, .uses = 4, .description = .{ 5, .string }, .note = .{ 6, .string } };
 };
 
 /// The five roots of a new ledger.
@@ -268,7 +270,7 @@ pub fn payloadOf(scratch: Allocator, payload: events.Payload) Allocator.Error!Pa
         .group_deleted => |spec| .{ .group_deleted = .{ .id = spec.id } },
         .item_saved => |item| .{ .item_saved = itemOf(item) },
         .item_deleted => |spec| .{ .item_deleted = .{ .id = spec.id } },
-        .rule_saved => |rule| .{ .rule_saved = .{ .id = rule.id, .prefix = rule.prefix, .category = rule.category, .uses = rule.uses } },
+        .rule_saved => |rule| .{ .rule_saved = same(Rule, rule) },
         .rule_deleted => |spec| .{ .rule_deleted = .{ .id = spec.id } },
         .project_archived => |spec| .{ .project_archived = .{ .project = spec.project, .on = if (spec.on) |on| date.serial(on) else null } },
     } };
@@ -351,6 +353,8 @@ pub fn payloadFrom(scratch: Allocator, payload: Payload) Error!events.Payload {
 
     const chart_edit = @import("domain/ledger/chart_edit.zig");
     const removal = @import("domain/ledger/removal.zig");
+
+    const rules = @import("domain/importing/rule.zig");
     return switch (change) {
         .ledger_created => |spec| .{ .ledger_created = .{ .roots = try rootsFrom(spec.roots) } },
         .account_created => |account| .{ .account_created = try accountFrom(account) },
@@ -369,7 +373,7 @@ pub fn payloadFrom(scratch: Allocator, payload: Payload) Error!events.Payload {
         .group_deleted => |spec| .{ .group_deleted = .{ .id = spec.id } },
         .item_saved => |item| .{ .item_saved = itemFrom(item) },
         .item_deleted => |spec| .{ .item_deleted = .{ .id = spec.id } },
-        .rule_saved => |rule| .{ .rule_saved = .{ .id = rule.id, .prefix = rule.prefix, .category = rule.category, .uses = rule.uses } },
+        .rule_saved => |rule| .{ .rule_saved = same(rules.Rule, rule) },
         .rule_deleted => |spec| .{ .rule_deleted = .{ .id = spec.id } },
         .project_archived => |spec| .{ .project_archived = .{ .project = spec.project, .on = try optionalDay(spec.on) } },
     };
@@ -445,6 +449,18 @@ fn itemFrom(item: Item) projects.Item {
         .description = item.description,
         .expected = Money.of(item.expected),
         .written = item.written,
+    };
+}
+
+/// A rule, of the domain or of the wire: both have the same fields.
+fn same(comptime To: type, rule: anytype) To {
+    return .{
+        .id = rule.id,
+        .prefix = rule.prefix,
+        .category = rule.category,
+        .uses = rule.uses,
+        .description = rule.description,
+        .note = rule.note,
     };
 }
 

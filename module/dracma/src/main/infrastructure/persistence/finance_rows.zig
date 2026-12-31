@@ -58,9 +58,9 @@ pub const read_projects = "select p.id_project, p.txt_name, m.cod_group, p.dat_a
 /// The items of the projects, in the order they were made.
 pub const read_items = "select id_item, cod_project, cod_account, txt_description, dec_amount from finance.project_item " ++
     "where cod_ledger = $1 order by tms_created_at, id_item";
-/// The rules of category, in the order they were made.
-pub const read_rules = "select id_rule, txt_prefix, cod_account, num_uses from finance.category_rule where cod_ledger = $1 " ++
-    "order by tms_created_at, id_rule";
+/// The rules of the import, in the order they were made.
+pub const read_rules = "select id_rule, txt_prefix, cod_account, num_uses, txt_description, txt_note from finance.category_rule " ++
+    "where cod_ledger = $1 order by tms_created_at, id_rule";
 
 // The reading of what a screen shows of the ledger `$1`: the totals by month in place of the legs, and only the
 // transactions it lists, whole.
@@ -173,16 +173,20 @@ pub const upsert_item = "insert into finance.project_item (cod_ledger, id_item, 
     "dec_amount = excluded.dec_amount, tms_updated_at = now()" ++ same("project_item");
 /// The item `$2` of a project.
 pub const delete_item = "delete from finance.project_item where cod_ledger = $1 and id_item = $2";
-/// The ledger, the rule, its prefix, its account and how many lines it took.
-pub const upsert_rule = "insert into finance.category_rule (cod_ledger, id_rule, txt_prefix, cod_account, num_uses, tms_created_at) " ++
-    "values ($1, $2, $3, $4, $5, clock_timestamp()) on conflict (id_rule) do update set txt_prefix = excluded.txt_prefix, " ++
-    "cod_account = excluded.cod_account, num_uses = excluded.num_uses, tms_updated_at = now()" ++ same("category_rule");
+/// The ledger, the rule, its prefix, its account, how many lines it took, its description and its note.
+pub const upsert_rule = "insert into finance.category_rule (cod_ledger, id_rule, txt_prefix, cod_account, num_uses, txt_description, " ++
+    "txt_note, tms_created_at) values ($1, $2, $3, $4, $5, $6, $7, clock_timestamp()) on conflict (id_rule) do update set " ++
+    "txt_prefix = excluded.txt_prefix, cod_account = excluded.cod_account, num_uses = excluded.num_uses, txt_description = " ++
+    "excluded.txt_description, txt_note = excluded.txt_note, tms_updated_at = now()" ++ same("category_rule");
 /// The rule `$2`.
 pub const delete_rule = "delete from finance.category_rule where cod_ledger = $1 and id_rule = $2";
 /// The ledger and the ids kept (`{a,b}`): what is not among them goes.
 pub const prune_accounts = "delete from finance.account where cod_ledger = $1 and not (id_account = any ($2::uuid[]))";
 pub const prune_items = "delete from finance.project_item where cod_ledger = $1 and not (id_item = any ($2::uuid[]))";
 pub const prune_rules = "delete from finance.category_rule where cod_ledger = $1 and not (id_rule = any ($2::uuid[]))";
+/// The rules left let go of the accounts not among `$2`, or they would go with them.
+pub const release_rules = "update finance.category_rule set cod_account = null, tms_updated_at = now() where cod_ledger = $1 " ++
+    "and not (cod_account = any ($2::uuid[]))";
 /// The transactions of the ledger with a leg on an account not among `$2`.
 pub const touched = "select distinct cod_transaction from finance.transaction_split where cod_ledger = $1 " ++
     "and not (cod_account = any ($2::uuid[]))";
@@ -270,12 +274,14 @@ pub fn item(scratch: Allocator, cells: [5]?[]const u8) Error!projects.Item {
     };
 }
 
-pub fn rule(scratch: Allocator, cells: [4]?[]const u8) Error!rules.Rule {
+pub fn rule(scratch: Allocator, cells: [6]?[]const u8) Error!rules.Rule {
     return .{
         .id = try id(cells[0]),
         .prefix = try scratch.dupe(u8, cells[1] orelse return error.BadRow),
-        .category = try id(cells[2]),
+        .category = try optionalId(cells[2]),
         .uses = try texts.whole(u32, cells[3] orelse return error.BadRow),
+        .description = if (cells[4]) |text| try scratch.dupe(u8, text) else null,
+        .note = if (cells[5]) |text| try scratch.dupe(u8, text) else null,
     };
 }
 
