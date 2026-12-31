@@ -30,13 +30,13 @@ pub fn remove(context: *Context, id: Id) !?Refusal {
 pub fn installments(typed: []const u8) ?u16 {
     const text = std.mem.trim(u8, typed, " ");
     const value = std.fmt.parseInt(u16, text, 10) catch return null;
-    const plans = @import("domain/ledger/installments.zig");
+    const plans = @import("domain/ledger.zig").installment;
     return if (value == 1 or plans.installment_count.holds(value)) value else null;
 }
 
 /// The words for a number `installments` does not take.
 pub fn badInstallments(context: *const Context) ![]const u8 {
-    const plans = @import("domain/ledger/installments.zig");
+    const plans = @import("domain/ledger.zig").installment;
     const messages = @import("domain/shared.zig").messages;
     const most: u32 = plans.installment_count.max;
     return messages.fill(context.scratch, "entry.ui.installments.invalid", &.{.{ .name = "max", .value = .{ .plain = most } }});

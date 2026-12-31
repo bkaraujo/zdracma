@@ -189,7 +189,7 @@ fn memoOf(stored: model.Transaction, sent: ?[]const u8) ?[]const u8 {
 fn written(replica: *const replicas.Replica, scratch: Allocator, sent: model.Transaction) Allocator.Error!Outcome {
     if (legs_check.count(sent.legs)) |refused| return .{ .refused = refused };
 
-    const installments = @import("domain/ledger/installments.zig");
+    const installments = @import("domain/ledger.zig").installment;
     if (sent.installments == 0 or installments.installment_count.over(sent.installments)) {
         return .{ .refused = Refusal.validation("transaction.installments.range").with("max", .{ .plain = installments.max }) };
     }

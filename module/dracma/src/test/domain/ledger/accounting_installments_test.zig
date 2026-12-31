@@ -41,7 +41,7 @@ test "writes a pair of legs for each installment" {
     const uneven = try book.buy(10000, .{ .total = 3 }, day);
     try expectAmounts(&book, uneven, &.{ 3334, 3333, 3333 });
 
-    const installments = @import("domain/ledger/installments.zig");
+    const installments = @import("domain/ledger.zig").installment;
     const seen = try book.buy(96000, .{ .total = 10, .first = 3 }, installments.postedOn(d(2026, 11, 8), 3));
     const partial = book.get(seen);
     try equal(d(2026, 9, 8), partial.date);

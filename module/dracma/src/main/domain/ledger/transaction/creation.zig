@@ -5,7 +5,7 @@ const Allocator = std.mem.Allocator;
 
 const date = @import("commons/time.zig").date;
 const closing = @import("domain/ledger/closing.zig");
-const installments = @import("domain/ledger/installments.zig");
+const installments = @import("domain/ledger/installment.zig");
 const check = @import("domain/ledger/transaction/check.zig");
 const model = @import("domain/ledger/transaction/types.zig");
 const Leg = model.Leg;
