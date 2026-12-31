@@ -9,8 +9,8 @@
 const std = @import("std");
 const Allocator = std.mem.Allocator;
 
-const events = @import("domain/replication/event.zig");
-const replicas = @import("domain/replication/replica.zig");
+const events = @import("domain/replication.zig").event;
+const replicas = @import("domain/replication.zig").replica;
 const Id = @import("domain/shared.zig").id.Id;
 
 /// The store as its adapter gives it: `context` is the adapter's and goes back to it in each call.

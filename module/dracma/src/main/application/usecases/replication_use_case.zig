@@ -7,22 +7,22 @@
 const std = @import("std");
 const Allocator = std.mem.Allocator;
 
-const events = @import("domain/replication/event.zig");
-const replicas = @import("domain/replication/replica.zig");
+const events = @import("domain/replication.zig").event;
+const replicas = @import("domain/replication.zig").replica;
 const Refusal = @import("domain/shared.zig").refusal.Refusal;
 const ids = @import("domain/shared.zig").id;
 
 /// Applies `payloads` to `replica` as one change of `device`; null when done, else why not, its texts in `scratch`.
 pub fn change(io: std.Io, scratch: Allocator, replica: *replicas.Replica, device: ids.Id, payloads: []const events.Payload) !?Refusal {
-    const validation = @import("domain/replication/validation.zig");
+    const validation = @import("domain/replication.zig").validation;
     if (payloads.len == 0) return validation.not_a_change;
-    const hlcs = @import("domain/replication/hlc.zig");
+    const hlcs = @import("domain/replication.zig").hlc;
     var clock: hlcs.Clock = .{ .last = @bitCast(replica.last.hlc) };
     const now: u64 = @intCast(@max(std.Io.Clock.real.now(io).toMilliseconds(), 0));
 
     var arena: std.heap.ArenaAllocator = .init(scratch);
     defer arena.deinit();
-    const reduce = @import("domain/replication/reduce.zig");
+    const reduce = @import("domain/replication.zig").reduce;
     for (payloads) |payload| {
         _ = arena.reset(.retain_capacity);
         const accepted = switch (try validation.check(replica, arena.allocator(), payload)) {

@@ -6,8 +6,8 @@ const std = @import("std");
 const Allocator = std.mem.Allocator;
 
 const persistence = @import("commons/persistence.zig");
-const events = @import("domain/replication/event.zig");
-const replicas = @import("domain/replication/replica.zig");
+const events = @import("domain/replication.zig").event;
+const replicas = @import("domain/replication.zig").replica;
 const Replica = replicas.Replica;
 const ids = @import("domain/shared.zig").id;
 const Id = ids.Id;

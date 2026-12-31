@@ -192,7 +192,7 @@ test "a report on the screen takes what the change made here brought, without as
     var replica = try store.store().load(gpa, memory.casa);
     defer replica.deinit();
     const before = setup.loop.calls;
-    const group: @import("domain/replication/event.zig").Payload = .{ .group_saved = .{ .id = @splat(60), .name = "Obras" } };
+    const group: @import("domain/replication.zig").event.Payload = .{ .group_saved = .{ .id = @splat(60), .name = "Obras" } };
     try store.store().persist(a, &replica, &.{group});
     try equalText("", setup.remote.views);
     const ledger = &setup.api.memory.kept.?.ledger;

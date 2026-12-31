@@ -15,7 +15,7 @@ pub const ScreenReadingUseCase = struct {
 
     /// The report asked of `ledger`. `scratch` is an arena: what was read stays in it, and the report borrows from that.
     pub fn read(self: ScreenReadingUseCase, scratch: Allocator, ledger: Id, request: reports.Request) !reports.Report {
-        const found = try scratch.create(@import("domain/replication/replica.zig").Replica);
+        const found = try scratch.create(@import("domain/replication.zig").replica.Replica);
         found.* = try self.parts.read(scratch, ledger, partOf(request));
         return reports.answer(&found.ledger, scratch, request);
     }

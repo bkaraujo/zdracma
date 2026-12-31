@@ -9,7 +9,7 @@ const ledgers = @import("domain/ledger.zig");
 const Ledger = ledgers.Ledger;
 const MonthTotal = ledgers.MonthTotal;
 const model = @import("domain/ledger.zig").transaction;
-const replicas = @import("domain/replication/replica.zig");
+const replicas = @import("domain/replication.zig").replica;
 const Id = @import("domain/shared.zig").id.Id;
 
 pub fn cut(replica: *replicas.Replica, part: shared.Part) !void {

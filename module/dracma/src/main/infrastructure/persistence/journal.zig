@@ -5,7 +5,7 @@ const Allocator = std.mem.Allocator;
 const Io = std.Io;
 
 const logger = @import("commons/logger.zig");
-const events = @import("domain/replication/event.zig");
+const events = @import("domain/replication.zig").event;
 const ids = @import("domain/shared.zig").id;
 const record = @import("infrastructure/persistence/record.zig");
 

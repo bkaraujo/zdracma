@@ -5,9 +5,9 @@ const expect = std.testing.expect;
 const gpa = std.testing.allocator;
 const io = std.testing.io;
 
-const events = @import("domain/replication/event.zig");
-const replicas = @import("domain/replication/replica.zig");
-const validation = @import("domain/replication/validation.zig");
+const events = @import("domain/replication.zig").event;
+const replicas = @import("domain/replication.zig").replica;
+const validation = @import("domain/replication.zig").validation;
 const books = @import("infrastructure/ui/shell/book.zig");
 const samples = @import("infrastructure/ui/shell/sample.zig");
 
@@ -37,7 +37,7 @@ test "every thing of the example ledger keeps the rules when the ledger is made 
     var book = try example(tmp.dir, scratch);
     defer book.close();
 
-    const snapshot = @import("domain/replication/snapshot.zig");
+    const snapshot = @import("domain/replication.zig").snapshot;
     const payloads = try snapshot.state(scratch, &book.replica);
     var again: replicas.Replica = try .init(gpa, book.replica.ledger.id, payloads[0].ledger_created.roots);
     defer again.deinit();
@@ -53,7 +53,7 @@ test "every thing of the example ledger keeps the rules when the ledger is made 
         }
     }
     try ordered.appendSlice(scratch, later.items);
-    const reduce = @import("domain/replication/reduce.zig");
+    const reduce = @import("domain/replication.zig").reduce;
     for (ordered.items, 1..) |payload, at| {
         const refused = key(try validation.check(&again, scratch, payload));
         if (refused.len > 0) {

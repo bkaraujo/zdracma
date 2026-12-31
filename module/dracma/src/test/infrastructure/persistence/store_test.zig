@@ -4,7 +4,7 @@ const expect = std.testing.expect;
 const gpa = std.testing.allocator;
 const io = std.testing.io;
 
-const events = @import("domain/replication/event.zig");
+const events = @import("domain/replication.zig").event;
 const journals = @import("infrastructure/persistence/journal.zig");
 const record = @import("infrastructure/persistence/record.zig");
 const snapshots = @import("infrastructure/persistence/snapshot.zig");
@@ -58,7 +58,7 @@ fn hash(loaded: *const snapshots.Loaded) !u64 {
     defer arena.deinit();
     var out: std.Io.Writer.Allocating = .init(arena.allocator());
 
-    const states = @import("domain/replication/snapshot.zig");
+    const states = @import("domain/replication.zig").snapshot;
 
     const codec = @import("infrastructure/persistence/codec.zig");
     for (try states.state(arena.allocator(), &loaded.replica.?)) |payload| try codec.encode(&out.writer, event(0, payload));

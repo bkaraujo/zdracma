@@ -8,7 +8,7 @@ Desktop e web fazem o mesmo: um clique escolhe a linha, Gravar de novo ou Descar
 
 Na ordem em que as funções rodam: cada passo é chamado pelo anterior, pela mesma função que chamou o anterior ou por uma fila. O build confere que cada `arquivo:função` existe (regra `code_paths`), não a ordem. *Gravar* e o fim das escritas do desktop estão nos [caminhos do extrato](extrato-e-lancamentos.md#caminhos).
 
-**Como um lançamento entra na fila:** `reduce.zig:receive` → `reduce.zig:apply` → a regra do tipo de mudança (arquivos `apply_*` de `domain/replication`) guarda em `held` o que não cabe mais no livro.
+**Como um lançamento entra na fila:** `reduce/apply.zig:receive` → `reduce/apply.zig:apply` → a regra do tipo de mudança (arquivos `apply_*` de `domain/replication/reduce/`) guarda em `held` o que não cabe mais no livro.
 
 **Web** (sob `/api/v1/ledgers/{ledger}`)
 

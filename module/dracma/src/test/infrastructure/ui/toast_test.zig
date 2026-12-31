@@ -5,7 +5,7 @@ const gpa = std.testing.allocator;
 const io = std.testing.io;
 const strings = std.testing.expectEqualStrings;
 
-const events = @import("domain/replication/event.zig");
+const events = @import("domain/replication.zig").event;
 const stores = @import("infrastructure/persistence/settings_file.zig");
 const platforms = @import("infrastructure/ui/platform/app.zig");
 const uis = @import("infrastructure/ui/toolkit/ui.zig");

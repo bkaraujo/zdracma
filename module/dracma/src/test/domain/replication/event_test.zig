@@ -9,13 +9,13 @@ const bank = fixture.bank_a;
 const market = fixture.market;
 const charts = @import("domain/ledger.zig").chart;
 const model = @import("domain/ledger.zig").transaction;
-const events = @import("domain/replication/event.zig");
+const events = @import("domain/replication.zig").event;
 const Event = events.Event;
 const Payload = events.Payload;
-const hlcs = @import("domain/replication/hlc.zig");
-const reduce = @import("domain/replication/reduce.zig");
-const replicas = @import("domain/replication/replica.zig");
-const snapshot = @import("domain/replication/snapshot.zig");
+const hlcs = @import("domain/replication.zig").hlc;
+const reduce = @import("domain/replication.zig").reduce;
+const replicas = @import("domain/replication.zig").replica;
+const snapshot = @import("domain/replication.zig").snapshot;
 const Id = @import("domain/shared.zig").id.Id;
 const codec = @import("infrastructure/persistence/codec.zig");
 
@@ -478,7 +478,7 @@ test "keeps projects, groups and items across devices" {
     defer again.deinit();
     try equal(try hash(a, &restored), try hash(a, &again));
     _ = try reduce.receive(&restored, a, event(50, phone, .{ .project_saved = .{ .id = fixture.id(3003), .name = "Solta" } }));
-    try @import("domain/replication/apply_projects.zig").apply(&restored, a, .{ .transaction_deleted = .{ .id = bank } });
+    try @import("domain/replication.zig").reduce.apply_projects.apply(&restored, a, .{ .transaction_deleted = .{ .id = bank } });
     try ignoresDeletions();
 }
 

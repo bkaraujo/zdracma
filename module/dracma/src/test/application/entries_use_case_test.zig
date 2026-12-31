@@ -6,7 +6,7 @@ const kits = @import("../domain/book.zig");
 const fixture = @import("../domain/fixture.zig");
 
 test "an account that is not in the ledger has no name and no path" {
-    const replicas = @import("domain/replication/replica.zig");
+    const replicas = @import("domain/replication.zig").replica;
     var replica = try replicas.Replica.init(std.testing.allocator, @splat(1), .{ @splat(11), @splat(12), @splat(13), @splat(14), @splat(15) });
     defer replica.deinit();
 

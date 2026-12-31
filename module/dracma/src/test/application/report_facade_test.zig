@@ -7,7 +7,7 @@ const gpa = std.testing.allocator;
 
 const LedgerParts = @import("application/ports/ledger_parts.zig").LedgerParts;
 const Part = @import("application/ports/shared_ledger.zig").Part;
-const replicas = @import("domain/replication/replica.zig");
+const replicas = @import("domain/replication.zig").replica;
 const Id = @import("domain/shared.zig").id.Id;
 const LocalReportFacade = @import("infrastructure/ui/screens/facade/local/local_report_facade.zig").LocalReportFacade;
 const memory = @import("memory_access.zig");
@@ -26,7 +26,7 @@ const Memory = struct {
     fn read(context: *anyopaque, arena: std.mem.Allocator, id: Id, part: Part) anyerror!replicas.Replica {
         const self: *Memory = @ptrCast(@alignCast(context));
         if (self.fail) |err| return err;
-        const snapshot = @import("domain/replication/snapshot.zig");
+        const snapshot = @import("domain/replication.zig").snapshot;
         var replica = try snapshot.restore(arena, id, try snapshot.state(arena, self.whole));
 
         const memory_parts = @import("../infrastructure/http/memory_parts.zig");
