@@ -11,14 +11,14 @@ const d = book.d;
 const in = book.in;
 const out = book.out;
 const fixture = @import("../fixture.zig");
-const written_changes = @import("domain/importing/changes.zig");
-const confirm = @import("domain/importing/confirm.zig");
-const documents = @import("domain/importing/document.zig");
+const confirm = @import("domain/importing.zig").confirm;
+const documents = @import("domain/importing.zig").document;
 const Line = documents.ParsedLine;
-const pending = @import("domain/importing/pending.zig");
+const pending = @import("domain/importing.zig").confirm.pending;
 const Entry = pending.Entry;
-const review = @import("domain/importing/review.zig");
-const rules = @import("domain/importing/rule.zig");
+const review = @import("domain/importing.zig").review;
+const rules = @import("domain/importing.zig").rule;
+const written_changes = @import("domain/importing.zig").confirm.changes;
 
 const steam = fixture.id(4001);
 const food = fixture.id(4002);
@@ -73,7 +73,7 @@ test "keys a name by its words" {
     defer arena.deinit();
     const a = arena.allocator();
 
-    const keys = @import("domain/importing/name_key.zig");
+    const keys = @import("domain/importing.zig").history.name_key;
     for ([_][2][]const u8{
         .{ "IFD*PADARIA FICTICIA 03/10", "PADARIA FICTICIA" },
         .{ "Padaria Fictícia", "PADARIA FICTICIA" },
@@ -132,7 +132,7 @@ test "offers the accounts that have a statement" {
     for ([_]Id{ fixture.bank_a, fixture.bank_b, fixture.card }) |id| empty.ledger.chart.remove(id);
     try equalText("import.account.invalid", (try review.likely(&empty.ledger, a, from(.btg))).refused.key);
 
-    const batches = @import("domain/importing/batches.zig");
+    const batches = @import("domain/importing.zig").document.batches;
     var held: batches.Batches = .{};
     defer held.deinit(gpa);
     try equalText("import.batch.gone", held.get(gone).refused.key);
@@ -316,7 +316,7 @@ test "tells apart what only looks alike" {
 test "reads a history written in odd ways" {
     var b: Book = try .init(gpa);
     defer b.deinit();
-    const history = @import("domain/importing/history.zig");
+    const history = @import("domain/importing.zig").history;
     const day = d(2026, 9, 5);
     const money = [_]book.Leg{ out(fixture.bank_b, 1), in(fixture.card, 1) };
     const own = [_]book.Leg{out(fixture.bank_a, 1)};
@@ -353,7 +353,7 @@ test "takes an invoice only into a card, and gives it the days it lacks" {
     const first = try reviewed(&b, sent, fixture.card);
     const known = b.ledger.chart.get(fixture.card);
 
-    const cycle = @import("domain/importing/cycle.zig");
+    const cycle = @import("domain/importing.zig").review.cycle;
     const expected: cycle.State = if (known.closing_day == null and known.due_day == null) .fill else first.cycle.?.state;
     try equal(expected, first.cycle.?.state);
     var card = known.*;

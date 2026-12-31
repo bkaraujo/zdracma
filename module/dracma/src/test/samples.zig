@@ -10,7 +10,7 @@ const io = std.testing.io;
 
 const reader = @import("infrastructure/importing/reader.zig");
 
-const Outcome = @import("domain/shared.zig").refusal.Outcome(@import("domain/importing/document.zig").Document);
+const Outcome = @import("domain/shared.zig").refusal.Outcome(@import("domain/importing.zig").document.Document);
 
 const root = "docs/sensivel";
 const passwords_key = "DRACMA_PDF_PASSWORDS";

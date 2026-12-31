@@ -6,7 +6,7 @@ const expect = std.testing.expect;
 const gpa = std.testing.allocator;
 
 const date = @import("commons/time.zig").date;
-const documents = @import("domain/importing/document.zig");
+const documents = @import("domain/importing.zig").document;
 const layouts = @import("importing_layout_test.zig");
 const page = layouts.page;
 const btg = @import("infrastructure/importing/layout/btg_invoice.zig");

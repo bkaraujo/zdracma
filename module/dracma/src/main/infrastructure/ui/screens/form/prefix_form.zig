@@ -136,7 +136,7 @@ pub const Form = struct {
     }
 
     fn save(self: *Form, context: *Context) !void {
-        const Spec = @import("domain/importing/rule.zig").Spec;
+        const Spec = @import("domain/importing.zig").rule.Spec;
         const spec: Spec = .{
             .id = self.editing orelse ids.random(context.book.io),
             .prefix = self.prefix.slice(),

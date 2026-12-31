@@ -7,7 +7,7 @@
 const std = @import("std");
 const Allocator = std.mem.Allocator;
 
-const rules = @import("domain/importing/rule.zig");
+const rules = @import("domain/importing.zig").rule;
 const chart_edit = @import("domain/ledger.zig").chart.edit;
 const charts = @import("domain/ledger.zig").chart;
 const closing = @import("domain/ledger.zig").closing;

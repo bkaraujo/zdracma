@@ -8,10 +8,10 @@ const std = @import("std");
 const Allocator = std.mem.Allocator;
 
 const date = @import("commons/time.zig").date;
-const confirm = @import("domain/importing/confirm.zig");
-const documents = @import("domain/importing/document.zig");
+const confirm = @import("domain/importing.zig").confirm;
+const documents = @import("domain/importing.zig").document;
 const Document = documents.Document;
-const reviews = @import("domain/importing/review.zig");
+const reviews = @import("domain/importing.zig").review;
 const ledgers = @import("domain/ledger.zig");
 const Ledger = ledgers.Ledger;
 const Transaction = @import("domain/ledger.zig").transaction.Transaction;
@@ -177,7 +177,7 @@ pub const ReviewUseCase = struct {
     }
 
     fn fitting(self: ReviewUseCase, scratch: Allocator, document: Document) Allocator.Error![]const Account {
-        const cycles = @import("domain/importing/cycle.zig");
+        const cycles = @import("domain/importing.zig").review.cycle;
         var result: std.ArrayList(Account) = .empty;
         for (try reviews.accounts(self.ledger, scratch)) |id| {
             const account = self.ledger.chart.get(id);
@@ -207,7 +207,7 @@ pub fn warningOf(scratch: Allocator, chosen: u32, missing: u32) Allocator.Error!
 
 /// The spec of writing what was chosen of `found`: the lines chosen, each into its category, all or none.
 pub fn specOf(scratch: Allocator, found: Review, accept_difference: bool, source: ids.Source) Allocator.Error!confirm.Spec {
-    const pending = @import("domain/importing/pending.zig");
+    const pending = @import("domain/importing.zig").confirm.pending;
     var chosen: std.ArrayList(pending.Entry) = .empty;
     for (found.lines) |line| {
         if (line.include) try chosen.append(scratch, .{ .index = line.index, .category = line.category, .description = line.description });

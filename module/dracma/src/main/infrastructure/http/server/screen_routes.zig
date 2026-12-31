@@ -697,7 +697,7 @@ fn importConfirm(context: ?*anyopaque, req: *web.WebRequest) anyerror!http.Respo
 }
 
 /// A file to import: what was read of it, and the message it came in, with the account and the choices.
-const ImportAsked = struct { document: @import("domain/importing/document.zig").Document, file: import_wire.ImportFile };
+const ImportAsked = struct { document: @import("domain/importing.zig").document.Document, file: import_wire.ImportFile };
 
 /// Prefixos of Importação: those with the search of the query.
 fn prefixList(context: ?*anyopaque, req: *web.WebRequest) anyerror!http.Response {
@@ -734,8 +734,8 @@ fn deletePrefix(context: ?*anyopaque, req: *web.WebRequest) anyerror!http.Respon
 
 /// What is asked of a prefix of the import.
 const PrefixAsked = union(enum) {
-    create: @import("domain/importing/rule.zig").Spec,
-    change: @import("domain/importing/rule.zig").Spec,
+    create: @import("domain/importing.zig").rule.Spec,
+    change: @import("domain/importing.zig").rule.Spec,
     delete: ids.Id,
 };
 

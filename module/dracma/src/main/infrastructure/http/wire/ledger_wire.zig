@@ -350,7 +350,7 @@ pub fn payloadFrom(scratch: Allocator, payload: Payload) Error!events.Payload {
     const chart_edit = @import("domain/ledger.zig").chart.edit;
     const removal = @import("domain/ledger.zig").chart.removal;
 
-    const rules = @import("domain/importing/rule.zig");
+    const rules = @import("domain/importing.zig").rule;
     return switch (change) {
         .ledger_created => |spec| .{ .ledger_created = .{ .roots = try rootsFrom(spec.roots) } },
         .account_created => |account| .{ .account_created = try accountFrom(account) },

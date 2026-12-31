@@ -1,9 +1,7 @@
-//! What a confirmation is going to write.
+//! The types of `importing/confirm/changes`.
 const std = @import("std");
-const Allocator = std.mem.Allocator;
 
 const rules = @import("domain/importing/rule.zig");
-const ledgers = @import("domain/ledger.zig");
 const charts = @import("domain/ledger.zig").chart;
 const model = @import("domain/ledger.zig").transaction;
 const stores = @import("domain/projects.zig").store;
@@ -18,11 +16,3 @@ pub const Changes = struct {
     items: std.ArrayList(stores.Item) = .empty,
     rules: std.array_hash_map.Auto(Id, rules.Rule) = .empty,
 };
-
-/// Writes what was decided.
-pub fn apply(ledger: *ledgers.Ledger, changes: Changes) Allocator.Error!void {
-    if (changes.account) |account| try ledger.chart.put(account);
-    for (changes.items.items) |item| try ledger.projects.putItem(item);
-    for (changes.transactions.values()) |transaction| try ledger.transactions.put(transaction);
-    for (changes.rules.values()) |rule| try ledger.rules.put(rule);
-}

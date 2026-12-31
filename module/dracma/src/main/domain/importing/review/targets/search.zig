@@ -1,10 +1,13 @@
-//! What a credit may give back: installments of purchases paid by the account, or items of them.
+//! What a credit may give back.
 const std = @import("std");
 const Allocator = std.mem.Allocator;
 
 const date = @import("commons/time.zig").date;
 const documents = @import("domain/importing/document.zig");
 const ParsedLine = documents.ParsedLine;
+const types = @import("domain/importing/review/targets/types.zig");
+const Draft = types.Draft;
+const Target = types.Target;
 const ledgers = @import("domain/ledger.zig");
 const Ledger = ledgers.Ledger;
 const model = @import("domain/ledger.zig").transaction;
@@ -13,29 +16,6 @@ const Transaction = model.Transaction;
 const ids = @import("domain/shared.zig").id;
 const Id = ids.Id;
 const money = @import("domain/shared.zig").money;
-
-/// An installment whole (`item` null) or an item of it.
-pub const Target = struct {
-    purchase: Id,
-    installment: u16,
-    item: ?[]const u8 = null,
-    /// The day the leg paid counts.
-    day: date.Date,
-
-    pub fn same(self: Target, other: Target) bool {
-        if (!ids.eql(self.purchase, other.purchase) or self.installment != other.installment) return false;
-        return std.mem.eql(u8, self.item orelse "", other.item orelse "");
-    }
-};
-
-/// The search for the targets of `credit`, a value that came into `account`.
-const Draft = struct {
-    ledger: *const Ledger,
-    a: Allocator,
-    account: Id,
-    credit: money.Money,
-    found: std.ArrayList(Target) = .empty,
-};
 
 /// The targets of `line`, a credit in `account`: whole installments first, then the latest day.
 pub fn targetsOf(ledger: *const Ledger, a: Allocator, account: Id, line: ParsedLine) Allocator.Error![]const Target {
@@ -103,4 +83,9 @@ fn add(draft: *Draft, transaction: Transaction, paid: Leg, item: ?[]const u8) Al
         if (other.same(target)) return;
     }
     try draft.found.append(draft.a, target);
+}
+
+pub fn same(self: Target, other: Target) bool {
+    if (!ids.eql(self.purchase, other.purchase) or self.installment != other.installment) return false;
+    return std.mem.eql(u8, self.item orelse "", other.item orelse "");
 }

@@ -2,7 +2,7 @@
 const std = @import("std");
 const Allocator = std.mem.Allocator;
 
-const pending = @import("domain/importing/pending.zig");
+const pending = @import("domain/importing/confirm/pending.zig");
 const Pending = pending.Pending;
 const reviews = @import("domain/importing/review.zig");
 const rules = @import("domain/importing/rule.zig");

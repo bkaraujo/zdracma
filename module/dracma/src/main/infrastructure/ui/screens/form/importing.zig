@@ -5,10 +5,10 @@
 //! before Importar.
 const std = @import("std");
 
-const confirm = @import("domain/importing/confirm.zig");
-const documents = @import("domain/importing/document.zig");
+const confirm = @import("domain/importing.zig").confirm;
+const documents = @import("domain/importing.zig").document;
 const Document = documents.Document;
-const reviews = @import("domain/importing/review.zig");
+const reviews = @import("domain/importing.zig").review;
 const Refusal = @import("domain/shared.zig").refusal.Refusal;
 const ids = @import("domain/shared.zig").id;
 const Id = ids.Id;
@@ -264,7 +264,7 @@ pub const Importing = struct {
 
     /// Writes the lines chosen, all or none.
     fn write(self: *Importing, context: *Context, document: Document, chosen: Chosen) !void {
-        const pending = @import("domain/importing/pending.zig");
+        const pending = @import("domain/importing.zig").confirm.pending;
         var entries: std.ArrayList(pending.Entry) = .empty;
         for (chosen.review.lines, chosen.choices, 0..) |line, choice, index| {
             if (line.status != .new or !choice.include) continue;
