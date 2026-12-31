@@ -3,7 +3,7 @@ const std = @import("std");
 const Allocator = std.mem.Allocator;
 const Io = std.Io;
 
-const domain = @import("domain/preferences/settings.zig");
+const domain = @import("domain/preferences.zig");
 
 /// Scope of the log lines of this file.
 const module_name: []const u8 = "dracma.infrastructure.persistence";

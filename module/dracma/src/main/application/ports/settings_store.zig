@@ -1,5 +1,5 @@
 //! Driven port: where the settings of the device are kept. The adapter (a file, memory) is given by whoever builds the application.
-const domain = @import("domain/preferences/settings.zig");
+const domain = @import("domain/preferences.zig");
 
 /// Keeps the whole of `settings`, only borrowed during the call; `context` is the adapter's.
 pub const SaveFn = *const fn (context: *anyopaque, settings: *const domain.Settings) anyerror!void;

@@ -5,7 +5,7 @@ const std = @import("std");
 const Allocator = std.mem.Allocator;
 
 const AccountFacade = @import("application/ports/account_settings.zig").AccountFacade;
-const domain = @import("domain/preferences/settings.zig");
+const domain = @import("domain/preferences.zig");
 const Refusal = @import("domain/shared.zig").refusal.Refusal;
 const gates = @import("infrastructure/ui/screens/access/gate.zig");
 const Preferences = @import("infrastructure/ui/screens/form/preferences.zig").Preferences;
