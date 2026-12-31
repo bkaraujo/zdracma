@@ -2,9 +2,9 @@
 //! when it lands.
 const Allocator = @import("std").mem.Allocator;
 
+const health = @import("application/admin.zig").health;
 const facades = @import("application/ports/admin_facade.zig");
 const Facade = facades.AdminFacade;
-const health = @import("domain/admin/health.zig");
 const refusals = @import("domain/shared.zig").refusal;
 const runners = @import("infrastructure/ui/shell/runner.zig");
 const Ask = runners.Ask;
@@ -45,7 +45,7 @@ pub const Reply = union(enum) {
     done,
     code: refusals.Outcome(facades.Code),
     pause: refusals.Outcome(u32),
-    recount: refusals.Outcome(@import("domain/admin/totals.zig").Recount),
+    recount: refusals.Outcome(@import("application/admin.zig").totals.Recount),
 };
 
 /// The question as `Ask` keeps it: a copy that comes back with the answer.

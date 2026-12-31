@@ -262,7 +262,7 @@ test "in the client mode F5 waits for the word of the server: read again, told t
     try equal(loads + 1, setup.store.loads);
     try strings(reloaded, notice(&setup.desk));
 
-    Pause.refuse = @import("domain/access/reload.zig").wait(3_200);
+    Pause.refuse = @import("application/access.zig").reload.wait(3_200);
     try setup.desk.key(.f5);
     try equal(loads + 1, setup.store.loads);
     try strings("Aguarde 4 s para recarregar de novo.", notice(&setup.desk));

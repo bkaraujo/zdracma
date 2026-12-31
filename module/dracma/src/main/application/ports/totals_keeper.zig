@@ -3,7 +3,7 @@
 //! those the user of the session writes in.
 const Allocator = @import("std").mem.Allocator;
 
-const Recount = @import("domain/admin/totals.zig").Recount;
+const Recount = @import("application/admin.zig").totals.Recount;
 
 /// The keeper as its adapter gives it: `context` is the adapter's and goes back to it in each call.
 pub const TotalsKeeper = struct {

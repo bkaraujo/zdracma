@@ -299,7 +299,7 @@ test "Livro e membros, as its owner: the name saved, an invitation sent and take
     try desk.click(page.child("invite").child("form").child("role").child("list"));
     try desk.write("edi");
     try desk.key(.enter);
-    try equal(@as(?@import("domain/access/access.zig").Role, .editor), setup.gate.membership.role);
+    try equal(@as(?@import("application/access.zig").Role, .editor), setup.gate.membership.role);
     try desk.click(page.child("invite").child("form").child("send"));
     try strings("Convite enviado para ***.533.447-**", setup.toast());
     try desk.click(page.child("invite").child("pending").at(0).child("actions").child("revoke"));

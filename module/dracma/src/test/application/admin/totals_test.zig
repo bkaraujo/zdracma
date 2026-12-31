@@ -6,7 +6,7 @@ test "the last recalculation as it shows: today by its time, another day by its 
     defer arena.deinit();
     const scratch = arena.allocator();
 
-    const totals = @import("domain/admin/totals.zig");
+    const totals = @import("application/admin.zig").totals;
     const done: totals.Done = .{ .found = .{ .ledgers = 3 }, .at = "30/12/2026 09:05".*, .lasted_ms = 418 };
     const today = try totals.shown(scratch, done, "30/12/2026 23:59".*);
     try strings("hoje, 09:05", today.when);

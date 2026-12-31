@@ -28,7 +28,7 @@ Na ordem em que as funções rodam: cada passo é chamado pelo anterior, pela me
 
 ## Código
 
-- `module/dracma/src/main/domain/access/`
+- `module/dracma/src/main/application/access/`
 - `module/dracma/src/main/application/usecases/access_use_case.zig`
 - `module/dracma/src/main/infrastructure/ui/screens/access/`
 - `module/dracma/src/main/infrastructure/http/server/access_routes.zig`

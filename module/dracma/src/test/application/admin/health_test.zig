@@ -2,7 +2,7 @@ const std = @import("std");
 const equal = std.testing.expectEqual;
 const strings = std.testing.expectEqualStrings;
 
-const health = @import("domain/admin/health.zig");
+const health = @import("application/admin.zig").health;
 const samples = @import("samples.zig");
 
 fn lineOf(report: health.Report, card: []const u8, label: []const u8) !health.Line {

@@ -234,7 +234,7 @@ test "the screens of access, through the use case and the directory, as the user
     defer bob_directory.deinit();
     const alice: AccessUseCase = .{ .directory = alice_directory.directory() };
     const bob: AccessUseCase = .{ .directory = bob_directory.directory() };
-    const user = @import("domain/access/access.zig").NewUser;
+    const user = @import("application/access.zig").NewUser;
 
     for (0..2) |at| {
         try std.testing.expect(try alice.createUser(user{ .login = people.login(at), .name = "Someone", .password = "pencil12", .repeat = "pencil12" }) == null);
@@ -252,7 +252,7 @@ test "the screens of access, through the use case and the directory, as the user
     try std.testing.expectEqualStrings("access.invite.no_user", key(try alice.invite(ledger.id, "00000000191", .editor)));
     try std.testing.expect(try alice.invite(ledger.id, people.login(1), .editor) == null);
     try std.testing.expectEqualStrings("access.invite.exists", key(try alice.invite(ledger.id, people.login(1), .reader)));
-    const masked = @import("domain/access/access.zig").maskedCpf(people.login(1));
+    const masked = @import("application/access.zig").maskedCpf(people.login(1));
     try std.testing.expectEqualStrings(masked.text(), (try alice.pending(scratch, ledger.id))[0].login);
     try std.testing.expectEqual(@as(usize, 0), (try bob.ledgers(scratch)).len);
     try std.testing.expectEqualStrings("access.denied", key(try bob.rename(scratch, ledger.id, "Minha")));
@@ -652,7 +652,7 @@ test "the ledger chosen is read from and kept in the database, as its user; a re
     alice_directory.twin = &alice_reader;
     const alice: AccessUseCase = .{ .directory = alice_directory.directory() };
     const bob: AccessUseCase = .{ .directory = bob_directory.directory() };
-    const user = @import("domain/access/access.zig").NewUser;
+    const user = @import("application/access.zig").NewUser;
     for (0..2) |at| _ = try alice.createUser(user{ .login = people.login(at), .name = "Someone", .password = "pencil12", .repeat = "pencil12" });
     _ = try alice.signIn(people.login(0), "pencil12");
     _ = try bob.signIn(people.login(1), "pencil12");
@@ -879,7 +879,7 @@ test "the data of the Java become, once, a ledger of the first user that signs i
     var directory: PostgresAccessDirectory = .{ .gpa = gpa, .io = io, .options = server.options };
     defer directory.deinit();
     const alice: AccessUseCase = .{ .directory = directory.directory() };
-    const user = @import("domain/access/access.zig").NewUser;
+    const user = @import("application/access.zig").NewUser;
     _ = try alice.createUser(user{ .login = people.login(0), .name = "Someone", .password = "pencil12", .repeat = "pencil12" });
     _ = try alice.signIn(people.login(0), "pencil12");
 
@@ -894,7 +894,7 @@ test "the data of the Java become, once, a ledger of the first user that signs i
     try std.testing.expect(!try alice.importLegacy());
     const ledgers = try alice.ledgers(scratch);
     try std.testing.expectEqual(1, ledgers.len);
-    try std.testing.expectEqualStrings(@import("domain/access/access.zig").legacy_ledger, ledgers[0].name);
+    try std.testing.expectEqualStrings(@import("application/access.zig").legacy_ledger, ledgers[0].name);
     try std.testing.expectEqual(.owner, ledgers[0].role);
 
     var finance: FinanceLedger = .{ .directory = &directory };
@@ -996,7 +996,7 @@ test "the server keeps each user to its own ledgers, over one shared pool logged
 
     // The initial administrator: the password of the configuration when the server starts; none, it is blocked.
     const directory = @import("infrastructure/persistence/server_access_directory.zig");
-    const admin_login = @import("domain/access/access.zig").initial_admin_cpf;
+    const admin_login = @import("application/access.zig").initial_admin_cpf;
     const first = try api.encoded(wire.Credentials{ .login = "000.000.000-00", .password = "first-secret" });
     defer owner.exec("delete from app.app_user where txt_cpf = $1", &.{admin_login}) catch {};
     try directory.keepInitialAdmin(gpa, io, owner, "");
@@ -1107,7 +1107,7 @@ test "a user of the standalone signs in on the server: with its hash, or the fir
 
 /// Keeps the code of the CPF, as an administrator would, and gives what Criar usuário types.
 fn codeFor(owner: *persistence.Connection, login: []const u8) ![]const u8 {
-    const signup_code = @import("domain/access/signup_code.zig");
+    const signup_code = @import("application/access.zig").signup_code;
     const directory = @import("infrastructure/persistence/server_access_directory.zig");
     const hash = signup_code.hash("K7QM4XPD".*);
     try owner.exec(directory.sql.keep_code, &.{ login, &hash, "3600" });
@@ -1136,7 +1136,7 @@ const Metered = struct {
         return .{ .context = self, .begin_fn = begin, .role_fn = role };
     }
 
-    fn begin(context: *anyopaque, arena: std.mem.Allocator, actor: ?@import("domain/access/access.zig").Actor) anyerror!backends.Unit {
+    fn begin(context: *anyopaque, arena: std.mem.Allocator, actor: ?@import("application/access.zig").Actor) anyerror!backends.Unit {
         const self: *Metered = @ptrCast(@alignCast(context));
         const unit = try self.inner.begin(arena, actor);
         errdefer unit.abandon();
@@ -1159,7 +1159,7 @@ const Metered = struct {
         return wrapped.unit.signed();
     }
 
-    fn role(context: *anyopaque, user: Id, ledger: Id) anyerror!?@import("domain/access/access.zig").Role {
+    fn role(context: *anyopaque, user: Id, ledger: Id) anyerror!?@import("application/access.zig").Role {
         const self: *Metered = @ptrCast(@alignCast(context));
         _ = self.roles.fetchAdd(1, .monotonic);
         return self.inner.roleOf(user, ledger);
@@ -1279,7 +1279,7 @@ const Stress = struct {
             return self.breach();
         }
         const members = try decode(wire.Members, arena, try self.call(arena, .get, try path(arena, "/members", me.ledger), &me.token, null));
-        const shown = @import("domain/access/access.zig").shownCpf(me.login);
+        const shown = @import("application/access.zig").shownCpf(me.login);
         if (members.items.len != 1 or !members.items[0].me or !std.mem.eql(u8, members.items[0].login, shown.text())) return self.breach();
         const theirs = try self.call(arena, .get, try path(arena, "/members", other.ledger), &me.token, null);
         if (theirs.status != .not_found) return self.breach();
@@ -1482,7 +1482,7 @@ test "a commit the database did not do is an error, and its connection is not le
     var pool = try pg.Pool.init(gpa, io, "test", pg.poolFactory(&source), .{ .max_size = 1 });
     defer pool.deinit();
     var postgres: backends.Postgres = .{ .gpa = gpa, .io = io, .pool = &pool };
-    const user: @import("domain/access/access.zig").Actor = .{ .user = @splat(7) };
+    const user: @import("application/access.zig").Actor = .{ .user = @splat(7) };
 
     // The server ends the session before the commit.
     const cut = try postgres.backend().begin(arena.allocator(), user);
@@ -1528,7 +1528,7 @@ test "a request reads the ledger at one instant, and loses to a change kept sinc
     const making = try backend.begin(scratch, .{ .user = user });
     const ledger = try making.directory.createLedger("Casa");
     try making.finish(true);
-    const actor: @import("domain/access/access.zig").Actor = .{ .user = user, .ledger = ledger, .role = .owner };
+    const actor: @import("application/access.zig").Actor = .{ .user = user, .ledger = ledger, .role = .owner };
 
     const slow = try backend.begin(scratch, actor);
     var before = try slow.ledger.load(gpa, ledger);
@@ -1902,7 +1902,7 @@ test "stress: slow queries hold the database, and a request that needs none stil
 test "stress: the health of Administração, with the pool held by slow queries, answers at once and says the pool is full" {
     const ServerProbe = @import("infrastructure/http/server/server_probe.zig").ServerProbe;
     const sessions = @import("infrastructure/http/server/sessions.zig");
-    const health = @import("domain/admin/health.zig");
+    const health = @import("application/admin.zig").health;
     var arena: std.heap.ArenaAllocator = .init(gpa);
     defer arena.deinit();
     const server: Server = try .init(arena.allocator());

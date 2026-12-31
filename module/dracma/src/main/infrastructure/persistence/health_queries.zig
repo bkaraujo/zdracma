@@ -4,8 +4,8 @@
 const std = @import("std");
 const Allocator = std.mem.Allocator;
 
+const health = @import("application/admin.zig").health;
 const persistence = @import("commons/persistence.zig");
-const health = @import("domain/admin/health.zig");
 
 /// The least the server can answer: only its time counts.
 pub const round_trip = "select 1";

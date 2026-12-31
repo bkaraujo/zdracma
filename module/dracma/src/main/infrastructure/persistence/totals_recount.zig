@@ -8,9 +8,9 @@
 const std = @import("std");
 const Allocator = std.mem.Allocator;
 
+const Recount = @import("application/admin.zig").totals.Recount;
 const TotalsKeeper = @import("application/ports/totals_keeper.zig").TotalsKeeper;
 const persistence = @import("commons/persistence.zig");
-const Recount = @import("domain/admin/totals.zig").Recount;
 const Directory = @import("infrastructure/persistence/postgres_access_directory.zig").PostgresAccessDirectory;
 
 /// The SQL of a recount, the same for both adapters; `$1` is the ledger.

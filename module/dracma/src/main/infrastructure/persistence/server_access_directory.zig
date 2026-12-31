@@ -10,12 +10,12 @@
 const std = @import("std");
 const Allocator = std.mem.Allocator;
 
+const access = @import("application/access.zig");
 const directories = @import("application/ports/access_directory.zig");
 const concurrency = @import("commons/concurrency.zig");
 const logger = @import("commons/logger.zig");
 const persistence = @import("commons/persistence.zig");
 const pg = persistence.postgresql;
-const access = @import("domain/access/access.zig");
 const Named = @import("domain/preferences.zig").Named;
 const ids = @import("domain/shared.zig").id;
 const Id = ids.Id;
@@ -446,7 +446,7 @@ pub fn reloadPause(conn: *persistence.Connection) !?u32 {
     var answered = try conn.query(sql.setting, &.{reload_pause_setting});
     defer answered.finish();
     const row = try answered.next() orelse return null;
-    return switch (@import("domain/access/reload.zig").typed(row.text(0))) {
+    return switch (@import("application/access.zig").reload.typed(row.text(0))) {
         .done => |seconds| seconds,
         .refused => null,
     };

@@ -5,11 +5,11 @@
 const std = @import("std");
 const Allocator = std.mem.Allocator;
 
+const access = @import("application/access.zig");
 const directories = @import("application/ports/access_directory.zig");
 const logger = @import("commons/logger.zig");
 const persistence = @import("commons/persistence.zig");
 const pg = persistence.postgresql;
-const access = @import("domain/access/access.zig");
 const Named = @import("domain/preferences.zig").Named;
 const ids = @import("domain/shared.zig").id;
 const rows = @import("infrastructure/persistence/access_rows.zig");

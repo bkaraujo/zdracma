@@ -5,8 +5,8 @@
 const std = @import("std");
 const Allocator = std.mem.Allocator;
 
+const health = @import("application/admin.zig").health;
 const facades = @import("application/ports/admin_facade.zig");
-const health = @import("domain/admin/health.zig");
 const refusals = @import("domain/shared.zig").refusal;
 const Refusal = refusals.Refusal;
 const remotes = @import("infrastructure/http/client/remote.zig");
@@ -83,9 +83,9 @@ pub const RemoteAdminFacade = struct {
         };
     }
 
-    fn recount(context: *anyopaque, scratch: Allocator) refusals.Outcome(@import("domain/admin/totals.zig").Recount) {
+    fn recount(context: *anyopaque, scratch: Allocator) refusals.Outcome(@import("application/admin.zig").totals.Recount) {
         const outcome = of(context).remote.call(wire.Recount, scratch, .post, "/api/v1/admin/totals", null) catch |err| return .{
-            .refused = if (err == error.Failed) @import("domain/admin/admin.zig").recount_failed else refusalOf(err),
+            .refused = if (err == error.Failed) @import("application/admin.zig").sudo.recount_failed else refusalOf(err),
         };
         return switch (outcome) {
             .done => |sent| .{ .done = .{ .ledgers = sent.ledgers, .fixed = sent.fixed } },

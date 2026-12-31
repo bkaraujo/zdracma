@@ -3,7 +3,7 @@ const equal = std.testing.expectEqual;
 const equalText = std.testing.expectEqualStrings;
 const expect = std.testing.expect;
 
-const access = @import("domain/access/access.zig");
+const access = @import("application/access.zig");
 
 fn key(refused: anytype) []const u8 {
     return if (refused) |found| found.key else "";

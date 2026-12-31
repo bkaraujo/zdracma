@@ -2,7 +2,7 @@ const std = @import("std");
 const equalText = std.testing.expectEqualStrings;
 const expect = std.testing.expect;
 
-const signup_code = @import("domain/access/signup_code.zig");
+const signup_code = @import("application/access.zig").signup_code;
 
 test "a code has 8 characters that are not read one for another, shown with a dash" {
     var source: std.Random.DefaultPrng = .init(1);

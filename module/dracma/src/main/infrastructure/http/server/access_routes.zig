@@ -7,10 +7,10 @@
 const std = @import("std");
 const Allocator = std.mem.Allocator;
 
+const access = @import("application/access.zig");
 const AccessUseCase = @import("application/usecases/access_use_case.zig").AccessUseCase;
 const http = @import("commons/protocol/http.zig");
 const web = @import("commons/web.zig");
-const access = @import("domain/access/access.zig");
 const Refusal = @import("domain/shared.zig").refusal.Refusal;
 const answers = @import("infrastructure/http/server/answers.zig");
 const decode = answers.decode;
@@ -97,7 +97,7 @@ fn signIn(context: ?*anyopaque, req: *web.WebRequest) anyerror!http.Response {
         },
     };
     const id = unit.signed() orelse return error.NotSignedIn;
-    user.admin = @import("domain/admin/admin.zig").allowed(self.admins, user.login);
+    user.admin = @import("application/admin.zig").sudo.allowed(self.admins, user.login);
     const token = try req.arena.dupe(u8, &try self.sessions.open(.of(id, user, now)));
     errdefer self.sessions.close(token);
     const session: wire.Session = .{ .token = token, .login = user.shown.text(), .name = user.name, .admin = user.admin };
@@ -155,7 +155,7 @@ fn reload(context: ?*anyopaque, req: *web.WebRequest) anyerror!http.Response {
     const ticket = guards.ticketOf(req.http) orelse return http.Response.init(.unauthorized, "");
     const left = self.sessions.reload(ticket.token, sessions.nowMs(self.sessions.io));
     if (left == 0) return http.Response.noContent();
-    return refused(req.arena, @import("domain/access/reload.zig").wait(left), .too_many_requests);
+    return refused(req.arena, @import("application/access.zig").reload.wait(left), .too_many_requests);
 }
 
 /// The preferences the user set, read once it signs in.

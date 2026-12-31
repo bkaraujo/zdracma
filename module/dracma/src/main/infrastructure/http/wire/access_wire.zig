@@ -3,7 +3,7 @@
 //! Ids travel as their 16 bytes; a date as days since 1970-01-01.
 const Allocator = @import("std").mem.Allocator;
 
-const access = @import("domain/access/access.zig");
+const access = @import("application/access.zig");
 const Named = @import("domain/preferences.zig").Named;
 const date = @import("domain/shared.zig").date;
 const refusals = @import("domain/shared.zig").refusal;

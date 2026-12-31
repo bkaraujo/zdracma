@@ -2,7 +2,7 @@ const std = @import("std");
 const equal = std.testing.expectEqual;
 const expect = std.testing.expect;
 
-const admin = @import("domain/admin/admin.zig");
+const admin = @import("application/admin.zig").sudo;
 
 test "only the CPFs listed are administrators, with their dots and dash or without them; one that is no CPF is no one" {
     const admins = [_][]const u8{ "", "bruno", "529.982.247-25", "11144477735" };

@@ -4,10 +4,10 @@
 const std = @import("std");
 const Allocator = std.mem.Allocator;
 
+const admin = @import("application/admin.zig").sudo;
+const health = @import("application/admin.zig").health;
 const facades = @import("application/ports/admin_facade.zig");
 const AdminUseCase = @import("application/usecases/admin_use_case.zig").AdminUseCase;
-const admin = @import("domain/admin/admin.zig");
-const health = @import("domain/admin/health.zig");
 const refusals = @import("domain/shared.zig").refusal;
 const Refusal = refusals.Refusal;
 
@@ -104,7 +104,7 @@ pub const LocalAdminFacade = struct {
         return .{ .done = self.use_case.report(scratch) catch |err| return .{ .refused = unavailable(err) } };
     }
 
-    fn recount(context: *anyopaque, scratch: Allocator) refusals.Outcome(@import("domain/admin/totals.zig").Recount) {
+    fn recount(context: *anyopaque, scratch: Allocator) refusals.Outcome(@import("application/admin.zig").totals.Recount) {
         const self = of(context);
         if (!admin.active(self.until_ms, self.now())) return .{ .refused = admin.required };
         return .{ .done = self.use_case.recounts.run(scratch) catch |err| {

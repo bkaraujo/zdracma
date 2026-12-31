@@ -15,7 +15,7 @@ test "the recent warnings of the log, the newest first; none without the ring" {
     const notices = try process.notices(arena.allocator());
     try equal(@as(usize, 2), notices.len);
     try strings("10:41:58", notices[0].time);
-    try equal(@import("domain/admin/health.zig").NoticeLevel.failure, notices[0].level);
+    try equal(@import("application/admin.zig").health.NoticeLevel.failure, notices[0].level);
     try strings("dracma", notices[0].origin);
     try strings("pool main: lent", notices[1].text);
     process.recent = null;

@@ -9,9 +9,9 @@
 const std = @import("std");
 const Allocator = std.mem.Allocator;
 
+const access = @import("application/access.zig");
 const logger = @import("commons/logger.zig");
 const config = @import("config.zig");
-const access = @import("domain/access/access.zig");
 const Id = @import("domain/shared.zig").id.Id;
 
 /// Scope of the log lines of this file.
@@ -176,7 +176,7 @@ pub const Sessions = struct {
         defer self.mutex.unlock(self.io);
         const found = self.open_sessions.getPtr(keyOf(token)) orelse return 0;
 
-        const reloads = @import("domain/access/reload.zig");
+        const reloads = @import("application/access.zig").reload;
         const left = reloads.left(found.reloaded_ms, now_ms, self.settings.reload_pause_s);
         if (left == 0) found.reloaded_ms = now_ms;
         return left;

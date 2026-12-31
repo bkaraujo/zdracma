@@ -17,9 +17,9 @@ pub const Error = error{
 };
 
 /// Whether `login` is a CPF, its digits only: the name of a role written as it is, with nothing to escape (the rule of
-/// `domain/access`).
+/// `application/access.zig`).
 pub fn validLogin(login: []const u8) bool {
-    const access = @import("domain/access/access.zig");
+    const access = @import("application/access.zig");
     return access.validLogin(login);
 }
 

@@ -6,7 +6,7 @@ const equal = std.testing.expectEqual;
 const expect = std.testing.expect;
 const strings = std.testing.expectEqualStrings;
 
-const health = @import("domain/admin/health.zig");
+const health = @import("application/admin.zig").health;
 const locals = @import("infrastructure/ui/screens/facade/local/local_admin_facade.zig");
 
 pub const Fakes = struct {
@@ -56,7 +56,7 @@ pub const Fakes = struct {
         if (!of(context).measured) return error.OutOfMemory;
         _ = scratch;
 
-        const samples = @import("../domain/admin/samples.zig");
+        const samples = @import("../application/admin/samples.zig");
         return samples.standalone;
     }
 };

@@ -7,7 +7,7 @@
 //!   checks it (the hash read in a short transaction, compared without a connection held), and a wrong one counts
 //!   with the wrong ones of Entrar: from `max_failures` in a row the login waits (429).
 //! - `DELETE /admin/sudo`: leaves the mode.
-//! - `GET /admin/health`: the health of the server, ready to show (`domain/admin/health.zig`). The route checks the
+//! - `GET /admin/health`: the health of the server, ready to show (`application/admin.zig`). The route checks the
 //!   administrator and the mode again, whatever let the request in.
 //! - `PUT /admin/reload-pause`: the pause between two reloads (F5) of a session, for everyone, kept in the database over
 //!   `dracma.server.session.reload_pause_s`. Another server on the same database takes it when it starts.
@@ -86,7 +86,7 @@ fn enter(context: ?*anyopaque, req: *web.WebRequest) anyerror!http.Response {
     const ticket = guards.ticketOf(req.http) orelse return http.Response.init(.unauthorized, "");
     const body = answers.decode(wire.Password, req) orelse return http.Response.init(.bad_request, "");
 
-    const admin = @import("domain/admin/admin.zig");
+    const admin = @import("application/admin.zig").sudo;
     if (admin.checkPassword(body.password)) |refusal| return answers.refused(req.arena, refusal, .unprocessable_content);
     const login = ticket.session.login();
     const now = sessions.nowMs(self.sessions.io);
@@ -185,7 +185,7 @@ fn recount(context: ?*anyopaque, req: *web.WebRequest) anyerror!http.Response {
     if (try guards.unfit(req.arena, &ticket.session, sessions.nowMs(self.sessions.io))) |refused| return refused;
     const found = self.use_case.recounts.run(req.arena) catch |err| {
         @import("commons/logger.zig").warn(module_name, "totals not recalculated: {t}", .{err});
-        return answers.refused(req.arena, @import("domain/admin/admin.zig").recount_failed, .service_unavailable);
+        return answers.refused(req.arena, @import("application/admin.zig").sudo.recount_failed, .service_unavailable);
     };
     return answers.encode(req.arena, .ok, wire.Recount{ .ledgers = found.ledgers, .fixed = found.fixed });
 }

@@ -1,10 +1,10 @@
 //! The messages of the API of the administrator mode (Administração), in Protocol Buffers (`commons/protobuf.zig`): the
 //! password typed again, how long the mode still lasts, and the health of the server as the screen shows it, ready
-//! (`domain/admin/health.zig`): the client only shows it.
+//! (`application/admin.zig`): the client only shows it.
 const std = @import("std");
 const Allocator = std.mem.Allocator;
 
-const health = @import("domain/admin/health.zig");
+const health = @import("application/admin.zig").health;
 
 /// The password of the user of the session, typed again.
 pub const Password = struct {
@@ -121,7 +121,7 @@ pub const Notice = struct {
     pub const protobuf = .{ .time = .{ 1, .string }, .level = 2, .origin = .{ 3, .string }, .text = .{ 4, .string } };
 };
 
-/// The last recalculation of the totals, ready to show (`domain/admin/totals.zig`).
+/// The last recalculation of the totals, ready to show (`application/admin.zig`).
 pub const Totals = struct {
     when: []const u8 = "",
     ledgers: []const u8 = "",

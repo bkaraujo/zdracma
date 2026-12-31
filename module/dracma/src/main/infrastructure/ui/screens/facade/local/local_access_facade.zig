@@ -3,10 +3,10 @@
 const std = @import("std");
 const Allocator = std.mem.Allocator;
 
+const access = @import("application/access.zig");
 const facades = @import("application/ports/access_facade.zig");
 const use_cases = @import("application/usecases/access_use_case.zig");
 const logger = @import("commons/logger.zig");
-const access = @import("domain/access/access.zig");
 const Named = @import("domain/preferences.zig").Named;
 const Id = @import("domain/shared.zig").id.Id;
 const Refusal = @import("domain/shared.zig").refusal.Refusal;
@@ -63,7 +63,7 @@ pub const LocalAccessFacade = struct {
     fn signIn(context: *anyopaque, login: []const u8, password: []const u8) facades.SignedIn {
         const self = of(context);
         var signed = self.use_case.signIn(login, password) catch |err| return .{ .refused = unavailable(err) };
-        if (signed == .done) signed.done.admin = @import("domain/admin/admin.zig").allowed(self.admins, signed.done.login);
+        if (signed == .done) signed.done.admin = @import("application/admin.zig").sudo.allowed(self.admins, signed.done.login);
         return signed;
     }
 

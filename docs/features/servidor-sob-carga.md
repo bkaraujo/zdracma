@@ -22,7 +22,7 @@ Na ordem em que as funções rodam: cada passo é chamado pelo anterior, pela me
 - **Usar o banco:** `server/backend.zig:begin` não toma conexão; o primeiro comando a toma em `server/backend.zig:acquire`, e `server/backend.zig:finish` a devolve
 - **Sem conexão a tempo:** `answers.zig:contested` → `answers.zig:unavailable`, que responde 503
 - **Conferir senha, poucas por vez:** `server_access_directory.zig:signIn` → `server_access_directory.zig:enter`, e `server_access_directory.zig:leave` devolve a vez; quantas cabem, `server/backend.zig:gateFor`
-- **Segurar o F5:** `app.js:reload` → `POST /api/v1/reloads` → `access_routes.zig:reload` → `sessions.zig:reload` → `domain/access/reload.zig:left`
+- **Segurar o F5:** `app.js:reload` → `POST /api/v1/reloads` → `access_routes.zig:reload` → `sessions.zig:reload` → `application/access/reload.zig:left`
 - **Mudar a pausa do F5:** `admin_routes.zig:reloadPause` → `sessions.zig:setReloadPause`; ao iniciar, `server/run.zig:persist` → `startup.zig:reloadPause`
 
 ## Código
@@ -30,6 +30,6 @@ Na ordem em que as funções rodam: cada passo é chamado pelo anterior, pela me
 - `module/commons/src/main/protocol/http/server/server.zig`
 - `module/commons/src/main/persistence/provider/postgresql/`
 - `module/dracma/src/main/infrastructure/http/server/backend.zig`
-- `module/dracma/src/main/domain/access/reload.zig`
+- `module/dracma/src/main/application/access/reload.zig`
 - `module/dracma/src/main/infrastructure/http/server/sessions.zig`
 - `module/dracma/src/test/database.zig`

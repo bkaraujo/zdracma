@@ -1,4 +1,6 @@
-# domain/access
+# application/access
+
+**API pública.** `application/access.zig`, com os namespaces `access.reload` e `access.signup_code`. Os arquivos de `access/` são privados (regra `layer`): `types.zig` (tipos e limites), `role.zig`, `cpf.zig`, `form.zig`, `signup_code.zig` e `reload.zig`.
 
 **Papel.** Quem usa o app e em que livro: papéis (`Dono`, `Editor`, `Leitor`), o que as telas Entrar, Escolher livro e Livro e membros mostram (livros, membros, convites) e o que um formulário confere antes de ir ao banco (CPF, senha, nome do livro, papel do convite).
 
@@ -7,7 +9,7 @@
 - `signInText` (Entrar) aceita, além de um CPF válido, dois logins que não são CPF: `initial_admin_cpf` (000.000.000-00) e `test_cpf` (999.999.999-99), o usuário de teste que o dono mandou gravar direto no banco com os cenários de teste (28/12/2026). Criar usuário, código e convite continuam a recusar os dois.
 - Para a tela: `shownCpf` (`000.000.000-00`), `maskedCpf` (`***.000.000-**`, o CPF dos outros membros e dos convites, escolha do dono em 23/12/2026) e `typedCpf` (o campo formata enquanto se digita ou cola: `123.4`, como no protótipo). `Shown` guarda o texto por valor; `User.shown` é o CPF da sessão formatado.
 
-**Restrições.** Puro, como todo o `domain/`: não fala com banco. Quem vê e grava o quê é decidido no PostgreSQL (RLS e funções de `finance`, ver `infrastructure/persistence/schema/`); aqui só se recusa o que nem precisa ir ao banco. `checkNewUser` e `checkInvite` não olham o CPF: o caso de uso confere com `validCpfText` (`access.login.invalid`). No modo `server`, onde o banco não sabe quem pede, `Actor` (usuário, livro e papel que o filtro achou) e `Need` (ler, gravar, gerir) dizem o que o caso de uso deixa fazer.
+**Restrições.** Puro: não fala com banco. Quem vê e grava o quê é decidido no PostgreSQL (RLS e funções de `finance`, ver `infrastructure/persistence/schema/`); aqui só se recusa o que nem precisa ir ao banco. `checkNewUser` e `checkInvite` não olham o CPF: o caso de uso confere com `validCpfText` (`access.login.invalid`). No modo `server`, onde o banco não sabe quem pede, `Actor` (usuário, livro e papel que o filtro achou) e `Need` (ler, gravar, gerir) dizem o que o caso de uso deixa fazer.
 
 **Encaixe na arquitetura.** Usado por `application/usecases/access_use_case.zig` e pelas telas de acesso.
 

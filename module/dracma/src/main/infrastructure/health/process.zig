@@ -1,12 +1,12 @@
-//! What every probe of the health measures of the process itself (`domain/admin/health.zig`): the version the build
+//! What every probe of the health measures of the process itself (`application/admin.zig`): the version the build
 //! wrote into the binary (`git describe`), when it started and for how long it runs, the memory it holds (the RSS of
 //! `/proc/self/statm`) and the recent warnings and errors of the log (`RecentChannel` of `commons/logger.zig`). The times
 //! are told in local time, as the log tells them.
 const std = @import("std");
 const Allocator = std.mem.Allocator;
 
+const health = @import("application/admin.zig").health;
 const logger = @import("commons/logger.zig");
-const health = @import("domain/admin/health.zig");
 
 /// What is known of the process since it started; the probe of each mode adds the rest to its `sample`.
 pub const Process = struct {
