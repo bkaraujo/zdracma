@@ -29,23 +29,19 @@ pub const Seen = struct {
     /// Whether the line is one of those, which it then takes.
     pub fn take(self: *Seen, line: ParsedLine) bool {
         for (self.written.items, 0..) |entry, i| {
-            if (!sameDay(entry.day, line.date) or !entry.value.eql(line.amount)) continue;
+            if (!date.eql(entry.day, line.date) or !entry.value.eql(line.amount)) continue;
             if (!std.mem.eql(u8, entry.name, line.name)) continue;
             _ = self.written.swapRemove(i);
             return true;
         }
         for (self.credits.items, 0..) |entry, i| {
-            if (!sameDay(entry.day, line.date) or !entry.value.eql(line.amount)) continue;
+            if (!date.eql(entry.day, line.date) or !entry.value.eql(line.amount)) continue;
             _ = self.credits.swapRemove(i);
             return true;
         }
         return false;
     }
 };
-
-fn sameDay(a: date.Date, b: date.Date) bool {
-    return date.order(a, b) == .eq;
-}
 
 /// What `account` has of the days of the document: those of its period and of its lines, as an invoice shows a purchase
 /// with its own day, which may be before the cycle.
@@ -64,17 +60,14 @@ pub fn seen(ledger: *const Ledger, a: Allocator, account: Id, document: Document
 }
 
 /// From the first to the last day among the period and the lines.
-fn daysOf(document: Document) periods.Range {
-    var result: periods.Range = .{ .first = document.from, .last = document.to };
-    for (document.lines) |line| {
-        if (date.order(line.date, result.first) == .lt) result.first = line.date;
-        if (date.order(line.date, result.last) == .gt) result.last = line.date;
-    }
+fn daysOf(document: Document) date.Range {
+    var result: date.Range = .{ .first = document.from, .last = document.to };
+    for (document.lines) |line| result = result.widened(line.date);
     return result;
 }
 
 /// What the purchase legs of the account in the period add up to; null without one.
-fn valueIn(ledger: *const Ledger, transaction: Transaction, account: Id, range: periods.Range) ?Money {
+fn valueIn(ledger: *const Ledger, transaction: Transaction, account: Id, range: date.Range) ?Money {
     var result: ?Money = null;
     for (transaction.legs) |leg| {
         if (leg.kind != .purchase or !ids.eql(leg.account, account)) continue;

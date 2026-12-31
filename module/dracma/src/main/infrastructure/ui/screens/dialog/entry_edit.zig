@@ -17,7 +17,6 @@ const Context = contexts.Context;
 const themes = @import("infrastructure/ui/toolkit/theme.zig");
 const uis = @import("infrastructure/ui/toolkit/ui.zig");
 const Ui = uis.Ui;
-const dates = @import("infrastructure/ui/widgets/date.zig");
 const dropdowns = @import("infrastructure/ui/widgets/dropdown.zig");
 const editors = @import("infrastructure/ui/widgets/editor.zig");
 const fields = @import("infrastructure/ui/widgets/field.zig");
@@ -39,7 +38,7 @@ pub const Row = struct {
     line: lines.Line,
     from: ?Id,
     to: ?Id,
-    day: dates.Date,
+    day: date.Date,
     /// The year it shows in while the drawer edits: that of its day when it began, so that a line does not leave the
     /// panel as its day goes to another year.
     year: u16,
@@ -55,7 +54,7 @@ pub const Row = struct {
             .line = line,
             .from = line.from,
             .to = line.to,
-            .day = shown(day),
+            .day = day,
             .year = day.year,
             .cents = line.amount.cents,
             .installment = .init(gpa),
@@ -241,7 +240,7 @@ pub const Edit = struct {
             line.from = from;
             line.to = to;
             line.amount = money.Money.of(row.cents);
-            line.due = stored(row.day);
+            line.due = row.day;
             line.installment = numberOf(&row.installment);
             const memo = std.mem.trim(u8, row.memo.slice(), " ");
             line.memo = if (memo.len == 0) null else try context.scratch.dupe(u8, memo);
@@ -256,7 +255,7 @@ pub const Edit = struct {
             .description = std.mem.trim(u8, self.title.slice(), " "),
             .note = if (note.len == 0) null else note,
             .realized = self.realized,
-            .date = if (!self.installed and self.rows.items.len > 0) stored(self.rows.items[0].day) else null,
+            .date = if (!self.installed and self.rows.items.len > 0) self.rows.items[0].day else null,
             .legs = try lines.legsOf(context.scratch, sent.items, source),
             .source = source,
         });
@@ -324,12 +323,4 @@ fn numberOf(editor: *const editors.Editor) ?u16 {
     const text = std.mem.trim(u8, editor.slice(), " ");
     const value = std.fmt.parseInt(u16, text, 10) catch return null;
     return if (value >= 1) value else null;
-}
-
-pub fn shown(day: date.Date) dates.Date {
-    return .{ .year = day.year, .month = day.month, .day = day.day };
-}
-
-pub fn stored(day: dates.Date) date.Date {
-    return .{ .year = @intCast(day.year), .month = day.month, .day = day.day };
 }

@@ -118,7 +118,7 @@ test {
     _ = @import("infrastructure/ui/widgets_more_test.zig");
     _ = @import("infrastructure/ui/dropdown_test.zig");
     _ = @import("infrastructure/ui/money_test.zig");
-    _ = @import("infrastructure/ui/date_test.zig");
+    _ = @import("infrastructure/ui/picker_test.zig");
     _ = @import("infrastructure/ui/finance_test.zig");
     _ = @import("infrastructure/ui/theme_test.zig");
     _ = @import("infrastructure/ui/book_test.zig");

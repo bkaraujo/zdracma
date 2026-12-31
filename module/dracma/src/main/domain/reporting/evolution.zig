@@ -32,7 +32,7 @@ pub const Evolution = struct {
 
 pub fn evolution(ledger: *const Ledger, a: Allocator, spec: Spec) Allocator.Error!refusals.Outcome(Evolution) {
     if (spec.span < 1) return .{ .refused = .validation("report.span.positive") };
-    const months = try monthsFrom(a, spec.first, spec.span);
+    const months = try date.monthsFrom(a, spec.first, spec.span);
     const elapsed = elapsedOf(months, date.monthOf(spec.today));
     const rows = try rowsOf(ledger, a, spec);
     var revenue: []const Money = &.{};
@@ -44,12 +44,6 @@ pub fn evolution(ledger: *const Ledger, a: Allocator, spec: Spec) Allocator.Erro
         if (isRevenueRoot(ledger, row.account)) revenue = row.values;
     }
     return .{ .done = .{ .months = months, .rows = rows, .elapsed = elapsed, .revenue = revenue } };
-}
-
-pub fn monthsFrom(a: Allocator, first: date.YearMonth, span: u16) Allocator.Error![]const date.YearMonth {
-    const result = try a.alloc(date.YearMonth, span);
-    for (result, 0..) |*month, i| month.* = date.plus(first, @intCast(i));
-    return result;
 }
 
 fn elapsedOf(months: []const date.YearMonth, today: date.YearMonth) u16 {

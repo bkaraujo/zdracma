@@ -417,7 +417,7 @@ const Screens = struct {
         const worth = @import("application/usecases/worth_use_case.zig");
         var listed: usize = 0;
         for ([_]u16{ 2025, 2026, 2027 }) |year| {
-            const months: shared.Months = .ofYear(year);
+            const months: @import("commons/time.zig").date.Months = .ofYear(year);
             var part = try self.read(.{ .totals = months });
             defer part.deinit();
             for ([_]bool{ false, true }) |planned| {
@@ -669,7 +669,7 @@ test "the ledger chosen is read from and kept in the database, as its user; a re
     try std.testing.expect(alice_ledger.writable);
     try std.testing.expectEqual(5, book.ledger().chart.accounts.count());
     const actions = @import("infrastructure/ui/shell/actions.zig");
-    const calendars = @import("infrastructure/ui/shell/calendar.zig");
+    const calendars = @import("commons/time.zig").calendar;
     const today = (calendars.Calendar{ .io = io }).today();
     try @import("infrastructure/ui/shell/sample.zig").fill(&book, scratch, today);
     try expectTotals(owner, scratch, book.ledger());

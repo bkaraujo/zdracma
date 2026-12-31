@@ -150,10 +150,7 @@ pub fn cents(scratch: Allocator, value: i64) ![]const u8 {
     return scratch.dupe(u8, moneys.format(&buffer, value));
 }
 
-/// "15/12/2026".
-pub fn day(scratch: Allocator, value: date.Date) ![]const u8 {
-    return std.fmt.allocPrint(scratch, "{d:0>2}/{d:0>2}/{d}", .{ value.day, value.month, value.year });
-}
+pub const day = date.text;
 
 /// The short names of the months, January first.
 pub const months = [_][]const u8{

@@ -2,10 +2,10 @@
 //! of the directory; a type names the ones that are its methods.
 const std = @import("std");
 
-const Date = @import("i18n/format/types.zig").Date;
 const lines = @import("i18n/message/entries.zig");
 const template = @import("i18n/message/template.zig");
 const Money = @import("money.zig").Money;
+const date = @import("time.zig").date;
 
 /// What fills a placeholder. `plain` is a number without separator of thousands, `code` also with two digits at
 /// least; `amount` is money without symbol.
@@ -16,8 +16,8 @@ pub const Value = union(enum) {
     code: u32,
     amount: u64,
     money: Money,
-    date: Date,
-    year_month: Date,
+    date: date.Date,
+    year_month: date.YearMonth,
 
     pub const write = template.write;
 };

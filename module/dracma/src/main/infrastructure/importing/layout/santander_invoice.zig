@@ -86,7 +86,7 @@ fn headingOf(a: Allocator, lines: []const pdf.Line) Allocator.Error!?invoices.He
     const due = try dueOf(a, lines) orelse return null;
     const closing = closingOf(lines, due) orelse return null;
     const declared = try declaredOf(a, lines) orelse return null;
-    const from = date.fromSerial(date.serial(date.addMonths(closing, -1)) + 1);
+    const from = date.addDays(date.addMonths(closing, -1), 1);
     return .{ .from = from, .closing = closing, .due = due, .account = try cardOf(a, lines), .declared = declared };
 }
 

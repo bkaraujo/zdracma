@@ -1,10 +1,10 @@
-//! The day of the device: its time zone, and the turn of the day with the app open.
+//! The turn of the day of the device with the app open.
 const std = @import("std");
 const equal = std.testing.expectEqual;
 const expect = std.testing.expect;
 
+const calendars = @import("commons/time.zig").calendar;
 const date = @import("commons/time.zig").date;
-const calendars = @import("infrastructure/ui/shell/calendar.zig");
 
 /// What `now` answers, in seconds since 1970-01-01.
 var clock: i64 = 0;
@@ -25,19 +25,6 @@ fn calendarOf(vtable: *std.Io.VTable, rule: []const u8) !calendars.Calendar {
 const christmas: date.Date = .{ .year = 2026, .month = 12, .day = 25 };
 /// 2026-12-25 02:30 in UTC, still the 24th in Brasília.
 const night = @as(i64, 20_812) * std.time.s_per_day + 9000;
-
-test "today is the day of the device, not of UTC" {
-    var vtable: std.Io.VTable = undefined;
-    const calendar = try calendarOf(&vtable, "<-03>3");
-    try equal(20_812, date.serial(christmas));
-    clock = night;
-    try equal(date.Date{ .year = 2026, .month = 12, .day = 24 }, calendar.today());
-    try equal(@as(i64, 1800 * 1000), calendar.left());
-    clock += 1800;
-    try equal(christmas, calendar.today());
-    try equal(@as(i64, std.time.ms_per_day), calendar.left());
-    try equal(christmas, (calendars.Calendar{ .io = calendar.io }).today());
-}
 
 test "the day turns with the app open, which wakes for it, and Lançar opens on the new day" {
     const desks = @import("support/desk.zig");

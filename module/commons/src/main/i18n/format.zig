@@ -8,5 +8,3 @@ pub const dayMonth = formats.dayMonth;
 pub const integer = formats.integer;
 pub const money = formats.money;
 pub const yearMonth = formats.yearMonth;
-const types = @import("i18n/format/types.zig");
-pub const Date = types.Date;

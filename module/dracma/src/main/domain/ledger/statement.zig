@@ -148,8 +148,8 @@ pub fn month(ledger: *const Ledger, a: Allocator, account: Id, m: date.YearMonth
 }
 
 pub fn year(ledger: *const Ledger, a: Allocator, account: Id, y: u16) Allocator.Error!Outcome(Statement) {
-    const range: periods.Range = .{ .first = .{ .year = y, .month = 1, .day = 1 }, .last = .{ .year = y, .month = 12, .day = 31 } };
-    return build(ledger, a, try a.dupe(Id, &.{account}), range);
+    const months: date.Months = .ofYear(y);
+    return build(ledger, a, try a.dupe(Id, &.{account}), months.days());
 }
 
 /// The month of every account of `scope` together; refused when one has no statement, or there is none.
@@ -157,7 +157,7 @@ pub fn scoped(ledger: *const Ledger, a: Allocator, scope: []const Id, m: date.Ye
     return build(ledger, a, try a.dupe(Id, scope), .{ .first = date.first(m), .last = date.last(m) });
 }
 
-fn build(ledger: *const Ledger, a: Allocator, scope: []const Id, range: periods.Range) Allocator.Error!Outcome(Statement) {
+fn build(ledger: *const Ledger, a: Allocator, scope: []const Id, range: date.Range) Allocator.Error!Outcome(Statement) {
     if (scope.len == 0) return .{ .refused = .rule("statement.not_allowed") };
     for (scope) |account| {
         const found = ledger.chart.find(account);
@@ -181,7 +181,7 @@ fn build(ledger: *const Ledger, a: Allocator, scope: []const Id, range: periods.
 }
 
 /// The latest day of purchase first, then the last written.
-fn linesOf(ledger: *const Ledger, a: Allocator, members: *const periods.Members, range: periods.Range) Allocator.Error![]const Line {
+fn linesOf(ledger: *const Ledger, a: Allocator, members: *const periods.Members, range: date.Range) Allocator.Error![]const Line {
     var result: std.ArrayList(Line) = .empty;
     for (ledger.transactions.all()) |*transaction| {
         if (!touchesAny(transaction.*, members)) continue;

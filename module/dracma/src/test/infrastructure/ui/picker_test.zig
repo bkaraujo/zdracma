@@ -1,55 +1,17 @@
 const std = @import("std");
 const equal = std.testing.expectEqual;
 const expect = std.testing.expect;
-const same = std.testing.expectEqualStrings;
 
-const uis = @import("infrastructure/ui/toolkit/ui.zig");
-const dates = @import("infrastructure/ui/widgets/date.zig");
+const dates = @import("commons/time.zig").date;
 const Date = dates.Date;
+const uis = @import("infrastructure/ui/toolkit/ui.zig");
 const pickers = @import("infrastructure/ui/widgets/picker.zig");
 const fake = @import("support/fake.zig");
 const screens = @import("support/screen.zig");
 const Screen = screens.Screen;
 
-fn date(year: i32, month: u8, day: u8) Date {
+fn date(year: u16, month: u8, day: u8) Date {
     return .{ .year = year, .month = month, .day = day };
-}
-
-test "dates count days from 1970 both ways and know their weekday" {
-    try equal(@as(i64, 0), date(1970, 1, 1).serial());
-    try equal(@as(i64, 11017), date(2000, 3, 1).serial());
-    try equal(@as(i64, -1), date(1969, 12, 31).serial());
-    try equal(date(2026, 12, 15), Date.fromSerial(date(2026, 12, 15).serial()));
-    var days: i64 = -800_000;
-    while (days < 800_000) : (days += 997) try equal(days, Date.fromSerial(days).serial());
-    try equal(@as(u8, 2), date(2026, 12, 15).weekday());
-    try equal(@as(u8, 4), date(1970, 1, 1).weekday());
-    try equal(date(2027, 1, 1), date(2026, 12, 31).addDays(1));
-}
-
-test "months have their lengths; adding months keeps the day or takes the month's last" {
-    try expect(dates.leap(2024) and dates.leap(2000) and !dates.leap(1900) and !dates.leap(2023));
-    try equal(@as(u8, 29), dates.daysIn(2024, 2));
-    try equal(@as(u8, 28), dates.daysIn(2023, 2));
-    try equal(@as(u8, 30), dates.daysIn(2026, 4));
-    try equal(date(2024, 2, 29), date(2024, 1, 31).addMonths(1));
-    try equal(date(2027, 1, 15), date(2026, 12, 15).addMonths(1));
-    try equal(date(2025, 12, 15), date(2026, 1, 15).addMonths(-1));
-    try equal(date(2026, 12, 1), date(2026, 12, 15).first());
-}
-
-test "dates are written dd/mm/aaaa and read back; what is not a date is not read" {
-    var buffer: [10]u8 = undefined;
-    try same("05/03/2026", date(2026, 3, 5).format(&buffer));
-    try same("31/12/9999", date(12000, 12, 31).format(&buffer));
-    try same("01/01/0000", date(-5, 1, 1).format(&buffer));
-    try equal(@as(?Date, date(2026, 12, 15)), dates.parse("15/12/2026"));
-    try equal(@as(?Date, date(2024, 2, 29)), dates.parse(" 29/2/2024 "));
-    const wrong = [_][]const u8{
-        "29/02/2023", "31/04/2026", "0/1/2026", "1/13/2026", "1/0/2026", "1/1/999",  "1/1/2026/1",
-        "1/1",        "",           "a/1/2026", "123/1/2026", "/1/2026", "1//2026", "1/1/",
-    };
-    for (wrong) |text| try equal(@as(?Date, null), dates.parse(text));
 }
 
 const field_id = uis.Id.root.child("date");

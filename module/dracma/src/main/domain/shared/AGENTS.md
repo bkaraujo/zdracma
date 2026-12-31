@@ -4,7 +4,7 @@
 
 **Papel.** Tipos e regras comuns a todos os contextos: `id` (16 bytes v4), `money`, `refusal` (erro de negócio como valor: chave + parâmetros) `messages` (catálogo das mensagens por chave) e `limit` (limite de negócio declarado, que o build lê; `docs/LIMITES.md`).
 
-Datas vêm de `commons/time.zig` (`time.date`). Do `time`, o domínio só usa `date`: relógio (`clock`) e fuso (`zone`) são barrados pelo `ban` do `build.conf`, e o dia de hoje chega por parâmetro.
+Datas vêm de `commons/time.zig` (`time.date`). Do `time`, o domínio só usa `date`: relógio (`clock`), calendário do aparelho (`calendar`) e fuso (`zone`) são barrados pelo `ban` do `build.conf`, e o dia de hoje chega por parâmetro.
 
 **Restrições.** Não depende de nenhum outro contexto; nada daqui conhece `application` ou `infrastructure`. Mensagens ficam em `src/resources/*.properties` (pt_BR e en_US devem ter as mesmas chaves: o build falha se diferirem).
 

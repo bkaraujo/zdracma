@@ -9,7 +9,6 @@ const Book = book.Book;
 const Id = book.Id;
 const fixture = @import("../fixture.zig");
 const date = @import("commons/time.zig").date;
-const periods = @import("domain/ledger/period.zig");
 const statements = @import("domain/ledger/statement.zig");
 const Money = @import("domain/shared.zig").money.Money;
 
@@ -203,7 +202,7 @@ fn writeEvolution(o: *Writer) !void {
             try o.csv(row.values);
             try o.w().print("\t{d}\t{d}\n", .{ row.total.cents, row.average.cents });
         }
-        const range: periods.Range = .{ .first = date.first(first), .last = date.last(.{ .year = 2027, .month = 1 }) };
+        const range: date.Range = .{ .first = date.first(first), .last = date.last(.{ .year = 2027, .month = 1 }) };
         for ([_][]const u8{ "market", "rent", "games", "salary" }) |key| {
             try o.w().print("entries\t{}\t{s}\t4\n", .{ planned, key });
             for (try sums.entries(&o.b.ledger, a, .{ .account = idOf(key), .range = range, .planned = planned })) |entry| {
@@ -252,7 +251,7 @@ fn writeNetWorth(o: *Writer) !void {
         .{ "cards", "cards", .{ .year = 2027, .month = 1 } },
     };
     for (listed) |entry| {
-        const range: periods.Range = .{ .first = date.first(first), .last = date.last(entry[2]) };
+        const range: date.Range = .{ .first = date.first(first), .last = date.last(entry[2]) };
         const found = try net_worth.lines(&o.b.ledger, a, .{ .account = idOf(entry[1]), .range = range });
         try o.w().print("nlines\t{s}\t", .{entry[0]});
         try o.month(entry[2]);

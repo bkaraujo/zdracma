@@ -242,7 +242,7 @@ pub const EntriesUseCase = struct {
             .total = found.total,
             .remaining = found.remaining,
             .count = @intCast(found.plans.len),
-            .last = if (last == std.math.minInt(i32)) null else monthOf(last),
+            .last = if (last == std.math.minInt(i32)) null else date.fromMonthSerial(last),
             .cards = cards.values(),
             .months = months,
             .purchases = purchases.items,
@@ -264,8 +264,8 @@ pub const EntriesUseCase = struct {
         for (tx.legs) |leg| {
             if (leg.kind != .purchase or leg.direction != .incoming) continue;
             const day = tx.effective(leg);
-            first = @min(first, monthIndex(date.monthOf(day)));
-            last = @max(last, monthIndex(date.monthOf(day)));
+            first = @min(first, date.monthSerial(date.monthOf(day)));
+            last = @max(last, date.monthSerial(date.monthOf(day)));
             if (leg.number() == plan.number) due = day;
         }
         return .{
@@ -278,8 +278,8 @@ pub const EntriesUseCase = struct {
             .value = plan.amount,
             .total = tx.amount(),
             .remaining = plan.after,
-            .first = monthOf(first),
-            .last = monthOf(last),
+            .first = date.fromMonthSerial(first),
+            .last = date.fromMonthSerial(last),
             .due = due,
         };
     }
@@ -301,13 +301,13 @@ pub const EntriesUseCase = struct {
 
 /// What the Extrato of `month` reads of the ledger: the balances before it in the totals, and the transactions of it.
 pub fn statementPart(month: date.YearMonth) shared.Part {
-    const only: shared.Months = .{ .first = month, .last = month };
+    const only: date.Months = .{ .first = month, .last = month };
     return .{ .totals = only, .listed = .{ .days = only.days() } };
 }
 
 /// What Parcelamentos of `month` reads of the ledger.
 pub fn installmentsPart(month: date.YearMonth) shared.Part {
-    const month_only: shared.Months = .{ .first = month, .last = month };
+    const month_only: date.Months = .{ .first = month, .last = month };
     return .{ .totals = .{ .first = month, .last = date.plus(month, ahead - 1) }, .listed = .{ .installments = month_only.days() } };
 }
 
@@ -340,22 +340,13 @@ pub const LaunchOutcome = @import("domain/shared.zig").refusal.Outcome(@import("
 /// Why `launched` refuses: the account or the category was not picked.
 const sides = Refusal.validation("entry.sides.required");
 
-/// Months since the year 0, to compare months.
-fn monthIndex(month: date.YearMonth) i32 {
-    return @as(i32, month.year) * 12 + month.month - 1;
-}
-
-fn monthOf(index: i32) date.YearMonth {
-    return .{ .year = @intCast(@divFloor(index, 12)), .month = @intCast(@mod(index, 12) + 1) };
-}
-
 /// The month of the last installment of the purchase still to pay after `month`; the least when none is.
 fn lastLeft(plan: plans.Plan, month: date.YearMonth) i32 {
     var last: i32 = std.math.minInt(i32);
     for (plan.transaction.legs) |leg| {
         if (leg.kind != .purchase or leg.direction != .incoming or plan.transaction.reversed(leg.number())) continue;
-        const at = monthIndex(date.monthOf(plan.transaction.effective(leg)));
-        if (at > monthIndex(month)) last = @max(last, at);
+        const at = date.monthSerial(date.monthOf(plan.transaction.effective(leg)));
+        if (at > date.monthSerial(month)) last = @max(last, at);
     }
     return last;
 }

@@ -3,7 +3,6 @@
 const std = @import("std");
 const Allocator = std.mem.Allocator;
 
-const date = @import("commons/time.zig").date;
 const documents = @import("domain/importing/document.zig");
 const Document = documents.Document;
 const money = @import("domain/shared.zig").money;
@@ -24,24 +23,20 @@ pub fn parse(a: Allocator, text: []const u8) Allocator.Error!?Document {
     var lines: std.ArrayList(documents.ParsedLine) = .empty;
     var newest: money.Money = .zero;
     var oldest: money.Money = .zero;
-    var range: ?[2]date.Date = null;
+
+    const date = @import("commons/time.zig").date;
+    var range: ?date.Range = null;
     while (rows.next()) |row| {
         if (std.mem.trim(u8, row, " \t").len == 0) continue;
         const found = try rowOf(a, row) orelse return null;
         try lines.append(a, found.line);
         if (lines.items.len == 1) newest = found.balance;
         oldest = found.balance.minus(found.line.amount);
-        range = widened(range, found.line.date);
+        const day = found.line.date;
+        range = if (range) |days| days.widened(day) else .{ .first = day, .last = day };
     }
     const days = range orelse return null;
-    return .{ .issuer = .flash, .from = days[0], .to = days[1], .declared = newest.minus(oldest), .lines = lines.items };
-}
-
-fn widened(range: ?[2]date.Date, day: date.Date) [2]date.Date {
-    var result = range orelse return .{ day, day };
-    if (date.order(day, result[0]) == .lt) result[0] = day;
-    if (date.order(day, result[1]) == .gt) result[1] = day;
-    return result;
+    return .{ .issuer = .flash, .from = days.first, .to = days.last, .declared = newest.minus(oldest), .lines = lines.items };
 }
 
 fn rowOf(a: Allocator, row: []const u8) Allocator.Error!?Row {

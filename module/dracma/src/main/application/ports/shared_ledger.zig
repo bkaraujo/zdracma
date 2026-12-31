@@ -16,7 +16,7 @@ pub const Loaded = struct { replica: replicas.Replica, version: u64 };
 /// What a screen shows of a ledger, and so all that is read of it, besides the chart and the month closed.
 pub const Part = struct {
     /// The totals of these months, and of each account the last one before them (`Ledger.totals`).
-    totals: ?Months = null,
+    totals: ?date.Months = null,
     /// The transactions, each with all its legs.
     listed: Listed = .none,
     /// Whether the budgets come too.
@@ -27,37 +27,23 @@ pub const Part = struct {
     rules: bool = false,
 };
 
-/// Both ends in.
-pub const Months = struct {
-    first: date.YearMonth,
-    last: date.YearMonth,
-
-    pub fn ofYear(year: u16) Months {
-        return .{ .first = .{ .year = year, .month = 1 }, .last = .{ .year = year, .month = 12 } };
-    }
-
-    pub fn days(self: Months) Range {
-        return .{ .first = date.first(self.first), .last = date.last(self.last) };
-    }
-};
-
 /// Which transactions of a ledger to read.
 pub const Listed = union(enum) {
     none,
     /// Those with a leg of the account, or of one under it, in the days.
-    account: struct { id: Id, days: Range },
+    account: struct { id: Id, days: date.Range },
     /// The purchases in installments that have one in the days.
-    installments: Range,
+    installments: date.Range,
     /// Those with a leg in the days.
-    days: Range,
+    days: date.Range,
     /// Those with a leg of an account of money (bank or cash) in the days.
-    money: Range,
+    money: date.Range,
     /// Those with a leg on an item of the project; without one, of any project.
     items: ?Id,
     /// The one of this id, if there is.
     one: Id,
 };
-const Range = @import("domain/ledger/period.zig").Range;
+const Range = @import("commons/time.zig").date.Range;
 
 /// The ledgers as the adapter gives them: `context` is the adapter's and goes back to it in each call.
 pub const SharedLedger = struct {

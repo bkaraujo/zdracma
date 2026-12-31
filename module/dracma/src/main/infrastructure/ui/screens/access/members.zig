@@ -274,8 +274,7 @@ fn pendingOf(gate: *Gate, ledger: Id, here: Here) !void {
         try row(here, index);
         try cell(here, "login", pending.login);
         try cell(here, "role", pending.role.name());
-        const sent = pending.sent;
-        try cell(here, "sent", try std.fmt.allocPrint(here.scratch, "{d:0>2}/{d:0>2}/{d}", .{ sent.day, sent.month, sent.year }));
+        try cell(here, "sent", try @import("commons/time.zig").date.text(here.scratch, pending.sent));
         _ = try ui.open(.{ .name = "actions" }, .{ .axis = .row, .width = .{ .grow = 1 }, .justify = .end });
         if (try buttons.button(ui, here.theme, .{ .name = "revoke" }, messages.text("members.pending.revoke"), .{ .dense = true })) taking = pending;
         try ui.close();

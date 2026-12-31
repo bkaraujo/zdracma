@@ -64,7 +64,7 @@ pub fn runWith(init: std.process.Init, facades: Facades) void {
     defer application.deinit();
 
     const time = @import("commons/time.zig");
-    const calendars = @import("infrastructure/ui/shell/calendar.zig");
+    const calendars = @import("commons/time.zig").calendar;
     const calendar: calendars.Calendar = .{ .io = init.io, .zone = time.zone.load(init.io, init.arena.allocator(), .{
         .name = init.environ_map.get("TZ"),
         .folder = init.environ_map.get("TZDIR"),

@@ -89,7 +89,7 @@ pub fn totalsOf(ledger: *const Ledger, arena: Allocator) ![]MonthTotal {
 }
 
 /// Those of the months, and of each account the last one before them.
-fn within(arena: Allocator, totals: []const MonthTotal, months: shared.Months) ![]const MonthTotal {
+fn within(arena: Allocator, totals: []const MonthTotal, months: date.Months) ![]const MonthTotal {
     var out: std.ArrayList(MonthTotal) = .empty;
     for (totals, 0..) |total, at| {
         if (date.until(total.month, months.last) < 0) continue;

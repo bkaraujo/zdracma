@@ -338,7 +338,7 @@ pub const Drawer = struct {
             if (row.year != it.year) continue;
             _ = try ui.open(.{ .index = index }, rowBox(ui, theme));
             if (row.locked) {
-                try lineCells(ui, theme, context, try seenOf(context, row.kept(), edits.stored(row.day)));
+                try lineCells(ui, theme, context, try seenOf(context, row.kept(), row.day));
                 const closed: texts.Options = .{ .kind = .caption, .width = .{ .fixed = ui.px(widths.actions) } };
                 try texts.label(ui, theme, .{ .name = "closed" }, messages.text("entry.ui.legs.closed"), closed);
             } else {

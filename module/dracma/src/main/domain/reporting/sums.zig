@@ -77,7 +77,7 @@ pub fn years(a: Allocator, moved: Flows, accounts: []const Id) Allocator.Error![
 }
 
 /// The account, with its subaccounts, and the days wanted; `planned` takes the legs only planned too.
-pub const EntriesSpec = struct { account: Id, range: periods.Range, planned: bool = false };
+pub const EntriesSpec = struct { account: Id, range: date.Range, planned: bool = false };
 
 /// A transaction behind a value of a report, and what it did to the balance of the account.
 pub const Entry = struct {

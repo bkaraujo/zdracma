@@ -211,6 +211,5 @@ fn seenFrom(scratch: Allocator, sent: []const EntryLine) (Allocator.Error || err
 }
 
 fn dayFrom(value: i32) error{Invalid}!date.Date {
-    const ledger_wire = @import("infrastructure/http/wire/ledger_wire.zig");
-    return ledger_wire.day(value) catch error.Invalid;
+    return date.ofSerial(value) orelse error.Invalid;
 }

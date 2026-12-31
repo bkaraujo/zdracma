@@ -135,11 +135,12 @@ test "writes numbers and money as each language does" {
 }
 
 test "writes dates as each language does" {
-    const day: i18n.format.Date = .{ .year = 2026, .month = 9, .day = 5 };
+    const date = @import("time.zig").date;
+    const day: date.Date = .{ .year = 2026, .month = 9, .day = 5 };
     try expectFilled("05/09/2026", .pt_BR, "{v}", .{ .date = day });
     try expectFilled("9/5/2026", .en_US, "{v}", .{ .date = day });
-    try expectFilled("setembro de 2026", .pt_BR, "{v}", .{ .year_month = day });
-    try expectFilled("September 2026", .en_US, "{v}", .{ .year_month = day });
+    try expectFilled("setembro de 2026", .pt_BR, "{v}", .{ .year_month = date.monthOf(day) });
+    try expectFilled("September 2026", .en_US, "{v}", .{ .year_month = date.monthOf(day) });
 
     var buffer: [64]u8 = undefined;
     var w: std.Io.Writer = .fixed(&buffer);
