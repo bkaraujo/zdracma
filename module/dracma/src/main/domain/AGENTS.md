@@ -2,15 +2,15 @@
 
 Negócio do dracma em Zig puro, usado pela `application` e pela `infrastructure`. Sem UI, web, protocolo nem persistência (regra `layer` do `build.conf`); só pode importar `commons` (não importa `application` nem `infrastructure`).
 
-Bounded contexts em `src/main/domain/`: `shared/` (kernel: `id`, `money`, `refusal`, `messages`), `ledger/` (ex-`accounting`), `budget/`, `projects/`, `reporting/`, `importing/` (regras; a leitura de arquivo está em `infrastructure/importing/`), `replication/` (ex-`event`; o `codec` está em `infrastructure/persistence/`) e `preferences/` (`settings`). Quem usa o app (`access`) e o modo administrador (`admin`) não são negócio e ficam em `application/` (decisão do dono, 31/12/2026). `<contexto>.zig` é a API pública do contexto; a pasta é privada, também para os outros contextos (regra `layer`). Todo contexto pode importar `shared/`. Observado em 28/12/2026 (não é regra do dono): `budget`, `projects` e `reporting` importam `ledger`; `ledger` importa `budget`, `importing` e `projects`; `importing` importa `ledger` e `projects`; `replication` importa `budget`, `importing`, `ledger` e `projects`; `preferences`, só `shared`. O `layer` do `build.conf` só exige que um contexto importe o outro pela API pública dele.
+Bounded contexts em `src/main/domain/`: `shared/` (kernel: `id`, `money`, `refusal`, `messages`), `ledger/` (ex-`accounting`), `budget/`, `projects/`, `reporting/`, `importing/` (regras; a leitura de arquivo está em `infrastructure/importing/`), `replication/` (ex-`event`; o `codec` está em `infrastructure/persistence/`) e `preferences/` (`settings`). Quem usa o app (`access`) e o modo administrador (`admin`) não são negócio e ficam em `application/` (decisão do dono, 31/12/2026). `<contexto>.zig` é a API pública do contexto; a pasta é privada, também para os outros contextos (regra `layer`). Todo contexto pode importar `shared/`. Em `replication/` e `importing/` também: tipos em `types.zig`, funções nos outros arquivos. Observado em 28/12/2026 (não é regra do dono): `budget`, `projects` e `reporting` importam `ledger`; `ledger` importa `budget`, `importing` e `projects`; `importing` importa `ledger` e `projects`; `replication` importa `budget`, `importing`, `ledger` e `projects`; `preferences`, só `shared`. O `layer` do `build.conf` só exige que um contexto importe o outro pela API pública dele.
 
 ## Regras e eventos
 
 Uma regra do domínio só decide: `fn(ledger, scratch, spec) !Outcome(entidade)`; aplicar é `chart.put`, `transactions.put`/`remove`, `removal.apply` (quem orquestra é `application/usecases/`). Os eventos (`replication/`) carregam a entidade inteira.
 
-- `hlc.zig`, `event.zig` (tags do payload são o formato em disco: nunca reusar); o binário canônico é `infrastructure/persistence/codec.zig`.
-- `reduce.zig`: ordena por `(hlc, device, id)`, ignora repetidos, aplica sem recusar. Exclusão vence escrita; mudança que faria ciclo mantém o pai; perna em conta excluída segue para o destino, senão a transação vai para a fila de conflitos (`replica.held`); o que foi escrito no mês fechado sem o dispositivo que fechou saber também (`ledger_closed` leva o que ele tinha visto). Descartar um conflito é `conflict_discarded`: só tira da fila; o lançamento como estava no livro fica (`transaction_deleted` apaga os dois).
-- `snapshot.zig`: o estado como lista canônica de eventos (compactação e comparação).
+- `replication.hlc`, `replication.event` (tags do payload são o formato em disco: nunca reusar); o binário canônico é `infrastructure/persistence/codec.zig`.
+- `replication.reduce`: ordena por `(hlc, device, id)`, ignora repetidos, aplica sem recusar. Exclusão vence escrita; mudança que faria ciclo mantém o pai; perna em conta excluída segue para o destino, senão a transação vai para a fila de conflitos (`replica.held`); o que foi escrito no mês fechado sem o dispositivo que fechou saber também (`ledger_closed` leva o que ele tinha visto). Descartar um conflito é `conflict_discarded`: só tira da fila; o lançamento como estava no livro fica (`transaction_deleted` apaga os dois).
+- `replication.snapshot`: o estado como lista canônica de eventos (compactação e comparação).
 
 ## Onde está o quê
 
@@ -19,7 +19,7 @@ Uma regra do domínio só decide: `fn(ledger, scratch, spec) !Outcome(entidade)`
 - `reporting`: `reporting.sums`, `.evolution`, `.net_worth` e `.cash_flow`.
 - Em `budget/`, `projects/` e `reporting/`: os tipos ficam em `types.zig`; os outros arquivos têm só funções.
 - `projects`: `projects.store`, `.project`, `.item`, `.link`, `.entry` e `.report`; o vínculo com item fica na própria perna (`Leg.item`); quem liga informa a linha (conta + memo), e o estorno herda.
-- `importing/` e `infrastructure/importing/`: `reader.zig` (arquivo → `Document`), `layout/` (um por banco), `bank/` (datas, valores, texto, fatura), `review.zig`, `confirm.zig` (devolve `Changes`; `changes.apply` grava).
+- `importing/` e `infrastructure/importing/`: `reader.zig` (arquivo → `Document`), `layout/` (um por banco), `bank/` (datas, valores, texto, fatura); no domínio, `importing.document`, `.review`, `.rule`, `.history` e `.confirm` (`confirm.confirm` devolve `Changes`; `confirm.changes.apply` grava).
 
 Leitores:
 
