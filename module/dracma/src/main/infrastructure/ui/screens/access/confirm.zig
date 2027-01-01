@@ -46,10 +46,10 @@ pub fn build(gate: *Gate, here: Here) !void {
     const ui = here.ui;
     const theme = here.theme;
 
-    const dialogs = @import("infrastructure/ui/widgets/dialog.zig");
+    const dialogs = @import("infrastructure/ui/widgets.zig").dialog;
     const closing = try dialogs.begin(ui, theme, .{ .name = "confirm" }, words.title, 560);
 
-    const texts = @import("infrastructure/ui/widgets/text.zig");
+    const texts = @import("infrastructure/ui/widgets.zig").text;
     try texts.label(ui, theme, .{ .name = "first" }, words.first, .{ .width = .{ .grow = 1 } });
     try texts.label(ui, theme, .{ .name = "second" }, words.second, .{ .kind = .muted, .width = .{ .grow = 1 } });
     var typed = false;
@@ -61,7 +61,7 @@ pub fn build(gate: *Gate, here: Here) !void {
     try dialogs.said(ui, theme, self.said_confirm.shown(ui.input.edits));
     try dialogs.actions(ui, theme);
 
-    const buttons = @import("infrastructure/ui/widgets/button.zig");
+    const buttons = @import("infrastructure/ui/widgets.zig").button;
     const cancel = try buttons.button(ui, theme, .{ .name = "cancel" }, messages.text("ui.common.cancel"), .{});
     const done = try buttons.button(ui, theme, .{ .name = "confirm" }, words.button, .{ .kind = .danger });
     try ui.close();

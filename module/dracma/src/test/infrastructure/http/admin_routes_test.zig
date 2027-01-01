@@ -8,8 +8,8 @@ const Api = @import("api.zig").Api;
 const http = @import("commons/protocol/http.zig");
 const guards = @import("infrastructure/http/server/guard.zig");
 const sessions = @import("infrastructure/http/server/sessions.zig");
-const access_wire = @import("infrastructure/http/wire/access_wire.zig");
-const wire = @import("infrastructure/http/wire/admin_wire.zig");
+const access_wire = @import("infrastructure/http/wire.zig").access;
+const wire = @import("infrastructure/http/wire.zig").admin;
 
 const health_path = guards.admin_prefix ++ "/health";
 
@@ -92,7 +92,7 @@ test "the end of the mode in local time, where the server tells it; a storage th
     var api: Api = undefined;
     try api.init();
     defer api.deinit();
-    const processes = @import("infrastructure/health/process.zig");
+    const processes = @import("infrastructure/health.zig").process;
     const process = processes.Process.begin(std.testing.io, null);
     api.admin.process = &process;
     const token = try signIn(&api);
@@ -172,7 +172,7 @@ test "an administrator in the mode generates the code of a CPF, shown once, whic
     try equalText("", made.until);
     // With the clock of the process, when it ends.
     var recent: @import("commons/logger.zig").RecentChannel = .{};
-    const process = @import("infrastructure/health/process.zig").Process.begin(std.testing.io, &recent);
+    const process = @import("infrastructure/health.zig").process.Process.begin(std.testing.io, &recent);
     api.admin.process = &process;
     const again = try api.decoded(wire.Code, try api.call(.post, path, token, asked));
     try equal(@as(usize, 5), again.until.len);

@@ -103,13 +103,13 @@ test "pasting another program's text asks for its best type through a pipe the d
     try equal(@as(usize, 0), (try f.requests()).len);
     try f.session.pasteData("bom ");
     try f.session.pasteData("dia");
-    try equal(@as(?@import("infrastructure/ui/platform/event.zig").Event, null), f.session.pop());
+    try equal(@as(?@import("infrastructure/ui/platform.zig").event.Event, null), f.session.pop());
     try f.session.pasteDone();
     try equalStrings("bom dia", try pasted(&f));
     try equal(@as(?i32, null), f.session.pasting());
     try std.testing.expectEqualSlices(i32, &.{300}, f.files.closed.items);
     try f.session.pasteDone();
-    try equal(@as(?@import("infrastructure/ui/platform/event.zig").Event, null), f.session.pop());
+    try equal(@as(?@import("infrastructure/ui/platform.zig").event.Event, null), f.session.pop());
 }
 
 test "a selection with no text, or none at all, pastes nothing; so does a pipe that cannot be made" {

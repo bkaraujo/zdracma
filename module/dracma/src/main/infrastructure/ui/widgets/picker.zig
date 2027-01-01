@@ -7,8 +7,8 @@ const std = @import("std");
 const date = @import("commons/time.zig").date;
 const Date = date.Date;
 const messages = @import("domain/shared.zig").messages;
-const themes = @import("infrastructure/ui/toolkit/theme.zig");
-const uis = @import("infrastructure/ui/toolkit/ui.zig");
+const themes = @import("infrastructure/ui/toolkit.zig").theme;
+const uis = @import("infrastructure/ui/toolkit.zig").ui;
 const Ui = uis.Ui;
 const buttons = @import("infrastructure/ui/widgets/button.zig");
 

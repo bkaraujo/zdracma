@@ -4,8 +4,8 @@
 //! what was refused and the buttons, described after `foot`, stay in sight.
 const std = @import("std");
 
-const themes = @import("infrastructure/ui/toolkit/theme.zig");
-const uis = @import("infrastructure/ui/toolkit/ui.zig");
+const themes = @import("infrastructure/ui/toolkit.zig").theme;
+const uis = @import("infrastructure/ui/toolkit.zig").ui;
 const Ui = uis.Ui;
 const scrollers = @import("infrastructure/ui/widgets/scroller.zig");
 const texts = @import("infrastructure/ui/widgets/text.zig");

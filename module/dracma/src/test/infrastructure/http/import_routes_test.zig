@@ -10,8 +10,8 @@ const Api = @import("api.zig").Api;
 const http = @import("commons/protocol/http.zig");
 const guards = @import("infrastructure/http/server/guard.zig");
 const sessions = @import("infrastructure/http/server/sessions.zig");
-const refusals = @import("infrastructure/http/wire/access_wire.zig");
-const wire = @import("infrastructure/http/wire/import_wire.zig");
+const refusals = @import("infrastructure/http/wire.zig").access;
+const wire = @import("infrastructure/http/wire.zig").import;
 const fixture = @import("screens_fixture.zig");
 
 const flash = "module/dracma/src/test/fixtures/flash-statement-2026-10.csv";
@@ -95,7 +95,7 @@ test "Importação: Importar writes the lines chosen; then they are in the book,
     defer api.deinit();
     const bytes = try bytesOf(&api);
 
-    const ledger_wire = @import("infrastructure/http/wire/ledger_wire.zig");
+    const ledger_wire = @import("infrastructure/http/wire.zig").ledger;
     const rule = ledger_wire.Payload{ .change = .{ .rule_saved = .{ .id = @splat(61), .prefix = "POSTO", .category = fixture.mercado } } };
     const changes = try api.route("/ledgers/{s}/changes", memory.casa);
     const kept = try api.call(.post, changes, bruno, try api.encoded(ledger_wire.Change{ .version = api.memory.version, .payloads = &.{rule} }));
@@ -127,7 +127,7 @@ test "Prefixos: created, listed with the search, changed and deleted; the review
     var api: Api = undefined;
     const bruno = try seeded(&api);
     defer api.deinit();
-    const screen_wire = @import("infrastructure/http/wire/screen_wire.zig");
+    const screen_wire = @import("infrastructure/http/wire.zig").screen;
     const ids = @import("domain/shared.zig").id;
     const path = try api.route("/ledgers/{s}/import/prefixes", memory.casa);
     const full: wire.ImportPrefixSpec = .{ .prefix = "posto", .description = "Combustível", .category = fixture.mercado, .note = "Carro" };
@@ -256,7 +256,7 @@ test "Conflitos: a transaction held is written again or discarded; the month clo
     const queue = try api.route("/ledgers/{s}/conflicts", memory.casa);
     const closed_path = try api.route("/ledgers/{s}/closed", memory.casa);
 
-    const screen_wire = @import("infrastructure/http/wire/screen_wire.zig");
+    const screen_wire = @import("infrastructure/http/wire.zig").screen;
     try equal(@as(u32, 0), (try api.decoded(screen_wire.Closed, try api.call(.get, closed_path, bruno, ""))).month);
     try equal(http.Status.unauthorized, (try api.bypass(.get, closed_path, null, "")).status);
 

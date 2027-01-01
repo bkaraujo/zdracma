@@ -3,11 +3,11 @@ const equal = std.testing.expectEqual;
 const expect = std.testing.expect;
 const gpa = std.testing.allocator;
 
-const commands = @import("infrastructure/ui/gfx/commands.zig");
+const commands = @import("infrastructure/ui/gfx.zig").commands;
 const Rect = commands.Rect;
-const fonts = @import("infrastructure/ui/gfx/font/font.zig");
-const inputs = @import("infrastructure/ui/toolkit/input.zig");
-const uis = @import("infrastructure/ui/toolkit/ui.zig");
+const fonts = @import("infrastructure/ui/gfx.zig").font;
+const inputs = @import("infrastructure/ui/toolkit.zig").input;
+const uis = @import("infrastructure/ui/toolkit.zig").ui;
 const Ui = uis.Ui;
 
 const red: commands.Color = .{ .r = 255, .g = 0, .b = 0, .a = 255 };
@@ -20,7 +20,7 @@ const Fixture = struct {
     list: commands.List = .empty,
 
     fn init(self: *Fixture) !void {
-        const embedded = @import("infrastructure/ui/gfx/font/embedded.zig");
+        const embedded = @import("infrastructure/ui/gfx.zig").embedded;
         self.font_list = .{try .parse(embedded.regular)};
         self.ui = .init(gpa, &self.font_list);
         self.arena = .init(gpa);

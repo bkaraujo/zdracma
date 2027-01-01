@@ -1,6 +1,6 @@
 //! Labels: one line of text in the theme's sizes, cut with an ellipsis when its part is narrower.
-const themes = @import("infrastructure/ui/toolkit/theme.zig");
-const uis = @import("infrastructure/ui/toolkit/ui.zig");
+const themes = @import("infrastructure/ui/toolkit.zig").theme;
+const uis = @import("infrastructure/ui/toolkit.zig").ui;
 const Ui = uis.Ui;
 
 /// `strong`: the body in bold; `tag`: the caption in bold; `display`: the one figure of a screen.

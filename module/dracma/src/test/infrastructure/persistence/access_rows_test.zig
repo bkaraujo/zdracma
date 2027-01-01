@@ -4,7 +4,7 @@ const equalText = std.testing.expectEqualStrings;
 const expect = std.testing.expect;
 const gpa = std.testing.allocator;
 
-const rows = @import("infrastructure/persistence/access_rows.zig");
+const rows = @import("infrastructure/persistence.zig").access_rows;
 
 const casa = "01010101-0101-4101-8101-010101010101";
 
@@ -56,7 +56,7 @@ test "the adapter over the server builds its port" {
 
 test "the hash checked for a CPF that is not registered costs what the others do, and no password matches it" {
     const io = std.testing.io;
-    const access_directory = @import("infrastructure/persistence/server_access_directory.zig");
+    const access_directory = @import("infrastructure/persistence.zig").server_access_directory;
     const params = access_directory.hash_params;
     var head: [64]u8 = undefined;
     const cost = try std.fmt.bufPrint(&head, "$argon2id$v=19$m={d},t={d},p={d}$", .{ params.m, params.t, params.p });

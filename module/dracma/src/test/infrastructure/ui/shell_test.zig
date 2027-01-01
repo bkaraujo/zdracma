@@ -100,7 +100,7 @@ test "an empty book is written from its screens: Lançar, Novo projeto and a cel
     try desk.click(desks.tools.child("action"));
     try expect(app_screens.projects.project.open);
 
-    const uis = @import("infrastructure/ui/toolkit/ui.zig");
+    const uis = @import("infrastructure/ui/toolkit.zig").ui;
     try desk.click(uis.Id.root.child("project").child("card").child("name"));
     try desk.write("Reforma");
     try desk.click(uis.Id.root.child("project").child("card").child("actions").child("save"));
@@ -129,7 +129,7 @@ test "the month closed shows in the menu" {
     defer arena.deinit();
     try samples.fill(book, arena.allocator(), desk.application.today);
 
-    const actions = @import("infrastructure/ui/shell/actions.zig");
+    const actions = @import("infrastructure/ui/shell.zig").actions;
     for (book.ledger().projects.archived.keys()) |project| {
         try expect(try actions.archiveProject(book, arena.allocator(), project, null) == null);
     }

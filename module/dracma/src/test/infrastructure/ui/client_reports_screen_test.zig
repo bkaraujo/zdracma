@@ -10,10 +10,10 @@ const io = std.testing.io;
 const ledgers = @import("../../application/memory_ledgers.zig");
 const facades = @import("application/screens.zig");
 const Id = @import("domain/shared.zig").id.Id;
-const books = @import("infrastructure/ui/shell/book.zig");
-const runners = @import("infrastructure/ui/shell/runner.zig");
+const books = @import("infrastructure/ui/shell.zig").book;
+const runners = @import("infrastructure/ui/shell.zig").runner;
 const shells = @import("infrastructure/ui/shell/shell.zig");
-const uis = @import("infrastructure/ui/toolkit/ui.zig");
+const uis = @import("infrastructure/ui/toolkit.zig").ui;
 const desks = @import("support/desk.zig");
 const Desk = desks.Desk;
 
@@ -43,7 +43,7 @@ const Server = struct {
         const request = wanted.request;
 
         if (self.lost and request == .entry) return .{ .report = .{ .entry = null } };
-        const remotes = @import("infrastructure/http/client/remote.zig");
+        const remotes = @import("infrastructure/http/client.zig").remote;
 
         return switch (self.mode) {
             .ready => .{ .report = facades.answer(self.book.ledger(), scratch, request) catch return .expired },

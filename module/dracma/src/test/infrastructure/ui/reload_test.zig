@@ -10,9 +10,9 @@ const strings = std.testing.expectEqualStrings;
 const ledgers = @import("../../application/memory_ledgers.zig");
 const chart_edit = @import("domain/ledger.zig").chart.edit;
 const refusals = @import("domain/shared.zig").refusal;
-const actions = @import("infrastructure/ui/shell/actions.zig");
-const books = @import("infrastructure/ui/shell/book.zig");
-const runners = @import("infrastructure/ui/shell/runner.zig");
+const actions = @import("infrastructure/ui/shell.zig").actions;
+const books = @import("infrastructure/ui/shell.zig").book;
+const runners = @import("infrastructure/ui/shell.zig").runner;
 const desks = @import("support/desk.zig");
 const Desk = desks.Desk;
 
@@ -175,9 +175,9 @@ test "F5 on the book of this device says it is up to date; without a book, nothi
 
 test "F5 at the gate: nothing on Entrar; on Escolher livro the lists are read, and said when they were" {
     const memory = @import("../../application/memory_access.zig");
-    const gates = @import("infrastructure/ui/screens/access/gate.zig");
+    const gates = @import("infrastructure/ui/screens.zig").gate;
     const locals = @import("infrastructure/ui/screens/facade/local/local_access_facade.zig");
-    const uis = @import("infrastructure/ui/toolkit/ui.zig");
+    const uis = @import("infrastructure/ui/toolkit.zig").ui;
     var directory: memory.MemoryAccess = .{};
     var local: locals.LocalAccessFacade = .{ .use_case = .{ .directory = directory.directory() } };
     var runner: runners.Runner = .{ .gpa = gpa, .io = io };
@@ -235,7 +235,7 @@ const Pause = struct {
 
 test "in the client mode F5 waits for the word of the server: read again, told to wait, or back to Entrar" {
     const memory = @import("../../application/memory_access.zig");
-    const gates = @import("infrastructure/ui/screens/access/gate.zig");
+    const gates = @import("infrastructure/ui/screens.zig").gate;
     const locals = @import("infrastructure/ui/screens/facade/local/local_access_facade.zig");
     var directory: memory.MemoryAccess = .{};
     var local: locals.LocalAccessFacade = .{ .use_case = .{ .directory = directory.directory() } };

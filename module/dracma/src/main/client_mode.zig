@@ -15,7 +15,7 @@ pub fn run(init: std.process.Init, text: []const u8) !void {
     const settings = try config.parse(init.arena.allocator(), text);
 
     const logger = @import("commons/logger.zig");
-    const ui = @import("infrastructure/ui/run.zig");
+    const ui = @import("infrastructure/ui.zig");
     if (settings.client.api.len == 0) {
         logger.info(module_name, "no dracma.client.api: the book of this device", .{});
         return ui.run(init);
@@ -36,18 +36,18 @@ pub fn run(init: std.process.Init, text: []const u8) !void {
     defer http.deinit();
     var other = @import("commons/protocol/http.zig").Client.init(init.gpa, init.io, reach);
     defer other.deinit();
-    const remotes = @import("infrastructure/http/client/remote.zig");
+    const remotes = @import("infrastructure/http/client.zig").remote;
     var remote: remotes.Remote = .{ .gpa = init.gpa, .transport = remotes.transportOf(&http) };
     defer remote.deinit();
-    var access: @import("infrastructure/http/client/remote_access_facade.zig").RemoteAccessFacade = .{ .remote = &remote };
+    var access: @import("infrastructure/http/client.zig").RemoteAccessFacade = .{ .remote = &remote };
     defer access.deinit();
-    var ledgers: @import("infrastructure/http/client/remote_ledger_store.zig").RemoteLedgerStore = .{ .remote = &remote };
+    var ledgers: @import("infrastructure/http/client.zig").RemoteLedgerStore = .{ .remote = &remote };
     defer ledgers.deinit();
     // What the screens show goes with each change and comes back with its answer: nothing is read again after it.
-    var views: @import("infrastructure/http/client/screen_views.zig").ScreenViews = .{ .gpa = init.gpa };
+    var views: @import("infrastructure/http/client.zig").ScreenViews = .{ .gpa = init.gpa };
     defer views.deinit();
     ledgers.views = &views;
-    var admin: @import("infrastructure/http/client/remote_admin_facade.zig").RemoteAdminFacade = .{ .remote = &remote };
+    var admin: @import("infrastructure/http/client.zig").RemoteAdminFacade = .{ .remote = &remote };
 
     var reader: remotes.Remote = .{ .gpa = init.gpa, .transport = remotes.transportOf(&other), .of = &remote };
     defer reader.deinit();
@@ -56,7 +56,7 @@ pub fn run(init: std.process.Init, text: []const u8) !void {
     var reading_ledgers: @TypeOf(ledgers) = .{ .remote = &reader, .of = &ledgers };
     defer reading_ledgers.deinit();
     var reading_admin: @TypeOf(admin) = .{ .remote = &reader };
-    var reports: @import("infrastructure/http/client/remote_report_facade.zig").RemoteReportFacade = .{ .remote = &reader, .views = &views };
+    var reports: @import("infrastructure/http/client.zig").RemoteReportFacade = .{ .remote = &reader, .views = &views };
 
     logger.info(module_name, "client of {s}:{d}", .{ where.host, where.port });
     // As Entrar names it: the host, and the port when it is not that of http.

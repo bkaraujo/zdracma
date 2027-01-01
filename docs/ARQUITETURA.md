@@ -31,12 +31,14 @@ UI → Facade → UseCase → regra de domínio → evento
 |---|---|---|
 | `domain/` | contextos `shared`, `ledger`, `budget`, `projects`, `reporting`, `importing`, `replication`, `preferences`; `<contexto>.zig` é a API pública, `<contexto>/` é privada | `application`, `infrastructure`, web, protocolo, persistência |
 | `application/` | casos de uso e portas por contexto: `access`, `admin`, `preferences`, `ledger`, `replication`, `entries`, `records`, `reporting`, `budget`, `importing`, `screens`; `<contexto>.zig` é a API pública, `<contexto>/` é privada | `infrastructure`, web, protocolo, persistência |
-| `infrastructure/` | `ui/`, `http/server/`, `http/client/`, `http/wire/`, `persistence/`, `importing/`, `health/` | ver abaixo |
+| `infrastructure/` | `ui`, `http/server`, `http/client`, `http/wire`, `persistence`, `importing`, `health`; `<parte>.zig` é a API pública, `<parte>/` é privada, e dentro de `ui/` também `gfx`, `platform`, `toolkit`, `widgets`, `shell` e `screens` | ver abaixo |
 | `config.zig` | o que se lê do `application.yaml`: runtime compartilhado, que toda camada pode importar | tudo do `dracma`, menos `domain/shared.zig` |
 
 - Só as raízes de composição (`main.zig`, `standalone.zig`, `client_mode.zig`, `run.zig` do servidor) escolhem as implementações das portas.
 - `http/server` e `ui` não se importam; `persistence` não importa `ui`.
 - Na UI: `toolkit`/`widgets` não importam `platform` nem `gfx/cpu`; `gfx` e `platform` não importam as telas.
+- Nas três camadas, um assunto com tipos que têm métodos é uma interface (`<assunto>.zig`) e a pasta dela: `types.zig`, só com os tipos, que apontam para
+  os seus métodos, e as funções nos demais. Assunto pequeno fica num arquivo só.
 - As fronteiras valem pelas linhas `layer`, `area` e `ban` do `build.conf`, conferidas em todo build, sem exceção por comentário.
 
 ## Domínio e dados

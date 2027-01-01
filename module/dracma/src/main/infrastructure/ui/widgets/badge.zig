@@ -1,8 +1,8 @@
 //! Small marks: a badge in a tone (a state: Inativa), the same with an icon (`marked`), one state chosen among several
 //! (`choice`), a chip that turns on and off (a filter), and a colored dot (a category).
-const icons = @import("infrastructure/ui/gfx/icons.zig");
-const themes = @import("infrastructure/ui/toolkit/theme.zig");
-const uis = @import("infrastructure/ui/toolkit/ui.zig");
+const icons = @import("infrastructure/ui/gfx.zig").icons;
+const themes = @import("infrastructure/ui/toolkit.zig").theme;
+const uis = @import("infrastructure/ui/toolkit.zig").ui;
 const Color = uis.Color;
 const Ui = uis.Ui;
 const texts = @import("infrastructure/ui/widgets/text.zig");

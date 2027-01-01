@@ -2,10 +2,10 @@ const std = @import("std");
 const equal = std.testing.expectEqual;
 const equalSlices = std.testing.expectEqualSlices;
 
-const gfx = @import("infrastructure/ui/gfx/commands.zig");
+const damage = @import("infrastructure/ui/gfx.zig").damage;
+const gfx = @import("infrastructure/ui/gfx.zig").commands;
 const Color = gfx.Color;
 const Rect = gfx.Rect;
-const damage = @import("infrastructure/ui/gfx/damage.zig");
 const fake = @import("support/fake.zig");
 
 const screen: Rect = .{ .x = 0, .y = 0, .w = 96, .h = 64 };
@@ -191,11 +191,11 @@ test "out of memory" {
     try std.testing.expect(fails > 3);
 }
 
-fn render(surface: @import("infrastructure/ui/gfx/cpu/surface.zig").Surface, list: []const gfx.Command, dirty: []const Rect) void {
+fn render(surface: @import("infrastructure/ui/gfx.zig").cpu.surface.Surface, list: []const gfx.Command, dirty: []const Rect) void {
     var glyphs: fake.Glyphs = .{};
     var images: fake.Images = .{};
 
-    const cpu = @import("infrastructure/ui/gfx/cpu/render.zig");
+    const cpu = @import("infrastructure/ui/gfx.zig").cpu.render;
     cpu.render(surface, list, dirty, .{ .glyphs = glyphs.source(), .images = images.source(), .background = white });
 }
 

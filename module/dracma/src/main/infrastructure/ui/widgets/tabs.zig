@@ -1,7 +1,7 @@
 //! Tabs: one per label, the chosen one underlined. A click or Enter/Space chooses; with a tab focused, Left and Right
 //! choose the one beside it. `stack` is the same choice one under the other, in a box, the chosen one shaded.
-const themes = @import("infrastructure/ui/toolkit/theme.zig");
-const uis = @import("infrastructure/ui/toolkit/ui.zig");
+const themes = @import("infrastructure/ui/toolkit.zig").theme;
+const uis = @import("infrastructure/ui/toolkit.zig").ui;
 const Ui = uis.Ui;
 
 /// True when `chosen` changed.

@@ -7,7 +7,7 @@ const memory = @import("../../application/memory_access.zig");
 const apis = @import("api.zig");
 const Api = apis.Api;
 const http = @import("commons/protocol/http.zig");
-const wire = @import("infrastructure/http/wire/ledger_wire.zig");
+const wire = @import("infrastructure/http/wire.zig").ledger;
 
 fn token(api: *Api, user: [16]u8) ![]const u8 {
     const sessions = @import("infrastructure/http/server/sessions.zig");
@@ -27,7 +27,7 @@ fn refusedWith(api: *Api, expected: http.Status, key: []const u8, response: anyt
     const answered = try response;
     try equal(expected, answered.status);
 
-    const refusals = @import("infrastructure/http/wire/access_wire.zig");
+    const refusals = @import("infrastructure/http/wire.zig").access;
     try equalText(key, (try api.decoded(refusals.Refused, answered)).key);
 }
 

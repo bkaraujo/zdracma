@@ -3,8 +3,8 @@
 const std = @import("std");
 const gpa = std.testing.allocator;
 
-const commands = @import("infrastructure/ui/gfx/commands.zig");
-const fonts = @import("infrastructure/ui/gfx/font/font.zig");
+const commands = @import("infrastructure/ui/gfx.zig").commands;
+const fonts = @import("infrastructure/ui/gfx.zig").font;
 const outlines = @import("infrastructure/ui/gfx/font/outline.zig");
 const sources = @import("infrastructure/ui/gfx/sources.zig");
 

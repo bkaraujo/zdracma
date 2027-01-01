@@ -9,9 +9,9 @@ pub fn build(self: *Administration, here: Here, login: []const u8) !void {
     const ui = here.ui;
     const theme = here.theme;
 
-    const buttons = @import("infrastructure/ui/widgets/button.zig");
-    const dialogs = @import("infrastructure/ui/widgets/dialog.zig");
-    const texts = @import("infrastructure/ui/widgets/text.zig");
+    const buttons = @import("infrastructure/ui/widgets.zig").button;
+    const dialogs = @import("infrastructure/ui/widgets.zig").dialog;
+    const texts = @import("infrastructure/ui/widgets.zig").text;
     const entry = @import("infrastructure/ui/screens/access/entry.zig");
 
     const messages = @import("domain/shared.zig").messages;

@@ -17,7 +17,7 @@ const reduce = @import("domain/replication.zig").reduce;
 const replicas = @import("domain/replication.zig").replica;
 const snapshot = @import("domain/replication.zig").snapshot;
 const Id = @import("domain/shared.zig").id.Id;
-const codec = @import("infrastructure/persistence/codec.zig");
+const codec = @import("infrastructure/persistence.zig").codec;
 
 const ledger_id = fixture.id(1000);
 const desktop = fixture.id(2001);

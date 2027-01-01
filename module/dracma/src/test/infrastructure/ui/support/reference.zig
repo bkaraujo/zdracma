@@ -6,7 +6,7 @@ const std = @import("std");
 const gpa = std.testing.allocator;
 const io = std.testing.io;
 
-const surfaces = @import("infrastructure/ui/gfx/cpu/surface.zig");
+const surfaces = @import("infrastructure/ui/gfx.zig").cpu.surface;
 const pam = @import("pam.zig");
 
 /// The visible pixels, row after row, without the excess of the stride.

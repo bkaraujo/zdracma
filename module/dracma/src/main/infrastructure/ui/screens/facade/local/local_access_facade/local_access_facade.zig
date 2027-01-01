@@ -1,0 +1,148 @@
+//! The functions of `screens/facade/local/local_access_facade`; the types name the ones that are their methods.
+const std = @import("std");
+const Allocator = std.mem.Allocator;
+
+const access = @import("application/access.zig");
+const logger = @import("commons/logger.zig");
+const Named = @import("domain/preferences.zig").Named;
+const Id = @import("domain/shared.zig").id.Id;
+const Refusal = @import("domain/shared.zig").refusal.Refusal;
+const types = @import("infrastructure/ui/screens/facade/local/local_access_facade/types.zig");
+const LocalAccessFacade = types.LocalAccessFacade;
+
+/// Scope of the log lines of this file.
+const module_name: []const u8 = "dracma.infrastructure.ui.screens.facade.local.local_access_facade";
+
+/// Valid while `self` is.
+pub fn facade(self: *LocalAccessFacade) access.AccessFacade {
+    return .{
+        .context = self,
+        .claim_fn = claim,
+        .sign_in_fn = signIn,
+        .sign_out_fn = signOut,
+        .create_user_fn = createUser,
+        .ledgers_fn = ledgers,
+        .invitations_fn = invitations,
+        .create_ledger_fn = createLedger,
+        .answer_fn = answer,
+        .members_fn = members,
+        .pending_fn = pending,
+        .invite_fn = invite,
+        .revoke_fn = revoke,
+        .remove_member_fn = removeMember,
+        .rename_fn = rename,
+        .remove_ledger_fn = removeLedger,
+        .import_legacy_fn = importLegacy,
+        .settings = .{ .context = self, .load_fn = settings, .keep_fn = keepSettings },
+    };
+}
+
+fn of(context: *anyopaque) *LocalAccessFacade {
+    return @ptrCast(@alignCast(context));
+}
+
+fn claim(context: *anyopaque) access.Reach {
+    const found = of(context).claimer orelse return .ready;
+    return if (found.take_fn(found.context)) .ready else .in_use;
+}
+
+pub fn signIn(context: *anyopaque, login: []const u8, password: []const u8) access.SignedIn {
+    const self = of(context);
+    var signed = self.use_case.signIn(login, password) catch |err| return .{ .refused = unavailable(err) };
+    if (signed == .done) signed.done.admin = @import("application/admin.zig").sudo.allowed(self.admins, signed.done.login);
+    return signed;
+}
+
+pub fn signOut(context: *anyopaque) void {
+    of(context).use_case.signOut();
+}
+
+pub fn createUser(context: *anyopaque, user: access.NewUser) ?Refusal {
+    return of(context).use_case.createUser(user) catch |err| unavailable(err);
+}
+
+pub fn ledgers(context: *anyopaque, scratch: Allocator) anyerror![]const access.Ledger {
+    return of(context).use_case.ledgers(scratch);
+}
+
+pub fn invitations(context: *anyopaque, scratch: Allocator) anyerror![]const access.Invitation {
+    return of(context).use_case.invitations(scratch);
+}
+
+pub fn createLedger(context: *anyopaque, scratch: Allocator, name: []const u8) ?Refusal {
+    return of(context).use_case.createLedger(scratch, name) catch |err| unavailable(err);
+}
+
+pub fn answer(context: *anyopaque, invitation: Id, accept: bool) ?Refusal {
+    return of(context).use_case.answer(invitation, accept) catch |err| unavailable(err);
+}
+
+pub fn members(context: *anyopaque, scratch: Allocator, ledger: Id) anyerror![]const access.Member {
+    return of(context).use_case.members(scratch, ledger);
+}
+
+pub fn pending(context: *anyopaque, scratch: Allocator, ledger: Id) anyerror![]const access.Pending {
+    return of(context).use_case.pending(scratch, ledger);
+}
+
+pub fn invite(context: *anyopaque, ledger: Id, login: []const u8, role: ?access.Role) ?Refusal {
+    return of(context).use_case.invite(ledger, login, role) catch |err| unavailable(err);
+}
+
+pub fn revoke(context: *anyopaque, _: Id, invitation: Id) ?Refusal {
+    return of(context).use_case.revoke(invitation) catch |err| unavailable(err);
+}
+
+pub fn removeMember(context: *anyopaque, ledger: Id, user: Id) ?Refusal {
+    return of(context).use_case.removeMember(ledger, user) catch |err| unavailable(err);
+}
+
+pub fn rename(context: *anyopaque, ledger: Id, name: []const u8) ?Refusal {
+    var arena: std.heap.ArenaAllocator = .init(std.heap.page_allocator);
+    defer arena.deinit();
+    return of(context).use_case.rename(arena.allocator(), ledger, name) catch |err| unavailable(err);
+}
+
+pub fn removeLedger(context: *anyopaque, ledger: Id, removal: access.Removal) ?Refusal {
+    var arena: std.heap.ArenaAllocator = .init(std.heap.page_allocator);
+    defer arena.deinit();
+    return of(context).use_case.removeLedger(arena.allocator(), ledger, removal.typed) catch |err| unavailable(err);
+}
+
+/// The use case of the preferences of the user, over the same directory.
+fn preferencesOf(context: *anyopaque) @import("application/preferences.zig").AccountPreferencesUseCase {
+    const self: *LocalAccessFacade = @ptrCast(@alignCast(context));
+    return .{ .store = self.use_case.directory.settings };
+}
+
+fn settings(context: *anyopaque, scratch: Allocator) anyerror![]const Named {
+    return preferencesOf(context).load(scratch);
+}
+
+fn keepSettings(context: *anyopaque, given: []const Named) ?Refusal {
+    var arena: std.heap.ArenaAllocator = .init(std.heap.page_allocator);
+    defer arena.deinit();
+    const outcome = preferencesOf(context).keep(arena.allocator(), given) catch |err| return unavailable(err);
+    return switch (outcome) {
+        .done => null,
+        .refused => |refused| refused,
+    };
+}
+
+fn importLegacy(context: *anyopaque) bool {
+    const self: *LocalAccessFacade = @ptrCast(@alignCast(context));
+    return self.use_case.importLegacy() catch |err| {
+        logger.warn(module_name, "data of the Java not imported: {t}", .{err});
+        return false;
+    };
+}
+
+/// An error of the storage, as the screens say it.
+fn unavailable(err: anyerror) Refusal {
+    logger.warn(module_name, "access failed: {t}", .{err});
+    return Refusal.rule(switch (err) {
+        error.Unclaimed => "storage.unclaimed",
+        error.Expired => "access.session.expired",
+        else => "storage.unavailable",
+    });
+}

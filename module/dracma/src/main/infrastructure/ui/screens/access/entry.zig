@@ -11,12 +11,12 @@ const messages = @import("domain/shared.zig").messages;
 const gates = @import("infrastructure/ui/screens/access/gate.zig");
 const Gate = gates.Gate;
 const Here = gates.Here;
-const themes = @import("infrastructure/ui/toolkit/theme.zig");
-const uis = @import("infrastructure/ui/toolkit/ui.zig");
+const themes = @import("infrastructure/ui/toolkit.zig").theme;
+const uis = @import("infrastructure/ui/toolkit.zig").ui;
 const Ui = uis.Ui;
-const buttons = @import("infrastructure/ui/widgets/button.zig");
-const editors = @import("infrastructure/ui/widgets/editor.zig");
-const texts = @import("infrastructure/ui/widgets/text.zig");
+const buttons = @import("infrastructure/ui/widgets.zig").button;
+const editors = @import("infrastructure/ui/widgets.zig").editor;
+const texts = @import("infrastructure/ui/widgets.zig").text;
 
 pub fn build(gate: *Gate, here: Here) !void {
     const ui = here.ui;
@@ -51,7 +51,7 @@ fn brand(ui: *Ui, theme: *const themes.Theme) !void {
     const side: uis.Size = .{ .fixed = ui.px(40) };
     _ = try ui.leaf(.{ .name = "logo" }, .{ .width = side, .height = side });
 
-    const images = @import("infrastructure/ui/gfx/images.zig");
+    const images = @import("infrastructure/ui/gfx.zig").images;
     try ui.paint(.{ .image = images.logo });
     _ = try ui.open(.{ .name = "names" }, .{});
     try texts.label(ui, theme, .{ .name = "name" }, "Dracma", .{ .kind = .display });
@@ -113,13 +113,13 @@ fn refused(gate: *Gate, here: Here, why: Refusal) !void {
 /// A field under its name, and a hint under it (none when empty).
 pub const Labeled = struct { name: []const u8, caption: []const u8, hint: []const u8 = "", secret: bool = false };
 
-pub fn labeled(here: Here, editor: *editors.Editor, how: Labeled) !@import("infrastructure/ui/widgets/field.zig").Result {
+pub fn labeled(here: Here, editor: *editors.Editor, how: Labeled) !@import("infrastructure/ui/widgets.zig").field.Result {
     const ui = here.ui;
     const theme = here.theme;
     _ = try ui.open(.{ .name = how.name }, .{ .width = .{ .grow = 1 }, .gap = ui.px(6) });
     try texts.label(ui, theme, .{ .name = "caption" }, how.caption, .{ .kind = .caption, .width = .{ .grow = 1 } });
 
-    const fields = @import("infrastructure/ui/widgets/field.zig");
+    const fields = @import("infrastructure/ui/widgets.zig").field;
     const result = try fields.field(ui, theme, .{ .name = "field" }, editor, .{ .secret = how.secret });
     if (how.hint.len > 0) try texts.label(ui, theme, .{ .name = "hint" }, how.hint, .{ .kind = .caption, .width = .{ .grow = 1 } });
     try ui.close();
@@ -141,7 +141,7 @@ pub fn typedCpf(editor: *editors.Editor) !void {
 
 /// The line of what was refused, in the color of an error.
 pub fn refusal(here: Here, text: []const u8) !void {
-    const dialogs = @import("infrastructure/ui/widgets/dialog.zig");
+    const dialogs = @import("infrastructure/ui/widgets.zig").dialog;
     try dialogs.said(here.ui, here.theme, text);
 }
 

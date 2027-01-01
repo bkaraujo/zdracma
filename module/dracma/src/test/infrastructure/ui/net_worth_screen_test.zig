@@ -59,7 +59,7 @@ test "a click on a transaction of the memória opens its drawer" {
     try expect(screens.wake(.net_worth, desk.now) != null);
 
     const drawers = @import("infrastructure/ui/screens/dialog/statement_drawer.zig");
-    const uis = @import("infrastructure/ui/toolkit/ui.zig");
+    const uis = @import("infrastructure/ui/toolkit.zig").ui;
     try desk.draw();
     try desk.wait(drawers.coming + 40);
     try desk.draw();

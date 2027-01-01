@@ -3,13 +3,13 @@
 const std = @import("std");
 const gpa = std.testing.allocator;
 
-const commands = @import("infrastructure/ui/gfx/commands.zig");
-const surfaces = @import("infrastructure/ui/gfx/cpu/surface.zig");
-const fonts = @import("infrastructure/ui/gfx/font/font.zig");
-const cache = @import("infrastructure/ui/gfx/glyphs.zig");
-const inputs = @import("infrastructure/ui/toolkit/input.zig");
-const themes = @import("infrastructure/ui/toolkit/theme.zig");
-const uis = @import("infrastructure/ui/toolkit/ui.zig");
+const cache = @import("infrastructure/ui/gfx.zig").glyphs;
+const commands = @import("infrastructure/ui/gfx.zig").commands;
+const fonts = @import("infrastructure/ui/gfx.zig").font;
+const surfaces = @import("infrastructure/ui/gfx.zig").cpu.surface;
+const inputs = @import("infrastructure/ui/toolkit.zig").input;
+const themes = @import("infrastructure/ui/toolkit.zig").theme;
+const uis = @import("infrastructure/ui/toolkit.zig").ui;
 
 pub const Screen = struct {
     font_list: [2]fonts.Font,
@@ -22,7 +22,7 @@ pub const Screen = struct {
 
     /// In place: the UI and the glyph cache point to the fonts.
     pub fn init(self: *Screen, width: i32, height: i32) !void {
-        const embedded = @import("infrastructure/ui/gfx/font/embedded.zig");
+        const embedded = @import("infrastructure/ui/gfx.zig").embedded;
         self.* = .{
             .font_list = .{ try .parse(embedded.regular), try .parse(embedded.bold) },
             .ui = undefined,
@@ -92,9 +92,9 @@ pub const Screen = struct {
         self.glyphs.beginFrame();
         const white: commands.Color = .{ .r = 255, .g = 255, .b = 255, .a = 255 };
 
-        const cpu = @import("infrastructure/ui/gfx/cpu/render.zig");
+        const cpu = @import("infrastructure/ui/gfx.zig").cpu.render;
 
-        const pictures = @import("infrastructure/ui/gfx/images.zig");
+        const pictures = @import("infrastructure/ui/gfx.zig").images;
         cpu.render(surface, self.last, &.{surface.rect()}, .{ .glyphs = self.glyphs.source(), .images = pictures.source(), .background = white });
 
         const reference = @import("reference.zig");

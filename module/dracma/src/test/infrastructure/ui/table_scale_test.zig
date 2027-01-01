@@ -2,7 +2,7 @@ const std = @import("std");
 const equal = std.testing.expectEqual;
 
 const shells = @import("infrastructure/ui/shell/shell.zig");
-const uis = @import("infrastructure/ui/toolkit/ui.zig");
+const uis = @import("infrastructure/ui/toolkit.zig").ui;
 const desks = @import("support/desk.zig");
 const Desk = desks.Desk;
 

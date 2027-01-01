@@ -8,7 +8,7 @@ const gpa = std.testing.allocator;
 
 const apis = @import("api.zig");
 const http = @import("commons/protocol/http.zig");
-const remotes = @import("infrastructure/http/client/remote.zig");
+const remotes = @import("infrastructure/http/client.zig").remote;
 const RemoteAccessFacade = @import("infrastructure/http/client/remote_access_facade.zig").RemoteAccessFacade;
 const RemoteAdminFacade = @import("infrastructure/http/client/remote_admin_facade.zig").RemoteAdminFacade;
 
@@ -104,7 +104,7 @@ test "a report that cannot be kept for lack of memory is refused as failed" {
     const scratch = setup.api.allocator();
     const facade = setup.admin.facade();
     const health = @import("application/admin.zig").health;
-    const wire = @import("infrastructure/http/wire/admin_wire.zig");
+    const wire = @import("infrastructure/http/wire.zig").admin;
     const samples = @import("../../application/admin/samples.zig");
     const sent = try wire.of(scratch, try health.report(scratch, samples.server));
     setup.loop.canned = .{ .status = .ok, .body = try apis.encode(scratch, sent) };

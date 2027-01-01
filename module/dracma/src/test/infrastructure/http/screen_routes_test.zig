@@ -7,8 +7,8 @@ const memory = @import("../../application/memory_access.zig");
 const Api = @import("api.zig").Api;
 const http = @import("commons/protocol/http.zig");
 const ids = @import("domain/shared.zig").id;
-const refusals = @import("infrastructure/http/wire/access_wire.zig");
-const wire = @import("infrastructure/http/wire/screen_wire.zig");
+const refusals = @import("infrastructure/http/wire.zig").access;
+const wire = @import("infrastructure/http/wire.zig").screen;
 const fixture = @import("screens_fixture.zig");
 
 fn token(api: *Api, user: [16]u8) ![]const u8 {

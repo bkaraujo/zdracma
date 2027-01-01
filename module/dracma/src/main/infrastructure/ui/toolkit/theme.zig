@@ -3,9 +3,9 @@
 //! name (`on_primary` is `--on-primary`), and one missing there doesn't compile. Widgets take their colors and sizes
 //! from a `Theme`; spaces and sizes are logical pixels and points (the UI scales them).
 const css = @import("commons/lang/css.zig");
-const commands = @import("infrastructure/ui/gfx/commands.zig");
+const commands = @import("infrastructure/ui/gfx.zig").commands;
 const Color = commands.Color;
-const texts = @import("infrastructure/ui/gfx/text/layout.zig");
+const texts = @import("infrastructure/ui/gfx.zig").layout;
 
 // fields: 23
 pub const Palette = struct {

@@ -2,9 +2,9 @@ const std = @import("std");
 const equal = std.testing.expectEqual;
 const expect = std.testing.expect;
 
-const uis = @import("infrastructure/ui/toolkit/ui.zig");
-const lists = @import("infrastructure/ui/widgets/list.zig");
-const tables = @import("infrastructure/ui/widgets/table.zig");
+const uis = @import("infrastructure/ui/toolkit.zig").ui;
+const lists = @import("infrastructure/ui/widgets.zig").list;
+const tables = @import("infrastructure/ui/widgets.zig").table;
 const fake = @import("support/fake.zig");
 const screens = @import("support/screen.zig");
 const Screen = screens.Screen;
@@ -100,7 +100,7 @@ test "a table: header, striped rows, one chosen by a click, one under the pointe
 fn tabsFrame(screen: *Screen, chosen: *usize) !bool {
     try screen.begin();
 
-    const tab_bars = @import("infrastructure/ui/widgets/tabs.zig");
+    const tab_bars = @import("infrastructure/ui/widgets.zig").tabs;
     const changed = try tab_bars.tabs(&screen.ui, &screen.theme, .{ .name = "tabs" }, &.{ "Contas", "Extrato", "Orçamento" }, chosen);
     _ = try screen.end();
     return changed;
@@ -152,11 +152,11 @@ fn dialogFrame(screen: *Screen, open: bool) !bool {
     const ui = &screen.ui;
     const theme = &screen.theme;
 
-    const buttons = @import("infrastructure/ui/widgets/button.zig");
+    const buttons = @import("infrastructure/ui/widgets.zig").button;
     _ = try buttons.button(ui, theme, .{ .name = "under" }, "Por baixo", .{});
     var closing = false;
 
-    const dialogs = @import("infrastructure/ui/widgets/dialog.zig");
+    const dialogs = @import("infrastructure/ui/widgets.zig").dialog;
     if (open) {
         closing = try dialogs.begin(ui, theme, .{ .name = "dialog" }, "Excluir lançamento?", 240);
         try dialogs.foot(ui);
@@ -198,7 +198,7 @@ test "a dialog dims the screen, keeps Tab inside and asks to close on Escape or 
 }
 
 test "a grid whose columns fit has no bar to scroll them" {
-    const grids = @import("infrastructure/ui/widgets/grid.zig");
+    const grids = @import("infrastructure/ui/widgets.zig").grid;
     var screen: Screen = undefined;
     try screen.init(600, 200);
     defer screen.deinit();
@@ -214,8 +214,8 @@ test "a grid whose columns fit has no bar to scroll them" {
 }
 
 test "a figure takes the largest type that fits its card, and the card asks for another frame until it has a width" {
-    const cards = @import("infrastructure/ui/widgets/card.zig");
-    const texts = @import("infrastructure/ui/widgets/text.zig");
+    const cards = @import("infrastructure/ui/widgets.zig").card;
+    const texts = @import("infrastructure/ui/widgets.zig").text;
     const card = uis.Id.root.child("card");
     for ([_]struct { i32, texts.Kind }{ .{ 400, .heading }, .{ 130, .title }, .{ 105, .strong }, .{ 60, .tag } }) |each| {
         var screen: Screen = undefined;
@@ -249,8 +249,8 @@ test "a window in another size asks for another frame" {
 }
 
 test "a label that yields, a link and a box to check are cut where they do not fit, and no wider than their text" {
-    const texts = @import("infrastructure/ui/widgets/text.zig");
-    const buttons = @import("infrastructure/ui/widgets/button.zig");
+    const texts = @import("infrastructure/ui/widgets.zig").text;
+    const buttons = @import("infrastructure/ui/widgets.zig").button;
     const words = "Despesas do mês";
     for ([_]i32{ 400, 60 }) |wide| {
         var screen: Screen = undefined;
@@ -274,7 +274,7 @@ test "a label that yields, a link and a box to check are cut where they do not f
 }
 
 test "a grid scrolled to the end asks for another frame until it has a size, and then shows its last columns" {
-    const grids = @import("infrastructure/ui/widgets/grid.zig");
+    const grids = @import("infrastructure/ui/widgets.zig").grid;
     var screen: Screen = undefined;
     try screen.init(600, 200);
     defer screen.deinit();

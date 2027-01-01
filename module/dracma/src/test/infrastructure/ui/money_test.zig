@@ -3,8 +3,8 @@ const equal = std.testing.expectEqual;
 const expect = std.testing.expect;
 const same = std.testing.expectEqualStrings;
 
-const uis = @import("infrastructure/ui/toolkit/ui.zig");
-const moneys = @import("infrastructure/ui/widgets/money.zig");
+const uis = @import("infrastructure/ui/toolkit.zig").ui;
+const moneys = @import("infrastructure/ui/widgets.zig").money;
 const screens = @import("support/screen.zig");
 const Screen = screens.Screen;
 

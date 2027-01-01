@@ -7,10 +7,10 @@ const gpa = std.testing.allocator;
 const strings = std.testing.expectEqualStrings;
 
 const memory = @import("../../application/memory_access.zig");
-const gates = @import("infrastructure/ui/screens/access/gate.zig");
+const gates = @import("infrastructure/ui/screens.zig").gate;
 const locals = @import("infrastructure/ui/screens/facade/local/local_access_facade.zig");
 const shells = @import("infrastructure/ui/shell/shell.zig");
-const uis = @import("infrastructure/ui/toolkit/ui.zig");
+const uis = @import("infrastructure/ui/toolkit.zig").ui;
 const desks = @import("support/desk.zig");
 const Desk = desks.Desk;
 const fake = @import("support/fake.zig");
@@ -477,7 +477,7 @@ test "nothing the screens kept of a ledger passes to the next one, nor to who en
 }
 
 test "a session that ended on the server goes back to Entrar, which says so" {
-    const actions = @import("infrastructure/ui/shell/actions.zig");
+    const actions = @import("infrastructure/ui/shell.zig").actions;
     var store: @import("../../application/memory_ledgers.zig").MemoryLedgers = .{};
     var setup: Setup = undefined;
     try librarian(&setup, &store);

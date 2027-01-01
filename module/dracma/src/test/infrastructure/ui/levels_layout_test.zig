@@ -4,7 +4,7 @@ const std = @import("std");
 const equal = std.testing.expectEqualDeep;
 const expect = std.testing.expect;
 
-const uis = @import("infrastructure/ui/toolkit/ui.zig");
+const uis = @import("infrastructure/ui/toolkit.zig").ui;
 const desks = @import("support/desk.zig");
 const Desk = desks.Desk;
 

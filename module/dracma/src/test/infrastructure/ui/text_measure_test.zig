@@ -2,9 +2,9 @@
 const std = @import("std");
 const equal = std.testing.expectEqual;
 
-const embedded = @import("infrastructure/ui/gfx/font/embedded.zig");
-const fonts = @import("infrastructure/ui/gfx/font/font.zig");
-const measures = @import("infrastructure/ui/gfx/text/measure.zig");
+const embedded = @import("infrastructure/ui/gfx.zig").embedded;
+const fonts = @import("infrastructure/ui/gfx.zig").font;
+const measures = @import("infrastructure/ui/gfx.zig").measure;
 
 /// 2048 / 64 = 32 px, so a font unit is 1/64 px.
 const style: measures.Style = .{ .font = @enumFromInt(0), .size = 2048, .scale = 120 };

@@ -7,7 +7,7 @@ const desks = @import("desk.zig");
 const Desk = desks.Desk;
 const ids = @import("domain/shared.zig").id;
 const budgets = @import("infrastructure/ui/screens/form/budget.zig");
-const uis = @import("infrastructure/ui/toolkit/ui.zig");
+const uis = @import("infrastructure/ui/toolkit.zig").ui;
 
 pub const screen = desks.content.child("screen");
 pub const values = screen.child("grid").child("body").child("values");

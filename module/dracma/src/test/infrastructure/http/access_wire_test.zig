@@ -2,7 +2,7 @@ const std = @import("std");
 const equal = std.testing.expectEqual;
 const equalText = std.testing.expectEqualStrings;
 
-const wire = @import("infrastructure/http/wire/access_wire.zig");
+const wire = @import("infrastructure/http/wire.zig").access;
 
 test "a role goes and comes back as it was; none is no role" {
     const access = @import("application/access.zig");

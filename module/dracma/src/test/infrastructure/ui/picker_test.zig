@@ -4,8 +4,8 @@ const expect = std.testing.expect;
 
 const dates = @import("commons/time.zig").date;
 const Date = dates.Date;
-const uis = @import("infrastructure/ui/toolkit/ui.zig");
-const pickers = @import("infrastructure/ui/widgets/picker.zig");
+const uis = @import("infrastructure/ui/toolkit.zig").ui;
+const pickers = @import("infrastructure/ui/widgets.zig").picker;
 const fake = @import("support/fake.zig");
 const screens = @import("support/screen.zig");
 const Screen = screens.Screen;
@@ -77,7 +77,7 @@ test "in the calendar the keys move the day, Enter picks, Escape and Cancel clos
     try screen.key(.enter, .{});
     _ = try pickerFrame(&screen, &value, &picker);
     try expect(picker.open);
-    for ([_]@import("infrastructure/ui/toolkit/input.zig").Key{ .right, .right, .left, .down, .up, .up, .page_down, .page_down, .page_up }) |which| {
+    for ([_]@import("infrastructure/ui/toolkit.zig").input.Key{ .right, .right, .left, .down, .up, .up, .page_down, .page_down, .page_up }) |which| {
         try screen.key(which, .{});
         _ = try pickerFrame(&screen, &value, &picker);
     }

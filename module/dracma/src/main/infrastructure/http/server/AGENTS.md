@@ -1,5 +1,7 @@
 # infrastructure/http/server
 
+**API pública.** `infrastructure/http/server.zig`, só com `run`. Os arquivos da pasta são privados (regra `layer`; o build também não os mostra a quem é de fora).
+
 Adaptador de entrada do modo `server` de `dracma` (`run.zig`): o cliente web embutido no binário (`web_client.zig`) e a API em Protocol Buffers (`application/x-protobuf`, mensagens em `http/wire/`) sob `/api/v1`, sobre `commons/web` e `commons/protocol` (HTTP/2 h2c e HTTP/1.1). Chama os casos de uso; não importa `infrastructure/ui` (regra `layer`). A configuração (`application.yaml`) é lida por `config.zig`.
 
 ## Isolamento entre usuários (no app, não no banco)

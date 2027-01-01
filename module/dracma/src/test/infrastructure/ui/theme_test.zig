@@ -2,8 +2,8 @@ const std = @import("std");
 const equal = std.testing.expectEqual;
 const gpa = std.testing.allocator;
 
-const themes = @import("infrastructure/ui/toolkit/theme.zig");
-const uis = @import("infrastructure/ui/toolkit/ui.zig");
+const themes = @import("infrastructure/ui/toolkit.zig").theme;
+const uis = @import("infrastructure/ui/toolkit.zig").ui;
 const fake = @import("support/fake.zig");
 
 test "each scheme has its theme; the two share spaces, sizes and the screen's frame" {
@@ -41,7 +41,7 @@ test "the dark theme: a field, a box, buttons, a budget and bars" {
     defer screen.deinit();
     screen.theme = themes.dark;
 
-    const editors = @import("infrastructure/ui/widgets/editor.zig");
+    const editors = @import("infrastructure/ui/widgets.zig").editor;
     var editor: editors.Editor = .init(gpa);
     defer editor.deinit();
     try editor.set("Mercado");
@@ -52,10 +52,10 @@ test "the dark theme: a field, a box, buttons, a budget and bars" {
     _ = try ui.open(.{ .name = "page" }, .{ .width = .{ .grow = 1 }, .height = .{ .grow = 1 }, .padding = .all(12), .gap = 10 });
     try ui.paint(.{ .fill = .{ .color = theme.palette.background } });
 
-    const fields = @import("infrastructure/ui/widgets/field.zig");
+    const fields = @import("infrastructure/ui/widgets.zig").field;
     _ = try fields.field(ui, theme, .{ .name = "field" }, &editor, .{});
 
-    const buttons = @import("infrastructure/ui/widgets/button.zig");
+    const buttons = @import("infrastructure/ui/widgets.zig").button;
     _ = try buttons.checkbox(ui, theme, .{ .name = "box" }, &checked, "Conciliado");
     _ = try ui.open(.{ .name = "actions" }, .{ .axis = .row, .gap = 8 });
     _ = try buttons.button(ui, theme, .{ .name = "save" }, "Salvar", .{ .kind = .primary });
@@ -66,7 +66,7 @@ test "the dark theme: a field, a box, buttons, a budget and bars" {
     const budgets = @import("infrastructure/ui/widgets/budget.zig");
     try budgets.budget(ui, theme, .{ .name = "budget" }, "Transporte", .{ .spent = 41_500, .limit = 50_000 });
 
-    const charts = @import("infrastructure/ui/widgets/chart.zig");
+    const charts = @import("infrastructure/ui/widgets.zig").chart;
     try charts.bars(ui, theme, .{ .name = "bars" }, &.{ "Out", "Nov", "Dez" }, &.{ 2100, -150, 950 }, null);
     try ui.close();
     _ = try screen.end();

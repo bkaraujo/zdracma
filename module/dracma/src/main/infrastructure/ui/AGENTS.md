@@ -1,5 +1,7 @@
 # infrastructure/ui
 
+**API pública.** `infrastructure/ui.zig`: `run`, `runWith`, `Facades`, `Reading` e as `Local*Facade`. Dentro de `ui/`, cada pasta tem a sua: `gfx.zig`, `platform.zig`, `toolkit.zig`, `widgets.zig`, `shell.zig` e `screens.zig`. Os arquivos da pasta são privados (regra `layer`; o build também não os mostra a quem é de fora).
+
 Adaptador de entrada do modo `client` e `standalone` de `dracma`: interface nativa (Linux, Windows, Android), desenhada só na CPU, por um renderizador de primitivas próprio, sem Vulkan. O web (HTML5/jQuery, `module/dracma/src/web`) é à parte, sobre a API do `server`, e segue o mesmo protótipo. Usa `application`, `domain` e `commons`; não importa `infrastructure/http/server`. A tela só enxerga a facade (`infrastructure/ui/screens/facade/`), que chama os casos de uso da `application`. No `client`, Início, Evolução, Patrimônio, Orçamento, Extrato, a gaveta do lançamento, Parcelamentos, Plano de contas e Projetos vêm calculados do servidor (`application/screens/facade.zig`).
 
 `run.zig` escolhe o `main` de `platform/<so>/` por `builtin.os.tag` (Android pela ABI). `zig build cross` compila todas as plataformas.

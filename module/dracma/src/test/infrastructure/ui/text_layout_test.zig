@@ -4,13 +4,13 @@
 const std = @import("std");
 const equal = std.testing.expectEqual;
 
-const embedded = @import("infrastructure/ui/gfx/font/embedded.zig");
-const fonts = @import("infrastructure/ui/gfx/font/font.zig");
-const layouts = @import("infrastructure/ui/gfx/text/layout.zig");
+const embedded = @import("infrastructure/ui/gfx.zig").embedded;
+const fonts = @import("infrastructure/ui/gfx.zig").font;
+const layouts = @import("infrastructure/ui/gfx.zig").layout;
 const Laid = layouts.Laid;
 const Options = layouts.Options;
 const Placed = layouts.Placed;
-const measures = @import("infrastructure/ui/gfx/text/measure.zig");
+const measures = @import("infrastructure/ui/gfx.zig").measure;
 const sfnt = @import("support/sfnt.zig");
 
 /// 1000 / 64 px: a unit of the made-up font is 1/64 px.
@@ -236,7 +236,7 @@ test "out of memory is an error, never a crash" {
             defer arena.deinit();
             const laid = try layouts.layout(arena.allocator(), f, liberation_style, "Ação\nR$ 1.234,56 no mês", .{ .max_width = 90, .max_lines = 2 });
 
-            const commands = @import("infrastructure/ui/gfx/commands.zig");
+            const commands = @import("infrastructure/ui/gfx.zig").commands;
             var list: commands.List = .empty;
             try layouts.emit(&list, arena.allocator(), laid, liberation_style, .{ 0, 0 }, .{ .r = 0, .g = 0, .b = 0, .a = 255 });
         }

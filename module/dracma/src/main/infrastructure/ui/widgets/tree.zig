@@ -4,7 +4,7 @@
 //! itself (header, scroll bar, rows in sight) is `table.zig`; what is a parent of what is the screen's.
 const std = @import("std");
 
-const uis = @import("infrastructure/ui/toolkit/ui.zig");
+const uis = @import("infrastructure/ui/toolkit.zig").ui;
 const Ui = uis.Ui;
 
 /// Side of the toggle button, logical pixels.
@@ -12,7 +12,7 @@ pub const toggle_side = 24;
 
 /// The closed groups of a tree whose rows are known by `Key`.
 pub fn Tree(comptime Key: type) type {
-    const themes = @import("infrastructure/ui/toolkit/theme.zig");
+    const themes = @import("infrastructure/ui/toolkit.zig").theme;
     const lists = @import("infrastructure/ui/widgets/list.zig");
     return struct {
         const Self = @This();

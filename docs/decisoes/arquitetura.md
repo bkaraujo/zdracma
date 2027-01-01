@@ -16,6 +16,7 @@ O desenho atual está em [`ARQUITETURA.md`](../ARQUITETURA.md); aqui ficam as es
 | 25/12/2026 | Texto visível e mensagens de erro em `resources`, nunca no código. |
 | 25/12/2026 | Regras de negócio e de arquitetura declaradas no código, lidas pelo build e pelo próprio negócio; o build barra o desvio. |
 | 31/12/2026 | O domínio repete o padrão do `commons`: um arquivo público por contexto (`domain/<contexto>.zig`), a pasta privada também para os outros contextos (`layer`), tipos separados das funções, sem mudar comportamento, formato em disco nem protocolo. `access` e `admin` vão para `application/`; `config` vai para a raiz. Os ciclos entre contextos ficam como estão, passando só pelas APIs públicas; quebrá-los é plano próprio. |
+| 01/01/2027 | `application` e `infrastructure` seguem o mesmo padrão do domínio: "Faça o mesmo trabalho realizado no domain em application, e em commit separado em infraestrutura". `usecases/` e `ports/` acabam: cada contexto tem os seus casos de uso e as suas portas. Sem mudar comportamento, formato em disco nem protocolo. |
 
 Observado no código (sem decisão dele): Wayland, X11 e D-Bus são falados direto no socket, sem `libwayland-client`.
 

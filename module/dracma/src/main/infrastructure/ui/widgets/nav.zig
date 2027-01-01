@@ -2,9 +2,9 @@
 //! shown by an icon.
 const std = @import("std");
 
-const icons = @import("infrastructure/ui/gfx/icons.zig");
-const themes = @import("infrastructure/ui/toolkit/theme.zig");
-const uis = @import("infrastructure/ui/toolkit/ui.zig");
+const icons = @import("infrastructure/ui/gfx.zig").icons;
+const themes = @import("infrastructure/ui/toolkit.zig").theme;
+const uis = @import("infrastructure/ui/toolkit.zig").ui;
 const Ui = uis.Ui;
 const buttons = @import("infrastructure/ui/widgets/button.zig");
 const scrollers = @import("infrastructure/ui/widgets/scroller.zig");

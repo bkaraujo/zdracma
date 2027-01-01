@@ -1,10 +1,10 @@
 const std = @import("std");
 const equal = std.testing.expectEqual;
 
-const gfx = @import("infrastructure/ui/gfx/commands.zig");
+const cpu = @import("infrastructure/ui/gfx.zig").cpu.render;
+const gfx = @import("infrastructure/ui/gfx.zig").commands;
 const Color = gfx.Color;
 const Rect = gfx.Rect;
-const cpu = @import("infrastructure/ui/gfx/cpu/render.zig");
 const fake = @import("support/fake.zig");
 const reference = @import("support/reference.zig");
 
@@ -61,7 +61,7 @@ fn draw(surface: anytype, list: []const gfx.Command, dirty: []const Rect) void {
     cpu.render(surface, list, dirty, backend.sources());
 }
 
-fn drawWhole(surface: @import("infrastructure/ui/gfx/cpu/surface.zig").Surface, list: []const gfx.Command) void {
+fn drawWhole(surface: @import("infrastructure/ui/gfx.zig").cpu.surface.Surface, list: []const gfx.Command) void {
     draw(surface, list, &.{surface.rect()});
 }
 

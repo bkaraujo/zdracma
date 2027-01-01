@@ -27,9 +27,9 @@ const cases = [_]Case{
 };
 
 test "'A' at 12 px, 'a' at 13 and 'P' at 16 land where FreeType puts them" {
-    const fonts = @import("infrastructure/ui/gfx/font/font.zig");
+    const fonts = @import("infrastructure/ui/gfx.zig").font;
 
-    const embedded = @import("infrastructure/ui/gfx/font/embedded.zig");
+    const embedded = @import("infrastructure/ui/gfx.zig").embedded;
     const font: fonts.Font = try .parse(embedded.regular);
 
     const hinters = @import("infrastructure/ui/gfx/font/hint/hinter.zig");

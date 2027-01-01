@@ -8,7 +8,7 @@ const io = std.testing.io;
 const events = @import("domain/replication.zig").event;
 const replicas = @import("domain/replication.zig").replica;
 const validation = @import("domain/replication.zig").validation;
-const books = @import("infrastructure/ui/shell/book.zig");
+const books = @import("infrastructure/ui/shell.zig").book;
 const samples = @import("infrastructure/ui/shell/sample.zig");
 
 const today: @import("commons/time.zig").date.Date = .{ .year = 2026, .month = 12, .day = 15 };

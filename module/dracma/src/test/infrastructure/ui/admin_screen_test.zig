@@ -14,10 +14,10 @@ const memory = @import("../../application/memory_access.zig");
 const facades = @import("application/admin.zig");
 const health = @import("application/admin.zig").health;
 const refusals = @import("domain/shared.zig").refusal;
-const gates = @import("infrastructure/ui/screens/access/gate.zig");
-const admins = @import("infrastructure/ui/screens/admin/admin.zig");
+const admins = @import("infrastructure/ui/screens.zig").admin;
+const gates = @import("infrastructure/ui/screens.zig").gate;
 const locals = @import("infrastructure/ui/screens/facade/local/local_access_facade.zig");
-const uis = @import("infrastructure/ui/toolkit/ui.zig");
+const uis = @import("infrastructure/ui/toolkit.zig").ui;
 const desks = @import("support/desk.zig");
 const Desk = desks.Desk;
 
@@ -398,7 +398,7 @@ test "Manutenção: a session that ended on the server is known by the recalcula
 }
 
 test "Manutenção: on the runner, the button waits, and the dialog closes with the mode" {
-    const runners = @import("infrastructure/ui/shell/runner.zig");
+    const runners = @import("infrastructure/ui/shell.zig").runner;
     var runner: runners.Runner = .{ .gpa = gpa, .io = std.testing.io };
     var setup: Setup = undefined;
     try setup.init(true);
@@ -526,7 +526,7 @@ test "a session that ended is known by the answers of the mode too, and goes bac
 }
 
 test "on the runner, the mode is entered when the answer lands, and nothing more is asked meanwhile" {
-    const runners = @import("infrastructure/ui/shell/runner.zig");
+    const runners = @import("infrastructure/ui/shell.zig").runner;
     var runner: runners.Runner = .{ .gpa = gpa, .io = std.testing.io };
     var setup: Setup = undefined;
     try setup.init(true);

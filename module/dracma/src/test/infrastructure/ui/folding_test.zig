@@ -6,7 +6,7 @@ const expectEqual = std.testing.expectEqual;
 test "the groups under the roots start closed; a flip opens or closes one; a search shows every row" {
     const ids = @import("domain/shared.zig").id;
     const foldings = @import("infrastructure/ui/widgets/folding.zig");
-    const grids = @import("infrastructure/ui/widgets/grid.zig");
+    const grids = @import("infrastructure/ui/widgets.zig").grid;
     const gpa = std.testing.allocator;
     var folding: foldings.Folding = .init(gpa);
     defer folding.deinit();

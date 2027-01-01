@@ -3,13 +3,13 @@ const equal = std.testing.expectEqual;
 const expect = std.testing.expect;
 const gpa = std.testing.allocator;
 
-const commands = @import("infrastructure/ui/gfx/commands.zig");
-const fonts = @import("infrastructure/ui/gfx/font/font.zig");
-const platforms = @import("infrastructure/ui/platform/app.zig");
-const events = @import("infrastructure/ui/platform/event.zig");
+const commands = @import("infrastructure/ui/gfx.zig").commands;
+const fonts = @import("infrastructure/ui/gfx.zig").font;
+const events = @import("infrastructure/ui/platform.zig").event;
+const platforms = @import("infrastructure/ui/platform.zig").app;
 const applications = @import("infrastructure/ui/shell/app.zig");
-const themes = @import("infrastructure/ui/toolkit/theme.zig");
-const uis = @import("infrastructure/ui/toolkit/ui.zig");
+const themes = @import("infrastructure/ui/toolkit.zig").theme;
+const uis = @import("infrastructure/ui/toolkit.zig").ui;
 
 /// What the app asked of the system.
 const Clipboard = struct {
@@ -39,7 +39,7 @@ const Fixture = struct {
     clipboard: Clipboard = .{},
 
     fn init(self: *Fixture) !void {
-        const embedded = @import("infrastructure/ui/gfx/font/embedded.zig");
+        const embedded = @import("infrastructure/ui/gfx.zig").embedded;
         self.* = .{ .font_list = .{ try .parse(embedded.regular), try .parse(embedded.bold) }, .application = .init(gpa), .arena = .init(gpa) };
         self.application.shell.screen = .settings;
         try self.application.preferences.load(null, self.arena.allocator());

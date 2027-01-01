@@ -5,7 +5,7 @@ const expectError = std.testing.expectError;
 
 const events = @import("domain/replication.zig").event;
 const Money = @import("domain/shared.zig").money.Money;
-const wire = @import("infrastructure/http/wire/ledger_wire.zig");
+const wire = @import("infrastructure/http/wire.zig").ledger;
 
 fn id(n: u8) [16]u8 {
     return @splat(n);

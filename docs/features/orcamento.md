@@ -30,7 +30,7 @@ Na ordem em que as funções rodam: cada passo é chamado pelo anterior, pela me
 ## Código
 
 - `module/dracma/src/main/infrastructure/ui/widgets/folding.zig`
-- `module/dracma/src/main/domain/budget/budget.zig`
+- `module/dracma/src/main/domain/budget/rules.zig`
 - `module/dracma/src/main/application/budget/planning.zig`
 - `module/dracma/src/main/infrastructure/ui/screens/form/budget.zig`
 - `module/dracma/src/main/infrastructure/http/server/screen_routes.zig`

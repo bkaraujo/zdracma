@@ -8,7 +8,7 @@ const Allocator = std.mem.Allocator;
 const gpa = std.testing.allocator;
 const io = std.testing.io;
 
-const reader = @import("infrastructure/importing/reader.zig");
+const reader = @import("infrastructure/importing.zig").reader;
 
 const Outcome = @import("domain/shared.zig").refusal.Outcome(@import("domain/importing.zig").document.Document);
 

@@ -1,7 +1,7 @@
 const std = @import("std");
 
 test "a PostgreSQL older than the security fixes of its major is refused" {
-    const startup = @import("infrastructure/persistence/schema/startup.zig");
+    const startup = @import("infrastructure/persistence.zig").startup;
     for ([_]u32{ 150020, 150021, 160016, 170012, 180007, 180008, 190000 }) |number| {
         try std.testing.expect(startup.supported(number));
     }

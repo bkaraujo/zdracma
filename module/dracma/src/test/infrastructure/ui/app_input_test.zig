@@ -2,9 +2,9 @@ const std = @import("std");
 const equal = std.testing.expectEqual;
 const expect = std.testing.expect;
 
-const events = @import("infrastructure/ui/platform/event.zig");
+const events = @import("infrastructure/ui/platform.zig").event;
 const converts = @import("infrastructure/ui/shell/input.zig");
-const inputs = @import("infrastructure/ui/toolkit/input.zig");
+const inputs = @import("infrastructure/ui/toolkit.zig").input;
 
 fn convert(event: events.Event) ?inputs.Event {
     var carry: converts.Carry = .{};

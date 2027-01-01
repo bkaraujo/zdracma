@@ -8,9 +8,9 @@ const strings = std.testing.expectEqualStrings;
 
 const memory = @import("../../application/memory_ledgers.zig");
 const ids = @import("domain/shared.zig").id;
-const books = @import("infrastructure/ui/shell/book.zig");
+const books = @import("infrastructure/ui/shell.zig").book;
 const shells = @import("infrastructure/ui/shell/shell.zig");
-const uis = @import("infrastructure/ui/toolkit/ui.zig");
+const uis = @import("infrastructure/ui/toolkit.zig").ui;
 const desks = @import("support/desk.zig");
 const Desk = desks.Desk;
 
@@ -233,7 +233,7 @@ test "with the store out of reach the ledger shown is the one before, and it is 
     setup.store.fails = error.Unreachable;
     setup.store.unreadable = error.Unreachable;
 
-    const actions = @import("infrastructure/ui/shell/actions.zig");
+    const actions = @import("infrastructure/ui/shell.zig").actions;
     try strings("server.unreachable", (try actions.deleteTransaction(setup.book(), scratch, gone)).?.key);
     try desk.draw();
     try equal(before, setup.transactions());
@@ -264,7 +264,7 @@ test "the drawer being edited and the project to archive outlive the ledger they
     try desk.click(head.child("save"));
     try expect(!edit.editing());
 
-    const actions = @import("infrastructure/ui/shell/actions.zig");
+    const actions = @import("infrastructure/ui/shell.zig").actions;
     const scratch = desk.keep.allocator();
     try expect(try actions.close(setup.book(), scratch, .{ .year = 2026, .month = 12 }) == null);
     try desk.draw();

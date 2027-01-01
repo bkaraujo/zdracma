@@ -8,9 +8,9 @@ const io = std.testing.io;
 const strings = std.testing.expectEqualStrings;
 
 const memory = @import("../../application/memory_access.zig");
-const gates = @import("infrastructure/ui/screens/access/gate.zig");
+const gates = @import("infrastructure/ui/screens.zig").gate;
 const locals = @import("infrastructure/ui/screens/facade/local/local_access_facade.zig");
-const runners = @import("infrastructure/ui/shell/runner.zig");
+const runners = @import("infrastructure/ui/shell.zig").runner;
 const desks = @import("support/desk.zig");
 const Desk = desks.Desk;
 
@@ -87,7 +87,7 @@ test "the preferences of the account take the place of the ones of the device, w
     try strings("", setup.notice());
     const a = setup.desk.keep.allocator();
 
-    const stores = @import("infrastructure/persistence/settings_file.zig");
+    const stores = @import("infrastructure/persistence.zig").settings_file;
     try equal(@as(?u8, 18), (try stores.load(io, setup.desk.tmp.dir, a)).values.get(.FONT_SCREENS));
     try strings("dark", (try stores.loadTheme(io, setup.desk.tmp.dir, a)).?);
 

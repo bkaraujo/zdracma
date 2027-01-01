@@ -9,10 +9,10 @@ const gpa = std.testing.allocator;
 const memory = @import("../../application/memory_access.zig");
 const apis = @import("api.zig");
 const http = @import("commons/protocol/http.zig");
-const remotes = @import("infrastructure/http/client/remote.zig");
+const remotes = @import("infrastructure/http/client.zig").remote;
 const RemoteAccessFacade = @import("infrastructure/http/client/remote_access_facade.zig").RemoteAccessFacade;
 const RemoteLedgerStore = @import("infrastructure/http/client/remote_ledger_store.zig").RemoteLedgerStore;
-const access_wire = @import("infrastructure/http/wire/access_wire.zig");
+const access_wire = @import("infrastructure/http/wire.zig").access;
 
 /// The routes of the server as the transport, or what the test sets instead.
 const Loop = struct {
@@ -249,7 +249,7 @@ test "a reader cannot change the ledger, and a ledger that does not come whole i
     const group: @import("domain/replication.zig").event.Payload = .{ .group_saved = .{ .id = @splat(40), .name = "Casa" } };
     try std.testing.expectError(error.Denied, store.persist(setup.api.allocator(), &replica, &.{group}));
 
-    const ledger_wire = @import("infrastructure/http/wire/ledger_wire.zig");
+    const ledger_wire = @import("infrastructure/http/wire.zig").ledger;
     try setup.answer(.ok, ledger_wire.State{});
     try std.testing.expectError(error.NoLedger, store.load(gpa, memory.casa));
     try setup.answer(.ok, ledger_wire.State{ .payloads = &.{.{}} });
@@ -328,7 +328,7 @@ test "the book reads the ledger again when someone else changed it, and says so"
     try setup.init();
     defer setup.deinit();
     _ = setup.access.facade().signIn("529.982.247-25", "segredo123").done;
-    const books = @import("infrastructure/ui/shell/book.zig");
+    const books = @import("infrastructure/ui/shell.zig").book;
     var book = try books.Book.attach(gpa, std.testing.io, setup.store.store(), memory.casa);
     defer book.close();
     const group: @import("domain/replication.zig").event.Payload = .{ .group_saved = .{ .id = @splat(40), .name = "Casa" } };

@@ -2,7 +2,7 @@ const std = @import("std");
 const equal = std.testing.expectEqual;
 const expect = std.testing.expect;
 
-const uis = @import("infrastructure/ui/toolkit/ui.zig");
+const uis = @import("infrastructure/ui/toolkit.zig").ui;
 const fake = @import("support/fake.zig");
 const screens = @import("support/screen.zig");
 const Screen = screens.Screen;
@@ -20,21 +20,21 @@ fn marks(screen: *Screen, on: *bool, chosen: *usize) !bool {
     try ui.paint(.{ .fill = .{ .color = theme.palette.background } });
     _ = try ui.open(.{ .name = "stats" }, .{ .axis = .row, .width = .{ .grow = 1 }, .gap = 10 });
 
-    const cards = @import("infrastructure/ui/widgets/card.zig");
+    const cards = @import("infrastructure/ui/widgets.zig").card;
     try cards.stat(ui, theme, .{ .name = "in" }, .{ .label = "Entradas", .value = "8.500,00", .color = theme.palette.positive });
     try cards.stat(ui, theme, .{ .name = "out" }, .{ .label = "Saídas", .value = "-6.120,00", .note = "72,00% do orçado" });
     try ui.close();
     _ = try ui.open(.{ .name = "badges" }, .{ .axis = .row, .gap = 6, .cross = .center });
 
-    const badges = @import("infrastructure/ui/widgets/badge.zig");
+    const badges = @import("infrastructure/ui/widgets.zig").badge;
     for (std.enums.values(badges.Tone), 0..) |tone, index| try badges.badge(ui, theme, .{ .index = index }, @tagName(tone), tone);
 
-    const themes = @import("infrastructure/ui/toolkit/theme.zig");
+    const themes = @import("infrastructure/ui/toolkit.zig").theme;
     try badges.dot(ui, .{ .name = "dot" }, themes.series[0]);
     try ui.close();
     const turned = try badges.chip(ui, theme, .{ .name = "chip" }, "Nubank", on);
 
-    const navs = @import("infrastructure/ui/widgets/nav.zig");
+    const navs = @import("infrastructure/ui/widgets.zig").nav;
     for ([_][]const u8{ "Extrato", "Parcelamentos" }, 0..) |text, index| {
         if (try navs.item(ui, theme, .{ .index = index }, text, chosen.* == index)) chosen.* = index;
     }

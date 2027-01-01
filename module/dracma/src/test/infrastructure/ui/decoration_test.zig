@@ -2,7 +2,7 @@ const std = @import("std");
 const equal = std.testing.expectEqual;
 const expect = std.testing.expect;
 
-const commands = @import("infrastructure/ui/gfx/commands.zig");
+const commands = @import("infrastructure/ui/gfx.zig").commands;
 const decoration = @import("infrastructure/ui/platform/linux/decoration.zig");
 
 const frame: decoration.Frame = .{ .width = 400, .height = 300 };
@@ -64,7 +64,7 @@ test "logical pixels become physical at the scale, rounded" {
 fn built(view: decoration.View, arena: std.mem.Allocator) ![]const commands.Command {
     var list: commands.List = .empty;
 
-    const layouts = @import("infrastructure/ui/gfx/text/layout.zig");
+    const layouts = @import("infrastructure/ui/gfx.zig").layout;
     const style: layouts.Style = .{ .font = @enumFromInt(0), .size = 13 * 64, .scale = view.scale };
     const nothing: layouts.Laid = .{ .glyphs = &.{}, .width = 0, .height = 0, .lines = 0, .truncated = false };
     try decoration.build(&list, arena, view, .{ .laid = nothing, .style = style });

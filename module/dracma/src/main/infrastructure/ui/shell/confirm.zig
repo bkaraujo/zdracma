@@ -37,7 +37,7 @@ fn numbered(kept: *const replicas.Replica, payload: events.Payload) events.Paylo
 
 /// What the screens show of `replica`, in bytes, to be compared.
 fn written(scratch: Allocator, replica: *const replicas.Replica) ![]const u8 {
-    const codec = @import("infrastructure/persistence/codec.zig");
+    const codec = @import("infrastructure/persistence.zig").codec;
     const snapshot = @import("domain/replication.zig").snapshot;
     var out: std.Io.Writer.Allocating = .init(scratch);
     for (try snapshot.state(scratch, replica)) |payload| {

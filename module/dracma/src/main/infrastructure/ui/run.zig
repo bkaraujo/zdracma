@@ -4,22 +4,22 @@ const std = @import("std");
 const builtin = @import("builtin");
 
 const messages = @import("config.zig").message_files;
-const preferences = @import("infrastructure/ui/screens/form/preferences.zig");
-const books = @import("infrastructure/ui/shell/book.zig");
-const homes = @import("infrastructure/ui/shell/home.zig");
+const preferences = @import("infrastructure/ui/screens.zig").preferences;
+const books = @import("infrastructure/ui/shell.zig").book;
+const homes = @import("infrastructure/ui/shell.zig").home;
 
 /// The driver of the window for the system compiled for: its `main` runs the app until the window closes.
 const platform = switch (builtin.os.tag) {
     .linux => if (builtin.abi.isAndroid())
-        @import("infrastructure/ui/platform/android/main.zig")
+        @import("infrastructure/ui/platform.zig").android
     else
-        @import("infrastructure/ui/platform/linux/main.zig"),
-    .windows => @import("infrastructure/ui/platform/windows/main.zig"),
+        @import("infrastructure/ui/platform.zig").linux,
+    .windows => @import("infrastructure/ui/platform.zig").windows,
     else => @compileError("unsupported platform"),
 };
 
 /// Whether the system prefers dark, where the platform can tell.
-const appearance = if (builtin.os.tag == .linux and !builtin.abi.isAndroid()) @import("infrastructure/ui/platform/linux/appearance.zig") else struct {
+const appearance = if (builtin.os.tag == .linux and !builtin.abi.isAndroid()) @import("infrastructure/ui/platform.zig").appearance else struct {
     pub fn prefersDark(_: ?[]const u8, _: ?[]const u8) ?bool {
         return null;
     }
@@ -59,7 +59,7 @@ pub const Reading = struct {
 
 // coverage: off
 pub fn runWith(init: std.process.Init, facades: Facades) void {
-    const applications = @import("infrastructure/ui/shell/app.zig");
+    const applications = @import("infrastructure/ui/shell.zig");
     var application: applications.Application = .init(init.gpa);
     defer application.deinit();
 
@@ -71,14 +71,14 @@ pub fn runWith(init: std.process.Init, facades: Facades) void {
     }) };
     application.calendar = calendar;
     application.start(calendar.today());
-    const gates = @import("infrastructure/ui/screens/access/gate.zig");
+    const gates = @import("infrastructure/ui/screens.zig").gate;
     var gate: ?gates.Gate = if (facades.access) |facade| .unasked(init.gpa, facade) else null;
     defer if (gate) |*found| found.deinit();
     if (gate) |*found| {
         found.server = facades.server;
         application.gate = found;
     }
-    const admins = @import("infrastructure/ui/screens/admin/admin.zig");
+    const admins = @import("infrastructure/ui/screens.zig").admin;
     var administration: ?admins.Administration = if (facades.admin) |facade| .init(init.gpa, facade) else null;
     defer if (administration) |*found| found.deinit();
     if (administration) |*found| {
@@ -96,7 +96,7 @@ pub fn runWith(init: std.process.Init, facades: Facades) void {
     application.preferences.load(folder, init.arena.allocator()) catch {};
     application.recall(init.arena.allocator()) catch {};
     // Where Exportar saves and the file to import is chosen from.
-    const exports = @import("infrastructure/persistence/export_file.zig");
+    const exports = @import("infrastructure/persistence.zig").export_file;
     const env = init.environ_map;
     application.downloads = exports.downloads(init.io, init.arena.allocator(), .{
         .download = env.get("XDG_DOWNLOAD_DIR"),
@@ -105,7 +105,7 @@ pub fn runWith(init: std.process.Init, facades: Facades) void {
     });
     application.catalog = messages.load(init.arena.allocator(), init.io, init.environ_map.get("DRACMA_CONFIG")) catch null;
 
-    const backgrounds = @import("infrastructure/ui/shell/background.zig");
+    const backgrounds = @import("infrastructure/ui/shell.zig");
     // What waits on the network or the database runs off the thread of the window, so that it never freezes.
     var background: backgrounds.Background = .{};
     defer background.stop();
