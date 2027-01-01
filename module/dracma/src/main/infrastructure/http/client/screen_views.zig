@@ -5,7 +5,7 @@
 const std = @import("std");
 const Allocator = std.mem.Allocator;
 
-const reports = @import("application/usecases/screen_reports_use_case.zig");
+const reports = @import("application/screens.zig");
 const Id = @import("domain/shared.zig").id.Id;
 const View = @import("infrastructure/http/wire/view_wire.zig").View;
 

@@ -5,7 +5,7 @@
 //! saves it for the months after it too, Escape gives up, a click elsewhere saves it.
 const std = @import("std");
 
-const planning = @import("application/usecases/planning_use_case.zig");
+const planning = @import("application/budget.zig").planning;
 const Plan = planning.Budget;
 const ids = @import("domain/shared.zig").id;
 const Id = ids.Id;

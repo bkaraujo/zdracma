@@ -4,7 +4,7 @@
 //! nothing to ask. One that cannot be shown is left out: the client then asks for it, as when it opens the screen.
 const std = @import("std");
 
-const Loaded = @import("application/ports/shared_ledger.zig").Loaded;
+const Loaded = @import("application/ledger.zig").Loaded;
 const http = @import("commons/protocol/http.zig");
 const web = @import("commons/web.zig");
 const screens = @import("infrastructure/http/server/screen_routes.zig");

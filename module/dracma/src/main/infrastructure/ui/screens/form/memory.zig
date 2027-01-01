@@ -4,7 +4,7 @@
 //! and `end`. A click on a transaction opens its drawer, the same as the statement's.
 const std = @import("std");
 
-const overview = @import("application/usecases/overview_use_case.zig");
+const overview = @import("application/reporting.zig").overview;
 const messages = @import("domain/shared.zig").messages;
 const contexts = @import("infrastructure/ui/screens/context.zig");
 const Context = contexts.Context;

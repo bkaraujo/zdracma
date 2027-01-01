@@ -2,9 +2,9 @@
 //! when it lands.
 const Allocator = @import("std").mem.Allocator;
 
-const health = @import("application/admin.zig").health;
-const facades = @import("application/ports/admin_facade.zig");
+const facades = @import("application/admin.zig");
 const Facade = facades.AdminFacade;
+const health = @import("application/admin.zig").health;
 const refusals = @import("domain/shared.zig").refusal;
 const runners = @import("infrastructure/ui/shell/runner.zig");
 const Ask = runners.Ask;

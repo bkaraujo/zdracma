@@ -8,7 +8,6 @@ const strings = std.testing.expectEqualStrings;
 
 const memory = @import("../../application/memory_access.zig");
 const access = @import("application/access.zig");
-const facades = @import("application/ports/access_facade.zig");
 const Refusal = @import("domain/shared.zig").refusal.Refusal;
 const gates = @import("infrastructure/ui/screens/access/gate.zig");
 const locals = @import("infrastructure/ui/screens/facade/local/local_access_facade.zig");
@@ -27,13 +26,13 @@ const offline = window.child("warnings").child("column").child("offline");
 
 /// Whether the server answers; the facade of the client mode says so.
 var down = true;
-var local_facade: facades.AccessFacade = undefined;
+var local_facade: access.AccessFacade = undefined;
 
-fn claim(_: *anyopaque) facades.Reach {
+fn claim(_: *anyopaque) access.Reach {
     return if (down) .offline else .ready;
 }
 
-fn signIn(context: *anyopaque, login: []const u8, password: []const u8) facades.SignedIn {
+fn signIn(context: *anyopaque, login: []const u8, password: []const u8) access.SignedIn {
     if (down) return .{ .refused = Refusal.rule("server.unreachable") };
     return local_facade.sign_in_fn(context, login, password);
 }

@@ -6,7 +6,6 @@ const std = @import("std");
 const Allocator = std.mem.Allocator;
 
 const access = @import("application/access.zig");
-const facades = @import("application/ports/access_facade.zig");
 const i18n = @import("commons/i18n.zig");
 const Id = @import("domain/shared.zig").id.Id;
 const Refusal = @import("domain/shared.zig").refusal.Refusal;
@@ -130,12 +129,12 @@ pub const expired_key = "access.session.expired";
 /// The state of the gate, kept while the window is open: who is signed in, the ledger open (null until one is) and
 /// what the screens of access keep. `deinit` closes a session still open.
 pub const Gate = struct {
-    facade: facades.AccessFacade,
+    facade: access.AccessFacade,
     /// Where the facade is asked; none, and it is asked at once.
     runner: ?*runners.Runner = null,
     /// Where the lists are read, over a connection that only reads; none, and they are read as the rest is asked.
     reads: ?*runners.Runner = null,
-    reader: ?facades.AccessFacade = null,
+    reader: ?access.AccessFacade = null,
     /// The one thing asked for at a time, the lists being read, and the session being closed.
     asking: requests.Asking,
     reading: requests.Reading,
@@ -162,7 +161,7 @@ pub const Gate = struct {
     /// How far Escolher livro is scrolled.
     offset: i32 = 0,
 
-    pub fn init(gpa: Allocator, facade: facades.AccessFacade) Gate {
+    pub fn init(gpa: Allocator, facade: access.AccessFacade) Gate {
         var gate = unasked(gpa, facade);
         _ = gate.reached(facade.claim());
         return gate;
@@ -170,7 +169,7 @@ pub const Gate = struct {
 
     /// `init` that asks nothing of the facade: `probe` does, once the gate is where it stays, so that the window opens
     /// without waiting for the server.
-    pub fn unasked(gpa: Allocator, facade: facades.AccessFacade) Gate {
+    pub fn unasked(gpa: Allocator, facade: access.AccessFacade) Gate {
         return .{
             .facade = facade,
             .asking = .init(gpa),
@@ -188,7 +187,7 @@ pub const Gate = struct {
     }
 
     /// Whether the screens can go on, as the facade last said.
-    fn reached(self: *Gate, found: facades.Reach) bool {
+    fn reached(self: *Gate, found: access.Reach) bool {
         self.busy = found == .in_use;
         self.offline = found == .offline;
         return found == .ready;

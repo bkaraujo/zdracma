@@ -8,7 +8,7 @@
 //! (`reported.zig`): in the client mode the server computes it.
 const std = @import("std");
 
-const entries_use = @import("application/usecases/entries_use_case.zig");
+const entries_use = @import("application/entries.zig");
 const Line = entries_use.Line;
 const statements = @import("domain/ledger.zig").statement;
 const ids = @import("domain/shared.zig").id;

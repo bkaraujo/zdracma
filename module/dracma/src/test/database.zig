@@ -8,7 +8,7 @@ const expectError = std.testing.expectError;
 const gpa = std.testing.allocator;
 const io = std.testing.io;
 
-const AccessUseCase = @import("application/usecases/access_use_case.zig").AccessUseCase;
+const AccessUseCase = @import("application/access.zig").AccessUseCase;
 const concurrency = @import("commons/concurrency.zig");
 const persistence = @import("commons/persistence.zig");
 const pg = persistence.postgresql;
@@ -279,7 +279,7 @@ test "the screens of access, through the use case and the directory, as the user
 }
 
 const books = @import("infrastructure/ui/shell/book.zig");
-const stores = @import("application/ports/ledger_store.zig");
+const stores = @import("application/ledger.zig");
 const FinanceLedger = @import("infrastructure/persistence/finance_ledger.zig").FinanceLedger;
 
 /// What of a ledger a reload must give back the same.
@@ -402,7 +402,7 @@ const Screens = struct {
     whole: *const @import("domain/ledger.zig").Ledger,
     key: []const u8,
 
-    const shared = @import("application/ports/shared_ledger.zig");
+    const shared = @import("application/ledger.zig");
     const day: @import("commons/time.zig").date.Date = .{ .year = 2026, .month = 12, .day = 30 };
 
     /// The caller closes it.
@@ -413,8 +413,8 @@ const Screens = struct {
 
     /// Evolução and Patrimônio, and what their values are made of.
     fn reports(self: Screens) !void {
-        const overview = @import("application/usecases/overview_use_case.zig");
-        const worth = @import("application/usecases/worth_use_case.zig");
+        const overview = @import("application/reporting.zig").overview;
+        const worth = @import("application/reporting.zig").worth;
         var listed: usize = 0;
         for ([_]u16{ 2025, 2026, 2027 }) |year| {
             const months: @import("commons/time.zig").date.Months = .ofYear(year);
@@ -449,7 +449,7 @@ const Screens = struct {
 
     /// Orçamento, which reads no transaction.
     fn budgets(self: Screens) !void {
-        const planning = @import("application/usecases/planning_use_case.zig");
+        const planning = @import("application/budget.zig").planning;
         var planned: usize = 0;
         for ([_]u16{ 2025, 2026, 2027 }) |year| {
             var part = try self.read(planning.budgetPart(year));
@@ -464,7 +464,7 @@ const Screens = struct {
 
     /// Extrato of every account with one, together and with each `Show`, month by month.
     fn statements(self: Screens) !void {
-        const screen = @import("application/usecases/entries_use_case.zig");
+        const screen = @import("application/entries.zig");
         const date = @import("commons/time.zig").date;
         const accounts = try (screen.EntriesUseCase{ .ledger = self.whole }).statementAccounts(self.scratch, null);
         const checked = try self.scratch.alloc(@import("domain/shared.zig").id.Id, accounts.len);
@@ -488,7 +488,7 @@ const Screens = struct {
 
     /// Início, with each number of months it shows.
     fn home(self: Screens) !void {
-        const overview = @import("application/usecases/overview_use_case.zig");
+        const overview = @import("application/reporting.zig").overview;
         const date = @import("commons/time.zig").date;
         var moved: usize = 0;
         for ([_]u16{ 1, 3, 6, 12 }) |span| {
@@ -506,7 +506,7 @@ const Screens = struct {
 
     /// Plano de contas, on days in the middle and at the end of a month.
     fn chart(self: Screens) !void {
-        const records = @import("application/usecases/records_use_case.zig");
+        const records = @import("application/records.zig");
         var held: usize = 0;
         for ([_]@TypeOf(day){ .{ .year = 2026, .month = 6, .day = 30 }, .{ .year = 2026, .month = 11, .day = 12 }, day, .{ .year = 2026, .month = 12, .day = 31 } }) |at| {
             var part = try self.read(records.chartPart(at));
@@ -520,7 +520,7 @@ const Screens = struct {
 
     /// Projetos: the list, and each one.
     fn projects(self: Screens) !void {
-        const records = @import("application/usecases/records_use_case.zig");
+        const records = @import("application/records.zig");
         const whole: records.RecordsUseCase = .{ .ledger = self.whole };
         var all = try self.read(records.projectsPart(null));
         defer all.deinit();
@@ -539,7 +539,7 @@ const Screens = struct {
 
     /// The drawer of each entry; what reads only the accounts and the month closed.
     fn drawers(self: Screens) !void {
-        const drawer = @import("application/usecases/drawer_use_case.zig");
+        const drawer = @import("application/entries.zig").drawer;
         for (self.whole.transactions.all(), 0..) |transaction, at| {
             if (at % 7 != 0 and !self.whole.projects.touchesArchived(transaction)) continue;
             var part = try self.read(drawer.part(transaction.id));
@@ -553,7 +553,7 @@ const Screens = struct {
             try std.testing.expectEqualDeep(expected.accounts, found.accounts);
             try std.testing.expectEqualDeep(expected.items, found.items);
         }
-        const screen = @import("application/usecases/entries_use_case.zig");
+        const screen = @import("application/entries.zig");
         var chart_only = try self.read(.{});
         defer chart_only.deinit();
         const expected = try (screen.EntriesUseCase{ .ledger = self.whole }).choices(self.scratch);
@@ -564,7 +564,7 @@ const Screens = struct {
 
     /// Parcelamentos, month by month.
     fn installments(self: Screens) !void {
-        const screen = @import("application/usecases/entries_use_case.zig");
+        const screen = @import("application/entries.zig");
         const date = @import("commons/time.zig").date;
         var listed: usize = 0;
         for (0..18) |back| {
@@ -725,7 +725,7 @@ test "the ledger chosen is read from and kept in the database, as its user; a re
     // The screens read their part over it, in a transaction that ends: read twice, the same as computed on the whole.
     const LocalReportFacade = @import("infrastructure/ui/screens/facade/local/local_report_facade.zig").LocalReportFacade;
     var local: LocalReportFacade = .{ .use_case = .{ .parts = reader_ledger.parts() } };
-    const reports = @import("application/usecases/screen_reports_use_case.zig");
+    const reports = @import("application/screens.zig");
     const asked: reports.Request = .{ .statement = .{ .month = date.monthOf(today), .show = .both } };
     const computed = try reports.answer(apart.ledger(), scratch, asked);
     for (0..2) |_| try std.testing.expectEqualDeep(computed, local.facade().read(scratch, ledger.id, .{ .request = asked }).report);
@@ -741,7 +741,7 @@ test "the ledger chosen is read from and kept in the database, as its user; a re
     try std.testing.expect(try actions.close(&book, scratch, date.monthOf(stored.date)) == null);
     var changed = stored;
     changed.date = today;
-    const changes: @import("application/usecases/change_use_case.zig").ChangeUseCase = .{ .book = book.port() };
+    const changes: @import("application/ledger.zig").ChangeUseCase = .{ .book = book.port() };
     try std.testing.expectEqualStrings("ledger.conflict.held", (try changes.retry(scratch, changed)).?.key);
     try std.testing.expect(try changes.discard(scratch, stored.id) == null);
     try std.testing.expect(try actions.close(&book, scratch, kept.closed) == null);
@@ -1544,7 +1544,7 @@ test "a request reads the ledger at one instant, and loses to a change kept sinc
     var theirs = try other.ledger.load(gpa, ledger);
     defer theirs.replica.deinit();
     const group: @import("domain/replication.zig").event.Payload = .{ .group_saved = .{ .id = ids.random(io), .name = "Reforma" } };
-    const replication = @import("application/usecases/replication_use_case.zig");
+    const replication = @import("application/replication.zig");
     try std.testing.expectEqual(null, try replication.change(io, scratch, &theirs.replica, @splat(9), &.{group}));
     try std.testing.expectEqual(1, try other.ledger.keep(scratch, &theirs.replica, &.{group}, theirs.version));
     try other.finish(true);

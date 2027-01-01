@@ -9,8 +9,8 @@ const std = @import("std");
 const Allocator = std.mem.Allocator;
 
 const access = @import("application/access.zig");
-const AccessDirectory = @import("application/ports/access_directory.zig").AccessDirectory;
-const SharedLedger = @import("application/ports/shared_ledger.zig").SharedLedger;
+const AccessDirectory = @import("application/access.zig").directory.AccessDirectory;
+const SharedLedger = @import("application/ledger.zig").SharedLedger;
 const Id = @import("domain/shared.zig").id.Id;
 
 /// Scope of the log lines of this file.

@@ -4,8 +4,6 @@ const std = @import("std");
 const Allocator = std.mem.Allocator;
 
 const access = @import("application/access.zig");
-const facades = @import("application/ports/access_facade.zig");
-const use_cases = @import("application/usecases/access_use_case.zig");
 const logger = @import("commons/logger.zig");
 const Named = @import("domain/preferences.zig").Named;
 const Id = @import("domain/shared.zig").id.Id;
@@ -22,13 +20,13 @@ pub const Claim = struct {
 
 /// The use case behind the port; it must outlive the facade it gives, which points to it.
 pub const LocalAccessFacade = struct {
-    use_case: use_cases.AccessUseCase,
+    use_case: access.AccessUseCase,
     claimer: ?Claim = null,
     /// Who may enter the administrator mode (`dracma.admin.cpfs`).
     admins: []const []const u8 = &.{},
 
     /// Valid while `self` is.
-    pub fn facade(self: *LocalAccessFacade) facades.AccessFacade {
+    pub fn facade(self: *LocalAccessFacade) access.AccessFacade {
         return .{
             .context = self,
             .claim_fn = claim,
@@ -55,12 +53,12 @@ pub const LocalAccessFacade = struct {
         return @ptrCast(@alignCast(context));
     }
 
-    fn claim(context: *anyopaque) facades.Reach {
+    fn claim(context: *anyopaque) access.Reach {
         const found = of(context).claimer orelse return .ready;
         return if (found.take_fn(found.context)) .ready else .in_use;
     }
 
-    fn signIn(context: *anyopaque, login: []const u8, password: []const u8) facades.SignedIn {
+    fn signIn(context: *anyopaque, login: []const u8, password: []const u8) access.SignedIn {
         const self = of(context);
         var signed = self.use_case.signIn(login, password) catch |err| return .{ .refused = unavailable(err) };
         if (signed == .done) signed.done.admin = @import("application/admin.zig").sudo.allowed(self.admins, signed.done.login);
@@ -117,7 +115,7 @@ pub const LocalAccessFacade = struct {
         return of(context).use_case.rename(arena.allocator(), ledger, name) catch |err| unavailable(err);
     }
 
-    fn removeLedger(context: *anyopaque, ledger: Id, removal: facades.Removal) ?Refusal {
+    fn removeLedger(context: *anyopaque, ledger: Id, removal: access.Removal) ?Refusal {
         var arena: std.heap.ArenaAllocator = .init(std.heap.page_allocator);
         defer arena.deinit();
         return of(context).use_case.removeLedger(arena.allocator(), ledger, removal.typed) catch |err| unavailable(err);
@@ -125,7 +123,7 @@ pub const LocalAccessFacade = struct {
 };
 
 /// The use case of the preferences of the user, over the same directory.
-fn preferencesOf(context: *anyopaque) @import("application/usecases/preferences_use_case.zig").AccountPreferencesUseCase {
+fn preferencesOf(context: *anyopaque) @import("application/preferences.zig").AccountPreferencesUseCase {
     const self: *LocalAccessFacade = @ptrCast(@alignCast(context));
     return .{ .store = self.use_case.directory.settings };
 }

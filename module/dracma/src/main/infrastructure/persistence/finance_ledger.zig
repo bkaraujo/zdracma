@@ -10,9 +10,9 @@
 const std = @import("std");
 const Allocator = std.mem.Allocator;
 
-const LedgerParts = @import("application/ports/ledger_parts.zig").LedgerParts;
-const stores = @import("application/ports/ledger_store.zig");
-const Part = @import("application/ports/shared_ledger.zig").Part;
+const stores = @import("application/ledger.zig");
+const LedgerParts = @import("application/ledger.zig").LedgerParts;
+const Part = @import("application/ledger.zig").Part;
 const persistence = @import("commons/persistence.zig");
 const events = @import("domain/replication.zig").event;
 const replicas = @import("domain/replication.zig").replica;

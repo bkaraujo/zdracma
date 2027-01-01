@@ -5,7 +5,7 @@
 //! (`form/reported.zig`): in the client mode the server computes them.
 const std = @import("std");
 
-const records = @import("application/usecases/records_use_case.zig");
+const records = @import("application/records.zig");
 const Row = records.Row;
 
 const Id = @FieldType(Row, "id");

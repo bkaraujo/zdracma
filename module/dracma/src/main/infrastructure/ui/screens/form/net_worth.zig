@@ -6,7 +6,7 @@
 //! memória de cálculo (the balance before, what raised and lowered it, and the transactions).
 const std = @import("std");
 
-const worth_use_case = @import("application/usecases/worth_use_case.zig");
+const worth_use_case = @import("application/reporting.zig").worth;
 const Report = worth_use_case.NetWorth;
 const ids = @import("domain/shared.zig").id;
 const messages = @import("domain/shared.zig").messages;

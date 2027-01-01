@@ -50,18 +50,18 @@ Na ordem em que as funções rodam: cada passo é chamado pelo anterior, pela me
 
 **Web** (sob `/api/v1/ledgers/{ledger}`)
 
-- **Ler o arquivo e conferir:** `import.js:review` → `POST /import/review` → `screen_routes.zig:importReview` → `screen_routes.zig:readFile` → `importing/reader.zig:read`; depois `review_use_case.zig:review` → `importing/review/view.zig:likely` (a conta) e `importing/review/view.zig:review` (as linhas)
-- **Importar:** `import.js:importLines` → `POST /import/confirm` → `screen_routes.zig:importConfirm` → *gravar* com `screen_routes.zig:importSaved` → `review_use_case.zig:specOf` → `change_use_case.zig:importLines` → `importing/confirm/write.zig:confirm`
-- **Ver os prefixos:** `import.js:list` → `GET /import/prefixes` → `screen_routes.zig:prefixList` → `importing_use_case.zig:prefixes`
-- **Criar ou editar um prefixo:** `import.js:form` → `POST /import/prefixes` ou `PUT /import/prefixes/{prefixo}` → `screen_routes.zig:createPrefix` ou `screen_routes.zig:changePrefix` → *gravar* com `screen_routes.zig:prefixSaved` → `change_use_case.zig:saveRule` → `importing/rule/rules.zig:save`
+- **Ler o arquivo e conferir:** `import.js:review` → `POST /import/review` → `screen_routes.zig:importReview` → `screen_routes.zig:readFile` → `importing/reader.zig:read`; depois `review_use_case.zig:review` → `review/view.zig:likely` (a conta) e `review/view.zig:review` (as linhas)
+- **Importar:** `import.js:importLines` → `POST /import/confirm` → `screen_routes.zig:importConfirm` → *gravar* com `screen_routes.zig:importSaved` → `review_use_case.zig:specOf` → `change_use_case.zig:importLines` → `write.zig:confirm`
+- **Ver os prefixos:** `import.js:list` → `GET /import/prefixes` → `screen_routes.zig:prefixList` → `importing/prefixes.zig:prefixes`
+- **Criar ou editar um prefixo:** `import.js:form` → `POST /import/prefixes` ou `PUT /import/prefixes/{prefixo}` → `screen_routes.zig:createPrefix` ou `screen_routes.zig:changePrefix` → *gravar* com `screen_routes.zig:prefixSaved` → `change_use_case.zig:saveRule` → `rule/rules.zig:save`
 - **Excluir um prefixo:** `import.js:remove` → `DELETE /import/prefixes/{prefixo}` → `screen_routes.zig:deletePrefix` → *gravar* com `change_use_case.zig:deleteRule`
 
 **Desktop**
 
-- **Ler o arquivo:** `screens/form/importing.zig:load` → `runner.zig:ask` (fila local) → `screens/form/importing.zig:readFile` → `importing/reader.zig:read`
-- **Conferir:** `screens/form/importing.zig:arrived` → `screens/form/importing.zig:guess` → `screens/form/importing.zig:choose` → `screens/form/importing.zig:reviewed` → `importing/review/view.zig:review`
-- **Importar:** `screens/form/importing.zig:act` → `screens/form/importing.zig:write` → `actions.zig:importLines`
-- **Ver os prefixos:** `prefixes.zig:build` → `importing_use_case.zig:prefixes`
+- **Ler o arquivo:** `form/importing.zig:load` → `runner.zig:ask` (fila local) → `form/importing.zig:readFile` → `importing/reader.zig:read`
+- **Conferir:** `form/importing.zig:arrived` → `form/importing.zig:guess` → `form/importing.zig:choose` → `form/importing.zig:reviewed` → `review/view.zig:review`
+- **Importar:** `form/importing.zig:act` → `form/importing.zig:write` → `actions.zig:importLines`
+- **Ver os prefixos:** `form/prefixes.zig:build` → `importing/prefixes.zig:prefixes`
 - **Criar ou editar um prefixo:** `prefix_form.zig:save` → `actions.zig:saveRule` → `change_use_case.zig:saveRule`
 - **Excluir um prefixo:** `prefix_removal.zig:delete` → `actions.zig:deleteRule` → `change_use_case.zig:deleteRule`
 
@@ -70,7 +70,7 @@ Na ordem em que as funções rodam: cada passo é chamado pelo anterior, pela me
 - `module/dracma/src/main/infrastructure/importing/reader.zig`
 - `module/dracma/src/main/infrastructure/importing/layout/`
 - `module/dracma/src/main/domain/importing/`
-- `module/dracma/src/main/application/usecases/importing_use_case.zig`
+- `module/dracma/src/main/application/importing/prefixes.zig`
 - `module/dracma/src/main/infrastructure/ui/screens/form/importing.zig`
 - `module/dracma/src/main/infrastructure/ui/screens/form/prefixes.zig`
 - `module/dracma/src/main/infrastructure/ui/screens/form/prefix_form.zig`

@@ -260,7 +260,7 @@ test "what is sent is written as the rules clean it, and what is stored may be s
     std.mem.swap(@TypeOf(replica.ledger), &replica.ledger, &book.ledger);
     defer std.mem.swap(@TypeOf(replica.ledger), &replica.ledger, &book.ledger);
 
-    const use_case = @import("application/usecases/replication_use_case.zig");
+    const use_case = @import("application/replication.zig");
     const legs = [_]kits.Leg{ kits.out(fixture.bank_a, 5), kits.item(kits.in(fixture.market, 5), " Cabo ") };
     const refused = try use_case.change(io, scratch, &replica, @splat(3), &.{
         .{ .account_created = .{ .id = fixture.id(710), .parent = fixture.expense, .name = " Pets ", .type = .expense, .inactive = true } },
@@ -405,7 +405,7 @@ test "a change of many payloads takes no more memory than a few, and why it was 
     var replica: replicas.Replica = try .init(gpa, fixture.id(1), @splat(@splat(9)));
     defer replica.deinit();
 
-    const use_case = @import("application/usecases/replication_use_case.zig");
+    const use_case = @import("application/replication.zig");
     // What is given back is counted too: each name compared with all the others would pass 1 MiB.
     var counted: std.testing.FailingAllocator = .init(gpa, .{});
     try expect(try use_case.change(io, counted.allocator(), &replica, @splat(3), payloads) == null);

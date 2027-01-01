@@ -5,8 +5,8 @@
 const std = @import("std");
 const Allocator = std.mem.Allocator;
 
+const HealthProbe = @import("application/admin.zig").HealthProbe;
 const health = @import("application/admin.zig").health;
-const HealthProbe = @import("application/ports/health_probe.zig").HealthProbe;
 const concurrency = @import("commons/concurrency.zig");
 const persistence = @import("commons/persistence.zig");
 const http = @import("commons/protocol/http.zig");

@@ -7,7 +7,7 @@
 //! the server computes them.
 const std = @import("std");
 
-const records = @import("application/usecases/records_use_case.zig");
+const records = @import("application/records.zig");
 const project_names = @import("domain/projects.zig").project;
 const stores = @import("domain/projects.zig").store;
 const ids = @import("domain/shared.zig").id;

@@ -226,7 +226,7 @@ test "Conflitos: the queue of the server, empty; a transaction held is shown wit
     const a = arena.allocator();
     const kept = if (api.memory.kept) |*replica| replica else return error.NotLoaded;
 
-    const reviewing = @import("application/usecases/review_use_case.zig");
+    const reviewing = @import("application/importing.zig").review;
     const use_case: reviewing.ReviewUseCase = .{ .ledger = &kept.ledger };
 
     const model = @import("domain/ledger.zig").transaction;

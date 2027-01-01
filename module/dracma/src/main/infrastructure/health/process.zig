@@ -65,7 +65,7 @@ pub const Process = struct {
     }
 
     /// The local time, `DD/MM/YYYY HH:MM`, for what tells when it ran.
-    pub fn clock(self: *const Process) @import("application/usecases/recounts.zig").Clock {
+    pub fn clock(self: *const Process) @import("application/admin.zig").Clock {
         return .{ .context = self, .now_fn = now };
     }
 

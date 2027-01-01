@@ -16,7 +16,7 @@ Na ordem em que as funções rodam: cada passo é chamado pelo anterior, pela me
 
 **Web** (sob `/api/v1/ledgers/{ledger}`)
 
-- **Ver o plano:** `chart.js:draw` → `GET /chart` → `screen_routes.zig:chart` → `screen_routes.zig:partly` (lê só `records_use_case.zig:chartPart`) → `records_use_case.zig:chart`
+- **Ver o plano:** `chart.js:draw` → `GET /chart` → `screen_routes.zig:chart` → `screen_routes.zig:partly` (lê só `figures.zig:chartPart`) → `records_use_case.zig:chart`
 - **Criar conta:** `chart.js:form` → `POST /chart/accounts` → `screen_routes.zig:createAccount` → *gravar* → `change_use_case.zig:createAccount` → `edit.zig:create`
 - **Editar conta:** `chart.js:form` → `PUT /chart/accounts/{account}` → `screen_routes.zig:changeAccount` → *gravar* → `change_use_case.zig:changeAccount` → `edit.zig:update`
 - **Inativar ou reativar:** `chart.js:freeze` → `PUT /chart/accounts/{account}/inactive` → `screen_routes.zig:freezeAccount` → *gravar* → `change_use_case.zig:freezeAccount` → `edit.zig:inactivate`
@@ -24,7 +24,7 @@ Na ordem em que as funções rodam: cada passo é chamado pelo anterior, pela me
 
 **Desktop**
 
-- **Ver o plano:** `screens/chart.zig:build` → `reported.zig:get` → no `client`, `remote_report_facade.zig:read`; no `standalone`, `local_report_facade.zig:read` → `screen_reading_use_case.zig:read` → `screen_reports_use_case.zig:answer` → `records_use_case.zig:chart`
+- **Ver o plano:** `screens/chart.zig:build` → `reported.zig:get` → no `client`, `remote_report_facade.zig:read`; no `standalone`, `local_report_facade.zig:read` → `screens/reading.zig:read` → `screen_reports_use_case.zig:answer` → `records_use_case.zig:chart`
 - **Criar ou editar conta:** `account_form.zig:save` → `actions.zig:createAccount` ou `actions.zig:changeAccount`
 - **Inativar ou reativar:** `screens/chart.zig:freeze` → `actions.zig:freezeAccount`
 - **Excluir:** `account_removal.zig:delete` → `actions.zig:deleteAccount`

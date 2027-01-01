@@ -1,8 +1,8 @@
 //! The recalculation of the totals over memory, for the tests: what it finds, or that it fails, and a clock standing still.
 const Allocator = @import("std").mem.Allocator;
 
+const Recounts = @import("application/admin.zig").Recounts;
 const totals = @import("application/admin.zig").totals;
-const Recounts = @import("application/usecases/recounts.zig").Recounts;
 
 pub const MemoryTotals = struct {
     found: totals.Recount = .{ .ledgers = 3 },

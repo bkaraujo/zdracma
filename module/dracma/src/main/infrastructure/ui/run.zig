@@ -34,27 +34,27 @@ pub fn run(init: std.process.Init) void {
 /// The facades of the mode. With `access`, the window opens on Entrar, and the shell only once a ledger is chosen; with
 /// `ledgers` too, the book is that ledger, read and written there, and the book of this device is not opened.
 pub const Facades = struct {
-    access: ?@import("application/ports/access_facade.zig").AccessFacade = null,
-    ledgers: ?@import("application/ports/ledger_store.zig").LedgerStore = null,
+    access: ?@import("application/access.zig").AccessFacade = null,
+    ledgers: ?@import("application/ledger.zig").LedgerStore = null,
     /// The server of the client mode, as Entrar names it when it cannot be reached.
     server: []const u8 = "",
     /// Administração, with `access`: for an administrator of the session.
-    admin: ?@import("application/ports/admin_facade.zig").AdminFacade = null,
+    admin: ?@import("application/admin.zig").AdminFacade = null,
     /// Whose health Administração shows, as its dialog names it.
     admin_target: []const u8 = @import("domain/shared.zig").messages.text("app.admin.target.server"),
     /// With `access` and `ledgers`: the same over a connection that only reads, so that no read waits for a change.
     reading: ?Reading = null,
     /// With `ledgers`: the reports computed where the ledgers are kept (client mode), asked over the connection that
     /// reads.
-    reports: ?@import("application/ports/report_facade.zig").ReportFacade = null,
+    reports: ?@import("application/screens.zig").ReportFacade = null,
 };
 
 /// What is only read, over a connection of its own.
 pub const Reading = struct {
-    access: @import("application/ports/access_facade.zig").AccessFacade,
-    ledgers: @import("application/ports/ledger_store.zig").LedgerStore,
+    access: @import("application/access.zig").AccessFacade,
+    ledgers: @import("application/ledger.zig").LedgerStore,
     /// The health of Administração, where reading it apart is safe.
-    admin: ?@import("application/ports/admin_facade.zig").AdminFacade = null,
+    admin: ?@import("application/admin.zig").AdminFacade = null,
 };
 
 // coverage: off

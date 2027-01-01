@@ -30,7 +30,7 @@ UI → Facade → UseCase → regra de domínio → evento
 | Camada | Conteúdo | Não importa |
 |---|---|---|
 | `domain/` | contextos `shared`, `ledger`, `budget`, `projects`, `reporting`, `importing`, `replication`, `preferences`; `<contexto>.zig` é a API pública, `<contexto>/` é privada | `application`, `infrastructure`, web, protocolo, persistência |
-| `application/` | `usecases/`, `ports/` (inclui as facades de acesso e de administração), `access.zig` (papéis, CPF, formulários de acesso) e `admin.zig` (sudo, saúde, totais); `access/` e `admin/` são privadas | `infrastructure`, web, protocolo, persistência |
+| `application/` | casos de uso e portas por contexto: `access`, `admin`, `preferences`, `ledger`, `replication`, `entries`, `records`, `reporting`, `budget`, `importing`, `screens`; `<contexto>.zig` é a API pública, `<contexto>/` é privada | `infrastructure`, web, protocolo, persistência |
 | `infrastructure/` | `ui/`, `http/server/`, `http/client/`, `http/wire/`, `persistence/`, `importing/`, `health/` | ver abaixo |
 | `config.zig` | o que se lê do `application.yaml`: runtime compartilhado, que toda camada pode importar | tudo do `dracma`, menos `domain/shared.zig` |
 
@@ -56,7 +56,7 @@ UI → Facade → UseCase → regra de domínio → evento
 - Isolamento entre usuários no app: filtro HTTP, caso de uso e o usuário em todo SQL. No `standalone`, o isolamento é o RLS do PostgreSQL.
 Cálculos no servidor; o navegador só exibe, e o desktop no `client` também: o que as telas mostram do livro (Início, Evolução,
   Patrimônio, Orçamento, Extrato, a gaveta do lançamento, Parcelamentos, Plano de contas e Projetos) vem pela porta
-  `application/ports/report_facade.zig`. O livro recebido (`GET .../state`) serve ao que grava e às listas dos formulários.
+  `application/screens/facade.zig`. O livro recebido (`GET .../state`) serve ao que grava e às listas dos formulários.
 - O `standalone` implementa a mesma porta (`local_report_facade.zig`): cada tela lê do banco só a parte dela, como as rotas do servidor.
 - Gravar não relê: o cliente diz no cabeçalho `x-dracma-views` o que tem na tela (até 4 caminhos sob o livro), e a resposta da
   gravação traz cada um recalculado sobre o livro que já está em memória (`http/server/kept_views.zig`). O que não vier é
@@ -81,7 +81,7 @@ Regra única de como e onde criar mensagem de log (pedido do dono, 29/12/2026).
 
 | O que aconteceu | Quem loga | Exemplo |
 |---|---|---|
-| Fato de negócio (entrou, criou, removeu) | o caso de uso, em `application/usecases/`, por onde toda interface passa | `AccessUseCase.signIn` |
+| Fato de negócio (entrou, criou, removeu) | o caso de uso, em `application/`, por onde toda interface passa | `AccessUseCase.signIn` |
 | Recurso aberto ou fechado | o próprio recurso, em `init`/`open`/`start` e `deinit`/`close`/`stop` | `persistence/provider/postgresql/driver.zig`, `object_pool.zig`, `journal.zig` |
 | Tela aberta | a casca de cada interface, porque trocar de tela não passa por caso de uso | `Application.sayOpen` (nativa), `render` do `app.js` (web, no console do navegador) |
 | Requisição HTTP | o filtro do servidor, nunca cada rota | `request_logger.zig` |

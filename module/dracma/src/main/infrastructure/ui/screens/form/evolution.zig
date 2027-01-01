@@ -8,7 +8,7 @@
 //! in sight. The panel closes with Fechar.
 const std = @import("std");
 
-const overview = @import("application/usecases/overview_use_case.zig");
+const overview = @import("application/reporting.zig").overview;
 const Report = overview.Evolution;
 const ids = @import("domain/shared.zig").id;
 const messages = @import("domain/shared.zig").messages;

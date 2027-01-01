@@ -5,8 +5,8 @@ const equal = std.testing.expectEqual;
 const equalText = std.testing.expectEqualStrings;
 const gpa = std.testing.allocator;
 
-const LedgerParts = @import("application/ports/ledger_parts.zig").LedgerParts;
-const Part = @import("application/ports/shared_ledger.zig").Part;
+const LedgerParts = @import("application/ledger.zig").LedgerParts;
+const Part = @import("application/ledger.zig").Part;
 const replicas = @import("domain/replication.zig").replica;
 const Id = @import("domain/shared.zig").id.Id;
 const LocalReportFacade = @import("infrastructure/ui/screens/facade/local/local_report_facade.zig").LocalReportFacade;
@@ -53,7 +53,7 @@ test "each report read in part is the one of the ledger whole" {
     var kept: Memory = .{ .whole = whole };
     var local: LocalReportFacade = .{ .use_case = .{ .parts = kept.parts() } };
 
-    const reports = @import("application/usecases/screen_reports_use_case.zig");
+    const reports = @import("application/screens.zig");
     const requests = [_]reports.Request{
         .{ .home = .{ .today = today, .span = 6 } },
         .{ .evolution = .{ .year = 2026, .today = today, .planned = true } },

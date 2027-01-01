@@ -82,7 +82,7 @@ fn change(context: ?*anyopaque, req: *web.WebRequest) anyerror!http.Response {
     // Before the rules: what no longer fits a ledger that moved on is no fault of the change.
     if (body.version != loaded.version) return error.Conflict;
 
-    const replication = @import("application/usecases/replication_use_case.zig");
+    const replication = @import("application/replication.zig");
     if (try replication.change(self.io, req.arena, &loaded.replica, self.device, payloads)) |refusal| {
         return concluded(unit, try answers.refused(req.arena, refusal, .unprocessable_content), false);
     }

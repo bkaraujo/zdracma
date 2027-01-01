@@ -11,8 +11,8 @@ const strings = std.testing.expectEqualStrings;
 
 const samples = @import("../../application/admin/samples.zig");
 const memory = @import("../../application/memory_access.zig");
+const facades = @import("application/admin.zig");
 const health = @import("application/admin.zig").health;
-const facades = @import("application/ports/admin_facade.zig");
 const refusals = @import("domain/shared.zig").refusal;
 const gates = @import("infrastructure/ui/screens/access/gate.zig");
 const admins = @import("infrastructure/ui/screens/admin/admin.zig");

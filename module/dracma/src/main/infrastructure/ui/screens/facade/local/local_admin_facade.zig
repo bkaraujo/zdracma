@@ -4,10 +4,10 @@
 const std = @import("std");
 const Allocator = std.mem.Allocator;
 
+const facades = @import("application/admin.zig");
+const AdminUseCase = @import("application/admin.zig").AdminUseCase;
 const admin = @import("application/admin.zig").sudo;
 const health = @import("application/admin.zig").health;
-const facades = @import("application/ports/admin_facade.zig");
-const AdminUseCase = @import("application/usecases/admin_use_case.zig").AdminUseCase;
 const refusals = @import("domain/shared.zig").refusal;
 const Refusal = refusals.Refusal;
 

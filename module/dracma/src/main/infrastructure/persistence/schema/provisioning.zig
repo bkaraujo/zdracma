@@ -4,7 +4,7 @@
 //! database, who can create roles.
 const std = @import("std");
 
-const NewUser = @import("application/ports/access_directory.zig").NewUser;
+const NewUser = @import("application/access.zig").directory.NewUser;
 const persistence = @import("commons/persistence.zig");
 
 /// Scope of the log lines of this file.

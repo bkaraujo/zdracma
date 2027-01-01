@@ -5,8 +5,8 @@
 const std = @import("std");
 const Allocator = std.mem.Allocator;
 
+const facades = @import("application/admin.zig");
 const health = @import("application/admin.zig").health;
-const facades = @import("application/ports/admin_facade.zig");
 const refusals = @import("domain/shared.zig").refusal;
 const Refusal = refusals.Refusal;
 const remotes = @import("infrastructure/http/client/remote.zig");

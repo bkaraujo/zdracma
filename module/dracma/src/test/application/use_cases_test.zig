@@ -9,7 +9,7 @@ test "the budget keeps what the rule accepts and nothing else" {
     var ledger = try fixture.ledger(gpa);
     defer ledger.deinit();
 
-    const budgets = @import("application/usecases/budget_use_case.zig");
+    const budgets = @import("application/budget.zig");
     const use_case: budgets.BudgetUseCase = .{ .ledger = &ledger };
     const rent: @import("domain/budget.zig").Item = .{ .account = fixture.rent, .month = 5, .amount = .of(100) };
 
@@ -26,7 +26,7 @@ test "the reports read the ledger and refuse a span without months" {
     var arena: std.heap.ArenaAllocator = .init(gpa);
     defer arena.deinit();
 
-    const reports = @import("application/usecases/reporting_use_case.zig");
+    const reports = @import("application/reporting.zig");
     const use_case: reports.ReportingUseCase = .{ .ledger = &ledger };
 
     const date = @import("commons/time.zig").date;

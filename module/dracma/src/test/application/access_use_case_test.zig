@@ -4,7 +4,7 @@ const equalText = std.testing.expectEqualStrings;
 const expect = std.testing.expect;
 const gpa = std.testing.allocator;
 
-const AccessUseCase = @import("application/usecases/access_use_case.zig").AccessUseCase;
+const AccessUseCase = @import("application/access.zig").AccessUseCase;
 const memory = @import("memory_access.zig");
 
 fn key(refused: anytype) []const u8 {

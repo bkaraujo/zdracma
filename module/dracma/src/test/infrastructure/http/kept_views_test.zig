@@ -126,7 +126,7 @@ test "a change kept is answered even when there is no memory for what the screen
     defer api.deinit();
     const http = @import("commons/protocol/http.zig");
     const kept_views = @import("infrastructure/http/server/kept_views.zig");
-    var loaded: @import("application/ports/shared_ledger.zig").Loaded = .{ .replica = api.memory.kept.?, .version = api.memory.version };
+    var loaded: @import("application/ledger.zig").Loaded = .{ .replica = api.memory.kept.?, .version = api.memory.version };
     for ([_][]const u8{ "", evolution }) |field| {
         var request: http.Request = .{ .method = .post, .path = "/" };
         try request.headers.add(api.allocator(), "x-dracma-views", field);

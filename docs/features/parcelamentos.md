@@ -14,15 +14,15 @@ Na ordem em que as funções rodam: cada passo é chamado pelo anterior, pela me
 
 **Web** (sob `/api/v1/ledgers/{ledger}`)
 
-- **Ver os Parcelamentos:** `installments.js:draw` → `GET /installments` → `screen_routes.zig:installments` → `screen_routes.zig:partly` (lê só `entries_use_case.zig:installmentsPart`) → `entries_use_case.zig:installments` → `installment/plan/month.zig:of`
+- **Ver os Parcelamentos:** `installments.js:draw` → `GET /installments` → `screen_routes.zig:installments` → `screen_routes.zig:partly` (lê só `entries_use_case.zig:installmentsPart`) → `entries_use_case.zig:installments` → `month.zig:of`
 - **Abrir a compra:** `installments.js:row` → `entry.js:open`
 
 **Desktop**
 
-- **Ver os Parcelamentos:** `form/installments.zig:build` → `reported.zig:get` → no `client`, `remote_report_facade.zig:read`; no `standalone`, `local_report_facade.zig:read` → `screen_reading_use_case.zig:read` → `screen_reports_use_case.zig:answer` → `entries_use_case.zig:installments`
-- **Abrir a compra:** `form/installments.zig:table` → `statement_drawer.zig:open`
+- **Ver os Parcelamentos:** `installments.zig:build` → `reported.zig:get` → no `client`, `remote_report_facade.zig:read`; no `standalone`, `local_report_facade.zig:read` → `screens/reading.zig:read` → `screen_reports_use_case.zig:answer` → `entries_use_case.zig:installments`
+- **Abrir a compra:** `installments.zig:table` → `statement_drawer.zig:open`
 
-**Lançar em parcelas** segue o caminho de Lançar do extrato; as parcelas nascem em `ledger/transaction/creation.zig:create`.
+**Lançar em parcelas** segue o caminho de Lançar do extrato; as parcelas nascem em `creation.zig:create`.
 
 ## Código
 

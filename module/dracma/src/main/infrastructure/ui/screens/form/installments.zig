@@ -5,7 +5,7 @@
 //! It only draws the report of Parcelamentos (`reported.zig`): in the client mode the server computes it.
 const std = @import("std");
 
-const entries = @import("application/usecases/entries_use_case.zig");
+const entries = @import("application/entries.zig");
 const Purchase = entries.Purchase;
 const messages = @import("domain/shared.zig").messages;
 const contexts = @import("infrastructure/ui/screens/context.zig");

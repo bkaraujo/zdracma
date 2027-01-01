@@ -5,7 +5,7 @@
 const std = @import("std");
 const Allocator = std.mem.Allocator;
 
-const reviews = @import("application/usecases/review_use_case.zig");
+const reviews = @import("application/importing.zig").review;
 const date = @import("commons/time.zig").date;
 
 /// An id on the wire: its 16 bytes.
@@ -190,7 +190,7 @@ pub fn reviewOf(scratch: Allocator, found: reviews.Review) Allocator.Error!Impor
     };
 }
 
-pub fn prefixesOf(scratch: Allocator, found: []const @import("application/usecases/importing_use_case.zig").Prefix) Allocator.Error!ImportPrefixes {
+pub fn prefixesOf(scratch: Allocator, found: []const @import("application/importing.zig").Prefix) Allocator.Error!ImportPrefixes {
     const prefixes = try scratch.alloc(ImportPrefix, found.len);
     for (prefixes, found) |*slot, each| slot.* = .{
         .id = each.id,

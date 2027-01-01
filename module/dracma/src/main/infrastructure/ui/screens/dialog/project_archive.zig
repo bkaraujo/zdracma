@@ -2,7 +2,7 @@
 //! says the balance the project ends with.
 const std = @import("std");
 
-const Project = @import("application/usecases/records_use_case.zig").Project;
+const Project = @import("application/records.zig").Project;
 const ids = @import("domain/shared.zig").id;
 const Id = ids.Id;
 const Context = @import("infrastructure/ui/screens/context.zig").Context;
