@@ -2,7 +2,7 @@ const std = @import("std");
 const equal = std.testing.expectEqual;
 const expect = std.testing.expect;
 
-const gfx = @import("infrastructure/ui/gfx/commands.zig");
+const gfx = @import("infrastructure/ui/gfx.zig").commands;
 const Rect = gfx.Rect;
 
 const black: gfx.Color = .{ .r = 0, .g = 0, .b = 0, .a = 255 };

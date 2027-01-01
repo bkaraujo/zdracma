@@ -2,7 +2,7 @@ const std = @import("std");
 const equal = std.testing.expectEqual;
 const gpa = std.testing.allocator;
 
-const fonts = @import("infrastructure/ui/gfx/font/font.zig");
+const fonts = @import("infrastructure/ui/gfx.zig").font;
 const outlines = @import("infrastructure/ui/gfx/font/outline.zig");
 const Point = outlines.Point;
 const sfnt = @import("support/sfnt.zig");
@@ -137,12 +137,12 @@ test "the glyph cache: a size of 0 gives nothing; a font with nothing to hint is
     const a = arena.allocator();
     const list = [_]fonts.Font{try .parse((sfnt.Font{ .glyphs = &.{ &.{}, line(a, &round_first) } }).build(a))};
 
-    const cache = @import("infrastructure/ui/gfx/glyphs.zig");
+    const cache = @import("infrastructure/ui/gfx.zig").glyphs;
     var glyphs: cache.Glyphs = try .init(gpa, &list, 64, 64);
     defer glyphs.deinit();
     glyphs.beginFrame();
 
-    const commands = @import("infrastructure/ui/gfx/commands.zig");
+    const commands = @import("infrastructure/ui/gfx.zig").commands;
     const key: commands.GlyphKey = .{ .font = @enumFromInt(0), .glyph = 1, .size = 0, .scale = 120, .subpixel = 0 };
     try equal(null, glyphs.coverage(key));
     var sized = key;

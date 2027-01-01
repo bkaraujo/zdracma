@@ -1,10 +1,10 @@
 //! The state of an entry, the same wherever it shows: a badge with an icon, green with a check for Realizado and amber
 //! with a clock for Planejado. Where it can change, both are side by side and the one it has stands out.
 const messages = @import("domain/shared.zig").messages;
-const themes = @import("infrastructure/ui/toolkit/theme.zig");
-const uis = @import("infrastructure/ui/toolkit/ui.zig");
+const themes = @import("infrastructure/ui/toolkit.zig").theme;
+const uis = @import("infrastructure/ui/toolkit.zig").ui;
 const Ui = uis.Ui;
-const badges = @import("infrastructure/ui/widgets/badge.zig");
+const badges = @import("infrastructure/ui/widgets.zig").badge;
 
 /// How the two states show, Realizado first: `indexOf` gives the place of each.
 const marks = [_]badges.Mark{

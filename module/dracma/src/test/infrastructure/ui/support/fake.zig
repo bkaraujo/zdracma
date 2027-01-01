@@ -1,7 +1,7 @@
 //! Glyph and image sources made up for the tests of the backend.
 const std = @import("std");
 
-const commands = @import("infrastructure/ui/gfx/commands.zig");
+const commands = @import("infrastructure/ui/gfx.zig").commands;
 const sources = @import("infrastructure/ui/gfx/sources.zig");
 
 /// Glyph `n` (not 0, which has no coverage) is a box of `4 + n % 5` by `6 + n % 3` pixels, with a gradient and a hole,
@@ -56,7 +56,7 @@ pub fn Canvas(comptime width: u32, comptime height: u32, comptime stride: u32) t
     return struct {
         pixels: [stride * height]u32 = @splat(pattern),
 
-        pub fn surface(self: *@This()) @import("infrastructure/ui/gfx/cpu/surface.zig").Surface {
+        pub fn surface(self: *@This()) @import("infrastructure/ui/gfx.zig").cpu.surface.Surface {
             return .{ .pixels = &self.pixels, .width = width, .height = height, .stride = stride };
         }
     };

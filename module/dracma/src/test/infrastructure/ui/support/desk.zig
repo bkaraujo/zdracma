@@ -4,13 +4,13 @@ const std = @import("std");
 const gpa = std.testing.allocator;
 const io = std.testing.io;
 
-const commands = @import("infrastructure/ui/gfx/commands.zig");
-const surfaces = @import("infrastructure/ui/gfx/cpu/surface.zig");
-const platforms = @import("infrastructure/ui/platform/app.zig");
-const events = @import("infrastructure/ui/platform/event.zig");
+const commands = @import("infrastructure/ui/gfx.zig").commands;
+const surfaces = @import("infrastructure/ui/gfx.zig").cpu.surface;
+const events = @import("infrastructure/ui/platform.zig").event;
+const platforms = @import("infrastructure/ui/platform.zig").app;
 const applications = @import("infrastructure/ui/shell/app.zig");
 const shells = @import("infrastructure/ui/shell/shell.zig");
-const uis = @import("infrastructure/ui/toolkit/ui.zig");
+const uis = @import("infrastructure/ui/toolkit.zig").ui;
 const screens = @import("screen.zig");
 
 pub const width = 1280;
@@ -51,7 +51,7 @@ pub const Desk = struct {
         const ledger: [16]u8 = @splat(7);
         const device: [16]u8 = @splat(8);
 
-        const books = @import("infrastructure/ui/shell/book.zig");
+        const books = @import("infrastructure/ui/shell.zig").book;
         self.application.book = try books.Book.open(gpa, io, self.tmp.dir, self.screen.arena.allocator(), ledger, device);
     }
 

@@ -4,7 +4,7 @@ const expect = std.testing.expect;
 const gpa = std.testing.allocator;
 const same = std.testing.expectEqualStrings;
 
-const editors = @import("infrastructure/ui/widgets/editor.zig");
+const editors = @import("infrastructure/ui/widgets.zig").editor;
 
 test "typing goes in at the caret and over the selection" {
     var editor: editors.Editor = .init(gpa);

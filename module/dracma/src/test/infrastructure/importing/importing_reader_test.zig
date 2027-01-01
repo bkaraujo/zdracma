@@ -5,8 +5,8 @@ const equal = std.testing.expectEqual;
 const equalText = std.testing.expectEqualStrings;
 const gpa = std.testing.allocator;
 
+const reader = @import("infrastructure/importing.zig").reader;
 const flash = @import("infrastructure/importing/layout/flash.zig");
-const reader = @import("infrastructure/importing/reader.zig");
 
 /// A PDF of one page that writes each text on a line of its own, from the column 10.
 fn pdf(a: Allocator, texts: []const []const u8, trailer: []const u8) ![]const u8 {

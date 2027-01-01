@@ -1,10 +1,10 @@
 const std = @import("std");
 
-const commands = @import("infrastructure/ui/gfx/commands.zig");
-const cpu = @import("infrastructure/ui/gfx/cpu/render.zig");
-const embedded = @import("infrastructure/ui/gfx/font/embedded.zig");
-const fonts = @import("infrastructure/ui/gfx/font/font.zig");
-const cache = @import("infrastructure/ui/gfx/glyphs.zig");
+const cache = @import("infrastructure/ui/gfx.zig").glyphs;
+const commands = @import("infrastructure/ui/gfx.zig").commands;
+const cpu = @import("infrastructure/ui/gfx.zig").cpu.render;
+const embedded = @import("infrastructure/ui/gfx.zig").embedded;
+const fonts = @import("infrastructure/ui/gfx.zig").font;
 const sources = @import("infrastructure/ui/gfx/sources.zig");
 const direct = @import("support/direct.zig");
 const fake = @import("support/fake.zig");
@@ -54,7 +54,7 @@ test "a block laid out in lines, centered, draws within the bounds of its glyphs
     defer glyphs.deinit();
     glyphs.beginFrame();
 
-    const layouts = @import("infrastructure/ui/gfx/text/layout.zig");
+    const layouts = @import("infrastructure/ui/gfx.zig").layout;
     const style: layouts.Style = .{ .font = @enumFromInt(0), .size = 15 * 64, .scale = 150 };
     const options: layouts.Options = .{ .max_width = 150, .max_lines = 4, .alignment = .center };
     const laid = try layouts.layout(a, &list[0], style, "Transferência PIX de R$ 1.234,56 para Maria José, recebida às 14h no mês de dezembro", options);

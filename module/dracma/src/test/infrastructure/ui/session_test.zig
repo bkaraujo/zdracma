@@ -3,7 +3,7 @@ const equal = std.testing.expectEqual;
 const expect = std.testing.expect;
 const gpa = std.testing.allocator;
 
-const Event = @import("infrastructure/ui/platform/event.zig").Event;
+const Event = @import("infrastructure/ui/platform.zig").event.Event;
 const sessions = @import("infrastructure/ui/platform/linux/session.zig");
 const wire = @import("infrastructure/ui/platform/linux/wire.zig");
 const compositor = @import("support/compositor.zig");
@@ -90,7 +90,7 @@ test "messages of objects that are not known, and events that are not handled, a
     try f.server.say(&f.session, id.surface, 0, .{@as(u32, 5)});
     try f.server.say(&f.session, id.toplevel, 2, .{ @as(i32, 1), @as(i32, 1) });
     try f.server.say(&f.session, id.seat, 1, .{@as([]const u8, "seat0")});
-    try equal(@as(?@import("infrastructure/ui/platform/event.zig").Event, null), f.session.pop());
+    try equal(@as(?@import("infrastructure/ui/platform.zig").event.Event, null), f.session.pop());
     try equal(@as(usize, 0), (try f.requests()).len);
 }
 
@@ -124,7 +124,7 @@ test "a configure is acknowledged and tells the app the size in physical pixels"
     try expect(event.client_decoration);
     try expect(f.session.geometry.maximized);
     try expect(f.session.geometry.active);
-    try equal(@as(?@import("infrastructure/ui/platform/event.zig").Event, null), f.session.pop());
+    try equal(@as(?@import("infrastructure/ui/platform.zig").event.Event, null), f.session.pop());
 }
 
 test "a configure with no size keeps the one the window has; an unknown state is ignored" {
@@ -171,7 +171,7 @@ test "the toplevel's close is an event for the app" {
     defer f.deinit();
     try f.boot();
     try f.server.say(&f.session, id.toplevel, 1, .{});
-    try equal(@as(@import("infrastructure/ui/platform/event.zig").Event, .close), f.session.pop().?);
+    try equal(@as(@import("infrastructure/ui/platform.zig").event.Event, .close), f.session.pop().?);
 }
 
 test "the fractional scale is told to the app, once" {
@@ -183,9 +183,9 @@ test "the fractional scale is told to the app, once" {
     try equal(@as(u16, 180), f.session.pop().?.configure.scale);
     try f.server.say(&f.session, id.scale, 0, .{@as(u32, 180)});
     try f.server.say(&f.session, id.scale, 0, .{@as(u32, 0)});
-    try equal(@as(?@import("infrastructure/ui/platform/event.zig").Event, null), f.session.pop());
+    try equal(@as(?@import("infrastructure/ui/platform.zig").event.Event, null), f.session.pop());
     try f.server.say(&f.session, id.surface, 2, .{@as(u32, 2)});
-    try equal(@as(?@import("infrastructure/ui/platform/event.zig").Event, null), f.session.pop());
+    try equal(@as(?@import("infrastructure/ui/platform.zig").event.Event, null), f.session.pop());
 }
 
 test "without the fractional scale, the whole scale of the surface is used" {

@@ -68,7 +68,7 @@ pub fn refused(arena: Allocator, refusal: Refusal, status: http.Status) !http.Re
     const i18n = @import("commons/i18n.zig");
     const messages = @import("domain/shared.zig").messages;
 
-    const wire = @import("infrastructure/http/wire/access_wire.zig");
+    const wire = @import("infrastructure/http/wire.zig").access;
     var answer = wire.Refused.of(refusal);
     const params = try arena.alloc(wire.Param, refusal.count);
     for (params, refusal.names[0..refusal.count], refusal.params[0..refusal.count]) |*slot, name, param| {

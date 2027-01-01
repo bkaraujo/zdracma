@@ -4,8 +4,8 @@
 //! when it has not; `endShrinking` closes it. It keeps no offset: it goes on from where its content was.
 const std = @import("std");
 
-const Rect = @import("infrastructure/ui/gfx/commands.zig").Rect;
-const uis = @import("infrastructure/ui/toolkit/ui.zig");
+const Rect = @import("infrastructure/ui/gfx.zig").commands.Rect;
+const uis = @import("infrastructure/ui/toolkit.zig").ui;
 const Ui = uis.Ui;
 
 /// `outer` takes the room it is given (its height grows); `inner` is the content, as tall as it needs.

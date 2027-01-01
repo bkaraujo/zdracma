@@ -2,8 +2,8 @@ const std = @import("std");
 const equal = std.testing.expectEqual;
 const gpa = std.testing.allocator;
 
-const commands = @import("infrastructure/ui/gfx/commands.zig");
-const surfaces = @import("infrastructure/ui/gfx/cpu/surface.zig");
+const commands = @import("infrastructure/ui/gfx.zig").commands;
+const surfaces = @import("infrastructure/ui/gfx.zig").cpu.surface;
 const sessions = @import("infrastructure/ui/platform/linux/session.zig");
 const windows = @import("infrastructure/ui/platform/linux/window.zig");
 const compositor = @import("support/compositor.zig");

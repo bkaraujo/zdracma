@@ -6,8 +6,8 @@ const expect = std.testing.expect;
 const gpa = std.testing.allocator;
 const io = std.testing.io;
 
-const runners = @import("infrastructure/ui/shell/runner.zig");
-const uis = @import("infrastructure/ui/toolkit/ui.zig");
+const runners = @import("infrastructure/ui/shell.zig").runner;
+const uis = @import("infrastructure/ui/toolkit.zig").ui;
 const desks = @import("support/desk.zig");
 const Desk = desks.Desk;
 
@@ -36,7 +36,7 @@ test "the lists and the opening of a ledger go on the queue of the reads; a ledg
     try desk.init(false);
     defer desk.deinit();
 
-    const gates = @import("infrastructure/ui/screens/access/gate.zig");
+    const gates = @import("infrastructure/ui/screens.zig").gate;
     var gate: gates.Gate = .init(gpa, local.facade());
     defer gate.deinit();
     defer changes.deinit();

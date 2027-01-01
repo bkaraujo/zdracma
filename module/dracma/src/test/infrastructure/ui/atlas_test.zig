@@ -2,10 +2,10 @@ const std = @import("std");
 const equal = std.testing.expectEqual;
 const gpa = std.testing.allocator;
 
+const commands = @import("infrastructure/ui/gfx.zig").commands;
 const atlases = @import("infrastructure/ui/gfx/atlas.zig");
 const Atlas = atlases.Atlas;
 const Entry = atlases.Entry;
-const commands = @import("infrastructure/ui/gfx/commands.zig");
 
 fn key(n: u16) commands.GlyphKey {
     return .{ .font = @enumFromInt(0), .glyph = n, .size = 16 * 64, .scale = 120, .subpixel = 0 };

@@ -8,7 +8,7 @@ const Loaded = @import("application/ledger.zig").Loaded;
 const http = @import("commons/protocol/http.zig");
 const web = @import("commons/web.zig");
 const screens = @import("infrastructure/http/server/screen_routes.zig");
-const view_wire = @import("infrastructure/http/wire/view_wire.zig");
+const view_wire = @import("infrastructure/http/wire.zig").view;
 const View = view_wire.View;
 
 /// The most views of one answer: a screen, its panel and the drawer over it are three.

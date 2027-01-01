@@ -2,8 +2,8 @@
 //! platform tells it what happened and asks it for a frame; the app reaches the system (the clipboard) through `Host`.
 const std = @import("std");
 
-const commands = @import("infrastructure/ui/gfx/commands.zig");
-const fonts = @import("infrastructure/ui/gfx/font/font.zig");
+const commands = @import("infrastructure/ui/gfx.zig").commands;
+const fonts = @import("infrastructure/ui/gfx.zig").font;
 const events = @import("infrastructure/ui/platform/event.zig");
 
 /// What a frame is drawn in: the app's area of the window (physical pixels), the scale (1/120), the fonts the

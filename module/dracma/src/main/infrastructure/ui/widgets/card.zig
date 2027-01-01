@@ -1,7 +1,7 @@
 //! Cards: a bordered panel (`begin`/`end`), and the card of one figure, its label above it (`stat`); the figure that
 //! sums up the others stands out in the accent's tint.
-const themes = @import("infrastructure/ui/toolkit/theme.zig");
-const uis = @import("infrastructure/ui/toolkit/ui.zig");
+const themes = @import("infrastructure/ui/toolkit.zig").theme;
+const uis = @import("infrastructure/ui/toolkit.zig").ui;
 const Ui = uis.Ui;
 
 /// `highlight`: in the accent's tint, with its border.

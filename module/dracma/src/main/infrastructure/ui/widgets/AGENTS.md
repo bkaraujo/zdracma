@@ -1,5 +1,7 @@
 # infrastructure/ui/widgets
 
+**API pública.** `ui/widgets.zig`, um namespace por componente (`widgets.button`, `widgets.toast`, ...). Os arquivos da pasta são privados (regra `layer`; o build também não os mostra a quem é de fora).
+
 **Papel.** Componentes reutilizáveis sobre o toolkit: botão, campo, editor, dropdown, tabela, lista, abas, cartão, badge, toast, diálogo, rolagem (`scroller.zig`: parte cujo conteúdo sobe e desce com a roda; o deslocamento fica com quem chama; `shrinking`: parte de uma coluna que só rola quando a coluna não cabe, e guarda sozinha onde está), data, dinheiro, gráficos, grade, ícones, menu lateral. O toast (`toast.zig`) tem um "×" só do ponteiro: não recebe foco, para não tirar o teclado da tela.
 
 **Restrições.** Sem regra de negócio nem conhecimento de tela; não importa `platform` nem `gfx/cpu`. Cada widget devolve o que o usuário fez (clique, texto, escolha).

@@ -97,7 +97,7 @@ const theme_source = "infrastructure/ui/toolkit/theme.zig";
 
 /// The version the screen Administração shows: `git describe` of the checkout, as `@import("build_version").text` in
 /// `version_source`; `desconhecida` where git cannot tell it.
-const version_source = "infrastructure/health/process.zig";
+const version_source = "infrastructure/health/process/process.zig";
 
 pub fn build(b: *std.Build) void {
     if (!std.mem.eql(u8, builtin.zig_version_string, zig_version)) {
@@ -1018,15 +1018,19 @@ fn sourceModulesFrom(
 }
 
 /// Whether the file `importer` of a project may import `name`. The folder of a context of `domain/` or `application/`
-/// (the outermost `P/` beside a `P.zig`) is seen only by its files and by `P.zig`; the tests see them all. It also keeps
-/// the list of names each module can import under the 10 MiB the compiler refuses (`publicOf`).
+/// (the outermost `P/` beside a `P.zig`) is seen only by its files and by `P.zig`, and in `infrastructure/`, which has
+/// folders inside folders, so is each of them; the tests see them all. It also keeps the list of names each module can
+/// import under the 10 MiB the compiler refuses (`publicOf`).
 fn sees(b: *std.Build, project: Modules, importer: []const u8, name: []const u8) bool {
-    if (!std.mem.startsWith(u8, name, "domain/") and !std.mem.startsWith(u8, name, "application/")) return true;
+    const nested = std.mem.startsWith(u8, name, "infrastructure/");
+    if (!nested and !std.mem.startsWith(u8, name, "domain/") and !std.mem.startsWith(u8, name, "application/")) return true;
     for (name, 0..) |char, at| {
         if (char != '/') continue;
         const interface = b.fmt("{s}.zig", .{name[0..at]});
         if (!project.contains(interface)) continue;
-        return std.mem.eql(u8, importer, interface) or std.mem.startsWith(u8, importer, name[0 .. at + 1]);
+        const inside = std.mem.eql(u8, importer, interface) or std.mem.startsWith(u8, importer, name[0 .. at + 1]);
+        if (!inside) return false;
+        if (!nested) return true;
     }
     return true;
 }

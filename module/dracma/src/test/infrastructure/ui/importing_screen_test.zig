@@ -5,7 +5,7 @@ const expect = std.testing.expect;
 const ids = @import("domain/shared.zig").id;
 const importing = @import("infrastructure/ui/screens/form/importing.zig");
 const reviewing = @import("infrastructure/ui/screens/form/importing_review.zig");
-const actions = @import("infrastructure/ui/shell/actions.zig");
+const actions = @import("infrastructure/ui/shell.zig").actions;
 const desks = @import("support/desk.zig");
 const Desk = desks.Desk;
 const fake = @import("support/fake.zig");
@@ -42,7 +42,7 @@ test "importing: the file to read, with the password of the PDF" {
 
 const prefixes = desks.content.child("prefixes");
 const rows = prefixes.child("table").child("rows").child("rows");
-const uis_root = @import("infrastructure/ui/toolkit/ui.zig").Id.root;
+const uis_root = @import("infrastructure/ui/toolkit.zig").ui.Id.root;
 const form = uis_root.child("prefix").child("card");
 const removal = uis_root.child("prefix_removal").child("card");
 
@@ -228,7 +228,7 @@ fn idOf(desk: *Desk, name: []const u8) ids.Id {
 }
 
 test "the accounts that do not fit a row go to the next" {
-    const uis = @import("infrastructure/ui/toolkit/ui.zig");
+    const uis = @import("infrastructure/ui/toolkit.zig").ui;
     const screens = @import("support/screen.zig");
     var shown: screens.Screen = undefined;
     try shown.init(100, 100);
@@ -268,7 +268,7 @@ test "a line is chosen on itself: imported or not, its description and its categ
     try desk.click(first.at(4).child("category"));
     try expect(state(&desk).edits.category.open);
     // The list opens over its field.
-    const uis = @import("infrastructure/ui/toolkit/ui.zig");
+    const uis = @import("infrastructure/ui/toolkit.zig").ui;
     const field = desk.rect(first.at(4).child("category"));
     const list = desk.rect(uis.Id.root.child("categories").child("box"));
     try expect(list.w > 0 and @abs(list.x - field.x) < 2 and @abs(list.y - field.y) < 2);
@@ -414,7 +414,7 @@ test "the file is chosen in the folders: one opens, up goes back, a file fills t
     const chooser = &desk.application.screens.importing.chooser;
     try expect(chooser.open and chooser.entries.len > 0);
 
-    const uis = @import("infrastructure/ui/toolkit/ui.zig");
+    const uis = @import("infrastructure/ui/toolkit.zig").ui;
     const card = uis.Id.root.child("pick").child("card");
     const found_rows = card.child("entries");
     for (chooser.entries, 0..) |found, index| {

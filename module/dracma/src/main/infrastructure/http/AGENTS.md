@@ -1,5 +1,7 @@
 # infrastructure/http
 
+**API pública.** `http/server.zig` (`run`), `http/client.zig` (`remote` e os adaptadores `Remote*`) e `http/wire.zig`, um namespace por arquivo de mensagens (`wire.access`, `wire.screen`, `wire.ledger`, ...). Os arquivos da pasta são privados (regra `layer`; o build também não os mostra a quem é de fora).
+
 **Papel.** Agrupa o transporte HTTP do `dracma`: `server/` (API do modo `server` e o cliente web embutido), `client/` (as portas do modo `client` por HTTP) e `wire/` (as mensagens em Protocol Buffers que o servidor, o client nativo e o cliente web trocam). Só HTTP (h2c por conhecimento prévio, com fallback para 1.1): o HTTPS é do proxy reverso externo.
 
 **Restrições.** `server/` não importa `ui/`; `server/` e `client/` não se importam, só `wire/`. A API fala protobuf (`application/x-protobuf`), sem JSON. Quem usa protocolo/web (`commons/web`, `commons/protocol`) fica aqui, nunca em `application`/`domain`.

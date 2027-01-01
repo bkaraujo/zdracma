@@ -4,7 +4,7 @@ const equalSlices = std.testing.expectEqualSlices;
 const equalStrings = std.testing.expectEqualStrings;
 const expect = std.testing.expect;
 
-const events = @import("infrastructure/ui/platform/event.zig");
+const events = @import("infrastructure/ui/platform.zig").event;
 const protocol = @import("infrastructure/ui/platform/x11/protocol.zig");
 const xserver = @import("support/xserver.zig");
 const Fixture = xserver.Fixture;

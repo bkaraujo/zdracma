@@ -5,8 +5,8 @@ const io = std.testing.io;
 
 const ids = @import("domain/shared.zig").id;
 const conflicts = @import("infrastructure/ui/screens/form/conflicts.zig");
-const actions = @import("infrastructure/ui/shell/actions.zig");
-const uis = @import("infrastructure/ui/toolkit/ui.zig");
+const actions = @import("infrastructure/ui/shell.zig").actions;
+const uis = @import("infrastructure/ui/toolkit.zig").ui;
 const desks = @import("support/desk.zig");
 const Desk = desks.Desk;
 const fake = @import("support/fake.zig");

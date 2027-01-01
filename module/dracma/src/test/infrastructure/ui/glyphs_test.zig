@@ -2,10 +2,10 @@ const std = @import("std");
 const equal = std.testing.expectEqual;
 const gpa = std.testing.allocator;
 
-const commands = @import("infrastructure/ui/gfx/commands.zig");
-const embedded = @import("infrastructure/ui/gfx/font/embedded.zig");
-const fonts = @import("infrastructure/ui/gfx/font/font.zig");
-const cache = @import("infrastructure/ui/gfx/glyphs.zig");
+const cache = @import("infrastructure/ui/gfx.zig").glyphs;
+const commands = @import("infrastructure/ui/gfx.zig").commands;
+const embedded = @import("infrastructure/ui/gfx.zig").embedded;
+const fonts = @import("infrastructure/ui/gfx.zig").font;
 
 fn key(font: u8, glyph: u16, size: u16) commands.GlyphKey {
     return .{ .font = @enumFromInt(font), .glyph = glyph, .size = size * 64, .scale = 120, .subpixel = 0 };
@@ -45,7 +45,7 @@ test "a glyph larger than the atlas is drawn from the rasterizer, not kept" {
 
 // The heights the hinting rounds up were cut at the top (body text at 16).
 test "a hinted glyph is inside the bounds its text gives it, at every size of the settings" {
-    const layouts = @import("infrastructure/ui/gfx/text/layout.zig");
+    const layouts = @import("infrastructure/ui/gfx.zig").layout;
     var arena: std.heap.ArenaAllocator = .init(gpa);
     defer arena.deinit();
     const list = [_]fonts.Font{ try .parse(embedded.regular), try .parse(embedded.bold) };

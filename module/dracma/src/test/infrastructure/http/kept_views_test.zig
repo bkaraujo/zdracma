@@ -10,8 +10,8 @@ const memory = @import("../../application/memory_access.zig");
 const Api = @import("api.zig").Api;
 const ids = @import("domain/shared.zig").id;
 const views = @import("infrastructure/http/client/screen_views.zig");
-const ledger_wire = @import("infrastructure/http/wire/ledger_wire.zig");
-const View = @import("infrastructure/http/wire/view_wire.zig").View;
+const View = @import("infrastructure/http/wire.zig").view.View;
+const ledger_wire = @import("infrastructure/http/wire.zig").ledger;
 const fixture = @import("screens_fixture.zig");
 
 /// Casa with what the fixture writes, and Bruno's token.
@@ -78,7 +78,7 @@ test "a change answers what the screens named show with it, as their own reading
     // The routes of the screens too: Lançar, and Excluir.
     api.views = evolution;
 
-    const screen_wire = @import("infrastructure/http/wire/screen_wire.zig");
+    const screen_wire = @import("infrastructure/http/wire.zig").screen;
     const launch: screen_wire.Launch = .{
         .description = "Pão",
         .cents = 900,

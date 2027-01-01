@@ -8,7 +8,7 @@ const std = @import("std");
 const Api = @import("api.zig").Api;
 const ids = @import("domain/shared.zig").id;
 const Id = ids.Id;
-const ledger_wire = @import("infrastructure/http/wire/ledger_wire.zig");
+const ledger_wire = @import("infrastructure/http/wire.zig").ledger;
 
 pub const asset: Id = @splat(11);
 pub const liability: Id = @splat(12);
@@ -89,7 +89,7 @@ pub fn seed(api: *Api, token: []const u8) !void {
     const kept = try api.call(.post, changes, token, try api.encoded(ledger_wire.Change{ .version = api.memory.version, .payloads = &accounts }));
     if (kept.status != .ok) return error.NotSeeded;
 
-    const screen_wire = @import("infrastructure/http/wire/screen_wire.zig");
+    const screen_wire = @import("infrastructure/http/wire.zig").screen;
     const launches = [_]screen_wire.Launch{
         .{ .income = true, .description = "Salário de dezembro", .cents = 800_000, .day = day(2026, 12, 1), .realized = true, .account = nubank, .category = salario },
         .{ .description = "Aluguel", .cents = 150_000, .day = day(2026, 12, 5), .realized = true, .account = nubank, .category = aluguel },

@@ -1,5 +1,7 @@
 # infrastructure/persistence
 
+**API pública.** `infrastructure/persistence.zig`: os adaptadores das portas saem direto (`FinanceLedger`, `PostgresAccessDirectory`, `ServerLedger`, `StandaloneProbe`, `ServerTotals`, `SessionTotals`); os demais, num namespace (`journal`, `snapshot`, `codec`, `startup`, `server_access_directory`, ...). Os arquivos da pasta são privados (regra `layer`; o build também não os mostra a quem é de fora). As variáveis com que os testes forçam falhas no disco (`forced_failures`, ...) ficam em `journal/journal.zig`, e só os testes as alcançam.
+
 Adaptadores de saída que guardam dados. Dois mundos:
 
 - Diário local de eventos do app (`journal`, `record`, `snapshot`, `codec`, `settings_file`): o livro do dispositivo, quando o `client` roda sem `dracma.client.api`. Uma janela por vez: `journal.lock` fica travado enquanto o livro está aberto. Onde o sistema de arquivos não tem trava (`FileLocksUnsupported`), o livro abre assim mesmo, com aviso no log. Compactar grava o retrato e recomeça o diário no mesmo arquivo; se o recomeço falhar, ele é feito antes da próxima gravação (`Journal.behind`), porque diário mais velho que o retrato não é lido. Gravação que falha não deixa no arquivo o que foi recusado. Diário danificado é copiado inteiro antes de ser cortado.

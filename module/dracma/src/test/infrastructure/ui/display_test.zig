@@ -6,8 +6,8 @@ const expect = std.testing.expect;
 const io = std.testing.io;
 const strings = std.testing.expectEqualStrings;
 
-const stores = @import("infrastructure/persistence/settings_file.zig");
-const uis = @import("infrastructure/ui/toolkit/ui.zig");
+const stores = @import("infrastructure/persistence.zig").settings_file;
+const uis = @import("infrastructure/ui/toolkit.zig").ui;
 const desks = @import("support/desk.zig");
 const Desk = desks.Desk;
 
@@ -23,7 +23,7 @@ fn turn(desk: *Desk, part: uis.Id, steps: i32) !bool {
     const x = rect.x + @divFloor(rect.w, 2);
     const y = rect.y + @divFloor(rect.h, 2);
     try desk.event(.{ .pointer_motion = .{ .x = x, .y = y } });
-    const host: @import("infrastructure/ui/platform/app.zig").Host = .{ .context = undefined, .copyFn = undefined, .pasteFn = undefined };
+    const host: @import("infrastructure/ui/platform.zig").app.Host = .{ .context = undefined, .copyFn = undefined, .pasteFn = undefined };
     const asked = try desk.application.app().event(.{ .scroll = .{ .dy = steps * 640, .steps_y = steps, .x = x, .y = y, .modifiers = .{ .control = true } } }, host);
     try desk.draw();
     return asked;

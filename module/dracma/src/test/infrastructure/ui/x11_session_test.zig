@@ -5,8 +5,8 @@ const equalStrings = std.testing.expectEqualStrings;
 const expect = std.testing.expect;
 const gpa = std.testing.allocator;
 
-const commands = @import("infrastructure/ui/gfx/commands.zig");
-const events = @import("infrastructure/ui/platform/event.zig");
+const commands = @import("infrastructure/ui/gfx.zig").commands;
+const events = @import("infrastructure/ui/platform.zig").event;
 const images = @import("infrastructure/ui/platform/x11/image.zig");
 const protocol = @import("infrastructure/ui/platform/x11/protocol.zig");
 const sessions = @import("infrastructure/ui/platform/x11/session.zig");
@@ -120,7 +120,7 @@ test "the window's icon goes with its size and its pixels; one too big for a req
 }
 
 test "the logo is the window's icon: 64 by 64, opaque in the middle" {
-    const logo = @import("infrastructure/ui/gfx/images.zig");
+    const logo = @import("infrastructure/ui/gfx.zig").images;
     try equalSlices(u32, &.{ logo.side, logo.side }, logo.window_icon[0..2]);
     try equal(@as(u32, 0xff), logo.window_icon[2 + 32 * logo.side + 16] >> 24);
 }

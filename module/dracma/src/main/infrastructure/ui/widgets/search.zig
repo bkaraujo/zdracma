@@ -1,7 +1,7 @@
 //! The search box of the screens: a text field where Escape, while it has the keyboard, takes the key and clears the
 //! text, ending the search.
-const themes = @import("infrastructure/ui/toolkit/theme.zig");
-const uis = @import("infrastructure/ui/toolkit/ui.zig");
+const themes = @import("infrastructure/ui/toolkit.zig").theme;
+const uis = @import("infrastructure/ui/toolkit.zig").ui;
 const Ui = uis.Ui;
 const editors = @import("infrastructure/ui/widgets/editor.zig");
 const fields = @import("infrastructure/ui/widgets/field.zig");

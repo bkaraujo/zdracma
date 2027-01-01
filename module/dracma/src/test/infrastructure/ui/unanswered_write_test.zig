@@ -8,9 +8,9 @@ const strings = std.testing.expectEqualStrings;
 
 const ledgers = @import("../../application/memory_ledgers.zig");
 const chart_edit = @import("domain/ledger.zig").chart.edit;
-const actions = @import("infrastructure/ui/shell/actions.zig");
-const books = @import("infrastructure/ui/shell/book.zig");
-const runners = @import("infrastructure/ui/shell/runner.zig");
+const actions = @import("infrastructure/ui/shell.zig").actions;
+const books = @import("infrastructure/ui/shell.zig").book;
+const runners = @import("infrastructure/ui/shell.zig").runner;
 
 const spec: chart_edit.CreateSpec = .{ .id = @splat(20), .name = "Banco", .parent = ledgers.roots[0], .type = .bank };
 const other: chart_edit.CreateSpec = .{ .id = @splat(21), .name = "Caixa", .parent = ledgers.roots[0], .type = .bank };

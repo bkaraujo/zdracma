@@ -41,7 +41,7 @@ fn expectRead(bytes: []const u8, expected: []const u8) !void {
     defer arena.deinit();
     const a = arena.allocator();
 
-    const reader = @import("infrastructure/importing/reader.zig");
+    const reader = @import("infrastructure/importing.zig").reader;
     const document = (try reader.read(a, bytes, null)).done;
     try std.testing.expectEqualStrings(expected, try written(a, document));
     try std.testing.expectEqual(document.declared.cents, document.total().cents);

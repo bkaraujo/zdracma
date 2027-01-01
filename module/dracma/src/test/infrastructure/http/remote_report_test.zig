@@ -12,7 +12,7 @@ const facades = @import("application/screens.zig");
 const http = @import("commons/protocol/http.zig");
 const statements = @import("domain/ledger.zig").statement;
 const Id = @import("domain/shared.zig").id.Id;
-const remotes = @import("infrastructure/http/client/remote.zig");
+const remotes = @import("infrastructure/http/client.zig").remote;
 const RemoteAccessFacade = @import("infrastructure/http/client/remote_access_facade.zig").RemoteAccessFacade;
 const RemoteReportFacade = @import("infrastructure/http/client/remote_report_facade.zig").RemoteReportFacade;
 const fixture = @import("screens_fixture.zig");
@@ -36,7 +36,7 @@ const Loop = struct {
         var token: ?[]const u8 = null;
         for (call.headers) |field| {
             if (std.mem.eql(u8, field.name, "authorization")) token = field.value["Bearer ".len..];
-            if (std.mem.eql(u8, field.name, @import("infrastructure/http/wire/view_wire.zig").field)) self.api.views = field.value;
+            if (std.mem.eql(u8, field.name, @import("infrastructure/http/wire.zig").view.field)) self.api.views = field.value;
         }
         defer self.api.views = "";
         const response = self.api.callIn(arena, call.method, call.path, token, call.body) catch return error.Failed;
@@ -155,7 +155,7 @@ test "Extrato, Parcelamentos, Plano de contas, Projetos and the drawer of the cl
     for ([_][]const u8{ "Café", "Feira do mês", "Notebook", "Tinta" }) |name| try setup.same(.{ .entry = written(&setup, name) });
 
     // Reversed, the entry has a reversal to show.
-    const entry_wire = @import("infrastructure/http/wire/entry_wire.zig");
+    const entry_wire = @import("infrastructure/http/wire.zig").entry;
     const rent = written(&setup, "Aluguel");
     var text: [36]u8 = undefined;
     const ids = @import("domain/shared.zig").id;
@@ -216,8 +216,8 @@ test "what the server sends of a screen that is not of its sizes is refused" {
     var setup: Setup = undefined;
     try setup.init();
     defer setup.deinit();
-    const screen_wire = @import("infrastructure/http/wire/screen_wire.zig");
-    const entry_wire = @import("infrastructure/http/wire/entry_wire.zig");
+    const screen_wire = @import("infrastructure/http/wire.zig").screen;
+    const entry_wire = @import("infrastructure/http/wire.zig").entry;
     const far = std.math.maxInt(i32);
 
     const statement = extract(.both, null);
@@ -288,7 +288,7 @@ test "what the server sends that is not of the sizes of a report is refused" {
     defer setup.deinit();
     const home: facades.Request = .{ .home = .{ .today = today, .span = 6 } };
 
-    const report_wire = @import("infrastructure/http/wire/report_wire.zig");
+    const report_wire = @import("infrastructure/http/wire.zig").report;
     try setup.can(report_wire.Home{ .months = &.{.{ .year = 2026, .month = 13 }} });
     try setup.failed(home);
     try setup.can(report_wire.Home{ .months = &.{.{ .year = 2026, .month = 0 }} });
@@ -326,7 +326,7 @@ test "what the server sends that is not of the sizes of a report is refused" {
 
     const budget: facades.Request = .{ .budget = yearly() };
 
-    const screen_wire = @import("infrastructure/http/wire/screen_wire.zig");
+    const screen_wire = @import("infrastructure/http/wire.zig").screen;
     try setup.can(screen_wire.Budget{ .year = 2026, .result = months[0..2] });
     try setup.failed(budget);
     try setup.can(screen_wire.Budget{ .year = 70_000, .result = &months });

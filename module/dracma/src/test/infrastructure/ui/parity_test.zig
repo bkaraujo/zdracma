@@ -7,7 +7,7 @@ const gpa = std.testing.allocator;
 const io = std.testing.io;
 const strings = std.testing.expectEqualStrings;
 
-const uis = @import("infrastructure/ui/toolkit/ui.zig");
+const uis = @import("infrastructure/ui/toolkit.zig").ui;
 const desks = @import("support/desk.zig");
 const Desk = desks.Desk;
 
@@ -58,7 +58,7 @@ test "Orçamento: what the store does not keep shows its reason" {
     try desk.init(false);
     defer desk.deinit();
 
-    const books = @import("infrastructure/ui/shell/book.zig");
+    const books = @import("infrastructure/ui/shell.zig").book;
     desk.application.book = try books.Book.attach(gpa, io, store.store(), @splat(9));
     try desk.example(.budget);
     store.fails = error.Denied;
@@ -109,7 +109,7 @@ test "the CSV quotes what divides and turns formulas into text; the folder of do
     defer arena.deinit();
     const a = arena.allocator();
 
-    const exports = @import("infrastructure/persistence/export_file.zig");
+    const exports = @import("infrastructure/persistence.zig").export_file;
     const folder: exports.Folder = .{ .io = io, .path = try folderOf(&tmp, &buffer) };
     const rows = [_][]const []const u8{
         &.{ "=1+1", "a;b", "say \"no\"" },
@@ -165,7 +165,7 @@ test "the theme chosen is kept and comes back; what can't be read or understood 
     try desk.draw();
     try desk.click(desks.side.child("footer").child("scheme").child("dark"));
 
-    const stores = @import("infrastructure/persistence/settings_file.zig");
+    const stores = @import("infrastructure/persistence.zig").settings_file;
     try strings("dark", (try stores.loadTheme(io, tmp.dir, a)).?);
     application.shell.choice = .system;
     try application.recall(a);
@@ -242,7 +242,7 @@ test "a search shows an archived project; an unchecked line is not imported; a l
     const first = projects.projects.values()[0];
     const title = try a.dupe(u8, first.name);
 
-    const actions = @import("infrastructure/ui/shell/actions.zig");
+    const actions = @import("infrastructure/ui/shell.zig").actions;
     if (!projects.isArchived(first.id)) try expect(try actions.archiveProject(book, a, first.id, desk.application.today) == null);
     try desk.draw();
     try desk.application.screens.projects.filter.set(title);

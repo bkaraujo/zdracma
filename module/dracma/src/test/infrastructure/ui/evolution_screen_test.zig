@@ -96,7 +96,7 @@ test "a click on a transaction of the panel opens its drawer, and deleting it th
     try expect(screens.wake(.evolution, desk.now) != null);
 
     const drawers = @import("infrastructure/ui/screens/dialog/statement_drawer.zig");
-    const uis = @import("infrastructure/ui/toolkit/ui.zig");
+    const uis = @import("infrastructure/ui/toolkit.zig").ui;
     try desk.draw();
     try desk.wait(drawers.coming + 40);
     try desk.draw();
@@ -162,11 +162,11 @@ test "the panel's caption says what the value is" {
 }
 
 test "a month against the average: bad when high, good when low" {
-    const themes = @import("infrastructure/ui/toolkit/theme.zig");
+    const themes = @import("infrastructure/ui/toolkit.zig").theme;
     const theme = themes.light;
     try equal(theme.palette.negative_tint, evolutions.tintOf(&theme, .high).?);
     try equal(theme.palette.positive_tint, evolutions.tintOf(&theme, .low).?);
-    try equal(@as(?@import("infrastructure/ui/toolkit/ui.zig").Color, null), evolutions.tintOf(&theme, .none));
+    try equal(@as(?@import("infrastructure/ui/toolkit.zig").ui.Color, null), evolutions.tintOf(&theme, .none));
 }
 
 test "evolution of a year with nothing: no window, no average" {
@@ -181,7 +181,7 @@ test "evolution of a year with nothing: no window, no average" {
 }
 
 test "the report is kept while nothing changes, and computed again when the book, the year or the day does" {
-    const actions = @import("infrastructure/ui/shell/actions.zig");
+    const actions = @import("infrastructure/ui/shell.zig").actions;
     var desk: Desk = undefined;
     try desk.init(true);
     defer desk.deinit();

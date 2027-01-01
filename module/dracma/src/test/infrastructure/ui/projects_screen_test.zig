@@ -5,7 +5,7 @@ const expect = std.testing.expect;
 const stores = @import("domain/projects.zig").store;
 const ids = @import("domain/shared.zig").id;
 const projects = @import("infrastructure/ui/screens/form/projects.zig");
-const uis = @import("infrastructure/ui/toolkit/ui.zig");
+const uis = @import("infrastructure/ui/toolkit.zig").ui;
 const desks = @import("support/desk.zig");
 const Desk = desks.Desk;
 const fake = @import("support/fake.zig");
@@ -228,6 +228,6 @@ test "an entry the domain refuses writes nothing" {
     const entries = @import("domain/projects.zig").entry;
     const change: entries.Change = .{ .update = .{ .id = @splat(9), .description = null, .legs = &.{}, .source = .{ .random = book.io } } };
 
-    const actions = @import("infrastructure/ui/shell/actions.zig");
+    const actions = @import("infrastructure/ui/shell.zig").actions;
     try expect(try actions.enter(book, std.testing.allocator, .{ .change = change }) != null);
 }

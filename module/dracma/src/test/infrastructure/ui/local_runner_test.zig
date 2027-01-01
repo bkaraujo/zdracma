@@ -6,8 +6,8 @@ const gpa = std.testing.allocator;
 const io = std.testing.io;
 const strings = std.testing.expectEqualStrings;
 
-const runners = @import("infrastructure/ui/shell/runner.zig");
-const uis = @import("infrastructure/ui/toolkit/ui.zig");
+const runners = @import("infrastructure/ui/shell.zig").runner;
+const uis = @import("infrastructure/ui/toolkit.zig").ui;
 const desks = @import("support/desk.zig");
 const Desk = desks.Desk;
 
@@ -22,7 +22,7 @@ test "a change of the book of this device is written to the journal on the runne
     var runner: runners.Runner = .{ .gpa = gpa, .io = io };
     defer runner.deinit();
 
-    const books = @import("infrastructure/ui/shell/book.zig");
+    const books = @import("infrastructure/ui/shell.zig").book;
     var book = try books.Book.open(gpa, io, tmp.dir, scratch, @splat(9), @splat(8));
     book.runner = &runner;
     const roots = try book.ledger().chart.rootIds(scratch);
@@ -30,7 +30,7 @@ test "a change of the book of this device is written to the journal on the runne
     const chart_edit = @import("domain/ledger.zig").chart.edit;
     const spec: chart_edit.CreateSpec = .{ .id = @splat(20), .name = "Banco", .type = .bank, .parent = roots[0] };
 
-    const actions = @import("infrastructure/ui/shell/actions.zig");
+    const actions = @import("infrastructure/ui/shell.zig").actions;
     try expect(try actions.createAccount(&book, scratch, spec) == null);
     try expect(book.writing() and book.ledger().chart.find(spec.id) == null);
     try strings("ledger.write.busy", (try actions.createAccount(&book, scratch, spec)).?.key);
@@ -40,10 +40,10 @@ test "a change of the book of this device is written to the journal on the runne
     book.renew();
     try expect(book.ledger().chart.find(spec.id) != null);
 
+    const writing = @import("infrastructure/persistence/journal/journal.zig");
     // What the disk refuses is said, and the ledger stays as it was.
-    const journals = @import("infrastructure/persistence/journal.zig");
-    defer journals.forced_failures = 0;
-    journals.forced_failures = 1;
+    defer writing.forced_failures = 0;
+    writing.forced_failures = 1;
     var other = spec;
     other.id = @splat(21);
     other.name = "Caixa";

@@ -6,7 +6,7 @@ const Allocator = std.mem.Allocator;
 
 const HealthProbe = @import("application/admin.zig").HealthProbe;
 const health = @import("application/admin.zig").health;
-const Process = @import("infrastructure/health/process.zig").Process;
+const Process = @import("infrastructure/health.zig").process.Process;
 const Directory = @import("infrastructure/persistence/postgres_access_directory.zig").PostgresAccessDirectory;
 const startup = @import("infrastructure/persistence/schema/startup.zig");
 

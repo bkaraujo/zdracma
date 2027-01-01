@@ -3,8 +3,8 @@
 const std = @import("std");
 const equal = std.testing.expectEqual;
 
-const embedded = @import("infrastructure/ui/gfx/font/embedded.zig");
-const fonts = @import("infrastructure/ui/gfx/font/font.zig");
+const embedded = @import("infrastructure/ui/gfx.zig").embedded;
+const fonts = @import("infrastructure/ui/gfx.zig").font;
 const Font = fonts.Font;
 const sfnt = @import("support/sfnt.zig");
 

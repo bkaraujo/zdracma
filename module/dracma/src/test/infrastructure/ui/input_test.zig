@@ -4,7 +4,7 @@ const equalStrings = std.testing.expectEqualStrings;
 const expect = std.testing.expect;
 const gpa = std.testing.allocator;
 
-const events = @import("infrastructure/ui/platform/event.zig");
+const events = @import("infrastructure/ui/platform.zig").event;
 const Event = events.Event;
 const keyboard = @import("infrastructure/ui/platform/linux/keyboard.zig");
 const wire = @import("infrastructure/ui/platform/linux/wire.zig");

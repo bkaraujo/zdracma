@@ -7,7 +7,7 @@ const memory = @import("../../application/memory_access.zig");
 const Api = @import("api.zig").Api;
 const http = @import("commons/protocol/http.zig");
 const guards = @import("infrastructure/http/server/guard.zig");
-const wire = @import("infrastructure/http/wire/access_wire.zig");
+const wire = @import("infrastructure/http/wire.zig").access;
 
 const other: [16]u8 = @splat(9);
 

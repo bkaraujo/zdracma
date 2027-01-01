@@ -1,5 +1,7 @@
 # infrastructure/ui/toolkit
 
+**API pública.** `ui/toolkit.zig`, com os namespaces `ui`, `input` e `theme`. Os arquivos da pasta são privados (regra `layer`; o build também não os mostra a quem é de fora).
+
 **Papel.** Núcleo da UI em modo imediato: `ui.zig` (descreve a tela inteira a cada quadro), `layout.zig` (caixas em linhas/colunas), `id.zig` (identidades estáveis), `input.zig` (tipos de entrada próprios) e `theme.zig` (cores claro/escuro, espaços, tamanhos).
 
 **Restrições.** Não importa `platform` nem `gfx/cpu`. Emite comandos, não pixels.

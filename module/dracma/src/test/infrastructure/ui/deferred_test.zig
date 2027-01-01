@@ -11,11 +11,11 @@ const strings = std.testing.expectEqualStrings;
 
 const ledgers = @import("../../application/memory_ledgers.zig");
 const ids = @import("domain/shared.zig").id;
-const actions = @import("infrastructure/ui/shell/actions.zig");
-const books = @import("infrastructure/ui/shell/book.zig");
-const runners = @import("infrastructure/ui/shell/runner.zig");
+const actions = @import("infrastructure/ui/shell.zig").actions;
+const books = @import("infrastructure/ui/shell.zig").book;
+const runners = @import("infrastructure/ui/shell.zig").runner;
 const shells = @import("infrastructure/ui/shell/shell.zig");
-const uis = @import("infrastructure/ui/toolkit/ui.zig");
+const uis = @import("infrastructure/ui/toolkit.zig").ui;
 const desks = @import("support/desk.zig");
 const Desk = desks.Desk;
 
@@ -392,7 +392,7 @@ test "what a job keeps of a refusal does not point into the frame that made it" 
     const Refusal = @import("domain/shared.zig").refusal.Refusal;
     const refused = Refusal.rule("x.y").with("name", .{ .text = &text }).with("count", .{ .plain = 2 });
 
-    const copies = @import("infrastructure/ui/shell/copy.zig");
+    const copies = @import("infrastructure/ui/shell.zig").copy;
     const copy = try copies.deep(arena.allocator(), refused);
     text[0] = 'X';
     try strings("conta", copy.params[0].text);
@@ -401,7 +401,7 @@ test "what a job keeps of a refusal does not point into the frame that made it" 
 
 test "a ledger is read while Escolher livro stays on the window; one that is not read says so" {
     const memory = @import("../../application/memory_access.zig");
-    const gates = @import("infrastructure/ui/screens/access/gate.zig");
+    const gates = @import("infrastructure/ui/screens.zig").gate;
     const locals = @import("infrastructure/ui/screens/facade/local/local_access_facade.zig");
     var directory: memory.MemoryAccess = .{};
     var store: ledgers.MemoryLedgers = .{};
@@ -602,8 +602,8 @@ test "a prefix of the import stays in its dialog until it is kept, or deleted; r
 
 test "a name saved lands on whatever ledger the gate has then, and a ledger read for nobody is closed" {
     const memory = @import("../../application/memory_access.zig");
-    const gates = @import("infrastructure/ui/screens/access/gate.zig");
-    const members = @import("infrastructure/ui/screens/access/members.zig");
+    const gates = @import("infrastructure/ui/screens.zig").gate;
+    const members = @import("infrastructure/ui/screens.zig").members;
     const locals = @import("infrastructure/ui/screens/facade/local/local_access_facade.zig");
     var directory: memory.MemoryAccess = .{};
     var store: ledgers.MemoryLedgers = .{};

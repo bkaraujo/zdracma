@@ -7,7 +7,7 @@ const equal = std.testing.expectEqual;
 const expect = std.testing.expect;
 const strings = std.testing.expectEqualStrings;
 
-const uis = @import("infrastructure/ui/toolkit/ui.zig");
+const uis = @import("infrastructure/ui/toolkit.zig").ui;
 const desks = @import("support/desk.zig");
 const Desk = desks.Desk;
 
@@ -19,7 +19,7 @@ test "the frame: the menu keeps its width, the top bar its height, the content t
     defer desk.deinit();
     try desk.example(.statement);
 
-    const themes = @import("infrastructure/ui/toolkit/theme.zig");
+    const themes = @import("infrastructure/ui/toolkit.zig").theme;
     for ([_][2]i32{ .{ 1280, 800 }, .{ 1600, 900 }, .{ 1024, 700 } }) |size| {
         desk.size = size;
         try desk.draw();

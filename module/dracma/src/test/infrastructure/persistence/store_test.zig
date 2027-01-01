@@ -5,9 +5,10 @@ const gpa = std.testing.allocator;
 const io = std.testing.io;
 
 const events = @import("domain/replication.zig").event;
-const journals = @import("infrastructure/persistence/journal.zig");
+const journals = @import("infrastructure/persistence.zig").journal;
+const snapshots = @import("infrastructure/persistence.zig").snapshot;
+const writing = @import("infrastructure/persistence/journal/journal.zig");
 const record = @import("infrastructure/persistence/record.zig");
-const snapshots = @import("infrastructure/persistence/snapshot.zig");
 
 const Id = [16]u8;
 
@@ -60,7 +61,7 @@ fn hash(loaded: *const snapshots.Loaded) !u64 {
 
     const states = @import("domain/replication.zig").snapshot;
 
-    const codec = @import("infrastructure/persistence/codec.zig");
+    const codec = @import("infrastructure/persistence.zig").codec;
     for (try states.state(arena.allocator(), &loaded.replica.?)) |payload| try codec.encode(&out.writer, event(0, payload));
     return std.hash.Wyhash.hash(0, out.written());
 }
@@ -125,7 +126,7 @@ test "a journal damaged in the middle is kept whole beside what goes on, once fo
     const size = loaded.journal.end;
     try loaded.journal.file.setLength(io, size - 1);
     loaded.deinit();
-    journals.forced_failures = 1;
+    writing.forced_failures = 1;
     try std.testing.expectError(error.InputOutput, snapshots.load(gpa, io, tmp.dir, ledger));
     try equal(size - 1, (try tmp.dir.statFile(io, journals.file_name, .{})).size);
     try std.testing.expectError(error.FileNotFound, tmp.dir.statFile(io, "journal.damaged.3.bin", .{}));
@@ -248,7 +249,7 @@ test "keeps the preferences of the device" {
     defer arena.deinit();
     const a = arena.allocator();
 
-    const preferences = @import("infrastructure/persistence/settings_file.zig");
+    const preferences = @import("infrastructure/persistence.zig").settings_file;
     var settings = try preferences.load(io, tmp.dir, a);
     try preferences.save(io, tmp.dir, &settings);
     settings.load(.DURATION_HIGHLIGHT, "9");
@@ -287,17 +288,17 @@ test "a second window is refused the ledger while the first has it, and what the
 test "a write refused by the disk is not in the journal when it opens again" {
     var tmp = std.testing.tmpDir(.{});
     defer tmp.cleanup();
-    defer journals.forced_failures = 0;
+    defer writing.forced_failures = 0;
     var loaded = try snapshots.load(gpa, io, tmp.dir, ledger);
     try append(&loaded, &.{created});
     const end = loaded.journal.end;
-    journals.forced_failures = 1;
+    writing.forced_failures = 1;
     try std.testing.expectError(error.InputOutput, append(&loaded, &.{account(12, "Um")}));
     try equal(end, (try loaded.journal.file.stat(io)).size);
     try expect(!loaded.journal.torn);
 
     // Neither the write nor its cut got to the disk: the next write cuts first, and is refused while it can't.
-    journals.forced_failures = 3;
+    writing.forced_failures = 3;
     try std.testing.expectError(error.InputOutput, append(&loaded, &.{account(13, "Dois")}));
     try expect(loaded.journal.torn);
     try std.testing.expectError(error.InputOutput, append(&loaded, &.{account(14, "Três")}));
@@ -313,7 +314,7 @@ test "a write refused by the disk is not in the journal when it opens again" {
 test "a journal that cannot start again after the snapshot does so before the next write, and nothing is lost" {
     var tmp = std.testing.tmpDir(.{});
     defer tmp.cleanup();
-    defer journals.forced_failures = 0;
+    defer writing.forced_failures = 0;
     var loaded = try snapshots.load(gpa, io, tmp.dir, ledger);
     try append(&loaded, &.{ created, account(12, "Um") });
     loaded.deinit();
@@ -322,8 +323,8 @@ test "a journal that cannot start again after the snapshot does so before the ne
     defer gpa.free(old);
 
     // The snapshot is written (its sync goes through), the journal is not renewed.
-    journals.failures_after = 1;
-    journals.forced_failures = 1;
+    writing.failures_after = 1;
+    writing.forced_failures = 1;
     try std.testing.expectError(error.InputOutput, snapshots.compact(gpa, io, tmp.dir, &loaded));
     try equal(@as(?u64, 1), loaded.journal.behind);
     try append(&loaded, &.{account(13, "Dois")});
@@ -334,8 +335,8 @@ test "a journal that cannot start again after the snapshot does so before the ne
 
     // The journal of before the snapshot, as a crash between the two would leave: refused by the disk once, then renewed.
     try tmp.dir.writeFile(io, .{ .sub_path = journals.file_name, .data = old });
-    journals.failures_after = 1;
-    journals.forced_failures = 1;
+    writing.failures_after = 1;
+    writing.forced_failures = 1;
     try std.testing.expectError(error.InputOutput, snapshots.load(gpa, io, tmp.dir, ledger));
     loaded = try snapshots.load(gpa, io, tmp.dir, ledger);
     defer loaded.deinit();
@@ -346,9 +347,9 @@ test "a journal that cannot start again after the snapshot does so before the ne
 test "a ledger opens where the file system has no locks" {
     var tmp = std.testing.tmpDir(.{});
     defer tmp.cleanup();
-    journals.forced_unlocked = true;
+    writing.forced_unlocked = true;
     var loaded = try snapshots.load(gpa, io, tmp.dir, ledger);
     defer loaded.deinit();
     try append(&loaded, &.{created});
-    try expect(!journals.forced_unlocked);
+    try expect(!writing.forced_unlocked);
 }

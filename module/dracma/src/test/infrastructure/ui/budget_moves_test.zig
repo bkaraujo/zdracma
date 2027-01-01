@@ -77,7 +77,7 @@ test "a refused figure keeps the cell open with the reason; a new year or a hidd
 }
 
 fn typed(desk: *Desk, text: []const u8) !void {
-    const events = @import("infrastructure/ui/platform/event.zig");
+    const events = @import("infrastructure/ui/platform.zig").event;
     var value: events.Text = .{};
     value.len = @intCast(text.len);
     @memcpy(value.bytes[0..text.len], text);

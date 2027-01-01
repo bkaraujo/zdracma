@@ -11,7 +11,7 @@ const io = std.testing.io;
 
 const desks = @import("infrastructure/ui/support/desk.zig");
 const Desk = desks.Desk;
-const uis = @import("infrastructure/ui/toolkit/ui.zig");
+const uis = @import("infrastructure/ui/toolkit.zig").ui;
 const web = @import("web.zig");
 
 /// A screen, or one of its states, where the two differ today: what only the web writes and what only the desktop does.
@@ -173,7 +173,7 @@ fn compare(reports_of: Reports) !void {
     // The desktop, composed as `client_mode.zig` does, without queues: each call is made at once.
     var http = @import("commons/protocol/http.zig").Client.init(gpa, io, .{ .host = "127.0.0.1", .port = setup.served.server.port() });
     defer http.deinit();
-    const remotes = @import("infrastructure/http/client/remote.zig");
+    const remotes = @import("infrastructure/http/client.zig").remote;
     var remote: remotes.Remote = .{ .gpa = gpa, .transport = remotes.transportOf(&http) };
     defer remote.deinit();
     var access: @import("infrastructure/http/client/remote_access_facade.zig").RemoteAccessFacade = .{ .remote = &remote };
@@ -186,7 +186,7 @@ fn compare(reports_of: Reports) !void {
     try desk.init(false);
     defer desk.deinit();
 
-    const gates = @import("infrastructure/ui/screens/access/gate.zig");
+    const gates = @import("infrastructure/ui/screens.zig").gate;
     var gate: gates.Gate = .init(gpa, access.facade());
     defer gate.deinit();
     desk.size = whole;
@@ -195,7 +195,7 @@ fn compare(reports_of: Reports) !void {
     // What Configuração shows before anything was saved.
     try desk.application.preferences.load(null, desk.keep.allocator());
     desk.application.gate = &gate;
-    const admins = @import("infrastructure/ui/screens/admin/admin.zig");
+    const admins = @import("infrastructure/ui/screens.zig").admin;
     var admin: @import("infrastructure/http/client/remote_admin_facade.zig").RemoteAdminFacade = .{ .remote = &remote };
     var administering: admins.Administration = .init(gpa, admin.facade());
     defer administering.deinit();

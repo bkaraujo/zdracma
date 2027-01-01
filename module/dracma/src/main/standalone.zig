@@ -8,7 +8,7 @@
 const std = @import("std");
 
 const logger = @import("commons/logger.zig");
-const startup = @import("infrastructure/persistence/schema/startup.zig");
+const startup = @import("infrastructure/persistence.zig").startup;
 
 /// Scope of the log lines of this file.
 const module_name: []const u8 = "dracma";
@@ -28,7 +28,7 @@ pub fn run(init: std.process.Init, text: []const u8) !void {
     try watch.start(&holder);
     defer watch.stop();
 
-    var directory: @import("infrastructure/persistence/postgres_access_directory.zig").PostgresAccessDirectory = .{
+    var directory: @import("infrastructure/persistence.zig").PostgresAccessDirectory = .{
         .gpa = init.gpa,
         .io = init.io,
         .options = options,
@@ -39,16 +39,16 @@ pub fn run(init: std.process.Init, text: []const u8) !void {
     var reader: @TypeOf(directory) = .{ .gpa = init.gpa, .io = init.io, .options = options, .holder = &holder };
     directory.twin = &reader;
 
-    const locals = @import("infrastructure/ui/screens/facade/local/local_access_facade.zig");
+    const locals = @import("infrastructure/ui.zig");
     var access: locals.LocalAccessFacade = .{
         .use_case = .{ .directory = directory.directory() },
         .claimer = .{ .context = &holder, .take_fn = take },
         .admins = settings.admin.cpfs,
     };
-    var ledgers: @import("infrastructure/persistence/finance_ledger.zig").FinanceLedger = .{ .directory = &directory };
+    var ledgers: @import("infrastructure/persistence.zig").FinanceLedger = .{ .directory = &directory };
     var reading_access: locals.LocalAccessFacade = .{ .use_case = .{ .directory = reader.directory() } };
     var reading_ledgers: @TypeOf(ledgers) = .{ .directory = &reader, .of = &ledgers };
-    var reports: @import("infrastructure/ui/screens/facade/local/local_report_facade.zig").LocalReportFacade = .{
+    var reports: @import("infrastructure/ui.zig").LocalReportFacade = .{
         .use_case = .{ .parts = reading_ledgers.parts() },
     };
 
@@ -56,14 +56,14 @@ pub fn run(init: std.process.Init, text: []const u8) !void {
     try logger.addChannel(recent.channel());
     defer logger.removeChannel(recent.channel());
     const process = Process.begin(init.io, &recent);
-    var probe: @import("infrastructure/persistence/standalone_probe.zig").StandaloneProbe = .{
+    var probe: @import("infrastructure/persistence.zig").StandaloneProbe = .{
         .process = &process,
         .holder = &holder,
         .directory = &directory,
     };
-    var totals: @import("infrastructure/persistence/totals_recount.zig").SessionTotals = .{ .directory = &directory };
+    var totals: @import("infrastructure/persistence.zig").SessionTotals = .{ .directory = &directory };
     var recounts: @import("application/admin.zig").Recounts = .{ .keeper = totals.keeper(), .clock = process.clock() };
-    var admin: @import("infrastructure/ui/screens/facade/local/local_admin_facade.zig").LocalAdminFacade = .{
+    var admin: @import("infrastructure/ui.zig").LocalAdminFacade = .{
         .use_case = .{ .admins = settings.admin.cpfs, .sudo_ms = settings.admin.sudo_ms, .probe = probe.probe(), .recounts = &recounts },
         .verifier = .{ .context = &directory, .login_fn = signedLogin, .verify_fn = verify },
         .clock = .{ .context = &process, .now_fn = nowOf, .text_fn = aheadOf },
@@ -72,7 +72,7 @@ pub fn run(init: std.process.Init, text: []const u8) !void {
 
     logger.info(module_name, "standalone: the interface calls the use cases, no HTTP", .{});
 
-    const client = @import("infrastructure/ui/run.zig");
+    const client = @import("infrastructure/ui.zig");
     client.runWith(init, .{
         .access = access.facade(),
         .ledgers = ledgers.store(),
@@ -84,8 +84,8 @@ pub fn run(init: std.process.Init, text: []const u8) !void {
     });
 }
 
-const Process = @import("infrastructure/health/process.zig").Process;
-const Directory = @import("infrastructure/persistence/postgres_access_directory.zig").PostgresAccessDirectory;
+const Process = @import("infrastructure/health.zig").process.Process;
+const Directory = @import("infrastructure/persistence.zig").PostgresAccessDirectory;
 
 // coverage: off
 fn signedLogin(context: *anyopaque) []const u8 {
@@ -102,7 +102,7 @@ fn verify(context: *anyopaque, login: []const u8, password: []const u8) anyerror
 // coverage: off
 fn nowOf(context: *const anyopaque) i64 {
     const process: *const Process = @ptrCast(@alignCast(context));
-    const processes = @import("infrastructure/health/process.zig");
+    const processes = @import("infrastructure/health.zig").process;
     return processes.monotonicMs(process.io);
 }
 

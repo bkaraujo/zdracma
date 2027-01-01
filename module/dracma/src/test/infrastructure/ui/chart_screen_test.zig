@@ -125,7 +125,7 @@ test "a net worth below zero shows in red on the net worth screen" {
         .{ .id = ids.random(book.io), .account = charts.accountNamed(chart_, "Viagens"), .direction = .incoming, .amount = .of(9_000_000) },
     };
 
-    const actions = @import("infrastructure/ui/shell/actions.zig");
+    const actions = @import("infrastructure/ui/shell.zig").actions;
     const refused = try actions.createTransaction(book, arena.allocator(), .{
         .id = ids.random(book.io),
         .description = "Volta ao mundo",

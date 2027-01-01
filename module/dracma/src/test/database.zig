@@ -278,7 +278,7 @@ test "the screens of access, through the use case and the directory, as the user
     try expectError(error.NotSignedIn, alice.ledgers(scratch));
 }
 
-const books = @import("infrastructure/ui/shell/book.zig");
+const books = @import("infrastructure/ui/shell.zig").book;
 const stores = @import("application/ledger.zig");
 const FinanceLedger = @import("infrastructure/persistence/finance_ledger.zig").FinanceLedger;
 
@@ -668,7 +668,7 @@ test "the ledger chosen is read from and kept in the database, as its user; a re
     defer book.close();
     try std.testing.expect(alice_ledger.writable);
     try std.testing.expectEqual(5, book.ledger().chart.accounts.count());
-    const actions = @import("infrastructure/ui/shell/actions.zig");
+    const actions = @import("infrastructure/ui/shell.zig").actions;
     const calendars = @import("commons/time.zig").calendar;
     const today = (calendars.Calendar{ .io = io }).today();
     try @import("infrastructure/ui/shell/sample.zig").fill(&book, scratch, today);
@@ -921,7 +921,7 @@ test "the data of the Java become, once, a ledger of the first user that signs i
 }
 
 const Api = @import("infrastructure/http/api.zig").Api;
-const wire = @import("infrastructure/http/wire/access_wire.zig");
+const wire = @import("infrastructure/http/wire.zig").access;
 const guards = @import("infrastructure/http/server/guard.zig");
 
 /// A status the server answered, through the routes and the guard.
@@ -995,7 +995,7 @@ test "the server keeps each user to its own ledgers, over one shared pool logged
     try std.testing.expectEqual(0, (try api.decoded(wire.Settings, try api.call(.get, p ++ "/settings", bob, ""))).settings.len);
 
     // The initial administrator: the password of the configuration when the server starts; none, it is blocked.
-    const directory = @import("infrastructure/persistence/server_access_directory.zig");
+    const directory = @import("infrastructure/persistence.zig").server_access_directory;
     const admin_login = @import("application/access.zig").initial_admin_cpf;
     const first = try api.encoded(wire.Credentials{ .login = "000.000.000-00", .password = "first-secret" });
     defer owner.exec("delete from app.app_user where txt_cpf = $1", &.{admin_login}) catch {};
@@ -1073,7 +1073,7 @@ test "a user of the standalone signs in on the server: with its hash, or the fir
         try provisioning.createUser(gpa, io, owner, .{ .login = people.login(at), .name = "Someone", .password = "pencil12" });
     }
     // Bob was made before the standalone kept the hash.
-    const directory = @import("infrastructure/persistence/server_access_directory.zig");
+    const directory = @import("infrastructure/persistence.zig").server_access_directory;
     try owner.exec(directory.sql.block_user, &.{people.login(1)});
 
     var source = pg.PoolSource{ .gpa = gpa, .io = io, .options = server.options };
@@ -1108,7 +1108,7 @@ test "a user of the standalone signs in on the server: with its hash, or the fir
 /// Keeps the code of the CPF, as an administrator would, and gives what Criar usuário types.
 fn codeFor(owner: *persistence.Connection, login: []const u8) ![]const u8 {
     const signup_code = @import("application/access.zig").signup_code;
-    const directory = @import("infrastructure/persistence/server_access_directory.zig");
+    const directory = @import("infrastructure/persistence.zig").server_access_directory;
     const hash = signup_code.hash("K7QM4XPD".*);
     try owner.exec(directory.sql.keep_code, &.{ login, &hash, "3600" });
     return "K7QM-4XPD";
@@ -1251,7 +1251,7 @@ const Stress = struct {
 
     /// `writes` changes of `me` in the ledger of the first user, each read and sent again until it is kept.
     fn write(self: *Stress, arena: std.mem.Allocator, me: *const Tenant) !void {
-        const lw = @import("infrastructure/http/wire/ledger_wire.zig");
+        const lw = @import("infrastructure/http/wire.zig").ledger;
         const ledger = self.tenants[0].ledger;
         for (0..self.writes) |written| {
             var tries: usize = 0;
@@ -1422,7 +1422,7 @@ test "a ledger over the server: read with its version, one change per version, a
     defer api.deinit();
     api.use(postgres.backend());
     const p = guards.prefix;
-    const lw = @import("infrastructure/http/wire/ledger_wire.zig");
+    const lw = @import("infrastructure/http/wire.zig").ledger;
 
     var ledgers: [2]Id = undefined;
     var tokens: [2][]const u8 = undefined;
@@ -1918,7 +1918,7 @@ test "stress: the health of Administração, with the pool held by slow queries,
     var http = @import("commons/protocol/http.zig").Server.init(gpa, io, .{ .handler = .{ .context = &pool, .call = SlowRoutes.handle } });
     try http.start(0, &reactor);
     defer http.stop();
-    const process = @import("infrastructure/health/process.zig").Process.begin(io, null);
+    const process = @import("infrastructure/health.zig").process.Process.begin(io, null);
     const meter: @import("commons/protocol/http.zig").Meter = .{};
     var open = sessions.Sessions.init(gpa, io, .{});
     defer open.deinit();
@@ -2052,7 +2052,7 @@ test "stress: a pool with no room in time refuses the requests over it, and serv
     }
 }
 
-const startup = @import("infrastructure/persistence/schema/startup.zig");
+const startup = @import("infrastructure/persistence.zig").startup;
 
 /// Cuts the connection of the claim, as a restart of the server or a network that falls, and waits for it to be gone.
 fn severed(owner: *persistence.Connection, holder: *startup.Holder) !void {

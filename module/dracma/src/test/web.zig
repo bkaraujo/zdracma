@@ -100,7 +100,7 @@ pub const Setup = struct {
         const api = &self.served.api;
         const memory = @import("application/memory_access.zig");
         const fixture = @import("infrastructure/http/screens_fixture.zig");
-        const wire = @import("infrastructure/http/wire/ledger_wire.zig");
+        const wire = @import("infrastructure/http/wire.zig").ledger;
         const payloads = [_]wire.Payload{
             fixture.account(@splat(71), "Bancos", .asset, fixture.asset),
             fixture.account(@splat(72), "Inter", .bank, @splat(71)),
@@ -547,7 +547,7 @@ test "the codec of the browser reads the bytes of the server and writes them aga
     const a = arena.allocator();
     try b.go("/");
     const protobuf = @import("commons/protobuf.zig");
-    const wire = @import("infrastructure/http/wire/ledger_wire.zig");
+    const wire = @import("infrastructure/http/wire.zig").ledger;
     const leg: wire.Leg = .{ .id = @splat(9), .account = @splat(8), .direction = .outgoing, .amount = 12_345, .installment = 2, .due = -40, .realized = false, .memo = "ç" };
     const state: wire.State = .{ .version = std.math.maxInt(u64), .payloads = &.{
         .{ .change = .{ .transaction_written = .{ .id = @splat(7), .written = 1 << 60, .name = "Mercado", .date = 20_500, .installments = 3, .legs = &.{leg} } } },

@@ -192,7 +192,7 @@ test "the actions open their dialogs, and Escape takes them away" {
     try desk.example(.home);
     const dialogs = [_]struct { Screen, []const u8 }{ .{ .statement, "entry" }, .{ .projects, "project" }, .{ .chart, "account" } };
 
-    const uis = @import("infrastructure/ui/toolkit/ui.zig");
+    const uis = @import("infrastructure/ui/toolkit.zig").ui;
     for (dialogs) |item| {
         desk.application.shell.screen = item[0];
         try desk.draw();

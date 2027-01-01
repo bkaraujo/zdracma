@@ -2,7 +2,7 @@
 //! written are listed) and a keyboard layout of a few keys, with one dead key.
 const std = @import("std");
 
-const events = @import("infrastructure/ui/platform/event.zig");
+const events = @import("infrastructure/ui/platform.zig").event;
 const clipboard = @import("infrastructure/ui/platform/linux/clipboard.zig");
 const keyboard = @import("infrastructure/ui/platform/linux/keyboard.zig");
 const sessions = @import("infrastructure/ui/platform/linux/session.zig");

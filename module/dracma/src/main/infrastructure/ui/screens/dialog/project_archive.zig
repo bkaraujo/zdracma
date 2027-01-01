@@ -6,8 +6,8 @@ const Project = @import("application/records.zig").Project;
 const ids = @import("domain/shared.zig").id;
 const Id = ids.Id;
 const Context = @import("infrastructure/ui/screens/context.zig").Context;
-const Theme = @import("infrastructure/ui/toolkit/theme.zig").Theme;
-const Ui = @import("infrastructure/ui/toolkit/ui.zig").Ui;
+const Theme = @import("infrastructure/ui/toolkit.zig").theme.Theme;
+const Ui = @import("infrastructure/ui/toolkit.zig").ui.Ui;
 
 /// The dialog between frames; it only asks, and the screen archives.
 pub const Archive = struct {
@@ -21,20 +21,20 @@ pub const Archive = struct {
         const messages = @import("domain/shared.zig").messages;
         const title = try messages.fill(context.scratch, "projects.ui.archive.title", &.{.{ .name = "name", .value = .{ .text = project.name } }});
 
-        const dialogs = @import("infrastructure/ui/widgets/dialog.zig");
+        const dialogs = @import("infrastructure/ui/widgets.zig").dialog;
         if (try dialogs.begin(ui, theme, .{ .name = "archive" }, title, 480)) self.confirming = null;
 
         const left = try context.amount(project.balance());
         const first = messages.text("projects.ui.archive.first");
 
-        const texts = @import("infrastructure/ui/widgets/text.zig");
+        const texts = @import("infrastructure/ui/widgets.zig").text;
         try texts.label(ui, theme, .{ .name = "text" }, first, .{ .kind = .muted, .width = .{ .grow = 1 } });
         const second = try messages.fill(context.scratch, "projects.ui.archive.second", &.{.{ .name = "balance", .value = .{ .text = left } }});
         try texts.label(ui, theme, .{ .name = "left" }, second, .{ .kind = .muted, .width = .{ .grow = 1 } });
         try dialogs.foot(ui);
         try dialogs.actions(ui, theme);
 
-        const buttons = @import("infrastructure/ui/widgets/button.zig");
+        const buttons = @import("infrastructure/ui/widgets.zig").button;
         if (try buttons.button(ui, theme, .{ .name = "cancel" }, messages.text("ui.common.cancel"), .{})) self.confirming = null;
         const pressed = try buttons.button(ui, theme, .{ .name = "save" }, messages.text("projects.ui.archive"), .{ .kind = .primary });
         try ui.close();

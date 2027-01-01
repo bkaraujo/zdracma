@@ -109,7 +109,7 @@ pub const Api = struct {
         try target(arena, &request);
         try request.headers.add(arena, "content-type", "application/x-protobuf");
         if (token) |given| try request.headers.add(arena, "authorization", try std.fmt.allocPrint(arena, "Bearer {s}", .{given}));
-        if (self.views.len > 0) try request.headers.add(arena, @import("infrastructure/http/wire/view_wire.zig").field, self.views);
+        if (self.views.len > 0) try request.headers.add(arena, @import("infrastructure/http/wire.zig").view.field, self.views);
         const next: http.Next = .{ .filters = &filters, .handler = self.dispatcher.handler() };
         return next.run(arena, &request);
     }

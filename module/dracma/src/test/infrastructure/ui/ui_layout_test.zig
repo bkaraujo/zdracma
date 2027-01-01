@@ -2,7 +2,7 @@ const std = @import("std");
 const equal = std.testing.expectEqual;
 const gpa = std.testing.allocator;
 
-const commands = @import("infrastructure/ui/gfx/commands.zig");
+const commands = @import("infrastructure/ui/gfx.zig").commands;
 const Rect = commands.Rect;
 const layouts = @import("infrastructure/ui/toolkit/layout.zig");
 const Box = layouts.Box;

@@ -6,10 +6,10 @@ const io = std.testing.io;
 const strings = std.testing.expectEqualStrings;
 
 const events = @import("domain/replication.zig").event;
-const stores = @import("infrastructure/persistence/settings_file.zig");
-const platforms = @import("infrastructure/ui/platform/app.zig");
-const uis = @import("infrastructure/ui/toolkit/ui.zig");
-const toasts = @import("infrastructure/ui/widgets/toast.zig");
+const stores = @import("infrastructure/persistence.zig").settings_file;
+const platforms = @import("infrastructure/ui/platform.zig").app;
+const uis = @import("infrastructure/ui/toolkit.zig").ui;
+const toasts = @import("infrastructure/ui/widgets.zig").toast;
 const desks = @import("support/desk.zig");
 const Desk = desks.Desk;
 const fake = @import("support/fake.zig");
@@ -55,12 +55,12 @@ test "the notices: past the limit the oldest goes; each goes when its time is ov
 fn lineOf(desk: *Desk) ![2]i32 {
     var arena = std.heap.ArenaAllocator.init(gpa);
     defer arena.deinit();
-    const themes = @import("infrastructure/ui/toolkit/theme.zig");
+    const themes = @import("infrastructure/ui/toolkit.zig").theme;
     const ui = &desk.application.ui;
     const area = ui.area.?;
     try ui.begin(arena.allocator(), area, ui.scale);
     try desk.application.preferences.toasts.describe(ui, themes.of(.light), desk.now);
-    var list: @import("infrastructure/ui/gfx/commands.zig").List = .empty;
+    var list: @import("infrastructure/ui/gfx.zig").commands.List = .empty;
     try ui.end(&list);
     const part = desk.rect(shown.at(0).child("time").child("left"));
     for (try list.finish()) |command| {
@@ -186,7 +186,7 @@ test "Configuração: a time out of range is refused; saved, the notice shows wh
     try equal(toasts.Place.top_left, list.place);
     try equal(@as(u8, 1), list.count);
 
-    const preferences = @import("infrastructure/ui/screens/form/preferences.zig");
+    const preferences = @import("infrastructure/ui/screens.zig").preferences;
     try strings(preferences.saved, list.text(0));
     try desk.check("settings", canvas.surface());
     const stored = try stores.load(io, desk.tmp.dir, desk.keep.allocator());
@@ -228,11 +228,11 @@ test "Configuração without a folder still applies what was set; a folder that 
     try equal(@as(u8, 3), desk.application.preferences.toasts.limit);
 }
 
-fn nothing(_: *anyopaque, _: std.mem.Allocator, _: platforms.Frame) anyerror![]const @import("infrastructure/ui/gfx/commands.zig").Command {
+fn nothing(_: *anyopaque, _: std.mem.Allocator, _: platforms.Frame) anyerror![]const @import("infrastructure/ui/gfx.zig").commands.Command {
     return &.{};
 }
 
-fn ignore(_: *anyopaque, _: @import("infrastructure/ui/platform/event.zig").Event, _: platforms.Host) anyerror!bool {
+fn ignore(_: *anyopaque, _: @import("infrastructure/ui/platform.zig").event.Event, _: platforms.Host) anyerror!bool {
     return false;
 }
 

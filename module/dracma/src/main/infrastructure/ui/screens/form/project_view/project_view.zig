@@ -1,0 +1,191 @@
+//! The functions of `screens/form/project_view`; the types name the ones that are their methods.
+const std = @import("std");
+
+const records = @import("application/records.zig");
+const Project = records.Project;
+const date = @import("commons/time.zig").date;
+const messages = @import("domain/shared.zig").messages;
+const money = @import("domain/shared.zig").money;
+const Money = money.Money;
+const contexts = @import("infrastructure/ui/screens/context.zig");
+const Context = contexts.Context;
+const types = @import("infrastructure/ui/screens/form/project_view/types.zig");
+const Pressed = types.Pressed;
+const View = types.View;
+const themes = @import("infrastructure/ui/toolkit.zig").theme;
+const Theme = themes.Theme;
+const uis = @import("infrastructure/ui/toolkit.zig").ui;
+const Ui = uis.Ui;
+const cards = @import("infrastructure/ui/widgets.zig").card;
+const tables = @import("infrastructure/ui/widgets.zig").table;
+const texts = @import("infrastructure/ui/widgets.zig").text;
+
+/// The columns of what each group of expense expects and spent, by the indexes `groupTable` uses.
+const group_columns = [_]tables.Column{
+    .{ .title = messages.text("projects.ui.group"), .width = .{ .grow = 100 } },
+    .{ .title = messages.text("projects.ui.expected"), .width = .{ .upto = .{ .most = 140, .weight = 140 } }, .alignment = .right },
+    .{ .title = messages.text("projects.ui.used"), .width = .{ .upto = .{ .most = 140, .weight = 140 } }, .alignment = .right },
+    .{ .title = messages.text("projects.ui.balance"), .width = .{ .upto = .{ .most = 140, .weight = 140 } }, .alignment = .right },
+    .{ .title = messages.text("projects.ui.progress"), .width = .{ .upto = .{ .most = 110, .weight = 110 } }, .alignment = .right },
+};
+
+/// The columns of the items, which their foot (`total`) follows too.
+const item_columns = [_]tables.Column{
+    .{ .title = messages.text("projects.ui.item.description"), .width = .{ .grow = 100 } },
+    .{ .title = messages.text("projects.ui.item.category"), .width = .{ .grow = 100 } },
+    .{ .title = messages.text("projects.ui.item.expected"), .width = .{ .upto = .{ .most = 140, .weight = 140 } }, .alignment = .right },
+    .{ .title = messages.text("projects.ui.item.used"), .width = .{ .upto = .{ .most = 140, .weight = 140 } }, .alignment = .right },
+    .{ .title = messages.text("projects.ui.item.entries"), .width = .{ .upto = .{ .most = 120, .weight = 120 } }, .alignment = .right },
+};
+
+/// How far a project went, in hundredths of a percent of what it expects, as a part of the bar: at most the whole.
+pub fn part(progress: u32) f32 {
+    return @as(f32, @floatFromInt(@min(progress, 10_000))) / 10_000;
+}
+
+/// A thin bar filled to `done`.
+pub fn bar(ui: *Ui, theme: *const Theme, key: uis.Key, done: f32) !void {
+    const height = @max(ui.px(6), 1);
+    _ = try ui.leaf(key, .{ .width = .{ .grow = 1 }, .height = .{ .fixed = height } });
+    const radius: u16 = @intCast(@divFloor(height, 2));
+    try ui.paint(.{ .fill = .{ .color = theme.palette.pressed, .radius = radius } });
+    const span: uis.Span = .{ .left = 0, .top = 0, .right = done, .bottom = 1 };
+    try ui.paint(.{ .patch = .{ .span = span, .color = theme.palette.accent, .radius = radius } });
+}
+
+pub fn build(self: *View, ui: *Ui, theme: *const Theme, context: *Context, project: *const Project) !Pressed {
+    _ = try ui.open(.{ .name = "detail" }, .{ .width = .{ .grow = 69 }, .height = .{ .grow = 1 }, .gap = ui.px(theme.space.large) });
+    var pressed = try head(ui, theme, context, project);
+    if (project.archived) |day| try banner(ui, theme, context, day);
+    try figuresOf(ui, theme, context, project);
+    try groupTable(self, ui, theme, context, project);
+    if (try itemTable(self, ui, theme, context, project)) |item| pressed = .{ .item = item };
+    try ui.close();
+    return pressed;
+}
+
+fn groupTable(self: *View, ui: *Ui, theme: *const Theme, context: *Context, project: *const Project) !void {
+    _ = try ui.open(.{ .name = "by_group" }, .{ .width = .{ .grow = 1 }, .height = .{ .grow = 1 }, .gap = ui.px(theme.space.small) });
+    try texts.label(ui, theme, .{ .name = "title" }, messages.text("projects.ui.spends"), .{ .kind = .strong });
+    const range = try tables.begin(ui, theme, .{ .name = "groups" }, &group_columns, &self.groups, project.spends.len);
+    for (project.spends[range.first..range.end], range.first..) |spend, index| {
+        _ = try tables.row(ui, theme, index, false);
+        try tables.cell(ui, theme, &group_columns, 0, spend.name);
+        try tables.cell(ui, theme, &group_columns, 1, try context.amount(spend.expected));
+        try tables.cell(ui, theme, &group_columns, 2, try context.amount(spend.used));
+        const left = spend.balance();
+        try tables.coloredCell(ui, theme, &group_columns, 3, try context.amount(left), tone(theme, left));
+        try tables.cell(ui, theme, &group_columns, 4, try contexts.percent(context.scratch, spend.used.cents, spend.expected.cents));
+        try tables.endRow(ui);
+    }
+    try tables.end(ui);
+    try ui.close();
+}
+
+// parameters: 5
+/// The item clicked.
+fn itemTable(self: *View, ui: *Ui, theme: *const Theme, context: *Context, project: *const Project) !?records.Item {
+    _ = try ui.open(.{ .name = "by_item" }, .{ .width = .{ .grow = 1 }, .height = .{ .grow = 1 }, .gap = ui.px(theme.space.small) });
+    try texts.label(ui, theme, .{ .name = "title" }, messages.text("projects.ui.items"), .{ .kind = .strong });
+    var clicked: ?records.Item = null;
+    const range = try tables.begin(ui, theme, .{ .name = "items" }, &item_columns, &self.items, project.items.len);
+    for (project.items[range.first..range.end], range.first..) |item, index| {
+        if ((try tables.row(ui, theme, index, false)).clicked) clicked = item;
+        try tables.cell(ui, theme, &item_columns, 0, item.description);
+        try tables.cell(ui, theme, &item_columns, 1, context.name(item.account));
+        try tables.cell(ui, theme, &item_columns, 2, try context.amount(item.expected));
+        const over = tone(theme, item.balance());
+        try tables.coloredCell(ui, theme, &item_columns, 3, try context.amount(item.used), over);
+        try tables.cell(ui, theme, &item_columns, 4, try std.fmt.allocPrint(context.scratch, "{d}", .{item.entries}));
+        try tables.endRow(ui);
+    }
+    try tables.end(ui);
+    try total(ui, theme, context, project);
+    try ui.close();
+    return clicked;
+}
+
+fn tone(theme: *const Theme, left: Money) uis.Color {
+    return if (left.cents < 0) theme.palette.negative else theme.palette.text;
+}
+
+/// The foot of the items: what they expect and used, under their columns.
+fn total(ui: *Ui, theme: *const Theme, context: *Context, found: *const Project) !void {
+    const padding: uis.Insets = .symmetric(ui.px(theme.space.medium), 0);
+    _ = try ui.open(.{ .name = "total" }, .{ .axis = .row, .width = .{ .grow = 1 }, .padding = padding });
+    const strong: texts.Options = .{ .kind = .strong, .width = item_columns[0].size(ui) };
+    try texts.label(ui, theme, .{ .index = 0 }, messages.text("projects.ui.total"), strong);
+    try texts.label(ui, theme, .{ .index = 1 }, "", .{ .width = item_columns[1].size(ui) });
+    for ([_]Money{ found.expected, found.used }, 2..) |value, index| {
+        const options: texts.Options = .{ .kind = .strong, .width = item_columns[index].size(ui), .alignment = .right };
+        try texts.label(ui, theme, .{ .index = index }, try context.amount(value), options);
+    }
+    const count = try std.fmt.allocPrint(context.scratch, "{d}", .{found.transactions});
+    try texts.label(ui, theme, .{ .index = 4 }, count, .{ .kind = .strong, .width = item_columns[4].size(ui), .alignment = .right });
+    try ui.close();
+}
+
+// parameters: 4
+fn head(ui: *Ui, theme: *const Theme, context: *Context, project: *const Project) !Pressed {
+    _ = try ui.open(.{ .name = "head" }, .{ .axis = .row, .width = .{ .grow = 1 }, .cross = .center, .gap = ui.px(theme.space.medium) });
+    _ = try ui.open(.{ .name = "names" }, .{ .width = .{ .grow = 1 } });
+    try texts.label(ui, theme, .{ .name = "group" }, try captionOf(context, project), .{ .kind = .caption });
+    try texts.label(ui, theme, .{ .name = "name" }, project.name, .{ .kind = .title, .width = .{ .grow = 1 } });
+    try ui.close();
+    const pressed = try tools(ui, theme, project.archived != null);
+    try ui.close();
+    return pressed;
+}
+
+fn captionOf(context: *Context, project: *const Project) ![]const u8 {
+    if (project.group == null) return messages.text("projects.ui.group.none");
+    return messages.fill(context.scratch, "projects.ui.group.named", &.{.{ .name = "name", .value = .{ .text = project.group_name } }});
+}
+
+/// Reabrir an archived project; arquivar, editar or add an item to an open one.
+fn tools(ui: *Ui, theme: *const Theme, archived: bool) !Pressed {
+    const buttons = @import("infrastructure/ui/widgets.zig").button;
+    if (archived) {
+        const reopened = try buttons.button(ui, theme, .{ .name = "reopen" }, messages.text("projects.ui.reopen"), .{ .kind = .primary });
+        return if (reopened) .reopen else .none;
+    }
+    var pressed: Pressed = .none;
+    if (try buttons.button(ui, theme, .{ .name = "archive" }, messages.text("projects.ui.archive"), .{})) pressed = .archive;
+    if (try buttons.button(ui, theme, .{ .name = "edit" }, messages.text("projects.ui.edit"), .{})) pressed = .edit;
+    if (try buttons.button(ui, theme, .{ .name = "add" }, messages.text("projects.ui.item.new"), .{ .kind = .primary })) pressed = .add;
+    return pressed;
+}
+
+fn banner(ui: *Ui, theme: *const Theme, context: *Context, day: date.Date) !void {
+    const when = try contexts.day(context.scratch, day);
+    const text = try messages.fill(context.scratch, "projects.ui.banner.short", &.{.{ .name = "day", .value = .{ .text = when } }});
+    const lines = messages.text("projects.ui.banner.lines");
+    try cards.begin(ui, theme, .{ .name = "archived" }, .{});
+    try texts.label(ui, theme, .{ .name = "text" }, text, .{ .kind = .strong, .width = .{ .grow = 1 } });
+    try texts.label(ui, theme, .{ .name = "lines" }, lines, .{ .kind = .muted, .width = .{ .grow = 1 } });
+    try cards.end(ui);
+}
+
+fn figuresOf(ui: *Ui, theme: *const Theme, context: *Context, found: *const Project) !void {
+    const left = found.balance();
+    const items = try counted(context, found.items.len, "projects.ui.items");
+    const share = try contexts.percent(context.scratch, found.used.cents, found.expected.cents);
+    const spent = try messages.fill(context.scratch, "projects.ui.share", &.{.{ .name = "share", .value = .{ .text = share } }});
+    const touched = try counted(context, found.touched, "projects.ui.touched");
+    _ = try ui.open(.{ .name = "figures" }, .{ .axis = .row, .width = .{ .grow = 1 }, .cross = .stretch, .gap = ui.px(theme.space.large) });
+    const planned = messages.text("projects.ui.expected");
+    try cards.stat(ui, theme, .{ .name = "expected" }, .{ .label = planned, .value = try context.amount(found.expected), .note = items });
+    const gone = messages.text("projects.ui.used");
+    try cards.stat(ui, theme, .{ .name = "spent" }, .{ .label = gone, .value = try context.amount(found.used), .note = spent });
+    const balance = messages.text("projects.ui.balance");
+    const stat: cards.Stat = .{ .label = balance, .value = try context.amount(left), .color = tone(theme, left), .note = touched };
+    try cards.stat(ui, theme, .{ .name = "left" }, stat);
+    try ui.close();
+}
+
+/// The message `key` for one ("1 item") or for `count` ("3 itens").
+fn counted(context: *Context, count: usize, comptime key: []const u8) ![]const u8 {
+    const number: u32 = @intCast(count);
+    if (count == 1) return messages.fill(context.scratch, key ++ ".one", &.{.{ .name = "count", .value = .{ .plain = number } }});
+    return messages.fill(context.scratch, key ++ ".many", &.{.{ .name = "count", .value = .{ .plain = number } }});
+}

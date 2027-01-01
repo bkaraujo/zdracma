@@ -38,6 +38,9 @@ Exceção só por comentário `// <chave>: N` no lugar (não existe para camadas
   (`domain/shared/messages.zig`) no Zig e `App.t` na web; nunca escrito no código. Dono; check (o build falha se a chave faltar, não se houver
   texto fixo). As telas e a web mostram o `pt_BR` do binário.
 - **Extensão:** struct com vtable (`{ context, fn }`).
+- **Arquivos de um assunto:** `<assunto>.zig` é a interface; em `<assunto>/`, `types.zig` só tem tipos, que apontam para os seus métodos, e os
+  outros só têm funções. Até umas 60 linhas, tudo num arquivo só. Quem é de fora da parte importa só o arquivo público dela. Dono; check (`layer`), menos a
+  separação entre tipos e funções.
 
 ## Concorrência e banco
 

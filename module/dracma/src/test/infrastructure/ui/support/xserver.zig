@@ -5,7 +5,7 @@ const std = @import("std");
 const gpa = std.testing.allocator;
 
 const compositor = @import("compositor.zig");
-const events = @import("infrastructure/ui/platform/event.zig");
+const events = @import("infrastructure/ui/platform.zig").event;
 const keyboard = @import("infrastructure/ui/platform/linux/keyboard.zig");
 const inputs = @import("infrastructure/ui/platform/x11/input.zig");
 const protocol = @import("infrastructure/ui/platform/x11/protocol.zig");

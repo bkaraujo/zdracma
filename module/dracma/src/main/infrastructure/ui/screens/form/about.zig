@@ -1,7 +1,7 @@
 //! Sobre, a tab of Configuração: the version of the format on disk, where the book lives and the font's license.
 const messages = @import("domain/shared.zig").messages;
-const themes = @import("infrastructure/ui/toolkit/theme.zig");
-const uis = @import("infrastructure/ui/toolkit/ui.zig");
+const themes = @import("infrastructure/ui/toolkit.zig").theme;
+const uis = @import("infrastructure/ui/toolkit.zig").ui;
 const Ui = uis.Ui;
 
 /// The label and the text of each line, in the order shown.
@@ -14,10 +14,10 @@ const lines = [_][2][]const u8{
 };
 
 pub fn build(ui: *Ui, theme: *const themes.Theme) !void {
-    const cards = @import("infrastructure/ui/widgets/card.zig");
+    const cards = @import("infrastructure/ui/widgets.zig").card;
     try cards.begin(ui, theme, .{ .name = "about" }, .{});
 
-    const texts = @import("infrastructure/ui/widgets/text.zig");
+    const texts = @import("infrastructure/ui/widgets.zig").text;
     for (lines, 0..) |line, index| {
         _ = try ui.open(.{ .index = index }, .{ .width = .{ .grow = 1 }, .gap = ui.px(theme.space.small) });
         try texts.label(ui, theme, .{ .name = "label" }, line[0], .{ .kind = .tag });

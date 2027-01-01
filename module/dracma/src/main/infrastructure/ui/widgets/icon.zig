@@ -1,8 +1,8 @@
 //! Buttons of one icon drawn in lines, for the tools of a table's row: a green "+" to add, a pencil to edit, a
 //! padlock closed (to inactivate) or open (to reactivate), a red trash can to delete, two links of a chain to link, a
 //! bent arrow back to reverse, and an "x" to close. A click, or Enter or Space while focused, acts.
-const themes = @import("infrastructure/ui/toolkit/theme.zig");
-const uis = @import("infrastructure/ui/toolkit/ui.zig");
+const themes = @import("infrastructure/ui/toolkit.zig").theme;
+const uis = @import("infrastructure/ui/toolkit.zig").ui;
 const Ui = uis.Ui;
 
 /// What the button does, which gives its drawing (`strokesOf`) and its color (`colorOf`).

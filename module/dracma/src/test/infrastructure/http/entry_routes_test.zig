@@ -7,8 +7,8 @@ const memory = @import("../../application/memory_access.zig");
 const Api = @import("api.zig").Api;
 const http = @import("commons/protocol/http.zig");
 const ids = @import("domain/shared.zig").id;
-const wire = @import("infrastructure/http/wire/entry_wire.zig");
-const screen_wire = @import("infrastructure/http/wire/screen_wire.zig");
+const screen_wire = @import("infrastructure/http/wire.zig").screen;
+const wire = @import("infrastructure/http/wire.zig").entry;
 const fixture = @import("screens_fixture.zig");
 
 const sofa: ids.Id = @splat(61);
@@ -31,7 +31,7 @@ fn refusedWith(api: *Api, expected: http.Status, key: []const u8, response: anyt
     const answered = try response;
     try equal(expected, answered.status);
 
-    const refusals = @import("infrastructure/http/wire/access_wire.zig");
+    const refusals = @import("infrastructure/http/wire.zig").access;
     try equalText(key, (try api.decoded(refusals.Refused, answered)).key);
 }
 
@@ -209,7 +209,7 @@ test "the drawer: Estornar an installment and take it back; a line of a closed m
     entry = try read(&api, bruno, id);
     try equal(@as(usize, 0), entry.undoings.len);
 
-    const ledger_wire = @import("infrastructure/http/wire/ledger_wire.zig");
+    const ledger_wire = @import("infrastructure/http/wire.zig").ledger;
     const close = [_]ledger_wire.Payload{.{ .change = .{ .ledger_closed = .{ .period = .{ .year = 2026, .month = 11 } } } }};
     const changes = try api.route("/ledgers/{s}/changes", memory.casa);
     const closed = try api.call(.post, changes, bruno, try api.encoded(ledger_wire.Change{ .version = api.memory.version, .payloads = &close }));

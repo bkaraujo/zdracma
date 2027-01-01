@@ -9,9 +9,9 @@ const entry = @import("infrastructure/ui/screens/access/entry.zig");
 const gates = @import("infrastructure/ui/screens/access/gate.zig");
 const Gate = gates.Gate;
 const Here = gates.Here;
-const uis = @import("infrastructure/ui/toolkit/ui.zig");
-const buttons = @import("infrastructure/ui/widgets/button.zig");
-const texts = @import("infrastructure/ui/widgets/text.zig");
+const uis = @import("infrastructure/ui/toolkit.zig").ui;
+const buttons = @import("infrastructure/ui/widgets.zig").button;
+const texts = @import("infrastructure/ui/widgets.zig").text;
 
 pub fn build(gate: *Gate, here: Here) !void {
     const ui = here.ui;
@@ -26,7 +26,7 @@ pub fn build(gate: *Gate, here: Here) !void {
     const outer: uis.Box = .{ .width = .{ .grow = 1 }, .height = .{ .grow = 1 }, .cross = .center, .padding = padding };
     const main: uis.Box = .{ .width = .{ .grow = 1 }, .max = .{ ui.px(880), std.math.maxInt(i32) }, .gap = ui.px(20) };
 
-    const scrollers = @import("infrastructure/ui/widgets/scroller.zig");
+    const scrollers = @import("infrastructure/ui/widgets.zig").scroller;
     try scrollers.begin(ui, .{ .name = "scroll" }, outer, main, &gate.offset);
     try texts.label(ui, theme, .{ .name = "title" }, messages.text("access.ui.choose.title"), .{ .kind = .heading });
     if (gate.lists.failed) try entry.refusal(here, try here.said(.rule("storage.unavailable")));
@@ -56,7 +56,7 @@ fn header(gate: *const Gate, here: Here) !bool {
     const side: uis.Size = .{ .fixed = ui.px(28) };
     _ = try ui.leaf(.{ .name = "logo" }, .{ .width = side, .height = side });
 
-    const images = @import("infrastructure/ui/gfx/images.zig");
+    const images = @import("infrastructure/ui/gfx.zig").images;
     try ui.paint(.{ .image = images.logo });
     try texts.label(ui, theme, .{ .name = "name" }, "Dracma", .{ .kind = .strong });
     _ = try ui.leaf(.{ .name = "space" }, .{ .width = .{ .grow = 1 } });
@@ -75,7 +75,7 @@ fn invitations(gate: *Gate, here: Here, list: []const access.Invitation) !void {
     const ui = here.ui;
     const theme = here.theme;
 
-    const cards = @import("infrastructure/ui/widgets/card.zig");
+    const cards = @import("infrastructure/ui/widgets.zig").card;
     try cards.begin(ui, theme, .{ .name = "invitations" }, .{ .highlight = true });
     try texts.label(ui, theme, .{ .name = "title" }, messages.text("access.ui.invitation.title"), .{ .kind = .strong });
     var replied: ?struct { access.Invitation, bool } = null;
@@ -135,7 +135,7 @@ fn card(here: Here, index: usize, ledger: access.Ledger) !bool {
     try texts.label(ui, theme, .{ .name = "name" }, ledger.name, .{ .kind = .strong, .width = .{ .grow = 1 } });
     _ = try ui.open(.{ .name = "facts" }, .{ .axis = .row, .cross = .center, .gap = ui.px(8) });
 
-    const badges = @import("infrastructure/ui/widgets/badge.zig");
+    const badges = @import("infrastructure/ui/widgets.zig").badge;
     try badges.badge(ui, theme, .{ .name = "role" }, ledger.role.name(), .accent);
     const one = messages.text("access.ui.choose.members.one");
     const count = if (ledger.members == 1) one else try messages.fill(here.scratch, "access.ui.choose.members.many", &.{
@@ -153,7 +153,7 @@ fn novel(gate: *Gate, here: Here) !void {
     const ui = here.ui;
     const theme = here.theme;
 
-    const cards = @import("infrastructure/ui/widgets/card.zig");
+    const cards = @import("infrastructure/ui/widgets.zig").card;
     try cards.begin(ui, theme, .{ .name = "new" }, .{});
     try texts.label(ui, theme, .{ .name = "title" }, messages.text("access.ui.ledger.new"), .{ .kind = .strong });
     try texts.label(ui, theme, .{ .name = "text" }, messages.text("access.ui.ledger.new.text"), .{ .kind = .muted });

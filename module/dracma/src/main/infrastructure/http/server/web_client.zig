@@ -7,17 +7,17 @@
 const std = @import("std");
 
 const web = @import("commons/web.zig");
-const web_schema = @import("infrastructure/http/wire/web_schema.zig");
+const web_schema = @import("infrastructure/http/wire.zig").web_schema;
 
 /// The text of `wire.js`: the messages of the API by group, for the scripts of the web client.
 const wire_js = web_schema.script("Wire", .{
-    .access = @import("infrastructure/http/wire/access_wire.zig"),
-    .ledger = @import("infrastructure/http/wire/ledger_wire.zig"),
-    .screen = @import("infrastructure/http/wire/screen_wire.zig"),
-    .entry = @import("infrastructure/http/wire/entry_wire.zig"),
-    .report = @import("infrastructure/http/wire/report_wire.zig"),
-    .import = @import("infrastructure/http/wire/import_wire.zig"),
-    .admin = @import("infrastructure/http/wire/admin_wire.zig"),
+    .access = @import("infrastructure/http/wire.zig").access,
+    .ledger = @import("infrastructure/http/wire.zig").ledger,
+    .screen = @import("infrastructure/http/wire.zig").screen,
+    .entry = @import("infrastructure/http/wire.zig").entry,
+    .report = @import("infrastructure/http/wire.zig").report,
+    .import = @import("infrastructure/http/wire.zig").import,
+    .admin = @import("infrastructure/http/wire.zig").admin,
 });
 
 /// The file written at compile time.

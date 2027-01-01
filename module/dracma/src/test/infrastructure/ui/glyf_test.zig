@@ -2,7 +2,7 @@ const std = @import("std");
 const equal = std.testing.expectEqual;
 const gpa = std.testing.allocator;
 
-const fonts = @import("infrastructure/ui/gfx/font/font.zig");
+const fonts = @import("infrastructure/ui/gfx.zig").font;
 const outlines = @import("infrastructure/ui/gfx/font/outline.zig");
 const Point = outlines.Point;
 const sfnt = @import("support/sfnt.zig");
@@ -18,7 +18,7 @@ fn outlineOf(arena: std.mem.Allocator, made: sfnt.Font, glyph: u16, out: *outlin
 }
 
 test "Liberation Sans: simple and composite glyphs" {
-    const embedded = @import("infrastructure/ui/gfx/font/embedded.zig");
+    const embedded = @import("infrastructure/ui/gfx.zig").embedded;
     const font: fonts.Font = try .parse(embedded.regular);
     var outline: outlines.Outline = .{};
     defer outline.deinit(gpa);

@@ -2,8 +2,8 @@ const std = @import("std");
 const equal = std.testing.expectEqual;
 const expect = std.testing.expect;
 
-const uis = @import("infrastructure/ui/toolkit/ui.zig");
-const dropdowns = @import("infrastructure/ui/widgets/dropdown.zig");
+const uis = @import("infrastructure/ui/toolkit.zig").ui;
+const dropdowns = @import("infrastructure/ui/widgets.zig").dropdown;
 const Dropdown = dropdowns.Dropdown;
 const fake = @import("support/fake.zig");
 const screens = @import("support/screen.zig");

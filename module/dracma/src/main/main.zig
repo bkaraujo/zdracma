@@ -26,11 +26,11 @@ pub fn main(init: std.process.Init) !void {
     defer closeLog(&file);
 
     // Without a configuration to read, the book of this device.
-    const text = start.text orelse return @import("infrastructure/ui/run.zig").run(init);
+    const text = start.text orelse return @import("infrastructure/ui.zig").run(init);
     if (start.mode == .client) return @import("client_mode.zig").run(init, text);
     if (has_server) {
         if (start.mode == .standalone) return @import("standalone.zig").run(init, text);
-        try @import("infrastructure/http/server/run.zig").run(init, text, null);
+        try @import("infrastructure/http/server.zig").run(init, text, null);
     }
 }
 

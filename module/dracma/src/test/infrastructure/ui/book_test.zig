@@ -6,9 +6,9 @@ const io = std.testing.io;
 
 const statements = @import("domain/ledger.zig").statement;
 const ids = @import("domain/shared.zig").id;
-const actions = @import("infrastructure/ui/shell/actions.zig");
-const books = @import("infrastructure/ui/shell/book.zig");
-const homes = @import("infrastructure/ui/shell/home.zig");
+const actions = @import("infrastructure/ui/shell.zig").actions;
+const books = @import("infrastructure/ui/shell.zig").book;
+const homes = @import("infrastructure/ui/shell.zig").home;
 const samples = @import("infrastructure/ui/shell/sample.zig");
 
 test "the home is in XDG_DATA_HOME, else under HOME" {
@@ -191,7 +191,6 @@ test "two books opened at the same place and version are not taken for one" {
 }
 
 test "a change the disk refuses is said, and neither the ledger nor the journal has it" {
-    const journals = @import("infrastructure/persistence/journal.zig");
     var tmp = std.testing.tmpDir(.{});
     defer tmp.cleanup();
     var arena: std.heap.ArenaAllocator = .init(gpa);
@@ -204,8 +203,10 @@ test "a change the disk refuses is said, and neither the ledger nor the journal 
         .type = .asset,
         .parent = samples.rootOf(&book.ledger().chart, .asset),
     };
-    defer journals.forced_failures = 0;
-    journals.forced_failures = 1;
+
+    const writing = @import("infrastructure/persistence/journal/journal.zig");
+    defer writing.forced_failures = 0;
+    writing.forced_failures = 1;
     try std.testing.expectEqualStrings("ledger.write.disk", (try actions.createAccount(&book, a, spec)).?.key);
     try expect(book.ledger().chart.find(spec.id) == null);
     var none: std.testing.FailingAllocator = .init(gpa, .{ .fail_index = 0 });

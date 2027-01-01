@@ -8,7 +8,7 @@ const memory = @import("../../application/memory_access.zig");
 const Api = @import("api.zig").Api;
 const http = @import("commons/protocol/http.zig");
 const ids = @import("domain/shared.zig").id;
-const wire = @import("infrastructure/http/wire/report_wire.zig");
+const wire = @import("infrastructure/http/wire.zig").report;
 const fixture = @import("screens_fixture.zig");
 
 /// Casa with what the fixture writes, and Bruno's token.
@@ -39,7 +39,7 @@ fn refused(api: *Api, bruno: []const u8, comptime rest: []const u8, key: []const
     const answered = try api.call(.get, try pathOf(api, rest, .{}), bruno, "");
     try equal(http.Status.unprocessable_content, answered.status);
 
-    const refusals = @import("infrastructure/http/wire/access_wire.zig");
+    const refusals = @import("infrastructure/http/wire.zig").access;
     try equalText(key, (try api.decoded(refusals.Refused, answered)).key);
 }
 

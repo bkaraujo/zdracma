@@ -8,7 +8,7 @@ const updates = @import("domain/ledger.zig").transaction.update;
 const Id = @import("domain/shared.zig").id.Id;
 const Refusal = @import("domain/shared.zig").refusal.Refusal;
 const Context = @import("infrastructure/ui/screens/context.zig").Context;
-const actions = @import("infrastructure/ui/shell/actions.zig");
+const actions = @import("infrastructure/ui/shell.zig").actions;
 
 pub fn create(context: *Context, spec: creation.CreateSpec) !?Refusal {
     return actions.createTransaction(context.book, context.scratch, spec);

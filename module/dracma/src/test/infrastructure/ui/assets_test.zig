@@ -4,14 +4,14 @@ const equal = std.testing.expectEqual;
 const expect = std.testing.expect;
 const gpa = std.testing.allocator;
 
-const images = @import("infrastructure/ui/gfx/images.zig");
+const images = @import("infrastructure/ui/gfx.zig").images;
 
 test "each icon is closed contours inside its square; a glyph that is no icon is an error" {
     const outlines = @import("infrastructure/ui/gfx/font/outline.zig");
     var outline: outlines.Outline = .{};
     defer outline.deinit(gpa);
 
-    const icons = @import("infrastructure/ui/gfx/icons.zig");
+    const icons = @import("infrastructure/ui/gfx.zig").icons;
     for (std.enums.values(icons.Icon)) |icon| {
         try icons.outline(gpa, @intFromEnum(icon), &outline);
         try expect(outline.contour_ends.items.len > 0);

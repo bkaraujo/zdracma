@@ -11,7 +11,7 @@ test "the report goes on the wire and comes back the same, levels and all" {
     const health = @import("application/admin.zig").health;
     const report = try health.report(scratch, samples.full);
 
-    const wire = @import("infrastructure/http/wire/admin_wire.zig");
+    const wire = @import("infrastructure/http/wire.zig").admin;
     const sent = try wire.of(scratch, report);
     const bytes = try @import("api.zig").encode(scratch, sent);
     const protobuf = @import("commons/protobuf.zig");

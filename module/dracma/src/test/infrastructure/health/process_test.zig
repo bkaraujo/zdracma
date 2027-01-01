@@ -2,7 +2,7 @@ const std = @import("std");
 const equal = std.testing.expectEqual;
 const strings = std.testing.expectEqualStrings;
 
-const processes = @import("infrastructure/health/process.zig");
+const processes = @import("infrastructure/health.zig").process;
 
 test "the recent warnings of the log, the newest first; none without the ring" {
     var arena: std.heap.ArenaAllocator = .init(std.testing.allocator);

@@ -86,9 +86,9 @@ test "sizes out of range and an empty outline" {
 }
 
 test "Liberation Sans: the A at 16 px" {
-    const fonts = @import("infrastructure/ui/gfx/font/font.zig");
+    const fonts = @import("infrastructure/ui/gfx.zig").font;
 
-    const embedded = @import("infrastructure/ui/gfx/font/embedded.zig");
+    const embedded = @import("infrastructure/ui/gfx.zig").embedded;
     const font: fonts.Font = try .parse(embedded.regular);
     var glyph: Glyph = .{};
     defer glyph.deinit();
