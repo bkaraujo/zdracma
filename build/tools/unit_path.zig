@@ -21,6 +21,18 @@ pub fn matches(names: []const u8, path: []const u8) bool {
     return false;
 }
 
+/// Whether `files` take `path` in and none of its names starting with `!` leaves it out.
+pub fn takes(files: []const u8, path: []const u8) bool {
+    var items = std.mem.tokenizeScalar(u8, files, ' ');
+    var taken = false;
+    while (items.next()) |item| {
+        if (item[0] == '!') {
+            if (matches(item[1..], path)) return false;
+        } else if (matches(item, path)) taken = true;
+    }
+    return taken;
+}
+
 test "names a project by its directory" {
     try std.testing.expectEqualStrings("server", projectOf("module/server/src/main"));
     try std.testing.expectEqualStrings("domain", projectOf("./module/domain/src/main"));
@@ -31,4 +43,10 @@ test "matches a file or a directory" {
     try std.testing.expect(matches("libs/ sys.zig", "libs/a.zig"));
     try std.testing.expect(matches("libs/ sys.zig", "sys.zig"));
     try std.testing.expect(!matches("libs/", "lib.zig"));
+}
+
+test "leaves out the names with an exclamation mark" {
+    try std.testing.expect(takes("libs/ !libs/a.zig", "libs/b.zig"));
+    try std.testing.expect(!takes("libs/ !libs/a.zig", "libs/a.zig"));
+    try std.testing.expect(!takes("!libs/a.zig", "sys.zig"));
 }

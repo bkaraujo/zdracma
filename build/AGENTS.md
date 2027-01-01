@@ -99,7 +99,7 @@ Alguns limites aceitam um comentário `// <chave>: N` acima da função (ou abri
 | | `unwraps` | `unwraps` | `.?` e `unreachable` por função (testes fora) |
 | `of_mutability` | `never_mutated` | — | `var` que nunca é mutada e devia ser `const`; **sem exceção** |
 
-`layer = <arquivos>: <módulos proibidos>`: nomes como `<projeto>/<caminho>`, separados por espaço; terminar em `/` é um diretório.
+`layer = <arquivos>: <módulos proibidos>`: nomes como `<projeto>/<caminho>`, separados por espaço; terminar em `/` é um diretório, e começar com `!`, nos arquivos, deixa de fora.
 Em `layers`, imports sem prefixo contam como do próprio projeto (`dracma/domain/...`); `commons/...` é sempre a biblioteca.
 
 **`absolute_imports`:** todo `@import("....zig")` é o caminho de um arquivo, igual em qualquer lugar:
