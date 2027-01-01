@@ -62,7 +62,7 @@ pub fn run(init: std.process.Init, text: []const u8) !void {
         .directory = &directory,
     };
     var totals: @import("infrastructure/persistence/totals_recount.zig").SessionTotals = .{ .directory = &directory };
-    var recounts: @import("application/usecases/recounts.zig").Recounts = .{ .keeper = totals.keeper(), .clock = process.clock() };
+    var recounts: @import("application/admin.zig").Recounts = .{ .keeper = totals.keeper(), .clock = process.clock() };
     var admin: @import("infrastructure/ui/screens/facade/local/local_admin_facade.zig").LocalAdminFacade = .{
         .use_case = .{ .admins = settings.admin.cpfs, .sudo_ms = settings.admin.sudo_ms, .probe = probe.probe(), .recounts = &recounts },
         .verifier = .{ .context = &directory, .login_fn = signedLogin, .verify_fn = verify },

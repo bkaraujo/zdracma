@@ -10,7 +10,7 @@ test "an account that is not in the ledger has no name and no path" {
     var replica = try replicas.Replica.init(std.testing.allocator, @splat(1), .{ @splat(11), @splat(12), @splat(13), @splat(14), @splat(15) });
     defer replica.deinit();
 
-    const entries = @import("application/usecases/entries_use_case.zig");
+    const entries = @import("application/entries.zig");
     const use_case: entries.EntriesUseCase = .{ .ledger = &replica.ledger };
     try equalText("—", use_case.name(@splat(99)));
     try equalText("—", try use_case.path(std.testing.allocator, @splat(99)));
@@ -20,7 +20,7 @@ test "an account that is not in the ledger has no name and no path" {
 test "Parcelamentos: the last month is that of the last installment to pay, not of one reversed" {
     var book: kits.Book = try .init(std.testing.allocator);
     defer book.deinit();
-    const entries = @import("application/usecases/entries_use_case.zig");
+    const entries = @import("application/entries.zig");
     const use_case: entries.EntriesUseCase = .{ .ledger = &book.ledger };
     const id = try book.buy(1500, .{ .total = 3 }, kits.d(2026, 8, 20));
 
@@ -35,7 +35,7 @@ test "Parcelamentos: the last month is that of the last installment to pay, not 
 test "a group of Despesas has the same color in every screen, whatever the order it was made in" {
     var book: kits.Book = try .init(std.testing.allocator);
     defer book.deinit();
-    const records = @import("application/usecases/records_use_case.zig");
+    const records = @import("application/records.zig");
     const use_case: records.RecordsUseCase = .{ .ledger = &book.ledger };
     try book.ledger.chart.put(.{ .id = fixture.id(60), .parent = fixture.expense, .type = .expense, .name = "Alimentação" });
     try book.ledger.chart.put(.{ .id = fixture.id(61), .parent = fixture.id(60), .type = .expense, .name = "Padaria" });
@@ -64,7 +64,7 @@ test "Importação: a line of a month closed is not one already in the ledger" {
     try kits.expectDone(try book.create(paid));
     book.ledger.close(.{ .year = 2026, .month = 9 });
     const sent: documents.Document = .{ .issuer = .flash, .from = lines[0].date, .to = lines[1].date, .declared = .of(-12), .lines = &lines };
-    const reviews = @import("application/usecases/review_use_case.zig");
+    const reviews = @import("application/importing.zig").review;
     const use_case: reviews.ReviewUseCase = .{ .ledger = &book.ledger };
     const found = (try use_case.review(book.scratch(), sent, fixture.bank_a, &.{})).done;
     try equal(@as(u32, 1), found.duplicates);
@@ -80,7 +80,7 @@ test "Evolução: a month of the greatest values is tinted against the average w
         try book.ledger.transactions.put(.{ .id = fixture.id(800 + @as(u32, month)), .date = kits.d(2026, month, 5), .legs = &legs });
     }
 
-    const overviews = @import("application/usecases/overview_use_case.zig");
+    const overviews = @import("application/reporting.zig").overview;
     const use_case: overviews.OverviewUseCase = .{ .ledger = &book.ledger };
     const shown = try use_case.evolution(book.scratch(), .{ .year = 2026, .planned = true, .today = kits.d(2026, 3, 15) });
     for (shown.rows) |row| {

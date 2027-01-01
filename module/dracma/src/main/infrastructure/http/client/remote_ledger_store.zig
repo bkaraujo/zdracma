@@ -7,7 +7,7 @@
 const std = @import("std");
 const Allocator = std.mem.Allocator;
 
-const stores = @import("application/ports/ledger_store.zig");
+const stores = @import("application/ledger.zig");
 const events = @import("domain/replication.zig").event;
 const replicas = @import("domain/replication.zig").replica;
 const Id = @import("domain/shared.zig").id.Id;

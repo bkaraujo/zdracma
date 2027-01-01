@@ -9,7 +9,7 @@ const std = @import("std");
 const Allocator = std.mem.Allocator;
 
 const Recount = @import("application/admin.zig").totals.Recount;
-const TotalsKeeper = @import("application/ports/totals_keeper.zig").TotalsKeeper;
+const TotalsKeeper = @import("application/admin.zig").TotalsKeeper;
 const persistence = @import("commons/persistence.zig");
 const Directory = @import("infrastructure/persistence/postgres_access_directory.zig").PostgresAccessDirectory;
 

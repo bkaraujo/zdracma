@@ -5,8 +5,8 @@
 const std = @import("std");
 const Allocator = std.mem.Allocator;
 
-const overview = @import("application/usecases/overview_use_case.zig");
-const worth = @import("application/usecases/worth_use_case.zig");
+const overview = @import("application/reporting.zig").overview;
+const worth = @import("application/reporting.zig").worth;
 const Money = @import("domain/shared.zig").money.Money;
 
 /// An id on the wire: its 16 bytes.

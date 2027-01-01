@@ -4,7 +4,7 @@
 const std = @import("std");
 const Allocator = std.mem.Allocator;
 
-const drawers = @import("application/usecases/drawer_use_case.zig");
+const drawers = @import("application/entries.zig").drawer;
 const date = @import("commons/time.zig").date;
 const ids = @import("domain/shared.zig").id;
 

@@ -7,7 +7,7 @@
 //! (`form/reported.zig`): in the client mode the server computes it.
 const std = @import("std");
 
-const drawers = @import("application/usecases/drawer_use_case.zig");
+const drawers = @import("application/entries.zig").drawer;
 const lines = @import("domain/ledger.zig").transaction.lines;
 const model = @import("domain/ledger.zig").transaction;
 const Transaction = model.Transaction;

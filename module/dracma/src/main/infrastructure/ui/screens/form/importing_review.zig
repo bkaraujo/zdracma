@@ -213,7 +213,7 @@ pub fn categories(context: *const Context) !Offered {
     var options: std.ArrayList(dropdowns.Option) = .empty;
 
     const kinds = @import("domain/ledger.zig").kind;
-    const entries = @import("application/usecases/entries_use_case.zig");
+    const entries = @import("application/entries.zig");
     const names: entries.EntriesUseCase = .{ .ledger = context.book.ledger() };
     for (try chart.rootIds(context.scratch)) |root| {
         if (!kinds.flags(chart.get(root).type).evolution) continue;
@@ -355,7 +355,7 @@ fn foot(ui: *Ui, theme: *const Theme, context: *Context, chosen: Chosen) !Foot {
     for (chosen.review.lines, chosen.choices) |line, choice| {
         missing += @intFromBool(line.status == .new and choice.include and choice.category == null);
     }
-    const reviewing = @import("application/usecases/review_use_case.zig");
+    const reviewing = @import("application/importing.zig").review;
     const warning = try reviewing.warningOf(context.scratch, @intCast(count), missing);
 
     _ = try ui.open(.{ .name = "foot" }, .{ .axis = .row, .width = .{ .grow = 1 }, .cross = .center, .gap = ui.px(theme.space.medium) });

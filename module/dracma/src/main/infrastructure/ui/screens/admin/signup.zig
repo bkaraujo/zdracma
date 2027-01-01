@@ -3,7 +3,7 @@
 const std = @import("std");
 const Allocator = std.mem.Allocator;
 
-const facades = @import("application/ports/admin_facade.zig");
+const facades = @import("application/admin.zig");
 const messages = @import("domain/shared.zig").messages;
 const refusals = @import("domain/shared.zig").refusal;
 const gates = @import("infrastructure/ui/screens/access/gate.zig");

@@ -9,7 +9,7 @@ const std = @import("std");
 const Allocator = std.mem.Allocator;
 const Io = std.Io;
 
-const stores = @import("application/ports/ledger_store.zig");
+const stores = @import("application/ledger.zig");
 const logger = @import("commons/logger.zig");
 const ledgers = @import("domain/ledger.zig");
 const events = @import("domain/replication.zig").event;
@@ -152,7 +152,7 @@ pub const Book = struct {
     }
 
     /// The book as the port of the use cases of changes; valid while `self` is.
-    pub fn port(self: *Book) @import("application/ports/ledger_book.zig").LedgerBook {
+    pub fn port(self: *Book) @import("application/ledger.zig").LedgerBook {
         return .{ .context = self, .replica_fn = replicaOf, .write_fn = writeOf };
     }
 
@@ -533,7 +533,7 @@ pub const Library = struct {
     /// opening never waits for a change.
     reads: ?stores.LedgerStore = null,
     /// In the client mode, where the reports of these ledgers are computed.
-    reports: ?@import("application/ports/report_facade.zig").ReportFacade = null,
+    reports: ?@import("application/screens.zig").ReportFacade = null,
 
     pub fn open(self: Library, id: Id) !Book {
         logger.trace(module_name, "book attaching", .{});

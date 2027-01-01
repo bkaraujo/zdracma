@@ -8,7 +8,7 @@
 const std = @import("std");
 const Allocator = std.mem.Allocator;
 
-const shared = @import("application/ports/shared_ledger.zig");
+const shared = @import("application/ledger.zig");
 const persistence = @import("commons/persistence.zig");
 const events = @import("domain/replication.zig").event;
 const replicas = @import("domain/replication.zig").replica;

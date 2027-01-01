@@ -6,7 +6,7 @@ const Allocator = std.mem.Allocator;
 
 const memory = @import("../../application/memory_access.zig");
 const access = @import("application/access.zig");
-const shared = @import("application/ports/shared_ledger.zig");
+const shared = @import("application/ledger.zig");
 const events = @import("domain/replication.zig").event;
 const replicas = @import("domain/replication.zig").replica;
 const Id = @import("domain/shared.zig").id.Id;

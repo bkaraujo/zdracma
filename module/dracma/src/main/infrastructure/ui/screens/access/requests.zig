@@ -3,8 +3,7 @@
 const Allocator = @import("std").mem.Allocator;
 
 const access = @import("application/access.zig");
-const facades = @import("application/ports/access_facade.zig");
-const Facade = facades.AccessFacade;
+const Facade = access.AccessFacade;
 const Id = @import("domain/shared.zig").id.Id;
 const Refusal = @import("domain/shared.zig").refusal.Refusal;
 const Ask = @import("infrastructure/ui/shell/runner.zig").Ask;
@@ -31,8 +30,8 @@ pub const Request = union(enum) {
 
 /// The answer to a `Request`, by its shape: several requests share one.
 pub const Reply = union(enum) {
-    reach: facades.Reach,
-    signed: facades.SignedIn,
+    reach: access.Reach,
+    signed: access.SignedIn,
     /// A write: what was refused, or null.
     written: ?Refusal,
     imported: bool,

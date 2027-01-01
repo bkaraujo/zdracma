@@ -5,8 +5,7 @@
 const std = @import("std");
 const Allocator = std.mem.Allocator;
 
-const facades = @import("application/ports/report_facade.zig");
-const reports = @import("application/usecases/screen_reports_use_case.zig");
+const facades = @import("application/screens.zig");
 const ids = @import("domain/shared.zig").id;
 const Id = ids.Id;
 const remotes = @import("infrastructure/http/client/remote.zig");
@@ -48,7 +47,7 @@ pub const RemoteReportFacade = struct {
         };
     }
 
-    fn asked(self: *RemoteReportFacade, scratch: Allocator, path: Path, request: reports.Request) !facades.Answer {
+    fn asked(self: *RemoteReportFacade, scratch: Allocator, path: Path, request: facades.Request) !facades.Answer {
         const date = @import("commons/time.zig").date;
         switch (request) {
             .home => |of| {
@@ -132,7 +131,7 @@ pub const RemoteReportFacade = struct {
                 401 => .expired,
                 // A project or an entry that is no longer there.
                 404 => switch (tag) {
-                    .project, .entry => .{ .report = @unionInit(reports.Report, @tagName(tag), null) },
+                    .project, .entry => .{ .report = @unionInit(facades.Report, @tagName(tag), null) },
                     else => .{ .refused = refused.refusal },
                 },
                 else => .{ .refused = refused.refusal },
@@ -141,12 +140,12 @@ pub const RemoteReportFacade = struct {
     }
 
     fn made(comptime tag: Tag, scratch: Allocator, sent: Read(tag).Sent) !facades.Answer {
-        return .{ .report = @unionInit(reports.Report, @tagName(tag), try Read(tag).from(scratch, sent)) };
+        return .{ .report = @unionInit(facades.Report, @tagName(tag), try Read(tag).from(scratch, sent)) };
     }
 };
 
 /// Which report: what `Read` finds its message by.
-const Tag = std.meta.Tag(reports.Report);
+const Tag = std.meta.Tag(facades.Report);
 
 /// What the route of each report sends, and how the report is made of it.
 fn Read(comptime tag: Tag) type {

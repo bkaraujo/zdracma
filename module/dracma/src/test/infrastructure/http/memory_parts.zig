@@ -3,7 +3,7 @@
 const std = @import("std");
 const Allocator = std.mem.Allocator;
 
-const shared = @import("application/ports/shared_ledger.zig");
+const shared = @import("application/ledger.zig");
 const date = @import("commons/time.zig").date;
 const ledgers = @import("domain/ledger.zig");
 const Ledger = ledgers.Ledger;

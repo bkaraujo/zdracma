@@ -156,7 +156,7 @@ fn guarded(init: std.process.Init, settings: config.Config, shared: Shared, pool
     };
     const AdminRoutes = @import("infrastructure/http/server/admin_routes.zig").AdminRoutes;
     var totals: @import("infrastructure/persistence/totals_recount.zig").ServerTotals = .{ .pool = pool };
-    var recounts: @import("application/usecases/recounts.zig").Recounts = .{ .keeper = totals.keeper(), .clock = shared.process.clock() };
+    var recounts: @import("application/admin.zig").Recounts = .{ .keeper = totals.keeper(), .clock = shared.process.clock() };
     var admin: AdminRoutes = .{
         .sessions = &open,
         .backend = postgres.backend(),

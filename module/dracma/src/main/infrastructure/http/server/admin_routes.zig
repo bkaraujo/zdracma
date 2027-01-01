@@ -11,12 +11,12 @@
 //!   administrator and the mode again, whatever let the request in.
 //! - `PUT /admin/reload-pause`: the pause between two reloads (F5) of a session, for everyone, kept in the database over
 //!   `dracma.server.session.reload_pause_s`. Another server on the same database takes it when it starts.
-//! - `POST /admin/totals`: sums the totals by month of every ledger again (`application/usecases/recounts.zig`) and
+//! - `POST /admin/totals`: sums the totals by month of every ledger again (`application/admin/recounts.zig`) and
 //!   answers how many were wrong; one that fails is a 503 `admin.totals.failed`.
 //! - `POST /admin/signup-codes`: makes the sign-up code of a CPF, told only in this answer.
 const std = @import("std");
 
-const AdminUseCase = @import("application/usecases/admin_use_case.zig").AdminUseCase;
+const AdminUseCase = @import("application/admin.zig").AdminUseCase;
 const http = @import("commons/protocol/http.zig");
 const web = @import("commons/web.zig");
 const answers = @import("infrastructure/http/server/answers.zig");
@@ -95,7 +95,7 @@ fn enter(context: ?*anyopaque, req: *web.WebRequest) anyerror!http.Response {
     var wrong = false;
     errdefer if (!wrong) self.sessions.forgive(login);
 
-    const AccessUseCase = @import("application/usecases/access_use_case.zig").AccessUseCase;
+    const AccessUseCase = @import("application/access.zig").AccessUseCase;
     const unit = try self.backend.begin(req.arena, null);
     errdefer unit.abandon();
     const checked: AccessUseCase = .{ .directory = unit.directory };
@@ -127,7 +127,7 @@ fn signupCode(context: ?*anyopaque, req: *web.WebRequest) anyerror!http.Response
     if (try guards.unfit(req.arena, &ticket.session, sessions.nowMs(self.sessions.io))) |refused| return refused;
     const body = answers.decode(wire.CodeRequest, req) orelse return http.Response.init(.bad_request, "");
 
-    const AccessUseCase = @import("application/usecases/access_use_case.zig").AccessUseCase;
+    const AccessUseCase = @import("application/access.zig").AccessUseCase;
     const unit = try self.backend.begin(req.arena, null);
     errdefer unit.abandon();
     const use_case: AccessUseCase = .{ .directory = unit.directory };
@@ -162,7 +162,7 @@ fn reloadPause(context: ?*anyopaque, req: *web.WebRequest) anyerror!http.Respons
     if (try guards.unfit(req.arena, &ticket.session, sessions.nowMs(self.sessions.io))) |refused| return refused;
     const body = answers.decode(wire.PauseTyped, req) orelse return http.Response.init(.bad_request, "");
 
-    const AccessUseCase = @import("application/usecases/access_use_case.zig").AccessUseCase;
+    const AccessUseCase = @import("application/access.zig").AccessUseCase;
     const unit = try self.backend.begin(req.arena, null);
     errdefer unit.abandon();
     const use_case: AccessUseCase = .{ .directory = unit.directory };

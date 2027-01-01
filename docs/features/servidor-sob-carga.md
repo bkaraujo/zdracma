@@ -17,12 +17,12 @@ Testes de estresse (`zig build test-database`): muitos usuários em poucas conex
 
 Na ordem em que as funções rodam: cada passo é chamado pelo anterior, pela mesma função que chamou o anterior ou por uma fila. O build confere que cada `arquivo:função` existe (regra `code_paths`), não a ordem.
 
-- **Aceitar a conexão:** `protocol/http/server/server.zig:acceptSome` → `protocol/http/server/server.zig:open`; sem lugar, `protocol/http/server/server.zig:saturate` deixa as novas esperando
-- **Atender o pedido:** `protocol/http/server/server.zig:serveTask` → `protocol/http/server/server.zig:serveFiber` → `protocol/http/server/server.zig:serveSome` → `guard.zig:run` → a função da rota
+- **Aceitar a conexão:** `server/server.zig:acceptSome` → `server/server.zig:open`; sem lugar, `server/server.zig:saturate` deixa as novas esperando
+- **Atender o pedido:** `server/server.zig:serveTask` → `server/server.zig:serveFiber` → `server/server.zig:serveSome` → `guard.zig:run` → a função da rota
 - **Usar o banco:** `server/backend.zig:begin` não toma conexão; o primeiro comando a toma em `server/backend.zig:acquire`, e `server/backend.zig:finish` a devolve
-- **Sem conexão a tempo:** `answers.zig:contested` → `answers.zig:unavailable`, que responde 503
+- **Sem conexão a tempo:** `server/answers.zig:contested` → `server/answers.zig:unavailable`, que responde 503
 - **Conferir senha, poucas por vez:** `server_access_directory.zig:signIn` → `server_access_directory.zig:enter`, e `server_access_directory.zig:leave` devolve a vez; quantas cabem, `server/backend.zig:gateFor`
-- **Segurar o F5:** `app.js:reload` → `POST /api/v1/reloads` → `access_routes.zig:reload` → `sessions.zig:reload` → `application/access/reload.zig:left`
+- **Segurar o F5:** `app.js:reload` → `POST /api/v1/reloads` → `access_routes.zig:reload` → `sessions.zig:reload` → `reload.zig:left`
 - **Mudar a pausa do F5:** `admin_routes.zig:reloadPause` → `sessions.zig:setReloadPause`; ao iniciar, `server/run.zig:persist` → `startup.zig:reloadPause`
 
 ## Código

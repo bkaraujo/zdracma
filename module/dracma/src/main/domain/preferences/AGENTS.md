@@ -6,4 +6,4 @@
 
 **Restrições.** Puro; sem arquivo. Importa só `domain/shared`/`commons`.
 
-**Encaixe na arquitetura.** Usado por `application/usecases/preferences_use_case.zig`; o arquivo é guardado por `infrastructure/persistence/settings_file.zig` via a porta `settings_store`, e a conta do usuário (`app.user_preference`) pela porta `account_settings`.
+**Encaixe na arquitetura.** Usado por `application/preferences/use_case.zig`; o arquivo é guardado por `infrastructure/persistence/settings_file.zig` via a porta `SettingsStore`, e a conta do usuário (`app.user_preference`) pela porta `AccountStore`.

@@ -8,7 +8,7 @@ const std = @import("std");
 const Allocator = std.mem.Allocator;
 
 const access = @import("application/access.zig");
-const AccessUseCase = @import("application/usecases/access_use_case.zig").AccessUseCase;
+const AccessUseCase = @import("application/access.zig").AccessUseCase;
 const http = @import("commons/protocol/http.zig");
 const web = @import("commons/web.zig");
 const Refusal = @import("domain/shared.zig").refusal.Refusal;
@@ -183,7 +183,7 @@ fn keepSettings(context: ?*anyopaque, req: *web.WebRequest) anyerror!http.Respon
     return response;
 }
 
-fn preferencesOf(unit: backends.Unit) @import("application/usecases/preferences_use_case.zig").AccountPreferencesUseCase {
+fn preferencesOf(unit: backends.Unit) @import("application/preferences.zig").AccountPreferencesUseCase {
     return .{ .store = unit.directory.settings };
 }
 

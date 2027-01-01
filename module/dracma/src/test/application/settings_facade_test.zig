@@ -2,7 +2,7 @@ const std = @import("std");
 const equal = std.testing.expectEqual;
 const equalText = std.testing.expectEqualStrings;
 
-const stores = @import("application/ports/settings_store.zig");
+const stores = @import("application/preferences.zig");
 const domain = @import("domain/preferences.zig");
 const locals = @import("infrastructure/ui/screens/facade/local/local_settings_facade.zig");
 

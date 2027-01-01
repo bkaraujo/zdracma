@@ -6,7 +6,6 @@ const std = @import("std");
 const Allocator = std.mem.Allocator;
 
 const access = @import("application/access.zig");
-const facades = @import("application/ports/access_facade.zig");
 const logger = @import("commons/logger.zig");
 const http = @import("commons/protocol/http.zig");
 const Named = @import("domain/preferences.zig").Named;
@@ -32,7 +31,7 @@ pub const RemoteAccessFacade = struct {
     }
 
     /// Valid while `self` is.
-    pub fn facade(self: *RemoteAccessFacade) facades.AccessFacade {
+    pub fn facade(self: *RemoteAccessFacade) access.AccessFacade {
         return .{
             .context = self,
             .code_required = true,
@@ -62,7 +61,7 @@ pub const RemoteAccessFacade = struct {
     }
 
     /// The server answers: any reply, even a refusal, says it is there.
-    fn claim(context: *anyopaque) facades.Reach {
+    fn claim(context: *anyopaque) access.Reach {
         var arena = std.heap.ArenaAllocator.init(of(context).remote.gpa);
         defer arena.deinit();
         const remote = of(context).remote;
@@ -73,7 +72,7 @@ pub const RemoteAccessFacade = struct {
         return .ready;
     }
 
-    fn signIn(context: *anyopaque, login: []const u8, password: []const u8) facades.SignedIn {
+    fn signIn(context: *anyopaque, login: []const u8, password: []const u8) access.SignedIn {
         const self = of(context);
         var arena = std.heap.ArenaAllocator.init(self.remote.gpa);
         defer arena.deinit();
@@ -167,7 +166,7 @@ pub const RemoteAccessFacade = struct {
         return of(context).writeAt(.patch, "/ledgers/{s}", ledger, wire.Name{ .name = name });
     }
 
-    fn removeLedger(context: *anyopaque, ledger: Id, removal: facades.Removal) ?Refusal {
+    fn removeLedger(context: *anyopaque, ledger: Id, removal: access.Removal) ?Refusal {
         return of(context).writeAt(.delete, "/ledgers/{s}", ledger, wire.Removal{ .name = removal.name, .typed = removal.typed });
     }
 

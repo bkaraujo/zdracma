@@ -18,4 +18,4 @@ pub const types = std.enums.EnumArray(kind.Type, []const u8).init(.{
 });
 
 /// The roots, as the chart shows them.
-pub const roots = @import("application/usecases/entries_use_case.zig").root_names;
+pub const roots = @import("application/entries.zig").root_names;

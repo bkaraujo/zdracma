@@ -6,7 +6,7 @@ Bounded contexts em `src/main/domain/`: `shared/` (kernel: `id`, `money`, `refus
 
 ## Regras e eventos
 
-Uma regra do domínio só decide: `fn(ledger, scratch, spec) !Outcome(entidade)`; aplicar é `chart.put`, `transactions.put`/`remove`, `removal.apply` (quem orquestra é `application/usecases/`). Os eventos (`replication/`) carregam a entidade inteira.
+Uma regra do domínio só decide: `fn(ledger, scratch, spec) !Outcome(entidade)`; aplicar é `chart.put`, `transactions.put`/`remove`, `removal.apply` (quem orquestra são os casos de uso de `application/`). Os eventos (`replication/`) carregam a entidade inteira.
 
 - `replication.hlc`, `replication.event` (tags do payload são o formato em disco: nunca reusar); o binário canônico é `infrastructure/persistence/codec.zig`.
 - `replication.reduce`: ordena por `(hlc, device, id)`, ignora repetidos, aplica sem recusar. Exclusão vence escrita; mudança que faria ciclo mantém o pai; perna em conta excluída segue para o destino, senão a transação vai para a fila de conflitos (`replica.held`); o que foi escrito no mês fechado sem o dispositivo que fechou saber também (`ledger_closed` leva o que ele tinha visto). Descartar um conflito é `conflict_discarded`: só tira da fila; o lançamento como estava no livro fica (`transaction_deleted` apaga os dois).

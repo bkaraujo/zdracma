@@ -16,7 +16,7 @@ pub const Fakes = struct {
     broken: bool = false,
     measured: bool = true,
     totals: @import("memory_totals.zig").MemoryTotals = .{},
-    recounts: @import("application/usecases/recounts.zig").Recounts = undefined,
+    recounts: @import("application/admin.zig").Recounts = undefined,
 
     pub fn verifier(self: *Fakes) locals.Verifier {
         return .{ .context = self, .login_fn = loginOf, .verify_fn = verify };
@@ -26,7 +26,7 @@ pub const Fakes = struct {
         return .{ .context = self, .now_fn = nowOf, .text_fn = textOf };
     }
 
-    pub fn probe(self: *Fakes) @import("application/ports/health_probe.zig").HealthProbe {
+    pub fn probe(self: *Fakes) @import("application/admin.zig").HealthProbe {
         return .{ .context = self, .sample_fn = sample };
     }
 
@@ -63,7 +63,7 @@ pub const Fakes = struct {
 
 pub const admins = [_][]const u8{"529.982.247-25"};
 
-fn facadeOf(fakes: *Fakes, local: *locals.LocalAdminFacade) @import("application/ports/admin_facade.zig").AdminFacade {
+fn facadeOf(fakes: *Fakes, local: *locals.LocalAdminFacade) @import("application/admin.zig").AdminFacade {
     fakes.recounts = fakes.totals.recounts();
     local.* = .{
         .use_case = .{ .admins = &admins, .probe = fakes.probe(), .recounts = &fakes.recounts },
@@ -175,7 +175,7 @@ test "the totals are recalculated only in the mode; what it found is in the heal
 
 test "the last recalculation is read by one at a time: who comes meanwhile waits" {
     const Asked = struct {
-        fn run(recounts: *@import("application/usecases/recounts.zig").Recounts, none: *bool) void {
+        fn run(recounts: *@import("application/admin.zig").Recounts, none: *bool) void {
             none.* = (recounts.shown(std.testing.allocator) catch unreachable) == null;
         }
     };

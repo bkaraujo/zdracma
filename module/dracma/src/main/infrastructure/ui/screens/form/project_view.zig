@@ -5,7 +5,7 @@
 //! it is the report of the project (`reported.zig`): in the client mode the server computes it.
 const std = @import("std");
 
-const records = @import("application/usecases/records_use_case.zig");
+const records = @import("application/records.zig");
 const Project = records.Project;
 const date = @import("commons/time.zig").date;
 const stores = @import("domain/projects.zig").store;

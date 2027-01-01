@@ -1,6 +1,6 @@
 # infrastructure/ui/shell
 
-**Papel.** Liga tudo: `app.zig` (a `Application`: UI, livro, estado das telas, espelho da facade, eventos → quadro), `book.zig` (o livro: local em disco, snapshot + diário; ou o escolhido, sobre `ports/ledger_store.zig` no banco ou no servidor), `actions.zig` (mudanças que as telas pedem, entregues ao `ChangeUseCase` de `application/usecases/`, que decide e grava pelo `Book.port()`; a tela só mostra a recusa), `shell.zig` (menu lateral e moldura), `home.zig`, `input.zig`, `notices.zig`, `sample.zig`, `runner.zig`, `background.zig`, `copy.zig`.
+**Papel.** Liga tudo: `app.zig` (a `Application`: UI, livro, estado das telas, espelho da facade, eventos → quadro), `book.zig` (o livro: local em disco, snapshot + diário; ou o escolhido, sobre `application/ledger/store.zig` no banco ou no servidor), `actions.zig` (mudanças que as telas pedem, entregues ao `ledger.ChangeUseCase` de `application/`, que decide e grava pelo `Book.port()`; a tela só mostra a recusa), `shell.zig` (menu lateral e moldura), `home.zig`, `input.zig`, `notices.zig`, `sample.zig`, `runner.zig`, `background.zig`, `copy.zig`.
 
 Numa janela baixa, as telas do menu rolam (`nav.begin`/`end`) entre a marca e o tema, que ficam à vista.
 

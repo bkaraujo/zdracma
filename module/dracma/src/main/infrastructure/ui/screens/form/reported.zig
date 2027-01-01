@@ -7,8 +7,7 @@
 const std = @import("std");
 const Allocator = std.mem.Allocator;
 
-const facades = @import("application/ports/report_facade.zig");
-const reports = @import("application/usecases/screen_reports_use_case.zig");
+const facades = @import("application/screens.zig");
 const Id = @import("domain/shared.zig").id.Id;
 const contexts = @import("infrastructure/ui/screens/context.zig");
 const Context = contexts.Context;
@@ -26,7 +25,7 @@ const Key = struct {
     ledger: Id,
     book: books.Stamp,
     visit: u32,
-    request: reports.Request,
+    request: facades.Request,
 
     /// Whether both are the same report of the same ledger, whatever changed in it since.
     fn same(self: Key, other: Key) bool {
@@ -45,7 +44,7 @@ fn perform(facade: facades.ReportFacade, scratch: Allocator, args: Args) facades
 const Asking = runners.Ask(facades.ReportFacade, Args, facades.Answer, perform);
 
 /// What there is to draw: the report, that it is on its way, or that it could not be read (the notice said why).
-pub const Found = union(enum) { ready: *const reports.Report, loading, failed };
+pub const Found = union(enum) { ready: *const facades.Report, loading, failed };
 
 /// One report of a screen, kept until what it depends on (`Key`) changes. What `get` gives points into it.
 pub const Reported = struct {
@@ -53,7 +52,7 @@ pub const Reported = struct {
     arena: std.heap.ArenaAllocator,
     /// What `value` is of; none while there is none.
     held: ?Key = null,
-    value: reports.Report = undefined,
+    value: facades.Report = undefined,
     /// What was last asked of the server.
     asked: ?Key = null,
     asking: Asking,
@@ -69,7 +68,7 @@ pub const Reported = struct {
 
     /// The report asked. While a change of the ledger or a new opening of the screen is read again, the one there was
     /// stays: a change that was kept never puts the screen back to loading.
-    pub fn get(self: *Reported, context: *Context, request: reports.Request) !Found {
+    pub fn get(self: *Reported, context: *Context, request: facades.Request) !Found {
         const source = context.reports orelse return self.computed(context, request);
         const ledger = context.book.ledger().id;
         const key: Key = .{ .ledger = ledger, .book = context.book.stamp(), .visit = context.visit, .request = request };
@@ -80,7 +79,7 @@ pub const Reported = struct {
             // The version only goes up with a change kept: a ledger read again (F5) is another reading of the same one.
             const changed = if (self.asked) |last| again and last.book.version != key.book.version else false;
             if (changed and source.facade.kept_here) {
-                const found = try reports.answer(context.book.ledger(), context.scratch, request);
+                const found = try facades.answer(context.book.ledger(), context.scratch, request);
                 self.asked = key;
                 try self.keep(found);
                 return .{ .ready = &self.value };
@@ -95,14 +94,14 @@ pub const Reported = struct {
         return if (self.asking.waiting) .loading else .failed;
     }
 
-    fn computed(self: *Reported, context: *Context, request: reports.Request) !Found {
+    fn computed(self: *Reported, context: *Context, request: facades.Request) !Found {
         const key: Key = .{ .ledger = context.book.ledger().id, .book = context.book.stamp(), .visit = 0, .request = request };
         if (self.held) |held| {
             if (std.meta.eql(held, key)) return .{ .ready = &self.value };
         }
         self.held = null;
         _ = self.arena.reset(.retain_capacity);
-        self.value = try reports.answer(context.book.ledger(), self.arena.allocator(), request);
+        self.value = try facades.answer(context.book.ledger(), self.arena.allocator(), request);
         self.held = key;
         return .{ .ready = &self.value };
     }
@@ -119,7 +118,7 @@ pub const Reported = struct {
     }
 
     /// `found`, what was last asked, takes the place of the report there was; copied, so that it outlives the ledger.
-    fn keep(self: *Reported, found: reports.Report) !void {
+    fn keep(self: *Reported, found: facades.Report) !void {
         self.held = null;
         _ = self.arena.reset(.retain_capacity);
         const copies = @import("infrastructure/ui/shell/copy.zig");

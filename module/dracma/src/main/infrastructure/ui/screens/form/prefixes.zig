@@ -3,7 +3,7 @@
 //! the trash can asks before it deletes. The search of the top bar looks in every text of the prefix.
 const std = @import("std");
 
-const importing = @import("application/usecases/importing_use_case.zig");
+const importing = @import("application/importing.zig");
 const Prefix = importing.Prefix;
 const messages = @import("domain/shared.zig").messages;
 const Context = @import("infrastructure/ui/screens/context.zig").Context;

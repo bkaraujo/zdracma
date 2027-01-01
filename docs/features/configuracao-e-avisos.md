@@ -26,8 +26,8 @@ Na ordem em que as funções rodam: cada passo é chamado pelo anterior, pela me
 
 **Web**
 
-- **Entrar:** `components.js:load` → `GET /api/v1/settings` → `access_routes.zig:settings` → `preferences_use_case.zig:load` → `server_access_directory.zig:settings`; na volta, `components.js:take`
-- **Salvar:** `settings.js:saving` → `POST /api/v1/settings` → `access_routes.zig:keepSettings` → `preferences_use_case.zig:keep` → `preferences/settings.zig:checked` → `server_access_directory.zig:keepSettings`; na volta, `components.js:take`
+- **Entrar:** `components.js:load` → `GET /api/v1/settings` → `access_routes.zig:settings` → `preferences/use_case.zig:load` → `server_access_directory.zig:settings`; na volta, `components.js:take`
+- **Salvar:** `settings.js:saving` → `POST /api/v1/settings` → `access_routes.zig:keepSettings` → `preferences/use_case.zig:keep` → `preferences/settings.zig:checked` → `server_access_directory.zig:keepSettings`; na volta, `components.js:take`
 - **Trocar o tema:** `components.js:keep` → `POST /api/v1/settings`, como em Salvar
 - **Mudar a fonte com Ctrl+roda:** `components.js:resize` → `components.js:step` → `components.js:apply`; parada a roda, `components.js:rest` → `components.js:keep`
 - **Mostrar aviso:** `components.js:show`
@@ -45,7 +45,7 @@ Na ordem em que as funções rodam: cada passo é chamado pelo anterior, pela me
 ## Código
 
 - `module/dracma/src/main/domain/preferences.zig` e `preferences/`
-- `module/dracma/src/main/application/ports/account_settings.zig`
+- `module/dracma/src/main/application/preferences/account.zig`
 - `module/dracma/src/main/infrastructure/ui/shell/account.zig`
 - `module/dracma/src/main/infrastructure/ui/screens/form/preferences.zig`
 - `module/dracma/src/main/infrastructure/ui/shell/input.zig` e `app.zig` (`resize`)

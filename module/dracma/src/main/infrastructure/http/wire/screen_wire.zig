@@ -6,9 +6,9 @@
 const std = @import("std");
 const Allocator = std.mem.Allocator;
 
-const entries = @import("application/usecases/entries_use_case.zig");
-const planning = @import("application/usecases/planning_use_case.zig");
-const records = @import("application/usecases/records_use_case.zig");
+const planning = @import("application/budget.zig").planning;
+const entries = @import("application/entries.zig");
+const records = @import("application/records.zig");
 const date = @import("commons/time.zig").date;
 const statements = @import("domain/ledger.zig").statement;
 

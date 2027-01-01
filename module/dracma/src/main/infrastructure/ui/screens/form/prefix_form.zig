@@ -4,7 +4,7 @@
 //! least.
 const std = @import("std");
 
-const Prefix = @import("application/usecases/importing_use_case.zig").Prefix;
+const Prefix = @import("application/importing.zig").Prefix;
 const Refusal = @import("domain/shared.zig").refusal.Refusal;
 const ids = @import("domain/shared.zig").id;
 const Id = ids.Id;
@@ -127,7 +127,7 @@ pub const Form = struct {
         try options.appendSlice(context.scratch, found.options);
         const chosen = self.category orelse return .{ .ids = all.items, .options = options.items };
         if (reviewing.placeOf(all.items, chosen) == null) {
-            const entries = @import("application/usecases/entries_use_case.zig");
+            const entries = @import("application/entries.zig");
             const names: entries.EntriesUseCase = .{ .ledger = context.ledger() };
             try all.append(context.scratch, chosen);
             try options.append(context.scratch, .{ .text = try names.path(context.scratch, chosen) });

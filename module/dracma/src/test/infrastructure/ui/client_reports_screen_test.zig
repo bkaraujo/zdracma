@@ -8,7 +8,7 @@ const gpa = std.testing.allocator;
 const io = std.testing.io;
 
 const ledgers = @import("../../application/memory_ledgers.zig");
-const facades = @import("application/ports/report_facade.zig");
+const facades = @import("application/screens.zig");
 const Id = @import("domain/shared.zig").id.Id;
 const books = @import("infrastructure/ui/shell/book.zig");
 const runners = @import("infrastructure/ui/shell/runner.zig");
@@ -45,9 +45,8 @@ const Server = struct {
         if (self.lost and request == .entry) return .{ .report = .{ .entry = null } };
         const remotes = @import("infrastructure/http/client/remote.zig");
 
-        const reports = @import("application/usecases/screen_reports_use_case.zig");
         return switch (self.mode) {
-            .ready => .{ .report = reports.answer(self.book.ledger(), scratch, request) catch return .expired },
+            .ready => .{ .report = facades.answer(self.book.ledger(), scratch, request) catch return .expired },
             .refused => .{ .refused = remotes.failed_refusal },
             .expired => .expired,
         };

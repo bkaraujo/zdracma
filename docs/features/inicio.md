@@ -16,15 +16,15 @@ Na ordem em que as funções rodam: cada passo é chamado pelo anterior, pela me
 
 **Desktop**
 
-- **Ver o Início:** `start.zig:build` → `reported.zig:get` → no `client`, `remote_report_facade.zig:read`; no `standalone`, `local_report_facade.zig:read` → `screen_reading_use_case.zig:read` → `screen_reports_use_case.zig:answer` → `overview_use_case.zig:home`
+- **Ver o Início:** `start.zig:build` → `reported.zig:get` → no `client`, `remote_report_facade.zig:read`; no `standalone`, `local_report_facade.zig:read` → `screens/reading.zig:read` → `screen_reports_use_case.zig:answer` → `overview_use_case.zig:home`
 
 ## Código
 
 - `module/dracma/src/main/domain/reporting/cash_flow.zig`
-- `module/dracma/src/main/application/usecases/overview_use_case.zig`
+- `module/dracma/src/main/application/reporting/overview.zig`
 - `module/dracma/src/main/infrastructure/ui/screens/form/start.zig`
 - `module/dracma/src/main/infrastructure/http/server/screen_routes.zig`
 - `module/dracma/src/web/home.js`
-- `module/dracma/src/main/application/usecases/screen_reports_use_case.zig`
+- `module/dracma/src/main/application/screens/reports.zig`
 - `module/dracma/src/main/infrastructure/ui/screens/form/reported.zig`
 - `module/dracma/src/main/infrastructure/http/client/remote_report_facade.zig`

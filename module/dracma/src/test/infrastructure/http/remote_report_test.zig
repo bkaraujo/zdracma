@@ -8,8 +8,7 @@ const gpa = std.testing.allocator;
 
 const memory = @import("../../application/memory_access.zig");
 const apis = @import("api.zig");
-const facades = @import("application/ports/report_facade.zig");
-const reports = @import("application/usecases/screen_reports_use_case.zig");
+const facades = @import("application/screens.zig");
 const http = @import("commons/protocol/http.zig");
 const statements = @import("domain/ledger.zig").statement;
 const Id = @import("domain/shared.zig").id.Id;
@@ -72,14 +71,14 @@ const Setup = struct {
         self.api.deinit();
     }
 
-    fn read(self: *Setup, request: reports.Request) facades.Answer {
+    fn read(self: *Setup, request: facades.Request) facades.Answer {
         return self.reports.facade().read(self.api.allocator(), memory.casa, .{ .request = request });
     }
 
     /// What the server answers is what is computed here on the ledger it keeps.
-    fn same(self: *Setup, request: reports.Request) !void {
+    fn same(self: *Setup, request: facades.Request) !void {
         const ledger = &self.api.memory.kept.?.ledger;
-        const here = try reports.answer(ledger, self.api.allocator(), request);
+        const here = try facades.answer(ledger, self.api.allocator(), request);
         try std.testing.expectEqualDeep(here, self.read(request).report);
     }
 
@@ -87,26 +86,26 @@ const Setup = struct {
         self.loop.canned = .{ .status = .ok, .body = try apis.encode(self.api.allocator(), value) };
     }
 
-    fn failed(self: *Setup, request: reports.Request) !void {
+    fn failed(self: *Setup, request: facades.Request) !void {
         try equalText("server.failed", self.read(request).refused.key);
     }
 };
 
 const today: @import("commons/time.zig").date.Date = .{ .year = 2026, .month = 12, .day = 21 };
 
-fn yearly() reports.Yearly {
+fn yearly() facades.Yearly {
     return .{ .year = 2026, .today = today };
 }
 
-fn counted() reports.Planned {
+fn counted() facades.Planned {
     return .{ .year = 2026, .today = today, .planned = false };
 }
 
-fn valueOf(account: Id, column: u8) reports.Request {
+fn valueOf(account: Id, column: u8) facades.Request {
     return .{ .value = .{ .year = 2026, .today = today, .account = account, .column = column, .planned = false } };
 }
 
-fn memoryOf(account: Id, column: u8) reports.Request {
+fn memoryOf(account: Id, column: u8) facades.Request {
     return .{ .memory = .{ .year = 2026, .today = today, .account = account, .column = column } };
 }
 
@@ -137,7 +136,7 @@ fn written(setup: *Setup, name: []const u8) Id {
     unreachable;
 }
 
-fn extract(show: statements.Show, checked: ?[]const Id) reports.Request {
+fn extract(show: statements.Show, checked: ?[]const Id) facades.Request {
     return .{ .statement = .{ .month = .{ .year = 2026, .month = 12 }, .show = show, .checked = checked } };
 }
 
@@ -172,7 +171,7 @@ test "Extrato, Parcelamentos, Plano de contas, Projetos and the drawer of the cl
     try expect(setup.read(.{ .entry = @splat(99) }).report.entry == null);
     try expect(setup.read(.{ .project = @splat(99) }).report.project == null);
     const ledger = &setup.api.memory.kept.?.ledger;
-    try expect((try reports.answer(ledger, setup.api.allocator(), .{ .entry = @splat(99) })).entry == null);
+    try expect((try facades.answer(ledger, setup.api.allocator(), .{ .entry = @splat(99) })).entry == null);
 }
 
 test "a report on the screen takes what the change made here brought, without asking the server" {
@@ -186,7 +185,7 @@ test "a report on the screen takes what the change made here brought, without as
     defer store.deinit();
     setup.reports.views = &views;
     const facade = setup.reports.facade();
-    const wanted = [_]reports.Request{ .{ .evolution = counted() }, valueOf(fixture.mercado, 11), .{ .entry = fixture.imported } };
+    const wanted = [_]facades.Request{ .{ .evolution = counted() }, valueOf(fixture.mercado, 11), .{ .entry = fixture.imported } };
     for (wanted) |request| _ = facade.read(a, memory.casa, .{ .request = request }).report;
 
     var replica = try store.store().load(gpa, memory.casa);
@@ -197,7 +196,7 @@ test "a report on the screen takes what the change made here brought, without as
     try equalText("", setup.remote.views);
     const ledger = &setup.api.memory.kept.?.ledger;
     for (wanted) |request| {
-        const here = try reports.answer(ledger, a, request);
+        const here = try facades.answer(ledger, a, request);
         try std.testing.expectEqualDeep(here, facade.read(a, memory.casa, .{ .request = request, .again = true }).report);
     }
     try equal(before + 1, setup.loop.calls);
@@ -227,7 +226,7 @@ test "what the server sends of a screen that is not of its sizes is refused" {
     try setup.can(screen_wire.Statement{ .lines = &.{.{ .number = 70_000 }} });
     try setup.failed(statement);
 
-    const installments: reports.Request = .{ .installments = .{ .year = 2026, .month = 12 } };
+    const installments: facades.Request = .{ .installments = .{ .year = 2026, .month = 12 } };
     const months: [9]screen_wire.MonthTotal = @splat(.{ .year = 2026, .month = 1 });
     var wrong = months;
     wrong[0].month = 13;
@@ -254,7 +253,7 @@ test "what the server sends of a screen that is not of its sizes is refused" {
     try setup.can(screen_wire.Chart{});
     try equal(0, setup.read(.{ .chart = today }).report.chart.assets.count);
 
-    const entry: reports.Request = .{ .entry = fixture.imported };
+    const entry: facades.Request = .{ .entry = fixture.imported };
     try setup.can(entry_wire.Entry{ .lines = &.{.{ .memo = "nota" }} });
     try equalText("nota", setup.read(entry).report.entry.?.lines[0].memo.?);
     try setup.can(entry_wire.Entry{ .day = far });
@@ -271,7 +270,7 @@ test "a server down or failing is refused as the client says it; a session ended
     var setup: Setup = undefined;
     try setup.init();
     defer setup.deinit();
-    const home: reports.Request = .{ .home = .{ .today = today, .span = 6 } };
+    const home: facades.Request = .{ .home = .{ .today = today, .span = 6 } };
     setup.loop.down = true;
     try equalText("server.unreachable", setup.read(home).refused.key);
     setup.loop.down = false;
@@ -287,7 +286,7 @@ test "what the server sends that is not of the sizes of a report is refused" {
     var setup: Setup = undefined;
     try setup.init();
     defer setup.deinit();
-    const home: reports.Request = .{ .home = .{ .today = today, .span = 6 } };
+    const home: facades.Request = .{ .home = .{ .today = today, .span = 6 } };
 
     const report_wire = @import("infrastructure/http/wire/report_wire.zig");
     try setup.can(report_wire.Home{ .months = &.{.{ .year = 2026, .month = 13 }} });
@@ -297,7 +296,7 @@ test "what the server sends that is not of the sizes of a report is refused" {
     try setup.can(report_wire.Home{ .months = &.{.{ .year = 70_000, .month = 1 }} });
     try setup.failed(home);
 
-    const evolution: reports.Request = .{ .evolution = counted() };
+    const evolution: facades.Request = .{ .evolution = counted() };
     const cells: [14]report_wire.EvolutionCell = @splat(.{});
     try setup.can(report_wire.Evolution{ .year = 2026, .rows = &.{.{ .name = "a", .cells = cells[0..3] }} });
     try setup.failed(evolution);
@@ -312,7 +311,7 @@ test "what the server sends that is not of the sizes of a report is refused" {
     try setup.can(report_wire.Memory{ .entries = &.{.{ .day = -far }} });
     try setup.failed(memoryOf(fixture.nubank, 11));
 
-    const worth: reports.Request = .{ .net_worth = yearly() };
+    const worth: facades.Request = .{ .net_worth = yearly() };
     const months: [12]i64 = @splat(0);
     try setup.can(report_wire.NetWorth{ .year = 2026, .last = 12, .worth = &months });
     try setup.failed(worth);
@@ -325,7 +324,7 @@ test "what the server sends that is not of the sizes of a report is refused" {
     try setup.can(report_wire.NetWorth{ .year = 2026, .worth = &months, .rows = &.{.{ .balances = &months, .depth = 300 }} });
     try setup.failed(worth);
 
-    const budget: reports.Request = .{ .budget = yearly() };
+    const budget: facades.Request = .{ .budget = yearly() };
 
     const screen_wire = @import("infrastructure/http/wire/screen_wire.zig");
     try setup.can(screen_wire.Budget{ .year = 2026, .result = months[0..2] });

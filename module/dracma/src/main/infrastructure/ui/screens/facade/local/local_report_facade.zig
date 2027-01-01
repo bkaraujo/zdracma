@@ -4,8 +4,8 @@
 const std = @import("std");
 const Allocator = std.mem.Allocator;
 
-const facades = @import("application/ports/report_facade.zig");
-const ScreenReadingUseCase = @import("application/usecases/screen_reading_use_case.zig").ScreenReadingUseCase;
+const facades = @import("application/screens.zig");
+const ScreenReadingUseCase = @import("application/screens.zig").ScreenReadingUseCase;
 const Id = @import("domain/shared.zig").id.Id;
 
 /// Scope of the log lines of this file.

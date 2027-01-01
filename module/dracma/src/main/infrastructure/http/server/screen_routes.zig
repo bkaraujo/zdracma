@@ -13,13 +13,13 @@ const Allocator = std.mem.Allocator;
 
 const access = @import("application/access.zig");
 const Need = access.Need;
-const shared = @import("application/ports/shared_ledger.zig");
-const drawers = @import("application/usecases/drawer_use_case.zig");
-const entries = @import("application/usecases/entries_use_case.zig");
-const overview = @import("application/usecases/overview_use_case.zig");
-const planning = @import("application/usecases/planning_use_case.zig");
-const reviewing = @import("application/usecases/review_use_case.zig");
-const worth = @import("application/usecases/worth_use_case.zig");
+const planning = @import("application/budget.zig").planning;
+const entries = @import("application/entries.zig");
+const drawers = @import("application/entries.zig").drawer;
+const reviewing = @import("application/importing.zig").review;
+const shared = @import("application/ledger.zig");
+const overview = @import("application/reporting.zig").overview;
+const worth = @import("application/reporting.zig").worth;
 const http = @import("commons/protocol/http.zig");
 const date = @import("commons/time.zig").date;
 const web = @import("commons/web.zig");
@@ -310,7 +310,7 @@ fn reversal(context: ?*anyopaque, req: *web.WebRequest) anyerror!http.Response {
 fn chart(context: ?*anyopaque, req: *web.WebRequest) anyerror!http.Response {
     const self = of(context);
     const day = dayOf(self, req) orelse return answers.refused(req.arena, no_day, .unprocessable_content);
-    const records = @import("application/usecases/records_use_case.zig");
+    const records = @import("application/records.zig");
     const loaded = switch (try partly(self, req, records.chartPart(day))) {
         .answer => |answer| return answer,
         .ledger => |value| value,
@@ -366,7 +366,7 @@ fn deleteAccount(context: ?*anyopaque, req: *web.WebRequest) anyerror!http.Respo
 
 fn projectList(context: ?*anyopaque, req: *web.WebRequest) anyerror!http.Response {
     const self = of(context);
-    const records = @import("application/usecases/records_use_case.zig");
+    const records = @import("application/records.zig");
     const loaded = switch (try partly(self, req, records.projectsPart(null))) {
         .answer => |answer| return answer,
         .ledger => |value| value,
@@ -379,7 +379,7 @@ fn projectList(context: ?*anyopaque, req: *web.WebRequest) anyerror!http.Respons
 fn projectOne(context: ?*anyopaque, req: *web.WebRequest) anyerror!http.Response {
     const self = of(context);
     const id = answers.idParam(req, "project") orelse return http.Response.init(.not_found, "");
-    const records = @import("application/usecases/records_use_case.zig");
+    const records = @import("application/records.zig");
     const loaded = switch (try partly(self, req, records.projectsPart(id))) {
         .answer => |answer| return answer,
         .ledger => |value| value,
@@ -702,7 +702,7 @@ const ImportAsked = struct { document: @import("domain/importing.zig").document.
 /// Prefixos of Importação: those with the search of the query.
 fn prefixList(context: ?*anyopaque, req: *web.WebRequest) anyerror!http.Response {
     const self = of(context);
-    const importing = @import("application/usecases/importing_use_case.zig");
+    const importing = @import("application/importing.zig");
     const loaded = switch (try partly(self, req, importing.part)) {
         .answer => |answer| return answer,
         .ledger => |value| value,
@@ -832,7 +832,7 @@ fn changed(self: *ScreenRoutes, req: *web.WebRequest, done: anytype, asked: Aske
     var loaded = found.loaded;
     defer loaded.replica.deinit();
     var book: Book = .{ .replica = &loaded.replica, .io = self.io, .device = self.device, .arena = req.arena };
-    const ChangeUseCase = @import("application/usecases/change_use_case.zig").ChangeUseCase;
+    const ChangeUseCase = @import("application/ledger.zig").ChangeUseCase;
     const use_case: ChangeUseCase = .{ .book = book.port() };
     const refused = switch (asked) {
         .create => |spec| try use_case.createTransaction(req.arena, spec),
@@ -912,7 +912,7 @@ fn reversed(use_case: anytype, ledger: anytype, arena: Allocator, sent: struct {
 const Undoing = struct { id: ids.Id, body: entry_wire.EntryReversal };
 
 /// The ledger read for the request, as the port of the use case of changes: what it writes is stamped as events of the
-/// server and applied, as a change a client sends (`replication_use_case.change`), and kept for `SharedLedger.keep`.
+/// server and applied, as a change a client sends (`application/replication.zig: change`), and kept for `SharedLedger.keep`.
 const Book = struct {
     replica: *replicas.Replica,
     io: std.Io,
@@ -920,7 +920,7 @@ const Book = struct {
     arena: Allocator,
     written: std.ArrayList(events.Payload) = .empty,
 
-    fn port(self: *Book) @import("application/ports/ledger_book.zig").LedgerBook {
+    fn port(self: *Book) @import("application/ledger.zig").LedgerBook {
         return .{ .context = self, .replica_fn = replicaOf, .write_fn = writeOf };
     }
 
@@ -933,7 +933,7 @@ const Book = struct {
     // coverage: off
     fn writeOf(context: *anyopaque, scratch: Allocator, payloads: []const events.Payload) anyerror!?Refusal {
         const self: *Book = @ptrCast(@alignCast(context));
-        const replication = @import("application/usecases/replication_use_case.zig");
+        const replication = @import("application/replication.zig");
         if (try replication.change(self.io, scratch, self.replica, self.device, payloads)) |_| return error.Refused;
         try self.written.appendSlice(self.arena, payloads);
         return null;
