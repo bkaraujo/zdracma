@@ -1,8 +1,10 @@
 //! Build rule: the code paths of the features (`docs/features/*.md`, section `## Caminhos`) name code that exists. Each
 //! step is written `` `<file>:<function>` ``, `<file>` being the name of a `.zig` or `.js` file, with as much of its
-//! directory as it takes to tell it from the others (`form/statement.zig:build`). It fails when:
+//! directory as it takes to tell it from the others (`form/statement.zig:build`). The interface of a subject
+//! (`statement.zig`, beside the folder `statement/`) stands for the files of its folder too: one named as it is there is not
+//! another file of that name. It fails when:
 //! - no file of `path_root` has that name, or more than one does;
-//! - the file does not declare the function, or the step names none.
+//! - neither the file nor those of its folder declare the function, or the step names none.
 //! It does not tell whether a step calls the next. Any other text between backticks (a route, a port) is not looked at.
 //! A project without `path_docs` is not looked at. There is no comment that allows an exception.
 //! Run by `build.of_business.zig`.
@@ -98,19 +100,40 @@ fn problemOf(arena: std.mem.Allocator, io: std.Io, files: []const []const u8, st
         .many => return "more than one file has this name: write its directory too",
         .one => |path| path,
     };
-    const text = try std.Io.Dir.cwd().readFileAllocOptions(io, path, arena, .unlimited, .of(u8), 0);
-    if (try declares(arena, path, text, step.function)) return null;
+    for (files) |file| {
+        if (!std.mem.eql(u8, file, path) and !std.mem.eql(u8, std.fs.path.dirname(file) orelse "", folderOf(path))) continue;
+        const text = try std.Io.Dir.cwd().readFileAllocOptions(io, file, arena, .unlimited, .of(u8), 0);
+        if (try declares(arena, file, text, step.function)) return null;
+    }
     return try std.fmt.allocPrint(arena, "{s} declares no such function", .{path});
 }
 
 const Located = union(enum) { none, many, one: []const u8 };
 
-/// The file of `files` whose path ends in the whole names of `name`.
+/// The folder of the subject `path` is the interface of, when there is one.
+fn folderOf(path: []const u8) []const u8 {
+    return path[0 .. path.len - std.fs.path.extension(path).len];
+}
+
+/// Whether `path` is the file of a folder named as the folder is, and its interface is among `files` and answers to `name`
+/// too: `toast.zig` is the interface, `toast/toast.zig` the file.
+fn within(files: []const []const u8, path: []const u8, name: []const u8) bool {
+    const folder = std.fs.path.dirname(path) orelse return false;
+    if (!std.mem.eql(u8, std.fs.path.stem(path), std.fs.path.basename(folder))) return false;
+    for (files) |file| {
+        if (std.mem.endsWith(u8, file, name) and std.mem.eql(u8, folderOf(file), folder)) return true;
+    }
+    return false;
+}
+
+/// The file of `files` whose path ends in the whole names of `name`. Of an interface and the file of its folder with its
+/// name, it is the interface.
 fn locate(files: []const []const u8, name: []const u8) Located {
     var result: Located = .none;
     for (files) |path| {
         if (!std.mem.endsWith(u8, path, name)) continue;
         if (path.len > name.len and path[path.len - name.len - 1] != '/') continue;
+        if (within(files, path, name)) continue;
         if (result != .none) return .many;
         result = .{ .one = path };
     }
@@ -161,6 +184,14 @@ test "finds a file by the end of its path, when only one has it" {
     try std.testing.expectEqual(Located.many, locate(&files, "statement.zig"));
     try std.testing.expectEqualStrings(files[1], locate(&files, "form/statement.zig").one);
     try std.testing.expectEqual(Located.none, locate(&files, "ment.zig"));
+}
+
+test "the interface of a folder stands for the file in it of the same name" {
+    const files = [_][]const u8{ "m/toast.zig", "m/toast/toast.zig", "m/toast/types.zig", "m/main/main.zig" };
+    try std.testing.expectEqualStrings(files[0], locate(&files, "toast.zig").one);
+    try std.testing.expectEqualStrings(files[1], locate(&files, "toast/toast.zig").one);
+    try std.testing.expectEqualStrings(files[3], locate(&files, "main.zig").one);
+    try std.testing.expectEqualStrings("m/toast", folderOf(files[0]));
 }
 
 test "finds a function by its declaration, not by its calls" {

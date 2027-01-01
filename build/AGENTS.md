@@ -94,7 +94,7 @@ Alguns limites aceitam um comentário `// <chave>: N` acima da função (ou abri
 | | `exceptions` | `exceptions` (por projeto) | total de `// coverage: off` e `// <limite>: N` |
 | `of_business` | `limits` | `limit_home`, `limit_doc` | limites do domínio (`Limit.of`): só ali, únicos, aplicados e iguais à tabela do documento; número solto como limite; **sem exceção** |
 | | `dumb_screen` | `screen`, `screen_debt` | tela que põe limite em número digitado ou soma dinheiro; o que já existe é contado por arquivo |
-| | `code_paths` | `path_docs`, `path_root` (várias linhas) | passo `arquivo:função` da seção "Caminhos" de `docs/features/` cujo arquivo ou função não existe, ou cujo nome serve a mais de um arquivo; não confere a ordem das chamadas; **sem exceção** |
+| | `code_paths` | `path_docs`, `path_root` (várias linhas) | passo `arquivo:função` da seção "Caminhos" de `docs/features/` cujo arquivo ou função não existe, ou cujo nome serve a mais de um arquivo; a interface de um assunto (`x.zig` ao lado de `x/`) vale também pelos arquivos da pasta dela; não confere a ordem das chamadas; **sem exceção** |
 | `of_correctness` | `errdefer` | `errdefer` | alocações sem `errdefer` antes da próxima; `arenas` lista alocadores que são arenas |
 | | `unwraps` | `unwraps` | `.?` e `unreachable` por função (testes fora) |
 | `of_mutability` | `never_mutated` | — | `var` que nunca é mutada e devia ser `const`; **sem exceção** |
