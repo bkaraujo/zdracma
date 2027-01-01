@@ -57,7 +57,7 @@ pub fn find(arena: std.mem.Allocator, tree: *const Ast, bans: []const Ban, path:
             try chain.append(arena, tree.tokenSlice(index));
         }
         for (bans) |ban| {
-            if (!applies(ban.files, path)) continue;
+            if (!paths.takes(ban.files, path)) continue;
             var names = std.mem.tokenizeScalar(u8, ban.names, ' ');
             while (names.next()) |name| {
                 if (!contains(chain.items, name)) continue;
@@ -66,18 +66,6 @@ pub fn find(arena: std.mem.Allocator, tree: *const Ast, bans: []const Ban, path:
         }
     }
     return result.items;
-}
-
-/// Whether `files` take `path` in and none of its `!` names leaves it out.
-fn applies(files: []const u8, path: []const u8) bool {
-    var items = std.mem.tokenizeScalar(u8, files, ' ');
-    var taken = false;
-    while (items.next()) |item| {
-        if (item[0] == '!') {
-            if (paths.matches(item[1..], path)) return false;
-        } else if (paths.matches(item, path)) taken = true;
-    }
-    return taken;
 }
 
 /// Whether the parts of the dotted `name` are consecutive in `chain`.

@@ -1,7 +1,8 @@
 //! Build rule: fails when a file imports a module of a layer it must not depend on.
 //! Run by `build.of_architecture.zig`; its rules are the `layer` lines of `build.conf`,
 //! as `<files>: <forbidden modules>`, names separated by spaces and paths from the directory.
-//! A name ending in `/` is a whole directory. There is no comment that allows an exception.
+//! A name ending in `/` is a whole directory; among the files, one starting with `!` is left out.
+//! There is no comment that allows an exception.
 const std = @import("std");
 
 const conf = @import("build/tools/conf.zig");
@@ -55,7 +56,7 @@ fn qualified(arena: std.mem.Allocator, project: []const u8, name: []const u8) ![
 
 pub fn forbidden(rules: []const Rule, path: []const u8, module: []const u8) bool {
     for (rules) |rule| {
-        if (paths.matches(rule.files, path) and paths.matches(rule.forbidden, module)) return true;
+        if (paths.takes(rule.files, path) and paths.matches(rule.forbidden, module)) return true;
     }
     return false;
 }
@@ -66,6 +67,14 @@ test "forbids the modules of a rule only to its files" {
     try std.testing.expect(forbidden(&rules, "sys.zig", "client.zig"));
     try std.testing.expect(!forbidden(&rules, "libs/a.zig", "log.zig"));
     try std.testing.expect(!forbidden(&rules, "ui/b.zig", "client.zig"));
+}
+
+test "keeps a directory private to its files and to its interface" {
+    const rules = [_]Rule{parseRule("libs/ !libs/log.zig !libs/log/: libs/log/").?};
+    try std.testing.expect(forbidden(&rules, "libs/a.zig", "libs/log/types.zig"));
+    try std.testing.expect(!forbidden(&rules, "libs/a.zig", "libs/log.zig"));
+    try std.testing.expect(!forbidden(&rules, "libs/log.zig", "libs/log/types.zig"));
+    try std.testing.expect(!forbidden(&rules, "libs/log/b.zig", "libs/log/types.zig"));
 }
 
 test "qualifies the imports of a project" {
