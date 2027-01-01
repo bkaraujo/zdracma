@@ -199,7 +199,7 @@ const planned = [_]Planned{
 
 /// The budget of `year`: the same each month.
 fn plan(book: *Book, scratch: Allocator, year: u16, found: *const std.enums.EnumArray(Key, Id)) !void {
-    const budgets = @import("domain/budget.zig");
+    const budgets = @import("domain/ledger.zig").budgets;
     var items: std.ArrayList(budgets.Item) = .empty;
     for (planned) |each| {
         for (1..13) |month| try items.append(scratch, .{ .account = found.get(each.key), .month = @intCast(month), .amount = .of(each.cents) });

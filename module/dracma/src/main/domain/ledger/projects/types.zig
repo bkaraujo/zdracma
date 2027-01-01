@@ -1,8 +1,8 @@
-//! The types of `projects/store`. Their methods are in `writing.zig`.
+//! The types of `ledger/projects`. Their methods are in `writing.zig`.
 const std = @import("std");
 
 const date = @import("commons/time.zig").date;
-const writing_of = @import("domain/projects/store/writing.zig");
+const writing_of = @import("domain/ledger/projects/writing.zig");
 const ids = @import("domain/shared.zig").id;
 const Id = ids.Id;
 const money = @import("domain/shared.zig").money;
@@ -42,3 +42,6 @@ pub const Projects = struct {
     pub const touchesArchived = writing_of.touchesArchived;
     pub const removeGroup = writing_of.removeGroup;
 };
+
+/// Whose items `of` looks for.
+pub const Owner = union(enum) { project: Id, accounts: []const Id };

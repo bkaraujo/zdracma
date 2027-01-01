@@ -7,7 +7,6 @@ const types = @import("application/ledger/change/types.zig");
 const ChangeUseCase = types.ChangeUseCase;
 const Tag = types.Tag;
 const date = @import("commons/time.zig").date;
-const budgets = @import("domain/budget.zig");
 const confirm = @import("domain/importing.zig").confirm;
 const chart_edit = @import("domain/ledger.zig").chart.edit;
 const creation = @import("domain/ledger.zig").transaction.creation;
@@ -61,8 +60,10 @@ pub fn reverseTransaction(self: ChangeUseCase, scratch: Allocator, spec: reversa
 }
 
 /// The whole budget of a year, in place of the one before.
-pub fn saveBudget(self: ChangeUseCase, scratch: Allocator, budget: budgets.Budget) !?Refusal {
+pub fn saveBudget(self: ChangeUseCase, scratch: Allocator, budget: @import("domain/ledger.zig").budgets.Budget) !?Refusal {
     const ledger = self.book.ledger();
+
+    const budgets = @import("domain/budget.zig");
     return written(self.book, scratch, .budget_saved, budgets.save(&ledger.chart, ledger.budgets.get(budget.year).items, budget));
 }
 

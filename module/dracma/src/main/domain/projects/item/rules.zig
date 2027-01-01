@@ -6,12 +6,11 @@ const texts = @import("commons/text.zig");
 const ledgers = @import("domain/ledger.zig");
 const Ledger = ledgers.Ledger;
 const model = @import("domain/ledger.zig").transaction;
+const stores = @import("domain/ledger.zig").projects;
+const Item = stores.Item;
 const types = @import("domain/projects/item/types.zig");
-const Owner = types.Owner;
 const Spec = types.Spec;
 const projects = @import("domain/projects/project.zig");
-const stores = @import("domain/projects/store.zig");
-const Item = stores.Item;
 const Limit = @import("domain/shared.zig").limit.Limit;
 const ids = @import("domain/shared.zig").id;
 const Id = ids.Id;
@@ -54,7 +53,7 @@ pub fn delete(ledger: *const Ledger, id: Id) Outcome(Id) {
 pub fn unlink(ledger: *const Ledger, a: Allocator, id: Id, tx: Id) Allocator.Error!Outcome(?model.Transaction) {
     if (refusalOf(ledger, id)) |refused| return .{ .refused = refused };
     const stored = ledger.transactions.find(tx) orelse return .{ .done = null };
-    return .{ .done = try without(a, stored.*, &.{id}) };
+    return .{ .done = try stores.without(a, stored.*, &.{id}) };
 }
 
 /// Missing, or of an archived project.
@@ -98,54 +97,8 @@ fn descriptionRefusal(description: []const u8) ?Refusal {
     return null;
 }
 
-/// `transaction` with the legs on any of `gone` out of it; null when none is.
-pub fn without(a: Allocator, transaction: model.Transaction, gone: []const Id) Allocator.Error!?model.Transaction {
-    const legs = try a.dupe(model.Leg, transaction.legs);
-    var found = false;
-    for (legs) |*leg| {
-        const item = leg.item orelse continue;
-        if (!has(gone, item)) continue;
-        leg.item = null;
-        found = true;
-    }
-    if (!found) return null;
-    var result = transaction;
-    result.legs = legs;
-    return result;
-}
-
-fn has(list: []const Id, id: Id) bool {
-    for (list) |each| {
-        if (ids.eql(each, id)) return true;
-    }
-    return false;
-}
-
-/// Excludes the items of `gone` and takes the legs out of them.
-pub fn remove(ledger: *Ledger, a: Allocator, gone: []const Id) Allocator.Error!void {
-    for (gone) |id| _ = ledger.projects.items.orderedRemove(id);
-    // By index: writing may move the list.
-    for (0..ledger.transactions.all().len) |i| {
-        const changed = try without(a, ledger.transactions.all()[i], gone) orelse continue;
-        try ledger.transactions.put(changed);
-    }
-}
-
-/// The items of a project, or of accounts that go.
-pub fn of(ledger: *const Ledger, a: Allocator, owner: Owner) Allocator.Error![]const Id {
-    var result: std.ArrayList(Id) = .empty;
-    for (ledger.projects.items.values()) |item| {
-        const owned = switch (owner) {
-            .project => |project| ids.eql(item.project, project),
-            .accounts => |accounts| has(accounts, item.account),
-        };
-        if (owned) try result.append(a, item.id);
-    }
-    return result.items;
-}
-
 /// The project goes with its items.
 pub fn removeProject(ledger: *Ledger, a: Allocator, project: Id) Allocator.Error!void {
-    try remove(ledger, a, try of(ledger, a, .{ .project = project }));
+    try stores.remove(ledger, a, try stores.of(ledger, a, .{ .project = project }));
     _ = ledger.projects.projects.orderedRemove(project);
 }

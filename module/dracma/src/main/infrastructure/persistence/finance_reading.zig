@@ -75,13 +75,13 @@ pub fn read(gpa: Allocator, scratch: Allocator, conn: *persistence.Connection, l
 
 /// The rules of the import, into `kept`.
 fn ruled(scratch: Allocator, conn: *persistence.Connection, key: []const u8, kept: *Ledger) !void {
-    const Rule = @import("domain/importing.zig").rule.Rule;
+    const Rule = @import("domain/ledger.zig").rules.Rule;
     for (try all(scratch, conn, key, Read(Rule, 6, rows.rule, rows.read_rules))) |rule| try kept.rules.put(rule);
 }
 
 /// The projects, their groups and items, into `kept`.
 fn projected(scratch: Allocator, conn: *persistence.Connection, key: []const u8, kept: *Ledger) !void {
-    const projects = @import("domain/projects.zig").store;
+    const projects = @import("domain/ledger.zig").projects;
     for (try all(scratch, conn, key, Read(projects.Group, 2, rows.group, rows.read_groups))) |group| try kept.projects.putGroup(group);
     for (try all(scratch, conn, key, Read(rows.Kept, 4, rows.project, rows.read_projects))) |project| {
         try kept.projects.putProject(project.project);

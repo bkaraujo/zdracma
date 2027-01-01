@@ -1,6 +1,6 @@
 # domain/importing
 
-**Papel.** Contexto da importação de extratos e faturas: documento lido, revisão contra a conta, regras de prefixo (`rule.zig`: descrição, categoria e anotação), duplicatas, histórico, estornos/créditos e a confirmação que escreve as linhas (`confirm.zig`, tudo ou nada).
+**Papel.** Contexto da importação de extratos e faturas: documento lido, revisão contra a conta, regras de prefixo (`rule.zig` decide o que uma pode ter: descrição, categoria e anotação; as do livro são `ledger.rules`), duplicatas, histórico, estornos/créditos e a confirmação que escreve as linhas (`confirm.zig`, tudo ou nada).
 
 **Restrições.** Puro: não lê arquivo nem PDF (isso é `infrastructure/importing/`); recebe o `document.zig` já lido. Sem UI/HTTP/persistência.
 

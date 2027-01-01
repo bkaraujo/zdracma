@@ -8,5 +8,3 @@ pub const item = @import("domain/projects/item.zig");
 pub const link = @import("domain/projects/link.zig");
 pub const project = @import("domain/projects/project.zig");
 pub const report = @import("domain/projects/report.zig");
-pub const store = @import("domain/projects/store.zig");
-pub const Projects = store.Projects;

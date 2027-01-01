@@ -103,12 +103,12 @@ fn refusalOf(outcome: anytype) ?Refusal {
     };
 }
 
-fn archivedRefusal(store: anytype, spec: @import("domain/projects.zig").store.Archiving) ?Refusal {
+fn archivedRefusal(store: anytype, spec: @import("domain/ledger.zig").projects.Archiving) ?Refusal {
     return refusalOf(if (spec.on) |on| projects.archive(store, spec.project, on) else projects.reopen(store, spec.project));
 }
 
 /// The uses are those sent: an import counts them there.
-fn ruleOf(ledger: anytype, scratch: Allocator, sent: rules.Rule) Allocator.Error!Outcome {
+fn ruleOf(ledger: anytype, scratch: Allocator, sent: @import("domain/ledger.zig").rules.Rule) Allocator.Error!Outcome {
     const spec: rules.Spec = .{
         .id = sent.id,
         .prefix = sent.prefix,
@@ -132,7 +132,7 @@ fn specOf(account: charts.Account) chart_edit.CreateSpec {
     };
 }
 
-fn projectOf(store: anytype, scratch: Allocator, sent: @import("domain/projects.zig").store.Project) Allocator.Error!Outcome {
+fn projectOf(store: anytype, scratch: Allocator, sent: @import("domain/ledger.zig").projects.Project) Allocator.Error!Outcome {
     var outcome = try projects.save(store, scratch, sent.id, sent.name);
     if (outcome == .done) {
         outcome.done.group = sent.group;
@@ -141,7 +141,7 @@ fn projectOf(store: anytype, scratch: Allocator, sent: @import("domain/projects.
     return decided(.project_saved, outcome);
 }
 
-fn itemOf(replica: *const replicas.Replica, scratch: Allocator, sent: @import("domain/projects.zig").store.Item) Allocator.Error!Outcome {
+fn itemOf(replica: *const replicas.Replica, scratch: Allocator, sent: @import("domain/ledger.zig").projects.Item) Allocator.Error!Outcome {
     const spec: items.Spec = .{
         .id = sent.id,
         .project = sent.project,

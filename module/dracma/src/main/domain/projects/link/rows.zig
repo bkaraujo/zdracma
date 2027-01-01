@@ -7,6 +7,7 @@ const Ledger = ledgers.Ledger;
 const model = @import("domain/ledger.zig").transaction;
 const Leg = model.Leg;
 const Transaction = model.Transaction;
+const marks = model.marks;
 const types = @import("domain/projects/link/types.zig");
 const Draft = types.Draft;
 const Link = types.Link;
@@ -27,7 +28,7 @@ pub fn link(ledger: *const Ledger, a: Allocator, transaction: Transaction, rows:
         const row = rowOf(rows, leg.*) orelse continue;
         if (try place(&draft, i, row.link)) |refused| return .{ .refused = refused };
     }
-    follow(draft.legs);
+    marks.follow(draft.legs);
     var result = transaction;
     result.legs = draft.legs;
     return .{ .done = .{ .transaction = result, .items = draft.items.items } };
@@ -35,13 +36,9 @@ pub fn link(ledger: *const Ledger, a: Allocator, transaction: Transaction, rows:
 
 fn rowOf(rows: []const Row, leg: Leg) ?Row {
     for (rows) |row| {
-        if (ids.eql(row.account, leg.account) and sameMemo(row.memo, leg.memo)) return row;
+        if (ids.eql(row.account, leg.account) and marks.sameMemo(row.memo, leg.memo)) return row;
     }
     return null;
-}
-
-fn sameMemo(a: ?[]const u8, b: ?[]const u8) bool {
-    return std.mem.eql(u8, a orelse "", b orelse "");
 }
 
 fn place(draft: *Draft, at: usize, wanted: Link) Allocator.Error!?Refusal {
@@ -76,7 +73,7 @@ fn ofProject(ledger: *const Ledger, item: Id, project: Id) bool {
 fn make(draft: *Draft, at: usize, project: Id, id: Id) Allocator.Error!?Refusal {
     const memo = draft.legs[at].memo;
     for (draft.items.items, draft.memos.items) |made, of| {
-        if (!ids.eql(made.project, project) or !sameMemo(of, memo)) continue;
+        if (!ids.eql(made.project, project) or !marks.sameMemo(of, memo)) continue;
         draft.legs[at].item = made.id;
         return null;
     }
@@ -113,7 +110,7 @@ fn spentBy(draft: *const Draft, project: Id, memo: ?[]const u8) Allocator.Error!
 }
 
 fn entersItem(draft: *const Draft, leg: Leg, project: Id, memo: ?[]const u8) bool {
-    if (leg.kind != .purchase or !sameMemo(leg.memo, memo)) return false;
+    if (leg.kind != .purchase or !marks.sameMemo(leg.memo, memo)) return false;
     const row = rowOf(draft.rows, leg) orelse return false;
     return switch (row.link) {
         .fresh => |fresh| ids.eql(fresh.project, project),
@@ -126,22 +123,4 @@ fn contains(list: []const Id, id: Id) bool {
         if (ids.eql(each, id)) return true;
     }
     return false;
-}
-
-/// Reversals and refunds are on the item of the leg of the purchase they undo; one whose leg is not there any more, as
-/// when its memo changed, stays where it is.
-pub fn follow(legs: []Leg) void {
-    for (legs) |*leg| {
-        if (leg.kind == .purchase) continue;
-        const leg_undone = undone(legs, leg.*) orelse continue;
-        leg.item = leg_undone.item;
-    }
-}
-
-fn undone(legs: []const Leg, leg: Leg) ?Leg {
-    for (legs) |other| {
-        if (other.kind != .purchase or !ids.eql(other.account, leg.account) or !sameMemo(other.memo, leg.memo)) continue;
-        if (leg.installment == null or leg.installment == other.installment) return other;
-    }
-    return null;
 }

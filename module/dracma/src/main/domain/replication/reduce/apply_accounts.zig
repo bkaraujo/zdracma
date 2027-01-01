@@ -2,12 +2,12 @@
 const std = @import("std");
 const Allocator = std.mem.Allocator;
 
-const budgets = @import("domain/budget.zig");
-const rules = @import("domain/importing.zig").rule;
+const budgets = @import("domain/ledger.zig").budgets;
 const chart_edit = @import("domain/ledger.zig").chart.edit;
 const charts = @import("domain/ledger.zig").chart;
 const Account = charts.Account;
 const removal = @import("domain/ledger.zig").chart.removal;
+const rules = @import("domain/ledger.zig").rules;
 const replicas = @import("domain/replication/replica.zig");
 const Replica = replicas.Replica;
 const ids = @import("domain/shared.zig").id;

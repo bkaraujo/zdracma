@@ -3,10 +3,10 @@ const std = @import("std");
 const Allocator = std.mem.Allocator;
 
 const date = @import("commons/time.zig").date;
-const budgets = @import("domain/budget.zig");
+const budgets = @import("domain/ledger.zig").budgets;
 const charts = @import("domain/ledger.zig").chart;
 const model = @import("domain/ledger.zig").transaction;
-const projects = @import("domain/projects.zig").store;
+const projects = @import("domain/ledger.zig").projects;
 const events = @import("domain/replication.zig").event;
 const Id = @import("domain/shared.zig").id.Id;
 const Money = @import("domain/shared.zig").money.Money;
@@ -134,7 +134,7 @@ pub fn payloadFrom(scratch: Allocator, payload: Payload) Error!events.Payload {
     const chart_edit = @import("domain/ledger.zig").chart.edit;
     const removal = @import("domain/ledger.zig").chart.removal;
 
-    const rules = @import("domain/importing.zig").rule;
+    const rules = @import("domain/ledger.zig").rules;
     return switch (change) {
         .ledger_created => |spec| .{ .ledger_created = .{ .roots = try rootsFrom(spec.roots) } },
         .account_created => |account| .{ .account_created = try accountFrom(account) },

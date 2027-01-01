@@ -1,14 +1,14 @@
-//! The methods of the store of projects.
+//! The methods of `Projects`.
 const std = @import("std");
 const Allocator = std.mem.Allocator;
 
-const model = @import("domain/ledger.zig").transaction;
-const types = @import("domain/projects/store/types.zig");
+const types = @import("domain/ledger/projects/types.zig");
 const Archiving = types.Archiving;
 const Group = types.Group;
 const Item = types.Item;
 const Project = types.Project;
 const Projects = types.Projects;
+const model = @import("domain/ledger/transaction/types.zig");
 const ids = @import("domain/shared.zig").id;
 const Id = ids.Id;
 

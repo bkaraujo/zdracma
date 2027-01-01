@@ -2,8 +2,7 @@
 const std = @import("std");
 const Allocator = std.mem.Allocator;
 
-const items = @import("domain/projects.zig").item;
-const stores = @import("domain/projects.zig").store;
+const stores = @import("domain/ledger.zig").projects;
 const events = @import("domain/replication/event.zig");
 const replicas = @import("domain/replication/replica.zig");
 const Replica = replicas.Replica;
@@ -34,6 +33,8 @@ fn saved(replica: *Replica, project: stores.Project) Allocator.Error!void {
 
 fn deleted(replica: *Replica, scratch: Allocator, id: ids.Id) Allocator.Error!void {
     try replica.remember(&replica.deleted, id);
+
+    const items = @import("domain/projects.zig").item;
     try items.removeProject(&replica.ledger, scratch, id);
     try replica.ledger.projects.archive(.{ .project = id, .on = null });
 }
@@ -60,5 +61,7 @@ fn itemSaved(replica: *Replica, item: stores.Item) Allocator.Error!void {
 
 fn itemDeleted(replica: *Replica, scratch: Allocator, id: ids.Id) Allocator.Error!void {
     try replica.remember(&replica.deleted, id);
-    try items.remove(&replica.ledger, scratch, &.{id});
+
+    const kept = @import("domain/ledger.zig").projects;
+    try kept.remove(&replica.ledger, scratch, &.{id});
 }

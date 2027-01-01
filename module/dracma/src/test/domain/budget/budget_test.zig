@@ -4,7 +4,8 @@ const gpa = std.testing.allocator;
 
 const fixture = @import("../fixture.zig");
 const budgets = @import("domain/budget.zig");
-const Item = budgets.Item;
+const plans = @import("domain/ledger.zig").budgets;
+const Item = plans.Item;
 const money = @import("domain/shared.zig").money;
 
 fn item(account: [16]u8, month: u8, amount: i64) Item {
@@ -32,7 +33,7 @@ test "plans positive values once a month for accounts without subaccounts" {
 }
 
 test "replaces the whole year" {
-    var all: budgets.Budgets = .init(gpa);
+    var all: plans.Budgets = .init(gpa);
     defer all.deinit();
     var arena: std.heap.ArenaAllocator = .init(gpa);
     defer arena.deinit();

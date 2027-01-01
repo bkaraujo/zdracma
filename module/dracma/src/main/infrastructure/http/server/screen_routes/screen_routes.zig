@@ -16,7 +16,6 @@ const worth = @import("application/reporting.zig").worth;
 const http = @import("commons/protocol/http.zig");
 const date = @import("commons/time.zig").date;
 const web = @import("commons/web.zig");
-const budgets = @import("domain/budget.zig");
 const events = @import("domain/replication.zig").event;
 const replicas = @import("domain/replication.zig").replica;
 const Refusal = @import("domain/shared.zig").refusal.Refusal;
@@ -454,6 +453,8 @@ const no_day = Refusal.validation("screen.day.invalid");
 /// A year an Orçamento can be of; null for one that is not.
 fn yearOf(text: []const u8) ?u16 {
     const year = std.fmt.parseInt(u16, text, 10) catch return null;
+
+    const budgets = @import("domain/budget.zig");
     return if (year >= budgets.year_min and year <= budgets.year_max) year else null;
 }
 
@@ -493,7 +494,7 @@ fn budgetClear(context: ?*anyopaque, req: *web.WebRequest) anyerror!http.Respons
 /// The whole budget of the year as `asked` makes it, kept by the use case of changes.
 fn budgetSaved(use_case: anytype, ledger: anytype, arena: Allocator, asked: BudgetAsked) !?Refusal {
     const computed: planning.PlanningUseCase = .{ .ledger = ledger };
-    const whole: budgets.Budget = switch (asked) {
+    const whole: @import("domain/ledger.zig").budgets.Budget = switch (asked) {
         .cell => |cell| switch (try computed.cell(arena, cell)) {
             .done => |value| value,
             .refused => |refusal| return refusal,

@@ -2,7 +2,9 @@
 
 Negócio do dracma em Zig puro, usado pela `application` e pela `infrastructure`. Sem UI, web, protocolo nem persistência (regra `layer` do `build.conf`); só pode importar `commons` (não importa `application` nem `infrastructure`).
 
-Bounded contexts em `src/main/domain/`: `shared/` (kernel: `id`, `money`, `refusal`, `messages`), `ledger/` (ex-`accounting`), `budget/`, `projects/`, `reporting/`, `importing/` (regras; a leitura de arquivo está em `infrastructure/importing/`), `replication/` (ex-`event`; o `codec` está em `infrastructure/persistence/`) e `preferences/` (`settings`). Quem usa o app (`access`) e o modo administrador (`admin`) não são negócio e ficam em `application/` (decisão do dono, 31/12/2026). `<contexto>.zig` é a API pública do contexto; a pasta é privada, também para os outros contextos (regra `layer`). Todo contexto pode importar `shared/`. Em `replication/` e `importing/` também: tipos em `types.zig`, funções nos outros arquivos. Observado em 28/12/2026 (não é regra do dono): `budget`, `projects` e `reporting` importam `ledger`; `ledger` importa `budget`, `importing` e `projects`; `importing` importa `ledger` e `projects`; `replication` importa `budget`, `importing`, `ledger` e `projects`; `preferences`, só `shared`. O `layer` do `build.conf` só exige que um contexto importe o outro pela API pública dele.
+Bounded contexts em `src/main/domain/`: `shared/` (kernel: `id`, `money`, `refusal`, `messages`), `ledger/` (ex-`accounting`), `budget/`, `projects/`, `reporting/`, `importing/` (regras; a leitura de arquivo está em `infrastructure/importing/`), `replication/` (ex-`event`; o `codec` está em `infrastructure/persistence/`) e `preferences/` (`settings`). Quem usa o app (`access`) e o modo administrador (`admin`) não são negócio e ficam em `application/` (decisão do dono, 31/12/2026). `<contexto>.zig` é a API pública do contexto; a pasta é privada, também para os outros contextos (regra `layer`). Todo contexto pode importar `shared/`. Em `replication/` e `importing/` também: tipos em `types.zig`, funções nos outros arquivos.
+
+**Sem ciclo entre contextos** (pedido do dono, 01/01/2027; linhas `layer` do `build.conf`): `shared` ← `ledger` ← `budget`, `projects`, `reporting` ← `importing` ← `replication`; cada um só importa os que estão antes dele. `budget`, `projects` e `reporting` não se conhecem, `importing` não importa `budget` nem `reporting`, `replication` não importa `reporting`, e `preferences` só importa `shared`. O `ledger` tem o estado inteiro de um dono, inclusive o que é dos outros (`ledger.budgets`, `ledger.projects`, `ledger.rules`): são os tipos e a guarda. As regras sobre eles ficam em `budget`, `projects` e `importing`. Se o `ledger` precisar de algo de outro contexto, o que falta é estado dele, e desce para lá.
 
 ## Regras e eventos
 
@@ -14,11 +16,11 @@ Uma regra do domínio só decide: `fn(ledger, scratch, spec) !Outcome(entidade)`
 
 ## Onde está o quê
 
-- `ledger/`: plano de contas, transações, estorno, fechamento; `ledger.closing`, `ledger.statement` (extrato), `ledger.period` e `ledger.installment` (parcelamentos).
+- `ledger/`: plano de contas, transações, estorno, fechamento; `ledger.closing`, `ledger.statement` (extrato), `ledger.period` e `ledger.installment` (parcelamentos); `ledger.budgets`, `ledger.projects` e `ledger.rules` guardam os orçamentos, os projetos e as regras de importação do livro.
 - `budget`, `preferences/` (preferência do dispositivo; sem evento).
 - `reporting`: `reporting.sums`, `.evolution`, `.net_worth` e `.cash_flow`.
 - Em `budget/`, `projects/` e `reporting/`: os tipos ficam em `types.zig`; os outros arquivos têm só funções.
-- `projects`: `projects.store`, `.project`, `.item`, `.link`, `.entry` e `.report`; o vínculo com item fica na própria perna (`Leg.item`); quem liga informa a linha (conta + memo), e o estorno herda.
+- `projects`: `projects.project`, `.item`, `.link`, `.entry` e `.report`; o vínculo com item fica na própria perna (`Leg.item`); quem liga informa a linha (conta + memo), e o estorno herda.
 - `importing/` e `infrastructure/importing/`: `reader.zig` (arquivo → `Document`), `layout/` (um por banco), `bank/` (datas, valores, texto, fatura); no domínio, `importing.document`, `.review`, `.rule`, `.history` e `.confirm` (`confirm.confirm` devolve `Changes`; `confirm.changes.apply` grava).
 
 Leitores:

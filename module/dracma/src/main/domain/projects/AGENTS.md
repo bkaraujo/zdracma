@@ -2,7 +2,7 @@
 
 **Papel.** Projetos e grupos, itens esperados por conta de despesa, vínculo item↔perna de transação, relatório previsto × usado.
 
-**Restrições.** Puro; as regras só decidem e quem chama escreve no `store.zig`.
+**Restrições.** Puro; as regras só decidem e quem chama escreve em `ledger.projects` (`Projects`), onde ficam os projetos, os grupos e os itens do livro. Do `domain`, importa só `shared` e `ledger`.
 
 O relatório (`report.zig`) passa uma vez só pelas transações e preenche itens, grupos e contagem juntos. Antes, cada item, cada grupo e a contagem liam todas as transações. Quem desenha a cada quadro guarda o resultado (pedido do dono de desempenho, 23/12/2026).
 
