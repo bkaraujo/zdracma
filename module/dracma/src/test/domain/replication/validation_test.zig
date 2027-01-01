@@ -162,7 +162,7 @@ test "what breaks the rules of the domain is refused, as the screens would refus
     try equalText("transaction.date.range", try check(replica, scratch, .{ .transaction_written = broken }));
 
     // An item of the archived project, and a transaction already on one.
-    var archived_item: ?@import("domain/projects.zig").store.Item = null;
+    var archived_item: ?@import("domain/ledger.zig").projects.Item = null;
     for (ledger.projects.items.values()) |item| {
         if (ledger.projects.isArchived(item.project)) archived_item = item;
     }

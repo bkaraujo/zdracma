@@ -3,8 +3,8 @@ const std = @import("std");
 const Allocator = std.mem.Allocator;
 
 const date = @import("commons/time.zig").date;
-const budgets = @import("domain/budget.zig");
-const projects = @import("domain/projects.zig").store;
+const budgets = @import("domain/ledger.zig").budgets;
+const projects = @import("domain/ledger.zig").projects;
 
 /// What stops a row from being read: a cell missing or not of its type, or no memory.
 pub const Error = error{BadRow} || Allocator.Error;

@@ -1,11 +1,11 @@
 //! The root of everything of one owner. The methods of `Ledger` are in `book.zig`.
 const date = @import("commons/time.zig").date;
-const budgets = @import("domain/budget.zig");
-const rules = @import("domain/importing.zig").rule;
 const book = @import("domain/ledger/book.zig");
+const budgets = @import("domain/ledger/budgets/types.zig");
 const charts = @import("domain/ledger/chart/types.zig");
+const projects = @import("domain/ledger/projects/types.zig");
+const rules = @import("domain/ledger/rules/types.zig");
 const store = @import("domain/ledger/transaction/types.zig");
-const projects = @import("domain/projects.zig").store;
 const Id = @import("domain/shared.zig").id.Id;
 const Money = @import("domain/shared.zig").money.Money;
 

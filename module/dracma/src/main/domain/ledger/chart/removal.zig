@@ -35,7 +35,7 @@ pub fn apply(ledger: *Ledger, scratch: Allocator, spec: Deletion) Allocator.Erro
     if (spec.rebase) |into| try rebase(ledger, scratch, spec.account, into);
     try ledger.budgets.rebase(scratch, subtree, planned(ledger, spec.rebase));
 
-    const items = @import("domain/projects.zig").item;
+    const items = @import("domain/ledger/projects/items.zig");
     try items.remove(ledger, scratch, try items.of(ledger, scratch, .{ .accounts = subtree }));
     ledger.rules.removeCategories(subtree);
     var left = subtree.len;
@@ -68,7 +68,7 @@ fn rebase(ledger: *Ledger, scratch: Allocator, account: Id, into: Id) Allocator.
 fn planned(ledger: *const Ledger, into: ?Id) ?Id {
     const target = into orelse return null;
 
-    const budgets = @import("domain/budget.zig");
+    const budgets = @import("domain/ledger/budgets/planned.zig");
     return if (budgets.plans(&ledger.chart, target)) target else null;
 }
 

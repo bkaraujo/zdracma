@@ -1,7 +1,7 @@
 //! The methods of `ItemForm`.
 const std = @import("std");
 
-const stores = @import("domain/projects.zig").store;
+const stores = @import("domain/ledger.zig").projects;
 const ids = @import("domain/shared.zig").id;
 const Id = ids.Id;
 const contexts = @import("infrastructure/ui/screens/context.zig");

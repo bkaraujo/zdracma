@@ -67,7 +67,7 @@ pub fn projects(self: RecordsUseCase, scratch: Allocator, search: []const u8) Al
 
     const project_rules = @import("domain/projects.zig").project;
 
-    const stores = @import("domain/projects.zig").store;
+    const stores = @import("domain/ledger.zig").projects;
     const groups = try project_rules.sorted(scratch, stores.Group, store.groups.values());
     const listed = try project_rules.sorted(scratch, stores.Project, store.projects.values());
     var result: std.ArrayList(ProjectGroup) = .empty;

@@ -23,9 +23,7 @@ pub fn resolve(scratch: Allocator, stored: ?Transaction, updated: Transaction) A
         leg.item = leg.item orelse itemOf(before, found, leg.id);
         result.realized = result.realized and leg.realized != false;
     }
-
-    const links = @import("domain/projects.zig").link;
-    links.follow(legs);
+    follow(legs);
     result.legs = legs;
     return result;
 }
@@ -77,4 +75,27 @@ fn claimAt(before: []const Leg, taken: []bool, position: usize, wanted: Wanted) 
     if (!wanted.installed and !ids.eql(before[position].account, wanted.account)) return null;
     taken[position] = true;
     return position;
+}
+
+/// Reversals and refunds are on the item of the leg of the purchase they undo; one whose leg is not there any more, as
+/// when its memo changed, stays where it is.
+pub fn follow(legs: []Leg) void {
+    for (legs) |*leg| {
+        if (leg.kind == .purchase) continue;
+        const leg_undone = undone(legs, leg.*) orelse continue;
+        leg.item = leg_undone.item;
+    }
+}
+
+fn undone(legs: []const Leg, leg: Leg) ?Leg {
+    for (legs) |other| {
+        if (other.kind != .purchase or !ids.eql(other.account, leg.account) or !sameMemo(other.memo, leg.memo)) continue;
+        if (leg.installment == null or leg.installment == other.installment) return other;
+    }
+    return null;
+}
+
+/// Whether both are of the same item of a purchase; no memo is the same as an empty one.
+pub fn sameMemo(a: ?[]const u8, b: ?[]const u8) bool {
+    return std.mem.eql(u8, a orelse "", b orelse "");
 }

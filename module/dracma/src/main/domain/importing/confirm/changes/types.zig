@@ -1,10 +1,10 @@
 //! The types of `importing/confirm/changes`.
 const std = @import("std");
 
-const rules = @import("domain/importing/rule.zig");
 const charts = @import("domain/ledger.zig").chart;
 const model = @import("domain/ledger.zig").transaction;
-const stores = @import("domain/projects.zig").store;
+const rules = @import("domain/ledger.zig").rules;
+const stores = @import("domain/ledger.zig").projects;
 const ids = @import("domain/shared.zig").id;
 const Id = ids.Id;
 

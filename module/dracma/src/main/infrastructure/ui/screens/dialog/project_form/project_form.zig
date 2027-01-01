@@ -1,7 +1,7 @@
 //! The functions of `screens/dialog/project_form`; the types name the ones that are their methods.
 const std = @import("std");
 
-const stores = @import("domain/projects.zig").store;
+const stores = @import("domain/ledger.zig").projects;
 const ids = @import("domain/shared.zig").id;
 const Id = ids.Id;
 const messages = @import("domain/shared.zig").messages;

@@ -1,12 +1,12 @@
 //! The types of `replication/event`.
 const date = @import("commons/time.zig").date;
-const budgets = @import("domain/budget.zig");
-const rules = @import("domain/importing.zig").rule;
+const budgets = @import("domain/ledger.zig").budgets;
 const chart_edit = @import("domain/ledger.zig").chart.edit;
 const charts = @import("domain/ledger.zig").chart;
 const model = @import("domain/ledger.zig").transaction;
+const projects = @import("domain/ledger.zig").projects;
 const removal = @import("domain/ledger.zig").chart.removal;
-const projects = @import("domain/projects.zig").store;
+const rules = @import("domain/ledger.zig").rules;
 const order_of = @import("domain/replication/event/order.zig");
 const hlcs = @import("domain/replication/hlc.zig");
 const ids = @import("domain/shared.zig").id;

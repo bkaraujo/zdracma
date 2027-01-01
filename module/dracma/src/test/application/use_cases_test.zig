@@ -11,7 +11,7 @@ test "the budget keeps what the rule accepts and nothing else" {
 
     const budgets = @import("application/budget.zig");
     const use_case: budgets.BudgetUseCase = .{ .ledger = &ledger };
-    const rent: @import("domain/budget.zig").Item = .{ .account = fixture.rent, .month = 5, .amount = .of(100) };
+    const rent: @import("domain/ledger.zig").budgets.Item = .{ .account = fixture.rent, .month = 5, .amount = .of(100) };
 
     try equal(@as(usize, 0), use_case.get(2027).items.len);
     try equalText("budget.year.range", (try use_case.save(.{ .year = 1899, .items = &.{rent} })).refused.key);

@@ -1,7 +1,7 @@
 //! The types of `screens/form/projects`. The functions are in the other files of the directory; a type names the ones
 //! that are its methods.
 const records = @import("application/records.zig");
-const stores = @import("domain/projects.zig").store;
+const stores = @import("domain/ledger.zig").projects;
 const ids = @import("domain/shared.zig").id;
 const Id = ids.Id;
 const contexts = @import("infrastructure/ui/screens/context.zig");

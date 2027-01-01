@@ -53,7 +53,7 @@ Na ordem em que as funções rodam: cada passo é chamado pelo anterior, pela me
 - **Ler o arquivo e conferir:** `import.js:review` → `POST /import/review` → `screen_routes.zig:importReview` → `screen_routes.zig:readFile` → `importing/reader.zig:read`; depois `review_use_case.zig:review` → `review/view.zig:likely` (a conta) e `review/view.zig:review` (as linhas)
 - **Importar:** `import.js:importLines` → `POST /import/confirm` → `screen_routes.zig:importConfirm` → *gravar* com `screen_routes.zig:importSaved` → `review_use_case.zig:specOf` → `change_use_case.zig:importLines` → `write.zig:confirm`
 - **Ver os prefixos:** `import.js:list` → `GET /import/prefixes` → `screen_routes.zig:prefixList` → `importing/prefixes.zig:prefixes`
-- **Criar ou editar um prefixo:** `import.js:form` → `POST /import/prefixes` ou `PUT /import/prefixes/{prefixo}` → `screen_routes.zig:createPrefix` ou `screen_routes.zig:changePrefix` → *gravar* com `screen_routes.zig:prefixSaved` → `change_use_case.zig:saveRule` → `rule/rules.zig:save`
+- **Criar ou editar um prefixo:** `import.js:form` → `POST /import/prefixes` ou `PUT /import/prefixes/{prefixo}` → `screen_routes.zig:createPrefix` ou `screen_routes.zig:changePrefix` → *gravar* com `screen_routes.zig:prefixSaved` → `change_use_case.zig:saveRule` → `importing/rule.zig:save`
 - **Excluir um prefixo:** `import.js:remove` → `DELETE /import/prefixes/{prefixo}` → `screen_routes.zig:deletePrefix` → *gravar* com `change_use_case.zig:deleteRule`
 
 **Desktop**

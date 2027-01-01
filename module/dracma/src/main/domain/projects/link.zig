@@ -3,7 +3,6 @@
 //!
 //! The interface of `projects/link/`, read as `projects.link`.
 const rows_of = @import("domain/projects/link/rows.zig");
-pub const follow = rows_of.follow;
 pub const link = rows_of.link;
 const types = @import("domain/projects/link/types.zig");
 pub const Link = types.Link;

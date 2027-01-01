@@ -5,7 +5,7 @@ const history = @import("domain/importing/history.zig");
 const cycles = @import("domain/importing/review/cycle.zig");
 const targets = @import("domain/importing/review/targets.zig");
 const view_of = @import("domain/importing/review/view.zig");
-const rules = @import("domain/importing/rule.zig");
+const rules = @import("domain/ledger.zig").rules;
 const ids = @import("domain/shared.zig").id;
 const Id = ids.Id;
 

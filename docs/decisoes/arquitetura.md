@@ -15,8 +15,9 @@ O desenho atual está em [`ARQUITETURA.md`](../ARQUITETURA.md); aqui ficam as es
 | 25/12/2026 | Sem Vulkan: "Relatórios no servidor, só CPU". |
 | 25/12/2026 | Texto visível e mensagens de erro em `resources`, nunca no código. |
 | 25/12/2026 | Regras de negócio e de arquitetura declaradas no código, lidas pelo build e pelo próprio negócio; o build barra o desvio. |
-| 31/12/2026 | O domínio repete o padrão do `commons`: um arquivo público por contexto (`domain/<contexto>.zig`), a pasta privada também para os outros contextos (`layer`), tipos separados das funções, sem mudar comportamento, formato em disco nem protocolo. `access` e `admin` vão para `application/`; `config` vai para a raiz. Os ciclos entre contextos ficam como estão, passando só pelas APIs públicas; quebrá-los é plano próprio. |
+| 31/12/2026 | O domínio repete o padrão do `commons`: um arquivo público por contexto (`domain/<contexto>.zig`), a pasta privada também para os outros contextos (`layer`), tipos separados das funções, sem mudar comportamento, formato em disco nem protocolo. `access` e `admin` vão para `application/`; `config` vai para a raiz. |
 | 01/01/2027 | `application` e `infrastructure` seguem o mesmo padrão do domínio: "Faça o mesmo trabalho realizado no domain em application, e em commit separado em infraestrutura". `usecases/` e `ports/` acabam: cada contexto tem os seus casos de uso e as suas portas. Sem mudar comportamento, formato em disco nem protocolo. |
+| 01/01/2027 | O domínio não tem dependência cíclica: "em pr separado remova dependência cíclica do domínio". Os tipos e a guarda de orçamentos, projetos e regras de importação descem para o `ledger`, que já os tinha no `Ledger`; `budget`, `projects` e `importing` ficam com as regras. A ordem dos contextos é cobrada pelo `layer`. |
 
 Observado no código (sem decisão dele): Wayland, X11 e D-Bus são falados direto no socket, sem `libwayland-client`.
 
@@ -83,3 +84,4 @@ Observado no código (sem decisão dele): Wayland, X11 e D-Bus são falados dire
 | 21/12/2026 | Alterar as migrações do Java só depois da primeira versão. | Nada é alterado no projeto Java (21/12). |
 | 21/12/2026 | Administradores por login (`dracma.admin.logins`). | Por CPF, `dracma.admin.cpfs` (23/12). |
 | 28/12/2026 | Plano por etapas em `docs/PLANO.md`. | Removido; vale `ARQUITETURA.md`. |
+| 31/12/2026 | Ciclos entre os contextos do domínio, passando só pelas APIs públicas. | Sem ciclo, em ordem cobrada pelo build (01/01/2027). |

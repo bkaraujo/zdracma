@@ -45,6 +45,8 @@ UI → Facade → UseCase → regra de domínio → evento
 
 - Uma regra só decide (`fn(ledger, scratch, spec) !Outcome`); o caso de uso aplica.
 - Toda mudança é um evento com a entidade inteira; o estado é a redução deles (`domain/replication`).
+- Contextos sem ciclo: `shared` ← `ledger` ← `budget`, `projects`, `reporting` ← `importing` ← `replication` (`layer`). O `ledger` guarda também os
+  orçamentos, os projetos e as regras de importação; os outros contextos só têm as regras sobre eles.
 - Livro (`ledger`) é a raiz dos dados de um dono; partidas dobradas. Regras de negócio em `domain/AGENTS.md`.
 - Banco próprio, esquemas `app` e `finance`, migrações só para a frente (`infrastructure/persistence/schema/`). O `public` do Java não muda.
 - Livro do aparelho: diário só de acréscimo com retrato (`infrastructure/persistence/`).

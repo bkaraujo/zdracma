@@ -397,7 +397,7 @@ fn sideFrom(sent: ?Side) records.Side {
 }
 
 pub fn projectsFrom(scratch: Allocator, sent: Projects) FromError!records.Projects {
-    const stores = @import("domain/projects.zig").store;
+    const stores = @import("domain/ledger.zig").projects;
     const groups = try scratch.alloc(records.ProjectGroup, sent.groups.len);
     for (groups, sent.groups) |*slot, group| {
         const cards = try scratch.alloc(records.ProjectCard, group.projects.len);

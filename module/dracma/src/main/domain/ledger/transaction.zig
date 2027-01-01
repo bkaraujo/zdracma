@@ -5,6 +5,7 @@
 pub const check = @import("domain/ledger/transaction/check.zig");
 pub const creation = @import("domain/ledger/transaction/creation.zig");
 pub const lines = @import("domain/ledger/transaction/lines.zig");
+pub const marks = @import("domain/ledger/transaction/marks.zig");
 pub const queries = @import("domain/ledger/transaction/queries.zig");
 pub const reversal = @import("domain/ledger/transaction/reversal.zig");
 const types = @import("domain/ledger/transaction/types.zig");

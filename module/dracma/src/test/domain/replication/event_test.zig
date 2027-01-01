@@ -411,7 +411,7 @@ test "keeps the budgets of accounts that are there" {
     var arena: std.heap.ArenaAllocator = .init(gpa);
     defer arena.deinit();
     const a = arena.allocator();
-    const items = [_]@import("domain/budget.zig").Item{.{ .account = market, .month = 5, .amount = .of(9) }};
+    const items = [_]@import("domain/ledger.zig").budgets.Item{.{ .account = market, .month = 5, .amount = .of(9) }};
     const list = try history(a, &.{
         event(6, desktop, .{ .account_created = account(fixture.rent, fixture.housing, .expense, "Aluguel") }),
         event(7, desktop, .{ .budget_saved = .{ .year = 2027, .items = &items } }),

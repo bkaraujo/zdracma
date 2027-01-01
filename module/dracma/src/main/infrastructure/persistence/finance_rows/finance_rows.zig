@@ -2,10 +2,10 @@
 const std = @import("std");
 const Allocator = std.mem.Allocator;
 
-const budgets = @import("domain/budget.zig");
-const rules = @import("domain/importing.zig").rule;
 const MonthTotal = @import("domain/ledger.zig").MonthTotal;
-const projects = @import("domain/projects.zig").store;
+const budgets = @import("domain/ledger.zig").budgets;
+const projects = @import("domain/ledger.zig").projects;
+const rules = @import("domain/ledger.zig").rules;
 const ids = @import("domain/shared.zig").id;
 const Id = ids.Id;
 const accounts = @import("infrastructure/persistence/account_row_mapper.zig");
